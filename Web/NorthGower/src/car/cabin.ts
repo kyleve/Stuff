@@ -1,6 +1,6 @@
 import type { Group, Material } from 'three';
 import { deck } from './body.ts';
-import { block, oval, ring, sample, sides, surface, trim, type Finishes, type XYZ } from './parts.ts';
+import { oval, sample, sides, surface, trim, type Finishes, type XYZ } from './parts.ts';
 
 // Each patch shares its boundary curves with its neighbours. This keeps the
 // chrome and rubber seals on the glass even at the corners of the rear screen.
@@ -133,27 +133,11 @@ export function cabin(g: Group, m: Finishes) {
             });
         }
         sideWindows(g, m, side, quarter);
-        const x = 0.326 * side;
-        block(g, m.vinyl, [x, 0.498, 0.27], [0.47, 0.13, 0.48], 0.06);
-        block(g, m.vinyl, [x, 0.737, 0.501], [0.474, 0.49, 0.105], 0.05).rotation.x = 0.18;
-        block(g, m.vinyl, [x, 0.984, 0.538], [0.259, 0.126, 0.089], 0.049).rotation.x = 0.2;
-        for (let i = -3; i <= 3; i++) {
-            oval(g, m.black, [x + i * 0.048, 0.767, 0.455], [0.024, 0.191, 0.014]).rotation.x = 0.18;
-        }
         const wiper = sample(14, t => {
             const [wx, wy, wz] = front(0.23 + side * 0.208 + t * 0.41, 0.072 + 0.05 * t);
             return [wx, wy + 0.006, wz - 0.009];
         });
         trim(g, m.black, 0.006, wiper);
-        trim(g, m.chrome, 0.0035, [wiper[7], [x, 0.792, -0.586]]);
+        trim(g, m.chrome, 0.0035, [wiper[7], [side * 0.326, 0.792, -0.586]]);
     }
-    block(g, m.black, [0, 0.711, -0.318], [1.22, 0.171, 0.4], 0.053);
-    block(g, m.black, [0, 0.435, 0.312], [1.199, 0.054, 1.536], 0.021);
-    block(g, m.vinyl, [0, 0.745, 1.048], [1.18, 0.13, 0.851], 0.055);
-    for (const side of sides) {
-        block(g, m.black, [side * 0.597, 0.617, 0.41], [0.073, 0.343, 1.127], 0.031);
-    }
-    ring(g, m.vinyl, [-0.335, 0.767, 0.046], 0.172, 0.014).rotation.x = 0.38;
-    oval(g, m.alloy, [-0.335, 0.767, 0.046], [0.056, 0.052, 0.033]);
-    block(g, m.black, [0, 1.069, -0.088], [0.213, 0.062, 0.035], 0.013);
 }

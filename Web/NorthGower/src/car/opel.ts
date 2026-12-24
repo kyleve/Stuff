@@ -3,6 +3,7 @@ import type { Car } from '../drive/car.ts';
 import { shell } from './body.ts';
 import { cabin } from './cabin.ts';
 import { frontDetails } from './front.ts';
+import { interior } from './interior.ts';
 import { finishes, weld } from './parts.ts';
 import { twoTone } from './paint.ts';
 import { rearDetails } from './rear.ts';
@@ -16,6 +17,7 @@ export function opel() {
     const m = finishes();
     shell(body, m);
     cabin(body, m);
+    const steering = interior(body, m);
     rearDetails(body, m);
     const rollLamps = frontDetails(body, m);
     weld(body);
@@ -29,6 +31,7 @@ export function opel() {
         body.rotation.x += (car.acceleration * 0.0024 - body.rotation.x) * damp;
         body.rotation.z += (car.yawRate * car.speed * 0.0032 - body.rotation.z) * damp;
         wheels(car.steer, car.travel);
+        steering.rotation.z = -car.steer * 12;
         m.red.emissiveIntensity = car.brakes ? 14 : headlights ? 4 : 0.8;
         opening = Math.max(0, Math.min(1, opening + (headlights ? 1 : -1) * dt * 2.5));
         rollLamps(opening);

@@ -21,6 +21,8 @@ export function finishes() {
         alloy: solid(0xb9babb, 0.31, 0.83),
         polished: solid(0xeeeef0, 0.229, 0.84),
         filter: solid(0xf1e7ce, 0.53, 0.11),
+        wood: solid(0x8a4a25, 0.28),
+        cage: solid(0xc9352b, 0.24, 0.24),
         black: solid(0x111216, 0.55),
         seam: solid(0x031c2a, 0.64),
         recess: solid(0x075477, 0.5, 0.28),
