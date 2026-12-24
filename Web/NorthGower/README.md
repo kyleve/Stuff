@@ -10,9 +10,13 @@ The game combines two kinds of light. [Two overlapping shadow maps](src/world/ma
 
 From the repository root, run `./prototype start Web/NorthGower` and open the URL it prints in a WebGL 2 browser. Use `./prototype status Web/NorthGower` to find an existing server and `./prototype stop Web/NorthGower` to stop it. The static build contains the [surface textures](src/world/materials.md) and fonts. It needs no map keys or third-party services.
 
-![Blue and ivory GT on Michelangelo Court with a radar and street name at lower left, and speed and gear at lower right](docs/screenshots/drive.jpg)
+The [loading screen](src/hud/loading.ts) counts scenery files as they finish loading. It then shows the game building the terrain and village, lighting the streets and rendering the first view. Those steps can take different amounts of time on each device. If loading fails, check your connection and WebGL 2 support, then tap **Try again**.
+
+![The Opel GT above a progress bar showing 58% while the scenery loads](docs/screenshots/loading.jpg)
 
 The game starts with a side view of the GT parked on Michelangelo Court. Drag to look around the car or press **H** to roll the lamps up. The camera swings behind the car as you accelerate. The high and low points of the drive around Michelangelo Court and Russvern Drive differ by about 3.6 m. The tyres and camera follow the terrain, and gravity affects acceleration on slopes. The number beside North Gower is the elevation in metres above sea level. Dashed green lines on the radar mark footpaths and sidewalks. The curb drops across driveways.
+
+![Blue and ivory GT on Michelangelo Court with a radar and street name at lower left, and speed and gear at lower right](docs/screenshots/drive.jpg)
 
 | Control | Action |
 | --- | --- |
@@ -68,6 +72,6 @@ mise exec -- npm run test:browser --workspace stuff-north-gower
 
 The Node tests use the same surveyed streets, obstacles and vehicle simulation as the browser. They can run without a GPU. They check both traffic lanes, the route to each garage, the parking lot exits, the creek crossings and the timing of the signals.
 
-The browser suite uses the pinned Playwright Chromium shell and a fresh static build on loopback port 4373. Install the shell once with `mise exec -- npx playwright install --only-shell chromium`. It exercises keyboard input, two simultaneous touch contacts, interruption, graphics failure and recovery in the assembled game.
+The browser suite uses the pinned Playwright Chromium shell and a fresh static build on loopback port 4373. Install the shell once with `mise exec -- npx playwright install --only-shell chromium`. It covers loading progress, a failed download, rotation during startup, keyboard input, two simultaneous touch contacts, interruption, graphics failure and recovery in the assembled game.
 
 In a browser, drive past the first bend, brake and reverse. Check the moving map, trip distance, speed, gear, headlights and camera changes. Pause while accelerating and release the key before resuming. Verify that the car coasts and that Reset returns it to the initial street. Check a narrow touch layout in portrait and landscape.
