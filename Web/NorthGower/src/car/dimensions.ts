@@ -10,5 +10,6 @@ export const rear = {
     z: wheelbase / 2, track: 1.18, radius: 0.342, halfWidth: 0.199, rim: 0.225,
     arch: { radius: 0.381, base: 0.311, rise: 0.34, band: 0.075 },
 };
+export const exhaust = { offset: 0.135, radius: 0.034, height: 0.296 };
 export const axles = [front, rear];
 export type Axle = typeof front;

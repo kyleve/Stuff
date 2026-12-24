@@ -104,14 +104,14 @@ function sideWindows(g: Group, m: Finishes, side: number, at: Patch) {
 export function cabin(g: Group, m: Finishes) {
     panel(g, m.paint, roof);
     screen(g, m, front, 0.029, 0.033, 0.931);
-    screen(g, m, rear, 0.054, 0.236, 0.916);
-    for (let i = -4; i <= 4; i++) {
+    screen(g, m, rear, 0.113, 0.219, 0.809);
+    for (let i = 0; i < 4; i++) {
         const edge = (v: number) => sample(8, t => {
-            const [x, y, z] = rear(0.5 + i * 0.083 + 0.071 * (t - 0.5), v);
+            const [x, y, z] = rear(0.5 + (i - 1.5) * 0.122 + 0.104 * (t - 0.5), v);
             return [x, y + 0.003, z + 0.004];
         });
-        surface(g, m.black, [edge(0.953), edge(0.975)]);
-        trim(g, m.paint, 0.004, edge(0.979));
+        surface(g, m.black, [edge(0.867), edge(0.917)]);
+        trim(g, m.paint, 0.004, edge(0.921));
     }
     for (const side of sides) {
         const edge = side > 0 ? 1 : 0;

@@ -1,5 +1,6 @@
 import { Group, MeshStandardMaterial, PlaneGeometry } from 'three';
 import { deck, lampHeight, tail, tailAngle } from './body.ts';
+import { exhaust } from './dimensions.ts';
 import { block, disc, label, oval, part, ring, sides, trim, type Finishes, type XYZ } from './parts.ts';
 
 function registration(g: Group, m: Finishes) {
@@ -26,76 +27,104 @@ function registration(g: Group, m: Finishes) {
         ctx.lineTo(223, 169);
         ctx.fill();
     });
-    block(g, m.black, [0, 0.534, 0.013], [0.331, 0.181, 0.024], 0.012);
-    block(g, m.chrome, [0, 0.534, 0.025], [0.319, 0.168, 0.01], 0.005);
-    part(g, plate, new PlaneGeometry(0.305, 0.153), [0, 0.534, 0.032]);
+    block(g, m.black, [0, 0.542, 0.013], [0.331, 0.181, 0.024], 0.012);
+    block(g, m.chrome, [0, 0.542, 0.025], [0.319, 0.168, 0.01], 0.005);
+    part(g, plate, new PlaneGeometry(0.305, 0.153), [0, 0.542, 0.032]);
     for (const x of [-0.088, 0.088]) {
-        for (const y of [0.474, 0.594]) disc(g, m.alloy, [x, y, 0.033], 0.0045, 0.004);
+        for (const y of [0.482, 0.602]) disc(g, m.alloy, [x, y, 0.033], 0.0045, 0.004);
     }
     const badge = label(512, 176, ctx => {
         ctx.fillStyle = '#e6e6e1';
         ctx.textAlign = 'center';
-        ctx.font = 'bold 90px Arial';
-        ctx.fillText('O P E L', 256, 84);
-        ctx.font = 'italic bold 74px Arial';
+        ctx.font = 'bold 79px Arial';
+        ctx.fillText('O P E L', 256, 67);
+        ctx.font = 'bold 81px Arial';
         ctx.fillText('GT', 256, 161);
     });
     badge.metalness = 0.65;
     badge.emissive.setHex(0x454340);
-    part(g, badge, new PlaneGeometry(0.237, 0.084), [0, 0.69, 0.005]);
+    part(g, badge, new PlaneGeometry(0.237, 0.084), [0, 0.703, 0.005]);
 }
 
 function reflector(g: Group, m: Finishes, x: number, lens: MeshStandardMaterial) {
     const y = lampHeight;
-    disc(g, m.black, [x, y, 0.002], 0.091, 0.01);
-    disc(g, m.chrome, [x, y, 0.009], 0.088, 0.007);
-    ring(g, m.chrome, [x, y, 0.013], 0.081, 0.0075);
-    disc(g, m.black, [x, y, 0.013], 0.077, 0.005);
-    oval(g, lens, [x, y, 0.016], [0.073, 0.073, 0.013]);
-    for (let i = 1; i < 9; i++) {
-        const r = i * 0.008;
-        ring(g, lens, [x, y, 0.016 + Math.sqrt(1 - (r / 0.073) ** 2) * 0.013], r, 0.0015);
+    disc(g, m.black, [x, y, 0.003], 0.084, 0.01);
+    ring(g, m.polished, [x, y, 0.009], 0.079, 0.0046);
+    ring(g, m.chrome, [x, y, 0.006], 0.083, 0.0024);
+    oval(g, lens, [x, y, 0.008], [0.074, 0.074, 0.019]);
+    for (let i = 1; i < 10; i++) {
+        const r = i * 0.007;
+        ring(g, lens, [x, y, 0.008 + Math.sqrt(1 - (r / 0.074) ** 2) * 0.019], r, 0.0016);
     }
-    for (const side of sides) disc(g, m.alloy, [x + 0.064 * side, y, 0.024], 0.0034, 0.004);
+    ring(g, lens, [x, y, 0.028], 0.04, 0.003);
+    for (const side of sides) disc(g, m.alloy, [x + 0.064 * side, y, 0.018], 0.0034, 0.004);
+}
+
+function bumper(g: Group, m: Finishes, side: number) {
+    const edge: XYZ[] = [
+        [0.243 * side, 0.9, 1.887], [0.265 * side, 0.899, 1.931],
+        [0.379 * side, 0.89, 1.954], [0.537 * side, 0.889, 1.944],
+        [0.63 * side, 0.89, 1.913], [0.677 * side, 0.898, 1.847],
+    ];
+    trim(g, m.chrome, 0.032, edge).scale.y = 0.5;
+    oval(g, m.polished, [side * 0.265, 0.451, 1.905], [0.035, 0.026, 0.058]);
+    oval(g, m.chrome, [side * 0.265, 0.451, 1.857], [0.035, 0.028, 0.023]);
+    const x = 0.304 * side;
+    const guard: XYZ[] = [[x, 0.442, 1.947], [x, 0.428, 1.962], [x, 0.34, 1.936],
+        [x, 0.309, 1.906], [x, 0.302, 1.821]];
+    trim(g, m.chrome, 0.019, guard);
+    block(g, m.black, [x, 0.379, 1.968], [0.028, 0.089, 0.012], 0.005).rotation.x = 0.275;
+}
+
+function fillerCap(g: Group, m: Finishes) {
+    const [, h, z] = deck(0, 1.783, 0.012);
+    oval(g, m.black, [0, h - 0.017, z], [0.054, 0.032, 0.055]);
+    disc(g, m.alloy, [0, h + 0.01, z], 0.046, 0.034).rotation.x = 0;
+    disc(g, m.chrome, [0, h + 0.036, z], 0.058, 0.019).rotation.x = 0;
+    oval(g, m.polished, [0, h + 0.045, z], [0.056, 0.008, 0.056]);
+    for (let i = 0; i < 28; i++) {
+        const a = i * Math.PI / 14;
+        block(g, m.chrome, [0.058 * Math.sin(a), h + 0.036, z + 0.058 * Math.cos(a)],
+            [0.007, 0.016, 0.004], 0.0019).rotation.y = a;
+    }
+}
+
+function pipes(g: Group, m: Finishes) {
+    const { offset, height, radius } = exhaust;
+    for (const side of sides) {
+        const x = side * offset;
+        trim(g, m.alloy, radius, [[x, 0.209, 1.356], [x, 0.244, 1.536],
+            [x, height, 1.771], [x, height, 1.861]]);
+        disc(g, m.black, [x, height, 1.857], radius - 0.002, 0.007);
+        ring(g, m.chrome, [x, height, 1.861], radius - 0.001, 0.0018);
+    }
+    block(g, m.black, [0, 0.289, 1.511], [0.638, 0.072, 0.131], 0.032);
 }
 
 export function rearDetails(g: Group, m: Finishes) {
+    fillerCap(g, m);
+    pipes(g, m);
     // Mount the four reflectors and the plate in the same raked plane.
     const panel = new Group();
     registration(panel, m);
     for (const side of sides) {
-        reflector(panel, m, side * 0.345, m.red);
-        reflector(panel, m, side * 0.546, m.amber);
-        const edge: XYZ[] = [
-            [0.203 * side, 0.824, 1.88], [0.223 * side, 0.817, 1.929],
-            [0.377 * side, 0.814, 1.944], [0.551 * side, 0.819, 1.937],
-            [0.664 * side, 0.826, 1.889], [0.704 * side, 0.842, 1.804],
-        ];
-        trim(g, m.chrome, 0.042, edge).scale.y = 0.5;
-        trim(g, m.black, 0.029, [[side * 0.25, 0.406, 1.949], [side * 0.25, 0.354, 1.914],
-            [side * 0.25, 0.299, 1.809], [side * 0.25, 0.271, 1.713]]);
-        block(g, m.chrome, [side * 0.25, 0.402, 1.969], [0.052, 0.054, 0.038], 0.012);
-        const exhaust = side * 0.099;
-        disc(g, m.alloy, [exhaust, 0.226, 1.729], 0.029, 0.302);
-        disc(g, m.black, [exhaust, 0.226, 1.878], 0.024, 0.006);
-        ring(g, m.chrome, [exhaust, 0.226, 1.882], 0.026, 0.0027);
+        reflector(panel, m, side * 0.36, m.amber);
+        reflector(panel, m, side * 0.546, m.red);
+        bumper(g, m, side);
     }
-    block(panel, m.chrome, [0, 0.369, 0.014], [0.135, 0.057, 0.039], 0.019);
-    block(panel, m.white, [0, 0.369, 0.035], [0.113, 0.044, 0.011], 0.005);
+    block(panel, m.chrome, [0, 0.389, 0.009], [0.128, 0.049, 0.028], 0.013);
+    block(panel, m.white, [0, 0.389, 0.024], [0.112, 0.039, 0.009], 0.004);
+    for (let i = -2; i <= 2; i++) {
+        block(panel, m.alloy, [0, 0.389 + 0.006 * i, 0.029], [0.104, 0.001, 0.001]);
+    }
+    for (const side of sides) disc(panel, m.seam, [side * 0.049, 0.389, 0.03], 0.0036, 0.002);
+    oval(panel, m.black, [0, 0.325, 0.004], [0.01, 0.007, 0.004]);
     panel.rotation.x = tailAngle;
     panel.position.set(0, lampHeight * (1 - Math.cos(tailAngle)), tail + 0.018 - lampHeight * Math.sin(tailAngle));
-    panel.updateMatrix();
     // Bake the single panel transform before welding the rigid shell.
+    panel.updateMatrix();
     for (const part of [...panel.children]) {
         part.applyMatrix4(panel.matrix);
         g.add(part);
     }
-    block(g, m.black, [0, 0.294, 1.586], [0.687, 0.089, 0.156], 0.043);
-    const cap = deck(0, 1.75, 0.009);
-    const h = cap[1];
-    oval(g, m.black, cap, [0.076, 0.024, 0.074]);
-    oval(g, m.chrome, [0, h + 0.013, cap[2]], [0.076, 0.02, 0.073]);
-    oval(g, m.black, [0, h + 0.028, cap[2]], [0.055, 0.006, 0.055]);
-    ring(g, m.chrome, [0, h + 0.034, cap[2]], 0.043, 0.005).rotation.x = -Math.PI / 2;
-    block(g, m.chrome, [0, h + 0.037, cap[2]], [0.107, 0.009, 0.012], 0.004).rotation.y = 0.19;
 }

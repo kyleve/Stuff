@@ -1,12 +1,12 @@
 import { CatmullRomCurve3, MathUtils, Vector3, type Group } from 'three';
-import { axles, front, rear } from './dimensions.ts';
+import { axles, exhaust, front, rear } from './dimensions.ts';
 import { lampEdges, lampStations, seatHeight } from './headlights.ts';
 import { block, oval, sample, sides, surface, trim, type Finishes, type XYZ } from './parts.ts';
 
 export const nose = -2.13;
 export const tail = 1.885;
 export const tailAngle = Math.atan(0.345);
-export const lampHeight = 0.57;
+export const lampHeight = 0.581;
 
 // Longitudinal stations through the steel shell. The fender crests rise above
 // the bonnet, fall at the waist and flare again over the rear wheels.
@@ -28,9 +28,10 @@ const stations = [
     [0.99, 0.805, 0.849, 0.85, 0.202],
     [1.24, 0.812, 0.86, 0.862, 0.206],
     [1.52, 0.786, 0.852, 0.846, 0.228],
-    [1.73, 0.745, 0.824, 0.818, 0.28],
-    [1.83, 0.702, 0.81, 0.808, 0.323],
-    [tail, 0.67, 0.805, 0.799, 0.36],
+    [1.61, 0.766, 0.838, 0.835, 0.279],
+    [1.73, 0.736, 0.822, 0.818, 0.296],
+    [1.83, 0.711, 0.81, 0.808, 0.301],
+    [tail, 0.695, 0.787, 0.77, 0.318],
 ];
 
 function profile(z: number, column: number) {
@@ -51,8 +52,10 @@ function bonnet(z: number, u: number) {
     const centre = profile(z, 2);
     const crest = profile(z, 3);
     const t = Math.min(1, Math.abs(u) / 0.735);
-    return centre + (crest - centre) * t ** 3 * (4 - 3 * t)
+    const crown = centre + (crest - centre) * t ** 3 * (4 - 3 * t)
         - Math.max(0, Math.abs(u) - 0.735) ** 2 * 1.85;
+    const edge = centre - 0.025 * u ** 2 - 0.094 * u ** 6;
+    return MathUtils.lerp(crown, edge, MathUtils.smoothstep(z, 1.67, tail));
 }
 
 export const intake = { z: -1.907, x: 0.139, halfWidth: 0.108 };
@@ -91,7 +94,10 @@ export function flank(side: number, y: number, z: number, lift = 0): XYZ {
     const tuck = Math.max(0, 0.455 - y) / 0.31;
     const waist = 0.011 * Math.exp(-(((y - 0.505) / 0.103) ** 2));
     const rollover = 0.082 + 0.086 * MathUtils.smoothstep(Math.abs(z), 1.59, 1.9);
-    const x = width * (1 - 0.08 * wrap ** 2) - rollover * tuck ** 2 + waist + rolledLip + flare;
+    const under = Math.min(1.18, Math.max(0, 0.541 - y) / 0.225);
+    const narrowing = MathUtils.lerp(rollover * tuck ** 2, 0.162 * under ** 2, MathUtils.smoothstep(z, 1.525, 1.645));
+    const archFlare = (rolledLip + flare) * (1 - MathUtils.smoothstep(z, 1.572, 1.635));
+    const x = width * (1 - 0.08 * wrap ** 2) - narrowing + waist + archFlare;
     return [side * (x + lift), y, z];
 }
 
@@ -126,7 +132,10 @@ function hullSection(z: number) {
     // The top of the Kamm tail overhangs the lights. Blend the rake into
     // the rear quarter behind the wheel, leaving the arch circular.
     const rake = MathUtils.smoothstep(z, 1.604, tail) * Math.tan(tailAngle);
-    for (const point of row) point[2] += (point[1] - lampHeight) * rake;
+    for (const point of row) {
+        const rolled = 0.017 * (1 - MathUtils.smoothstep(point[1], 0.355, 0.436));
+        point[2] += (point[1] - lampHeight) * rake + rolled * MathUtils.smoothstep(z, 1.73, tail);
+    }
     return row;
 }
 
@@ -178,21 +187,32 @@ export function shell(g: Group, m: Finishes) {
             // Continue under the rear panel between the two bumpers.
             // Closing straight to the middle would leave a triangular opening.
             const [x, base] = periphery[0];
-            const lip = sample(32, t => {
+            const lip = sample(108, t => {
                 const u = 2 * t - 1;
-                const h = 0.28 + (base - 0.28) * u ** 8;
-                return [x * u, h, tail + (h - lampHeight) * Math.tan(tailAngle)];
+                const clearance = exhaust.radius + 0.009;
+                const distance = Math.abs(x * u) - exhaust.offset;
+                const cutout = Math.sqrt(Math.max(0, clearance ** 2 - distance ** 2));
+                const h = 0.302 + (base - 0.302) * u ** 8 + cutout;
+                return [x * u, h, tail + (h - lampHeight) * Math.tan(tailAngle) + 0.017];
             });
-            periphery.push(...lip.slice(1));
-            surface(g, m.paint, [lip, lip.map(([px, h]) => [px * 0.872, h - 0.03, 1.72]),
-                lip.map(([px]) => [px * 0.843, 0.238, 1.64])]);
+            // Fill the cutouts up to a level row before converging on
+            // the centre. A fan across a concave cutout folds over itself.
+            const ledge: XYZ[] = lip.map(([px, h]) => {
+                const height = Math.max(h, 0.354 - Math.abs(px / x) ** 4 * 0.036);
+                return [px, height, tail + (height - lampHeight) * Math.tan(tailAngle) + 0.017];
+            });
+            surface(g, m.paint, [lip, ledge]);
+            periphery.push(...ledge.slice(1));
+            surface(g, m.paint, [lip, lip.map(([px, h]) => [px, h - 0.009, 1.712]),
+                lip.map(([px, h]) => [px, h - 0.028, 1.61])]);
         }
         const sections: XYZ[][] = [];
         for (let i = 0; i <= 10; i++) {
             const r = i / 10;
             sections.push(periphery.map(([x, y, z]) => {
                 const h = y * (1 - r) + (end === 1 ? lampHeight : 0.4) * r;
-                const back = tail + (h - lampHeight) * Math.tan(tailAngle) + 0.017 * Math.min(1, r * 10);
+                const roll = MathUtils.smoothstep(y, 0.355, 0.436);
+                const back = tail + (h - lampHeight) * Math.tan(tailAngle) + 0.017 * Math.min(1, r * 10 + 1 - roll);
                 return [x * (1 - r), h, end === 1 ? back : z - 0.018 * Math.sin(r * Math.PI) - r * 0.017];
             }));
         }
@@ -203,7 +223,7 @@ export function shell(g: Group, m: Finishes) {
     block(g, m.black, [0, 0.229, -0.033], [1.19, 0.095, 1.58], 0.04);
     for (const axle of axles) {
         const width = axle.track - 2 * axle.halfWidth - 0.093;
-        block(g, m.black, [0, 0.262, axle.z], [width, 0.081, 1.01], 0.037);
+        block(g, m.black, [0, 0.262, axle.z], [width, 0.081, 0.939], 0.037);
     }
     block(g, m.black, [0, 0.306, rear.z], [rear.track, 0.086, 0.09], 0.041);
     oval(g, m.vinyl, [0, 0.284, rear.z], [0.139, 0.119, 0.136]);
@@ -222,7 +242,7 @@ export function shell(g: Group, m: Finishes) {
             }
             const inner: XYZ[] = arc.map(([, y, z]) => [side * tub, y - 0.008, z]);
             surface(g, m.black, [arc, inner]);
-            trim(g, m.paint, 0.009, arc);
+            trim(g, m.paint, 0.0049, arc);
             block(g, m.black, [side * tub, 0.406, axle], [0.06, 0.47, 2 * archRadius], 0.03);
         }
         const line = (y: number, z: number) => flank(side, y, z, 0.002);
