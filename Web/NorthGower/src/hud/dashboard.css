@@ -339,33 +339,100 @@ kbd {
 }
 
 #loading {
+    display: grid;
+    place-items: center;
+    overflow: auto;
+    touch-action: pan-y;
+    padding: var(--top) max(1.5rem, var(--right)) var(--bottom) max(1.5rem, var(--left));
+    background: radial-gradient(ellipse at 50% 46%, #232d36, #11151b 50%, #0d1014 85%);
+}
+
+.start-screen {
+    width: min(100%, 26rem);
+}
+
+.profile {
+    aspect-ratio: 820 / 312;
+    max-height: min(34dvh, 100dvh - 11rem);
+    margin: 0 auto clamp(1.25rem, 4vh, 2.25rem);
+    background:
+        url("./gt.webp?inline") center / contain no-repeat,
+        radial-gradient(ellipse 49% 7% at 50% 90%, #000c 5%, transparent 100%);
+}
+
+.load-heading {
     display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 1.5em;
-    padding: 2em;
-    text-align: center;
-    background: #16181b;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    font: var(--headline);
+    font-size: clamp(2rem, 9vw, 2.75rem);
+    text-transform: uppercase;
+}
+
+#load-title {
+    font: inherit;
+}
+
+#percent {
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+}
+
+#loading progress {
+    display: block;
+    appearance: none;
+    width: 100%;
+    height: 0.4rem;
+    border: 0;
+    border-radius: 2px;
+    background: #40474e;
+    overflow: hidden;
+    margin-block: 0.875rem;
+}
+
+#loading progress::-webkit-progress-bar {
+    background: transparent;
+}
+
+#loading progress::-webkit-progress-value {
+    background: var(--accent);
+}
+
+#loading progress::-moz-progress-bar {
+    background: var(--accent);
 }
 
 #status {
-    font-size: 18px;
-    font-weight: 600;
+    color: #d0d6db;
+    font-size: 1.0625rem;
+    line-height: 1.45;
 }
 
-.spinner {
-    width: 44px;
-    height: 44px;
-    border: 3px solid #fff3;
-    border-top-color: var(--accent);
-    border-radius: 50%;
-    animation: spin 1s linear infinite;
+#loading progress[hidden] + #status {
+    margin-top: 0.75rem;
 }
 
-@keyframes spin {
-    to {
-        transform: rotate(360deg);
+#retry {
+    margin-top: 1.25rem;
+}
+
+@media (height <= 24rem) {
+    .start-screen:has(progress[hidden]) .profile {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    #loading progress:not([hidden]) + #status::after {
+        display: inline-block;
+        content: "…";
+        animation: pulse 1.25s ease-in-out infinite alternate;
+    }
+
+    @keyframes pulse {
+        from { opacity: 0.25; }
+        to { opacity: 1; }
     }
 }
 

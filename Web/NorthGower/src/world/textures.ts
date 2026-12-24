@@ -14,7 +14,7 @@ export function canvasMap(ctx: CanvasRenderingContext2D) {
     return map;
 }
 
-export async function loadTextures() {
+export async function loadTextures(track: <T>(request: Promise<T>) => Promise<T>) {
     const loader = new TextureLoader();
     async function load(name: string) {
         const texture = await loader.loadAsync(import.meta.env.BASE_URL + 'textures/' + name + '.webp');
@@ -43,7 +43,7 @@ export async function loadTextures() {
         'limestone', 'limestoneNormal', 'brickNormal', 'shingleNormal', 'barkNormal', 'woodland', 'radiance',
         'garage', 'garageNormal', 'siding', 'sidingNormal',
     ] as const;
-    const maps = await Promise.all(names.map(load));
+    const maps = await Promise.all(names.map(name => track(load(name))));
     return Object.fromEntries(names.map((name, i) => [name, maps[i]])) as Record<typeof names[number], typeof maps[number]>;
 }
 

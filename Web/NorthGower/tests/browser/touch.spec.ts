@@ -1,5 +1,55 @@
 import { expect, test } from '@playwright/test';
 
+test('scenery downloads advance the meter while a missing survey leaves a retry', async ({ page }) => {
+    const textures = Promise.withResolvers<void>();
+    const survey = Promise.withResolvers<void>();
+    await page.route('**/textures/*.webp', route => textures.promise.then(() => route.continue()));
+    await page.route('**/*.bin', route => survey.promise.then(() => route.fulfill({ status: 503 })));
+    try {
+        await page.goto('/', { waitUntil: 'domcontentloaded' });
+        const meter = page.getByRole('progressbar', { name: 'Loading North Gower' });
+        const value = () => meter.evaluate((element: HTMLProgressElement) => element.value);
+        await expect(page.locator('#status')).toHaveText('Loading scenery');
+        const start = await value();
+        textures.resolve();
+        await expect.poll(value).toBeGreaterThan(start);
+        expect(await value()).toBeLessThan(100);
+        await expect(page.locator('#dashboard')).toBeHidden();
+        await page.setViewportSize({ width: 568, height: 220 });
+        survey.resolve();
+        await expect(page.getByRole('button', { name: 'Try again' })).toBeInViewport({ ratio: 1 });
+        await expect(meter).toBeHidden();
+        await expect(page.locator('#percent')).toBeHidden();
+        await expect(page.locator('#status')).toContainText('Could not load North Gower');
+    } finally {
+        textures.resolve();
+        survey.resolve();
+        await page.unrouteAll({ behavior: 'wait' });
+    }
+});
+
+test('the last loading frame can rotate before the parked car is drawn', async ({ page }) => {
+    // A real rotation is difficult to time between two consecutive paints.
+    // Resize the drawing surface once, while the lighting pass is complete.
+    await page.addInitScript(() => {
+        const status = new MutationObserver(() => {
+            if (document.querySelector('#status')?.textContent !== 'Rendering Michelangelo Court') return;
+            status.disconnect();
+            const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
+            canvas.style.width = '340px';
+            canvas.style.height = '185px';
+            window.dispatchEvent(new Event('resize'));
+        });
+        status.observe(document, { subtree: true, childList: true });
+    });
+    await page.goto('/');
+    await expect(page.locator('#dashboard')).toBeVisible();
+    await expect(page.locator('#loading')).toBeHidden();
+    await expect(page.locator('#loading progress')).toHaveJSProperty('value', 100);
+    const size = await page.locator('#view').evaluate((canvas: HTMLCanvasElement) => [canvas.width, canvas.height]);
+    expect(size).toEqual([340, 185]);
+});
+
 test('rapid accelerator taps drive without triggering browser gestures', async ({ page }) => {
     await page.goto('/');
     const gas = page.getByRole('button', { name: 'Accelerate' });

@@ -25,7 +25,14 @@ import { verges } from './world/verges.ts';
 import { streams } from './world/water.ts';
 import { drivingHeight } from './world/walkways.ts';
 
-export async function createScene(canvas: HTMLCanvasElement) {
+export async function createScene(
+    canvas: HTMLCanvasElement,
+    start: Car,
+    { track, stage }: {
+        track: <T>(request: Promise<T>) => Promise<T>;
+        stage: (name: 'terrain' | 'village' | 'lighting') => Promise<void>;
+    },
+) {
     const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = PCFShadowMap;
@@ -33,10 +40,12 @@ export async function createScene(canvas: HTMLCanvasElement) {
     const model = opel();
     castShadows(model.chassis, shadowLayer);
     const [textures, { surface: base, earth }, distant, panels] = await Promise.all([
-        loadTextures(), fetch(import.meta.env.BASE_URL + 'elevation.bin').then(terrain),
-        fetch(import.meta.env.BASE_URL + 'skyline.bin').then(skyline),
-        fetch(import.meta.env.BASE_URL + 'facades.bin').then(facadeAtlas),
+        loadTextures(track),
+        track(fetch(import.meta.env.BASE_URL + 'elevation.bin').then(terrain)),
+        track(fetch(import.meta.env.BASE_URL + 'skyline.bin').then(skyline)),
+        track(fetch(import.meta.env.BASE_URL + 'facades.bin').then(facadeAtlas)),
     ]);
+    await stage('terrain');
     const elevation = drivingHeight(base);
     const view = drivingView(elevation);
     view.camera.layers.enable(viewLayer);
@@ -44,6 +53,7 @@ export async function createScene(canvas: HTMLCanvasElement) {
     const pipes = culverts(base).flat();
     const land = ground(textures, earth, pipes, distant.ground);
     scene.add(woodland(distant, earth, textures.woodland, sun));
+    await stage('village');
     const intersection = signals(base);
     const light = daylight(scene, textures.sky, elevation, renderer);
     const water = streams(textures, view.camera, light.reflection.type);
@@ -61,25 +71,35 @@ export async function createScene(canvas: HTMLCanvasElement) {
         view.resize(width / height);
         output.resize();
     }
-    resize();
+    function prepare(car: Car, dt: number, backwards: boolean, seconds: number) {
+        const plane = wheelPlane(car, elevation);
+        const cameraMoving = view.update(car, dt, backwards, plane);
+        const nextSignal = intersection.update(car, seconds);
+        land.follow(car);
+        water.follow(car, seconds);
+        for (const item of surroundings) item.follow(car, view.camera, seconds);
+        // Keep the car out of its own reflection when the local probe refreshes.
+        model.chassis.visible = false;
+        light.follow(car);
+        model.chassis.visible = true;
+        model.chassis.position.set(car.x, plane.y, car.z);
+        model.chassis.rotation.set(plane.pitch, -car.heading, plane.roll, 'YXZ');
+        return { nextSignal, cameraMoving };
+    }
+
+    // The first frame can reuse the nearby meshes and all six reflection
+    // faces. Build them separately so the loader can paint between passes.
+    await stage('lighting');
+    view.reset(start);
+    view.resize(canvas.clientWidth / canvas.clientHeight);
+    prepare(start, 0, false, 0);
     return {
         view, resize, elevation,
         render(car: Car, dt: number, backwards: boolean, headlights: boolean, seconds: number) {
-            const plane = wheelPlane(car, elevation);
-            const cameraMoving = view.update(car, dt, backwards, plane);
-            const nextSignal = intersection.update(car, seconds);
-            land.follow(car);
-            water.follow(car, seconds);
-            for (const item of surroundings) item.follow(car, view.camera, seconds);
-            // Keep the car out of its own reflection when the local probe refreshes.
-            model.chassis.visible = false;
-            light.follow(car);
-            model.chassis.visible = true;
-            model.chassis.position.set(car.x, plane.y, car.z);
-            model.chassis.rotation.set(plane.pitch, -car.heading, plane.roll, 'YXZ');
+            const frame = prepare(car, dt, backwards, seconds);
             model.update(car, headlights, dt);
             output.draw();
-            return { nextSignal, cameraMoving };
+            return frame;
         },
     };
 }

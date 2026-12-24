@@ -3,6 +3,7 @@ import { driveClock } from './drive/clock.ts';
 import { driverInput } from './drive/input.ts';
 import { sound } from './drive/sound.ts';
 import { instruments } from './hud/dial.ts';
+import { loadingScreen } from './hud/loading.ts';
 import { radar, streetMap } from './hud/map.ts';
 import { createScene } from './scene.ts';
 import { blocked } from './world/neighbourhood.ts';
@@ -13,11 +14,9 @@ import { home } from './world/starts.ts';
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const dashboard = document.querySelector<HTMLElement>('#dashboard')!;
 const menu = document.querySelector<HTMLDialogElement>('#menu')!;
-const loading = document.querySelector<HTMLElement>('#loading')!;
-const retry = document.querySelector<HTMLButtonElement>('#retry')!;
 const session = new AbortController();
 const { signal } = session;
-retry.addEventListener('click', () => location.reload());
+const loading = loadingScreen(signal);
 
 function unavailable(reason: string) {
     if (signal.aborted) return;
@@ -25,15 +24,16 @@ function unavailable(reason: string) {
     menu.close();
     canvas.hidden = true;
     dashboard.hidden = true;
-    loading.hidden = false;
-    loading.querySelector<HTMLElement>('.spinner')!.hidden = true;
-    document.querySelector('#status')!.textContent = reason;
-    retry.hidden = false;
+    loading.fail(reason);
 }
 
 async function drive() {
-    const [scene] = await Promise.all([createScene(canvas), document.fonts.load('600 16px Barlow')]);
-    if (signal.aborted) return;
+    await loading.stage('files');
+    let car = parked(home);
+    const [scene] = await Promise.all([createScene(canvas, car, loading), document.fonts.load('600 16px Barlow')]);
+    await loading.stage('view');
+    // The phone can rotate during the last loading frame.
+    scene.resize();
     const road = { blocked, elevation: scene.elevation };
     const gauges = instruments();
     const navigate = radar(scene.elevation);
@@ -43,8 +43,6 @@ async function drive() {
     const audio = document.querySelector<HTMLButtonElement>('#audio')!;
     const fullscreen = document.querySelector<HTMLButtonElement>('#fullscreen')!;
     const hints = document.querySelector('#hints')!;
-    let car = parked(home);
-    scene.view.reset(home);
     let headlights = false;
     let timeout = 0;
     const clock = driveClock(performance.now());
@@ -206,13 +204,14 @@ async function drive() {
     });
     dashboard.hidden = false;
     draw(performance.now());
-    loading.hidden = true;
+    if (!signal.aborted) loading.finish();
 }
 
 canvas.addEventListener('webglcontextlost', () => {
     unavailable('The graphics connection was lost. Reload to drive again.');
 });
 void drive().catch((error: unknown) => {
+    if (signal.aborted) return;
     console.error(error);
     unavailable('Could not load North Gower. Check your connection and enable WebGL 2 in your browser.');
 });

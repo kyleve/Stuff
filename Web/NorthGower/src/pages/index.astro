@@ -77,11 +77,18 @@ const controls = [
                 </div>
                 <output id="toast" hidden></output>
             </div>
-            <section id="loading" role="status">
-                <div class="spinner"></div>
-                <h2 id="status">Loading North Gower</h2>
-                <noscript>Enable JavaScript to drive the Opel GT.</noscript>
-                <button id="retry" hidden>Try again</button>
+            <section id="loading" aria-labelledby="load-title">
+                <div class="start-screen">
+                    <div class="profile" aria-hidden="true"></div>
+                    <div class="load-heading">
+                        <h2 id="load-title">North Gower</h2>
+                        <span id="percent" aria-hidden="true">0%</span>
+                    </div>
+                    <progress aria-label="Loading North Gower" max="100" value="0"></progress>
+                    <p id="status" role="status">Starting the game</p>
+                    <noscript>Enable JavaScript to drive the Opel GT.</noscript>
+                    <button id="retry" hidden>Try again</button>
+                </div>
             </section>
         </main>
         <dialog id="menu" aria-labelledby="map-title">
