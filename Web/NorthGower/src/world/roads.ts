@@ -1,3 +1,4 @@
+import bridges from './data/bridges.json' with { type: 'json' };
 import survey from './data/roads.json' with { type: 'json' };
 
 // Local metres, with east along x and south along z. Heading turns clockwise from north.
@@ -115,6 +116,27 @@ export function nearPavement(p: Point, clearance = 0) {
     // A wide main road may reach beyond the edge of a nearer side street.
     return segments.some(s => separationSquared(p, s) <= (s.road.width / 2 + clearance) ** 2) ||
         bulbs.some(end => distance(end, p) <= bulbRadius + clearance);
+}
+
+// Bridge rails, closures and the edge of the world constrain both
+// driveway placement and the car, including when it leaves the road.
+export function roadBarrier(p: Point) {
+    if (p.x < -1512 || p.x > 1522 || p.z < -1612 || p.z > 1662) return true;
+    for (const bridge of bridges) {
+        const x = p.x - bridge.x, z = p.z - bridge.z;
+        if (Math.abs(x) + Math.abs(z) > bridge.length) continue;
+        const across = x * Math.cos(bridge.heading) + z * Math.sin(bridge.heading);
+        const along = x * Math.sin(bridge.heading) - z * Math.cos(bridge.heading);
+        if (Math.abs(along) < bridge.length / 2 + 0.7 &&
+            Math.abs(Math.abs(across) - (bridge.width / 2 + 0.48)) < 0.79) return true;
+    }
+    for (const wall of barriers) {
+        const angle = wall.approaches[0].outward;
+        const x = p.x - wall.x, z = p.z - wall.z;
+        if (Math.abs(x * Math.cos(angle) + z * Math.sin(angle)) < 6 &&
+            Math.abs(z * Math.cos(angle) - x * Math.sin(angle)) < 1.1) return true;
+    }
+    return false;
 }
 
 // A junction can belong to several streets. Keep the original projection so a

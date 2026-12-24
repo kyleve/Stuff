@@ -3,7 +3,7 @@ import frontages from './data/frontages.json' with { type: 'json' };
 import { grocery, inParkingLot } from './parking.ts';
 import { proximity } from './proximity.ts';
 import { randomAt } from './random.ts';
-import { clamp, distance, mix, nearestRoad, offset, type Point } from './roads.ts';
+import { clamp, distance, mix, nearestRoad, offset, roadBarrier, type Point } from './roads.ts';
 
 type Footprint = typeof outlines[number];
 
@@ -34,6 +34,7 @@ interface Frontage extends Point {
 function driveway(house: Footprint, door: number, width: number, site?: Frontage) {
     const front = yard(house, door, house.depth / 2);
     const road = nearestRoad(site?.entry ?? front);
+    if (!site && road.distance <= road.road.width / 2 + 3) return;
     const reach = distance(road, front);
     const kerb = mix(road, front, (road.road.width / 2 - 0.26) / reach);
     const paths = [[kerb, front]];
@@ -62,7 +63,7 @@ export function facade(house: Building) {
     return { garageWidth, bays, spacing, slot, bay };
 }
 
-function frontWalk(house: Building, drive: ReturnType<typeof driveway>) {
+function frontWalk(house: Building, drive: NonNullable<Building['drive']>) {
     const { slot, bay } = facade(house);
     const step = yard(house, bay(slot), house.depth / 2);
     const { front, kerb } = drive;
@@ -101,18 +102,45 @@ function place(house: Footprint): Building[] {
         }
         return parts;
     }
-    if (house.width > 11 && house.depth > 6 && nearestRoad(house).distance < 62) {
-        const door = (randomAt(house)() > 0.5 ? 1 : -1) * (house.width / 2 - 3.6);
-        const road = nearestRoad(yard(house, door, house.depth / 2));
-        if (road.distance > road.road.width / 2 + 3) {
-            const drive = driveway(house, door, house.width > 16 ? 5.5 : 3.6);
-            return [{ ...house, drive, pad: drive.front }];
-        }
-    }
     return [{ ...house, pad: house }];
 }
 
-export const buildings = outlines.flatMap(place);
+// Lay out walls first. A straight shot from a plausible garage door to the
+// road can pass through a neighbour or land behind a bridge rail. Try the
+// other end of the façade before omitting that inferred garage and drive.
+function layout() {
+    const sites = outlines.flatMap(place);
+    const walls = proximity(sites, h => Math.hypot(h.width, h.depth) / 2 + 3);
+    function clear(house: Building, { kerb, front, width }: NonNullable<Building['drive']>) {
+        const length = distance(kerb, front);
+        for (let d = 0; d < length; d += 0.4) {
+            const p = mix(kerb, front, d / length);
+            if (roadBarrier(p)) return false;
+            for (const wall of walls(p)) {
+                if (wall === house) {
+                    // The final metre of paving is meant to meet the garage.
+                    if (length - d > 1.1 && inside(p, house, 0.85)) return false;
+                } else if (inside(p, wall, width / 2)) return false;
+            }
+        }
+        return true;
+    }
+    for (const house of sites) {
+        if (house.style || house.landmark || house.width <= 11 || house.depth <= 6 || nearestRoad(house).distance >= 62) continue;
+        const side = randomAt(house)() > 0.5 ? 1 : -1;
+        const door = side * (house.width / 2 - 3.6);
+        for (const bay of [door, -door]) {
+            const drive = driveway(house, bay, house.width > 16 ? 5.5 : 3.6);
+            if (!drive || !clear(house, drive)) continue;
+            house.drive = drive;
+            house.pad = drive.front;
+            break;
+        }
+    }
+    return sites;
+}
+
+export const buildings = layout();
 
 export const nearbyBuildings = proximity(buildings, h => {
     let extent = Math.hypot(h.width, h.depth) / 2;

@@ -93,12 +93,17 @@ void test('the whole paved turning circle has road grip, and the lawn beyond it 
     }
 });
 
-void test('every modelled frontage has a clear paved route from the street to the garage', () => {
+void test('each detailed frontage has a garage and a front walk', () => {
     const plans = buildings.filter(h => h.style);
     const garages = plans.flatMap(h => h.drive ?? []);
     assert.equal(garages.length, frontages.length);
     assert.equal(plans.filter(h => h.walk).length, frontages.length);
-    for (const { paths, kerb, front } of garages) {
+});
+
+void test('every driveway has a clear paved route from the street to the garage', () => {
+    const drives = buildings.flatMap(h => h.drive ?? []);
+    assert.ok(drives.length > frontages.length);
+    for (const { paths, kerb, front } of drives) {
         assert.ok(nearPavement(kerb));
         assert.ok(blocked(front));
         for (const path of paths) {
@@ -106,7 +111,7 @@ void test('every modelled frontage has a clear paved route from the street to th
             for (let i = 1; i < path.length; i++) {
                 const a = path[i - 1], b = path[i];
                 const length = distance(a, b);
-                for (let s = 0; s < length; s += 0.75) {
+                for (let s = 0; s < length; s += 0.5) {
                     const p = mix(a, b, s / length);
                     if (distance(p, front) < 2.5) continue;
                     const car = parked({ ...p, heading: bearing(a, b) });
