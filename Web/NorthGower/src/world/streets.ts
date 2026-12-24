@@ -2,7 +2,7 @@ import { Color, Group, Vector3 } from 'three';
 import type { Elevation } from './elevation.ts';
 import { Faces } from './geometry.ts';
 import { randomAt } from './random.ts';
-import { buildings } from './buildings.ts';
+import { driveEntrances } from './buildings.ts';
 import { onWalkway } from './walkways.ts';
 import { cableSag, hydro, lamps, radioTower } from './neighbourhood.ts';
 import { onStreet } from './margins.ts';
@@ -113,10 +113,9 @@ function powerLines(elevation: Elevation) {
 }
 
 function mailboxes(elevation: Elevation) {
-    return tiles(buildings, 174, (h, batch) => {
-        if (!h.drive) return;
-        const { kerb, front, width, door } = h.drive;
-        const angle = bearing(kerb, front);
+    return tiles(driveEntrances, 174, (h, batch) => {
+        const { kerb, paths, width, door } = h.drive;
+        const angle = bearing(kerb, paths[0][1]);
         const post = offset(kerb, angle, (width / 2 + 0.91) * (door < 0 ? 1 : -1), 1.19);
         if (onStreet(post, 0.49) || onWalkway(post)) return;
         const v = local(post, angle, elevation);

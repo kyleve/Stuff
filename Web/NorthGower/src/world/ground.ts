@@ -199,9 +199,14 @@ function landCover(size: number, span: number, pipes: PipeMouth[]) {
         for (const h of buildings) {
             if (!visible(h, 96)) continue;
             if (h.drive) {
-                const { paths, width, light } = h.drive;
+                const { paths, width, light, apron } = h.drive;
                 ctx.lineWidth = width;
                 ctx.strokeStyle = light ? '#ffee99' : '#ffdf00';
+                if (apron.length) {
+                    path(apron);
+                    ctx.fillStyle = ctx.strokeStyle;
+                    ctx.fill();
+                }
                 for (const lane of paths) {
                     path(lane);
                     ctx.stroke();

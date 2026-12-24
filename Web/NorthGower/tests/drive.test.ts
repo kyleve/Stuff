@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import entries from '../src/world/data/entries.json' with { type: 'json' };
 import { advance, parked, transmission, type Controls } from '../src/drive/car.ts';
-import { structures, buildings, facade, inside, nearbyBuildings, onDriveway, yard } from '../src/world/buildings.ts';
+import { structures, buildings, driveEntrances, facade, inside, nearbyBuildings, onDriveway, yard } from '../src/world/buildings.ts';
 import { onWalkway } from '../src/world/walkways.ts';
 import { landmarks, type Footprint } from '../src/world/footprints.ts';
 import frontages from '../src/world/data/frontages.json' with { type: 'json' };
@@ -154,7 +154,18 @@ void test('each landmark occupies one surveyed building without an inferred gara
 void test('each detailed frontage has a garage and a front walk', () => {
     const plans = buildings.filter(h => h.style);
     const garages = plans.flatMap(h => h.drive ?? []);
-    assert.equal(garages.length, frontages.length);
+    assert.equal(garages.length, frontages.length + frontages.filter(f => f.fork).length);
+    for (const { fork, width } of frontages) {
+        if (!fork) continue;
+        const drives = garages.filter(d => distance(d.paths[0][1], fork) < 0.01);
+        assert.equal(drives.length, 2);
+        const [left, right] = drives;
+        assert.deepEqual(left.kerb, right.kerb);
+        for (const lane of drives) assert.deepEqual(lane.paths[0], [lane.kerb, fork, lane.front]);
+        assert.ok(distance(left.front, right.front) > width);
+        const mid = mix(left.front, right.front, 0.5);
+        assert.ok(onDriveway(mix(mid, fork, 0.14)));
+    }
     const homes = plans.filter(h => h.walk);
     assert.equal(homes.length, frontages.length);
     for (const h of homes) {
@@ -181,7 +192,7 @@ void test('the walk from the raised landing leaves through the open side of the 
 
 void test('every driveway has a clear paved route from the street to the garage', () => {
     const drives = buildings.flatMap(h => h.drive ?? []);
-    assert.equal(drives.length, frontages.length + entries.length);
+    assert.equal(driveEntrances.length, frontages.length + entries.length);
     for (const { paths, kerb, front } of drives) {
         assert.ok(nearPavement(kerb));
         assert.ok(blocked(front));

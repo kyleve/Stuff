@@ -7,7 +7,7 @@ import { floorPlans, type Wing } from './floorPlans.ts';
 import { grocery, inParkingLot, plaza } from './parking.ts';
 import { proximity } from './proximity.ts';
 import { fromSchool, wings } from './schoolSite.ts';
-import { clamp, distance, mix, nearestRoad, offset, type Point } from './roads.ts';
+import { clamp, contains, distance, mix, nearestRoad, offset, type Point } from './roads.ts';
 
 export function yard(house: Footprint, x: number, z: number) {
     return offset(house, -house.yaw, x, -z);
@@ -30,6 +30,7 @@ interface Section extends Omit<Footprint, 'yaw'> {
 interface Access {
     entry: Point;
     branch?: Point[];
+    fork?: Point;
     darkDoors?: boolean;
     light?: boolean;
     twin?: boolean;
@@ -47,11 +48,14 @@ interface Frontage extends Point, Access {
 function driveway(house: Footprint, door: number, width: number, site: Access) {
     const front = yard(house, door, house.depth / 2);
     const road = nearestRoad(site.entry);
-    const reach = distance(road, front);
-    const kerb = mix(road, front, (road.road.width / 2 - 0.26) / reach);
-    const paths = [[kerb, front]];
+    // Where one apron serves separate garages, both approaches use
+    // exactly the same stretch of paving between the road and the fork.
+    const to = site.fork ?? front;
+    const kerb = mix(road, to, (road.road.width / 2 - 0.26) / distance(road, to));
+    const paths = [site.fork ? [kerb, site.fork, front] : [kerb, front]];
     if (site.branch) paths.push([mix(front, kerb, 0.35), ...site.branch]);
-    return { door, front, kerb, width, paths, light: site.light, twin: site.twin, dark: site.darkDoors };
+    const apron: Point[] = [];
+    return { door, front, kerb, width, apron, paths, light: site.light, twin: site.twin, dark: site.darkDoors };
 }
 
 interface Structure extends Wing {
@@ -91,8 +95,9 @@ export function facade(house: Building) {
 function frontWalk(house: Building, drive: NonNullable<Building['drive']>) {
     const { door } = facade(house);
     const step = yard(house, door, house.depth / 2);
-    const { front, kerb } = drive;
-    const join = mix(front, kerb, Math.min(0.56, 3.6 / distance(front, kerb)));
+    const { front, paths } = drive;
+    const approach = paths[0].at(-2)!;
+    const join = mix(front, approach, Math.min(0.56, 3.6 / distance(front, approach)));
     const run = (join.x - step.x) * Math.sin(house.yaw) + (join.z - step.z) * Math.cos(house.yaw);
     const turn = house.depth / 2 + Math.max(3.3, run);
     const path = [step];
@@ -187,7 +192,9 @@ function place(house: Footprint): Building[] {
             const drive = door === undefined ? undefined : driveway(part, door, site.width, site);
             return { ...part, style, drive, pad: house };
         });
-        const drive = parts.find(part => part.drive)?.drive;
+        const drives = parts.flatMap(part => part.drive ?? []);
+        const [drive, other] = drives;
+        if (site.fork && other) drive.apron = [drive.front, site.fork, other.front];
         if (drive) {
             for (const part of parts) {
                 part.pad = drive.front;
@@ -218,6 +225,17 @@ const accesses = new Map(entries.map(([x, z, turn, door, u, v, width, light]) =>
 ]));
 
 export const buildings = outlines.flatMap(place);
+// Lots facing one another can have the same survey point on the road
+// centreline. Count the curb cuts on each side, once per shared entrance.
+function curbCuts() {
+    const entrances = new Map<string, Point & { drive: ReturnType<typeof driveway> }>();
+    for (const { x, z, drive } of buildings) {
+        if (drive) entrances.set(drive.kerb.x + ',' + drive.kerb.z, { x, z, drive });
+    }
+    return [...entrances.values()];
+}
+
+export const driveEntrances = curbCuts();
 export const structures = buildings.flatMap<Structure>(h => h.parts ?? [h]);
 
 export const nearbyBuildings = proximity(buildings, h => {
@@ -253,6 +271,7 @@ function nearPath(p: Point, path: Point[], radius: number) {
 export function onDriveway(p: Point, clearance = 0) {
     for (const h of nearbyBuildings(p)) {
         if (!h.drive) continue;
+        if (h.drive.apron.length && contains(p, h.drive.apron)) return true;
         for (const path of h.drive.paths) {
             if (nearPath(p, path, h.drive.width / 2 + clearance)) return true;
         }

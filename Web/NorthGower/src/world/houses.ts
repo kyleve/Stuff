@@ -2,7 +2,7 @@ import { Color } from 'three';
 import { cornerInn, gambrelCottage, innSign, pairedHips } from './andrewStreet.ts';
 import { archivesSigns, library, oldGarage, townHall } from './archives.ts';
 import type { Elevation } from './elevation.ts';
-import { bungalow, crossGable, dormers, saltbox, splitLevel } from './homeWings.ts';
+import { bungalow, crossGable, dormers, saltbox, splitLevel, staggered } from './homeWings.ts';
 import { portico, twoStorey } from './courtHomes.ts';
 import { farmSites, isFarm } from './farmSites.ts';
 import { farm, farmMaterials } from './farms.ts';
@@ -136,6 +136,7 @@ function build(site: Building, baseY: number, batch: Batch, materials: HouseText
     switch (style?.design) {
         case 'bungalow': return bungalow(house, shell, eave, brickColor, roof);
         case 'dormers': return dormers(house, shell, eave, brickColor, roof);
+        case 'staggered': return staggered(house, shell, eave, paint, roof);
         case 'crossGable': return crossGable(house, shell, eave, paint, roof);
         case 'saltbox': return saltbox(house, shell, eave, paint, roof);
         case 'splitLevel': return splitLevel(house, shell, eave, roof);

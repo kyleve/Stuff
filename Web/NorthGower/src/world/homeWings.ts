@@ -124,6 +124,39 @@ export function splitLevel(h: Building, b: Exterior, eave: number, roof: Color) 
     for (const z of [-3, 0.2, 3.4]) sash(width / 2, 1.8, z, 1.44, 1.38, Math.PI / 2);
 }
 
+// The front garage projects from the long hip beside Danbury.
+// Its roof carries back to the main slope above a pair of offset doors.
+export function staggered(h: Building, b: Exterior, eave: number, tint: Color, roof: Color) {
+    const { width, depth, height, style } = h;
+    const front = depth / 2;
+    const wing = { x: 0, z: 0, width, depth, eave, tint };
+    b.walls({ ...wing, eave: 1.08, masonry: 'limestone', tint: new Color(0xd7c3a8) });
+    b.walls({ ...wing, base: { storey: 1.08 } });
+    if (style?.role === 'garage') {
+        b.pitched({ ...wing, z: -2.65, depth: depth + 5.3, roof, peak: height, joinedRear: true });
+        b.entrance(2.67, 0.04, front, trim);
+        return;
+    }
+    b.pitched({ ...wing, across: true, hip: style?.hip, ridgeOffset: style?.ridgeOffset, roof, peak: height });
+    for (const z of [-4.36, 0, 4.36]) {
+        b.sash(width / 2, 1.82, z, 1.2, 0.63, Math.PI / 2);
+        b.sash(-width / 2, 1.22, z, 1.32, 1.37, -Math.PI / 2);
+    }
+    const { door } = facade(h);
+    frontDoor(b, door, 0.45, front, dark);
+    pictureWindow(b, -10.27, front, 2.86, 1.15, 1.56);
+    b.box(door, -0.54, front + 0.66, 4.9, 0.99, 1.44, stone);
+    b.steps(door, 0.29, front + 1.38, 2.75);
+    b.pitched({ x: door, z: front - 2.32, width: 5.16, depth: 7.73, eave: 3.42,
+        roof, peak: 5.17, tint, joinedRear: true });
+    for (const s of [-1, 1]) {
+        const x = door + s * 2.13;
+        b.box(x, 0.45, front + 1.16, 0.44, 0.86, 0.44, stone);
+        b.box(x, 1.31, front + 1.16, 0.25, 2.12, 0.25, trim);
+        for (const d of [2.26, 7.41, 10.61]) b.sash(s * d, 1.19, -front, 1.54, 1.36, Math.PI);
+    }
+}
+
 // The Russvern ridge carries through to the middle of the hip. The
 // small diagonal roof behind the chimney sits on its own rotated walls.
 export function bungalow(h: Building, b: Exterior, eave: number, tint: Color, roof: Color) {
