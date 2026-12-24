@@ -53,9 +53,19 @@ function bonnet(z: number, u: number) {
         - Math.max(0, Math.abs(u) - 0.735) ** 2 * 1.85;
 }
 
+export const intake = { z: -1.907, x: 0.139, halfWidth: 0.108 };
+
+function scoop(x: number, z: number) {
+    const t = intake.z - z;
+    if (t < 0 || t > 0.16) return 0;
+    const distance = Math.abs(Math.abs(x) - intake.x);
+    const shoulder = MathUtils.smoothstep(distance, intake.halfWidth - 0.01, intake.halfWidth + 0.029);
+    return 0.037 * (1 - shoulder) * MathUtils.smoothstep(t, 0, 0.023) * (1 - MathUtils.smoothstep(t, 0.023, 0.16));
+}
+
 export function deck(x: number, z: number, lift = 0): XYZ {
     const u = x / profile(z, 1);
-    return [x, seatHeight(x, z, bonnet(z, u)) + lift, z];
+    return [x, seatHeight(x, z, bonnet(z, u)) - scoop(x, z) + lift, z];
 }
 
 function bottom(z: number) {
@@ -82,6 +92,9 @@ export function flank(side: number, y: number, z: number, lift = 0): XYZ {
     return [side * (x + lift), y, z];
 }
 
+// Keep the inlet shoulders on matching columns while the width to the
+// next headlamp varies. Sliding columns leave ripples in the reflected sky.
+const inletSteps = [0, 0.009, 0.017, 0.026, 0.036, 0.047, 0.091, 0.161, 0.232, 0.239, 0.248, 0.259, 0.269, 0.281];
 const flankSteps = 16;
 const wingSteps = 7;
 const seam = flankSteps + 1 + wingSteps;
@@ -99,7 +112,13 @@ function hullSection(z: number) {
         return deck(x, z, -cut * 0.414);
     };
     const wing = (side: number) => sample(wingSteps, t => crown(side * (outer + (width * 0.92 - outer) * t))).slice(0, -1);
-    const centre = sample(28, t => crown(inner * (2 * t - 1)));
+    const steps = inletSteps.length;
+    const blend = MathUtils.smoothstep(z, intake.z, intake.z + 0.15);
+    const centre = sample(2 * steps, t => {
+        const u = 2 * t - 1;
+        const fixed = inletSteps[Math.round(Math.abs(u) * steps)] ?? inner;
+        return crown(MathUtils.lerp(Math.sign(u) * fixed, inner * u, blend));
+    });
     return [...sidewall(-1).reverse(), ...wing(-1).reverse(), ...centre, ...wing(1), ...sidewall(1)];
 }
 
@@ -113,6 +132,7 @@ export function shell(g: Group, m: Finishes) {
         for (let i = 0; i <= 40; i++) slices.push(axle + archRadius * Math.cos(i * Math.PI / 40));
     }
     slices.push(...lampStations);
+    for (let i = -1; i <= 10; i++) slices.push(intake.z - 0.004 * i);
     const rows = slices.sort((a, b) => a - b).map(hullSection);
     // Stop at the inner and outer lips of each lamp opening. Elsewhere
     // the two edges meet and the sheet metal continues uninterrupted.
@@ -200,10 +220,13 @@ export function shell(g: Group, m: Finishes) {
             block(g, material, [mirror[0] - side * 0.007, mirror[1], mirror[2] + offset],
                 [0.127, 0.083, 0.009], 0.004).rotation.y = -side * 0.33;
         }
-        trim(g, m.seam, 0.0025, sample(32, t => deck(side * (0.356 + t * 0.141), -1.578 + 0.954 * t, 0.002)));
     }
-    for (const z of [-1.578, -0.624]) {
-        const width = z === -1.578 ? 0.356 : 0.497;
-        trim(g, m.seam, 0.0025, sample(35, t => deck(width * (2 * t - 1), z, 0.002)));
-    }
+    // Round the four corners of the bonnet seam as it runs between the lamps.
+    const bonnetEdge = new CatmullRomCurve3([
+        [-0.3, -1.578], [0, -1.581], [0.3, -1.578], [0.347, -1.555], [0.367, -1.494],
+        [0.47, -0.776], [0.477, -0.69], [0.442, -0.644], [0.19, -0.679], [0, -0.684],
+        [-0.19, -0.679], [-0.442, -0.644], [-0.477, -0.69], [-0.47, -0.776],
+        [-0.367, -1.494], [-0.347, -1.555],
+    ].map(([x, z]) => new Vector3(x, 0, z)), true);
+    trim(g, m.seam, 0.0021, bonnetEdge.getPoints(108).slice(1).map(v => deck(v.x, v.z, 0.002)), true);
 }
