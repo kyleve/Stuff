@@ -1,6 +1,6 @@
 import type { Car } from '../drive/car.ts';
 import type { Elevation } from '../world/elevation.ts';
-import { lots, yard } from '../world/neighbourhood.ts';
+import { buildings, yard } from '../world/buildings.ts';
 import { destinations, distance, nearestRoad, onRoad, roads, type Point, type Pose } from '../world/roads.ts';
 
 function path(points: Point[]) {
@@ -9,10 +9,10 @@ function path(points: Point[]) {
     return line;
 }
 
-const buildings = new Path2D();
-for (const h of lots) {
+const footprints = new Path2D();
+for (const h of buildings) {
     const w = h.width / 2, d = h.depth / 2;
-    buildings.addPath(path([yard(h, -w, -d), yard(h, w, -d), yard(h, w, d), yard(h, -w, d)]));
+    footprints.addPath(path([yard(h, -w, -d), yard(h, w, -d), yard(h, w, d), yard(h, -w, d)]));
 }
 const roadsByName = new Map<string, Path2D>();
 for (const { name, points } of roads) {
@@ -23,7 +23,7 @@ for (const { name, points } of roads) {
 
 function drawStreets(ctx: CanvasRenderingContext2D, scale: number, width: number, selected?: string) {
     ctx.fillStyle = '#c7d6e329';
-    ctx.fill(buildings);
+    ctx.fill(footprints);
     ctx.lineCap = ctx.lineJoin = 'round';
     for (const [weight, color] of [[width + 2.8, '#090e15ac'], [width, '#d9dee1']] as const) {
         ctx.lineWidth = weight / scale;

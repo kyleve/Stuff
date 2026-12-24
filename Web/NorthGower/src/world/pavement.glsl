@@ -42,6 +42,8 @@ vec3 surfaceColor(vec2 p) {
     float jitter = (flecks - 0.1) * 3.2 + (stain - 0.165) * 1.2;
     float paved = smoothstep(0.27, 0.72, mask.r + jitter * 0.48);
     float shoulder = smoothstep(0.19, 0.89, mask.b + mask.r + jitter);
+    // Light driveways share the asphalt mask but carry extra fine aggregate.
+    stone = mix(stone, verge * 1.57, 0.76 * smoothstep(0.1, 0.57, mask.b) * paved);
     vec2 lines = texture2D(paint, (p - localOrigin) / paintSpan + 0.5).rg;
     lines *= 1.0 - smoothstep(0.38, 0.49, length(p - localOrigin) / paintSpan);
     float wear = 0.64 + 0.33 * fade;

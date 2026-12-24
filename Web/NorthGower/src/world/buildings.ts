@@ -1,0 +1,137 @@
+import outlines from './data/buildings.json' with { type: 'json' };
+import frontages from './data/frontages.json' with { type: 'json' };
+import { randomAt } from './random.ts';
+import { clamp, distance, mix, nearestRoad, offset, type Point } from './roads.ts';
+
+type Footprint = typeof outlines[number];
+
+export function yard(house: Footprint, x: number, z: number) {
+    return offset(house, -house.yaw, x, -z);
+}
+
+interface Section extends Omit<Footprint, 'yaw'> {
+    role: string;
+    roof: string;
+    door?: number;
+    turn?: number;
+    porchGable?: number;
+    endEntry?: boolean;
+}
+
+interface Frontage extends Point {
+    roof: string;
+    wall: string;
+    entry: Point;
+    width: number;
+    parts: Section[];
+    branch?: Point[];
+    light?: boolean;
+    twin?: boolean;
+}
+
+function driveway(house: Footprint, door: number, width: number, site?: Frontage) {
+    const front = yard(house, door, house.depth / 2);
+    const road = nearestRoad(site?.entry ?? front);
+    const reach = distance(road, front);
+    const kerb = mix(road, front, (road.road.width / 2 - 0.26) / reach);
+    const paths = [[kerb, front]];
+    if (site?.branch) paths.push([mix(front, kerb, 0.35), ...site.branch]);
+    return { door, front, kerb, width, paths, light: site?.light, twin: site?.twin };
+}
+
+export interface Building extends Footprint {
+    pad: Point;
+    drive?: ReturnType<typeof driveway>;
+    style?: Pick<Section, 'role' | 'roof' | 'porchGable' | 'endEntry'> & { wall: string; shingles: string };
+    walk?: Point[];
+}
+
+// The front walk and the door must use the same bay, including on plans
+// with a projecting garage that leaves only the last bay accessible.
+export function facade(house: Building) {
+    const { width, style, drive } = house;
+    const garageWidth = drive ? Math.min(6.65, drive.width + 1.17) : 0;
+    const centre = drive ? -Math.sign(drive.door) * garageWidth / 2 : 0;
+    const bays = clamp(Math.floor((width - garageWidth) / 3), 3, 9);
+    const spacing = (width - garageWidth) / bays;
+    const slot = style?.role === 'wing' ? -1 : style?.endEntry ? bays - 1 : Math.floor(bays / 2);
+    const bay = (i: number) => centre + (i - (bays - 1) / 2) * spacing;
+    return { garageWidth, bays, spacing, slot, bay };
+}
+
+function frontWalk(house: Building, drive: ReturnType<typeof driveway>) {
+    const { slot, bay } = facade(house);
+    const step = yard(house, bay(slot), house.depth / 2);
+    const { front, kerb } = drive;
+    const join = mix(front, kerb, Math.min(0.56, 3.6 / distance(front, kerb)));
+    const run = (join.x - step.x) * Math.sin(house.yaw) + (join.z - step.z) * Math.cos(house.yaw);
+    return [step, yard(house, bay(slot), house.depth / 2 + Math.max(3.3, run)), join];
+}
+
+// On the court, the main house and its lower wings share a level foundation.
+// A side-facing garage has its own orientation. Use its actual opening for the
+// driveway and mailbox, including when the house faces a different street.
+function place(house: Footprint): Building[] {
+    const site: Frontage | undefined = frontages.find(s => s.x === house.x && s.z === house.z);
+    if (site) {
+        const parts: Building[] = site.parts.map(section => {
+            const { width, depth, height, role, roof, porchGable, endEntry, door } = section;
+            const centre = yard(house, section.x, section.z);
+            const yaw = house.yaw + (section.turn ?? 0) * Math.PI / 2;
+            const part = { ...centre, width, depth, height, yaw };
+            const style = { role, roof, porchGable, endEntry, wall: site.wall, shingles: site.roof };
+            const drive = door === undefined ? undefined : driveway(part, door, site.width, site);
+            return { ...part, style, drive, pad: house };
+        });
+        const drive = parts.find(part => part.drive)?.drive;
+        if (drive) {
+            for (const part of parts) {
+                part.pad = drive.front;
+                if (part.style?.role === 'home') part.walk = frontWalk(part, drive);
+            }
+        }
+        return parts;
+    }
+    if (house.width > 11 && house.depth > 6 && nearestRoad(house).distance < 62) {
+        const door = (randomAt(house)() > 0.5 ? 1 : -1) * (house.width / 2 - 3.6);
+        const road = nearestRoad(yard(house, door, house.depth / 2));
+        if (road.distance > road.road.width / 2 + 3) {
+            const drive = driveway(house, door, house.width > 16 ? 5.5 : 3.6);
+            return [{ ...house, drive, pad: drive.front }];
+        }
+    }
+    return [{ ...house, pad: house }];
+}
+
+export const buildings = outlines.flatMap(place);
+
+export function inside(p: Point, h: Footprint, clearance: number) {
+    const x = p.x - h.x, z = p.z - h.z;
+    if (Math.abs(x) + Math.abs(z) > h.width + h.depth + clearance * 2) return false;
+    return Math.abs(x * Math.cos(h.yaw) - z * Math.sin(h.yaw)) < h.width / 2 + clearance &&
+        Math.abs(x * Math.sin(h.yaw) + z * Math.cos(h.yaw)) < h.depth / 2 + clearance;
+}
+
+function nearPath(p: Point, path: Point[], radius: number) {
+    for (let i = 1; i < path.length; i++) {
+        const a = path[i - 1], b = path[i];
+        const dx = b.x - a.x, dz = b.z - a.z;
+        const t = clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz), 0, 1);
+        if ((p.x - a.x - dx * t) ** 2 + (p.z - a.z - dz * t) ** 2 < radius * radius) return true;
+    }
+    return false;
+}
+
+export function onDriveway(p: Point, clearance = 0) {
+    for (const h of buildings) {
+        if (!h.drive || (h.x - p.x) ** 2 + (h.z - p.z) ** 2 > 95 ** 2) continue;
+        for (const path of h.drive.paths) {
+            if (nearPath(p, path, h.drive.width / 2 + clearance)) return true;
+        }
+    }
+    return false;
+}
+
+export function clearOfBuildingsAndDrives(p: Point) {
+    return !buildings.some(h => inside(p, h, 1.2) || (h.walk && nearPath(p, h.walk, 1.15))) && !onDriveway(p, 0.65);
+}

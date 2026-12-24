@@ -2,7 +2,9 @@ import { Color, Group, Vector3 } from 'three';
 import bridges from './data/bridges.json' with { type: 'json' };
 import type { Elevation } from './elevation.ts';
 import { Faces } from './geometry.ts';
-import { hydro, lamps, lots, randomAt } from './neighbourhood.ts';
+import { randomAt } from './random.ts';
+import { buildings } from './buildings.ts';
+import { hydro, lamps } from './neighbourhood.ts';
 import { barriers, bearing, junctions, mix, nearestRoad, nearPavement, offset, roads, type Point } from './roads.ts';
 import { canvas, canvasMap } from './textures.ts';
 import { tiles } from './tiles.ts';
@@ -54,7 +56,7 @@ function powerLines(elevation: Elevation) {
 }
 
 function mailboxes(elevation: Elevation) {
-    return tiles(lots, 174, (h, batch) => {
+    return tiles(buildings, 174, (h, batch) => {
         if (!h.drive) return;
         const { kerb, front, width, door } = h.drive;
         const angle = bearing(kerb, front);

@@ -3,7 +3,8 @@ import {
 } from 'three';
 import type { Elevation } from './elevation.ts';
 import { Faces } from './geometry.ts';
-import { randomAt, trees } from './neighbourhood.ts';
+import { randomAt } from './random.ts';
+import { trees } from './neighbourhood.ts';
 import { distance, type Point } from './roads.ts';
 import type { Textures } from './textures.ts';
 

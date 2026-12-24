@@ -1,6 +1,8 @@
 import { Color, Vector3 } from 'three';
 import type { Elevation } from './elevation.ts';
-import { clearOfBuildingsAndDrives, randomAt, trees } from './neighbourhood.ts';
+import { randomAt } from './random.ts';
+import { clearOfBuildingsAndDrives } from './buildings.ts';
+import { trees } from './neighbourhood.ts';
 import { nearPavement, offset, segments, type Point } from './roads.ts';
 import { canvas, canvasMap } from './textures.ts';
 import { tiles } from './tiles.ts';

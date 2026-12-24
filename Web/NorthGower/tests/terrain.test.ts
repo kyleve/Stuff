@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { advance, parked, wheelPlane } from '../src/drive/car.ts';
+import { buildings } from '../src/world/buildings.ts';
 import bridges from '../src/world/data/bridges.json' with { type: 'json' };
 import { terrain } from '../src/world/elevation.ts';
 import { blocked } from '../src/world/neighbourhood.ts';
-import { home, mix, offset, segments } from '../src/world/roads.ts';
+import { bearing, distance, home, mix, offset, segments } from '../src/world/roads.ts';
 
 const bytes = await readFile(new URL('../public/elevation.bin', import.meta.url));
 const elevation = await terrain(new Response(bytes));
@@ -35,6 +36,24 @@ void test('both lanes have a continuous driving surface even where the ground su
         assert.ok(!blocked(bridge));
         for (const side of [-1, 1]) {
             assert.ok(blocked(offset(bridge, bridge.heading, side * (bridge.width / 2 + 0.48))));
+        }
+    }
+});
+
+void test('driveway crossings bridge the ditches without tipping the car', () => {
+    for (const { style, drive } of buildings) {
+        if (!style || !drive) continue;
+        for (const path of drive.paths) {
+            for (let i = 1; i < path.length; i++) {
+                const a = path[i - 1], b = path[i];
+                const length = distance(a, b);
+                for (let s = 0; s < length; s += 0.5) {
+                    const p = mix(a, b, s / length);
+                    if (distance(p, drive.front) < 2) continue;
+                    const plane = wheelPlane({ ...p, heading: bearing(a, b) }, elevation);
+                    assert.ok(Math.abs(plane.pitch) < 0.13 && Math.abs(plane.roll) < 0.09, JSON.stringify(p));
+                }
+            }
         }
     }
 });

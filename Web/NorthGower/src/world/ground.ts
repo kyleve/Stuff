@@ -2,7 +2,8 @@ import {
     CanvasTexture, Mesh, MeshLambertMaterial, PlaneGeometry, Vector2, Vector4,
 } from 'three';
 import type { Elevation } from './elevation.ts';
-import { lots, trees } from './neighbourhood.ts';
+import { buildings } from './buildings.ts';
+import { trees } from './neighbourhood.ts';
 import { bulbRadius, bulbs, distance, roads, type Point, type Pose } from './roads.ts';
 import { canvas, type Textures } from './textures.ts';
 import pavement from './pavement.glsl?raw';
@@ -29,7 +30,7 @@ function farmland(span: number) {
         ctx.fill();
     }
     ctx.fillStyle = '#000';
-    for (const lot of lots) {
+    for (const lot of buildings) {
         ctx.beginPath();
         ctx.arc(lot.x, lot.z, 24 + Math.max(lot.width, lot.depth), 0, 2 * Math.PI);
         ctx.fill();
@@ -77,7 +78,7 @@ function landCover(size: number, span: number) {
         ctx.fillRect(at.x - half, at.z - half, span, span);
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
-        for (const overhang of [0.79, 0]) {
+        function streetLayer(overhang: number) {
             ctx.strokeStyle = ctx.fillStyle = overhang ? '#00ffff' : '#ffff00';
             for (const road of roads) {
                 path(road.points);
@@ -90,15 +91,33 @@ function landCover(size: number, span: number) {
                 ctx.fill();
             }
         }
-        for (const h of lots) {
+        streetLayer(0.79);
+        for (const h of buildings) {
             if (!visible(h, 96)) continue;
-            if (h.drive) {
-                const { front, kerb, width } = h.drive;
-                path([front, kerb]);
-                ctx.lineWidth = width;
-                ctx.strokeStyle = '#f1ed00';
+            if (h.walk) {
+                path(h.walk);
+                ctx.lineWidth = 1.21;
+                ctx.strokeStyle = '#ffffcd';
                 ctx.stroke();
             }
+        }
+        for (const h of buildings) {
+            if (!visible(h, 96)) continue;
+            if (h.drive) {
+                const { paths, width, light } = h.drive;
+                ctx.lineWidth = width;
+                ctx.strokeStyle = light ? '#ffee99' : '#ffdf00';
+                for (const lane of paths) {
+                    path(lane);
+                    ctx.stroke();
+                }
+            }
+        }
+        // A lane runs just past the shoulder. Trim it to the same curved
+        // edge as the road so its end cap can't reach the driving lane.
+        streetLayer(0);
+        for (const h of buildings) {
+            if (!visible(h, 50)) continue;
             ctx.save();
             ctx.translate(h.x, h.z);
             ctx.rotate(-h.yaw);

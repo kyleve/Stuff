@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { advance, parked, transmission, type Controls } from '../src/drive/car.ts';
+import { buildings, onDriveway } from '../src/world/buildings.ts';
+import frontages from '../src/world/data/frontages.json' with { type: 'json' };
 import { blocked } from '../src/world/neighbourhood.ts';
-import { barriers, bulbs, destinations, distance, home, junctions, mix, nearestRoad, offset, onRoad, roads, segments } from '../src/world/roads.ts';
+import { barriers, bearing, bulbs, destinations, distance, home, junctions, mix, nearestRoad, nearPavement, offset, onRoad, roads, segments } from '../src/world/roads.ts';
 
 const level = { blocked, elevation: () => 0 };
 const idle: Controls = { throttle: false, brake: false, left: false, right: false, handbrake: false };
@@ -48,12 +50,46 @@ void test('the whole paved turning circle has road grip, and the lawn beyond it 
     advance(paved, idle, 1 / 120, level);
     for (const end of bulbs) {
         const { outward, road } = end.approaches[0];
-        for (const d of [6, 10]) {
-            const car = parked({ ...offset(end, outward, 0, -d), heading: outward });
-            car.speed = 6;
-            advance(car, idle, 1 / 120, level);
-            assert.equal(car.offRoad, d === 10, road.name);
-            if (d === 6) assert.equal(car.speed, paved.speed, road.name);
+        let grass = 0;
+        for (const angle of [-1, -0.5, 0, 0.5, 1]) {
+            for (const d of [6, 10]) {
+                const point = offset(end, outward + angle, 0, -d);
+                // Some driveways leave the turning circle straight ahead.
+                if (d === 10 && onDriveway(point)) continue;
+                const car = parked({ ...point, heading: outward });
+                car.speed = 6;
+                advance(car, idle, 1 / 120, level);
+                assert.equal(car.offRoad, d === 10, road.name);
+                if (d === 6) assert.equal(car.speed, paved.speed, road.name);
+                else grass++;
+            }
+        }
+        assert.ok(grass > 0, road.name);
+    }
+});
+
+void test('every modelled frontage has a clear paved route from the street to the garage', () => {
+    const plans = buildings.filter(h => h.style);
+    const garages = plans.flatMap(h => h.drive ?? []);
+    assert.equal(garages.length, frontages.length);
+    assert.equal(plans.filter(h => h.walk).length, frontages.length);
+    for (const { paths, kerb, front } of garages) {
+        assert.ok(nearPavement(kerb));
+        assert.ok(blocked(front));
+        for (const path of paths) {
+            if (path.at(-1) !== front) assert.ok(nearPavement(path.at(-1)!));
+            for (let i = 1; i < path.length; i++) {
+                const a = path[i - 1], b = path[i];
+                const length = distance(a, b);
+                for (let s = 0; s < length; s += 0.75) {
+                    const p = mix(a, b, s / length);
+                    if (distance(p, front) < 2.5) continue;
+                    const car = parked({ ...p, heading: bearing(a, b) });
+                    car.speed = 3;
+                    advance(car, idle, 1 / 60, level);
+                    assert.ok(car.speed > 0 && !car.offRoad, 'Driveway near ' + JSON.stringify(p));
+                }
+            }
         }
     }
 });

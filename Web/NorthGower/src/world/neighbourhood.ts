@@ -1,66 +1,16 @@
 import bridges from './data/bridges.json' with { type: 'json' };
-import outlines from './data/buildings.json' with { type: 'json' };
+import { randomAt } from './random.ts';
+import { buildings, clearOfBuildingsAndDrives, inside, yard } from './buildings.ts';
 import inventory from './data/trees.json' with { type: 'json' };
 import lights from './data/lights.json' with { type: 'json' };
-import { barriers, bearing, clamp, distance, mix, nearestRoad, nearPavement, offset, roads, type Point, type Pose } from './roads.ts';
+import { barriers, bearing, distance, mix, nearPavement, offset, roads, type Point, type Pose } from './roads.ts';
 
-export function randomAt(point: Point) {
-    let state = Math.imul(Math.round(point.x * 100), 73856093) ^ Math.imul(Math.round(point.z * 100), 19349663);
-    return () => {
-        state = (Math.imul(1664525, state) + 1013904223) >>> 0;
-        return state / 4294967296;
-    };
-}
-
-type Building = typeof outlines[number];
-export function yard(house: Building, x: number, z: number) {
-    return {
-        x: house.x + Math.cos(house.yaw) * x + Math.sin(house.yaw) * z,
-        z: house.z - Math.sin(house.yaw) * x + Math.cos(house.yaw) * z,
-    };
-}
-
-function driveway(house: Building) {
-    if (house.width <= 11 || house.depth <= 6 || nearestRoad(house).distance >= 62) return;
-    const door = (randomAt(house)() > 0.5 ? 1 : -1) * (house.width / 2 - 3.6);
-    const front = yard(house, door, house.depth / 2);
-    const kerb = nearestRoad(front);
-    const setback = kerb.distance - kerb.road.width / 2;
-    if (setback <= 3) return;
-    return {
-        door, front, kerb: mix(kerb, front, (kerb.road.width / 2 - 0.2) / kerb.distance),
-        width: house.width > 16 ? 5.5 : 3.6,
-    };
-}
-
-export const lots = outlines.map(house => ({ ...house, drive: driveway(house) }));
-
-export type Lot = typeof lots[number];
 export const lamps = lights.filter(p => !nearPavement(p, 0.4));
 
 // The survey includes public trees. Supplement private gardens and windbreaks
 // separately so changing one house doesn't reshuffle an entire street.
 type Tree = typeof inventory[number];
 export const trees: Tree[] = [];
-function inside(p: Point, h: Building, clearance: number) {
-    const x = p.x - h.x, z = p.z - h.z;
-    if (Math.abs(x) + Math.abs(z) > h.width + h.depth + clearance * 2) return false;
-    return Math.abs(x * Math.cos(h.yaw) - z * Math.sin(h.yaw)) < h.width / 2 + clearance &&
-        Math.abs(x * Math.sin(h.yaw) + z * Math.cos(h.yaw)) < h.depth / 2 + clearance;
-}
-
-export function clearOfBuildingsAndDrives(p: Point) {
-    for (const h of lots) {
-        if (inside(p, h, 1.2)) return false;
-        if (!h.drive || (h.x - p.x) ** 2 + (h.z - p.z) ** 2 > 95 ** 2) continue;
-        const { front, kerb, width } = h.drive;
-        const dx = front.x - kerb.x, dz = front.z - kerb.z;
-        const t = clamp(((p.x - kerb.x) * dx + (p.z - kerb.z) * dz) / (dx * dx + dz * dz), 0, 1);
-        if (distance(p, mix(kerb, front, t)) < width / 2 + 0.65) return false;
-    }
-    return true;
-}
-
 function plant(t: Tree) {
     if (!nearPavement(t, 1.3) && clearOfBuildingsAndDrives(t)) trees.push(t);
 }
@@ -75,7 +25,8 @@ for (let i = 0; i < 23; i++) {
     const p = { x: 21 + i * 1.38, z: -13.5 - i * 0.42 };
     plant({ ...p, height: 3.1 + randomAt(p)() * 1.2, evergreen: true });
 }
-for (const house of lots) {
+for (const house of buildings) {
+    if (house.style && house.style.role !== 'home') continue;
     const random = randomAt(house);
     if (house.drive) {
         const { front, kerb } = house.drive;
@@ -174,7 +125,7 @@ export function blocked(p: Point) {
         if (Math.abs(x * Math.cos(angle) + z * Math.sin(angle)) < 6 &&
             Math.abs(z * Math.cos(angle) - x * Math.sin(angle)) < 1.1) return true;
     }
-    for (const h of lots) {
+    for (const h of buildings) {
         if (inside(p, h, 0.8)) return true;
     }
     for (const pole of poles) {
