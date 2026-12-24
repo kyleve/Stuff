@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { advance, parked, transmission, type Controls } from '../src/drive/car.ts';
 import { buildings, onDriveway, yard } from '../src/world/buildings.ts';
+import { onWalkway } from '../src/world/walkways.ts';
 import { landmarks, type Footprint } from '../src/world/footprints.ts';
 import frontages from '../src/world/data/frontages.json' with { type: 'json' };
 import { blocked, hydro, lamps, trees } from '../src/world/neighbourhood.ts';
@@ -103,6 +104,7 @@ void test('each landmark occupies one surveyed building without an inferred gara
         const [site] = matches;
         assert.equal(distance(site, footprint), 0, name);
         assert.equal(site.drive, undefined, name);
+        if (site.walk) assert.ok(onWalkway(site.walk.at(-1)!), name + ' path must reach the sidewalk');
         // Reorienting the entrance must keep all four corners in place.
         for (const corner of corners(footprint)) {
             assert.ok(corners(site).some(p => distance(p, corner) < 0.01), name);

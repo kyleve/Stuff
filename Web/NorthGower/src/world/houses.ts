@@ -1,5 +1,6 @@
 import { Color } from 'three';
 import type { Elevation } from './elevation.ts';
+import { fourthLine } from './fourthLine.ts';
 import { exterior, type HouseTextures } from './exterior.ts';
 import { unitedChurch, churchBoard } from './unitedChurch.ts';
 import { facades } from './facades.ts';
@@ -227,7 +228,7 @@ export function houses(textures: Textures, elevation: Elevation) {
             case 'church': return unitedChurch(exterior(h, y, batch, materials), batch, board);
             case 'craigHouse': return craigHouse(h, y, batch, materials);
             case undefined: return build(h, y, batch, materials);
-            default: return h.landmark satisfies never;
+            default: return fourthLine[h.landmark](exterior(h, y, batch, materials));
         }
     });
 }

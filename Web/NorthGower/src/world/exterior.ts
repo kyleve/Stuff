@@ -18,8 +18,7 @@ interface Walls {
     eave: number;
     tint: Color;
     brick?: boolean;
-    foundation?: number;
-    above?: number;
+    base?: { foundation: number } | { storey: number };
 }
 
 interface Roof extends Walls {
@@ -28,6 +27,7 @@ interface Roof extends Walls {
     hip?: number;
     overhang?: number;
     across?: boolean;
+    joinedRear?: boolean;
 }
 
 // The front of a wing is +z. Turn its local frame for a side entrance,
@@ -41,10 +41,11 @@ export function exterior(house: Building, base: number, batch: Batch, materials:
 
     function walls(plan: Walls) {
         const { x, z, width, depth, eave, tint } = plan;
-        const sill = plan.above ?? plan.foundation ?? 0.33;
+        const base = plan.base ?? { foundation: 0.33 };
+        const sill = 'storey' in base ? base.storey : base.foundation;
         const { v, box } = frame(x, z);
         const wall = plan.brick ? brick : boards;
-        if (plan.above === undefined) box(0, -1.75, 0, width + 0.065, 1.75 + sill, depth + 0.065, stone);
+        if ('foundation' in base) box(0, -1.75, 0, width + 0.065, 1.75 + sill, depth + 0.065, stone);
         for (const side of [-1, 1]) {
             const a = side * width / 2, b = side * depth / 2;
             wall.quad(v(-a, sill, b), v(a, sill, b), v(a, eave, b), v(-a, eave, b),
@@ -72,7 +73,7 @@ export function exterior(house: Building, base: number, batch: Batch, materials:
                 tiles.quad(v(-edge, eave, tip * side), v(edge, eave, tip * side), top, top,
                     roof, edge, Math.hypot(rise, hip) / 2.4);
                 box(0, eave - 0.18, (tip - 0.14) * side, edge * 2, 0.19, 0.36, trim);
-            } else {
+            } else if (side > 0 || !plan.joinedRear) {
                 const front = end * side, top = v(0, peak, front);
                 const face = plan.brick ? brick : boards;
                 face.quad(v(-half, eave, front), v(half, eave, front), top, top, tint, half * 1.67, rise / 1.12);
@@ -84,7 +85,55 @@ export function exterior(house: Building, base: number, batch: Batch, materials:
         }
     }
 
-    return { ...frame(0, 0), solid, tiles, glass, frame, walls, pitched };
+    function sash(x: number, y: number, z: number, width: number, height: number, turn = 0, surround = trim) {
+        const { v, box } = frame(x, z, turn);
+        const end = width / 2;
+        box(0, y - 0.075, 0, width + 0.16, height + 0.15, 0.16, surround);
+        box(0, y - 0.13, 0.067, width + 0.31, 0.1, 0.18, stone);
+        glass.quad(v(-end, y, 0.092), v(end, y, 0.092), v(end, y + height, 0.092), v(-end, y + height, 0.092),
+            trim, 1, 1, 0.65);
+    }
+
+    function entrance(x: number, y: number, z: number, tint: Color, turn = 0) {
+        const { box } = frame(x, z, turn);
+        box(0, y - 0.04, 0, 1.18, 2.32, 0.21, trim);
+        box(0, y, 0.12, 0.99, 2.15, 0.07, tint);
+        box(0, y + 0.89, 0.16, 0.75, 1.1, 0.033, charcoal);
+        for (const side of [-1, 1]) box(side * 0.2, y + 0.15, 0.166, 0.35, 0.59, 0.04, tint);
+        box(0.407, y + 0.88, 0.19, 0.053, 0.16, 0.09, stone);
+    }
+
+    function steps(x: number, top: number, z: number, width: number, turn = 0) {
+        const { box } = frame(x, z, turn);
+        const count = Math.max(2, Math.ceil(top / 0.17));
+        for (let i = 0; i < count; i++) {
+            box(0, -0.61, 0.16 + i * 0.31, width, 0.61 + top * (1 - i / count), 0.32, stone);
+        }
+    }
+
+    function railing(x: number, y: number, z: number, width: number, tint: Color, turn = 0) {
+        const { box } = frame(x, z, turn);
+        const count = Math.ceil(width / 0.195);
+        for (let i = 0; i <= count; i++) {
+            const size = i === 0 || i === count ? 0.094 : 0.046;
+            box(width * (i / count - 0.5), y, 0, size, 0.88, size, tint);
+        }
+        box(0, y + 0.865, 0, width + 0.1, 0.076, 0.13, tint);
+        box(0, y + 0.079, 0, width + 0.05, 0.06, 0.081, tint);
+    }
+
+    function canopy(x: number, y: number, z: number, width: number, depth: number, rise: number, tint: Color, turn = 0) {
+        const { box, v } = frame(x, z, turn);
+        const w = width / 2;
+        tiles.quad(v(-w, y, depth), v(w, y, depth), v(w, y + rise, 0), v(-w, y + rise, 0),
+            tint, width / 1.93, depth / 1.84);
+        box(0, y - 0.14, depth, width, 0.16, 0.13, trim);
+        for (const side of [-w, w]) {
+            solid.beam(v(side, y + rise, 0), v(side, y, depth), 0.1, 0.1, trim, 4);
+        }
+    }
+
+    return { ...frame(0, 0), solid, tiles, glass, frame, walls, pitched, sash, entrance, steps, railing, canopy };
 }
 
 export type Exterior = ReturnType<typeof exterior>;

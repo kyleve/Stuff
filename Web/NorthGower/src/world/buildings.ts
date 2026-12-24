@@ -1,4 +1,4 @@
-import { landmarks, outlines, type Footprint } from './footprints.ts';
+import { landmarkNames, type landmarks, outlines, type Footprint } from './footprints.ts';
 import frontages from './data/frontages.json' with { type: 'json' };
 import { grocery, inParkingLot } from './parking.ts';
 import { proximity } from './proximity.ts';
@@ -70,23 +70,32 @@ function frontWalk(house: Building, drive: NonNullable<Building['drive']>) {
     return [step, yard(house, bay(slot), house.depth / 2 + Math.max(3.3, run)), join];
 }
 
+// End each short approach on the surveyed footpath. Turning a street face
+// by a quarter turn exchanges both extents to preserve all four corners.
+function placeLandmark(house: Footprint, landmark: keyof typeof landmarks): Building {
+    if (landmark === 'grocery') return { ...grocery, landmark };
+    const turn = landmark === 'church' ? 1 : landmark === 'balconyHouse' ? -1 : 0;
+    const front = turn ? { ...house, width: house.depth, depth: house.width, yaw: house.yaw + turn * Math.PI / 2 } : house;
+    const pad = landmark === 'craigHouse' ? yard(house, -2.3, 7.3) : house;
+    const walk = (x: number, start: number, end: number) => [yard(front, x, start), yard(front, x, end)];
+    const site = { ...front, pad, landmark };
+    switch (landmark) {
+        case 'craigHouse': return { ...site, walk: walk(2.55, 6.32, 10.48) };
+        case 'church': return { ...site, walk: walk(0, 10, 22.85) };
+        case 'balconyHouse': return { ...site, walk: walk(1.23, 7.64, 10.94) };
+        case 'gabledCottage': return { ...site, walk: walk(1.97, 6.43, 9.71) };
+        case 'stoneHall': return { ...site, walk: walk(-3.03, 9.14, 13.81) };
+        case 'wrapPorch': return { ...site, walk: walk(0.54, 13.41, 17.52) };
+        default: return site;
+    }
+}
+
 // On the court, the main house and its lower wings share a level foundation.
 // A side-facing garage has its own orientation. Use its actual opening for the
 // driveway and mailbox, including when the house faces a different street.
 function place(house: Footprint): Building[] {
-    if (house === landmarks.grocery) return [{ ...grocery, landmark: 'grocery' }];
-    if (house === landmarks.craigHouse) {
-        const pad = yard(house, -2.3, 7.3);
-        const walk = [yard(house, 2.55, 6.32), yard(house, 2.55, 10.48)];
-        return [{ ...house, pad, walk, landmark: 'craigHouse' }];
-    }
-    if (house === landmarks.church) {
-        // The tower faces Church Street. A quarter turn with exchanged extents
-        // preserves the original walls on the map and in the collision model.
-        const front = { ...house, width: house.depth, depth: house.width, yaw: house.yaw + Math.PI / 2 };
-        const walk = [yard(front, 0, 10), yard(front, 0, 22.85)];
-        return [{ ...front, pad: house, walk, landmark: 'church' }];
-    }
+    const landmark = landmarkNames.get(house);
+    if (landmark) return [placeLandmark(house, landmark)];
     const site: Frontage | undefined = frontages.find(s => s.x === house.x && s.z === house.z);
     if (site) {
         const parts: Building[] = site.parts.map(section => {

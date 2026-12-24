@@ -27,8 +27,8 @@ export function churchBoard() {
 // belfry separately. The needle above it is an estimate from street level.
 export function unitedChurch(building: Exterior, batch: Batch, board: Texture) {
     const { v, box, solid, walls, pitched, frame } = building;
-    const nave = { x: 0, z: -1.46, width: 13.1, depth: 16.68, eave: 7.91, foundation: 1.28, tint: paint };
-    const tower = { x: 0, z: 7.54, width: 4.96, depth: 4.52, eave: 14.48, foundation: 1.28, tint: paint };
+    const nave = { x: 0, z: -1.46, width: 13.1, depth: 16.68, eave: 7.91, base: { foundation: 1.28 }, tint: paint };
+    const tower = { x: 0, z: 7.54, width: 4.96, depth: 4.52, eave: 14.48, base: { foundation: 1.28 }, tint: paint };
     walls(nave);
     pitched({ ...nave, peak: 12.12, roof: zinc, overhang: 0.42 });
     walls(tower);
