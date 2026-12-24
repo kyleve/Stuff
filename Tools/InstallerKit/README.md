@@ -311,6 +311,7 @@ Run `python3 -B -m Tools.InstallerKit.catalog_project test` for the [private Pyt
 After `mise install` it builds an offline, non-editable installation in a fresh temporary environment and runs the package tests from outside the checkout. The root `uv.lock` pins the workspace. Run `mise exec -- uv lock` after changing package requirements.
 Run `./test InstallerKitTests InstallerKitUITests` for the Swift engine and native styling.
 Run `./test InstallerKitUISnapshotTests ToolsSnapshotTests --review` for native and site images.
+The retained suite compares the public feed for the `full` scenario with the [reviewed Swift fixture](../../Apple/Shared/InstallerKit/Tests/Fixtures/installer-catalog-v3.json) byte for byte. The Swift tests load that file directly. Review any change with both readers and keep setup and test runs from regenerating it.
 The site fixtures include two apps, matching PR numbers, main-only browsing, retirement, and empty states.
 They also cover long names, missing artwork, and older builds without display metadata.
 The second app is synthetic. Real signing, installation, and update confirmation require a registered device.

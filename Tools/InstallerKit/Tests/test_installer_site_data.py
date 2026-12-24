@@ -1,8 +1,13 @@
 from copy import deepcopy
 import json
+from pathlib import Path
+import subprocess
+import tempfile
 import unittest
 
+from Tools.InstallerKit.catalog_project import build_environment, installed_python
 from Tools.InstallerKit.installer_site_data import prepared_sites
+from Tools.repository import repository_root
 from Tools.InstallerKit.installer_files import read_tree
 from Tools.Tests.Fixtures.installer_update_fixtures import (
     catalog,
@@ -21,6 +26,58 @@ def prepare(value):
 
 
 class InstallerSiteDataTests(unittest.TestCase):
+    def test_public_feed_matches_the_reviewed_example_bundled_with_swift_tests(self):
+        fixture = (
+            repository_root(__file__)
+            / "Apple/Shared/InstallerKit/Tests/Fixtures/installer-catalog-v3.json"
+        )
+        _, install = prepare(site_scenarios()["full"])
+        self.assertEqual(install["updates.json"], fixture.read_bytes())
+
+    def test_a_duplicate_commit_in_an_older_release_prevents_both_outputs(self):
+        value = site_scenarios()["full"]
+        example = next(app for app in value["apps"] if app["id"] == "example")
+        main = next(
+            channel for channel in example["channels"] if channel["name"] == "main"
+        )
+        self.assertGreater(len(main["releases"]), 1)
+        commits = main["releases"][-1]["commits"]
+        commits.append(dict(commits[0]))
+
+        with tempfile.TemporaryDirectory() as temporary, installed_python() as python:
+            root = Path(temporary)
+            catalogs = root / "catalogs.json"
+            catalogs.write_text(json.dumps([catalog(), value]))
+            command = [
+                python,
+                "-I",
+                "-m",
+                "installer_catalog",
+                "--catalogs",
+                catalogs,
+                "--repository",
+                REPO,
+                "--feed-url",
+                FEED_URL,
+                "--artwork-root",
+                root,
+                "--web",
+                root / "web",
+            ]
+            for outputs in ([], ["--install", root / "install"]):
+                with self.subTest(outputs=outputs):
+                    result = subprocess.run(
+                        [*command, *outputs],
+                        cwd=root,
+                        env=build_environment(),
+                        capture_output=True,
+                        text=True,
+                    )
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("Duplicate commit", result.stderr)
+                    self.assertFalse((root / "install").exists())
+                    self.assertFalse((root / "web").exists())
+
     def test_preparing_and_failed_channels_link_the_exact_run_without_install_manifests(
         self,
     ):

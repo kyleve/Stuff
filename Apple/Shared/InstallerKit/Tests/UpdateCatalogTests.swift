@@ -4,6 +4,53 @@ import Testing
 
 struct UpdateCatalogTests {
     private typealias F = UpdateFixtures
+    private final class BundleToken {}
+
+    private let publishedFeedURL = URL(string: "https://fixture.github.io/Stuff/updates.json")!
+
+    private func publishedFeed() throws -> Data {
+        let url = try #require(Bundle(for: BundleToken.self).url(
+            forResource: "installer-catalog-v3",
+            withExtension: "json",
+        ))
+        return try Data(contentsOf: url)
+    }
+
+    private func decodeFeed(_ data: Data) throws -> UpdateCatalog {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try decoder.decode(UpdateCatalog.self, from: data)
+    }
+
+    @Test func publicCatalogOffersTheExactManifestForTheSelectedAppAndBuild() throws {
+        let catalog = try decodeFeed(publishedFeed())
+        try catalog.validate(feedURL: publishedFeedURL)
+        let app = try #require(catalog.apps.first { $0.id.rawValue == "where" })
+        let channel = try #require(app.channels.first { $0.name == F.channel })
+        let latest = try #require(channel.releases.first)
+        #expect(latest.installURL.absoluteString ==
+            "itms-services://?action=download-manifest&url=https://fixture.github.io/Stuff/manifests/where/pr-42/2-1.plist")
+    }
+
+    @Test func duplicateCommitInAnOlderReleaseOfAnotherAppInvalidatesTheEntireFeed() throws {
+        let document = try #require(JSONSerialization.jsonObject(
+            with: publishedFeed(),
+            options: .mutableContainers,
+        ) as? NSDictionary)
+        let apps = try #require(document["apps"] as? [NSDictionary])
+        let example = try #require(apps.first { $0["id"] as? String == "example" })
+        let channels = try #require(example["channels"] as? [NSDictionary])
+        let main = try #require(channels.first { $0["name"] as? String == "main" })
+        let releases = try #require(main["releases"] as? [NSDictionary])
+        try #require(releases.count > 1)
+        let commits = try #require(releases.last?["commits"] as? NSMutableArray)
+        try commits.add(#require(commits.firstObject))
+
+        let catalog = try decodeFeed(JSONSerialization.data(withJSONObject: document))
+        #expect(throws: UpdateCatalog.ValidationError.self) {
+            try catalog.validate(feedURL: publishedFeedURL)
+        }
+    }
 
     @Test func preservesPublishedPRTitlesThroughDecodingCachingAndBrowsing() throws {
         let title = "Fix **refresh** & keep <older builds> working — 更新"
