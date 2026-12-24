@@ -155,7 +155,16 @@ final class HoldControl: UIControl {
     }
 
     override func continueTracking(_ touch: UITouch, with _: UIEvent?) -> Bool {
-        setHeld(bounds.insetBy(dx: -16, dy: -16).contains(touch.location(in: self)))
+        continueHold(at: touch.location(in: self))
+    }
+
+    func continueHold(at point: CGPoint) -> Bool {
+        // A keyboard reset can clear a finger while the control stays
+        // mounted. Only a new touch may start a hold after that reset.
+        guard session.fingerDown(pedal), bounds.insetBy(dx: -16, dy: -16).contains(point) else {
+            setHeld(false)
+            return false
+        }
         return true
     }
 

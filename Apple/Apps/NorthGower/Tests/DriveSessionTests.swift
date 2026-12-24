@@ -128,6 +128,24 @@ struct DriveSessionTests {
         #expect(session.frameRate == 30)
     }
 
+    @Test func movingTheSameThumbAfterResetDoesNotRestartTheCar() throws {
+        let session = try game()
+        session.firstFrame()
+        let gas = HoldControl(session: session, pedal: .throttle)
+        gas.bounds.size = CGSize(width: 64, height: 64)
+        gas.setHeld(true)
+        let center = CGPoint(x: 32, y: 32)
+        #expect(gas.continueHold(at: center))
+        session.press(.keyboardR, date: date)
+        #expect(!gas.continueHold(at: center))
+        #expect(!gas.isSelected)
+        #expect(!session.fingerDown(.throttle))
+        gas.setHeld(true)
+        #expect(gas.continueHold(at: center))
+        #expect(!gas.continueHold(at: CGPoint(x: 100, y: 32)))
+        #expect(!session.fingerDown(.throttle))
+    }
+
     @Test func resetClearsAnAccessiblePedalEvenWhenTheHUDStaysMounted() throws {
         let session = try game()
         session.firstFrame()
