@@ -1,5 +1,5 @@
 import {
-    BackSide, DirectionalLight, FogExp2, HemisphereLight,
+    BackSide, DirectionalLight, FogExp2, HemisphereLight, UnsignedByteType,
     Mesh, PerspectiveCamera, Scene, ShaderMaterial, SphereGeometry, Vector3,
     type Texture, type WebGLRenderer,
 } from 'three';
@@ -11,7 +11,7 @@ export const sun = new Vector3(0.73, 0.74, 0.64).normalize();
 const across = new Vector3(sun.z, 0, -sun.x).normalize();
 const upward = new Vector3().crossVectors(sun, across);
 
-export function daylight(scene: Scene, texture: Texture, elevation: Elevation) {
+export function daylight(scene: Scene, texture: Texture, elevation: Elevation, renderer: WebGLRenderer) {
     scene.fog = new FogExp2(0xbdcddc, 0.00104);
     // The brightest part of this panorama is 47.9° above the horizon.
     // Match it to the light without moving the far edge of the landscape.
@@ -64,13 +64,15 @@ export function daylight(scene: Scene, texture: Texture, elevation: Elevation) {
     key.shadow.bias = -0.00017;
     key.shadow.normalBias = 0.019;
     key.shadow.radius = 1.05;
-    scene.add(sky, new HemisphereLight(0xc4dcff, 0x958464, 1.03), key, key.target);
+    const reflection = streetReflection(scene, renderer);
+    // Without environment lighting the hemisphere supplies the full sky fill.
+    const fill = reflection.type === UnsignedByteType ? 1.85 : 1.03;
+    scene.add(sky, new HemisphereLight(0xc4dcff, 0x958464, fill), key, key.target);
 
-    const reflection = streetReflection(scene);
     const road = new Vector3();
     const aim = new Vector3();
     const texel = (key.shadow.camera.right - key.shadow.camera.left) / key.shadow.mapSize.width;
-    function follow(p: Point, camera: PerspectiveCamera, renderer: WebGLRenderer) {
+    function follow(p: Point, camera: PerspectiveCamera) {
         camera.getWorldDirection(aim);
         aim.multiplyScalar(7);
         aim.x += p.x;
@@ -84,7 +86,7 @@ export function daylight(scene: Scene, texture: Texture, elevation: Elevation) {
         }
         key.target.position.copy(aim);
         key.position.copy(aim).addScaledVector(sun, 68);
-        reflection.capture(renderer, road.set(p.x, elevation(p) + 1.3, p.z));
+        reflection.capture(road.set(p.x, elevation(p) + 1.3, p.z));
     }
     return { follow, reflection };
 }

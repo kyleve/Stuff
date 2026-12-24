@@ -36,5 +36,5 @@ export function opel() {
         opening = Math.max(0, Math.min(1, opening + (headlights ? 1 : -1) * dt * 2.5));
         rollLamps(opening);
     }
-    return { chassis, update, lacquer: [m.paint, sides, m.glass] };
+    return { chassis, update, reflective: [m.paint, sides, m.glass, m.chrome, m.alloy, m.polished] };
 }

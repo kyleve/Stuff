@@ -41,9 +41,9 @@ export async function createScene(canvas: HTMLCanvasElement) {
     const land = ground(textures, earth, pipes, distant.ground);
     scene.add(woodland(distant, earth, textures.woodland, sun));
     const intersection = signals(base);
-    const water = streams(textures, view.camera);
-    const light = daylight(scene, textures.sky, elevation);
-    for (const finish of model.lacquer) light.reflection.clearcoat(finish);
+    const light = daylight(scene, textures.sky, elevation, renderer);
+    const water = streams(textures, view.camera, light.reflection.type);
+    for (const material of model.reflective) light.reflection.finish(material);
     const surroundings = [
         sidewalks(textures, base), streets(base), houses(textures, base, light.reflection), forest(textures, base),
         crops(textures, base), brush(textures, base), ...verges(textures, base, pipes),
@@ -69,7 +69,7 @@ export async function createScene(canvas: HTMLCanvasElement) {
             for (const item of surroundings) item.follow(car, view.camera, seconds);
             // Keep the car out of its own reflection when the local probe refreshes.
             model.chassis.visible = false;
-            light.follow(car, view.camera, renderer);
+            light.follow(car, view.camera);
             model.chassis.visible = true;
             model.chassis.position.set(car.x, plane.y, car.z);
             model.chassis.rotation.set(plane.pitch, -car.heading, plane.roll, 'YXZ');

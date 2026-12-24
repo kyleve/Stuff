@@ -4,6 +4,7 @@ import {
 } from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { sun } from './daylight.ts';
+import type { ReflectionType } from './reflection.ts';
 import { proximity } from './proximity.ts';
 import { clamp, type Point } from './roads.ts';
 import type { Textures } from './textures.ts';
@@ -32,7 +33,7 @@ function surface() {
 
 const nearby = proximity(shore, s => 106 + s.length / 2);
 
-export function streams(textures: Textures, camera: PerspectiveCamera) {
+export function streams(textures: Textures, camera: PerspectiveCamera, type: ReflectionType) {
     const group = new Reflector(surface(), {
         textureWidth: 768, textureHeight: 480, multisample: 0, color: 0x30443e,
         shader: {
@@ -59,6 +60,7 @@ export function streams(textures: Textures, camera: PerspectiveCamera) {
             fragmentShader,
         },
     });
+    group.getRenderTarget().texture.type = type;
     // A single reflection pass serves both banks. Move just the mirror plane
     // to the nearest reach. The surveyed water surface stays fixed in space.
     const material = group.material as ShaderMaterial;

@@ -106,3 +106,27 @@ test('the static build drives, releases held controls on pause and recovers from
     await expect(dashboard).toBeVisible();
     expect(errors).toEqual([]);
 });
+
+test('the street and Stevens Creek render without floating-point colour attachments', async ({ page }) => {
+    // Mobile WebGL 2 contexts can expose float textures for sampling but
+    // reject them as render targets for the car or water reflections.
+    await page.addInitScript(() => {
+        const gl = WebGL2RenderingContext.prototype;
+        const get: (this: WebGL2RenderingContext, name: string) => unknown = Reflect.get(gl, 'getExtension');
+        Object.defineProperty(gl, 'getExtension', {
+            value(this: WebGL2RenderingContext, name: string) {
+                if (name === 'EXT_color_buffer_float' || name === 'EXT_color_buffer_half_float') return null;
+                return get.call(this, name);
+            },
+        });
+    });
+    const view = page.locator('#view');
+    const error = () => view.evaluate((canvas: HTMLCanvasElement) => canvas.getContext('webgl2')!.getError());
+    await page.goto('/');
+    await expect(page.locator('#dashboard')).toBeVisible();
+    expect(await error()).toBe(0);
+    await page.keyboard.press('m');
+    await page.getByLabel('Choose a destination').selectOption('Stevens Creek');
+    await expect(page.locator('#street')).toHaveText('Stevens Creek');
+    expect(await error()).toBe(0);
+});
