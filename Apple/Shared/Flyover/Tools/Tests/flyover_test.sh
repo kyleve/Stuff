@@ -508,7 +508,8 @@ set -euo pipefail
 exec "$FLYOVER_REAL_PYTHON" -X pycache_prefix= "$@"
 PYTHON
 chmod +x "$STANDARD_CACHE_PYTHON_BIN/python3"
-REAL_PYTHON="$(command -v python3)"
+# A version-manager shim can resolve back to the wrapper we put first on PATH.
+REAL_PYTHON="$(python3 -c 'import sys; print(sys.executable)')"
 
 CLEAN_REPO="$TEMP/clean-repo"
 mkdir -p "$CLEAN_REPO/Web/Flyover/src/scripts" "$CLEAN_REPO/Web/Flyover/src/styles"
