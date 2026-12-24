@@ -74,7 +74,7 @@ async function drive() {
         signalTimer = 0;
         const controls = input.read();
         advance(car, controls, dt, road);
-        const nextSignal = scene.render(car, dt, controls.backwards, headlights, seconds);
+        const { nextSignal, cameraMoving } = scene.render(car, dt, controls.backwards, headlights, seconds);
         engine.update(car, controls.throttle);
         if (!dashboard.hidden) {
             gauges(car);
@@ -83,7 +83,7 @@ async function drive() {
         }
         if (car.speed || controls.throttle || controls.brake) settleSeconds = 0.8;
         else settleSeconds -= dt;
-        if (settleSeconds > 0) requestFrame();
+        if (settleSeconds > 0 || cameraMoving) requestFrame();
         else {
             clock.rest();
             if (nextSignal !== undefined) signalTimer = window.setTimeout(requestFrame, Math.ceil(nextSignal * 1000));

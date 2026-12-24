@@ -76,6 +76,26 @@ void test('orbiting on Roger Stevens keeps the lens in front of the opposite wal
     assert.ok(!nearbyBuildings(eye).some(h => inside(eye, h, 0.5)));
 });
 
+void test('the parked camera keeps requesting frames until it fully clears a garage on a narrow screen', () => {
+    const car = parked({ x: -249.55, z: -86.84, heading: -0.19 });
+    const level = () => 90;
+    const plane = wheelPlane(car, level);
+    const view = drivingView(level);
+    view.camera.aspect = 390 / 844;
+    view.update(car, 0, false, plane);
+    const radius = distance(view.camera.position, car);
+    view.update(car, 1 / 60, true, plane);
+    assert.ok(distance(view.camera.position, car) < 2);
+    let pending = true;
+    let frames = 0;
+    while (pending && frames < 120) {
+        pending = view.update(car, 1 / 60, false, plane);
+        frames++;
+    }
+    assert.ok(frames > 48 && !pending);
+    assert.ok(Math.abs(distance(view.camera.position, car) - radius) < 0.01);
+});
+
 void test('the west end of Michelangelo yields and all three legs of Andrew at James Craig stop', () => {
     const west = junctions.find(j => j.x === -196.8 && j.z === -61.2)!;
     const [sign] = signsAt(west);

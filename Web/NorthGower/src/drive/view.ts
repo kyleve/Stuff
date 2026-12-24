@@ -46,6 +46,7 @@ export function drivingView(elevation: Elevation) {
     }
 
     function update(car: Car, dt: number, backwards: boolean, plane: ReturnType<typeof wheelPlane>) {
+        let recovering = false;
         const speed = Math.abs(car.speed);
         const moving = speed > 0.2;
         if (!introduced) follow = car.heading;
@@ -75,7 +76,9 @@ export function drivingView(elevation: Elevation) {
             const angle = follow + swing + look;
             // Pull in immediately at a wall and ease back on exit. Rise
             // above the car as the horizontal room runs out.
-            clearance = Math.min(roomBehind(car, angle, radius), clearance + dt * 8);
+            const room = roomBehind(car, angle, radius);
+            clearance = Math.min(room, clearance + dt * 8);
+            recovering = clearance < room;
             const eye = offset(car, angle, 0, -clearance);
             const target = offset(car, car.heading + look, 0, high ? 3.2 : 0.85 * clamp(speed / 4, 0, 1));
             const lift = Math.sqrt(Math.max(0, Math.min(5.8, radius) ** 2 - clearance ** 2));
@@ -91,6 +94,7 @@ export function drivingView(elevation: Elevation) {
             camera.fov = (high ? 49 : 43) + Math.min(10, speed * 0.34) + (portrait - 1) * 7.6;
         }
         camera.updateProjectionMatrix();
+        return recovering;
     }
 
     return {

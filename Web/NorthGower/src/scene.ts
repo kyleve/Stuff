@@ -42,7 +42,7 @@ export async function createScene(canvas: HTMLCanvasElement) {
         view, resize, elevation,
         render(car: Car, dt: number, backwards: boolean, headlights: boolean, seconds: number) {
             const plane = wheelPlane(car, elevation);
-            view.update(car, dt, backwards, plane);
+            const cameraMoving = view.update(car, dt, backwards, plane);
             const nextSignal = intersection.update(car, seconds);
             land.follow(car);
             for (const item of surroundings) item.follow(car, view.camera);
@@ -54,7 +54,7 @@ export async function createScene(canvas: HTMLCanvasElement) {
             model.chassis.rotation.set(plane.pitch, -car.heading, plane.roll, 'YXZ');
             model.update(car, headlights, dt);
             renderer.render(scene, view.camera);
-            return nextSignal;
+            return { nextSignal, cameraMoving };
         },
     };
 }
