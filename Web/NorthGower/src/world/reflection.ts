@@ -97,7 +97,11 @@ export function streetReflection(scene: Scene, renderer: WebGLRenderer) {
     }
 
     function finish(material: MeshStandardMaterial) {
-        material.onBeforeCompile = shader => {
+        const key = material.customProgramCacheKey();
+        const prepare = material.onBeforeCompile.bind(material);
+        material.customProgramCacheKey = () => key + ':streetReflection';
+        material.onBeforeCompile = (shader, renderer) => {
+            prepare(shader, renderer);
             project(shader);
             shader.uniforms.moisture = moisture;
             const varyings = 'varying vec3 coatPoint, coatAxis;\n';

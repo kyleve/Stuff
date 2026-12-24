@@ -22,6 +22,18 @@ export function opel() {
     const rollLamps = frontDetails(body, m);
     weld(body);
     const sides = twoTone(body, m.paint);
+    // Keep the scene's light count fixed across dusk. Three already
+    // detects when a lamp is dark, out of range or aimed away. Skip
+    // evaluating the metal and clear coat for those lights.
+    for (const material of [...Object.values(m), sides]) {
+        material.onBeforeCompile = shader => {
+            shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_begin>', `
+                #undef RE_Direct
+                #define RE_Direct if (directLight.visible) RE_Direct_Physical
+                #include <lights_fragment_begin>
+            `);
+        };
+    }
     chassis.add(body);
     const wheels = mountWheels(chassis, m);
     let opening = 0;

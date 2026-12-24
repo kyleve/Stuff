@@ -428,6 +428,9 @@ export function ground(
     // The geometry always surrounds the car. Its bounds do not need
     // recalculating when the terrain moves underneath the camera.
     const plane = new Mesh(terrain.geometry, material);
+    // Let buildings, vegetation and the car hide covered pixels before
+    // shading the asphalt and its reflections. The sky still draws last.
+    plane.renderOrder = 1;
     plane.frustumCulled = false;
     plane.receiveShadow = true;
     plane.layers.set(viewLayer);
