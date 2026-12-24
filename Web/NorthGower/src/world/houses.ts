@@ -294,7 +294,13 @@ export function houses(textures: Textures, elevation: Elevation, reflection: Str
             material.defines = { ...material.defines, SHOP_WINDOW: 1 };
             glazing(mesh, reflection);
         } else if (material.map === materials.window || material.map === materials.garage) glazing(mesh, reflection);
-        if (material.map === materials.brick || material.map === materials.siding) wallLight(mesh);
+        if (material.map === materials.brick || material.map === materials.siding || material.map === materials.limestone) {
+            wallLight(mesh);
+        }
+        if (material.map === materials.limestone) {
+            material.normalMap = materials.limestoneNormal;
+            material.normalScale.setScalar(0.77);
+        }
         if (material.map === materials.brick) {
             material.normalMap = materials.brickNormal;
             material.normalScale.setScalar(0.62);

@@ -91,7 +91,7 @@ export function splitLevel(h: Building, b: Exterior, eave: number, roof: Color) 
     const { pitched, walls, sash, box } = b;
     const front = depth / 2;
     if (h.drive) {
-        walls({ x: 0, z: 0, width, depth, eave: 2.74, tint: red, brick: true });
+        walls({ x: 0, z: 0, width, depth, eave: 2.74, tint: red, masonry: 'brick' });
         pitched({ x: -1.67, z: 0, width: 3.17, depth, eave: 2.76, peak: 4.09, across: true, tint: stucco, roof });
         const high = { x: 4.51, z: -1.5, width: 9.98, depth: 11.4, eave, tint: stucco };
         walls({ ...high, base: { storey: 2.73 } });
@@ -111,8 +111,8 @@ export function splitLevel(h: Building, b: Exterior, eave: number, roof: Color) 
     // The high roof above the double door extends into this part of
     // the house. The lower ridge starts just to the left of the entry.
     const lower = { x: 3.2, z: 0, width: 7.8, depth, eave, tint: stucco };
-    walls({ x: 0, z: 0, width, depth, eave: 2.74, tint: red, brick: true });
-    walls({ ...lower, base: { storey: 2.73 }, brick: true, tint: red });
+    walls({ x: 0, z: 0, width, depth, eave: 2.74, tint: red, masonry: 'brick' });
+    walls({ ...lower, base: { storey: 2.73 }, masonry: 'brick', tint: red });
     pitched({ ...lower, peak: height, across: true, roof, ridgeOffset: h.style?.ridgeOffset });
     const { door } = facade(h);
     frontDoor(b, door, 1.24, front, green);

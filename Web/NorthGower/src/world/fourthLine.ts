@@ -2,7 +2,7 @@ import { Color } from 'three';
 import { charcoal, stone, trim, type Exterior } from './exterior.ts';
 
 const brick = new Color(1.67, 1.06, 0.79);
-const buff = new Color(1.69, 2.32, 1.96);
+const buff = new Color(1.05, 0.98, 0.88);
 const boards = new Color(0xcacbc7);
 const iron = new Color(0x414044);
 const slate = new Color(0x727175);
@@ -14,13 +14,13 @@ const left = -Math.PI / 2, right = Math.PI / 2;
 // porch fills the recess beneath the balcony facing Fourth Line.
 function balconyHouse(b: Exterior) {
     const { box, walls, pitched, sash, entrance, steps, railing, canopy, v, solid } = b;
-    const main = { x: 0, z: 1.79, width: 9.56, depth: 8.48, eave: 6.74, tint: brick, brick: true };
+    const main = { x: 0, z: 1.79, width: 9.56, depth: 8.48, eave: 6.74, tint: brick, masonry: 'brick' as const };
     const bay = { ...main, x: 2.58, z: 5.69, width: 4.46, depth: 3.9, eave: 6.88 };
     const rear = { x: -0.61, z: -5.07, width: 5.32, depth: 5.19, eave: 3.61, tint: boards };
     walls(main);
     pitched({ ...main, peak: 9.39, roof: slate, hip: 3.63 });
     walls(bay);
-    pitched({ ...bay, peak: 8.65, roof: slate, tint: trim, brick: false, joinedRear: true });
+    pitched({ ...bay, peak: 8.65, roof: slate, tint: trim, masonry: undefined, joinedRear: true });
     walls(rear);
     pitched({ ...rear, peak: 5.24, roof: brown });
     sash(2.05, 1.06, -5.03, 1.29, 1.27, right);
@@ -85,7 +85,7 @@ function gabledCottage(b: Exterior) {
 // and a low extension behind it. The flat roof ends at the party wall.
 function stoneHall(b: Exterior) {
     const { walls, box, pitched, entrance, sash, steps } = b;
-    walls({ x: -5.14, z: 2.07, width: 11.75, depth: 13.92, eave: 6.48, tint: buff, brick: true });
+    walls({ x: -5.14, z: 2.07, width: 11.75, depth: 13.92, eave: 6.48, tint: buff, masonry: 'limestone' });
     box(-5.14, 6.47, 2.07, 12.04, 0.22, 14.25, iron);
     box(-2.07, 6.59, -2.01, 1.21, 2.92, 1.23, grey);
     box(-2.07, 9.47, -2.01, 1.46, 0.17, 1.46, charcoal);
@@ -169,9 +169,9 @@ function wrapPorch(b: Exterior) {
 
 function brickAnnex(b: Exterior) {
     const { walls, pitched, sash } = b;
-    const main = { x: 0, z: 0, width: 7.38, depth: 13.62, eave: 5.95, tint: brick, brick: true };
+    const main = { x: 0, z: 0, width: 7.38, depth: 13.62, eave: 5.95, tint: brick, masonry: 'brick' as const };
     walls(main);
-    pitched({ ...main, peak: 7.79, roof: grey, across: true, brick: false, tint: boards });
+    pitched({ ...main, peak: 7.79, roof: grey, across: true, masonry: undefined, tint: boards });
     for (const s of [-1, 1]) for (const z of [-4.33, 4.86]) {
         for (const y of [0.92, 3.92]) sash(3.69 * s, y, z, 0.86, 1.57, s * right);
     }
@@ -180,7 +180,7 @@ function brickAnnex(b: Exterior) {
 
 function galleryHouse(b: Exterior) {
     const { walls, pitched, sash, entrance, box } = b;
-    const main = { x: 0, z: 0, width: 9.4, depth: 12.71, eave: 5.97, tint: brick, brick: true };
+    const main = { x: 0, z: 0, width: 9.4, depth: 12.71, eave: 5.97, tint: brick, masonry: 'brick' as const };
     walls(main);
     pitched({ ...main, peak: 7.71, across: true, roof: grey });
     for (const s of [-1, 1]) {

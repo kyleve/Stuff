@@ -17,7 +17,7 @@ interface Walls {
     depth: number;
     eave: number;
     tint: Color;
-    brick?: boolean;
+    masonry?: 'brick' | 'limestone';
     base?: { foundation: number } | { storey: number };
 }
 
@@ -38,7 +38,10 @@ interface Roof extends Walls {
 // a perpendicular roof ridge or a row of windows facing a second street.
 export function exterior(house: Building, base: number, batch: Batch, materials: HouseTextures) {
     const solid = batch.surface();
-    const brick = batch.surface(materials.brick), boards = batch.surface(materials.siding);
+    const boards = batch.surface(materials.siding);
+    const cladding = ({ masonry }: Walls) => masonry === 'limestone'
+        ? { face: batch.surface(materials.limestone), repeatX: 3.6, repeatY: 3.6 }
+        : { face: masonry ? batch.surface(materials.brick) : boards, repeatX: 1.2, repeatY: 1.12 };
     const tiles = batch.surface(materials.shingles), glass = batch.surface(materials.window);
     const shop = batch.surface(materials.shop);
     const frame = (x: number, z: number, yaw = 0) =>
@@ -49,15 +52,15 @@ export function exterior(house: Building, base: number, batch: Batch, materials:
         const base = plan.base ?? { foundation: 0.33 };
         const sill = 'storey' in base ? base.storey : base.foundation;
         const { v, box } = frame(x, z);
-        const wall = plan.brick ? brick : boards;
+        const { face: wall, repeatX, repeatY } = cladding(plan);
         if ('foundation' in base) box(0, -1.75, 0, width + 0.065, 1.75 + sill, depth + 0.065, stone);
         for (const side of [-1, 1]) {
             const a = side * width / 2, b = side * depth / 2;
             wall.quad(v(-a, sill, b), v(a, sill, b), v(a, eave, b), v(-a, eave, b),
-                tint, width / 1.2, (eave - sill) / 1.12, 0.74);
+                tint, width / repeatX, (eave - sill) / repeatY, 0.74);
             wall.quad(v(a, sill, b), v(a, sill, -b), v(a, eave, -b), v(a, eave, b),
-                tint, depth / 1.2, (eave - sill) / 1.12, 0.74);
-            if (!plan.brick) for (const end of [-b, b]) box(a, sill, end, 0.14, eave - sill, 0.14, trim);
+                tint, depth / repeatX, (eave - sill) / repeatY, 0.74);
+            if (!plan.masonry) for (const end of [-b, b]) box(a, sill, end, 0.14, eave - sill, 0.14, trim);
         }
     }
 
@@ -83,8 +86,8 @@ export function exterior(house: Building, base: number, batch: Batch, materials:
                 box(0, eave - 0.18, (tip - fascia / 2) * side, edge * 2, 0.19, fascia, trim);
             } else if (side > 0 || !plan.joinedRear) {
                 const front = end * side, top = v(shift, peak, front);
-                const face = plan.brick ? brick : boards;
-                face.quad(v(-half, eave, front), v(half, eave, front), top, top, tint, half * 1.67, rise / 1.12);
+                const { face, repeatX, repeatY } = cladding(plan);
+                face.quad(v(-half, eave, front), v(half, eave, front), top, top, tint, half * 2 / repeatX, rise / repeatY);
                 for (const a of [-edge, edge]) {
                     // The rake board sits under the shingles and the
                     // soffit closes the gap back to the wall.

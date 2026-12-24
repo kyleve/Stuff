@@ -49,7 +49,7 @@ function forecourt(batch: Batch, ground: Elevation) {
 
 export function shops(b: Exterior, batch: Batch, ground: Elevation, signs: ReturnType<typeof plazaSigns>) {
     const { walls, pitched, v, box, solid } = b;
-    const wall = { x: -0.52, z: -0.94, width: 52.62, depth: 14.32, eave: 3.15, tint: brick, brick: true };
+    const wall = { x: -0.52, z: -0.94, width: 52.62, depth: 14.32, eave: 3.15, tint: brick, masonry: 'brick' as const };
     walls({ ...wall, base: { foundation: 0.24 } });
     pitched({ ...wall, roof: tin, peak: 6.1, across: true, overhang: 0.42, hip: 5.42 });
     box(-0.52, -0.74, 7.46, 52.87, 0.896, 2.81, stone);

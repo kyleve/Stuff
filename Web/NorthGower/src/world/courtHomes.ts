@@ -67,7 +67,7 @@ export function twoStorey(h: Building, b: Exterior, paint: Color, roof: Color) {
     const front = depth / 2, half = width / 2;
     const lower = h.style?.baseWall === 'buff' ? new Color(1.92, 2.21, 1.48) : new Color(2.03, 1.09, 0.78);
     const wing = { x: 0, z: 0, width, depth };
-    walls({ ...wing, tint: lower, eave: 3.21, brick: true });
+    walls({ ...wing, tint: lower, eave: 3.21, masonry: 'brick' });
     const upper = { ...wing, tint: paint, eave: h.style?.eave ?? 5.81, base: { storey: 3.21 } };
     walls(upper);
     pitched({ ...upper, roof, peak: height, across: true, overhang: 0.46 });

@@ -32,7 +32,10 @@ export class Faces {
             const shade = p === a || p === b ? base : 1;
             this.colors.push(tint.r * shade, tint.g * shade, tint.b * shade);
         }
-        this.texcoords.push(0, 0, u, 0, u, v, 0, v);
+        // A repeated tip denotes a triangle. Project the tip onto the
+        // base so the courses of masonry stay plumb up to the ridge.
+        const top = c === d ? u * c.clone().sub(a).dot(b.clone().sub(a)) / Math.max(a.distanceToSquared(b), 1e-8) : u;
+        this.texcoords.push(0, 0, u, 0, top, v, 0, v);
         this.indices.push(start, start + 1, start + 2, start, start + 2, start + 3);
     }
 

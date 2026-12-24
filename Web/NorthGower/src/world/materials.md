@@ -11,6 +11,7 @@ The original Opel and the scenery are procedural Three.js geometry. All textures
 | gravel.webp | [Grass Path 2](https://polyhaven.com/a/grass_path_2) |
 | lawn.webp | [Grass Ground](https://polyhaven.com/a/grass_ground) |
 | brick.webp, brickNormal.webp | [Red Brick 03](https://polyhaven.com/a/red_brick_03), diffuse and OpenGL normal |
+| limestone.webp, limestoneNormal.webp | [Castle Wall Slates](https://polyhaven.com/a/castle_wall_slates), diffuse and OpenGL normal |
 | shingles.webp, shingleNormal.webp | [Roof Slates 02](https://polyhaven.com/a/roof_slates_02), diffuse and OpenGL normal |
 | bark.webp, barkNormal.webp | [Trident Maple Bark](https://polyhaven.com/a/trident_maple_bark), diffuse and OpenGL normal |
 

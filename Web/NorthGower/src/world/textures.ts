@@ -31,7 +31,7 @@ export async function loadTextures() {
     const names = [
         'sky', 'asphalt', 'concrete', 'patches', 'relief', 'lawn', 'gravel', 'bark', 'brick',
         'shingles', 'maple', 'spruce', 'maize', 'soy', 'reeds', 'clover', 'daylight', 'yards',
-        'brickNormal', 'shingleNormal', 'barkNormal', 'woodland',
+        'limestone', 'limestoneNormal', 'brickNormal', 'shingleNormal', 'barkNormal', 'woodland',
     ] as const;
     const maps = await Promise.all(names.map(load));
     return Object.fromEntries(names.map((name, i) => [name, maps[i]])) as Record<typeof names[number], typeof maps[number]>;

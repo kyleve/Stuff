@@ -92,7 +92,7 @@ function cupola(b: Exterior) {
 
 export function townHall(b: Exterior, batch: Batch, signs: Signs) {
     const { walls, box, pitched, solid, v } = b;
-    const hall = { x: 0, z: 0, width: 10.9, depth: 16.8, eave: 5.31, tint: new Color(1.43, 0.84, 0.78), brick: true };
+    const hall = { x: 0, z: 0, width: 10.9, depth: 16.8, eave: 5.31, tint: new Color(1.43, 0.84, 0.78), masonry: 'brick' as const };
     walls({ ...hall, base: { foundation: 0.19 } });
     pitched({ ...hall, peak: 8.71, roof: zinc, cover: solid, hip: 5.31, overhang: 0.48 });
     for (const [y, h, out, colour] of [
