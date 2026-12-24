@@ -119,10 +119,11 @@ function placeLandmark(house: Footprint, landmark: keyof typeof landmarks): Buil
     const plan = floorPlans[landmark];
     if (plan) {
         site.parts = Object.values(plan).map(wing => ({
-            ...wing, ...yard(front, wing.x, wing.z), yaw: front.yaw,
+            ...wing, ...yard(front, wing.x, wing.z), yaw: front.yaw + wing.yaw,
         }));
     }
     switch (landmark) {
+        case 'lumber': return { ...site, pad: yard(front, 8.41, 20.44), walk: walk(8.41, 20.44, 24.01) };
         case 'fireHall': return { ...site, pad: yard(front, 1.2, 6.45) };
         case 'westOffice': return { ...site, pad: yard(front, 2.2, 3.34) };
         case 'townHall': return { ...site, pad: yard(front, 0, 8.4), walk: walk(0, 8.4, 14.1) };

@@ -260,6 +260,23 @@ void test('the north corner lot connects to both roads and lets the GT back out 
     assert.ok(car.speed < 0 && distance(car, grocery.pad) > parkedDistance + 2 && !car.offRoad);
 });
 
+void test('the lumber yard wraps behind the entrance without blocking the lane beside the barn', () => {
+    const site = landmarks.lumber;
+    for (const z of [-11, -3, 5]) {
+        assert.ok(blocked(yard(site, 6, z)));
+        assert.ok(!blocked(yard(site, -4, z)));
+    }
+    const exit = yard(site, 25, 33.6), yardEnd = yard(site, 25, -11);
+    assert.equal(nearestRoad(exit).road.name, 'Roger Stevens Drive');
+    assert.equal(locationName(yardEnd), 'Perkins Lumber');
+    const car = parked({ ...exit, heading: bearing(exit, yardEnd) });
+    for (let i = 0; i < 360 && car.trip < distance(exit, yardEnd); i++) {
+        advance(car, input, 1 / 60, surface);
+        assert.ok(!car.offRoad && !car.impact);
+    }
+    assert.ok(distance(car, yardEnd) < 0.48);
+});
+
 void test('both entrances beside Station 83 are clear of the flag, streetlight and overhead wire supports', () => {
     assert.ok(blocked(stationFlag) && blocked(stationLight) && !inParkingLot(stationLight));
     for (const x of [-15, -9, -3.4, 3.25, 8.8, 35]) {

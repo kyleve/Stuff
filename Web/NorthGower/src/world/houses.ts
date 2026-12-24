@@ -14,6 +14,7 @@ import { publicSchool, schoolMaterials } from './school.ts';
 import { facades, glazing, wallLight } from './facades.ts';
 import { randomAt } from './random.ts';
 import { buildings, facade, yard, type Building } from './buildings.ts';
+import { lumberSigns, lumberYard } from './lumberYard.ts';
 import { plazaSigns, shops } from './plaza.ts';
 import { roofline } from './roofline.ts';
 import { craigHouse } from './craigHouse.ts';
@@ -264,6 +265,7 @@ function build(site: Building, baseY: number, batch: Batch, materials: HouseText
 export function houses(textures: Textures, elevation: Elevation, reflection: StreetReflection) {
     const materials = { ...textures, ...facades() };
     const farmSurfaces = farmMaterials(materials);
+    const lumber = lumberSigns();
     const signs = plazaSigns(), archives = archivesSigns(), station = stationSigns();
     const sign = shopSign(), board = churchBoard(), school = schoolMaterials(materials), wire = chainLink();
     return tiles(buildings, 273, (h, batch) => {
@@ -273,6 +275,7 @@ export function houses(textures: Textures, elevation: Elevation, reflection: Str
             case 'school':
                 schoolyard(batch, elevation, wire);
                 return publicSchool(exterior(h, y, batch, materials), batch, materials, school, elevation);
+            case 'lumber': return lumberYard(exterior(h, y, batch, materials), batch, lumber, farmSurfaces.sheets);
             case 'fireHall': return fireHall(exterior(h, y, batch, materials), batch, station, elevation);
             case 'westOffice': return westOffice(exterior(h, y, batch, materials));
             case 'townHall': return townHall(exterior(h, y, batch, materials), batch, archives);

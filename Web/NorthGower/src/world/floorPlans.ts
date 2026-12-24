@@ -1,11 +1,9 @@
 import type { Footprint, landmarks } from './footprints.ts';
 
-type Wing = Omit<Footprint, 'yaw'>;
-
 // Each footprint is in the street-facing frame of its building. Share
 // the same inset walls across collision, façade geometry and the map.
-function wing(left: number, right: number, back: number, front: number, height: number): Wing {
-    return { x: (left + right) / 2, z: (back + front) / 2, width: right - left, depth: front - back, height };
+function wing(left: number, right: number, back: number, front: number, height: number, yaw = 0): Footprint {
+    return { x: (left + right) / 2, z: (back + front) / 2, width: right - left, depth: front - back, height, yaw };
 }
 
 export const hillHousePlan = {
@@ -32,7 +30,16 @@ export const officePlan = {
     porch: wing(0.4, 3.88, 3.27, 5.1, 3.64),
 };
 
-export const floorPlans: Partial<Record<keyof typeof landmarks, Record<string, Wing>>> = {
+// The storage barn meets the back of the shop at a small angle.
+export const lumberPlan = {
+    shop: wing(-12.89, 7.36, 6.61, 19.42, 3.25),
+    entry: wing(7.36, 13.17, 6.81, 20.44, 5.38),
+    barn: wing(2.37, 11.71, -16.94, 7.1, 7.22, 0.124),
+    leanTo: wing(1.05, 9.64, -20.81, -16.48, 3.13, 0.124),
+};
+
+export const floorPlans: Partial<Record<keyof typeof landmarks, Record<string, Footprint>>> = {
+    lumber: lumberPlan,
     hillHouse: hillHousePlan,
     library: libraryPlan,
     fireHall: fireHallPlan,

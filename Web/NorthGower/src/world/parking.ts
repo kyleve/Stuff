@@ -116,7 +116,14 @@ const forecourt = apron(station, 'Fire Station 83', [
     ...[25.3, 28.4, 31.5, 37.04, 40.14].map(x => [[x, 7.46], [x, 12.4]]),
 ]);
 
-export const parkingLots: ParkingArea[] = [storeLot, schoolLot, plazaLot, library, forecourt];
+const lumber = apron(landmarks.lumber, 'Perkins Lumber', [
+    [-13.38, 18.9], [12.87, 18.9], [12.87, 5.02], [10.11, -16.62],
+    [16.74, -18.13], [34.06, -17.63], [34.25, 0.45], [45.3, 0.78], [46.65, 20.96],
+    [42.56, 24.64], [37.82, 25.55], [36.23, 30.16], [19.21, 29.15], [16.63, 26.21],
+    [13.33, 25.22], [9.44, 24.04], [-5.26, 23.15], [-13.51, 21.4],
+], []);
+
+export const parkingLots: ParkingArea[] = [storeLot, schoolLot, plazaLot, library, forecourt, lumber];
 
 function contains(p: Point, edge: Point[]) {
     let inside = false;
