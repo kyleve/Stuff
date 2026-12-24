@@ -9,7 +9,10 @@ float fresnel = 0.195 + 0.62 * pow(1.0 - facing, 4.0);
 // Intersect the view ray with a shallow room behind the glass. The
 // sill, head and reveals occlude different amounts of the back wall
 // as the camera passes. Curtains sit closer to the window than the wall.
-vec2 uv = vMapUv;
+// MSAA can cover the edge of a pane while the pixel centre lies
+// outside it. Keep the ray inside the room. A negative hit distance
+// at a grazing angle can overflow the exponential and spread through glare.
+vec2 uv = clamp(vMapUv, 0.0, 1.0);
 vec2 ray = -vec2(dot(eye, cross(vec3(0.0, 1.0, 0.0), face)), eye.y) / facing;
 vec2 boundary = mix(uv, 1.0 - uv, step(vec2(0.0), ray)) / max(abs(ray), vec2(0.0001));
 #ifdef SHOP_WINDOW
