@@ -39,9 +39,25 @@ export function roofline(h: Building, elevation: Elevation, faces: Faces) {
             box(0, -2, 0, width, height + 2, depth, sunlit);
             continue;
         }
-        const roof = farm ? tin : h.ridge?.tint ? new Color(h.ridge.tint) : slate;
+        if (roofline?.type === 'profile') {
+            // Preserve the silhouette of the arch or gambrel when switching
+            // from the detailed sheets to one face per change of slope.
+            const end = depth / 2;
+            for (let i = 1; i < roofline.points.length; i++) {
+                const [x, y] = roofline.points[i - 1], [u, top] = roofline.points[i];
+                faces.quad(v(x, y, -end), v(x, y, end), v(u, top, end), v(u, top, -end), tin);
+                for (const z of [-end, end]) {
+                    faces.quad(v(x, -2, z), v(u, -2, z), v(u, top, z), v(x, y, z), sunlit);
+                }
+            }
+            for (const [x, y] of [roofline.points[0], roofline.points.at(-1)!]) {
+                faces.quad(v(x, -2, -end), v(x, -2, end), v(x, y, end), v(x, y, -end), sunlit);
+            }
+            continue;
+        }
+        const roof = h.ridge?.tint ? new Color(h.ridge.tint) : slate;
         const pitch = h.landmark ? {
-            across: !farm && roofline?.type !== 'gable', eave: roofline?.eave ?? defaultEave(height),
+            across: roofline?.type !== 'gable', eave: roofline?.eave ?? defaultEave(height),
             hip: 0, ridgeOffset: 0,
         } : profile(h);
         const { eave, across } = pitch;

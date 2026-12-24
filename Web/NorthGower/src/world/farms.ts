@@ -76,7 +76,7 @@ function slidingDoors(site: Exclude<FarmPart, Silo>, base: number, batch: Batch,
     const solid = batch.surface(), sheets = batch.surface(materials.sheets);
     const { v, box } = buildingFrame({ ...site, yaw: site.yaw - Math.PI / 2 }, base, solid);
     const end = site.depth / 2, face = site.width / 2;
-    const lintel = site.profile[0][1] - 0.37;
+    const lintel = site.roofline.points[0][1] - 0.37;
     const rust = new Color(0x9d4234), plank = new Color(0x96372b);
     const half = 2.16;
     for (const side of [-1, 1]) {
@@ -106,13 +106,15 @@ function slidingDoors(site: Exclude<FarmPart, Silo>, base: number, batch: Batch,
 function barn(site: Exclude<FarmPart, Silo>, base: number, batch: Batch, materials: Materials) {
     const solid = batch.surface(), sheets = batch.surface(materials.sheets);
     const { v, box } = buildingFrame(site, base, solid);
-    const { profile, kind } = site;
+    const { kind } = site;
+    const profile = site.roofline.points;
     const half = site.width / 2, end = site.depth / 2;
-    const tint = kind === 'porch' ? trim : kind === 'bank' || kind === 'shed' ? zinc : red;
+    const metal = kind === 'shed' || kind === 'arch' || kind === 'bank';
+    const tint = kind === 'porch' ? trim : metal ? zinc : red;
     const gambrel = kind === 'gambrel';
     if (kind === 'bank') slidingDoors(site, base, batch, materials);
-    const wall = kind === 'shed' || kind === 'bank' ? sheets : batch.surface(materials.concrete);
-    const wash = kind === 'shed' ? zinc : kind === 'bank' ? new Color(0x948276) : lime;
+    const wall = metal ? sheets : batch.surface(materials.concrete);
+    const wash = kind === 'bank' ? new Color(0x948276) : metal ? zinc : lime;
     // A dark splash course runs down into the sloping yard.
     box(0, -2.14, 0, site.width + 0.019, 2.27, site.depth + 0.019, new Color(0x8d877a));
     // Run each panel from eave to shoulder or ridge. Fill the ends in
@@ -153,6 +155,22 @@ function barn(site: Exclude<FarmPart, Silo>, base: number, batch: Batch, materia
                 box(side * half, 1.24, d, 0.18, 0.86, 1.21, zinc);
                 box(side * (half + 0.093), 1.31, d, 0.04, 0.73, 1.06, charcoal);
             }
+        }
+        if (kind === 'arch') {
+            // The roller doors extend above the knee wall and into the arch.
+            const rail = z + side * 0.16, edge = Math.min(2.62, half * 0.42);
+            const lintel = Math.min(4.68, site.height - 0.86);
+            box(0, -0.32, z, edge * 2 + 0.42, lintel + 0.54, 0.22, charcoal);
+            for (const x of [-edge, edge]) {
+                box(x, -0.34, rail, 0.16, lintel + 0.52, 0.24, trim);
+            }
+            const slats = Math.ceil(lintel / 0.25);
+            for (let row = -1; row < slats; row++) {
+                const y = lintel * row / slats;
+                box(0, y, rail, edge * 2, lintel / slats - 0.013, 0.086, zinc);
+            }
+            box(0, lintel, rail, edge * 2 + 0.42, 0.18, 0.35, red);
+            continue;
         }
         const width = Math.min(site.width * 0.53, gambrel ? 2.68 : 4.26);
         const top = gambrel ? 6.18 : Math.min(4, sill - 0.21);

@@ -208,7 +208,7 @@ function landCover(size: number, span: number, pipes: PipeMouth[]) {
             }
         }
         for (const lot of parkingLots) {
-            if (!visible(lot.pose, 80)) continue;
+            if (!visible(lot.pose, lot.radius)) continue;
             path(lot.edge);
             for (const island of lot.islands ?? []) {
                 ctx.moveTo(island[0].x, island[0].z);

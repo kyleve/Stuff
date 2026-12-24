@@ -164,6 +164,30 @@ void test('both lanes have a continuous driving surface even where the ground su
     }
 });
 
+void test('the gravel lane opposite Stratton leads past the bins to the lower arch and the west loop', () => {
+    const lanes = [
+        [[-62, -1242], [-74, -1243], [-89, -1244.8], [-108, -1245.4], [-132, -1246.1], [-154, -1249.6],
+            [-168, -1250.8], [-182, -1251.4], [-198, -1253.8], [-208, -1256.5], [-216, -1260.4], [-227, -1265.9],
+            [-235, -1277], [-239, -1295], [-242, -1308], [-251, -1310], [-262, -1306], [-256, -1296], [-235, -1277]],
+        [[-227, -1265.9], [-220, -1260], [-216, -1256], [-215, -1250.1], [-217.2, -1245.5], [-216, -1240],
+            [-211.7, -1237], [-206.1, -1235.5], [-202, -1231]],
+    ];
+    for (const path of lanes) {
+        const points = path.map(([x, z]) => ({ x, z }));
+        for (const [i, b] of points.slice(1).entries()) {
+            const a = points[i], length = distance(a, b);
+            for (let d = 0; d < length; d += 0.25) {
+                const p = mix(a, b, d / length);
+                assert.ok(onHardSurface(p) && !blocked(p), 'gravel lane at ' + JSON.stringify(p));
+            }
+        }
+    }
+    assert.ok(!onHardSurface({ x: -188, z: -1242 }));
+    const { echoSpan, echoEast, echoNorthBin, echoSouthBin } = landmarks;
+    assert.ok(ground(echoEast) - ground(echoSpan) > 6);
+    assert.ok(blocked(echoNorthBin) && blocked(echoSouthBin) && blocked(echoSpan));
+});
+
 void test('both entrances join the gravel yard below Stratton without crossing the bank or a tree', () => {
     const barn = landmarks.strattonBarn;
     const loop = [

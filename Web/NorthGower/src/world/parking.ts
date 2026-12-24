@@ -1,7 +1,7 @@
 import { shopYard, sideDrives } from './workshopSite.ts';
 import { schoolLot } from './schoolSite.ts';
 import { landmarks } from './footprints.ts';
-import { contains, offset, type Point } from './roads.ts';
+import { contains, distance, offset, type Point } from './roads.ts';
 
 // The surveyed rectangle faces Andrew Street. The shop entrance is on
 // the long wall, looking across the north lot towards Fourth Line Road.
@@ -190,13 +190,34 @@ const strattonYard = apron(landmarks.strattonBarn, 'Prince of Wales Drive', [
     [37.08, 36.46], [39.38, 42.58],
 ], []);
 
-export const parkingLots: ParkingArea[] = [
+// The entrance opposite Stratton splits into an upper gravel yard,
+// a lane to the field and a branch downhill to the long arch.
+const storage = apron({ x: -165, z: -1300, yaw: 0 }, 'Echo Farm Storage', [
+    [100.6, 49], [96.3, 51.8], [91.6, 52.9], [79.2, 51], [71.5, 49.6], [72.3, 35], [77, 30], [82, 3], [83.5, -9],
+    [87.5, -27], [88.8, -55], [90.5, -78], [64, -82.7], [45.4, -95.9], [36.1, -105.1], [7, -90.1], [-23.8, -70],
+    [-26.5, -58.4], [-39.7, -53.5], [-36.8, -21.8], [-41.3, 4.5], [-43.7, 11.4], [-42.2, 19.9], [-34.2, 30.8],
+    [-40.8, 32.6], [-51.6, 28.3], [-55.9, 22.7], [-53.8, -25.6], [-78, -34.2], [-115.1, -19], [-120.4, -0.1],
+    [-99.2, 27.5], [-87.6, 36.7], [-72.4, 34.5], [-65.6, 35], [-55.8, 42], [-54, 48.8], [-55.6, 54.7], [-55.1, 65.9],
+    [-54.3, 64.3], [-52, 74.4], [-35, 82.2], [-23.8, 74.9], [-32.2, 66.5], [-33.8, 60.3], [-41.9, 53.6],
+    [-46.6, 48.2], [-41.2, 45.9], [-24.7, 49.6], [-8.7, 51.4], [1.4, 53.3], [3.8, 61.7], [5.8, 81], [14.4, 82.3],
+    [16, 79.9], [37, 72.9], [56.3, 75.8], [69.8, 69.9], [69.8, 67], [74.4, 61.8], [82.7, 61], [89.5, 61.9],
+    [93.6, 64.8], [96, 69.4], [96.5, 70.1],
+], []);
+
+const areas: ParkingArea[] = [
     storeLot, schoolLot, plazaLot, library, garage, forecourt, lumber, pizzaLane, shopYard, ...sideDrives,
-    { ...strattonYard, gravel: true }, galleryLane, innLot, { ...overflow, gravel: true }, { ...parishYard, gravel: true },
+    { ...strattonYard, gravel: true }, { ...storage, gravel: true },
+    galleryLane, innLot, { ...overflow, gravel: true }, { ...parishYard, gravel: true },
 ];
 
+// The west loop of the storage yard is over 100 m from the centre.
+// Use the same extent for drawing the gravel and testing traction.
+export const parkingLots = areas.map(lot => ({
+    ...lot, radius: Math.max(...lot.edge.map(p => distance(p, lot.pose))),
+}));
+
 export function lotAt(p: Point) {
-    return parkingLots.find(lot => Math.abs(p.x - lot.pose.x) <= 80 && Math.abs(p.z - lot.pose.z) <= 80 &&
+    return parkingLots.find(lot => Math.abs(p.x - lot.pose.x) <= lot.radius && Math.abs(p.z - lot.pose.z) <= lot.radius &&
         contains(p, lot.edge) && !lot.islands?.some(island => contains(p, island)));
 }
 

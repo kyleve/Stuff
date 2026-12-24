@@ -5,7 +5,10 @@ import { offset, type Point } from './roads.ts';
 // From left eave to right eave in the building's own axes. The two
 // slopes on the long side of the red gable continue above the lean-to.
 type Profile = [x: number, height: number][];
-type Hall = Wing & { kind: 'gambrel' | 'gable' | 'shed' | 'porch' | 'bank'; profile: Profile };
+type Hall = Wing & {
+    kind: 'gambrel' | 'gable' | 'shed' | 'arch' | 'porch' | 'bank';
+    roofline: { type: 'profile'; points: Profile };
+};
 type Silo = Footprint & { kind: 'silo' | 'bin'; radius: number; eave: number };
 export type FarmPart = Hall | Silo;
 
@@ -19,6 +22,19 @@ function shed(site: Footprint, eave: number, peak = site.height, across = false)
         [[-x, eave], [0, peak], [x, eave]], across);
 }
 
+// The sections of three steel roofs fit circular arcs. Use the measured
+// radius and crown height so the ends meet the vertical knee walls.
+function arch(site: Footprint, radius: number, height: number): Hall {
+    const across = site.width > site.depth;
+    const halfWidth = (across ? site.depth : site.width) / 2;
+    const angle = Math.asin(halfWidth / radius);
+    const profile: Profile = Array.from({ length: 17 }, (_, i) => {
+        const a = angle * (i / 8 - 1);
+        return [radius * Math.sin(a), height - radius * (1 - Math.cos(a))];
+    });
+    return wing(site, site.yaw)('arch', 0, 0, across ? site.width : site.depth, profile, across);
+}
+
 function bankBarn(site: Footprint, eave: number, peak: number): Hall {
     const half = site.depth / 2;
     return wing(site, site.yaw)('bank', 0, 0, site.width, [[-half, eave], [0, peak], [half, eave]], true);
@@ -28,10 +44,10 @@ function bankBarn(site: Footprint, eave: number, peak: number): Hall {
 // The enclosing survey rectangle takes its angle from the outside corners.
 function wing(origin: Point, yaw: number) {
     return (kind: Hall['kind'], x: number, z: number, depth: number, profile: Profile, across = false): Hall => ({
-        ...offset(origin, -yaw, x, -z), yaw: across ? yaw + Math.PI / 2 : yaw, kind, depth, profile,
+        ...offset(origin, -yaw, x, -z), yaw: across ? yaw + Math.PI / 2 : yaw, kind, depth,
         width: profile[profile.length - 1][0] - profile[0][0],
         height: Math.max(...profile.map(([, y]) => y)),
-        roofline: { type: 'gable', eave: Math.min(...profile.map(([, y]) => y)) },
+        roofline: { type: 'profile', points: profile },
     });
 }
 const shop = wing(landmarks.strattonShop, landmarks.strattonShop.yaw);
@@ -39,6 +55,16 @@ const highway = wing(landmarks.highwayBarn, -1.681);
 const hill = wing(landmarks.hillBarn, landmarks.hillBarn.yaw);
 
 export const farmSites = {
+    echoSpan: [arch(landmarks.echoSpan, 8.41, 7.41)],
+    echoWest: [arch(landmarks.echoWest, 7.91, 6.29)],
+    echoSouth: [shed(landmarks.echoSouth, 2.14, 5.88)],
+    echoLocker: [shed(landmarks.echoLocker, 2.43, 2.49, true)],
+    echoStore: [shed(landmarks.echoStore, 2.58, 4.04)],
+    echoEast: [arch(landmarks.echoEast, 6.19, 4.29)],
+    echoNorth: [shed(landmarks.echoNorth, 4.92, 7.18, true)],
+    echoShop: [shed(landmarks.echoShop, 3.75, 5.39, true)],
+    echoSouthBin: [vessel({ x: -89.44, z: -1252.5 }, 3.06, 3.25, 4.85, 'bin')],
+    echoNorthBin: [vessel({ x: -88.39, z: -1260.3 }, 3.19, 3.22, 4.82, 'bin')],
     strattonBarn: [bankBarn(landmarks.strattonBarn, 4.36, 8.81)],
     strattonByre: [bankBarn(landmarks.strattonByre, 4.59, 8.86)],
     strattonShed: [shed(landmarks.strattonShed, 2.72, 5.93)],

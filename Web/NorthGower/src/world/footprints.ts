@@ -12,6 +12,16 @@ function landmark(name: string, x: number, z: number) {
 }
 
 export const landmarks = {
+    echoSpan: landmark('Long arched shed by the field', -184.5, -1209.5),
+    echoWest: landmark('West arch in the upper yard', -166.7, -1325.9),
+    echoSouth: landmark('Wide storage shed above the lane', -162.1, -1275.1),
+    echoLocker: landmark('Storage unit beside the lane', -155, -1223.1),
+    echoStore: landmark('Small shed by the trees', -147.5, -1211.8),
+    echoEast: landmark('Low arch behind the bins', -130, -1284.7),
+    echoNorth: landmark('High gable beyond the trailers', -127.8, -1352.9),
+    echoShop: landmark('Workshop at the gravel entrance', -118.8, -1225.5),
+    echoSouthBin: landmark('Grain bin by the entrance', -89.7, -1252.8),
+    echoNorthBin: landmark('Grain bin north of the entrance', -88.9, -1260.6),
     strattonBarn: landmark('High barn opposite the rail opening', -31.2, -1121.7),
     strattonByre: landmark('Short barn on the rise before Stratton', -56.8, -1101.1),
     strattonShed: landmark('Long shed facing the north driveway', -47.2, -1161.3),

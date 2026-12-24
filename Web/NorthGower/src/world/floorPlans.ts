@@ -1,7 +1,8 @@
 import type { Footprint, landmarks } from './footprints.ts';
 
 export interface Wing extends Footprint {
-    roofline?: { type: 'spire' | 'gable'; eave: number } | { type: 'flat' };
+    roofline?: { type: 'spire' | 'gable'; eave: number } | { type: 'flat' } |
+        { type: 'profile'; points: [x: number, height: number][] };
 }
 
 function spire(plan: Footprint, eave: number) {
