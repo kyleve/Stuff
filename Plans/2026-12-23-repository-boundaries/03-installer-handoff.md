@@ -1,6 +1,6 @@
 # 03 · Give InstallerKit one catalog and two outputs
 
-- Status: executing
+- Status: complete
 - Depends on: [01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md)
 - Shared context: [Overview](README.md)
 
@@ -115,7 +115,7 @@ December 23. Execution started on [#820 at effb34f1e](https://github.com/kyleve/
 
 - [x] Install the private project and verify existing launchers.
 - [x] Split outputs and migrate the site, Node and WebKit callers.
-- [ ] Exercise required checks, review and publish the implementation.
+- [x] Exercise required checks, review and publish the implementation.
 
 ### First package
 
@@ -171,4 +171,6 @@ The reviewers rechecked the corrections. A final Python-only pass included the n
 
 ## Refinement trigger and resume point
 
-Publish the reviewed implementation on #820. Leave the later outlines untouched.
+December 23. [PR #820](https://github.com/kyleve/Stuff/pull/820) contains the [reviewed implementation](https://github.com/kyleve/Stuff/tree/be397441a2638875ad6f6d8280a0e6a7e6234022) for revision `91b25f5f-ec67-43e4-8e02-01dbd131d36d`. The [lint and web checks](https://github.com/kyleve/Stuff/actions/runs/51503779060) and [distribution plan](https://github.com/kyleve/Stuff/actions/runs/51503776020) passed on that commit. This is an upper PR above #819. The broader checks above ran locally.
+
+Stop here for review of the [cost and outcome](#decision-after-the-trial). Recheck the trusted callers before refining [04](04-tools-and-delivery.md) if the owner chooses to continue.

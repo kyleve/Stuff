@@ -1,12 +1,12 @@
 # Repository boundaries and test coverage
 
-**Run everything while we make ownership explicit.** [02a](02a-normalize-layout.md) gives the shipping app and private test helpers predictable homes. [03](03-installer-handoff.md) is the first proposed package change. Today a site test starts Python inside the checkout, and an iOS test builds that site. In a disposable copy we could remove the checkout from the renderer, run the four Node tests from prepared data and reproduce the same 12 WebKit pages, byte for byte.
+**Run everything while we make ownership explicit.** [02a](02a-normalize-layout.md) gives the shipping app and private test helpers predictable homes. [03](03-installer-handoff.md) gives InstallerKit one installed Python package and two outputs. Python and Swift tests share an example of the public feed consumed by the embedded updater. The website gets private display data and artwork. Node reads prepared scenarios and WebKit still captures the same 12 offline pages.
 
 There is a reason to do this before buying a scheduler. Changing one Flyover color broke a [temporary installer reader on the target branch](https://github.com/kyleve/Stuff/blob/234062e862f356d2603dbcf98a566bffca14488d/Plans/2026-12-22-repository-ownership/15d-module-inputs.md#which-test-would-we-have-skipped). Changing a real Swift fixture broke a Flyover website test. [Turbo missed both](experiments.md#can-a-workspace-tool-see-a-real-cross-language-dependency) until we provided the missing inputs. A skipped test cannot tell us what it was about to read.
 
 - [01 · Run every test](01-run-every-test.md) describes validation on the stack base.
 - [02 · Test module boundaries](02-boundary-trials.md) links the [inventory](inventory.md), [reproduction steps](experiments.md) and [tool comparison](research.md).
-- [02a · Normalize the layout](02a-normalize-layout.md) delivers the agreed subset of [#818](https://github.com/kyleve/Stuff/pull/818) in [#820](https://github.com/kyleve/Stuff/pull/820). [03](03-installer-handoff.md) is in progress. [04 through 08, including 05a](#execution-order-and-planning-horizon) remain outlines.
+- [02a · Normalize the layout](02a-normalize-layout.md) delivers the agreed subset of [#818](https://github.com/kyleve/Stuff/pull/818) in [#820](https://github.com/kyleve/Stuff/pull/820). [03 · Installer handoff](03-installer-handoff.md) is complete in the same PR. [04 through 08, including 05a](#execution-order-and-planning-horizon) remain outlines.
 
 ## Planning checkpoint
 
@@ -16,7 +16,7 @@ After the [layout trial](#research-and-evidence), the owner requested a separate
 
 December 23, 2026. The owner requested a plan revision and consistency review after the InstallerKit and Pages trials. The [review](#installerkit-and-pages) closed the caller question and integrated the decisions on independent products and one deployment queue. The [remaining questions](#questions-and-resolutions) affect later outlines.
 
-December 23. The owner requested execution of [03 only](03-installer-handoff.md#progress-and-execution-record) on #820. The working baseline is `effb34f1e`. The installed package, system Python compatibility, site and preview checks passed. Next verify the shared public example and native resources. Signing, live operations, selection and the later outlines remain out of scope.
+December 23. [03](03-installer-handoff.md#progress-and-execution-record) is complete in [#820](https://github.com/kyleve/Stuff/pull/820). The [reassessment](03-installer-handoff.md#decision-after-the-trial) weighs the extra tooling against the failures it caught. Stop here for review. No later phase is authorized. Signing authority, Pages deployment and the run-all policy are unchanged.
 
 ## User stories
 
@@ -75,7 +75,7 @@ Keep [SwiftPM](../../Package.swift), [Tuist](../../Workspace.swift) and [npm wor
 
 ### Who owns an installer release?
 
-The owner confirmed these boundaries on December 23. Today the website can reach the feed writer and the installer command builds an unrelated editor. That makes a change to an old release hard to check and a broken editor capable of delaying an installer update. Separate what each consumer sees from what has permission to ship it.
+The owner confirmed these boundaries on December 23. The website renderer now needs only prepared inputs. The Pages command still fetches the feed and builds Station Type. A broken editor can still delay an installer update. The later outlines separate the build and deployment responsibilities.
 
 | Responsibility | Owner and handoff |
 | --- | --- |
@@ -85,7 +85,7 @@ The owner confirmed these boundaries on December 23. Today the website can reach
 | Catalog and install files | One versioned contract checks retained releases and canonical URLs. Its public output contains the feed and exact manifests for active channels. |
 | Site preparation | Validated catalog plus display registration and artwork produce private website input. |
 | Cross-app website | [Astro](../../Web/InstallerKit/README.md) renders the library. Join its output with the matching install files as one InstallerKit product. |
-| Shared deployment | [05a](05a-pages-deployment.md) queues publication of one changed product with the other two deployed versions. Stuff keeps the public site. A private repository holds deployable archives and recovery copies. |
+| Shared deployment | [05a](05a-pages-deployment.md) proposes a queue for publishing one changed product with the other two deployed versions. Stuff would keep the public site. A private repository would hold deployable archives and recovery copies. |
 
 Keep checks beside each owner. At a handoff, test a real producer output against its consumer. [03](03-installer-handoff.md) proves the first boundary without waiting for infrastructure. Reusing deployed companions never authorizes skipping validation.
 
@@ -95,7 +95,7 @@ Keep checks beside each owner. At a handoff, test a real producer output against
 
 **Which moves help the next change?** We replayed the layout from #818 (`56df6b148`) over #819 (`6abeb1217`) in disposable checkouts. The adapted replay touched 295 files. The host and four private helpers alone touched 68 before documentation updates. Both preserved all 115 original production Python import pairs after matching moved files. The full version added nine Python launchers and rewrote six imports of `prepare_site` that [03](03-installer-handoff.md) would need to revisit. Both starting layouts produced identical package sources and 12 identical offline pages in the [installer trial](experiments.md#can-the-installer-site-consume-an-artifact).
 
-In both layouts, a deliberately failing test in `Presentation/tests` left the InstallerKit Python inventory at 188. Direct discovery failed as expected. Moving that test into the group's `Tests/` raised the count to 189. A package needs its own check in 03. Separately, a five-file Ruby extraction reproduced the RegionKit cycle removal, passing 17 tests and reproducing 385 geometry files and 79 catalog nodes. Evaluate it in [06](06-region-release.md). We discarded all prototypes.
+In both layouts, a deliberately failing test in `Presentation/tests` left the InstallerKit Python inventory at 188. Direct discovery failed as expected. Moving that test into the group's `Tests/` raised the count to 189. The [required tool job](../../.github/workflows/ci.yml) now runs the installed package tests explicitly. Separately, a five-file Ruby extraction reproduced the RegionKit cycle removal, passing 17 tests and reproducing 385 geometry files and 79 catalog nodes. Evaluate it in [06](06-region-release.md). We discarded all prototypes.
 
 [The tool comparison](research.md) covers the practices of Dropbox, Meta, Tinder, Shopify and Uber and the cost of taking over their prerequisites. Borrow graph extraction from the real build and evaluate each revision separately. Start without another task registry. Keep selection off until the command performing the work actually uses the declared inputs.
 
@@ -103,7 +103,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 
 ## Execution order and planning horizon
 
-[01](01-run-every-test.md), [02](02-boundary-trials.md) and [02a](02a-normalize-layout.md) are complete. The next step is [03](03-installer-handoff.md) because it exercises a real producer and two consumers without changing release authority. The Pages work now splits at the point where verified products can be assembled offline. Live deployment can then be reviewed separately in 05a.
+[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md) and [03](03-installer-handoff.md) are complete. Reassess [the InstallerKit result](03-installer-handoff.md#decision-after-the-trial) before choosing another step. The remaining outlines separate offline product assembly from live deployment.
 
 | Proposed order | Stopping point |
 | --- | --- |
@@ -170,4 +170,4 @@ Revision `6f1f72e0-a81f-455c-9fd7-27ae8f5392a9` began in [the reviewed plan](htt
 
 Revision `068ba988-f427-4ee0-bed4-0502a0a0b41d` adds [02a](02a-normalize-layout.md) on top of #819 in [the reviewed proposal](https://github.com/kyleve/Stuff/commit/2b99efc5c6d4ad511a63736a95182fb01132ffcf). [PR #820](https://github.com/kyleve/Stuff/pull/820) delivers [the reviewed implementation](https://github.com/kyleve/Stuff/tree/214c1fb613802c67cdd76bbc47540eff93fe2b23). The earlier deliveries keep their original revision.
 
-Revision `91b25f5f-ec67-43e4-8e02-01dbd131d36d` in [#820](https://github.com/kyleve/Stuff/pull/820) covers the plans for 03, 04, 05, 05a and 08. The host and helper changes above retain their reviewed 02a revision.
+Revision `91b25f5f-ec67-43e4-8e02-01dbd131d36d` in [#820](https://github.com/kyleve/Stuff/pull/820) covers [the reviewed plans](https://github.com/kyleve/Stuff/commit/effb34f1eaaaebeb8376b087f0f5de57bf42112a) for 03, 04, 05, 05a and 08. The [phase 03 implementation](https://github.com/kyleve/Stuff/tree/be397441a2638875ad6f6d8280a0e6a7e6234022) follows that revision. The host and helper changes above retain their reviewed 02a revision.
