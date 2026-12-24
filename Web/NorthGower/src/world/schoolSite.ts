@@ -1,5 +1,5 @@
 import { landmarks } from './footprints.ts';
-import { offset } from './roads.ts';
+import { bearing, distance, mix, offset } from './roads.ts';
 
 // The school's long classroom wall runs down the drive. In this frame
 // +x points along the parking aisle and +z along the other exit to Church.
@@ -74,3 +74,28 @@ export const playAreas = [
 ];
 export const schoolSign = { ...fromSchool(41, 31.3), yaw: school.yaw + 0.545, width: 3.1, depth: 0.48, height: 2.3 };
 export const flagpole = fromSchool(26.3, 38.1);
+
+// The fenced play areas sit on either side of the classroom wing.
+// Use the very same segments for the wire mesh and the car's clearance.
+const fence = [
+    path([[-16.7, 28.3], [-7.6, 65.7], [-26.1, 77.5], [-42.4, 46.4], [-59.2, 12.5],
+        [-110.4, -94.8], [-53, -99.7], [-34.3, -107], [9.3, -128.3], [21.2, -64],
+        [26.5, -41.1], [30.7, -15.9], [44.1, -17.5]]),
+    path([[24.5, 1.92], [32, 2], [39.2, 1.98], [38.4, -2.8], [37.5, -10.7], [39.2, -14.4],
+        [59.6, -16.2], [60.5, -0.28], [39.2, -0.28]]),
+    path([[-24.7, 5.2], [-29, 7], [-33.7, 1.4], [-32.3, -1.7]]),
+];
+
+export const fencing = fence.flatMap(line => line.slice(1).map((b, i) => {
+    const a = line[i];
+    return { ...mix(a, b, 0.5), a, b, width: 0.075, depth: distance(a, b), yaw: -bearing(a, b), height: 1.38 };
+}));
+
+export const goals = [[-76.4, -54], [-30.3, -65]].map(([x, z], i) => ({
+    ...fromSchool(x, z), yaw: school.yaw + Math.PI / 2 + 0.234 + i * Math.PI, width: 5.6, height: 2.22, depth: 1.37,
+}));
+export const climbers = [[49, -7.6], [-62, -23.9]].map(([x, z], i) => ({
+    ...fromSchool(x, z), yaw: school.yaw + (i ? -0.67 : 0), height: 3.3, width: 6.5, depth: 5.4,
+}));
+export const hoops = [[-9, -37.9], [17.7, -31.6]].map(([x, z]) => fromSchool(x, z));
+export const playShed = { ...fromSchool(33.6, -14.4), width: 3.08, depth: 3.02, height: 2.88, yaw: school.yaw + 0.08 };

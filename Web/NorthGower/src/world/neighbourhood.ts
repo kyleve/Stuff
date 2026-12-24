@@ -1,6 +1,6 @@
 import channels from './data/ditches.json' with { type: 'json' };
 import { inParkingLot } from './parking.ts';
-import { flagpole, schoolSign } from './schoolSite.ts';
+import { climbers, fencing, flagpole, goals, hoops, playShed, schoolSign } from './schoolSite.ts';
 import { proximity } from './proximity.ts';
 import crowns from './data/crowns.json' with { type: 'json' };
 import { clearOfBuildingsAndDrives, inside, nearbyBuildings } from './buildings.ts';
@@ -46,7 +46,10 @@ export const hydro = roads.filter(road => road.width >= 8).flatMap(road => {
 
 // Test the car's three overlapping discs against nearby trunks and oriented house walls.
 export function blocked(p: Point) {
-    if (roadBarrier(p) || inside(p, schoolSign, 0.8)) return true;
+    if (roadBarrier(p)) return true;
+    for (const obstacle of nearbyYard(p)) {
+        if (inside(p, obstacle, 0.8)) return true;
+    }
     for (const h of nearbyBuildings(p)) {
         if (inside(p, h, 0.8)) return true;
     }
@@ -59,4 +62,6 @@ export function blocked(p: Point) {
     return false;
 }
 
-const nearbyPoles = proximity([...lamps, ...hydro, ...masts, flagpole], () => 1);
+const nearbyPoles = proximity([...lamps, ...hydro, ...masts, flagpole, ...hoops], () => 1);
+const nearbyYard = proximity([schoolSign, playShed, ...fencing, ...goals, ...climbers],
+    h => Math.hypot(h.width, h.depth) / 2 + 1.2);

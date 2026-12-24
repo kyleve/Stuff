@@ -9,7 +9,7 @@ import { fieldRows, fields } from '../src/world/fields.ts';
 import { blocked, hydro, lamps, trees } from '../src/world/neighbourhood.ts';
 import { grocery, inParkingLot, storeLot } from '../src/world/parking.ts';
 import { bearing, distance, home, mix, nearestRoad, nearPavement, offset, segments } from '../src/world/roads.ts';
-import { fromSchool, schoolLot, schoolSign } from '../src/world/schoolSite.ts';
+import { climbers, flagpole, fromSchool, goals, hoops, schoolLot, schoolSign } from '../src/world/schoolSite.ts';
 import { drivingHeight, onWalkway, walkways } from '../src/world/walkways.ts';
 
 const bytes = await readFile(new URL('../public/elevation.bin', import.meta.url));
@@ -154,7 +154,9 @@ void test('the school loop reaches both Church Street entrances and keeps the gr
     assert.equal(nearestRoad(south).road.name, 'Church Street');
     assert.ok(inParkingLot(schoolLot.pose) && !blocked(schoolLot.pose));
     assert.ok(!inParkingLot(fromSchool(31, 32)));
-    assert.ok(blocked(schoolSign) && blocked(fromSchool(9.7, 10)));
+    for (const fixture of [schoolSign, flagpole, ...goals, ...hoops, ...climbers]) assert.ok(blocked(fixture));
+    assert.ok(blocked(fromSchool(9.7, 10))); // entrance column
+    assert.ok(blocked(fromSchool(49, -0.28))); // fence in front of the play area
     assert.ok(elevation(fromSchool(-18, 28)) > elevation(schoolLot.pose) + 3);
 
     // The turn passes inside the old rectangular wall of the school.
