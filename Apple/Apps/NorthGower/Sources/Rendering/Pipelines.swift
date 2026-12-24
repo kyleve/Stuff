@@ -4,7 +4,7 @@ struct Pipelines {
     let mesh, glass, land, deck, sky, woods, plants, turf: any MTLRenderPipelineState
     let lamps, storm, tread: any MTLRenderPipelineState
     let shadow, cutout, display: any MTLRenderPipelineState
-    let depth, readOnlyDepth: any MTLDepthStencilState
+    let depth, readOnlyDepth, shadowDepth: any MTLDepthStencilState
 
     init(device: any MTLDevice, library: any MTLLibrary) throws {
         func shader(_ name: String) throws -> any MTLFunction {
@@ -67,15 +67,19 @@ struct Pipelines {
             color: .bgra8Unorm_srgb,
             depth: .invalid,
         )
-        let state = MTLDepthStencilDescriptor()
-        state.depthCompareFunction = .lessEqual
-        state.isDepthWriteEnabled = true
-        guard let test = device.makeDepthStencilState(descriptor: state)
-        else { throw SceneError.allocation("Depth test") }
-        depth = test
-        state.isDepthWriteEnabled = false
-        guard let read = device.makeDepthStencilState(descriptor: state)
-        else { throw SceneError.allocation("Glass") }
-        readOnlyDepth = read
+        func depthState(
+            _ compare: MTLCompareFunction,
+            write: Bool,
+        ) throws -> any MTLDepthStencilState {
+            let descriptor = MTLDepthStencilDescriptor()
+            descriptor.depthCompareFunction = compare
+            descriptor.isDepthWriteEnabled = write
+            guard let state = device.makeDepthStencilState(descriptor: descriptor)
+            else { throw SceneError.allocation("Depth test") }
+            return state
+        }
+        depth = try depthState(.greaterEqual, write: true)
+        readOnlyDepth = try depthState(.greaterEqual, write: false)
+        shadowDepth = try depthState(.lessEqual, write: true)
     }
 }

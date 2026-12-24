@@ -34,7 +34,7 @@ struct SceneEncoder {
         var uniforms = frame
         uniforms.projection = matrix
         encoder.setVertexBytes(&uniforms, length: MemoryLayout<NGFrame>.stride, index: 2)
-        encoder.setDepthStencilState(pipelines.depth)
+        encoder.setDepthStencilState(pipelines.shadowDepth)
         encoder.setDepthBias(0.000014, slopeScale: 1.15, clamp: 0.003)
         objects(encoder, frame: uniforms, pass: .shadow)
         encoder.endEncoding()

@@ -9,7 +9,7 @@ struct Screen {
 
 vertex Screen screenVertex(uint id [[vertex_id]]) {
     float2 uv = float2((id << 1) & 2, id & 2);
-    return {float4(uv * float2(2, -2) + float2(-1, 1), 1, 1), uv};
+    return {float4(uv * float2(2, -2) + float2(-1, 1), 0, 1), uv};
 }
 
 inline float3 viewRay(constant NGFrame &f, float2 uv) {
@@ -184,7 +184,11 @@ inline float3 glass(constant NGFrame &f, Pixel in, float3 eye, float3 normal,
     float2 boundary = mix(uv, 1.0 - uv, step(float2(0), ray)) / max(abs(ray), float2(0.0001));
     float depth = min(0.53, min(boundary.x, boundary.y));
     float2 inside = uv + depth * ray;
-    float blinds = 0.62 + 0.3 * smoothstep(0.13, 0.86, fract(inside.y * 17.0));
+    // Subpixel slats should converge on the average light in the room.
+    // A sharp repeating edge aliases as the camera passes a distant house.
+    float slat = inside.y * 17.0;
+    float contrast = 1.0 - smoothstep(0.21, 0.55, fwidth(slat));
+    float blinds = 0.77 - 0.15 * sin(6.2831853 * slat) * contrast;
     float curtain = smoothstep(0.07, 0.28, min(inside.x, 1.0 - inside.x));
     float lamp = f.sky.z * smoothstep(0.44, 0.53, in.room);
     float3 room = mix(float3(0.024, 0.026, 0.029), float3(1.86, 0.895, 0.354), lamp);

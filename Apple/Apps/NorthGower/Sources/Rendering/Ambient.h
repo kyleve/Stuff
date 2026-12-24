@@ -6,7 +6,7 @@ constexpr sampler depthSampler(filter::nearest, address::clamp_to_edge);
 inline float3 eyePosition(depth2d<float> depth, float2 uv, float2 angle) {
     float z = depth.sample(depthSampler, uv);
     float d = (NG_CAMERA_NEAR * NG_CAMERA_FAR) /
-              (NG_CAMERA_NEAR * z + NG_CAMERA_FAR * (1.0 - z));
+              (NG_CAMERA_FAR * z + NG_CAMERA_NEAR * (1.0 - z));
     return float3((uv * float2(2, -2) + float2(-1, 1)) * angle, -1) * d;
 }
 

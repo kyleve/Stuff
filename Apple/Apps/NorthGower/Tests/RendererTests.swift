@@ -170,6 +170,31 @@ struct RendererTests {
         return result
     }
 
+    @Test func aPassingCameraKeepsGlassInFrontOfItsBacking() {
+        // Use the pizza shop’s location to expose roundoff far from the
+        // world origin. Test the tighter 5 mm gap found on houses here
+        // instead of the shop’s 12 mm clearance.
+        let glass = SIMD3<Float>(-414.51, 94.66, 639.13)
+        let normal = simd_normalize(SIMD3<Float>(-96, 0, 83))
+        let trim = glass - normal * 0.005
+        let along = simd_cross(normal, SIMD3<Float>(0, 1, 0))
+        for distance: Float in [19, 47, 128, 300] {
+            for step in -12 ... 12 {
+                let eye = glass + normal * distance + along * (5 + 0.018 * Float(step))
+                let view = Viewpoint(
+                    eye: [eye.x, 92.2, eye.z],
+                    target: glass,
+                    roll: 0,
+                    verticalDegrees: 43,
+                )
+                let projection = view.projection(aspect: 16.0 / 9.0)
+                let front = projection * SIMD4(glass, 1)
+                let back = projection * SIMD4(trim, 1)
+                #expect(front.z / front.w > back.z / back.w)
+            }
+        }
+    }
+
     @Test func streetReflectionsUseOneOriginAndFollowParkedLights() throws {
         var cycle = ReflectionCycle()
         var frame = NGFrame()

@@ -108,6 +108,7 @@ struct RenderTarget {
         pass.colorAttachments[0].storeAction = .store
         pass.depthAttachment.texture = depth
         pass.depthAttachment.loadAction = .clear
+        pass.depthAttachment.clearDepth = 0
         pass.depthAttachment.storeAction = preserveDepth ? .store : .dontCare
         if let multisampleColor {
             pass.colorAttachments[0].texture = multisampleColor

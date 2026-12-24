@@ -27,17 +27,19 @@ extension simd_float4x4 {
         ])
     }
 
-    /// Right-handed view space with Metal clip depth in [0, 1].
+    /// Reversed depth keeps a pane of glass distinct from trim only a
+    /// few millimetres behind it. Compute the reversed projection directly.
+    /// Subtracting a rounded depth from one would lose that separation.
     static func perspective(degrees: Float, aspect: Float) -> simd_float4x4 {
         let near = NG_CAMERA_NEAR
         let far = NG_CAMERA_FAR
         let y = 1 / tan(degrees * .pi / 360)
-        let d = far / (near - far)
+        let d = near / (far - near)
         return simd_float4x4(columns: (
             SIMD4(y / aspect, 0, 0, 0),
             SIMD4(0, y, 0, 0),
             SIMD4(0, 0, d, -1),
-            SIMD4(0, 0, d * near, 0),
+            SIMD4(0, 0, d * far, 0),
         ))
     }
 
