@@ -13,6 +13,7 @@ from Tools.repository import (
     FLYOVER_WORKSPACE,
     INSTALLER_WORKSPACE,
     MOSAIC_WORKSPACE,
+    NORTH_GOWER_WORKSPACE,
     test_group,
 )
 
@@ -23,6 +24,7 @@ DOCUMENTATION_SUFFIXES = {".md", ".markdown"}
 INPUT_DIRECTORIES = {"resources", "fixtures", "__snapshots__", "src", "public"}
 INSTALLER_SITE = INSTALLER_WORKSPACE.as_posix() + "/"
 MOSAIC_SITE = MOSAIC_WORKSPACE.as_posix() + "/"
+NORTH_GOWER_SITE = NORTH_GOWER_WORKSPACE.as_posix() + "/"
 MR_REVIEW_ROOT = "Apple/Apps/MrReview"
 MR_REVIEW_RUNNER = MR_REVIEW_ROOT + "/Tools/test.rb"
 TLA_ROOT = "Specifications/Where/"
@@ -132,6 +134,13 @@ INDEPENDENT_INPUTS = (
         SITE_FILES,
         "web",
         ("flyover command",),
+        recursive=True,
+    ),
+    IndependentInput(
+        NORTH_GOWER_WORKSPACE.as_posix(),
+        SITE_FILES + r"|serve\.mjs|docs/screenshots/[^/]+\.jpg",
+        "web",
+        ("north gower",),
         recursive=True,
     ),
     IndependentInput(

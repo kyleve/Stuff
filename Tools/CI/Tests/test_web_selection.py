@@ -122,6 +122,8 @@ class SiteSelectionTests(unittest.TestCase):
                 self.assertIn("no web worker", "\n".join(web_lines(result)))
 
     def test_real_browser_projects_on_one_worker_with_no_duplicate_children(self):
+        from Tools.CI.ci_routing import _trace
+
         projects = playwright_projects(self.root)
         self.assertEqual(len(projects[FLYOVER_SITE]), 6)
         self.assertEqual(set(projects[MOSAIC_SITE]), {"desktop", "renderings", "phone"})
@@ -133,7 +135,10 @@ class SiteSelectionTests(unittest.TestCase):
             ([FLYOVER_CSS, RENDERINGS], [FLYOVER_SITE, MOSAIC_SITE]),
         ):
             with self.subTest(paths=paths):
-                result = self.select(*paths)
+                trace = _trace(dict.fromkeys(paths, (b"100644", b"100644")), set())
+                for path in paths:
+                    self.assertEqual(trace[path]["kind"], "independent")
+                result = web_comparison(self.root, trace, self.tools)
                 self.assertEqual(result["sites"], sites)
                 self.assertEqual(result["worker"]["browser_workspaces"], sites)
                 suites = [row["suite"] for row in result["proposed"]]

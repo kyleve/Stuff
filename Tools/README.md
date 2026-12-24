@@ -300,6 +300,7 @@ The [input table](CI/ci_paths.py) pairs each path with the local checks and CI w
 | `*_test.rb` in [Tests/](Tests/) or an adjacent `Tools/<group>/Tests/` and skill metadata at `.agents/skills/<name>/agents/openai.yaml` | Ruby tool tests | None |
 | `test_*.py` in [.circleci/Tests/](../.circleci/Tests/) | CircleCI helper tests | None |
 | `BumperBowling.swift` and Swift files in `.bumper/Sources` and `.bumper/Tests` | Configuration, rule tests and lint | Bumper Bowling |
+| [North Gower](../Web/NorthGower/) source, assets, tests, guide screenshots, static server and Astro, TypeScript or Playwright configuration | Astro check and game unit tests | North Gower on CircleCI, including keyboard and touch driving tests |
 | [Flyover Web](../Web/Flyover/) source, public assets, tests and Astro, TypeScript or Playwright configuration | Flyover command tests | Flyover on CircleCI, including browser and command regressions |
 
 Report modules and test files must be direct children with names made of letters, digits and underscores before the extension. Report names start with a letter. These shortcuts cover regular, non-executable files. An existing executable tool test can qualify only if its mode stays unchanged and its consumers are proven across the compared trees. The native graph rejects overlapping ownership when a new build input would bypass the Mac builder.

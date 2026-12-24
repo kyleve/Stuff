@@ -15,6 +15,7 @@ from Tools.CI.ci_paths import (
     INDEPENDENT_INPUTS,
     INSTALLER_SITE,
     MOSAIC_SITE,
+    NORTH_GOWER_SITE,
     MR_REVIEW_ROOT,
     MR_REVIEW_RUNNER,
     TLA_ROOTS,
@@ -606,8 +607,12 @@ class Graph:
             for path in ordinary
         ):
             independent.append("attribution")
-        if any(path.startswith(MOSAIC_SITE) for path in non_docs):
-            checks.add("subway mosaic")
+        for prefix, check in (
+            (MOSAIC_SITE, "subway mosaic"),
+            (NORTH_GOWER_SITE, "north gower"),
+        ):
+            if any(path.startswith(prefix) for path in non_docs):
+                checks.add(check)
         independent.extend(sorted(checks.difference(independent)))
         return {
             "format_version": 2,
