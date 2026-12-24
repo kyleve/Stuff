@@ -1,4 +1,5 @@
 import { PCFShadowMap, Scene, WebGLRenderer } from 'three';
+import { cameraOutput } from './cameraOutput.ts';
 import { opel } from './car/opel.ts';
 import { wheelPlane, type Car } from './drive/car.ts';
 import { drivingView } from './drive/view.ts';
@@ -28,6 +29,7 @@ export async function createScene(canvas: HTMLCanvasElement) {
     ]);
     const elevation = drivingHeight(base);
     const view = drivingView(elevation);
+    const output = cameraOutput(renderer, scene, view.camera);
     const pipes = pipeMouths(base);
     const land = ground(textures, earth, pipes);
     const intersection = signals(base);
@@ -44,6 +46,7 @@ export async function createScene(canvas: HTMLCanvasElement) {
         const ratio = Math.min(devicePixelRatio, 2, Math.sqrt(2600000 / (width * height)));
         renderer.setSize(Math.round(width * ratio), Math.round(height * ratio), false);
         view.resize(width / height);
+        output.resize();
     }
     resize();
     return {
@@ -62,7 +65,7 @@ export async function createScene(canvas: HTMLCanvasElement) {
             model.chassis.position.set(car.x, plane.y, car.z);
             model.chassis.rotation.set(plane.pitch, -car.heading, plane.roll, 'YXZ');
             model.update(car, headlights, dt);
-            renderer.render(scene, view.camera);
+            output.draw();
             return { nextSignal, cameraMoving };
         },
     };

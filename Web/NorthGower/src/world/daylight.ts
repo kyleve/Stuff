@@ -6,16 +6,16 @@ import {
 import type { Elevation } from './elevation.ts';
 import type { Point } from './roads.ts';
 
-const sun = new Vector3(0.73, 0.74, 0.64).normalize();
+export const sun = new Vector3(0.73, 0.74, 0.64).normalize();
 const across = new Vector3(sun.z, 0, -sun.x).normalize();
 const upward = new Vector3().crossVectors(sun, across);
 
 export function daylight(scene: Scene, texture: Texture, elevation: Elevation) {
-    scene.fog = new FogExp2(0xc2c8c9, 0.0041);
+    scene.fog = new FogExp2(0xc2cdd3, 0.00355);
     texture.wrapS = RepeatWrapping;
     const sky = new Mesh(new SphereGeometry(450, 36, 24), new ShaderMaterial({
         side: BackSide, depthWrite: false,
-        uniforms: { sky: { value: texture }, sun: { value: sun } },
+        uniforms: { sky: { value: texture }, sun: { value: sun }, horizon: { value: scene.fog.color } },
         vertexShader: `
             varying vec3 direction;
             void main() {
@@ -25,7 +25,7 @@ export function daylight(scene: Scene, texture: Texture, elevation: Elevation) {
             }`,
         fragmentShader: `
             uniform sampler2D sky;
-            uniform vec3 sun;
+            uniform vec3 sun, horizon;
             varying vec3 direction;
             void main() {
                 vec3 d = normalize(direction);
@@ -37,16 +37,17 @@ export function daylight(scene: Scene, texture: Texture, elevation: Elevation) {
                 vec2 dx = dFdx(uv), dy = dFdy(uv);
                 dx.x -= round(dx.x);
                 dy.x -= round(dy.x);
-                vec3 c = textureGrad(sky, uv, dx, dy).rgb * 1.36;
+                vec3 c = textureGrad(sky, uv, dx, dy).rgb * 1.22;
+                c = mix(c, vec3(0.21, 0.54, 0.86), 0.19 * (1.0 - smoothstep(0.26, 0.63, c.r)));
                 float glare = max(dot(d, sun), 0.0);
-                c += vec3(1.0, 0.78, 0.45) * (0.21 * pow(glare, 32.0) + pow(glare, 880.0));
-                gl_FragColor = vec4(mix(vec3(0.66, 0.73, 0.77), c, smoothstep(-0.035, 0.09, d.y)), 1.0);
+                c += vec3(1.0, 0.78, 0.45) * (0.12 * pow(glare, 44.0) + 3.6 * pow(glare, 1630.0));
+                gl_FragColor = vec4(mix(horizon, c, smoothstep(-0.016, 0.125, d.y)), 1.0);
                 #include <colorspace_fragment>
             }`,
     }));
     sky.frustumCulled = false;
     sky.renderOrder = 10;
-    const key = new DirectionalLight(0xffdeb4, 3.68);
+    const key = new DirectionalLight(0xffe4c0, 4.65);
     key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048);
     Object.assign(key.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 150 });
@@ -54,7 +55,7 @@ export function daylight(scene: Scene, texture: Texture, elevation: Elevation) {
     key.shadow.bias = -0.00017;
     key.shadow.normalBias = 0.019;
     key.shadow.radius = 2;
-    scene.add(sky, new HemisphereLight(0xd0e2ff, 0x836a52, 1.05), key, key.target);
+    scene.add(sky, new HemisphereLight(0xc4dcff, 0x8a7359, 0.79), key, key.target);
 
     // The body catches the actual road, trees and rooftops at driving height.
     // Only refresh the reflection probe after travelling beyond its immediate surroundings.
@@ -88,7 +89,7 @@ export function daylight(scene: Scene, texture: Texture, elevation: Elevation) {
         probe.update(renderer, scene);
         renderer.shadowMap.autoUpdate = true;
         scene.environment = target.texture;
-        scene.environmentIntensity = 1.6;
+        scene.environmentIntensity = 1.04;
     }
     return { follow };
 }

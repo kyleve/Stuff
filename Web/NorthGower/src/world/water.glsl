@@ -1,4 +1,5 @@
-uniform vec3 color;
+#include <fog_pars_fragment>
+uniform vec3 color, sun;
 uniform sampler2D tDiffuse, ripple;
 uniform float strength, time;
 varying vec3 location;
@@ -20,9 +21,10 @@ void main() {
         sky = mix(sky, texture2D(tDiffuse, clamp(uv, 0.002, 0.998)).rgb, strength);
     }
     vec3 reflected = reflect(-eye, normal);
-    float sparkle = max(dot(reflected, normalize(vec3(0.73, 0.74, 0.64))), 0.0);
+    float sparkle = max(dot(reflected, sun), 0.0);
     vec3 water = mix(color, sky, 0.19 + 0.64 * fresnel);
     water += vec3(1.0, 0.93, 0.77) * 1.72 * pow(sparkle, 490.0);
-    gl_FragColor = vec4(mix(water, vec3(0.54, 0.58, 0.585), 1.0 - exp(-0.00001681*d*d)), 1.0);
+    gl_FragColor = vec4(water, 1.0);
     #include <colorspace_fragment>
+    #include <fog_fragment>
 }

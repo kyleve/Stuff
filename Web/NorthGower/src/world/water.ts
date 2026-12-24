@@ -1,8 +1,9 @@
 import {
-    BufferGeometry, Color, Float32BufferAttribute, Matrix4, ShaderMaterial, ShapeUtils, Vector2, Vector3,
+    BufferGeometry, Color, Float32BufferAttribute, Matrix4, ShaderMaterial, ShapeUtils, UniformsLib, Vector2, Vector3,
     type PerspectiveCamera,
 } from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
+import { sun } from './daylight.ts';
 import { proximity } from './proximity.ts';
 import { clamp, type Point } from './roads.ts';
 import type { Textures } from './textures.ts';
@@ -37,10 +38,12 @@ export function streams(textures: Textures, camera: PerspectiveCamera) {
         shader: {
             name: 'Creek',
             uniforms: {
+                ...UniformsLib.fog, sun: { value: sun },
                 color: { value: new Color() }, textureMatrix: { value: new Matrix4() }, tDiffuse: { value: null },
                 level: { value: 0 }, strength: { value: 0 }, time: { value: 0 }, ripple: { value: null },
             },
             vertexShader: `
+                #include <fog_pars_vertex>
                 uniform mat4 textureMatrix;
                 uniform float level;
                 varying vec3 location;
@@ -49,14 +52,18 @@ export function streams(textures: Textures, camera: PerspectiveCamera) {
                     vec4 p = vec4(position.xy, position.z - level, 1.0);
                     mirror = textureMatrix * p;
                     location = (modelMatrix * p).xyz;
-                    gl_Position = projectionMatrix * modelViewMatrix * p;
+                    vec4 mvPosition = modelViewMatrix * p;
+                    gl_Position = projectionMatrix * mvPosition;
+                    #include <fog_vertex>
                 }`,
             fragmentShader,
         },
     });
     // A single reflection pass serves both banks. Move just the mirror plane
     // to the nearest reach. The surveyed water surface stays fixed in space.
-    const uniforms = (group.material as ShaderMaterial).uniforms;
+    const material = group.material as ShaderMaterial;
+    material.fog = true;
+    const { uniforms } = material;
     uniforms.ripple.value = textures.relief;
     group.rotation.x = -Math.PI / 2;
     group.frustumCulled = false;
