@@ -21,6 +21,8 @@ The original Opel and the scenery are procedural Three.js geometry. All textures
 
 The [road shader](pavement.glsl) shares its texture budget with shadows, field boundaries and the survey. Keep each road material in one non-colour texture. Store the first two OpenGL normal components in red and green. Use the blue byte for contrast around the mean brightness of the aggregate, computed as twice the green byte of the diffuse scan minus 32, clamped to the byte range. The asphalt covers 4.86 m at 2,048 pixels per side. The gravel covers 3.46 m at 1,536 pixels. The [paths](sidewalks.ts) use a separate 1,024-pixel diffuse tile covering 2.08 m.
 
+The [lane index](laneSurface.ts) points into a single floating-point texture. Its first three rows describe street segments, followed by four rows per highway and the [paint records](streetPaint.ts) starting at `paintRow`. Keep the width even so a stroke’s endpoints and style always fit side by side. Sharing that sampler leaves room for the sun shadow and the environment map on devices with 16 texture units.
+
 The wear mask stores open cracks, sealant and asphalt infill in red, green and blue. Sample at two scales and angles, varying their strength along the road and across the lane. The [lane texture](laneSurface.ts) carries the measured through paths and the weaker, estimated paths inside the turn lanes at Danbury. Each pair polishes a band 0.795 m either side of its centre. Follow the outer white lines for edge wear as the asphalt widens. Elsewhere, estimate wear using the lane width. By Russvern, the photographs show a band of loose stone between the travel lanes and the grass. The estimated 7.74 m of asphalt widens to the painted section at either end. The surface layers affect appearance only. The cracks and patches are illustrative.
 
 The [park surface mask](parkPaint.ts) shares the terrain canvas. Half alpha identifies the infields, play sand and painted court surfaces. Red still separates hard surfaces from gravel. Blue distinguishes the tennis apron, playing areas and basketball court. The [map](../hud/map.ts) uses the same outlines. Apply the vector markings after the court colours so the lines follow terrain and wear like the street paint.
@@ -37,11 +39,15 @@ On devices supporting multisampled floating-point render targets, the [driver's 
 
 [Water on the asphalt](puddles.glsl) darkens the surface between road markings. The [road mirror](roadMirror.ts) uses a plane through the current road height. The pavement shader samples it at several offsets along the reflection, varying the spread with wear, wheel paths and rain. Slopes and changes of grade make this an approximation. The mirror omits ground, precipitation and creek water. It replaces the lawn normal texture while wet to stay within the WebGL 2 sampler budget. The dry road skips the extra render.
 
+Both mirrors use the [last rendered view](mirrorView.ts) to decide when to update. At 60 fps in a straight line, each can reuse a capture for two more frames. The road can refresh early to avoid drawing both reflections together. During reuse, project reflections from the current eye and estimate the height of the objects above each surface. Windows and traffic signals are lower than the trees along the creek. Turns, bumps and light changes can force a new view sooner. The creek’s texture matrix must stay paired with the water level at capture.
+
 ## Seasons
 
 [Seasonal materials](seasons.ts) share the current season with tiles as they load. [Maples](canopies.ts) use the same measured crown sections for leaf sprays and bare forks. The evergreens keep their needles. In spring and autumn, the [field rows](crops.ts) draw only the base of each plant. The ground follows those rows into the distance.
 
 [Plough banks](snowbanks.ts) follow the road edges and turning circles. The model estimates snow depth and leaves breaks for driveways, junctions and sidewalks. [Tyre marks](tracks.ts) use the rear track width and driving elevation. A bounded buffer replaces the oldest marks as the car moves. Changing streets from the map or leaving winter clears the trail. The [ice shader](water.glsl) replaces moving water in winter and skips the creek’s reflection pass.
+
+The [scene](../scene.ts) updates object transforms once after the wheels, lamps and scenery move and before any cameras draw. Each set of [scenery blocks](tiles.ts) shares materials by texture and cutout mode. Finish the material once, then prepare each mesh’s attributes and layers separately. Removing one block releases its geometry and fixtures while neighbouring blocks keep their materials.
 
 ## Moving shadows
 

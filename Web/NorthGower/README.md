@@ -10,6 +10,8 @@ The game combines two kinds of light. [Two overlapping shadow maps](src/world/ma
 
 From the repository root, run `./prototype start Web/NorthGower` and open the URL it prints in a WebGL 2 browser. Use `./prototype status Web/NorthGower` to find an existing server and `./prototype stop Web/NorthGower` to stop it. The static build contains the [surface textures](src/world/materials.md) and fonts. It needs no map keys or third-party services.
 
+On large displays the game renders up to 2.6 million pixels. If driving stays below 40 frames per second, the [renderer](src/resolution.ts) can reduce the 3D view to 1.8 million pixels. The instruments keep their usual resolution. Stopping or opening the conditions preview restores full detail.
+
 The [loading screen](src/hud/loading.ts) counts scenery files as they finish loading. It then shows the game building the terrain and village, lighting the streets and rendering the first view. Those steps can take different amounts of time on each device. If loading fails, check your connection and WebGL 2 support, then tap **Try again**.
 
 ![The Opel GT above a progress bar showing 58% while the scenery loads](docs/screenshots/loading.jpg)
@@ -90,3 +92,5 @@ The Node tests use the same surveyed streets, obstacles and vehicle simulation a
 The browser suite uses the pinned Playwright Chromium shell and a fresh static build on loopback port 4373. It uses Metal on macOS and SwiftShader on other hosts. Install the shell once with `mise exec -- npx playwright install --only-shell chromium`. It covers the local clock from a different time zone, lighting and snow previews, wet driving without floating-point render targets, loading progress, a failed download, rotation during startup, keyboard input, two simultaneous touch contacts, interruption, graphics failure and recovery in the assembled game.
 
 In a browser, drive past the first bend, brake and reverse. Check the moving map, trip distance, speed, gear, headlights and camera changes. Pause while accelerating and release the key before resuming. Verify that the car coasts and that Reset returns it to the initial street. Check a narrow touch layout in portrait and landscape.
+
+For a repeatable performance comparison, set **Dusk**, **After rain** and **Summer**. Choose **Roger Stevens & Fourth Line**, leave the dashboard visible and accelerate straight through the junction from rest for 4.6 seconds. Repeat at **Stevens Creek** to exercise both reflections at once. Keep the viewport, device scale and CPU settings the same between builds. Compare frame intervals and the actual drawing buffer size after the preview closes. A fast desktop can reach the display's refresh limit on both builds.
