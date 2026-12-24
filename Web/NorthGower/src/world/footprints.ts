@@ -12,6 +12,13 @@ function landmark(name: string, x: number, z: number) {
 }
 
 export const landmarks = {
+    strattonBarn: landmark('High barn opposite the rail opening', -31.2, -1121.7),
+    strattonByre: landmark('Short barn on the rise before Stratton', -56.8, -1101.1),
+    strattonShed: landmark('Long shed facing the north driveway', -47.2, -1161.3),
+    strattonStore: landmark('Low gabled farm store', -33.2, -1151.9),
+    strattonShop: landmark('Farm workshop and twin lean-tos', -33.5, -1090.9),
+    strattonRear: landmark('Shed behind the high barn', -14.1, -1124.3),
+    strattonLocker: landmark('Narrow storage building by the shed', -29.2, -1160),
     highwayBarn: landmark('Gambrel barn north of Russvern', -226.7, -289.1),
     highwaySilo: landmark('Prince of Wales silo', -233.4, -319.1),
     highwayShed: landmark('Prince of Wales implement shed', -226.4, -230.4),

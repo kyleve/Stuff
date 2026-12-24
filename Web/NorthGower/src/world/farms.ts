@@ -70,15 +70,49 @@ function silo(site: Silo, base: number, batch: Batch, materials: Materials) {
     }
 }
 
+// The tall barns have large openings on the long face as well as
+// the gable ends. Carry the door leaves down to the sloping yard.
+function slidingDoors(site: Exclude<FarmPart, Silo>, base: number, batch: Batch, materials: Materials) {
+    const solid = batch.surface(), sheets = batch.surface(materials.sheets);
+    const { v, box } = buildingFrame({ ...site, yaw: site.yaw - Math.PI / 2 }, base, solid);
+    const end = site.depth / 2, face = site.width / 2;
+    const lintel = site.profile[0][1] - 0.37;
+    const rust = new Color(0x9d4234), plank = new Color(0x96372b);
+    const half = 2.16;
+    for (const side of [-1, 1]) {
+        const x = end * 0.51 * side;
+        box(x, lintel, face + 0.11, half * 3.4, 0.14, 0.23, charcoal);
+        box(x, lintel + 0.14, face + 0.11, half * 3.46, 0.076, 0.31, zinc);
+        box(x, -2.02, face, half * 2 + 0.16, lintel + 2, 0.17, iron);
+        for (const leaf of [-1, 1]) {
+            const a = x + leaf * 0.024, b = x + leaf * half;
+            const p = (u: number, y: number) => v(u, y, face + 0.13);
+            sheets.quad(p(a, -1.95), p(b, -1.95), p(b, lintel), p(a, lintel), leaf > 0 ? rust : plank, 1.8, 1, 0.65);
+            for (const edge of [a, b]) box(edge, -1.94, face + 0.14, 0.093, lintel + 1.94, 0.07, red);
+            for (const y of [lintel - 0.3, 0.16]) box((a + b) / 2, y, face + 0.17, half, 0.13, 0.08, red);
+            box(a + leaf * 0.18, 1.08, face + 0.22, 0.053, 0.34, 0.045, charcoal);
+        }
+    }
+    for (let x = 0; x < end - 1; x += 4.27) {
+        if (Math.abs(x - end * 0.51) < half + 1.14) continue;
+        for (const u of x ? [-x, x] : [0]) {
+            box(u, 1.65, face, 1.34, 1.08, 0.19, zinc);
+            box(u, 1.75, face + 0.078, 1.14, 0.9, 0.047, charcoal);
+            box(u, 1.75, face + 0.11, 0.06, 0.9, 0.045, iron);
+        }
+    }
+}
+
 function barn(site: Exclude<FarmPart, Silo>, base: number, batch: Batch, materials: Materials) {
     const solid = batch.surface(), sheets = batch.surface(materials.sheets);
     const { v, box } = buildingFrame(site, base, solid);
     const { profile, kind } = site;
     const half = site.width / 2, end = site.depth / 2;
-    const tint = kind === 'porch' ? trim : kind === 'shed' ? zinc : red;
+    const tint = kind === 'porch' ? trim : kind === 'bank' || kind === 'shed' ? zinc : red;
     const gambrel = kind === 'gambrel';
-    const wall = kind === 'shed' ? sheets : batch.surface(materials.concrete);
-    const wash = kind === 'shed' ? zinc : lime;
+    if (kind === 'bank') slidingDoors(site, base, batch, materials);
+    const wall = kind === 'shed' || kind === 'bank' ? sheets : batch.surface(materials.concrete);
+    const wash = kind === 'shed' ? zinc : kind === 'bank' ? new Color(0x948276) : lime;
     // A dark splash course runs down into the sloping yard.
     box(0, -2.14, 0, site.width + 0.019, 2.27, site.depth + 0.019, new Color(0x8d877a));
     // Run each panel from eave to shoulder or ridge. Fill the ends in
@@ -122,14 +156,14 @@ function barn(site: Exclude<FarmPart, Silo>, base: number, batch: Batch, materia
         }
         const width = Math.min(site.width * 0.53, gambrel ? 2.68 : 4.26);
         const top = gambrel ? 6.18 : Math.min(4, sill - 0.21);
-        const bottom = gambrel ? 2.91 : -0.28;
+        const bottom = gambrel ? 2.91 : kind === 'bank' ? -1.73 : -0.28;
         const rail = z + side * 0.15, post = width / 2;
         box(0, bottom, z, width + 0.18, top - bottom + 0.15, 0.19, iron);
         box(0, top, rail, width * 1.47, 0.13, 0.21, charcoal);
         for (const s of [-1, 1]) {
             const outer = post * s, inner = 0.026 * s;
             sheets.quad(v(outer, bottom, rail), v(inner, bottom, rail), v(inner, top, rail), v(outer, top, rail),
-                gambrel ? zinc : new Color(0x827970), 0.5, 1);
+                gambrel ? zinc : kind === 'bank' ? red : new Color(0x827970), 0.5, 1);
             const offset = rail + side * 0.047;
             solid.beam(v(outer, bottom, offset), v(inner, top, offset), 0.076, 0.076, iron, 4);
             for (const y of [bottom + 0.32, top - 0.32]) box(outer * 0.89, y, offset, 0.43, 0.082, 0.07, charcoal);

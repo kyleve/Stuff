@@ -174,9 +174,25 @@ const parishYard = apron(parish, 'Holy Trinity Anglican Church', [
     [15.23, 20.51], [18.44, 26.87], [18.64, 31.73], [18.03, 38.52], [18.14, 47.21], [20.08, 51.53],
 ], []);
 
+// Both gravel entrances connect in front of the high barn. The
+// grass between them holds two mature trees and falls towards the road.
+const strattonYard = apron(landmarks.strattonBarn, 'Prince of Wales Drive', [
+    [29.21, 46.37], [30.84, 42.41], [31.77, 38.63], [32.07, 33.04], [31.1, 28.27], [28.61, 25.17],
+    [24.3, 23.49], [17.61, 22.42], [10.28, 22.76], [5.8, 24.05], [0.6, 27.7], [-2.09, 32.05],
+    [-2.24, 40.06], [-1.01, 46.08], [1.17, 51.2], [5.03, 54.38], [-9.9, 59.43], [-6.56, 52.4],
+    [-7.69, 43.79], [-9.58, 33.17], [-11.21, 25.33], [-14.1, 23.36], [-20.94, 24.81], [-21.17, 20.1],
+    [-18.82, 16], [-19.18, 10.35], [-25.55, 1.38], [-30.9, -11.85], [-33.82, -29.06], [-30.2, -29.12],
+    [-26.78, -10], [-21.5, -0.75], [-14.55, 2.57], [-12.13, 9.19], [-9.24, 13.2], [-4.2, 17.89],
+    [3.25, 20.23], [8.93, 18.78], [12.41, 15.75], [14.17, 9.52], [14.77, 3.54], [16.96, -4.64],
+    [17.72, -13.9], [20.04, -13.51], [19.68, -3.58], [26.07, -6.17], [35.47, -10.82], [38.81, -17.7],
+    [38.51, -24.41], [41.59, -25.13], [41.86, -15.23], [38.73, -9.32], [35.36, -6.12], [23.16, 1.16],
+    [18.46, 3.77], [18.17, 9.77], [15.97, 17.44], [27.27, 19.85], [33.83, 23.86], [36.11, 29.48],
+    [37.08, 36.46], [39.38, 42.58],
+], []);
+
 export const parkingLots: ParkingArea[] = [
     storeLot, schoolLot, plazaLot, library, garage, forecourt, lumber, pizzaLane, shopYard, ...sideDrives,
-    galleryLane, innLot, { ...overflow, gravel: true }, { ...parishYard, gravel: true },
+    { ...strattonYard, gravel: true }, galleryLane, innLot, { ...overflow, gravel: true }, { ...parishYard, gravel: true },
 ];
 
 export function lotAt(p: Point) {

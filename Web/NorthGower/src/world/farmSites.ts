@@ -1,10 +1,11 @@
 import { landmarks, type Footprint } from './footprints.ts';
+import type { Wing } from './floorPlans.ts';
 import { offset, type Point } from './roads.ts';
 
 // From left eave to right eave in the building's own axes. The two
 // slopes on the long side of the red gable continue above the lean-to.
 type Profile = [x: number, height: number][];
-type Hall = Footprint & { kind: 'gambrel' | 'gable' | 'shed' | 'porch'; profile: Profile };
+type Hall = Wing & { kind: 'gambrel' | 'gable' | 'shed' | 'porch' | 'bank'; profile: Profile };
 type Silo = Footprint & { kind: 'silo' | 'bin'; radius: number; eave: number };
 export type FarmPart = Hall | Silo;
 
@@ -12,9 +13,15 @@ function vessel(centre: Point, radius: number, eave: number, height: number, kin
     return { ...centre, width: radius * 2, depth: radius * 2, yaw: 0, radius, eave, height, kind };
 }
 
-function shed(site: Footprint, eave: number): Hall {
-    const x = site.width / 2;
-    return { ...site, kind: 'shed', profile: [[-x, eave], [0, site.height], [x, eave]] };
+function shed(site: Footprint, eave: number, peak = site.height, across = false): Hall {
+    const x = (across ? site.depth : site.width) / 2;
+    return wing(site, site.yaw)('shed', 0, 0, across ? site.width : site.depth,
+        [[-x, eave], [0, peak], [x, eave]], across);
+}
+
+function bankBarn(site: Footprint, eave: number, peak: number): Hall {
+    const half = site.depth / 2;
+    return wing(site, site.yaw)('bank', 0, 0, site.width, [[-half, eave], [0, peak], [half, eave]], true);
 }
 
 // The long roof and the projecting bays are square to the farmyard.
@@ -24,12 +31,24 @@ function wing(origin: Point, yaw: number) {
         ...offset(origin, -yaw, x, -z), yaw: across ? yaw + Math.PI / 2 : yaw, kind, depth, profile,
         width: profile[profile.length - 1][0] - profile[0][0],
         height: Math.max(...profile.map(([, y]) => y)),
+        roofline: { type: 'gable', eave: Math.min(...profile.map(([, y]) => y)) },
     });
 }
+const shop = wing(landmarks.strattonShop, landmarks.strattonShop.yaw);
 const highway = wing(landmarks.highwayBarn, -1.681);
 const hill = wing(landmarks.hillBarn, landmarks.hillBarn.yaw);
 
 export const farmSites = {
+    strattonBarn: [bankBarn(landmarks.strattonBarn, 4.36, 8.81)],
+    strattonByre: [bankBarn(landmarks.strattonByre, 4.59, 8.86)],
+    strattonShed: [shed(landmarks.strattonShed, 2.72, 5.93)],
+    strattonRear: [shed(landmarks.strattonRear, 3.44, 6.14)],
+    strattonShop: [
+        shop('shed', 0, 2.46, 7.35, [[-5.51, 1.97], [-0.94, 3.1], [2.31, 5.29], [5.51, 3.35]]),
+        shop('shed', 2.4, -3.63, 6.29, [[-2.47, 3.1], [2.47, 1.94]], true),
+    ],
+    strattonStore: [shed(landmarks.strattonStore, 2.04, 4.08, true)],
+    strattonLocker: [shed(landmarks.strattonLocker, 2.96, 3.12)],
     highwayBarn: [
         highway('gambrel', 9.3, 10, 44, [[-5.5, 2.8], [-3.3, 6.65], [0, 8.5], [3.4, 6.55], [5.5, 2.6]], true),
         highway('gable', -16.15, 10.55, 15.1, [[-9.35, 2.5], [0.15, 7.7], [4.15, 10.2], [9.35, 6.1]]),

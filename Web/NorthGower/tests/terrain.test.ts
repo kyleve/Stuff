@@ -148,6 +148,26 @@ void test('both lanes have a continuous driving surface even where the ground su
     }
 });
 
+void test('both entrances join the gravel yard below Stratton without crossing the bank or a tree', () => {
+    const barn = landmarks.strattonBarn;
+    const loop = [
+        [34, 44.5], [34.9, 34.9], [33, 28], [28, 22], [20, 21], [10, 21],
+        [1.5, 24], [-5.45, 30], [-5.4, 40], [-2, 56.5],
+    ].map(([x, z]) => yard(barn, x, z));
+    for (const end of [loop[0], loop.at(-1)!]) assert.ok(nearPavement(end));
+    for (const [i, b] of loop.slice(1).entries()) {
+        const a = loop[i], length = distance(a, b);
+        for (let s = 0; s < length; s += 0.25) {
+            const point = mix(a, b, s / length);
+            assert.ok(onHardSurface(point) && !blocked(point));
+            const car = wheelPlane({ ...point, heading: bearing(a, b) }, elevation);
+            assert.ok(Math.abs(car.roll) < 0.09 && Math.abs(car.pitch) < 0.13);
+        }
+    }
+    assert.ok(!onHardSurface(yard(barn, 12.5, 36)));
+    assert.ok(blocked(barn) && blocked(landmarks.strattonByre));
+});
+
 void test('Prince of Wales guardrails close the edge of the embankment and leave both field entrances clear', () => {
     for (const bay of guardrails) {
         for (const p of [bay.a, bay, bay.b]) {
