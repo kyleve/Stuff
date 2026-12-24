@@ -19,7 +19,7 @@ December 23, 2026. The owner requested a plan revision and consistency review af
 
 December 23. [03](03-installer-handoff.md#progress-and-execution-record) is complete in [#820](https://github.com/kyleve/Stuff/pull/820). The [reassessment](03-installer-handoff.md#decision-after-the-trial) weighs the extra tooling against the failures it caught. Signing authority, Pages deployment and the run-all policy are unchanged.
 
-December 23. The owner authorized only [03a](03a-flyover-trial.md#progress-and-resume-point) at `2d19971e9` on #820. Both directions and the failure probes ran. [Review](#flyover-trial-results) and cleanup are complete. Next publish the evidence and verify the handoff. No adoption or deployment is authorized.
+December 23. The owner authorized only [03a](03a-flyover-trial.md#progress-and-resume-point) after the InstallerKit handoff. [#820](https://github.com/kyleve/Stuff/pull/820) now contains the [reviewed evidence](https://github.com/kyleve/Stuff/commit/a579023da3e66eec7a8d894ed86b1cd266ce8b73). The prototype is gone. Stop here for review of the [recommendations](03a-flyover-trial.md#what-to-keep) before any adoption or further implementation.
 
 ## User stories
 
@@ -118,7 +118,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 
 ## Execution order and planning horizon
 
-[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md) and [03](03-installer-handoff.md) are complete. [03a](03a-flyover-trial.md) is the current planning horizon. Only the experiment and its recommendations are in scope.
+[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md) and [03a](03a-flyover-trial.md) are complete. The current horizon ends with [the comparison](03a-flyover-trial.md#what-to-keep). No further phase has been selected for refinement or execution.
 
 | Proposed order | Stopping point |
 | --- | --- |
@@ -206,4 +206,4 @@ Revision `068ba988-f427-4ee0-bed4-0502a0a0b41d` adds [02a](02a-normalize-layout.
 
 Revision `91b25f5f-ec67-43e4-8e02-01dbd131d36d` in [#820](https://github.com/kyleve/Stuff/pull/820) covers [the reviewed plans](https://github.com/kyleve/Stuff/commit/effb34f1eaaaebeb8376b087f0f5de57bf42112a) for 03, 04, 05, 05a and 08. The [phase 03 implementation](https://github.com/kyleve/Stuff/tree/be397441a2638875ad6f6d8280a0e6a7e6234022) follows that revision. The host and helper changes above retain their reviewed 02a revision.
 
-Revision `a1785af2-c03a-4138-8b89-9900edff6b36` in [#820](https://github.com/kyleve/Stuff/pull/820) introduces [03a](03a-flyover-trial.md) and makes [05’s packaging choice](05-flyover-and-pages.md#can-the-viewer-run-without-capture) depend on the evidence. The delivered 03 work retains its original revision.
+Revision `a1785af2-c03a-4138-8b89-9900edff6b36` in [#820](https://github.com/kyleve/Stuff/pull/820) introduced [the 03a comparison](https://github.com/kyleve/Stuff/commit/2d19971e902b8eae0b5442a60576caa1b6d4ef35). The [verified trial](https://github.com/kyleve/Stuff/tree/a579023da3e66eec7a8d894ed86b1cd266ce8b73) informs [05’s packaging choice](05-flyover-and-pages.md#can-the-viewer-run-without-capture). The delivered 03 work retains its original revision.

@@ -1,6 +1,6 @@
 # 03a · Can Flyover reuse yesterday’s Where screenshots?
 
-- Status: executing
+- Status: complete
 - Depends on: [03 · Installer handoff](03-installer-handoff.md)
 - Shared context: [Overview](README.md)
 
@@ -169,4 +169,4 @@ Across the [nine scenarios from 03](experiments.md#what-can-a-green-website-miss
 
 The trial used the lower-level build command and a temporary driver. Ordinary `./flyover export` still builds the viewer before capture. [The public CLI](../../Tools/Flyover/flyover_cli.py) still imports export and publication. The modified checkout and missing generated marker would each prevent [release validation](../../Tools/Flyover/flyover_bundle.py). Only this trial required a single profile and a thumbnail for every image. Replay retained v1 inputs, including older thumbnail behavior, for [Q-11](README.md#questions-and-resolutions) before adopting a design. No production, signing, publishing, test selection or CI changes.
 
-December 23. The host checks, both cold builds, the Linux comparison, all failure probes and the [review](README.md#flyover-trial-results) are recorded. The browser servers stopped. `./worktree --cleanup` removed both simulators and their Xcode caches after a dry run. The guest, temporary checkouts, captures and drivers were discarded. Next publish the evidence to [#820](https://github.com/kyleve/Stuff/pull/820) and verify the handoff.
+December 23. [#820](https://github.com/kyleve/Stuff/pull/820) published the [reviewed evidence](https://github.com/kyleve/Stuff/commit/a579023da3e66eec7a8d894ed86b1cd266ce8b73). The browser servers stopped. After a dry run, `./worktree --cleanup` removed both simulators and their Xcode caches. The Linux guest, temporary checkouts, captures and drivers were discarded. [Review](README.md#flyover-trial-results) closed Q-22. Stop here. [05](05-flyover-and-pages.md#refinement-trigger-and-resume-point) remains an outline.
