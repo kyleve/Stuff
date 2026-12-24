@@ -50,7 +50,16 @@ test('a late audio acknowledgement cannot play through an interruption', async (
                 gain.connect = new Proxy(gain.connect.bind(gain), {
                     apply(target, receiver: unknown, args: [AudioNode]): unknown {
                         if (args[0] === gain.context.destination) {
-                            Object.defineProperty(window, 'volume', { get: () => gain.gain.value });
+                            // A headless host can accept the automation without advancing the
+                            // audio clock. Record every scheduled change, including brief leaks.
+                            const targets: number[] = [];
+                            Object.defineProperty(window, 'outputTargets', { value: targets });
+                            const schedule = gain.gain.setTargetAtTime.bind(gain.gain);
+                            gain.gain.setTargetAtTime = (level, start, duration) => {
+                                const result = schedule(level, start, duration);
+                                targets.push(level);
+                                return result;
+                            };
                         }
                         return Reflect.apply(target, receiver, args);
                     },
@@ -73,12 +82,14 @@ test('a late audio acknowledgement cannot play through an interruption', async (
     });
     await expect(page.getByRole('dialog')).toBeVisible();
     await expect(page.locator('#audio')).toHaveAttribute('aria-pressed', 'true');
-    const volume = () => page.evaluate(() => (window as Window & { volume?: number }).volume);
-    await expect.poll(volume).toBe(0);
+    const targets = () => page.evaluate(() => (window as Window & { outputTargets?: number[] }).outputTargets ?? []);
+    expect(await targets()).toEqual([0]);
     await page.getByRole('button', { name: 'Resume drive' }).tap();
-    await expect.poll(volume).toBeGreaterThan(0);
+    await expect(page.getByRole('dialog')).not.toBeVisible();
+    expect((await targets()).at(-1)).toBeGreaterThan(0);
     await audio.tap();
     await expect(audio).toHaveAttribute('aria-pressed', 'false');
+    expect((await targets()).at(-1)).toBe(0);
 });
 
 test('sound waits for the driver and can retry a missed sample without restarting the game', async ({ page }) => {
