@@ -85,6 +85,8 @@ test('the destination picker updates the street and panorama links after a jump'
     // The menu shortcut must not intercept native type-ahead in the picker.
     await destinations.press('m');
     await expect(menu).not.toBeVisible();
+    // WebKit can deliver a final pointerleave after the dialog closes.
+    await page.locator('#map').dispatchEvent('pointerleave');
     await expect(page.locator('#street')).toHaveText('Mulligan’s Grocery');
     await page.keyboard.press('m');
     await destinations.selectOption('Roger Stevens & Fourth Line');

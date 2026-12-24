@@ -224,7 +224,11 @@ export function streetMap(moveTo: (p: Pose) => void) {
         const ratio = Math.min(devicePixelRatio, 2);
         const width = map.clientWidth, height = map.clientHeight;
         const top = width > 460 ? 104 : 76;
-        scale = Math.min((width - 36) / 3060, (height - top - 74) / 3310);
+        // A pointerleave can arrive after selecting a destination has
+        // closed the dialog. A hidden canvas has no drawable area.
+        const span = Math.min((width - 36) / 3060, (height - top - 74) / 3310);
+        if (span <= 0) return;
+        scale = span;
         x = width / 2;
         y = (height + top - 74) / 2;
         map.width = width * ratio;
