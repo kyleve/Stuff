@@ -184,6 +184,25 @@ void test('sidewalks follow the town blocks and the footpath meets the bend on M
     for (const p of [...trees, ...hydro, ...lamps]) assert.ok(!onWalkway(p));
 });
 
+void test('the Church Street crown follows the painted centre past the west walk to the school', () => {
+    // Samples along the yellow line in the 2024 aerials, in local metres.
+    for (const [x, z] of [
+        [-380.96, 900.11], [-438.84, 1007.63], [-490.55, 1102.38], [-512.09, 1141.89],
+        [-576.3, 1259.05], [-602.23, 1306.41],
+    ]) {
+        const centre = nearestRoad({ x, z });
+        assert.equal(centre.road.name, 'Church Street');
+        assert.ok(centre.distance < 0.4);
+        for (const across of [-3, 3]) {
+            const lane = offset(centre, centre.heading, across);
+            assert.ok(!blocked(lane) && !onWalkway(lane));
+            const fall = ground(centre) - ground(lane);
+            assert.ok(fall > 0.01 && fall < 0.09);
+        }
+        if (z < 1200) assert.ok(onWalkway(offset(centre, centre.heading, -5)));
+    }
+});
+
 void test('each visible culvert crosses a drive and disappears under both banks', () => {
     const pairs = culverts(ground);
     const totals = new Map<string, number>();

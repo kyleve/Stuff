@@ -72,7 +72,11 @@ vec4 markings(vec2 p, vec2 offset) {
         stripe(across - 0.122, 0.125, pixel) + stripe(across + 0.122, 0.125, pixel) :
         stripe(across, 0.133, pixel);
     float white = stripe(across - (halfWidth - 0.394), 0.1375, pixel);
-    if (p.y > road.y && p.y < road.z) white = 0.0;
+    if (p.y > road.y && p.y < road.z) {
+        vec4 edge = texelFetch(laneGeometry, ivec2(3, id), 0);
+        float dist = gap.x < 0.0 ? edge.z : edge.w;
+        white = p.y > edge.x && p.y < edge.y && dist > 0.0 ? stripe(across - dist, 0.12, pixel) : 0.0;
+    }
     return vec4(centre, white, track, road.w);
 }
 
