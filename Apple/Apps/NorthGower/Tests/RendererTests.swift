@@ -77,18 +77,39 @@ struct RendererTests {
             image.reduce(0) { $0 + Int($1.y) }
         }
         #expect(brightness(night) * 2 < brightness(day))
+        #expect(night.count { $0.y > 115 } > 400)
+        #expect(night.count { $0.y < 36 } > night.count / 2)
         let signal = try #require(map.survey.starts
             .first { $0.name == "Roger Stevens & Fourth Line" })
         drive.reset(to: signal.pose)
+        let lit = try photograph(drive, renderer: renderer, width: 480, height: 288)
+        drive.toggleLights(date: date)
+        for _ in 0 ..< 5 {
+            drive.advance(0.1, input: DriverInput(), date: date)
+        }
+        let dark = try photograph(drive, renderer: renderer, width: 480, height: 288)
+        // The beam reaches the stop line in front of the car. A change
+        // confined to the lamp lenses cannot light this much pavement.
+        let beam = zip(lit, dark).count { Int($0.0.y) > Int($0.1.y) + 15 }
+        #expect(beam > 3000)
+        drive.toggleLights(date: date)
         drive.select(.time(.dusk), date: date)
         drive.select(.weather(.wet), date: date)
         let wet = try photograph(drive, renderer: renderer, width: 264, height: 512)
+        #expect(wet.count { $0.y > 115 } > 10000)
+        #expect(wet.count { $0.y < 36 } > 1000)
+        drive.select(.weather(.clear), date: date)
+        let dry = try photograph(drive, renderer: renderer, width: 264, height: 512)
+        let reflections = zip(wet, dry).count { Int($0.0.y) > Int($0.1.y) + 15 }
+        #expect(reflections > 5000)
+        drive.select(.season(.winter), date: date)
+        let winter = try photograph(drive, renderer: renderer, width: 264, height: 512)
+        #expect(brightness(winter) > brightness(dry) + brightness(dry) / 8)
         drive.select(.weather(.snow), date: date)
         for _ in 0 ..< 10 {
             drive.advance(0.1, input: DriverInput(throttle: 1), date: date)
         }
-        let winter = try photograph(drive, renderer: renderer, width: 264, height: 512)
-        #expect(brightness(winter) > brightness(wet))
+        _ = try photograph(drive, renderer: renderer, width: 264, height: 512)
 
         let bridge = try #require(map.survey.starts.first { $0.pin == .creek })
         drive.reset(to: bridge.pose)

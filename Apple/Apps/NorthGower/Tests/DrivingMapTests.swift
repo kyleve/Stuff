@@ -45,6 +45,61 @@ struct DrivingMapTests {
         }
     }
 
+    @Test func obstaclesBlockTheCarAcrossSpatialCells() throws {
+        let files = try sceneFiles()
+        let map = try files.drivingMap()
+        let survey = map.survey
+        let posts = survey.poles + files.catalog.trees.map(\.center.ground)
+        for x: Float in [-1, 1] {
+            for z: Float in [-1, 1] {
+                // Corners routinely fall in a different 32 m square than
+                // the centre. Probe just inside the car's clearance.
+                let offset = SIMD2(x, z) * 0.5
+                for post in posts where !map.blocked(post + offset) {
+                    Issue.record("Missing tree or pole near \(post)")
+                    return
+                }
+                for site in survey.buildings + survey.yard {
+                    let corner: SIMD2<Float> = if let radius = site.radius {
+                        simd_normalize(SIMD2(x, z)) * (radius + 0.7)
+                    } else {
+                        (-site.yaw).offset(
+                            right: x * (site.width / 2 + 0.7),
+                            forward: z * (site.depth / 2 + 0.7),
+                        )
+                    }
+                    if !map.blocked(site.center + corner) {
+                        Issue.record("Unprotected corner at \(site.center + corner)")
+                        return
+                    }
+                }
+            }
+        }
+        #expect(!map.blocked([-215, -278]), "The farmyard beside the barn should be open.")
+    }
+
+    @Test func drivingIntoEachClosureStopsTheCarBeforeTheBarrier() throws {
+        let map = try sceneFiles().drivingMap()
+        #expect(!map.barriers.isEmpty)
+        for wall in map.barriers {
+            var pose = wall.restart
+            pose.heading += .pi
+            var car = Opel(parked: pose, map: map)
+            // Observe the impact itself. Holding the throttle for several
+            // more steps lets the car creep forward into the remaining gap.
+            for _ in 0 ..< 360 {
+                car.advance(input: DriverInput(throttle: 1), seconds: 1 / 120, map: map, grip: 1)
+                if car.impact > 0 {
+                    break
+                }
+            }
+            #expect(car.impact > 0)
+            #expect(car.speed == 0)
+            #expect(car.trip > 4.5 && car.trip < 4.7)
+            #expect(map.fits(car.pose))
+        }
+    }
+
     @Test func junctionPicksBelongToTheSelectedApproach() throws {
         let map = try sceneFiles().drivingMap()
         let fourth = try #require(map.roadStart(near: [-405.93036, 665.64833], within: 30)).pose
