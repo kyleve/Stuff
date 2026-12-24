@@ -48,44 +48,42 @@ def channel_data(channel, repository):
         }
 
     release = channel["releases"][0]
+    data = {
+        "name": name,
+        "state": "active",
+        "release": release_data(release),
+        "installURL": install_url(release["manifestURL"]),
+    }
+    if progress:
+        data["buildStatus"] = progress
+    return data
+
+
+def release_data(release):
+    """Keep installation and archive fields out of the browser's input."""
     identity = release["id"]
     details = release.get("buildDetails")
     # The browser must display the same run and size as the native client.
-    if (
-        max(
-            identity["run"], identity["attempt"], details["sizeBytes"] if details else 0
-        )
-        >= 2**53
-    ):
+    size = details["sizeBytes"] if details else 0
+    if max(identity["run"], identity["attempt"], size) >= 2**53:
         raise ValueError("Displayed build exceeds JavaScript's safe integer limit")
-    return {
-        "name": name,
-        "state": "active",
-        "release": {
-            "id": {"run": identity["run"], "attempt": identity["attempt"]},
-            "sha": release["sha"],
-            "publishedAt": release["publishedAt"],
-            "bundleVersion": release["bundleVersion"],
-            "baseSHA": release.get("baseSHA"),
-            "historyChanged": release["historyChanged"],
-            "commits": [
-                {"sha": entry["sha"], "subject": entry["subject"]}
-                for entry in release["commits"]
-            ],
-            **(
-                {
-                    "buildDetails": {
-                        key: details[key]
-                        for key in ("version", "minimumOSVersion", "sizeBytes")
-                    }
-                }
-                if details
-                else {}
-            ),
-        },
-        "installURL": install_url(release["manifestURL"]),
-        **({"buildStatus": progress} if progress else {}),
+    data = {
+        "id": {"run": identity["run"], "attempt": identity["attempt"]},
+        "sha": release["sha"],
+        "publishedAt": release["publishedAt"],
+        "bundleVersion": release["bundleVersion"],
+        "baseSHA": release.get("baseSHA"),
+        "historyChanged": release["historyChanged"],
+        "commits": [
+            {"sha": entry["sha"], "subject": entry["subject"]}
+            for entry in release["commits"]
+        ],
     }
+    if details:
+        data["buildDetails"] = {
+            key: details[key] for key in ("version", "minimumOSVersion", "sizeBytes")
+        }
+    return data
 
 
 def website(catalog, repository, feed_url, registrations, artwork_root):

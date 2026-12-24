@@ -176,11 +176,12 @@ def main():
         with tempfile.TemporaryDirectory(prefix="installer-unit-") as temporary:
             path = Path(temporary).resolve() / "unit.json"
             path.write_bytes(data)
-            return subprocess.run(
+            status = subprocess.run(
                 ["node", "--test", "tests/*.test.ts"],
                 cwd=repository_root(__file__) / INSTALLER_WORKSPACE,
                 env=dict(build_environment(), INSTALLER_UNIT_DATA=str(path)),
             ).returncode
+            return status if status >= 0 else 128 - status
     except (
         OSError,
         ValueError,

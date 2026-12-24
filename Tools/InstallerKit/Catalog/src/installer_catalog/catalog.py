@@ -40,6 +40,7 @@ class BuildStatus:
 
 
 def read_catalog(value):
+    """Check the writer's envelope, including sparse channels used during publication."""
     if (
         not isinstance(value, dict)
         or type(value.get("schemaVersion")) is not int
@@ -65,7 +66,7 @@ def read_catalog(value):
     return value
 
 
-def encode_feed(catalog, repository, feed_url, registrations):
+def validate_and_encode_feed(catalog, repository, feed_url, registrations):
     """Check what an installed app will receive before producing either output."""
     validate_repository(repository)
     site_url(feed_url)

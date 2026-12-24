@@ -226,7 +226,7 @@ It then dispatches **App Install Site** on `main`.
 That workflow reads the latest complete catalog and deploys all pages and manifests together.
 It has one deployment concurrency group for all apps.
 The deployment command uses `--published-catalog` with `GH_TOKEN` and `contents: read` permission.
-Local builds and previews can still use `--catalog <path>`.
+Use `--catalog <path>` for local Pages builds. Select a synthetic catalog for `dev` or `preview` with `--fixture`.
 Unreadable or invalid catalogs fail deployment and preserve the previous site.
 A missing `updates.json` on an existing publication branch also fails deployment.
 

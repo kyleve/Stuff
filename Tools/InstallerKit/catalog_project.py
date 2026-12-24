@@ -48,6 +48,9 @@ def tool_paths(*, bootstrap):
         result = subprocess.run(
             [mise, "which", name], cwd=ROOT, env=env, capture_output=True, text=True
         )
+        if result.returncode < 0:
+            # Interrupted discovery is not evidence that a download is needed.
+            result.check_returncode()
         if result.returncode:
             raise ValueError(f"Run mise install python uv. {result.stderr.strip()}")
         return result.stdout.strip()
@@ -104,7 +107,7 @@ def main():
     parser.parse_args()
     try:
         with installed_python() as python:
-            return subprocess.run(
+            status = subprocess.run(
                 [
                     python,
                     "-I",
@@ -115,6 +118,7 @@ def main():
                 cwd=python.parent.parent,
                 env=build_environment(),
             ).returncode
+            return status if status >= 0 else 128 - status
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1

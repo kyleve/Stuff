@@ -45,6 +45,8 @@ class InstallerFilesTests(unittest.TestCase):
             '<link href="/Stuff/_astro/deleted.css">',
             '<img src="/elsewhere/apps/">',
             '<source srcset="/Stuff/assets/missing.png">',
+            "<source srcset>",
+            '<img src="https://github.com/fixture/Stuff/image.png">',
             '<a href="itms-services://?action=download-manifest&amp;url=other">',
         ):
             with self.subTest(tag=tag), self.assertRaises(ValueError):
@@ -54,13 +56,21 @@ class InstallerFilesTests(unittest.TestCase):
         root = FEED_URL.removesuffix("updates.json")
         names = ["manifests/sample/main/2-1.plist", "manifests/sample/main/1-1.plist"]
         releases = [{"manifestURL": root + name} for name in names]
-        app = {"channels": [{"active": True, "releases": releases}]}
+        app = {
+            "id": "sample",
+            "channels": [{"name": "main", "active": True, "releases": releases}],
+        }
         feed = json.dumps({"schemaVersion": 3, "apps": [app]}).encode()
         install = {"updates.json": feed, names[0]: b"new", names[1]: b"old"}
 
         def pages(name):
             action = escape(install_url(root + name))
-            return {"apps/index.html": f'<a href="{action}">Install</a>'.encode()}
+            link = f'<a href="{action}">Install</a>'.encode()
+            return {
+                "apps/index.html": link,
+                "apps/sample/index.html": link,
+                "apps/sample/main/index.html": link,
+            }
 
         rendered = pages(names[0])
         self.assertIn(".nojekyll", assemble(rendered, install, FEED_URL))
@@ -73,3 +83,41 @@ class InstallerFilesTests(unittest.TestCase):
         ):
             with self.subTest(web=web, files=files), self.assertRaises(ValueError):
                 assemble(web, files, FEED_URL)
+
+    def test_a_live_manifest_cannot_install_another_app_or_restore_a_retired_action(
+        self,
+    ):
+        root = FEED_URL.removesuffix("updates.json")
+        manifest = "manifests/second/pr-42/2-1.plist"
+        link = f'<a href="{escape(install_url(root + manifest))}">Install</a>'.encode()
+        apps = [
+            {
+                "id": app,
+                "channels": [
+                    {
+                        "name": "pr-42",
+                        "active": app == "second",
+                        "releases": [
+                            {"manifestURL": root + f"manifests/{app}/pr-42/2-1.plist"}
+                        ],
+                    }
+                ],
+            }
+            for app in ("first", "second")
+        ]
+        install = {
+            "updates.json": json.dumps({"schemaVersion": 3, "apps": apps}).encode(),
+            manifest: b"active",
+        }
+        pages = {
+            "apps/index.html": b"library",
+            "apps/first/index.html": b"no builds",
+            "apps/first/pr-42/index.html": b"retired",
+            "apps/second/index.html": link,
+            "apps/second/pr-42/index.html": link,
+        }
+        assemble(pages, install, FEED_URL)
+        for path in pages:
+            wrong = b"missing" if pages[path] == link else link
+            with self.subTest(path=path), self.assertRaisesRegex(ValueError, path):
+                assemble({**pages, path: wrong}, install, FEED_URL)

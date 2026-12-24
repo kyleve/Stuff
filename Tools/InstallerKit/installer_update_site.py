@@ -112,6 +112,8 @@ def main(argv=None):
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
+        if not args.output.parent.is_dir():
+            raise ValueError("Pages output parent must be an existing directory")
         if args.output.exists() or args.output.is_symlink():
             raise ValueError("Pages output directory must not exist")
         site_url(args.feed_url)

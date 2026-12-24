@@ -3,7 +3,7 @@
 import unittest
 from pathlib import Path
 
-from installer_catalog.catalog import encode_feed, read_catalog
+from installer_catalog.catalog import validate_and_encode_feed, read_catalog
 from installer_catalog.installation import asset_url, manifest_url, installation_files
 from installer_catalog.registration import registered_sites
 from installer_catalog.website import website
@@ -41,13 +41,54 @@ def catalog(active=True):
 
 class CatalogTests(unittest.TestCase):
     def test_unknown_schema_and_duplicate_identities_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, "Unsupported update catalog"):
+            read_catalog({"schemaVersion": 2, "apps": []})
         app = catalog()["apps"][0]
-        for value in (
-            {"schemaVersion": 2, "apps": []},
-            {"schemaVersion": 3, "apps": [app, dict(app, id="other")]},
+        for other in (
+            dict(app, id="other"),
+            dict(app, bundleIdentifier="org.other.app"),
         ):
-            with self.subTest(value=value), self.assertRaises(ValueError):
-                read_catalog(value)
+            with (
+                self.subTest(other=other),
+                self.assertRaisesRegex(ValueError, "Duplicate installer"),
+            ):
+                read_catalog({"schemaVersion": 3, "apps": [app, other]})
+
+    def test_duplicate_channels_and_unordered_or_empty_active_releases_fail(self):
+        value = catalog()
+        app = value["apps"][0]
+        channel = app["channels"][0]
+        for channels, reason in (
+            ([channel, channel], "Duplicate update channels"),
+            ([dict(channel, releases=[release(1), release(2)])], "newest first"),
+            ([dict(channel, releases=[release(2), release(2)])], "unique"),
+            ([dict(channel, releases=[])], "Active channel has no releases"),
+        ):
+            app["channels"] = channels
+            with (
+                self.subTest(reason=reason),
+                self.assertRaisesRegex(ValueError, reason),
+            ):
+                validate_and_encode_feed(value, REPO, URL, {})
+
+    def test_manifest_for_another_app_is_rejected_even_on_the_same_channel_and_run(
+        self,
+    ):
+        value = catalog()
+        latest = value["apps"][0]["channels"][0]["releases"][0]
+        latest["manifestURL"] = manifest_url(URL, "other", "main", latest["id"])
+        with self.assertRaisesRegex(ValueError, "Manifest URL"):
+            validate_and_encode_feed(value, REPO, URL, {})
+
+    def test_commit_links_reject_invalid_identity_and_subject_before_rendering(self):
+        for changes in ({"sha": "../../bad"}, {"subject": {"html": "bad"}}):
+            value = catalog()
+            value["apps"][0]["channels"][0]["releases"][0]["commits"][0].update(changes)
+            with (
+                self.subTest(changes=changes),
+                self.assertRaisesRegex(ValueError, "Invalid commit"),
+            ):
+                validate_and_encode_feed(value, REPO, URL, {})
 
     def test_exact_manifest_is_relative_to_the_feed_directory(self):
         self.assertEqual(
@@ -68,6 +109,7 @@ class CatalogTests(unittest.TestCase):
             {"commits": [{"sha": "b" * 40, "subject": 1}]},
             {"commits": [{"sha": "b" * 40, "subject": "Repeated"}] * 2},
             {"publishedAt": "2026-02-29T11:11:11Z"},
+            {"publishedAt": "２０２６-10-18T11:11:11Z"},
             {
                 "buildDetails": {
                     "version": "1",
@@ -86,7 +128,7 @@ class CatalogTests(unittest.TestCase):
                     self.subTest(active=active, changes=changes),
                     self.assertRaises(ValueError),
                 ):
-                    encode_feed(value, REPO, URL, {})
+                    validate_and_encode_feed(value, REPO, URL, {})
 
     def test_registration_owns_both_id_and_bundle_identity(self):
         app = catalog()["apps"][0]
@@ -98,24 +140,26 @@ class CatalogTests(unittest.TestCase):
                 self.subTest(registration=registration),
                 self.assertRaisesRegex(ValueError, "bundle identifier"),
             ):
-                encode_feed(catalog(), REPO, URL, registered_sites([registration]))
+                validate_and_encode_feed(
+                    catalog(), REPO, URL, registered_sites([registration])
+                )
 
     def test_feed_limit_counts_utf8_bytes_even_for_retired_builds(self):
         value = catalog(active=False)
         value["apps"][0]["name"] = "Résumé"
-        size = len(encode_feed(value, REPO, URL, {}))
+        size = len(validate_and_encode_feed(value, REPO, URL, {}))
         value["apps"][0]["name"] += "x" * (1_000_000 - size)
-        self.assertEqual(len(encode_feed(value, REPO, URL, {})), 1_000_000)
+        self.assertEqual(len(validate_and_encode_feed(value, REPO, URL, {})), 1_000_000)
         value["apps"][0]["name"] += "!"
         with self.assertRaisesRegex(ValueError, "byte limit"):
-            encode_feed(value, REPO, URL, {})
+            validate_and_encode_feed(value, REPO, URL, {})
 
     def test_run_ids_must_fit_the_native_client_and_display_without_rounding(self):
         value = catalog()
         channel = value["apps"][0]["channels"][0]
         channel["releases"][0] = release(2**64)
         with self.assertRaisesRegex(ValueError, "UInt64"):
-            encode_feed(value, REPO, URL, {})
+            validate_and_encode_feed(value, REPO, URL, {})
         channel["releases"][0] = release(2**53)
         with self.assertRaisesRegex(ValueError, "safe integer"):
             website(value, REPO, URL, {}, Path.cwd())
@@ -123,20 +167,27 @@ class CatalogTests(unittest.TestCase):
     def test_progress_cannot_supersede_the_same_or_a_newer_release(self):
         value = catalog()
         channel = value["apps"][0]["channels"][0]
-        for run in (1, 2, 2**64):
+        for run, reason in (
+            ("../other", "build identity"),
+            (0, "build identity"),
+            (True, "build identity"),
+            (1, "newest first"),
+            (2, "newest first"),
+            (2**64, "build identity"),
+        ):
             channel["buildStatus"] = {
                 "id": {"run": run, "attempt": 1},
                 "state": "failed",
                 "sha": "b" * 40,
             }
-            with self.subTest(run=run), self.assertRaises(ValueError):
-                encode_feed(value, REPO, URL, {})
+            with self.subTest(run=run), self.assertRaisesRegex(ValueError, reason):
+                validate_and_encode_feed(value, REPO, URL, {})
 
     def test_website_receives_only_the_latest_display_fields(self):
         value = catalog()
         latest = value["apps"][0]["channels"][0]["releases"][0]
         latest["commits"][0]["ignored"] = "ignored"
-        feed = encode_feed(value, REPO, URL, {})
+        feed = validate_and_encode_feed(value, REPO, URL, {})
         files = dict(installation_files(value, feed))
         self.assertEqual(
             set(files),

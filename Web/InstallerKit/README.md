@@ -86,7 +86,7 @@ Inactive channels with no published history or progress show **No build yet**. P
 Pages are static: refresh after deployment to see changed status or a newly published build.
 
 [The site launcher](../../Tools/InstallerKit/installer_site_data.py) supplies the catalog, public registration fields and artwork root to the installed producer. Astro reads only `site.json` and the referenced PNGs. The separate installation output contains `updates.json` and manifests for every retained release on an active channel.
-The development server overlays the fixture's installation files in a temporary public directory. Preview serves the same checked tree as publication. WebKit captures use only the web output.
+The development server overlays the fixture's installation files in a temporary public directory. Preview serves the checked InstallerKit files and exact manifests. Station Type and Flyover join during publication. WebKit captures use only the web output.
 `../../Tools/InstallerKit/installer_update_site.py` builds the installer and Station Type in separate Astro workspaces, then stages their output together. A failed build leaves the previous deployment in place. The Pages workflow adds Flyover before it uploads the site.
 `../../Tools/InstallerKit/installer_site_preview.py` supplies fixture data to the same templates.
 The root `.mise.toml` pins Python, uv and Node. The root `uv.lock` and `package-lock.json` lock the producer and site dependencies.

@@ -6,12 +6,14 @@ import json
 import os
 from pathlib import Path
 import plistlib
+import signal
 import subprocess
 import sys
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
+from Tools.InstallerKit.catalog_project import tool_paths
 from Tools.InstallerKit.github_releases import asset_url
 from Tools.InstallerKit.installer_installation import manifest_url
 from Tools.InstallerKit.installer_apps import load_app
@@ -36,7 +38,101 @@ from Tools.Tests.Fixtures.installer_update_fixtures import (
 )
 
 
+def run_site(output, *source):
+    return main(
+        [*source, "--repository", REPO, "--feed-url", FEED_URL, "--output", str(output)]
+    )
+
+
 class InstallerUpdateSiteTests(unittest.TestCase):
+    def test_invalid_destination_stops_before_fetch_or_tool_setup(self):
+        with (
+            tempfile.TemporaryDirectory() as temporary,
+            patch("Tools.InstallerKit.installer_update_feed.GitHubUpdateFeed") as feed,
+            patch("Tools.InstallerKit.installer_update_site.build_installer") as build,
+        ):
+            root = Path(temporary)
+            (root / "file").touch()
+            for parent in (root / "missing", root / "file"):
+                with (
+                    self.subTest(parent=parent),
+                    redirect_stderr(io.StringIO()) as stderr,
+                ):
+                    self.assertEqual(
+                        run_site(parent / "site", "--published-catalog"),
+                        1,
+                    )
+                    self.assertIn("output parent", stderr.getvalue())
+            feed.assert_not_called()
+            build.assert_not_called()
+
+    def test_interrupted_lookup_does_not_start_an_install(self):
+        interrupted = subprocess.CompletedProcess(
+            ["mise", "which", "python"], -signal.SIGTERM
+        )
+        with (
+            patch(
+                "Tools.InstallerKit.catalog_project.resolve_mise", return_value="mise"
+            ),
+            patch(
+                "Tools.InstallerKit.catalog_project.subprocess.run",
+                return_value=interrupted,
+            ) as run,
+            self.assertRaises(subprocess.CalledProcessError),
+        ):
+            tool_paths(bootstrap=True)
+        run.assert_called_once()
+        self.assertEqual(run.call_args.args[0], interrupted.args)
+
+    def test_only_published_builds_bootstrap_missing_tools_and_stop_on_install_failure(
+        self,
+    ):
+        with (
+            tempfile.TemporaryDirectory() as temporary,
+            patch.dict(os.environ, GH_TOKEN="fixture-token"),
+            patch("Tools.InstallerKit.installer_update_feed.GitHubUpdateFeed") as feed,
+            patch("Tools.InstallerKit.catalog_project.resolve_mise") as resolve,
+            patch("subprocess.Popen", wraps=subprocess.Popen) as processes,
+            patch("Tools.InstallerKit.installer_update_site.render_site") as render,
+        ):
+            root = Path(temporary)
+            source = root / "updates.json"
+            source.write_text(json.dumps(catalog()))
+            feed.return_value.load_for_deployment.return_value = catalog()
+            mise = root / "mise"
+            mise.write_text("#!/bin/sh\nexit 41\n")
+            mise.chmod(0o755)
+            resolve.return_value = str(mise)
+            for inputs, expected in (
+                (["--catalog", str(source)], []),
+                (["--published-catalog"], [[str(mise), "install", "python", "uv"]]),
+            ):
+                # mise install sends its output to the command's stderr. It needs a real file descriptor.
+                with (
+                    self.subTest(inputs=inputs),
+                    tempfile.TemporaryFile(mode="w+") as log,
+                    redirect_stderr(log),
+                ):
+                    processes.reset_mock()
+                    self.assertEqual(run_site(root / "site", *inputs), 1)
+                    log.seek(0)
+                    self.assertIn(
+                        "exit status 41" if expected else "Run mise install", log.read()
+                    )
+                    self.assertEqual(
+                        [call.args[0] for call in processes.call_args_list],
+                        [[str(mise), "which", "python"], *expected],
+                    )
+                    for call in processes.call_args_list:
+                        self.assertNotIn("GH_TOKEN", call.kwargs["env"])
+                        self.assertEqual(call.kwargs["env"]["MISE_NO_HOOKS"], "1")
+                        online = call.args[0][1] == "install"
+                        self.assertEqual(
+                            call.kwargs["env"]["MISE_OFFLINE"], "0" if online else "1"
+                        )
+            render.assert_not_called()
+            self.assertFalse((root / "site").exists())
+
     def test_published_catalog_command_builds_an_empty_site_before_first_publication(
         self,
     ):
@@ -60,20 +156,17 @@ class InstallerUpdateSiteTests(unittest.TestCase):
                 redirect_stdout(io.StringIO()) as stdout,
                 redirect_stderr(io.StringIO()) as stderr,
             ):
-                status = main(
-                    [
-                        "--published-catalog",
-                        "--repository",
-                        REPO,
-                        "--feed-url",
-                        FEED_URL,
-                        "--output",
-                        str(output),
-                    ]
-                )
+                status = run_site(output, "--published-catalog")
             self.assertEqual(status, 0, stderr.getvalue())
             self.assertEqual(stderr.getvalue(), "")
-            self.assertTrue(processes.called)
+            commands = [call.args[0] for call in processes.call_args_list]
+            (sync,) = [args for args in commands if args[1] == "sync"]
+            self.assertTrue(
+                {"--locked", "--no-editable", "--offline", "--no-cache"}.issubset(sync)
+            )
+            self.assertTrue(
+                any(args[1:4] == ["-I", "-m", "installer_catalog"] for args in commands)
+            )
             for call in processes.call_args_list:
                 self.assertIsNotNone(call.kwargs.get("env"))
                 self.assertNotIn("fixture-token", str(call))
@@ -136,17 +229,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
                 redirect_stdout(io.StringIO()) as stdout,
                 redirect_stderr(io.StringIO()) as stderr,
             ):
-                status = main(
-                    [
-                        "--published-catalog",
-                        "--repository",
-                        REPO,
-                        "--feed-url",
-                        FEED_URL,
-                        "--output",
-                        str(output),
-                    ]
-                )
+                status = run_site(output, "--published-catalog")
             self.assertEqual(status, 0, stderr.getvalue())
             self.assertEqual(stderr.getvalue(), "")
             self.assertIn("Prepared", stdout.getvalue())
@@ -192,18 +275,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
                 redirect_stdout(io.StringIO()) as stdout,
                 redirect_stderr(io.StringIO()) as stderr,
             ):
-                status = main(
-                    [
-                        "--catalog",
-                        str(source),
-                        "--repository",
-                        REPO,
-                        "--feed-url",
-                        FEED_URL,
-                        "--output",
-                        str(root / "site"),
-                    ]
-                )
+                status = run_site(root / "site", "--catalog", str(source))
             self.assertEqual(status, 1)
             self.assertEqual(stdout.getvalue(), "")
             self.assertIn("Station Type build did not produce", stderr.getvalue())
@@ -232,17 +304,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
                     redirect_stderr(io.StringIO()) as stderr,
                 ):
                     feed.return_value.load_for_deployment.side_effect = failure
-                    status = main(
-                        [
-                            "--published-catalog",
-                            "--repository",
-                            REPO,
-                            "--feed-url",
-                            FEED_URL,
-                            "--output",
-                            str(output),
-                        ]
-                    )
+                    status = run_site(output, "--published-catalog")
                 self.assertEqual(status, 1)
                 self.assertEqual(stdout.getvalue(), "")
                 self.assertEqual(stderr.getvalue(), f"error: {failure}\n")
@@ -322,18 +384,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
                     redirect_stdout(io.StringIO()) as stdout,
                 ):
                     self.assertEqual(
-                        main(
-                            [
-                                "--catalog",
-                                str(path),
-                                "--repository",
-                                REPO,
-                                "--feed-url",
-                                FEED_URL,
-                                "--output",
-                                str(output),
-                            ]
-                        ),
+                        run_site(output, "--catalog", str(path)),
                         1,
                     )
                 self.assertTrue(stderr.getvalue().startswith("error:"))
@@ -505,18 +556,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
                 redirect_stderr(io.StringIO()) as stderr,
             ):
                 self.assertEqual(
-                    main(
-                        [
-                            "--catalog",
-                            str(source),
-                            "--repository",
-                            REPO,
-                            "--feed-url",
-                            FEED_URL,
-                            "--output",
-                            str(root / "site"),
-                        ]
-                    ),
+                    run_site(root / "site", "--catalog", str(source)),
                     1,
                 )
             self.assertEqual(stdout.getvalue(), "")
@@ -583,18 +623,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
                 redirect_stdout(io.StringIO()) as stdout,
                 redirect_stderr(io.StringIO()) as stderr,
             ):
-                status = main(
-                    [
-                        "--catalog",
-                        str(source),
-                        "--repository",
-                        REPO,
-                        "--feed-url",
-                        FEED_URL,
-                        "--output",
-                        str(output),
-                    ]
-                )
+                status = run_site(output, "--catalog", str(source))
             self.assertEqual(status, 1)
             self.assertEqual(stdout.getvalue(), "")
             self.assertIn("exit 23", stderr.getvalue())

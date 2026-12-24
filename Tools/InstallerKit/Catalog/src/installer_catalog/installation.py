@@ -41,7 +41,7 @@ def site_url(feed_url):
         or value.port is not None
         or value.query
         or value.fragment
-        or not value.path.endswith("/updates.json")
+        or not feed_url.endswith("/updates.json")
         or not re.fullmatch(r"/[A-Za-z0-9_./~-]+", value.path)
         or any(part in (".", "..") for part in value.path.split("/"))
     ):
@@ -171,10 +171,10 @@ def validate_channel(app_id, channel, repository, feed_url):
         if not re.fullmatch(r"[0-9a-f]{40}", release["sha"]):
             raise ValueError("Invalid build commit")
         if not re.fullmatch(
-            r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", release["publishedAt"]
+            r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", release["publishedAt"], re.ASCII
         ):
             raise ValueError("Publication date must use UTC")
-        datetime.strptime(release["publishedAt"], "%Y-%m-%dT%H:%M:%SZ")
+        datetime.fromisoformat(release["publishedAt"].replace("Z", "+00:00"))
 
 
 def manifest(app, release):

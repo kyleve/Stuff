@@ -8,7 +8,7 @@
 
 Change a website template and check the real pages in WebKit without signing an app. The ordinary npm check will use an installed Python package to prepare one file, then run the four TypeScript cases. A developer who already has that file can run the cases directly with Node alone. Change a catalog rule and check what installed apps would receive, including builds the website never displays.
 
-Today [site preparation](../../Tools/InstallerKit/installer_site_data.py) mixes display data with files required by installed apps. A duplicate commit in an older release left the displayed data unchanged but caused two versions of [the Swift reader](../../Apple/Shared/InstallerKit/Sources/UpdateCatalog.swift) to reject the entire catalog in [a controlled trial](experiments.md#what-can-a-green-website-miss). Checking the visible pages alone would have missed the failure.
+Before this change, [site preparation](https://github.com/kyleve/Stuff/blob/effb34f1eaaaebeb8376b087f0f5de57bf42112a/Tools/InstallerKit/installer_site_data.py) mixed display data with files required by installed apps. A duplicate commit in an older release left the displayed data unchanged but caused two versions of [the Swift reader](../../Apple/Shared/InstallerKit/Sources/UpdateCatalog.swift) to reject the entire catalog in [a controlled trial](experiments.md#what-can-a-green-website-miss). Checking the visible pages alone would have missed the failure.
 
 ## One catalog, two outputs
 
@@ -24,7 +24,7 @@ flowchart TB
     I --> B
 ```
 
-This proposed flow omits the trusted catalog fetch and final Pages deployment. Each branch accepts explicit inputs. The installer joins both branches before publication. Only the web branch is needed to capture the site. Keep the Swift client, native UI and their tests in their existing modules.
+This flow omits the trusted catalog fetch and final Pages deployment. Each branch accepts explicit inputs. The installer joins both branches before publication. Only the web branch is needed to capture the site. Keep the Swift client, native UI and their tests in their existing modules.
 
 ## Which callers must keep working?
 
@@ -33,7 +33,7 @@ The [archive job](../../.circleci/config.yml) runs `circleci_archive prepare` **
 | Caller | Compatibility rule for this phase |
 | --- | --- |
 | Trusted controller, setup and archive | Keep current module paths and arguments for plan, retire, status, receipt, finish, CircleCI preparation, validation, transfer and staging. All must start without uv. Keep selected app source separate from controller code. Only trusted main supplies tools in privileged jobs. |
-| [Pages](../../.github/workflows/installer-pages.yml) | Preserve `--published-catalog`, `--catalog`, repository, feed URL and output arguments. Today's workflow installs only Node through mise. Make the wrapper able to bootstrap the pinned site tools there too. |
+| [Pages](../../.github/workflows/installer-pages.yml) | Preserve `--published-catalog`, `--catalog`, repository, feed URL and output arguments. The previous workflow installed only Node through mise. Make the wrapper able to bootstrap the pinned site tools there too. |
 | [Workspace scripts](../../Web/InstallerKit/package.json), [web worker](../../Tools/CI/web_worker.py) and [native build phase](../../Tests/Project.swift) | Keep dev, preview, build, unit and fixture commands. Generate fresh input for every ordinary check. Keep the existing output shape of `InstallerSiteSnapshots.json`. |
 
 For [Q-10](README.md#questions-and-resolutions), preserve the interfaces in [deployed main](https://github.com/kyleve/Stuff/tree/04ee600398a170de52c5b326573f2a8fbb910a63) and [the stack tip](https://github.com/kyleve/Stuff/tree/92ef663957492496df36352914f3af144f6c0fcd) throughout 03, including queued and rerun workflows that check out newer main. Refresh the comparison at implementation. This phase removes no deployed entry point. [04](04-tools-and-delivery.md) must reassess callers before any removal.
@@ -127,7 +127,7 @@ All 12 [startup probes](experiments.md#can-the-controller-still-start) and 39 ca
 
 ### Split outputs and consumers
 
-The [first commit](https://github.com/kyleve/Stuff/commit/34d718268d3ea2bffa945e23ca7f59c1dee0a492) preserved the pre-mise imports. The site now resolves both executables with `mise which` and runs uv directly with the same locked flags as step 1. This also works from Xcode's minimal path. Each batch has a private temporary directory and no shared wheel cache. A late invalid input stops the batch before writing either output.
+The [first commit](https://github.com/kyleve/Stuff/commit/34d718268d3ea2bffa945e23ca7f59c1dee0a492) preserved the pre-mise imports. The [new launcher](https://github.com/kyleve/Stuff/commit/6ff4dff5bf9b4ce0c4f4d01c7f51ab039b26f2f8) resolves both executables with `mise which` and runs uv directly with the same locked flags as step 1. This also works from Xcode's minimal path. Each batch has a private temporary directory and no shared wheel cache. A late invalid input stops the batch before writing either output.
 
 - A clean Mac copy used the installed mise pins, a new `npm ci` (577 packages, 2 seconds), and one offline local package with no runtime dependencies. The installed runner passed eight cases. Removing the installation or replacing the suite with missing, empty, all-skipped or failing cases stopped the run. The system Python probes and 39 cases passed again. The retained InstallerKit group passed 194 Python and 26 Ruby tests. The workflow and worker suites passed 17 cases.
 - In fresh Ubuntu 24.04 arm64 with mise 2026.10.25 and hooks off, installing Node took 4.1 seconds and `npm ci` took 7.6 seconds. System Python 3.12.3 ran the old Pages command with a fake GitHub transport. The launcher installed the pinned Python and uv and built 36 files including Station Type in 4.8 seconds. A second run in a network namespace with no external connectivity took 1.0 second. The dummy token stayed out of all eight and six child process environments respectively.
@@ -137,10 +137,38 @@ The [first commit](https://github.com/kyleve/Stuff/commit/34d718268d3ea2bffa945e
 
 ### Shared public example
 
-The [reviewed 6,678-byte feed](../../Apple/Shared/InstallerKit/Tests/Fixtures/installer-catalog-v3.json) is the archived pre-migration `full` result. The retained suite compared its exact bytes with the installed producer. A bad second catalog in a batch prevented both web-only and combined output. Swift independently duplicated an older commit in the same app and rejected the feed.
+[The shared test change](https://github.com/kyleve/Stuff/commit/d41929df22aed0fb354e6c2b69d62c662cbbbf28) bundles the [reviewed 6,678-byte feed](../../Apple/Shared/InstallerKit/Tests/Fixtures/installer-catalog-v3.json) captured from the pre-migration `full` scenario. The retained suite compared its exact bytes with the installed producer. A bad second catalog in a batch prevented both web-only and combined output. Swift independently duplicated an older commit in the same app and rejected the feed.
 
-After `./ide --no-open`, both preflight commands above identified Where, WhereShareExtension and WhereWidgets. The optional Throw and Mr Review sources are absent here. All 76 scoped unit tests and six snapshot tests passed. Six of 127 captures varied within tolerance, all in the original set of seven with a maximum difference of three levels. No references changed. The embedded 12-page file matched the original digest. Both the standalone and grouped unit bundles contained the exact public example, without an added script.
+After `./ide --no-open`, both preflight commands above identified Where, WhereShareExtension and WhereWidgets. The optional Throw and Mr Review sources are absent here. All 76 scoped unit tests and six snapshot tests passed. On the first pass six of 127 captures varied within tolerance. The final repeat reproduced the same seven differences as the baseline, each with the same pixel count and maximum change of at most three levels. No references changed. The embedded 12-page file matched the original digest. Both the standalone and grouped unit bundles contained the exact public example, without an added script.
+
+### Implementation review
+
+Independent architecture, simplicity, correctness, lifecycle, test design and readability reviews traced the new package and unchanged consumers. The [decision below](#decision-after-the-trial) reflects the assembled result.
+
+- A global set of valid installation links missed a different app's action on a retired page. The new guard checks each [route](../../Tools/InstallerKit/installer_files.py) against its own app and channel, plus the full manifest inventory. Five mutations escaped the first check. All five now fail. No template changes were needed.
+- Python accepted a non-ASCII year on an older release. An empty query or fragment delimiter also produced the wrong manifest root. The active and retired history tests and the unsafe URL cases now reject those inputs. The web-only path must validate the same history even when it discards the feed.
+- A missing output parent could start a fetch or install. The command now checks the destination first. A fake mise failed with status 41 on a real file descriptor. Only the published invocation attempted installation, without the token. An interrupted lookup stops immediately. The first test used an in-memory stream that failed before the installer started.
+- Moved eleven validation combinations from repeated process setup into the installed suite. They now exercise the policy directly, with distinct identity, ordering and malformed progress checks. The retained tests still run a real producer and require failure before either output exists.
+
+### Decision after the trial
+
+Keep the two outputs and one private package. A stylesheet edit can be verified against real pages without producing an install manifest. A change to a retained release reaches the native contract checks even if the website looks identical. A fourth synthetic app needed display fields and data, with no changes to shared workflows, templates or signing tools.
+
+This is a real increase in code. Relative to `effb34f1e`, the net change in Python outside test directories is 585 lines. The tool launcher, installed command and checked file assembly account for 360 lines. The remaining cost includes validating previously unchecked history and separating the website projection. The separate process is justified by pre-mise controllers and the stale-wheel failure. Keep the checkout adapters while the deployed commands need them. This trial does not justify copying the whole setup into a second product.
+
+### Final checks
+
+The reviewers rechecked the corrections. A final Python-only pass included the new interrupted-lookup case. The complete check set used the commands in [acceptance](#acceptance-and-verification) and the following additional checks.
+
+| Check | Result |
+| --- | --- |
+| `./test --all --record never --review` | 3,313 grouped iOS cases passed, including both new cases in GroupedLibraryTests. The eight missing-reference diagnostics came from SnapshotKit's deliberate probes. Host checks passed. |
+| `python3 -B -m Tools.Testing.tool_tests`, then `--language python` after the last test edit | 597 Python and 157 Ruby cases passed in the resulting suites. All 12 system Python startup probes and 39 compatibility tests passed. |
+| `python3 -B -m Tools.InstallerKit.catalog_project test` and `python3 -B -m Tools.Testing.run_unittests .circleci/Tests` | 11 installed tests and 27 CircleCI tests passed. Missing, empty, skipped and failing installed tests failed the guard. |
+| `/usr/bin/python3 -B -m Tools.CI.web_worker` | In a disposable Mac clone, the local mise shim required trust before entering the command. System Python started the worker, which trusted the configuration and set up its three tools. All three workspace checks and 141 unit cases passed. Flyover passed 199 browser cases with five skips. Station Type passed 160. |
+| `mise exec -- npm run test:lint` and the acceptance lint commands | Eight guard cases passed. Ruff, ESLint, Stylelint, SwiftFormat, agent links, attribution and `git diff --check` passed. |
+| Repeat file and setup checks | All 144 files and 12 embedded pages matched again. With clean tool state on the same Ubuntu guest, the old Pages invocation still bootstrapped the pins, succeeded offline on the next run and kept the dummy token out of both builds. |
 
 ## Refinement trigger and resume point
 
-Finish grouped and repository checks, address the completed-diff review and verify publication.
+Publish the reviewed implementation on #820. Leave the later outlines untouched.

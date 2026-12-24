@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import sys
 
-from .catalog import encode_feed
+from .catalog import validate_and_encode_feed
 from .installation import installation_files
 from .registration import registered_sites
 from .website import website
@@ -41,7 +41,9 @@ def main():
         # A malformed last scenario must not leave earlier scenarios ready for use.
         output = []
         for catalog in catalogs:
-            feed = encode_feed(catalog, args.repository, args.feed_url, registrations)
+            feed = validate_and_encode_feed(
+                catalog, args.repository, args.feed_url, registrations
+            )
             data, artwork = website(
                 catalog,
                 args.repository,
