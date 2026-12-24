@@ -30,7 +30,7 @@ interface Section extends Omit<Footprint, 'yaw'> {
 interface Access {
     entry: Point;
     branch?: Point[];
-    fork?: Point;
+    via?: Point[];
     darkDoors?: boolean;
     light?: boolean;
     twin?: boolean;
@@ -50,9 +50,10 @@ function driveway(house: Footprint, door: number, width: number, site: Access) {
     const road = nearestRoad(site.entry);
     // Where one apron serves separate garages, both approaches use
     // exactly the same stretch of paving between the road and the fork.
-    const to = site.fork ?? front;
+    const bends = site.via ?? [];
+    const to = bends[0] ?? front;
     const kerb = mix(road, to, (road.road.width / 2 - 0.26) / distance(road, to));
-    const paths = [site.fork ? [kerb, site.fork, front] : [kerb, front]];
+    const paths = [[kerb, ...bends, front]];
     if (site.branch) paths.push([mix(front, kerb, 0.35), ...site.branch]);
     const apron: Point[] = [];
     return { door, front, kerb, width, apron, paths, light: site.light, twin: site.twin, dark: site.darkDoors };
@@ -194,7 +195,7 @@ function place(house: Footprint): Building[] {
         });
         const drives = parts.flatMap(part => part.drive ?? []);
         const [drive, other] = drives;
-        if (site.fork && other) drive.apron = [drive.front, site.fork, other.front];
+        if (other) drive.apron = [drive.front, drive.paths[0].at(-2)!, other.front];
         if (drive) {
             for (const part of parts) {
                 part.pad = drive.front;

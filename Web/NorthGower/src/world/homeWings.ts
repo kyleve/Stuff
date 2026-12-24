@@ -1,5 +1,6 @@
 import { Color } from 'three';
 import { facade, type Building } from './buildings.ts';
+import { profile } from './roofs.ts';
 import { frontDoor, pictureWindow } from './courtHomes.ts';
 import { charcoal, stone, trim, type Exterior } from './exterior.ts';
 
@@ -154,6 +155,48 @@ export function staggered(h: Building, b: Exterior, eave: number, tint: Color, r
         b.box(x, 0.45, front + 1.16, 0.44, 0.86, 0.44, stone);
         b.box(x, 1.31, front + 1.16, 0.25, 2.12, 0.25, trim);
         for (const d of [2.26, 7.41, 10.61]) b.sash(s * d, 1.19, -front, 1.54, 1.36, Math.PI);
+    }
+}
+
+// Opposite the barns the driveway climbs to the end gable before
+// descending to a lower garage. Use the garage threshold as the datum
+// for the whole house, including the uphill foundation and window sills.
+export function hillside(h: Building, b: Exterior, tint: Color, roof: Color) {
+    const { width, depth, height, style } = h, half = width / 2, front = depth / 2;
+    const wing = { x: 0, z: 0, width, depth, tint, ...profile(h) };
+    const uphill = style?.roof === 'endGable';
+    const sill = uphill ? 2.81 : h.drive ? 0.19 : 1.24;
+    b.walls({ ...wing, base: { foundation: sill } });
+    b.pitched({ ...wing, roof, peak: height });
+    if (uphill) {
+        for (const side of [-1, 1]) {
+            const x = half * side;
+            for (const z of [-3.65, 0.27, 4.64]) {
+                b.sash(x, 3.45, z, 1.61, 1.54, side * Math.PI / 2);
+                b.box(x, 3.2, z, 0.39, 0.15, 2.06, stone);
+            }
+            pictureWindow(b, 3.34 * side, front, 3.05, 3.32, 1.84);
+            b.sash(wing.ridgeOffset + 1.12 * side, 6.23, front, 1.26, 1.45);
+        }
+        b.entrance(0, 2.66, front, green);
+        b.canopy(0, 5.23, front - 0.12, 3.08, 1.8, 0.51, roof);
+        b.box(0, 1.31, front + 0.72, 2.91, 1.35, 1.63, stone);
+        b.steps(0, 2.49, front + 1.38, 2.36);
+        for (const x of [-1.29, 1.29]) b.box(x, 2.64, front + 1.37, 0.19, 2.63, 0.19, trim);
+    } else if (style?.role === 'home') {
+        const { door } = facade(h);
+        frontDoor(b, door, 1.14, front, dark);
+        b.canopy(door, 3.99, front - 0.14, 3.78, 1.89, 0.43, roof);
+        b.box(door, -0.23, front + 0.67, 3.31, 1.37, 1.42, stone);
+        b.steps(door, 0.99, front + 1.32, 2.34);
+        b.sash(1.27, 2.1, front, 1.32, 1.45);
+        b.box(1.22, 4.87, -2.45, 0.86, 2.86, 0.68, red);
+        b.box(1.22, 7.71, -2.45, 0.94, 0.14, 0.77, charcoal);
+    } else if (h.drive) {
+        for (const z of [-2.05, 2.11]) b.sash(-half, 1.22, z, 1.09, 0.98, -Math.PI / 2);
+    } else if (depth > 5) {
+        for (const z of [-1.91, 1.96]) b.sash(half, 2.43, z, 1.19, 1.26, Math.PI / 2);
+        for (const x of [-1.98, 1.99]) b.sash(x, 1.89, -front, 1.51, 1.44, Math.PI);
     }
 }
 

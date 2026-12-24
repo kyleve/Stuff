@@ -154,17 +154,21 @@ void test('each landmark occupies one surveyed building without an inferred gara
 void test('each detailed frontage has a garage and a front walk', () => {
     const plans = buildings.filter(h => h.style);
     const garages = plans.flatMap(h => h.drive ?? []);
-    assert.equal(garages.length, frontages.length + frontages.filter(f => f.fork).length);
-    for (const { fork, width } of frontages) {
-        if (!fork) continue;
-        const drives = garages.filter(d => distance(d.paths[0][1], fork) < 0.01);
-        assert.equal(drives.length, 2);
-        const [left, right] = drives;
-        assert.deepEqual(left.kerb, right.kerb);
-        for (const lane of drives) assert.deepEqual(lane.paths[0], [lane.kerb, fork, lane.front]);
-        assert.ok(distance(left.front, right.front) > width);
-        const mid = mix(left.front, right.front, 0.5);
-        assert.ok(onDriveway(mix(mid, fork, 0.14)));
+    const doors = (site: typeof frontages[number]) => site.parts.filter(p => p.door !== undefined);
+    assert.equal(garages.length, frontages.flatMap(doors).length);
+    for (const site of frontages) {
+        const { via } = site;
+        if (!via) continue;
+        const lanes = garages.filter(d => distance(d.paths[0][1], via[0]) < 0.01);
+        assert.equal(lanes.length, doors(site).length);
+        for (const lane of lanes) assert.deepEqual(lane.paths[0], [lane.kerb, ...via, lane.front]);
+        if (lanes.length === 2) {
+            const [left, right] = lanes;
+            assert.deepEqual(left.kerb, right.kerb);
+            assert.ok(distance(left.front, right.front) > site.width);
+            const mid = mix(left.front, right.front, 0.5);
+            assert.ok(onDriveway(mix(mid, via.at(-1)!, 0.14)));
+        }
     }
     const homes = plans.filter(h => h.walk);
     assert.equal(homes.length, frontages.length);
