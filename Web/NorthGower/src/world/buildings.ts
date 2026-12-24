@@ -1,6 +1,7 @@
 import { landmarkNames, type landmarks, outlines, type Footprint } from './footprints.ts';
 import { farmSites, isFarm } from './farmSites.ts';
 import entries from './data/entries.json' with { type: 'json' };
+import profiles from './data/roofs.json' with { type: 'json' };
 import frontages from './data/frontages.json' with { type: 'json' };
 import { floorPlans, type Wing } from './floorPlans.ts';
 import { grocery, inParkingLot, plaza } from './parking.ts';
@@ -16,6 +17,7 @@ interface Section extends Omit<Footprint, 'yaw'> {
     role: string;
     roof: string;
     ridgeOffset?: number;
+    hip?: number;
     recess?: number;
     eave?: number;
     door?: number;
@@ -56,12 +58,19 @@ interface Structure extends Wing {
     radius?: number;
 }
 
+// Coordinates identify the footprint even when the entrance rotates
+// its street face. Offsets and ridge directions use that final frame.
+const measured = new Map(profiles.map(([x, z, eave, height, across, ridgeOffset, hip, tint]) => [
+    x + ',' + z, { height, ridge: { eave, across: !!across, ridgeOffset, hip, tint } },
+]));
+
 export interface Building extends Footprint {
     pad: Point;
+    ridge?: { eave: number; across: boolean; ridgeOffset: number; hip: number; tint: number };
     parts?: Structure[];
     landmark?: keyof typeof landmarks;
     drive?: ReturnType<typeof driveway>;
-    style?: Pick<Section, 'role' | 'roof' | 'ridgeOffset' | 'recess' | 'eave' | 'porchGable' | 'endEntry' | 'entrance'> &
+    style?: Pick<Section, 'role' | 'roof' | 'hip' | 'ridgeOffset' | 'recess' | 'eave' | 'porchGable' | 'endEntry' | 'entrance'> &
         Pick<Frontage, 'wall' | 'baseWall' | 'design'> & { shingles: string };
     walk?: Point[];
 }
@@ -154,12 +163,12 @@ function place(house: Footprint): Building[] {
     const site: Frontage | undefined = frontages.find(s => s.x === house.x && s.z === house.z);
     if (site) {
         const parts: Building[] = site.parts.map(section => {
-            const { width, depth, height, role, roof, eave, ridgeOffset, recess, porchGable, endEntry, entrance, door } = section;
+            const { width, depth, height, role, roof, eave, hip, ridgeOffset, recess, porchGable, endEntry, entrance, door } = section;
             const centre = yard(house, section.x, section.z);
             const yaw = house.yaw + (section.turn ?? 0) * Math.PI / 2;
             const part = { ...centre, width, depth, height, yaw };
             const style = {
-                role, roof, ridgeOffset, eave, recess, porchGable, endEntry, entrance,
+                role, roof, hip, ridgeOffset, eave, recess, porchGable, endEntry, entrance,
                 wall: site.wall, baseWall: site.baseWall, shingles: site.roof, design: site.design,
             };
             const drive = door === undefined ? undefined : driveway(part, door, site.width, site);
@@ -174,15 +183,17 @@ function place(house: Footprint): Building[] {
         }
         return parts;
     }
-    const siteAccess = accesses.get(house.x + ',' + house.z);
-    if (!siteAccess) return [{ ...house, pad: house }];
+    const key = house.x + ',' + house.z;
+    const siteAccess = accesses.get(key);
+    const building = { ...house, ...measured.get(key) };
+    if (!siteAccess) return [{ ...building, pad: house }];
     const { turn, door, width } = siteAccess;
     const front = turn ? {
-        ...house,
+        ...building,
         yaw: house.yaw + turn * Math.PI / 2,
         width: turn % 2 ? house.depth : house.width,
         depth: turn % 2 ? house.width : house.depth,
-    } : house;
+    } : building;
     const drive = driveway(front, door, width, siteAccess);
     return [{ ...front, drive, pad: drive.front }];
 }

@@ -25,17 +25,21 @@ export class Faces {
     private texcoords: number[] = [];
     private indices: number[] = [];
 
-    quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, tint: Color, u = 1, v = 1, base = 1) {
+    quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, tint: Color,
+        width: number | { span: number; inset: number } = 1, v = 1, base = 1) {
         const start = this.positions.length / 3;
         for (const p of [a, b, c, d]) {
             this.positions.push(p.x, p.y, p.z);
             const shade = p === a || p === b ? base : 1;
             this.colors.push(tint.r * shade, tint.g * shade, tint.b * shade);
         }
-        // A repeated tip denotes a triangle. Project the tip onto the
-        // base so the courses of masonry stay plumb up to the ridge.
-        const top = c === d ? u * c.clone().sub(a).dot(b.clone().sub(a)) / Math.max(a.distanceToSquared(b), 1e-8) : u;
-        this.texcoords.push(0, 0, u, 0, top, v, 0, v);
+        // A hip shortens the top edge. Keep the same tile size all the
+        // way up the slope so the courses match across both triangles.
+        const span = typeof width === 'number' ? width : width.span;
+        const inset = typeof width === 'number' ? 0 : width.inset;
+        const top = c === d ? span * c.clone().sub(a).dot(b.clone().sub(a)) / Math.max(a.distanceToSquared(b), 1e-8) :
+            span - inset;
+        this.texcoords.push(0, 0, span, 0, top, v, inset, v);
         this.indices.push(start, start + 1, start + 2, start, start + 2, start + 3);
     }
 

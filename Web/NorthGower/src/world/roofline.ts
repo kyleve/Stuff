@@ -4,6 +4,7 @@ import type { Elevation } from './elevation.ts';
 import type { Wing } from './floorPlans.ts';
 import { isFarm } from './farmSites.ts';
 import { buildingFrame, type Faces } from './geometry.ts';
+import { defaultEave, profile, roofPanels } from './roofs.ts';
 import { randomAt } from './random.ts';
 
 const slate = new Color(0x544f49), tin = new Color(0xa3a19c);
@@ -38,16 +39,19 @@ export function roofline(h: Building, elevation: Elevation, faces: Faces) {
             box(0, -2, 0, width, height + 2, depth, sunlit);
             continue;
         }
-        const eave = roofline?.eave ?? Math.min(height * 0.81, height > 6.35 ? 5.86 : 3.15);
+        const roof = farm ? tin : h.ridge?.tint ? new Color(h.ridge.tint) : slate;
+        const pitch = h.landmark ? {
+            across: !farm && roofline?.type !== 'gable', eave: roofline?.eave ?? defaultEave(height),
+            hip: 0, ridgeOffset: 0,
+        } : profile(h);
+        const { eave, across } = pitch;
         box(0, -2, 0, width, eave + 2, depth, sunlit);
-        const along = farm || roofline?.type === 'gable';
-        for (const s of [-1, 1]) {
-            const x = s * (width / 2 + 0.4), z = s * (depth / 2 + 0.4);
-            const a = v(-x, eave, z), b = v(x, eave, z), c = v(x, eave, -z);
-            const p = along ? v(0, height, z) : v(x, height, 0);
-            const q = along ? v(0, height, -z) : v(-x, height, 0);
-            faces.quad(a, b, p, along ? p : q, along ? sunlit : slate);
-            faces.quad(b, c, along ? q : p, p, along ? tin : sunlit);
+        const along = (x: number, y: number, z: number) => across ? v(z, y, -x) : v(x, y, z);
+        const plan = { ...pitch, width, depth, peak: height, roof, overhang: 0.43 };
+        const { half, end, shift } = roofPanels(plan, along, faces);
+        if (!pitch.hip) for (const z of [-end, end]) {
+            const tip = along(shift, height, z);
+            faces.quad(along(-half, eave, z), along(half, eave, z), tip, tip, sunlit);
         }
     }
 }

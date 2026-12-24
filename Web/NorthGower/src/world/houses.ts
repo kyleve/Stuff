@@ -21,6 +21,7 @@ import { randomAt } from './random.ts';
 import { buildings, facade, yard, type Building } from './buildings.ts';
 import { lumberSigns, lumberYard } from './lumberYard.ts';
 import { plazaSigns, shops } from './plaza.ts';
+import { profile } from './roofs.ts';
 import { roofline } from './roofline.ts';
 import { craigHouse } from './craigHouse.ts';
 import type { StreetReflection } from './reflection.ts';
@@ -48,7 +49,7 @@ function garageDoors(house: Building, shell: Exterior, batch: Batch, materials: 
     const { drive, width, depth, style } = house;
     if (!drive) return;
     const { box, v } = shell;
-    const x = drive.door, z = depth / 2 + (style ? 0.12 : 0.48);
+    const x = drive.door, z = depth / 2 + (style || house.ridge ? 0.12 : 0.48);
     const span = Math.min(drive.width, 5.28, width - 0.68);
     const doors = drive.twin ? 2 : 1;
     const w = (span + 0.36) / doors - 0.36;
@@ -79,11 +80,14 @@ function build(site: Building, baseY: number, batch: Batch, materials: HouseText
     const front = depth / 2;
     const half = width / 2;
     const paint = style ? new Color(wallColours[style.wall]) : pick(siding);
-    const roof = (style ? new Color(roofColours[style.shingles]) : pick(shingles)).multiplyScalar(2.15);
+    const roof = style ? new Color(roofColours[style.shingles]) : pick(shingles);
+    if (house.ridge?.tint) roof.setHex(house.ridge.tint);
+    roof.multiplyScalar(2.15);
     const accent = pick(shutters);
     const masonryType = style?.baseWall ?? style?.wall;
     const brick = style ? masonryType === 'red' || masonryType === 'buff' : random() < 0.51;
-    const eave = style?.eave ?? Math.min(height * 0.81, height > 6.35 ? 5.86 : 3.15);
+    const pitch = profile(house);
+    const { eave } = pitch;
     const storeys = eave > 5.2 ? 2 : 1;
     const shell = exterior(house, baseY, batch, materials);
     const { v, box, solid, glass, tiles: roofTiles } = shell;
@@ -101,8 +105,6 @@ function build(site: Building, baseY: number, batch: Batch, materials: HouseText
     const overhang = 0.43;
     const edge = front + overhang;
     const garden = randomAt({ x: site.z, z: site.x });
-    const hipped = style ? style.roof === 'hip' : width > 13 && depth > 7 && garden() < 0.42;
-    const hip = hipped ? Math.min(depth * 0.43, width * 0.42) : 0;
     const bushes = batch.surface(materials.maple, true);
     const evergreen = batch.surface(materials.spruce, true);
     function shrub(x: number, z: number, yew: boolean) {
@@ -134,10 +136,7 @@ function build(site: Building, baseY: number, batch: Batch, materials: HouseText
         shrub(-half + 0.37, front + 2.23, false);
         return;
     }
-    shell.pitched({
-        x: 0, z: 0, width, depth, eave, peak: height, roof, tint: paint, overhang, hip,
-        across: style?.roof !== 'endGable', ridgeOffset: style?.ridgeOffset,
-    });
+    shell.pitched({ x: 0, z: 0, width, depth, peak: height, roof, tint: paint, overhang, ...pitch });
     box(0, -2.4, 0, width + 0.05, 2.72, depth + 0.05, masonry);
     for (const side of [-1, 1]) {
         const z = side * front, x = side * half;
@@ -189,7 +188,7 @@ function build(site: Building, baseY: number, batch: Batch, materials: HouseText
         box(x, low - 0.17, z, run * 2, 0.17, 0.67, cream);
     }
 
-    if (drive && !style) {
+    if (drive && !style && !house.ridge) {
         const x = drive.door;
         box(x, 0.01, front + 0.21, garageWidth, 2.64, 0.51, paint);
         gable(x, garageWidth / 2 + 0.18, 2.64, Math.min(4.44, height - 0.08), front + 0.91);
@@ -214,9 +213,14 @@ function build(site: Building, baseY: number, batch: Batch, materials: HouseText
         gable(style.porchGable, run, eave, height - 0.06, front + 1.27);
     }
     if (random() > 0.39) {
-        const x = (random() - 0.5) * width * 0.86;
-        box(x, height - 1.8, -0.89, 0.81, 2.61, 0.74, brick ? new Color(0x805240) : masonry);
-        box(x, height + 0.8, -0.89, 0.92, 0.13, 0.83, shadow);
+        // The old fixed offset can put a chimney in the air beside
+        // a steep or off-centre roof. Keep its base under the ridge.
+        const end = (pitch.across ? half : front) - pitch.hip;
+        const along = (random() * 2 - 1) * Math.max(0, end - 0.52);
+        const x = pitch.across ? along : pitch.ridgeOffset;
+        const z = pitch.across ? pitch.ridgeOffset : along;
+        box(x, height - 1.8, z, 0.81, 2.61, 0.74, brick ? new Color(0x805240) : masonry);
+        box(x, height + 0.8, z, 0.92, 0.13, 0.83, shadow);
     }
     const shuttersOn = random() > 0.28;
     for (let i = 0; i < bays; i++) {
