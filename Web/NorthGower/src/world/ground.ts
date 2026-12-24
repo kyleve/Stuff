@@ -18,7 +18,9 @@ import { spans } from './spans.ts';
 import { bridges } from './bridges.ts';
 import { keepRight, medianLines, turnApron, turnLine } from './refuges.ts';
 import { approaches, crossing } from './traffic.ts';
+import { turf } from './turf.ts';
 import { margins } from './margins.ts';
+import { slabs } from './walkways.ts';
 import { gravelSection, laneSurface } from './laneSurface.ts';
 import sunlight from './sunlight.glsl?raw';
 import pavement from './pavement.glsl?raw';
@@ -196,6 +198,20 @@ function landCover(size: number, span: number, pipes: PipeMouth[]) {
         // A lane runs just past the shoulder. Trim it to the same curved
         // edge as the road so its end cap can't reach the driving lane.
         streetLayer(false);
+        // Keep grass out of the walking surface, including the low end
+        // of a driveway ramp. A whole metre of turf can straddle an edge.
+        ctx.beginPath();
+        for (const slab of slabs) {
+            if (!visible(slab, slab.radius)) continue;
+            const [a, b, c, d] = slab.corners;
+            ctx.moveTo(a.x, a.z);
+            ctx.lineTo(b.x, b.z);
+            ctx.lineTo(c.x, c.z);
+            ctx.lineTo(d.x, d.z);
+            ctx.closePath();
+        }
+        ctx.fillStyle = '#ffff00';
+        ctx.fill();
         // Beneath the deck the road gives way to shaded, grassy banks.
         for (const bridge of bridges) {
             if (!visible(bridge, 35)) continue;
@@ -455,7 +471,7 @@ export function ground(textures: Textures, elevation: Elevation, pipes: PipeMout
     let last = origin;
     let painted = origin;
     return {
-        plane, decks: spans(deck, textures),
+        plane, decks: spans(deck, textures), turf: turf(textures, elevation, near, fields, far.span),
         follow(p: Pose) {
             chassis.set(p.x, p.z, Math.cos(p.heading), Math.sin(p.heading));
             if (distance(origin, p) >= 24) {

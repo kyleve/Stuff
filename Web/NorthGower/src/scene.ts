@@ -45,7 +45,7 @@ export async function createScene(canvas: HTMLCanvasElement) {
     const water = streams(textures, view.camera, light.reflection.type);
     for (const material of model.reflective) light.reflection.finish(material);
     const surroundings = [
-        sidewalks(textures, base), streets(base), houses(textures, base, light.reflection), forest(textures, base),
+        land.turf, sidewalks(textures, base), streets(base), houses(textures, base, light.reflection), forest(textures, base),
         crops(textures, base), brush(textures, base), ...verges(textures, base, pipes),
     ];
     scene.add(model.chassis, land.plane, land.decks, water.group, intersection.group, ...surroundings.map(s => s.group));
