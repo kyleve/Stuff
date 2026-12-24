@@ -9,6 +9,7 @@ export interface Road {
     name: string;
     width: number;
     points: Point[];
+    circle?: Point & { radius: number };
 }
 
 export function clamp(value: number, min: number, max: number) {
@@ -59,7 +60,7 @@ function curve(points: number[][]) {
     return roundBends(points.map(([x, z]) => ({ x, z })));
 }
 
-export const roads: Road[] = survey.map(({ name, width, points }) => ({ name, width, points: curve(points) }));
+export const roads: Road[] = survey.map(({ name, width, points, circle }) => ({ name, width, points: curve(points), circle }));
 
 // The lane from Fourth Line continues beside the through lanes over
 // Taylor Creek. Its taper adds pavement without creating a dead end.
@@ -144,7 +145,7 @@ const ends = junctions.filter(node => node.approaches.length === 1 && node.appro
 export const barriers = ends.filter(node => node.approaches[0].road.width >= 8);
 // The road survey often ends off-centre inside a turnaround. Community
 // Way runs into a parking lot without a turning circle.
-export const turningCircles = survey.flatMap(({ circle, name }) => circle ? [{ ...circle, name }] : []);
+export const turningCircles = roads.flatMap(({ circle, name }) => circle ? [{ ...circle, name }] : []);
 
 export function contains(p: Point, edge: Point[]) {
     let inside = false;

@@ -15,7 +15,7 @@ import { crossSection } from '../src/world/laneProfile.ts';
 import { parkingLots } from '../src/world/parking.ts';
 import { approaches, crossing } from '../src/world/traffic.ts';
 import { sideStreets } from '../src/world/turns.ts';
-import { distance, junctions, mix, offset, segments, type Point } from '../src/world/roads.ts';
+import { distance, junctions, mix, offset, segments, turningCircles, type Point } from '../src/world/roads.ts';
 
 void test('each measured ridge lands inside a single roof above the eaves and garage door', () => {
     const fitted = buildings.filter(b => b.ridge);
@@ -214,6 +214,21 @@ void test('each marked street stays in the lane lookup between junctions, includ
             assert.ok(row >= 3 && row + 3 < laneGeometry.image.height);
             assert.ok(laneGeometry.image.width > Math.ceil(start + part.length));
         }
+    }
+    for (const circle of turningCircles) {
+        // The 2 m index can change segments in the middle of the fade.
+        // Check the lookup at the actual surface of the circle and its approach.
+        const chords = new Set<number>();
+        for (let dx = -20; dx <= 20; dx++) for (let dz = -20; dz <= 20; dz++) {
+            const id = at({ x: circle.x + dx, z: circle.z + dz });
+            if (!id || segments[id - 1].road.name !== circle.name) continue;
+            chords.add(id);
+            const i = 4 * (2 * laneGeometry.image.width + id);
+            assert.ok(Math.abs(geometry[i + 1] - circle.x) < 0.001 && Math.abs(geometry[i + 2] - circle.z) < 0.001);
+            assert.ok(Math.abs(geometry[i + 3] + circle.radius) < 0.001);
+        }
+        assert.ok(chords.size > 0, circle.name);
+        if (circle.name === 'Autumn Meadow Way') assert.ok(chords.size > 1);
     }
     const crossings = junctions.filter(node => node.approaches.filter(a => a.road.width >= 8).length >= 3);
     for (const node of crossings) assert.equal(at(node), 0);

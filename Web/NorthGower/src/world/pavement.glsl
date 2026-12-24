@@ -99,15 +99,13 @@ Lane markings(vec2 p, vec2 offset, int id) {
     if (dot(before, before) < dot(gap, gap)) gap = before;
     if (dot(after, after) < dot(gap, gap)) gap = after;
     float across = max(0.0, length(gap) + (offset.x + offset.y) * 0.041);
-    if (road.w == 0.0) {
+    if (road.w <= 0.0) {
         float lane = min(1.88, 0.5 * (halfWidth - 0.24));
         float tread = abs(across - lane + 0.42 * offset.y) - 0.795;
-        // A missing continuation leaves a point at the end of the chord.
-        // Fade the wheel tracks as drivers disperse, before the distance
-        // field wraps them tightly around the centre of the cul-de-sac.
-        float straight = 1.0;
-        if (all(equal(ab.xy, ends.xy))) straight *= smoothstep(4.0, 14.0, length(before));
-        if (all(equal(ab.zw, ends.zw))) straight *= smoothstep(4.0, 14.0, length(after));
+        // Tyre paths spread across a turnaround. The measured centre
+        // may lie several metres beyond the street's last survey point.
+        float radius = -road.w;
+        float straight = radius > 0.0 ? smoothstep(radius * 0.49, radius + 5.5, distance(p, road.yz)) : 1.0;
         return Lane(vec2(0.0), straight * 0.48 * exp(-tread * tread * 7.9),
             straight * wornEdge(across - halfWidth), 0.0, 0.48);
     }

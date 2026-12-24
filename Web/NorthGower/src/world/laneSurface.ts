@@ -63,7 +63,13 @@ export function laneSurface(span: number) {
         const reach = widened ? 13.5 : 8.25;
         put(0, id, [a.x, a.z, b.x, b.z]);
         put(1, id, [before.x, before.z, after.x, after.z]);
-        put(2, id, [road.width / 2, Number(road.name === prince), profile?.start ?? 0, profile?.row ?? 0]);
+        // A positive fourth component selects a highway profile. A
+        // negative one encodes the turning radius. All chords of an
+        // approach need the same centre, even the short chords on bends.
+        const { width, circle } = road;
+        if (profile) put(2, id, [width / 2, Number(road.name === prince), profile.start, profile.row]);
+        else if (circle) put(2, id, [width / 2, circle.x, circle.z, -circle.radius]);
+        else put(2, id, [width / 2, 0, 0, 0]);
         const left = cell(Math.min(a.x, b.x) - reach), right = cell(Math.max(a.x, b.x) + reach);
         const bottom = cell(Math.max(a.z, b.z) + reach);
         for (let row = cell(Math.min(a.z, b.z) - reach); row <= bottom; row++) {
