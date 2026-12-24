@@ -14,6 +14,13 @@ The original Opel and the scenery are procedural Three.js geometry. All textures
 | shingles.webp | [Roof Slates 02](https://polyhaven.com/a/roof_slates_02) |
 | bark.webp | [Trident Maple Bark](https://polyhaven.com/a/trident_maple_bark) |
 
+## Ground light and vegetation
+
+Two non-colour textures cover the same 3,584 m square as the [terrain survey](data/README.md#terrain), with north in the first row. They use clamp-to-edge sampling and no sRGB conversion.
+
+- `daylight.webp` is a lighting bake for the fixed [sun direction](daylight.ts). Trace from the metre grid of bare earth into the street, bridge, building and instanced tree meshes. Intersect leaves using the bough alpha mask. The red channel stores the fraction of rays reaching the sun. Green stores cosine-weighted sky visibility. Blue stores an estimate of sunlight bouncing once from nearby surfaces, scaled by five. For each metre within 14 m of a feature and 120 m of a road, use 32 sun rays and 96 hemisphere rays with jittered origins. Sample less often near distant objects and assume open sky beyond the road corridors. Reduce the three channels to 2,048 pixels per side before lossless WebP encoding. The [ground shader](sunlight.glsl) blends to the baked shadows near the boundary of the moving shadow map. The car and moving parts always use live lighting. Changes to the sun direction, buildings or tree geometry can invalidate this approximation.
+- `yards.webp` records estimates from the [Ontario aerial survey](data/README.md) and Canadian elevation data. Red is relative grass vigour from the difference between near infrared and red divided by their sum. Green identifies exposed surfaces near buildings using low vegetation response, low colour contrast and local continuity. Exclude water, crop fields, tree shadows and modelled roadways. Blue blends a synthetic mowing pattern along the building axes with rougher ground farther from homes. These observations were made in spring. The game estimates late-summer colour. This map affects appearance only.
+
 ## Boughs
 
 Generated with the built-in image generation tool on 23 December 2026 with transparent backgrounds. These branch textures use WebP with alpha. Their stems start at the bottom centre, where the 3D branches attach.

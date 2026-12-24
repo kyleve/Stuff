@@ -11,7 +11,7 @@ const across = new Vector3(sun.z, 0, -sun.x).normalize();
 const upward = new Vector3().crossVectors(sun, across);
 
 export function daylight(scene: Scene, texture: Texture, elevation: Elevation) {
-    scene.fog = new FogExp2(0xc2cdd3, 0.00355);
+    scene.fog = new FogExp2(0xc9d4dd, 0.00271);
     texture.wrapS = RepeatWrapping;
     const sky = new Mesh(new SphereGeometry(450, 36, 24), new ShaderMaterial({
         side: BackSide, depthWrite: false,
@@ -47,15 +47,15 @@ export function daylight(scene: Scene, texture: Texture, elevation: Elevation) {
     }));
     sky.frustumCulled = false;
     sky.renderOrder = 10;
-    const key = new DirectionalLight(0xffe4c0, 4.65);
+    const key = new DirectionalLight(0xffeccc, 4.31);
     key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048);
-    Object.assign(key.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 150 });
+    Object.assign(key.shadow.camera, { left: -28, right: 28, top: 28, bottom: -28, near: 1, far: 150 });
     key.shadow.camera.updateProjectionMatrix();
     key.shadow.bias = -0.00017;
     key.shadow.normalBias = 0.019;
-    key.shadow.radius = 2;
-    scene.add(sky, new HemisphereLight(0xc4dcff, 0x8a7359, 0.79), key, key.target);
+    key.shadow.radius = 1.05;
+    scene.add(sky, new HemisphereLight(0xc4dcff, 0x958464, 1.03), key, key.target);
 
     // The body catches the actual road, trees and rooftops at driving height.
     // Only refresh the reflection probe after travelling beyond its immediate surroundings.
@@ -66,7 +66,7 @@ export function daylight(scene: Scene, texture: Texture, elevation: Elevation) {
     const texel = (key.shadow.camera.right - key.shadow.camera.left) / key.shadow.mapSize.width;
     function follow(p: Point, camera: PerspectiveCamera, renderer: WebGLRenderer) {
         camera.getWorldDirection(aim);
-        aim.multiplyScalar(10);
+        aim.multiplyScalar(7);
         aim.x += p.x;
         aim.z += p.z;
         aim.y = elevation(p);

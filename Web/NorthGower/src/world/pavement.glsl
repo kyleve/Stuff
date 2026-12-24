@@ -1,12 +1,13 @@
 varying vec2 groundPoint;
 uniform sampler2D asphalt, patches, gravel, relief, lawn, localMap, regionMap, fields, paint;
 uniform highp usampler2D laneIndex;
-uniform sampler2D laneGeometry;
+uniform sampler2D laneGeometry, daylight, yards;
 uniform vec2 localOrigin, paintOrigin;
 uniform float localSpan, regionSpan, paintSpan;
 uniform vec4 chassis, wheels;
 uniform float axle;
 vec3 surfaceRelief;
+float sheen;
 
 // A tar seam changes direction at the edge of a resurfaced section.
 // Integrating its width over the pixel keeps it from sparkling as it recedes.
@@ -90,10 +91,19 @@ vec3 surfaceColor(vec2 p) {
     vec3 distant = texture2D(regionMap, p / regionSpan + 0.5).rgb;
     vec3 mask = mix(detail, distant, smoothstep(0.395, 0.495, max(abs(local.x), abs(local.y))));
     #endif
-    vec3 grass = texture2D(lawn, p / 4.1).rgb;
-    vec3 field = texture2D(lawn, twist / 58.0).rgb;
-    vec3 blades = mix(grass, field, 0.2) * vec3(0.56, 1.02, 0.53);
-    blades *= 0.47 + field.g * 5.4;
+    vec3 lot = texture2D(yards, (p + offset * 2.1) / 3584.0 + 0.5).rgb;
+    vec3 grass = texture2D(lawn, p / 3.59).rgb;
+    vec3 field = texture2D(lawn, twist / 53.0).rgb;
+    // A high near-infrared response suggests vigorous grass. Keep
+    // broad patches of drier sod among the healthier, cooler greens.
+    float vigor = smoothstep(-0.015, 0.946, lot.r + weather + 0.82 * stain);
+    float rough = smoothstep(0.38, 0.89, lot.b);
+    vec3 turf = mix(vec3(0.94, 1.04, 0.74), vec3(0.33, 0.86, 0.51), vigor);
+    vec3 blades = mix(grass, field, 0.23) * turf * (0.49 + field.g * 4.19);
+    blades *= 0.94 + 0.37 * lot.b - 0.31 * rough;
+    float earth = smoothstep(0.22, 0.74, lot.g + chips * 0.69 + weather * 0.87);
+    vec3 surface = vec3(0.95, 0.92, 0.84) * (stone * 0.52 + weather * 0.32 + 0.048);
+    blades = mix(blades, surface, earth);
     vec4 sampleField = texture2D(fields, (p + 1.6 * offset) / regionSpan + 0.5);
     vec3 country = sampleField.rgb / max(0.001, sampleField.a);
     // The channels encode crop, drainage and degrees clockwise from east.
@@ -121,9 +131,14 @@ vec3 surfaceColor(vec2 p) {
 
     vec2 texel = p / 4.8;
     vec2 grain = texture2D(relief, texel).xy - 0.5;
-    float tar = texture2D(asphalt, texel).g;
+    float tar = mix(texture2D(asphalt, texel).g, texture2D(asphalt, twist / 16.73).g, 0.46);
     float aggregate = clamp(tar - 0.062, -0.045, 0.132);
-    surfaceRelief = vec3(grain.x, 0.0, grain.y) * mix(1.86, 0.97, paved);
+    vec2 dx = dFdx(p), dz = dFdy(p);
+    float h = grass.g * 0.052 + stone * 0.008;
+    vec2 slope = (vec2(-dz.y, dz.x) * dFdx(h) + vec2(dx.y, -dx.x) * dFdy(h)) /
+        (dx.x * dz.y - dx.y * dz.x + 0.0000001);
+    vec2 tilt = mix(clamp(slope, vec2(-0.53), vec2(0.53)), grain * 1.13, max(paved, shoulder));
+    surfaceRelief = vec3(tilt.x, 0.0, tilt.y);
 
     vec2 uv = (p - paintOrigin) / paintSpan + 0.5;
     vec2 localPaint = texture2D(paint, uv).rg * (1.0 - smoothstep(0.44, 0.49, max(abs(uv.x - 0.5), abs(uv.y - 0.5))));
@@ -132,7 +147,7 @@ vec3 surfaceColor(vec2 p) {
     float track = lanes.b * reach;
     float worn = smoothstep(-0.056, 0.087, weather + stain * 0.36);
     float seam = tarSeam(twist, chips, stain);
-    float grey = 0.142 + aggregate * 1.56 + stain * 0.27 + weather * 0.29;
+    float grey = 0.127 + aggregate * 1.78 + stain * 0.217 + weather * 0.255;
     grey *= (1.0 - track * (0.224 - 0.165 * worn)) * (1.0 - seam * (0.52 - 0.44 * worn));
     vec3 pavement = vec3(0.93, 0.986, 1.015) * max(0.034, grey);
     // Painted lines wear through at the high points of the aggregate.
@@ -142,5 +157,7 @@ vec3 surfaceColor(vec2 p) {
     pavement = mix(pavement, vec3(0.82, 0.81, 0.74), lines.g);
     // Light driveways share the asphalt mask but carry extra fine aggregate.
     pavement = mix(pavement, verge * 1.28, 0.84 * smoothstep(0.12, 0.69, mask.b) * paved);
-    return mix(ground, pavement, paved) * max(0.12, mask.g * mask.g) * contact(p);
+    float shade = max(0.12, mask.g * mask.g) * contact(p);
+    sheen = shade * paved * (1.0 + 0.53 * track - 0.51 * mask.b);
+    return mix(ground, pavement, paved) * shade;
 }

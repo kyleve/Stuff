@@ -18,6 +18,7 @@ import { spans } from './spans.ts';
 import { bridges } from './bridges.ts';
 import { approaches, crossing, island } from './traffic.ts';
 import { laneSurface } from './laneSurface.ts';
+import sunlight from './sunlight.glsl?raw';
 import pavement from './pavement.glsl?raw';
 
 // Crop colours stop at the house lots. The green channel follows actual
@@ -179,7 +180,7 @@ function landCover(size: number, span: number, pipes: PipeMouth[]) {
             ctx.globalCompositeOperation = 'multiply';
             ctx.fillStyle = '#ffdaff';
             for (let inset = 0; inset < 12; inset++) {
-                const margin = 0.025 * inset ** 2;
+                const margin = 0.011 * inset ** 2;
                 ctx.fillRect(-h.width / 2 - margin, -h.depth / 2 - margin,
                     h.width + margin * 2, h.depth + margin * 2);
             }
@@ -188,11 +189,11 @@ function landCover(size: number, span: number, pipes: PipeMouth[]) {
         ctx.globalCompositeOperation = 'multiply';
         for (const t of trees) {
             if (!visible(t, 14)) continue;
-            const radius = t.radius * 1.28;
+            const radius = Math.min(2.25, t.radius * 0.74);
             const shade = ctx.createRadialGradient(t.x, t.z, 0, t.x, t.z, radius);
             shade.addColorStop(0, '#ff13ff');
-            shade.addColorStop(0.18, '#ff6eff');
-            shade.addColorStop(0.54, '#ffc2ff');
+            shade.addColorStop(0.18, '#ff88ff');
+            shade.addColorStop(0.54, '#ffe2ff');
             shade.addColorStop(1, '#ffffff');
             ctx.fillStyle = shade;
             ctx.fillRect(t.x - radius, t.z - radius, 2 * radius, 2 * radius);
@@ -359,7 +360,8 @@ export function ground(textures: Textures, elevation: Elevation, pipes: PipeMout
             '#include <begin_vertex>', '#include <begin_vertex>\n groundPoint = (modelMatrix * vec4(position, 1.0)).xz;');
         shader.fragmentShader = pavement + shader.fragmentShader.replace(
             '#include <map_fragment>', 'diffuseColor.rgb = surfaceColor(groundPoint);').replace(
-            '#include <normal_fragment_maps>', 'normal = normalize(normal + mat3(viewMatrix) * surfaceRelief);');
+            '#include <normal_fragment_maps>', 'normal = normalize(normal + mat3(viewMatrix) * surfaceRelief);').replace(
+            '#include <aomap_fragment>', sunlight);
     };
     const deck = new MeshLambertMaterial();
     deck.defines = { BRIDGE_DECK: 1 };

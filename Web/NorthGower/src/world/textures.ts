@@ -18,16 +18,22 @@ export async function loadTextures() {
     const loader = new TextureLoader();
     async function load(name: string) {
         const texture = await loader.loadAsync(import.meta.env.BASE_URL + 'textures/' + name + '.webp');
+        if (name === 'daylight' || name === 'yards') {
+            texture.flipY = false;
+            return texture;
+        }
         texture.wrapS = RepeatWrapping;
         if (name !== 'sky') texture.wrapT = RepeatWrapping;
         if (name !== 'relief') texture.colorSpace = SRGBColorSpace;
         texture.anisotropy = 4;
         return texture;
     }
-    const [sky, asphalt, concrete, patches, relief, lawn, gravel, bark, brick, shingles, maple, spruce, maize, soy, reeds] = await Promise.all(
-        ['sky', 'asphalt', 'concrete', 'patches', 'relief', 'lawn', 'gravel', 'bark', 'brick', 'shingles', 'maple', 'spruce', 'maize', 'soy', 'reeds'].map(load),
-    );
-    return { sky, asphalt, concrete, patches, relief, lawn, gravel, bark, brick, shingles, maple, spruce, maize, soy, reeds };
+    const names = [
+        'sky', 'asphalt', 'concrete', 'patches', 'relief', 'lawn', 'gravel', 'bark', 'brick',
+        'shingles', 'maple', 'spruce', 'maize', 'soy', 'reeds', 'daylight', 'yards',
+    ] as const;
+    const maps = await Promise.all(names.map(load));
+    return Object.fromEntries(names.map((name, i) => [name, maps[i]])) as Record<typeof names[number], typeof maps[number]>;
 }
 
 export type Textures = Awaited<ReturnType<typeof loadTextures>>;
