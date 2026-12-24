@@ -125,6 +125,15 @@ const lumber = apron(landmarks.lumber, 'Perkins Lumber', [
     [13.33, 25.22], [9.44, 24.04], [-5.26, 23.15], [-13.51, 21.4],
 ], []);
 
+// The narrow lane alongside the terrace opens out behind the kitchen.
+// Leave the grass and the common staircase at the corner intact.
+const pizza = landmarks.pizzeria;
+const pizzaLane = apron(pizza, 'Fourth Line pizza shop', [
+    [-5.63, 6.8], [6.55, 6.8], [6.55, -1.63], [4.34, -1.63], [3.85, -24.5],
+    [7.04, -25.71], [24.98, -25.98], [23.96, -11.42], [11.18, -10.71],
+    [11.34, 3.57], [10.01, 7.35], [9.99, 13.53], [6.37, 13.53], [6.37, 9.14], [-5.63, 9.14],
+], []);
+
 const parish = landmarks.trinity;
 export const parishSign = {
     ...offset(parish, -parish.yaw, -2.51, -46.06),
@@ -142,7 +151,7 @@ const parishYard = apron(parish, 'Holy Trinity Anglican Church', [
 ], []);
 
 export const parkingLots: ParkingArea[] = [
-    storeLot, schoolLot, plazaLot, library, forecourt, lumber, shopYard, ...sideDrives, { ...parishYard, gravel: true },
+    storeLot, schoolLot, plazaLot, library, forecourt, lumber, pizzaLane, shopYard, ...sideDrives, { ...parishYard, gravel: true },
 ];
 
 export function lotAt(p: Point) {

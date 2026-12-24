@@ -6,6 +6,7 @@ import { portico, twoStorey } from './courtHomes.ts';
 import { farmSites, isFarm } from './farmSites.ts';
 import { farm, farmMaterials } from './farms.ts';
 import { fireHall, stationSigns, westOffice } from './fireHall.ts';
+import { kitchen, pizzaSigns, pizzeria, twinDoors } from './northCorner.ts';
 import { fourthLine } from './fourthLine.ts';
 import { exterior, type Exterior, type HouseTextures } from './exterior.ts';
 import { churchStreet } from './churchStreet.ts';
@@ -269,6 +270,7 @@ export function houses(textures: Textures, elevation: Elevation, reflection: Str
     const materials = { ...textures, ...facades() };
     const farmSurfaces = farmMaterials(materials);
     const lumber = lumberSigns(), parish = trinityBoard(), pumps = serviceSigns();
+    const pizza = pizzaSigns();
     const signs = plazaSigns(), archives = archivesSigns(), station = stationSigns();
     const sign = shopSign(), board = churchBoard(), school = schoolMaterials(materials), wire = chainLink();
     return tiles(buildings, 273, (h, batch) => {
@@ -291,6 +293,9 @@ export function houses(textures: Textures, elevation: Elevation, reflection: Str
                 return churchStreet[h.landmark](exterior(h, y, batch, materials), batch, farmSurfaces.sheets);
             case 'trinity': return holyTrinity(exterior(h, y, batch, materials), batch, farmSurfaces.sheets, parish, elevation);
             case 'church': return unitedChurch(exterior(h, y, batch, materials), batch, board);
+            case 'twinDoors': return twinDoors(exterior(h, y, batch, materials));
+            case 'pizzeria': return pizzeria(exterior(h, y, batch, materials), batch, pizza);
+            case 'kitchen': return kitchen(exterior(h, y, batch, materials));
             case 'craigHouse': return craigHouse(h, y, batch, materials);
             case undefined: return build(h, y, batch, materials);
             default: return fourthLine[h.landmark](exterior(h, y, batch, materials));
@@ -301,7 +306,8 @@ export function houses(textures: Textures, elevation: Elevation, reflection: Str
             material.defines = { ...material.defines, SHOP_WINDOW: 1 };
             glazing(mesh, reflection);
         } else if (material.map === materials.window || material.map === materials.garage) glazing(mesh, reflection);
-        if (material.map === materials.brick || material.map === materials.siding || material.map === materials.limestone) {
+        if (material.map === materials.brick || material.map === materials.siding ||
+            material.map === materials.limestone || material.map === materials.concrete) {
             wallLight(mesh);
         }
         if (material.map === materials.limestone) {

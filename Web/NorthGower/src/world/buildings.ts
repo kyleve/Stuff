@@ -111,7 +111,7 @@ function placeLandmark(house: Footprint, landmark: keyof typeof landmarks): Buil
     }
     if (landmark === 'plaza') return { ...plaza, landmark };
     if (landmark === 'grocery') return { ...grocery, landmark };
-    const turn = landmark === 'church' ? 1 : landmark === 'balconyHouse' ? -1 : 0;
+    const turn = landmark === 'church' ? 1 : (landmark === 'balconyHouse' || landmark === 'twinDoors') ? -1 : 0;
     const front = turn ? { ...house, width: house.depth, depth: house.width, yaw: house.yaw + turn * Math.PI / 2 } : house;
     const pad = landmark === 'craigHouse' ? yard(house, -2.3, 7.3) : house;
     const walk = (x: number, start: number, end: number) => [yard(front, x, start), yard(front, x, end)];
@@ -135,6 +135,8 @@ function placeLandmark(house: Footprint, landmark: keyof typeof landmarks): Buil
         case 'bay': return { ...site, walk: walk(0.38, 7.56, 14.98) };
         case 'trinity': return { ...site, pad: yard(front, 1.13, 18.2) };
         case 'church': return { ...site, walk: walk(-0.65, 11.56, 23.81) };
+        case 'twinDoors': return { ...site, pad: yard(front, 0.6, 6.75), walk: walk(0.6, 8.4, 10.93) };
+        case 'pizzeria': return { ...site, pad: yard(front, 1.9, 8.91) };
         case 'balconyHouse': return { ...site, walk: walk(1.23, 7.64, 10.94) };
         case 'gabledCottage': return { ...site, walk: walk(1.97, 6.43, 9.71) };
         case 'stoneHall': return { ...site, walk: walk(-3.03, 9.14, 13.81) };

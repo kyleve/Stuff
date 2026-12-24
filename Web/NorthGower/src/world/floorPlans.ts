@@ -92,7 +92,23 @@ export const bayPlan = {
     rear: gable(wing(-5.21, 2.32, -7.48, -1.08, 4.74), 3.16),
 };
 
+export const twinPlan = {
+    front: wing(-4.94, 6.12, -1.38, 6.75, 7.1),
+    rear: gable(wing(-4.94, 1.14, -6.17, -1.38, 6.46), 4.47),
+};
+
+export const pizzaPlan = {
+    front: flat(wing(-5.4, 6.6, -1.58, 6.87, 7.1)),
+    rear: flat(wing(-4.77, 4.59, -6.46, -1.58, 3.2)),
+    terrace: flat(wing(-5.4, 6.6, 6.87, 8.42, 0.52)),
+};
+
+export const kitchenPlan = { main: flat(wing(-4.7, 4.7, -8.05, 8.05, 3.2)) };
+
 export const floorPlans: Partial<Record<keyof typeof landmarks, Record<string, Wing>>> = {
+    twinDoors: twinPlan,
+    pizzeria: pizzaPlan,
+    kitchen: kitchenPlan,
     workshop: workshopPlan,
     screened: screenedPlan,
     veranda: verandaPlan,

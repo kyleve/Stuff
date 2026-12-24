@@ -17,7 +17,7 @@ interface Walls {
     depth: number;
     eave: number;
     tint: Color;
-    masonry?: 'brick' | 'limestone';
+    masonry?: 'brick' | 'limestone' | 'concrete';
     base?: { foundation: number } | { storey: number };
 }
 
@@ -39,9 +39,11 @@ interface Roof extends Walls {
 export function exterior(house: Building, base: number, batch: Batch, materials: HouseTextures) {
     const solid = batch.surface();
     const boards = batch.surface(materials.siding);
-    const cladding = ({ masonry }: Walls) => masonry === 'limestone'
-        ? { face: batch.surface(materials.limestone), repeatX: 3.6, repeatY: 3.6 }
-        : { face: masonry ? batch.surface(materials.brick) : boards, repeatX: 1.2, repeatY: 1.12 };
+    function cladding({ masonry }: Walls) {
+        if (!masonry) return { face: boards, repeatX: 1.2, repeatY: 1.12 };
+        const size = masonry === 'limestone' ? 3.6 : masonry === 'concrete' ? 2.65 : 1.2;
+        return { face: batch.surface(materials[masonry]), repeatX: size, repeatY: masonry === 'brick' ? 1.12 : size };
+    }
     const tiles = batch.surface(materials.shingles), glass = batch.surface(materials.window);
     const shop = batch.surface(materials.shop);
     const frame = (x: number, z: number, yaw = 0) =>
