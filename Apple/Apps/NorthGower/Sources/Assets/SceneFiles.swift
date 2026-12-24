@@ -1,0 +1,113 @@
+import Compression
+import Foundation
+
+enum SceneError: Error {
+    case invalidCatalog
+    case invalidSlice(String, offset: Int)
+    case invalidGeometry(String, offset: Int)
+    case invalidImage(String)
+    case missingSurface(String)
+    case unavailableMetal
+    case missingShader(String)
+    case allocation(String)
+    case frameEncoding
+}
+
+struct Slice: Decodable {
+    let offset, length, size: Int
+}
+
+/// Each slice is a raw DEFLATE stream. Map the source once and inflate
+/// directly into its final destination, including shared Metal buffers.
+struct Archive {
+    let name: String
+    let data: Data
+
+    init(at url: URL) throws {
+        name = url.lastPathComponent
+        data = try Data(contentsOf: url, options: .mappedIfSafe)
+    }
+
+    func read(_ slice: Slice, into destination: UnsafeMutableRawBufferPointer) throws {
+        guard slice.offset >= 0, slice.length > 0, slice.offset <= data.count - slice.length,
+              slice.size > 0, slice.size == destination.count,
+              let output = destination.baseAddress
+        else {
+            throw SceneError.invalidSlice(name, offset: slice.offset)
+        }
+        let written = data.withUnsafeBytes { buffer -> Int in
+            guard let base = buffer.baseAddress else { return 0 }
+            return compression_decode_buffer(
+                output.assumingMemoryBound(to: UInt8.self),
+                slice.size,
+                base.advanced(by: slice.offset).assumingMemoryBound(to: UInt8.self),
+                slice.length,
+                nil,
+                COMPRESSION_ZLIB,
+            )
+        }
+        guard written == slice.size
+        else { throw SceneError.invalidSlice(name, offset: slice.offset) }
+    }
+
+    func read(_ slice: Slice, byteCount: Int) throws -> Data {
+        guard byteCount == slice.size, byteCount > 0, byteCount <= 64 * 1024 * 1024 else {
+            throw SceneError.invalidSlice(name, offset: slice.offset)
+        }
+        var result = Data(count: byteCount)
+        try result.withUnsafeMutableBytes { try read(slice, into: $0) }
+        return result
+    }
+}
+
+struct SceneFiles {
+    let folder: URL
+    let catalog: SceneCatalog
+    let terrain: Archive
+    let village: Archive
+    let winter: Archive
+    let groves: Archive
+
+    init(folder: URL) throws {
+        self.folder = folder
+        let file = try Archive(at: folder.appending(path: "Catalog.ng"))
+        guard file.data.count > 4 else { throw SceneError.invalidCatalog }
+        let length = file.data
+            .withUnsafeBytes { Int(UInt32(littleEndian: $0.loadUnaligned(as: UInt32.self))) }
+        let json = try file.read(
+            Slice(offset: 4, length: file.data.count - 4, size: length),
+            byteCount: length,
+        )
+        let contents = try JSONDecoder().decode(SceneCatalog.self, from: json)
+        let maps = contents.maps
+        let survey = contents.survey
+        guard contents.version == 1, maps.span == 3584, maps.side == 128, maps.resolution == 520,
+              maps.patches.count == (maps.span / maps.side) * (maps.span / maps.side),
+              maps.columns > 0, maps.columns <= 16384,
+              maps.records.size.isMultiple(of: 16 * maps.columns),
+              contents.sites.size == contents.shapes.size, contents.sites.size.isMultiple(of: 16),
+              maps.rows.size.isMultiple(of: 24), survey.wheelbase > 0,
+              survey.front.radius > 0, survey.rear.radius > 0,
+              survey.walkways.allSatisfy({ $0.corners.count == 4 }),
+              let cycle = survey.signalCycle.last, cycle.until > 0,
+              Set(contents.car.joints.map(\.name)) == Set(Joint.allCases),
+              contents.models.count.isMultiple(of: 2),
+              contents.trees.allSatisfy({ (0 ..< contents.models.count / 2).contains($0.seed) })
+        else {
+            throw SceneError.invalidCatalog
+        }
+        catalog = contents
+        terrain = try Archive(at: folder.appending(path: "Terrain.ng"))
+        village = try Archive(at: folder.appending(path: "Village.ng"))
+        winter = try Archive(at: folder.appending(path: "Winter.ng"))
+        groves = try Archive(at: folder.appending(path: "Groves.ng"))
+    }
+
+    func drivingMap() throws -> DrivingMap {
+        let span = catalog.maps.span
+        var grid = [Int16](repeating: 0, count: (span + 1) * (span + 1))
+        try grid.withUnsafeMutableBytes { try terrain.read(catalog.maps.height, into: $0) }
+        let elevation = Elevation(span: span, heights: grid, bridges: catalog.survey.bridges)
+        return DrivingMap(survey: catalog.survey, elevation: elevation, trees: catalog.trees)
+    }
+}
