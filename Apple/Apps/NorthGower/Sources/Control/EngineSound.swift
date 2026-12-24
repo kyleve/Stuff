@@ -5,7 +5,9 @@ import Foundation
 /// players together so a partial start cannot leave a motor playing.
 @MainActor
 final class EngineSound {
-    enum PlaybackError: Error { case unavailable(String) }
+    enum PlaybackError: Error {
+        case unavailable(String)
+    }
 
     private let idle, running, road: AVAudioPlayer
 
