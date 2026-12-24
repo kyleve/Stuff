@@ -43,6 +43,7 @@ export function crossSection(road: Highway, s: number) {
         phase, cycle, left, right, yellowLeft: -spread, yellowRight: spread,
         whiteLeft: -edge, whiteRight: edge, showLeft: true, showRight: true,
         divider: 0, dividerPhase: 0,
+        tracks: { left: -1.88, right: 1.88, turn: 0, strength: 0 },
     };
     // Edge lines disappear through the village. On Church the short
     // painted strip between the creek and school marks the west curb lane.
@@ -59,6 +60,9 @@ export function crossSection(road: Highway, s: number) {
         section.showLeft = s >= 970.5 && (s <= 1176.5 || s >= 1196.5);
         section.showRight = s >= 978.5;
         if (s < 885) return section;
+        const { tracks } = section;
+        tracks.left = lateral(danbury.southbound, s);
+        tracks.right = lateral(danbury.northbound, s);
         section.whiteLeft = lateral(danbury.westWhite, s);
         section.whiteRight = lateral(danbury.eastWhite, s);
         if (s < 1196.5) {
@@ -69,13 +73,21 @@ export function crossSection(road: Highway, s: number) {
             section.yellowLeft = lateral(danbury.westHatch, s);
             section.yellowRight = lateral(danbury.eastHatch, s);
         }
+        // Fewer vehicles use the turn lane. Fade the pair of tyre paths
+        // as it narrows, keeping them together as the entrance flares.
+        function pocket(width: number, distanceToStop: number) {
+            tracks.turn = section.divider - Math.min(1.71, width / 2);
+            tracks.strength = 0.57 * Math.max(0, Math.min(1, (width - 1.9) / 1.4, distanceToStop / 10));
+        }
         // A negative phase gives the solid end of a turn lane.
         if (s >= 991.9 && s < 1176.5) {
             section.divider = lateral(danbury.northTurn, s);
             section.dividerPhase = s < 1144.3 ? 991.9 : -1;
+            pocket(section.divider - section.yellowRight, 1176.5 - s);
         } else if (s >= 1195.9 && s <= 1267) {
             section.divider = lateral(danbury.southTurn, s);
             section.dividerPhase = s < 1217.3 ? -1 : 1219.5;
+            pocket(section.divider - section.whiteLeft, s - 1195.9);
         }
     }
     return section;

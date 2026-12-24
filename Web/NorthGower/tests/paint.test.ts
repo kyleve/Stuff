@@ -103,6 +103,26 @@ void test('the Danbury double yellow opens across the junction and returns aroun
     assert.ok(p(1316).yellowRight - p(1316).yellowLeft < 0.1);
 });
 
+void test('the wheel paths at Danbury stay in their lanes around the island and on both tapers', () => {
+    let last = crossSection(highways.prince, 884).tracks;
+    for (let s = 885; s <= 1395; s++) {
+        const p = crossSection(highways.prince, s);
+        const { left, right, strength, turn } = p.tracks;
+        assert.ok(Math.abs(left - last.left) < 0.1 && Math.abs(right - last.right) < 0.1);
+        assert.ok(left + 0.9 < p.yellowLeft && right - 0.9 > Math.max(p.yellowRight, p.divider));
+        if (p.showLeft) assert.ok(left - 0.9 > p.whiteLeft);
+        if (p.showRight) assert.ok(right + 0.9 < p.whiteRight);
+        if (strength > 0) {
+            assert.ok(turn + 0.9 < p.divider);
+            assert.ok(turn - 0.9 > (p.divider > 0 ? p.yellowRight : p.whiteLeft));
+        }
+        last = p.tracks;
+    }
+    assert.ok(crossSection(highways.prince, 1120).tracks.strength > 0.5);
+    assert.ok(crossSection(highways.prince, 1210).tracks.strength > 0.4);
+    assert.equal(crossSection(highways.prince, 1188).tracks.strength, 0);
+});
+
 void test('stop bars and parking stripes share the same vector record across every cell they cross', () => {
     const { laneIndex, paint } = laneSurface(3800);
     const index = laneIndex.image.data, marks = paint.image.data;
@@ -146,7 +166,7 @@ void test('each marked street stays in the lane lookup between junctions, includ
             const i = 4 * (2 * laneGeometry.image.width + column);
             assert.ok(Math.abs(geometry[i + 2] - start) < 0.001);
             const row = geometry[i + 3];
-            assert.ok(row >= 3 && row + 2 < laneGeometry.image.height);
+            assert.ok(row >= 3 && row + 3 < laneGeometry.image.height);
             assert.ok(laneGeometry.image.width > Math.ceil(start + part.length));
         }
     }

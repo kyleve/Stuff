@@ -21,17 +21,20 @@ export function laneSurface(span: number) {
     // sampler budget even with both shadow maps active.
     const routes = Object.values(highways);
     const columns = Math.max(segments.length + 1, ...routes.map(route => Math.ceil(route.length) + 2));
-    const table = new Float32Array(columns * (3 + 3 * routes.length) * 4);
+    const profileRows = 4;
+    const rows = 3 + profileRows * routes.length;
+    const table = new Float32Array(columns * rows * 4);
     const put = (row: number, column: number, values: number[]) => table.set(values, (columns * row + column) * 4);
     const profiles = new Map<typeof segments[number], { start: number; row: number }>();
     for (const [index, route] of routes.entries()) {
-        const row = 3 + index * 3;
+        const row = 3 + index * profileRows;
         for (const { part, start } of route.steps) profiles.set(part, { start, row });
         for (let m = 0; m <= Math.ceil(route.length) + 1; m++) {
             const p = crossSection(route, m);
             put(row, m, [p.phase, p.cycle, p.left, p.right]);
             put(row + 1, m, [p.yellowLeft, p.yellowRight, p.whiteLeft, p.whiteRight]);
             put(row + 2, m, [Number(p.showLeft), Number(p.showRight), p.divider, p.dividerPhase]);
+            put(row + 3, m, [p.tracks.left, p.tracks.right, p.tracks.turn, p.tracks.strength]);
         }
     }
     const coordinate = (i: number) => 2 * i + 1 - span / 2;
@@ -92,7 +95,7 @@ export function laneSurface(span: number) {
     }
     const paint = streetPaint(indices, size, cell);
     const laneIndex = new DataTexture(indices, size, size, RGIntegerFormat, UnsignedShortType);
-    const laneGeometry = new DataTexture(table, columns, 3 + 3 * routes.length, RGBAFormat, FloatType);
+    const laneGeometry = new DataTexture(table, columns, rows, RGBAFormat, FloatType);
     laneIndex.needsUpdate = laneGeometry.needsUpdate = true;
     return { laneIndex, laneGeometry, paint };
 }

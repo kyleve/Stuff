@@ -80,6 +80,10 @@ vec3 roadPaint(vec2 p, int first) {
     return coats;
 }
 
+float wornEdge(float gap) {
+    return smoothstep(-0.99, 0.065, gap) * (1.0 - smoothstep(0.1, 0.6, gap));
+}
+
 Lane markings(vec2 p, vec2 offset, int id) {
     vec2 dx = dFdx(p), dz = dFdy(p);
     if (id == 0) return Lane(vec2(0.0), 0.0, 0.0, 0.0, 0.53);
@@ -95,11 +99,11 @@ Lane markings(vec2 p, vec2 offset, int id) {
     if (dot(before, before) < dot(gap, gap)) gap = before;
     if (dot(after, after) < dot(gap, gap)) gap = after;
     float across = max(0.0, length(gap) + (offset.x + offset.y) * 0.041);
-    float lane = min(1.88, 0.5 * (halfWidth - 0.24));
-    float tread = abs(abs(across - lane + 0.42 * offset.y) - 0.795);
-    float track = exp(-tread * tread * 7.9);
-    float margin = smoothstep(-0.99, 0.065, across - halfWidth) * (1.0 - smoothstep(0.1, 0.6, across - halfWidth));
-    if (road.w == 0.0) return Lane(vec2(0.0), 0.48 * track, margin, 0.0, 0.48);
+    if (road.w == 0.0) {
+        float lane = min(1.88, 0.5 * (halfWidth - 0.24));
+        float tread = abs(across - lane + 0.42 * offset.y) - 0.795;
+        return Lane(vec2(0.0), 0.48 * exp(-tread * tread * 7.9), wornEdge(across - halfWidth), 0.0, 0.48);
+    }
     vec2 tangent = normalize(ab.zw - ab.xy);
     vec2 side = vec2(-tangent.y, tangent.x);
     float pixel = max(0.014, abs(dot(side, dx)) + abs(dot(side, dz)));
@@ -130,6 +134,16 @@ Lane markings(vec2 p, vec2 offset, int id) {
         float hatch = mod(s - 0.55 * (lateral - marks.x) - 1201.0 + 2.5, 5.0) - 2.5;
         centre = max(centre, stripe(hatch, 0.146, along + 0.55 * pixel));
     }
+    // Follow the traffic through a widening, even where the yellow
+    // line disappears at a junction or divides around an island.
+    ivec2 path = col + ivec2(0, 2);
+    vec4 tracks = mix(texelFetch(laneGeometry, path, 0),
+                      texelFetch(laneGeometry, path + ivec2(1, 0), 0), fract(s));
+    vec3 tyre = abs(lateral - tracks.xyz + 0.42 * offset.y) - 0.795;
+    vec3 polish = exp(-tyre * tyre * 7.9);
+    float track = max(max(polish.x, polish.y), polish.z * tracks.w);
+    vec2 limits = mix(vec2(halfWidth), vec2(-marks.z, marks.w) + 0.394, edge.xy);
+    float margin = wornEdge(max(-lateral - limits.x, lateral - limits.y));
     return Lane(vec2(centre, white), track, margin, road.y, 0.85 - 0.61 * road.y);
 }
 
