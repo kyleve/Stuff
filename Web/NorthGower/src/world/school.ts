@@ -1,4 +1,5 @@
 import { Color, RepeatWrapping } from 'three';
+import { canadianFlag } from './flag.ts';
 import { buildingFrame } from './geometry.ts';
 import { canvas, canvasMap } from './textures.ts';
 import { charcoal, trim, type Exterior, type HouseTextures } from './exterior.ts';
@@ -123,26 +124,7 @@ function schoolLawn(b: Exterior, batch: Batch, materials: Materials, elevation: 
     batch.surface(materials.sign).quad(v(-1.43, 0.51, 0.08), v(1.43, 0.51, 0.08),
         v(1.43, 1.73, 0.08), v(-1.43, 1.73, 0.08), trim);
 
-    const pole = buildingFrame({ ...flagpole, yaw: schoolSign.yaw }, elevation(flagpole), solid);
-    solid.beam(pole.v(0, -0.16, 0), pole.v(0, 8.3, 0), 0.076, 0.04, silver, 10);
-    solid.beam(pole.v(0, -0.16, 0), pole.v(0, 0.22, 0), 0.29, 0.26, concrete);
-    const crimson = new Color(0xd6272c);
-    const cloth = (t: number, y: number) => pole.v(t * 1.86, 8.22 + y - 0.34 * t, 0.15 * Math.sin(t * 8));
-    for (let i = 0; i < 12; i++) {
-        const a = i / 12, c = (i + 1) / 12;
-        solid.quad(cloth(a, -0.93), cloth(c, -0.93), cloth(c, 0), cloth(a, 0), i < 3 || i >= 9 ? crimson : trim);
-    }
-    const leaf = [[0, 0.37], [0.08, 0.21], [0.09, 0.13], [0.24, 0.19], [0.2, 0.04],
-        [0.28, 0.04], [0.13, -0.09], [0.16, -0.17], [0.02, -0.14], [0.02, -0.29], [0, -0.29]];
-    for (const side of [-1, 1]) {
-        const p = (x: number, y: number) => pole.v(0.93 + x, 7.55 + y - x * 0.18, -0.11 - x * 0.39 + 0.036 * side);
-        for (let i = 1; i < leaf.length; i++) {
-            for (const sign of [-1, 1]) {
-                const [x, y] = leaf[i - 1], [u, w] = leaf[i], origin = p(0, 0);
-                solid.quad(origin, p(sign * x, y), p(sign * u, w), origin, crimson);
-            }
-        }
-    }
+    canadianFlag(solid, { ...flagpole, yaw: schoolSign.yaw }, elevation(flagpole), 8.3);
 }
 
 export function publicSchool(b: Exterior, batch: Batch, textures: HouseTextures, materials: Materials, elevation: Elevation) {

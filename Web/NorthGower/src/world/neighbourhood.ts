@@ -1,4 +1,4 @@
-import { inParkingLot, plazaLamp } from './parking.ts';
+import { inParkingLot, plazaLamp, stationFlag, stationLight } from './parking.ts';
 import { climbers, fencing, flagpole, goals, hoops, playShed, schoolSign } from './schoolSite.ts';
 import { proximity } from './proximity.ts';
 import crowns from './data/crowns.json' with { type: 'json' };
@@ -11,7 +11,10 @@ import { openWater } from './waterways.ts';
 import { crossingAt } from './bridges.ts';
 import { onWalkway } from './walkways.ts';
 
-export const lamps = lights.filter(p => !nearPavement(p, 0.4) && !openWater(p) && !inParkingLot(p) && !onWalkway(p));
+// The shared forecourt has a light on the projecting strip of grass
+// between its two entrances. Keep the pavement in front of the bays clear.
+export const lamps = [...lights, { ...stationLight, height: 8.5 }].filter(p =>
+    !nearPavement(p, 0.4) && !openWater(p) && !inParkingLot(p) && !onWalkway(p));
 
 // The city inventory provides public trunks. Outside it, only surface
 // peaks supported by canopy cover or mapped hedgerows become trees.
@@ -20,6 +23,7 @@ export const trees = [
     ...crowns.broadleaf.map(([x, z, height, radius]) => ({ x, z, height, radius, evergreen: false })),
     ...crowns.evergreen.map(([x, z, height, radius]) => ({ x, z, height, radius, evergreen: true })),
 ].filter(p => !nearPavement(p, 1.3) && !openWater(p) && !crossingAt(p) && !masts.some(m => distance(p, m) < 6) && !onWalkway(p) && clearOfBuildingsAndDrives(p));
+
 
 const nearbyTrees = proximity(trees, () => 2.4);
 
@@ -83,7 +87,7 @@ export function blocked(p: Point) {
     return false;
 }
 
-const nearbyPoles = proximity([...lamps, ...hydro, ...masts, flagpole, plazaLamp, ...hoops], () => 1);
+const nearbyPoles = proximity([...lamps, ...hydro, ...masts, flagpole, plazaLamp, stationFlag, ...hoops], () => 1);
 // The slim tower east of the village is much taller than the treeline.
 export const radioTower = { x: 652, z: -135, width: 3.4, depth: 3.4, height: 85.7, yaw: 0 };
 

@@ -123,6 +123,8 @@ function placeLandmark(house: Footprint, landmark: keyof typeof landmarks): Buil
         }));
     }
     switch (landmark) {
+        case 'fireHall': return { ...site, pad: yard(front, 1.2, 6.45) };
+        case 'westOffice': return { ...site, pad: yard(front, 2.2, 3.34) };
         case 'townHall': return { ...site, pad: yard(front, 0, 8.4), walk: walk(0, 8.4, 14.1) };
         case 'library': return { ...site, pad: yard(front, -2, 10) };
         case 'craigHouse': return { ...site, walk: walk(2.55, 6.32, 10.48) };

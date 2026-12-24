@@ -12,7 +12,9 @@ import { terrain } from '../src/world/elevation.ts';
 import { fieldRows, fields } from '../src/world/fields.ts';
 import { landmarks } from '../src/world/footprints.ts';
 import { blocked, hydro, lamps, trees } from '../src/world/neighbourhood.ts';
-import { fromPlaza, grocery, inParkingLot, plazaLamp, plazaLot, storeLot } from '../src/world/parking.ts';
+import {
+    fromPlaza, grocery, inParkingLot, plazaLamp, plazaLot, stationFlag, stationLight, storeLot,
+} from '../src/world/parking.ts';
 import { bearing, distance, home, merges, mix, nearestRoad, nearPavement, offset, segments } from '../src/world/roads.ts';
 import { climbers, flagpole, fromSchool, goals, hoops, schoolLot, schoolSign } from '../src/world/schoolSite.ts';
 import { skyline } from '../src/world/skyline.ts';
@@ -256,6 +258,20 @@ void test('the north corner lot connects to both roads and lets the GT back out 
         advance(car, { ...input, throttle: false, brake: true }, 1 / 60, surface);
     }
     assert.ok(car.speed < 0 && distance(car, grocery.pad) > parkedDistance + 2 && !car.offRoad);
+});
+
+void test('both entrances beside Station 83 are clear of the flag, streetlight and overhead wire supports', () => {
+    assert.ok(blocked(stationFlag) && blocked(stationLight) && !inParkingLot(stationLight));
+    for (const x of [-15, -9, -3.4, 3.25, 8.8, 35]) {
+        const door = yard(landmarks.fireHall, x, 11);
+        const road = yard(landmarks.fireHall, x, 27);
+        assert.equal(nearestRoad(road).road.name, 'Roger Stevens Drive');
+        assert.equal(locationName(door), 'Fire Station 83');
+        for (let i = 0; i < 64; i++) {
+            const p = mix(door, road, i / 64);
+            assert.ok(!blocked(p) && (inParkingLot(p) || nearPavement(p)));
+        }
+    }
 });
 
 void test('the library forecourt runs from Fourth Line Road to the recessed entrance', () => {

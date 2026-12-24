@@ -103,7 +103,20 @@ const library = apron(landmarks.library, 'North Gower Library', [
     ...Array.from({ length: 6 }, (_, i) => [[-5.54, 8.5 + i * 1.15], [-2.24, 9.78 + i * 1.15]]),
 ]);
 
-export const parkingLots: ParkingArea[] = [storeLot, schoolLot, plazaLot, library];
+const station = landmarks.fireHall;
+export const stationFlag = offset(station, -station.yaw, 16.56, -7.66);
+export const stationLight = offset(station, -station.yaw, 27.65, -19.5);
+const forecourt = apron(station, 'Fire Station 83', [
+    [-21.3, -5.74], [-18.44, -5.74], [-18.44, 6.31], [18.5, 6.31], [18.5, -0.6],
+    [24.08, -0.6], [24.08, 6.89], [41.9, 6.89], [41.9, 15.1], [38.83, 15.3],
+    [38.83, 22.98], [31.8, 22.98], [31.8, 17.1], [22.42, 17.1], [22.42, 22.98],
+    [-18.98, 22.98], [-21.3, 21.15],
+], [
+    ...[-18.18, -12.1, -6.27, -0.12, 6.15, 11.71, 15.81, 18.55].map(x => [[x, 6.7], [x, 12.28]]),
+    ...[25.3, 28.4, 31.5, 37.04, 40.14].map(x => [[x, 7.46], [x, 12.4]]),
+]);
+
+export const parkingLots: ParkingArea[] = [storeLot, schoolLot, plazaLot, library, forecourt];
 
 function contains(p: Point, edge: Point[]) {
     let inside = false;

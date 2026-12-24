@@ -21,6 +21,8 @@ export const landmarks = {
     hillBin: landmark('Church Street grain bin', -688.7, 1387.9),
     hillShed: landmark('Church Street implement shed', -738.1, 1406.9),
     school: landmark('North Gower/Marlborough Public School', -638.6, 1250.7),
+    fireHall: landmark('North Gower Fire Station 83', -561.7, 762.1),
+    westOffice: landmark('Office next to Station 83', -591.9, 775.4),
     townHall: landmark('Former North Gower Township Hall', -505, 518.7),
     library: landmark('North Gower branch library', -511.4, 507.4),
     plaza: landmark('Church Street plaza', -400.7, 764.7),
