@@ -28,6 +28,7 @@ final class RoadView: MTKView, MTKViewDelegate {
     private var live = false
     private var firstFrameInFlight = false
     private var resolution = DrivingResolution()
+    private var displayed: StillFrame?
     private var lastSubmitted: (any MTLCommandBuffer)?
 
     init(
@@ -93,6 +94,7 @@ final class RoadView: MTKView, MTKViewDelegate {
 
     private func pauseRendering() {
         isPaused = true
+        displayed = nil
         // The system can deny GPU work as soon as this scene enters the
         // background. Drain submission, without waiting for the GPU to finish.
         lastSubmitted?.waitUntilScheduled()
@@ -128,6 +130,9 @@ final class RoadView: MTKView, MTKViewDelegate {
             return
         }
         isPaused = screen == .map || screen == .credits
+        if isPaused {
+            displayed = nil
+        }
         if window.isKeyWindow, !isFirstResponder {
             becomeFirstResponder()
         }
@@ -152,19 +157,40 @@ final class RoadView: MTKView, MTKViewDelegate {
         if pixels != resolution.pixels {
             resizeSurface()
         }
-        guard let drawable = currentDrawable else { return }
+        guard let drawable = currentDrawable else {
+            session.missedDrawable()
+            return
+        }
         let fps = session.frameRate
         if preferredFramesPerSecond != fps {
             preferredFramesPerSecond = fps
         }
-        let output = drawable.texture
+        // Keep input, audio and the signal clock live without sending
+        // the same parked car or frozen preview to the GPU again.
+        let date = Date.now
         let camera = session.frame(
             at: now,
-            date: .now,
-            aspect: Float(output.width) / Float(output.height),
+            date: date,
+            aspect: Float(drawable.texture.width) / Float(drawable.texture.height),
         )
+        // Finish all six faces even when the car stops halfway through.
+        // Check the current lighting again once the sweep has finished.
+        let refresh = renderer.needsAnotherFrame(driving: session.screen == .driving)
+        let still = refresh ? nil : StillFrame(
+            session: session,
+            camera: camera,
+            size: drawableSize,
+            date: date,
+        )
+        if let still, still == displayed {
+            return
+        }
         do {
-            let command = try renderer.encode(drive: session.drive, view: camera, into: output)
+            let command = try renderer.encode(
+                drive: session.drive,
+                view: camera,
+                into: drawable.texture,
+            )
             let first = session.screen == .starting
             firstFrameInFlight = first
             command.addCompletedHandler { [weak self] buffer in
@@ -176,6 +202,7 @@ final class RoadView: MTKView, MTKViewDelegate {
                     if let commandError = error as? MTLCommandBufferError,
                        commandError.code == .notPermitted
                     {
+                        self.displayed = nil
                         self.renderer.invalidateAfterInterruption()
                         self.session.interrupt()
                     } else if let error {
@@ -188,6 +215,7 @@ final class RoadView: MTKView, MTKViewDelegate {
             command.present(drawable)
             command.commit()
             lastSubmitted = command
+            displayed = still
         } catch {
             report(error)
         }

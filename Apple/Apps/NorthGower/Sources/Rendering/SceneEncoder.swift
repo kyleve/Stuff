@@ -46,6 +46,7 @@ struct SceneEncoder {
         else {
             throw SceneError.frameEncoding
         }
+        defer { encoder.endEncoding() }
         encoder.label = target.color.label
         var uniforms = frame
         encoder.setVertexBytes(&uniforms, length: MemoryLayout<NGFrame>.stride, index: 2)
@@ -153,7 +154,6 @@ struct SceneEncoder {
                 instanceCount: 384 + drops,
             )
         }
-        encoder.endEncoding()
     }
 
     private func ground(_ encoder: any MTLRenderCommandEncoder) {

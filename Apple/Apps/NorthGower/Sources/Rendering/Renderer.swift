@@ -17,6 +17,12 @@ final class Renderer {
     private var needsMipmaps = true
     private var reflectionCycle = ReflectionCycle()
 
+    private var reflectingWater = false
+
+    func needsAnotherFrame(driving: Bool) -> Bool {
+        reflectionCycle.isCapturing || (driving && reflectingWater)
+    }
+
     init(
         device: any MTLDevice,
         library: any MTLLibrary,
@@ -35,6 +41,7 @@ final class Renderer {
     func invalidateAfterInterruption() {
         needsMipmaps = true
         reflectionCycle = ReflectionCycle()
+        reflectingWater = false
     }
 
     func encode(
@@ -116,10 +123,14 @@ final class Renderer {
             try scene.color(targets.road, frame: road, pass: .mirror)
             try command.generateMipmaps(targets.road.color)
         }
+        // Ripples continue when parked on a bridge. Keep the preview
+        // frozen, just like its traffic lights and trip clock.
+        reflectingWater = false
         if drive.conditions.season != .winter, let level = waterLevel(
             in: drive.map.survey,
             near: drive.car.pose.position,
         ) {
+            reflectingWater = true
             let creek = reflection(around: level, frame: frame)
             frame.creekMirror = creek.projection
             try scene.color(targets.creek, frame: creek, pass: .mirror)
@@ -175,6 +186,10 @@ struct ReflectionCycle {
 
     private var capture: StreetReflection?
     private var next = 0
+
+    var isCapturing: Bool {
+        next > 0
+    }
 
     mutating func advance(to street: StreetReflection) -> Sweep? {
         guard let previous = capture, street.conditions == previous.conditions,

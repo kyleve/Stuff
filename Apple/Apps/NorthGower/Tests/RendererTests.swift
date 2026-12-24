@@ -52,6 +52,16 @@ struct RendererTests {
         let winter = try photograph(drive, renderer: renderer, width: 264, height: 512)
         #expect(brightness(winter) > brightness(wet))
 
+        let bridge = try #require(map.survey.starts.first { $0.pin == .creek })
+        drive.reset(to: bridge.pose)
+        drive.select(.season(.summer), date: date)
+        _ = try photograph(drive, renderer: renderer, width: 480, height: 288)
+        #expect(renderer.needsAnotherFrame(driving: true))
+        #expect(!renderer.needsAnotherFrame(driving: false))
+        drive.select(.season(.winter), date: date)
+        _ = try photograph(drive, renderer: renderer, width: 480, height: 288)
+        #expect(!renderer.needsAnotherFrame(driving: true))
+
         // At this point on Edward Kidd the portrait orbit passes inside
         // an evergreen. The trunk used to fill the entire image.
         let crescent = try #require(map.survey.starts.first { $0.name == "Edward Kidd Crescent" })
@@ -115,6 +125,7 @@ struct RendererTests {
             ))
         }
         #expect(capture(green)?.faces == 0 ..< 6)
+        #expect(!cycle.isCapturing)
         #expect(capture(green) == nil)
         frame.motion.x = 1
         for index in 0 ..< 6 {
@@ -122,6 +133,7 @@ struct RendererTests {
             let pass = try #require(capture(green))
             #expect(pass.faces == index ..< (index + 1))
             #expect(pass.street.center.x == 0)
+            #expect(cycle.isCapturing == (index < 5))
         }
         for _ in 0 ..< 6 {
             _ = capture(green)

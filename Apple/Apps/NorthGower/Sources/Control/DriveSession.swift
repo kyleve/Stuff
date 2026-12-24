@@ -214,6 +214,11 @@ final class DriveSession {
         }
     }
 
+    func missedDrawable() {
+        // Exclude the whole interval while the window has no surface.
+        previousTime = nil
+    }
+
     func frame(at now: TimeInterval, date: Date, aspect: Float) -> Viewpoint {
         let elapsed = Float(max(0, now - (previousTime ?? now)))
         let input = controls.input

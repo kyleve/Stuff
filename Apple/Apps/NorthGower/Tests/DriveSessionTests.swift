@@ -165,6 +165,88 @@ struct DriveSessionTests {
         #expect(session.frameRate == 30)
     }
 
+    @Test func waitingForADrawableDoesNotAdvanceTheCar() throws {
+        let session = try game()
+        session.firstFrame()
+        session.hold(.throttle, down: true)
+        _ = session.frame(at: 1, date: date, aspect: 1)
+        _ = session.frame(at: 1.1, date: date, aspect: 1)
+        let trip = session.drive.car.trip
+        let seconds = session.drive.seconds
+        #expect(trip > 0)
+        session.missedDrawable()
+        _ = session.frame(at: 20, date: date, aspect: 1)
+        #expect(session.drive.car.trip == trip)
+        #expect(session.drive.seconds == seconds)
+        _ = session.frame(at: 20.1, date: date, aspect: 1)
+        #expect(session.drive.car.trip > trip)
+    }
+
+    @Test func parkedFramesWakeForInputSunAndSignals() throws {
+        let session = try game()
+        func sample(_ time: TimeInterval, after seconds: TimeInterval = 0, width: CGFloat = 400)
+            -> StillFrame?
+        {
+            let now = date.addingTimeInterval(seconds)
+            let camera = session.frame(at: time, date: now, aspect: Float(width / 800))
+            return StillFrame(
+                session: session,
+                camera: camera,
+                size: CGSize(width: width, height: 800),
+                date: now,
+            )
+        }
+
+        #expect(sample(0) == nil)
+        session.firstFrame()
+        let parked = try #require(sample(0))
+        #expect(sample(0.1) == parked)
+        #expect(sample(0.2, after: 60) != parked)
+        #expect(sample(0.3, width: 660) != parked)
+        #expect(sample(0.4) == parked)
+        #expect(sample(16.1) != parked)
+        let amber = try #require(sample(16.2))
+        session.pan(delta: [50, 0])
+        #expect(sample(16.3) != amber)
+        session.endPan()
+        session.perform(.lights, date: date)
+        #expect(sample(16.4) == nil)
+        #expect(sample(16.55) == nil)
+        #expect(sample(16.7) != nil)
+        session.hold(.throttle, down: true)
+        #expect(sample(16.9) == nil)
+        #expect(session.drive.car.speed > 0)
+    }
+
+    @Test func onlyAPausedPreviewCanHoldAnimatedWeatherStill() throws {
+        let session = try game()
+        func sample(_ time: TimeInterval) -> StillFrame? {
+            let camera = session.frame(at: time, date: date, aspect: 1)
+            return StillFrame(
+                session: session,
+                camera: camera,
+                size: CGSize(width: 400, height: 400),
+                date: date,
+            )
+        }
+
+        session.firstFrame()
+        session.select(.time(.sunset), date: date)
+        let sunset = try #require(sample(0))
+        #expect(sample(0.1) != sunset)
+        session.select(.weather(.rain), date: date)
+        #expect(sample(0.2) == nil)
+        session.perform(.conditions, date: date)
+        let rain = try #require(sample(1))
+        #expect(sample(20) == rain)
+        session.select(.weather(.snow), date: date)
+        let snow = try #require(sample(21))
+        #expect(snow != rain)
+        #expect(sample(31) == snow)
+        session.resume()
+        #expect(sample(32) == nil)
+    }
+
     @Test func previewTracksTheLocalSunWithoutAdvancingTheTrip() throws {
         let session = try game()
         session.firstFrame()

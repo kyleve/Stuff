@@ -14,7 +14,7 @@ enum CameraMode: CaseIterable {
     }
 }
 
-struct Viewpoint {
+struct Viewpoint: Equatable {
     let eye, target: SIMD3<Float>
     let roll: Float
     let verticalDegrees: Float
