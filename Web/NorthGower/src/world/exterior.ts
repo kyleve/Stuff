@@ -1,5 +1,6 @@
 import { Color } from 'three';
 import { yard, type Building } from './buildings.ts';
+import type { Footprint } from './footprints.ts';
 import type { facades } from './facades.ts';
 import { roofPanels, type Pitch } from './roofs.ts';
 import { buildingFrame, type Faces } from './geometry.ts';
@@ -8,6 +9,7 @@ import type { Batch } from './tiles.ts';
 
 export type HouseTextures = Textures & ReturnType<typeof facades>;
 export const trim = new Color(0xfaf6ec);
+export const steel = new Color(0xb8babc);
 export const stone = new Color(0x8e867a);
 export const charcoal = new Color(0x363636);
 
@@ -41,6 +43,19 @@ export function exterior(house: Building, base: number, batch: Batch, materials:
     const shop = batch.surface(materials.shop);
     const frame = (x: number, z: number, yaw = 0) =>
         buildingFrame({ ...yard(house, x, z), yaw: house.yaw + yaw }, base, solid);
+
+    function sheetWalls(p: Footprint, height: number, colour: Color, sheets: Faces) {
+        const { v, box } = frame(p.x, p.z, p.yaw);
+        box(0, -0.91, 0, p.width + 0.04, 1.05, p.depth + 0.04, steel);
+        box(0, height - 0.09, 0, p.width + 0.09, 0.16, p.depth + 0.1, steel);
+        for (const s of [-1, 1]) {
+            const a = s * p.width / 2, z = s * p.depth / 2;
+            sheets.quad(v(-a, 0.11, z), v(a, 0.11, z), v(a, height, z), v(-a, height, z),
+                colour, p.width / 2.37, height / 3.8, 0.65);
+            sheets.quad(v(a, 0.11, z), v(a, 0.11, -z), v(a, height, -z), v(a, height, z),
+                colour, p.depth / 2.37, height / 3.8, 0.65);
+        }
+    }
 
     function walls(plan: Walls) {
         const { x, z, width, depth, eave, tint } = plan;
@@ -153,7 +168,7 @@ export function exterior(house: Building, base: number, batch: Batch, materials:
         }
     }
 
-    return { ...frame(0, 0), solid, tiles, glass, shop, boards, frame, walls, pitched, clippedHip, sash, entrance, steps, railing, canopy };
+    return { ...frame(0, 0), solid, tiles, glass, shop, boards, frame, walls, sheetWalls, pitched, clippedHip, sash, entrance, steps, railing, canopy };
 }
 
 export type Exterior = ReturnType<typeof exterior>;

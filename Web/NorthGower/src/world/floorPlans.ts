@@ -105,6 +105,37 @@ export const pizzaPlan = {
 
 export const kitchenPlan = { main: flat(wing(-4.7, 4.7, -8.05, 8.05, 3.2)) };
 
+export const kellyPlan = {
+    house: wing(-3.61, 3.71, -3.17, 7.01, 10.42),
+    side: wing(-5.59, -3.61, -3.17, 2.13, 7.34),
+    balcony: wing(-5.59, -3.61, 2.13, 9.04, 7.34),
+    porch: wing(-3.61, -0.26, 7.01, 9.04, 7.34),
+    bay: wing(-0.26, 3.71, 7.01, 9.04, 9.68),
+    back: wing(-6.12, 5.11, -9.49, -3.17, 5.24),
+};
+
+export const beggsPlan = {
+    gable: gable(wing(-5.19, -0.12, 0.07, 8.01, 7.06), 4.37),
+    bay: wing(-3.98, -1.32, 8.01, 9, 3.55),
+    house: wing(-0.12, 3.29, -0.59, 5.83, 7.05),
+    veranda: wing(-0.12, 5.02, 5.83, 7.91, 3.64),
+    side: wing(3.29, 5.02, -0.18, 5.83, 3.71),
+    back: gable(wing(-1.61, 3.77, -7.11, -0.17, 5.4), 3.32),
+};
+
+export const creekHousePlan = {
+    house: wing(-3.59, 4.64, -5.4, 1.08, 7.73),
+    gable: gable(wing(-1.34, 4.65, 1.08, 6.98, 7.68), 4.42),
+    veranda: wing(-3.32, -1.34, 1.08, 6.23, 3.74),
+    back: wing(0.67, 4.59, -7.69, -5.4, 4.16),
+};
+
+export const garagePlan = {
+    shop: gable(wing(-5.59, 4.48, -3.54, 12.63, 4.59), 2.94),
+    bay: gable(wing(-5.59, 4.48, -13.13, -3.54, 5.23), 3.62),
+    sign: flat(wing(6.99, 7.25, 13.48, 13.74, 5.27)),
+};
+
 export const innPlan = {
     main: wing(-8.72, 4.67, -3.93, 9.12, 12.02),
     back: gable(wing(0.02, 6.65, -10.5, -3.93, 8.16), 4.67),
@@ -129,6 +160,10 @@ export const pairedPlan = {
 };
 
 export const floorPlans: Partial<Record<keyof typeof landmarks, Record<string, Wing>>> = {
+    kelly: kellyPlan,
+    beggs: beggsPlan,
+    creekHouse: creekHousePlan,
+    oldGarage: garagePlan,
     cornerInn: innPlan,
     gambrelCottage: gambrelPlan,
     pairedHips: pairedPlan,

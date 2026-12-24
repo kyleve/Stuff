@@ -110,6 +110,12 @@ const overflow = apron(inn, innLot.location, [
     [45.32, -3.58], [44.87, 10.6], [42.73, 15.65], [29.04, 15.57],
 ], []);
 
+const garage = apron(landmarks.oldGarage, 'Fourth Line opposite the library', [
+    [-6.54, 12.4], [4.37, 12.4], [4.37, -12.78], [8.69, -14.28], [8.83, -24.71],
+    [15.18, -24.09], [15.04, -4.67], [14.56, 3.99], [16.52, 11.78], [16.93, 19.77],
+    [-6.37, 19.69],
+], []);
+
 const library = apron(landmarks.library, 'North Gower Library', [
     [-5.6, 6.1], [-2.04, 6.1], [-2.04, 10.24], [7.24, 10.24], [7.24, 16.1],
     [6.2, 20.4], [-5.64, 20.4],
@@ -164,7 +170,7 @@ const parishYard = apron(parish, 'Holy Trinity Anglican Church', [
 ], []);
 
 export const parkingLots: ParkingArea[] = [
-    storeLot, schoolLot, plazaLot, library, forecourt, lumber, pizzaLane, shopYard, ...sideDrives,
+    storeLot, schoolLot, plazaLot, library, garage, forecourt, lumber, pizzaLane, shopYard, ...sideDrives,
     innLot, { ...overflow, gravel: true }, { ...parishYard, gravel: true },
 ];
 

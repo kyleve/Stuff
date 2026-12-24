@@ -1,6 +1,6 @@
-import { Color } from 'three';
+import { Color, type Texture } from 'three';
 import { charcoal, trim, type Exterior } from './exterior.ts';
-import { libraryPlan } from './floorPlans.ts';
+import { garagePlan, libraryPlan } from './floorPlans.ts';
 import { shopFront, signboard } from './shopFront.ts';
 import type { Batch } from './tiles.ts';
 
@@ -11,6 +11,8 @@ const sky = new Color(0x637779), white = new Color(0xecebe2);
 
 export function archivesSigns() {
     return {
+        garage: signboard("Harrison's Garage", '#682528', '#e8e4d8', 3.07),
+        service: signboard('SERVICE', '#f1ece2', '#16316a', 2.72),
         plaque: signboard('TOWNSHIP HALL   1876', '#462d21', '#ddd1af', 6.8),
         name: signboard('NORTH GOWER', '#f8f6eb', '#183659'),
         branch: signboard('LIBRARY   /   BIBLIOTHÈQUE', '#214537', '#f9f7ef', 7.3),
@@ -172,4 +174,43 @@ export function library(b: Exterior, batch: Batch, signs: Signs) {
     }
     box(2.5, 4.06, z, 0.19, 0.31, 0.38, charcoal);
     box(2.5, 4.08, z + 0.16, 0.158, 0.16, 0.14, white);
+}
+
+export function oldGarage(b: Exterior, batch: Batch, signs: Signs, metal: Texture) {
+    const { box, v, sash, frame } = b;
+    const { shop, bay, sign } = garagePlan;
+    const cover = batch.surface(metal);
+    const tin = new Color(0x8996a4);
+    for (const wing of [shop, bay]) {
+        const eave = wing === shop ? 2.94 : 3.62;
+        b.sheetWalls(wing, eave, tin, cover);
+        b.pitched({ ...wing, eave, peak: wing.height, cover, tint: tin, roof: zinc, overhang: 0.25 });
+    }
+    for (const z of [-11.07, -6.48, 0.86, 5.37, 9.16]) sash(4.48, 1.02, z, 1.03, 1.64, Math.PI / 2);
+    box(-0.55, 2.57, 12.95, 10.48, 0.27, 1.49, iron);
+    box(-0.55, 2.65, 13.66, 10.49, 0.12, 0.14, white);
+    box(-0.55, 2.69, 12.98, 10.21, 2.34, 0.32, zinc);
+    cover.quad(v(-5.64, 2.79, 13.15), v(4.54, 2.79, 13.15), v(4.54, 5.01, 13.15),
+        v(-5.64, 5.01, 13.15), tin, 3.9, 0.49);
+    box(-0.55, 4.99, 12.99, 10.46, 0.15, 0.54, wash);
+    shopFront(b, -3.99, 12.63, 1.94, 0.86, 2.26, 2, zinc);
+    b.entrance(-1.85, 0.12, 12.65, trim);
+    box(1.35, 0, 12.66, 3.84, 2.57, 0.17, iron);
+    for (let i = 0; i < 5; i++) box(1.35, 0.04 + i * 0.49, 12.74, 3.61, 0.47, 0.086, wash);
+    shopFront(b, 1.35, 12.73, 3.03, 1.21, 1.74, 3, zinc);
+    const fascia = batch.surface(signs.garage);
+    fascia.quad(v(-2.07, 3.03, 13.18), v(1.64, 3.03, 13.18), v(1.64, 4.74, 13.18), v(-2.07, 4.74, 13.18), trim);
+    batch.surface(signs.service).quad(v(1.79, 3.04, 13.18), v(4.13, 3.04, 13.18),
+        v(4.13, 4.7, 13.18), v(1.79, 4.7, 13.18), trim);
+
+    const post = frame(sign.x, sign.z, Math.PI / 2);
+    post.box(0, -0.59, 0, sign.depth, sign.height + 0.59, sign.width, zinc);
+    post.box(-0.86, 5.09, 0, 2.09, 0.16, 0.21, zinc);
+    post.box(-1, 2.59, 0, 1.63, 2.27, 0.23, iron);
+    for (const side of [-1, 1]) {
+        const { v } = frame(sign.x, sign.z + 1, side * Math.PI / 2);
+        fascia.quad(v(-0.77, 2.65, 0.127), v(0.77, 2.65, 0.127), v(0.77, 3.69, 0.127), v(-0.77, 3.69, 0.127), trim);
+        batch.surface(signs.service).quad(v(-0.77, 3.73, 0.127), v(0.77, 3.73, 0.127),
+            v(0.77, 4.81, 0.127), v(-0.77, 4.81, 0.127), trim);
+    }
 }

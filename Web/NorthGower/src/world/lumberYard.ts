@@ -1,10 +1,10 @@
 import { Color, type Texture } from 'three';
-import { charcoal, trim, type Exterior } from './exterior.ts';
+import { charcoal, steel, trim, type Exterior } from './exterior.ts';
 import { lumberPlan } from './floorPlans.ts';
 import { shopFront, signboard } from './shopFront.ts';
 import type { Batch } from './tiles.ts';
 
-const steel = new Color(0xb8babc), paper = new Color(1.11, 1.12, 1.11);
+const paper = new Color(1.11, 1.12, 1.11);
 const red = new Color(0xa82e2e), oxide = new Color(0x953d36), shade = new Color(0x642226);
 
 export function lumberSigns() {
@@ -17,23 +17,11 @@ export function lumberYard(b: Exterior, batch: Batch, signs: ReturnType<typeof l
     const sheets = batch.surface(metal);
     const { barn, leanTo, shop, entry } = lumberPlan;
 
-    function siding(p: typeof barn, height: number, colour: Color) {
-        const { v, box } = b.frame(p.x, p.z, p.yaw);
-        box(0, -0.91, 0, p.width + 0.04, 1.05, p.depth + 0.04, steel);
-        box(0, height - 0.09, 0, p.width + 0.09, 0.16, p.depth + 0.1, steel);
-        for (const s of [-1, 1]) {
-            const a = s * p.width / 2, z = s * p.depth / 2;
-            sheets.quad(v(-a, 0.11, z), v(a, 0.11, z), v(a, height, z), v(-a, height, z),
-                colour, p.width / 2.37, height / 3.8, 0.65);
-            sheets.quad(v(a, 0.11, z), v(a, 0.11, -z), v(a, height, -z), v(a, height, z),
-                colour, p.depth / 2.37, height / 3.8, 0.65);
-        }
-    }
     const eave = 5.71;
-    siding(shop, shop.height, paper);
-    siding(entry, entry.height, paper);
-    siding(leanTo, leanTo.height, oxide);
-    siding(barn, eave, oxide);
+    b.sheetWalls(shop, shop.height, paper, sheets);
+    b.sheetWalls(entry, entry.height, paper, sheets);
+    b.sheetWalls(leanTo, leanTo.height, oxide, sheets);
+    b.sheetWalls(barn, eave, oxide, sheets);
     const shed = b.frame(barn.x, barn.z, barn.yaw);
     for (const s of [-1, 1]) {
         const { v } = shed;

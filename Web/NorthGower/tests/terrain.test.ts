@@ -462,6 +462,20 @@ void test('both entrances beside Station 83 are clear of the flag, streetlight a
     }
 });
 
+void test('the lane across from the library leaves room beside the shop sign and both sets of steps', () => {
+    const shop = landmarks.oldGarage;
+    assert.ok(blocked(yard(shop, 7.12, 13.61)));
+    for (const x of [9.6, 12.5]) {
+        const entrance = yard(shop, x, 24.2);
+        const end = yard(shop, x, -9.12);
+        assert.equal(nearestRoad(entrance).road.name, 'Fourth Line Road');
+        for (let i = 0; i <= 80; i++) {
+            const p = mix(entrance, end, i / 80);
+            assert.ok(!blocked(p) && (inParkingLot(p) || nearPavement(p)));
+        }
+    }
+});
+
 void test('the library forecourt runs from Fourth Line Road to the recessed entrance', () => {
     const site = landmarks.library;
     const entrance = yard(site, -4, 8);

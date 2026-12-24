@@ -1,6 +1,6 @@
 import { Color } from 'three';
 import { cornerInn, gambrelCottage, innSign, pairedHips } from './andrewStreet.ts';
-import { archivesSigns, library, townHall } from './archives.ts';
+import { archivesSigns, library, oldGarage, townHall } from './archives.ts';
 import type { Elevation } from './elevation.ts';
 import { bungalow, crossGable, dormers, saltbox, splitLevel } from './homeWings.ts';
 import { portico, twoStorey } from './courtHomes.ts';
@@ -26,6 +26,7 @@ import { profile } from './roofs.ts';
 import { roofline } from './roofline.ts';
 import { craigHouse } from './craigHouse.ts';
 import type { StreetReflection } from './reflection.ts';
+import { beggs, creekHouse, kelly } from './heritageHomes.ts';
 import { hillHouse } from './villageHomes.ts';
 import { shopSign, storefront } from './storefront.ts';
 import { tiles, type Batch } from './tiles.ts';
@@ -303,6 +304,10 @@ export function houses(textures: Textures, elevation: Elevation, reflection: Str
             case 'fireHall': return fireHall(exterior(h, y, batch, materials), batch, station, elevation);
             case 'westOffice': return westOffice(exterior(h, y, batch, materials));
             case 'townHall': return townHall(exterior(h, y, batch, materials), batch, archives);
+            case 'kelly': return kelly(exterior(h, y, batch, materials), batch.surface(farmSurfaces.sheets));
+            case 'beggs': return beggs(exterior(h, y, batch, materials));
+            case 'creekHouse': return creekHouse(exterior(h, y, batch, materials), batch.surface(farmSurfaces.sheets));
+            case 'oldGarage': return oldGarage(exterior(h, y, batch, materials), batch, archives, farmSurfaces.sheets);
             case 'library': return library(exterior(h, y, batch, materials), batch, archives);
             case 'plaza': return shops(exterior(h, y, batch, materials), batch, elevation, signs);
             case 'hillHouse': return hillHouse(exterior(h, y, batch, materials));
