@@ -203,6 +203,20 @@ void test('the Church Street crown follows the painted centre past the west walk
     }
 });
 
+void test('the overhead line on Church Street stays behind the walk and clear of the school entrances', () => {
+    const post = hydro.find(p => distance(p, { x: -575, z: 1244 }) < 1);
+    assert.ok(post?.light);
+    const spans = hydro.filter(p => p.light && nearestRoad(p).road.name === 'Church Street' && p.z > 900 && p.z < 1260);
+    assert.equal(spans.length, 7);
+    for (const [i, p] of spans.entries()) {
+        const road = nearestRoad(p);
+        assert.ok(p.x < road.x && road.distance > 5.9);
+        assert.ok(!onDriveway(p, 1.2) && !inParkingLot(p));
+        assert.ok(!lamps.some(l => distance(p, l) < 2));
+        if (i) assert.ok(p.previous && distance(p.previous, spans[i - 1]) < 0.01);
+    }
+});
+
 void test('each visible culvert crosses a drive and disappears under both banks', () => {
     const pairs = culverts(ground);
     const totals = new Map<string, number>();

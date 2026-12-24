@@ -5,8 +5,9 @@ import { randomAt } from './random.ts';
 import { buildings } from './buildings.ts';
 import { onWalkway } from './walkways.ts';
 import { hydro, lamps, radioTower } from './neighbourhood.ts';
-import { barriers, bearing, junctions, mix, nearestRoad, nearPavement, offset, roads, type Point } from './roads.ts';
+import { barriers, bearing, junctions, nearestRoad, nearPavement, offset, roads, type Point } from './roads.ts';
 import { canvas, canvasMap } from './textures.ts';
+import { bracket, schoolPlaque } from './streetLights.ts';
 import { tiles } from './tiles.ts';
 import { signsAt } from './traffic.ts';
 
@@ -24,24 +25,47 @@ function local(p: Point, angle: number, elevation: Elevation) {
 }
 
 function powerLines(elevation: Elevation) {
-    const pole = new Color(0x705440), wire = new Color(0x333230), ceramic = new Color(0x53625c);
+    const pole = new Color(0x69503c), wire = new Color(0x333230), ceramic = new Color(0x53625c);
+    const zone = [schoolPlaque(false), schoolPlaque(false, true)];
+    const crossing = [schoolPlaque(true), schoolPlaque(true, true)];
     return tiles(hydro, 290, (p, batch) => {
         const geom = batch.surface();
-        const fromPost = local(p, p.heading, elevation);
-        const v = (x: number, y: number, z: number) => fromPost(x, y + p.height - 10.34, z);
-        geom.beam(fromPost(0, 0, 0), v(0, 10.34, 0), 0.192, 0.107, pole, 8);
-        geom.beam(v(-1.43, 9.61, 0), v(1.43, 9.61, 0), 0.092, 0.092, wood, 4);
+        const v = local(p, p.heading, elevation);
+        const { height, light } = p;
+        const arm = height - 0.73;
+        const half = light ? 0.87 : 1.43;
+        geom.beam(v(0, 0, 0), v(0, height, 0), 0.192, 0.107, pole, 8);
+        geom.beam(v(-half, arm, 0), v(half, arm, 0), 0.078, 0.078, wood, 4);
         for (const side of [-1, 1]) {
-            geom.beam(v(0, 8.94, 0), v(0.85 * side, 9.61, 0), 0.025, 0.025, metal, 4);
+            geom.beam(v(0, arm - 0.54, 0), v(0.67 * half * side, arm, 0), 0.025, 0.025, metal, 4);
         }
-        if (randomAt(p)() < 0.22) {
-            geom.beam(v(-0.33, 7.63, 0), v(-0.33, 8.37, 0), 0.24, 0.25, metal, 10);
-            geom.beam(v(-0.33, 8.37, 0), v(-0.33, 8.44, 0), 0.27, 0.27, ceramic, 10);
+        if (light) {
+            bracket(geom, v, light);
+            if (light.sign) {
+                const faces = light.sign === 'zone' ? zone : crossing;
+                const top = light.sign === 'zone' ? 3.08 : 3.44;
+                for (const [i, texture] of faces.entries()) {
+                    const z = i ? 0.19 : 0.205;
+                    batch.surface(texture, true).quad(v(0.39, 2.27, z), v(-0.39, 2.27, z),
+                        v(-0.39, top, z), v(0.39, top, z), white);
+                }
+            }
         }
-        function cable(x: number, y: number, sag: number, radius: number) {
-            if (!p.previous) return;
-            const start = v(x, y, 0);
-            const end = local(p.previous, p.previous.heading, elevation)(x, y + p.previous.height - 10.34, 0);
+        const cans = light?.cans ?? (randomAt(p)() < 0.22 ? 1 : 0);
+        for (let i = 0; i < cans; i++) {
+            const x = i ? 0.42 : -0.42;
+            const y = height - (light ? 3.44 : 2.71);
+            geom.beam(v(0, y + 0.49, 0), v(x, y + 0.49, 0), 0.065, 0.065, metal);
+            geom.beam(v(x, y, 0), v(x, y + 0.74, 0), 0.24, 0.25, metal, 10);
+            geom.beam(v(x, y + 0.74, 0), v(x, y + 0.81, 0), 0.27, 0.27, ceramic, 10);
+            geom.beam(v(x, y + 0.81, 0), v(x, y + 0.97, 0), 0.073, 0.046, ceramic);
+        }
+        const last = p.previous;
+        const prev = last && local(last, last.heading, elevation);
+        function cable(x: number, tieHeight: (top: number) => number, sag: number, radius: number) {
+            if (!last || !prev) return;
+            const start = v(x, tieHeight(height), 0);
+            const end = prev(x, tieHeight(last.height), 0);
             let a = start;
             for (let i = 1; i <= 8; i++) {
                 const t = i / 8;
@@ -52,15 +76,18 @@ function powerLines(elevation: Elevation) {
             }
         }
         for (const side of [-1, 0, 1]) {
-            const x = side * 1.2;
-            const y = side === 0 ? 10.53 : 9.85;
+            const x = side * (half - 0.18);
+            const tie = (top: number) => top + (side === 0 ? 0.19 : -0.49);
+            const y = tie(height);
             geom.beam(v(x, y - 0.2, 0), v(x, y, 0), 0.078, 0.048, ceramic, 6);
-            cable(x, y, 0.76, 0.015);
+            cable(x, tie, 0.76, 0.015);
         }
         if (p.lowerWires) {
-            geom.beam(v(-0.6, 6.83, 0), v(0.6, 6.83, 0), 0.068, 0.068, wood, 4);
-            for (const side of [-0.42, 0.42]) cable(side, 6.9, 0.68, 0.024);
-            cable(0, 6.09, 0.91, 0.035);
+            const crossbar = (top: number) => light ? 6.7 : top - 3.51;
+            const low = crossbar(height);
+            geom.beam(v(-0.6, low, 0), v(0.6, low, 0), 0.068, 0.068, wood, 4);
+            for (const side of [-0.42, 0.42]) cable(side, top => crossbar(top) + 0.07, 0.68, 0.024);
+            cable(0, top => crossbar(top) - 0.74, 0.91, 0.035);
         }
     });
 }
@@ -221,14 +248,13 @@ function mast(elevation: Elevation) {
 
 function fixtures(elevation: Elevation) {
     const poles = new Faces();
+    const timber = new Color(0x70533f);
     for (const p of lamps) {
-        const street = nearestRoad(p);
-        const base = elevation(p);
-        const y = base + p.height;
-        const end = mix(p, street, 0.45);
-        poles.beam(at(p, base), at(p, y), 0.128, 0.066, metal, 8);
-        poles.beam(at(p, y - 0.57), at(end, y + 0.19), 0.045, 0.031, metal);
-        poles.beam(at(end, y + 0.04), at(end, y + 0.26), 0.26, 0.15, metal, 9);
+        const heading = bearing(p, nearestRoad(p)) - Math.PI / 2;
+        const v = local(p, heading, elevation);
+        if (p.wood) poles.beam(v(0, 0, 0), v(0, p.height + 0.19, 0), 0.159, 0.104, timber, 8);
+        else poles.beam(v(0, 0, 0), v(0, p.height, 0), 0.128, 0.066, metal, 8);
+        bracket(poles, v, p);
     }
     return poles.mesh();
 }

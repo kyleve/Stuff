@@ -6,6 +6,7 @@ import crowns from './data/crowns.json' with { type: 'json' };
 import { clearOfBuildingsAndDrives, inside, nearbyBuildings } from './buildings.ts';
 import inventory from './data/trees.json' with { type: 'json' };
 import lights from './data/lights.json' with { type: 'json' };
+import overhead from './data/overhead.json' with { type: 'json' };
 import { bearing, distance, nearPavement, offset, roadBarrier, roads, type Point, type Pose } from './roads.ts';
 import { masts } from './traffic.ts';
 import { openWater } from './waterways.ts';
@@ -14,7 +15,7 @@ import { onWalkway } from './walkways.ts';
 
 // The shared forecourt has a light on the projecting strip of grass
 // between its two entrances. Keep the pavement in front of the bays clear.
-export const lamps = [...lights, { ...stationLight, height: 8.5 }].filter(p =>
+export const lamps = [...lights, { ...stationLight, height: 8.5, arm: 2.5, wood: false }].filter(p =>
     !nearPavement(p, 0.4) && !openWater(p) && !inParkingLot(p) && !onWalkway(p));
 
 // The city inventory provides public trunks. Outside it, only surface
@@ -35,9 +36,26 @@ const highway = 'Prince of Wales Drive';
 // consecutive sections south to north so the wire spans those gaps.
 const sections = roads.filter(road => road.width >= 8).sort((a, b) => b.points[0].z - a.points[0].z);
 type Pole = Pose & { height: number };
-type Span = Pole & { lowerWires: boolean; previous?: Pole };
+type Span = Pole & {
+    lowerWires: boolean;
+    previous?: Pole;
+    light?: typeof overhead[number]['posts'][number];
+};
+
+// The lights on these streets share a post with the wires. The measured
+// rows run north to south, keeping each new span on the same side of the
+// street across intersections. Each post is a single collision obstacle.
+function measuredLine({ posts }: typeof overhead[number]): Span[] {
+    const supports = posts.map((p, i) => ({
+        x: p.x, z: p.z, height: p.top,
+        heading: bearing(posts[Math.min(i + 1, posts.length - 1)], posts[Math.max(i - 1, 0)]),
+    }));
+    return supports.map((p, i) => ({ ...p, lowerWires: true, previous: supports[i - 1], light: posts[i] }));
+}
+
 let lastHighwayPole: Pole | undefined;
 export const hydro = sections.flatMap(road => {
+    const measured = overhead.find(line => line.street === road.name);
     const west = road.name === highway;
     const poles: Span[] = [];
     let previous = west ? lastHighwayPole : undefined;
@@ -50,6 +68,7 @@ export const hydro = sections.flatMap(road => {
             const side = west && Math.cos(heading) > 0 ? -1 : 1;
             // Beside the farm, the wires run beyond the bottom of the ditch.
             const z = a.z - Math.cos(heading) * next;
+            if (measured && z > measured.posts[0].z - 39 && z < measured.posts[measured.posts.length - 1].z + 39) continue;
             const setback = west && z > -411 && z < 56 ? 16 : road.width / 2 + (west ? 6.4 : 3.75);
             const p = offset(a, heading, side * setback, next);
             if (nearPavement(p, 2.4) || openWater(p) || crossingAt(p) || onWalkway(p) || !clearOfBuildingsAndDrives(p)) continue;
@@ -69,6 +88,8 @@ const crossing = { x: -268.94, z: -214 };
 const feed = hydro.reduce((a, b) => distance(a, crossing) < distance(b, crossing) ? a : b);
 const post = { ...crossing, heading: Math.PI / 2, height: 7.4, lowerWires: false, previous: feed };
 hydro.push(post, { x: -241.7, z: -234.2, heading: 1, height: 8.92, lowerWires: false, previous: post });
+
+hydro.push(...overhead.flatMap(measuredLine));
 
 // Test the car's three overlapping discs against nearby trunks and oriented house walls.
 export function blocked(p: Point) {
