@@ -1,6 +1,6 @@
 # 02a · Give the shipping app and private test helpers a clear home
 
-- Status: ready
+- Status: executing
 - Depends on: [01](01-run-every-test.md), [02](02-boundary-trials.md)
 - Shared context: [Overview](README.md) · [STU-407](https://linear.app/kve/issue/STU-407)
 
@@ -40,6 +40,14 @@ December 23. The owner chose the [focused trial](README.md#research-and-evidence
 
 Captured the baseline at `6abeb1217`. Tool discovery listed 746 cases. The shard check found 85 suites. The installer fixture matched [the earlier measurement](experiments.md#can-the-installer-site-consume-an-artifact).
 
+### Host and callers
+
+The no-Git report test and Flyover's clean checkout could both pick up a Python shim when constructing their own search paths. The first also failed on #819. [Test setup](https://github.com/kyleve/Stuff/commit/a841cbf71a124adf5b7311b4f3322cad929ec6cb) now uses the running interpreter. The report test and the Flyover command suite passed with the shim still on the outer path. Five new report subcases failed before the host label fix and passed afterward.
+
+- The graph comparison found the same 62 repository targets, 240 internal links, 1,944 source memberships and 32 schemes. Compared device destinations as sets because Tuist can reorder them. Resources, scripts, bundle IDs and tested host settings matched. Tuist reported no implicit dependencies. All 36 Bumper tests and the architecture scan passed.
+- `./test WhereTests ToolsSnapshotTests --record never --review` passed 53 app tests and one installer snapshot test on iPhone 17, iOS 27.2. Seven captures differed from their references by at most three channel levels within tolerance. No references changed. All 12 pages in the built fixture matched #819 byte for byte. The built app contained both extensions and the original attribution report. Unsigned preflight passed with both main's controller at `04ee60039` and the proposed controller.
+- The icon dry run covered three icons. Attribution verified 36 credits. The symbol check, 55 Architecture, Icons and Reports tests, guidance and lint passed. Of 32 moved files, only the attribution output path changed.
+
 ## Resume point
 
-[Plan review](README.md#phase-02a) is complete. Begin with the host and its consumers above #819.
+Move the four private helpers and compare discovery with the same baseline.

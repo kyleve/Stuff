@@ -12,7 +12,7 @@ There is a reason to do this before buying a scheduler. Changing one Flyover col
 
 December 23, 2026. [#819](https://github.com/kyleve/Stuff/pull/819) at `6abeb1217` is the unmerged stack base. [01](01-run-every-test.md#hosted-verification) and [02](02-boundary-trials.md#progress-and-execution-record) are complete. This series follows [STU-407](https://linear.app/kve/issue/STU-407), [the earlier ownership plan](../2026-12-22-repository-ownership/README.md) and [#814](https://github.com/kyleve/Stuff/pull/814).
 
-After the [layout trial](#research-and-evidence), the owner requested a separate stack step above #819. [02a](02a-normalize-layout.md#resume-point) is reviewed and ready for the requested implementation. The next planning horizon is [03](03-installer-handoff.md#refinement-trigger-and-resume-point), beginning with callers under [Q-10](#questions-and-resolutions). Leave the outlines, selection and merge decisions for later.
+After the [layout trial](#research-and-evidence), the owner requested a separate stack step above #819. [02a](02a-normalize-layout.md#resume-point) is in progress. The host checks passed. Move private test support next. The next planning horizon is [03](03-installer-handoff.md#refinement-trigger-and-resume-point), beginning with callers under [Q-10](#questions-and-resolutions). Leave the outlines, selection and merge decisions for later.
 
 ## User stories
 
@@ -128,4 +128,4 @@ December 23 against `6abeb1217`. An independent reader asked which helpers move 
 
 Revision `6f1f72e0-a81f-455c-9fd7-27ae8f5392a9` began in [the reviewed plan](https://github.com/kyleve/Stuff/commit/fcc478d6ba4799ba765a4ef4c7d57801a4627b0d). [PR #819](https://github.com/kyleve/Stuff/pull/819) delivers 01 and 02. The [first verified head](https://github.com/kyleve/Stuff/tree/95005b342c42ccafa4a69abc844c18e290f707e8) contains the reset and proposal. The PR stays open as a base for further work. [STU-407](https://linear.app/kve/issue/STU-407) remains In Review because selective execution is still an open problem.
 
-Revision `068ba988-f427-4ee0-bed4-0502a0a0b41d` adds [02a](02a-normalize-layout.md) on top of #819. The earlier deliveries keep their original revision.
+Revision `068ba988-f427-4ee0-bed4-0502a0a0b41d` adds [02a](02a-normalize-layout.md) on top of #819 in [the reviewed proposal](https://github.com/kyleve/Stuff/commit/2b99efc5c6d4ad511a63736a95182fb01132ffcf). The earlier deliveries keep their original revision.

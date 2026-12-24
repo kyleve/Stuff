@@ -100,7 +100,7 @@ rule if production store construction becomes compiler-enforced by the API.
 
 ## Compatibility transport ownership
 
-`where.compatibility_transport_ownership` confines production construction of `CloudKitDataCompatibilityTransport` to `RegularApplicationRuntime`.
+`where.compatibility_transport_ownership` confines production construction of `CloudKitDataCompatibilityTransport` to [`RegularApplicationRuntime`](../Apple/Apps/Where/App/Sources/RegularApplicationRuntime.swift).
 Inject its coordinator into consumers. The mutation test accepts runtime construction and rejects a competing UI owner with error severity.
 This rule checks construction ownership, not runtime admission or shutdown ordering. `WhereCompatibilityModelTests` and Core compatibility tests cover those decisions.
 Remove the rule if the type system enforces construction ownership.
@@ -188,7 +188,7 @@ The checked methods are `add`, `write`, `setManualDay`, `clearManualDay`,
 ## App Shortcuts provider ownership
 
 `where.app_shortcuts_provider_ownership` allows `AppShortcutsProvider`
-conformance only in the Where app component.
+conformance only in the [Where app component](../Apple/Apps/Where/App/Sources/WhereShortcuts.swift).
 
 ## Logging facade
 
@@ -213,7 +213,7 @@ WhereIntents and WhereWidgets explicitly forbid direct `BroadwayCore` and
 ## Logging vocabulary ownership
 
 `where.logging_type_ownership` keeps every nominal type ending in `Log` under a
-module's `Sources/Logging` directory. This preserves the existing convention
+module's `Sources/Logging` directory, including [the app's logging directory](../Apple/Apps/Where/App/Sources/Logging). This preserves the existing convention
 that collaborators and their typed Periscope event vocabulary do not accrete in
 the same files.
 

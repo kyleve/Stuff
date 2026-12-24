@@ -14,7 +14,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 
-APP_CATALOG="Apple/Apps/Where/Where/Resources/AppIcon.xcassets"
+APP_CATALOG="Apple/Apps/Where/App/Resources/AppIcon.xcassets"
 PREVIEW_CATALOG="Apple/Apps/Where/WhereUI/Sources/Resources/AppIconPreviews.xcassets"
 MANIFEST="Apple/Apps/Where/WhereUI/Sources/Resources/AppIcons.json"
 PROJECT_MANIFEST="Apps/Project.swift"

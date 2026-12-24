@@ -53,7 +53,7 @@ ruby Apple/Shared/CreditKit/Tools/generate-attribution.rb <config.json>   # just
 
 ```json
 {
-  "output": "Apple/Apps/Where/Where/Resources/attribution.json",
+  "output": "Apple/Apps/Where/App/Resources/attribution.json",
   "sources": [
     { "type": "swiftPackageManager", "manifest": "Package.swift",
       "resolved": "Package.resolved", "shippedFrom": ["WhereUI"] },

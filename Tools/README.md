@@ -183,7 +183,9 @@ Rows sort by the sum of added and deleted lines, largest first. File count break
 
 When **App code** or **Tests** spans multiple frameworks, indented rows break down that category using the same sort order. A single framework keeps one category row. Only the parent counts contribute to the total.
 
-The framework name comes from the directory above `Sources`, `Tests` or `SnapshotTests` in the diff, so a deleted framework still has a name. Sites under `Web/` use the same label for source and tests. Flyover and InstallerKit retain **Flyover Web** and **InstallerKit Site** across historical moves. The editor uses **SubwayMosaic**. Files without a module name, such as `Workspace.swift`, appear under **Other** within the category.
+The framework name comes from the directory above `Sources`, `Tests` or `SnapshotTests` in the diff, so a deleted framework still has a name. For a shipping host under `Apple/Apps/<Product>/App`, the product supplies the name. Where's host and its tests keep the **Where** label across the move. Siblings such as **WhereUI** keep their own names.
+
+Sites under `Web/` use the same label for source and tests. Flyover and InstallerKit retain **Flyover Web** and **InstallerKit Site** across historical moves. The editor uses **SubwayMosaic**. Files without a module name, such as `Workspace.swift`, appear under **Other** within the category.
 
 Each file appears in one category. Snapshot references under `__Snapshots__/` have separate added, removed, and changed rows. Renames within snapshot directories count as changed. Moves into or out of those directories count as additions or removals. Other renames use the destination category. Binary files, including Git LFS snapshot references, contribute file counts only.
 

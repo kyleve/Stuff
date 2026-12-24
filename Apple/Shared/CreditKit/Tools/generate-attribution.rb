@@ -12,7 +12,7 @@
 # one repository's paths. Config (paths relative to the repo root):
 #
 #   {
-#     "output": "Apple/Apps/Where/Where/Resources/attribution.json",
+#     "output": "Apple/Apps/Where/App/Resources/attribution.json",
 #     "sources": [
 #       { "type": "swiftPackageManager", "manifest": "Package.swift",
 #         "resolved": "Package.resolved", "shippedFrom": ["WhereUI"] },
