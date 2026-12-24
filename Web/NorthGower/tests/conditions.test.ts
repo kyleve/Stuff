@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { driveClock } from '../src/drive/clock.ts';
+import { driveConditions } from '../src/drive/conditions.ts';
+import { sunAt, villageTime } from '../src/world/sun.ts';
+
+void test('the North Gower sun rises in the east and sets in the west earlier in winter', () => {
+    const winter = sunAt(Date.parse('2026-12-21T17:03Z'));
+    const summer = sunAt(Date.parse('2026-06-21T17:05Z'));
+    // Noon at 45° north, with the Earth tilted about 23.4° each way.
+    assert.ok(Math.abs(winter.altitude - 21.5) < 0.5 && winter.z > 0.9);
+    assert.ok(Math.abs(summer.altitude - 68.3) < 0.5 && summer.z > 0.36);
+    const dawn = sunAt(Date.parse('2026-06-21T09:17Z'));
+    const dusk = sunAt(Date.parse('2026-12-24T21:25Z'));
+    assert.ok(Math.abs(dawn.altitude) < 1 && dawn.x > 0.8 && dawn.z < 0);
+    assert.ok(Math.abs(dusk.altitude) < 1 && dusk.x < -0.8 && dusk.z > 0);
+    assert.ok(sunAt(Date.parse('2026-06-21T21:25Z')).altitude > 30);
+});
+
+void test('the Ottawa clock skips an hour in March without moving the sun by an hour', () => {
+    const before = Date.parse('2026-03-08T06:59Z');
+    const after = before + 60000;
+    assert.match(villageTime(before), /1:59/);
+    assert.match(villageTime(after), /3:00/);
+    assert.ok(Math.abs(sunAt(after).altitude - sunAt(before).altitude) < 0.25);
+});
+
+void test('local light follows wall time by default and a manual choice holds until the next transition', () => {
+    const conditions = driveConditions();
+    const noon = Date.parse('2026-06-21T17:05Z');
+    const midnight = noon + 43200000;
+    assert.equal(conditions.sample(0, noon).headlights, false);
+    const dark = conditions.sample(0, midnight);
+    assert.equal(dark.night, 1);
+    assert.equal(dark.headlights, true);
+    conditions.toggleLights();
+    assert.equal(conditions.sample(1, midnight + 1000).headlights, false);
+    conditions.setTime('day', 1);
+    assert.equal(conditions.sample(2, midnight).twilight, 0);
+    conditions.setTime('local', 2);
+    assert.equal(conditions.sample(2, midnight).headlights, true);
+});
+
+void test('the accelerated sunset pauses with the drive, ends at night and can be replayed', () => {
+    const clock = driveClock(0);
+    const conditions = driveConditions();
+    const sample = (now: number) => conditions.sample(clock.frame(now).seconds, now);
+    conditions.setTime('sunset', 8);
+    assert.ok(sample(8000).sun.altitude > 10);
+    clock.pause(98000);
+    const dusk = sample(390000);
+    assert.equal(dusk.twilight, 1);
+    assert.equal(dusk.night, 0);
+    assert.equal(dusk.headlights, true);
+    clock.resume(390000);
+    const end = sample(480000);
+    assert.equal(end.night, 1);
+    assert.equal(end.nextSky, undefined);
+    conditions.setTime('sunset', 188);
+    assert.equal(sample(480000).headlights, false);
+});

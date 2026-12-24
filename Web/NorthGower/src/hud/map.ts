@@ -8,6 +8,7 @@ import { parkingLots, plazaLot } from '../world/parking.ts';
 import { waterways } from '../world/waterways.ts';
 import { distance, mix, nearestRoad, paving, turningCircles, type Point, type Pose } from '../world/roads.ts';
 import { destinations, laneStart } from '../world/starts.ts';
+import { northGower } from '../world/sun.ts';
 import { signalStart } from '../world/traffic.ts';
 import { walkways } from '../world/walkways.ts';
 
@@ -186,8 +187,8 @@ function labelRoads(ctx: CanvasRenderingContext2D, scale: number) {
 // Invert the local projection without making a network request. Both
 // providers get the simulated position only when the driver follows a link.
 function streetViews({ x, z, heading }: Pose) {
-    const latitude = (45.1375 - z / 111133).toFixed(6);
-    const longitude = (-75.711 + x / 78666).toFixed(6);
+    const latitude = (northGower.latitude - z / 111133).toFixed(6);
+    const longitude = (northGower.longitude + x / 78666).toFixed(6);
     const degrees = Math.round(heading * 180 / Math.PI);
     const query = new URLSearchParams({
         api: '1', map_action: 'pano', viewpoint: latitude + ',' + longitude,
