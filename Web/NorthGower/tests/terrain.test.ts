@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { advance, parked, wheelPlane } from '../src/drive/car.ts';
 import { buildings, inside, nearbyBuildings, onDriveway } from '../src/world/buildings.ts';
-import { bridges, deckAt, railOffset } from '../src/world/bridges.ts';
+import { bridges, deckAt, railOffset, railRange } from '../src/world/bridges.ts';
 import { creekStart, locationName } from '../src/world/locations.ts';
 import { openWater, waterwayAt } from '../src/world/waterways.ts';
 import { culverts, pipeInset } from '../src/world/drainage.ts';
@@ -86,7 +86,8 @@ void test('all seven spans carry the car over a channel that continues on either
         assert.equal(deckAt(bridge), ground(bridge));
         assert.ok(ground(bridge) - earth(bridge) > 2);
         for (const side of [-1, 1]) {
-            for (const z of [-bridge.length / 2 - bridge.approach, 0, bridge.length / 2 + bridge.exit]) {
+            const { start, end } = railRange(bridge, side);
+            for (const z of [start - bridge.approach, 0, end + bridge.exit]) {
                 assert.ok(blocked(offset(bridge, bridge.heading, railOffset(bridge, side, z), z)));
             }
             const across = side < 0 ? -bridge.left - 2 : bridge.right + 2;
@@ -181,8 +182,8 @@ void test('each visible culvert crosses a drive and disappears under both banks'
 });
 
 void test('driveway crossings bridge the ditches without tipping the car', () => {
-    for (const { style, drive } of buildings) {
-        if (!style || !drive) continue;
+    for (const { drive } of buildings) {
+        if (!drive) continue;
         for (const path of drive.paths) {
             for (let i = 1; i < path.length; i++) {
                 const a = path[i - 1], b = path[i];

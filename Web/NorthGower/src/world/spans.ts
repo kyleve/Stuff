@@ -1,5 +1,5 @@
 import { Color, Mesh, Vector3, type Material } from 'three';
-import { bridges, deckHeight, railOffset, type Bridge } from './bridges.ts';
+import { bridges, deckHeight, railOffset, railRange, type Bridge } from './bridges.ts';
 import { Faces } from './geometry.ts';
 import { clamp, offset } from './roads.ts';
 import { Batch } from './tiles.ts';
@@ -33,17 +33,19 @@ function frame(b: Bridge, batch: Batch, textures: Textures) {
 
 type Frame = ReturnType<typeof frame>;
 
-function railing({ b, half, v, solid, bar, walls }: Frame, side: number) {
+function railing({ b, v, solid, bar, walls }: Frame, side: number) {
     const pickets = b.rail === 'picket';
     const top = pickets ? 0.19 : b.rail === 'parapet' ? 0.73 : b.rail === 'twin' ? 0.55 : 0.16;
     const levels = pickets ? [0.31, 1.08] : b.rail === 'parapet' ? [0.94] :
         b.rail === 'open' ? [0.33, 0.57, 0.81, 1.05] : b.rail === 'twin' ? [0.77, 1.08] : [0.47, 0.76, 1.05];
     const x = railOffset(b, side, 0);
-    const n = Math.ceil(b.length / (pickets ? 1.78 : 2.35));
+    const range = railRange(b, side);
+    const length = range.end - range.start;
+    const n = Math.ceil(length / (pickets ? 1.78 : 2.35));
     const rail = pickets ? green : zinc;
     for (let i = 0; i <= n; i++) {
-        const start = i * b.length / n - half;
-        const end = (i + 1) * b.length / n - half;
+        const start = range.start + i * length / n;
+        const end = range.start + (i + 1) * length / n;
         const terminal = i === 0 || i === n;
         const width = terminal && pickets ? 0.18 : 0.072;
         bar(x, start - width, start + width, width * 1.8, top - 0.03, 1.08, pickets ? green : edge);
@@ -85,12 +87,13 @@ function railing({ b, half, v, solid, bar, walls }: Frame, side: number) {
 
 // Folded highway guardrail on the approach, with buried posts so the
 // end of the deck can meet a sloping ditch bank.
-function guard({ b, v, solid, half }: Frame, side: number, direction: number) {
+function guard({ b, v, solid }: Frame, side: number, direction: number) {
     const run = direction < 0 ? b.approach : b.exit;
     if (!run) return;
+    const { start, end } = railRange(b, side);
     const n = Math.ceil(run / 2.05);
     const at = (i: number, x: number, y: number) => {
-        const z = direction * (half + run * i / n);
+        const z = (direction < 0 ? start : end) + direction * run * i / n;
         return v(railOffset(b, side, z) + side * x, z, y - 0.075 * i / n);
     };
     const folds = [0.015, -0.081, -0.023, -0.081, 0.015];

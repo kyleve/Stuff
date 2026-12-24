@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import entries from '../src/world/data/entries.json' with { type: 'json' };
 import { advance, parked, transmission, type Controls } from '../src/drive/car.ts';
 import { structures, buildings, facade, inside, nearbyBuildings, onDriveway, yard } from '../src/world/buildings.ts';
 import { onWalkway } from '../src/world/walkways.ts';
@@ -134,7 +135,7 @@ void test('each detailed frontage has a garage and a front walk', () => {
 
 void test('every driveway has a clear paved route from the street to the garage', () => {
     const drives = buildings.flatMap(h => h.drive ?? []);
-    assert.ok(drives.length > frontages.length);
+    assert.equal(drives.length, frontages.length + entries.length);
     for (const { paths, kerb, front } of drives) {
         assert.ok(nearPavement(kerb));
         assert.ok(blocked(front));
