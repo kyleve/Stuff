@@ -8,7 +8,9 @@ The [car](src/car/opel.ts) is a metallic cyan Three.js model with twin white rac
 
 From the repository root, run `./prototype start Web/NorthGower` and open the URL it prints in a WebGL 2 browser. Use `./prototype status Web/NorthGower` to find an existing server and `./prototype stop Web/NorthGower` to stop it. The static build contains the [surface textures](src/world/materials.md) and fonts. It needs no map keys or third-party services.
 
-The game starts parked on Michelangelo Court. The elevation next to the street name is in metres above sea level. The tyres and camera track the terrain, and gravity affects the drive up and down the slopes. The road bends left onto Russvern Drive, which connects to Prince of Wales Drive. The map traces the same streets as the simulation. Dashed green lines on the small map mark footpaths and sidewalks. The curb drops across driveways. Select a road in the pause menu to move there and start a new trip. Choose **Mulligan’s parking lot** or tap the blue **P** for the north corner of Andrew Street and Fourth Line Road. The lot opens onto both streets. Choose **Roger Stevens & Fourth Line** to approach the lights from the north. The signal cycle pauses with the game. The game keeps no driving history after a reload.
+![Cyan GT on Michelangelo Court with a radar and street name at lower left, and speed and gear at lower right](docs/screenshots/drive.jpg)
+
+The game starts parked on Michelangelo Court. The high and low points of the drive around Michelangelo Court and Russvern Drive differ by about 3.6 m. The tyres and camera follow the terrain, and gravity affects acceleration on slopes. The number beside North Gower is the elevation in metres above sea level. Dashed green lines on the radar mark footpaths and sidewalks. The curb drops across driveways.
 
 | Control | Action |
 | --- | --- |
@@ -24,6 +26,16 @@ The game starts parked on Michelangelo Court. The elevation next to the street n
 | V | Hide or restore the instruments |
 
 On a touchscreen, hold a steering arrow and pedal together. Tap the map for the street selector and the speaker to hear the engine. Sound starts muted. The idle, engine and tyre loops in [public/sounds](public/sounds/) were generated with OpenAI Sound, then edited for continuous playback. The game downloads them on the first tap. They approximate a four-cylinder car.
+
+## Find a street
+
+Press **M** or tap the radar to pause. The orange arrow shows the car’s heading. Click a road or choose a destination to move the car and start a new trip. The game keeps no driving history after a reload.
+
+![The pause menu shows the connected streets, the blue parking pin, the destination picker and the driving controls](docs/screenshots/map.jpg)
+
+- **Mulligan’s parking lot** is the blue **P** above the intersection of Andrew Street and Fourth Line Road. The lot opens onto both streets.
+- **Roger Stevens & Fourth Line** puts the car on the north approach to the lights. Look for the red brick Thomas Craig House on the left. The 42-second signal cycle pauses while the map is open.
+- **Michelangelo Court** returns to the start. Continue through the bend to Russvern Drive and follow it west to Prince of Wales Drive.
 
 ## Private preview
 
@@ -47,7 +59,7 @@ mise exec -- npm run test:unit --workspace stuff-north-gower
 mise exec -- npm run test:browser --workspace stuff-north-gower
 ```
 
-The Node tests use the same surveyed streets, obstacles and vehicle simulation as the browser. They can run without a GPU.
+The Node tests use the same surveyed streets, obstacles and vehicle simulation as the browser. They can run without a GPU. They check both traffic lanes, the route to each garage, the parking lot exits and the timing of the signals.
 
 The browser suite uses the pinned Playwright Chromium shell and a fresh static build on loopback port 4373. Install the shell once with `mise exec -- npx playwright install --only-shell chromium`. It exercises keyboard input, two simultaneous touch contacts, interruption, graphics failure and recovery in the assembled game.
 
