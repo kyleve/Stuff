@@ -1,6 +1,7 @@
 import type { Car } from '../drive/car.ts';
 import type { Elevation } from '../world/elevation.ts';
 import { buildings, yard } from '../world/buildings.ts';
+import { fields } from '../world/fields.ts';
 import { locationName, parking } from '../world/parking.ts';
 import { destinations, distance, laneStart, mix, nearestRoad, roads, type Point, type Pose } from '../world/roads.ts';
 import { signalStart } from '../world/traffic.ts';
@@ -10,6 +11,14 @@ function path(points: Point[]) {
     const line = new Path2D();
     for (const p of points) line.lineTo(p.x, p.z);
     return line;
+}
+
+const farms = new Map<string, Path2D>();
+for (const { crop, rings } of fields) {
+    const color = crop === 'corn' ? '#81964938' : crop === 'soy' ? '#b7955035' : '#ccb57136';
+    const area = farms.get(color) ?? new Path2D();
+    for (const ring of rings) area.addPath(path(ring.map(([x, z]) => ({ x, z }))));
+    farms.set(color, area);
 }
 
 const lot = path(parking.edge);
@@ -35,6 +44,10 @@ for (const { name, points } of roads) {
 }
 
 function drawStreets(ctx: CanvasRenderingContext2D, scale: number, width: number, selected?: string) {
+    for (const [color, area] of farms) {
+        ctx.fillStyle = color;
+        ctx.fill(area, 'evenodd');
+    }
     ctx.fillStyle = '#c7d6e329';
     ctx.fill(footprints);
     ctx.fillStyle = '#468dc5';

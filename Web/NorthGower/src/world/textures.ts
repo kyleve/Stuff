@@ -24,10 +24,10 @@ export async function loadTextures() {
         texture.anisotropy = 4;
         return texture;
     }
-    const [sky, asphalt, concrete, patches, relief, lawn, gravel, bark, brick, shingles, maple, spruce] = await Promise.all(
-        ['sky', 'asphalt', 'concrete', 'patches', 'relief', 'lawn', 'gravel', 'bark', 'brick', 'shingles', 'maple', 'spruce'].map(load),
+    const [sky, asphalt, concrete, patches, relief, lawn, gravel, bark, brick, shingles, maple, spruce, maize, soy, reeds] = await Promise.all(
+        ['sky', 'asphalt', 'concrete', 'patches', 'relief', 'lawn', 'gravel', 'bark', 'brick', 'shingles', 'maple', 'spruce', 'maize', 'soy', 'reeds'].map(load),
     );
-    return { sky, asphalt, concrete, patches, relief, lawn, gravel, bark, brick, shingles, maple, spruce };
+    return { sky, asphalt, concrete, patches, relief, lawn, gravel, bark, brick, shingles, maple, spruce, maize, soy, reeds };
 }
 
 export type Textures = Awaited<ReturnType<typeof loadTextures>>;

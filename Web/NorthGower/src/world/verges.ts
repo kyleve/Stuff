@@ -3,8 +3,8 @@ import type { Elevation } from './elevation.ts';
 import { randomAt } from './random.ts';
 import { buildings, clearOfBuildingsAndDrives } from './buildings.ts';
 import { ditches, trees } from './neighbourhood.ts';
-import { bearing, distance, nearPavement, offset, segments, type Pose } from './roads.ts';
-import { canvas, canvasMap } from './textures.ts';
+import { bearing, distance, nearPavement, offset, type Pose } from './roads.ts';
+import { canvas, canvasMap, type Textures } from './textures.ts';
 import { crossing } from './traffic.ts';
 import { tiles } from './tiles.ts';
 import { onWalkway } from './walkways.ts';
@@ -24,23 +24,6 @@ function leafTexture() {
     ctx.lineWidth = 1.8;
     ctx.strokeStyle = '#977c68';
     ctx.stroke(new Path2D('M48 78 L48 14 M48 71 L17 43 M48 71 L79 43'));
-    return canvasMap(ctx);
-}
-
-function grassTexture() {
-    const ctx = canvas(256, 96);
-    const random = randomAt({ x: 51, z: 0 });
-    for (let i = 0; i < 240; i++) {
-        const x = 21 + random() * 214;
-        const y = 91 - (1 - Math.abs(128 - x) / 131) * random() * 90;
-        const bend = 32 * (random() - 0.5);
-        ctx.fillStyle = random() < 0.5 ? '#a39e69' : '#8f9941';
-        ctx.beginPath();
-        ctx.moveTo(x - 3, 96);
-        ctx.quadraticCurveTo(x - 2, y + 12, x + bend, y);
-        ctx.quadraticCurveTo(x + 2, y + 12, x + 3, 96);
-        ctx.fill();
-    }
     return canvasMap(ctx);
 }
 
@@ -86,45 +69,36 @@ function culverts(elevation: Elevation) {
     });
 }
 
-export function verges(elevation: Elevation) {
+export function verges(textures: Textures, elevation: Elevation) {
     const maple = leafTexture();
-    const grass = grassTexture();
-    const patches = segments.flatMap(({ a, length, heading, road }) => {
-        const random = randomAt(a);
-        const sites: (Pose & { bank?: boolean })[] = [];
-        for (const side of [-1, 1]) {
-            for (let d = random() * 2; d < length; d += 2 + random() * 4) {
-                sites.push({ ...offset(a, heading, (road.width / 2 + 0.69) * side, d), heading });
-            }
-        }
-        return sites;
-    });
+    const patches: Pose[] = [];
     for (const line of ditches) {
         for (let i = 1; i < line.length; i++) {
             const a = line[i - 1], b = line[i];
             const heading = bearing(a, b), length = distance(a, b);
             const random = randomAt(a);
-            for (let d = random() * 1.7; d < length; d += 1.25 + random() * 2.2) {
-                patches.push({ ...offset(a, heading, random() - 0.5, d), heading, bank: true });
+            for (let d = random() * 0.65; d < length; d += 0.4 + random() * 0.7) {
+                patches.push({ ...offset(a, heading, random() - 0.5, d), heading });
             }
         }
     }
     const shoulders = tiles(patches, 102, (p, batch) => {
         if (distance(p, crossing) < 32 || nearPavement(p, 0.43) || onWalkway(p) || !clearOfBuildingsAndDrives(p)) return;
         const random = randomAt(p);
-        const bed = batch.surface(grass, true);
-        const tint = new Color(0x98b898).multiplyScalar(0.62 + random() * 0.59);
-        for (let i = 0; i < 7; i++) {
-            const root = offset(p, p.heading, random() * 0.36 - 0.18, random() * 1.1 - 0.55);
-            const half = (p.bank ? 0.22 : 0.085) + random() * 0.18;
+        const bed = batch.surface(textures.reeds, true);
+        const tint = new Color(0xcbd8ab).multiplyScalar(0.81 + random() * 0.6);
+        for (let i = 0; i < 4; i++) {
+            const root = offset(p, p.heading, random() * 0.68 - 0.34, random() * 0.73 - 0.36);
+            const half = 0.3 + random() * 0.39;
             const angle = p.heading + random() * 1.6 - 0.8;
             const a = offset(root, angle, 0, -half), b = offset(root, angle, 0, half);
-            const height = half * ((p.bank ? 0.49 : 0.21) + random() * 0.23);
+            const height = half * (0.28 + random() * 0.69);
             const ay = elevation(a), by = elevation(b);
+            const slope = (random() - 0.5) * height * 1.86;
             const lean = offset({ x: 0, z: 0 }, angle, (random() - 0.5) * height);
-            bed.quad(new Vector3(a.x, ay - 0.018, a.z), new Vector3(b.x, by - 0.018, b.z),
-                new Vector3(b.x + lean.x, by + height, b.z + lean.z),
-                new Vector3(a.x + lean.x, ay + height, a.z + lean.z), tint, 1, 1, 0.65);
+            bed.quad(new Vector3(a.x, ay - height * 0.36, a.z), new Vector3(b.x, by - height * 0.36, b.z),
+                new Vector3(b.x + lean.x, by + height + slope, b.z + lean.z),
+                new Vector3(a.x + lean.x, ay + height - slope, a.z + lean.z), tint, 1, 1, 0.96);
         }
     });
     const leaves = tiles(trees.filter(t => !t.evergreen), 106, (t, batch) => {

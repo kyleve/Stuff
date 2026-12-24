@@ -23,6 +23,12 @@ Street references © Grab and KartaView Contributors, [CC BY-SA 4.0](https://cre
 
 The [parking lot](../parking.ts) on the north corner of Andrew Street and Fourth Line Road uses the shop's long wall as its baseline. The [provincial outlet directory](https://www.doingbusinesswithlcbo.com/content/dam/dbwl/wholesale/lco/resources/LCO%20Directory%2007.Jan.26.pdf#page=7) identifies Mulligan's Grocery on Andrew Street. The apron and roof sections are estimates from aerial views and surface heights. The façade, sign and parking stripes are original scenery.
 
+## Fields
+
+The [field outlines](fields.json) adapt [Fields of The World global field boundaries](https://source.coop/ftw/global-data) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), distributed by Agriculture and Agri-Food Canada in the [2025 Canadian subset](https://agriculture.canada.ca/maps-cartes/rest/services/canada_fields_of_the_world_2025/MapServer). The original outlines are predictions at 10 m resolution. The [2025 Annual Crop Inventory](https://open.canada.ca/data/en/dataset/89073037-d2fc-4a6d-9ce9-f0b1bcb48745) from Agriculture and Agri-Food Canada supplies 30 m crop classifications under the Open Government Licence – Canada.
+
+Project the field polygons and the crop grid to local metres. Select the main crop by area. Where one outline covers two large adjacent crops, fit a dividing line between the two groups of cells. Simplify stepped edges, refine the boundaries around the court and Prince of Wales from city aerials and leave a setback at roads, buildings and drives. Each record contains one outer ring followed by any holes. The row direction in degrees clockwise from east follows the longer field edges. The game models 85 patches totalling about 693 hectares. Crop rotation, row direction, crop height and the appearance of harvest are estimates for one season.
+
 ## Terrain
 
 Contains information licensed under the [Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada). The elevation source is Natural Resources Canada's [1 m High Resolution Digital Elevation Model Mosaic](https://datacube.services.geo.ca/en/viewer/elevation/index.html), [tile 9_2](https://datacube.services.geo.ca/api/collections/hrdem-mosaic-1m/items/9_2-mosaic-1m). The DTM measures bare earth. The DSM measures the surface above it.

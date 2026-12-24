@@ -31,7 +31,13 @@ export function daylight(scene: Scene, texture: Texture, elevation: Elevation) {
                 vec3 d = normalize(direction);
                 float u = (atan(d.z, d.x) - atan(sun.z, sun.x)) / 6.2831853 + 0.595;
                 float v = atan(d.y * 1.71, length(d.xz)) / 1.5707963;
-                vec3 c = texture2D(sky, vec2(u, clamp(v, 0.001, 0.999))).rgb * 1.36;
+                // The longitude jumps by one full turn at the back of the
+                // sphere. A wrapped derivative prevents a pale vertical seam.
+                vec2 uv = vec2(u, clamp(v, 0.001, 0.999));
+                vec2 dx = dFdx(uv), dy = dFdy(uv);
+                dx.x -= round(dx.x);
+                dy.x -= round(dy.x);
+                vec3 c = textureGrad(sky, uv, dx, dy).rgb * 1.36;
                 float glare = max(dot(d, sun), 0.0);
                 c += vec3(1.0, 0.78, 0.45) * (0.21 * pow(glare, 32.0) + pow(glare, 880.0));
                 gl_FragColor = vec4(mix(vec3(0.66, 0.73, 0.77), c, smoothstep(-0.035, 0.09, d.y)), 1.0);

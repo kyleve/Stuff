@@ -3,6 +3,7 @@ import {
 } from 'three';
 import { front, rear } from '../car/dimensions.ts';
 import type { Elevation } from './elevation.ts';
+import { fields as parcels } from './fields.ts';
 import { buildings } from './buildings.ts';
 import { fromStore, parking } from './parking.ts';
 import { ditches, trees } from './neighbourhood.ts';
@@ -18,34 +19,17 @@ function farmland(span: number) {
     const ctx = canvas(size, size);
     const k = size / span;
     ctx.setTransform(k, 0, 0, k, size / 2, size / 2);
-    ctx.fillStyle = '#fa0000';
-    ctx.fillRect(-span / 2, -span / 2, span, span);
-    ctx.fillStyle = '#750000';
-    for (const parcel of [
-        [[-1850, -986], [-820, -1466], [-425, -764], [-1312, -408]],
-        [[-295, -1407], [340, -1556], [643, -1132], [170, -874]],
-        [[-542, -138], [34, -315], [349, 29], [121, 354], [-292, 205]],
-        [[155, 525], [1037, -4], [1452, 537], [490, 1095]],
-        [[-1308, 870], [-780, 631], [-503, 1225], [-1185, 1515]],
-    ]) {
+    for (const { rings, code, direction } of parcels) {
+        ctx.fillStyle = `rgb(${code}, 0, ${direction})`;
         ctx.beginPath();
-        for (const [x, z] of parcel) ctx.lineTo(x, z);
-        ctx.fill();
-    }
-    ctx.fillStyle = '#000';
-    for (const lot of buildings) {
-        ctx.beginPath();
-        ctx.arc(lot.x, lot.z, 24 + Math.max(lot.width, lot.depth), 0, 2 * Math.PI);
-        ctx.fill();
+        for (const ring of rings) {
+            ctx.moveTo(ring[0][0], ring[0][1]);
+            for (const [x, z] of ring) ctx.lineTo(x, z);
+            ctx.closePath();
+        }
+        ctx.fill('evenodd');
     }
     ctx.lineJoin = ctx.lineCap = 'round';
-    for (const road of roads) {
-        ctx.beginPath();
-        for (const p of road.points) ctx.lineTo(p.x, p.z);
-        ctx.strokeStyle = '#000';
-        ctx.lineWidth = road.width + (road.width < 8 ? 101 : 19);
-        ctx.stroke();
-    }
     ctx.beginPath();
     for (const line of ditches) {
         ctx.moveTo(line[0].x, line[0].z);
@@ -57,6 +41,9 @@ function farmland(span: number) {
         ctx.stroke();
     }
     const texture = new CanvasTexture(ctx.canvas);
+    // Preserve the field's crop and direction through partially covered
+    // boundary pixels. The shader divides the stored channels by coverage.
+    texture.premultiplyAlpha = true;
     texture.flipY = false;
     return texture;
 }

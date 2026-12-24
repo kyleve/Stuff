@@ -2,9 +2,11 @@ import { Group, Mesh, type Texture } from 'three';
 import { Faces } from './geometry.ts';
 import { distance, type Point } from './roads.ts';
 
+type Prepare = (mesh: ReturnType<Faces['mesh']>) => void;
+
 // Build the nearby streets in blocks. A second, wider radius for eviction
 // avoids rebuilding the same block while driving back and forth at its edge.
-export function tiles<T extends Point>(sites: T[], radius: number, build: (site: T, batch: Batch) => void) {
+export function tiles<T extends Point>(sites: T[], radius: number, build: (site: T, batch: Batch) => void, prepare?: Prepare) {
     const group = new Group();
     const blocks = new Map<string, Point & { items: T[]; geometry?: Group }>();
     const length = 94;
@@ -27,7 +29,7 @@ export function tiles<T extends Point>(sites: T[], radius: number, build: (site:
                 if (d < radius && !block.geometry) {
                     const batch = new Batch();
                     for (const item of block.items) build(item, batch);
-                    block.geometry = batch.group();
+                    block.geometry = batch.group(prepare);
                     group.add(block.geometry);
                 }
                 if (block.geometry && d > radius + 72) {
@@ -57,12 +59,13 @@ export class Batch {
         return faces;
     }
 
-    group() {
+    group(prepare?: Prepare) {
         const group = new Group();
         for (const [map, faces] of this.faces) {
             if (!faces.positions.length) continue;
             const mesh = faces.mesh(map);
             if (map && this.cutouts.has(map)) mesh.material.alphaTest = 0.42;
+            prepare?.(mesh);
             group.add(mesh);
         }
         return group;

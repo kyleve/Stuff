@@ -2,6 +2,7 @@ import { PCFShadowMap, Scene, WebGLRenderer } from 'three';
 import { opel } from './car/opel.ts';
 import { wheelPlane, type Car } from './drive/car.ts';
 import { drivingView } from './drive/view.ts';
+import { crops } from './world/crops.ts';
 import { daylight } from './world/daylight.ts';
 import { terrain } from './world/elevation.ts';
 import { forest } from './world/forest.ts';
@@ -27,7 +28,10 @@ export async function createScene(canvas: HTMLCanvasElement) {
     const view = drivingView(elevation);
     const land = ground(textures, base);
     const intersection = signals(base);
-    const surroundings = [sidewalks(textures, base), streets(base), houses(textures, base), forest(textures, base), ...verges(base)];
+    const surroundings = [
+        sidewalks(textures, base), streets(base), houses(textures, base), forest(textures, base),
+        crops(textures, base), ...verges(textures, base),
+    ];
     scene.add(model.chassis, land.plane, intersection.group, ...surroundings.map(s => s.group));
     const light = daylight(scene, textures.sky, elevation);
 

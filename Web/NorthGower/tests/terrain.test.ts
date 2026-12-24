@@ -5,6 +5,7 @@ import { advance, parked, wheelPlane } from '../src/drive/car.ts';
 import { buildings, inside, nearbyBuildings } from '../src/world/buildings.ts';
 import bridges from '../src/world/data/bridges.json' with { type: 'json' };
 import { terrain } from '../src/world/elevation.ts';
+import { fieldRows, fields } from '../src/world/fields.ts';
 import { blocked, hydro, lamps, trees } from '../src/world/neighbourhood.ts';
 import { grocery, inParkingLot, parking } from '../src/world/parking.ts';
 import { bearing, distance, home, mix, nearestRoad, nearPavement, offset, segments } from '../src/world/roads.ts';
@@ -20,6 +21,31 @@ void test('Prince of Wales keeps the west field open and the evergreens across t
     assert.equal(west.length, 0);
     assert.ok(trees.some(t => t.evergreen && t.z > -165 && t.z < -80 && t.x > -290 && t.x < -235));
     assert.ok(trees.every(t => t.radius > 0 && t.radius <= t.height));
+});
+
+void test('the west fields on Prince of Wales change from corn to soy and stop before the shoulder', () => {
+    for (const [point, expected] of [[{ x: -361, z: 0 }, 'corn'], [{ x: -339, z: -176 }, 'soy']] as const) {
+        const crops = new Set<string>();
+        for (const field of fields) {
+            for (const { a, b } of fieldRows(field)) {
+                if (a.z > point.z || b.z < point.z) continue;
+                const p = mix(a, b, (point.z - a.z) / (b.z - a.z));
+                if (Math.abs(p.x - point.x) < 1) crops.add(field.crop);
+                if (p.x > -383 && p.x < -245) assert.ok(!nearPavement(p, 4));
+            }
+        }
+        assert.deepEqual([...crops], [expected]);
+    }
+});
+
+void test('corn rows stop and resume around a clearing', () => {
+    const rows = fieldRows({ ...fields[0], crop: 'corn', dx: 1, dz: 0, rings: [
+        [[0, -2], [28, -2], [28, 2], [0, 2]],
+        [[8, -1], [8, 1], [20, 1], [20, -1]],
+    ] });
+    const middle = rows.filter(r => r.a.z === 0).map(({ a, b }) => [a.x, b.x]);
+    assert.deepEqual(middle, [[0, 8], [20, 28]]);
+    assert.ok(rows.some(r => r.a.x === 0 && r.b.x === 28));
 });
 
 void test('the high bend, low bend and roadside ditch keep their surveyed elevations', () => {
