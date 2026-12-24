@@ -33,8 +33,9 @@ export function doubleGallery(b: Exterior) {
     const roof = new Color(0x846255), iron = new Color(0x252c36);
     walls({ ...main, tint: trim, eave: 5.23 });
     pitched({ ...main, eave: 5.23, peak: main.height, across: true, tint: trim, roof });
-    walls({ ...back, tint: trim, eave: 5.61 });
-    pitched({ ...back, peak: back.height, tint: trim, roof, eave: 5.61 });
+    const rear = { ...back, tint: trim, eave: back.roofline.eave };
+    walls(rear);
+    pitched({ ...rear, peak: back.height, roof });
     walls({ ...leanTo, tint: trim, eave: 3.46 });
     b.canopy(leanTo.x, 3.51, -1.18, leanTo.width + 0.51, 5.56, 2.16, roof, Math.PI);
     box(porch.x, -0.69, porch.z, porch.width, 1.35, porch.depth, iron);
@@ -75,10 +76,11 @@ export function whiteGable(b: Exterior) {
     const { front, back, porch } = whiteGablePlan;
     const { walls, pitched, sash, box } = b;
     const black = new Color(0x393438), brown = new Color(0x715447);
-    walls({ ...front, eave: 4.98, tint: trim });
-    pitched({ ...front, peak: front.height, roof: brown, tint: trim, eave: 4.98, ridgeOffset: 0.06 });
-    walls({ ...back, eave: 3.32, tint: trim });
-    pitched({ ...back, peak: back.height, roof: black, tint: trim, eave: 3.32 });
+    for (const [wing, roof, ridgeOffset] of [[front, brown, 0.06], [back, black, 0]] as const) {
+        const wall = { ...wing, tint: trim, eave: wing.roofline.eave };
+        walls(wall);
+        pitched({ ...wall, peak: wing.height, roof, ridgeOffset });
+    }
     walls({ ...porch, eave: 2.94, tint: trim });
     b.canopy(porch.x, 2.94, 7.46, porch.width + 0.43, 2.48, 1.07, brown);
     b.entrance(0.35, 0.39, 9.72, black);

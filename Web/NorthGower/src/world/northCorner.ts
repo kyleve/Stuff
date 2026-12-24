@@ -12,7 +12,7 @@ const right = Math.PI / 2;
 export function twinDoors(b: Exterior) {
     const { walls, pitched, box, sash, v, solid } = b;
     const main = { ...twinPlan.front, eave: 4.76, tint: trim };
-    const wing = { ...twinPlan.rear, eave: 4.47, tint: cream };
+    const wing = { ...twinPlan.rear, eave: twinPlan.rear.roofline.eave, tint: cream };
     walls(main);
     walls(wing);
     pitched({ ...main, across: true, roof: slate, peak: main.height, ridgeOffset: -0.29 });

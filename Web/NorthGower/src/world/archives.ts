@@ -182,7 +182,7 @@ export function oldGarage(b: Exterior, batch: Batch, signs: Signs, metal: Textur
     const cover = batch.surface(metal);
     const tin = new Color(0x8996a4);
     for (const wing of [shop, bay]) {
-        const eave = wing === shop ? 2.94 : 3.62;
+        const { eave } = wing.roofline;
         b.sheetWalls(wing, eave, tin, cover);
         b.pitched({ ...wing, eave, peak: wing.height, cover, tint: tin, roof: zinc, overhang: 0.25 });
     }

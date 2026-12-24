@@ -36,9 +36,10 @@ export function cornerInn(b: Exterior, batch: Batch, metal: Texture, sign: Textu
     const masonry = { tint: brick, masonry: 'brick' as const };
     const body = { ...main, ...masonry, eave: 7.41 };
     walls(body);
-    b.clippedHip({ ...body, cover, roof: rust, peak: 12.02 }, 5.05, 5.39);
-    walls({ ...back, ...masonry, eave: 4.67 });
-    pitched({ ...back, ...masonry, eave: 4.67, peak: 8.16, cover, roof: silver });
+    b.clippedHip({ ...body, cover, roof: rust, peak: main.height }, 5.05, 5.39);
+    const rear = { ...back, ...masonry, eave: back.roofline.eave };
+    walls(rear);
+    pitched({ ...rear, peak: back.height, cover, roof: silver });
     for (const x of [-5.635, 1.585]) {
         const gable = { ...body, x, width: 6.17, depth: 6.19 };
         pitched({ ...gable, across: true, eave: 7.39, peak: 10.79, cover, roof: rust });

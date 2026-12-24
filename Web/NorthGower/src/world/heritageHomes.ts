@@ -39,10 +39,11 @@ function post(b: Exterior, x: number, z: number, y: number, top: number, along =
 export function beggs(b: Exterior) {
     const { gable, house, back, bay } = beggsPlan;
     const { v, box, walls, pitched } = b;
-    for (const [p, eave] of [[gable, 4.37], [house, 4.45], [back, 3.32]] as const) {
-        const wing = { ...p, eave, ...red };
-        walls(wing);
-        pitched({ ...wing, across: p === house, peak: p.height, roof: slate, overhang: 0.19 });
+    for (const wing of [
+        { ...gable, eave: gable.roofline.eave }, { ...house, eave: 4.45, across: true }, { ...back, eave: back.roofline.eave },
+    ]) {
+        walls({ ...wing, ...red });
+        pitched({ ...wing, ...red, peak: wing.height, roof: slate, overhang: 0.19 });
     }
     // The buff quoins alternate short and long courses around each edge.
     for (const [x, z] of [[-5.19, 8.01], [-0.12, 8.01], [3.29, 5.83]]) {
@@ -167,8 +168,9 @@ export function creekHouse(b: Exterior, cover: Faces) {
     const { box, walls, pitched, solid, v } = b;
     walls({ ...house, ...red, eave: 4.48 });
     pitched({ ...house, ...red, across: true, ridgeOffset: 0.43, cover, eave: 4.48, roof: steel, peak: house.height });
-    walls({ ...gable, ...red, eave: 4.42 });
-    pitched({ ...gable, ...red, z: 2.68, depth: 8.6, ridgeOffset: -0.18, cover, eave: 4.42, peak: gable.height,
+    const front = { ...gable, ...red, eave: gable.roofline.eave };
+    walls(front);
+    pitched({ ...front, z: 2.68, depth: 8.6, ridgeOffset: -0.18, cover, peak: gable.height,
         roof: steel, joinedRear: true });
     walls({ ...back, tint: trim, eave: 3.11 });
     b.canopy(back.x, 3.11, -5.34, 4.28, 2.61, 1.12, steel, Math.PI);
