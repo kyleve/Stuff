@@ -2,15 +2,17 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { advance, parked, wheelPlane } from '../src/drive/car.ts';
-import { buildings } from '../src/world/buildings.ts';
+import { buildings, inside, nearbyBuildings } from '../src/world/buildings.ts';
 import bridges from '../src/world/data/bridges.json' with { type: 'json' };
 import { terrain } from '../src/world/elevation.ts';
-import { blocked } from '../src/world/neighbourhood.ts';
+import { blocked, hydro, lamps, trees } from '../src/world/neighbourhood.ts';
 import { grocery, inParkingLot, parking } from '../src/world/parking.ts';
-import { bearing, distance, home, mix, nearestRoad, offset, segments } from '../src/world/roads.ts';
+import { bearing, distance, home, mix, nearestRoad, nearPavement, offset, segments } from '../src/world/roads.ts';
+import { drivingHeight, onWalkway, walkways } from '../src/world/walkways.ts';
 
 const bytes = await readFile(new URL('../public/elevation.bin', import.meta.url));
-const elevation = await terrain(new Response(bytes));
+const ground = await terrain(new Response(bytes));
+const elevation = drivingHeight(ground);
 
 void test('the high bend, low bend and roadside ditch keep their surveyed elevations', () => {
     // Independent metre samples of the ungraded federal bare-earth model.
@@ -39,6 +41,27 @@ void test('both lanes have a continuous driving surface even where the ground su
             assert.ok(blocked(offset(bridge, bridge.heading, side * (bridge.width / 2 + 0.48))));
         }
     }
+});
+
+void test('sidewalks follow the town blocks and the footpath meets the bend on Michelangelo Court', () => {
+    const andrew = { x: -425, z: 594 };
+    const crossing = { x: -463, z: 587 };
+    const path = { x: -201, z: 262 };
+    assert.equal(nearestRoad(andrew).road.name, 'Andrew Street');
+    assert.ok(onWalkway(andrew) && elevation(andrew) - ground(andrew) > 0.08);
+    assert.ok(inParkingLot(crossing) && onWalkway(crossing));
+    assert.ok(elevation(crossing) - ground(crossing) < 0.04);
+    assert.ok(onWalkway(path) && onWalkway({ x: -117.7, z: 175.4 }));
+    assert.ok(!onWalkway(offset(home, home.heading, 3.5)));
+
+    for (const panel of walkways) {
+        assert.ok(elevation(panel) > ground(panel));
+        for (const p of panel.corners) {
+            assert.ok(onWalkway(p) && !nearPavement(p));
+            assert.ok(!nearbyBuildings(p).some(h => inside(p, h, 0)));
+        }
+    }
+    for (const p of [...trees, ...hydro, ...lamps]) assert.ok(!onWalkway(p));
 });
 
 void test('driveway crossings bridge the ditches without tipping the car', () => {

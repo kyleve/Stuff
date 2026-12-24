@@ -2,7 +2,8 @@ import type { Car } from '../drive/car.ts';
 import type { Elevation } from '../world/elevation.ts';
 import { buildings, yard } from '../world/buildings.ts';
 import { locationName, parking } from '../world/parking.ts';
-import { destinations, distance, nearestRoad, onRoad, roads, type Point, type Pose } from '../world/roads.ts';
+import { destinations, distance, mix, nearestRoad, onRoad, roads, type Point, type Pose } from '../world/roads.ts';
+import { walkways } from '../world/walkways.ts';
 
 function path(points: Point[]) {
     const line = new Path2D();
@@ -11,6 +12,15 @@ function path(points: Point[]) {
 }
 
 const lot = path(parking.edge);
+const paths = new Path2D();
+for (const { corners: [a, b, c, d], first } of walkways) {
+    if (first) {
+        const start = mix(a, b, 0.5);
+        paths.moveTo(start.x, start.z);
+    }
+    const end = mix(c, d, 0.5);
+    paths.lineTo(end.x, end.z);
+}
 const footprints = new Path2D();
 for (const h of buildings) {
     const w = h.width / 2, d = h.depth / 2;
@@ -79,6 +89,11 @@ export function radar(elevation: Elevation) {
         ctx.save();
         ctx.scale(scale, scale);
         ctx.translate(-car.x, -car.z);
+        ctx.strokeStyle = '#8ccebd';
+        ctx.lineWidth = 2.8 / scale;
+        ctx.setLineDash([7, 6]);
+        ctx.stroke(paths);
+        ctx.setLineDash([]);
         drawStreets(ctx, scale, 11);
         arrow(ctx, car, 48 / scale);
         ctx.restore();

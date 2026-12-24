@@ -7,9 +7,11 @@ import { terrain } from './world/elevation.ts';
 import { forest } from './world/forest.ts';
 import { ground } from './world/ground.ts';
 import { houses } from './world/houses.ts';
+import { sidewalks } from './world/sidewalks.ts';
 import { streets } from './world/streets.ts';
 import { loadTextures } from './world/textures.ts';
 import { verges } from './world/verges.ts';
+import { drivingHeight } from './world/walkways.ts';
 
 export async function createScene(canvas: HTMLCanvasElement) {
     const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -17,12 +19,13 @@ export async function createScene(canvas: HTMLCanvasElement) {
     renderer.shadowMap.type = PCFShadowMap;
     const scene = new Scene();
     const model = opel();
-    const [textures, elevation] = await Promise.all([
+    const [textures, base] = await Promise.all([
         loadTextures(), fetch(import.meta.env.BASE_URL + 'elevation.bin').then(terrain),
     ]);
+    const elevation = drivingHeight(base);
     const view = drivingView(elevation);
-    const land = ground(textures, elevation);
-    const surroundings = [streets(elevation), houses(textures, elevation), forest(textures, elevation), ...verges(elevation)];
+    const land = ground(textures, base);
+    const surroundings = [sidewalks(textures, base), streets(base), houses(textures, base), forest(textures, base), ...verges(base)];
     scene.add(model.chassis, land.plane, ...surroundings.map(s => s.group));
     const light = daylight(scene, textures.sky, elevation);
 

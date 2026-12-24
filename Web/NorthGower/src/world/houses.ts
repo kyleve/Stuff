@@ -8,6 +8,7 @@ import { grocery } from './parking.ts';
 import { shopSign, storefront } from './storefront.ts';
 import { tiles, type Batch } from './tiles.ts';
 import type { Textures } from './textures.ts';
+import { spaceForGarden } from './walkways.ts';
 
 const cream = new Color(0xeee8d9), soffit = new Color(0xb2a99c), shadow = new Color(0x342f2d);
 const masonry = new Color(0xa09a8d);
@@ -35,10 +36,12 @@ function build(house: Building, baseY: number, batch: Batch, materials: Textures
     const brick = style ? style.wall === 'red' || style.wall === 'buff' : random() < 0.51;
     const storeys = height > 6.35 ? 2 : 1;
     const eave = Math.min(height * 0.81, storeys === 1 ? 3.15 : 5.86);
+    const solid = batch.surface();
+    const { v, box } = buildingFrame(house, baseY, solid);
     const { garageWidth, slot, bays, spacing, bay } = facade(house);
     const porch = style ? style.role === 'home' && !style.endEntry && style.porchGable === undefined &&
-        storeys > 1 && width >= 10 : !!drive && width >= 14 && random() < 0.74;
-    const solid = batch.surface();
+        storeys > 1 && width >= 10 : !!drive && width >= 14 && random() < 0.74 &&
+            spaceForGarden(v(bay(slot), 0, front + 1.9));
     const clapboard = batch.surface(materials.siding);
     const roofTiles = batch.surface(materials.shingles);
     const wall = brick ? batch.surface(materials.brick) : clapboard;
@@ -46,7 +49,6 @@ function build(house: Building, baseY: number, batch: Batch, materials: Textures
     const brickColor = style?.wall === 'buff' ? new Color(1.67, 1.97, 1.64) :
         new Color(0xfce7d2).multiplyScalar(0.62 + random() * 0.58);
     const color = brick ? brickColor : paint;
-    const { v, box } = buildingFrame(house, baseY, solid);
     const wallColor = color.clone().multiplyScalar(0.87);
     const repeat = brick ? 1.2 : 1.07;
     const overhang = 0.43;
@@ -59,6 +61,7 @@ function build(house: Building, baseY: number, batch: Batch, materials: Textures
     const bushes = batch.surface(materials.maple, true);
     const evergreen = batch.surface(materials.spruce, true);
     function shrub(x: number, z: number, yew: boolean) {
+        if (!spaceForGarden(v(x, 0, z))) return;
         const foliage = yew ? evergreen : bushes;
         const h = yew ? 1.2 + garden() * 1.1 : 0.62 + garden() * 0.64;
         const tint = yew ? new Color(0x94ad93) : new Color(0xb4aa8d);

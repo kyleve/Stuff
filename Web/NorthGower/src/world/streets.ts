@@ -4,6 +4,7 @@ import type { Elevation } from './elevation.ts';
 import { Faces } from './geometry.ts';
 import { randomAt } from './random.ts';
 import { buildings } from './buildings.ts';
+import { onWalkway } from './walkways.ts';
 import { hydro, lamps } from './neighbourhood.ts';
 import { barriers, bearing, junctions, mix, nearestRoad, nearPavement, offset, roads, type Point } from './roads.ts';
 import { canvas, canvasMap } from './textures.ts';
@@ -61,7 +62,7 @@ function mailboxes(elevation: Elevation) {
         const { kerb, front, width, door } = h.drive;
         const angle = bearing(kerb, front);
         const post = offset(kerb, angle, (width / 2 + 0.91) * (door < 0 ? 1 : -1), 1.62);
-        if (nearPavement(post, 0.49)) return;
+        if (nearPavement(post, 0.49) || onWalkway(post)) return;
         const v = local(post, angle, elevation);
         const geom = batch.surface();
         const tint = randomAt(h)() < 0.77 ? night : metal;
@@ -138,9 +139,10 @@ function signs(elevation: Elevation) {
         let named = false;
         for (const { road, outward } of approach) {
             if (road.width >= widest && approach.filter(a => a.road.name === road.name).length > 1) continue;
-            const post = offset(node, outward, -road.width / 2 - 1.26, widest / 2 + 3.4);
-            const nearest = nearestRoad(post);
-            if (nearest.distance < nearest.road.width / 2 + 0.35) continue;
+            const post = [[1.26, 3.4], [1.26, 1.8], [3.2, 3.4], [0.57, 4.2]]
+                .map(([side, along]) => offset(node, outward, -road.width / 2 - side, widest / 2 + along))
+                .find(p => !onWalkway(p) && !nearPavement(p, 0.35));
+            if (!post) continue;
             const v = local(post, outward, elevation);
             geom.beam(v(0, 0, 0), v(0, named ? 2.4 : 3.22, 0), 0.044, 0.044, metal);
             batch.surface(stop, true).quad(v(-0.39, 1.76, 0.065), v(0.39, 1.76, 0.065),

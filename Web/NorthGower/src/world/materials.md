@@ -6,6 +6,7 @@ The original Opel and the scenery are procedural Three.js geometry. All textures
 | --- | --- |
 | sky.webp | [Kloofendal 48d Partly Cloudy](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky), tone mapped upper hemisphere |
 | asphalt.webp, relief.webp | [Asphalt 02](https://polyhaven.com/a/asphalt_02), diffuse and OpenGL normal |
+| concrete.webp | [Concrete Floor 02](https://polyhaven.com/a/concrete_floor_02) |
 | patches.webp | [Asphalt 04](https://polyhaven.com/a/asphalt_04) |
 | gravel.webp | [Gravel Road](https://polyhaven.com/a/gravel_road) |
 | lawn.webp | [Grass Ground](https://polyhaven.com/a/grass_ground) |

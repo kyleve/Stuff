@@ -7,9 +7,10 @@ import { clearOfBuildingsAndDrives, inside, nearbyBuildings } from './buildings.
 import inventory from './data/trees.json' with { type: 'json' };
 import lights from './data/lights.json' with { type: 'json' };
 import { barriers, bearing, distance, nearPavement, offset, roads, type Point, type Pose } from './roads.ts';
+import { onWalkway } from './walkways.ts';
 
 export const ditches = channels.map(line => line.map(([x, z]) => ({ x, z })));
-export const lamps = lights.filter(p => !nearPavement(p, 0.4) && !inParkingLot(p));
+export const lamps = lights.filter(p => !nearPavement(p, 0.4) && !inParkingLot(p) && !onWalkway(p));
 
 // Prefer the city's surveyed trunks. Elsewhere use peaks from the surface
 // model and individual trees along dense hedgerows with a single canopy.
@@ -17,7 +18,7 @@ export const trees = [
     ...inventory,
     ...crowns.broadleaf.map(([x, z, height]) => ({ x, z, height, evergreen: false })),
     ...crowns.evergreen.map(([x, z, height]) => ({ x, z, height, evergreen: true })),
-].filter(p => !nearPavement(p, 1.3) && clearOfBuildingsAndDrives(p));
+].filter(p => !nearPavement(p, 1.3) && !onWalkway(p) && clearOfBuildingsAndDrives(p));
 
 const nearbyTrees = proximity(trees, () => 2.4);
 
@@ -32,7 +33,7 @@ export const hydro = roads.filter(road => road.width >= 8).flatMap(road => {
         const heading = bearing(a, b);
         for (; next < length; next += 39) {
             const p = offset(a, heading, road.width / 2 + 3.75, next);
-            if (nearPavement(p, 2.4) || !clearOfBuildingsAndDrives(p)) continue;
+            if (nearPavement(p, 2.4) || onWalkway(p) || !clearOfBuildingsAndDrives(p)) continue;
             if (lamps.some(l => distance(l, p) < 4) || nearbyTrees(p).some(t => distance(t, p) < 2.4)) continue;
             const previous = poles.at(-1);
             poles.push({ ...p, heading, previous: previous && distance(p, previous) < 81 ? previous : undefined });
