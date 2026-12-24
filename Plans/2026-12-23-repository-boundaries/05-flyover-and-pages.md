@@ -1,12 +1,12 @@
 # 05 · Build three websites independently
 
 - Status: outline
-- Depends on: [03 · Installer handoff](03-installer-handoff.md)
+- Depends on: [03 · Installer handoff](03-installer-handoff.md), [03a · Flyover trial](03a-flyover-trial.md)
 - Shared context: [Overview](README.md)
 
 ## Intended outcome
 
-A maintainer can change Flyover navigation and test the viewer with an existing atlas, without a simulator capture. An installer maintainer can prepare a complete installer release while Station Type is broken. Each product can be built and checked on its own. We can still check the combined tree offline before [05a](05a-pages-deployment.md) takes it live.
+A maintainer can change Flyover navigation and test the new viewer with an existing manifest, screenshots and thumbnails. They can leave the simulator off. An installer maintainer can prepare a complete installer release while Station Type is broken. Each product can be built and checked on its own. We can still check the combined tree offline before [05a](05a-pages-deployment.md) takes it live.
 
 ## Which output does each product own?
 
@@ -24,7 +24,7 @@ Paths are relative to the existing Stuff base URL. Keep the shared root without 
 
 [App registration](../../.github/flyover-apps.json) currently names a test method. Swift owns capture semantics and each app owns its adapter. Run unsigned export through a dedicated app-hosted test entry point on the CircleCI simulator without write access. A viewer-only change reuses a verified capture as local input to the web build. Check the [capture receipt](../../Tools/Flyover/flyover_bundle.py) against the original capture commit. Record the viewer revision separately. Keep a deterministic capture smoke case in validation. Running snapshots must never request publication.
 
-Start with a v1 capture containing `manifest.json`, screenshots, thumbnails and source identity. [Today's validator](../../Tools/Flyover/flyover_manifest.py) also expects viewer files. Have a private Python package validate capture schema, image coverage, paths and limits before rendering. The viewer needs no publication token. Keep the final artifact checks, including HTML and the web asset list, after rendering. Keep the CLI and local preview usable throughout.
+Start with a v1 capture containing `manifest.json`, screenshots, thumbnails and source identity. [Today's validator](../../Tools/Flyover/flyover_manifest.py) also expects viewer files. Validate capture schema, image coverage, paths and limits independently of the viewer. The original proposal put this in a private Python package. Use [03a’s comparison](03a-flyover-trial.md#acceptance-and-verification) to decide whether installing a package adds a useful guarantee beyond the existing modules. The viewer needs no publication token. Keep the final artifact checks, including HTML and the web asset list, after rendering. Keep the CLI and local preview usable throughout.
 
 Make [the shared v1 example](../../Apple/Shared/Flyover/Tests/Fixtures/manifest-v1.json) an explicit dependency of Swift, the [Python schema tests](../../Tools/Flyover/Tests/test_flyover_schema.py) and the TypeScript viewer tests. Move browser loader cases out of the [shell suite](../../Apple/Shared/Flyover/Tools/Tests/flyover_test.sh) into the viewer. Keep command failures and interrupted replacement coverage in the shell suite.
 
@@ -34,6 +34,8 @@ Give a neutral owner under `Tools/Pages` three local directories and their decla
 
 ## Refinement trigger and resume point
 
-After 03, replay retained releases to resolve [Q-11](README.md#questions-and-resolutions) on supported viewer and atlas combinations. Compare the [#814 trials](https://github.com/kyleve/Stuff/blob/234062e862f356d2603dbcf98a566bffca14488d/Plans/2026-12-22-repository-ownership/13-module-boundaries.md) with today's exporter and the [existing editor build](../../Tools/CI/web_worker.py). Prove an added app, an older supported capture from commit A rendered by viewer B and a missing thumbnail independently. Set `schemaVersion` to 999 in a copy of the shared example and require the viewer to reject it. Repeat [the replacement trial](experiments.md#can-one-product-change-on-its-own) with each product, including corrupt input, a route collision and interrupted staging. Verify `./flyover`, preview and unchanged public URLs.
+On December 23 the owner chose [03a](03a-flyover-trial.md) before committing to a production design. Start from its results, including failed attempts. Keep the installer independent of Station Type as described in the [follow-ups](README.md#what-remains-for-installerkit).
+
+Replay retained releases to resolve [Q-11](README.md#questions-and-resolutions) on supported viewer and atlas combinations. Compare the [#814 trials](https://github.com/kyleve/Stuff/blob/234062e862f356d2603dbcf98a566bffca14488d/Plans/2026-12-22-repository-ownership/13-module-boundaries.md) with today's exporter and the [existing editor build](../../Tools/CI/web_worker.py). Prove an added app, an older supported capture from commit A rendered by viewer B and a missing thumbnail independently. Set `schemaVersion` to 999 in a copy of the shared example and require the viewer to reject it. Repeat [the replacement trial](experiments.md#can-one-product-change-on-its-own) with each product, including corrupt input, a route collision and interrupted staging. Verify `./flyover`, preview and unchanged public URLs.
 
 [US-02–04 and R-04–07, R-09–10](README.md#requirements) apply. [X-01–03](README.md#not-required-and-explicitly-avoided) apply. Storage, the release queue and live rollout move to 05a. No implementation started.
