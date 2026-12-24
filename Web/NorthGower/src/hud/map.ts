@@ -107,6 +107,8 @@ function drawStreets(ctx: CanvasRenderingContext2D, scale: number, width: number
     }
 }
 
+const chevron = new Path2D('M0 -13L10 11 0 7 -10 11Z');
+
 function arrow(ctx: CanvasRenderingContext2D, car: Pose, size: number) {
     ctx.save();
     ctx.translate(car.x, car.z);
@@ -116,12 +118,38 @@ function arrow(ctx: CanvasRenderingContext2D, car: Pose, size: number) {
     ctx.lineJoin = 'round';
     ctx.lineWidth = 2;
     ctx.strokeStyle = '#fff';
-    const chevron = new Path2D('M0 -13L10 11 0 7 -10 11Z');
     ctx.shadowColor = '#050607';
     ctx.shadowBlur = 7;
     ctx.stroke(chevron);
     ctx.fill(chevron);
     ctx.restore();
+}
+
+// The radar stays north-up. Pan over a larger drawing of the streets
+// instead of tracing every road, field and sidewalk each time the car moves.
+function radarStreets(size: number, scale: number) {
+    const tile = document.createElement('canvas');
+    tile.width = tile.height = size * 2;
+    const ctx = tile.getContext('2d')!;
+    let centre: Point = { x: Infinity, z: Infinity };
+    return (target: CanvasRenderingContext2D, car: Point) => {
+        if (distance(centre, car) * scale >= size / 2 - 1) {
+            centre = { x: car.x, z: car.z };
+            ctx.clearRect(0, 0, tile.width, tile.height);
+            ctx.save();
+            ctx.translate(size, size);
+            ctx.scale(scale, scale);
+            ctx.translate(-centre.x, -centre.z);
+            ctx.strokeStyle = '#8ccebd';
+            ctx.lineWidth = 2.8 / scale;
+            ctx.setLineDash([7, 6]);
+            ctx.stroke(paths);
+            ctx.setLineDash([]);
+            drawStreets(ctx, scale, 11);
+            ctx.restore();
+        }
+        target.drawImage(tile, (centre.x - car.x) * scale - size, (centre.z - car.z) * scale - size);
+    };
 }
 
 export function radar(elevation: Elevation) {
@@ -131,6 +159,7 @@ export function radar(elevation: Elevation) {
     const level = document.querySelector('#elevation')!;
     const middle = canvas.width / 2;
     const scale = canvas.width / 488;
+    const streets = radarStreets(canvas.width, scale);
     let last: Pose = { x: Infinity, z: Infinity, heading: 0 };
     return (car: Pose) => {
         if (distance(car, last) < 0.55 && Math.abs(last.heading - car.heading) < 0.015) return;
@@ -142,17 +171,8 @@ export function radar(elevation: Elevation) {
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         ctx.translate(middle, middle);
-        ctx.save();
-        ctx.scale(scale, scale);
-        ctx.translate(-car.x, -car.z);
-        ctx.strokeStyle = '#8ccebd';
-        ctx.lineWidth = 2.8 / scale;
-        ctx.setLineDash([7, 6]);
-        ctx.stroke(paths);
-        ctx.setLineDash([]);
-        drawStreets(ctx, scale, 11);
-        arrow(ctx, car, 48 / scale);
-        ctx.restore();
+        streets(ctx, car);
+        arrow(ctx, { x: 0, z: 0, heading: car.heading }, 48);
         ctx.beginPath();
         ctx.arc(0, 16 - middle, 25, 0, Math.PI * 2);
         ctx.fillStyle = '#151a21';

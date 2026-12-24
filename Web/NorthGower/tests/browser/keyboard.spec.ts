@@ -60,6 +60,19 @@ test('the destination picker updates the street and panorama links after a jump'
     await page.goto('/');
     await waitForDrive(page);
     const menu = page.getByRole('dialog');
+    const radar = () => page.locator('#radar').evaluate((canvas: HTMLCanvasElement) => {
+        const { width, height } = canvas;
+        const { data } = canvas.getContext('2d')!.getImageData(0, 0, width, height);
+        let water = 0, paths = 0;
+        for (let i = 0; i < data.length; i += 4) {
+            const rgb = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2];
+            if (rgb === 0x449fb6) water++;
+            if (rgb === 0x8ccebd) paths++;
+        }
+        return { water, paths };
+    });
+    const start = await radar();
+    expect(start.paths).toBeGreaterThan(0);
     await page.keyboard.press('m');
     const destinations = page.getByLabel('Choose a destination');
     // The menu shortcut must not intercept native type-ahead in the picker.
@@ -101,12 +114,16 @@ test('the destination picker updates the street and panorama links after a jump'
     await page.keyboard.press('m');
     await destinations.selectOption('Stevens Creek');
     await expect(page.locator('#street')).toHaveText('Stevens Creek');
+    expect((await radar()).water).toBeGreaterThan(start.water * 2);
     await page.keyboard.press('m');
     await destinations.selectOption('Russvern Drive');
     await expect(menu).not.toBeVisible();
     await expect(page.locator('#street')).toHaveText('Russvern Drive');
     await page.keyboard.press('r');
     await expect(page.locator('#street')).toHaveText('Michelangelo Court');
+    // A leaked round line cap on the next tile would close the gaps
+    // between sidewalk dashes. Check the same street after several jumps.
+    expect(await radar()).toEqual(start);
     expect(errors).toEqual([]);
 });
 
