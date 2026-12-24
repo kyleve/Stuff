@@ -2,6 +2,7 @@ import { Color } from 'three';
 import { cornerInn, gambrelCottage, innSign, pairedHips } from './andrewStreet.ts';
 import { archivesSigns, library, oldGarage, townHall } from './archives.ts';
 import type { Elevation } from './elevation.ts';
+import type { Seasons } from './seasons.ts';
 import { bungalow, crossGable, dormers, hillside, saltbox, splitLevel, staggered } from './homeWings.ts';
 import { portico, twoStorey } from './courtHomes.ts';
 import { farmSites, isFarm } from './farmSites.ts';
@@ -289,7 +290,7 @@ function build(site: Building, baseY: number, batch: Batch, materials: HouseText
     box(door, -0.48, front + (porch ? 1.88 : 0.45), 1.86, 0.644, 0.84, soffit);
 }
 
-export function houses(textures: Textures, elevation: Elevation, sky: Lighting, atlas: FacadeAtlas) {
+export function houses(textures: Textures, elevation: Elevation, sky: Lighting, atlas: FacadeAtlas, year: Seasons) {
     const materials = { ...textures, ...facades() };
     const farmSurfaces = farmMaterials(materials);
     const park = parkBoard();
@@ -387,6 +388,11 @@ export function houses(textures: Textures, elevation: Elevation, sky: Lighting, 
         if (material.map === materials.shingles) {
             material.normalMap = materials.shingleNormal;
             material.normalScale.setScalar(0.54);
+        }
+        if (material.map === materials.maple) year.decorate(material, 'shrub');
+        if (material.map === materials.spruce) year.decorate(material, 'fir');
+        if (!material.map || material.map === materials.shingles || material.map === materials.concrete) {
+            year.decorate(material, 'roof');
         }
     }, (house, faces) => roofline(house, elevation, faces));
 }

@@ -17,7 +17,7 @@ const idle: Controls = { throttle: false, brake: false, left: false, right: fals
 void test('slick pavement lengthens emergency stops and widens tight turns without changing dry handling', () => {
     const settings = driveConditions();
     const distances: number[] = [], turns: number[] = [];
-    for (const weather of ['clear', 'wet', 'rain'] as const) {
+    for (const weather of ['clear', 'wet', 'rain', 'snow'] as const) {
         settings.setWeather(weather);
         const { grip } = settings.sample(0, 0);
         const surface = { elevation: () => 0, blocked: () => false, grip };
@@ -31,9 +31,21 @@ void test('slick pavement lengthens emergency stops and widens tight turns witho
         distances.push(stop.trip);
         turns.push(turn.heading - home.heading);
     }
-    const [dry, damp, rain] = distances;
-    assert.ok(dry > 13 && dry < 14 && damp > dry + 1 && rain > damp + 2);
+    const [dry, damp, rain, snow] = distances;
+    assert.ok(dry > 13 && dry < 14 && damp > dry + 1 && rain > damp + 2 && snow > rain + 3);
     assert.ok(turns[0] > turns[1] && turns[1] > turns[2] && turns[2] > 0.23);
+    assert.ok(turns[2] > turns[3] && turns[3] > 0.16);
+});
+
+void test('reverse can climb out of a steep ditch in winter rain', () => {
+    const settings = driveConditions();
+    settings.setSeason('winter');
+    settings.setWeather('rain');
+    const { grip } = settings.sample(0, 0);
+    const surface = { elevation: (p: { z: number }) => p.z * 0.4, blocked: () => false, grip };
+    const car = parked({ x: -377, z: 814, heading: 0 });
+    for (let i = 0; i < 180; i++) advance(car, { ...idle, brake: true }, 1 / 60, surface);
+    assert.ok(car.z > 815 && car.speed < 0);
 });
 
 void test('the start faces the northern bend of Michelangelo Court in the right lane', () => {

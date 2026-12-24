@@ -3,25 +3,12 @@ import {
     Vector3, WebGLCubeRenderTarget, type CubeTexture, type MeshStandardMaterial, type PerspectiveCamera, type Scene,
     type WebGLProgramParametersWithUniforms, type WebGLRenderer,
 } from 'three';
-import type { Conditions } from '../drive/conditions.ts';
-import type { signalPhase } from './traffic.ts';
+import { lightChange, type ReflectedLight } from './reflectedLight.ts';
 import { reflectionLayer } from './layers.ts';
 import beads from '../car/beads.glsl?raw';
 import projection from './streetReflection.glsl?raw';
 
 export type ReflectionType = typeof HalfFloatType | typeof UnsignedByteType;
-
-export interface ReflectedLight {
-    conditions: Conditions;
-    beams: boolean;
-    brakes: boolean;
-    phase?: ReturnType<typeof signalPhase>;
-}
-
-export function lampsChanged(last: ReflectedLight | undefined, state: ReflectedLight) {
-    return last?.beams !== state.beams || last.brakes !== state.brakes
-        || last.phase?.fourth !== state.phase?.fourth || last.phase?.roger !== state.phase?.roger;
-}
 
 function buffer(type: ReflectionType) {
     const size = 256;
@@ -55,18 +42,13 @@ export function streetReflection(scene: Scene, renderer: WebGLRenderer) {
     }
     function capture(point: Vector3, state: ReflectedLight) {
         const displacement = point.distanceTo(origin);
-        const { conditions } = state;
-        moisture.value = conditions.wetness;
-        const last = previous?.conditions;
-        const sun = conditions.sun;
-        const alignment = last ? sun.x * last.sun.x + sun.y * last.sun.y + sun.z * last.sun.z : 0;
-        const immediate = last?.time !== conditions.time || last.weather !== conditions.weather
-            || alignment < 0.994 || displacement > 29;
+        moisture.value = state.conditions.wetness;
+        const change = lightChange(previous, state);
+        const immediate = change === 'scene' || displacement > 29;
         // A light can change even when parked. Start the new panorama when
         // the beams actually reach the asphalt, after the housings roll up.
-        const lights = lampsChanged(previous, state);
-        if (lights) face = 0;
-        if (!face && !immediate && !lights && alignment > 0.99995 && displacement < 10) return false;
+        if (change === 'lamps') face = 0;
+        if (!face && change === 'none' && displacement < 10) return false;
         if (!face || immediate) previous = state;
 
         // Keep sampling the last complete panorama while filling the

@@ -1,8 +1,9 @@
-import { Color, Vector2, Vector3 } from 'three';
+import { Color, Group, Vector2, Vector3 } from 'three';
 import type { Elevation } from './elevation.ts';
 import { fieldRows, fields } from './fields.ts';
 import { randomAt } from './random.ts';
 import { distance, mix, type Point } from './roads.ts';
+import type { Seasons } from './seasons.ts';
 import { tiles } from './tiles.ts';
 import type { Textures } from './textures.ts';
 
@@ -25,15 +26,18 @@ function plantings() {
     return runs;
 }
 
-export function crops(textures: Textures, elevation: Elevation) {
+export function crops(
+    textures: Pick<Textures, 'maize' | 'soy'>, elevation: Elevation, season: Pick<Seasons['uniforms'], 'autumn' | 'spring'>,
+) {
     const car = new Vector2();
-    const rows = tiles(plantings(), 214, (p, batch) => {
+    const sites = plantings();
+    const cropRows = (short: boolean) => tiles(sites, short ? 124 : 214, (p, batch) => {
         const random = randomAt(p);
         const { dx, dz, corn, length } = p;
         const plants = batch.surface(corn ? textures.maize : textures.soy, true);
         const count = Math.max(1, Math.round(length / (corn ? 4.1 : 3.2)));
         const tint = new Color(corn ? 0xb1dfb2 : 0x90bc93).multiplyScalar(0.72 + random() * 0.56);
-        const height = corn ? 2.39 : 0.93;
+        const height = short ? (corn ? 0.33 : 0.18) : (corn ? 2.39 : 0.93);
         const base = (d: number) => {
             const shift = d > 0 && d < length ? (random() - 0.5) * 0.18 : 0;
             const x = p.x + dx * (d - length / 2) + shift * dz;
@@ -47,11 +51,26 @@ export function crops(textures: Textures, elevation: Elevation) {
         let a = base(0), c = top(a);
         for (let i = 1; i <= count; i++) {
             const b = base(i * length / count), d = top(b);
-            plants.quad(a, b, d, c, tint, 1, 1, 0.52);
+            plants.quad(a, b, d, c, tint, 1, short ? 0.23 : 1, 0.52);
             a = b;
             c = d;
         }
     }, mesh => {
+        if (short) {
+            // Spring and autumn share the cut height. Crop the texture at
+            // the base to keep the full spacing between individual stalks.
+            mesh.material.onBeforeCompile = shader => {
+                shader.uniforms.autumn = season.autumn;
+                shader.fragmentShader = 'uniform bool autumn;\n' + shader.fragmentShader.replace(
+                    '#include <color_fragment>', `#include <color_fragment>
+                    float stem = dot(diffuseColor.rgb, vec3(0.28, 0.64, 0.08));
+                    diffuseColor.rgb = autumn ? (stem + 0.036) * vec3(2.34, 1.51, 0.57)
+                        : (stem + 0.041) * vec3(0.68, 1.57, 0.29);`).replace(
+                    '#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+                    normal = normalize(normal * 0.31 + viewMatrix[1].xyz);`);
+            };
+            return;
+        }
         // Fold tall stems down along the sight line when the GT strays into
         // a field. The roots stay planted and an orbit can still see the car.
         mesh.material.onBeforeCompile = shader => {
@@ -64,11 +83,17 @@ export function crops(textures: Textures, elevation: Elevation) {
                 transformed.y -= uv.y * 2.24 * (1.0 - smoothstep(2.2, 4.7, clearance));`);
         };
     });
+    const tall = cropRows(false), low = cropRows(true);
+    const group = new Group().add(tall.group, low.group);
     return {
-        group: rows.group,
+        group,
         follow(p: Point) {
             car.set(p.x, p.z);
-            rows.follow(p);
+            const short = season.autumn.value || season.spring.value;
+            tall.group.visible = !short;
+            low.group.visible = short;
+            if (short) low.follow(p);
+            else tall.follow(p);
         },
     };
 }

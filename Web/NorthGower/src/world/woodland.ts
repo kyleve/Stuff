@@ -4,6 +4,7 @@ import {
     type Texture,
 } from 'three';
 import type { Elevation } from './elevation.ts';
+import type { Seasons } from './seasons.ts';
 import { viewLayer } from './layers.ts';
 import { trees } from './neighbourhood.ts';
 import { randomAt } from './random.ts';
@@ -14,7 +15,7 @@ export const treeRange = 335;
 // The two rows of the atlas are orthographic renders of the close tree
 // models lit from behind and in front. Beyond the road survey, one
 // instance represents the crown cover in a whole 12 m cell.
-export function woodland(skyline: Skyline, elevation: Elevation, atlas: Texture, light: Lighting) {
+export function woodland(skyline: Skyline, elevation: Elevation, atlas: Texture, light: Lighting, year: Seasons) {
     const plane = new PlaneGeometry();
     const geometry = new InstancedBufferGeometry();
     geometry.index = plane.index;
@@ -40,7 +41,7 @@ export function woodland(skyline: Skyline, elevation: Elevation, atlas: Texture,
     geometry.setAttribute('shape', new InstancedBufferAttribute(new Float32Array(shapes), 4));
 
     const material = new ShaderMaterial({
-        uniforms: { ...UniformsLib.fog, sun: { value: light.sun }, twilight: light.twilight, night: light.night, atlas: { value: atlas } },
+        uniforms: { ...UniformsLib.fog, ...year.uniforms, sun: { value: light.sun }, twilight: light.twilight, night: light.night, atlas: { value: atlas } },
         fog: true, alphaToCoverage: true,
         vertexShader: `
             #include <fog_pars_vertex>
@@ -70,10 +71,25 @@ export function woodland(skyline: Skyline, elevation: Elevation, atlas: Texture,
             #include <fog_pars_fragment>
             uniform sampler2D atlas;
             uniform float twilight, night;
+            uniform bool spring, autumn, winter;
             varying vec2 coord;
             varying vec3 shade;
             void main() {
                 vec4 crown = mix(texture2D(atlas, coord), texture2D(atlas, coord + vec2(0.0, 0.5)), shade.z);
+                // The atlas starts with five deciduous silhouettes. Let
+                // winter sky show through the far tree line past the 3D trees.
+                if (coord.x < 0.625) {
+                    if (winter) {
+                        crown.rgb = crown.rgb * vec3(0.73, 0.41, 0.52) + vec3(0.04);
+                        crown.a *= 0.42;
+                    } else if (autumn) {
+                        crown.rgb *= mix(vec3(6.5, 0.63, 0.33), vec3(4.89, 1.57, 0.48), shade.y);
+                    } else if (spring) {
+                        crown.rgb *= vec3(2.25, 1.42, 0.97);
+                    }
+                } else if (winter) {
+                    crown.rgb += vec3(0.22) * crown.a * coord.y;
+                }
                 float a = smoothstep(0.14, 0.64, crown.a * shade.x);
                 if (a < 0.1) discard;
                 vec3 light = mix(vec3(1.0), vec3(0.53, 0.35, 0.28), twilight);

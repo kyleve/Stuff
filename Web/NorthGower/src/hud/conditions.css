@@ -50,7 +50,7 @@ body:has(#menu[open] #conditions-panel:not([hidden])) #view {
     padding: max(24px, var(--top)) max(24px, var(--right)) max(24px, var(--bottom)) 24px;
     display: flex;
     flex-direction: column;
-    gap: clamp(20px, 4dvh, 40px);
+    gap: clamp(16px, 12dvh - 58px, 40px);
 }
 
 #conditions-title {
@@ -118,7 +118,15 @@ body:has(#menu[open] #conditions-panel:not([hidden])) #view {
     touch-action: manipulation;
 }
 
-.weather label {
+.seasons {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+
+.seasons label {
+    font-size: 14px;
+}
+
+.weather label:nth-child(-n+2) {
     grid-column: span 3;
 }
 
@@ -196,9 +204,9 @@ body:has(#menu[open] #conditions-panel:not([hidden])) #view {
     }
 }
 
-@media (width < 740px) and (orientation: portrait), (width < 580px) {
+@media (width < 740px) and (orientation: portrait), (width < 540px) {
     :root {
-        --sheet: min(436px, 61dvh);
+        --sheet: min(508px, 63dvh);
     }
 
     #menu:has(#conditions-panel:not([hidden])) {
@@ -213,7 +221,7 @@ body:has(#menu[open] #conditions-panel:not([hidden])) #view {
     }
 }
 
-@media (height < 620px), (width < 740px) and (orientation: portrait) {
+@media (height < 646px), (width < 740px) and (orientation: portrait) {
     #conditions-panel {
         padding: 14px max(14px, var(--right)) var(--bottom) 14px;
         gap: 14px;
@@ -245,5 +253,70 @@ body:has(#menu[open] #conditions-panel:not([hidden])) #view {
     #drive {
         padding: 10px;
         font-size: 16px;
+    }
+}
+
+/* Short screens keep Drive beside the title and leave the preview
+   visible alongside all three sets of controls. */
+@media (height < 490px), (height < 786px) and (width < 740px) and (orientation: portrait) {
+    #conditions-panel {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        grid-template-rows: auto repeat(3, auto);
+        align-content: center;
+        align-items: center;
+        gap: 10px;
+        padding: 10px max(12px, env(safe-area-inset-right)) var(--bottom) 12px;
+    }
+
+    #close-conditions {
+        display: none;
+    }
+
+    #conditions-panel .actions {
+        grid-area: 1 / 2;
+        margin: 0;
+    }
+
+    #drive {
+        padding: 10px 18px;
+    }
+
+    #conditions-panel fieldset {
+        grid-column: span 2;
+    }
+
+    .times label:nth-child(-n+2) {
+        grid-column: span 3;
+        flex-direction: column;
+        justify-content: center;
+        gap: 0;
+        padding: 0;
+    }
+
+    .times label:nth-child(-n+2) .icon {
+        display: none;
+    }
+
+    #local-time,
+    .duration {
+        margin: 0;
+        font-size: 12px;
+    }
+}
+
+@media (height < 370px), (height < 592px) and (orientation: portrait) {
+    #conditions-panel {
+        gap: 6px;
+        padding-block: 6px max(6px, env(safe-area-inset-bottom));
+    }
+
+    #conditions-panel legend {
+        margin-bottom: 3px;
+    }
+
+    .choices label {
+        min-height: 36px;
+        font-size: 13px;
     }
 }

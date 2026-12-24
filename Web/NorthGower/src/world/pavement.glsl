@@ -6,6 +6,7 @@ uniform vec2 localOrigin;
 uniform float localSpan, regionSpan;
 uniform vec4 chassis, wheels;
 uniform float axle;
+uniform bool spring, autumn, winter;
 vec3 surfaceRelief;
 uniform float wetness, roadLevel, seconds;
 uniform vec3 driverEye;
@@ -203,6 +204,21 @@ vec3 surfaceColor(vec2 p) {
     vec3 tint = crop > 210.0 ? vec3(0.74, 0.78, 0.42) : crop > 150.0 ? vec3(1.45, 1.32, 0.62)
         : crop > 90.0 ? vec3(3.62, 2.18, 1.11) : vec3(1.32, 1.54, 0.83);
     vec3 plants = (grass * 0.41 + field * 0.59) * tint;
+    // Keep the surveyed bearing of the rows through planting and harvest.
+    if (autumn) {
+        blades *= vec3(1.42, 0.86, 0.69);
+        vec3 straw = crop > 210.0 ? vec3(0.31, 0.192, 0.077) : crop > 150.0
+            ? vec3(0.217, 0.124, 0.051) : vec3(0.42, 0.257, 0.094);
+        vec3 stubble = straw * max(0.26, 0.25 + 3.8 * field.g + 1.4 * grass.r + weather * 1.86);
+        plants = mix(plants * vec3(1.39, 0.77, 0.52), stubble, smoothstep(60.0, 100.0, crop));
+        furrow *= 0.93 - 0.16 * tramline;
+    } else if (spring) {
+        blades *= vec3(1.28, 1.21, 0.96);
+        vec3 soil = vec3(0.153, 0.089, 0.046) * (0.52 + 4.8 * field.r + weather);
+        float shoots = (1.0 - smoothstep(0.79, 0.991, furrow)) * 0.84;
+        vec3 seedbed = mix(soil, vec3(0.127, 0.212, 0.038) * (0.71 + 2.8 * grass.g), shoots);
+        plants = mix(plants, seedbed, smoothstep(60.0, 100.0, crop));
+    }
     blades = mix(blades, plants * furrow * (1.0 - 0.13 * tramline), sampleField.a * smoothstep(5.0, 53.0, crop));
     vec3 damp = blades * vec3(0.31, 0.46, 0.42) + vec3(0.008, 0.005, 0.002);
     blades = mix(blades, damp, clamp(sampleField.g * (1.23 + stain * 1.2), 0.0, 1.0));
@@ -276,6 +292,20 @@ vec3 surfaceColor(vec2 p) {
         lanePaint = max(lines.r, lines.g);
         pavement *= mix(1.0, mix(0.32, 0.9, lanePaint), wetness);
         ground *= 1.0 - 0.19 * wetness;
+    }
+    if (winter) {
+        float drift = clamp(0.91 + stain * 0.47 + weather * 0.82 + chips * 0.15, 0.53, 0.995);
+        vec3 snow = vec3(0.83, 0.914, 0.987) * drift;
+        // Ploughs clear the lane first. Traffic exposes two darker paths
+        // through the remaining salt, compacted snow and ice.
+        float traffic = 0.73 - 0.49 * track - 0.41 * worn + 0.22 * smoothstep(0.215, 0.608, margin);
+        float ice = traffic + 0.22 * grain.x + 0.86 * chips + 1.31 * weather - 1.08 * aggregate;
+        ice += 0.14 * stain - 0.43 * max(lines.r, lines.g) + 0.23 * loose - 0.24 * wetness;
+        float bare = clamp(0.28 + 0.16 * worn + 0.45 * track, 0.32, 0.79);
+        pavement = mix(pavement * bare, snow * 0.85, smoothstep(0.11, 1.0, ice));
+        ground = snow * (0.97 + 0.04 * blades.g - 0.07 * shoulder);
+        surfaceRelief *= 0.24 + 0.45 * paved;
+        sheen *= 0.72;
     }
     return mix(ground, pavement, paved) * shade;
 }

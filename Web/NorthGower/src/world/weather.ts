@@ -34,8 +34,9 @@ export function weather(chassis: Group, patches: Texture) {
             #include <colorspace_fragment>
         }`;
     const wetness = { value: 0 }, tailLights = { value: false };
+    const snowfall = { value: false };
     const uniforms = {
-        ...air, speed, wetness, tailLights, frontWheel: { value: new Vector2(front.track / 2, front.z) },
+        ...air, speed, wetness, snowfall, tailLights, frontWheel: { value: new Vector2(front.track / 2, front.z) },
         rearWheel: { value: new Vector2(rear.track / 2, rear.z) },
     };
     function particles(buffer: InstancedBufferGeometry, vertex: string) {
@@ -61,7 +62,8 @@ export function weather(chassis: Group, patches: Texture) {
         wetness.value = conditions.wetness;
         tailLights.value = conditions.headlights;
         spray.visible = wetness.value > 0 && Math.abs(car.speed) > 3 && !car.offRoad;
-        veil.visible = conditions.rain;
+        snowfall.value = conditions.precipitation === 'snow';
+        veil.visible = conditions.precipitation !== 'none';
         air.mist.value = conditions.mist;
         air.seconds.value = seconds;
         air.beams.value = ready;

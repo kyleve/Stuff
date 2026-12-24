@@ -1,3 +1,4 @@
+uniform bool spring, autumn;
 attribute vec4 seed, tile, heights;
 uniform sampler2D lawn, yards, patches, fields, daylight, cover;
 uniform float span, width, seconds;
@@ -34,6 +35,8 @@ vec3 shoot() {
     vec3 dye = mix(vec3(1.09, 1.18, 0.73), vec3(0.46, 1.07, 0.55), vigor);
     vec3 colour = (grass + vec3(0.016, 0.022, 0.002)) * dye;
     colour *= mix(vec3(1.0), vec3(0.47, 0.65, 0.56), wet);
+    if (autumn) colour *= vec3(1.49, 0.86, 0.68);
+    if (spring) colour *= vec3(1.28, 1.21, 0.96);
     float sky = textureLod(daylight, survey, 0.0).g;
     float t = position.y;
     float shade = (0.52 + 1.37 * t) * (0.73 + 0.59 * seed.w);

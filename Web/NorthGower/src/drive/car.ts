@@ -68,10 +68,14 @@ function drive(car: Car, input: Controls, dt: number, { blocked, elevation, grip
     } else {
         // Letting go of the accelerator scrubs speed before a bend, even
         // when both thumbs are busy changing direction on the touch controls.
-        const force = input.throttle ? 7.3 / (1 + v * 0.028) : input.brake && !car.reverseDelay ? -4.5 : 0;
+        const traction = Math.sqrt(grip);
+        // On a steep, slippery bank reverse needs at least 1 m/s²
+        // against gravity to overcome rolling resistance and crawl out.
+        const reverse = Math.max(4.5 * traction, 1 - gravity);
+        const force = input.throttle ? 7.3 * traction / (1 + v * 0.028) : input.brake && !car.reverseDelay ? -reverse : 0;
         const resistance = 0.28 + v * v * 0.00095 + (car.offRoad ? Math.abs(v) * 0.66 : 0);
         const lift = force ? 0 : 1.12 + Math.abs(v) * 0.086;
-        const rolling = v + dt * (force * Math.sqrt(grip) - gravity);
+        const rolling = v + dt * (force - gravity);
         speed = !force && rolling * v <= 0 ? 0 : approach(clamp(rolling, -9, 54), 0, (resistance + lift) * dt);
     }
     // Bicycle model with a speed-dependent steering lock and a lateral grip limit.

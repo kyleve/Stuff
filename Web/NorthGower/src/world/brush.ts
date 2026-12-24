@@ -3,6 +3,7 @@ import { clearOfBuildingsAndDrives } from './buildings.ts';
 import { crossingAt } from './bridges.ts';
 import measured from './data/brush.json' with { type: 'json' };
 import type { Elevation } from './elevation.ts';
+import type { Seasons } from './seasons.ts';
 import { gardens } from './frontGardens.ts';
 import { randomAt } from './random.ts';
 import { onStreet } from './margins.ts';
@@ -21,7 +22,7 @@ export const thickets: Shrub[] = measured.map(([x, z, height, radius]) => ({ x, 
 
 // The surface model also picks up shrubs below the main tree canopy.
 // Sprays radiate from the low centre so a hedge can follow a sloping bank.
-export function brush(textures: Textures, ground: Elevation) {
+export function brush(textures: Textures, ground: Elevation, year: Seasons) {
     const plants: Shrub[] = [...thickets, ...gardens.flatMap(site => site.shrubs)];
     return tiles(plants, 190, (p, batch) => {
         const random = randomAt(p);
@@ -56,5 +57,6 @@ export function brush(textures: Textures, ground: Elevation) {
             shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>',
                 '#include <normal_fragment_begin>\nnormal *= faceDirection;');
         };
+        year.decorate(mesh.material, 'shrub');
     });
 }

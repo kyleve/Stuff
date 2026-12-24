@@ -36,6 +36,27 @@ function sprays(evergreen: boolean) {
     return geometry;
 }
 
+// The same instance transforms that align the leaf sprays with the
+// measured crown also locate the exposed branchlets after leaf fall.
+function twigs() {
+    const wood = new Faces();
+    const bark = new Color(2.72, 2.36, 1.36);
+    const random = randomAt({ x: 0, z: 61 });
+    function fork(start: Vector3, direction: Vector3, width: number, depth: number) {
+        const end = start.clone().add(direction);
+        wood.beam(start, end, width, width * 0.55, bark, 3);
+        if (!depth) return;
+        for (const side of [-1, 1]) {
+            const lean = new Vector3(side * (0.52 + random() * 0.19), random() - 0.5, 0.14);
+            lean.applyAxisAngle(outward, depth * 1.79).multiplyScalar(direction.length());
+            const next = direction.clone().add(lean).multiplyScalar(0.58);
+            fork(end, next, width * 0.55, depth - 1);
+        }
+    }
+    fork(origin, new Vector3(0.006, -0.008, unit * 0.43), 0.0028, 3);
+    return wood.geometry();
+}
+
 function stem(trunk: boolean) {
     const faces = new Faces();
     faces.beam(origin, vertical, 1, trunk ? 0.69 : 0.37, new Color(), trunk ? 9 : 4, trunk ? 3.6 : 2);
@@ -60,6 +81,7 @@ class Instances {
         mesh.castShadow = mesh.receiveShadow = true;
         if (shadow) mesh.customDepthMaterial = shadow;
         group.add(mesh);
+        return mesh;
     }
 }
 
@@ -224,7 +246,7 @@ export function localCanopies(elevation: Elevation, bark: MeshLambertMaterial, m
     const sites = new Map(outlines.map(row => [row[0] + ',' + row[1], row]));
     const owners = new Map<Tree, Group>();
     const trunk = stem(true), limb = stem(false);
-    const conifer = sprays(true), broad = sprays(false);
+    const conifer = sprays(true), broad = sprays(false), bare = twigs();
     const fitted = trees.flatMap(tree => {
         const { x, z } = tree;
         const outline = sites.get(x + ',' + z);
@@ -234,13 +256,14 @@ export function localCanopies(elevation: Elevation, bark: MeshLambertMaterial, m
         const cell = new Group();
         cell.visible = false;
         for (const { tree } of block.items) owners.set(tree, cell);
-        return { ...block, cell };
+        let tips: ReturnType<Instances['draw']>;
+        return { ...block, cell, tips };
     });
 
     return {
         group,
         covers(tree: Tree) { return owners.get(tree)?.visible ?? false; },
-        follow(p: Point) {
+        follow(p: Point, winter: boolean) {
             for (const block of blocks) {
                 const d = distance(block, p);
                 const { cell } = block;
@@ -250,15 +273,24 @@ export function localCanopies(elevation: Elevation, bark: MeshLambertMaterial, m
                     for (const { tree, outline } of block.items) grow(batch, tree, elevation, outline);
                     batch.trunks.draw(cell, trunk, bark);
                     batch.limbs.draw(cell, limb, bark);
-                    batch.leaves.draw(cell, broad, maple.material, maple.depth);
+                    block.tips = batch.leaves.draw(cell, broad, maple.material, maple.depth);
                     batch.needles.draw(cell, conifer, fir.material, fir.depth);
                     group.add(cell);
+                }
+                const tips = block.tips;
+                const geometry = winter ? bare : broad;
+                if (tips && tips.geometry !== geometry) {
+                    tips.geometry = geometry;
+                    tips.boundingSphere = null;
+                    tips.material = winter ? bark : maple.material;
+                    tips.customDepthMaterial = winter ? undefined : maple.depth;
                 }
                 // Keep a block across small reversals at the threshold.
                 // Only instance buffers belong to this cell. Its bark,
                 // leaf geometry and shadow materials are shared by all trees.
                 if (cell.parent && d > 236) {
                     for (const mesh of cell.children) if (mesh instanceof InstancedMesh) mesh.dispose();
+                    block.tips = undefined;
                     cell.clear();
                     group.remove(cell);
                 }

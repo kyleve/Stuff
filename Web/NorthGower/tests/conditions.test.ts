@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { driveClock } from '../src/drive/clock.ts';
 import { driveConditions } from '../src/drive/conditions.ts';
+import { lightChange } from '../src/world/reflectedLight.ts';
 import { sunAt, villageTime } from '../src/world/sun.ts';
 
 void test('the North Gower sun rises in the east and sets in the west earlier in winter', () => {
@@ -59,6 +60,51 @@ void test('rain and fog call for headlights in daylight, and surface grip follow
     c.setTime('night', 3);
     assert.equal(c.sample(4, 0).headlights, true);
     assert.equal(c.sample(4, 0).grip, 1);
+});
+
+void test('a snow shower leaves a ploughed road when it clears, without changing the local sun', () => {
+    const c = driveConditions();
+    const noon = Date.parse('2026-12-21T17:03Z');
+    const start = c.sample(0, noon);
+    assert.equal(start.season, 'summer');
+    c.setWeather('snow');
+    const storm = c.sample(0, noon);
+    assert.equal(storm.season, 'winter');
+    assert.equal(storm.headlights, true);
+    assert.deepEqual(storm.sun, start.sun);
+    c.setWeather('clear');
+    const winter = c.sample(0, noon);
+    assert.equal(winter.season, 'winter');
+    assert.equal(winter.precipitation, 'none');
+    assert.equal(winter.headlights, false);
+    assert.ok(storm.grip < winter.grip && winter.grip < start.grip);
+    c.setWeather('snow');
+    c.setSeason('spring');
+    const spring = c.sample(0, noon);
+    assert.equal(spring.weather, 'clear');
+    assert.equal(spring.grip, start.grip);
+    c.setWeather('rain');
+    c.setSeason('autumn');
+    assert.equal(c.sample(0, noon).precipitation, 'rain');
+});
+
+void test('wet reflections follow the sun through a pause and a replay even when lamps stay on', () => {
+    const c = driveConditions();
+    c.setWeather('rain');
+    const light = (epoch: number) => ({ conditions: c.sample(180, epoch), brakes: false, beams: true });
+    const before = Date.parse('2026-12-24T20:30Z');
+    const afternoon = light(before);
+    assert.equal(lightChange(afternoon, light(before + 50)), 'none');
+    assert.equal(lightChange(afternoon, light(before + 60000)), 'sun');
+    assert.equal(lightChange(afternoon, light(before + 6000000)), 'scene');
+    c.setTime('sunset', 0);
+    const end = light(before);
+    c.setTime('sunset', 180);
+    const replay = light(before);
+    assert.equal(lightChange(end, replay), 'scene');
+    assert.equal(lightChange(replay, { ...replay, brakes: true }), 'lamps');
+    c.setSeason('autumn');
+    assert.equal(lightChange(replay, light(before)), 'scene');
 });
 
 void test('a light switch command wins if dusk arrived while the map was open', () => {

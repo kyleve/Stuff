@@ -18,11 +18,14 @@ import { houses } from './world/houses.ts';
 import { lamps } from './world/lamps.ts';
 import { shadowLayer, viewLayer } from './world/layers.ts';
 import { roadMirror } from './world/roadMirror.ts';
+import { seasons } from './world/seasons.ts';
 import { sidewalks } from './world/sidewalks.ts';
 import { signals } from './world/signals.ts';
 import { skyline } from './world/skyline.ts';
 import { woodland } from './world/woodland.ts';
+import { snowbanks } from './world/snowbanks.ts';
 import { streets } from './world/streets.ts';
+import { tyreTracks } from './world/tracks.ts';
 import { loadTextures } from './world/textures.ts';
 import { verges } from './world/verges.ts';
 import { weather } from './world/weather.ts';
@@ -65,23 +68,28 @@ export async function createScene(
     const pipes = culverts(base).flat();
     const light = daylight(scene, textures.sky, elevation, renderer);
     const mirror = roadMirror(renderer, scene, view.camera, light.reflection.type, textures.lawnNormal);
-    const land = ground(textures, earth, pipes, distant.ground, mirror);
+    const year = seasons();
+    const land = ground(textures, earth, pipes, distant.ground, mirror, year);
     await stage('village');
     const intersection = signals(base);
     const atmosphere = weather(model.chassis, textures.patches);
     const output = cameraOutput(renderer, scene, view.camera, light, atmosphere.air);
-    scene.add(woodland(distant, earth, textures.woodland, light));
-    const water = streams(textures, view.camera, light);
+    scene.add(woodland(distant, earth, textures.woodland, light, year));
+    const water = streams(textures, view.camera, light, year);
     const street = streets(base);
-    const homes = houses(textures, base, light, panels);
+    const homes = houses(textures, base, light, panels, year);
     const lighting = lamps(model.chassis, view.camera, street.fixtures, homes.fixtures);
     for (const material of model.reflective) light.reflection.finish(material);
+    const edge = verges(textures, base, pipes);
+    const fields = crops(textures, base, year.uniforms);
+    const banks = snowbanks(base, textures.rockNormal);
+    const tracks = tyreTracks(elevation);
     const surroundings = [
-        land.turf, sidewalks(textures, base), street, homes, forest(textures, base),
-        campers(base), crops(textures, base), brush(textures, base), ...verges(textures, base, pipes),
+        land.turf, sidewalks(textures, base, year), street, homes, forest(textures, base, year),
+        campers(base), fields, banks, brush(textures, base, year), ...Object.values(edge),
     ];
     scene.add(model.chassis, lighting.group, land.plane, land.decks, water.group, intersection.group,
-        atmosphere.veil, ...surroundings.map(s => s.group));
+        atmosphere.veil, tracks.mesh, ...surroundings.map(s => s.group));
 
     function resize() {
         const width = canvas.clientWidth, height = canvas.clientHeight;
@@ -91,6 +99,13 @@ export async function createScene(
         output.resize();
     }
     function prepare(car: Car, { dt, backwards, seconds, conditions, preview }: DriveFrame) {
+        year.update(conditions.season);
+        land.turf.group.visible = edge.shoulders.group.visible = !year.uniforms.winter.value;
+        edge.leaves.group.visible = conditions.season === 'summer' || conditions.season === 'autumn';
+        edge.autumn.group.visible = year.uniforms.autumn.value;
+        banks.group.visible = year.uniforms.winter.value;
+        tracks.follow(car, year.uniforms.winter.value);
+        fields.group.visible = !year.uniforms.winter.value;
         light.update(conditions);
         mirror.update(conditions, seconds);
         const plane = wheelPlane(car, elevation);
@@ -98,7 +113,7 @@ export async function createScene(
         const phase = intersection.update(car, seconds, conditions.lamps);
         land.follow(car);
         water.follow(car, seconds);
-        for (const item of surroundings) item.follow(car, view.camera, seconds);
+        for (const item of surroundings) if (item.group.visible) item.follow(car, view.camera, seconds);
         model.chassis.position.set(car.x, plane.y, car.z);
         model.chassis.rotation.set(plane.pitch, -car.heading, plane.roll, 'YXZ');
         const ready = model.update(car, conditions.headlights, dt, preview);

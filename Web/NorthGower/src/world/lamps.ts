@@ -63,7 +63,7 @@ export function lamps(chassis: Group, camera: Camera, streets: Set<Fixture>, hom
     const nearby: Fixture[] = [];
     const eye = new Vector3();
 
-    function update(car: Car, { lamps, headlights, wetness }: Conditions, ready: boolean) {
+    function update(car: Car, { lamps, headlights, wetness, season }: Conditions, ready: boolean) {
         // Three specializes every lit shader for the number of light
         // sources. Keep the pool attached and dim unused lamps to zero
         // so the first sunset or press of H never recompiles the village.
@@ -74,7 +74,7 @@ export function lamps(chassis: Group, camera: Camera, streets: Set<Fixture>, hom
         vehicle.worldToLocal(eye.copy(camera.position));
         plate.intensity = headlights ? 0.035 : 0;
         for (const { head, tail, front, rear } of beams) {
-            head.intensity = ready ? 147 : 0;
+            head.intensity = ready ? (season === 'winter' ? 66 : 147) : 0;
             tail.intensity = car.brakes ? 0.46 : headlights ? 0.152 : 0;
             front.visible = ready && eye.z < -2.03;
             rear.visible = (car.brakes || headlights) && eye.z > 2.09;

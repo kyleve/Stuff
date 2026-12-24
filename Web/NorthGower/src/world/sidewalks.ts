@@ -1,6 +1,7 @@
 import { Color, Vector3 } from 'three';
 import type { Faces } from './geometry.ts';
 import type { Elevation } from './elevation.ts';
+import type { Seasons } from './seasons.ts';
 import { randomAt } from './random.ts';
 import type { Textures } from './textures.ts';
 import { tiles } from './tiles.ts';
@@ -34,7 +35,7 @@ function curb(material: Faces, ground: Elevation, a: Vector3, b: Vector3, c: Vec
     }
 }
 
-export function sidewalks(textures: Textures, ground: Elevation) {
+export function sidewalks(textures: Textures, ground: Elevation, year: Seasons) {
     const drop = new Vector3(0, -0.35, 0);
     const lift = new Vector3(0, 0.003, 0);
     const joint = new Color(0x706c61);
@@ -74,5 +75,5 @@ export function sidewalks(textures: Textures, ground: Elevation) {
             batch.surface().quad(a.clone().add(lift), b.clone().add(lift),
                 b.clone().lerp(c, 0.01).add(lift), a.clone().lerp(d, 0.01).add(lift), joint);
         }
-    });
+    }, mesh => year.decorate(mesh.material, 'walk'));
 }

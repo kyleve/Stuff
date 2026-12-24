@@ -3,7 +3,8 @@ import {
     type Scene, type Texture, type WebGLRenderer,
 } from 'three';
 import type { Conditions } from '../drive/conditions.ts';
-import { lampsChanged, type ReflectedLight, type ReflectionType } from './reflection.ts';
+import { lightChange, type ReflectedLight } from './reflectedLight.ts';
+import type { ReflectionType } from './reflection.ts';
 
 export function roadMirror(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, type: ReflectionType, lawn: Texture) {
     // Some phones have only 16 texture units. Reuse the lawn detail slot
@@ -20,9 +21,9 @@ export function roadMirror(renderer: WebGLRenderer, scene: Scene, camera: Perspe
     const waterline = new Plane(), clip = new Vector4(), corner = new Vector4();
     let reflected: ReflectedLight | undefined;
     let lastCapture = -Infinity;
-    function update({ wetness, rain }: Conditions, seconds: number) {
+    function update({ wetness, precipitation }: Conditions, seconds: number) {
         uniforms.wetness.value = wetness;
-        uniforms.raining.value = rain;
+        uniforms.raining.value = precipitation === 'rain';
         uniforms.seconds.value = seconds;
         if (!wetness) {
             roadDetail.value = lawn;
@@ -35,9 +36,8 @@ export function roadMirror(renderer: WebGLRenderer, scene: Scene, camera: Perspe
         // A parked camera in the rain still needs the ripples and drops
         // every frame. The reflected buildings can wait between updates.
         const now = uniforms.seconds.value;
-        if (reflected && now - lastCapture < 0.25 && !lampsChanged(reflected, state)
-            && reflected.conditions.weather === state.conditions.weather && reflected.conditions.time === state.conditions.time
-            && camera.matrixWorld.equals(previousView) && previousProjection.equals(camera.projectionMatrix)) return;
+        if (now - lastCapture < 0.25 && camera.matrixWorld.equals(previousView)
+            && previousProjection.equals(camera.projectionMatrix) && lightChange(reflected, state) === 'none') return;
         reflected = state;
         previousProjection.copy(camera.projectionMatrix);
         previousView.copy(camera.matrixWorld);

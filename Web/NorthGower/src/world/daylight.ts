@@ -8,7 +8,8 @@ import type { Conditions } from '../drive/conditions.ts';
 import fragmentShader from './sky.glsl?raw';
 import type { Elevation } from './elevation.ts';
 import { shadowLayer } from './layers.ts';
-import { streetReflection, type ReflectedLight } from './reflection.ts';
+import { streetReflection } from './reflection.ts';
+import type { ReflectedLight } from './reflectedLight.ts';
 import type { Point } from './roads.ts';
 
 const moon = new Vector3(-0.56, 0.64, -0.3).normalize();
@@ -62,10 +63,10 @@ export function daylight(scene: Scene, texture: Texture, elevation: Elevation, r
         night.value = dark;
         lamps.value = conditions.lamps;
         overcast.value = conditions.overcast;
-        // Align the panorama's 47.9° bright spot to the sun. Ease back to
-        // broad cloud cover at dusk instead of pinching it onto the horizon.
+        // Align the panorama with high sun. Keep the clouds at their
+        // original scale when the shader takes over the low solar glow.
         const scale = Math.tan(47.9 * Math.PI / 180) * Math.hypot(sun.x, sun.z) / Math.max(0.2, sun.y);
-        slope.value = lerp(scale, 1.42, dusk);
+        slope.value = Math.min(scale, 1.46);
         function colour(target: Color, day: number, evening: number, midnight: number) {
             target.setHex(day).lerp(tint.setHex(evening), dusk).lerp(tint.setHex(midnight), dark);
         }
@@ -78,6 +79,14 @@ export function daylight(scene: Scene, texture: Texture, elevation: Elevation, r
         colour(hemisphere.color, 0xc4dcff, 0x97b8f7, 0x668fcc);
         colour(hemisphere.groundColor, 0x958464, 0xdd8465, 0x37304a);
         hemisphere.intensity = fill * lerp(lerp(1, 0.67, dusk), 0.4, dark);
+        if (conditions.season === 'autumn') {
+            key.color.lerp(tint.setHex(0xffd597), 0.87 * (1 - dusk));
+        } else if (conditions.season === 'winter') {
+            // Snow returns cool light to the undersides of trees and the GT.
+            colour(hemisphere.groundColor, 0xd7e2ea, 0xceabc0, 0x385483);
+            key.intensity *= 0.75 + 0.25 * dark;
+            key.color.lerp(tint.setHex(0xfff5eb), 0.67 * (1 - dusk));
+        }
         if (conditions.overcast > 0) {
             const clouds = conditions.overcast;
             const mist = conditions.mist;

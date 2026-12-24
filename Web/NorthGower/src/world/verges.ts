@@ -173,10 +173,11 @@ export function verges(textures: Textures, elevation: Elevation, pipes: PipeMout
     }, mesh => {
         if (mesh.material.map === textures.clover || mesh.material.map === textures.reeds) lightStems(mesh);
     });
-    const leaves = tiles(trees.filter(t => !t.evergreen), 106, (t, batch) => {
-        const random = randomAt(t);
+    const maples = trees.filter(t => !t.evergreen);
+    const fallen = (range: number, drifts: number, palette: Color[]) => tiles(maples, range, (t, batch) => {
+        const random = randomAt({ x: t.x + drifts, z: t.z });
         const bed = batch.surface(maple, true);
-        for (let i = 0; i < 4; i++) {
+        for (let i = 0; i < drifts; i++) {
             const drift = offset(t, random() * 6.28, random() * t.radius * 1.38);
             const count = 2 + random() * 9;
             for (let j = 0; j < count; j++) {
@@ -188,9 +189,11 @@ export function verges(textures: Textures, elevation: Elevation, pipes: PipeMout
                     return new Vector3(v.x, elevation(v) + 0.006 + random() * 0.008, v.z);
                 };
                 bed.quad(corner(-r, -r), corner(r, -r), corner(r, r), corner(-r, r),
-                    colors[Math.floor(random() * colors.length)]);
+                    palette[Math.floor(random() * palette.length)]);
             }
         }
     });
-    return [shoulders, leaves, pipeEnds(pipes, elevation, textures), gardenStone(textures, elevation)];
+    const leaves = fallen(106, 4, colors);
+    const autumn = fallen(61, 29, [0xb8410b, 0xe3a12a, 0xe06a11, 0xb42b0f, 0x88462a].map(c => new Color(c)));
+    return { shoulders, leaves, autumn, pipes: pipeEnds(pipes, elevation, textures), gardens: gardenStone(textures, elevation) };
 }

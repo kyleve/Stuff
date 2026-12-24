@@ -1,14 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-import { waitForDrive } from './start.ts';
-
-function trackErrors(page: Page) {
-    const errors: string[] = [];
-    page.on('pageerror', error => errors.push(error.message));
-    page.on('console', entry => {
-        if (entry.type() === 'error') errors.push(entry.text());
-    });
-    return errors;
-}
+import { expect, test } from '@playwright/test';
+import { trackErrors, viewPixels, waitForDrive } from './start.ts';
 
 test('the static build drives, releases held controls on pause and recovers from context loss', async ({ page }) => {
     const errors = trackErrors(page);
@@ -20,22 +11,12 @@ test('the static build drives, releases held controls on pause and recovers from
     await waitForDrive(page);
     await expect(page.locator('#street')).toHaveText('Michelangelo Court');
 
-    // Sample what the driver actually sees. SwiftShader can discard
-    // the drawing buffer before a second canvas copies the WebGL frame.
-    const paint = await page.evaluate(async source => {
-        const image = new Image();
-        image.src = source;
-        await image.decode();
-        const ctx = document.createElement('canvas').getContext('2d')!;
-        ctx.drawImage(image, 0, 0, 100, 100);
-        const pixels = ctx.getImageData(34, 50, 36, 27).data;
-        let blue = 0;
-        for (let i = 0; i < pixels.length; i += 4) {
-            if (pixels[i + 2] > 126 && pixels[i + 1] > pixels[i] * 1.6 && pixels[i + 2] > pixels[i] * 2) blue++;
-        }
-        return blue;
-    }, 'data:image/png;base64,' + (await page.screenshot()).toString('base64'));
-    expect(paint).toBeGreaterThan(50);
+    const pixels = await viewPixels(page, [34, 50, 36, 27]);
+    let blue = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i + 2] > 126 && pixels[i + 1] > pixels[i] * 1.6 && pixels[i + 2] > pixels[i] * 2) blue++;
+    }
+    expect(blue).toBeGreaterThan(50);
     await page.keyboard.down('w');
     await expect.poll(speed).toBeGreaterThan(10);
     await page.keyboard.press('Escape');
@@ -151,6 +132,13 @@ test('wet pavement and Stevens Creek render without floating-point colour attach
     await page.keyboard.press('t');
     await page.getByRole('radio', { name: 'Night' }).check();
     await page.getByRole('radio', { name: 'Rain', exact: true }).check();
+    await page.keyboard.press('t');
+    // Tyre spray first draws at 3 m/s. A parked rain preview exercises
+    // the falling drops but leaves the spray program uncompiled.
+    await page.keyboard.down('w');
+    await expect.poll(async () => Number(await page.locator('#speed').textContent())).toBeGreaterThan(12);
+    await page.keyboard.up('w');
+    expect(await error()).toBe(0);
     await page.keyboard.press('m');
     await page.getByLabel('Choose a destination').selectOption('Stevens Creek');
     await expect(page.locator('#street')).toHaveText('Stevens Creek');

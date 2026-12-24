@@ -61,6 +61,10 @@ async function drive() {
             settings.setTime(time, clock.seconds(performance.now()));
             requestFrame();
         },
+        selectSeason(season) {
+            settings.setSeason(season);
+            requestFrame();
+        },
         selectWeather(weather) {
             settings.setWeather(weather);
             requestFrame();
@@ -77,7 +81,7 @@ async function drive() {
     // Use the same capped time as the lamp and suspension animations. A long
     // background frame must not leave a parked car with its lamps halfway open.
     function requestFrame() {
-        if (!frame && (!menu.open || !panel.hidden) && !document.hidden && !signal.aborted) frame = requestAnimationFrame(draw);
+        if (!frame && !document.hidden && !signal.aborted) frame = requestAnimationFrame(draw);
     }
     function wake() {
         settleSeconds = 0.8;
@@ -85,8 +89,9 @@ async function drive() {
     }
     function draw(now: number) {
         frame = 0;
-        const preview = menu.open && !panel.hidden;
-        if (menu.open && !preview) return;
+        // Resizing the canvas clears its pixels. Draw a frozen frame behind
+        // the map too when rotating or leaving the smaller conditions preview.
+        const paused = menu.open;
         const { dt, seconds } = clock.frame(now);
         window.clearTimeout(wakeTimer);
         wakeTimer = 0;
@@ -94,11 +99,12 @@ async function drive() {
         const conditions = settings.sample(seconds, epoch);
         if (syncConditions(conditions, epoch)) settleSeconds = 0.8;
         const controls = input.read();
-        if (!preview) advance(car, controls, dt, { ...road, grip: conditions.grip });
+        if (!paused) advance(car, controls, dt, { ...road, grip: conditions.grip });
         const { next, cameraMoving, capturing } = scene.render(car, {
-            dt: preview ? 0 : dt, seconds, conditions, preview, backwards: controls.backwards,
+            dt: paused ? 0 : dt, seconds, conditions, preview: paused, backwards: controls.backwards,
         });
-        if (preview) {
+        if (paused) {
+            if (panel.hidden) return;
             if (capturing) requestFrame();
             else wakeTimer = window.setTimeout(requestFrame, 60000 - epoch % 60000);
             return;
@@ -142,10 +148,12 @@ async function drive() {
         menu.scrollTop = 0;
         input.release();
         engine.pause(true);
-        if (resizing) scene.resize();
+        if (resizing) {
+            scene.resize();
+            requestFrame();
+        }
         if (preview) {
             panel.querySelector<HTMLInputElement>('input:checked')!.focus({ preventScroll: true });
-            requestFrame();
         } else {
             document.querySelector<HTMLElement>('#resume')!.focus({ preventScroll: true });
             map(car);

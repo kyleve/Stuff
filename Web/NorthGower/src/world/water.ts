@@ -8,6 +8,7 @@ import { viewLayer } from './layers.ts';
 import { proximity } from './proximity.ts';
 import { clamp, type Point } from './roads.ts';
 import type { Textures } from './textures.ts';
+import type { Seasons } from './seasons.ts';
 import { shore, waterways } from './waterways.ts';
 import fragmentShader from './water.glsl?raw';
 
@@ -33,7 +34,7 @@ function surface() {
 
 const nearby = proximity(shore, s => 106 + s.length / 2);
 
-export function streams(textures: Textures, camera: PerspectiveCamera, light: Lighting) {
+export function streams(textures: Textures, camera: PerspectiveCamera, light: Lighting, year: Seasons) {
     const group = new Reflector(surface(), {
         textureWidth: 768, textureHeight: 480, multisample: 0, color: 0x30443e,
         shader: {
@@ -70,7 +71,9 @@ export function streams(textures: Textures, camera: PerspectiveCamera, light: Li
     uniforms.sun.value = light.sun;
     uniforms.twilight = light.twilight;
     uniforms.night = light.night;
+    uniforms.winter = year.uniforms.winter;
     uniforms.ripple.value = textures.relief;
+    uniforms.drift = { value: textures.patches };
     group.rotation.x = -Math.PI / 2;
     group.frustumCulled = false;
     group.layers.set(viewLayer);
@@ -95,7 +98,7 @@ export function streams(textures: Textures, camera: PerspectiveCamera, light: Li
                 level = a.y + t * (b.y - a.y);
             }
         }
-        reflect = closest < 100 && camera.position.y > level;
+        reflect = !year.uniforms.winter.value && closest < 100 && camera.position.y > level;
         uniforms.strength.value = reflect ? Math.min(1, (100 - closest) / 44) : 0;
         uniforms.time.value = seconds;
         uniforms.level.value = group.position.y = level;

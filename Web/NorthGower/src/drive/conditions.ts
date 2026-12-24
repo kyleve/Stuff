@@ -6,16 +6,20 @@ export const times = {
 export type Time = keyof typeof times;
 
 export const weatherTypes = {
-    clear: 'Clear', wet: 'After rain', rain: 'Rain', fog: 'Fog',
+    clear: 'Clear', wet: 'After rain', rain: 'Rain', fog: 'Fog', snow: 'Snow',
 };
 export type Weather = keyof typeof weatherTypes;
 
+export const seasons = { spring: 'Spring', summer: 'Summer', autumn: 'Autumn', winter: 'Winter' };
+export type Season = keyof typeof seasons;
+
 const weatherEffects = {
-    clear: { overcast: 0, wetness: 0, grip: 1, mist: 0, rain: false },
-    wet: { overcast: 0.35, wetness: 0.89, grip: 0.86, mist: 0, rain: false },
-    rain: { overcast: 0.95, wetness: 1, grip: 0.72, mist: 0.19, rain: true },
-    fog: { overcast: 0.82, wetness: 0, grip: 0.95, mist: 1, rain: false },
-};
+    clear: { overcast: 0, wetness: 0, grip: 1, mist: 0, precipitation: 'none' },
+    wet: { overcast: 0.35, wetness: 0.89, grip: 0.86, mist: 0, precipitation: 'none' },
+    rain: { overcast: 0.95, wetness: 1, grip: 0.72, mist: 0.19, precipitation: 'rain' },
+    fog: { overcast: 0.82, wetness: 0, grip: 0.95, mist: 1, precipitation: 'none' },
+    snow: { overcast: 0.94, wetness: 0, grip: 0.78, mist: 0.42, precipitation: 'snow' },
+} as const;
 
 function skyAt(time: Time, elapsed: number, epoch: number) {
     switch (time) {
@@ -42,6 +46,7 @@ function fade(from: number, to: number, altitude: number) {
 export function driveConditions() {
     let time: Time = 'local';
     let weather: Weather = 'clear';
+    let season: Season = 'summer';
     let start = 0;
     let automatic = false;
     let headlights = false;
@@ -56,14 +61,23 @@ export function driveConditions() {
         const lowLight = sun.altitude < 2 || effects.mist > 0;
         headlights = requested ?? (lowLight === automatic ? headlights : lowLight);
         automatic = lowLight;
-        return { time, sun, nextSky, twilight, night, lamps, headlights, weather, ...effects };
+        const grip = effects.grip * (season === 'winter' ? 0.69 : 1);
+        return { time, sun, nextSky, twilight, night, lamps, headlights, season, weather, ...effects, grip };
     }
     return {
         setTime(value: Time, seconds: number) {
             time = value;
             start = seconds;
         },
-        setWeather(value: Weather) { weather = value; },
+        setWeather(value: Weather) {
+            weather = value;
+            // The ploughed road remains when the snowfall stops.
+            if (weather === 'snow') season = 'winter';
+        },
+        setSeason(value: Season) {
+            season = value;
+            if (season !== 'winter' && weather === 'snow') weather = 'clear';
+        },
         toggleLights: (seconds: number, epoch: number) => update(seconds, epoch, !headlights),
         sample: (seconds: number, epoch: number) => update(seconds, epoch),
     };

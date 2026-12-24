@@ -5,6 +5,7 @@ import {
 import { bough } from './bough.ts';
 import { localCanopies } from './canopies.ts';
 import type { Elevation } from './elevation.ts';
+import type { Seasons } from './seasons.ts';
 import { Faces } from './geometry.ts';
 import { randomAt } from './random.ts';
 import { trees } from './neighbourhood.ts';
@@ -145,7 +146,7 @@ function treeMaterial(texture: Texture, focus: { value: Vector3 }, breeze?: { va
 const broadleafModels = 5;
 const variants = broadleafModels + 2;
 
-export function forest(textures: Textures, elevation: Elevation) {
+export function forest(textures: Textures, elevation: Elevation, year: Seasons) {
     const group = new Group();
     const focus = { value: new Vector3() };
     const breeze = { value: 0 };
@@ -159,6 +160,8 @@ export function forest(textures: Textures, elevation: Elevation) {
         return { material, depth };
     }
     const maple = leaves(textures.maple), fir = leaves(textures.spruce);
+    year.decorate(maple.material, 'maple');
+    year.decorate(fir.material, 'fir');
     const canopy = localCanopies(elevation, bark, maple, fir);
     const placements = trees.map(tree => {
         const random = randomAt(tree);
@@ -201,23 +204,26 @@ export function forest(textures: Textures, elevation: Elevation) {
     let last = { x: Infinity, z: Infinity };
     const facing = new Vector3();
     const direction = new Vector3();
-    let lastAspect = 0;
+    let lastAspect = 0, bare = false;
     return {
         group,
         follow(p: Point, camera: PerspectiveCamera, seconds: number) {
+            const winter = year.uniforms.winter.value;
             breeze.value = seconds;
             focus.value.set(p.x, elevation(p) + 0.61, p.z);
             camera.getWorldDirection(direction);
             direction.y = 0;
             direction.normalize();
-            if (distance(last, p) < 12 && facing.dot(direction) > 0.988 && lastAspect === camera.aspect) return;
+            if (distance(last, p) < 12 && facing.dot(direction) > 0.988 && lastAspect === camera.aspect && bare === winter) return;
+            bare = winter;
+            maple.material.visible = maple.depth.visible = !winter;
             last = { x: p.x, z: p.z };
             facing.copy(direction);
             lastAspect = camera.aspect;
             const halfAngle = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect);
             const cut = Math.cos(halfAngle + 0.52);
             for (const { trunk, crown } of models) trunk.count = crown.count = 0;
-            canopy.follow(p);
+            canopy.follow(p, winter);
             for (const { tree, matrix, color, seed } of placements) {
                 const x = tree.x - p.x, z = tree.z - p.z;
                 const d = x * x + z * z;

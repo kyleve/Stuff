@@ -1,35 +1,22 @@
 import { expect, test, type Page } from '@playwright/test';
-import { waitForDrive } from './start.ts';
+import { trackErrors, viewPixels, waitForDrive } from './start.ts';
 
 async function brightness(page: Page) {
-    return page.locator('#view').evaluate((canvas: HTMLCanvasElement) => {
-        // Copy the frame in the same paint as the preview resize. The
-        // browser can discard a WebGL back buffer after compositing.
-        window.dispatchEvent(new Event('resize'));
-        return new Promise<number>(resolve => requestAnimationFrame(() => {
-            const image = document.createElement('canvas');
-            const ctx = image.getContext('2d')!;
-            ctx.drawImage(canvas, 0, 0, 32, 32);
-            const pixels = ctx.getImageData(0, 0, 32, 32).data;
-            let sum = 0;
-            for (let i = 0; i < pixels.length; i += 4) sum += pixels[i] + pixels[i + 1] + pixels[i + 2];
-            resolve(sum / (32 * 32 * 3));
-        }));
-    });
+    const pixels = await viewPixels(page, [0, 0, 100, 100]);
+    let sum = 0;
+    for (let i = 0; i < pixels.length; i += 4) sum += pixels[i] + pixels[i + 1] + pixels[i + 2];
+    return sum / (100 * 100 * 3);
 }
 
 test.describe('a driver outside Ontario', () => {
     test.use({ timezoneId: 'Asia/Tokyo' });
 
     test('the preview changes the street lighting in place and returns to village time', async ({ page }) => {
-        const errors: string[] = [];
-        page.on('pageerror', error => errors.push(error.message));
-        page.on('console', entry => {
-            if (entry.type() === 'error') errors.push(entry.text());
-        });
+        const errors = trackErrors(page);
         await page.clock.setFixedTime(new Date('2026-12-24T21:25:00Z'));
         await page.goto('/');
         await waitForDrive(page);
+        await expect(page.locator('#beams')).toBeVisible();
         const conditions = page.getByRole('button', { name: 'Driving conditions' });
         await conditions.tap();
         const panel = page.getByRole('dialog', { name: 'Conditions' });
@@ -52,6 +39,37 @@ test.describe('a driver outside Ontario', () => {
         await expect(page.getByRole('button', { name: 'Accelerate' })).toBeInViewport({ ratio: 1 });
         expect(errors).toEqual([]);
     });
+});
+
+test('winter remains after the shower and a landscape driver can choose a thaw', async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.goto('/');
+    await waitForDrive(page);
+    const conditions = page.getByRole('button', { name: 'Driving conditions' });
+    const choose = (name: string) => page.getByRole('radio', { name, exact: true });
+    const drive = page.getByRole('button', { name: 'Drive', exact: true });
+    await conditions.tap();
+    await choose('Day').tap();
+    const summer = await brightness(page);
+    await choose('Snow').tap();
+    await expect(choose('Winter')).toBeChecked();
+    await choose('Clear').tap();
+    await expect(choose('Winter')).toBeChecked();
+    expect(await brightness(page)).toBeGreaterThan(summer + 17);
+    await choose('Snow').tap();
+    await drive.tap();
+    await expect(page.locator('#beams')).toBeVisible();
+    await page.setViewportSize({ width: 844, height: 390 });
+    await conditions.tap();
+    await expect(choose('Snow')).toBeChecked();
+    await expect(choose('Autumn')).toBeInViewport({ ratio: 1 });
+    await expect(drive).toBeInViewport({ ratio: 1 });
+    await choose('Autumn').tap();
+    await expect(choose('Clear')).toBeChecked();
+    await drive.tap();
+    await expect(page.locator('#beams')).toBeHidden();
+    await expect(page.locator('#street')).toHaveText('Michelangelo Court');
+    expect(errors).toEqual([]);
 });
 
 test('scenery downloads advance the meter while a missing survey leaves a retry', async ({ page }) => {

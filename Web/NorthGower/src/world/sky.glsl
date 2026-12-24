@@ -26,6 +26,12 @@ void main() {
     vec3 encoded = textureGrad(sky, uv, dx, dy).rgb;
     vec3 c = (exp2(encoded * 6.0) - 1.0) * vec3(0.205, 0.217, 0.214);
     c.g += max(c.b - c.r, 0.0) * 0.108;
+    float facing = max(0.0, dot(d, sun));
+    // The original panorama includes a sun behind one cloud. Roll off
+    // its high radiance before lowering the disc away from that cloud.
+    float low = 1.0 - smoothstep(0.565, 0.605, sun.y);
+    float peak = max(c.r, max(c.g, c.b));
+    c /= 1.0 + low * max(0.0, peak - 0.58) / 1.13;
     float a = max(0.0, d.y);
     float cloud = smoothstep(0.215, 0.519, encoded.r);
     if (twilight > 0.0) {
@@ -45,7 +51,9 @@ void main() {
         c = mix(c, blue + vec3(0.84, 0.905, 1.0) * stars(d) * (1.0 - cloud), night);
     }
     vec3 disc = mix(vec3(32.0, 30.0, 26.0), vec3(12.0, 4.2, 1.0), twilight);
-    c += disc * smoothstep(0.999977, 0.999995, dot(d, sun));
+    float halo = 0.07 * pow(facing, 61.0) + 0.32 * pow(facing, 871.0);
+    c += disc * low * smoothstep(-0.005, 0.108, sun.y) * halo;
+    c += disc * smoothstep(0.999977, 0.999995, facing);
     if (overcast > 0.0) {
         vec3 grey = mix(vec3(0.46, 0.55, 0.68), vec3(0.15, 0.2, 0.3), 1.0 - exp(-a * 3.7));
         grey *= 1.06 - 0.45 * twilight;

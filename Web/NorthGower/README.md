@@ -22,6 +22,10 @@ Tap the sunset icon or press **T** to pause and preview conditions. Pick **Day**
 
 **Rain** puts moving drops, tyre spray and a reflective film on the road. **After rain** keeps the puddles with better grip. **Fog** brings low banks of mist across the fields. Rain and fog switch on the headlights automatically. Allow more room to brake on wet stretches.
 
+Weather and season start at **Clear** and **Summer**. You can change either without changing the clock. **Spring** brings young crops, **Autumn** turns the maples and leaves cut stalks in the fields, and **Winter** freezes Stevens Creek. Plough banks follow the streets and the rear tyres leave tracks. The GT takes longer to stop on compacted snow.
+
+Choose **Snow** to switch to winter and start a shower. Pick **Clear** to stop the flakes and keep the snow cover. Selecting a warmer season during snowfall clears the weather.
+
 ![Blue and ivory GT on Michelangelo Court with a radar and street name at lower left, and speed and gear at lower right](docs/screenshots/drive.jpg)
 
 | Control | Action |
@@ -77,8 +81,8 @@ mise exec -- npm run test:unit --workspace stuff-north-gower
 mise exec -- npm run test:browser --workspace stuff-north-gower
 ```
 
-The Node tests use the same surveyed streets, obstacles and vehicle simulation as the browser. They can run without a GPU. They check both traffic lanes, the route to each garage, the parking lot exits, the creek crossings and the timing of the signals.
+The Node tests use the same surveyed streets, obstacles and vehicle simulation as the browser. They can run without a GPU. They check the North Gower sun, changes in road grip, winter access, tyre tracks, both traffic lanes, the route to each garage, the parking lot exits, the creek crossings and the timing of the signals.
 
-The browser suite uses the pinned Playwright Chromium shell and a fresh static build on loopback port 4373. It uses Metal on macOS and SwiftShader on other hosts. Install the shell once with `mise exec -- npx playwright install --only-shell chromium`. It covers loading progress, a failed download, rotation during startup, keyboard input, two simultaneous touch contacts, interruption, graphics failure and recovery in the assembled game.
+The browser suite uses the pinned Playwright Chromium shell and a fresh static build on loopback port 4373. It uses Metal on macOS and SwiftShader on other hosts. Install the shell once with `mise exec -- npx playwright install --only-shell chromium`. It covers the local clock from a different time zone, lighting and snow previews, wet driving without floating-point render targets, loading progress, a failed download, rotation during startup, keyboard input, two simultaneous touch contacts, interruption, graphics failure and recovery in the assembled game.
 
 In a browser, drive past the first bend, brake and reverse. Check the moving map, trip distance, speed, gear, headlights and camera changes. Pause while accelerating and release the key before resuming. Verify that the car coasts and that Reset returns it to the initial street. Check a narrow touch layout in portrait and landscape.

@@ -5,6 +5,7 @@ import type { roadMirror } from './roadMirror.ts';
 import puddles from './puddles.glsl?raw';
 import { front, rear } from '../car/dimensions.ts';
 import type { Elevation } from './elevation.ts';
+import type { Seasons } from './seasons.ts';
 import { fields as parcels } from './fields.ts';
 import { gardens } from './frontGardens.ts';
 import { buildings, structures } from './buildings.ts';
@@ -388,6 +389,7 @@ function terrainMesh(elevation: Elevation, distant: Elevation) {
 
 export function ground(
     textures: Textures, elevation: Elevation, pipes: PipeMouth[], distant: Elevation, mirror: ReturnType<typeof roadMirror>,
+    year: Seasons,
 ) {
     const far = landCover(2048, 3800, pipes);
     const detail = 768;
@@ -405,7 +407,7 @@ export function ground(
             localMap: near.texture, regionMap: far.texture,
             localOrigin: near.centre, localSpan: near.span, regionSpan: far.span,
         })) shader.uniforms[name] = { value };
-        Object.assign(shader.uniforms, mirror.uniforms);
+        Object.assign(shader.uniforms, mirror.uniforms, year.uniforms);
         shader.vertexShader = 'varying vec2 groundPoint;\n' + shader.vertexShader.replace(
             '#include <begin_vertex>', '#include <begin_vertex>\n groundPoint = (modelMatrix * vec4(position, 1.0)).xz;');
         shader.fragmentShader = pavement + shader.fragmentShader.replace(
@@ -441,7 +443,7 @@ export function ground(
     let origin = { x: Infinity, z: Infinity };
     let last = origin;
     return {
-        plane, decks: spans(deck, textures), turf: turf(textures, elevation, near, fields, far.span),
+        plane, decks: spans(deck, textures), turf: turf(textures, elevation, near, fields, far.span, year),
         follow(p: Pose) {
             chassis.set(p.x, p.z, Math.cos(p.heading), Math.sin(p.heading));
             if (distance(origin, p) >= 24) {

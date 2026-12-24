@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { InstancedMesh, MeshDepthMaterial, MeshLambertMaterial, Raycaster, Texture, Vector3 } from 'three';
+import { InstancedMesh, Mesh, MeshDepthMaterial, MeshLambertMaterial, Raycaster, Texture, Vector3 } from 'three';
+import { rear } from '../src/car/dimensions.ts';
 import { advance, parked, wheelPlane } from '../src/drive/car.ts';
 import { buildings, inside, nearbyBuildings, onDriveway, yard } from '../src/world/buildings.ts';
 import { thickets } from '../src/world/brush.ts';
 import { bridges, deckAt, railOffset, railRange } from '../src/world/bridges.ts';
+import { crops } from '../src/world/crops.ts';
 import { localCanopies } from '../src/world/canopies.ts';
 import outlines from '../src/world/data/limbs.json' with { type: 'json' };
 import { creekStart, locationName } from '../src/world/locations.ts';
@@ -32,6 +34,8 @@ import { keepRight } from '../src/world/refuges.ts';
 import { bearing, distance, merges, mix, nearestRoad, nearPavement, offset, segments } from '../src/world/roads.ts';
 import { home, laneStart } from '../src/world/starts.ts';
 import { flagpole, fromSchool, schoolEquipment, schoolLot, schoolSign } from '../src/world/schoolSite.ts';
+import { snowbanks } from '../src/world/snowbanks.ts';
+import { tyreTracks } from '../src/world/tracks.ts';
 import { skyline } from '../src/world/skyline.ts';
 import { aerial, fromWorkshop, pumpSign, rails } from '../src/world/workshopSite.ts';
 import { drivingHeight, onWalkway, slabs, walkways } from '../src/world/walkways.ts';
@@ -89,7 +93,7 @@ void test('the detailed canopy replaces the same mapped trees as the camera trav
     let instances = 0, retired = 0, shared = 0;
     assert.equal(canopy.group.children.length, 0);
     for (const p of [home, schoolSign, home]) {
-        canopy.follow(p);
+        canopy.follow(p, false);
         assert.equal(retired, instances);
         canopy.group.traverse(mesh => {
             if (!(mesh instanceof InstancedMesh)) return;
@@ -102,14 +106,67 @@ void test('the detailed canopy replaces the same mapped trees as the camera trav
         });
         assert.ok(instances > retired && shared === 0);
         const live = retired;
-        canopy.follow(p);
+        canopy.follow(p, false);
         assert.equal(retired, live, 'a stationary car keeps its tree meshes');
+        canopy.follow(p, true);
+        assert.equal(retired, live, 'bare branches reuse the fitted crown placements');
+        canopy.follow(p, false);
         assert.ok(detailed.some(tree => canopy.covers(tree)));
         for (const tree of detailed) {
             if (distance(tree, p) < 100) assert.ok(canopy.covers(tree));
             if (distance(tree, p) > 250) assert.ok(!canopy.covers(tree));
         }
     }
+});
+
+void test('plough banks leave access to home, the school and the supermarket', () => {
+    const banks = snowbanks(() => 0, new Texture());
+    for (const site of [home, schoolSign, grocery]) {
+        banks.follow(site);
+        let ridge = false;
+        banks.group.traverse(object => {
+            if (!(object instanceof Mesh)) return;
+            const positions = (object as Mesh).geometry.getAttribute('position');
+            for (let i = 0; i < positions.count; i++) {
+                if (positions.getY(i) <= 0) continue;
+                const p = { x: positions.getX(i), z: positions.getZ(i) };
+                if (distance(p, site) > 87) continue;
+                if (positions.getY(i) > 0.22) ridge = true;
+                assert.ok(!onStreet(p, 0) && !onDriveway(p) && !onWalkway(p) && !inParkingLot(p));
+            }
+        });
+        assert.ok(ridge, 'the road still has a ploughed edge near ' + JSON.stringify(site));
+    }
+});
+
+void test('the wide rear tyres leave separate tracks on the grade with no line across a map jump or thaw', () => {
+    const tracks = tyreTracks(elevation);
+    const car = parked(home);
+    tracks.follow(car, true);
+    assert.ok(!tracks.mesh.visible);
+    Object.assign(car, offset(car, car.heading, 0, 0.38));
+    tracks.follow(car, true);
+    assert.ok(tracks.mesh.visible);
+    const geometry = tracks.mesh.geometry;
+    const pos = geometry.getAttribute('position');
+    const extent = rear.track / 2 + rear.halfWidth;
+    for (const [i, side] of [[0, -extent], [5, extent]]) {
+        const p = offset(home, home.heading, side, -rear.z);
+        assert.ok(distance(p, { x: pos.getX(i), z: pos.getZ(i) }) < 0.001);
+        assert.ok(pos.getY(i) > elevation(p) && pos.getY(i) < elevation(p) + 0.03);
+    }
+    const next = parked(creekStart.pose);
+    tracks.follow(next, true);
+    assert.equal(geometry.drawRange.count, 0);
+    for (let i = 0; i < 800; i++) {
+        Object.assign(next, offset(next, next.heading, 0, 0.4));
+        tracks.follow(next, true);
+    }
+    assert.equal(geometry.drawRange.count, geometry.index!.count);
+    tracks.follow(next, false);
+    assert.ok(!tracks.mesh.visible);
+    tracks.follow(next, true);
+    assert.equal(geometry.drawRange.count, 0);
 });
 
 void test('low brush leaves room for the car at driveways and along the street', () => {
@@ -133,6 +190,28 @@ void test('the west fields on Prince of Wales change from corn to soy and stop b
         }
         assert.deepEqual([...crops], [expected]);
     }
+});
+
+void test('harvest replaces the corn west of Prince of Wales with cut stalks and summer restores it', () => {
+    const season = { autumn: { value: false }, spring: { value: false } };
+    const field = crops({ maize: new Texture(), soy: new Texture() }, () => 0, season);
+    function height() {
+        field.follow({ x: -361, z: 0 });
+        let highest = 0;
+        field.group.traverseVisible(object => {
+            if (!(object instanceof Mesh)) return;
+            const geometry = (object as Mesh).geometry;
+            geometry.computeBoundingBox();
+            highest = Math.max(highest, geometry.boundingBox!.max.y);
+        });
+        return highest;
+    }
+    assert.ok(height() > 2);
+    season.autumn.value = true;
+    const stubble = height();
+    assert.ok(stubble > 0.1 && stubble < 0.5);
+    season.autumn.value = false;
+    assert.ok(height() > 2);
 });
 
 void test('corn rows stop and resume around a clearing', () => {

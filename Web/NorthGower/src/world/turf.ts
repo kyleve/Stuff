@@ -5,6 +5,7 @@ import {
 } from 'three';
 import { crossingAt } from './bridges.ts';
 import type { Elevation } from './elevation.ts';
+import type { Seasons } from './seasons.ts';
 import { viewLayer } from './layers.ts';
 import { randomAt } from './random.ts';
 import { nearPavement, type Point } from './roads.ts';
@@ -78,7 +79,7 @@ interface Cover {
     span: number;
 }
 
-export function turf(textures: Textures, ground: Elevation, near: Cover, fields: Texture, span: number) {
+export function turf(textures: Textures, ground: Elevation, near: Cover, fields: Texture, span: number, year: Seasons) {
     const group = new Group();
     const clock = { value: 0 };
     const material = new MeshLambertMaterial({ side: DoubleSide });
@@ -88,6 +89,7 @@ export function turf(textures: Textures, ground: Elevation, near: Cover, fields:
             lawn, yards, patches, daylight, fields, span, cover: near.texture, centre: near.centre, width: near.span,
         })) shader.uniforms[key] = { value };
         shader.uniforms.seconds = clock;
+        Object.assign(shader.uniforms, year.uniforms);
         shader.vertexShader = roots + shader.vertexShader.replace('#include <begin_vertex>',
             'vec3 transformed = shoot();');
         shader.fragmentShader = 'varying vec4 blade;\n' + shader.fragmentShader

@@ -1,9 +1,10 @@
 ---
-import { times, weatherTypes, type Time, type Weather } from '../drive/conditions.ts';
+import { seasons, times, weatherTypes, type Season, type Time, type Weather } from '../drive/conditions.ts';
 import Icon from './Icon.astro';
 import './conditions.css';
 
 const options = Object.keys(times) as Time[];
+const year = Object.keys(seasons) as Season[];
 const weather = Object.keys(weatherTypes) as Weather[];
 ---
 <section id="conditions-panel" hidden>
@@ -36,6 +37,17 @@ const weather = Object.keys(weatherTypes) as Weather[];
                     <input type="radio" name="weather" value={key} checked={key === 'clear'} />
                     <Icon name={key}/>
                     <span>{weatherTypes[key]}</span>
+                </label>
+            )}
+        </div>
+    </fieldset>
+    <fieldset>
+        <legend>Season</legend>
+        <div class="choices seasons">
+            {year.map(key =>
+                <label>
+                    <input type="radio" name="season" value={key} checked={key === 'summer'} />
+                    <span>{seasons[key]}</span>
                 </label>
             )}
         </div>
