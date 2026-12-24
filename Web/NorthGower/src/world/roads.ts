@@ -1,4 +1,5 @@
 import { crossingAt } from './bridges.ts';
+import { proximity } from './proximity.ts';
 import survey from './data/roads.json' with { type: 'json' };
 
 // Local metres, with east along x and south along z. Heading turns clockwise from north.
@@ -71,13 +72,22 @@ function parts(road: Road) {
         const a = road.points[i];
         const dx = b.x - a.x;
         const dz = b.z - a.z;
-        return { road, a, b, dx, dz, length: distance(a, b), heading: bearing(a, b) };
+        return { ...mix(a, b, 0.5), road, a, b, dx, dz, length: distance(a, b), heading: bearing(a, b) };
     });
 }
 
 export const segments = roads.flatMap(parts);
-const pavedSegments = [...segments, ...merges.flatMap(parts)];
 type Segment = typeof segments[number];
+
+// Include the whole chord and a margin around both endpoints. Retain
+// survey order in each cell so a tie at a junction still picks the same
+// street. A taper adds pavement but is never a separate reset point.
+const margin = 18;
+const reach = (part: Segment) => part.length / 2 + margin;
+const localRoads = proximity(segments, reach);
+const tapers = merges.flatMap(parts);
+const localTapers = proximity(tapers, reach);
+const halfWidth = Math.max(...paving.map(road => road.width)) / 2;
 
 function projection(p: Point, part: Segment) {
     const along = (p.x - part.a.x) * part.dx + (p.z - part.a.z) * part.dz;
@@ -89,16 +99,23 @@ export function separationSquared(p: Point, part: Segment) {
     return (p.x - part.a.x - part.dx * t) ** 2 + (p.z - part.a.z - part.dz * t) ** 2;
 }
 
-export function nearestRoad(p: Point) {
+function closest(p: Point, candidates: readonly Segment[]) {
     let best = Infinity;
     let segment = segments[0];
-    for (const part of segments) {
+    for (const part of candidates) {
         const d2 = separationSquared(p, part);
         if (d2 < best) {
             best = d2;
             segment = part;
         }
     }
+    return { segment, best };
+}
+
+export function nearestRoad(p: Point) {
+    const local = closest(p, localRoads(p));
+    // A tap in a field may be farther away than the indexed margin.
+    const { segment, best } = local.best <= margin ** 2 ? local : closest(p, segments);
     const { road, heading, a, b } = segment;
     return { ...mix(a, b, projection(p, segment)), heading, road, distance: Math.sqrt(best) };
 }
@@ -138,7 +155,9 @@ export function contains(p: Point, edge: Point[]) {
 
 export function nearPavement(p: Point, clearance = 0) {
     // A wide main road may reach beyond the edge of a nearer side street.
-    return pavedSegments.some(s => separationSquared(p, s) <= (s.road.width / 2 + clearance) ** 2) ||
+    const indexed = halfWidth + Math.abs(clearance) <= margin;
+    const meets = (s: Segment) => separationSquared(p, s) <= (s.road.width / 2 + clearance) ** 2;
+    return (indexed ? localRoads(p) : segments).some(meets) || (indexed ? localTapers(p) : tapers).some(meets) ||
         bulbs.some(end => distance(end, p) <= bulbRadius + clearance);
 }
 

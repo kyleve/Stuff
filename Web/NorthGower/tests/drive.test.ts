@@ -7,7 +7,7 @@ import { onWalkway } from '../src/world/walkways.ts';
 import { landmarks, type Footprint } from '../src/world/footprints.ts';
 import frontages from '../src/world/data/frontages.json' with { type: 'json' };
 import { blocked, hydro, lamps, trees } from '../src/world/neighbourhood.ts';
-import { barriers, bearing, bulbs, destinations, distance, home, junctions, laneStart, mix, nearestRoad, nearPavement, offset, roads, segments } from '../src/world/roads.ts';
+import { barriers, bearing, bulbs, destinations, distance, home, junctions, laneStart, mix, nearestRoad, nearPavement, offset, roads, segments, separationSquared } from '../src/world/roads.ts';
 
 const level = { blocked, elevation: () => 0 };
 const idle: Controls = { throttle: false, brake: false, left: false, right: false, handbrake: false };
@@ -19,6 +19,23 @@ void test('the start faces the northern bend of Michelangelo Court in the right 
     assert.ok(Math.abs(centre.distance - centre.road.width / 4) < 0.01);
     assert.ok(junctions.some(j => j.approaches.some(a => a.road.name === 'Russvern Drive') &&
         j.approaches.some(a => a.road.name === 'Prince of Wales Drive')));
+});
+
+void test('near a lane or deep in a field, a map tap finds the same street as a full survey search', () => {
+    for (let z = -1410; z < 1650; z += 97) for (let x = -1470; x <= 1460; x += 73) {
+        const p = { x, z };
+        let best = Infinity;
+        let road;
+        for (const part of segments) {
+            const d = separationSquared(p, part);
+            if (d >= best) continue;
+            best = d;
+            road = part.road;
+        }
+        const hit = nearestRoad(p);
+        assert.equal(hit.road, road);
+        assert.equal(hit.distance, Math.sqrt(best));
+    }
 });
 
 void test('each named street is selectable and starts in a clear lane on that street', () => {
