@@ -7,6 +7,7 @@ import { clearOfBuildingsAndDrives, inside, nearbyBuildings } from './buildings.
 import inventory from './data/trees.json' with { type: 'json' };
 import lights from './data/lights.json' with { type: 'json' };
 import { barriers, bearing, distance, nearPavement, offset, roads, type Point, type Pose } from './roads.ts';
+import { masts } from './traffic.ts';
 import { onWalkway } from './walkways.ts';
 
 export const ditches = channels.map(line => line.map(([x, z]) => ({ x, z })));
@@ -18,7 +19,7 @@ export const trees = [
     ...inventory,
     ...crowns.broadleaf.map(([x, z, height]) => ({ x, z, height, evergreen: false })),
     ...crowns.evergreen.map(([x, z, height]) => ({ x, z, height, evergreen: true })),
-].filter(p => !nearPavement(p, 1.3) && !onWalkway(p) && clearOfBuildingsAndDrives(p));
+].filter(p => !nearPavement(p, 1.3) && !masts.some(m => distance(p, m) < 6) && !onWalkway(p) && clearOfBuildingsAndDrives(p));
 
 const nearbyTrees = proximity(trees, () => 2.4);
 
@@ -73,4 +74,4 @@ export function blocked(p: Point) {
     return false;
 }
 
-const nearbyPoles = proximity([...lamps, ...hydro], () => 1);
+const nearbyPoles = proximity([...lamps, ...hydro, ...masts], () => 1);

@@ -45,6 +45,8 @@ async function drive() {
     let headlights = false;
     let timeout = 0;
     let previous = 0;
+    let seconds = 0;
+    let signalTimer = 0;
     let settleSeconds = 0;
     let frame = 0;
 
@@ -57,18 +59,27 @@ async function drive() {
 
     // Use the same capped time as the lamp and suspension animations. A long
     // background frame must not leave a parked car with its lamps halfway open.
+    function requestFrame() {
+        if (!frame && !menu.open && !signal.aborted) frame = requestAnimationFrame(draw);
+    }
     function wake() {
         settleSeconds = 0.8;
-        if (!frame && !menu.open && !signal.aborted) frame = requestAnimationFrame(draw);
+        requestFrame();
     }
     function draw(now: number) {
         frame = 0;
         if (menu.open) return;
-        const dt = previous ? Math.min(0.15, (now - previous) / 1000) : 0;
+        // While parked, only the signals advance. Never give the car
+        // the time spent waiting for a light when a key wakes the view.
+        const elapsed = previous ? Math.max(0, (now - previous) / 1000) : 0;
+        const dt = signalTimer ? 0 : Math.min(0.15, elapsed);
+        window.clearTimeout(signalTimer);
+        signalTimer = 0;
         previous = now;
+        seconds += elapsed;
         const controls = input.read();
         advance(car, controls, dt, road);
-        scene.render(car, dt, controls.backwards, headlights);
+        const nextSignal = scene.render(car, dt, controls.backwards, headlights, seconds);
         engine.update(car, controls.throttle);
         if (!dashboard.hidden) {
             gauges(car);
@@ -77,7 +88,8 @@ async function drive() {
         }
         if (car.speed || controls.throttle || controls.brake) settleSeconds = 0.8;
         else settleSeconds -= dt;
-        if (settleSeconds > 0) frame = requestAnimationFrame(draw);
+        if (settleSeconds > 0) requestFrame();
+        else if (nextSignal !== undefined) signalTimer = window.setTimeout(requestFrame, Math.ceil(nextSignal * 1000));
         else previous = 0;
     }
 
@@ -92,6 +104,7 @@ async function drive() {
         if (menu.open) return;
         dashboard.hidden = false;
         toast.hidden = true;
+        window.clearTimeout(signalTimer);
         menu.showModal();
         menu.scrollTop = 0;
         input.release();
@@ -105,7 +118,7 @@ async function drive() {
     function moveTo(pose: Pose) {
         input.release();
         car = parked(pose);
-        scene.view.reset();
+        scene.view.reset(pose);
         resume();
         message(locationName(car));
     }
@@ -188,6 +201,7 @@ async function drive() {
     }, { signal });
     signal.addEventListener('abort', () => {
         cancelAnimationFrame(frame);
+        window.clearTimeout(signalTimer);
         window.clearTimeout(timeout);
         engine.dispose();
     });

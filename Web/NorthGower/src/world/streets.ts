@@ -9,6 +9,7 @@ import { hydro, lamps } from './neighbourhood.ts';
 import { barriers, bearing, junctions, mix, nearestRoad, nearPavement, offset, roads, type Point } from './roads.ts';
 import { canvas, canvasMap } from './textures.ts';
 import { tiles } from './tiles.ts';
+import { signsAt } from './traffic.ts';
 
 const metal = new Color(0x969b9c), night = new Color(0x252a2d);
 const white = new Color(0xf8f7eb), wood = new Color(0x8b7358);
@@ -87,26 +88,45 @@ function mailboxes(elevation: Elevation) {
     });
 }
 
-function stopSign() {
+function regulatorySign(giveWay: boolean, back = false) {
     const ctx = canvas(256, 256);
-    ctx.translate(128, 128);
-    for (const [color, radius] of [['#aaa69b', 136], ['white', 134], ['#bc1910', 125]] as const) {
-        ctx.fillStyle = color;
+    ctx.translate(128, giveWay ? 90 : 128);
+    const sides = giveWay ? 3 : 8;
+    const layers = giveWay ? [['#bd2014', 145], ['white', 99]] as const : [['white', 134], ['#bd2014', 125]] as const;
+    for (const [color, radius] of layers) {
+        ctx.fillStyle = back ? '#9d9e9d' : color;
         ctx.beginPath();
-        for (let i = 0; i < 8; i++) {
-            const angle = (i + 0.5) * Math.PI / 4;
+        for (let i = 0; i < sides; i++) {
+            const angle = giveWay ? Math.PI / 2 + 2 * Math.PI * i / 3 : (i + 0.5) * Math.PI / 4;
             ctx.lineTo(Math.cos(angle) * radius, Math.sin(angle) * radius);
         }
         ctx.fill();
     }
-    ctx.textAlign = 'center';
-    ctx.fillStyle = 'white';
-    ctx.font = 'bold 78px Arial';
-    ctx.fillText('STOP', 0, 26, 219);
+    if (!giveWay && !back) {
+        ctx.textAlign = 'center';
+        ctx.fillStyle = 'white';
+        ctx.font = 'bold 78px Arial';
+        ctx.fillText('STOP', 0, 26, 219);
+    }
     return canvasMap(ctx);
 }
 
-function blade(name: string) {
+function allWayPlaque() {
+    const ctx = canvas(384, 148);
+    ctx.fillStyle = 'white';
+    ctx.fillRect(0, 0, 384, 148);
+    ctx.fillStyle = '#bb2114';
+    ctx.fillRect(5, 5, 374, 138);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'white';
+    ctx.font = 'bold 66px Arial';
+    ctx.fillText('ALL WAY', 192, 72, 340);
+    ctx.font = 'bold 40px Arial';
+    ctx.fillText('TOUTES DIRECTIONS', 192, 123, 340);
+    return canvasMap(ctx);
+}
+
+export function blade(name: string) {
     const ctx = canvas(512, 80);
     ctx.fillStyle = '#12448b';
     ctx.fillRect(0, 0, 512, 80);
@@ -120,8 +140,10 @@ function blade(name: string) {
 }
 
 function signs(elevation: Elevation) {
-    const stop = stopSign();
     const names = new Map([...new Set(roads.map(r => r.name))].map(name => [name, blade(name)]));
+    const stop = regulatorySign(false), giveWay = regulatorySign(true);
+    const back = regulatorySign(false, true), triangle = regulatorySign(true, true);
+    const plaque = allWayPlaque();
     return tiles(junctions, 213, (node, batch) => {
         const geom = batch.surface();
         const approach = node.approaches;
@@ -134,19 +156,21 @@ function signs(elevation: Elevation) {
                     i % 2 ? white : red);
             }
         }
-        if (approach.length < 3 || approach.some(a => a.road.name === 'Turn Lane')) return;
-        const widest = Math.max(...approach.map(a => a.road.width));
         let named = false;
-        for (const { road, outward } of approach) {
-            if (road.width >= widest && approach.filter(a => a.road.name === road.name).length > 1) continue;
-            const post = [[1.26, 3.4], [1.26, 1.8], [3.2, 3.4], [0.57, 4.2]]
-                .map(([side, along]) => offset(node, outward, -road.width / 2 - side, widest / 2 + along))
-                .find(p => !onWalkway(p) && !nearPavement(p, 0.35));
-            if (!post) continue;
+        for (const { kind, post, outward } of signsAt(node)) {
             const v = local(post, outward, elevation);
             geom.beam(v(0, 0, 0), v(0, named ? 2.4 : 3.22, 0), 0.044, 0.044, metal);
-            batch.surface(stop, true).quad(v(-0.39, 1.76, 0.065), v(0.39, 1.76, 0.065),
-                v(0.39, 2.54, 0.065), v(-0.39, 2.54, 0.065), white);
+            const yieldSign = kind === 'yield';
+            for (const side of [1, -1]) {
+                const face = yieldSign ? giveWay : stop;
+                const z = 0.065 + side * 0.012;
+                batch.surface(side === 1 ? face : yieldSign ? triangle : back, true).quad(
+                    v(0.39, 1.76, z), v(-0.39, 1.76, z), v(-0.39, 2.54, z), v(0.39, 2.54, z), white);
+            }
+            if (kind === 'allWay') {
+                batch.surface(plaque).quad(v(0.32, 1.5, 0.06), v(-0.32, 1.5, 0.06),
+                    v(-0.32, 1.74, 0.06), v(0.32, 1.74, 0.06), white);
+            }
             if (named) continue;
             named = true;
             const blades = new Set<string>();

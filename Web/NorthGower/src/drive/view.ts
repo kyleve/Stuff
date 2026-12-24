@@ -1,6 +1,7 @@
 import { PerspectiveCamera } from 'three';
 import type { Elevation } from '../world/elevation.ts';
-import { clamp, offset } from '../world/roads.ts';
+import { crossing } from '../world/traffic.ts';
+import { clamp, distance, offset, type Pose } from '../world/roads.ts';
 import type { Car, wheelPlane } from './car.ts';
 
 const cameras = ['Chase', 'Hood', 'Overhead'] as const;
@@ -15,8 +16,8 @@ export function drivingView(elevation: Elevation) {
     let dragging = false;
     let introduced = false;
 
-    function reset() {
-        ({ orbit, height } = initial);
+    function reset(pose: Pose) {
+        ({ orbit, height } = distance(pose, crossing) < 50 ? { orbit: 0, height: 2.65 } : initial);
         zoom = 1;
         introduced = dragging = false;
     }
@@ -63,7 +64,10 @@ export function drivingView(elevation: Elevation) {
             const road = elevation(eye);
             const rise = high ? 0 : clamp(road - plane.y, -0.48, 0.48) * 0.58;
             camera.position.set(eye.x, Math.max(plane.y + y + rise, road + 0.44), eye.z);
-            const aim = high ? 0 : Math.min(1.18, 0.56 + y * 0.49) - (portrait - 1) * 0.095;
+            // Raise the horizon gradually on approach so the overhead
+            // signals remain visible when waiting at a stop line.
+            const signal = clamp((48 - distance(car, crossing)) / 28, 0, 1);
+            const aim = high ? 0 : Math.min(1.18, 0.56 + y * 0.49) - (portrait - 1) * 0.095 + 0.43 * signal;
             camera.lookAt(target.x, plane.y + aim, target.z);
             camera.fov = (high ? 49 : 43) + Math.min(10, speed * 0.34) + (portrait - 1) * 7.6;
         }

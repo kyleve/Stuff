@@ -8,6 +8,7 @@ import { forest } from './world/forest.ts';
 import { ground } from './world/ground.ts';
 import { houses } from './world/houses.ts';
 import { sidewalks } from './world/sidewalks.ts';
+import { signals } from './world/signals.ts';
 import { streets } from './world/streets.ts';
 import { loadTextures } from './world/textures.ts';
 import { verges } from './world/verges.ts';
@@ -25,8 +26,9 @@ export async function createScene(canvas: HTMLCanvasElement) {
     const elevation = drivingHeight(base);
     const view = drivingView(elevation);
     const land = ground(textures, base);
+    const intersection = signals(base);
     const surroundings = [sidewalks(textures, base), streets(base), houses(textures, base), forest(textures, base), ...verges(base)];
-    scene.add(model.chassis, land.plane, ...surroundings.map(s => s.group));
+    scene.add(model.chassis, land.plane, intersection.group, ...surroundings.map(s => s.group));
     const light = daylight(scene, textures.sky, elevation);
 
     function resize() {
@@ -38,9 +40,10 @@ export async function createScene(canvas: HTMLCanvasElement) {
     resize();
     return {
         view, resize, elevation,
-        render(car: Car, dt: number, backwards: boolean, headlights: boolean) {
+        render(car: Car, dt: number, backwards: boolean, headlights: boolean, seconds: number) {
             const plane = wheelPlane(car, elevation);
             view.update(car, dt, backwards, plane);
+            const nextSignal = intersection.update(car, seconds);
             land.follow(car);
             for (const item of surroundings) item.follow(car, view.camera);
             // Keep the car out of its own reflection when the local probe refreshes.
@@ -51,6 +54,7 @@ export async function createScene(canvas: HTMLCanvasElement) {
             model.chassis.rotation.set(plane.pitch, -car.heading, plane.roll, 'YXZ');
             model.update(car, headlights, dt);
             renderer.render(scene, view.camera);
+            return nextSignal;
         },
     };
 }

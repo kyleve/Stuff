@@ -5,6 +5,7 @@ import { buildings, clearOfBuildingsAndDrives } from './buildings.ts';
 import { ditches, trees } from './neighbourhood.ts';
 import { bearing, distance, nearPavement, offset, segments, type Pose } from './roads.ts';
 import { canvas, canvasMap } from './textures.ts';
+import { crossing } from './traffic.ts';
 import { tiles } from './tiles.ts';
 import { onWalkway } from './walkways.ts';
 
@@ -109,7 +110,7 @@ export function verges(elevation: Elevation) {
         }
     }
     const shoulders = tiles(patches, 102, (p, batch) => {
-        if (nearPavement(p, 0.43) || onWalkway(p) || !clearOfBuildingsAndDrives(p)) return;
+        if (distance(p, crossing) < 32 || nearPavement(p, 0.43) || onWalkway(p) || !clearOfBuildingsAndDrives(p)) return;
         const random = randomAt(p);
         const bed = batch.surface(grass, true);
         const tint = new Color(0x98b898).multiplyScalar(0.62 + random() * 0.59);

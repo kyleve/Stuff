@@ -3,6 +3,7 @@ import type { Elevation } from '../world/elevation.ts';
 import { buildings, yard } from '../world/buildings.ts';
 import { locationName, parking } from '../world/parking.ts';
 import { destinations, distance, mix, nearestRoad, onRoad, roads, type Point, type Pose } from '../world/roads.ts';
+import { signalStart } from '../world/traffic.ts';
 import { walkways } from '../world/walkways.ts';
 
 function path(points: Point[]) {
@@ -135,7 +136,7 @@ export function streetMap(moveTo: (p: Pose) => void) {
     const note = document.querySelector('#map-note')!;
     const hint = note.textContent;
     const select = document.querySelector<HTMLSelectElement>('#destinations')!;
-    const starts = [parking, ...destinations];
+    const starts = [parking, signalStart, ...destinations];
     for (const { name } of starts) select.add(new Option(name, name));
     select.addEventListener('change', () => {
         const destination = starts.find(d => d.name === select.value);

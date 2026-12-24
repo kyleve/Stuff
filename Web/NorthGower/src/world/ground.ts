@@ -5,8 +5,9 @@ import type { Elevation } from './elevation.ts';
 import { buildings } from './buildings.ts';
 import { fromStore, parking } from './parking.ts';
 import { ditches, trees } from './neighbourhood.ts';
-import { bulbRadius, bulbs, distance, roads, type Point, type Pose } from './roads.ts';
+import { bulbRadius, bulbs, distance, offset, roads, type Point, type Pose } from './roads.ts';
 import { canvas, type Textures } from './textures.ts';
+import { approaches, crossing, island } from './traffic.ts';
 import pavement from './pavement.glsl?raw';
 
 // Crop colours stop at the house lots. The green channel follows actual
@@ -94,6 +95,11 @@ function landCover(size: number, span: number) {
                 ctx.arc(end.x, end.z, bulbRadius + overhang / 2, 0, 2 * Math.PI);
                 ctx.fill();
             }
+        }
+        if (visible(crossing, 42)) {
+            path(island);
+            ctx.fillStyle = '#ffffff';
+            ctx.fill();
         }
         streetLayer(0.79);
         if (visible(parking.pose, 42)) {
@@ -184,6 +190,29 @@ function roadPaint(span: number) {
             ctx.strokeStyle = '#ff0000';
             ctx.lineWidth = 0.15;
             ctx.stroke();
+        }
+        // Clear both sets of longitudinal lines inside the lights. The
+        // crossings follow each leg because Roger Stevens bends here.
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 10.6;
+        ctx.beginPath();
+        for (const { outward, stop } of approaches) {
+            const end = offset(crossing, outward, 0, stop);
+            ctx.moveTo(crossing.x, crossing.z);
+            ctx.lineTo(end.x, end.z);
+        }
+        ctx.stroke();
+        ctx.strokeStyle = '#00ff00';
+        for (const { outward, stop, width } of approaches) {
+            for (const [along, thickness] of [[stop, 0.46], [stop - 1.36, 0.17], [stop - 4.1, 0.17]]) {
+                const left = offset(crossing, outward, -width / 2 + 0.14, along);
+                const right = offset(crossing, outward, along === stop ? 0 : width / 2 - 0.14, along);
+                ctx.lineWidth = thickness;
+                ctx.beginPath();
+                ctx.moveTo(left.x, left.z);
+                ctx.lineTo(right.x, right.z);
+                ctx.stroke();
+            }
         }
         // Interrupt the edge stripe at the Fourth Line Road entrance.
         const line = (x: number, z: number, width: number, depth: number) => {

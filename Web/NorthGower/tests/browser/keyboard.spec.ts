@@ -57,6 +57,9 @@ test('the static build drives, releases held controls on pause and recovers from
     await expect(menu).not.toBeVisible();
     await expect(page.locator('#street')).toHaveText('Mulligan’s Grocery');
     await page.keyboard.press('m');
+    await destinations.selectOption('Roger Stevens & Fourth Line');
+    await expect(page.locator('#street')).toHaveText('Fourth Line Road');
+    await page.keyboard.press('m');
     await destinations.selectOption('Russvern Drive');
     await expect(menu).not.toBeVisible();
     await expect(page.locator('#street')).toHaveText('Russvern Drive');

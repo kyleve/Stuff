@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { locationName } from '../src/world/parking.ts';
+import { blocked } from '../src/world/neighbourhood.ts';
+import { distance, junctions, nearPavement, offset } from '../src/world/roads.ts';
+import { approaches, crossing, signalPhase, signalStart, signsAt } from '../src/world/traffic.ts';
+import { onWalkway } from '../src/world/walkways.ts';
+
+void test('Roger Stevens and Fourth Line each go through amber and clear the crossing before releasing traffic', () => {
+    for (const start of [0, 42, 84]) {
+        for (const [time, fourth, roger, remaining] of [
+            [0, 'green', 'red', 16], [16, 'amber', 'red', 3], [19, 'red', 'red', 2],
+            [21, 'red', 'green', 16], [37, 'red', 'amber', 3], [40, 'red', 'red', 2],
+        ] as const) {
+            assert.deepEqual(signalPhase(start + time), { fourth, roger, remaining });
+            assert.deepEqual(signalPhase(start + time + remaining - 0.25), { fourth, roger, remaining: 0.25 });
+        }
+    }
+});
+
+void test('the light destination faces the intersection, and both heads on each approach are on its far side', () => {
+    const { pose } = signalStart;
+    assert.ok(!blocked(pose) && nearPavement(pose));
+    assert.equal(locationName(pose), 'Fourth Line Road');
+    assert.ok(distance(offset(pose, pose.heading, 0, distance(pose, crossing)), crossing) < 3);
+    assert.deepEqual(signsAt(crossing), []);
+    assert.equal(approaches.filter(a => a.fourth).length, 2);
+    assert.equal(approaches.filter(a => !a.fourth).length, 2);
+    for (const { outward, width, stop, pole, secondary } of approaches) {
+        const line = offset(crossing, outward, -width / 4, stop);
+        assert.ok(nearPavement(line) && !blocked(line));
+        for (const p of [pole, secondary]) {
+            const intoIntersection = offset(crossing, outward, 0, -1);
+            assert.ok(distance(p, intoIntersection) < distance(p, crossing));
+            assert.ok(blocked(p) && !onWalkway(p) && !nearPavement(p));
+        }
+    }
+});
+
+void test('the west end of Michelangelo yields and all three legs of Andrew at James Craig stop', () => {
+    const west = junctions.find(j => j.x === -196.8 && j.z === -61.2)!;
+    const [sign] = signsAt(west);
+    assert.equal(sign.kind, 'yield');
+    assert.equal(west.approaches.find(a => a.outward === sign.outward)?.road.name, 'Michelangelo Court');
+    const andrew = junctions.find(j => j.x === -343.4 && j.z === 519.4)!;
+    assert.deepEqual(signsAt(andrew).map(s => s.kind), ['allWay', 'allWay', 'allWay']);
+});
