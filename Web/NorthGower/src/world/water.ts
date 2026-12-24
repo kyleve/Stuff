@@ -5,6 +5,7 @@ import {
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { sun } from './daylight.ts';
 import type { ReflectionType } from './reflection.ts';
+import { viewLayer } from './layers.ts';
 import { proximity } from './proximity.ts';
 import { clamp, type Point } from './roads.ts';
 import type { Textures } from './textures.ts';
@@ -69,7 +70,7 @@ export function streams(textures: Textures, camera: PerspectiveCamera, type: Ref
     uniforms.ripple.value = textures.relief;
     group.rotation.x = -Math.PI / 2;
     group.frustumCulled = false;
-    group.layers.set(1);
+    group.layers.set(viewLayer);
     const render = group.onBeforeRender.bind(group);
     let reflect = false;
     group.onBeforeRender = (...args) => {

@@ -5,8 +5,9 @@ import {
 } from 'three';
 import { crossingAt } from './bridges.ts';
 import type { Elevation } from './elevation.ts';
+import { viewLayer } from './layers.ts';
 import { randomAt } from './random.ts';
-import type { Point } from './roads.ts';
+import { nearPavement, type Point } from './roads.ts';
 import type { Textures } from './textures.ts';
 import roots from './turf.glsl?raw';
 import { openWater } from './waterways.ts';
@@ -100,7 +101,7 @@ export function turf(textures: Textures, ground: Elevation, near: Cover, fields:
         const mesh = new Mesh(patch.grid, material);
         mesh.receiveShadow = true;
         mesh.frustumCulled = false;
-        mesh.layers.set(1);
+        mesh.layers.set(viewLayer);
         group.add(mesh);
         return patch;
     });
@@ -123,7 +124,10 @@ export function turf(textures: Textures, ground: Elevation, near: Cover, fields:
                     centre.z = z + 0.5;
                     bound.center.set(centre.x, ground(centre) + 0.09, centre.z);
                     bound.radius = 1.12;
-                    if (!clip.intersectsSphere(bound) || crossingAt(centre) || openWater(centre)) continue;
+                    // Skip entire squares inside the asphalt. The shader still
+                    // clips individual blades where the pavement cuts a cell.
+                    if (!clip.intersectsSphere(bound) || nearPavement(centre, -1) ||
+                        crossingAt(centre) || openWater(centre)) continue;
                     const nw = ground({ x, z }), ne = ground({ x: x + 1, z });
                     const sw = ground({ x, z: z + 1 }), se = ground({ x: x + 1, z: z + 1 });
                     const random = randomAt(centre);

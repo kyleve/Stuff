@@ -6,12 +6,13 @@ import { wheelPlane, type Car } from './drive/car.ts';
 import { drivingView } from './drive/view.ts';
 import { brush } from './world/brush.ts';
 import { crops } from './world/crops.ts';
-import { daylight, shadowLayer, sun } from './world/daylight.ts';
+import { daylight, sun } from './world/daylight.ts';
 import { culverts } from './world/drainage.ts';
 import { terrain } from './world/elevation.ts';
 import { forest } from './world/forest.ts';
 import { ground } from './world/ground.ts';
 import { houses } from './world/houses.ts';
+import { shadowLayer, viewLayer } from './world/layers.ts';
 import { sidewalks } from './world/sidewalks.ts';
 import { signals } from './world/signals.ts';
 import { skyline } from './world/skyline.ts';
@@ -35,9 +36,7 @@ export async function createScene(canvas: HTMLCanvasElement) {
     ]);
     const elevation = drivingHeight(base);
     const view = drivingView(elevation);
-    // Layer one holds the creek mirror and distant scenery. The street
-    // probe is short-range and only renders layer zero.
-    view.camera.layers.enable(1);
+    view.camera.layers.enable(viewLayer);
     const output = cameraOutput(renderer, scene, view.camera, sun);
     const pipes = culverts(base).flat();
     const land = ground(textures, earth, pipes, distant.ground);

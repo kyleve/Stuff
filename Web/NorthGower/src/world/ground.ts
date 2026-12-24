@@ -1,5 +1,5 @@
 import {
-    CanvasTexture, Mesh, MeshLambertMaterial, PlaneGeometry, Vector2, Vector4,
+    BufferGeometry, CanvasTexture, Mesh, MeshLambertMaterial, PlaneGeometry, Vector2, Vector4,
 } from 'three';
 import { front, rear } from '../car/dimensions.ts';
 import type { Elevation } from './elevation.ts';
@@ -7,6 +7,7 @@ import { fields as parcels } from './fields.ts';
 import { buildings, structures } from './buildings.ts';
 import { playAreas, schoolLot, schoolPaving } from './schoolSite.ts';
 import { parkingLots } from './parking.ts';
+import { reflectionLayer, viewLayer } from './layers.ts';
 import { trees } from './neighbourhood.ts';
 import { ditches, type PipeMouth } from './drainage.ts';
 import {
@@ -386,6 +387,30 @@ function roadPaint(size: number, span: number) {
     return { texture, centre, draw, span };
 }
 
+// Chrome and glass sample a cube with a range of 85 m per face. Reuse
+// terrain vertices out to the corners of that cube plus the offset from
+// the last terrain update. The 256 px reflections need fewer triangles.
+function reflectedTerrain(axis: number[], geometry: PlaneGeometry) {
+    const grid = new BufferGeometry();
+    grid.setAttribute('position', geometry.getAttribute('position'));
+    grid.setAttribute('normal', geometry.getAttribute('normal'));
+    grid.setAttribute('uv', geometry.getAttribute('uv'));
+    const rows = axis.flatMap((x, i) => {
+        const step = Math.abs(x) <= 36 ? 2 : 4;
+        return Math.abs(x) <= 160 && x % step === 0 ? [i] : [];
+    });
+    const index = [];
+    for (let z = 1; z < rows.length; z++) {
+        const back = rows[z - 1] * axis.length, front = rows[z] * axis.length;
+        for (let x = 1; x < rows.length; x++) {
+            const left = rows[x - 1], right = rows[x];
+            index.push(back + left, front + left, back + right, front + left, front + right, back + right);
+        }
+    }
+    grid.setIndex(index);
+    return grid;
+}
+
 // Detail stays on the metre lattice as the patch moves. Shared rows
 // across the entire mesh keep the outer, coarser steps free of cracks.
 function terrainMesh(elevation: Elevation, distant: Elevation) {
@@ -426,7 +451,7 @@ function terrainMesh(elevation: Elevation, distant: Elevation) {
         }
         position.needsUpdate = normal.needsUpdate = true;
     }
-    return { geometry, move };
+    return { geometry, reflection: reflectedTerrain(axis, geometry), move };
 }
 
 export function ground(textures: Textures, elevation: Elevation, pipes: PipeMouth[], distant: Elevation) {
@@ -463,6 +488,12 @@ export function ground(textures: Textures, elevation: Elevation, pipes: PipeMout
     const plane = new Mesh(terrain.geometry, material);
     plane.frustumCulled = false;
     plane.receiveShadow = true;
+    plane.layers.set(viewLayer);
+    const reflected = new Mesh(terrain.reflection, material);
+    reflected.frustumCulled = false;
+    reflected.receiveShadow = true;
+    reflected.layers.set(reflectionLayer);
+    plane.add(reflected);
     const snap = (p: Point, span: number) => {
         const step = span / detail;
         return { x: Math.round(p.x / step) * step, z: Math.round(p.z / step) * step };

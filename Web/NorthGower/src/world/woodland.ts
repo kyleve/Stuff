@@ -3,6 +3,7 @@ import {
     type Texture, type Vector3,
 } from 'three';
 import type { Elevation } from './elevation.ts';
+import { viewLayer } from './layers.ts';
 import { trees } from './neighbourhood.ts';
 import { randomAt } from './random.ts';
 import type { Skyline } from './skyline.ts';
@@ -81,6 +82,6 @@ export function woodland(skyline: Skyline, elevation: Elevation, atlas: Texture,
     const grove = new Mesh(geometry, material);
     grove.frustumCulled = false;
     // Skip the six short-range reflection views.
-    grove.layers.set(1);
+    grove.layers.set(viewLayer);
     return grove;
 }

@@ -1,5 +1,6 @@
 import { Group, Mesh, type Texture } from 'three';
 import { Faces } from './geometry.ts';
+import { viewLayer } from './layers.ts';
 import { distance, type Point } from './roads.ts';
 
 type Prepare = (mesh: ReturnType<Faces['mesh']>) => void;
@@ -12,7 +13,9 @@ export function tiles<T extends Point>(
 ) {
     const group = new Group();
     const blocks = new Map<string, Point & { items: T[]; geometry?: Group; distant?: Mesh }>();
-    const length = 94;
+    // A long block of close details like culvert stones is visible
+    // across several lots. Keep its diagonal within the loading range.
+    const length = Math.min(94, Math.floor(radius * 0.7));
     for (const site of sites) {
         const x = Math.round(site.x / length) * length;
         const z = Math.round(site.z / length) * length;
@@ -29,7 +32,7 @@ export function tiles<T extends Point>(
         if (faces.positions.length === 0) continue;
         const mesh = faces.mesh();
         mesh.castShadow = mesh.receiveShadow = false;
-        mesh.layers.set(1);
+        mesh.layers.set(viewLayer);
         block.distant = mesh;
         group.add(mesh);
     }
@@ -47,7 +50,7 @@ export function tiles<T extends Point>(
                     block.geometry = batch.group(prepare);
                     group.add(block.geometry);
                 }
-                if (block.geometry && d > radius + 72) {
+                if (block.geometry && d > radius + Math.min(length, 72)) {
                     for (const mesh of block.geometry.children) {
                         if (mesh instanceof Mesh) {
                             const surface = mesh as Mesh;

@@ -1,5 +1,6 @@
 import { Color, Vector3 } from 'three';
 import type { Elevation } from './elevation.ts';
+import { shadowLayer, viewLayer } from './layers.ts';
 import { proximity } from './proximity.ts';
 import { randomAt } from './random.ts';
 import { clearOfBuildingsAndDrives, onDriveway } from './buildings.ts';
@@ -37,7 +38,7 @@ function leafTexture() {
 const colors = [0x938036, 0x877433, 0xb4994b, 0x88462a, 0xb7945f, 0x9f803f, 0x675922].map(c => new Color(c));
 
 function pipeEnds(pipes: PipeMouth[], elevation: Elevation, textures: Textures) {
-    return tiles(pipes, 112, (p, batch) => {
+    return tiles(pipes, 68, (p, batch) => {
         const { heading } = p;
         pipe(p, batch.surface(textures.patches));
         riprap(p, batch.surface(textures.concrete), elevation);
@@ -49,8 +50,14 @@ function pipeEnds(pipes: PipeMouth[], elevation: Elevation, textures: Textures) 
             }
         }
     }, mesh => {
+        // The verge hides these small parts from most of the car's
+        // reflections. Keep them in the view and in the sun's depth pass.
+        mesh.layers.set(viewLayer);
         if (mesh.material.map === textures.clover) lightStems(mesh);
-        else grain(mesh);
+        else {
+            mesh.layers.enable(shadowLayer);
+            grain(mesh);
+        }
     });
 }
 

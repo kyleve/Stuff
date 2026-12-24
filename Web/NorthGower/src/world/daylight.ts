@@ -5,10 +5,10 @@ import {
 } from 'three';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import type { Elevation } from './elevation.ts';
+import { shadowLayer } from './layers.ts';
 import { streetReflection } from './reflection.ts';
 import type { Point } from './roads.ts';
 
-export const shadowLayer = 2;
 export const sun = new Vector3(0.73, 0.74, 0.64).normalize();
 
 export function daylight(scene: Scene, texture: Texture, elevation: Elevation, renderer: WebGLRenderer) {

@@ -3,6 +3,7 @@ import {
     Vector3, WebGLCubeRenderTarget, type CubeTexture, type MeshStandardMaterial, type PerspectiveCamera, type Scene,
     type WebGLProgramParametersWithUniforms, type WebGLRenderer,
 } from 'three';
+import { reflectionLayer } from './layers.ts';
 import projection from './streetReflection.glsl?raw';
 
 export type ReflectionType = typeof HalfFloatType | typeof UnsignedByteType;
@@ -25,6 +26,7 @@ export function streetReflection(scene: Scene, renderer: WebGLRenderer) {
     let front = buffer(type), back = buffer(type);
     const origin = new Vector3();
     const probe = new CubeCamera(clip.x, clip.y, back.target);
+    probe.layers.enable(reflectionLayer);
     let face = 0;
     const streetColour: { value: CubeTexture | null } = { value: null };
     const streetDepth: { value: CubeDepthTexture | null } = { value: null };
