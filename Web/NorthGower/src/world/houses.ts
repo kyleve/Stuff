@@ -1,7 +1,7 @@
 import { Color } from 'three';
 import { archivesSigns, library, townHall } from './archives.ts';
 import type { Elevation } from './elevation.ts';
-import { crossGable, saltbox, splitLevel } from './courtWings.ts';
+import { bungalow, crossGable, dormers, saltbox, splitLevel } from './homeWings.ts';
 import { portico, twoStorey } from './courtHomes.ts';
 import { farmSites, isFarm } from './farmSites.ts';
 import { farm, farmMaterials } from './farms.ts';
@@ -122,6 +122,8 @@ function build(site: Building, baseY: number, batch: Batch, materials: HouseText
     }
     garageDoors(house, shell, batch, materials);
     switch (style?.design) {
+        case 'bungalow': return bungalow(house, shell, eave, brickColor, roof);
+        case 'dormers': return dormers(house, shell, eave, brickColor, roof);
         case 'crossGable': return crossGable(house, shell, eave, paint, roof);
         case 'saltbox': return saltbox(house, shell, eave, paint, roof);
         case 'splitLevel': return splitLevel(house, shell, eave, roof);

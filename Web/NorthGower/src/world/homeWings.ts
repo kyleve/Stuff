@@ -7,8 +7,8 @@ const green = new Color(0x314640), stucco = new Color(0xebebdd);
 const dark = new Color(0x2e3034), red = new Color(1.19, 0.88, 0.72);
 
 // The drive cuts and front walks belong to the ground-floor parts.
-// For these three homes a single roof extends across the boundary
-// between living space and garage. Draw that roof from the house frame.
+// When a roof crosses the boundary between living space and garage,
+// draw the complete roof from the house frame.
 export function crossGable(h: Building, b: Exterior, eave: number, paint: Color, roof: Color) {
     const { width, depth, height } = h;
     const { walls, pitched, sash, canopy, box } = b;
@@ -122,4 +122,72 @@ export function splitLevel(h: Building, b: Exterior, eave: number, roof: Color) 
     pictureWindow(b, 4.82, front, 2.86, 1.69, 1.69);
     for (const x of [-5.28, -2.52]) sash(x, 1.28, front, 1.33, 0.92);
     for (const z of [-3, 0.2, 3.4]) sash(width / 2, 1.8, z, 1.44, 1.38, Math.PI / 2);
+}
+
+// The Russvern ridge carries through to the middle of the hip. The
+// small diagonal roof behind the chimney sits on its own rotated walls.
+export function bungalow(h: Building, b: Exterior, eave: number, tint: Color, roof: Color) {
+    const { width, depth, height } = h;
+    const front = depth / 2;
+    const wing = { x: 0, z: 0, width, depth, eave, tint };
+    b.walls({ ...wing, masonry: 'brick', base: { foundation: 0.16 } });
+    if (h.drive || h.style?.role === 'wing') {
+        b.pitched({ ...wing, roof, peak: height, hip: h.drive ? 5.11 : 3.1, overhang: 0.45 });
+        if (h.drive) for (const z of [-3.87, 0.23, 4.4]) b.sash(width / 2, 1.56, z, 1.32, 0.72, Math.PI / 2);
+        else b.sash(0, 0.72, -front, 2.35, 1.38, Math.PI);
+        return;
+    }
+    b.pitched({ ...wing, x: 2.52, width: width + 5.04, across: true, ridgeOffset: h.style?.ridgeOffset,
+        peak: height, roof, overhang: 0.43 });
+    const { door } = facade(h);
+    frontDoor(b, door, 0.16, front, dark);
+    b.box(door, -0.54, front + 0.65, 2.71, 0.7, 1.33, stone);
+    for (const x of [-7.21, -4.21, -1.21]) b.sash(x, 1.16, front, 1.61, 1.09);
+    pictureWindow(b, 3.21, front, 3.73, 0.64, 1.62);
+    for (const x of [-6.74, 6.76]) b.sash(x, 1.05, -front, 1.26, 1.17, Math.PI);
+    for (const z of [-2.65, 2.65]) b.sash(-width / 2, 1.18, z, 1.36, 1.08, -Math.PI / 2);
+    b.box(2.47, 2.78, 2.49, 0.71, 2.06, 0.65, red);
+    b.box(2.47, 4.84, 2.49, 0.81, 0.12, 0.77, dark);
+}
+
+// On Stillwood the main hip reaches well above the front garage.
+// Its long street slope is interrupted by the entrance dormer and
+// the lower gable over the right-hand bay.
+export function dormers(h: Building, b: Exterior, eave: number, tint: Color, roof: Color) {
+    const { width, depth, height } = h;
+    const front = depth / 2;
+    const wing = { x: 0, z: 0, width, depth, eave, tint };
+    b.walls({ ...wing, masonry: 'brick' });
+    if (h.drive) {
+        b.pitched({ ...wing, roof, peak: height, across: true, hip: 3.66, overhang: 0.45 });
+        for (const z of [-1.67, 1.3]) b.sash(-width / 2, 1.61, z, 1.08, 0.88, -Math.PI / 2);
+        return;
+    }
+    if (h.style?.role === 'wing') {
+        b.pitched({ ...wing, roof, peak: height, joinedRear: true });
+        pictureWindow(b, 0, front, 3.53, 0.87, 1.71);
+        b.sash(0, 3.79, front, 1.17, 0.91);
+        return;
+    }
+    b.pitched({ ...wing, x: 0.38, z: 0.22, depth: 13.23, ridgeOffset: 0.87,
+        across: true, hip: 6.42, roof, peak: height, overhang: 0.52 });
+    for (const x of [-7.02, -3.39, 0.23, 4.01, 7.2]) b.sash(x, 1.05, -front, 1.78, 1.45, Math.PI);
+    for (const side of [-1, 1]) for (const z of [-4.28, -1.97]) {
+        b.sash(side * width / 2, 1.2, z, 1.08, 1.42, side * Math.PI / 2);
+    }
+    const { door } = facade(h);
+    frontDoor(b, door, 0.49, front, green);
+    const porch = front + 2.06;
+    b.box(door, -0.54, front + 1.04, 3.58, 1.03, 2.08, stone);
+    b.steps(door, 0.34, porch, 2.31);
+    for (const side of [-1, 1]) {
+        const x = door + side * 1.56;
+        b.box(x, 0.49, porch - 0.17, 0.47, 0.62, 0.45, stone);
+        b.box(x, 1.11, porch - 0.17, 0.25, 2.12, 0.25, trim);
+    }
+    b.box(door, 3.08, front + 1.27, 3.84, 0.26, 2.55, trim);
+    const dormer = { x: door, z: front - 0.28, width: 3.54, depth: 4.47, eave: 5.14, tint: stucco };
+    b.walls({ ...dormer, base: { storey: 3.31 } });
+    b.pitched({ ...dormer, roof, peak: 6.81, joinedRear: true });
+    b.sash(door, 3.67, dormer.z + dormer.depth / 2, 1.76, 1.25);
 }
