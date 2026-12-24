@@ -141,9 +141,10 @@ vec3 surfaceColor(vec2 p) {
     surfaceRelief = vec3(tilt.x, 0.0, tilt.y);
 
     vec2 uv = (p - paintOrigin) / paintSpan + 0.5;
-    vec2 localPaint = texture2D(paint, uv).rg * (1.0 - smoothstep(0.44, 0.49, max(abs(uv.x - 0.5), abs(uv.y - 0.5))));
+    vec3 localPaint = texture2D(paint, uv).rgb * (1.0 - smoothstep(0.44, 0.49, max(abs(uv.x - 0.5), abs(uv.y - 0.5))));
     float reach = 1.0 - smoothstep(110.0, 166.0, length(p - chassis.xy));
     vec2 lines = mix(lanes.xy, vec2(0.0, 1.0), localPaint.g) * (1.0 - localPaint.r);
+    lines.r = max(lines.r, localPaint.b);
     float track = lanes.b * reach;
     float worn = smoothstep(-0.056, 0.087, weather + stain * 0.36);
     float seam = tarSeam(twist, chips, stain);

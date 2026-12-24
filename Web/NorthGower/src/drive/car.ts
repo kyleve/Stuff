@@ -2,7 +2,8 @@ import { front, rear, wheelbase } from '../car/dimensions.ts';
 import { inParkingLot } from '../world/parking.ts';
 import { onDriveway } from '../world/buildings.ts';
 import type { Elevation } from '../world/elevation.ts';
-import { clamp, nearPavement, offset, type Point, type Pose } from '../world/roads.ts';
+import { turnApron } from '../world/refuges.ts';
+import { clamp, contains, nearPavement, offset, type Point, type Pose } from '../world/roads.ts';
 
 interface DrivingSurface {
     blocked: (p: Point) => boolean;
@@ -50,7 +51,7 @@ function approach(value: number, target: number, amount: number) {
 }
 
 function drive(car: Car, input: Controls, dt: number, { blocked, elevation }: DrivingSurface) {
-    car.offRoad = !nearPavement(car, 0.35) && !inParkingLot(car) && !onDriveway(car);
+    car.offRoad = !nearPavement(car, 0.35) && !inParkingLot(car) && !onDriveway(car) && !contains(car, turnApron);
     const v = car.speed;
     const braking = (input.brake && v > 0) || (input.throttle && v < 0);
     car.brakes = braking || input.handbrake || (input.brake && input.throttle);

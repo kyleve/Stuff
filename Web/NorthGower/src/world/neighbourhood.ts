@@ -1,5 +1,6 @@
 import { inParkingLot, plazaLamp, stationFlag, stationLight } from './parking.ts';
 import { climbers, fencing, flagpole, goals, hoops, playShed, schoolSign } from './schoolSite.ts';
+import { keepRight } from './refuges.ts';
 import { proximity } from './proximity.ts';
 import crowns from './data/crowns.json' with { type: 'json' };
 import { clearOfBuildingsAndDrives, inside, nearbyBuildings } from './buildings.ts';
@@ -87,7 +88,7 @@ export function blocked(p: Point) {
     return false;
 }
 
-const nearbyPoles = proximity([...lamps, ...hydro, ...masts, flagpole, plazaLamp, stationFlag, ...hoops], () => 1);
+const nearbyPoles = proximity([...lamps, ...hydro, ...masts, keepRight, flagpole, plazaLamp, stationFlag, ...hoops], () => 1);
 // The slim tower east of the village is much taller than the treeline.
 export const radioTower = { x: 652, z: -135, width: 3.4, depth: 3.4, height: 85.7, yaw: 0 };
 

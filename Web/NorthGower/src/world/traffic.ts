@@ -6,11 +6,7 @@ type Junction = typeof junctions[number];
 
 export const crossing = junctions.find(j => distance(j, controls.signal) < 0.1)!;
 
-// The turn lane has a separate island. The four supports sit clear of
-// both the estimated lane widths and the walked edges of the corners.
-export const island = [
-    [-38, 3.2], [-26.9, -2.6], [-23.9, -5.4], [-21.1, -10.4], [-19.6, -16.7], [-6.9, -2.2],
-].map(([x, z]) => ({ x: crossing.x + x, z: crossing.z + z }));
+// The supports sit clear of the lanes and the footpaths.
 const west = { x: -419.8, z: 660.4 };
 const north = { x: -401.8, z: 656.75 };
 const east = { x: -389.7, z: 667.3 };

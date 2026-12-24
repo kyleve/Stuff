@@ -1,6 +1,7 @@
 import { Color, Mesh, MeshBasicMaterial } from 'three';
 import type { Elevation } from './elevation.ts';
 import { buildingFrame, Faces } from './geometry.ts';
+import { keepRight } from './refuges.ts';
 import { distance, type Point } from './roads.ts';
 import { blade } from './streets.ts';
 import { canvas, canvasMap } from './textures.ts';
@@ -25,8 +26,54 @@ function lens(colour: string) {
     return new MeshBasicMaterial({ map: canvasMap(ctx), transparent: true, depthWrite: false });
 }
 
+function medianSign(batch: Batch, ground: Elevation) {
+    const metal = batch.surface();
+    const { v, box } = buildingFrame({ ...keepRight, yaw: -keepRight.heading }, ground(keepRight), metal);
+    metal.beam(v(0, -0.11, 0), v(0, 2.56, 0), 0.042, 0.032, steel);
+    box(0, 0.86, 0.05, 0.31, 0.98, 0.046, steel);
+    box(0, 1.91, 0.05, 0.63, 0.79, 0.046, steel);
+
+    const sign = canvas(240, 300);
+    sign.fillStyle = '#fafaf7';
+    sign.fillRect(0, 0, 240, 300);
+    sign.fillStyle = sign.strokeStyle = '#181719';
+    sign.beginPath();
+    sign.moveTo(16, 38);
+    sign.lineTo(89, 38);
+    sign.lineTo(79, 131);
+    sign.lineTo(31, 131);
+    sign.fill();
+    sign.beginPath();
+    sign.moveTo(72, 272);
+    sign.bezierCurveTo(72, 171, 165, 173, 165, 80);
+    sign.lineWidth = 30;
+    sign.stroke();
+    sign.beginPath();
+    sign.moveTo(163, 18);
+    sign.lineTo(108, 97);
+    sign.lineTo(220, 97);
+    sign.fill();
+    batch.surface(canvasMap(sign)).quad(v(-0.31, 1.92, 0.083), v(0.31, 1.92, 0.083),
+        v(0.31, 2.69, 0.083), v(-0.31, 2.69, 0.083), new Color(0xffffff));
+
+    const panel = canvas(90, 300);
+    panel.fillStyle = '#ffb600';
+    panel.fillRect(0, 0, 90, 300);
+    panel.strokeStyle = '#171716';
+    panel.lineWidth = 35;
+    for (let i = -1; i < 4; i++) {
+        panel.beginPath();
+        panel.moveTo(0, 93 * i);
+        panel.lineTo(90, 93 * i + 90);
+        panel.stroke();
+    }
+    batch.surface(canvasMap(panel)).quad(v(-0.15, 0.87, 0.083), v(0.15, 0.87, 0.083),
+        v(0.15, 1.83, 0.083), v(-0.15, 1.83, 0.083), new Color(0xffffff));
+}
+
 export function signals(ground: Elevation) {
     const batch = new Batch();
+    medianSign(batch, ground);
     const metal = batch.surface();
     const fourthName = blade('Fourth Line Road');
     const rogerName = blade('Roger Stevens Drive');

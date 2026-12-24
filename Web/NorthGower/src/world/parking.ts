@@ -1,6 +1,6 @@
 import { schoolLot } from './schoolSite.ts';
 import { landmarks } from './footprints.ts';
-import { offset, type Point } from './roads.ts';
+import { contains, offset, type Point } from './roads.ts';
 
 // The surveyed rectangle faces Andrew Street. The shop entrance is on
 // the long wall, looking across the north lot towards Fourth Line Road.
@@ -124,16 +124,6 @@ const lumber = apron(landmarks.lumber, 'Perkins Lumber', [
 ], []);
 
 export const parkingLots: ParkingArea[] = [storeLot, schoolLot, plazaLot, library, forecourt, lumber];
-
-function contains(p: Point, edge: Point[]) {
-    let inside = false;
-    for (let i = 0, j = edge.length - 1; i < edge.length; j = i++) {
-        const a = edge[j], b = edge[i];
-        if ((a.z > p.z) === (b.z > p.z)) continue;
-        if (p.x < (p.z - a.z) * (b.x - a.x) / (b.z - a.z) + a.x) inside = !inside;
-    }
-    return inside;
-}
 
 export function lotAt(p: Point) {
     return parkingLots.find(lot => Math.abs(p.x - lot.pose.x) <= 80 && Math.abs(p.z - lot.pose.z) <= 80 &&

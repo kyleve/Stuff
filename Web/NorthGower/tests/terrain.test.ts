@@ -15,6 +15,7 @@ import { blocked, hydro, lamps, trees } from '../src/world/neighbourhood.ts';
 import {
     fromPlaza, grocery, inParkingLot, plazaLamp, plazaLot, stationFlag, stationLight, storeLot,
 } from '../src/world/parking.ts';
+import { keepRight } from '../src/world/refuges.ts';
 import { bearing, distance, home, merges, mix, nearestRoad, nearPavement, offset, segments } from '../src/world/roads.ts';
 import { climbers, flagpole, fromSchool, goals, hoops, schoolLot, schoolSign } from '../src/world/schoolSite.ts';
 import { skyline } from '../src/world/skyline.ts';
@@ -258,6 +259,30 @@ void test('the north corner lot connects to both roads and lets the GT back out 
         advance(car, { ...input, throttle: false, brake: true }, 1 / 60, surface);
     }
     assert.ok(car.speed < 0 && distance(car, grocery.pad) > parkedDistance + 2 && !car.offRoad);
+});
+
+void test('the raised median separates Roger Stevens traffic and the right turn joins the westbound lane', () => {
+    assert.ok(blocked(keepRight));
+    const westbound = { x: -459, z: 671.6 };
+    const divider = { x: -461, z: 675.44 };
+    const refuge = { x: -423.9, z: 658.8 };
+    for (const p of [keepRight, divider, refuge]) {
+        assert.ok(!onWalkway(p));
+        assert.ok(elevation(p) - ground(p) > 0.068);
+    }
+    const end = nearestRoad(westbound);
+    assert.equal(end.road.name, 'Turn Lane');
+    assert.ok(distance(end.road.points.at(-1)!, westbound) < 0.1);
+    for (const { road, a, b, heading, length } of segments) {
+        if (distance(a, divider) > 65 && distance(b, divider) > 65) continue;
+        for (let d = 0; d < length; d += 0.4) {
+            for (const side of [-1, 1]) for (const tyre of [-0.74, 0.74]) {
+                const contact = offset(a, heading, side * road.width / 4 + tyre, d);
+                assert.ok(!blocked(contact));
+                assert.ok(elevation(contact) - ground(contact) < 0.046);
+            }
+        }
+    }
 });
 
 void test('the lumber yard wraps behind the entrance without blocking the lane beside the barn', () => {

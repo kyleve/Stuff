@@ -16,7 +16,8 @@ import { canvas, type Textures } from './textures.ts';
 import { waterways } from './waterways.ts';
 import { spans } from './spans.ts';
 import { bridges } from './bridges.ts';
-import { approaches, crossing, island } from './traffic.ts';
+import { keepRight, medianLines, turnApron, turnLine } from './refuges.ts';
+import { approaches, crossing } from './traffic.ts';
 import { laneSurface } from './laneSurface.ts';
 import sunlight from './sunlight.glsl?raw';
 import pavement from './pavement.glsl?raw';
@@ -101,11 +102,6 @@ function landCover(size: number, span: number, pipes: PipeMouth[]) {
                 ctx.fill();
             }
         }
-        if (visible(crossing, 42)) {
-            path(island);
-            ctx.fillStyle = '#ffffff';
-            ctx.fill();
-        }
         for (const p of pipes) {
             if (!visible(p, 2)) continue;
             ctx.save();
@@ -121,6 +117,11 @@ function landCover(size: number, span: number, pipes: PipeMouth[]) {
             ctx.restore();
         }
         streetLayer(true);
+        if (visible(crossing, 42)) {
+            path(turnApron);
+            ctx.fillStyle = '#ffff00';
+            ctx.fill();
+        }
         if (visible(schoolLot.pose, 150)) {
             for (const area of playAreas) {
                 path(area);
@@ -261,6 +262,22 @@ function roadPaint(size: number, span: number) {
             stripe(divider, '#00ff00', 0.15, [3.15, 3.15]);
             stripe(outside, '#00ff00', 0.14);
         }
+        // Guide the two directions around the nose of the raised median.
+        // The blue channel holds yellow paint on either side of the sign.
+        ctx.strokeStyle = '#ff0000';
+        ctx.lineWidth = 1.08;
+        ctx.beginPath();
+        const start = offset(keepRight, keepRight.heading, 0, -16.3);
+        ctx.moveTo(start.x, start.z);
+        ctx.lineTo(keepRight.x, keepRight.z);
+        ctx.stroke();
+        ctx.strokeStyle = '#0000ff';
+        ctx.lineWidth = 0.147;
+        for (const line of medianLines) {
+            ctx.beginPath();
+            for (const p of line) ctx.lineTo(p.x, p.z);
+            ctx.stroke();
+        }
         // Clear both sets of longitudinal lines inside the lights. The
         // crossings follow each leg because Roger Stevens bends here.
         ctx.strokeStyle = '#ff0000';
@@ -273,6 +290,10 @@ function roadPaint(size: number, span: number) {
         }
         ctx.stroke();
         ctx.strokeStyle = '#00ff00';
+        ctx.lineWidth = 0.17;
+        ctx.beginPath();
+        for (const point of turnLine) ctx.lineTo(point.x, point.z);
+        ctx.stroke();
         for (const { outward, stop, width } of approaches) {
             for (const [along, thickness] of [[stop, 0.46], [stop - 1.36, 0.22], [stop - 4.1, 0.22]]) {
                 const left = offset(crossing, outward, -width / 2 + 0.14, along);

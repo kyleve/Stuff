@@ -119,10 +119,22 @@ for (const road of roads) {
     }
 }
 export const junctions = Array.from(nodes.values());
-const ends = junctions.filter(node => node.approaches.length === 1);
+// A channelized right turn can join a through lane partway along
+// a divided road. Its merge point needs no cul-de-sac or closure.
+const ends = junctions.filter(node => node.approaches.length === 1 && node.approaches[0].road.name !== 'Turn Lane');
 export const barriers = ends.filter(node => node.approaches[0].road.width >= 8);
 export const bulbs = ends.filter(node => node.approaches[0].road.width < 8);
 export const bulbRadius = 8.5;
+
+export function contains(p: Point, edge: Point[]) {
+    let inside = false;
+    for (let i = 0, j = edge.length - 1; i < edge.length; j = i++) {
+        const a = edge[j], b = edge[i];
+        if ((a.z > p.z) === (b.z > p.z)) continue;
+        if (p.x < (p.z - a.z) * (b.x - a.x) / (b.z - a.z) + a.x) inside = !inside;
+    }
+    return inside;
+}
 
 export function nearPavement(p: Point, clearance = 0) {
     // A wide main road may reach beyond the edge of a nearer side street.

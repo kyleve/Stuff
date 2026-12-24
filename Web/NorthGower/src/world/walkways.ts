@@ -2,6 +2,7 @@ import { onDriveway } from './buildings.ts';
 import routes from './data/walkways.json' with { type: 'json' };
 import type { Elevation } from './elevation.ts';
 import { inParkingLot } from './parking.ts';
+import { median, refuge } from './refuges.ts';
 import { proximity } from './proximity.ts';
 import { distance, mix, type Point } from './roads.ts';
 
@@ -9,26 +10,40 @@ interface Edge extends Point { rise: number }
 
 // Each survey station records both edges. Consecutive slabs share one
 // edge, including where a curb drops across a driveway or a corner ramp.
-function panels(lines: number[][][], concrete: boolean) {
+function panels(lines: number[][][], kind: 'walk' | 'path' | 'island') {
+    const concrete = kind !== 'path';
     return lines.flatMap(line => {
         const stations = line.map(([x, z, u, v], i) => {
             const centre = { x: (x + u) / 2, z: (z + v) / 2 };
             const lowered = !i || i === line.length - 1 || inParkingLot(centre) || onDriveway(centre, 0.8);
-            const rise = lowered ? 0.028 : concrete ? 0.112 : 0.056;
-            return { left: { x, z, rise }, right: { x: u, z: v, rise }, centre };
+            const rise = kind === 'island' ? 0.105 : lowered ? 0.028 : concrete ? 0.112 : 0.056;
+            return { left: { x, z, rise }, right: { x: u, z: v, rise } };
         });
-        return stations.slice(1).map((end, i) => {
+        // The wide triangular refuge curves over a small crown. Divide it
+        // across the road as well, or one long chord cuts through the ground.
+        const widest = Math.max(...stations.map(p => distance(p.left, p.right)));
+        const strips = kind === 'island' ? Math.ceil(widest / 1.74) : 1;
+        const across = (station: typeof stations[number], j: number) => ({
+            ...mix(station.left, station.right, j / strips), rise: station.left.rise,
+        });
+        return stations.slice(1).flatMap((end, i) => {
             const start = stations[i];
-            const centre = mix(start.centre, end.centre, 0.5);
-            const corners = [start.left, start.right, end.right, end.left];
-            const radius = Math.max(...corners.map(p => distance(p, centre)));
-            return { ...centre, corners, radius, concrete, first: i === 0, last: i + 2 === stations.length };
+            return Array.from({ length: strips }, (_, j) => {
+                const corners = [across(start, j), across(start, j + 1), across(end, j + 1), across(end, j)];
+                const centre = mix(mix(corners[0], corners[1], 0.5), mix(corners[2], corners[3], 0.5), 0.5);
+                const radius = Math.max(...corners.map(p => distance(p, centre)));
+                return {
+                    ...centre, corners, radius, concrete, island: kind === 'island',
+                    left: j === 0, right: j + 1 === strips, first: i === 0, last: i + 2 === stations.length,
+                };
+            });
         });
     });
 }
 
-export const walkways = [...panels(routes.concrete, true), ...panels(routes.asphalt, false)];
-const nearby = proximity(walkways, panel => panel.radius + 0.78);
+export const walkways = [...panels(routes.concrete, 'walk'), ...panels(routes.asphalt, 'path')];
+export const slabs = [...walkways, ...panels([median, refuge], 'island')];
+const nearby = proximity(slabs, panel => panel.radius + 0.78);
 
 // Leave room for hedges to spread beyond their planting points.
 export function spaceForGarden(p: Point) {
@@ -49,9 +64,10 @@ function triangle(p: Point, a: Edge, b: Edge, c: Edge) {
     return { a, b, c, u, v };
 }
 
-function panelAt(p: Point) {
+function panelAt(p: Point, includeIslands: boolean) {
     for (const panel of nearby(p)) {
         if ((panel.x - p.x) ** 2 + (panel.z - p.z) ** 2 > panel.radius ** 2 + 1e-8) continue;
+        if (panel.island && !includeIslands) continue;
         const [a, b, c, d] = panel.corners;
         const hit = triangle(p, a, b, c) ?? triangle(p, a, c, d);
         if (hit) return hit;
@@ -59,13 +75,13 @@ function panelAt(p: Point) {
 }
 
 export function onWalkway(p: Point) {
-    return panelAt(p) !== undefined;
+    return panelAt(p, false) !== undefined;
 }
 
 export function drivingHeight(ground: Elevation): Elevation {
     const top = (edge: Edge) => ground(edge) + edge.rise;
     return p => {
-        const hit = panelAt(p);
+        const hit = panelAt(p, true);
         if (!hit) return ground(p);
         const { a, b, c, u, v } = hit;
         return Math.max(ground(p), (1 - u - v) * top(a) + u * top(b) + v * top(c));
