@@ -13,6 +13,8 @@ These records are a local, simplified extract for a driving game, prepared 23 De
 - [Tree Inventory](https://maps.ottawa.ca/arcgis/rest/services/Forestry/MapServer/0) provides public tree locations. Evergreen classification comes from species and approximate heights from trunk diameter. [Street Lights](https://maps.ottawa.ca/arcgis/rest/services/Road_Information/MapServer/7) provides pole locations and heights.
 - [Municipal address points](https://maps.ottawa.ca/arcgis/rest/services/Address_Information/MapServer/0) and [geoOttawa aerial photography](https://ottawa.ca/en/planning-development-and-construction/maps-and-zoning/geoottawa) informed the start and the layout of yards, field edges and trees. The game ships neither imagery nor an address database.
 
+The [Thomas Craig House](../craigHouse.ts) at the lights follows the city’s L-shaped footprint and roof height. The [Canadian Register of Historic Places](https://www.historicplaces.ca/en/rep-reg/place-lieu.aspx?id=14207&pid=0) informed the cross-gables, red and buff brick pattern, shop windows and decorative trim. Its porch stays within the collision rectangle. The details are illustrative.
+
 The [parking lot](../parking.ts) on the north corner of Andrew Street and Fourth Line Road uses the shop's long wall as its baseline. The [provincial outlet directory](https://www.doingbusinesswithlcbo.com/content/dam/dbwl/wholesale/lco/resources/LCO%20Directory%2007.Jan.26.pdf#page=7) identifies Mulligan's Grocery on Andrew Street. The apron and roof sections are estimates from aerial views and surface heights. The façade, sign and parking stripes are original scenery.
 
 ## Terrain

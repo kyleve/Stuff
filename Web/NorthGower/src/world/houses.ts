@@ -4,7 +4,7 @@ import { facades } from './facades.ts';
 import { randomAt } from './random.ts';
 import { buildings, facade, type Building } from './buildings.ts';
 import { buildingFrame } from './geometry.ts';
-import { grocery } from './parking.ts';
+import { craigHouse } from './craigHouse.ts';
 import { shopSign, storefront } from './storefront.ts';
 import { tiles, type Batch } from './tiles.ts';
 import type { Textures } from './textures.ts';
@@ -220,7 +220,10 @@ export function houses(textures: Textures, elevation: Elevation) {
     const sign = shopSign();
     return tiles(buildings, 273, (h, batch) => {
         const y = elevation(h.pad);
-        if (h === grocery) storefront(y, batch, materials, sign);
-        else build(h, y, batch, materials);
+        switch (h.landmark) {
+            case 'grocery': return storefront(y, batch, materials, sign);
+            case 'craigHouse': return craigHouse(h, y, batch, materials);
+            default: return build(h, y, batch, materials);
+        }
     });
 }

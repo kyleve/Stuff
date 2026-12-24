@@ -43,6 +43,7 @@ function driveway(house: Footprint, door: number, width: number, site?: Frontage
 
 export interface Building extends Footprint {
     pad: Point;
+    landmark?: 'grocery' | 'craigHouse';
     drive?: ReturnType<typeof driveway>;
     style?: Pick<Section, 'role' | 'roof' | 'porchGable' | 'endEntry'> & { wall: string; shingles: string };
     walk?: Point[];
@@ -74,7 +75,12 @@ function frontWalk(house: Building, drive: ReturnType<typeof driveway>) {
 // A side-facing garage has its own orientation. Use its actual opening for the
 // driveway and mailbox, including when the house faces a different street.
 function place(house: Footprint): Building[] {
-    if (house.x === grocery.x && house.z === grocery.z) return [grocery];
+    if (house.x === grocery.x && house.z === grocery.z) return [{ ...grocery, landmark: 'grocery' }];
+    if (house.x === -376.8 && house.z === 671.2) {
+        const pad = yard(house, -2.3, 7.3);
+        const walk = [yard(house, 2.55, 6.32), yard(house, 2.55, 10.48)];
+        return [{ ...house, pad, walk, landmark: 'craigHouse' }];
+    }
     const site: Frontage | undefined = frontages.find(s => s.x === house.x && s.z === house.z);
     if (site) {
         const parts: Building[] = site.parts.map(section => {
