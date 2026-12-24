@@ -29,8 +29,8 @@ extension simd_float4x4 {
 
     /// Right-handed view space with Metal clip depth in [0, 1].
     static func perspective(degrees: Float, aspect: Float) -> simd_float4x4 {
-        let near: Float = 0.085
-        let far: Float = 1850
+        let near = NG_CAMERA_NEAR
+        let far = NG_CAMERA_FAR
         let y = 1 / tan(degrees * .pi / 360)
         let d = far / (near - far)
         return simd_float4x4(columns: (

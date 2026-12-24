@@ -62,10 +62,20 @@ struct Vegetation {
 
     mutating func update(device: any MTLDevice, around point: SIMD2<Float>, season: Season) throws {
         visible.removeAll(keepingCapacity: true)
-        if season == .winter {
-            return
+        let range: Float
+        let fallenLeaves: Int
+        switch season {
+            case .spring:
+                range = 154
+                fallenLeaves = 0
+            case .summer:
+                range = 240
+                fallenLeaves = 22
+            case .autumn:
+                range = 154
+                fallenLeaves = 148
+            case .winter: return
         }
-        let range: Float = season == .summer ? 240 : 154
         let center = SIMD2<Int32>(floor(point / 64))
         var sets = Array(repeating: [NGPlant](), count: textures.count)
         for x in center.x - 4 ... center.x + 4 {
@@ -80,7 +90,7 @@ struct Vegetation {
                 }
             }
         }
-        if season == .autumn || season == .summer {
+        if fallenLeaves > 0 {
             for tree in trees where simd_distance(tree.center.ground, point) < 86 {
                 sets[5].append(NGPlant(
                     root: SIMD4(tree.center.x, tree.center.z, 0, 0),
@@ -90,7 +100,7 @@ struct Vegetation {
         }
 
         // Each 84 m run needs at most 21 corn or 27 soy sections.
-        let sections = [21, 27, 9, 12, 4, season == .autumn ? 148 : 22]
+        let sections = [21, 27, 9, 12, 4, fallenLeaves]
         for (kind, plants) in sets.enumerated() where !plants.isEmpty {
             let buffer = try device.buffer(plants)
             visible.append(Patch(

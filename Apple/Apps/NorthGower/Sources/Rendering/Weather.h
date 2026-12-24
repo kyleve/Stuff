@@ -56,7 +56,7 @@ vertex Particle stormVertex(uint id [[vertex_id]], uint i [[instance_id]],
     float seed = hashSite(float2(i, 0.19));
     float3 p;
     bool rain = f.weather.z > 0;
-    bool spray = i < 384;
+    bool spray = i < NG_SPRAY_COUNT;
     float width, height, alpha;
     if (spray) {
         float age = fract(seed + t * 2.36);

@@ -75,6 +75,12 @@ typedef struct {
 } NGLamp;
 
 // Material behaviours. Many named parts share a single shader path.
+// The display pass reconstructs positions with the same clipping distances
+// as the perspective camera. Spray occupies the first instances of a storm.
+#define NG_CAMERA_NEAR 0.085f
+#define NG_CAMERA_FAR 1850.0f
+#define NG_SPRAY_COUNT 384u
+
 #define NG_SOLID 0u
 #define NG_METAL 1u
 #define NG_PAINT 2u

@@ -151,7 +151,7 @@ struct SceneEncoder {
                 type: .triangle,
                 vertexStart: 0,
                 vertexCount: 6,
-                instanceCount: 384 + drops,
+                instanceCount: Int(NG_SPRAY_COUNT) + drops,
             )
         }
     }

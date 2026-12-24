@@ -118,13 +118,13 @@ struct Lighting {
             options.weather == .rain ? 1 : 0,
             options.weather == .snow ? 1 : 0,
         )
-        let season = options.season
-        result.season = SIMD4(
-            season == .spring ? 1 : 0,
-            season == .autumn ? 1 : 0,
-            season == .winter ? 1 : 0,
-            scenery.landscape.paintRow,
-        )
+        let flags: SIMD3<Float> = switch options.season {
+            case .spring: [1, 0, 0]
+            case .summer: [0, 0, 0]
+            case .autumn: [0, 1, 0]
+            case .winter: [0, 0, 1]
+        }
+        result.season = SIMD4(flags, scenery.landscape.paintRow)
         result.focus = SIMD4(center, survey.wheelbase / 2)
         result.tyres = SIMD4(
             survey.front.track / 2,
