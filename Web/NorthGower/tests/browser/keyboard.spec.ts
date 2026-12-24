@@ -1,11 +1,16 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-test('the static build drives, releases held controls on pause and recovers from context loss', async ({ page }) => {
+function trackErrors(page: Page) {
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', entry => {
         if (entry.type() === 'error') errors.push(entry.text());
     });
+    return errors;
+}
+
+test('the static build drives, releases held controls on pause and recovers from context loss', async ({ page }) => {
+    const errors = trackErrors(page);
     await page.goto('/');
     const dashboard = page.locator('#dashboard');
     const speed = async () => Number(await page.locator('#speed').textContent());
@@ -57,6 +62,24 @@ test('the static build drives, releases held controls on pause and recovers from
     await expect(page.locator('#toast')).toHaveText('Hood view');
     await page.keyboard.press('h');
     await expect(page.locator('#beams')).toBeVisible();
+
+    await page.locator('#view').evaluate((canvas: HTMLCanvasElement) => {
+        canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext();
+    });
+    const retry = page.getByRole('button', { name: 'Try again' });
+    await expect(retry).toBeVisible();
+    await page.keyboard.press('m');
+    await expect(menu).not.toBeVisible();
+    await retry.click();
+    await expect(dashboard).toBeVisible();
+    expect(errors).toEqual([]);
+});
+
+test('the destination picker updates the street and panorama links after a jump', async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.goto('/');
+    await expect(page.locator('#dashboard')).toBeVisible();
+    const menu = page.getByRole('dialog');
     await page.keyboard.press('m');
     const destinations = page.getByLabel('Choose a destination');
     // The menu shortcut must not intercept native type-ahead in the picker.
@@ -94,16 +117,6 @@ test('the static build drives, releases held controls on pause and recovers from
     await expect(page.locator('#street')).toHaveText('Russvern Drive');
     await page.keyboard.press('r');
     await expect(page.locator('#street')).toHaveText('Michelangelo Court');
-
-    await page.locator('#view').evaluate((canvas: HTMLCanvasElement) => {
-        canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext();
-    });
-    const retry = page.getByRole('button', { name: 'Try again' });
-    await expect(retry).toBeVisible();
-    await page.keyboard.press('m');
-    await expect(menu).not.toBeVisible();
-    await retry.click();
-    await expect(dashboard).toBeVisible();
     expect(errors).toEqual([]);
 });
 
