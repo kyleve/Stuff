@@ -4,6 +4,7 @@ import { portico, twoStorey } from './courtHomes.ts';
 import { fourthLine } from './fourthLine.ts';
 import { exterior, type HouseTextures } from './exterior.ts';
 import { unitedChurch, churchBoard } from './unitedChurch.ts';
+import { publicSchool, schoolMaterials } from './school.ts';
 import { facades } from './facades.ts';
 import { randomAt } from './random.ts';
 import { buildings, facade, type Building } from './buildings.ts';
@@ -242,10 +243,11 @@ function build(house: Building, baseY: number, batch: Batch, materials: HouseTex
 
 export function houses(textures: Textures, elevation: Elevation) {
     const materials = { ...textures, ...facades(textures) };
-    const sign = shopSign(), board = churchBoard();
+    const sign = shopSign(), board = churchBoard(), school = schoolMaterials(materials);
     return tiles(buildings, 273, (h, batch) => {
         const y = elevation(h.pad);
         switch (h.landmark) {
+            case 'school': return publicSchool(exterior(h, y, batch, materials), batch, materials, school, elevation);
             case 'grocery': return storefront(y, batch, materials, sign);
             case 'church': return unitedChurch(exterior(h, y, batch, materials), batch, board);
             case 'craigHouse': return craigHouse(h, y, batch, materials);

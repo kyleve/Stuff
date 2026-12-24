@@ -2,6 +2,7 @@ import { landmarkNames, type landmarks, outlines, type Footprint } from './footp
 import frontages from './data/frontages.json' with { type: 'json' };
 import { grocery, inParkingLot } from './parking.ts';
 import { proximity } from './proximity.ts';
+import { fromSchool, wings } from './schoolSite.ts';
 import { randomAt } from './random.ts';
 import { clamp, distance, mix, nearestRoad, offset, roadBarrier, type Point } from './roads.ts';
 
@@ -45,6 +46,7 @@ function driveway(house: Footprint, door: number, width: number, site?: Frontage
 
 export interface Building extends Footprint {
     pad: Point;
+    parts?: Footprint[];
     landmark?: keyof typeof landmarks;
     drive?: ReturnType<typeof driveway>;
     style?: Pick<Section, 'role' | 'roof' | 'porchGable' | 'endEntry' | 'entrance'> &
@@ -85,6 +87,9 @@ function frontWalk(house: Building, drive: NonNullable<Building['drive']>) {
 // End each short approach on the surveyed footpath. Turning a street face
 // by a quarter turn exchanges both extents to preserve all four corners.
 function placeLandmark(house: Footprint, landmark: keyof typeof landmarks): Building {
+    if (landmark === 'school') {
+        return { ...house, landmark, pad: fromSchool(11, 9), parts: wings.map(wing => wing.footprint) };
+    }
     if (landmark === 'grocery') return { ...grocery, landmark };
     const turn = landmark === 'church' ? 1 : landmark === 'balconyHouse' ? -1 : 0;
     const front = turn ? { ...house, width: house.depth, depth: house.width, yaw: house.yaw + turn * Math.PI / 2 } : house;
@@ -141,7 +146,7 @@ function layout() {
         const length = distance(kerb, front);
         for (let d = 0; d < length; d += 0.4) {
             const p = mix(kerb, front, d / length);
-            if (roadBarrier(p)) return false;
+            if (roadBarrier(p) || inParkingLot(p)) return false;
             for (const wall of walls(p)) {
                 if (wall === house) {
                     // The final metre of paving is meant to meet the garage.
@@ -167,6 +172,7 @@ function layout() {
 }
 
 export const buildings = layout();
+export const structures = buildings.flatMap(h => h.parts ?? [h]);
 
 export const nearbyBuildings = proximity(buildings, h => {
     let extent = Math.hypot(h.width, h.depth) / 2;
@@ -177,7 +183,8 @@ export const nearbyBuildings = proximity(buildings, h => {
     return extent + 2;
 });
 
-export function inside(p: Point, h: Footprint, clearance: number) {
+export function inside(p: Point, h: Footprint & { parts?: Footprint[] }, clearance: number): boolean {
+    if (h.parts) return h.parts.some(part => inside(p, part, clearance));
     const x = p.x - h.x, z = p.z - h.z;
     return Math.abs(x * Math.cos(h.yaw) - z * Math.sin(h.yaw)) < h.width / 2 + clearance &&
         Math.abs(x * Math.sin(h.yaw) + z * Math.cos(h.yaw)) < h.depth / 2 + clearance;

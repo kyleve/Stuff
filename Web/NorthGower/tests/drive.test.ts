@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { advance, parked, transmission, type Controls } from '../src/drive/car.ts';
-import { buildings, facade, inside, nearbyBuildings, onDriveway, yard } from '../src/world/buildings.ts';
+import { structures, buildings, facade, inside, nearbyBuildings, onDriveway, yard } from '../src/world/buildings.ts';
 import { onWalkway } from '../src/world/walkways.ts';
 import { landmarks, type Footprint } from '../src/world/footprints.ts';
 import frontages from '../src/world/data/frontages.json' with { type: 'json' };
@@ -57,7 +57,7 @@ void test('both lanes remain clear of roadside scenery up to the edge barriers',
 });
 
 void test('collisions reach every building corner, pole and tree even across cell boundaries', () => {
-    for (const h of buildings) {
+    for (const h of structures) {
         for (const x of [-1, 1]) for (const z of [-1, 1]) {
             const corner = yard(h, x * (h.width / 2 + 0.7), z * (h.depth / 2 + 0.7));
             assert.ok(blocked(corner), 'Building at ' + JSON.stringify(corner));

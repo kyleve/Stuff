@@ -1,6 +1,7 @@
 import { PerspectiveCamera } from 'three';
 import { inside, nearbyBuildings } from '../world/buildings.ts';
 import type { Elevation } from '../world/elevation.ts';
+import { schoolLot } from '../world/schoolSite.ts';
 import { crossing } from '../world/traffic.ts';
 import { clamp, distance, home, offset, type Pose } from '../world/roads.ts';
 import type { Car, wheelPlane } from './car.ts';
@@ -32,6 +33,7 @@ export function drivingView(elevation: Elevation) {
     function reset(pose: Pose) {
         showcase = mode === 'Chase' && distance(home, pose) < 1 ? 1 : 0;
         ({ orbit, height } = showcase ? { orbit: 1.285, height: 1.29 }
+            : distance(pose, schoolLot.pose) < 1 ? { orbit: 0.18, height: 2.42 }
             : distance(pose, crossing) < 50 ? { orbit: 0, height: 2.65 } : initial);
         zoom = 1;
         clearance = Infinity;

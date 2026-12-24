@@ -77,6 +77,9 @@ test('the static build drives, releases held controls on pause and recovers from
     expect(lon).toBeCloseTo(-75.71639, 4);
     expect(Number(panorama.searchParams.get('heading'))).toBeCloseTo(139, 0);
     await expect(link).toHaveAttribute('target', '_blank');
+    await destinations.selectOption('North Gower/Marlborough Public School');
+    await expect(page.locator('#street')).toHaveText('North Gower P.S.');
+    await page.keyboard.press('m');
     await destinations.selectOption('Russvern Drive');
     await expect(menu).not.toBeVisible();
     await expect(page.locator('#street')).toHaveText('Russvern Drive');

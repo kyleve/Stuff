@@ -58,9 +58,9 @@ vec3 surfaceColor(vec2 p) {
     // Light driveways share the asphalt mask but carry extra fine aggregate.
     stone = mix(stone, verge * 1.57, 0.76 * smoothstep(0.1, 0.57, mask.b) * paved);
     vec2 lines = texture2D(paint, (p - paintOrigin) / paintSpan + 0.5).rg;
-    lines = smoothstep(vec2(0.26), vec2(0.82), lines);
+    lines = smoothstep(vec2(0.06), vec2(0.77), lines);
     lines *= 1.0 - smoothstep(0.38, 0.49, length(p - paintOrigin) / paintSpan);
-    float wear = (0.44 + 0.27 * fade) * clamp(1.0 + jitter * 0.52, 0.24, 1.12);
+    float wear = (0.48 + 0.29 * fade) * clamp(1.0 + jitter * 0.39, 0.26, 1.12);
     stone = mix(stone, vec3(0.76, 0.46, 0.026), lines.r * wear);
     stone = mix(stone, vec3(0.86, 0.83, 0.75), lines.g * wear);
     vec3 ground = mix(blades, verge, shoulder);

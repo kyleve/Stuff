@@ -7,8 +7,9 @@ import bridges from '../src/world/data/bridges.json' with { type: 'json' };
 import { terrain } from '../src/world/elevation.ts';
 import { fieldRows, fields } from '../src/world/fields.ts';
 import { blocked, hydro, lamps, trees } from '../src/world/neighbourhood.ts';
-import { grocery, inParkingLot, parking } from '../src/world/parking.ts';
+import { grocery, inParkingLot, storeLot } from '../src/world/parking.ts';
 import { bearing, distance, home, mix, nearestRoad, nearPavement, offset, segments } from '../src/world/roads.ts';
+import { fromSchool, schoolLot, schoolSign } from '../src/world/schoolSite.ts';
 import { drivingHeight, onWalkway, walkways } from '../src/world/walkways.ts';
 
 const bytes = await readFile(new URL('../public/elevation.bin', import.meta.url));
@@ -120,7 +121,7 @@ void test('the north corner lot connects to both roads and lets the GT back out 
     const surface = { blocked, elevation };
     const input = { throttle: true, brake: false, left: false, right: false, handbrake: false };
     const corner = { x: -453.3, z: 611.4 };
-    assert.ok(parking.pose.z < corner.z && inParkingLot(parking.pose) && !blocked(parking.pose));
+    assert.ok(storeLot.pose.z < corner.z && inParkingLot(storeLot.pose) && !blocked(storeLot.pose));
     for (const [name, from, to] of [
         ['Fourth Line Road', { x: -468.8, z: 593.6 }, { x: -440, z: 568.5 }],
         ['Andrew Street', { x: -429, z: 591.3 }, { x: -445, z: 572.8 }],
@@ -136,7 +137,7 @@ void test('the north corner lot connects to both roads and lets the GT back out 
             assert.equal(inParkingLot(car), b === to);
         }
     }
-    const car = parked({ ...parking.pose, heading: bearing(parking.pose, grocery.pad) });
+    const car = parked({ ...storeLot.pose, heading: bearing(storeLot.pose, grocery.pad) });
     for (let frame = 0; frame < 300 && !car.impact; frame++) advance(car, input, 1 / 60, surface);
     assert.ok(car.impact && car.speed === 0);
     const parkedDistance = distance(car, grocery.pad);
@@ -145,6 +146,29 @@ void test('the north corner lot connects to both roads and lets the GT back out 
         advance(car, { ...input, throttle: false, brake: true }, 1 / 60, surface);
     }
     assert.ok(car.speed < 0 && distance(car, grocery.pad) > parkedDistance + 2 && !car.offRoad);
+});
+
+void test('the school loop reaches both Church Street entrances and keeps the grass island clear', () => {
+    const north = fromSchool(93, 10), south = fromSchool(17, 56);
+    assert.equal(nearestRoad(north).road.name, 'Church Street');
+    assert.equal(nearestRoad(south).road.name, 'Church Street');
+    assert.ok(inParkingLot(schoolLot.pose) && !blocked(schoolLot.pose));
+    assert.ok(!inParkingLot(fromSchool(31, 32)));
+    assert.ok(blocked(schoolSign) && blocked(fromSchool(9.7, 10)));
+    assert.ok(elevation(fromSchool(-18, 28)) > elevation(schoolLot.pose) + 3);
+
+    // The turn passes inside the old rectangular wall of the school.
+    const route = [north, schoolLot.pose, fromSchool(24, 10), fromSchool(19, 12), fromSchool(17, 17), south];
+    for (let i = 1; i < route.length; i++) {
+        const a = route[i - 1], b = route[i], heading = bearing(a, b);
+        for (let d = 0; d < distance(a, b); d += 0.4) {
+            const p = offset(a, heading, 0, d);
+            const plane = wheelPlane({ ...p, heading }, elevation);
+            assert.ok(Math.abs(plane.pitch) < 0.1 && Math.abs(plane.roll) < 0.07);
+            assert.ok(inParkingLot(p) || nearPavement(p));
+            for (const reach of [-1.25, 0, 1.25]) assert.ok(!blocked(offset(p, heading, 0, reach)));
+        }
+    }
 });
 
 void test('reversing the heading swaps uphill and downhill without moving a parked GT', () => {

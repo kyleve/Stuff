@@ -1,3 +1,4 @@
+import { schoolLot } from './schoolSite.ts';
 import { landmarks } from './footprints.ts';
 import { nearestRoad, offset, type Point } from './roads.ts';
 
@@ -13,8 +14,15 @@ export const grocery = {
     ...outline, width: outline.depth, depth: outline.width, yaw: -facing, pad: fromStore(4, outline.width / 2),
 };
 
-export const parking = {
+export const storeLot = {
     name: 'Mulligan’s parking lot',
+    location: 'Mulligan’s Grocery',
+    letter: 'P',
+    gaps: [[fromStore(-6, 52.42), fromStore(13, 52.42)]],
+    stripes: Array.from({ length: 9 }, (_, i) => {
+        const x = -7.4 + 3.05 * i;
+        return [fromStore(x, 8), fromStore(x, 13.3)];
+    }),
     pose: { ...fromStore(10, 32), heading: 0 },
     // Keep both shoulders connected to the forecourt. The grass at the
     // corner holds the street blades and the stop sign on Andrew Street.
@@ -24,9 +32,10 @@ export const parking = {
     ].map(([x, z]) => fromStore(x, z)),
 };
 
-export function inParkingLot(p: Point) {
-    if (Math.abs(p.x - parking.pose.x) > 40 || Math.abs(p.z - parking.pose.z) > 40) return false;
-    const edge = parking.edge;
+export const parkingLots = [storeLot, schoolLot];
+
+function contains(p: Point, { pose, edge }: typeof storeLot) {
+    if (Math.abs(p.x - pose.x) > 80 || Math.abs(p.z - pose.z) > 80) return false;
     let inside = false;
     for (let i = 0, j = edge.length - 1; i < edge.length; j = i++) {
         const a = edge[j], b = edge[i];
@@ -36,6 +45,10 @@ export function inParkingLot(p: Point) {
     return inside;
 }
 
+export function inParkingLot(p: Point) {
+    return parkingLots.some(lot => contains(p, lot));
+}
+
 export function locationName(p: Point) {
-    return inParkingLot(p) ? 'Mulligan’s Grocery' : nearestRoad(p).road.name;
+    return parkingLots.find(lot => contains(p, lot))?.location ?? nearestRoad(p).road.name;
 }

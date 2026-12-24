@@ -4,8 +4,9 @@ import {
 import { front, rear } from '../car/dimensions.ts';
 import type { Elevation } from './elevation.ts';
 import { fields as parcels } from './fields.ts';
-import { buildings } from './buildings.ts';
-import { fromStore, parking } from './parking.ts';
+import { buildings, structures } from './buildings.ts';
+import { playAreas, schoolLot, schoolPaving } from './schoolSite.ts';
+import { parkingLots } from './parking.ts';
 import { ditches, trees } from './neighbourhood.ts';
 import { bulbRadius, bulbs, distance, offset, roads, segments, separationSquared, type Point, type Pose } from './roads.ts';
 import { canvas, type Textures } from './textures.ts';
@@ -90,8 +91,21 @@ function landCover(size: number, span: number) {
             ctx.fill();
         }
         streetLayer(0.79);
-        if (visible(parking.pose, 42)) {
-            path(parking.edge);
+        if (visible(schoolLot.pose, 150)) {
+            for (const area of playAreas) {
+                path(area);
+                ctx.fillStyle = '#00ffff';
+                ctx.fill();
+            }
+            for (const area of schoolPaving) {
+                path(area);
+                ctx.fillStyle = '#fff4ae';
+                ctx.fill();
+            }
+        }
+        for (const lot of parkingLots) {
+            if (!visible(lot.pose, 80)) continue;
+            path(lot.edge);
             ctx.fillStyle = '#ffed58';
             ctx.fill();
         }
@@ -119,7 +133,7 @@ function landCover(size: number, span: number) {
         // A lane runs just past the shoulder. Trim it to the same curved
         // edge as the road so its end cap can't reach the driving lane.
         streetLayer(0);
-        for (const h of buildings) {
+        for (const h of structures) {
             if (!visible(h, 50)) continue;
             ctx.save();
             ctx.translate(h.x, h.z);
@@ -174,11 +188,17 @@ function roadPaint(size: number, span: number) {
             ctx.lineWidth = road.width - 0.65;
             ctx.stroke();
             ctx.strokeStyle = '#000';
-            ctx.lineWidth = road.width - 1.07;
+            ctx.lineWidth = road.width - 0.925;
             ctx.stroke();
             ctx.strokeStyle = '#ff0000';
-            ctx.lineWidth = 0.21;
+            const double = road.name === 'Prince of Wales Drive' || road.name === 'Fourth Line Road';
+            ctx.lineWidth = double ? 0.365 : 0.133;
             ctx.stroke();
+            if (double) {
+                ctx.strokeStyle = '#000';
+                ctx.lineWidth = 0.115;
+                ctx.stroke();
+            }
         }
         // Clear both sets of longitudinal lines inside the lights. The
         // crossings follow each leg because Roger Stevens bends here.
@@ -203,20 +223,24 @@ function roadPaint(size: number, span: number) {
                 ctx.stroke();
             }
         }
-        // Interrupt the edge stripe at the Fourth Line Road entrance.
-        const line = (x: number, z: number, width: number, depth: number) => {
-            const a = fromStore(x, z), b = fromStore(x + width, z + depth);
-            ctx.beginPath();
-            ctx.moveTo(a.x, a.z);
-            ctx.lineTo(b.x, b.z);
-            ctx.stroke();
-        };
-        ctx.strokeStyle = '#000';
-        ctx.lineWidth = 1.55;
-        line(-6, 52.42, 19, 0);
-        ctx.strokeStyle = '#00bf00';
-        ctx.lineWidth = 0.19;
-        for (let i = 0; i <= 8; i++) line(-7.4 + 3.05 * i, 8, 0, 5.3);
+        for (const lot of parkingLots) {
+            if (distance(p, lot.pose) > span + 80) continue;
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 1.55;
+            for (const [a, b] of lot.gaps) {
+                ctx.beginPath();
+                ctx.moveTo(a.x, a.z);
+                ctx.lineTo(b.x, b.z);
+                ctx.stroke();
+            }
+            ctx.strokeStyle = '#00dc00';
+            ctx.lineWidth = 0.135;
+            for (const stripe of lot.stripes) {
+                ctx.beginPath();
+                for (const v of stripe) ctx.lineTo(v.x, v.z);
+                ctx.stroke();
+            }
+        }
         texture.needsUpdate = true;
     }
     return { texture, centre, draw, span };
@@ -268,7 +292,7 @@ export function ground(textures: Textures, elevation: Elevation) {
     const detail = 768;
     const near = landCover(detail, 110);
     const fields = farmland(far.span);
-    const paint = roadPaint(detail, 135);
+    const paint = roadPaint(detail * 2, 126);
     const terrain = terrainMesh(elevation);
     const chassis = new Vector4();
     const wheels = new Vector4(front.track / 2, front.halfWidth, rear.track / 2, rear.halfWidth);
