@@ -38,7 +38,7 @@ export async function loadTextures() {
         return texture;
     }
     const names = [
-        'sky', 'asphalt', 'concrete', 'patches', 'wear', 'relief', 'lawn', 'lawnNormal', 'gravel', 'bark', 'brick',
+        'sky', 'asphalt', 'concrete', 'rock', 'rockNormal', 'patches', 'wear', 'relief', 'lawn', 'lawnNormal', 'gravel', 'bark', 'brick',
         'shingles', 'maple', 'spruce', 'maize', 'soy', 'reeds', 'clover', 'daylight', 'yards',
         'limestone', 'limestoneNormal', 'brickNormal', 'shingleNormal', 'barkNormal', 'woodland', 'radiance',
         'garage', 'garageNormal', 'siding', 'sidingNormal',

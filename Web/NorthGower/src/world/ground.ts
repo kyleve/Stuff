@@ -4,6 +4,7 @@ import {
 import { front, rear } from '../car/dimensions.ts';
 import type { Elevation } from './elevation.ts';
 import { fields as parcels } from './fields.ts';
+import { gardens } from './frontGardens.ts';
 import { buildings, structures } from './buildings.ts';
 import { playAreas, schoolLot, schoolPaving } from './schoolSite.ts';
 import { parkingLots } from './parking.ts';
@@ -145,6 +146,21 @@ function landCover(size: number, span: number, pipes: PipeMouth[]) {
             ctx.fillStyle = soil;
             ctx.fillRect(-1, -1, 2, 2);
             ctx.restore();
+        }
+        for (const site of gardens) {
+            if (!visible(site, 40)) continue;
+            for (const bed of site.beds) {
+                ctx.beginPath();
+                ctx.ellipse(bed.x, bed.z, bed.radius, bed.length, bed.heading, 0, 2 * Math.PI);
+                ctx.fillStyle = '#008ac9';
+                ctx.fill();
+            }
+            for (const wall of site.walls) {
+                path([wall.a, wall.b]);
+                ctx.strokeStyle = '#006961';
+                ctx.lineWidth = wall.width + 0.21;
+                ctx.stroke();
+            }
         }
         streetLayer(true);
         const lots = buildings.filter(h => (h.walk || h.drive) && visible(h, 96));

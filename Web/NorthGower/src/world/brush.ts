@@ -3,6 +3,7 @@ import { clearOfBuildingsAndDrives, onDriveway } from './buildings.ts';
 import { crossingAt } from './bridges.ts';
 import measured from './data/brush.json' with { type: 'json' };
 import type { Elevation } from './elevation.ts';
+import { gardens } from './frontGardens.ts';
 import { randomAt } from './random.ts';
 import { onStreet } from './margins.ts';
 import { distance } from './roads.ts';
@@ -19,7 +20,8 @@ export const thickets = measured.map(([x, z, height]) => ({ x, z, height })).fil
 // The surface model also picks up shrubs below the main tree canopy.
 // Sprays radiate from the low centre so a hedge can follow a sloping bank.
 export function brush(textures: Textures, ground: Elevation) {
-    return tiles(thickets, 190, (p, batch) => {
+    const plants = [...thickets, ...gardens.flatMap(site => site.shrubs)];
+    return tiles(plants, 190, (p, batch) => {
         const random = randomAt(p);
         const leaves = batch.surface(textures.maple, true);
         const size = Math.min(1.34, p.height * 0.58);

@@ -31,6 +31,12 @@ interface Access {
     entry: Point;
     branch?: Point[];
     via?: Point[];
+    garden?: {
+        band?: { start: number; depth: number };
+        walls?: number[][];
+        beds?: number[][];
+        shrubs?: number[][];
+    };
     darkDoors?: boolean;
     light?: boolean;
     twin?: boolean;
@@ -56,7 +62,10 @@ function driveway(house: Footprint, door: number, width: number, site: Access) {
     const paths = [[kerb, ...bends, front]];
     if (site.branch) paths.push([mix(front, kerb, 0.35), ...site.branch]);
     const apron: Point[] = [];
-    return { door, front, kerb, width, apron, paths, light: site.light, twin: site.twin, dark: site.darkDoors };
+    return {
+        door, front, kerb, width, apron, paths,
+        light: site.light, twin: site.twin, dark: site.darkDoors, garden: site.garden,
+    };
 }
 
 interface Structure extends Wing {

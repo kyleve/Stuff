@@ -5,6 +5,7 @@ import type { Elevation } from './elevation.ts';
 import type { Faces } from './geometry.ts';
 import { randomAt } from './random.ts';
 import { offset } from './roads.ts';
+import type { Textures } from './textures.ts';
 import { onWalkway } from './walkways.ts';
 
 // Corrugations fade into the bore, with a rolled edge around the opening.
@@ -60,7 +61,7 @@ export function riprap(p: PipeMouth, stones: Faces, elevation: Elevation) {
         const foot = offset(p, p.heading, x, toe ? -random() * 0.68 : random() * 1.04 - 0.39);
         if (onDriveway(foot, 0.1) || onWalkway(foot)) continue;
         const r = 0.013 + random() ** 2 * (toe ? 0.037 : size);
-        const tint = new Color(0xaba094).lerp(new Color(0xb3c8e8), random());
+        const tint = new Color(0xa0aba8).lerp(new Color(0x9fbffe), random());
         tint.multiplyScalar((toe ? 0.44 : 0.74) * (0.56 + random() * 1.72));
         const depth = 0.62 + random() * 0.61;
         const rotation = Math.PI * random();
@@ -89,9 +90,14 @@ export function riprap(p: PipeMouth, stones: Faces, elevation: Elevation) {
     }
 }
 
-// Both the galvanizing and the exposed gravel carry a single continuous
-// grain across the small faces, even around the inside of the pipe.
-export function grain(mesh: ReturnType<Faces['mesh']>) {
+// Project a continuous grain across the small faces of each rock,
+// paver and metal corrugation, including the inside of the pipe.
+export function grain(mesh: ReturnType<Faces['mesh']>, textures: Pick<Textures, 'rock' | 'rockNormal'>) {
+    if (!mesh.material.map) return;
+    if (mesh.material.map === textures.rock) {
+        mesh.material.normalMap = textures.rockNormal;
+        mesh.material.normalScale.set(2.37, 2.37);
+    }
     const position = mesh.geometry.getAttribute('position');
     const uv = mesh.geometry.getAttribute('uv');
     for (let i = 0; i < position.count; i++) {

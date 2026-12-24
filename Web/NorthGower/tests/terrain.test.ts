@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { InstancedMesh, MeshDepthMaterial, MeshLambertMaterial } from 'three';
+import { InstancedMesh, MeshDepthMaterial, MeshLambertMaterial, Raycaster, Texture, Vector3 } from 'three';
 import { advance, parked, wheelPlane } from '../src/drive/car.ts';
 import { buildings, inside, nearbyBuildings, onDriveway, yard } from '../src/world/buildings.ts';
 import { thickets } from '../src/world/brush.ts';
@@ -14,6 +14,8 @@ import { culverts, pipeInset } from '../src/world/drainage.ts';
 import { terrain } from '../src/world/elevation.ts';
 import { fieldRows, fields } from '../src/world/fields.ts';
 import { landmarks } from '../src/world/footprints.ts';
+import { gardens } from '../src/world/frontGardens.ts';
+import { gardenStone } from '../src/world/gardenStone.ts';
 import { guardrails, highways } from '../src/world/highways.ts';
 import { crossSection } from '../src/world/laneProfile.ts';
 import { sideStreets } from '../src/world/turns.ts';
@@ -435,6 +437,30 @@ void test('each visible culvert crosses a drive and disappears under both banks'
     }
     assert.equal(totals.get('Russvern Drive'), 10);
     assert.equal(totals.get('Michelangelo Court'), 35);
+});
+
+void test('the court retaining walls stop the car without blocking a garage entrance or covering a pipe', () => {
+    const terraces = gardens.find(site => site.walls.length);
+    assert.ok(terraces);
+    const stone = gardenStone({ rock: new Texture(), rockNormal: new Texture(), concrete: new Texture() }, ground);
+    stone.follow(terraces);
+    stone.group.updateMatrixWorld();
+    for (const site of gardens) {
+        for (const wall of site.walls) assert.ok(blocked(wall) && !onDriveway(wall));
+        for (let s = 0.5; s < site.length - 2; s += 0.5) {
+            for (const side of [-1, 0, 1]) assert.ok(!blocked(offset(site, site.heading, side, s)));
+        }
+    }
+    const mouths = culverts(ground).flat().filter(p => distance(p, terraces) < 8);
+    assert.equal(mouths.length, 2);
+    for (const p of mouths) {
+        for (const side of [-0.9, 0, 0.9]) {
+            const eye = offset(p, p.heading, p.radius * side, -2);
+            const direction = new Vector3(Math.sin(p.heading), 0, -Math.cos(p.heading));
+            const ray = new Raycaster(new Vector3(eye.x, p.y, eye.z), direction, 0, 2);
+            assert.equal(ray.intersectObject(stone.group).length, 0);
+        }
+    }
 });
 
 void test('driveway crossings bridge the ditches without tipping the car', () => {

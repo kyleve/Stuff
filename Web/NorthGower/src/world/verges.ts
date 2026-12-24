@@ -1,5 +1,6 @@
 import { Color, Vector3 } from 'three';
 import type { Elevation } from './elevation.ts';
+import { gardenStone } from './gardenStone.ts';
 import { shadowLayer, viewLayer } from './layers.ts';
 import { proximity } from './proximity.ts';
 import { randomAt } from './random.ts';
@@ -41,7 +42,7 @@ function pipeEnds(pipes: PipeMouth[], elevation: Elevation, textures: Textures) 
     return tiles(pipes, 68, (p, batch) => {
         const { heading } = p;
         pipe(p, batch.surface(textures.patches));
-        riprap(p, batch.surface(textures.concrete), elevation);
+        riprap(p, batch.surface(textures.rock), elevation);
         const random = randomAt(p);
         for (const side of [-1, 1]) {
             for (let i = 0; i < 6; i++) {
@@ -56,7 +57,7 @@ function pipeEnds(pipes: PipeMouth[], elevation: Elevation, textures: Textures) 
         if (mesh.material.map === textures.clover) lightStems(mesh);
         else {
             mesh.layers.enable(shadowLayer);
-            grain(mesh);
+            grain(mesh, textures);
         }
     });
 }
@@ -190,5 +191,5 @@ export function verges(textures: Textures, elevation: Elevation, pipes: PipeMout
             }
         }
     });
-    return [shoulders, leaves, pipeEnds(pipes, elevation, textures)];
+    return [shoulders, leaves, pipeEnds(pipes, elevation, textures), gardenStone(textures, elevation)];
 }
