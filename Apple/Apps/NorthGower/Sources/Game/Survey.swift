@@ -90,6 +90,7 @@ struct Survey: Decodable {
         let name: String
         let width: Float
         let segments: [Chord]
+        let barriers: [Barrier]
         let circle: Circle?
     }
 
@@ -100,7 +101,8 @@ struct Survey: Decodable {
 
     struct Barrier: Decodable {
         let center: SIMD2<Float>
-        let heading: Float
+        let radius: Float
+        let restart: Pose
     }
 
     struct Obstacle: Decodable {
@@ -143,8 +145,7 @@ struct Survey: Decodable {
     let labels: [StreetLabel]
     let drivingClearance: Float
     let roads: [Road]
-    let strips: [Strip]
-    let barriers: [Barrier]
+    let strips, merges: [Strip]
     let buildings, yard: [Obstacle]
     let poles: [SIMD2<Float>]
     let bridges: [Bridge]

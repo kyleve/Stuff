@@ -59,6 +59,7 @@ private struct Street {
     let name: String
     let segment: Segment
     let starts: [Pose]
+    let barriers: [Survey.Barrier]
 }
 
 private struct Post {
@@ -109,6 +110,7 @@ extension Survey.Obstacle {
 struct DrivingMap {
     let survey: Survey
     let elevation: Elevation
+    let barriers: [Survey.Barrier]
     private var streets: [Street] = []
     private var roads = Neighbourhood<Street>()
     private var drives = Neighbourhood<Segment>()
@@ -123,6 +125,7 @@ struct DrivingMap {
     init(survey: Survey, elevation: Elevation, trees: [Tree]) {
         self.survey = survey
         self.elevation = elevation
+        barriers = survey.roads.flatMap(\.barriers)
 
         for road in survey.roads {
             for chord in road.segments {
@@ -133,7 +136,12 @@ struct DrivingMap {
                     to: b,
                     radius: road.width / 2 + survey.drivingClearance,
                 )
-                let street = Street(name: road.name, segment: segment, starts: chord.starts)
+                let street = Street(
+                    name: road.name,
+                    segment: segment,
+                    starts: chord.starts,
+                    barriers: road.barriers,
+                )
                 streets.append(street)
                 roads.insert(street, from: simd_min(a, b) - 18, through: simd_max(a, b) + 18)
             }
@@ -143,7 +151,7 @@ struct DrivingMap {
                 drives.insert(Segment(from: p, to: p, radius: r), center: p, radius: r)
             }
         }
-        for strip in survey.strips {
+        for strip in survey.strips + survey.merges {
             for (a, b) in zip(strip.path, strip.path.dropFirst()) {
                 let r = strip.width / 2
                 drives.insert(
@@ -236,9 +244,9 @@ struct DrivingMap {
         {
             return true
         }
-        for barrier in survey.barriers {
+        for barrier in barriers {
             let delta = point - barrier.center
-            let right = barrier.heading.offset(right: 1, forward: 0)
+            let right = barrier.restart.heading.offset(right: 1, forward: 0)
             if abs(simd_dot(delta, right)) < 6,
                abs(delta.y * right.x - delta.x * right.y) < 1.1
             {
@@ -311,8 +319,15 @@ struct DrivingMap {
         guard let street = nearestStreet(to: point),
               street.segment.distanceSquared(to: point) <= distance * distance,
               !street.starts.isEmpty else { return nil }
-        let index = Int(street.segment.fraction(of: point) * Float(street.starts.count))
-        let pose = street.starts[min(index, street.starts.count - 1)]
+        let fraction = street.segment.fraction(of: point)
+        let center = street.segment.start + street.segment.edge * fraction
+        // Evaluate the barrier at the exact point on the road. A tap beside
+        // the lane or its nearest sample can fall outside the turnaround.
+        let barrier = street.barriers.first {
+            simd_distance_squared(center, $0.center) < $0.radius * $0.radius
+        }
+        let index = min(Int(fraction * Float(street.starts.count)), street.starts.count - 1)
+        let pose = barrier?.restart ?? street.starts[index]
         guard fits(pose) else { return nil }
         return Survey.Start(name: street.name, pose: pose, pin: nil)
     }

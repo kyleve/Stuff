@@ -29,7 +29,7 @@ struct DrivingMapTests {
                 let right = SIMD2(-edge.y, edge.x) / length * road.width / 4
                 for d in stride(from: Float.zero, to: length, by: 1.5) {
                     let point = chord.a + edge * (d / length)
-                    if survey.barriers
+                    if map.barriers
                         .contains(where: { simd_distance($0.center, point) < 3 })
                     {
                         continue
@@ -53,7 +53,7 @@ struct DrivingMapTests {
         #expect(abs(russvern.heading - 1.8) < 0.001)
         #expect(map.isPaved([-258.27166, -378.71797]))
         #expect(map.isPaved([-263.11, -600.01]))
-        for wall in map.survey.barriers {
+        for wall in map.barriers {
             let pose = try #require(map.roadStart(near: wall.center, within: 30)).pose
             #expect(map.fits(pose))
             #expect(simd_dot(
@@ -61,6 +61,22 @@ struct DrivingMapTests {
                 pose.heading.offset(right: 0, forward: 1),
             ) > 5)
         }
+    }
+
+    @Test func turnaroundDependsOnTheProjectedTapBeforeLaneSampling() throws {
+        let map = try sceneFiles().drivingMap()
+        // The nearest two-metre sample faces the barricade at both bends.
+        // The actual tap projects just inside the ten-metre turnaround.
+        let fourth = try #require(map.roadStart(near: [474.23547, 1652.48094], within: 5))
+        let prince = try #require(map.roadStart(near: [25.73736, -1600.66108], within: 5))
+        #expect(fourth.name == "Fourth Line Road")
+        #expect(abs(fourth.pose.heading + 0.6937) < 0.001)
+        #expect(prince.name == "Prince of Wales Drive")
+        #expect(abs(prince.pose.heading + 2.8329) < 0.001)
+        let shoulder = try #require(map.roadStart(near: [477.25, 1649.91], within: 5))
+        #expect(shoulder.pose == fourth.pose)
+        let through = try #require(map.roadStart(near: [473.9, 1652.0], within: 5))
+        #expect(abs(through.pose.heading - 2.4399) < 0.001)
     }
 
     @Test func decksCarryTheCarAboveTheWaterAndRailsBlockTheSides() throws {

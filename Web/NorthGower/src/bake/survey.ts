@@ -2,15 +2,15 @@ import { front, rear, wheelbase } from '../car/dimensions.ts';
 import { bridges } from '../world/bridges.ts';
 import { buildings, structures } from '../world/buildings.ts';
 import { fields } from '../world/fields.ts';
-import { pins } from '../world/locations.ts';
+import { starts } from '../world/locations.ts';
 import { drivingClearance, margins } from '../world/margins.ts';
 import { poleSites, smallStructures, yardObstacles } from '../world/neighbourhood.ts';
-import { parkingLots, plazaLot } from '../world/parking.ts';
+import { parkingLots } from '../world/parking.ts';
 import { turnApron } from '../world/refuges.ts';
-import { barriers, drivingBounds, merges, mix, roads, segments, type Point } from '../world/roads.ts';
-import { destinations, home, laneStart } from '../world/starts.ts';
+import { drivingBounds, merges, mix, roads, segments, type Point } from '../world/roads.ts';
+import { destinations, home, roadClosures, throughLaneStart } from '../world/starts.ts';
 import { northGower } from '../world/sun.ts';
-import { crossing, signalCycle, signalStart } from '../world/traffic.ts';
+import { crossing, signalCycle } from '../world/traffic.ts';
 import { aprons } from '../world/turns.ts';
 import { slabs } from '../world/walkways.ts';
 import { waterways } from '../world/waterways.ts';
@@ -26,8 +26,7 @@ export function survey() {
     const drives = buildings.flatMap(h => h.drive ?? []);
     return {
         front, rear, wheelbase, home, origin: northGower, bounds: drivingBounds, signalCycle, crossing: point(crossing),
-        starts: [...pins, signalStart, plazaLot, ...destinations].map(({ name, pose }, i) =>
-            ({ name, pose, pin: pins[i]?.letter })),
+        starts,
         labels: destinations.flatMap(({ name, label }) =>
             label ? [{ name, center: point(label.centre), angle: label.angle }] : []),
         // Keep lane starts with the exact segment that owns them. A tap
@@ -35,19 +34,20 @@ export function survey() {
         drivingClearance,
         roads: roads.map(road => ({
             name: road.name, width: road.width, circle: road.circle,
+            barriers: roadClosures.filter(c => c.road === road).map(({ center, radius, restart }) =>
+                ({ center: point(center), radius, restart })),
             segments: segments.filter(part => part.road === road).map(({ a, b, heading, length }) => {
                 const count = Math.ceil(length / 2);
-                const starts = Array.from({ length: count }, (_, i) =>
-                    laneStart({ ...mix(a, b, (i + 0.5) / count), road, heading }));
-                return { a: point(a), b: point(b), starts };
+                const samples = Array.from({ length: count }, (_, i) =>
+                    throughLaneStart({ ...mix(a, b, (i + 0.5) / count), road, heading }));
+                return { a: point(a), b: point(b), starts: samples };
             }),
         })),
         strips: [
             ...drives.flatMap(d => d.paths.map(line => ({ width: d.width, path: path(line) }))),
-            ...merges.map(r => ({ width: r.width + 2 * drivingClearance, path: path(r.points) })),
             ...aprons.map(a => ({ width: 2 * drivingClearance, path: path([...a.edge, a.edge[0]]) })),
         ],
-        barriers: barriers.map(b => ({ center: point(b), heading: b.approaches[0].outward })),
+        merges: merges.map(r => ({ width: r.width + 2 * drivingClearance, path: path(r.points) })),
         buildings: [...structures, ...smallStructures].map(obstacle),
         yard: yardObstacles.map(obstacle), poles: poleSites.map(point), bridges,
         paving: [...margins.map(m => m.edge), ...aprons.map(a => a.edge), turnApron,

@@ -112,6 +112,9 @@ struct StreetAtlas {
                 roads.addLine(to: segment.b.mapPoint)
             }
         }
+        for merge in survey.merges {
+            roads.addLines(between: merge.path.map(\.mapPoint))
+        }
         for border in [true, false] {
             let gray: CGFloat = border ? 0.06 : 0.9
             ctx.setStrokeColor(red: gray - 0.03, green: gray, blue: gray + 0.035, alpha: 1)
