@@ -36,7 +36,7 @@ export async function createScene(canvas: HTMLCanvasElement) {
     // Layer one holds the creek mirror and distant scenery. The street
     // probe is short-range and only renders layer zero.
     view.camera.layers.enable(1);
-    const output = cameraOutput(renderer, scene, view.camera);
+    const output = cameraOutput(renderer, scene, view.camera, sun);
     const pipes = culverts(base).flat();
     const land = ground(textures, earth, pipes, distant.ground);
     scene.add(woodland(distant, earth, textures.woodland, sun));
