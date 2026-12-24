@@ -26,19 +26,18 @@ class InstallerSetupTests(unittest.TestCase):
             "signing",
             "Tools/repository.rb",
             "Tools/repository.py",
-            "Tools/InstallerKit/signing_command.rb",
-            "Tools/InstallerKit/installer_setup.py",
-            "Tools/InstallerKit/installer_apps.py",
-            "Tools/InstallerKit/installer_setup_credentials.py",
-            "Tools/InstallerKit/installer_setup_pr.py",
             ".github/installer-apps.json",
             ".github/installer-signing-apps.json",
         ):
             destination = self.root / name
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / name, destination)
-        for module in (ROOT / "Tools/InstallerKit").glob("*.py"):
-            shutil.copy2(module, self.root / "Tools/InstallerKit" / module.name)
+        # The trusted command runs from a checkout, before any package install.
+        shutil.copytree(
+            ROOT / "Tools/InstallerKit",
+            self.root / "Tools/InstallerKit",
+            ignore=shutil.ignore_patterns("Tests", "tests", "__pycache__"),
+        )
         (self.root / ".git").mkdir()
         (self.root / "ide").touch()
         self.source = self.root / "source checkout ü"

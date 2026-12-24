@@ -13,7 +13,8 @@ These rules also apply when changing a root command or installer that calls this
   Preserve each command's failure policy when sharing parsers.
 - Follow [state modeling](../.agents/references/modeling-state.md) for Python and Ruby workflows and decisions with mutually exclusive outcomes. Validate incoming records at runtime. Type hints and field names alone cannot enforce the allowed combinations.
 - Keep imports free of command execution. Do not turn this private directory
-  into a new command framework or distributable package.
+  into a new command framework or distributable package. [InstallerKit's catalog](InstallerKit/AGENTS.md)
+  is a private workspace member. Check its installed form alongside the retained suites.
 - Parse help and usage errors before requiring tools, devices, or network access.
   Preserve composable stdout, diagnostic stderr, child status, and interruption handling.
 

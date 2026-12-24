@@ -6,6 +6,11 @@ The [tooling rules](../AGENTS.md) and [repository rules](../../AGENTS.md) also a
 
 Keep these modules private to the repository.
 Use qualified imports under `Tools.InstallerKit` and run commands with `python3 -m` from the repository root.
+The private [catalog](Catalog/pyproject.toml) uses relative imports internally. Keep its shared definitions
+compatible with system Python 3.9 and free of checkout, signing, network and credential access.
+The archive controller starts before mise. Its adapters import those definitions through
+`Tools.InstallerKit.Catalog.src.installer_catalog`. Run the installed package in a separate
+interpreter with `-I`. Never add the checkout to that interpreter's path.
 Use `Tools.repository.repository_root` for checkout resources.
 Shared signing policy lives in `signing_profiles.py`; `signing_workflow.rb` orchestrates Match and Gym.
 `.github/installer-signing-apps.json` in the trusted checkout selects schemes and targets. Derive bundle IDs from generated build settings.
@@ -60,5 +65,6 @@ Guards: `signing_workflow_test.rb`, `signing_state_test.rb`, and `test_signing_p
 
 ## Validation
 
-Tests live under `Tools/InstallerKit/Tests` and run through the shared retained-tool suite.
+Controller and integration tests live under `Tools/InstallerKit/Tests` and run through the retained suite.
+Run `python3 -B -m Tools.InstallerKit.catalog_project test` for the installed package's `Catalog/tests`.
 Use fake services and temporary files for publication tests.

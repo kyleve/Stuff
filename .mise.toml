@@ -9,6 +9,13 @@ ruby = "3.4.10"
 shellcheck = "0.11.0"
 node = "24.22.0"
 ruff = "0.17.2"
+python = "3.12.16"
+uv = "0.14.0"
+
+# Aqua expects a workflow identity that the uv release no longer always supplies.
+# The GitHub backend verifies the release asset directly.
+[tool_alias.uv]
+backend = "github:astral-sh/uv"
 
 [hooks]
 # Fetch the external agent skills as part of installing tools, so a fresh clone

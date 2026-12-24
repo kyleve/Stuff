@@ -6,7 +6,7 @@ There is a reason to do this before buying a scheduler. Changing one Flyover col
 
 - [01 · Run every test](01-run-every-test.md) describes validation on the stack base.
 - [02 · Test module boundaries](02-boundary-trials.md) links the [inventory](inventory.md), [reproduction steps](experiments.md) and [tool comparison](research.md).
-- [02a · Normalize the layout](02a-normalize-layout.md) delivers the agreed subset of [#818](https://github.com/kyleve/Stuff/pull/818) in [#820](https://github.com/kyleve/Stuff/pull/820). [03](03-installer-handoff.md) is ready for implementation. [04 through 08, including 05a](#execution-order-and-planning-horizon) remain outlines.
+- [02a · Normalize the layout](02a-normalize-layout.md) delivers the agreed subset of [#818](https://github.com/kyleve/Stuff/pull/818) in [#820](https://github.com/kyleve/Stuff/pull/820). [03](03-installer-handoff.md) is in progress. [04 through 08, including 05a](#execution-order-and-planning-horizon) remain outlines.
 
 ## Planning checkpoint
 
@@ -14,7 +14,9 @@ December 23, 2026. [#819](https://github.com/kyleve/Stuff/pull/819) at `6abeb121
 
 After the [layout trial](#research-and-evidence), the owner requested a separate stack step above #819. [02a](02a-normalize-layout.md#resume-point) is complete in [#820](https://github.com/kyleve/Stuff/pull/820). Both PRs remain open.
 
-December 23, 2026. The owner requested a plan revision and consistency review after the InstallerKit and Pages trials. The [review](#installerkit-and-pages) closed the caller question and integrated the decisions on independent products and one deployment queue. [03](03-installer-handoff.md#refinement-trigger-and-resume-point) is ready. Its next step is to capture the baseline once implementation is requested. The [remaining questions](#questions-and-resolutions) affect later outlines. This revision covers planning only. Repository setup and live operations need separate authorization.
+December 23, 2026. The owner requested a plan revision and consistency review after the InstallerKit and Pages trials. The [review](#installerkit-and-pages) closed the caller question and integrated the decisions on independent products and one deployment queue. The [remaining questions](#questions-and-resolutions) affect later outlines.
+
+December 23. The owner requested execution of [03 only](03-installer-handoff.md#progress-and-execution-record) on #820. The working baseline is `effb34f1e`. The installed package and system Python compatibility checks passed. Next migrate the producer and its consumers. Signing, live operations, selection and the later outlines remain out of scope.
 
 ## User stories
 

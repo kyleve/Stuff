@@ -201,7 +201,7 @@ Every push to `main` and every PR directly targeting `main` runs all checks, inc
 | --- | --- |
 | Lint & Formatting | Guidance links, ShellCheck, SwiftFormat, SF Symbols, string catalogs and attribution on GitHub macOS |
 | Web Checks & Tests | Python, TypeScript and CSS lint and the lint regression tests on GitHub Linux |
-| Tool Tests | All [tool groups](#testing), RegionKit GIS tests, CircleCI helper tests and the snapshot plan on GitHub macOS, plus every TLA+ concern on Linux |
+| Tool Tests | All [tool groups](#testing), installed catalog tests, RegionKit GIS tests, CircleCI helper tests and the snapshot plan on GitHub macOS, plus every TLA+ concern on Linux |
 | Bumper Bowling | Configuration, rule tests and architecture lint on GitHub macOS |
 | Build & Test (macOS) | Host regressions, optional Mr Review host and Catalyst jobs, and both unsigned installer preflights on GitHub macOS |
 | iOS CI | Both iOS schemes, all [website checks](#web-checks-on-circleci) on CircleCI Macs and the Linux coverage check |
@@ -355,13 +355,16 @@ Use `./test --all` for units, `./test --snapshots` for images and `./test --ever
 
 Full units share a host across grouped library modules. Named bundles and `--only ModuleTests/Suite/test()` keep their logical names. The same identifiers work with `--test-artifacts` from a full build. Suite ownership in the build manifest lets the JUnit exporter and failure reports recover the original module.
 
-Install the site dependencies before these checks, the retained installer tests or snapshot builds:
+Install the pinned tools and site dependencies before the retained installer tests or snapshot builds.
+The [catalog project](InstallerKit/Catalog/pyproject.toml) has its own isolated suite. Run it alongside the Python and Ruby groups.
 
 ```bash
+mise install
 mise exec -- npm ci
 ```
 
 ```bash
+python3 -B -m Tools.InstallerKit.catalog_project test
 python3 -m Tools.Testing.tool_tests
 python3 -m Tools.Testing.tool_tests --group Reports
 python3 -m Tools.Testing.tool_tests --language python

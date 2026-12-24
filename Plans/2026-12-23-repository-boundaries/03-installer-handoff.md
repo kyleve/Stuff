@@ -1,6 +1,6 @@
 # 03 · Give InstallerKit one catalog and two outputs
 
-- Status: ready
+- Status: executing
 - Depends on: [01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md)
 - Shared context: [Overview](README.md)
 
@@ -111,10 +111,20 @@ December 23. [Q-07, Q-09, Q-10 and Q-16](README.md#questions-and-resolutions) gu
 
 ## Progress and execution record
 
-- [ ] Install the private project and verify existing launchers.
+December 23. Execution started on [#820 at effb34f1e](https://github.com/kyleve/Stuff/tree/effb34f1eaaaebeb8376b087f0f5de57bf42112a). Deployed main is still `04ee60039`. The archive, site and feed entry points are unchanged since the review. Captured 144 assembled files across nine synthetic catalogs. The 12 offline pages match the [original digest](experiments.md#can-the-installer-site-consume-an-artifact). All four Node cases passed.
+
+- [x] Install the private project and verify existing launchers.
 - [ ] Split outputs and migrate the site, Node and WebKit callers.
 - [ ] Exercise required checks, review and publish the implementation.
 
+### First package
+
+The baseline scoped `./test` command above with `--timings` passed 74 unit and six snapshot tests on iOS 27.2. Seven of 127 captures differed within tolerance by at most three levels. No references changed.
+
+The default mise backend failed uv's release verification twice. The GitHub backend verified the release and matched the published digests on Mac and Linux. Kept the same pins and registered both tools for attribution. The installed package has no runtime dependencies. Its two initial tests passed via `python3 -B -m Tools.InstallerKit.catalog_project test`. A disposable checkout failed with a missing installation, absent suite, empty suite, all-skipped suite and deliberately failing case. The required Repository tools job runs this command separately.
+
+All 12 [startup probes](experiments.md#can-the-controller-still-start) and 39 cases passed on system Python 3.9.6. The isolated setup fixture initially omitted the nested package and broke 22 cases. Copying the production tool tree preserved a real pre-install test. The InstallerKit group then passed 188 Python and 26 Ruby cases. The two CI modules passed 17 cases. Four Node tests, Ruff, agent guidance and attribution checks passed.
+
 ## Refinement trigger and resume point
 
-Implementation awaits a separate request. When authorized, refresh the caller inventory, capture the clean baseline and begin step 1. Trial results are planning evidence only.
+Continue with the two outputs and their site, preview and test consumers. Compare the assembled files and captures with the baseline before publication.

@@ -90,6 +90,8 @@ jobs:
         run: BUNDLE_PATH=vendor/bundle BUNDLE_FROZEN=true mise exec -- bundle install
       - name: Python and Ruby tool tests
         run: python3 -B -m Tools.Testing.tool_tests
+      - name: Installed InstallerKit catalog tests
+        run: python3 -B -m Tools.InstallerKit.catalog_project test
       - name: RegionKit boundary converter tests
         run: |
           venv="$RUNNER_TEMP/regionkit-gis"

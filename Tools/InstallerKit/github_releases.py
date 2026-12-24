@@ -6,23 +6,10 @@ import re
 from urllib.request import Request
 
 from Tools.InstallerKit.github_api import API_VERSION, request_json
-from Tools.InstallerKit.installer_apps import validate_app_id
-
-
-def release_tag(app_id, channel, identifier):
-    validate_app_id(app_id)
-    if not re.fullmatch(r"main|pr-[1-9][0-9]*", channel):
-        raise ValueError("Invalid distribution channel")
-    for key in ("run", "attempt"):
-        if type(identifier[key]) is not int or identifier[key] < 1:
-            raise ValueError("A positive GitHub run ID and attempt are required")
-    return f"installer-{app_id}-{channel}-{identifier['run']}-{identifier['attempt']}"
-
-
-def asset_url(repository, app_id, channel, identifier):
-    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
-        raise ValueError("Invalid GitHub repository")
-    return f"https://github.com/{repository}/releases/download/{release_tag(app_id, channel, identifier)}/app.ipa"
+from Tools.InstallerKit.Catalog.src.installer_catalog.installation import (
+    asset_url,
+    release_tag,
+)
 
 
 class GitHubReleases:

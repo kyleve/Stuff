@@ -299,6 +299,8 @@ Enable distribution after the controller registration is on `main` and the selec
 ## Validation
 
 Run `python3 -m Tools.Testing.tool_tests --group InstallerKit` for archive planning, publication, transport, signing and site checks.
+Run `python3 -B -m Tools.InstallerKit.catalog_project test` for the [private Python project](Catalog/pyproject.toml).
+After `mise install` it builds an offline, non-editable installation in a fresh temporary environment and runs the package tests from outside the checkout. The root `uv.lock` pins the workspace. Run `mise exec -- uv lock` after changing package requirements.
 Run `./test InstallerKitTests InstallerKitUITests` for the Swift engine and native styling.
 Run `./test InstallerKitUISnapshotTests ToolsSnapshotTests --review` for native and site images.
 The site fixtures include two apps, matching PR numbers, main-only browsing, retirement, and empty states.

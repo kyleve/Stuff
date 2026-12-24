@@ -185,6 +185,7 @@ class CIWorkflowTests(unittest.TestCase):
         for job, commands in {
             "test-tools": [
                 "-m Tools.Testing.tool_tests",
+                "-m Tools.InstallerKit.catalog_project test",
                 "-m Tools.Testing.run_unittests .circleci/Tests",
                 "-m Tools.Testing.run_unittests Apple/Apps/Where/RegionKit/Tools",
                 "./snapshot-shards check",
