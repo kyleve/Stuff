@@ -148,5 +148,5 @@ export function gardenStone(textures: Pick<Textures, 'concrete' | 'rock' | 'rock
                 block(stones, p, turn, 0.179, span, base(p) + 0.09, 0.21, 0.87 + randomAt(p)() * 0.34);
             }
         }
-    }, mesh => grain(mesh, textures));
+    }, material => grain(material, textures));
 }

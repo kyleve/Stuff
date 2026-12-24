@@ -292,6 +292,7 @@ function build(site: Building, baseY: number, batch: Batch, materials: HouseText
 
 export function houses(textures: Textures, elevation: Elevation, sky: Lighting, atlas: FacadeAtlas, year: Seasons) {
     const materials = { ...textures, ...facades() };
+    const light = wallLight(atlas, textures.radiance);
     const farmSurfaces = farmMaterials(materials);
     const park = parkBoard();
     const lumber = lumberSigns(), parish = trinityBoard(), pumps = serviceSigns();
@@ -343,8 +344,10 @@ export function houses(textures: Textures, elevation: Elevation, sky: Lighting, 
             case undefined: return build(h, y, batch, materials);
             default: return fourthLine[h.landmark](exterior(h, y, batch, materials));
         }
-    }, mesh => {
-        const material = mesh.material;
+    }, material => {
+        const lit = material.map === materials.garage || material.map === materials.brick ||
+            material.map === materials.siding || material.map === materials.limestone ||
+            material.map === materials.concrete || material.map === materials.shingles;
         if (material.map === wire) {
             // Distant wire occupies less than half a pixel. Blend coverage
             // in the colour pass but keep a cutout for the shadow pass.
@@ -363,15 +366,12 @@ export function houses(textures: Textures, elevation: Elevation, sky: Lighting, 
             material.defines = { ...material.defines, GARAGE_DOOR: 1 };
             material.normalMap = materials.garageNormal;
             material.normalScale.setScalar(0.82);
-            const light = wallLight(mesh, atlas, textures.radiance);
             material.onBeforeCompile = shader => {
-                light(shader);
+                light.shade(shader);
                 glazing(shader, sky);
             };
-        } else if (material.map === materials.brick || material.map === materials.siding ||
-            material.map === materials.limestone || material.map === materials.concrete ||
-            material.map === materials.shingles) {
-            material.onBeforeCompile = wallLight(mesh, atlas, textures.radiance);
+        } else if (lit) {
+            material.onBeforeCompile = light.shade;
         }
         if (material.map === materials.siding) {
             material.normalMap = materials.sidingNormal;
@@ -394,5 +394,6 @@ export function houses(textures: Textures, elevation: Elevation, sky: Lighting, 
         if (!material.map || material.map === materials.shingles || material.map === materials.concrete) {
             year.decorate(material, 'roof');
         }
+        if (lit) return light.project;
     }, (house, faces) => roofline(house, elevation, faces));
 }

@@ -48,15 +48,17 @@ export function brush(textures: Textures, ground: Elevation, year: Seasons) {
             const lean = new Vector3(dx * radius * 0.44, top, dz * radius * 0.44);
             leaves.quad(a, b, b.clone().add(lean), a.clone().add(lean), tint, 1, 1, 0.18);
         }
-    }, mesh => {
-        const normals = mesh.geometry.getAttribute('normal');
-        for (let i = 0; i < normals.count; i++) {
-            normals.setXYZ(i, normals.getX(i) * 0.62, 0.83, normals.getZ(i) * 0.62);
-        }
-        mesh.material.onBeforeCompile = shader => {
+    }, material => {
+        material.onBeforeCompile = shader => {
             shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>',
                 '#include <normal_fragment_begin>\nnormal *= faceDirection;');
         };
-        year.decorate(mesh.material, 'shrub');
+        year.decorate(material, 'shrub');
+        return mesh => {
+            const normals = mesh.geometry.getAttribute('normal');
+            for (let i = 0; i < normals.count; i++) {
+                normals.setXYZ(i, normals.getX(i) * 0.62, 0.83, normals.getZ(i) * 0.62);
+            }
+        };
     });
 }

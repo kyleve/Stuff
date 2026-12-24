@@ -91,8 +91,8 @@ export function snowbanks(ground: Elevation, normal: Texture) {
             }
             start = end;
         }
-    }, mesh => {
-        mesh.material.normalMap = normal;
-        mesh.material.normalScale.setScalar(0.27);
+    }, material => {
+        material.normalMap = normal;
+        material.normalScale.setScalar(0.27);
     });
 }

@@ -1,4 +1,7 @@
-import { BufferGeometry, Color, Float32BufferAttribute, Mesh, MeshLambertMaterial, DoubleSide, Vector3, type Texture } from 'three';
+import {
+    BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Mesh, MeshLambertMaterial, Vector3,
+    type InstancedBufferAttribute, type Texture,
+} from 'three';
 import type { Point } from './roads.ts';
 
 export function buildingFrame(house: Point & { yaw: number }, baseY: number, solid: Faces) {
@@ -15,6 +18,21 @@ export function buildingFrame(house: Point & { yaw: number }, baseY: number, sol
         solid.quad(v(a, y, f), v(b, y, f), v(b, y, c), v(a, y, c), tint);
     };
     return { v, box };
+}
+
+// The buffers can hold a whole survey. Upload just this view's packed
+// instances, replacing any pending range from a pass that skipped the mesh.
+export function updateInstances(attribute: InstancedBufferAttribute, count: number) {
+    if (count === 0) return;
+    attribute.clearUpdateRanges();
+    attribute.addUpdateRange(0, attribute.itemSize * count);
+    attribute.needsUpdate = true;
+}
+
+export function faceMaterial(map?: Texture, cutout = false) {
+    return new MeshLambertMaterial({
+        vertexColors: true, map: map ?? null, side: DoubleSide, alphaTest: cutout ? 0.42 : 0,
+    });
 }
 
 // The static scenery is made from many small parts. Write the visible faces
@@ -72,10 +90,8 @@ export class Faces {
         return geometry;
     }
 
-    mesh(map?: Texture) {
-        const mesh = new Mesh(this.geometry(), new MeshLambertMaterial({
-            vertexColors: true, map: map ?? null, side: DoubleSide,
-        }));
+    mesh(material = faceMaterial()) {
+        const mesh = new Mesh(this.geometry(), material);
         mesh.castShadow = mesh.receiveShadow = true;
         return mesh;
     }

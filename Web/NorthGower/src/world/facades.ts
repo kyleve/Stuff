@@ -41,10 +41,12 @@ export function glazing(shader: WebGLProgramParametersWithUniforms, sky: Lightin
         '#include <envmap_fragment>', glass);
 }
 
-export function wallLight(mesh: Surface, atlas: FacadeAtlas, texture: Texture) {
-    const uv = atlas(mesh.geometry.getAttribute('position').array);
-    mesh.geometry.setAttribute('patchUV', new BufferAttribute(uv, 2, true));
-    return (shader: WebGLProgramParametersWithUniforms) => {
+export function wallLight(atlas: FacadeAtlas, texture: Texture) {
+    function project(mesh: Surface) {
+        const uv = atlas(mesh.geometry.getAttribute('position').array);
+        mesh.geometry.setAttribute('patchUV', new BufferAttribute(uv, 2, true));
+    }
+    function shade(shader: WebGLProgramParametersWithUniforms) {
         shader.uniforms.radianceMap = { value: texture };
         shader.vertexShader = 'attribute vec2 patchUV; varying vec2 sunlightUV;\n' + shader.vertexShader.replace(
             '#include <begin_vertex>', '#include <begin_vertex>\nsunlightUV = patchUV;');
@@ -54,5 +56,6 @@ export function wallLight(mesh: Surface, atlas: FacadeAtlas, texture: Texture) {
                     vec3 light = texture2D(radianceMap, sunlightUV).rgb;
                     ${indirect}
                 }`);
-    };
+    }
+    return { project, shade };
 }

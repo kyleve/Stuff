@@ -55,11 +55,11 @@ export function crops(
             a = b;
             c = d;
         }
-    }, mesh => {
+    }, material => {
         if (short) {
             // Spring and autumn share the cut height. Crop the texture at
             // the base to keep the full spacing between individual stalks.
-            mesh.material.onBeforeCompile = shader => {
+            material.onBeforeCompile = shader => {
                 shader.uniforms.autumn = season.autumn;
                 shader.fragmentShader = 'uniform bool autumn;\n' + shader.fragmentShader.replace(
                     '#include <color_fragment>', `#include <color_fragment>
@@ -73,7 +73,7 @@ export function crops(
         }
         // Fold tall stems down along the sight line when the GT strays into
         // a field. The roots stay planted and an orbit can still see the car.
-        mesh.material.onBeforeCompile = shader => {
+        material.onBeforeCompile = shader => {
             shader.uniforms.car = { value: car };
             shader.vertexShader = 'uniform vec2 car;\n' + shader.vertexShader.replace(
                 '#include <begin_vertex>', `#include <begin_vertex>

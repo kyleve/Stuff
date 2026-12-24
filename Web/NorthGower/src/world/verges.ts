@@ -1,4 +1,4 @@
-import { Color, Vector3 } from 'three';
+import { Color, Vector3, type MeshLambertMaterial } from 'three';
 import type { Elevation } from './elevation.ts';
 import { gardenStone } from './gardenStone.ts';
 import { shadowLayer, viewLayer } from './layers.ts';
@@ -50,28 +50,29 @@ function pipeEnds(pipes: PipeMouth[], elevation: Elevation, textures: Textures) 
                 if (!onDriveway(tuft, 0.26) && !onWalkway(tuft)) grass({ ...tuft, heading }, batch, elevation, textures, 'cut');
             }
         }
-    }, mesh => {
+    }, material => {
+        const stems = material.map === textures.clover;
+        const prepare = stems ? lightStems(material) : grain(material, textures);
         // The verge hides these small parts from most of the car's
         // reflections. Keep them in the view and in the sun's depth pass.
-        mesh.layers.set(viewLayer);
-        if (mesh.material.map === textures.clover) lightStems(mesh);
-        else {
-            mesh.layers.enable(shadowLayer);
-            grain(mesh, textures);
-        }
+        return mesh => {
+            mesh.layers.set(viewLayer);
+            if (!stems) mesh.layers.enable(shadowLayer);
+            prepare?.(mesh);
+        };
     });
 }
 
 // A spray represents many stems. Light both sides from above to avoid
 // dark, edge-on strips when looking along the ditch.
-function lightStems(mesh: ReturnType<Faces['mesh']>) {
-    mesh.castShadow = false;
-    mesh.material.alphaTest = 0.29;
-    mesh.material.alphaToCoverage = true;
-    mesh.material.onBeforeCompile = shader => {
+function lightStems(material: MeshLambertMaterial) {
+    material.alphaTest = 0.29;
+    material.alphaToCoverage = true;
+    material.onBeforeCompile = shader => {
         shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>',
             '#include <normal_fragment_begin>\nnormal = normalize(viewMatrix[1].xyz + normal * 0.19);');
     };
+    return (mesh: ReturnType<Faces['mesh']>) => { mesh.castShadow = false; };
 }
 
 // Root both ends of each spray on the bank. A single horizontal strip
@@ -170,8 +171,8 @@ export function verges(textures: Textures, elevation: Elevation, pipes: PipeMout
                 solid.beam(b, b.clone().lerp(a, -0.17), 0.019, 0.016, head, 5);
             }
         }
-    }, mesh => {
-        if (mesh.material.map === textures.clover || mesh.material.map === textures.reeds) lightStems(mesh);
+    }, material => {
+        if (material.map === textures.clover || material.map === textures.reeds) return lightStems(material);
     });
     const maples = trees.filter(t => !t.evergreen);
     const fallen = (range: number, drifts: number, palette: Color[]) => tiles(maples, range, (t, batch) => {

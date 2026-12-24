@@ -6,7 +6,7 @@ import { bough } from './bough.ts';
 import { localCanopies } from './canopies.ts';
 import type { Elevation } from './elevation.ts';
 import type { Seasons } from './seasons.ts';
-import { Faces } from './geometry.ts';
+import { Faces, updateInstances } from './geometry.ts';
 import { randomAt } from './random.ts';
 import { trees } from './neighbourhood.ts';
 import { distance, type Point } from './roads.ts';
@@ -239,8 +239,9 @@ export function forest(textures: Textures, elevation: Elevation, year: Seasons) 
                 crown.count++;
             }
             for (const { trunk, crown } of models) {
-                trunk.instanceMatrix.needsUpdate = crown.instanceMatrix.needsUpdate = true;
-                if (crown.instanceColor) crown.instanceColor.needsUpdate = true;
+                updateInstances(trunk.instanceMatrix, trunk.count);
+                updateInstances(crown.instanceMatrix, crown.count);
+                if (crown.instanceColor) updateInstances(crown.instanceColor, crown.count);
             }
         },
     };

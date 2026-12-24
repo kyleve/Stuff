@@ -1,4 +1,4 @@
-import { Color, Vector3 } from 'three';
+import { Color, Vector3, type MeshLambertMaterial } from 'three';
 import { onDriveway } from './buildings.ts';
 import { pipeInset, type PipeMouth } from './drainage.ts';
 import type { Elevation } from './elevation.ts';
@@ -92,12 +92,16 @@ export function riprap(p: PipeMouth, stones: Faces, elevation: Elevation) {
 
 // Project a continuous grain across the small faces of each rock,
 // paver and metal corrugation, including the inside of the pipe.
-export function grain(mesh: ReturnType<Faces['mesh']>, textures: Pick<Textures, 'rock' | 'rockNormal'>) {
-    if (!mesh.material.map) return;
-    if (mesh.material.map === textures.rock) {
-        mesh.material.normalMap = textures.rockNormal;
-        mesh.material.normalScale.set(2.37, 2.37);
+export function grain(material: MeshLambertMaterial, textures: Pick<Textures, 'rock' | 'rockNormal'>) {
+    if (!material.map) return;
+    if (material.map === textures.rock) {
+        material.normalMap = textures.rockNormal;
+        material.normalScale.set(2.37, 2.37);
     }
+    return projectGrain;
+}
+
+function projectGrain(mesh: ReturnType<Faces['mesh']>) {
     const position = mesh.geometry.getAttribute('position');
     const uv = mesh.geometry.getAttribute('uv');
     for (let i = 0; i < position.count; i++) {

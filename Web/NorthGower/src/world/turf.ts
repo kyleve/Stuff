@@ -5,6 +5,7 @@ import {
 } from 'three';
 import { crossingAt } from './bridges.ts';
 import type { Elevation } from './elevation.ts';
+import { updateInstances } from './geometry.ts';
 import type { Seasons } from './seasons.ts';
 import { viewLayer } from './layers.ts';
 import { randomAt } from './random.ts';
@@ -73,6 +74,34 @@ function blades(radius: number, shoots: number) {
     return { grid, tile, heights, radius };
 }
 
+// Only the view and wind change as we drive. Keep a sliding square of
+// root samples, including the empty patches on pavement and open water.
+function rootGrid(ground: Elevation, radius: number) {
+    function sample(x: number, z: number) {
+        const centre = { x: x + 0.5, z: z + 0.5 };
+        // The shader still clips individual blades where a road cuts a cell.
+        if (nearPavement(centre, -1) || crossingAt(centre) || openWater(centre)) return;
+        const random = randomAt(centre);
+        return {
+            y: ground(centre), u: random(), v: random(),
+            nw: ground({ x, z }), ne: ground({ x: x + 1, z }),
+            sw: ground({ x, z: z + 1 }), se: ground({ x: x + 1, z: z + 1 }),
+        };
+    }
+    const size = 2 * radius + 1;
+    const wrap = (n: number) => (n % size + size) % size;
+    const cells = new Array<Point & { roots: ReturnType<typeof sample> }>(size * size);
+    return (x: number, z: number) => {
+        const index = wrap(z) * size + wrap(x);
+        let cell = cells[index];
+        if (!cell || cell.x !== x || cell.z !== z) {
+            cell = { x, z, roots: sample(x, z) };
+            cells[index] = cell;
+        }
+        return cell.roots;
+    };
+}
+
 interface Cover {
     texture: Texture;
     centre: Vector2;
@@ -109,7 +138,8 @@ export function turf(textures: Textures, ground: Elevation, near: Cover, fields:
     });
     const clip = new Frustum(), matrix = new Matrix4(), bound = new Sphere();
     const range = bands[0].radius;
-    const centre = { x: 0, z: 0 };
+    const rootsAt = rootGrid(ground, range);
+    bound.radius = 1.12;
     return {
         group,
         follow(_p: Point, camera: PerspectiveCamera, seconds: number) {
@@ -122,18 +152,11 @@ export function turf(textures: Textures, ground: Elevation, near: Cover, fields:
                 for (let z = Math.floor(eye.z) - range; z <= eye.z + range; z++) {
                     const r = (x + 0.5 - eye.x) ** 2 + (z + 0.5 - eye.z) ** 2;
                     if (r > range ** 2) continue;
-                    centre.x = x + 0.5;
-                    centre.z = z + 0.5;
-                    bound.center.set(centre.x, ground(centre) + 0.09, centre.z);
-                    bound.radius = 1.12;
-                    // Skip entire squares inside the asphalt. The shader still
-                    // clips individual blades where the pavement cuts a cell.
-                    if (!clip.intersectsSphere(bound) || nearPavement(centre, -1) ||
-                        crossingAt(centre) || openWater(centre)) continue;
-                    const nw = ground({ x, z }), ne = ground({ x: x + 1, z });
-                    const sw = ground({ x, z: z + 1 }), se = ground({ x: x + 1, z: z + 1 });
-                    const random = randomAt(centre);
-                    const u = random(), v = random();
+                    const roots = rootsAt(x, z);
+                    if (!roots) continue;
+                    bound.center.set(x + 0.5, roots.y + 0.09, z + 0.5);
+                    if (!clip.intersectsSphere(bound)) continue;
+                    const { u, v, nw, ne, sw, se } = roots;
                     for (const { grid, tile, heights, radius } of patches) {
                         if (r > radius ** 2) break;
                         const i = grid.instanceCount++;
@@ -142,7 +165,10 @@ export function turf(textures: Textures, ground: Elevation, near: Cover, fields:
                     }
                 }
             }
-            for (const { tile, heights } of patches) tile.needsUpdate = heights.needsUpdate = true;
+            for (const { tile, heights, grid } of patches) {
+                updateInstances(tile, grid.instanceCount);
+                updateInstances(heights, grid.instanceCount);
+            }
         },
     };
 }

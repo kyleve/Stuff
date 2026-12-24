@@ -75,5 +75,5 @@ export function sidewalks(textures: Textures, ground: Elevation, year: Seasons) 
             batch.surface().quad(a.clone().add(lift), b.clone().add(lift),
                 b.clone().lerp(c, 0.01).add(lift), a.clone().lerp(d, 0.01).add(lift), joint);
         }
-    }, mesh => year.decorate(mesh.material, 'walk'));
+    }, material => year.decorate(material, 'walk'));
 }
