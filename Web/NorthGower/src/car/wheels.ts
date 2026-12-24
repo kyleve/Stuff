@@ -1,6 +1,6 @@
-import { Group, LatheGeometry, Vector2, type Material } from 'three';
-import { axles, front, track, type Axle } from './dimensions.ts';
-import { disc, oval, part, ring, sides, weld, type Finishes } from './parts.ts';
+import { Float32BufferAttribute, Group, LatheGeometry, Vector2, type Material } from 'three';
+import { axles, front, type Axle } from './dimensions.ts';
+import { disc, oval, part, ring, sides, surface, weld, type Finishes, type XYZ } from './parts.ts';
 
 // Radial sections spin around local z. Positive depth faces outwards.
 function turn(g: Group, material: Material, section: [number, number][]) {
@@ -9,18 +9,37 @@ function turn(g: Group, material: Material, section: [number, number][]) {
 }
 
 function tyre(g: Group, m: Finishes, { radius: r, rim, halfWidth: w }: Axle) {
-    const section: [number, number][] = [
-        [rim - 0.019, -w * 0.79], [rim, -w * 0.91], [rim + 0.031, -w],
-        [r - 0.039, -w * 0.99], [r - 0.018, -w * 0.939], [r - 0.005, -w * 0.82],
-        [r, -w * 0.706],
-    ];
-    for (const fraction of [-0.53, -0.19, 0.19, 0.53]) {
-        const z = w * fraction;
-        section.push([r, z - 0.004], [r - 0.006, z - 0.003], [r - 0.006, z + 0.003], [r, z + 0.004]);
+    // Sweep a tread block around the tyre. Vary its angle across the face
+    // so the diagonal slots cross the four longitudinal water channels.
+    const half: [number, number][] = [[0, 0]];
+    for (const f of [0.17, 0.47]) {
+        const gap = Math.min(0.043, 0.005 / w);
+        half.push([f - gap, 0], [f - 0.68 * gap, 0.009], [f + 0.68 * gap, 0.009], [f + gap, 0]);
     }
-    section.push([r, w * 0.706], [r - 0.005, w * 0.82], [r - 0.018, w * 0.939],
-        [r - 0.039, w * 0.99], [rim + 0.031, w], [rim, w * 0.91], [rim - 0.019, w * 0.79]);
-    turn(g, m.tyre, section);
+    half.push([0.734, 0.001], [0.847, 0.005], [0.939, 0.018], [0.992, 0.039],
+        [1, r - rim - 0.031], [0.91, r - rim], [0.79, r - rim + 0.019]);
+    const profile = [...half.slice(1).reverse().map(([u, drop]) => [-u, drop]), ...half];
+    const blocks = 32;
+    const rows: XYZ[][] = [];
+    const shades: number[] = [];
+    for (let i = 0; i <= blocks; i++) {
+        for (const t of [0, 0.051, 0.078, 0.36, 0.922, 0.949]) {
+            if (i === blocks && t > 0) break;
+            rows.push(profile.map(([u, drop]) => {
+                const across = Math.abs(u);
+                const groove = t < 0.07 || t > 0.94;
+                const depth = groove && across < 0.95 ? 0.007 : 0;
+                const radius = r - drop - depth;
+                const shift = (Math.sqrt(across + 0.025) - 0.53 * across ** 2) * w * 7.6;
+                const a = (i + t + shift) * 2 * Math.PI / blocks;
+                const shade = across > 0.95 ? 0.31 : depth || (across < 0.65 && drop) ? 0.075 : 0.91;
+                shades.push(shade, shade, shade);
+                return [radius * Math.sin(a), -radius * Math.cos(a), u * w];
+            }));
+        }
+    }
+    const tyre = surface(g, m.tread, rows);
+    tyre.geometry.setAttribute('color', new Float32BufferAttribute(shades, 3));
     ring(g, m.tyre, [0, 0, w * 0.975], rim + 0.021, 0.00187);
     ring(g, m.tyre, [0, 0, w * 0.994], r - 0.041, 0.00164);
 }
@@ -78,7 +97,9 @@ export function mountWheels(chassis: Group, m: Finishes) {
         return sides.map(side => {
             const pivot = model.clone();
             pivot.name = (axle === front ? 'Front ' : 'Rear ') + (side < 0 ? 'left' : 'right');
-            pivot.position.set(side * track / 2, axle.radius - 0.004, axle.z);
+            pivot.position.set(side * axle.track / 2, axle.radius - 0.004, axle.z);
+            // Preserve the direction of the tread on the opposite wheel.
+            pivot.scale.x = side;
             chassis.add(pivot);
             return { pivot, side, axle };
         });

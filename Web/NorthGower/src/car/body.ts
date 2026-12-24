@@ -198,9 +198,18 @@ export function shell(g: Group, m: Finishes) {
         }
         surface(g, m.paint, sections);
     }
-    block(g, m.black, [0, 0.229, -0.06], [1.19, 0.095, 3.45], 0.04);
+    // Narrow the floor between the rear wheel tubs. The wider tyres sit
+    // inboard on the shorter axle without moving the outside of the arch.
+    block(g, m.black, [0, 0.229, -0.033], [1.19, 0.095, 1.58], 0.04);
+    for (const axle of axles) {
+        const width = axle.track - 2 * axle.halfWidth - 0.093;
+        block(g, m.black, [0, 0.262, axle.z], [width, 0.081, 1.01], 0.037);
+    }
+    block(g, m.black, [0, 0.306, rear.z], [rear.track, 0.086, 0.09], 0.041);
+    oval(g, m.vinyl, [0, 0.284, rear.z], [0.139, 0.119, 0.136]);
     for (const side of sides) {
-        for (const { z: axle, arch: { radius: archRadius } } of axles) {
+        for (const { z: axle, track, halfWidth, arch: { radius: archRadius } } of axles) {
+            const tub = track / 2 - halfWidth - 0.033;
             const arc = sample(45, t => {
                 const z = axle - archRadius * Math.cos(t * Math.PI);
                 return flank(side, bottom(z), z, 0.002);
@@ -211,10 +220,10 @@ export function shell(g: Group, m: Finishes) {
                 if (end === -1) arc.unshift(point);
                 else arc.push(point);
             }
-            const inner: XYZ[] = arc.map(([, y, z]) => [side * 0.48, y - 0.008, z]);
+            const inner: XYZ[] = arc.map(([, y, z]) => [side * tub, y - 0.008, z]);
             surface(g, m.black, [arc, inner]);
             trim(g, m.paint, 0.009, arc);
-            block(g, m.black, [side * 0.49, 0.406, axle], [0.06, 0.47, 2 * archRadius], 0.03);
+            block(g, m.black, [side * tub, 0.406, axle], [0.06, 0.47, 2 * archRadius], 0.03);
         }
         const line = (y: number, z: number) => flank(side, y, z, 0.002);
         const door = new CatmullRomCurve3([

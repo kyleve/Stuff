@@ -90,7 +90,7 @@ export function rearDetails(g: Group, m: Finishes) {
         part.applyMatrix4(panel.matrix);
         g.add(part);
     }
-    block(g, m.black, [0, 0.269, 1.589], [1.052, 0.097, 0.174], 0.043);
+    block(g, m.black, [0, 0.294, 1.586], [0.687, 0.089, 0.156], 0.043);
     const cap = deck(0, 1.75, 0.009);
     const h = cap[1];
     oval(g, m.black, cap, [0.076, 0.024, 0.074]);

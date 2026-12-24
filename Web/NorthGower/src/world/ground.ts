@@ -1,6 +1,7 @@
 import {
     CanvasTexture, Mesh, MeshLambertMaterial, PlaneGeometry, Vector2, Vector4,
 } from 'three';
+import { front, rear } from '../car/dimensions.ts';
 import type { Elevation } from './elevation.ts';
 import { buildings } from './buildings.ts';
 import { fromStore, parking } from './parking.ts';
@@ -283,11 +284,12 @@ export function ground(textures: Textures, elevation: Elevation) {
     const paint = roadPaint(detail, 135);
     const terrain = terrainMesh(elevation);
     const chassis = new Vector4();
+    const wheels = new Vector4(front.track / 2, front.halfWidth, rear.track / 2, rear.halfWidth);
     far.draw({ x: 0, z: 0 });
     const material = new MeshLambertMaterial();
     material.onBeforeCompile = shader => {
         for (const [name, value] of Object.entries({
-            ...textures, fields, chassis, paint: paint.texture, paintOrigin: paint.centre, paintSpan: paint.span,
+            ...textures, fields, chassis, wheels, axle: rear.z, paint: paint.texture, paintOrigin: paint.centre, paintSpan: paint.span,
             localMap: near.texture, regionMap: far.texture,
             localOrigin: near.centre, localSpan: near.span, regionSpan: far.span,
         })) shader.uniforms[name] = { value };

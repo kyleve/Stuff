@@ -28,6 +28,7 @@ export function finishes() {
         recess: solid(0x075477, 0.5, 0.28),
         vinyl: solid(0x211d1b, 0.64),
         tyre: solid(0x161619, 0.78),
+        tread: new MeshStandardMaterial({ color: 0x353439, roughness: 0.81, vertexColors: true, side: DoubleSide }),
         glass: new MeshPhysicalMaterial({
             color: 0x506977, roughness: 0.097, metalness: 0.18, transparent: true, opacity: 0.37,
             depthWrite: false, side: DoubleSide, clearcoat: 1, clearcoatRoughness: 0.035,

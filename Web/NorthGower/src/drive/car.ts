@@ -1,4 +1,4 @@
-import { track, wheelbase } from '../car/dimensions.ts';
+import { front, rear, wheelbase } from '../car/dimensions.ts';
 import { inParkingLot } from '../world/parking.ts';
 import { onDriveway } from '../world/buildings.ts';
 import type { Elevation } from '../world/elevation.ts';
@@ -13,12 +13,12 @@ interface DrivingSurface {
 // lean and dive on its suspension independently of the road grade.
 export function wheelPlane(car: Pose, elevation: Elevation) {
     const contact = (right: number, forward: number) => elevation(offset(car, car.heading, right, forward));
-    const fl = contact(-track / 2, wheelbase / 2), fr = contact(track / 2, wheelbase / 2);
-    const rl = contact(-track / 2, -wheelbase / 2), rr = contact(track / 2, -wheelbase / 2);
+    const fl = contact(-front.track / 2, -front.z), fr = contact(front.track / 2, -front.z);
+    const rl = contact(-rear.track / 2, -rear.z), rr = contact(rear.track / 2, -rear.z);
     return {
         y: (fl + fr + rl + rr) / 4,
         pitch: Math.atan((fl + fr - rl - rr) / (2 * wheelbase)),
-        roll: Math.atan((fr + rr - fl - rl) / (2 * track)),
+        roll: Math.atan((fr + rr - fl - rl) / (front.track + rear.track)),
     };
 }
 

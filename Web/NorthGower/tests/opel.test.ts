@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Box3, Group, Mesh, Vector3, type BufferGeometry } from 'three';
 import { deck } from '../src/car/body.ts';
-import { axles, front, rear, track } from '../src/car/dimensions.ts';
+import { axles, front, rear } from '../src/car/dimensions.ts';
 import { headlights, lampEdges } from '../src/car/headlights.ts';
 import { paintLine } from '../src/car/paint.ts';
 import { finishes } from '../src/car/parts.ts';
@@ -22,13 +22,19 @@ void test('the two-tone stripe clears each full opening and meets the rocker bet
 
 void test('staggered wheels sit on the same road and roll once per tyre circumference', () => {
     const chassis = new Group();
-    const move = mountWheels(chassis, finishes());
+    const m = finishes();
+    const move = mountWheels(chassis, m);
     move(0, 0);
     assert.equal(chassis.children.length, 4);
     for (const wheel of chassis.children) {
-        const bounds = new Box3().setFromObject(wheel, true);
+        const tyre = wheel.children.find(part => part instanceof Mesh && part.material === m.tread);
+        assert.ok(tyre);
+        wheel.updateWorldMatrix(true, false);
+        const bounds = new Box3().setFromObject(tyre, true);
         assert.ok(Math.abs(bounds.min.y) < 0.006);
-        assert.ok(Math.abs(wheel.position.x) === track / 2);
+        const axle = wheel.position.z < 0 ? front : rear;
+        assert.equal(Math.abs(wheel.position.x), axle.track / 2);
+        assert.ok(Math.abs(bounds.max.x - bounds.min.x - axle.halfWidth * 2) < 0.002);
     }
     const distance = 2 * Math.PI * front.radius;
     move(0.28, distance);
