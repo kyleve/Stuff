@@ -14,6 +14,9 @@ import { churchStreet } from './churchStreet.ts';
 import { serviceSigns, workshop } from './workshop.ts';
 import { holyTrinity, trinityBoard } from './holyTrinity.ts';
 import { unitedChurch, churchBoard } from './unitedChurch.ts';
+import { buildingFrame } from './geometry.ts';
+import { clubhouse, equipmentStore, porch, shelter } from './parkBuildings.ts';
+import { westPark, eastPark } from './parkEquipment.ts';
 import { parkBoard, recreationCentre } from './recreationCentre.ts';
 import { chainLink } from './playground.ts';
 import { publicSchool, schoolMaterials, schoolyard } from './school.ts';
@@ -298,7 +301,15 @@ export function houses(textures: Textures, elevation: Elevation, reflection: Str
         if (h.landmark && isFarm(h.landmark)) return farm(farmSites[h.landmark], batch, elevation, farmSurfaces);
         const y = elevation(h.pad);
         switch (h.landmark) {
-            case 'taylorHall': return recreationCentre(exterior(h, y, batch, materials), batch, park, elevation);
+            case 'picnicShelter':
+                eastPark(batch, elevation, wire);
+                return shelter(buildingFrame(h, y, batch.surface()), batch.surface(), batch.surface(farmSurfaces.sheets));
+            case 'ballHouse': return clubhouse(exterior(h, y, batch, materials), batch.surface(farmSurfaces.sheets));
+            case 'ballStore': return equipmentStore(exterior(h, y, batch, materials), batch.surface(farmSurfaces.sheets));
+            case 'ballPorch': return porch(buildingFrame(h, y, batch.surface()));
+            case 'taylorHall':
+                westPark(batch, elevation, wire);
+                return recreationCentre(exterior(h, y, batch, materials), batch, park, elevation);
             case 'school':
                 schoolyard(batch, elevation, wire);
                 return publicSchool(exterior(h, y, batch, materials), batch, materials, school, elevation);
@@ -333,7 +344,18 @@ export function houses(textures: Textures, elevation: Elevation, reflection: Str
         }
     }, mesh => {
         const material = mesh.material;
-        if (material.map === materials.shop || material.map === materials.window) {
+        if (material.map === wire) {
+            // Distant wire occupies less than half a pixel. Blend coverage
+            // in the colour pass but keep a cutout for the shadow pass.
+            material.transparent = true;
+            material.depthWrite = false;
+            material.forceSinglePass = true;
+            material.onBeforeCompile = shader => {
+                shader.fragmentShader = shader.fragmentShader
+                    .replace('#include <map_fragment>', 'diffuseColor.a *= texture2D(map, vMapUv).a;')
+                    .replace('#include <alphatest_fragment>', '');
+            };
+        } else if (material.map === materials.shop || material.map === materials.window) {
             if (material.map === materials.shop) material.defines = { ...material.defines, SHOP_WINDOW: 1 };
             material.onBeforeCompile = shader => glazing(shader, reflection);
         } else if (material.map === materials.garage) {

@@ -8,6 +8,8 @@ import { gardens } from './frontGardens.ts';
 import { buildings, structures } from './buildings.ts';
 import { playAreas, schoolLot, schoolPaving } from './schoolSite.ts';
 import { trailers } from './storageSite.ts';
+import { paintPark } from './parkPaint.ts';
+import { hallLot } from './recreationSite.ts';
 import { parkingLots } from './parking.ts';
 import { reflectionLayer, viewLayer } from './layers.ts';
 import { trees } from './neighbourhood.ts';
@@ -209,6 +211,7 @@ function landCover(size: number, span: number, pipes: PipeMouth[]) {
                 ctx.fill();
             }
         }
+        if (visible(hallLot.pose, 330)) paintPark(ctx, path);
         for (const lot of parkingLots) {
             if (!visible(lot.pose, lot.radius)) continue;
             path(lot.edge);

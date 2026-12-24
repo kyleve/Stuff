@@ -1,4 +1,4 @@
-import { landmarkNames, type landmarks, outlines, type Footprint } from './footprints.ts';
+import { landmarkNames, landmarks, outlines, type Footprint } from './footprints.ts';
 import { farmSites, isFarm } from './farmSites.ts';
 import entries from './data/entries.json' with { type: 'json' };
 import profiles from './data/roofs.json' with { type: 'json' };
@@ -152,6 +152,7 @@ function placeLandmark(house: Footprint, landmark: keyof typeof landmarks): Buil
         }));
     }
     switch (landmark) {
+        case 'ballPorch': return { ...site, pad: landmarks.ballStore };
         case 'taylorHall': return { ...site, pad: fromHall(-17.5, 6.5) };
         case 'kelly': return { ...site, walk: walk(-2.67, 9.04, 17.26) };
         case 'beggs': return { ...site, pad: yard(front, -1.5, 7.62), walk: walk(0.75, 7.91, 10.48) };

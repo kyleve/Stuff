@@ -1,5 +1,6 @@
 import { inParkingLot, parishSign, plazaLamp, stationFlag, stationLight } from './parking.ts';
-import { climbers, fencing, flagpole, goals, hoops, playShed, schoolSign } from './schoolSite.ts';
+import { flagpole, playShed, schoolEquipment, schoolSign } from './schoolSite.ts';
+import { ballLights, bleachers, boards, courtLights, courts, diamonds, fieldBenches, parkHuts, swings } from './parkGrounds.ts';
 import { parkSign } from './recreationSite.ts';
 import { aerial, pumpSign, rails } from './workshopSite.ts';
 import { keepRight } from './refuges.ts';
@@ -83,13 +84,14 @@ hydro.push(post, { x: -241.7, z: -234.2, heading: 1, height: 8.92, style: 'servi
 const hitches = trailers.map(t => ({
     ...offset(t, -t.yaw, 0, -t.depth / 2 - 0.39), yaw: t.yaw, width: 0.72, depth: 0.78, height: 0.9,
 }));
-const nearbyStorage = proximity([...trailers, ...hitches, storageSign], t => Math.hypot(t.depth, t.width) / 2 + 1);
+const nearbyWalls = proximity([...trailers, ...hitches, storageSign, playShed, ...parkHuts],
+    t => Math.hypot(t.depth, t.width) / 2 + 1);
 
-// Both the orbit camera and the car need clearance around the parked
-// campers. Keep them out of the building and driveway inventory.
+// The orbit camera and the car need clearance around small structures
+// and parked campers. They don't have surveyed building records.
 export function nearWalls(p: Point, clearance: number) {
     return nearbyBuildings(p).some(h => inside(p, h, clearance)) ||
-        nearbyStorage(p).some(t => inside(p, t, clearance));
+        nearbyWalls(p).some(t => inside(p, t, clearance));
 }
 
 // Test the car's three overlapping discs against nearby trunks and oriented house walls.
@@ -108,11 +110,17 @@ export function blocked(p: Point) {
     return false;
 }
 
-const nearbyPoles = proximity([...lamps, ...hydro, ...highwaySigns, ...masts, keepRight, flagpole, plazaLamp, stationFlag, ...hoops], () => 1);
+const grounds = [schoolEquipment, courts, diamonds];
+const nearbyPoles = proximity([
+    ...lamps, ...hydro, ...highwaySigns, ...masts, keepRight, flagpole, plazaLamp, stationFlag,
+    ...grounds.flatMap(site => site.hoops), ...courtLights, ...ballLights,
+], () => 1);
 // The slim tower east of the village is much taller than the treeline.
 export const radioTower = { x: 652, z: -135, width: 3.4, depth: 3.4, height: 85.7, yaw: 0 };
 
 const nearbyYard = proximity([
-    ...gardens.flatMap(site => site.walls), radioTower, parkSign, parishSign, aerial, pumpSign, ...rails, schoolSign, playShed, ...fencing, ...guardrails, ...goals, ...climbers,
+    ...grounds.flatMap(site => [...site.fencing, ...site.goals, ...site.climbers]),
+    ...swings, ...bleachers, ...fieldBenches, ...boards,
+    ...gardens.flatMap(site => site.walls), radioTower, parkSign, parishSign, aerial, pumpSign, ...rails, schoolSign, ...guardrails,
 ],
     h => Math.hypot(h.width, h.depth) / 2 + 1.2);

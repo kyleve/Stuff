@@ -1,5 +1,6 @@
 import { DataTexture, FloatType, RGBAFormat } from 'three';
 import { parkingLots } from './parking.ts';
+import { courtLines, yellowLines } from './parkPaint.ts';
 import { accessHatching } from './recreationSite.ts';
 import { keepRight, medianLines, turnLine } from './refuges.ts';
 import { bearing, distance, merges, mix, nearestRoad, offset, type Point } from './roads.ts';
@@ -86,6 +87,8 @@ function markings() {
         for (const line of lot.stripes) stripe(line, white, 0.135);
     }
     for (const line of accessHatching) stripe(line, yellow, 0.13);
+    for (const line of courtLines) stripe(line, white, 0.085);
+    for (const line of yellowLines) stripe(line, yellow, 0.068);
     return marks;
 }
 

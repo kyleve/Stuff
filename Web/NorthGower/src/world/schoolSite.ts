@@ -1,5 +1,5 @@
 import { landmarks } from './footprints.ts';
-import { fenceLine } from './playingFields.ts';
+import { fenceLine, soccerGoal } from './playingFields.ts';
 import { offset } from './roads.ts';
 
 // The school's long classroom wall runs down the drive. In this frame
@@ -87,13 +87,13 @@ const fence = [
     path([[-24.7, 5.2], [-29, 7], [-33.7, 1.4], [-32.3, -1.7]]),
 ];
 
-export const fencing = fence.flatMap(line => fenceLine(line, 1.38));
+const fencing = fence.flatMap(line => fenceLine(line, 1.38));
 
-export const goals = [[-76.4, -54], [-30.3, -65]].map(([x, z], i) => ({
-    ...fromSchool(x, z), yaw: school.yaw + Math.PI / 2 + 0.234 + i * Math.PI, width: 5.6, height: 2.22, depth: 1.37,
-}));
-export const climbers = [[49, -7.6], [-62, -23.9]].map(([x, z], i) => ({
+const goals = [[-76.4, -54], [-30.3, -65]].map(([x, z], i) =>
+    soccerGoal(fromSchool(x, z), school.yaw + Math.PI / 2 + 0.234 + i * Math.PI, 5.6, 2.22, 1.26));
+const climbers = [[49, -7.6], [-62, -23.9]].map(([x, z], i) => ({
     ...fromSchool(x, z), yaw: school.yaw + (i ? -0.67 : 0), height: 3.3, width: 6.5, depth: 5.4,
 }));
-export const hoops = [[-9, -37.9, 2.25], [17.7, -31.6, -1.14]].map(([x, z, yaw]) => ({ ...fromSchool(x, z), yaw }));
+const hoops = [[-9, -37.9, 2.25], [17.7, -31.6, -1.14]].map(([x, z, yaw]) => ({ ...fromSchool(x, z), yaw }));
+export const schoolEquipment = { fencing, goals, climbers, hoops };
 export const playShed = { ...fromSchool(33.6, -14.4), width: 3.08, depth: 3.02, height: 2.88, yaw: school.yaw + 0.08 };

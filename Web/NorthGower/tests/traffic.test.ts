@@ -9,6 +9,8 @@ import signs from '../src/world/data/highwaySigns.json' with { type: 'json' };
 import { onStreet } from '../src/world/margins.ts';
 import { locationName } from '../src/world/locations.ts';
 import { blocked } from '../src/world/neighbourhood.ts';
+import { parkHuts } from '../src/world/parkGrounds.ts';
+import { playShed } from '../src/world/schoolSite.ts';
 import { medianPost } from '../src/world/refuges.ts';
 import { distance, junctions, nearPavement, offset } from '../src/world/roads.ts';
 import { home } from '../src/world/starts.ts';
@@ -139,6 +141,23 @@ void test('orbiting on Roger Stevens keeps the lens in front of the opposite wal
     const eye = view.camera.position;
     assert.ok(distance(eye, car) > 4);
     assert.ok(!nearbyBuildings(eye).some(h => inside(eye, h, 0.5)));
+});
+
+void test('the chase view stops in front of the park and school sheds even when the eye would clear the far side', () => {
+    const level = () => 90;
+    for (const hut of [...parkHuts, playShed]) {
+        const heading = -hut.yaw;
+        const start = 4.2;
+        const car = parked({ ...offset(hut, heading, 0, start), heading });
+        for (const z of [-1.2, 0, 1.2]) assert.ok(!blocked(offset(car, heading, 0, z)));
+        const view = drivingView(level);
+        view.resize(16 / 9);
+        for (const mode of ['Hood', 'Overhead', 'Chase']) assert.equal(view.cycle(), mode);
+        view.update(car, 0, false, wheelPlane(car, level));
+        const eye = view.camera.position;
+        assert.ok(!inside(eye, hut, 0.5));
+        assert.ok(distance(eye, car) < start - hut.depth / 2);
+    }
 });
 
 void test('the parked camera keeps requesting frames until it fully clears a garage on a narrow screen', () => {

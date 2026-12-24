@@ -29,9 +29,24 @@ export const hillHousePlan = {
     rear: wing(-9.09, 8.27, -9.38, 0.2, 4.64),
 };
 
+function column(x: number, z: number) {
+    return wing(x - 0.14, x + 0.14, z - 0.14, z + 0.14, 2.68);
+}
+
+export const shelterPlan = {
+    nw: column(-4.34, -2.91), ne: column(4.34, -2.91),
+    sw: column(-4.34, 2.91), se: column(4.34, 2.91),
+    north: column(0, -3.54), south: column(0, 3.54),
+    left: wing(-3.58, -1.12, -0.86, 0.86, 0.82),
+    right: wing(1.12, 3.58, -0.86, 0.86, 0.82),
+};
+export const porchPlan = {
+    first: column(-1.23, -6.39), middle: column(-1.23, 0), last: column(-1.23, 6.39),
+};
+
 export const taylorPlan = {
     main: { ...wing(-14.03, 15.22, -19.41, 18.11, 9.23), eave: 3.23 },
-    entry: wing(-15.55, -14.03, -9.94, 18.11, 2.61),
+    entry: wing(-15.55, -14.03, -0.1, 18.11, 2.61),
     lobby: wing(-15.55, -8.81, 18.11, 19.75, 2.58),
 };
 
@@ -196,6 +211,8 @@ export const floorPlans: Partial<Record<keyof typeof landmarks, Record<string, W
     bay: bayPlan,
     church: unitedPlan,
     taylorHall: taylorPlan,
+    picnicShelter: shelterPlan,
+    ballPorch: porchPlan,
     trinity: trinityPlan,
     doubleGallery: doubleGalleryPlan,
     whiteGable: whiteGablePlan,

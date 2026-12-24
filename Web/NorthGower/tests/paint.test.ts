@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { Color, Raycaster, Vector3 } from 'three';
-import { buildings, yard } from '../src/world/buildings.ts';
+import { courtLines } from '../src/world/parkPaint.ts';
+import { buildings, yard, type Building } from '../src/world/buildings.ts';
 import profiles from '../src/world/data/roofs.json' with { type: 'json' };
 import { Faces } from '../src/world/geometry.ts';
 import { profile, roofPanels } from '../src/world/roofs.ts';
@@ -43,37 +44,52 @@ void test('both roof slopes and both hips receive shadows on their upper face', 
     }
 });
 
-void test('the distant roofs on Garmil and Church keep their measured hip and ridge directions', () => {
-    // Median heights within 60 cm of each local survey point, above the driveway.
-    // Swapping the ridge axis or losing its offset changes these slopes.
-    function check(x: number, z: number, samples: number[][]) {
-        const house = buildings.find(h => h.x === x && h.z === z)!;
-        const faces = new Faces();
-        roofline(house, () => 0, faces);
-        const mesh = faces.mesh();
-        for (const [side, front, expected] of samples) {
-            const p = yard(house, side, front);
-            const ray = new Raycaster(new Vector3(p.x, 20, p.z), new Vector3(0, -1, 0));
-            const [hit] = ray.intersectObject(mesh);
-            assert.ok(Math.abs(hit.point.y - expected) < 0.22);
-        }
+// Use measured elevations above each building's pad. A change to the
+// ridge direction, the offset or the order of the corners changes the hits.
+function checkRoof(house: Building, samples: number[][]) {
+    const faces = new Faces();
+    roofline(house, () => 0, faces);
+    const mesh = faces.mesh();
+    for (const [x, z, height] of samples) {
+        const p = yard(house, x, z);
+        const ray = new Raycaster(new Vector3(p.x, 20, p.z), new Vector3(0, -1, 0));
+        const [hit] = ray.intersectObject(mesh);
+        assert.ok(Math.abs(hit.point.y - height) < 0.22, JSON.stringify({ p, height, actual: hit.point.y }));
+        assert.ok(hit.face && hit.face.normal.y > 0);
     }
-    check(-545.2, 1563.9, [[0, 0, 4.95], [9.3, 0, 4.5], [0, -4.4, 3.77]]);
-    check(-455.7, 986.5, [[0, 0, 7.35], [4.6, 0, 4.68]]);
+}
+
+void test('the distant roofs on Garmil and Church keep their measured hip and ridge directions', () => {
+    checkRoof(buildings.find(h => h.x === -545.2 && h.z === 1563.9)!,
+        [[0, 0, 4.95], [9.3, 0, 4.5], [0, -4.4, 3.77]]);
+    checkRoof(buildings.find(h => h.x === -455.7 && h.z === 986.5)!,
+        [[0, 0, 7.35], [4.6, 0, 4.68]]);
 });
 
 void test('the two roof levels at Alfred Taylor meet above the west entrance', () => {
-    const hall = buildings.find(h => h.landmark === 'taylorHall')!;
+    checkRoof(buildings.find(h => h.landmark === 'taylorHall')!,
+        [[-3, 0, 6.96], [-1, 0, 8.77], [0, 14, 5.0], [0, -17, 4.98]]);
+});
+
+void test('the park roofs keep the cupola, the hip and the slope over the open porch', () => {
+    checkRoof(buildings.find(h => h.landmark === 'picnicShelter')!,
+        [[0, 0, 7.91], [3.52, 0, 5.74], [-3.7, 1.44, 4.51], [3.57, 2.2, 3.84]]);
+    checkRoof(buildings.find(h => h.landmark === 'ballHouse')!, [[0, 0, 4.26], [3, 3, 3.09]]);
+    checkRoof(buildings.find(h => h.landmark === 'ballStore')!, [[-5, 1, 3.5], [-1.43, 0, 4.66], [2, 2, 3.65]]);
+});
+
+void test('the shared roof over the store and porch closes at both gables', () => {
+    const store = buildings.find(h => h.landmark === 'ballStore')!;
     const faces = new Faces();
-    roofline(hall, () => 0, faces);
+    roofline(store, () => 0, faces);
     const mesh = faces.mesh();
-    // Heights from the laser survey, relative to the paved entrance.
-    for (const [x, z, height] of [[-3, 0, 6.96], [-1, 0, 8.77], [0, 14, 5.0], [0, -17, 4.98]]) {
-        const p = yard(hall, x, z);
-        const ray = new Raycaster(new Vector3(p.x, 16, p.z), new Vector3(0, -1, 0));
+    for (const side of [-1, 1]) {
+        const eye = yard(store, -1.43, 12 * side);
+        const p = yard(store, -1.43, 0);
+        const direction = new Vector3(p.x - eye.x, 0, p.z - eye.z).normalize();
+        const ray = new Raycaster(new Vector3(eye.x, 4, eye.z), direction);
         const [hit] = ray.intersectObject(mesh);
-        assert.ok(Math.abs(hit.point.y - height) < 0.17);
-        assert.ok(hit.face && hit.face.normal.y > 0);
+        assert.ok(hit && Math.abs(hit.distance - (12 - store.depth / 2)) < 0.02);
     }
 });
 
@@ -151,7 +167,7 @@ void test('the wheel paths at Danbury stay in their lanes around the island and 
     assert.equal(crossSection(highways.prince, 1188).tracks.strength, 0);
 });
 
-void test('stop bars and parking stripes share the same vector record across every cell they cross', () => {
+void test('stop bars, court lines and parking stripes share the same vector record across every cell they cross', () => {
     const { laneIndex, paint } = laneSurface(3800);
     const index = laneIndex.image.data, marks = paint.image.data;
     assert.ok(index instanceof Uint16Array && marks instanceof Float32Array);
@@ -170,6 +186,7 @@ void test('stop bars and parking stripes share the same vector record across eve
             assert.ok(found, 'missing white stripe at ' + JSON.stringify(p));
         }
     };
+    for (const line of courtLines) for (let i = 1; i < line.length; i++) check(line[i - 1], line[i], 0.085);
     for (const { stop } of sideStreets) check(stop[0], stop[1], 0.45);
     for (const { outward, width, stop } of approaches) {
         check(offset(crossing, outward, -width / 2 + 0.14, stop), offset(crossing, outward, 0, stop), 0.46);

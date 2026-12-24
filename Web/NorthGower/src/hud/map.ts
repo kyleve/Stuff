@@ -3,6 +3,7 @@ import type { Elevation } from '../world/elevation.ts';
 import { structures, yard } from '../world/buildings.ts';
 import { fields } from '../world/fields.ts';
 import { locationName, pins, creekStart } from '../world/locations.ts';
+import { parkSurfaces } from '../world/parkPaint.ts';
 import { parkingLots, plazaLot } from '../world/parking.ts';
 import { waterways } from '../world/waterways.ts';
 import { distance, mix, nearestRoad, paving, turningCircles, type Point, type Pose } from '../world/roads.ts';
@@ -32,6 +33,7 @@ for (const { banks } of waterways) {
         water.addPath(edge);
     }
 }
+const courts = parkSurfaces.map(({ edge, color }) => ({ outline: path(edge), color }));
 const lots = parkingLots.map(lot => {
     const fill = path(lot.edge);
     for (const island of lot.islands ?? []) fill.addPath(path(island));
@@ -72,6 +74,10 @@ function drawStreets(ctx: CanvasRenderingContext2D, scale: number, width: number
     ctx.lineWidth = 1.65 / scale;
     ctx.fill(water);
     ctx.stroke(water);
+    for (const { outline, color } of courts) {
+        ctx.fillStyle = color;
+        ctx.fill(outline);
+    }
     ctx.fillStyle = '#c7d6e329';
     ctx.fill(footprints);
     ctx.fillStyle = '#468dc5';

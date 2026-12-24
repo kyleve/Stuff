@@ -26,11 +26,12 @@ import { blocked, cableSag, hydro, lamps, trees } from '../src/world/neighbourho
 import {
     fromPlaza, grocery, inParkingLot, parishSign, plazaLamp, plazaLot, stationFlag, stationLight, storeLot,
 } from '../src/world/parking.ts';
+import { ballLights, bleachers, boards, courtLights, courts, diamonds, fieldBenches, parkHuts, swings } from '../src/world/parkGrounds.ts';
 import { fromHall, hallLot, parkSign } from '../src/world/recreationSite.ts';
 import { keepRight } from '../src/world/refuges.ts';
 import { bearing, distance, merges, mix, nearestRoad, nearPavement, offset, segments } from '../src/world/roads.ts';
 import { home, laneStart } from '../src/world/starts.ts';
-import { climbers, flagpole, fromSchool, goals, hoops, schoolLot, schoolSign } from '../src/world/schoolSite.ts';
+import { flagpole, fromSchool, schoolEquipment, schoolLot, schoolSign } from '../src/world/schoolSite.ts';
 import { skyline } from '../src/world/skyline.ts';
 import { aerial, fromWorkshop, pumpSign, rails } from '../src/world/workshopSite.ts';
 import { drivingHeight, onWalkway, slabs, walkways } from '../src/world/walkways.ts';
@@ -582,6 +583,30 @@ void test('both entrances at the recreation centre and the ball lot take the GT 
     }
 });
 
+void test('park barriers follow each fence and the seats stay clear of floodlights', () => {
+    const sites = [schoolEquipment, courts, diamonds];
+    for (const line of [...boards, ...sites.flatMap(site => site.fencing)]) {
+        for (const t of [0.1, 0.47, 0.91]) assert.ok(blocked(mix(line.a, line.b, t)));
+    }
+    for (const post of [...courtLights, ...ballLights]) {
+        assert.ok(blocked(post));
+        for (const seat of [...bleachers, ...fieldBenches]) assert.ok(!inside(post, seat, 0.19));
+    }
+    for (const body of [...swings, ...parkHuts]) assert.ok(blocked(body));
+    for (const site of sites) {
+        for (const fixture of [...site.climbers, ...site.hoops]) assert.ok(blocked(fixture));
+        for (const goal of site.goals) {
+            const at = (z: number) => offset(goal.front, -goal.yaw, 0, -z);
+            assert.ok(!blocked(at(1)) && blocked(at(0.65)));
+            assert.ok(blocked(at(-goal.depth - 0.65)) && !blocked(at(-goal.depth - 1)));
+        }
+    }
+    assert.ok(!blocked(fromHall(141.1, -30.8)), 'opening between diamonds');
+    assert.ok(!blocked(landmarks.picnicShelter), 'aisle between picnic tables');
+    assert.ok(blocked(yard(landmarks.picnicShelter, 2.35, 0)));
+    assert.ok(!blocked(yard(landmarks.ballStore, -4.2, 3)), 'open bay under the same roof');
+});
+
 void test('the north corner lot connects to both roads and lets the GT back out of a space', () => {
     const corner = { x: -453.3, z: 611.4 };
     assert.ok(storeLot.pose.z < corner.z && inParkingLot(storeLot.pose) && !blocked(storeLot.pose));
@@ -744,7 +769,7 @@ void test('the school loop reaches both Church Street entrances and keeps the gr
     assert.equal(nearestRoad(south).road.name, 'Church Street');
     assert.ok(inParkingLot(schoolLot.pose) && !blocked(schoolLot.pose));
     assert.ok(!inParkingLot(fromSchool(31, 32)));
-    for (const fixture of [schoolSign, flagpole, ...goals, ...hoops, ...climbers]) assert.ok(blocked(fixture));
+    for (const fixture of [schoolSign, flagpole]) assert.ok(blocked(fixture));
     assert.ok(blocked(fromSchool(9.7, 10))); // entrance column
     assert.ok(blocked(fromSchool(49, -0.28))); // fence in front of the play area
     assert.ok(elevation(fromSchool(-18, 28)) > elevation(schoolLot.pose) + 3);

@@ -73,15 +73,15 @@ export function recreationCentre(b: Exterior, batch: Batch, label: Texture, elev
     // Continue the shallow west slope over the doors and the little return
     // facing Community Way. The main entrance opens onto the west lot.
     const lip = -16.08;
-    tiles.quad(v(lip, 2.62, -10.3), v(lip, 2.62, front), v(west, eave, front), v(west, eave, -10.3), cocoa, 13.08, 0.84);
+    tiles.quad(v(lip, 2.62, -0.5), v(lip, 2.62, front), v(west, eave, front), v(west, eave, -0.5), cocoa, 8.64, 0.84);
     tiles.quad(v(lip, 2.62, 20.09), v(-8.42, 2.62, 20.09), v(-8.42, eave, front), v(west, eave, front), cocoa, 3.17, 0.76);
     const corner = v(west, eave, front);
     tiles.quad(v(lip, 2.62, front), v(lip, 2.62, 20.09), corner, corner, cocoa);
     for (const z of [front, back]) box(0.72, eave - 0.21, z, 30.06, 0.22, 0.14, fascia);
     for (const x of [west, east]) box(x, eave - 0.21, -0.63, 0.15, 0.22, 38.39, fascia);
-    box(lip, 2.41, 4.88, 0.13, 0.22, 30.43, fascia);
+    box(lip, 2.41, 9.81, 0.13, 0.22, 20.64, fascia);
     box(-12.25, 2.41, 20.09, 7.77, 0.22, 0.14, fascia);
-    for (const z of [-10.28, 19.99]) solid.beam(v(lip, 2.48, z), v(lip, -0.42, z), 0.076, 0.076, fascia);
+    for (const z of [-0.48, 19.99]) solid.beam(v(lip, 2.48, z), v(lip, -0.42, z), 0.076, 0.076, fascia);
 
     for (let i = 0; i < 10; i++) {
         const z = -9.5 + 1.27 * i;
@@ -92,7 +92,7 @@ export function recreationCentre(b: Exterior, batch: Batch, label: Texture, elev
     vent.box(0, 7.12, 0.56, 1.12, 0.44, 0.03, charcoal);
     for (let i = 0; i < 5; i++) vent.box(0, 7.16 + 0.086 * i, 0.58, 1.12, 0.04, 0.06, steel);
     vent.box(0, 7.63, 0, 1.32, 0.086, 1.28, charcoal);
-    for (const z of [-8.91, 17.72]) {
+    for (const z of [0.23, 17.72]) {
         box(-15.74, -0.12, z, 0.11, 2.48, 0.11, bronze);
         solid.beam(v(-15.74, 2.27, z), v(-16.08, 2.5, z), 0.057, 0.057, bronze);
         solid.beam(v(-15.74, 0.25, z), v(-16.21, 0.13, z), 0.062, 0.062, bronze);

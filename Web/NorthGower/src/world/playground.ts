@@ -20,6 +20,7 @@ export function chainLink() {
     ctx.lineTo(0, 128);
     ctx.stroke();
     const wire = canvasMap(ctx);
+    wire.name = 'chainLink';
     wire.wrapS = wire.wrapT = RepeatWrapping;
     return wire;
 }
@@ -49,8 +50,8 @@ export function playground(site: Equipment, batch: Batch, elevation: Elevation, 
         }
     }
     for (const goal of goals) {
-        const { v } = frame(goal);
-        const w = goal.width / 2, h = goal.height, net = 0.11 - goal.depth;
+        const { v } = frame({ ...goal.front, yaw: goal.yaw });
+        const w = goal.width / 2, h = goal.height, net = -goal.depth;
         solid.beam(v(-w, h, 0), v(w, h, 0), 0.058, 0.058, white);
         for (const x of [-w, w]) {
             solid.beam(v(x, -0.28, 0), v(x, h, 0), 0.059, 0.059, white);
@@ -71,6 +72,7 @@ export function playground(site: Equipment, batch: Batch, elevation: Elevation, 
 
     for (const tower of climbers) {
         const { v, box } = frame(tower);
+        const cap = tower.cap === undefined ? primary : new Color(tower.cap);
         for (const x of [-2, 1.8]) {
             for (const dx of [-0.73, 0.73]) for (const z of [-0.72, 0.72]) {
                 solid.beam(v(x + dx, -0.55, z), v(x + dx, 2.81, z), 0.083, 0.083, primary);
@@ -80,8 +82,8 @@ export function playground(site: Equipment, batch: Batch, elevation: Elevation, 
             const peak = v(x, 3.42, 0);
             for (const side of [-1, 1]) {
                 const d = 0.98 * side;
-                solid.quad(v(-d + x, 2.78, d), v(d + x, 2.78, d), peak, peak, primary);
-                solid.quad(v(d + x, 2.78, -d), v(d + x, 2.78, d), peak, peak, primary);
+                solid.quad(v(-d + x, 2.78, d), v(d + x, 2.78, d), peak, peak, cap);
+                solid.quad(v(d + x, 2.78, -d), v(d + x, 2.78, d), peak, peak, cap);
             }
         }
         box(-0.1, 1.47, 0, 2.36, 0.14, 1.24, sand);

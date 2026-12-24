@@ -166,11 +166,11 @@ vec3 surfaceColor(vec2 p) {
     float weather = texture2D(patches, twist / 27.0).g - 0.224;
     vec2 offset = vec2(chips * 0.42 + stain, stain * 1.24 - weather);
     #ifdef BRIDGE_DECK
-    vec3 mask = vec3(1.0, 1.0, 0.0);
+    vec4 mask = vec4(1.0, 1.0, 0.0, 1.0);
     #else
-    vec3 detail = texture2D(localMap, local + 0.5 + offset / localSpan).rgb;
-    vec3 distant = texture2D(regionMap, p / regionSpan + 0.5).rgb;
-    vec3 mask = mix(detail, distant, smoothstep(0.395, 0.495, max(abs(local.x), abs(local.y))));
+    vec4 detail = texture2D(localMap, local + 0.5 + offset / localSpan);
+    vec4 distant = texture2D(regionMap, p / regionSpan + 0.5);
+    vec4 mask = mix(detail, distant, smoothstep(0.395, 0.495, max(abs(local.x), abs(local.y))));
     #endif
     vec4 lot = texture2D(yards, (p + offset * 2.1) / 3584.0 + 0.5);
     vec2 sod = p / 3.59;
@@ -247,6 +247,14 @@ vec3 surfaceColor(vec2 p) {
     grey *= 1.0 - track * (0.229 - 0.129 * worn);
     grey *= 1.0 - margin * (0.109 + 0.72 * stain) - 0.49 * infill;
     vec3 pavement = vec3(0.959, 0.985, 1.012) * max(0.032, grey);
+    float sport = clamp(2.0 - mask.a * 2.0, 0.0, 1.0);
+    if (sport > 0.0) {
+        // Keep the real aggregate and relief beneath the thin court paint.
+        vec3 pigment = mix(vec3(0.32, 0.092, 0.069), vec3(0.079, 0.181, 0.115), smoothstep(0.0, 0.5, mask.b));
+        pigment = mix(pigment, vec3(0.235, 0.427, 0.53), smoothstep(0.5, 1.0, mask.b));
+        pavement = mix(pavement, pigment * (0.83 + 1.6 * aggregate + weather) + pavement * 0.19, sport);
+        ground = mix(ground, vec3(0.27, 0.161, 0.086) + verge * vec3(0.79, 0.77, 0.71), sport);
+    }
     // The paint chips first at the high points of the aggregate.
     float coverage = clamp(0.65 + stain * 2.3 + weather * 1.43 - 5.3 * aggregate + 1.45 * grain.x, 0.09, 0.96);
     lines *= reach * coverage;
@@ -255,7 +263,7 @@ vec3 surfaceColor(vec2 p) {
     pavement *= 1.0 - min(0.88, 0.78 * seal + 0.92 * splits);
     // Light driveways share the asphalt mask but carry extra fine aggregate.
     float loose = smoothstep(0.12, 0.69, mask.b) * smoothstep(0.7, 1.0, mask.r);
-    pavement = mix(pavement, verge * (0.62 + 0.61 * value), 0.84 * loose);
+    pavement = mix(pavement, verge * (0.62 + 0.61 * value), 0.84 * loose * (1.0 - sport));
     float shade = max(0.12, mask.g * mask.g) * contact(p);
     sheen = shade * paved * (0.861 + 0.29 * track - 0.51 * mask.b + 0.82 * seal);
     return mix(ground, pavement, paved) * shade;

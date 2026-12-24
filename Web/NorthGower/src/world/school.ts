@@ -4,7 +4,7 @@ import { buildingFrame } from './geometry.ts';
 import { canvas, canvasMap } from './textures.ts';
 import { charcoal, trim, type Exterior, type HouseTextures } from './exterior.ts';
 import { playground } from './playground.ts';
-import { climbers, fencing, flagpole, goals, hoops, playShed, schoolSign, wings } from './schoolSite.ts';
+import { flagpole, playShed, schoolEquipment, schoolSign, wings } from './schoolSite.ts';
 import type { Elevation } from './elevation.ts';
 import type { Batch } from './tiles.ts';
 
@@ -115,7 +115,7 @@ function entrance(b: Exterior, batch: Batch, materials: Materials) {
 }
 
 export function schoolyard(batch: Batch, elevation: Elevation, wire: Texture) {
-    playground({ fencing, goals, hoops, climbers }, batch, elevation, wire);
+    playground(schoolEquipment, batch, elevation, wire);
     const { box } = buildingFrame(playShed, elevation(playShed), batch.surface());
     box(0, -0.28, 0, playShed.width, 2.8, playShed.depth, new Color(0xb2a78c));
     box(0, 2.47, 0, 3.39, 0.24, 3.34, new Color(0x687375));
