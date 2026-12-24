@@ -6,9 +6,17 @@
 
 ## Intended outcome
 
-An installer template edit reaches the site, its generated pages and the WebKit bundle. Keep the full InstallerKit and Flyover tool suites running. Today they exercise the two site builders separately. The [deployment workflow](../../.github/workflows/installer-pages.yml) assembles the tree on main. Include a combined assembly check once [05](05-flyover-and-pages.md) provides it. It does not grant signing authority. A new site registers with npm and its producer, without edits to a central source scanner. If an input can still be read from anywhere, keep its possible consumers running together.
+After [03](03-installer-handoff.md), predict the checks for the installer family while continuing to run every required check. An installer template edit reaches the site, its generated pages and the WebKit bundle. Keep the full InstallerKit and Flyover tool suites running. Today they exercise the two site builders separately. The [deployment workflow](../../.github/workflows/installer-pages.yml) assembles the tree on main. Include [05's offline assembly check](05-flyover-and-pages.md#check-the-three-outputs-together) once available. Exercise [05a's publisher](05a-pages-deployment.md) with fake services, including interleaved updates and a failed retry. Neither check needs release authority. A new site registers with npm and its producer, without edits to a central source scanner. If an input can still be read from anywhere, keep its possible consumers running together.
 
 The agreed units are **whole native test bundles, whole site workspaces and tool package suites**. A shared test host or a snapshot shard is an execution choice. Keep model concerns and inexpensive global guards broad until a narrower decision would save meaningful work.
+
+## Which handoffs add test dependencies?
+
+Start with [03's two outputs](03-installer-handoff.md#one-catalog-two-outputs). Trace the installed producer into the Node example, site render and offline pages for `ToolsSnapshotTests`. Trace its public feed separately into the Swift compatibility checks and its installation files into the joined tree. A historical commit could break installed apps without changing the rendered pages. Keep the native per-app UI tests distinct from the WebKit bundle.
+
+The same catalog source also runs before package installation. Follow its checkout imports through app registration, signing setup, archive preparation, planning, the feed writer and fixture factory. Keep the system Python command probes and retained tool suites in the comparison. Trace the reviewed public example into `InstallerKitTests` and the exact-byte check. The installed-package test alone misses those edges.
+
+[05](05-flyover-and-pages.md) adds three product inputs to one assembly check. Verify that the checks receive freshly built outputs from the tested revision. Reusing previously deployed products in production says nothing about whether a PR passed its tests. The deployment queue, private archives and successful deployment record are never evidence for a skip.
 
 ## What has to be true before a skip?
 
@@ -28,8 +36,11 @@ For example, the target branch adds a fifth InstallerKit test that expects Flyov
 
 | Mutation | Required observation |
 | --- | --- |
-| Installer CSS, artwork or public catalog validation | Check the website, WebKit and both tool suites. Also check the combined tree once available. |
-| Flyover accent, no other reader | The Flyover site may run alone only when unrelated consumers cannot read that file. |
+| Installer CSS or artwork | Check the website, WebKit and both tool suites. Also check the combined tree once available. |
+| Catalog validation or an older retained release | Also exercise the public feed with Swift, the installed producer and exact manifests. Detect the [duplicate-commit case](experiments.md#what-can-a-green-website-miss) even with identical HTML. |
+| A shared helper uses syntax valid only on Python 3.12 | Catch the pre-install import failure on 3.9 even if the installed suite passes and no output changes. Run the affected tool suites without signing. |
+| Private storage adapter or Pages assembly | Exercise offline replacement, routes, stale retries and failure recovery as their owners land. Keep full coverage for uncertain callers. |
+| Flyover accent, no other reader | Among site unit commands, predict Flyover alone only when unrelated consumers cannot read that file. Keep downstream assembly and shared checks. |
 | Same accent, target branch adds the installer reader | Reject the undeclared read before any skip or include both sites and catch the fifth test’s failure. |
 | Flyover’s real native wire fixture | Include Swift `FlyoverTests`, the Python validator suite and the Flyover site. The trial forced only the website failure. |
 | Synthetic shared stylesheet | Include the Flyover and InstallerKit sites that both declare it. |
@@ -42,4 +53,4 @@ Measure actual savings [under Q-14](README.md#questions-and-resolutions) after t
 
 Only after review of measured savings and correctness should a separate change enable one class of skips, with an immediate switch back to full execution. Keep full main validation and explicit manual full runs as controls. The later product and provider moves have no dependency on this experiment.
 
-[US-01–03 and R-01, R-05–07](README.md#requirements) apply. [X-01–03](README.md#not-required-and-explicitly-avoided) apply to the reset. No forecasting, selection or adoption started in production.
+[US-01–04 and R-01, R-05–07, R-09–11](README.md#requirements) apply. [X-01–03](README.md#not-required-and-explicitly-avoided) apply to the reset. No forecasting, selection or adoption started in production.

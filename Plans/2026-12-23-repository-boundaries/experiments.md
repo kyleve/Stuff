@@ -4,7 +4,7 @@
 
 The most useful result was a passing one. We produced the same 12 installer pages with an installed Python distribution, a directory of prepared data and an isolated copy of the Astro site. A missing icon stopped the producer. A missing input stopped the consumer. That gives [the first package change](03-installer-handoff.md) a concrete target.
 
-The experiments ran on Apple silicon on December 23. All temporary projects used copies of [`04ee60039`](https://github.com/kyleve/Stuff/tree/04ee600398a170de52c5b326573f2a8fbb910a63). No publishing, signing, production packaging, reference edits or dependency updates. Trials used Python 3.12.16, uv and uv_build 0.14.0, Ruby 3.4.10, Bundler 2.6.9, Minitest 5.25.4, Node 24.22.0, npm 11.19.1 and Turbo 2.11.17. These are trial versions. The baseline used the root npm lock and hydrated artwork.
+The experiments ran on Apple silicon on December 23. The original boundary trials used copies of [`04ee60039`](https://github.com/kyleve/Stuff/tree/04ee600398a170de52c5b326573f2a8fbb910a63). No publishing, signing, production packaging, reference edits or dependency updates. Trials used Python 3.12.16, uv and uv_build 0.14.0, Ruby 3.4.10, Bundler 2.6.9, Minitest 5.25.4, Node 24.22.0, npm 11.19.1 and Turbo 2.11.17. These are trial versions. The baseline used the root npm lock and hydrated artwork.
 
 ## Can the installer site consume an artifact?
 
@@ -46,6 +46,64 @@ The intermediate directory had 92 files totalling 10,225,478 bytes. It included 
 5. Use the [production staging layout](../../Tools/InstallerKit/installer_update_site.py) for each prepared directory. Link the site's package and TypeScript manifests and installed modules. Set `INSTALLER_SITE_DATA`, `INSTALLER_SITE_PUBLIC`, `INSTALLER_SITE_WORKSPACE` and `INSTALLER_SITE_CACHE` to that directory's file, public folder, root and cache. Run the pinned Astro build with the site config and this root. Apply the fixture builder's `pages` case table and `offline_html` to the built files. Serialize with `json.dumps(pages, ensure_ascii=False).encode()` and compare with `cmp`.
 
 This was a controlled extraction, including small import and argument edits. It did not test every registered app, the CLI bootstrap, live Pages, or a build against a hostile source tree. The regular native run used the production producer. Byte equality at the file consumed by WebKit is the comparison here. [Node's permission model](https://nodejs.org/api/permissions.html) limits accidental access. The full Astro build ran with ordinary host permissions.
+
+## InstallerKit follow-up on the normalized layout
+
+These December 23 trials used [#820 at 92ef66395](https://github.com/kyleve/Stuff/tree/92ef663957492496df36352914f3af144f6c0fcd) with temporary staging directories. The earlier extraction passed the feed and installation files through Astro. [03](03-installer-handoff.md) adopts a narrower handoff based on the comparison below. We tested local files, fake provider operations and the existing Swift readers. No signing, simulator session, GitHub App, hosted queue or live deployment was involved in these follow-ups.
+
+### What can a green website miss?
+
+In a copy of the [full scenario](../../Tools/Tests/Fixtures/installer_update_fixtures.py), select app `example`, the first channel and its oldest release. Append a copy of that release's first commit to its commits. Run `prepare_site` with an empty registration map. **Only `updates.json` changed.** The site data looked identical. Both Swift readers accepted all nine original examples and rejected this synthetic catalog with `invalidCatalog`. This is a validation gap. We did not observe a corrupt production feed.
+
+To replay, concatenate the Foundation sources `InstallerPattern`, `InstallerAppID`, `InstalledBuild`, `UpdateCatalog` and `UpdateClient` from [the current module](../../Apple/Shared/InstallerKit/Sources/) and separately from [the older reader](https://github.com/kyleve/Stuff/tree/46c3d6fcc51a4c534c170fc78e093be103207776/Shared/InstallerKit/Sources). Run each set with `swift -swift-version 6 -`, decoding the emitted feed with `JSONDecoder` and `.iso8601`, then calling `validate(feedURL:)` with the fixture URL. This checks two concrete readers. It does not establish compatibility with every installed build.
+
+Next use real registration and artwork. For each scenario run [the same Astro build](../../Tools/InstallerKit/installer_update_site.py) twice in fresh directories. First pass every prepared file. Then give Astro only the same `site.json` and `assets/` under its public directory. Rejoin `.nojekyll`, `updates.json` and `manifests/` after rendering, rejecting any overlap. Compare maps of relative path to bytes. In each run supply the [offline inliner](../../Tools/Tests/Fixtures/installer_update_site_snapshots.py) the rendered pages.
+
+All 144 files across nine scenarios matched, including 53 HTML files and 50 manifests. All 12 offline pages matched the [original digest](#can-the-installer-site-consume-an-artifact). Injecting a duplicate feed path stopped assembly. A dummy `GH_TOKEN` in the parent survived today's `stage_input`. The comparison builds passed with a restricted environment containing no such token.
+
+### Can the controller still start?
+
+In a disposable copy, move the pure identifiers, presentation values, URL helpers, catalog reader, build status and installation functions into `Tools/InstallerKit/Catalog/src/installer_catalog/`. Keep relative imports within the package. Import the moved definitions in the original modules through `Tools.InstallerKit.Catalog.src.installer_catalog`. Keep the existing command names. Copy the registrations, site workspace, installed npm dependencies and artwork. An initial run without the PNGs failed the feed-to-manifest integration test.
+
+- With macOS Python 3.9.6, run `/usr/bin/python3 -S -B -m Tools.InstallerKit.<module> [subcommand] --help`. All 12 probes passed. Use `circleci_archive` with prepare, validate and stage, `installer_distribution` with plan, finish and retire, then `installer_update_feed`, `circleci_distribution`, `installer_apps`, `installer_setup`, `installer_update_site` and `installer_site_preview` without a subcommand.
+- With the same interpreter, `-S -B -m unittest` on `Tools.InstallerKit.Tests.test_installer_installation`, `test_installer_apps` and `test_installer_update_feed` under the same prefix passed 39 tests.
+- With Python 3.12.16 and uv 0.14.0, use the [workspace recipe](#python) with only `installer-catalog`, no runtime dependencies and a fresh absolute environment. Run `uv lock --offline` and `uv sync --offline --locked --no-cache --no-editable --package installer-catalog`. Outside the checkout, the installed interpreter with `-I` accepted an empty schema-3 catalog and constructed the expected manifest URL without importing Tools.
+
+We also ran [the repository test runner](../../Tools/Testing/run_unittests.py) with the isolated interpreter outside the checkout against temporary suites. A missing directory, empty suite, skipped-only suite and failing test each exited 1. A passing catalog read exited 0.
+
+This tests two separate processes sharing one source definition. It does not exercise actual CI images or the installation path of a future site command.
+
+### Will a new environment pick up edited source?
+
+**No, with the default local wheel cache.** Repeat the single-member workspace above with one value in `src/installer_catalog/__init__.py`. Change only that file, leaving package metadata untouched. Keep the same `UV_CACHE_DIR` and use a new absolute `UV_PROJECT_ENVIRONMENT` for each row. Start each run with `uv sync --offline --locked --no-editable --package installer-catalog` and add only the flag shown in that row. From outside the checkout, use its installed interpreter with `-I` to print the imported value. The color strings are illustrative inputs to the measured trial.
+
+| Value in source | Extra flag | Installed value |
+| --- | --- | --- |
+| blue | None | blue |
+| pink | None | **blue** |
+| pink | `--reinstall-package installer-catalog` | pink |
+| gold | None | **pink** |
+| gold | `--no-cache` | gold |
+| mint | `--no-cache` | mint |
+
+[03](03-installer-handoff.md) uses a fresh environment and `--no-cache` once per batch. Revisit the cost if the package gains dependencies. No new change detector is needed.
+
+### What survives retirement?
+
+Use a read-only copy of [the December 23 feed](https://github.com/kyleve/Stuff/blob/6738e857a0c9aae3e5065cd872cfc8894c3a3e52/updates.json). For Where and Mr Review, apply a newer failed attempt on PR 714 using `apply_change`. Then call [the retirement transform](../../Tools/InstallerKit/installer_update_feed.py) with a fake closed PR and an in-memory write. Prepare the site and check the Swift browser with the identity of the most recent PR build in each state.
+
+| Across the same three apps | Active | Replacement failed | PR retired |
+| --- | ---: | ---: | ---: |
+| Installation manifests | 280 | 280 | 115 |
+| Retained PR 714 releases | 165 | 165 | 165 |
+
+Retirement removed 82 Where and 83 Mr Review installation paths. Only Where offered a main build. The late completion failed the current-PR check. Restoring the whole earlier website would restore stale manifests. Rebuild earlier templates against current data for [an installer rollback](05a-pages-deployment.md#what-if-a-release-fails-or-arrives-late).
+
+### Can one product change on its own?
+
+Build the `full` installer fixture and Station Type with the production renderer. Run [Flyover composition](../../Tools/Flyover/flyover_pages.py) once with a [synthetic Where atlas](../../Tools/Flyover/Tests/Support/flyover_bundle_support.py) and fake release downloads. Separate the three trees, hash their files, and replace only the installer with the `retired` fixture in a clean destination. Make any second call to the other two builders fail.
+
+The tree went from 44 to 42 files. All 16 editor files and eight Flyover files matched byte-for-byte. The two Where PR 42 manifests disappeared and Example's same-numbered PR remained installable. The temporary assembler rejected a mismatched digest and a second `apps/index.html`. This verifies local replacement with previously built companions. The original Flyover command still required the installer tree on its first run.
 
 ## Can a workspace tool see a real cross-language dependency?
 

@@ -6,13 +6,15 @@ There is a reason to do this before buying a scheduler. Changing one Flyover col
 
 - [01 · Run every test](01-run-every-test.md) describes validation on the stack base.
 - [02 · Test module boundaries](02-boundary-trials.md) links the [inventory](inventory.md), [reproduction steps](experiments.md) and [tool comparison](research.md).
-- [02a · Normalize the layout](02a-normalize-layout.md) delivers the agreed subset of [#818](https://github.com/kyleve/Stuff/pull/818) in [#820](https://github.com/kyleve/Stuff/pull/820). [03–08](#execution-order-and-planning-horizon) remain proposals.
+- [02a · Normalize the layout](02a-normalize-layout.md) delivers the agreed subset of [#818](https://github.com/kyleve/Stuff/pull/818) in [#820](https://github.com/kyleve/Stuff/pull/820). [03](03-installer-handoff.md) is ready for implementation. [04 through 08, including 05a](#execution-order-and-planning-horizon) remain outlines.
 
 ## Planning checkpoint
 
 December 23, 2026. [#819](https://github.com/kyleve/Stuff/pull/819) at `6abeb1217` is the unmerged stack base. [01](01-run-every-test.md#hosted-verification) and [02](02-boundary-trials.md#progress-and-execution-record) are complete. This series follows [STU-407](https://linear.app/kve/issue/STU-407), [the earlier ownership plan](../2026-12-22-repository-ownership/README.md) and [#814](https://github.com/kyleve/Stuff/pull/814).
 
-After the [layout trial](#research-and-evidence), the owner requested a separate stack step above #819. [02a](02a-normalize-layout.md#resume-point) is complete in [#820](https://github.com/kyleve/Stuff/pull/820). Both PRs remain open. The next planning step is to refine [03](03-installer-handoff.md#refinement-trigger-and-resume-point), beginning with callers under [Q-10](#questions-and-resolutions). The later phases, test selection and merging remain outside this step.
+After the [layout trial](#research-and-evidence), the owner requested a separate stack step above #819. [02a](02a-normalize-layout.md#resume-point) is complete in [#820](https://github.com/kyleve/Stuff/pull/820). Both PRs remain open.
+
+December 23, 2026. The owner requested a plan revision and consistency review after the InstallerKit and Pages trials. The [review](#installerkit-and-pages) closed the caller question and integrated the decisions on independent products and one deployment queue. [03](03-installer-handoff.md#refinement-trigger-and-resume-point) is ready. Its next step is to capture the baseline once implementation is requested. The [remaining questions](#questions-and-resolutions) affect later outlines. This revision covers planning only. Repository setup and live operations need separate authorization.
 
 ## User stories
 
@@ -21,6 +23,7 @@ After the [layout trial](#research-and-evidence), the owner requested a separate
 | US-01 | A contributor can use a small explicit local scope, then rely on complete coverage when a PR reaches the bottom of a stack. |
 | US-02 | An app or site maintainer can identify the producer, consumers, tests and release path of an output before changing it. |
 | US-03 | A tools maintainer can add a package and prove its dependencies with its real runner, without teaching a classifier another language. |
+| US-04 | A maintainer can release one website without waiting for an unrelated broken build or losing another product's successful release. |
 
 ## Requirements
 
@@ -34,6 +37,9 @@ After the [layout trial](#research-and-evidence), the owner requested a separate
 | R-06 | Design explicit boundaries for developer tooling, InstallerKit, Flyover and RegionKit. Plan moving the remaining Mac jobs to CircleCI and eventual test selection. | US-01–03 | [02](02-boundary-trials.md), [03–08](#execution-order-and-planning-horizon) |
 | R-07 | Design for a small pinned bootstrap, an installer handoff first, then whole bundles, workspaces and package suites with uncertain consumers kept together. | US-01–03 | [03](03-installer-handoff.md), [04](04-tools-and-delivery.md), [08](08-affected-checks.md) |
 | R-08 | Make the app host and each private test helper easy to find without changing what builds, runs or ships. | US-01–03 | [02a](02a-normalize-layout.md) |
+| R-09 | Keep the native updater scoped to its host and the web library open to all registered apps. Validate retained history, publish the feed, exact manifests and rendered pages together, and preserve existing URLs. | US-02, US-03 | [03](03-installer-handoff.md), [04](04-tools-and-delivery.md), [05](05-flyover-and-pages.md), [05a](05a-pages-deployment.md), [08](08-affected-checks.md) |
+| R-10 | Build and check three independent products. Verify a complete Pages tree offline. In production reuse the verified deployed versions of unchanged products. | US-04 | [05](05-flyover-and-pages.md), [05a](05a-pages-deployment.md), [08](08-affected-checks.md) |
+| R-11 | Keep candidates and rollback copies private. Queue the complete publication step. Preserve unrelated releases, detect late work and recover interrupted deployments. | US-04 | [05a](05a-pages-deployment.md), [08](08-affected-checks.md) |
 
 ## Not required and explicitly avoided
 
@@ -65,7 +71,25 @@ Use two views of the same system. **Source dependencies** describe who can impor
 
 Keep [SwiftPM](../../Package.swift), [Tuist](../../Workspace.swift) and [npm workspaces](../../package.json) as build owners. The [language trials](experiments.md#will-a-package-catch-a-missing-import-dependency) support local Python distributions and Ruby gems with consumer-specific checks. Prefer Python for new tool policy, Ruby where it has a real advantage and shell for bootstrap. Keep public commands, tested behavior and narrow privileges.
 
+### Who owns an installer release?
+
+The owner confirmed these boundaries on December 23. Today the website can reach the feed writer and the installer command builds an unrelated editor. That makes a change to an old release hard to check and a broken editor capable of delaying an installer update. Separate what each consumer sees from what has permission to ship it.
+
+| Responsibility | Owner and handoff |
+| --- | --- |
+| Embedded updater | [InstallerKit](../../Apple/Shared/InstallerKit/README.md) reads the public catalog. [InstallerKitUI](../../Apple/Shared/InstallerKitUI/README.md) presents builds of the current app. The host supplies identity, branding and navigation. |
+| Signing | Trusted registration and setup support a CircleCI archive of the requested source. The signer returns a stamped IPA. |
+| Distribution | A trusted controller checks eligibility, verifies the IPA, publishes it on Stuff and commits catalog changes, including progress and retirement. |
+| Catalog and install files | One versioned contract checks retained releases and canonical URLs. Its public output contains the feed and exact manifests for active channels. |
+| Site preparation | Validated catalog plus display registration and artwork produce private website input. |
+| Cross-app website | [Astro](../../Web/InstallerKit/README.md) renders the library. Join its output with the matching install files as one InstallerKit product. |
+| Shared deployment | [05a](05a-pages-deployment.md) queues publication of one changed product with the other two deployed versions. Stuff keeps the public site. A private repository holds deployable archives and recovery copies. |
+
+Keep checks beside each owner. At a handoff, test a real producer output against its consumer. [03](03-installer-handoff.md) proves the first boundary without waiting for infrastructure. Reusing deployed companions never authorizes skipping validation.
+
 ## Research and evidence
+
+**Why two installer outputs?** In [the follow-up trials](experiments.md#installerkit-follow-up-on-the-normalized-layout), removing installation files from Astro's inputs preserved all 144 assembled files. A synthetic error in an older release broke two Swift readers without changing the displayed website data. Replacing the installer preserved all 24 sibling files. A [fresh Python environment still reused stale code](experiments.md#will-a-new-environment-pick-up-edited-source) until we bypassed uv's cache. These experiments used local files. [The queue example](05a-pages-deployment.md#which-work-waits) illustrates the proposed ordering.
 
 **Which moves help the next change?** We replayed the layout from #818 (`56df6b148`) over #819 (`6abeb1217`) in disposable checkouts. The adapted replay touched 295 files. The host and four private helpers alone touched 68 before documentation updates. Both preserved all 115 original production Python import pairs after matching moved files. The full version added nine Python launchers and rewrote six imports of `prepare_site` that [03](03-installer-handoff.md) would need to revisit. Both starting layouts produced identical package sources and 12 identical offline pages in the [installer trial](experiments.md#can-the-installer-site-consume-an-artifact).
 
@@ -77,19 +101,20 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 
 ## Execution order and planning horizon
 
-After [01](01-run-every-test.md) and [02](02-boundary-trials.md), insert [02a](02a-normalize-layout.md) before the installer handoff. Keep the reviewed phase numbers. [03](03-installer-handoff.md) remains the first package experiment with a real consumer.
+[01](01-run-every-test.md), [02](02-boundary-trials.md) and [02a](02a-normalize-layout.md) are complete. The next step is [03](03-installer-handoff.md) because it exercises a real producer and two consumers without changing release authority. The Pages work now splits at the point where verified products can be assembled offline. Live deployment can then be reviewed separately in 05a.
 
 | Proposed order | Stopping point |
 | --- | --- |
 | [02a · App and test layout](02a-normalize-layout.md) | Where host and private test helpers with their callers. Keep existing package roots and commands. |
-| [03 · Installer handoff](03-installer-handoff.md) | One installed producer, staged renderer and unchanged native fixture. No publication changes. |
-| [04 · Tools and delivery](04-tools-and-delivery.md) | Extract a decision from the two-way installer relationship. Migrate one real tool consumer at a time. |
-| [05 · Flyover and Pages](05-flyover-and-pages.md) | An independently testable atlas and viewer. Then a separate assembler for three site outputs. |
+| [03 · Installer handoff](03-installer-handoff.md) | One installed Python project, separate install and web outputs, and an unchanged WebKit fixture contract. |
+| [04 · Tools and delivery](04-tools-and-delivery.md) | Separate signing, eligibility, public releases and catalog writes. Migrate one real tool consumer at a time. |
+| [05 · Website products](05-flyover-and-pages.md) | Separate capture from the viewer. Build three verified products and check their combined tree offline. |
+| [05a · Queued Pages publication](05a-pages-deployment.md) | Use private release assets and a scoped GitHub App. Serialize read, assembly, deployment and recording of the live versions. |
 | [06 · RegionKit](06-region-release.md) | Keep offline generation reproducible and adoption explicit. Independent of the web work. |
 | [07 · Mac validation](07-circleci-macos.md) | Equivalent required checks on CircleCI before retiring GitHub Mac jobs. Independent of packaging. |
 | [08 · Affected checks](08-affected-checks.md) | Compare predictions with forced results for one family. Other families keep running. |
 
-After 03, choose among independent follow-ups by their own evidence. The installer experiment in 08 can begin before 04–07 are complete. No later outline is a prerequisite for the reset.
+After 03, 04 and 05 can proceed independently. Only 05a waits for 05. The first comparison in 08 needs neither live deployments nor completion of 04–07. Add each later consumer to the comparison when it exists. The RegionKit and Mac validation work remain independent.
 
 ## Questions and resolutions
 
@@ -104,12 +129,17 @@ After 03, choose among independent follow-ups by their own evidence. The install
 | Q-07 | closed | Owner, December 23. Prove one InstallerKit slice first, including real packages and a clean handoff to the site and snapshot fixture. | R-05–07. [03](03-installer-handoff.md) uses [the rehearsed handoff](experiments.md#can-the-installer-site-consume-an-artifact). |
 | Q-08 | closed | Owner, December 23. Whole native bundles, site workspaces and tool package suites are useful. Keep uncertain consumers together. | R-06, R-07. [08](08-affected-checks.md) keeps uncontrolled consumers together. |
 | Q-09 | closed | Owner, December 23. A pinned Python and package installer through mise are acceptable. Keep startup small and the root commands stable. | R-05–07. [03](03-installer-handoff.md) includes clean setup and an installed consumer. |
-| Q-10 | deferred | Which deployed or historical commands must survive the path transition? | R-03, R-07. Trace controller/source pairs before [03](03-installer-handoff.md) and [04](04-tools-and-delivery.md) move entry points. |
+| Q-10 | closed | Previously deferred. The December 23 [caller trace](03-installer-handoff.md#which-callers-must-keep-working) identified pre-mise and main-checkout callers. Preserve all deployed commands through 03. | R-03, R-07. [Trial](experiments.md#can-the-controller-still-start). Reopen before removing an interface in [04](04-tools-and-delivery.md). |
 | Q-11 | deferred | What older atlas and viewer combinations must be served? | R-06. Replay retained releases before choosing a split in [05](05-flyover-and-pages.md). |
 | Q-12 | deferred | Can a smaller generator remove a language crossing and still reproduce the release? | R-06. Compare offline output and recovery in [06](06-region-release.md) before replacing code. |
 | Q-13 | deferred | Which trigger and required check names work across real stack events? | R-06. [#820’s upper checks](02a-normalize-layout.md#hosted-verification) give one observation. Verify all triggers and provider identities before the settings change in [07](07-circleci-macos.md). |
 | Q-14 | deferred | How much time and spend can a safe installer-only decision actually save? | R-06, R-07. Collect paired runs in [08](08-affected-checks.md) before enabling any skip. |
 | Q-15 | closed | Owner, December 23. After the trial, extend Q-01 to implement the focused layout from Q-05 above #819. | R-08. [02a](02a-normalize-layout.md) covers the host and private helpers. [03](03-installer-handoff.md) still owns packaging. |
+| Q-16 | closed | Owner, December 23. Keep the per-app updater and the cross-app website. | R-09. [Ownership](#who-owns-an-installer-release), [03](03-installer-handoff.md) and [04](04-tools-and-delivery.md). |
+| Q-17 | closed | Owner, December 23. Release products independently on one site, reusing verified outputs. | R-10. [05](05-flyover-and-pages.md) and [05a](05a-pages-deployment.md). |
+| Q-18 | closed | Owner, December 23. Use a separate private repository, Release assets and a dedicated GitHub App. Keep public IPA downloads and URLs. | R-09–11. [Storage and authority](05a-pages-deployment.md#who-stores-and-publishes-what). No provisioning in this revision. |
+| Q-19 | closed | Owner, December 23. Build in parallel and queue deployments through GitHub Actions. | R-11. [05a](05a-pages-deployment.md#which-work-waits) reads deployed versions inside the queue. |
+| Q-20 | deferred | How will the publisher prove the last successful set after interruption and order same-product requests, including rollback? | R-11. Before [05a](05a-pages-deployment.md#refinement-trigger-and-resume-point) is ready, rehearse recovery, initial seeding, old workflow retries, cutover and retention against 05's actual artifacts. No effect on 03. |
 
 ## Plan review
 
@@ -124,8 +154,18 @@ The second review covered both results and the six outlines. The independent rea
 
 December 23 against `6abeb1217`. An independent reader asked which helpers move and why stop before reorganizing all tools. Added an exact path, the import comparison and distinct inputs for Node and Astro. The reader rechecked the explanations. A separate technical review verified the callers, dependency order and test discovery. It confirmed that a report would combine multiple apps under “App”. Added product labels and regression cases to the host step, clarified the follow-up order, and rechecked the plan and its local links. Q-15 is integrated. Neither pass substitutes for running the checks.
 
+### InstallerKit and Pages
+
+December 23 against `92ef66395`. Early independent architecture input identified retained installs, private repository tag identity and partial deployment retries as distinct checks. The review covered the whole series, with execution detail for 03.
+
+- An independent reader asked when a retired install disappears and how to reproduce the Node and cache trials. Added the I1 to I2 example, the prepared file location, the named scenario and the base sync command. The reader rechecked the revised instructions.
+- A separate technical reviewer identified gaps in Swift compatibility, package test discovery, local preview and the old Pages bootstrap. Added the shared public example, an installed test with a passing-case guard, dev and preview checks, and a clean Linux replay. The review also distinguished capture and viewer versions, preserved main and manual releases, and traced the pre-install Python imports into 08. The reviewer rechecked these changes against the callers and found no remaining blocker for 03.
+- Checked the [local trials](experiments.md#installerkit-follow-up-on-the-normalized-layout), dependency order, statuses, IDs and relative links. Rendered both diagrams at narrow and wide sizes. Q-10 and Q-16 through Q-19 are integrated. Q-11 and Q-20 still require the product and deployment rehearsals in 05 and 05a. This review did not verify an implementation or a hosted deployment.
+
 ## Review and delivery
 
 Revision `6f1f72e0-a81f-455c-9fd7-27ae8f5392a9` began in [the reviewed plan](https://github.com/kyleve/Stuff/commit/fcc478d6ba4799ba765a4ef4c7d57801a4627b0d). [PR #819](https://github.com/kyleve/Stuff/pull/819) delivers 01 and 02. The [first verified head](https://github.com/kyleve/Stuff/tree/95005b342c42ccafa4a69abc844c18e290f707e8) contains the reset and proposal. The PR stays open as a base for further work. [STU-407](https://linear.app/kve/issue/STU-407) remains In Review because selective execution is still an open problem.
 
 Revision `068ba988-f427-4ee0-bed4-0502a0a0b41d` adds [02a](02a-normalize-layout.md) on top of #819 in [the reviewed proposal](https://github.com/kyleve/Stuff/commit/2b99efc5c6d4ad511a63736a95182fb01132ffcf). [PR #820](https://github.com/kyleve/Stuff/pull/820) delivers [the reviewed implementation](https://github.com/kyleve/Stuff/tree/214c1fb613802c67cdd76bbc47540eff93fe2b23). The earlier deliveries keep their original revision.
+
+Revision `91b25f5f-ec67-43e4-8e02-01dbd131d36d` in [#820](https://github.com/kyleve/Stuff/pull/820) covers the plans for 03, 04, 05, 05a and 08. The host and helper changes above retain their reviewed 02a revision.

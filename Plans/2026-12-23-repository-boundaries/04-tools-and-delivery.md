@@ -1,30 +1,35 @@
-# 04 · Separate repository commands from delivery authority
+# 04 · Separate signing from distribution
 
 - Status: outline
-- Depends on: [03](03-installer-handoff.md)
+- Depends on: [03 · Installer handoff](03-installer-handoff.md)
 - Shared context: [Overview](README.md)
 
 ## Intended outcome
 
-Today [distribution](../../Tools/InstallerKit/installer_distribution.py) calls the feed writer, which calls back into distribution to judge a release or retirement. A maintainer changing eligibility needs to reason about writes and retries just to follow the imports. Separate deciding what is eligible from publishing the result. For example, if a PR loses its installable label during an archive, the completed file must never reactivate a retired channel. A second tool can then reuse a tested layout and bootstrap without copying installer policy.
+A PR loses its `installable` label while CircleCI is signing a build. The late IPA must never restore the install button. Today [distribution](../../Tools/InstallerKit/installer_distribution.py) calls the [feed writer](../../Tools/InstallerKit/installer_update_feed.py), which calls back into distribution for eligibility and retirement. Give those decisions one owner that needs no secrets or network calls.
 
-## Known design and assumptions
+## Where does authority change hands?
 
-**First change.** Give one pure module the channel, eligibility, freshness and retirement decisions used by both commands. The trusted workflow reads the event, current remote state and app registration and passes values in. The archive adapter receives a request. The release and feed adapters validate a receipt, recheck current state and conditionally write. Keep the signing profile registry, credentials and Fastlane lane behind the signing entry point.
-
-| Owner | Allowed to consume | Keep outside |
+| Responsibility | Handoff | Check at that boundary |
 | --- | --- | --- |
-| Installer catalog and presentation | Versioned public data, display registration and artwork | API tokens, events and shipping policy |
-| Delivery policy | Event and channel state, verified build identity | Network, filesystem mutation and subprocesses |
-| Controller and adapters | Policy, explicit GitHub and CircleCI clients, trusted configuration | PR code running with controller credentials |
-| Native client and UI | Public catalog, install URLs and app-provided state | Release authoring or repository commands |
+| Local setup | Trusted app registration and provisioning profiles | Keep setup, profile maintenance and enablement separate from an archive. Preserve dry runs. |
+| Distribution policy | Observed event, registration and current state → publish request, retirement or no action | One pure module owns eligibility, freshness and supersession. The trusted controller supplies observations. |
+| Signing | Approved app, channel, source SHA, run and attempt → stamped, signed `app.ipa` | [CircleCI](../../.circleci/config.yml) uses trusted main and read-only signing material. Verify the exact source. Keep repository write access out. |
+| Public release | Verified archive and fresh eligibility → verified IPA on Stuff and receipt | Check pipeline, job, app, signed identity, size, digest and canonical URL. Never replace a published asset. |
+| Catalog writer | Receipt, progress or retirement plus a fresh decision → committed catalog revision and site request | Preserve other apps and channels on concurrent writes. Recheck before a retry. Validate with [03's contract](03-installer-handoff.md#one-catalog-two-outputs). |
 
-A publishing step takes an artifact **and new evidence of eligibility**. Having a green build never grants permission. Stale runs, rejected receipts, missing artifacts and failed uploads must never replace the previous successful build. Still record the current attempt’s failure when required. Retiring a channel clears progress and disables installation while preserving its history. Keep the two unsigned controller checks and the separate main-only signing context.
+Keep GitHub and CircleCI calls behind adapters. Both the controller and the writer may depend on policy. Policy has no dependency on either one. Only the controller can request signing. Keep the profile registry, Fastlane and credentials behind the trusted signing commands on main. Run [both unsigned preflights](../../.github/workflows/ci.yml) against the exact PR source, first with the controller on main and then with the proposed one. Keep the root commands and the [setup and publication guarantees](../../Tools/InstallerKit/AGENTS.md).
 
-**Next independent changes.** Apply [the packaging trial](experiments.md#will-a-package-catch-a-missing-import-dependency) where there is a real second consumer. Good candidates are the CircleCI transport shared by Flyover and InstallerKit, and a local Ruby gem around file transactions shared by agent installation, icons and regions. Keep shared adapters free of product imports. Put test-only support in the consuming project's tests until a second suite needs a fixture. Do not give reporting commands a path back into deployment. Migrate one command with its tests per change.
+## How should failures look?
+
+- A failed replacement records the current attempt's failure and keeps the previous working build available. Missing artifacts, stale completions, rejected receipts and failed uploads never grant install access.
+- Retirement clears progress across the PR's apps, preserves release history and removes installation actions and manifests on the next successful InstallerKit deployment. In the [PR 714 replay](experiments.md#what-survives-retirement), all 165 PR releases remain in the history. Where can offer its main build. Mr Review has no main fallback.
+- Progress and retirement can change the site without producing a binary. If dispatch fails after a successful catalog write, retry the request without issuing another IPA. Preserve the current Pages trigger until [05a](05a-pages-deployment.md) replaces it. The writer does not choose companion sites or hold private storage credentials.
 
 ## Refinement trigger and resume point
 
-After 03, measure its fresh install and trace the current and previous controller commands. Establish which historical callers must still work [under Q-10](README.md#questions-and-resolutions) before moving a deployed entry point. Show that an eligibility edit has one owner, removing the import breaks only its declared consumers, and both real package checks and fake-provider tests catch a stale job, delayed workflow, retirement, retry and lost dispatch. A second first-class package should eliminate a real cross-directory import.
+After 03, use its measured setup cost and [caller inventory](03-installer-handoff.md#which-callers-must-keep-working). Recheck [Q-10](README.md#questions-and-resolutions) before retiring any entry point. Exercise a late archive, superseded attempt, concurrent catalog update, stale retry, failed upload and lost dispatch with fake providers. Show that a policy edit has one owner and that breaking an import fails its declared consumers.
 
-[US-02, US-03 and R-03, R-06, R-07](README.md#requirements) apply. Follow [X-01–03](README.md#not-required-and-explicitly-avoided). No bulk rewrite, rotation of secrets or change to public URLs. No implementation started.
+For subsequent tool migrations, use the [package trial](experiments.md#will-a-package-catch-a-missing-import-dependency) when a second consumer justifies it. Examples include shared CircleCI transport and a local Ruby gem for the file transactions used by agents, icons and regions. Migrate one command with its tests at a time. Keep private test helpers beside the tests until another suite needs them. Keep transport free of product imports and reporting independent of publication.
+
+[US-02, US-03 and R-03, R-06–07, R-09](README.md#requirements) apply. Follow [X-01–03](README.md#not-required-and-explicitly-avoided). No bulk rewrite, credential rotation or public URL change. No implementation started.

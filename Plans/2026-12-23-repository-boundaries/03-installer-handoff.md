@@ -1,35 +1,120 @@
-# 03 · Give the installer site a prepared input
+# 03 · Give InstallerKit one catalog and two outputs
 
-- Status: outline
+- Status: ready
 - Depends on: [01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md)
 - Shared context: [Overview](README.md)
 
-## Intended outcome
+## Deliverable
 
-A contributor can run the installer site's four TypeScript tests with Node and a prepared example file. A designer can change a page and know that Pages and the WebKit snapshots use the same renderer. Neither operation should need to import the code that can publish a release.
+Change a website template and check the real pages in WebKit without signing an app. The ordinary npm check will use an installed Python package to prepare one file, then run the four TypeScript cases. A developer who already has that file can run the cases directly with Node alone. Change a catalog rule and check what installed apps would receive, including builds the website never displays.
 
-On a clean checkout an unprivileged preparation step would run the installed Python producer against synthetic catalogs and write `unit.json`. The Node command would only read that file. Keep it out of Git. A developer needs the preparation command once and after input changes, or the same prepared artifact from the build. The precise bootstrap command remains open. See [the tested flow](experiments.md#can-the-installer-site-consume-an-artifact).
+Today [site preparation](../../Tools/InstallerKit/installer_site_data.py) mixes display data with files required by installed apps. A duplicate commit in an older release left the displayed data unchanged but caused two versions of [the Swift reader](../../Apple/Shared/InstallerKit/Sources/UpdateCatalog.swift) to reject the entire catalog in [a controlled trial](experiments.md#what-can-a-green-website-miss). Checking the visible pages alone would have missed the failure.
 
-This is the first proposed package after [the host move](02a-normalize-layout.md). Read the artwork paths from the updated app registration. Keep full CI throughout. [The trial](experiments.md#can-the-installer-site-consume-an-artifact) showed that an installed producer and a staged site can reproduce all 12 pages exactly. A production implementation still needs a clean bootstrap, a real caller and compatibility with the trusted deployment.
+## One catalog, two outputs
 
-## Known design and assumptions
+The embedded updater browses builds of the current app. Astro renders the cross-app library. The website may show just the latest release of a channel while an installed app needs a manifest for an earlier build. Both must describe the same catalog revision.
 
-1. Start with one private Python project under `Tools/InstallerKit/Presentation/`. Keep registration display fields, catalog validation, OTA URL and manifest construction in importable modules. Take catalog, base URL, repository, registration data and artwork location as arguments. Do not import [the feed writer](../../Tools/InstallerKit/installer_update_feed.py) to validate a catalog. Move the pure code once and have the existing callers import it.
-2. Pin Python and uv with mise. Use a `pyproject.toml` workspace, one lock, `src/installer_presentation` and external tests. Keep the root commands and deployed entry points stable. Validate a non-editable install from outside the checkout. The ordinary tests, local preview, native build and Pages should invoke the same producer. Keep the synthetic scenario factory in test support.
-3. Give [Node tests](../../Web/InstallerKit/tests/site-data.test.ts) only `unit.json`. Give [the existing Astro renderer](../../Web/InstallerKit/astro.config.mjs) `site.json` and `public/`. Pages and the native adapter consume the rendered directory. The native adapter owns inlining and the existing `InstallerSiteSnapshots.json` structure. The renderer owns HTML and CSS. Keep the [Swift consumer](../../Tools/SnapshotTests/InstallerSiteSnapshotTests.swift) unchanged.
+```mermaid
+flowchart TB
+    C["Validated schema 3 catalog"] --> I["updates.json and exact<br/>install manifests"]
+    C --> D["site.json and artwork"]
+    D --> A["Astro pages and assets"]
+    A --> W["Offline pages for WebKit"]
+    A --> B["One checked installer tree"]
+    I --> B
+```
 
-The [tool runner](../../Tools/repository.py) discovers `Tools/<group>/Tests`. It would silently miss `Presentation/tests`. Add an installed-package test command to required CI and keep the existing suites running. Show that deliberately breaking a new test fails the required check. Scope the [private tool rule](../../Tools/AGENTS.md) and [qualified import rule](../../Tools/InstallerKit/AGENTS.md) to allow this one private distribution while keeping the root commands.
+This proposed flow omits the trusted catalog fetch and final Pages deployment. Each branch accepts explicit inputs. The installer joins both branches before publication. Only the web branch is needed to capture the site. Keep the Swift client, native UI and their tests in their existing modules.
 
-Build into new directories. Reject missing, malformed or incompatible inputs before replacing prior output. Make it possible to run the entire operation twice from an empty output directory. A staged directory is a data contract. Production workers must still be separated by authority.
+## Which callers must keep working?
 
-## What would prove it?
+The [archive job](../../.circleci/config.yml) runs `circleci_archive prepare` **before** installing mise. It imports feed and installation helpers. The [planner](../../.github/workflows/installer-distribution.yml) and [per-app controller](../../.github/workflows/installer-distribute-app.yml) also run system Python from trusted main. Requiring a preinstalled wheel on these paths could break signing as soon as the shared functions move.
 
-- From a fresh setup, run the command at the root and from elsewhere. Verify that removing the installed project fails even with checkout sources nearby. Record bootstrap time and the dependency footprint for each caller.
-- Compare nine scenarios, the four Node assertions, 12 named offline pages and the actual `ToolsSnapshotTests` run. Separately check catalog, public assets, manifests and install URLs. Mutate CSS, artwork, URL and a catalog field one at a time. Missing artwork and test JSON must fail independently. Change the producer or a catalog and supply the previous, well-formed `unit.json`. Regenerate it or reject it before the tests run.
-- Build a fourth registered app's display data without signing access. Test a retired app whose old catalog still has releases. Keep the current main controller able to validate the proposed source. Never evaluate proposed package code in a privileged installer job.
+| Caller | Compatibility rule for this phase |
+| --- | --- |
+| Trusted controller, setup and archive | Keep current module paths and arguments for plan, retire, status, receipt, finish, CircleCI preparation, validation, transfer and staging. All must start without uv. Keep selected app source separate from controller code. Only trusted main supplies tools in privileged jobs. |
+| [Pages](../../.github/workflows/installer-pages.yml) | Preserve `--published-catalog`, `--catalog`, repository, feed URL and output arguments. Today's workflow installs only Node through mise. Make the wrapper able to bootstrap the pinned site tools there too. |
+| [Workspace scripts](../../Web/InstallerKit/package.json), [web worker](../../Tools/CI/web_worker.py) and [native build phase](../../Tests/Project.swift) | Keep dev, preview, build, unit and fixture commands. Generate fresh input for every ordinary check. Keep the existing output shape of `InstallerSiteSnapshots.json`. |
+
+For [Q-10](README.md#questions-and-resolutions), preserve the interfaces in [deployed main](https://github.com/kyleve/Stuff/tree/04ee600398a170de52c5b326573f2a8fbb910a63) and [the stack tip](https://github.com/kyleve/Stuff/tree/92ef663957492496df36352914f3af144f6c0fcd) throughout 03, including queued and rerun workflows that check out newer main. Refresh the comparison at implementation. This phase removes no deployed entry point. [04](04-tools-and-delivery.md) must reassess callers before any removal.
+
+## Steps
+
+### 1. Install one private Python project
+
+Pin Python 3.12.16 and uv 0.14.0 in [mise](../../.mise.toml). Use a root uv workspace and `uv.lock`, with one member `Tools/InstallerKit/Catalog/`, its `pyproject.toml`, `src/installer_catalog/` and `tests/`. Use the [tested build backend](experiments.md#python). Scope the exceptions in [Tools](../../Tools/AGENTS.md) and [InstallerKit](../../Tools/InstallerKit/AGENTS.md) to this private project. Register applicable new tool revisions in [the development tool manifest](../../.agents/development-tools.json). Run `./attribution` and check in the report with the pins.
+
+Move the pure parts of [registration](../../Tools/InstallerKit/installer_apps.py), [release URL construction](../../Tools/InstallerKit/github_releases.py), [installation](../../Tools/InstallerKit/installer_installation.py) and [catalog reading](../../Tools/InstallerKit/installer_update_feed.py) once. Use package-relative imports internally. Two processes use that same source in different ways.
+
+- **System Python.** Pre-install commands such as `circleci_archive prepare` keep importing `installer_installation`. That module imports the shared definitions via `Tools.InstallerKit.Catalog.src.installer_catalog` in the trusted checkout, as in [the compatibility trial](experiments.md#can-the-controller-still-start). Keep this subset compatible with Python 3.9. Keep checkout lookup, network clients, secret reads and test fixtures outside the package.
+- **Installed Python.** The site launcher runs the producer in a separate process with an absolute, per-invocation `UV_PROJECT_ENVIRONMENT`. Exchange files between the two processes. Never put the source directory on the installed interpreter's search path. A failed sync must fail the build.
+
+Create the lock with `mise exec -- uv lock`. For each batch, point `UV_PYTHON` at the Python executable resolved by mise and use a fresh environment. From the root, run `mise exec -- uv sync --locked --offline --no-cache --no-editable --package installer-catalog`, then `"$UV_PROJECT_ENVIRONMENT/bin/python" -I -m installer_catalog` with the inputs below. Sync once for the whole batch. In [a source-edit trial](experiments.md#will-a-new-environment-pick-up-edited-source), a shared wheel cache silently supplied old code even in a fresh environment. The package has no runtime dependencies and the pinned uv includes its build backend.
+
+### 2. Separate installation files from presentation
+
+Give the installed producer a local catalog, public Stuff repository and feed URL, registration display fields including app and bundle identities, and an explicit artwork root. The launcher resolves checkout resources and fetches a published feed when requested. Isolate the authenticated read. Use [mise resolution](../../Tools/Web/astro_site.py) and `mise install python uv` if the old Pages invocation lacks the pins. Validate arguments before requiring tools. Keep fixture generation offline with preinstalled tools. An absent branch allows an empty catalog. A missing file on an existing branch, failed read or invalid document stops the build. Pass only the required tool and input environment to preparation and rendering. Keep the fetch credential out of both.
+
+Validate the complete retained history before emitting either output. Check identities, active state, release order, unique commits per release, dates, details, progress, canonical URLs and [the client byte limit](../../Apple/Shared/InstallerKit/Sources/UpdateClient.swift). Retain the existing writer's envelope checks and mutation semantics. Keep decisions about eligibility outside the reader.
+
+- Emit the public `updates.json` and a plist for each retained release on an active channel. Keep history after retirement. Never emit a retired manifest. Preserve `.nojekyll` at assembly.
+- Prepare private `site.json` and only referenced PNGs under `public/assets/`. Preserve trusted path and content checks, display fallback for unregistered history, progress links and exact install actions. The [TypeScript reader](../../Web/InstallerKit/src/site-data.ts) checks this private shape.
+- Join the rendered files and install files in a fresh tree. Reject unsafe paths and overlapping outputs. Verify links, exclude private inputs and keep today's Station Type and Flyover integration until [05](05-flyover-and-pages.md).
+
+### 3. Give tests the files their owners consume
+
+**Node.** Add an output option to the [test scenario factory](../../Tools/Tests/Fixtures/installer_update_fixtures.py). The proposed commands for a developer who wants to inspect and reuse an example are below. Start at the checkout root with an absolute temporary directory in `tmp`.
+
+```sh
+python3 -B -m Tools.Tests.Fixtures.installer_update_fixtures --output "$tmp/unit.json"
+(cd Web/InstallerKit && INSTALLER_UNIT_DATA="$tmp/unit.json" node --test tests/*.test.ts)
+```
+
+The workspace's ordinary `test:unit` command runs both stages with a fresh directory, the installed producer and the existing empty registration map. Stop before Node on preparation failure. Keep the array out of Git. The [TypeScript test](../../Web/InstallerKit/tests/site-data.test.ts) reads only the supplied file.
+
+**Installed apps.** Share one small, reviewed public wire example between two required checks. Generate a feed from the [factory's synthetic `full` scenario](../../Tools/Tests/Fixtures/installer_update_fixtures.py). Compare its bytes with `Apple/Shared/InstallerKit/Tests/Fixtures/installer-catalog-v3.json` in the retained tool suite. Have [UpdateCatalogTests](../../Apple/Shared/InstallerKit/Tests/UpdateCatalogTests.swift) decode those same bytes with `.iso8601`, validate them against `https://fixture.github.io/Stuff/updates.json` and check the exact install URL. The [Swift test helper](../../Apple/Shared/InstallerKit/Tests/UpdateTestSupport.swift) uses a different host.
+
+Independently duplicate an older commit in each test. The producer must refuse to write either output, and Swift must reject the malformed bytes.
+
+Declare the example as a resource of `InstallerKitTests` in [Tests/Project.swift](../../Tests/Project.swift), following [Flyover](../../Apple/Shared/Flyover/Tests/FlyoverWebManifestTests.swift). This also supplies the grouped target. Never add a Python script to grouped unit tests. The wire example pins compatibility independently of the package. Changes require review, never automatic regeneration during checks.
+
+**WebKit.** Use [the production renderer](../../Tools/InstallerKit/installer_update_site.py) in [preview](../../Tools/InstallerKit/installer_site_preview.py), Pages and [fixture generation](../../Tools/Tests/Fixtures/installer_update_site_snapshots.py). Keep orchestration separate from the inliner, which takes built pages, CSS and artwork only. Keep [the Swift snapshot consumer](../../Tools/SnapshotTests/InstallerSiteSnapshotTests.swift) unchanged.
+
+Local servers also serve synthetic installation URLs. In `preview`, join the install files to the rendered tree before serving. In `dev`, which has no static build step, add the same batch's install files to the temporary public directory for the development server only. Keep templates on `site.json`. Document the commands and handoffs in the tool and site READMEs and update [the site's rules](../../Web/InstallerKit/AGENTS.md).
+
+### 4. Prove CI actually exercises both paths
+
+Install the site pins on the web worker, native fixture builder and Pages path. Extend both the web worker’s Node-only tool filter and its install command. Preserve minimal-PATH lookup for Xcode using [the existing mise resolver](../../Tools/Web/astro_site.py). Keep the [Repository tools → Tool Tests](../../.github/workflows/ci.yml) dependency. Add explicit installed-package discovery there. [Existing discovery](../../Tools/repository.py) only sees `Tools/<group>/Tests` and would silently miss the new suite. Require at least one passing case through [the repository runner](../../Tools/Testing/run_unittests.py). Keep the existing suites, controller checks, providers and full validation policy.
+
+## Acceptance and verification
+
+Run from the checkout root unless specified. Use temporary destinations and fake services. Record the revision, tools, clean setup time and installed dependencies per caller.
+
+| Requirement | Check and expected result |
+| --- | --- |
+| R-07 | Set `root` to the absolute checkout path and `tmp` to a fresh temporary directory. From a clean setup run `mise install`, `mise exec -- npm ci`, export `UV_PROJECT_ENVIRONMENT="$tmp/env"` and run the locked sync above. Outside the checkout, run `"$UV_PROJECT_ENVIRONMENT/bin/python" -I "$root/Tools/Testing/run_unittests.py" "$root/Tools/InstallerKit/Catalog/tests"`. With sources still present, remove the installed package and require failure. Verify that an absent, empty, all-skipped or failing package suite fails the required Tool Tests command. |
+| R-03, R-07 | Repeat the [system Python probes](experiments.md#can-the-controller-still-start) and `python3 -B -m Tools.Testing.tool_tests --group InstallerKit`. Use fake providers for progress, retirement, receipt and retry paths. Generate the project with `./ide --no-open` in the exact proposed checkout. Run `mise exec -- ruby Tools/InstallerKit/signing_preflight.rb "$controller" "$root"` twice against that source, setting `controller` first to the trusted main checkout and then to `$root`. |
+| R-07, X-02 | Replay the old Pages invocation from a fresh Linux environment with only Node installed through mise, `MISE_NO_HOOKS=1`, locked npm dependencies and a fake published feed. Verify the launcher installs the pinned Python and uv without passing the dummy fetch token to mise, uv, Python preparation or Astro. Repeat offline with pins present. |
+| R-06, R-09 | Run `mise exec -- npm run test:unit --workspace stuff-installer-site` and repeat the [restricted Node trial](experiments.md#reproduce-the-handoff). Run the migrated test unchanged with `INSTALLER_UNIT_DATA` pointing to the prepared file inside the allowed directory. Preserve all four cases. Reject missing input and malformed fields. Edit producer source without touching metadata, keep the old cache and supply stale valid data. Require the changed result on the next ordinary run. |
+| R-07, R-09 | Extend [the preview tests](../../Tools/InstallerKit/Tests/test_installer_site_preview.py) to distinguish mise setup from serving with a minimal PATH. Compare feed and manifest bytes under `dev` and `preview` for active and retired cases. Preserve help without installation, build failure, exit code and interrupt cleanup. |
+| R-09 | Reproduce [the catalog and file comparisons](experiments.md#what-can-a-green-website-miss) against a clean pre-change copy. Run all nine valid feeds and the intentionally malformed bytes through both Swift readers at migration. Use the pinned old reader only for this replay, outside shallow CI. Compare files, install URLs and 12 offline pages byte-for-byte on unchanged inputs. Change CSS, artwork and registration separately and check the affected pages. Remove referenced artwork or break an old manifest URL and require failure. Add a fourth display-only app without signing access. |
+| R-06, R-09 | Run `python3 -B -m Tools.Tests.Fixtures.installer_update_site_snapshots --output "$tmp/site.json"` twice in fresh directories. Run `./test InstallerKitTests InstallerKitUITests InstallerKitUISnapshotTests ToolsSnapshotTests --record never --review`. Compare the embedded file, actual captures and test counts. Run `./test --all --record never --review` to check the grouped resource too. Use the [running guidance](../../.agents/skills/running-tests/SKILL.md). |
+| X-01–03 | Run `python3 -B -m Tools.Testing.tool_tests` including the web-worker guards, `./swiftformat --lint`, `mise exec -- npm run lint`, `./sync-agents` followed by `./sync-agents --check`, and `./attribution --check`. Prove a dummy fetch token never reaches the producer or Astro. No live writes, secret use, scheduling changes or image reference updates. |
+
+## Recovery
+
+Use a separate working directory for every build. Validate before publishing a new output directory or atomically replacing the fixture. Inject a render failure and a failed replacement. The command must fail, preserve prior good files and never consume them as this run's success. Clean only owned staging areas. A failed compatibility probe stops the migration at the last working step. Restore the caller together with its package wiring before retrying.
+
+## Decisions and revisions
+
+December 23. [Q-07, Q-09, Q-10 and Q-16](README.md#questions-and-resolutions) guide [US-02–03, R-06–07 and R-09](README.md#requirements). The earlier `Presentation` proposal put the public feed in Astro's input. A neutral catalog project allows both outputs to share validation. Keep one installed project until a second package would eliminate a real import. [X-01–03](README.md#not-required-and-explicitly-avoided) apply. Signing changes, deployment infrastructure and test selection are outside this phase.
+
+## Progress and execution record
+
+- [ ] Install the private project and verify existing launchers.
+- [ ] Split outputs and migrate the site, Node and WebKit callers.
+- [ ] Exercise required checks, review and publish the implementation.
 
 ## Refinement trigger and resume point
 
-The owner chose this slice on December 23 ([Q-07 and Q-09](README.md#questions-and-resolutions)). On the next planning request, map callers of the moved pure functions, choose the compatibility window and identify which old launchers must remain callable [under Q-10](README.md#questions-and-resolutions). If a second consumer justifies it, extract shared catalog code into its own distribution. Stop at one working handoff. Postpone signing, general package conversion and Pages assembly changes.
-
-[US-02, US-03 and R-05–07](README.md#requirements) apply. [X-01–03](README.md#not-required-and-explicitly-avoided) bound the current PR. No implementation started.
+Implementation awaits a separate request. When authorized, refresh the caller inventory, capture the clean baseline and begin step 1. Trial results are planning evidence only.

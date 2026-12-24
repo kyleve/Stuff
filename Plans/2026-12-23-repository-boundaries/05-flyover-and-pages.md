@@ -1,25 +1,39 @@
-# 05 · Give Flyover a capture artifact and Pages a single assembler
+# 05 · Build three websites independently
 
 - Status: outline
-- Depends on: [03](03-installer-handoff.md)
+- Depends on: [03 · Installer handoff](03-installer-handoff.md)
 - Shared context: [Overview](README.md)
 
 ## Intended outcome
 
-A person changing browser navigation can test the viewer with a known atlas containing a manifest, screenshots and thumbnails, without a new simulator capture. A person adding an app can export an atlas without changing the viewer, installer or web host. The website should never need a token for publishing a native capture.
+A maintainer can change Flyover navigation and test the viewer with an existing atlas, without a simulator capture. An installer maintainer can prepare a complete installer release while Station Type is broken. Each product can be built and checked on its own. We can still check the combined tree offline before [05a](05a-pages-deployment.md) takes it live.
 
-## Known design and assumptions
+## Which output does each product own?
 
-Today the [app registry](../../.github/flyover-apps.json) names a method in `WhereUISnapshotTests`. [The exporter](../../Tools/Flyover/flyover_export.py) coordinates capture, validation and local assembly. A [shell suite](../../Apple/Shared/Flyover/Tools/Tests/flyover_test.sh) even runs browser-side loader tests. [InstallerKit's site command](../../Tools/InstallerKit/installer_update_site.py) also builds the unrelated Mosaic editor before the [Pages workflow](../../.github/workflows/installer-pages.yml) adds Flyover.
+Today [the installer command](../../Tools/InstallerKit/installer_update_site.py) also builds Station Type. [Flyover's Pages command](../../Tools/Flyover/flyover_pages.py) then expects an installer directory, downloads a release and checks the size of the whole site. An unrelated failure can prevent a catalog change from reaching devices. Move product-specific validation into the respective builders and site-wide checks into one assembler.
 
-Start by making the existing v1 atlas a standalone input.
+| Owner | Inputs | Complete deployable output |
+| --- | --- | --- |
+| [InstallerKit](03-installer-handoff.md) | One validated catalog revision, registration, artwork and templates | Library under `/apps/`, artwork, shared update feed and exact installation manifests |
+| [Station Type](../../Web/SubwayMosaic/README.md) | Its own workspace and production base path | Editor and assets under `/subway-tile/` |
+| [Flyover](../../Apple/Shared/Flyover/README.md) | Verified captures and a compatible viewer | Atlas index, viewers, manifests and versioned images under `/flyover/` |
 
-- The Swift library owns catalog and capture semantics. Each app owns its adapter. Give export a dedicated hosted entry point. Keep a deterministic capture smoke case in validation. Running snapshots must never request live publication.
-- The capture job produces `manifest.json`, original PNGs, thumbnails and source identity. A Python package validates schema, image coverage, paths and limits. The viewer consumes a valid atlas without running the producer. Make [the shared v1 fixture](../../Apple/Shared/Flyover/Tests/Fixtures/manifest-v1.json) an explicit resource of the Swift tests, [Python schema tests](../../Tools/Flyover/Tests/test_flyover_schema.py) and TypeScript viewer tests. Put the loader cases with the viewer. Keep shell tests for the public CLI, failures and recovery after interrupted replacement.
-- Later, make one Pages owner assemble the installer root, Mosaic under `/subway-tile/` and Flyover under `/flyover/`. Each supplies its own output directory. Fail on collisions. Validate deployed paths, asset digests, catalog links and compatibility before upload. Keep unsigned capture separate from write access. Run retention only after a successful deployment, preserving the deployed and newest releases.
+Paths are relative to the existing Stuff base URL. Keep the shared root without an index page. Record source, build identity, format, paths and file digests with each output. Keep that evidence outside the served files. Hand the publisher verified, self-contained archives. A raw capture is an input to the Flyover product.
+
+## Can the viewer run without capture?
+
+[App registration](../../.github/flyover-apps.json) currently names a test method. Swift owns capture semantics and each app owns its adapter. Run unsigned export through a dedicated app-hosted test entry point on the CircleCI simulator without write access. A viewer-only change reuses a verified capture as local input to the web build. Check the [capture receipt](../../Tools/Flyover/flyover_bundle.py) against the original capture commit. Record the viewer revision separately. Keep a deterministic capture smoke case in validation. Running snapshots must never request publication.
+
+Start with a v1 capture containing `manifest.json`, screenshots, thumbnails and source identity. [Today's validator](../../Tools/Flyover/flyover_manifest.py) also expects viewer files. Have a private Python package validate capture schema, image coverage, paths and limits before rendering. The viewer needs no publication token. Keep the final artifact checks, including HTML and the web asset list, after rendering. Keep the CLI and local preview usable throughout.
+
+Make [the shared v1 example](../../Apple/Shared/Flyover/Tests/Fixtures/manifest-v1.json) an explicit dependency of Swift, the [Python schema tests](../../Tools/Flyover/Tests/test_flyover_schema.py) and the TypeScript viewer tests. Move browser loader cases out of the [shell suite](../../Apple/Shared/Flyover/Tools/Tests/flyover_test.sh) into the viewer. Keep command failures and interrupted replacement coverage in the shell suite.
+
+## Check the three outputs together
+
+Give a neutral owner under `Tools/Pages` three local directories and their declared identities. Build into an empty destination. Validate digests, routes, cross-links and the [combined size limit](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits). Reject unsafe paths, collisions and incompatible versions before exposing output. The assembler needs no GitHub access and invokes no product builds. Run it on the full validation path with synthetic data. The current deployment can use this same operation with freshly built inputs until cutover.
 
 ## Refinement trigger and resume point
 
-After the first staged website, compare the [#814 experiments](https://github.com/kyleve/Stuff/blob/234062e862f356d2603dbcf98a566bffca14488d/Plans/2026-12-22-repository-ownership/13-module-boundaries.md) with current capture and publication. Identify supported older viewer and atlas combinations [under Q-11](README.md#questions-and-resolutions) on how to serve older exports. Test a new app, an old supported manifest and a missing thumbnail independently. Set `schemaVersion` to 999 in the native fixture and verify the viewer rejects it. Check preview, failure recovery and a complete temporary Pages tree without uploading.
+After 03, replay retained releases to resolve [Q-11](README.md#questions-and-resolutions) on supported viewer and atlas combinations. Compare the [#814 trials](https://github.com/kyleve/Stuff/blob/234062e862f356d2603dbcf98a566bffca14488d/Plans/2026-12-22-repository-ownership/13-module-boundaries.md) with today's exporter and the [existing editor build](../../Tools/CI/web_worker.py). Prove an added app, an older supported capture from commit A rendered by viewer B and a missing thumbnail independently. Set `schemaVersion` to 999 in a copy of the shared example and require the viewer to reject it. Repeat [the replacement trial](experiments.md#can-one-product-change-on-its-own) with each product, including corrupt input, a route collision and interrupted staging. Verify `./flyover`, preview and unchanged public URLs.
 
-[US-02, US-03 and R-04–07](README.md#requirements) apply. Respect [X-01–03](README.md#not-required-and-explicitly-avoided). Preserve `./flyover` and stable hosted URLs. No implementation started.
+[US-02–04 and R-04–07, R-09–10](README.md#requirements) apply. [X-01–03](README.md#not-required-and-explicitly-avoided) apply. Storage, the release queue and live rollout move to 05a. No implementation started.
