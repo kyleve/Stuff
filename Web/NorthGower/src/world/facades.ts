@@ -1,54 +1,10 @@
-import { BufferAttribute, RepeatWrapping, type Texture, type WebGLProgramParametersWithUniforms } from 'three';
+import { BufferAttribute, type Texture, type WebGLProgramParametersWithUniforms } from 'three';
 import type { FacadeAtlas } from './facadeAtlas.ts';
 import type { Faces } from './geometry.ts';
 import indirect from './indirect.glsl?raw';
 import glass from './glass.glsl?raw';
 import type { StreetReflection } from './reflection.ts';
 import { canvas, canvasMap } from './textures.ts';
-
-function siding() {
-    const ctx = canvas(256, 256);
-    const board = ctx.createLinearGradient(0, 0, 0, 32);
-    board.addColorStop(0, '#706f70');
-    board.addColorStop(0.065, '#b9b9b9');
-    board.addColorStop(0.25, '#e8e8e8');
-    board.addColorStop(0.89, '#fafafa');
-    board.addColorStop(1, '#ffffff');
-    for (let i = 0; i < 8; i++) {
-        ctx.fillStyle = board;
-        ctx.fillRect(0, 0, 256, 32);
-        ctx.translate(0, 32);
-    }
-    const map = canvasMap(ctx);
-    map.wrapS = map.wrapT = RepeatWrapping;
-    return map;
-}
-
-function garage() {
-    const ctx = canvas(768, 384);
-    ctx.fillStyle = '#c6c0b4';
-    ctx.fillRect(0, 0, 768, 384);
-    for (let j = 0; j < 5; j++) {
-        for (let i = 0; i < 8; i++) {
-            const x = i * 96, y = j * 77;
-            ctx.fillStyle = '#f9f8f4';
-            ctx.fillRect(x, y + 2, 96, 74);
-            ctx.fillStyle = '#b6b3aa';
-            ctx.fillRect(x + 8, y + 9, 80, 60);
-            ctx.fillStyle = '#eeeae3';
-            ctx.fillRect(x + 11, y + 14, 74, 55);
-            ctx.fillStyle = j === 0 ? '#34424a' : '#fcfbf5';
-            ctx.fillRect(x + 14, y + 16, 68, 46);
-            if (j === 0) {
-                ctx.fillStyle = '#222529';
-                ctx.fillRect(x + 14, y + 16, 68, 12);
-            }
-        }
-    }
-    ctx.fillStyle = '#56534c';
-    ctx.fillRect(365, 300, 38, 7);
-    return canvasMap(ctx);
-}
 
 function windowGlass() {
     const ctx = canvas(384, 384);
@@ -69,7 +25,7 @@ export function facades() {
     const pane = canvas(4, 4);
     pane.fillStyle = '#0c131b';
     pane.fillRect(0, 0, 4, 4);
-    return { siding: siding(), garage: garage(), window: windowGlass(), shop: canvasMap(pane) };
+    return { window: windowGlass(), shop: canvasMap(pane) };
 }
 
 type Surface = ReturnType<Faces['mesh']>;

@@ -53,12 +53,20 @@ function garageDoors(house: Building, shell: Exterior, batch: Batch, materials: 
     const span = Math.min(drive.width, 5.28, width - 0.68);
     const doors = drive.twin ? 2 : 1;
     const w = (span + 0.36) / doors - 0.36;
+    // A wide door repeats the same stamping twice. Paired doors share
+    // the pattern and paint, with one handle on each opening.
+    const pattern = Math.floor(randomAt(drive.front)() * 4);
+    const row = pattern * 0.25;
+    const paint = drive.dark ? new Color(0x363b40) : cream;
     for (let i = 0; i < doors; i++) {
         const centre = x + (i - (doors - 1) / 2) * (w + 0.36);
         const a = centre - w / 2, b = centre + w / 2;
         box(centre, -0.09, z, w + 0.21, 2.53, 0.16, shadow);
         batch.surface(materials.garage).quad(v(a, -0.08, z + 0.1), v(b, -0.08, z + 0.1),
-            v(b, 2.35, z + 0.1), v(a, 2.35, z + 0.1), drive.dark ? new Color(0x363b40) : cream);
+            v(b, 2.35, z + 0.1), v(a, 2.35, z + 0.1), paint, w > 3.72 ? 2 : 1, [row, row + 0.25]);
+        const grip = pattern === 2 ? 0.88 : 0.51;
+        for (const side of [-1, 1]) box(centre + side * 0.086, grip, z + 0.132, 0.036, 0.061, 0.065, shadow);
+        box(centre, grip + 0.018, z + 0.17, 0.204, 0.03, 0.024, shadow);
         box(centre, 2.39, z + 0.09, w + 0.36, 0.14, 0.12, cream);
         for (const side of [-1, 1]) box(centre + side * (w / 2 + 0.105), -0.12, z + 0.09, 0.14, 2.54, 0.091, cream);
     }
@@ -313,6 +321,9 @@ export function houses(textures: Textures, elevation: Elevation, reflection: Str
             if (material.map === materials.shop) material.defines = { ...material.defines, SHOP_WINDOW: 1 };
             material.onBeforeCompile = shader => glazing(shader, reflection);
         } else if (material.map === materials.garage) {
+            material.defines = { ...material.defines, GARAGE_DOOR: 1 };
+            material.normalMap = materials.garageNormal;
+            material.normalScale.setScalar(0.82);
             const light = wallLight(mesh, atlas, textures.radiance);
             material.onBeforeCompile = shader => {
                 light(shader);
@@ -322,6 +333,10 @@ export function houses(textures: Textures, elevation: Elevation, reflection: Str
             material.map === materials.limestone || material.map === materials.concrete ||
             material.map === materials.shingles) {
             material.onBeforeCompile = wallLight(mesh, atlas, textures.radiance);
+        }
+        if (material.map === materials.siding) {
+            material.normalMap = materials.sidingNormal;
+            material.normalScale.setScalar(0.68);
         }
         if (material.map === materials.limestone) {
             material.normalMap = materials.limestoneNormal;

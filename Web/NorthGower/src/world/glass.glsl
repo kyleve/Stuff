@@ -1,11 +1,18 @@
 // The light paint on mullions and raised garage panels remains opaque.
+#ifdef GARAGE_DOOR
+float pane = 1.0 - smoothstep(0.009, 0.048, sampledDiffuseColor.g);
+#else
 float pane = 1.0 - smoothstep(0.051, 0.19, sampledDiffuseColor.g);
+#endif
 vec3 eye = inverseTransformDirection(normalize(vViewPosition), viewMatrix);
 vec3 face = inverseTransformDirection(normal, viewMatrix);
 float facing = clamp(dot(face, eye), 0.06, 1.0);
 vec3 reflection = streetLight(eye, face, length(vViewPosition), 1.28);
 float fresnel = 0.195 + 0.62 * pow(1.0 - facing, 4.0);
 
+#ifdef GARAGE_DOOR
+vec3 inside = vec3(0.007, 0.011, 0.013);
+#else
 // Intersect the view ray with a shallow room behind the glass. The
 // sill, head and reveals occlude different amounts of the back wall
 // as the camera passes. Curtains sit closer to the window than the wall.
@@ -53,6 +60,7 @@ float curtain = smoothstep(-0.012, 0.006, gap) * (1.0 - smoothstep(0.46, 0.506, 
 float blind = smoothstep(0.0, 0.014, fabric.y - 0.85 * smoothstep(0.0, 0.39, room) - 0.12);
 float slats = 0.87 + 0.13 * cos(fabric.y * 176.0) * (1.0 - smoothstep(0.005, 0.025, fwidth(fabric.y)));
 inside += roomTint * (0.066 * curtain * fold + 0.101 * blind * slats) * smoothstep(0.0, 0.21, depth);
+#endif
 #endif
 vec3 glass = mix(inside, reflection * vec3(1.27, 1.5, 1.58) + vec3(0.01, 0.041, 0.064), fresnel);
 outgoingLight = mix(outgoingLight, glass, pane);

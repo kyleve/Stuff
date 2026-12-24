@@ -44,6 +44,12 @@ After 10 m of travel from the last capture point, the [reflection camera](reflec
 
 The [render layers](layers.ts) separate the driving view, sun and street reflections. Each face of the car’s 256 px cube uses a [coarser set of triangles](ground.ts) over the same terrain samples. Limit the mesh to the cube’s footprint with room for the terrain patch to move. Exclude the small stones and corrugations at driveway pipes. Distant crowns can still appear at the corners of the cube, including in the reflections on the GT’s fenders.
 
+## Houses
+
+The garage and siding maps are procedural. `garage.webp` and `garageNormal.webp` each hold four stacked 640 px squares. A square spans a single opening. The [door builder](houses.ts) repeats it twice for wide openings and chooses the same pattern for two adjacent doors. Each row represents a section of folded steel with a rolled edge, pressed beads and either a glazed opening or a stamped panel. Only the dark glass picks up reflections. The handle has its own geometry.
+
+`siding.webp` and `sidingNormal.webp` tile over roughly a metre of wall. Eight courses overlap, with a rounded bottom edge and shallow horizontal grain. The normal maps for both surfaces use the OpenGL convention. The designs and paint choices are illustrative.
+
 ## Light on buildings
 
 The [façade shader](facades.ts) uses the same [direct and indirect light](indirect.glsl) calculation as the road. A protected doorway receives less skylight than an exposed corner. The red, green and blue channels of `radiance.webp` encode direct visibility, ambient light and reflected sunlight in the same units as [the ground](#ground-light-and-vegetation). Trace from the siding, masonry, garage doors and shingles into the same scene. Use 56 sun rays and 144 cosine-weighted hemisphere rays per sample. For the ambient term, give unobstructed sky full weight, open ground about half weight and nearby obstructions a small contribution based on distance and albedo. Estimate one diffuse bounce from these surfaces. Window frames and trim cast shadows, but use their own materials.
