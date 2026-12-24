@@ -24,11 +24,11 @@ test('the static build drives, releases held controls on pause and recovers from
             const ctx = copy.getContext('2d')!;
             ctx.drawImage(canvas, 0, 0, 100, 100);
             const pixels = ctx.getImageData(34, 50, 36, 27).data;
-            let orange = 0;
+            let blue = 0;
             for (let i = 0; i < pixels.length; i += 4) {
-                if (pixels[i] > 122 && pixels[i] > pixels[i + 1] * 1.5 && pixels[i] > pixels[i + 2] * 1.4) orange++;
+                if (pixels[i + 2] > 126 && pixels[i + 1] > pixels[i] * 1.6 && pixels[i + 2] > pixels[i] * 2) blue++;
             }
-            resolve(orange);
+            resolve(blue);
         }));
     });
     expect(paint).toBeGreaterThan(50);

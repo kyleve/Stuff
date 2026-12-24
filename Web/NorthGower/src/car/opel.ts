@@ -3,7 +3,7 @@ import type { Car } from '../drive/car.ts';
 import { shell } from './body.ts';
 import { cabin } from './cabin.ts';
 import { frontDetails } from './front.ts';
-import { finishes, weld } from './parts.ts';
+import { finishes, stripeBody, weld } from './parts.ts';
 import { rearDetails } from './rear.ts';
 import { mountWheels } from './wheels.ts';
 
@@ -43,6 +43,7 @@ export function opel() {
     rearDetails(body, m);
     const lamps = frontDetails(body, m);
     weld(body);
+    stripeBody(body, m.paint);
     for (const lamp of lamps) {
         lamp.pivot.name = lamp.side < 0 ? 'Left headlight' : 'Right headlight';
         body.add(lamp.pivot);
