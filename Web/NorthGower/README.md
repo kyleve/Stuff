@@ -16,6 +16,8 @@ The [loading screen](src/hud/loading.ts) counts scenery files as they finish loa
 
 The game starts with a side view of the GT parked on Michelangelo Court. Drag to look around the car or press **H** to roll the lamps up or down. The camera swings behind the car as you accelerate. The high and low points of the drive around Michelangelo Court and Russvern Drive differ by about 3.6 m. The tyres and camera follow the terrain, and gravity affects acceleration on slopes. The number beside North Gower is the elevation in metres above sea level. Dashed green lines on the radar mark footpaths and sidewalks. The curb drops across driveways.
 
+![Blue and ivory GT on Michelangelo Court with a radar and street name at lower left, and speed and gear at lower right](docs/screenshots/drive.jpg)
+
 **Local time** follows the sun in North Gower, even when the driver is in another time zone. The clock uses Ottawa time and handles daylight saving. The [solar calculation](src/world/sun.ts) uses the map origin, the device clock and [NOAA’s solar equations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF). It runs offline without location access.
 
 Tap the sunset icon or press **T** to pause and preview conditions. Pick **Day**, **Dusk** or **Night** to hold the light steady. **Sunset drive** runs from late afternoon into night over three minutes of driving time. The sunset and signals pause together, while the local clock follows real time. Select Sunset drive again to replay it. Lights come on at twilight. **H** overrides the car’s lamps until the next change in visibility.
@@ -26,7 +28,9 @@ Weather and season start at **Clear** and **Summer**. You can change either with
 
 Choose **Snow** to switch to winter and start a shower. Pick **Clear** to stop the flakes and keep the snow cover. Selecting a warmer season during snowfall clears the weather.
 
-![Blue and ivory GT on Michelangelo Court with a radar and street name at lower left, and speed and gear at lower right](docs/screenshots/drive.jpg)
+Try **Dusk**, **After rain** and **Autumn** at **Roger Stevens & Fourth Line**. Tap **Drive** and watch the reflections change with the traffic lights. Switch to [a snowy night](docs/screenshots/snow.jpg) at the same junction to see how the headlights pick out the edges of the ploughed road.
+
+![Conditions preview at Fourth Line with Dusk, After rain and Autumn selected](docs/screenshots/conditions.jpg)
 
 | Control | Action |
 | --- | --- |
