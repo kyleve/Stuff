@@ -4,7 +4,8 @@ import { crossingAt } from './bridges.ts';
 import measured from './data/brush.json' with { type: 'json' };
 import type { Elevation } from './elevation.ts';
 import { randomAt } from './random.ts';
-import { distance, nearPavement } from './roads.ts';
+import { onStreet } from './margins.ts';
+import { distance } from './roads.ts';
 import { tiles } from './tiles.ts';
 import type { Textures } from './textures.ts';
 import { masts } from './traffic.ts';
@@ -12,7 +13,7 @@ import { spaceForGarden } from './walkways.ts';
 import { openWater } from './waterways.ts';
 
 export const thickets = measured.map(([x, z, height]) => ({ x, z, height })).filter(p =>
-    !nearPavement(p, 1.75) && !crossingAt(p) && !openWater(p) && spaceForGarden(p) &&
+    !onStreet(p, 1.75) && !crossingAt(p) && !openWater(p) && spaceForGarden(p) &&
     !masts.some(m => distance(p, m) < 9) && clearOfBuildingsAndDrives(p) && !onDriveway(p, 1.23));
 
 // The surface model also picks up shrubs below the main tree canopy.

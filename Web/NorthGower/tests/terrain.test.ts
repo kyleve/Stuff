@@ -11,6 +11,8 @@ import { culverts, pipeInset } from '../src/world/drainage.ts';
 import { terrain } from '../src/world/elevation.ts';
 import { fieldRows, fields } from '../src/world/fields.ts';
 import { landmarks } from '../src/world/footprints.ts';
+import { alongCurb, margins, onHardSurface, onStreet } from '../src/world/margins.ts';
+import { stormDrains } from '../src/world/storm.ts';
 import { blocked, hydro, lamps, trees } from '../src/world/neighbourhood.ts';
 import {
     fromPlaza, grocery, inParkingLot, parishSign, plazaLamp, plazaLot, stationFlag, stationLight, storeLot,
@@ -193,6 +195,30 @@ void test('sidewalks follow the town blocks and the footpath meets the bend on M
         }
     }
     for (const p of [...trees, ...hydro, ...lamps]) assert.ok(!onWalkway(p));
+});
+
+void test('the curb paving meets the street, but grass separates the school approach from the east walk', () => {
+    for (const { edge: [a, b, c, d] } of margins) {
+        assert.ok(onWalkway(a) && onWalkway(b));
+        assert.ok(nearPavement(c) && nearPavement(d));
+        const shoulder = mix(mix(a, b, 0.5), mix(c, d, 0.5), 0.38);
+        assert.ok(onHardSurface(shoulder));
+    }
+    // This was a strip of grass between the pizza shop and the lane.
+    const gutter = { x: -417.86, z: 642.08 };
+    assert.ok(!nearPavement(gutter) && onHardSurface(gutter));
+    assert.ok(!onHardSurface({ x: -542, z: 1209 }));
+    for (const p of [...trees, ...hydro, ...lamps, ...thickets]) assert.ok(!alongCurb(p));
+});
+
+void test('the street grates and separate covers sit in the pavement and clear of the walk', () => {
+    for (const p of stormDrains) {
+        assert.ok(onStreet(p, 0) && !blocked(p) && !onWalkway(p));
+        if (p.grate) {
+            assert.ok(!onWalkway(offset(p, p.heading, 0.31)));
+            assert.ok(onWalkway(offset(p, p.heading, 0.47)));
+        }
+    }
 });
 
 void test('the Church Street crown follows the painted centre past the west walk to the school', () => {

@@ -18,6 +18,7 @@ import { spans } from './spans.ts';
 import { bridges } from './bridges.ts';
 import { keepRight, medianLines, turnApron, turnLine } from './refuges.ts';
 import { approaches, crossing } from './traffic.ts';
+import { margins } from './margins.ts';
 import { gravelSection, laneSurface } from './laneSurface.ts';
 import sunlight from './sunlight.glsl?raw';
 import pavement from './pavement.glsl?raw';
@@ -131,6 +132,19 @@ function landCover(size: number, span: number, pipes: PipeMouth[]) {
             ctx.restore();
         }
         streetLayer(true);
+        // One fill avoids a hairline through the asphalt at each slab.
+        ctx.beginPath();
+        for (const strip of margins) {
+            if (!visible(strip, strip.radius)) continue;
+            const [a, b, c, d] = strip.edge;
+            ctx.moveTo(a.x, a.z);
+            ctx.lineTo(b.x, b.z);
+            ctx.lineTo(c.x, c.z);
+            ctx.lineTo(d.x, d.z);
+            ctx.closePath();
+        }
+        ctx.fillStyle = '#ffff00';
+        ctx.fill();
         if (visible(crossing, 42)) {
             path(turnApron);
             ctx.fillStyle = '#ffff00';
@@ -212,6 +226,20 @@ function landCover(size: number, span: number, pipes: PipeMouth[]) {
             ctx.restore();
         }
         ctx.globalCompositeOperation = 'multiply';
+        // Fine grit and shade collect where the gutter meets the tar.
+        ctx.beginPath();
+        for (const strip of margins) {
+            if (!visible(strip, strip.radius)) continue;
+            const [a, b] = strip.edge;
+            ctx.moveTo(a.x, a.z);
+            ctx.lineTo(b.x, b.z);
+        }
+        ctx.lineWidth = 1.32;
+        ctx.strokeStyle = '#ffeaff';
+        ctx.stroke();
+        ctx.lineWidth = 0.94;
+        ctx.strokeStyle = '#ffacff';
+        ctx.stroke();
         for (const t of trees) {
             if (!visible(t, 14)) continue;
             const radius = Math.min(2.25, t.radius * 0.74);

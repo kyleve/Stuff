@@ -7,7 +7,8 @@ import { crossingAt } from './bridges.ts';
 import { shore } from './waterways.ts';
 import { trees } from './neighbourhood.ts';
 import { ditches, pipeInset, type PipeMouth } from './drainage.ts';
-import { bearing, distance, nearPavement, nearestRoad, offset, type Pose } from './roads.ts';
+import { onStreet } from './margins.ts';
+import { bearing, distance, nearestRoad, offset, type Pose } from './roads.ts';
 import type { Faces } from './geometry.ts';
 import { canvas, canvasMap, type Textures } from './textures.ts';
 import { crossing } from './traffic.ts';
@@ -177,9 +178,9 @@ export function verges(textures: Textures, elevation: Elevation, pipes: PipeMout
             const rise = elevation(p) - p.bank;
             if (crossingAt(p) || rise < -0.23 || rise > 0.66) return;
         }
-        if (distance(p, crossing) < 32 || nearPavement(p, 0.43) || onWalkway(p) || !clearOfBuildingsAndDrives(p)) return;
+        if (distance(p, crossing) < 32 || onStreet(p, 0.43) || onWalkway(p) || !clearOfBuildingsAndDrives(p)) return;
         if ('growth' in p) {
-            if (p.growth === 'field' && (nearPavement(p, 3.1) || onDriveway(p, 2.1))) return;
+            if (p.growth === 'field' && (onStreet(p, 3.1) || onDriveway(p, 2.1))) return;
             if (!nearMouth(p).some(m => distance(p, m) < 1.04)) grass(p, batch, elevation, textures, p.growth);
             return;
         }

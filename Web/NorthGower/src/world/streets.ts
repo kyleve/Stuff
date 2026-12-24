@@ -5,7 +5,8 @@ import { randomAt } from './random.ts';
 import { buildings } from './buildings.ts';
 import { onWalkway } from './walkways.ts';
 import { hydro, lamps, radioTower } from './neighbourhood.ts';
-import { barriers, bearing, junctions, nearestRoad, nearPavement, offset, roads, type Point } from './roads.ts';
+import { onStreet } from './margins.ts';
+import { barriers, bearing, junctions, nearestRoad, offset, roads, type Point } from './roads.ts';
 import { canvas, canvasMap } from './textures.ts';
 import { bracket, schoolPlaque } from './streetLights.ts';
 import { tiles } from './tiles.ts';
@@ -98,7 +99,7 @@ function mailboxes(elevation: Elevation) {
         const { kerb, front, width, door } = h.drive;
         const angle = bearing(kerb, front);
         const post = offset(kerb, angle, (width / 2 + 0.91) * (door < 0 ? 1 : -1), 1.19);
-        if (nearPavement(post, 0.49) || onWalkway(post)) return;
+        if (onStreet(post, 0.49) || onWalkway(post)) return;
         const v = local(post, angle, elevation);
         const geom = batch.surface();
         const tint = randomAt(h)() < 0.77 ? night : metal;

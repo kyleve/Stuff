@@ -8,48 +8,60 @@ import { distance, mix, type Point } from './roads.ts';
 
 interface Edge extends Point { rise: number }
 
+interface Route {
+    stations: number[][];
+    curb?: string;
+    verges?: number[][];
+}
+
 // Each survey station records both edges. Consecutive slabs share one
 // edge, including where a curb drops across a driveway or a corner ramp.
-function panels(lines: number[][][], kind: 'walk' | 'path' | 'island') {
+function panels(site: Route, kind: 'walk' | 'path' | 'island') {
     const concrete = kind !== 'path';
-    return lines.flatMap(line => {
-        const stations = line.map(([x, z, u, v], i) => {
-            const centre = { x: (x + u) / 2, z: (z + v) / 2 };
-            const lowered = !i || i === line.length - 1 || inParkingLot(centre) || onDriveway(centre, 0.8);
-            const rise = kind === 'island' ? 0.105 : lowered ? 0.028 : concrete ? 0.112 : 0.056;
-            return { left: { x, z, rise }, right: { x: u, z: v, rise } };
-        });
-        // The survey can run either way. Keep the first edge to the
-        // left of travel so shadow bias lifts the surface toward the sky.
-        // A downward normal makes each slab cast stripes onto itself.
-        const { left, right } = stations[0], next = stations[1].left;
-        if ((right.x - left.x) * (next.z - left.z) > (right.z - left.z) * (next.x - left.x)) {
-            stations.reverse();
-        }
-        // The wide triangular refuge curves over a small crown. Divide it
-        // across the road as well, or one long chord cuts through the ground.
-        const widest = Math.max(...stations.map(p => distance(p.left, p.right)));
-        const strips = kind === 'island' ? Math.ceil(widest / 1.74) : 1;
-        const across = (station: typeof stations[number], j: number) => ({
-            ...mix(station.left, station.right, j / strips), rise: station.left.rise,
-        });
-        return stations.slice(1).flatMap((end, i) => {
-            const start = stations[i];
-            return Array.from({ length: strips }, (_, j) => {
-                const corners = [across(start, j), across(start, j + 1), across(end, j + 1), across(end, j)];
-                const centre = mix(mix(corners[0], corners[1], 0.5), mix(corners[2], corners[3], 0.5), 0.5);
-                const radius = Math.max(...corners.map(p => distance(p, centre)));
-                return {
-                    ...centre, corners, radius, concrete, island: kind === 'island',
-                    left: j === 0, right: j + 1 === strips, first: i === 0, last: i + 2 === stations.length,
-                };
-            });
+    const line = site.stations;
+    const side = site.curb;
+    if (side !== undefined && side !== 'left' && side !== 'right') throw new Error('Unknown curb side.');
+    const stations = line.map(([x, z, u, v], i) => {
+        const centre = { x: (x + u) / 2, z: (z + v) / 2 };
+        const lowered = !i || i === line.length - 1 || inParkingLot(centre) || onDriveway(centre, 0.8);
+        const rise = kind === 'island' ? 0.105 : lowered ? 0.028 : concrete ? 0.112 : 0.056;
+        const curb = site.verges?.some(([a, b]) => i >= a && i <= b) ? undefined : side;
+        return { left: { x, z, rise }, right: { x: u, z: v, rise }, curb };
+    });
+    // The survey can run either way. Keep the first edge to the
+    // left of travel so shadow bias lifts the surface toward the sky.
+    // A downward normal makes each slab cast stripes onto itself.
+    const { left, right } = stations[0], next = stations[1].left;
+    if ((right.x - left.x) * (next.z - left.z) > (right.z - left.z) * (next.x - left.x)) {
+        stations.reverse();
+    }
+    // The wide triangular refuge curves over a small crown. Divide it
+    // across the road as well, or one long chord cuts through the ground.
+    const widest = Math.max(...stations.map(p => distance(p.left, p.right)));
+    const strips = kind === 'island' ? Math.ceil(widest / 1.74) : 1;
+    const across = (station: typeof stations[number], j: number) => ({
+        ...mix(station.left, station.right, j / strips), rise: station.left.rise,
+    });
+    return stations.slice(1).flatMap((end, i) => {
+        const start = stations[i];
+        return Array.from({ length: strips }, (_, j) => {
+            const corners = [across(start, j), across(start, j + 1), across(end, j + 1), across(end, j)];
+            const centre = mix(mix(corners[0], corners[1], 0.5), mix(corners[2], corners[3], 0.5), 0.5);
+            const radius = Math.max(...corners.map(p => distance(p, centre)));
+            const curb = start.curb && end.curb;
+            return {
+                ...centre, curb, corners, radius, concrete, island: kind === 'island',
+                left: j === 0, right: j + 1 === strips, first: i === 0, last: i + 2 === stations.length,
+            };
         });
     });
 }
 
-export const walkways = [...panels(routes.concrete, 'walk'), ...panels(routes.asphalt, 'path')];
-export const slabs = [...walkways, ...panels([median, refuge], 'island')];
+export const walkways = [
+    ...routes.concrete.flatMap(site => panels(site, 'walk')),
+    ...routes.asphalt.flatMap(stations => panels({ stations }, 'path')),
+];
+export const slabs = [...walkways, ...[median, refuge].flatMap(stations => panels({ stations }, 'island'))];
 const nearby = proximity(slabs, panel => panel.radius + 0.78);
 
 // Leave room for hedges to spread beyond their planting points.

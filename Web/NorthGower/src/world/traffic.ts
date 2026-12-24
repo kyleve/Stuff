@@ -1,6 +1,7 @@
 import controls from './data/controls.json' with { type: 'json' };
 import { medianPost } from './refuges.ts';
-import { distance, junctions, nearPavement, offset, type Point } from './roads.ts';
+import { onStreet } from './margins.ts';
+import { distance, junctions, offset, type Point } from './roads.ts';
 import { onWalkway } from './walkways.ts';
 
 type Junction = typeof junctions[number];
@@ -81,7 +82,7 @@ export function signsAt(node: Junction) {
         if (kind !== 'allWay' && through && road.width >= widest) return [];
         const post = [[1.26, 3.4], [1.26, 1.8], [3.2, 3.4], [0.57, 4.2], [1.3, 6.6]]
             .map(([side, along]) => offset(node, outward, -road.width / 2 - side, widest / 2 + along))
-            .find(p => !onWalkway(p) && !nearPavement(p, 0.35));
+            .find(p => !onWalkway(p) && !onStreet(p, 0.35));
         return post ? [{ kind, post, outward }] : [];
     });
 }

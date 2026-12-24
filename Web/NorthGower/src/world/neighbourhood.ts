@@ -8,7 +8,8 @@ import { clearOfBuildingsAndDrives, inside, nearbyBuildings } from './buildings.
 import inventory from './data/trees.json' with { type: 'json' };
 import lights from './data/lights.json' with { type: 'json' };
 import overhead from './data/overhead.json' with { type: 'json' };
-import { bearing, distance, nearPavement, offset, roadBarrier, roads, type Point, type Pose } from './roads.ts';
+import { onStreet } from './margins.ts';
+import { bearing, distance, offset, roadBarrier, roads, type Point, type Pose } from './roads.ts';
 import { masts } from './traffic.ts';
 import { openWater } from './waterways.ts';
 import { crossingAt } from './bridges.ts';
@@ -17,7 +18,7 @@ import { onWalkway } from './walkways.ts';
 // The shared forecourt has a light on the projecting strip of grass
 // between its two entrances. Keep the pavement in front of the bays clear.
 export const lamps = [...lights, { ...stationLight, height: 8.5, arm: 2.5, wood: false }].filter(p =>
-    !nearPavement(p, 0.4) && !openWater(p) && !inParkingLot(p) && !onWalkway(p));
+    !onStreet(p, 0.4) && !openWater(p) && !inParkingLot(p) && !onWalkway(p));
 
 // The city inventory provides public trunks. Outside it, only surface
 // peaks supported by canopy cover or mapped hedgerows become trees.
@@ -25,7 +26,7 @@ export const trees = [
     ...inventory,
     ...crowns.broadleaf.map(([x, z, height, radius]) => ({ x, z, height, radius, evergreen: false })),
     ...crowns.evergreen.map(([x, z, height, radius]) => ({ x, z, height, radius, evergreen: true })),
-].filter(p => !nearPavement(p, 1.3) && !openWater(p) && !crossingAt(p) && !masts.some(m => distance(p, m) < 6) && !onWalkway(p) && clearOfBuildingsAndDrives(p));
+].filter(p => !onStreet(p, 1.3) && !openWater(p) && !crossingAt(p) && !masts.some(m => distance(p, m) < 6) && !onWalkway(p) && clearOfBuildingsAndDrives(p));
 
 
 const nearbyTrees = proximity(trees, () => 2.4);
@@ -72,7 +73,7 @@ export const hydro = sections.flatMap(road => {
             if (measured && z > measured.posts[0].z - 39 && z < measured.posts[measured.posts.length - 1].z + 39) continue;
             const setback = west && z > -411 && z < 56 ? 16 : road.width / 2 + (west ? 6.4 : 3.75);
             const p = offset(a, heading, side * setback, next);
-            if (nearPavement(p, 2.4) || openWater(p) || crossingAt(p) || onWalkway(p) || !clearOfBuildingsAndDrives(p)) continue;
+            if (onStreet(p, 2.4) || openWater(p) || crossingAt(p) || onWalkway(p) || !clearOfBuildingsAndDrives(p)) continue;
             if (lamps.some(l => distance(l, p) < 4) || nearbyTrees(p).some(t => distance(t, p) < 2.4)) continue;
             const pole = { ...p, heading, height: 10.34 };
             poles.push({ ...pole, lowerWires: west, previous: previous && distance(p, previous) < 81 ? previous : undefined });
