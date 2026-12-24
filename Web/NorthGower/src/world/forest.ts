@@ -7,6 +7,7 @@ import { randomAt } from './random.ts';
 import { trees } from './neighbourhood.ts';
 import { distance, type Point } from './roads.ts';
 import type { Textures } from './textures.ts';
+import { treeRange } from './woodland.ts';
 
 const up = new Vector3(0, 1, 0);
 
@@ -213,7 +214,7 @@ export function forest(textures: Textures, elevation: Elevation) {
             for (const { tree, matrix, color, seed } of placements) {
                 const x = tree.x - p.x, z = tree.z - p.z;
                 const d = x * x + z * z;
-                if (d > 423 ** 2) continue;
+                if (d > treeRange ** 2) continue;
                 // Keep every nearby tree for shadows and 360° reflections.
                 // Distant rows behind the camera need no instances this frame.
                 if (d > 102 ** 2 && x * facing.x + z * facing.z < Math.sqrt(d) * cut) continue;

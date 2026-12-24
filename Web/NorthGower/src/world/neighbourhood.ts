@@ -72,5 +72,8 @@ export function blocked(p: Point) {
 }
 
 const nearbyPoles = proximity([...lamps, ...hydro, ...masts, flagpole, ...hoops], () => 1);
-const nearbyYard = proximity([schoolSign, playShed, ...fencing, ...goals, ...climbers],
+// The slim tower east of the village is much taller than the treeline.
+export const radioTower = { x: 652, z: -135, width: 3.4, depth: 3.4, height: 85.7, yaw: 0 };
+
+const nearbyYard = proximity([radioTower, schoolSign, playShed, ...fencing, ...goals, ...climbers],
     h => Math.hypot(h.width, h.depth) / 2 + 1.2);

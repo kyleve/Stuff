@@ -5,7 +5,7 @@ import { wheelPlane, type Car } from './drive/car.ts';
 import { drivingView } from './drive/view.ts';
 import { brush } from './world/brush.ts';
 import { crops } from './world/crops.ts';
-import { daylight } from './world/daylight.ts';
+import { daylight, sun } from './world/daylight.ts';
 import { culverts } from './world/drainage.ts';
 import { terrain } from './world/elevation.ts';
 import { forest } from './world/forest.ts';
@@ -13,6 +13,8 @@ import { ground } from './world/ground.ts';
 import { houses } from './world/houses.ts';
 import { sidewalks } from './world/sidewalks.ts';
 import { signals } from './world/signals.ts';
+import { skyline } from './world/skyline.ts';
+import { woodland } from './world/woodland.ts';
 import { streets } from './world/streets.ts';
 import { loadTextures } from './world/textures.ts';
 import { verges } from './world/verges.ts';
@@ -25,14 +27,19 @@ export async function createScene(canvas: HTMLCanvasElement) {
     renderer.shadowMap.type = PCFShadowMap;
     const scene = new Scene();
     const model = opel();
-    const [textures, { surface: base, earth }] = await Promise.all([
+    const [textures, { surface: base, earth }, distant] = await Promise.all([
         loadTextures(), fetch(import.meta.env.BASE_URL + 'elevation.bin').then(terrain),
+        fetch(import.meta.env.BASE_URL + 'skyline.bin').then(skyline),
     ]);
     const elevation = drivingHeight(base);
     const view = drivingView(elevation);
+    // Layer one holds the creek mirror and distant scenery. The street
+    // probe is short-range and only renders layer zero.
+    view.camera.layers.enable(1);
     const output = cameraOutput(renderer, scene, view.camera);
     const pipes = culverts(base).flat();
-    const land = ground(textures, earth, pipes);
+    const land = ground(textures, earth, pipes, distant.ground);
+    scene.add(woodland(distant, earth, textures.woodland, sun));
     const intersection = signals(base);
     const water = streams(textures, view.camera);
     const light = daylight(scene, textures.sky, elevation);

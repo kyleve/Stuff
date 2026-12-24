@@ -12,7 +12,7 @@ const across = new Vector3(sun.z, 0, -sun.x).normalize();
 const upward = new Vector3().crossVectors(sun, across);
 
 export function daylight(scene: Scene, texture: Texture, elevation: Elevation) {
-    scene.fog = new FogExp2(0xc9d4dd, 0.00271);
+    scene.fog = new FogExp2(0xbdcddc, 0.00104);
     texture.wrapS = RepeatWrapping;
     const sky = new Mesh(new SphereGeometry(450, 36, 24), new ShaderMaterial({
         side: BackSide, depthWrite: false,

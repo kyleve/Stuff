@@ -68,7 +68,6 @@ export function streams(textures: Textures, camera: PerspectiveCamera) {
     group.rotation.x = -Math.PI / 2;
     group.frustumCulled = false;
     group.layers.set(1);
-    camera.layers.enable(1);
     const render = group.onBeforeRender.bind(group);
     let reflect = false;
     group.onBeforeRender = (...args) => {

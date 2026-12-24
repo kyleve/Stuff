@@ -6,9 +6,12 @@ type Prepare = (mesh: ReturnType<Faces['mesh']>) => void;
 
 // Build the nearby streets in blocks. A second, wider radius for eviction
 // avoids rebuilding the same block while driving back and forth at its edge.
-export function tiles<T extends Point>(sites: T[], radius: number, build: (site: T, batch: Batch) => void, prepare?: Prepare) {
+export function tiles<T extends Point>(
+    sites: T[], radius: number, build: (site: T, batch: Batch) => void,
+    prepare?: Prepare, skyline?: (site: T, faces: Faces) => void,
+) {
     const group = new Group();
-    const blocks = new Map<string, Point & { items: T[]; geometry?: Group }>();
+    const blocks = new Map<string, Point & { items: T[]; geometry?: Group; distant?: Mesh }>();
     const length = 94;
     for (const site of sites) {
         const x = Math.round(site.x / length) * length;
@@ -17,6 +20,18 @@ export function tiles<T extends Point>(sites: T[], radius: number, build: (site:
         const block = blocks.get(id) ?? { x, z, items: [] };
         block.items.push(site);
         blocks.set(id, block);
+    }
+    // A single low-detail mesh keeps the block on the horizon until
+    // we have its full set of materials. Never display both at once.
+    if (skyline) for (const block of blocks.values()) {
+        const faces = new Faces();
+        for (const item of block.items) skyline(item, faces);
+        if (faces.positions.length === 0) continue;
+        const mesh = faces.mesh();
+        mesh.castShadow = mesh.receiveShadow = false;
+        mesh.layers.set(1);
+        block.distant = mesh;
+        group.add(mesh);
     }
     let last = { x: Infinity, z: Infinity };
     return {
@@ -43,6 +58,7 @@ export function tiles<T extends Point>(sites: T[], radius: number, build: (site:
                     group.remove(block.geometry);
                     block.geometry = undefined;
                 }
+                if (block.distant) block.distant.visible = !block.geometry;
             }
         },
     };

@@ -14,6 +14,10 @@ The original Opel and the scenery are procedural Three.js geometry. All textures
 | shingles.webp, shingleNormal.webp | [Roof Slates 02](https://polyhaven.com/a/roof_slates_02), diffuse and OpenGL normal |
 | bark.webp, barkNormal.webp | [Trident Maple Bark](https://polyhaven.com/a/trident_maple_bark), diffuse and OpenGL normal |
 
+## Distant crowns
+
+`woodland.webp` contains eight orthographic views of the [tree models](forest.ts), once with the light behind the tree and once facing it. The [distant forest](woodland.ts) blends the views by sun angle. Each column has 192 pixels per side with a margin around the crown. The nearest trees use their full trunks and branches. At about 335 m, one camera-facing plane per tree takes over. Beyond the detailed tree survey these planes approximate [the canopy in 12 m cells](data/README.md#terrain).
+
 ## Street reflections
 
 Every 13 m the [reflection camera](reflection.ts) captures a colour panorama and the depth of the closest surface in each direction. The [glass and paint shader](streetReflection.glsl) traces a reflected ray against those distances to approximate parallax as the driver moves. The sky and unresolved intersections use the distant panorama. A probe sees only one layer of the scene and cannot show the hidden side of a tree or the car itself. Reflections may change abruptly at the next capture. [Window interiors](glass.glsl) use the viewing angle to show different parts of a simulated room behind the glass.

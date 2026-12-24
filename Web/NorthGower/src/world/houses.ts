@@ -11,6 +11,7 @@ import { publicSchool, schoolMaterials } from './school.ts';
 import { facades, glazing, wallLight } from './facades.ts';
 import { randomAt } from './random.ts';
 import { buildings, facade, type Building } from './buildings.ts';
+import { roofline } from './roofline.ts';
 import { buildingFrame } from './geometry.ts';
 import { craigHouse } from './craigHouse.ts';
 import type { StreetReflection } from './reflection.ts';
@@ -276,5 +277,5 @@ export function houses(textures: Textures, elevation: Elevation, reflection: Str
             material.normalMap = materials.shingleNormal;
             material.normalScale.setScalar(0.54);
         }
-    });
+    }, (house, faces) => roofline(house, elevation, faces));
 }

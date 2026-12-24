@@ -14,11 +14,27 @@ import { blocked, hydro, lamps, trees } from '../src/world/neighbourhood.ts';
 import { grocery, inParkingLot, storeLot } from '../src/world/parking.ts';
 import { bearing, distance, home, merges, mix, nearestRoad, nearPavement, offset, segments } from '../src/world/roads.ts';
 import { climbers, flagpole, fromSchool, goals, hoops, schoolLot, schoolSign } from '../src/world/schoolSite.ts';
+import { skyline } from '../src/world/skyline.ts';
 import { drivingHeight, onWalkway, walkways } from '../src/world/walkways.ts';
 
 const bytes = await readFile(new URL('../public/elevation.bin', import.meta.url));
 const { earth, surface: ground } = await terrain(new Response(bytes));
 const elevation = drivingHeight(ground);
+
+void test('the distant survey meets the road terrain on every side of the driving area', async () => {
+    const bytes = await readFile(new URL('../public/skyline.bin', import.meta.url));
+    const distant = await skyline(new Response(bytes));
+    // The outermost complete row of 12 m squares in the metre grid.
+    for (const edge of [-1782, 1782]) for (let along = -1782; along <= 1782; along += 12) {
+        for (const p of [{ x: edge, z: along }, { x: along, z: edge }]) {
+            assert.ok(Math.abs(earth(p) - distant.ground(p)) < 0.5, JSON.stringify(p));
+        }
+    }
+    assert.ok(distant.woods.length > 0);
+    for (const p of distant.woods) {
+        assert.ok(p.height > 5 && p.coverage > 0 && p.coverage <= 1);
+    }
+});
 
 void test('Prince of Wales keeps the west field open and the evergreens across the road', () => {
     // The height scan shows a row of peaks where the canopy survey shows open ground.

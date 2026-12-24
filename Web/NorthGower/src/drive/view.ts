@@ -20,7 +20,7 @@ function roomBehind(car: Pose, angle: number, radius: number) {
 }
 
 export function drivingView(elevation: Elevation) {
-    const camera = new PerspectiveCamera(43, 1, 0.085, 500);
+    const camera = new PerspectiveCamera(43, 1, 0.085, 1850);
     let mode: typeof cameras[number] = 'Chase';
     const initial = { orbit: 0.7, height: 1.77 };
     let { orbit, height } = initial;

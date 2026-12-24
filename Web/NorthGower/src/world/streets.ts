@@ -4,7 +4,7 @@ import { Faces } from './geometry.ts';
 import { randomAt } from './random.ts';
 import { buildings } from './buildings.ts';
 import { onWalkway } from './walkways.ts';
-import { hydro, lamps } from './neighbourhood.ts';
+import { hydro, lamps, radioTower } from './neighbourhood.ts';
 import { barriers, bearing, junctions, mix, nearestRoad, nearPavement, offset, roads, type Point } from './roads.ts';
 import { canvas, canvasMap } from './textures.ts';
 import { tiles } from './tiles.ts';
@@ -195,6 +195,29 @@ function signs(elevation: Elevation) {
     });
 }
 
+function mast(elevation: Elevation) {
+    const { x, z, height } = radioTower;
+    const base = elevation(radioTower);
+    const tower = new Faces();
+    const edge = (i: number, y: number) => {
+        const angle = i * Math.PI * 2 / 3;
+        const r = 1.68 - y * 0.011;
+        return new Vector3(x + Math.cos(angle) * r, base + y, z + Math.sin(angle) * r);
+    };
+    for (let side = 0; side < 3; side++) {
+        tower.beam(edge(side, -0.5), edge(side, height), 0.147, 0.085, metal, 5);
+        for (let level = 0; level < 28; level++) {
+            const y = level * height / 28, next = (level + 1) * height / 28;
+            tower.beam(edge(side, y), edge(side + 1, next), 0.064, 0.064, metal, 3);
+            tower.beam(edge(side, next), edge(side + 1, next), 0.054, 0.054, metal, 3);
+        }
+        for (const y of [height - 2.6, height - 8.1]) {
+            tower.beam(edge(side, y), edge(side, y + 2.38), 0.41, 0.42, white, 4);
+        }
+    }
+    return tower.mesh();
+}
+
 function fixtures(elevation: Elevation) {
     const poles = new Faces();
     for (const p of lamps) {
@@ -212,7 +235,7 @@ function fixtures(elevation: Elevation) {
 export function streets(elevation: Elevation) {
     const group = new Group();
     const details = [mailboxes(elevation), signs(elevation), powerLines(elevation)];
-    group.add(fixtures(elevation), ...details.map(item => item.group));
+    group.add(mast(elevation), fixtures(elevation), ...details.map(item => item.group));
     return {
         group,
         follow(p: Point) {

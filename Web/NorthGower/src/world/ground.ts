@@ -305,9 +305,9 @@ function roadPaint(size: number, span: number) {
 
 // Detail stays on the metre lattice as the patch moves. Shared rows
 // across the entire mesh keep the outer, coarser steps free of cracks.
-function terrainMesh(elevation: Elevation) {
+function terrainMesh(elevation: Elevation, distant: Elevation) {
     const east = [0];
-    for (const [end, step] of [[48, 1], [96, 2], [160, 4], [288, 8], [480, 16]]) {
+    for (const [end, step] of [[48, 1], [96, 2], [160, 4], [288, 8], [480, 16], [672, 32], [1184, 64], [1952, 128]]) {
         for (let x = east[east.length - 1] + step; x <= end; x += step) east.push(x);
     }
     const axis = [...east.slice(1).reverse().map(x => -x), ...east];
@@ -327,7 +327,9 @@ function terrainMesh(elevation: Elevation) {
             sample.z = origin.z + z;
             for (const x of axis) {
                 sample.x = origin.x + x;
-                position.setY(i++, elevation(sample));
+                // Only the outer rim can extend beyond the metre grid.
+                const far = Math.max(Math.abs(sample.x), Math.abs(sample.z)) > 1792;
+                position.setY(i++, far ? distant(sample) : elevation(sample));
             }
         }
         // The lattice is fixed. The slope on each axis gives the normal
@@ -344,14 +346,14 @@ function terrainMesh(elevation: Elevation) {
     return { geometry, move };
 }
 
-export function ground(textures: Textures, elevation: Elevation, pipes: PipeMouth[]) {
+export function ground(textures: Textures, elevation: Elevation, pipes: PipeMouth[], distant: Elevation) {
     const far = landCover(2048, 3800, pipes);
     const detail = 768;
     const near = landCover(detail, 110, pipes);
     const fields = farmland(far.span);
     const lanes = laneSurface(far.span);
     const paint = roadPaint(detail * 2, 126);
-    const terrain = terrainMesh(elevation);
+    const terrain = terrainMesh(elevation, distant);
     const chassis = new Vector4();
     const wheels = new Vector4(front.track / 2, front.halfWidth, rear.track / 2, rear.halfWidth);
     far.draw({ x: 0, z: 0 });
