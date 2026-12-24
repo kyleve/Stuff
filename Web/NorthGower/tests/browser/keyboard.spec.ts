@@ -109,6 +109,14 @@ test('the destination picker updates the street and panorama links after a jump'
     await expect(page.locator('#street')).toHaveText('North Gower P.S.');
     await page.keyboard.press('m');
     await expect(apple).not.toHaveAttribute('href', lookAround.href);
+    await destinations.selectOption('Alfred Taylor Recreation Centre');
+    await expect(page.locator('#street')).toHaveText('Alfred Taylor Recreation Centre');
+    // The smallest desktop widths with the keys visible have the least room.
+    await page.setViewportSize({ width: 1052, height: 660 });
+    const place = (await page.locator('#street').boundingBox())!;
+    const keys = (await page.locator('#hints').boundingBox())!;
+    expect(place.x + place.width).toBeLessThan(keys.x);
+    await page.keyboard.press('m');
     await destinations.selectOption('Stevens Creek');
     await expect(page.locator('#street')).toHaveText('Stevens Creek');
     await page.keyboard.press('m');

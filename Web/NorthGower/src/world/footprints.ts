@@ -12,6 +12,7 @@ function landmark(name: string, x: number, z: number) {
 }
 
 export const landmarks = {
+    taylorHall: landmark('Alfred Taylor Recreation Centre', 9.9, 814.7),
     echoSpan: landmark('Long arched shed by the field', -184.5, -1209.5),
     echoWest: landmark('West arch in the upper yard', -166.7, -1325.9),
     echoSouth: landmark('Wide storage shed above the lane', -162.1, -1275.1),

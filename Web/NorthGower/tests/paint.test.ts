@@ -62,6 +62,21 @@ void test('the distant roofs on Garmil and Church keep their measured hip and ri
     check(-455.7, 986.5, [[0, 0, 7.35], [4.6, 0, 4.68]]);
 });
 
+void test('the two roof levels at Alfred Taylor meet above the west entrance', () => {
+    const hall = buildings.find(h => h.landmark === 'taylorHall')!;
+    const faces = new Faces();
+    roofline(hall, () => 0, faces);
+    const mesh = faces.mesh();
+    // Heights from the laser survey, relative to the paved entrance.
+    for (const [x, z, height] of [[-3, 0, 6.96], [-1, 0, 8.77], [0, 14, 5.0], [0, -17, 4.98]]) {
+        const p = yard(hall, x, z);
+        const ray = new Raycaster(new Vector3(p.x, 16, p.z), new Vector3(0, -1, 0));
+        const [hit] = ray.intersectObject(mesh);
+        assert.ok(Math.abs(hit.point.y - height) < 0.17);
+        assert.ok(hit.face && hit.face.normal.y > 0);
+    }
+});
+
 void test('the garage doors opposite the start keep their own shadows when a batch changes order', async () => {
     const bytes = await readFile(new URL('../public/facades.bin', import.meta.url));
     const atlas = await facadeAtlas(new Response(bytes));

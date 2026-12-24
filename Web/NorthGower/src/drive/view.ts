@@ -2,6 +2,7 @@ import { PerspectiveCamera } from 'three';
 import type { Elevation } from '../world/elevation.ts';
 import { creekStart } from '../world/locations.ts';
 import { nearWalls } from '../world/neighbourhood.ts';
+import { hallLot } from '../world/recreationSite.ts';
 import { schoolLot } from '../world/schoolSite.ts';
 import { crossing } from '../world/traffic.ts';
 import { clamp, distance, offset, type Pose } from '../world/roads.ts';
@@ -9,6 +10,12 @@ import { home } from '../world/starts.ts';
 import type { Car, wheelPlane } from './car.ts';
 
 const cameras = ['Chase', 'Hood', 'Overhead'] as const;
+
+// Frame the landmark above the bonnet, with the taller hall clear of the location label.
+const entrances = [
+    { pose: schoolLot.pose, orbit: 0.18, height: 2.42 },
+    { pose: hallLot.pose, orbit: -0.14, height: 1.92 },
+];
 
 // Test the whole sight line, including an orbit that ends beyond a
 // garage. The clearance covers the edge of the lens and projecting trim.
@@ -33,12 +40,12 @@ export function drivingView(elevation: Elevation) {
     let introduced = false;
 
     function reset(pose: Pose) {
+        const entrance = entrances.find(site => distance(pose, site.pose) < 1);
         const besideCreek = distance(pose, creekStart.pose) < 1;
         showcase = mode === 'Chase' && distance(home, pose) < 1 ? 1 : 0;
         ({ orbit, height } = showcase ? { orbit: 1.285, height: 1.29 }
             : besideCreek ? { orbit: 1.44, height: 5.48 }
-            : distance(pose, schoolLot.pose) < 1 ? { orbit: 0.18, height: 2.42 }
-            : distance(pose, crossing) < 50 ? { orbit: 0, height: 2.65 } : initial);
+            : entrance ?? (distance(pose, crossing) < 50 ? { orbit: 0, height: 2.65 } : initial));
         zoom = besideCreek ? 1.15 : 1;
         clearance = Infinity;
         introduced = dragging = false;

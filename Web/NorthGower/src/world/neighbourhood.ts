@@ -1,5 +1,6 @@
 import { inParkingLot, parishSign, plazaLamp, stationFlag, stationLight } from './parking.ts';
 import { climbers, fencing, flagpole, goals, hoops, playShed, schoolSign } from './schoolSite.ts';
+import { parkSign } from './recreationSite.ts';
 import { aerial, pumpSign, rails } from './workshopSite.ts';
 import { keepRight } from './refuges.ts';
 import { proximity } from './proximity.ts';
@@ -112,6 +113,6 @@ const nearbyPoles = proximity([...lamps, ...hydro, ...highwaySigns, ...masts, ke
 export const radioTower = { x: 652, z: -135, width: 3.4, depth: 3.4, height: 85.7, yaw: 0 };
 
 const nearbyYard = proximity([
-    ...gardens.flatMap(site => site.walls), radioTower, parishSign, aerial, pumpSign, ...rails, schoolSign, playShed, ...fencing, ...guardrails, ...goals, ...climbers,
+    ...gardens.flatMap(site => site.walls), radioTower, parkSign, parishSign, aerial, pumpSign, ...rails, schoolSign, playShed, ...fencing, ...guardrails, ...goals, ...climbers,
 ],
     h => Math.hypot(h.width, h.depth) / 2 + 1.2);

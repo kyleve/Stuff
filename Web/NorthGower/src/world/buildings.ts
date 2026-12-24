@@ -6,6 +6,7 @@ import frontages from './data/frontages.json' with { type: 'json' };
 import { floorPlans, type Wing } from './floorPlans.ts';
 import { grocery, inParkingLot, plaza } from './parking.ts';
 import { proximity } from './proximity.ts';
+import { fromHall } from './recreationSite.ts';
 import { fromSchool, wings } from './schoolSite.ts';
 import { clamp, contains, distance, mix, nearestRoad, offset, type Point } from './roads.ts';
 
@@ -151,6 +152,7 @@ function placeLandmark(house: Footprint, landmark: keyof typeof landmarks): Buil
         }));
     }
     switch (landmark) {
+        case 'taylorHall': return { ...site, pad: fromHall(-17.5, 6.5) };
         case 'kelly': return { ...site, walk: walk(-2.67, 9.04, 17.26) };
         case 'beggs': return { ...site, pad: yard(front, -1.5, 7.62), walk: walk(0.75, 7.91, 10.48) };
         case 'creekHouse': return { ...site, pad: yard(front, -2.29, 6.18) };

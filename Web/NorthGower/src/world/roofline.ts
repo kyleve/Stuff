@@ -1,10 +1,11 @@
 import { Color } from 'three';
 import type { Building } from './buildings.ts';
 import type { Elevation } from './elevation.ts';
-import type { Wing } from './floorPlans.ts';
+import { taylorPlan, type Wing } from './floorPlans.ts';
 import { isFarm } from './farmSites.ts';
 import { buildingFrame, type Faces } from './geometry.ts';
 import { defaultEave, profile, roofPanels } from './roofs.ts';
+import { hallRoof } from './recreationCentre.ts';
 import { randomAt } from './random.ts';
 
 const slate = new Color(0x544f49), tin = new Color(0xa3a19c);
@@ -15,6 +16,14 @@ const stone = new Color(0xaaa197);
 export function roofline(h: Building, elevation: Elevation, faces: Faces) {
     const ground = elevation(h.pad);
     const sunlit = new Color(0xcfcac1).multiplyScalar(0.49 + randomAt(h)() * 0.39);
+    if (h.landmark === 'taylorHall') {
+        const { v, box } = buildingFrame(h, ground, faces);
+        hallRoof(v, faces, faces);
+        for (const wing of Object.values(taylorPlan)) {
+            box(wing.x, -2, wing.z, wing.width, 2 + Math.min(taylorPlan.main.eave, wing.height), wing.depth, sunlit);
+        }
+        return;
+    }
     const farm = h.landmark && isFarm(h.landmark);
     for (const part of h.parts ?? [h]) {
         const y = farm ? elevation(part) : ground;

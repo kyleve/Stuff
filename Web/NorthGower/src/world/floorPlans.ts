@@ -29,6 +29,12 @@ export const hillHousePlan = {
     rear: wing(-9.09, 8.27, -9.38, 0.2, 4.64),
 };
 
+export const taylorPlan = {
+    main: { ...wing(-14.03, 15.22, -19.41, 18.11, 9.23), eave: 3.23 },
+    entry: wing(-15.55, -14.03, -9.94, 18.11, 2.61),
+    lobby: wing(-15.55, -8.81, 18.11, 19.75, 2.58),
+};
+
 export const libraryPlan = {
     main: flat(wing(-2.13, 7.29, -9.95, 10.4, 5.07)),
     entrance: flat(wing(-5.34, -2.13, -0.89, 6.21, 4.58)),
@@ -189,6 +195,7 @@ export const floorPlans: Partial<Record<keyof typeof landmarks, Record<string, W
     veranda: verandaPlan,
     bay: bayPlan,
     church: unitedPlan,
+    taylorHall: taylorPlan,
     trinity: trinityPlan,
     doubleGallery: doubleGalleryPlan,
     whiteGable: whiteGablePlan,

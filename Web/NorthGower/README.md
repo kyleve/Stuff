@@ -39,6 +39,7 @@ Press **M** or tap the radar to pause. The orange arrow shows the car’s headin
 
 - **Stevens Creek** is the teal wave on Roger Stevens Drive. Look along the creek, then accelerate to turn the camera back towards the road. Blue lines on the radar follow the water. The four Stevens Creek bridges and three Taylor Creek bridges carry the car above the banks.
 - **North Gower/Marlborough Public School** is the blue **S** on Church Street. Drive toward the covered entrance and follow the bend around the triangular lawn to the second exit.
+- **Alfred Taylor Recreation Centre** is the blue **R** on Community Way. Start facing the hall, turn left towards the rink or drive out to the street and follow it east to the ball diamonds.
 - **Mulligan’s parking lot** is the blue **P** above the intersection of Andrew Street and Fourth Line Road. The lot opens onto both streets.
 - **Roger Stevens & Fourth Line** puts the car on the north approach to the lights. Look for the red brick Thomas Craig House on the left and the white spire of North Gower United Church ahead on the right. The 42-second signal cycle pauses while the map is open.
 - **Michelangelo Court** returns to the start. Continue through the bend to Russvern Drive and follow it west to Prince of Wales Drive.

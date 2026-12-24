@@ -1,4 +1,5 @@
 import { shopYard, sideDrives } from './workshopSite.ts';
+import { ballLot, hallLot, rinkLot } from './recreationSite.ts';
 import { schoolLot } from './schoolSite.ts';
 import { landmarks } from './footprints.ts';
 import { contains, distance, offset, type Point } from './roads.ts';
@@ -205,7 +206,7 @@ const storage = apron({ x: -165, z: -1300, yaw: 0 }, 'Echo Farm Storage', [
 ], []);
 
 const areas: ParkingArea[] = [
-    storeLot, schoolLot, plazaLot, library, garage, forecourt, lumber, pizzaLane, shopYard, ...sideDrives,
+    storeLot, schoolLot, hallLot, rinkLot, ballLot, plazaLot, library, garage, forecourt, lumber, pizzaLane, shopYard, ...sideDrives,
     { ...strattonYard, gravel: true }, { ...storage, gravel: true },
     galleryLane, innLot, { ...overflow, gravel: true }, { ...parishYard, gravel: true },
 ];

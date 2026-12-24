@@ -26,6 +26,7 @@ import { blocked, cableSag, hydro, lamps, trees } from '../src/world/neighbourho
 import {
     fromPlaza, grocery, inParkingLot, parishSign, plazaLamp, plazaLot, stationFlag, stationLight, storeLot,
 } from '../src/world/parking.ts';
+import { fromHall, hallLot, parkSign } from '../src/world/recreationSite.ts';
 import { keepRight } from '../src/world/refuges.ts';
 import { bearing, distance, merges, mix, nearestRoad, nearPavement, offset, segments } from '../src/world/roads.ts';
 import { home, laneStart } from '../src/world/starts.ts';
@@ -557,6 +558,29 @@ void test('driveway crossings bridge the ditches without tipping the car', () =>
 
 const surface = { blocked, elevation };
 const input = { throttle: true, brake: false, left: false, right: false, handbrake: false };
+
+void test('both entrances at the recreation centre and the ball lot take the GT from Community Way', () => {
+    assert.equal(locationName(hallLot.pose), hallLot.name);
+    assert.ok(!blocked(hallLot.pose) && inParkingLot(hallLot.pose));
+    assert.ok(blocked(parkSign) && !inParkingLot(parkSign));
+    for (const path of [
+        [[-65, 37.8], [-65, 11.7], [-31, 11.7], [-31, 37]],
+        [[-30, 37], [-30, -104]],
+        [[103, 47], [120, 48], [120, -36]],
+        [[118, 48], [118, 77], [130, 77], [130, 56]],
+    ]) {
+        const route = path.map(([x, z]) => fromHall(x, z));
+        assert.equal(nearestRoad(route[0]).road.name, 'Community Way');
+        for (let i = 1; i < route.length; i++) {
+            const a = route[i - 1], b = route[i], heading = bearing(a, b);
+            for (let s = 0; s < distance(a, b); s += 0.5) {
+                const car = parked({ ...offset(a, heading, 0, s), heading });
+                advance(car, input, 1 / 60, surface);
+                assert.ok(!car.offRoad && car.speed > 0, JSON.stringify(car));
+            }
+        }
+    }
+});
 
 void test('the north corner lot connects to both roads and lets the GT back out of a space', () => {
     const corner = { x: -453.3, z: 611.4 };

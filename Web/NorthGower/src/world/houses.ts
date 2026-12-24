@@ -14,6 +14,7 @@ import { churchStreet } from './churchStreet.ts';
 import { serviceSigns, workshop } from './workshop.ts';
 import { holyTrinity, trinityBoard } from './holyTrinity.ts';
 import { unitedChurch, churchBoard } from './unitedChurch.ts';
+import { parkBoard, recreationCentre } from './recreationCentre.ts';
 import { chainLink, schoolyard } from './schoolyard.ts';
 import { publicSchool, schoolMaterials } from './school.ts';
 import type { FacadeAtlas } from './facadeAtlas.ts';
@@ -288,6 +289,7 @@ function build(site: Building, baseY: number, batch: Batch, materials: HouseText
 export function houses(textures: Textures, elevation: Elevation, reflection: StreetReflection, atlas: FacadeAtlas) {
     const materials = { ...textures, ...facades() };
     const farmSurfaces = farmMaterials(materials);
+    const park = parkBoard();
     const lumber = lumberSigns(), parish = trinityBoard(), pumps = serviceSigns();
     const pizza = pizzaSigns(), inn = innSign();
     const signs = plazaSigns(), archives = archivesSigns(), station = stationSigns();
@@ -296,6 +298,7 @@ export function houses(textures: Textures, elevation: Elevation, reflection: Str
         if (h.landmark && isFarm(h.landmark)) return farm(farmSites[h.landmark], batch, elevation, farmSurfaces);
         const y = elevation(h.pad);
         switch (h.landmark) {
+            case 'taylorHall': return recreationCentre(exterior(h, y, batch, materials), batch, park, elevation);
             case 'school':
                 schoolyard(batch, elevation, wire);
                 return publicSchool(exterior(h, y, batch, materials), batch, materials, school, elevation);

@@ -222,6 +222,9 @@ h3 {
 }
 
 #street {
+    /* Wrap long place names before they reach the keys or the dial. */
+    max-width: max(10.5em, 31vw - 13rem);
+    text-wrap: balance;
     font-size: clamp(20px, 1.55vw, 28px);
 }
 
