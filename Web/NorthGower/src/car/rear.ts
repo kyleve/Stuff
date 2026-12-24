@@ -1,5 +1,5 @@
 import { Group, MeshStandardMaterial, PlaneGeometry } from 'three';
-import { deck, flank } from './body.ts';
+import { deck } from './body.ts';
 import { block, disc, label, oval, part, ring, sides, trim, type Finishes, type XYZ } from './parts.ts';
 
 function registration(g: Group, m: Finishes) {
@@ -72,9 +72,6 @@ export function rearDetails(g: Group, m: Finishes) {
         trim(g, m.chrome, 0.033, edge).scale.y = 0.993;
         trim(g, m.chrome, 0.026, edge.map(([x, y, z]) => [x, y + 0.022, z - 0.022]));
         block(g, m.black, [side * 0.292, 0.385, 1.983], [0.046, 0.088, 0.067], 0.016).rotation.x = -0.28;
-        const marker = flank(side, 0.556, 1.73, 0.002);
-        block(g, m.chrome, marker, [0.013, 0.092, 0.056], 0.006).rotation.y = side * 0.26;
-        block(g, m.red, [marker[0] + side * 0.008, marker[1], marker[2]], [0.012, 0.077, 0.043], 0.005).rotation.y = side * 0.26;
         const exhaust = side * 0.153;
         disc(g, m.alloy, [exhaust, 0.212, 1.751], 0.033, 0.415);
         disc(g, m.black, [exhaust, 0.212, 1.96], 0.029, 0.006);

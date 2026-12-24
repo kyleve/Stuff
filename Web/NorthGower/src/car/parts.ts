@@ -22,10 +22,11 @@ export function finishes() {
         polished: solid(0xeeeef0, 0.229, 0.84),
         black: solid(0x111216, 0.55),
         seam: solid(0x031c2a, 0.64),
+        recess: solid(0x075477, 0.5, 0.28),
         vinyl: solid(0x211d1b, 0.64),
         tyre: solid(0x161619, 0.78),
         glass: new MeshPhysicalMaterial({
-            color: 0x14252c, roughness: 0.09, metalness: 0.4, transparent: true, opacity: 0.73,
+            color: 0x506977, roughness: 0.097, metalness: 0.18, transparent: true, opacity: 0.37,
             depthWrite: false, side: DoubleSide, clearcoat: 1, clearcoatRoughness: 0.035,
         }),
         amber: new MeshPhysicalMaterial({ color: 0xf87403, emissive: 0x5f1700, roughness: 0.26, clearcoat: 1 }),

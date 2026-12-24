@@ -5,11 +5,11 @@ export const track = 1.314;
 // Keep the wheel openings and their painted surrounds on these same centres.
 export const front = {
     z: -wheelbase / 2, radius: 0.285, halfWidth: 0.078, rim: 0.205,
-    arch: { radius: 0.341, base: 0.296, rise: 0.319, band: 0.057 },
+    arch: { radius: 0.341, base: 0.282, rise: 0.316, band: 0.059 },
 };
 export const rear = {
     z: wheelbase / 2, radius: 0.342, halfWidth: 0.133, rim: 0.225,
-    arch: { radius: 0.381, base: 0.318, rise: 0.342, band: 0.075 },
+    arch: { radius: 0.381, base: 0.311, rise: 0.34, band: 0.075 },
 };
 export const axles = [front, rear];
 export type Axle = typeof front;

@@ -10,23 +10,24 @@ export const tail = 1.885;
 // z, half breadth, deck height, crest height, sill height
 const stations = [
     [nose, 0.52, 0.475, 0.447, 0.34],
-    [-2.085, 0.62, 0.518, 0.506, 0.269],
-    [-1.97, 0.699, 0.566, 0.592, 0.218],
-    [-1.82, 0.745, 0.607, 0.672, 0.191],
-    [-1.58, 0.774, 0.67, 0.756, 0.173],
-    [-1.34, 0.782, 0.708, 0.798, 0.168],
-    [-1.15, 0.782, 0.733, 0.799, 0.168],
-    [-0.9, 0.765, 0.768, 0.798, 0.17],
-    [-0.57, 0.747, 0.813, 0.801, 0.169],
-    [-0.15, 0.737, 0.821, 0.794, 0.167],
-    [0.22, 0.74, 0.826, 0.802, 0.166],
-    [0.66, 0.759, 0.845, 0.838, 0.18],
-    [1, 0.805, 0.86, 0.867, 0.186],
-    [1.24, 0.812, 0.852, 0.858, 0.192],
-    [1.52, 0.786, 0.813, 0.822, 0.201],
-    [1.73, 0.745, 0.787, 0.785, 0.218],
-    [1.83, 0.702, 0.789, 0.77, 0.302],
-    [tail, 0.67, 0.786, 0.754, 0.346],
+    [-2.085, 0.62, 0.504, 0.496, 0.269],
+    [-1.97, 0.699, 0.552, 0.56, 0.222],
+    [-1.82, 0.745, 0.603, 0.611, 0.196],
+    [-1.58, 0.774, 0.653, 0.679, 0.182],
+    [-1.34, 0.782, 0.696, 0.722, 0.177],
+    [-1.15, 0.782, 0.719, 0.733, 0.177],
+    [-0.9, 0.765, 0.745, 0.736, 0.18],
+    [-0.67, 0.749, 0.765, 0.746, 0.185],
+    [-0.46, 0.744, 0.79, 0.778, 0.188],
+    [-0.15, 0.737, 0.799, 0.789, 0.19],
+    [0.22, 0.74, 0.804, 0.798, 0.194],
+    [0.61, 0.759, 0.824, 0.817, 0.198],
+    [0.99, 0.805, 0.849, 0.85, 0.202],
+    [1.24, 0.812, 0.86, 0.862, 0.206],
+    [1.52, 0.786, 0.852, 0.846, 0.228],
+    [1.73, 0.745, 0.824, 0.818, 0.28],
+    [1.83, 0.702, 0.81, 0.808, 0.323],
+    [tail, 0.67, 0.805, 0.799, 0.36],
 ];
 
 function profile(z: number, column: number) {
@@ -47,9 +48,8 @@ function bonnet(z: number, u: number) {
     const centre = profile(z, 2);
     const crest = profile(z, 3);
     const t = Math.min(1, Math.abs(u) / 0.735);
-    const bump = Math.exp(-(((z + 0.92) / 0.23) ** 2 + ((u + 0.305) / 0.15) ** 2));
     return centre + (crest - centre) * t ** 3 * (4 - 3 * t)
-        - Math.max(0, Math.abs(u) - 0.735) ** 2 * 1.85 + 0.049 * bump;
+        - Math.max(0, Math.abs(u) - 0.735) ** 2 * 1.85;
 }
 
 export function deck(x: number, z: number, lift = 0): XYZ {
@@ -75,8 +75,9 @@ export function flank(side: number, y: number, z: number, lift = 0): XYZ {
     const rolledLip = 0.015 * Math.exp(-(((arch - radius - 0.015) / 0.046) ** 2));
     const flare = (z < 0 ? 0.006 : 0.034) * Math.exp(-(((arch - radius) / 0.14) ** 2));
     const wrap = Math.max(0, y - (top - 0.15)) / 0.15;
-    const tuck = Math.max(0, 0.468 - y) / 0.3;
-    const x = width * (1 - 0.08 * wrap ** 2) - 0.091 * tuck ** 2 + rolledLip + flare;
+    const tuck = Math.max(0, 0.455 - y) / 0.31;
+    const waist = 0.011 * Math.exp(-(((y - 0.505) / 0.103) ** 2));
+    const x = width * (1 - 0.08 * wrap ** 2) - 0.082 * tuck ** 2 + waist + rolledLip + flare;
     return [side * (x + lift), y, z];
 }
 
@@ -89,7 +90,7 @@ function hullSection(z: number) {
         const x = width * 1.84 * (t - 0.5);
         // Open the passenger compartment between the sills.
         const limit = 0.613 - Math.max(z - 1.07, 0) * 0.36;
-        const cut = MathUtils.clamp(Math.min((z + 0.412) * 7, (1.52 - z) * 6, (limit - Math.abs(x)) * 18), 0, 1);
+        const cut = MathUtils.clamp(Math.min((z + 0.441) * 7, (1.52 - z) * 6, (limit - Math.abs(x)) * 18), 0, 1);
         return deck(x, z, -cut * 0.414);
     });
     return [...sidewall(-1).reverse(), ...crown.slice(1, -1), ...sidewall(1)];
@@ -140,7 +141,7 @@ export function shell(g: Group, m: Finishes) {
         }
         surface(g, m.paint, sections);
     }
-    block(g, m.black, [0, 0.192, -0.06], [1.19, 0.095, 3.45], 0.04);
+    block(g, m.black, [0, 0.229, -0.06], [1.19, 0.095, 3.45], 0.04);
     for (const side of sides) {
         for (const { z: axle, arch: { radius: archRadius } } of axles) {
             const arc = sample(45, t => {
@@ -160,21 +161,30 @@ export function shell(g: Group, m: Finishes) {
         }
         const line = (y: number, z: number) => flank(side, y, z, 0.002);
         const door = new CatmullRomCurve3([
-            [0.76, -0.18], [0.679, -0.31], [0.574, -0.392], [0.28, -0.413],
-            [0.223, -0.38], [0.217, 0.42], [0.221, 0.646], [0.267, 0.683],
-            [0.52, 0.699], [0.772, 0.707],
+            [0.765, -0.307], [0.711, -0.401], [0.658, -0.456], [0.578, -0.485],
+            [0.41, -0.486], [0.284, -0.473], [0.246, -0.456], [0.244, -0.35],
+            [0.25, 0.48], [0.252, 0.618], [0.256, 0.636], [0.298, 0.637],
+            [0.46, 0.635], [0.66, 0.633], [0.755, 0.625], [0.794, 0.611],
         ].map(([y, z]) => new Vector3(0, y, z)));
-        trim(g, m.seam, 0.0028, door.getPoints(52).map(p => line(p.y, p.z)));
-        trim(g, m.seam, 0.0028, [line(0.772, 0.707), deck(side * 0.686, 0.707, 0.002), deck(side * 0.644, 0.707, 0.002)]);
-        const handle = line(0.68, 0.54);
-        oval(g, m.seam, handle, [0.006, 0.021, 0.074]);
-        oval(g, m.chrome, [handle[0] + side * 0.012, 0.687, 0.54], [0.018, 0.012, 0.083]);
-        oval(g, m.chrome, line(0.626, 0.585), [0.007, 0.014, 0.014]);
-        const mount = line(0.739, -0.145);
-        trim(g, m.chrome, 0.013, [mount, [side * 0.794, 0.774, -0.13], [side * 0.837, 0.815, -0.119]]);
-        oval(g, m.chrome, [side * 0.84, 0.833, -0.122], [0.072, 0.051, 0.04]);
-        oval(g, m.black, [side * 0.84, 0.833, -0.094], [0.068, 0.046, 0.012]);
-        oval(g, m.alloy, [side * 0.84, 0.835, -0.089], [0.063, 0.042, 0.01]);
+        trim(g, m.seam, 0.0019, door.getPoints(76).map(p => line(p.y, p.z)));
+        trim(g, m.seam, 0.0019, [line(0.794, 0.611), deck(side * 0.687, 0.61, 0.002), deck(side * 0.657, 0.61, 0.002)]);
+        const handle = line(0.711, 0.507);
+        oval(g, m.recess, handle, [0.01, 0.03, 0.066]);
+        const bar = sample(16, t => flank(side, 0.714, 0.431 + 0.142 * t, 0.004 + 0.018 * Math.sin(Math.PI * t)));
+        trim(g, m.chrome, 0.0078, bar);
+        oval(g, m.polished, line(0.713, 0.578), [0.015, 0.016, 0.017]);
+        oval(g, m.seam, flank(side, 0.713, 0.578, 0.017), [0.002, 0.006, 0.0015]);
+
+        const mount = line(0.732, -0.095);
+        block(g, m.black, mount, [0.043, 0.014, 0.137], 0.006);
+        block(g, m.chrome, [mount[0] + side * 0.008, 0.743, -0.095], [0.046, 0.019, 0.134], 0.009);
+        trim(g, m.chrome, 0.015, [mount, [side * 0.766, 0.761, -0.102], [side * 0.808, 0.813, -0.116]]);
+        const mirror: XYZ = [side * 0.814, 0.843, -0.116];
+        oval(g, m.chrome, mirror, [0.073, 0.051, 0.026]).rotation.y = -side * 0.33;
+        for (const [offset, material] of [[0.018, m.black], [0.022, m.alloy]] as const) {
+            block(g, material, [mirror[0] - side * 0.007, mirror[1], mirror[2] + offset],
+                [0.127, 0.083, 0.009], 0.004).rotation.y = -side * 0.33;
+        }
         trim(g, m.seam, 0.0025, sample(32, t => deck(side * (0.356 + t * 0.141), -1.578 + 0.954 * t, 0.002)));
     }
     for (const z of [-1.578, -0.624]) {

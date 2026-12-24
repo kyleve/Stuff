@@ -7,7 +7,7 @@ export function paintLine(z: number) {
     const axle = z < 0 ? front : rear;
     const { base, radius, rise, band } = axle.arch;
     const t = Math.abs(z - axle.z) / (radius + band);
-    const sill = 0.399 + z * 0.005;
+    const sill = 0.421 + z * 0.013;
     if (t >= 1.03) return sill;
     const join = 0.785;
     const arc = (u: number) => Math.sqrt(1 - u * u);

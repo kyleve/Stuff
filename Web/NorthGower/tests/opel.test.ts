@@ -15,7 +15,7 @@ void test('the two-tone stripe clears each full opening and meets the rocker bet
             assert.ok(gap > 0.048, 'paint band disappears at the wheel opening');
         }
     }
-    assert.ok(paintLine(0) > 0.37 && paintLine(0) < 0.42);
+    assert.ok(paintLine(0) > 0.4 && paintLine(0) < 0.44);
 });
 
 void test('staggered wheels sit on the same road and roll once per tyre circumference', () => {
