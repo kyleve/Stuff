@@ -8,16 +8,15 @@ const cameras = ['Chase', 'Hood', 'Overhead'] as const;
 export function drivingView(elevation: Elevation) {
     const camera = new PerspectiveCamera(43, 1, 0.085, 500);
     let mode: typeof cameras[number] = 'Chase';
-    let orbit = 0.53;
-    let height = 1.63;
+    const initial = { orbit: 0.7, height: 1.77 };
+    let { orbit, height } = initial;
     let zoom = 1;
     let follow = 0;
     let dragging = false;
     let introduced = false;
 
     function reset() {
-        orbit = 0.53;
-        height = 1.63;
+        ({ orbit, height } = initial);
         zoom = 1;
         introduced = dragging = false;
     }

@@ -130,7 +130,9 @@ export function onRoad(p: Point): Pose {
     return { ...offset(centre, heading, centre.road.width / 4), heading };
 }
 
-export const home = onRoad({ x: 3.6, z: -9.25 });
+// Start a few metres before the double garage so the approach, house
+// and next bend are all in view before the camera swings behind the car.
+export const home = onRoad({ x: -2.2, z: 13.5 });
 
 // Starting halfway along a street's longest straight leaves room to set off
 // before a bend or junction. The same straight has space for its map label.

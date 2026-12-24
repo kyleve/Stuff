@@ -13,10 +13,10 @@ const elevation = await terrain(new Response(bytes));
 
 void test('the high bend, low bend and roadside ditch keep their surveyed elevations', () => {
     // Independent metre samples of the ungraded federal bare-earth model.
-    for (const [x, z, metres] of [[-59, 167, 92.83], [-18, -185, 89.26], [-14, 74, 90.6], [-7, 75, 89.73]]) {
+    for (const [x, z, metres] of [[5, -9, 90.17], [-59, 167, 92.83], [-18, -185, 89.26], [-14, 74, 90.6], [-7, 75, 89.73]]) {
         assert.ok(Math.abs(elevation({ x, z }) - metres) < 0.1);
     }
-    assert.ok(Math.abs(elevation(home) - 90.2) < 0.12);
+    assert.ok(Math.abs(elevation(home) - 90.29) < 0.12);
 });
 
 void test('both lanes have a continuous driving surface even where the ground survey drops to a creek bed', () => {

@@ -6,7 +6,7 @@ import {
 import type { Elevation } from './elevation.ts';
 import type { Point } from './roads.ts';
 
-const sun = new Vector3(-0.88, 0.72, 0.38).normalize();
+const sun = new Vector3(0.73, 0.74, 0.64).normalize();
 const across = new Vector3(sun.z, 0, -sun.x).normalize();
 const upward = new Vector3().crossVectors(sun, across);
 

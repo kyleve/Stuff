@@ -33,14 +33,14 @@ function treeModel(evergreen: boolean, seed: number, far: boolean) {
         const count = far ? 36 : 92;
         for (let i = 0; i < count; i++) {
             const t = i / count;
-            const h = 0.105 + 0.8 * t;
-            const radius = (0.92 + random() * 0.25) * (0.186 - 0.151 * t);
+            const h = 0.142 + 0.791 * t + (random() - 0.5) * 0.058;
+            const radius = (0.81 + random() * 0.34) * (0.187 - 0.155 * t);
             const a = i * 2.4 + random() * 0.7;
             const root = axis(h);
-            const tip = root.clone().add(branch(a, radius, -0.061 + 0.14 * t + random() * 0.045));
+            const tip = root.clone().add(branch(a, radius, -0.084 + 0.13 * t + random() * 0.073));
             if (!far && i % 2 === 0) wood.beam(root, root.clone().lerp(tip, 0.76), 0.004, 0.0006, bark, 3);
-            const tint = new Color().multiplyScalar(0.65 + t * 0.6 + random() * 0.59);
-            bough(leaves, root, tip, radius * (far ? 1.61 : 1.18), tint, random() * 0.45);
+            const tint = new Color().multiplyScalar(0.51 + t * 0.55 + random() * 0.48);
+            bough(leaves, root, tip, radius * (far ? 1.58 : 1.14), tint, random() * Math.PI);
         }
     } else {
         const fork = axis(0.182 + random() * 0.136);
@@ -135,9 +135,9 @@ export function forest(textures: Textures, elevation: Elevation) {
         pose.scale.set(w, tree.height, w);
         pose.updateMatrix();
         const color = new Color();
-        if (tree.evergreen) color.multiplyScalar(0.61 + random() * 0.72);
+        if (tree.evergreen) color.setRGB(0.48, 0.58, 0.51).multiplyScalar(0.52 + random() * 0.66);
         else if (random() < 0.29) {
-            color.setHex(autumn[Math.floor(random() * autumn.length)]).multiply(new Color(1.9, 1.33, 1.3));
+            color.setHex(autumn[Math.floor(random() * autumn.length)]).multiply(new Color(1.52, 1.19, 1.01));
         } else color.setRGB(0.38 + random() * 0.62, 0.38 + random() * 0.44, 0.54 + random() * 0.66);
         return { tree, matrix: pose.matrix, color, seed: tree.evergreen ? 2 : Math.floor(random() * 2) };
     });

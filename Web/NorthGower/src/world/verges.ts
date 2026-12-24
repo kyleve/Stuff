@@ -111,7 +111,7 @@ export function verges(elevation: Elevation) {
         if (nearPavement(p, 0.43) || !clearOfBuildingsAndDrives(p)) return;
         const random = randomAt(p);
         const bed = batch.surface(grass, true);
-        const tint = new Color().multiplyScalar((p.bank ? 0.78 : 0.52) + random() * 0.55);
+        const tint = new Color(0x98b898).multiplyScalar(0.62 + random() * 0.59);
         for (let i = 0; i < 7; i++) {
             const root = offset(p, p.heading, random() * 0.36 - 0.18, random() * 1.1 - 0.55);
             const half = (p.bank ? 0.22 : 0.085) + random() * 0.18;

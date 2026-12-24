@@ -1,93 +1,22 @@
 import bridges from './data/bridges.json' with { type: 'json' };
 import channels from './data/ditches.json' with { type: 'json' };
 import { proximity } from './proximity.ts';
-import { randomAt } from './random.ts';
-import { buildings, clearOfBuildingsAndDrives, inside, nearbyBuildings, yard } from './buildings.ts';
+import crowns from './data/crowns.json' with { type: 'json' };
+import { clearOfBuildingsAndDrives, inside, nearbyBuildings } from './buildings.ts';
 import inventory from './data/trees.json' with { type: 'json' };
 import lights from './data/lights.json' with { type: 'json' };
-import { barriers, bearing, distance, mix, nearPavement, offset, roads, type Point, type Pose } from './roads.ts';
+import { barriers, bearing, distance, nearPavement, offset, roads, type Point, type Pose } from './roads.ts';
 
 export const ditches = channels.map(line => line.map(([x, z]) => ({ x, z })));
 export const lamps = lights.filter(p => !nearPavement(p, 0.4));
 
-// The survey includes public trees. Supplement private gardens and windbreaks
-// separately so changing one house doesn't reshuffle an entire street.
-type Tree = typeof inventory[number];
-export const trees: Tree[] = [];
-function plant(t: Tree) {
-    if (!nearPavement(t, 1.3) && clearOfBuildingsAndDrives(t)) trees.push(t);
-}
-inventory.forEach(plant);
-// The full-grown canopy here is mostly on private lots outside the inventory.
-for (const [x, z, height] of [
-    [-14, 28, 17], [-21, 1, 15], [13, 18, 15], [13, -23, 9],
-    [20, -28, 14], [-7, -8, 10], [3, -38, 13], [31, -44, 16], [2, -63, 18],
-    [30, -18, 16], [42, -21, 11], [18, -48, 10], [-26, -7, 12],
-]) plant({ x, z, height, evergreen: false });
-for (let i = 0; i < 23; i++) {
-    const p = { x: 21 + i * 1.38, z: -13.5 - i * 0.42 };
-    plant({ ...p, height: 3.1 + randomAt(p)() * 1.2, evergreen: true });
-}
-for (const house of buildings) {
-    if (house.style && house.style.role !== 'home') continue;
-    const random = randomAt(house);
-    if (house.drive) {
-        const { front, kerb } = house.drive;
-        const length = distance(front, kerb);
-        for (const side of [-1, 1]) {
-            if (length < 8 || random() < 0.27) continue;
-            const planting = mix(kerb, front, 0.15 + random() * 0.51);
-            const p = offset(planting, bearing(kerb, front), side * (5.6 + random() * 4.5));
-            plant({ ...p, height: 7 + random() * 11, evergreen: random() < 0.23 });
-        }
-    }
-    if (house.width < 8) continue;
-    const count = 2 + Math.floor(random() * 4);
-    for (let i = 0; i < count; i++) {
-        const p = yard(house, (random() - 0.5) * (house.width + 18), -house.depth / 2 - 5 - random() * 12);
-        plant({ ...p, height: 10 + random() * 13, evergreen: random() < 0.35 });
-    }
-}
-
-// Approximate tree lines around the fields, including the wooded creek south of the court.
-const belts = [
-    [[-310, 332], [-128, 266], [32, 243], [172, 156], [245, 6], [460, -112], [586, -463], [841, -545], [940, -770]],
-    [[-290, -120], [-196, -190], [22, -315], [163, -143], [315, 31]],
-    [[-298, 175], [-419, -38], [-550, -218], [-580, -302]],
-    [[-250, -248], [-689, 12], [-733, 180]],
-    [[-168, -643], [76, -415], [290, -286], [544, -340]],
-    [[-520, -735], [-935, -486], [-1350, -366]],
-    [[-254, -8], [-205, 118], [-118, 239]],
-    [[-800, 832], [-468, 612], [-75, 379], [277, 163], [640, -14]],
-    [[160, 885], [365, 772], [715, 900], [1240, 634], [1310, 331]],
-    [[-245, -1570], [-297, -1272], [-634, -1102], [-835, -1406]],
-    [[-27, -1582], [282, -1290], [590, -1459], [708, -1323]],
-    [[220, -1164], [344, -922], [455, -714], [568, -555]],
-    [[-1007, -1445], [-780, -1189], [-578, -922], [-404, -701]],
-    [[-679, -786], [-810, -633], [-1210, -422], [-1560, -793]],
-    [[-1520, -80], [-1354, 201], [-1108, 404], [-810, 569]],
-    [[-1324, 976], [-1112, 812], [-839, 699], [-561, 540]],
-    [[-1340, 1154], [-1351, 1330], [-1587, 1480]],
-    [[-1102, 1650], [-951, 1494], [-890, 1346], [-644, 1010]],
-    [[-280, 1378], [142, 1170], [478, 1015]],
-    [[942, 499], [1124, 666], [1412, 610], [1544, 879]],
-    [[88, 552], [238, 464], [468, 355], [596, 287], [647, 408]],
-    [[535, 64], [352, 179], [241, 250], [111, 182]],
-    [[550, -149], [725, -260], [853, -67], [977, 97]],
-    [[812, -802], [1086, -945], [1371, -1138]],
-    [[1351, -510], [1498, -295], [1604, -205]],
-];
-for (const line of belts) {
-    for (let i = 1; i < line.length; i++) {
-        const a = { x: line[i - 1][0], z: line[i - 1][1] };
-        const b = { x: line[i][0], z: line[i][1] };
-        const random = randomAt(a);
-        for (let d = 0; d < distance(a, b); d += 3 + random() * 5) {
-            const p = offset(a, bearing(a, b), random() * 12 - 6, d);
-            plant({ ...p, height: 8 + random() * 12, evergreen: random() < 0.32 });
-        }
-    }
-}
+// Prefer the city's surveyed trunks. Elsewhere use peaks from the surface
+// model and individual trees along dense hedgerows with a single canopy.
+export const trees = [
+    ...inventory,
+    ...crowns.broadleaf.map(([x, z, height]) => ({ x, z, height, evergreen: false })),
+    ...crowns.evergreen.map(([x, z, height]) => ({ x, z, height, evergreen: true })),
+].filter(p => !nearPavement(p, 1.3) && clearOfBuildingsAndDrives(p));
 
 const nearbyTrees = proximity(trees, () => 2.4);
 
