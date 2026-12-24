@@ -1,4 +1,5 @@
 import { Color } from 'three';
+import { archivesSigns, library, townHall } from './archives.ts';
 import type { Elevation } from './elevation.ts';
 import { crossGable, saltbox, splitLevel } from './courtWings.ts';
 import { portico, twoStorey } from './courtHomes.ts';
@@ -262,7 +263,7 @@ function build(site: Building, baseY: number, batch: Batch, materials: HouseText
 export function houses(textures: Textures, elevation: Elevation, reflection: StreetReflection) {
     const materials = { ...textures, ...facades() };
     const farmSurfaces = farmMaterials(materials);
-    const signs = plazaSigns();
+    const signs = plazaSigns(), archives = archivesSigns();
     const sign = shopSign(), board = churchBoard(), school = schoolMaterials(materials), wire = chainLink();
     return tiles(buildings, 273, (h, batch) => {
         if (h.landmark && isFarm(h.landmark)) return farm(farmSites[h.landmark], batch, elevation, farmSurfaces);
@@ -271,6 +272,8 @@ export function houses(textures: Textures, elevation: Elevation, reflection: Str
             case 'school':
                 schoolyard(batch, elevation, wire);
                 return publicSchool(exterior(h, y, batch, materials), batch, materials, school, elevation);
+            case 'townHall': return townHall(exterior(h, y, batch, materials), batch, archives);
+            case 'library': return library(exterior(h, y, batch, materials), batch, archives);
             case 'plaza': return shops(exterior(h, y, batch, materials), batch, elevation, signs);
             case 'hillHouse': return hillHouse(exterior(h, y, batch, materials));
             case 'grocery': return storefront(y, batch, materials, sign);

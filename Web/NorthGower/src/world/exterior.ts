@@ -1,7 +1,7 @@
 import { Color } from 'three';
 import { yard, type Building } from './buildings.ts';
 import type { facades } from './facades.ts';
-import { buildingFrame } from './geometry.ts';
+import { buildingFrame, type Faces } from './geometry.ts';
 import type { Textures } from './textures.ts';
 import type { Batch } from './tiles.ts';
 
@@ -24,6 +24,7 @@ interface Walls {
 interface Roof extends Walls {
     peak: number;
     roof: Color;
+    cover?: Faces;
     hip?: number;
     overhang?: number;
     across?: boolean;
@@ -63,6 +64,7 @@ export function exterior(house: Building, base: number, batch: Batch, materials:
     function pitched(plan: Roof) {
         const { x, z, across, peak, eave, tint, roof, hip = 0, overhang = 0.32 } = plan;
         const { v, box } = frame(x, z, across ? Math.PI / 2 : 0);
+        const cover = plan.cover ?? tiles;
         const half = (across ? plan.depth : plan.width) / 2;
         const end = (across ? plan.width : plan.depth) / 2;
         const edge = half + overhang, tip = end + overhang, ridge = tip - hip;
@@ -70,13 +72,13 @@ export function exterior(house: Building, base: number, batch: Batch, materials:
         const rise = peak - eave;
         for (const side of [-1, 1]) {
             const lip = edge * side;
-            tiles.quad(v(lip, eave, tip), v(lip, eave, -tip), v(shift, peak, -ridge), v(shift, peak, ridge),
+            cover.quad(v(lip, eave, tip), v(lip, eave, -tip), v(shift, peak, -ridge), v(shift, peak, ridge),
                 roof, tip, Math.hypot(rise, lip - shift) / 2.4);
             const fascia = overhang + 0.06;
             box((edge - fascia / 2) * side, eave - 0.18, 0, fascia, 0.19, tip * 2, trim);
             if (hip) {
                 const top = v(shift, peak, ridge * side);
-                tiles.quad(v(-edge, eave, tip * side), v(edge, eave, tip * side), top, top,
+                cover.quad(v(-edge, eave, tip * side), v(edge, eave, tip * side), top, top,
                     roof, edge, Math.hypot(rise, hip) / 2.4);
                 box(0, eave - 0.18, (tip - fascia / 2) * side, edge * 2, 0.19, fascia, trim);
             } else if (side > 0 || !plan.joinedRear) {

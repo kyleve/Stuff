@@ -14,6 +14,12 @@ export const hillHousePlan = {
     rear: wing(-9.09, 8.27, -9.38, 0.2, 4.64),
 };
 
+export const libraryPlan = {
+    main: wing(-2.13, 7.29, -9.95, 10.4, 5.07),
+    entrance: wing(-5.34, -2.13, -0.89, 6.21, 4.58),
+};
+
 export const floorPlans: Partial<Record<keyof typeof landmarks, Record<string, Wing>>> = {
     hillHouse: hillHousePlan,
+    library: libraryPlan,
 };

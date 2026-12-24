@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { advance, parked, wheelPlane } from '../src/drive/car.ts';
-import { buildings, inside, nearbyBuildings, onDriveway } from '../src/world/buildings.ts';
+import { buildings, inside, nearbyBuildings, onDriveway, yard } from '../src/world/buildings.ts';
 import { thickets } from '../src/world/brush.ts';
 import { bridges, deckAt, railOffset, railRange } from '../src/world/bridges.ts';
 import { creekStart, locationName } from '../src/world/locations.ts';
@@ -10,6 +10,7 @@ import { openWater, waterwayAt } from '../src/world/waterways.ts';
 import { culverts, pipeInset } from '../src/world/drainage.ts';
 import { terrain } from '../src/world/elevation.ts';
 import { fieldRows, fields } from '../src/world/fields.ts';
+import { landmarks } from '../src/world/footprints.ts';
 import { blocked, hydro, lamps, trees } from '../src/world/neighbourhood.ts';
 import { fromPlaza, grocery, inParkingLot, plazaLamp, plazaLot, storeLot } from '../src/world/parking.ts';
 import { bearing, distance, home, merges, mix, nearestRoad, nearPavement, offset, segments } from '../src/world/roads.ts';
@@ -225,9 +226,10 @@ void test('driveway crossings bridge the ditches without tipping the car', () =>
     }
 });
 
+const surface = { blocked, elevation };
+const input = { throttle: true, brake: false, left: false, right: false, handbrake: false };
+
 void test('the north corner lot connects to both roads and lets the GT back out of a space', () => {
-    const surface = { blocked, elevation };
-    const input = { throttle: true, brake: false, left: false, right: false, handbrake: false };
     const corner = { x: -453.3, z: 611.4 };
     assert.ok(storeLot.pose.z < corner.z && inParkingLot(storeLot.pose) && !blocked(storeLot.pose));
     for (const [name, from, to] of [
@@ -254,6 +256,21 @@ void test('the north corner lot connects to both roads and lets the GT back out 
         advance(car, { ...input, throttle: false, brake: true }, 1 / 60, surface);
     }
     assert.ok(car.speed < 0 && distance(car, grocery.pad) > parkedDistance + 2 && !car.offRoad);
+});
+
+void test('the library forecourt runs from Fourth Line Road to the recessed entrance', () => {
+    const site = landmarks.library;
+    const entrance = yard(site, -4, 8);
+    assert.ok(!blocked(entrance) && inParkingLot(entrance));
+    const road = yard(site, 2, 23.5), bay = yard(site, 2, 12.9);
+    assert.equal(nearestRoad(road).road.name, 'Fourth Line Road');
+    assert.equal(locationName(bay), 'North Gower Library');
+    const car = parked({ ...road, heading: bearing(road, bay) });
+    for (let frame = 0; frame < 180 && car.trip < distance(road, bay); frame++) {
+        advance(car, input, 1 / 60, surface);
+        assert.ok(!car.offRoad && !car.impact);
+    }
+    assert.ok(distance(car, bay) < 0.3);
 });
 
 void test('the plaza entrance crosses a lowered sidewalk and passes between the planted islands', () => {

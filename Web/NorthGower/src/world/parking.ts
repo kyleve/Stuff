@@ -88,7 +88,22 @@ interface ParkingArea {
     stripes: Point[][];
 }
 
-export const parkingLots: ParkingArea[] = [storeLot, schoolLot, plazaLot];
+// Small public forecourts have their own boundary and paint, but no
+// private garage, mailbox or extra pin obscuring a nearby intersection.
+function apron(site: Point & { yaw: number }, location: string, edge: number[][], stripes: number[][][]) {
+    const path = (line: number[][]) => line.map(([x, z]) => offset(site, -site.yaw, x, -z));
+    return { location, pose: site, edge: path(edge), stripes: stripes.map(path), gaps: [] };
+}
+
+const library = apron(landmarks.library, 'North Gower Library', [
+    [-5.6, 6.1], [-2.04, 6.1], [-2.04, 10.24], [7.24, 10.24], [7.24, 16.1],
+    [6.2, 20.4], [-5.64, 20.4],
+], [
+    ...[-2.07, 0.97, 4.01, 7.05].map(x => [[x, 11.02], [x, 15.84]]),
+    ...Array.from({ length: 6 }, (_, i) => [[-5.54, 8.5 + i * 1.15], [-2.24, 9.78 + i * 1.15]]),
+]);
+
+export const parkingLots: ParkingArea[] = [storeLot, schoolLot, plazaLot, library];
 
 function contains(p: Point, edge: Point[]) {
     let inside = false;
