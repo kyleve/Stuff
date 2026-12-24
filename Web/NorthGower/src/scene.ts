@@ -1,11 +1,12 @@
 import { PCFShadowMap, Scene, WebGLRenderer } from 'three';
 import { cameraOutput } from './cameraOutput.ts';
 import { opel } from './car/opel.ts';
+import { castShadows } from './car/shadows.ts';
 import { wheelPlane, type Car } from './drive/car.ts';
 import { drivingView } from './drive/view.ts';
 import { brush } from './world/brush.ts';
 import { crops } from './world/crops.ts';
-import { daylight, sun } from './world/daylight.ts';
+import { daylight, shadowLayer, sun } from './world/daylight.ts';
 import { culverts } from './world/drainage.ts';
 import { terrain } from './world/elevation.ts';
 import { forest } from './world/forest.ts';
@@ -27,6 +28,7 @@ export async function createScene(canvas: HTMLCanvasElement) {
     renderer.shadowMap.type = PCFShadowMap;
     const scene = new Scene();
     const model = opel();
+    castShadows(model.chassis, shadowLayer);
     const [textures, { surface: base, earth }, distant] = await Promise.all([
         loadTextures(), fetch(import.meta.env.BASE_URL + 'elevation.bin').then(terrain),
         fetch(import.meta.env.BASE_URL + 'skyline.bin').then(skyline),
@@ -69,7 +71,7 @@ export async function createScene(canvas: HTMLCanvasElement) {
             for (const item of surroundings) item.follow(car, view.camera, seconds);
             // Keep the car out of its own reflection when the local probe refreshes.
             model.chassis.visible = false;
-            light.follow(car, view.camera);
+            light.follow(car);
             model.chassis.visible = true;
             model.chassis.position.set(car.x, plane.y, car.z);
             model.chassis.rotation.set(plane.pitch, -car.heading, plane.roll, 'YXZ');

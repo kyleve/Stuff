@@ -28,6 +28,10 @@ The [sky shader](daylight.ts) maps the bright spot in the panorama at longitude 
 
 On devices supporting multisampled floating-point render targets, the [driver's camera](../cameraOutput.ts) keeps the scene in linear light. It adds contact shadows, distance haze in the direction of the sun and a small amount of glare spread from the brightest surfaces. Only the [final display pass](../display.glsl) compresses the highlights for the screen. Other devices draw directly to the antialiased canvas.
 
+## Moving shadows
+
+The [sun](daylight.ts) fits two shadow maps to the driving camera and blends between them. The inner cascade gives the tyres, lamps and vegetation finer shadows. The outer cascade carries them down the road to 88 m. The [car](../car/shadows.ts) casts a simplified shadow for each moving group. Only the sun sees these meshes on layer 2. The driver sees the full geometry. Keep the [ground](sunlight.glsl) transition inside the outer cascade's fade so the baked shadows take over smoothly.
+
 ## Distant crowns
 
 `woodland.webp` contains eight orthographic views of the [tree models](forest.ts), once with the light behind the tree and once facing it. The [distant forest](woodland.ts) blends the views by sun angle. Each column has 192 pixels per side with a margin around the crown. The nearest trees use their full trunks and branches. At about 335 m, one camera-facing plane per tree takes over. Beyond the detailed tree survey these planes approximate [the canopy in 12 m cells](data/README.md#terrain).

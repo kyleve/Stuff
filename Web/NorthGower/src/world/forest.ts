@@ -129,10 +129,10 @@ function treeMaterial(texture: Texture, focus: { value: Vector3 }, breeze?: { va
             `);
             shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>',
                 '#include <normal_fragment_begin>\nnormal *= faceDirection;').replace('#include <aomap_fragment>', `
-                #if NUM_DIR_LIGHTS > 0
+                #if NUM_SUN_LIGHTS > 0
                     // Backlit foliage passes a little warm sunlight through
                     // the thin edges even when its crown faces away.
-                    vec3 sun = directionalLights[0].direction;
+                    vec3 sun = sunLights[0].direction;
                     float through = pow(max(0.0, -dot(sun, normalize(vViewPosition))), 5.0);
                     float rim = max(0.0, -dot(normal, sun));
                     reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(1.16, 0.94, 0.65) *

@@ -7,6 +7,7 @@ import { headlights, lampEdges } from '../src/car/headlights.ts';
 import { interior } from '../src/car/interior.ts';
 import { paintLine } from '../src/car/paint.ts';
 import { finishes } from '../src/car/parts.ts';
+import { castShadows } from '../src/car/shadows.ts';
 import { mountWheels } from '../src/car/wheels.ts';
 
 void test('the two-tone stripe clears each full opening and meets the rocker between wheels', () => {
@@ -47,6 +48,37 @@ void test('staggered wheels sit on the same road and roll once per tyre circumfe
         assert.ok(Math.abs(distance + side * wheel.rotation.z * axle.radius) < 1e-6);
     }
     assert.ok(front.radius < rear.radius);
+});
+
+void test('shadow geometry follows the steering pivots without replacing the detailed wheels', () => {
+    const chassis = new Group();
+    const move = mountWheels(chassis, finishes());
+    castShadows(chassis, 2);
+    for (const turn of [0, 0.51]) {
+        move(turn, turn * 4.1);
+        chassis.updateMatrixWorld(true);
+        for (const wheel of chassis.children) {
+            const visible = new Box3(), shadow = new Box3();
+            let drawn = 0, cast = 0;
+            for (const child of wheel.children) {
+                assert.ok(child instanceof Mesh);
+                const mesh = child as Mesh<BufferGeometry>;
+                const faces = mesh.geometry.index!.count / 3;
+                if (mesh.castShadow) {
+                    assert.equal(mesh.layers.mask, 1 << 2);
+                    shadow.expandByObject(mesh, true);
+                    cast += faces;
+                } else {
+                    assert.equal(mesh.layers.mask, 1);
+                    visible.expandByObject(mesh, true);
+                    drawn += faces;
+                }
+            }
+            assert.ok(cast > 0 && cast < drawn / 2);
+            assert.ok(visible.min.distanceTo(shadow.min) < 0.035);
+            assert.ok(visible.max.distanceTo(shadow.max) < 0.035);
+        }
+    }
 });
 
 void test('the wheel tubs and cabin clear the tread at rest and with the body leaning under load', () => {
