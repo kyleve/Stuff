@@ -30,7 +30,7 @@ function planter(b: Exterior, x: number, y: number, z: number) {
     }
 }
 
-function frontDoor(b: Exterior, x: number, top: number, z: number, colour: Color) {
+export function frontDoor(b: Exterior, x: number, top: number, z: number, colour: Color) {
     b.entrance(x, top, z, colour);
     for (const side of [-1, 1]) {
         b.box(x + 0.71 * side, top, z + 0.04, 0.29, 2.21, 0.16, trim);
@@ -40,7 +40,7 @@ function frontDoor(b: Exterior, x: number, top: number, z: number, colour: Color
     for (const y of [1.32, 1.69]) b.box(x, top + y, z + 0.184, 0.74, 0.037, 0.023, colour);
 }
 
-function pictureWindow(b: Exterior, x: number, z: number, width: number, sill: number, height: number) {
+export function pictureWindow(b: Exterior, x: number, z: number, width: number, sill: number, height: number) {
     b.box(x, sill - 0.091, z, width + 0.17, height + 0.2, 0.23, trim);
     b.box(x, sill - 0.172, z + 0.1, width + 0.37, 0.11, 0.29, stone);
     const edge = width / 2;
@@ -63,16 +63,16 @@ export function twoStorey(h: Building, b: Exterior, paint: Color, roof: Color) {
     const { width, depth, height } = h;
     const { walls, pitched, box, sash, canopy, steps, railing } = b;
     const { door } = facade(h);
-    const landing = h.style?.baseWall === 'buff';
+    const landing = h.style?.design === 'landing';
     const front = depth / 2, half = width / 2;
-    const lower = landing ? new Color(1.92, 2.21, 1.48) : new Color(2.03, 1.09, 0.78);
+    const lower = h.style?.baseWall === 'buff' ? new Color(1.92, 2.21, 1.48) : new Color(2.03, 1.09, 0.78);
     const wing = { x: 0, z: 0, width, depth };
     walls({ ...wing, tint: lower, eave: 3.21, brick: true });
-    const upper = { ...wing, tint: paint, eave: 5.81, base: { storey: 3.21 } };
+    const upper = { ...wing, tint: paint, eave: h.style?.eave ?? 5.81, base: { storey: 3.21 } };
     walls(upper);
     pitched({ ...upper, roof, peak: height, across: true, overhang: 0.46 });
-    canopy(0, 3.035, front - 0.08, width + 0.51, 1.52, 0.46, roof);
-    box(0, 2.88, front + 0.76, width + 0.34, 0.14, 1.39, pale);
+    canopy(0, 2.96, front - 0.08, width + 0.51, 2.19, 0.67, roof);
+    box(0, 2.82, front + 1.98, width + 0.34, 0.14, 0.24, pale);
     const centres = landing ? [-0.394, -0.196, 0.071, 0.284, 0.409] : [-0.377, -0.131, 0.124, 0.375];
     for (const [i, factor] of centres.entries()) {
         const x = factor * width;
@@ -85,7 +85,7 @@ export function twoStorey(h: Building, b: Exterior, paint: Color, roof: Color) {
     }
     for (const s of [-1, 1]) {
         for (const z of [-depth * 0.285, depth * 0.203]) {
-            sash(s * half, 3.61, z, 1.02, 1.21, s * Math.PI / 2);
+            if (!landing || s < 0) sash(s * half, 3.61, z, 1.02, 1.21, s * Math.PI / 2);
         }
         for (const y of [1.13, 3.61]) sash(s * width * 0.298, y, -front, 1.44, 1.26, Math.PI);
         box(s * (half - 0.19), 0.17, front + 0.09, 0.112, 2.76, 0.128, trim);

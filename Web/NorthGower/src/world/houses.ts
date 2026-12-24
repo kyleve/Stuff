@@ -4,13 +4,13 @@ import { portico, twoStorey } from './courtHomes.ts';
 import { farmSites, isFarm } from './farmSites.ts';
 import { farm, farmMaterials } from './farms.ts';
 import { fourthLine } from './fourthLine.ts';
-import { exterior, type HouseTextures } from './exterior.ts';
+import { exterior, type Exterior, type HouseTextures } from './exterior.ts';
 import { unitedChurch, churchBoard } from './unitedChurch.ts';
 import { chainLink, schoolyard } from './schoolyard.ts';
 import { publicSchool, schoolMaterials } from './school.ts';
 import { facades, glazing, wallLight } from './facades.ts';
 import { randomAt } from './random.ts';
-import { buildings, facade, type Building } from './buildings.ts';
+import { buildings, facade, yard, type Building } from './buildings.ts';
 import { roofline } from './roofline.ts';
 import { craigHouse } from './craigHouse.ts';
 import type { StreetReflection } from './reflection.ts';
@@ -34,8 +34,36 @@ const wallColours: Record<string, number> = {
     white: 0xf4f2ed, cream: 0xe2d6b9, pearl: 0xc6cfce, smoke: 0x878c8f, red: 0xf0e3d8, buff: 0xe7d4bd,
 };
 
-function build(house: Building, baseY: number, batch: Batch, materials: HouseTextures) {
-    const random = randomAt(house);
+function garageDoors(house: Building, shell: Exterior, batch: Batch, materials: HouseTextures) {
+    const { drive, width, depth, style } = house;
+    if (!drive) return;
+    const { box, v } = shell;
+    const x = drive.door, z = depth / 2 + (style ? 0.12 : 0.48);
+    const span = Math.min(drive.width, 5.28, width - 0.68);
+    const doors = drive.twin ? 2 : 1;
+    const w = (span + 0.36) / doors - 0.36;
+    for (let i = 0; i < doors; i++) {
+        const centre = x + (i - (doors - 1) / 2) * (w + 0.36);
+        const a = centre - w / 2, b = centre + w / 2;
+        box(centre, -0.09, z, w + 0.21, 2.53, 0.16, shadow);
+        batch.surface(materials.garage).quad(v(a, -0.08, z + 0.1), v(b, -0.08, z + 0.1),
+            v(b, 2.35, z + 0.1), v(a, 2.35, z + 0.1), drive.dark ? new Color(0x363b40) : cream);
+        box(centre, 2.39, z + 0.09, w + 0.36, 0.14, 0.12, cream);
+        for (const side of [-1, 1]) box(centre + side * (w / 2 + 0.105), -0.12, z + 0.09, 0.14, 2.54, 0.091, cream);
+    }
+    for (const side of [-1, 1]) {
+        const post = x + side * (span / 2 + 0.34);
+        box(post, 1.71, z, 0.14, 0.23, 0.25, shadow);
+        box(post, 1.75, z + 0.12, 0.11, 0.14, 0.09, soffit);
+    }
+}
+
+function build(site: Building, baseY: number, batch: Batch, materials: HouseTextures) {
+    // The survey rectangle includes the low porch. Set the wall back
+    // from its edge while keeping the path, map and collision plan intact.
+    const recess = site.style?.recess ?? 0;
+    const house = recess ? { ...site, ...yard(site, 0, -recess / 2), depth: site.depth - recess } : site;
+    const random = randomAt(site);
     const pick = (options: number[]) => new Color(options[Math.floor(random() * options.length)]);
     const { width, depth, height, drive, style } = house;
     const front = depth / 2;
@@ -62,7 +90,7 @@ function build(house: Building, baseY: number, batch: Batch, materials: HouseTex
     const repeat = brick ? 1.2 : 1.07;
     const overhang = 0.43;
     const edge = front + overhang;
-    const garden = randomAt({ x: house.z, z: house.x });
+    const garden = randomAt({ x: site.z, z: site.x });
     const hipped = style ? style.roof === 'hip' : width > 13 && depth > 7 && garden() < 0.42;
     const hip = hipped ? Math.min(depth * 0.43, width * 0.42) : 0;
     const bushes = batch.surface(materials.maple, true);
@@ -82,7 +110,8 @@ function build(house: Building, baseY: number, batch: Batch, materials: HouseTex
                 v(u - dx, top, w + 0.22 - dz), v(u + dx, top, w + 0.22 + dz), tint, 1, 1, 0.12);
         }
     }
-    if (style?.role === 'home' && style.baseWall) {
+    garageDoors(house, shell, batch, materials);
+    if (style?.role === 'home' && (style.design === 'landing' || style.design === 'veranda')) {
         twoStorey(house, shell, paint, roof);
         shrub(half - 0.43, front + 2.68, true);
         shrub(-half + 0.37, front + 2.23, false);
@@ -143,38 +172,18 @@ function build(house: Building, baseY: number, batch: Batch, materials: HouseTex
         box(x, low - 0.17, z, run * 2, 0.17, 0.67, cream);
     }
 
-    if (drive) {
+    if (drive && !style) {
         const x = drive.door;
-        const span = Math.min(drive.width, 5.28, width - 0.68);
-        const z = front + (style ? 0.12 : 0.48);
-        if (!style) {
-            box(x, 0.01, front + 0.21, garageWidth, 2.64, 0.51, paint);
-            gable(x, garageWidth / 2 + 0.18, 2.64, Math.min(4.44, height - 0.08), front + 0.91);
-        }
-        const doors = drive.twin ? 2 : 1;
-        const w = (span + 0.36) / doors - 0.36;
-        for (let i = 0; i < doors; i++) {
-            const centre = x + (i - (doors - 1) / 2) * (w + 0.36);
-            const a = centre - w / 2, b = centre + w / 2;
-            box(centre, -0.09, z, w + 0.21, 2.53, 0.16, shadow);
-            batch.surface(materials.garage).quad(v(a, -0.08, z + 0.1), v(b, -0.08, z + 0.1),
-                v(b, 2.35, z + 0.1), v(a, 2.35, z + 0.1), drive.dark ? new Color(0x363b40) : cream);
-            box(centre, 2.39, z + 0.09, w + 0.36, 0.14, 0.12, cream);
-            for (const side of [-1, 1]) box(centre + side * (w / 2 + 0.105), -0.12, z + 0.09, 0.14, 2.54, 0.091, cream);
-        }
-        for (const side of [-1, 1]) {
-            const post = x + side * (span / 2 + 0.34);
-            box(post, 1.71, z, 0.14, 0.23, 0.25, shadow);
-            box(post, 1.75, z + 0.12, 0.11, 0.14, 0.09, soffit);
-        }
+        box(x, 0.01, front + 0.21, garageWidth, 2.64, 0.51, paint);
+        gable(x, garageWidth / 2 + 0.18, 2.64, Math.min(4.44, height - 0.08), front + 0.91);
     }
-    if (style?.role === 'garage' && style.baseWall === 'buff') {
+    if (style?.role === 'garage' && style.design === 'landing') {
         for (const z of [-1.59, 1.39]) {
             shell.sash(-half, 0.94, z, 1.11, 1.74, -Math.PI / 2);
         }
     }
     if (style?.role === 'garage' || width < 7 || depth < 4 || eave < 2.43) return;
-    if (style?.entrance !== undefined && style.porchGable !== undefined) {
+    if (style?.design === 'portico' && style.role === 'home') {
         portico(house, shell, roof);
         for (const side of [-1, 1]) {
             shrub(door + 3.89 * side, front + 1.28, true);
@@ -195,8 +204,8 @@ function build(house: Building, baseY: number, batch: Batch, materials: HouseTex
     const shuttersOn = random() > 0.28;
     for (let i = 0; i < bays; i++) {
         const x = bay(i);
-        if (i !== slot && random() < 0.9) {
-            shrub(x, front + (porch ? 2.36 : 0.92), random() < 0.33);
+        if (i !== slot && !style?.endEntry && random() < 0.9) {
+            shrub(x, front + (recess ? recess + 0.88 : porch ? 2.36 : 0.92), random() < 0.33);
         }
         for (let floor = i === slot ? 1 : 0; floor < storeys; floor++) {
             const y = 0.95 + floor * 2.7;
@@ -214,6 +223,20 @@ function build(house: Building, baseY: number, batch: Batch, materials: HouseTex
     box(door, 0.32, front + 0.14, 1.027, 2.04, 0.066, accent);
     box(door, 1.4, front + 0.18, 0.6, 0.72, 0.03, shadow);
     box(door + 0.4, 1.21, front + 0.18, 0.072, 0.154, 0.115, new Color(0xbf9564));
+    if (recess) {
+        const w = style?.endEntry ? width / 3 + 0.2 : width + 0.34;
+        const centre = style?.endEntry ? door : 0;
+        shell.canopy(centre, 2.92, front - 0.05, w, recess + 0.35, (recess + 0.35) / 3, roof);
+        box(centre, -0.81, front + recess / 2, w - 0.2, 1.14, recess, masonry);
+        box(centre, 2.78, front + recess / 2, w - 0.1, 0.14, recess + 0.29, cream);
+        for (const s of [-1, 1]) {
+            const x = centre + s * (w / 2 - 0.34);
+            box(x, 0.31, front + recess - 0.18, 0.17, 2.52, 0.17, cream);
+            box(x, 0.33, front + recess - 0.18, 0.31, 0.68, 0.31, masonry);
+        }
+        shell.steps(door, 0.19, front + recess, 2.24);
+        return;
+    }
     if (porch) {
         const w = Math.min(7.4, width - garageWidth - 0.2);
         box(door, 0, front + 0.845, w, 0.32, 1.77, masonry);

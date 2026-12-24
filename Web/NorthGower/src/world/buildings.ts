@@ -16,6 +16,7 @@ interface Section extends Omit<Footprint, 'yaw'> {
     role: string;
     roof: string;
     ridgeOffset?: number;
+    recess?: number;
     eave?: number;
     door?: number;
     turn?: number;
@@ -38,6 +39,7 @@ interface Frontage extends Point, Access {
     width: number;
     parts: Section[];
     baseWall?: string;
+    design?: string;
 }
 
 function driveway(house: Footprint, door: number, width: number, site: Access) {
@@ -59,8 +61,8 @@ export interface Building extends Footprint {
     parts?: Structure[];
     landmark?: keyof typeof landmarks;
     drive?: ReturnType<typeof driveway>;
-    style?: Pick<Section, 'role' | 'roof' | 'ridgeOffset' | 'eave' | 'porchGable' | 'endEntry' | 'entrance'> &
-        Pick<Frontage, 'wall' | 'baseWall'> & { shingles: string };
+    style?: Pick<Section, 'role' | 'roof' | 'ridgeOffset' | 'recess' | 'eave' | 'porchGable' | 'endEntry' | 'entrance'> &
+        Pick<Frontage, 'wall' | 'baseWall' | 'design'> & { shingles: string };
     walk?: Point[];
 }
 
@@ -84,7 +86,13 @@ function frontWalk(house: Building, drive: NonNullable<Building['drive']>) {
     const join = mix(front, kerb, Math.min(0.56, 3.6 / distance(front, kerb)));
     const run = (join.x - step.x) * Math.sin(house.yaw) + (join.z - step.z) * Math.cos(house.yaw);
     const turn = house.depth / 2 + Math.max(3.3, run);
-    const path = [step, yard(house, door, turn)];
+    const path = [step];
+    // The wooden landing has a rail across the front. Walk out along
+    // the side stairs before turning toward the garage.
+    const landing = house.style?.design === 'landing';
+    const exit = landing ? door + 3.16 : door;
+    if (landing) path.push(yard(house, exit, house.depth / 2));
+    path.push(yard(house, exit, turn));
     // On the horseshoe drive the entrance is on the side. Continue past
     // the end of the garage before turning back onto the paving.
     if (run < 0) {
@@ -133,13 +141,13 @@ function place(house: Footprint): Building[] {
     const site: Frontage | undefined = frontages.find(s => s.x === house.x && s.z === house.z);
     if (site) {
         const parts: Building[] = site.parts.map(section => {
-            const { width, depth, height, role, roof, eave, ridgeOffset, porchGable, endEntry, entrance, door } = section;
+            const { width, depth, height, role, roof, eave, ridgeOffset, recess, porchGable, endEntry, entrance, door } = section;
             const centre = yard(house, section.x, section.z);
             const yaw = house.yaw + (section.turn ?? 0) * Math.PI / 2;
             const part = { ...centre, width, depth, height, yaw };
             const style = {
-                role, roof, ridgeOffset, eave, porchGable, endEntry, entrance,
-                wall: site.wall, baseWall: site.baseWall, shingles: site.roof,
+                role, roof, ridgeOffset, eave, recess, porchGable, endEntry, entrance,
+                wall: site.wall, baseWall: site.baseWall, shingles: site.roof, design: site.design,
             };
             const drive = door === undefined ? undefined : driveway(part, door, site.width, site);
             return { ...part, style, drive, pad: house };

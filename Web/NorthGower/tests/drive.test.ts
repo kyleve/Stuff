@@ -153,6 +153,14 @@ void test('each detailed frontage has a garage and a front walk', () => {
     }
 });
 
+void test('the walk from the raised landing leaves through the open side of the railing', () => {
+    const house = buildings.find(h => h.style?.design === 'landing' && h.walk)!;
+    const [start, outside, bend] = house.walk!;
+    const step = yard(house, facade(house).door + 2.5, house.depth / 2);
+    assert.ok(distance(start, step) + distance(step, outside) - distance(start, outside) < 0.01);
+    assert.ok(distance(outside, bend) > 1.5);
+});
+
 void test('every driveway has a clear paved route from the street to the garage', () => {
     const drives = buildings.flatMap(h => h.drive ?? []);
     assert.equal(drives.length, frontages.length + entries.length);
