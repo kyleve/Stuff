@@ -20,6 +20,7 @@ import { bridges } from './bridges.ts';
 import { keepRight, medianLines, turnApron, turnLine } from './refuges.ts';
 import { approaches, crossing } from './traffic.ts';
 import { turf } from './turf.ts';
+import { aprons, sideStreets, turnArrows } from './turns.ts';
 import { margins } from './margins.ts';
 import { slabs } from './walkways.ts';
 import { gravelSection, laneSurface } from './laneSurface.ts';
@@ -114,6 +115,16 @@ function landCover(size: number, span: number, pipes: PipeMouth[]) {
                     ctx.lineWidth = gravelSection.asphalt;
                 }
                 ctx.stroke();
+            }
+            for (const strip of aprons) {
+                if (!visible(strip, strip.radius)) continue;
+                path(strip.edge);
+                ctx.closePath();
+                ctx.fill();
+                if (shoulder) {
+                    ctx.lineWidth = 1.95;
+                    ctx.stroke();
+                }
             }
             for (const end of bulbs) {
                 ctx.beginPath();
@@ -309,15 +320,28 @@ function roadPaint(size: number, span: number) {
         ctx.lineJoin = 'round';
         // Red erases the longitudinal paint under a junction, green
         // adds individual stop bars, merge markings and parking bays.
+        const stripe = (path: Point[], colour: string, thickness: number, dash: number[] = []) => {
+            ctx.beginPath();
+            for (const v of path) ctx.lineTo(v.x, v.z);
+            ctx.strokeStyle = colour;
+            ctx.lineWidth = thickness;
+            ctx.setLineDash(dash);
+            ctx.stroke();
+        };
+        for (const mouth of sideStreets) {
+            if (distance(p, mouth.post) > span + 70) continue;
+            stripe(mouth.yellow, '#0000ff', 0.12);
+            if (mouth.dash.length) stripe(mouth.dash, '#00ff00', 0.14, [3.2, 2.9]);
+            for (const line of mouth.white) stripe(line, '#00ff00', 0.13);
+            stripe(mouth.stop, '#00ff00', 0.45);
+        }
+        ctx.fillStyle = '#00ff00';
+        for (const arrow of turnArrows) {
+            ctx.beginPath();
+            for (const v of arrow) ctx.lineTo(v.x, v.z);
+            ctx.fill();
+        }
         for (const { inside, outside, divider } of mergeLines) {
-            const stripe = (path: Point[], colour: string, thickness: number, dash: number[] = []) => {
-                ctx.beginPath();
-                for (const v of path) ctx.lineTo(v.x, v.z);
-                ctx.strokeStyle = colour;
-                ctx.lineWidth = thickness;
-                ctx.setLineDash(dash);
-                ctx.stroke();
-            };
             stripe(inside, '#ff0000', 0.64);
             stripe(divider, '#00ff00', 0.15, [3.15, 3.15]);
             stripe(outside, '#00ff00', 0.14);

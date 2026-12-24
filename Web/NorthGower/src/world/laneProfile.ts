@@ -1,3 +1,4 @@
+import danbury from './data/danbury.json' with { type: 'json' };
 import lines from './data/centreLines.json' with { type: 'json' };
 import { fourth, prince, roger, type Highway } from './highways.ts';
 
@@ -24,6 +25,16 @@ function pattern(road: Highway, s: number) {
     }
 }
 
+// Offsets are measured from the same centreline as the map, positive
+// to the right. Carry the first and last offset through breaks in paint.
+function lateral(points: number[][], s: number) {
+    const i = points.findIndex(([metres]) => s <= metres);
+    if (i === -1) return points.at(-1)![1];
+    if (i === 0) return points[0][1];
+    const [start, a] = points[i - 1], [end, b] = points[i];
+    return a + (b - a) * (s - start) / (end - start);
+}
+
 export function crossSection(road: Highway, s: number) {
     const { z } = road.at(s);
     const { phase, cycle, left, right, spread } = pattern(road, s);
@@ -44,8 +55,28 @@ export function crossSection(road: Highway, s: number) {
         section.showRight = z < 451 || z > 1180;
     } else if (road.name === roger && z > 613 && z < 816) {
         section.showLeft = section.showRight = false;
-    } else if (road.name === prince && z < 70 && z > -411) {
-        section.showLeft = section.showRight = false;
+    } else if (road.name === prince && z < 70 && s < 1395) {
+        section.showLeft = s >= 970.5 && (s <= 1176.5 || s >= 1196.5);
+        section.showRight = s >= 978.5;
+        if (s < 885) return section;
+        section.whiteLeft = lateral(danbury.westWhite, s);
+        section.whiteRight = lateral(danbury.eastWhite, s);
+        if (s < 1196.5) {
+            const centre = lateral(danbury.centreline, s);
+            section.yellowLeft = centre - spread;
+            section.yellowRight = centre + spread;
+        } else {
+            section.yellowLeft = lateral(danbury.westHatch, s);
+            section.yellowRight = lateral(danbury.eastHatch, s);
+        }
+        // A negative phase gives the solid end of a turn lane.
+        if (s >= 991.9 && s < 1176.5) {
+            section.divider = lateral(danbury.northTurn, s);
+            section.dividerPhase = s < 1144.3 ? 991.9 : -1;
+        } else if (s >= 1195.9 && s <= 1267) {
+            section.divider = lateral(danbury.southTurn, s);
+            section.dividerPhase = s < 1217.3 ? -1 : 1219.5;
+        }
     }
     return section;
 }

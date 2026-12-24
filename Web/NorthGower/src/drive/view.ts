@@ -4,7 +4,8 @@ import type { Elevation } from '../world/elevation.ts';
 import { creekStart } from '../world/locations.ts';
 import { schoolLot } from '../world/schoolSite.ts';
 import { crossing } from '../world/traffic.ts';
-import { clamp, distance, home, offset, type Pose } from '../world/roads.ts';
+import { clamp, distance, offset, type Pose } from '../world/roads.ts';
+import { home } from '../world/starts.ts';
 import type { Car, wheelPlane } from './car.ts';
 
 const cameras = ['Chase', 'Hood', 'Overhead'] as const;

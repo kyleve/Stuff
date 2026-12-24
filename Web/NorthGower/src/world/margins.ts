@@ -3,6 +3,7 @@ import { inParkingLot } from './parking.ts';
 import { proximity } from './proximity.ts';
 import { turnApron } from './refuges.ts';
 import { contains, distance, mix, nearPavement, nearestRoad, type Point } from './roads.ts';
+import { onApron } from './turns.ts';
 import { walkways } from './walkways.ts';
 
 // The survey describes a typical width per street, but at shops and on
@@ -30,7 +31,7 @@ export function alongCurb(p: Point) {
 }
 
 export function onStreet(p: Point, clearance: number) {
-    return nearPavement(p, clearance) || alongCurb(p);
+    return nearPavement(p, clearance) || alongCurb(p) || onApron(p, clearance);
 }
 
 export function onHardSurface(p: Point) {

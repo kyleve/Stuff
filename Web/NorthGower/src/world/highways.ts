@@ -1,4 +1,4 @@
-import { clamp, distance, offset, segments } from './roads.ts';
+import { clamp, distance, offset, projection, segments, separationSquared, type Point } from './roads.ts';
 
 export const prince = 'Prince of Wales Drive';
 export const fourth = 'Fourth Line Road';
@@ -22,7 +22,17 @@ function chain(name: string) {
         const { start, part } = steps.find(step => step.end >= s)!;
         return { ...offset(part.a, part.heading, right, s - start), heading: part.heading };
     }
-    return { name, steps, length, at };
+    function metres(point: Point) {
+        let best = Infinity, s = 0;
+        for (const { part, start } of steps) {
+            const d = separationSquared(point, part);
+            if (d >= best) continue;
+            best = d;
+            s = start + projection(point, part) * part.length;
+        }
+        return s;
+    }
+    return { name, steps, length, at, metres };
 }
 
 export const highways = {

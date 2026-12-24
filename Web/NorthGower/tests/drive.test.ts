@@ -7,7 +7,8 @@ import { onWalkway } from '../src/world/walkways.ts';
 import { landmarks, type Footprint } from '../src/world/footprints.ts';
 import frontages from '../src/world/data/frontages.json' with { type: 'json' };
 import { blocked, hydro, lamps, trees } from '../src/world/neighbourhood.ts';
-import { barriers, bearing, bulbs, destinations, distance, home, junctions, laneStart, mix, nearestRoad, nearPavement, offset, roads, segments, separationSquared } from '../src/world/roads.ts';
+import { barriers, bearing, bulbs, distance, junctions, mix, nearestRoad, nearPavement, offset, roads, segments, separationSquared } from '../src/world/roads.ts';
+import { destinations, home, laneStart } from '../src/world/starts.ts';
 
 const level = { blocked, elevation: () => 0 };
 const idle: Controls = { throttle: false, brake: false, left: false, right: false, handbrake: false };

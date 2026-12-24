@@ -1,6 +1,10 @@
 {
   "Prince of Wales Drive": [
     {"from":0,"mode":"both"},
+    {"from":654,"mode":"off"},
+    {"from":671,"mode":"both"},
+    {"from":1177,"mode":"off"},
+    {"from":1197,"mode":"both"},
     {"from":1499,"mode":"leftBroken","first":1502.5,"cycle":9},
     {"from":1871,"mode":"off"},
     {"from":1892,"mode":"both"}

@@ -1,5 +1,6 @@
 import controls from './data/controls.json' with { type: 'json' };
 import { medianPost } from './refuges.ts';
+import { stopPost } from './turns.ts';
 import { onStreet } from './margins.ts';
 import { distance, junctions, offset, type Point } from './roads.ts';
 import { onWalkway } from './walkways.ts';
@@ -76,11 +77,12 @@ function control(node: Junction) {
 export function signsAt(node: Junction) {
     const kind = control(node);
     if (node.approaches.length < 3 || !kind || kind === 'signal') return [];
-    const widest = Math.max(...node.approaches.map(a => a.road.width));
+    const main = node.approaches.reduce((a, b) => a.road.width >= b.road.width ? a : b).road;
+    const widest = main.width;
     return node.approaches.flatMap(({ road, outward }) => {
         const through = node.approaches.filter(a => a.road.name === road.name).length > 1;
         if (kind !== 'allWay' && through && road.width >= widest) return [];
-        const post = [[1.26, 3.4], [1.26, 1.8], [3.2, 3.4], [0.57, 4.2], [1.3, 6.6]]
+        const post = stopPost(road.name, main.name) ?? [[1.26, 3.4], [1.26, 1.8], [3.2, 3.4], [0.57, 4.2], [1.3, 6.6]]
             .map(([side, along]) => offset(node, outward, -road.width / 2 - side, widest / 2 + along))
             .find(p => !onWalkway(p) && !onStreet(p, 0.35));
         return post ? [{ kind, post, outward }] : [];

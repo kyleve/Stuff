@@ -8,7 +8,8 @@ import { inside, nearbyBuildings } from '../src/world/buildings.ts';
 import { locationName } from '../src/world/locations.ts';
 import { blocked } from '../src/world/neighbourhood.ts';
 import { medianPost } from '../src/world/refuges.ts';
-import { distance, home, junctions, nearPavement, offset } from '../src/world/roads.ts';
+import { distance, junctions, nearPavement, offset } from '../src/world/roads.ts';
+import { home } from '../src/world/starts.ts';
 import { approaches, crossing, masts, signalPhase, signalStart, signsAt } from '../src/world/traffic.ts';
 import { drivingHeight, onWalkway } from '../src/world/walkways.ts';
 

@@ -79,13 +79,28 @@ Lane markings(vec2 p, vec2 offset) {
     int row = int(road.w);
     int m = int(s + 0.5);
     vec4 run = texelFetch(laneGeometry, ivec2(m, row), 0);
-    vec4 marks = texelFetch(laneGeometry, ivec2(m, row + 1), 0);
+    // Interpolate positions to keep the sides of the taper smooth.
+    // Use the closest record for visibility and dash phase.
+    ivec2 col = ivec2(int(s), row + 1);
+    vec4 marks = mix(texelFetch(laneGeometry, col, 0),
+                     texelFetch(laneGeometry, col + ivec2(1, 0), 0), fract(s));
     vec4 edge = texelFetch(laneGeometry, ivec2(m, row + 2), 0);
     float lateral = dot(gap, side) < 0.0 ? -across : across;
     float centre = stripe(lateral - marks.x, 0.125, pixel) * stroke(s, run.x, run.y, run.z, along)
                  + stripe(lateral - marks.y, 0.125, pixel) * stroke(s, run.x, run.y, run.w, along);
     float white = stripe(lateral - marks.z, 0.13, pixel) * edge.x
                 + stripe(lateral - marks.w, 0.13, pixel) * edge.y;
+    if (edge.w != 0.0) {
+        vec2 a = texelFetch(laneGeometry, col + ivec2(0, 1), 0).zw;
+        vec2 b = texelFetch(laneGeometry, col + ivec2(1, 1), 0).zw;
+        float divider = a.y * b.y == 0.0 ? edge.z : mix(a.x, b.x, fract(s));
+        float dash = edge.w < 0.0 ? 1.0 : stroke(s, edge.w, 6.1, 3.2, along);
+        white = max(white, stripe(lateral - divider, 0.14, pixel) * dash);
+    }
+    if (marks.y - marks.x > 0.43 && lateral > marks.x && lateral < marks.y) {
+        float hatch = mod(s - 0.55 * (lateral - marks.x) - 1201.0 + 2.5, 5.0) - 2.5;
+        centre = max(centre, stripe(hatch, 0.146, along + 0.55 * pixel));
+    }
     return Lane(vec2(centre, white), track, margin, road.y, 0.85 - 0.61 * road.y);
 }
 

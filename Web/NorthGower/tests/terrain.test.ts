@@ -14,6 +14,9 @@ import { culverts, pipeInset } from '../src/world/drainage.ts';
 import { terrain } from '../src/world/elevation.ts';
 import { fieldRows, fields } from '../src/world/fields.ts';
 import { landmarks } from '../src/world/footprints.ts';
+import { highways } from '../src/world/highways.ts';
+import { crossSection } from '../src/world/laneProfile.ts';
+import { sideStreets } from '../src/world/turns.ts';
 import { alongCurb, margins, onHardSurface, onStreet } from '../src/world/margins.ts';
 import { stormDrains } from '../src/world/storm.ts';
 import { blocked, hydro, lamps, trees } from '../src/world/neighbourhood.ts';
@@ -21,7 +24,8 @@ import {
     fromPlaza, grocery, inParkingLot, parishSign, plazaLamp, plazaLot, stationFlag, stationLight, storeLot,
 } from '../src/world/parking.ts';
 import { keepRight } from '../src/world/refuges.ts';
-import { bearing, distance, home, merges, mix, nearestRoad, nearPavement, offset, segments } from '../src/world/roads.ts';
+import { bearing, distance, merges, mix, nearestRoad, nearPavement, offset, segments } from '../src/world/roads.ts';
+import { home, laneStart } from '../src/world/starts.ts';
 import { climbers, flagpole, fromSchool, goals, hoops, schoolLot, schoolSign } from '../src/world/schoolSite.ts';
 import { skyline } from '../src/world/skyline.ts';
 import { aerial, fromWorkshop, pumpSign, rails } from '../src/world/workshopSite.ts';
@@ -141,6 +145,30 @@ void test('both lanes have a continuous driving surface even where the ground su
                     road.name + ' near ' + JSON.stringify(p));
             }
         }
+    }
+});
+
+void test('both turn lanes at Danbury carry the tyres and a map reset lands in the northbound through lane', () => {
+    const road = highways.prince;
+    for (const [start, end, right] of [[1090, 1175, 0.2], [1200, 1218, -6.4], [1070, 1252, 3.75]]) {
+        for (let s = start; s <= end; s++) {
+            const p = road.at(s, right);
+            const plane = wheelPlane(p, elevation);
+            assert.ok(Math.abs(plane.pitch) < 0.08 && Math.abs(plane.roll) < 0.08);
+            assert.ok(!blocked(p));
+            for (const edge of [-0.69, 0.69]) assert.ok(onStreet(road.at(s, right + edge), 0));
+        }
+    }
+    for (const s of [992, 1080, 1160, 1212, 1230]) {
+        const car = laneStart(nearestRoad(road.at(s)));
+        const lane = crossSection(road, s);
+        const inner = Math.max(lane.yellowRight, lane.divider);
+        assert.ok(distance(car, road.at(s)) > inner + 1.45);
+        assert.ok(distance(car, road.at(s)) < lane.whiteRight - 1.45);
+    }
+    for (const { post, stop } of sideStreets) {
+        assert.ok(!onStreet(post, 0.35));
+        assert.ok(stop.every(onHardSurface));
     }
 });
 

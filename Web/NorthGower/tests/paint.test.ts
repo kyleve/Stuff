@@ -84,6 +84,22 @@ void test('a broken centre line carries its phase and correct passing side throu
     assert.equal(mouth.left + mouth.right, 0);
 });
 
+void test('the Danbury double yellow opens across the junction and returns around a striped island', () => {
+    const p = (metres: number) => crossSection(highways.prince, metres);
+    assert.ok(p(1120).yellowRight < -1.3 && p(1120).divider > 2 && p(1120).whiteRight > 5);
+    assert.ok(p(1120).dividerPhase > 0 && p(1150).dividerPhase < 0);
+    for (const s of [661, 1188]) {
+        assert.equal(p(s).left + p(s).right, 0);
+        assert.equal(p(s).dividerPhase, 0);
+        assert.equal(p(s).showLeft, false);
+    }
+    assert.ok(p(1188).showRight);
+    const island = p(1210);
+    assert.ok(island.yellowRight - island.yellowLeft > 3 && island.divider < -4);
+    assert.ok(island.dividerPhase < 0 && p(1231).dividerPhase > 0);
+    assert.ok(p(1316).yellowRight - p(1316).yellowLeft < 0.1);
+});
+
 void test('each marked street stays in the lane lookup between junctions, including across survey seams', () => {
     const span = 3800;
     const { laneIndex, laneGeometry } = laneSurface(span);

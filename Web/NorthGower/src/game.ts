@@ -7,7 +7,8 @@ import { radar, streetMap } from './hud/map.ts';
 import { createScene } from './scene.ts';
 import { blocked } from './world/neighbourhood.ts';
 import { locationName } from './world/locations.ts';
-import { home, type Pose } from './world/roads.ts';
+import type { Pose } from './world/roads.ts';
+import { home } from './world/starts.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const dashboard = document.querySelector<HTMLElement>('#dashboard')!;

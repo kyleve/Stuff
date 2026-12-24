@@ -5,7 +5,8 @@ import { fields } from '../world/fields.ts';
 import { locationName, pins, creekStart } from '../world/locations.ts';
 import { parkingLots, plazaLot } from '../world/parking.ts';
 import { waterways } from '../world/waterways.ts';
-import { destinations, distance, laneStart, mix, nearestRoad, paving, type Point, type Pose } from '../world/roads.ts';
+import { distance, mix, nearestRoad, paving, type Point, type Pose } from '../world/roads.ts';
+import { destinations, laneStart } from '../world/starts.ts';
 import { signalStart } from '../world/traffic.ts';
 import { walkways } from '../world/walkways.ts';
 

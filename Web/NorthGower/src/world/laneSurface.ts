@@ -5,7 +5,7 @@ import { clamp, junctions, segments, separationSquared, type Point } from './roa
 
 // Near Russvern the coarse shoulders reach the travel lanes. The edge
 // lines disappear along the same stretch.
-export const gravelSection = { street: prince, north: -411, south: 56, asphalt: 7.74 };
+export const gravelSection = { street: prince, north: -383, south: 56, asphalt: 7.74 };
 
 // Store a segment number per two-metre square, not a picture of the lines.
 // The shader can then resolve a 12 cm stripe at any camera distance. Each
@@ -47,13 +47,16 @@ export function laneSurface(span: number) {
             neighbours.set(k, list);
         }
     }
-    const reach = 8.25;
     for (const [i, part] of segments.entries()) {
         const { a, b, road } = part;
         const before = neighbours.get(key(road.name, a))?.find(p => p !== b) ?? a;
         const after = neighbours.get(key(road.name, b))?.find(p => p !== a) ?? b;
         const id = i + 1;
         const profile = profiles.get(part);
+        // The turn pocket at Danbury extends almost twelve metres
+        // from the survey axis. Let its edge wrap into the side street.
+        const widened = road.name === prince && profile && profile.start < 1268 && profile.start + part.length > 1164;
+        const reach = widened ? 13.5 : 8.25;
         put(0, id, [a.x, a.z, b.x, b.z]);
         put(1, id, [before.x, before.z, after.x, after.z]);
         put(2, id, [road.width / 2, Number(road.name === prince), profile?.start ?? 0, profile?.row ?? 0]);
@@ -64,7 +67,7 @@ export function laneSurface(span: number) {
                 const p = { x: coordinate(col), z: coordinate(row) };
                 const d = separationSquared(p, part);
                 // Keep through markings continuous across the mouth of a side street.
-                const weight = d + (road.width < 8 ? 42 : 0);
+                const weight = road.width >= 8 ? d : d + (road.name === 'Danbury Way' ? 174 : 42);
                 const index = row * size + col;
                 if (d < reach * reach && weight < distances[index]) {
                     distances[index] = weight;
