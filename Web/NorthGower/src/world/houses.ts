@@ -8,6 +8,7 @@ import { farm, farmMaterials } from './farms.ts';
 import { fireHall, stationSigns, westOffice } from './fireHall.ts';
 import { fourthLine } from './fourthLine.ts';
 import { exterior, type Exterior, type HouseTextures } from './exterior.ts';
+import { holyTrinity, trinityBoard } from './holyTrinity.ts';
 import { unitedChurch, churchBoard } from './unitedChurch.ts';
 import { chainLink, schoolyard } from './schoolyard.ts';
 import { publicSchool, schoolMaterials } from './school.ts';
@@ -265,7 +266,7 @@ function build(site: Building, baseY: number, batch: Batch, materials: HouseText
 export function houses(textures: Textures, elevation: Elevation, reflection: StreetReflection) {
     const materials = { ...textures, ...facades() };
     const farmSurfaces = farmMaterials(materials);
-    const lumber = lumberSigns();
+    const lumber = lumberSigns(), parish = trinityBoard();
     const signs = plazaSigns(), archives = archivesSigns(), station = stationSigns();
     const sign = shopSign(), board = churchBoard(), school = schoolMaterials(materials), wire = chainLink();
     return tiles(buildings, 273, (h, batch) => {
@@ -283,6 +284,7 @@ export function houses(textures: Textures, elevation: Elevation, reflection: Str
             case 'plaza': return shops(exterior(h, y, batch, materials), batch, elevation, signs);
             case 'hillHouse': return hillHouse(exterior(h, y, batch, materials));
             case 'grocery': return storefront(y, batch, materials, sign);
+            case 'trinity': return holyTrinity(exterior(h, y, batch, materials), batch, farmSurfaces.sheets, parish, elevation);
             case 'church': return unitedChurch(exterior(h, y, batch, materials), batch, board);
             case 'craigHouse': return craigHouse(h, y, batch, materials);
             case undefined: return build(h, y, batch, materials);

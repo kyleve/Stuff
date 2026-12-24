@@ -1,4 +1,4 @@
-import { inParkingLot, plazaLamp, stationFlag, stationLight } from './parking.ts';
+import { inParkingLot, parishSign, plazaLamp, stationFlag, stationLight } from './parking.ts';
 import { climbers, fencing, flagpole, goals, hoops, playShed, schoolSign } from './schoolSite.ts';
 import { keepRight } from './refuges.ts';
 import { proximity } from './proximity.ts';
@@ -113,5 +113,5 @@ const nearbyPoles = proximity([...lamps, ...hydro, ...masts, keepRight, flagpole
 // The slim tower east of the village is much taller than the treeline.
 export const radioTower = { x: 652, z: -135, width: 3.4, depth: 3.4, height: 85.7, yaw: 0 };
 
-const nearbyYard = proximity([radioTower, schoolSign, playShed, ...fencing, ...goals, ...climbers],
+const nearbyYard = proximity([radioTower, parishSign, schoolSign, playShed, ...fencing, ...goals, ...climbers],
     h => Math.hypot(h.width, h.depth) / 2 + 1.2);

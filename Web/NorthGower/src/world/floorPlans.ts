@@ -59,8 +59,17 @@ export const unitedPlan = {
     tower: spire(wing(-3.13, 1.83, 7.04, 11.56, 26.95), 18.88),
 };
 
+export const trinityPlan = {
+    nave: gable(wing(-4.46, 6.8, -8.72, 15.98, 10.08), 4.07),
+    tower: spire(wing(-0.95, 3.21, 15.96, 20.44, 25.82), 15.41),
+    annex: gable(wing(-7.54, 0.03, -16.93, -6.25, 5.19), 2.82),
+    passage: gable(wing(-6.14, -4.38, -6.26, 1.08, 3.96), 2.92),
+    porch: gable(wing(6.8, 8.31, -6.27, -3.79, 3.85), 3.03),
+};
+
 export const floorPlans: Partial<Record<keyof typeof landmarks, Record<string, Wing>>> = {
     church: unitedPlan,
+    trinity: trinityPlan,
     lumber: lumberPlan,
     hillHouse: hillHousePlan,
     library: libraryPlan,

@@ -81,6 +81,7 @@ export const plazaLot = {
 
 interface ParkingArea {
     location: string;
+    gravel?: boolean;
     pose: Point;
     edge: Point[];
     islands?: Point[][];
@@ -123,7 +124,25 @@ const lumber = apron(landmarks.lumber, 'Perkins Lumber', [
     [13.33, 25.22], [9.44, 24.04], [-5.26, 23.15], [-13.51, 21.4],
 ], []);
 
-export const parkingLots: ParkingArea[] = [storeLot, schoolLot, plazaLot, library, forecourt, lumber];
+const parish = landmarks.trinity;
+export const parishSign = {
+    ...offset(parish, -parish.yaw, -2.51, -46.06),
+    yaw: parish.yaw + Math.PI / 2 - 0.13, width: 2.04, depth: 0.16, height: 2.14,
+};
+
+const parishYard = apron(parish, 'Holy Trinity Anglican Church', [
+    [12.5, 51.82], [14.3, 47.74], [14.39, 38.01], [12.2, 32.7], [9.24, 29.45],
+    [4.07, 28.16], [-3.04, 28.31], [-4.22, 26.71], [-4.02, 23.97], [-1.47, 21.34],
+    [0.08, 20.21], [2.38, 20.21], [4.72, 21.65], [9.08, 20.96],
+    [10.05, 18.3], [9.96, 0.67], [8.29, -3.66], [8.14, -6.43], [7.53, -9.72], [5.94, -10.79],
+    [1.55, -11.43], [-0.37, -13.81], [0.95, -20.54], [3.68, -22.87], [8.83, -23.42],
+    [15.23, -20.14], [16.7, -14.56], [16.21, -2.1], [15.06, 16.14],
+    [15.23, 20.51], [18.44, 26.87], [18.64, 31.73], [18.03, 38.52], [18.14, 47.21], [20.08, 51.53],
+], []);
+
+export const parkingLots: ParkingArea[] = [
+    storeLot, schoolLot, plazaLot, library, forecourt, lumber, { ...parishYard, gravel: true },
+];
 
 export function lotAt(p: Point) {
     return parkingLots.find(lot => Math.abs(p.x - lot.pose.x) <= 80 && Math.abs(p.z - lot.pose.z) <= 80 &&

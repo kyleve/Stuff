@@ -29,6 +29,7 @@ export const landmarks = {
     plaza: landmark('Church Street plaza', -400.7, 764.7),
     grocery: landmark('Mulligan’s Grocery', -426.2, 556.5),
     craigHouse: landmark('Thomas Craig House', -376.8, 671.2),
+    trinity: landmark('Holy Trinity Anglican Church', -426.3, 1098.6),
     church: landmark('North Gower United Church', -335.1, 772),
     balconyHouse: landmark('Balcony at Roger Stevens', -413.9, 683.3),
     gabledCottage: landmark('Gabled cottage', -404.4, 692.4),

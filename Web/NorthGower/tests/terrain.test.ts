@@ -13,7 +13,7 @@ import { fieldRows, fields } from '../src/world/fields.ts';
 import { landmarks } from '../src/world/footprints.ts';
 import { blocked, hydro, lamps, trees } from '../src/world/neighbourhood.ts';
 import {
-    fromPlaza, grocery, inParkingLot, plazaLamp, plazaLot, stationFlag, stationLight, storeLot,
+    fromPlaza, grocery, inParkingLot, parishSign, plazaLamp, plazaLot, stationFlag, stationLight, storeLot,
 } from '../src/world/parking.ts';
 import { keepRight } from '../src/world/refuges.ts';
 import { bearing, distance, home, merges, mix, nearestRoad, nearPavement, offset, segments } from '../src/world/roads.ts';
@@ -215,6 +215,23 @@ void test('the overhead line on Church Street stays behind the walk and clear of
         assert.ok(!lamps.some(l => distance(p, l) < 2));
         if (i) assert.ok(p.previous && distance(p.previous, spans[i - 1]) < 0.01);
     }
+});
+
+void test('the two church spires have solid towers and the parish drive reaches the rear court', () => {
+    for (const [x, z, peak] of [[-442.42, 1090.08, 25.82], [-340.71, 764.71, 26.95]]) {
+        const tower = buildings.flatMap(h => h.parts ?? []).find(p => distance(p, { x, z }) < 0.5);
+        assert.equal(tower?.height, peak);
+        assert.ok(blocked({ x, z }));
+    }
+    const path = [[16, 54], [16, 36], [13, 23], [12, 6], [12, -10], [7, -18]];
+    const points = path.map(([x, z]) => yard(landmarks.trinity, x, z));
+    for (const [i, end] of points.slice(1).entries()) {
+        for (let k = 0; k <= 30; k++) {
+            const p = mix(points[i], end, k / 30);
+            assert.ok(!blocked(p) && (inParkingLot(p) || nearPavement(p)));
+        }
+    }
+    assert.ok(blocked(parishSign) && !inParkingLot(parishSign));
 });
 
 void test('each visible culvert crosses a drive and disappears under both banks', () => {

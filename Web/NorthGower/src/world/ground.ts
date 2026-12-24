@@ -141,7 +141,7 @@ function landCover(size: number, span: number, pipes: PipeMouth[]) {
                 ctx.moveTo(island[0].x, island[0].z);
                 for (const p of island) ctx.lineTo(p.x, p.z);
             }
-            ctx.fillStyle = '#ffed58';
+            ctx.fillStyle = lot.gravel ? '#ffefe5' : '#ffed58';
             ctx.fill('evenodd');
         }
         for (const h of buildings) {
