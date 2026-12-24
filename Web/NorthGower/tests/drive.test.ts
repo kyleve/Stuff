@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { advance, parked, transmission, type Controls } from '../src/drive/car.ts';
-import { buildings, onDriveway, yard } from '../src/world/buildings.ts';
+import { buildings, facade, inside, nearbyBuildings, onDriveway, yard } from '../src/world/buildings.ts';
 import { onWalkway } from '../src/world/walkways.ts';
 import { landmarks, type Footprint } from '../src/world/footprints.ts';
 import frontages from '../src/world/data/frontages.json' with { type: 'json' };
@@ -116,7 +116,20 @@ void test('each detailed frontage has a garage and a front walk', () => {
     const plans = buildings.filter(h => h.style);
     const garages = plans.flatMap(h => h.drive ?? []);
     assert.equal(garages.length, frontages.length);
-    assert.equal(plans.filter(h => h.walk).length, frontages.length);
+    const homes = plans.filter(h => h.walk);
+    assert.equal(homes.length, frontages.length);
+    for (const h of homes) {
+        const path = h.walk!;
+        assert.ok(distance(path[0], yard(h, facade(h).door, h.depth / 2)) < 0.01);
+        assert.ok(onDriveway(path.at(-1)!));
+        for (let i = 1; i < path.length; i++) {
+            const a = path[i - 1], b = path[i];
+            for (let step = 0; step < distance(a, b); step += 0.24) {
+                const p = mix(a, b, step / distance(a, b));
+                assert.ok(!nearbyBuildings(p).some(other => inside(p, other, -0.08)), 'Walk crosses a wall');
+            }
+        }
+    }
 });
 
 void test('every driveway has a clear paved route from the street to the garage', () => {

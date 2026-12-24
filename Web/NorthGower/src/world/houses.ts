@@ -1,5 +1,6 @@
 import { Color } from 'three';
 import type { Elevation } from './elevation.ts';
+import { portico, twoStorey } from './courtHomes.ts';
 import { fourthLine } from './fourthLine.ts';
 import { exterior, type HouseTextures } from './exterior.ts';
 import { unitedChurch, churchBoard } from './unitedChurch.ts';
@@ -36,12 +37,13 @@ function build(house: Building, baseY: number, batch: Batch, materials: HouseTex
     const paint = style ? new Color(wallColours[style.wall]) : pick(siding);
     const roof = (style ? new Color(roofColours[style.shingles]) : pick(shingles)).multiplyScalar(2.15);
     const accent = pick(shutters);
-    const brick = style ? style.wall === 'red' || style.wall === 'buff' : random() < 0.51;
+    const masonryType = style?.baseWall ?? style?.wall;
+    const brick = style ? masonryType === 'red' || masonryType === 'buff' : random() < 0.51;
     const storeys = height > 6.35 ? 2 : 1;
     const eave = Math.min(height * 0.81, storeys === 1 ? 3.15 : 5.86);
     const solid = batch.surface();
     const { v, box } = buildingFrame(house, baseY, solid);
-    const { garageWidth, slot, bays, spacing, bay } = facade(house);
+    const { garageWidth, slot, bays, spacing, bay, door } = facade(house);
     const porch = style ? style.role === 'home' && !style.endEntry && style.porchGable === undefined &&
         storeys > 1 && width >= 10 : !!drive && width >= 14 && random() < 0.74 &&
             spaceForGarden(v(bay(slot), 0, front + 1.9));
@@ -49,8 +51,8 @@ function build(house: Building, baseY: number, batch: Batch, materials: HouseTex
     const roofTiles = batch.surface(materials.shingles);
     const wall = brick ? batch.surface(materials.brick) : clapboard;
     const glass = batch.surface(materials.window);
-    const brickColor = style?.wall === 'buff' ? new Color(1.67, 1.97, 1.64) :
-        new Color(0xfce7d2).multiplyScalar(0.62 + random() * 0.58);
+    const brickColor = masonryType === 'buff' ? new Color(1.92, 2.21, 1.48) :
+        style?.baseWall ? new Color(2.03, 1.09, 0.78) : new Color(0xfce7d2).multiplyScalar(0.62 + random() * 0.58);
     const color = brick ? brickColor : paint;
     const wallColor = color.clone().multiplyScalar(0.87);
     const repeat = brick ? 1.2 : 1.07;
@@ -77,6 +79,12 @@ function build(house: Building, baseY: number, batch: Batch, materials: HouseTex
             foliage.quad(v(u + dx, -0.04, w + dz), v(u - dx, -0.04, w - dz),
                 v(u - dx, top, w + 0.22 - dz), v(u + dx, top, w + 0.22 + dz), tint, 1, 1, 0.12);
         }
+    }
+    if (style?.role === 'home' && style.baseWall) {
+        twoStorey(house, exterior(house, baseY, batch, materials), paint, roof);
+        shrub(half - 0.43, front + 2.68, true);
+        shrub(-half + 0.37, front + 2.23, false);
+        return;
     }
     box(0, -2.4, 0, width + 0.05, 2.72, depth + 0.05, masonry);
     for (const side of [-1, 1]) {
@@ -160,7 +168,7 @@ function build(house: Building, baseY: number, batch: Batch, materials: HouseTex
             const a = centre - w / 2, b = centre + w / 2;
             box(centre, -0.09, z, w + 0.21, 2.53, 0.16, shadow);
             batch.surface(materials.garage).quad(v(a, -0.08, z + 0.1), v(b, -0.08, z + 0.1),
-                v(b, 2.35, z + 0.1), v(a, 2.35, z + 0.1), cream);
+                v(b, 2.35, z + 0.1), v(a, 2.35, z + 0.1), drive.dark ? new Color(0x363b40) : cream);
             box(centre, 2.39, z + 0.09, w + 0.36, 0.14, 0.12, cream);
             for (const side of [-1, 1]) box(centre + side * (w / 2 + 0.105), -0.12, z + 0.09, 0.14, 2.54, 0.091, cream);
         }
@@ -170,7 +178,22 @@ function build(house: Building, baseY: number, batch: Batch, materials: HouseTex
             box(post, 1.75, z + 0.12, 0.11, 0.14, 0.09, soffit);
         }
     }
+    if (style?.role === 'garage' && style.baseWall === 'buff') {
+        const b = exterior(house, baseY, batch, materials);
+        for (const z of [-1.59, 1.39]) {
+            b.sash(-half, 0.94, z, 1.11, 1.74, -Math.PI / 2);
+        }
+    }
     if (style?.role === 'garage' || width < 7 || depth < 4 || eave < 2.43) return;
+    if (style?.entrance !== undefined && style.porchGable !== undefined) {
+        portico(house, exterior(house, baseY, batch, materials), roof);
+        for (const side of [-1, 1]) {
+            shrub(door + 3.89 * side, front + 1.28, true);
+            shrub(door + 4.66 * side, front + 1.07, false);
+            shrub(door + 5.93 * side, front + 1.04, false);
+        }
+        return;
+    }
     if (style?.porchGable !== undefined) {
         const run = Math.min(3.48, half - Math.abs(style.porchGable) - 0.15);
         gable(style.porchGable, run, eave, height - 0.06, front + 1.27);
@@ -180,7 +203,6 @@ function build(house: Building, baseY: number, batch: Batch, materials: HouseTex
         box(x, height - 1.8, -0.89, 0.81, 2.61, 0.74, brick ? new Color(0x805240) : masonry);
         box(x, height + 0.8, -0.89, 0.92, 0.13, 0.83, shadow);
     }
-    const door = bay(slot);
     const shuttersOn = random() > 0.28;
     for (let i = 0; i < bays; i++) {
         const x = bay(i);

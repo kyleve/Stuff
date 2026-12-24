@@ -16,6 +16,7 @@ interface Section extends Omit<Footprint, 'yaw'> {
     turn?: number;
     porchGable?: number;
     endEntry?: boolean;
+    entrance?: number;
 }
 
 interface Frontage extends Point {
@@ -25,6 +26,8 @@ interface Frontage extends Point {
     width: number;
     parts: Section[];
     branch?: Point[];
+    baseWall?: string;
+    darkDoors?: boolean;
     light?: boolean;
     twin?: boolean;
 }
@@ -37,14 +40,15 @@ function driveway(house: Footprint, door: number, width: number, site?: Frontage
     const kerb = mix(road, front, (road.road.width / 2 - 0.26) / reach);
     const paths = [[kerb, front]];
     if (site?.branch) paths.push([mix(front, kerb, 0.35), ...site.branch]);
-    return { door, front, kerb, width, paths, light: site?.light, twin: site?.twin };
+    return { door, front, kerb, width, paths, light: site?.light, twin: site?.twin, dark: site?.darkDoors };
 }
 
 export interface Building extends Footprint {
     pad: Point;
     landmark?: keyof typeof landmarks;
     drive?: ReturnType<typeof driveway>;
-    style?: Pick<Section, 'role' | 'roof' | 'porchGable' | 'endEntry'> & { wall: string; shingles: string };
+    style?: Pick<Section, 'role' | 'roof' | 'porchGable' | 'endEntry' | 'entrance'> &
+        Pick<Frontage, 'wall' | 'baseWall'> & { shingles: string };
     walk?: Point[];
 }
 
@@ -58,16 +62,24 @@ export function facade(house: Building) {
     const spacing = (width - garageWidth) / bays;
     const slot = style?.role === 'wing' ? -1 : style?.endEntry ? bays - 1 : Math.floor(bays / 2);
     const bay = (i: number) => centre + (i - (bays - 1) / 2) * spacing;
-    return { garageWidth, bays, spacing, slot, bay };
+    return { garageWidth, bays, spacing, slot, bay, door: style?.entrance ?? bay(slot) };
 }
 
 function frontWalk(house: Building, drive: NonNullable<Building['drive']>) {
-    const { slot, bay } = facade(house);
-    const step = yard(house, bay(slot), house.depth / 2);
+    const { door } = facade(house);
+    const step = yard(house, door, house.depth / 2);
     const { front, kerb } = drive;
     const join = mix(front, kerb, Math.min(0.56, 3.6 / distance(front, kerb)));
     const run = (join.x - step.x) * Math.sin(house.yaw) + (join.z - step.z) * Math.cos(house.yaw);
-    return [step, yard(house, bay(slot), house.depth / 2 + Math.max(3.3, run)), join];
+    const turn = house.depth / 2 + Math.max(3.3, run);
+    const path = [step, yard(house, door, turn)];
+    // On the horseshoe drive the entrance is on the side. Continue past
+    // the end of the garage before turning back onto the paving.
+    if (run < 0) {
+        const across = (join.x - house.x) * Math.cos(house.yaw) - (join.z - house.z) * Math.sin(house.yaw);
+        path.push(yard(house, across, turn));
+    }
+    return [...path, join];
 }
 
 // End each short approach on the surveyed footpath. Turning a street face
@@ -99,11 +111,11 @@ function place(house: Footprint): Building[] {
     const site: Frontage | undefined = frontages.find(s => s.x === house.x && s.z === house.z);
     if (site) {
         const parts: Building[] = site.parts.map(section => {
-            const { width, depth, height, role, roof, porchGable, endEntry, door } = section;
+            const { width, depth, height, role, roof, porchGable, endEntry, entrance, door } = section;
             const centre = yard(house, section.x, section.z);
             const yaw = house.yaw + (section.turn ?? 0) * Math.PI / 2;
             const part = { ...centre, width, depth, height, yaw };
-            const style = { role, roof, porchGable, endEntry, wall: site.wall, shingles: site.roof };
+            const style = { role, roof, porchGable, endEntry, entrance, wall: site.wall, baseWall: site.baseWall, shingles: site.roof };
             const drive = door === undefined ? undefined : driveway(part, door, site.width, site);
             return { ...part, style, drive, pad: house };
         });
