@@ -7,7 +7,7 @@ There is a reason to do this before buying a scheduler. Changing one Flyover col
 - [01 · Run every test](01-run-every-test.md) describes validation on the stack base.
 - [02 · Test module boundaries](02-boundary-trials.md) links the [inventory](inventory.md), [reproduction steps](experiments.md) and [tool comparison](research.md).
 - [02a · Normalize the layout](02a-normalize-layout.md) delivers the agreed subset of [#818](https://github.com/kyleve/Stuff/pull/818) in [#820](https://github.com/kyleve/Stuff/pull/820). [03 · Installer handoff](03-installer-handoff.md) is complete in the same PR.
-- [03a · Flyover trial](03a-flyover-trial.md) asks which parts of 03 help a second product. [04 through 08, including 05a](#execution-order-and-planning-horizon) remain outlines.
+- [03a · Flyover trial](03a-flyover-trial.md) reused one Where export in two Linux viewers. The [results](03a-flyover-trial.md#what-to-keep) support a dedicated capture scheme and the existing Python modules. [04 through 08, including 05a](#execution-order-and-planning-horizon) remain outlines.
 
 ## Planning checkpoint
 
@@ -19,7 +19,7 @@ December 23, 2026. The owner requested a plan revision and consistency review af
 
 December 23. [03](03-installer-handoff.md#progress-and-execution-record) is complete in [#820](https://github.com/kyleve/Stuff/pull/820). The [reassessment](03-installer-handoff.md#decision-after-the-trial) weighs the extra tooling against the failures it caught. Signing authority, Pages deployment and the run-all policy are unchanged.
 
-December 23. The owner asked for a Flyover comparison next and wanted to keep the [InstallerKit follow-ups](#what-remains-for-installerkit) visible. [03a](03a-flyover-trial.md) is [reviewed](#flyover-comparison) and ready. Execution awaits a separate request. Start at [the native capture](03a-flyover-trial.md#progress-and-resume-point) and stop after the comparison. [05](05-flyover-and-pages.md) remains an outline.
+December 23. The owner authorized only [03a](03a-flyover-trial.md#progress-and-resume-point) at `2d19971e9` on #820. Both directions and the failure probes ran. [Review](#flyover-trial-results) and cleanup are complete. Next publish the evidence and verify the handoff. No adoption or deployment is authorized.
 
 ## User stories
 
@@ -94,17 +94,17 @@ Keep checks beside each owner. At a handoff, test a real producer output against
 
 ### What remains for InstallerKit?
 
-[03](03-installer-handoff.md) separated the website inputs from the installation files. Three decisions remain with different owners.
+[03](03-installer-handoff.md) separated the website inputs from the installation files. The [cost comparison](03a-flyover-trial.md#what-to-keep) is in. Signing and independent website builds remain open.
 
 | Follow-up | Where it belongs | How to tell it helped |
 | --- | --- | --- |
-| Review the cost of the package | [03a · Flyover trial](03a-flyover-trial.md#acceptance-and-verification) | Account for [03’s extra tooling](03-installer-handoff.md#decision-after-the-trial). Identify what can be simplified while preserving fresh installs and startup before mise. |
+| Package cost reviewed | [03a · Flyover trial](03a-flyover-trial.md#what-to-keep) | Keep the installed catalog and pre-mise adapters. Passing the workspace directly preserved all 144 files with registered artwork. |
 | Untangle signing and distribution | [04 · Distribution policy](04-tools-and-delivery.md#where-does-authority-change-hands) | The planner and feed writer use one eligibility decision without importing each other. A late signed build cannot restore an install after label removal. |
 | Separate website builds | [05 · Website products](05-flyover-and-pages.md#which-output-does-each-product-own) | The installer builds when Station Type is broken. Flyover can build without an installer directory. [05a](05a-pages-deployment.md) owns releasing those products independently. |
 
 ## Research and evidence
 
-**Why Flyover next?** At `ec256132d`, [a synthetic Where atlas](../../Tools/Flyover/Tests/Support/flyover_bundle_support.py) passed bundle validation. [Dev mode’s copy step](../../Tools/Flyover/flyover_site.py) kept two of six allowed files, the manifest and a PNG. Removing only the old stylesheet still failed validation before the copy. This local check shows a dependency on a file the viewer would replace. It says nothing about a real simulator export or which old releases to support.
+**Why test a real Flyover export?** At `ec256132d`, [a synthetic Where atlas](../../Tools/Flyover/Tests/Support/flyover_bundle_support.py) passed bundle validation. [Dev mode’s copy step](../../Tools/Flyover/flyover_site.py) kept two of six allowed files, the manifest and a PNG. Removing only the old stylesheet still failed validation before the copy. That small example exposed a dependency on a file the viewer would replace. [03a](03a-flyover-trial.md#did-both-viewers-reuse-the-capture) tested a real export with two viewers. Older releases still need their own checks.
 
 **Why two installer outputs?** In [the follow-up trials](experiments.md#installerkit-follow-up-on-the-normalized-layout), removing installation files from Astro's inputs preserved all 144 assembled files. A synthetic error in an older release broke two Swift readers without changing the displayed website data. Replacing the installer preserved all 24 sibling files. A [fresh Python environment still reused stale code](experiments.md#will-a-new-environment-pick-up-edited-source) until we bypassed uv's cache. These experiments used local files. [The queue example](05a-pages-deployment.md#which-work-waits) illustrates the proposed ordering.
 
@@ -118,7 +118,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 
 ## Execution order and planning horizon
 
-[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md) and [03](03-installer-handoff.md) are complete. [03a](03a-flyover-trial.md) is the current planning horizon. Compare [the InstallerKit result](03-installer-handoff.md#decision-after-the-trial) with one disposable Flyover trial before committing to another package.
+[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md) and [03](03-installer-handoff.md) are complete. [03a](03a-flyover-trial.md) is the current planning horizon. Only the experiment and its recommendations are in scope.
 
 | Proposed order | Stopping point |
 | --- | --- |
@@ -159,7 +159,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 | Q-19 | closed | Owner, December 23. Build in parallel and queue deployments through GitHub Actions. | R-11. [05a](05a-pages-deployment.md#which-work-waits) reads deployed versions inside the queue. |
 | Q-20 | deferred | How will the publisher prove the last successful set after interruption and order same-product requests, including rollback? | R-11. Before [05a](05a-pages-deployment.md#refinement-trigger-and-resume-point) is ready, rehearse recovery, initial seeding, old workflow retries, cutover and retention against 05's actual artifacts. No effect on 03. |
 | Q-21 | closed | Owner, December 23. Plan the Flyover comparison next. Keep the three [InstallerKit follow-ups](#what-remains-for-installerkit) visible. | R-06–07, R-09–10. [03a](03a-flyover-trial.md) is a disposable experiment. 04 and 05 remain outlines. |
-| Q-22 | open | Which parts of 03 help separate Flyover capture from the viewer, and what can we simplify in InstallerKit? | R-06–07. Investigate in [03a](03a-flyover-trial.md#experiment-design). Record the result before choosing a package design in 05. No obstacle to the trial. |
+| Q-22 | closed | Which parts of 03 help separate Flyover capture from the viewer, and what can we simplify in InstallerKit? | R-06–07. [03a’s measurements](03a-flyover-trial.md#what-to-keep) support verified files, existing Flyover modules and a direct workspace argument in [05](05-flyover-and-pages.md#can-the-viewer-run-without-capture). Keep InstallerKit’s installed consumer. |
 
 ## Plan review
 
@@ -188,7 +188,15 @@ December 23 against `ec256132d`. Independent architecture input traced the share
 
 - An independent reader spotted that the opening left the InstallerKit decision unclear. It now asks what 03 could safely shed. [05](05-flyover-and-pages.md) names the files the viewer reuses. The reader rechecked both.
 - A separate technical reviewer found missing Linux inputs, two host checks to run separately and a need to compare the source identity across machines. Added those checks and separated the synthetic browser build from the measurement. The reviewer rechecked the commands, ten Python modules, handoff, failure cases and limits.
-- Verified the phase order, IDs, local links and [03’s line counts](03-installer-handoff.md#decision-after-the-trial). Integrated Q-21. The prototype has not run. Q-22 is the experiment question and Q-11 remains a decision for 05.
+- Verified the phase order, IDs, local links and [03’s line counts](03-installer-handoff.md#decision-after-the-trial). Integrated Q-21. At that review, Q-22 awaited the experiment and Q-11 remained a decision for 05.
+
+### Flyover trial results
+
+December 23 against `2d19971e9`. Independent test review caught a hidden mobile label and a gap in matching image paths. All eight checks then compared the visible inspect button and the same card, variant and response bytes across A and B for each screen size and engine.
+
+- Architecture and simplicity reviews separated the scheme dependency from the host checks, and the installed package from file assembly. Rechecked the [capture file list and direct workspace argument](03a-flyover-trial.md#what-to-keep) in separate probes.
+- An independent reader asked which files survive and whether the installer probe ran. Clarified the disposable inputs, measured comparison and current dev behavior. The reader rechecked the capture and viewer changes.
+- A separate technical review traced [05](05-flyover-and-pages.md#can-the-viewer-run-without-capture) through the full export, host scripts and `StuffTestHost`. Clarified where the first build stopped and which wrapper calls still need Astro. Rechecked those paths and the simulated interruption. Closed Q-22. [Older release support](05-flyover-and-pages.md#refinement-trigger-and-resume-point) stays deferred under Q-11.
 
 ## Review and delivery
 

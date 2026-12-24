@@ -1,8 +1,10 @@
 # 03a · Can Flyover reuse yesterday’s Where screenshots?
 
-- Status: ready
+- Status: executing
 - Depends on: [03 · Installer handoff](03-installer-handoff.md)
 - Shared context: [Overview](README.md)
+
+**One Where export powered [both Linux viewers](#did-both-viewers-reuse-the-capture) with identical screenshots.** The [Mac needed a narrower scheme](#which-build-needed-node) to capture without Node. For [05](05-flyover-and-pages.md#can-the-viewer-run-without-capture), let Flyover’s existing Python modules check the manifest and images. [Keep InstallerKit’s installed command](#what-to-keep) and pass the Astro workspace directly. The prototype was discarded.
 
 ## Deliverable
 
@@ -74,14 +76,15 @@ mise exec -- npm run test:browser --workspace stuff-flyover-site
 
 ### 3. Try to fool each check
 
-Start each case from a good copy. Record the first check that detects the change and any defect that passes through.
+Each case started from a good copy. The original capture still passed afterward.
 
-| Change | Expected observation |
+| Change | First check to fail |
 | --- | --- |
-| Remove a declared thumbnail from a screen outside the initial view | Capture validation fails before serving, even if the first screen looks right. |
-| Change the expected capture commit without touching the viewer | The handoff rejects the mismatch. Changing only the viewer revision remains valid. |
-| Set `schemaVersion` to `999` | Python rejects the manifest. Independently [intercept the manifest request](../../Web/Flyover/tests/browser/accessibility.spec.ts) with the same bytes and require a visible error with no cards. |
-| Remove a declared stylesheet from the **new** viewer | The assembled viewer fails validation. The original capture remains usable. |
+| Remove `EvidenceListView`’s smallest thumbnail, outside all eight initial views | Capture validation found the missing file before serving. |
+| Use a different expected commit or invert the dirty flag | The comparison with the independent source record caught both. |
+| Set `schemaVersion` to 999 | Python rejected the manifest. [Intercepting the request](../../Web/Flyover/tests/browser/accessibility.spec.ts) with those exact bytes showed an alert and zero cards at both widths in both engines. |
+| Remove B’s new stylesheet | Capture validation passed. The assembled asset check rejected the missing CSS. |
+| Replace the second launch screenshot with the first, both 1206 × 2622 | Schema, PNG and dimension checks passed. The file hash caught the substitution. |
 
 ## Acceptance and verification
 
@@ -97,8 +100,73 @@ On interruption, stop servers and discard partial output. Keep the procedure, me
 
 ## Decisions and revisions
 
-December 23, 2026. The owner chose this comparison after [03](03-installer-handoff.md) and asked to retain the [InstallerKit follow-ups](README.md#what-remains-for-installerkit). The result informs the design of 05. It does not deliver independent releases.
+December 23, 2026. The owner chose this comparison after [03](03-installer-handoff.md) and asked to retain the [InstallerKit follow-ups](README.md#what-remains-for-installerkit). The result informs the design of 05. It does not deliver independent releases. [The trial results](#what-to-keep) answer Q-22 under [the reviewed revision](README.md#review-and-delivery).
 
 ## Progress and resume point
 
-Planned only. After authorization, pin the baseline and start with the clean native build. Record both results, revisit Q-22 and stop for review before any implementation.
+### Which build needed Node?
+
+Both detached Mac copies started at [`2d19971e9`](https://github.com/kyleve/Stuff/tree/2d19971e902b8eae0b5442a60576caa1b6d4ef35) with 1,138 LFS files, fresh build products and a new iPhone 17 simulator on iOS 27.2. Xcode 27.2 (27B52), Tuist 4.200.5, Ruby 3.4.10 and Python 3.12.16 used the existing tool and dependency caches. The [commands above](#1-produce-a-real-capture-without-a-web-build) ran once per copy.
+
+| Snapshot bundles in the scheme | Generation | Build for testing | Whole `./test` | Result |
+| --- | ---: | ---: | ---: | --- |
+| All six, clean checkout | 13.89 s | 44.29 s | 132.39 s | Exit 65 before capture |
+| Where alone | 14.35 s | 72.08 s | 326.21 s | One export, 161.84 s test phase |
+
+`--only` still scheduled [ToolsSnapshotTests](../../Tests/Project.swift). Its “Prepare install-site snapshot fixtures” step stopped at “Install the web dependencies”. Removing the five other entries in [`snapshotTests`](../../Workspace.swift) was the sole edit. Where still linked native InstallerKit and InstallerKitUI. Only one build reached the test, so the times measure different work.
+
+Each time, guards at the front of `PATH` and around mise rejected all nine control calls. Neither generation nor testing hit a guard or created `node_modules`. The guards covered command lookup. An absolute path could bypass them. The two host commands passed separately, including 2 loader, 15 viewer and 2 Ruby cases.
+
+The independent Git record matched the manifest (`dirty=true` for the scheme edit). `where` / `phone-light` yielded 64 screens, 226 full PNGs and 900 thumbnails. The Mac checked and hashed all 1,127 files in 1.47 s (238,253,995 bytes). The inventory maps relative paths to SHA-256 hex in sorted, compact JSON without a trailing newline.
+
+```text
+Manifest   b163a4b7d5ad1e7bbbf42d3ea9ed8d9d0fce6033676c3e310c3555abbd72d665
+Inventory  392e2b891cd275a4e16fa80cbe1ef47684273b88be93f28a5130d294bb72307c
+```
+
+### Did both viewers reuse the capture?
+
+Yes. The [Linux inputs](#2-change-only-the-viewer) matched the checkout by SHA-256 before the trial edits. The 71 files included ten Python modules. A fresh Ubuntu 24.04.5 arm64 guest had no host mounts, Xcode, capture command, installer code or publishing credentials. With mise 2026.10.25, installing Node 24.22.0 and Python 3.12.16 took 8.92 s. npm 11.19.1 installed 576 packages in 8.84 s (`npm ci --no-audit --no-fund`). Playwright 1.64.1 installed both browsers and dependencies in 89.46 s.
+
+| Viewer at `/atlas/` | Check input and hashes | Astro build | Copy, validate and hash | Identical capture files |
+| --- | ---: | ---: | ---: | ---: |
+| A · original `#3157e8` | 3.49 s | 0.52 s | 3.56 s | 1,127 / 1,127 |
+| B · only `--accent` changed to `#196283` | 3.52 s | 0.50 s | 3.62 s | 1,127 / 1,127 |
+
+The CSS, HTML and asset list changed. The JavaScript was byte-identical. Neither build received an old viewer. The unmodified validator rejected the raw directory for missing `index.html` and accepted both assembled directories, 1,131 files apiece.
+
+All eight real-data checks passed in Chromium 156.0.8078.4 and WebKit 27.2. Both showed the expected accent on the visible inspect button for `WhereUI.LaunchSplashView`. Each browser received the same manifest and image bytes as the Mac. The thumbnail measured 118 × 256 at 1280 × 900 and 59 × 128 at 390 × 844. Both opened the same 1206 × 2622 screenshot.
+
+The [four Linux checks](#2-change-only-the-viewer) on B reported zero Astro diagnostics, 15 unit and 2 loader passes, and 199 synthetic browser passes with [five expected skips](../../Web/Flyover/tests/browser/quality.spec.ts) because only Chromium portrait runs the touch injection case. No failures. On the Mac, `python3 -B -m unittest Tools.Flyover.Tests.test_flyover_{manifest,artifact_access,bundle,images,canvas,png,schema,schema_values}` passed 33 cases before and after the validator split.
+
+### What to keep
+
+**Share the practice of passing verified files.** Each producer owns its data. Consumers accept named inputs and check the assembled output. Keep the formats and checks specific to their products. Flyover needed no shared runner or installed Python package.
+
+| Non-test Python, net lines | [InstallerKit 03](03-installer-handoff.md#decision-after-the-trial) | Disposable Flyover trial |
+| --- | ---: | ---: |
+| Environment launcher | 128 | 0 |
+| Installed command | 77 | 0 |
+| File handoff and assembly | 155 | 47 |
+| Other changes | 225 | 9 |
+| Total | 585 | 56 |
+
+The 47 new lines checked the source record and file hashes around the existing copy operation. Splitting the validator added 26 lines and removed 17. Flyover reused an existing CLI, PNG checks and descriptor-based copy. It exercised one app, one profile and no publishing callers. Those totals cover different work.
+
+Separately, three disposable Python drivers took 77 lines (37 capture, 18 measurement, 22 build). Counting them gives 133 lines. The test scaffolding added 91 Python lines for faults and the copy comparison, 110 JavaScript lines for browser checks and 40 shell lines for isolation. The scheme edit removed five Swift lines. Counts include new files, blank lines and comments. They exclude setup commands and reporting.
+
+**Flyover.** In [05](05-flyover-and-pages.md#can-the-viewer-run-without-capture), pair a dedicated scheme with a capture-only command that leaves Astro and the host checks to separate steps. Keep the shared scheme for ordinary tests. A second copy of the validated capture with `captures_only=False` produced the same 1,127 files. Once [dev](../../Tools/Flyover/flyover_site.py) gets the capture list and preview gets the complete list, drop the second filename filter. Keep the directory identity, no-follow reads, exclusive writes and marker check for existing local atlases.
+
+**InstallerKit.** Keep the [installed command](../../Tools/InstallerKit/Catalog/src/installer_catalog/__main__.py). Running it in isolation exercises the packaged code. It checks the whole batch before writing. [Pre-mise callers](03-installer-handoff.md#which-callers-must-keep-working) need importable source. The [launcher](../../Tools/InstallerKit/catalog_project.py) pins the tools and bypasses [stale wheels](experiments.md#will-a-new-environment-pick-up-edited-source) when installing. [Assembly](../../Tools/InstallerKit/installer_files.py) checks each page’s actions against the feed and exact manifests regardless of how Python loads.
+
+The [current workflow](../../.github/workflows/installer-pages.yml) installs Python and uv. Revisit the download fallback when [older Node-only jobs](https://github.com/kyleve/Stuff/blob/effb34f1eaaaebeb8376b087f0f5de57bf42112a/.github/workflows/installer-pages.yml#L34-L42) can no longer retry against main and all callers supply those tools.
+
+**One simplification for 05.** [The renderer](../../Tools/InstallerKit/installer_update_site.py) passes the workspace through `INSTALLER_SITE_WORKSPACE` so `build_astro` can read it back. On the Mac we compared `render_site` with a direct call to `run_build`. We staged the same input with `stage_input`, removed that key and passed the workspace path as an argument. We joined both outputs with the same installation files.
+
+Across the [nine scenarios from 03](experiments.md#what-can-a-green-website-miss), all 144 files matched byte for byte with registered artwork. With registration data omitted (`registry=None`), all 130 matched. Each variant of the separate probe used 43 Python lines. Astro kept its cache in the workspace. Interrupting a simulated dev server launch returned exit code 130 and removed the directory identified by [`--root`](../../Tools/Web/astro_site.py). Drop the key and wrapper when updating the [cache](../../Tools/InstallerKit/Tests/test_installer_update_site.py) and [interruption](../../Tools/InstallerKit/Tests/test_installer_site_preview.py) tests. Keep the isolated workspace.
+
+### Limits and next action
+
+The trial used the lower-level build command and a temporary driver. Ordinary `./flyover export` still builds the viewer before capture. [The public CLI](../../Tools/Flyover/flyover_cli.py) still imports export and publication. The modified checkout and missing generated marker would each prevent [release validation](../../Tools/Flyover/flyover_bundle.py). Only this trial required a single profile and a thumbnail for every image. Replay retained v1 inputs, including older thumbnail behavior, for [Q-11](README.md#questions-and-resolutions) before adopting a design. No production, signing, publishing, test selection or CI changes.
+
+December 23. The host checks, both cold builds, the Linux comparison, all failure probes and the [review](README.md#flyover-trial-results) are recorded. The browser servers stopped. `./worktree --cleanup` removed both simulators and their Xcode caches after a dry run. The guest, temporary checkouts, captures and drivers were discarded. Next publish the evidence to [#820](https://github.com/kyleve/Stuff/pull/820) and verify the handoff.
