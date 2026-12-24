@@ -5,7 +5,7 @@ import type { Elevation } from './elevation.ts';
 import { buildings } from './buildings.ts';
 import { fromStore, parking } from './parking.ts';
 import { ditches, trees } from './neighbourhood.ts';
-import { bulbRadius, bulbs, distance, offset, roads, type Point, type Pose } from './roads.ts';
+import { bulbRadius, bulbs, distance, offset, roads, segments, separationSquared, type Point, type Pose } from './roads.ts';
 import { canvas, type Textures } from './textures.ts';
 import { approaches, crossing, island } from './traffic.ts';
 import pavement from './pavement.glsl?raw';
@@ -165,13 +165,14 @@ function landCover(size: number, span: number) {
 
 // Paint on the road's surface. A separate strip of geometry would cut
 // through the hills on long straights or hover over the dips.
-function roadPaint(span: number) {
-    const size = 1536;
+function roadPaint(size: number, span: number) {
+    const centre = new Vector2();
     const ctx = canvas(size, size);
     const texture = new CanvasTexture(ctx.canvas);
     texture.flipY = false;
     texture.anisotropy = 4;
     function draw(p: Point) {
+        centre.set(p.x, p.z);
         const k = size / span;
         ctx.setTransform(k, 0, 0, k, size / 2 - k * p.x, size / 2 - k * p.z);
         ctx.fillStyle = '#000';
@@ -182,13 +183,13 @@ function roadPaint(span: number) {
             ctx.beginPath();
             for (const v of road.points) ctx.lineTo(v.x, v.z);
             ctx.strokeStyle = '#00ff00';
-            ctx.lineWidth = road.width - 0.71;
+            ctx.lineWidth = road.width - 0.65;
             ctx.stroke();
             ctx.strokeStyle = '#000';
-            ctx.lineWidth = road.width - 1.01;
+            ctx.lineWidth = road.width - 1.07;
             ctx.stroke();
             ctx.strokeStyle = '#ff0000';
-            ctx.lineWidth = 0.15;
+            ctx.lineWidth = 0.21;
             ctx.stroke();
         }
         // Clear both sets of longitudinal lines inside the lights. The
@@ -204,7 +205,7 @@ function roadPaint(span: number) {
         ctx.stroke();
         ctx.strokeStyle = '#00ff00';
         for (const { outward, stop, width } of approaches) {
-            for (const [along, thickness] of [[stop, 0.46], [stop - 1.36, 0.17], [stop - 4.1, 0.17]]) {
+            for (const [along, thickness] of [[stop, 0.46], [stop - 1.36, 0.22], [stop - 4.1, 0.22]]) {
                 const left = offset(crossing, outward, -width / 2 + 0.14, along);
                 const right = offset(crossing, outward, along === stop ? 0 : width / 2 - 0.14, along);
                 ctx.lineWidth = thickness;
@@ -225,12 +226,12 @@ function roadPaint(span: number) {
         ctx.strokeStyle = '#000';
         ctx.lineWidth = 1.55;
         line(-6, 52.42, 19, 0);
-        ctx.strokeStyle = '#006600';
-        ctx.lineWidth = 0.124;
+        ctx.strokeStyle = '#00bf00';
+        ctx.lineWidth = 0.19;
         for (let i = 0; i <= 8; i++) line(-7.4 + 3.05 * i, 8, 0, 5.3);
         texture.needsUpdate = true;
     }
-    return { texture, draw, span };
+    return { texture, centre, draw, span };
 }
 
 // Detail stays on the metre lattice as the patch moves. Shared rows
@@ -243,31 +244,50 @@ function terrainMesh(elevation: Elevation) {
     const axis = [...east.slice(1).reverse().map(x => -x), ...east];
     const geometry = new PlaneGeometry(1, 1, axis.length - 1, axis.length - 1);
     const position = geometry.getAttribute('position');
+    const normal = geometry.getAttribute('normal');
+    const size = axis.length;
+    const last = size - 1;
+    const slope = axis.map((_, i) => 1 / (axis[Math.min(i + 1, last)] - axis[Math.max(0, i - 1)]));
+    for (let z = 0; z < size; z++) for (let x = 0; x < size; x++) {
+        position.setXYZ(z * size + x, axis[x], 0, axis[z]);
+    }
     function move(origin: Point) {
+        const sample = { x: 0, z: 0 };
         let i = 0;
-        for (const z of axis) for (const x of axis) {
-            const y = elevation({ x: origin.x + x, z: origin.z + z });
-            position.setXYZ(i++, x, y, z);
+        for (const z of axis) {
+            sample.z = origin.z + z;
+            for (const x of axis) {
+                sample.x = origin.x + x;
+                position.setY(i++, elevation(sample));
+            }
         }
-        position.needsUpdate = true;
-        geometry.computeVertexNormals();
-        geometry.computeBoundingSphere();
+        // The lattice is fixed. The slope on each axis gives the normal
+        // directly, even on the coarse grid at the edge of the view.
+        for (let z = 0; z < size; z++) for (let x = 0; x < size; x++) {
+            const index = z * size + x;
+            const dx = (position.getY(x ? index - 1 : index) - position.getY(x < last ? index + 1 : index)) * slope[x];
+            const dz = (position.getY(z ? index - size : index) - position.getY(z < last ? index + size : index)) * slope[z];
+            const n = 1 / Math.sqrt(dx * dx + 1 + dz * dz);
+            normal.setXYZ(index, dx * n, n, dz * n);
+        }
+        position.needsUpdate = normal.needsUpdate = true;
     }
     return { geometry, move };
 }
 
 export function ground(textures: Textures, elevation: Elevation) {
     const far = landCover(2048, 3800);
-    const near = landCover(1536, 150);
+    const detail = 768;
+    const near = landCover(detail, 110);
     const fields = farmland(far.span);
-    const paint = roadPaint(220);
+    const paint = roadPaint(detail, 135);
     const terrain = terrainMesh(elevation);
     const chassis = new Vector4();
     far.draw({ x: 0, z: 0 });
     const material = new MeshLambertMaterial();
     material.onBeforeCompile = shader => {
         for (const [name, value] of Object.entries({
-            ...textures, fields, chassis, paint: paint.texture, paintSpan: paint.span,
+            ...textures, fields, chassis, paint: paint.texture, paintOrigin: paint.centre, paintSpan: paint.span,
             localMap: near.texture, regionMap: far.texture,
             localOrigin: near.centre, localSpan: near.span, regionSpan: far.span,
         })) shader.uniforms[name] = { value };
@@ -276,10 +296,19 @@ export function ground(textures: Textures, elevation: Elevation) {
         shader.fragmentShader = pavement + shader.fragmentShader.replace(
             '#include <map_fragment>', 'diffuseColor.rgb = surfaceColor(groundPoint);');
     };
+    // The geometry always surrounds the car. Its bounds do not need
+    // recalculating when the terrain moves underneath the camera.
     const plane = new Mesh(terrain.geometry, material);
+    plane.frustumCulled = false;
     plane.receiveShadow = true;
-    let last = { x: Infinity, z: Infinity };
-    let origin = last;
+    const snap = (p: Point, span: number) => {
+        const step = span / detail;
+        return { x: Math.round(p.x / step) * step, z: Math.round(p.z / step) * step };
+    };
+    let origin = { x: Infinity, z: Infinity };
+    let last = origin;
+    let painted = origin;
+    const marked = segments.filter(s => s.road.width >= 8);
     return {
         plane,
         follow(p: Pose) {
@@ -289,12 +318,19 @@ export function ground(textures: Textures, elevation: Elevation) {
                 terrain.move(origin);
                 plane.position.set(origin.x, 0, origin.z);
             }
-            if (distance(last, p) < 34) return;
-            // Snap the sample grid to texels so refreshing the patch can't move the edge.
-            const snap = (v: number) => Math.round(v * 1536 / near.span) * near.span / 1536;
-            last = { x: snap(p.x), z: snap(p.z) };
-            near.draw(last);
-            paint.draw(last);
+            // Snap both patches to texels, but refresh them at different
+            // intervals so the texture uploads rarely share a frame.
+            if (distance(last, p) >= 24) {
+                last = snap(p, near.span);
+                near.draw(last);
+            }
+            if (distance(painted, p) >= 31) {
+                painted = snap(p, paint.span);
+                // An old patch is invisible outside its own bounds. In
+                // unmarked neighbourhoods we can leave it entirely alone.
+                const reach = paint.span / 2 + 42;
+                if (marked.some(s => separationSquared(p, s) < reach ** 2)) paint.draw(painted);
+            }
         },
     };
 }

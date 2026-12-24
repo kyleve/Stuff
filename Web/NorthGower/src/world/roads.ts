@@ -71,7 +71,7 @@ function projection(p: Point, part: Segment) {
     return clamp(along / (part.length * part.length), 0, 1);
 }
 
-function separationSquared(p: Point, part: Segment) {
+export function separationSquared(p: Point, part: Segment) {
     const t = projection(p, part);
     return (p.x - part.a.x - part.dx * t) ** 2 + (p.z - part.a.z - part.dz * t) ** 2;
 }

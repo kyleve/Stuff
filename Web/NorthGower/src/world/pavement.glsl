@@ -1,6 +1,6 @@
 varying vec2 groundPoint;
 uniform sampler2D asphalt, patches, gravel, relief, lawn, localMap, regionMap, fields, paint;
-uniform vec2 localOrigin;
+uniform vec2 localOrigin, paintOrigin;
 uniform float localSpan, regionSpan, paintSpan;
 uniform vec4 chassis;
 
@@ -45,9 +45,10 @@ vec3 surfaceColor(vec2 p) {
     float shoulder = smoothstep(0.19, 0.89, mask.b + mask.r + jitter);
     // Light driveways share the asphalt mask but carry extra fine aggregate.
     stone = mix(stone, verge * 1.57, 0.76 * smoothstep(0.1, 0.57, mask.b) * paved);
-    vec2 lines = texture2D(paint, (p - localOrigin) / paintSpan + 0.5).rg;
-    lines *= 1.0 - smoothstep(0.38, 0.49, length(p - localOrigin) / paintSpan);
-    float wear = 0.64 + 0.33 * fade;
+    vec2 lines = texture2D(paint, (p - paintOrigin) / paintSpan + 0.5).rg;
+    lines = smoothstep(vec2(0.26), vec2(0.82), lines);
+    lines *= 1.0 - smoothstep(0.38, 0.49, length(p - paintOrigin) / paintSpan);
+    float wear = (0.44 + 0.27 * fade) * clamp(1.0 + jitter * 0.52, 0.24, 1.12);
     stone = mix(stone, vec3(0.76, 0.46, 0.026), lines.r * wear);
     stone = mix(stone, vec3(0.86, 0.83, 0.75), lines.g * wear);
     vec3 ground = mix(blades, verge, shoulder);
