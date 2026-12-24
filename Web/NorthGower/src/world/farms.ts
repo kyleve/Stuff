@@ -40,8 +40,7 @@ function silo(site: Silo, base: number, batch: Batch, materials: Materials) {
     const solid = batch.surface();
     const { v, box } = buildingFrame(site, base, solid);
     const bin = site.kind === 'bin', r = site.radius;
-    const rise = r * (bin ? 0.4 : 0.71);
-    const eave = site.height - rise;
+    const eave = site.eave, rise = site.height - eave;
     const wall = batch.surface(bin ? materials.sheets : materials.concrete);
     const concrete = new Color(1.48, 1.39, 1.27);
     const point = (a: number, radius: number, y: number) => v(Math.cos(a) * radius, y, Math.sin(a) * radius);
@@ -74,7 +73,7 @@ function silo(site: Silo, base: number, batch: Batch, materials: Materials) {
 function barn(site: Exclude<FarmPart, Silo>, base: number, batch: Batch, materials: Materials) {
     const solid = batch.surface(), sheets = batch.surface(materials.sheets);
     const { v, box } = buildingFrame(site, base, solid);
-    const { height, eave, kind } = site;
+    const { profile, kind } = site;
     const half = site.width / 2, end = site.depth / 2;
     const tint = kind === 'porch' ? trim : kind === 'shed' ? zinc : red;
     const gambrel = kind === 'gambrel';
@@ -82,37 +81,38 @@ function barn(site: Exclude<FarmPart, Silo>, base: number, batch: Batch, materia
     const wash = kind === 'shed' ? zinc : lime;
     // A dark splash course runs down into the sloping yard.
     box(0, -2.14, 0, site.width + 0.019, 2.27, site.depth + 0.019, new Color(0x8d877a));
-    // Follow each roof slope around the end so the hayloft fills the gable.
-    const profile = gambrel ? [[half, eave], [3.65, 6.65], [0, height]] : [[half, eave], [0, height]];
+    // Run each panel from eave to shoulder or ridge. Fill the ends in
+    // vertical boards so an offset ridge still meets both side walls.
     const random = randomAt(site);
+    const length = end + 0.19, count = Math.ceil(2 * length / 1.14);
+    const sill = Math.min(profile[0][1], profile[profile.length - 1][1]);
+    for (let i = 1; i < profile.length; i++) {
+        const [a, y0] = profile[i - 1], [b, y1] = profile[i];
+        const slope = Math.hypot(a - b, y1 - y0);
+        for (let j = 0; j < count; j++) {
+            const u = length * (2 * j / count - 1), w = u + 2 * length / count;
+            const panel = zinc.clone().lerp(red, gambrel ? 0.52 * random() ** 2 : 0.09 * random());
+            sheets.quad(v(a, y0, u), v(a, y0, w), v(b, y1, w), v(b, y1, u), panel, 0.5, slope / 4);
+        }
+        const planks = Math.ceil((b - a) / 0.42);
+        const top = (x: number) => y0 + (y1 - y0) * (x - a) / (b - a);
+        for (const side of [-1, 1]) {
+            const z = side * end;
+            for (let j = 0; j < planks; j++) {
+                const left = a + (b - a) * j / planks, right = left + (b - a) / planks;
+                const changed = gambrel && (left > -0.15 || left < -1.6);
+                const color = (changed ? zinc : tint).clone().multiplyScalar(0.79 + random() * 0.24);
+                sheets.quad(v(left, sill, z), v(right, sill, z), v(right, top(right), z), v(left, top(left), z),
+                    color, 0.25, (top(right) - sill) / 3.6, 0.84);
+            }
+            solid.beam(v(a, y0, side * length), v(b, y1, side * length), 0.11, 0.11, iron, 4);
+        }
+    }
     for (const side of [-1, 1]) {
         const z = end * side, x = half * side;
-        wall.quad(v(-x, -0.31, z), v(x, -0.31, z), v(x, eave, z), v(-x, eave, z), wash, half / 1.8, 0.95, 0.57);
+        const eave = profile[side < 0 ? 0 : profile.length - 1][1];
+        wall.quad(v(-x, -0.31, z), v(x, -0.31, z), v(x, sill, z), v(-x, sill, z), wash, half / 1.8, 0.95, 0.57);
         wall.quad(v(x, -0.31, z), v(x, -0.31, -z), v(x, eave, -z), v(x, eave, z), wash, end / 1.8, 0.95, 0.57);
-        for (let i = 1; i < profile.length; i++) {
-            const [x0, y0] = profile[i - 1], [x1, y1] = profile[i];
-            const a = side * x0, b = side * x1;
-            const slope = Math.hypot(a - b, y1 - y0);
-            const length = end + 0.19, count = Math.ceil(2 * length / 1.14);
-            for (let j = 0; j < count; j++) {
-                const u = length * (2 * j / count - 1), w = u + 2 * length / count;
-                const panel = zinc.clone().lerp(red, gambrel ? 0.52 * random() ** 2 : 0.09 * random());
-                sheets.quad(v(a, y0, u), v(a, y0, w), v(b, y1, w), v(b, y1, u), panel, 0.5, slope / 4);
-            }
-            // Keep the planks vertical even where the two roof pitches meet.
-            const planks = Math.ceil(x0 / 0.42);
-            const top = (x: number) => y1 - (y1 - y0) * Math.max(0, Math.abs(x) - x1) / (x0 - x1);
-            for (let j = 0; j < planks; j++) {
-                const left = a * (2 * j / planks - 1), right = left + 2 * a / planks;
-                const changed = gambrel && (left > -0.15 || (i > 1 && left < -1.6));
-                const color = (changed ? zinc : tint).clone().multiplyScalar(0.79 + random() * 0.24);
-                sheets.quad(v(left, y0, z), v(right, y0, z), v(right, top(right), z), v(left, top(left), z),
-                    color, 0.25, (y1 - y0) / 3.6, 0.84);
-            }
-            for (const x of [-side, side]) {
-                solid.beam(v(x * x0, y0, z + side * 0.19), v(x * x1, y1, z + side * 0.19), 0.11, 0.11, iron, 4);
-            }
-        }
         box(side * half, eave - 0.14, 0, 0.14, 0.16, site.depth + 0.39, iron);
         if (gambrel) {
             for (let d = -end + 3.2; d < end - 1; d += 3.34) {
@@ -121,7 +121,7 @@ function barn(site: Exclude<FarmPart, Silo>, base: number, batch: Batch, materia
             }
         }
         const width = Math.min(site.width * 0.53, gambrel ? 2.68 : 4.26);
-        const top = gambrel ? 6.18 : eave - 0.21;
+        const top = gambrel ? 6.18 : Math.min(4, sill - 0.21);
         const bottom = gambrel ? 2.91 : -0.28;
         const rail = z + side * 0.15, post = width / 2;
         box(0, bottom, z, width + 0.18, top - bottom + 0.15, 0.19, iron);

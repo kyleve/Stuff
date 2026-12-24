@@ -79,13 +79,13 @@ void test('collisions reach every building corner, pole and tree even across cel
 
 void test('the farmyard is open beside the gambrel barn and the Church Street towers are solid', () => {
     const silo = structures.find(h => distance(h, landmarks.highwaySilo) < 0.1)!;
-    assert.equal(silo.radius, 3.1);
+    assert.equal(silo.radius, 3.15);
     assert.ok(inside(yard(silo, 2.1, 2.1), silo, 0));
     assert.ok(!inside(yard(silo, 3, 3), silo, 0));
     const yardCentre = { x: -215, z: -278 };
     assert.ok(inside(yardCentre, landmarks.highwayBarn, 0));
     assert.ok(!blocked(yardCentre));
-    for (const centre of [landmarks.hillSilo, landmarks.hillBin, { x: -699.7, z: 1350.8 }]) {
+    for (const centre of [landmarks.hillSilo, landmarks.hillBin, { x: -699.64, z: 1350.43 }]) {
         assert.ok(blocked(centre));
         assert.ok(structures.some(h => h.radius && distance(h, centre) < 0.1));
     }

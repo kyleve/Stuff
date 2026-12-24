@@ -27,8 +27,9 @@ function powerLines(elevation: Elevation) {
     const pole = new Color(0x705440), wire = new Color(0x333230), ceramic = new Color(0x53625c);
     return tiles(hydro, 290, (p, batch) => {
         const geom = batch.surface();
-        const v = local(p, p.heading, elevation);
-        geom.beam(v(0, 0, 0), v(0, 10.34, 0), 0.192, 0.107, pole, 8);
+        const fromPost = local(p, p.heading, elevation);
+        const v = (x: number, y: number, z: number) => fromPost(x, y + p.height - 10.34, z);
+        geom.beam(fromPost(0, 0, 0), v(0, 10.34, 0), 0.192, 0.107, pole, 8);
         geom.beam(v(-1.43, 9.61, 0), v(1.43, 9.61, 0), 0.092, 0.092, wood, 4);
         for (const side of [-1, 1]) {
             geom.beam(v(0, 8.94, 0), v(0.85 * side, 9.61, 0), 0.025, 0.025, metal, 4);
@@ -40,7 +41,7 @@ function powerLines(elevation: Elevation) {
         function cable(x: number, y: number, sag: number, radius: number) {
             if (!p.previous) return;
             const start = v(x, y, 0);
-            const end = local(p.previous, p.previous.heading, elevation)(x, y, 0);
+            const end = local(p.previous, p.previous.heading, elevation)(x, y + p.previous.height - 10.34, 0);
             let a = start;
             for (let i = 1; i <= 8; i++) {
                 const t = i / 8;
