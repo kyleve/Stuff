@@ -1,58 +1,92 @@
-import { Group, LatheGeometry, Vector2 } from 'three';
-import { axles, track } from './dimensions.ts';
+import { Group, LatheGeometry, Vector2, type Material } from 'three';
+import { axles, front, track, type Axle } from './dimensions.ts';
 import { disc, oval, part, ring, sides, weld, type Finishes } from './parts.ts';
 
-const radius = 0.304;
+// Radial sections spin around local z. Positive depth faces outwards.
+function turn(g: Group, material: Material, section: [number, number][]) {
+    const geometry = new LatheGeometry(section.map(([r, z]) => new Vector2(r, z)), 72);
+    part(g, material, geometry).rotation.x = Math.PI / 2;
+}
 
-function wheel(m: Finishes) {
-    const g = new Group();
-    const tread = [
-        [0.157, -0.073], [0.219, -0.089], [0.268, -0.088], [0.292, -0.08], [0.302, -0.067],
-        [radius, -0.05], [radius, -0.047], [0.298, -0.046], [0.298, -0.041], [radius, -0.04],
-        [radius, -0.018], [0.298, -0.017], [0.298, -0.013], [radius, -0.012],
-        [radius, 0.012], [0.298, 0.013], [0.298, 0.017], [radius, 0.018],
-        [radius, 0.04], [0.298, 0.041], [0.298, 0.046], [radius, 0.047],
-        [0.302, 0.065], [0.298, 0.075], [0.285, 0.085], [0.265, 0.092],
-        [0.251, 0.094], [0.213, 0.092], [0.179, 0.084], [0.157, 0.073],
+function tyre(g: Group, m: Finishes, { radius: r, rim, halfWidth: w }: Axle) {
+    const section: [number, number][] = [
+        [rim - 0.019, -w * 0.79], [rim, -w * 0.91], [rim + 0.031, -w],
+        [r - 0.039, -w * 0.99], [r - 0.018, -w * 0.939], [r - 0.005, -w * 0.82],
+        [r, -w * 0.706],
     ];
-    part(g, m.tyre, new LatheGeometry(tread.map(([r, h]) => new Vector2(r, h)), 64)).rotation.x = Math.PI / 2;
-    for (const r of [0.193, 0.208, 0.251, 0.262]) ring(g, m.tyre, [0, 0, 0.092], r, 0.0018);
-    disc(g, m.black, [0, 0, 0], 0.167, 0.128);
-    disc(g, m.alloy, [0, 0, 0.058], 0.156, 0.018);
-    ring(g, m.chrome, [0, 0, 0.07], 0.164, 0.012);
-    ring(g, m.alloy, [0, 0, 0.074], 0.148, 0.006);
-    oval(g, m.alloy, [0, 0, 0.065], [0.121, 0.121, 0.025]);
-    // The 1971 steel wheel has fifteen oval ports and a polished centre cap.
-    for (let i = 0; i < 15; i++) {
-        const a = 2 * Math.PI * i / 15;
-        oval(g, m.black, [0.125 * Math.cos(a), 0.125 * Math.sin(a), 0.068], [0.013, 0.019, 0.004]).rotation.z = a;
+    for (const fraction of [-0.53, -0.19, 0.19, 0.53]) {
+        const z = w * fraction;
+        section.push([r, z - 0.004], [r - 0.006, z - 0.003], [r - 0.006, z + 0.003], [r, z + 0.004]);
     }
-    ring(g, m.chrome, [0, 0, 0.086], 0.086, 0.005);
-    for (let i = 0; i < 4; i++) {
-        const a = Math.PI / 2 * i;
-        const x = 0.066 * Math.sin(a), y = 0.066 * Math.cos(a);
-        disc(g, m.black, [x, y, 0.086], 0.013, 0.004);
-        disc(g, m.chrome, [x, y, 0.091], 0.009, 0.014);
+    section.push([r, w * 0.706], [r - 0.005, w * 0.82], [r - 0.018, w * 0.939],
+        [r - 0.039, w * 0.99], [rim + 0.031, w], [rim, w * 0.91], [rim - 0.019, w * 0.79]);
+    turn(g, m.tyre, section);
+    ring(g, m.tyre, [0, 0, w * 0.975], rim + 0.021, 0.00187);
+    ring(g, m.tyre, [0, 0, w * 0.994], r - 0.041, 0.00164);
+}
+
+function wheel(m: Finishes, axle: Axle) {
+    const g = new Group();
+    const { rim, halfWidth } = axle;
+    tyre(g, m, axle);
+    const deep = axle !== front;
+    const lip = halfWidth * 0.89;
+    const face = lip - (deep ? 0.072 : 0.023);
+    const boltCircle = rim * (deep ? 0.775 : 0.744);
+    disc(g, m.black, [0, 0, face - 0.054], rim - 0.008, 0.043);
+    // Rolled outer lip, recessed barrel and spun aluminium wheel centre.
+    turn(g, m.polished, [
+        [rim - 0.002, -halfWidth * 0.88], [rim + 0.003, lip - 0.016], [rim + 0.003, lip],
+        [rim - 0.002, lip + 0.005], [rim - 0.011, lip + 0.004], [rim - 0.014, lip],
+        [rim - 0.021, lip - 0.004], [rim - 0.027, face + 0.017], [boltCircle + 0.017, face + 0.006],
+        [boltCircle + 0.011, face], [boltCircle - 0.012, face], [boltCircle - 0.027, face - 0.008],
+        [0.104, face - 0.019], [0.089, face - 0.018], [0.076, face - 0.012],
+        [0.067, face + 0.001], [0.056, face + 0.005], [0, face + 0.005],
+    ]);
+    ring(g, m.chrome, [0, 0, lip + 0.004], rim - 0.004, 0.0037);
+    ring(g, m.alloy, [0, 0, lip], rim - 0.019, 0.0024);
+    ring(g, m.chrome, [0, 0, face], boltCircle - 0.011, 0.0019);
+    for (let i = 0; i < 28; i++) {
+        const a = Math.PI * i / 14;
+        const x = boltCircle * Math.cos(a), y = boltCircle * Math.sin(a);
+        disc(g, m.vinyl, [x, y, face], 0.0062, 0.002);
+        oval(g, m.chrome, [x, y, face + 0.002], [0.0058, 0.0058, 0.0052]);
     }
-    oval(g, m.chrome, [0, 0, 0.085], [0.051, 0.051, 0.029]);
-    disc(g, m.black, [0, 0, 0.113], 0.023, 0.003);
-    ring(g, m.chrome, [0, 0, 0.115], 0.016, 0.002);
-    oval(g, m.chrome, [0, 0, 0.116], [0.02, 0.002, 0.002]);
+    if (deep) {
+        for (let i = 0; i < 10; i++) {
+            const a = Math.PI * i / 5;
+            const x = 0.067 * Math.cos(a), y = 0.067 * Math.sin(a);
+            disc(g, m.black, [x, y, face + 0.004], 0.0099, 0.003);
+            if (i % 2 === 0) disc(g, m.chrome, [x, y, face + 0.012], 0.0072, 0.019);
+        }
+    } else {
+        for (let i = 0; i < 3; i++) {
+            const a = 2 * Math.PI * i / 3;
+            oval(g, m.chrome, [0.046 * Math.cos(a), 0.046 * Math.sin(a), face + 0.026],
+                [0.041, 0.011, 0.012]).rotation.z = a + 0.28;
+        }
+    }
+    disc(g, m.polished, [0, 0, face + 0.019], 0.038, 0.031);
+    ring(g, m.chrome, [0, 0, face + 0.034], 0.035, 0.0038);
+    oval(g, m.alloy, [0, 0, face + 0.034], [0.031, 0.031, 0.009]);
     return weld(g);
 }
 
 export function mountWheels(chassis: Group, m: Finishes) {
-    const model = wheel(m);
-    const wheels = axles.flatMap(axle => sides.map(side => {
-        const pivot = model.clone();
-        pivot.name = (axle < 0 ? 'Front ' : 'Rear ') + (side < 0 ? 'left' : 'right');
-        pivot.position.set(side * track / 2, radius - 0.004, axle);
-        chassis.add(pivot);
-        return { pivot, side, front: axle < 0 };
-    }));
+    const wheels = axles.flatMap(axle => {
+        const model = wheel(m, axle);
+        return sides.map(side => {
+            const pivot = model.clone();
+            pivot.name = (axle === front ? 'Front ' : 'Rear ') + (side < 0 ? 'left' : 'right');
+            pivot.position.set(side * track / 2, axle.radius - 0.004, axle.z);
+            chassis.add(pivot);
+            return { pivot, side, axle };
+        });
+    });
     return (steer: number, travel: number) => {
-        for (const { pivot, side, front } of wheels) {
-            pivot.rotation.set(0, side * Math.PI / 2 - (front ? steer : 0), -side * travel / radius, 'YXZ');
+        for (const { pivot, side, axle } of wheels) {
+            const yaw = side * Math.PI / 2 - (axle === front ? steer : 0);
+            pivot.rotation.set(0, yaw, -side * travel / axle.radius, 'YXZ');
         }
     };
 }

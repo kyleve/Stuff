@@ -2,7 +2,7 @@
 
 This standalone Astro workspace models a 1971 Opel GT and the streets around Michelangelo Court in North Gower, Ontario. The [map notes](src/world/data/README.md) record the City of Ottawa data, coordinate conventions and approximations.
 
-The [car](src/car/opel.ts) is a metallic cyan Three.js model with twin white racing stripes, an articulated body, wheels and rollover lamps. [Opel GT 1900 dimensions](https://www.auto-motor-und-sport.de/test/opel-gt-1900/technische-daten/) guided the scale and 2.43 m wheelbase. The [model-year guide](https://opelgtsource.com/system/notes/files/000/000/007/original/07OpelGTModelIdentification.pdf) informed the wheels, badges and rear lamps. The game gives the car sportier handling than the original. It reaches 100 km/h in about six seconds, loses speed when you lift off the accelerator and straightens out quickly when you release a turn.
+The [car](src/car/opel.ts) is a custom metallic blue Three.js model with an ivory band following the wheel arches. The body leans under load, polished wheels turn on staggered tyres and the headlamps roll over. [Opel GT 1900 dimensions](https://www.auto-motor-und-sport.de/test/opel-gt-1900/technische-daten/) guided the scale and 2.43 m wheelbase. The [model-year guide](https://opelgtsource.com/system/notes/files/000/000/007/original/07OpelGTModelIdentification.pdf) informed the badges and rear lamps. The game gives the car sportier handling than the original. It reaches 100 km/h in about six seconds, loses speed when you lift off the accelerator and straightens out quickly when you release a turn.
 
 ## Play
 

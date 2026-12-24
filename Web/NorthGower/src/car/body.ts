@@ -1,5 +1,5 @@
 import { CatmullRomCurve3, MathUtils, Vector3, type Group } from 'three';
-import { axles } from './dimensions.ts';
+import { axles, front, rear } from './dimensions.ts';
 import { block, oval, sample, sides, surface, trim, type Finishes, type XYZ } from './parts.ts';
 
 export const nose = -2.13;
@@ -15,16 +15,16 @@ const stations = [
     [-1.82, 0.745, 0.607, 0.672, 0.191],
     [-1.58, 0.774, 0.67, 0.756, 0.173],
     [-1.34, 0.782, 0.708, 0.798, 0.168],
-    [-1.15, 0.782, 0.733, 0.805, 0.168],
+    [-1.15, 0.782, 0.733, 0.799, 0.168],
     [-0.9, 0.765, 0.768, 0.798, 0.17],
     [-0.57, 0.747, 0.813, 0.801, 0.169],
     [-0.15, 0.737, 0.821, 0.794, 0.167],
     [0.22, 0.74, 0.826, 0.802, 0.166],
-    [0.66, 0.759, 0.845, 0.838, 0.164],
-    [1, 0.785, 0.86, 0.867, 0.164],
-    [1.24, 0.79, 0.852, 0.858, 0.164],
-    [1.52, 0.767, 0.813, 0.822, 0.199],
-    [1.73, 0.735, 0.787, 0.785, 0.242],
+    [0.66, 0.759, 0.845, 0.838, 0.18],
+    [1, 0.805, 0.86, 0.867, 0.186],
+    [1.24, 0.812, 0.852, 0.858, 0.192],
+    [1.52, 0.786, 0.813, 0.822, 0.201],
+    [1.73, 0.745, 0.787, 0.785, 0.218],
     [1.83, 0.702, 0.789, 0.77, 0.302],
     [tail, 0.67, 0.786, 0.754, 0.346],
 ];
@@ -57,22 +57,26 @@ export function deck(x: number, z: number, lift = 0): XYZ {
     return [x, bonnet(z, u) + lift, z];
 }
 
-const archRadius = 0.355;
 function bottom(z: number) {
-    const d = Math.abs(Math.abs(z) - axles[1]);
-    if (d >= archRadius + 0.006) return profile(z, 4);
-    if (d > archRadius) return profile(z, 4) + (0.314 - profile(z, 4)) * (1 - (d - archRadius) / 0.006);
-    return 0.314 + Math.sqrt(archRadius ** 2 - d ** 2) * 0.94;
+    const axle = z < 0 ? front : rear;
+    const { radius, base, rise } = axle.arch;
+    const d = Math.abs(z - axle.z);
+    if (d >= radius + 0.006) return profile(z, 4);
+    if (d > radius) return base + (profile(z, 4) - base) * (d - radius) / 0.006;
+    return base + rise * Math.sqrt(1 - (d / radius) ** 2);
 }
 
 export function flank(side: number, y: number, z: number, lift = 0): XYZ {
     const width = profile(z, 1);
     const top = bonnet(z, 0.92);
-    const arch = Math.hypot(Math.abs(z) - axles[1], Math.max(0, y - 0.308) / 0.94);
-    const rolledLip = 0.015 * Math.exp(-(((arch - archRadius - 0.015) / 0.046) ** 2));
+    const axle = z < 0 ? front : rear;
+    const { radius, base, rise } = axle.arch;
+    const arch = Math.hypot(z - axle.z, Math.max(0, y - base) * radius / rise);
+    const rolledLip = 0.015 * Math.exp(-(((arch - radius - 0.015) / 0.046) ** 2));
+    const flare = (z < 0 ? 0.006 : 0.034) * Math.exp(-(((arch - radius) / 0.14) ** 2));
     const wrap = Math.max(0, y - (top - 0.15)) / 0.15;
     const tuck = Math.max(0, 0.468 - y) / 0.3;
-    const x = width * (1 - 0.08 * wrap ** 2) - 0.091 * tuck ** 2 + rolledLip;
+    const x = width * (1 - 0.08 * wrap ** 2) - 0.091 * tuck ** 2 + rolledLip + flare;
     return [side * (x + lift), y, z];
 }
 
@@ -93,12 +97,35 @@ function hullSection(z: number) {
 
 export function shell(g: Group, m: Finishes) {
     const slices = Array.from({ length: 163 }, (_, i) => nose + (tail - nose) * i / 162);
-    for (const axle of axles) {
-        for (const side of sides) slices.push(axle + side * (archRadius + 0.006));
+    for (const { z: axle, arch: { radius: archRadius, band } } of axles) {
+        for (const side of sides) {
+            slices.push(axle + side * (archRadius + 0.006));
+            for (let i = 0; i <= 16; i++) slices.push(axle + side * (archRadius + band) * (0.78 + 0.016 * i));
+        }
         for (let i = 0; i <= 40; i++) slices.push(axle + archRadius * Math.cos(i * Math.PI / 40));
     }
     const rows = slices.sort((a, b) => a - b).map(hullSection);
-    surface(g, m.paint, rows);
+    const { geometry } = surface(g, m.paint, rows);
+    // The arch adds closely spaced sections between the regular stations.
+    // Give each direction equal weight so a tight pair of slices cannot
+    // leave vertical streaks in the reflected sky.
+    const normals = geometry.getAttribute('normal');
+    const a = new Vector3(), b = new Vector3(), along = new Vector3(), across = new Vector3();
+    const tangent = (out: Vector3, before: XYZ, centre: XYZ, after: XYZ) => {
+        const p = out.set(...centre);
+        a.set(...before).sub(p).normalize();
+        b.set(...after).sub(p).normalize();
+        return out.subVectors(b, a);
+    };
+    for (let i = 1; i < rows.length - 1; i++) {
+        const row = rows[i];
+        for (let j = 1; j < row.length - 1; j++) {
+            tangent(along, rows[i - 1][j], row[j], rows[i + 1][j]);
+            tangent(across, row[j - 1], row[j], row[j + 1]);
+            const n = along.cross(across).normalize();
+            normals.setXYZ(i * row.length + j, n.x, n.y, n.z);
+        }
+    }
     // Roll the rear skin under the split bumpers. Keep an uninterrupted
     // painted panel for the lamps, without a trunk lid on this fastback.
     for (const [edge, end] of [[nose, -1], [tail, 1]]) {
@@ -115,7 +142,7 @@ export function shell(g: Group, m: Finishes) {
     }
     block(g, m.black, [0, 0.192, -0.06], [1.19, 0.095, 3.45], 0.04);
     for (const side of sides) {
-        for (const axle of axles) {
+        for (const { z: axle, arch: { radius: archRadius } } of axles) {
             const arc = sample(45, t => {
                 const z = axle - archRadius * Math.cos(t * Math.PI);
                 return flank(side, bottom(z), z, 0.002);
@@ -129,7 +156,7 @@ export function shell(g: Group, m: Finishes) {
             const inner: XYZ[] = arc.map(([, y, z]) => [side * 0.48, y - 0.008, z]);
             surface(g, m.black, [arc, inner]);
             trim(g, m.paint, 0.009, arc);
-            block(g, m.black, [side * 0.49, 0.406, axle], [0.06, 0.47, 0.706], 0.03);
+            block(g, m.black, [side * 0.49, 0.406, axle], [0.06, 0.47, 2 * archRadius], 0.03);
         }
         const line = (y: number, z: number) => flank(side, y, z, 0.002);
         const door = new CatmullRomCurve3([
@@ -139,7 +166,6 @@ export function shell(g: Group, m: Finishes) {
         ].map(([y, z]) => new Vector3(0, y, z)));
         trim(g, m.seam, 0.0028, door.getPoints(52).map(p => line(p.y, p.z)));
         trim(g, m.seam, 0.0028, [line(0.772, 0.707), deck(side * 0.686, 0.707, 0.002), deck(side * 0.644, 0.707, 0.002)]);
-        trim(g, m.chrome, 0.008, sample(14, t => line(0.201, -0.842 + 1.68 * t)));
         const handle = line(0.68, 0.54);
         oval(g, m.seam, handle, [0.006, 0.021, 0.074]);
         oval(g, m.chrome, [handle[0] + side * 0.012, 0.687, 0.54], [0.018, 0.012, 0.083]);
