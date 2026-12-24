@@ -28,18 +28,29 @@ function plate(ctx: Context, y: number, h: number, fill: string, back: boolean) 
     ctx.stroke();
 }
 
-function speed(begin: boolean, eighty: boolean, back: boolean) {
-    const ctx = canvas(256, begin ? 534 : 326);
-    plate(ctx, 0, 326, paper, back);
-    if (begin) plate(ctx, 330, 204, ink, back);
+function speed(face: 'limit' | 'ahead50' | 'begin50' | 'begin80', back: boolean) {
+    const begin = face === 'begin50' || face === 'begin80';
+    const ctx = canvas(256, begin ? 564 : 374);
+    plate(ctx, 0, 374, paper, back);
+    if (begin) plate(ctx, 378, 186, ink, back);
     if (!back) {
         ctx.fillStyle = ink;
-        label(ctx, 'MAXIMUM', 128, 61, 'bold 40px Arial', 201);
-        label(ctx, eighty ? '80' : '50', 128, 199, 'bold 218px Arial', 203);
+        if (face === 'ahead50') {
+            ctx.beginPath();
+            for (const [x, y] of [[127, 23], [211, 79], [145, 79], [145, 105], [111, 105], [111, 79], [45, 79]]) {
+                ctx.lineTo(x, y);
+            }
+            ctx.fill();
+        } else {
+            label(ctx, 'MAXIMUM', 128, 62, 'bold 40px Arial', 201);
+        }
+        label(ctx, face === 'begin80' ? '80' : '50', 128, 211, 'bold 210px Arial', 203);
+        ctx.fillRect(9, 318, 238, 47);
+        ctx.fillStyle = paper;
+        label(ctx, 'km/h', 128, 345, 'bold 48px Arial', 176);
         if (begin) {
-            ctx.fillStyle = paper;
-            label(ctx, 'BEGINS', 128, 393, 'bold 57px Arial', 208);
-            label(ctx, 'DÉBUT', 128, 474, 'bold 57px Arial', 208);
+            label(ctx, 'BEGINS', 128, 437, 'bold 57px Arial', 208);
+            label(ctx, 'DÉBUT', 128, 510, 'bold 57px Arial', 208);
         }
     }
     return canvasMap(ctx);
@@ -103,16 +114,15 @@ function warning(face: string, back: boolean) {
             ctx.translate(0, -127);
         } else if (face === 'turn') {
             ctx.moveTo(-43, 93);
-            ctx.lineTo(-43, -72);
-            ctx.moveTo(-43, 15);
-            ctx.quadraticCurveTo(-43, -31, 2, -31);
+            ctx.lineTo(-43, 3);
+            ctx.quadraticCurveTo(-43, -31, -12, -31);
             ctx.lineTo(57, -31);
             ctx.stroke();
             ctx.beginPath();
-            ctx.moveTo(-43, -98);
-            ctx.lineTo(-65, -63);
-            ctx.lineTo(-21, -63);
-            ctx.fill();
+            ctx.lineWidth = 20;
+            ctx.moveTo(-32, -24);
+            ctx.lineTo(-52, -89);
+            ctx.stroke();
             ctx.translate(108, -31);
             ctx.rotate(Math.PI / 2);
         } else {
@@ -186,7 +196,7 @@ function welcome(back: boolean) {
 function panel(face: string, back: boolean) {
     switch (face) {
         case 'village': return welcome(back);
-        case 'limit': case 'begin50': case 'begin80': return speed(face !== 'limit', face === 'begin80', back);
+        case 'limit': case 'ahead50': case 'begin50': case 'begin80': return speed(face, back);
         case 'detour': return detour(back);
         case 'turn': case 'junction': case 'left': case 'right': return warning(face, back);
         default: throw new Error('Unrecognised sign ' + face);
@@ -211,7 +221,7 @@ export function highwaySigns(elevation: Elevation) {
         // The entrance sign spans a bank. Bury each post at its own
         // footing while keeping both painted panels level.
         // The west-side 50 plate is bolted to the short cable pole.
-        const footings = village ? [-0.67, 0.67] : p.face === 'begin50' ? [] : [0];
+        const footings = village ? [-0.67, 0.67] : p.onPole ? [] : [0];
         for (const x of footings) {
             const ground = elevation(offset(p, heading, x));
             const r = village ? 0.082 : 0.041;
@@ -220,7 +230,7 @@ export function highwaySigns(elevation: Elevation) {
         }
         const w = width / 2;
         for (const map of [face, back]) {
-            const z = (village ? 0.1 : p.face === 'begin50' ? 0.18 : 0.059) + (map === face ? 0.009 : 0);
+            const z = (village ? 0.1 : p.onPole ? 0.18 : 0.059) + (map === face ? 0.009 : 0);
             batch.surface(map, true).quad(v(w, top - h, z), v(-w, top - h, z), v(-w, top, z), v(w, top, z), front);
         }
     });
