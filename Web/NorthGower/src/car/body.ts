@@ -118,7 +118,9 @@ function hullSection(z: number) {
         // Open the passenger compartment between the sills.
         const limit = 0.613 - Math.max(z - 1.07, 0) * 0.36;
         const cut = MathUtils.clamp(Math.min((z + 0.441) * 7, (1.52 - z) * 6, (limit - Math.abs(x)) * 18), 0, 1);
-        return deck(x, z, -cut * 0.414);
+        // Behind the seats the floor steps up over the rear wheel tubs.
+        const recess = MathUtils.lerp(0.414, 0.066, MathUtils.smoothstep(z, 0.76, 0.95));
+        return deck(x, z, -cut * recess);
     };
     const wing = (side: number) => sample(wingSteps, t => crown(side * (outer + (width * 0.92 - outer) * t))).slice(0, -1);
     const steps = inletSteps.length;
@@ -137,6 +139,11 @@ function hullSection(z: number) {
         point[2] += (point[1] - lampHeight) * rake + rolled * MathUtils.smoothstep(z, 1.73, tail);
     }
     return row;
+}
+
+function tubWall(axle: typeof front) {
+    // The front tyre also needs room to swing inboard at full steering lock.
+    return axle.track / 2 - axle.halfWidth - (axle === front ? 0.164 : 0.033);
 }
 
 export function shell(g: Group, m: Finishes) {
@@ -222,14 +229,15 @@ export function shell(g: Group, m: Finishes) {
     // inboard on the shorter axle without moving the outside of the arch.
     block(g, m.black, [0, 0.229, -0.033], [1.19, 0.095, 1.58], 0.04);
     for (const axle of axles) {
-        const width = axle.track - 2 * axle.halfWidth - 0.093;
+        const width = 2 * tubWall(axle) - 0.027;
         block(g, m.black, [0, 0.262, axle.z], [width, 0.081, 0.939], 0.037);
     }
     block(g, m.black, [0, 0.306, rear.z], [rear.track, 0.086, 0.09], 0.041);
     oval(g, m.vinyl, [0, 0.284, rear.z], [0.139, 0.119, 0.136]);
     for (const side of sides) {
-        for (const { z: axle, track, halfWidth, arch: { radius: archRadius } } of axles) {
-            const tub = track / 2 - halfWidth - 0.033;
+        for (const wheel of axles) {
+            const { z: axle, radius, arch: { radius: archRadius } } = wheel;
+            const tub = tubWall(wheel);
             const arc = sample(45, t => {
                 const z = axle - archRadius * Math.cos(t * Math.PI);
                 return flank(side, bottom(z), z, 0.002);
@@ -240,10 +248,19 @@ export function shell(g: Group, m: Finishes) {
                 if (end === -1) arc.unshift(point);
                 else arc.push(point);
             }
-            const inner: XYZ[] = arc.map(([, y, z]) => [side * tub, y - 0.008, z]);
-            surface(g, m.black, [arc, inner]);
+            // The visible lip overlaps the rear tread in profile. Turn
+            // immediately inboard, then clear the tyre through 8 cm of
+            // suspension travel before spanning the full wheel width.
+            const lining: XYZ[] = arc.map(([, y, z]) => {
+                const span = Math.sqrt(Math.max(0, 1 - ((z - axle) / archRadius) ** 2));
+                const top = Math.max(y, radius + (radius + 0.08) * span);
+                return flank(side, top, z, -0.016);
+            });
+            const lip = arc.map(([, y, z]) => flank(side, y, z, -0.006));
+            const inner: XYZ[] = lining.map(([, y, z]) => [side * tub, y, z]);
+            const wall: XYZ[] = inner.map(([x, , z]) => [x, 0.231, z]);
+            surface(g, m.black, [lip, lining, inner, wall]);
             trim(g, m.paint, 0.0049, arc);
-            block(g, m.black, [side * tub, 0.406, axle], [0.06, 0.47, 2 * archRadius], 0.03);
         }
         const line = (y: number, z: number) => flank(side, y, z, 0.002);
         const door = new CatmullRomCurve3([

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Box3, Group, Mesh, Vector3, type BufferGeometry } from 'three';
-import { deck } from '../src/car/body.ts';
+import { Box3, Group, Mesh, Raycaster, Vector3, type BufferGeometry } from 'three';
+import { deck, shell } from '../src/car/body.ts';
 import { axles, front, rear } from '../src/car/dimensions.ts';
 import { headlights, lampEdges } from '../src/car/headlights.ts';
+import { interior } from '../src/car/interior.ts';
 import { paintLine } from '../src/car/paint.ts';
 import { finishes } from '../src/car/parts.ts';
 import { mountWheels } from '../src/car/wheels.ts';
@@ -46,6 +47,36 @@ void test('staggered wheels sit on the same road and roll once per tyre circumfe
         assert.ok(Math.abs(distance + side * wheel.rotation.z * axle.radius) < 1e-6);
     }
     assert.ok(front.radius < rear.radius);
+});
+
+void test('the wheel tubs and cabin clear the tread at rest and with the body leaning under load', () => {
+    const body = new Group();
+    const m = finishes();
+    shell(body, m);
+    interior(body, m);
+    // Ignore the axle through the hub. Test the space above it.
+    const ray = new Raycaster();
+    ray.near = 0.1;
+    ray.ray.direction.set(0, 1, 0);
+    for (const axle of axles) {
+        // Dive under braking loads the front wheels, squat under power the rear.
+        for (const pitch of [0, axle === front ? -0.035 : 0.017]) {
+            body.rotation.set(pitch, 0, pitch ? 0.044 : 0);
+            body.updateMatrixWorld(true);
+            for (const side of [-1, 1]) {
+                for (const across of [-0.66, 0, 0.66]) {
+                    const x = side * (axle.track / 2 + across * axle.halfWidth);
+                    for (const dz of [-0.18, 0, 0.18]) {
+                        ray.ray.origin.set(x, axle.radius - 0.004, axle.z + dz);
+                        const tread = Math.sqrt(axle.radius ** 2 - dz ** 2);
+                        const [hit] = ray.intersectObject(body);
+                        assert.ok(hit && hit.distance > tread,
+                            `tread at (${x}, ${axle.z + dz}) needs ${tread} m of room, got ${hit?.distance}`);
+                    }
+                }
+            }
+        }
+    }
 });
 
 void test('the headlamps roll together through the fenders and light only when seated', () => {

@@ -12,7 +12,7 @@ function rollBar(g: Group, m: Finishes) {
     ]);
     for (const side of sides) {
         const x = side * 0.483;
-        trim(g, m.cage, 0.019, [[x, 1.058, 0.768], [x, 1.047, 0.845], [x, 0.712, 1.244]]);
+        trim(g, m.cage, 0.019, [[x, 1.058, 0.768], [x, 1.047, 0.845], [x, 0.79, 1.244]]);
     }
 }
 
@@ -74,10 +74,10 @@ function steeringWheel(g: Group, m: Finishes) {
 export function interior(g: Group, m: Finishes) {
     rollBar(g, m);
     instruments(g, m);
-    block(g, m.black, [0, 0.435, 0.312], [1.199, 0.054, 1.536], 0.021);
-    block(g, m.vinyl, [0, 0.745, 1.048], [1.18, 0.13, 0.851], 0.055);
+    block(g, m.black, [0, 0.435, 0.163], [1.199, 0.054, 1.238], 0.021);
+    block(g, m.vinyl, [0, 0.791, 1.048], [1.18, 0.038, 0.851], 0.018);
     for (const side of sides) {
-        block(g, m.black, [side * 0.597, 0.617, 0.41], [0.073, 0.343, 1.127], 0.031);
+        block(g, m.black, [side * 0.597, 0.617, 0.32], [0.073, 0.343, 0.947], 0.031);
         const x = 0.326 * side;
         block(g, m.vinyl, [x, 0.498, 0.27], [0.47, 0.13, 0.48], 0.06);
         block(g, m.vinyl, [x, 0.737, 0.501], [0.474, 0.49, 0.105], 0.05).rotation.x = 0.18;
