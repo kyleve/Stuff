@@ -1,5 +1,6 @@
 varying vec2 groundPoint;
-uniform sampler2D patches, wear, gravel, relief, lawn, roadDetail, localMap, regionMap, fields, paint;
+uniform sampler2D patches, wear, gravel, relief, lawn, roadDetail, localMap, regionMap, fields;
+uniform int paintRow;
 uniform highp usampler2D laneIndex;
 uniform sampler2D laneGeometry, daylight, yards;
 uniform vec2 localOrigin;
@@ -60,19 +61,19 @@ float stroke(float s, float phase, float cycle, float lengthOn, float pixel) {
 // colour channel and cell population. Integrate over the pixel in
 // the stroke's own directions, including the ends of a stop bar.
 ivec2 paintAddress(int index) {
-    int columns = textureSize(paint, 0).x / 2;
-    return ivec2((index % columns) * 2, index / columns);
+    int columns = textureSize(laneGeometry, 0).x / 2;
+    return ivec2((index % columns) * 2, paintRow + index / columns);
 }
 
 vec3 roadPaint(vec2 p, int first) {
     vec2 dx = dFdx(p), dz = dFdy(p);
     vec3 coats = vec3(0.0);
     if (first == 0) return coats;
-    int end = first + int(texelFetch(paint, paintAddress(first) + ivec2(1, 0), 0).w);
+    int end = first + int(texelFetch(laneGeometry, paintAddress(first) + ivec2(1, 0), 0).w);
     for (int i = first; i < end; ++i) {
         ivec2 address = paintAddress(i);
-        vec4 ends = texelFetch(paint, address, 0);
-        vec3 style = texelFetch(paint, address + ivec2(1, 0), 0).xyz;
+        vec4 ends = texelFetch(laneGeometry, address, 0);
+        vec3 style = texelFetch(laneGeometry, address + ivec2(1, 0), 0).xyz;
         float span = length(ends.zw - ends.xy);
         vec2 u = (ends.zw - ends.xy) / span;
         mat2 axes = mat2(u.x, -u.y, u.y, u.x);

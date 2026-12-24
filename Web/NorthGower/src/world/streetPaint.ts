@@ -1,4 +1,3 @@
-import { DataTexture, FloatType, RGBAFormat } from 'three';
 import { parkingLots } from './parking.ts';
 import { courtLines, yellowLines } from './parkPaint.ts';
 import { accessHatching } from './recreationSite.ts';
@@ -119,10 +118,5 @@ export function streetPaint(indices: Uint16Array, size: number, cell: (x: number
         }
     }
     if (records.length / 8 > 65536) throw new Error('Too many street paint records for the lane index.');
-    const width = 1024, height = Math.ceil(records.length / (width * 4));
-    const pixels = new Float32Array(width * height * 4);
-    pixels.set(records);
-    const paint = new DataTexture(pixels, width, height, RGBAFormat, FloatType);
-    paint.needsUpdate = true;
-    return paint;
+    return records;
 }

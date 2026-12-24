@@ -15,15 +15,18 @@ export function laneSurface(span: number) {
     const size = span / 2;
     const indices = new Uint16Array(size * size * 2);
     const distances = new Float32Array(size * size).fill(Infinity);
-    // Columns in the first three rows are indexed by chord. The
-    // remaining rows are indexed by distance in metres. Reuse one
-    // nearest-filtered texture so the ground stays within WebGL's
-    // sampler budget even with both shadow maps active.
+    const cell = (x: number) => clamp(Math.floor((x + span / 2) / 2), 0, size - 1);
+    const paint = streetPaint(indices, size, cell);
+    // Share one sampler for the chords, metre profiles and paint. Each
+    // stroke uses a pair of texels that must stay together in the same row.
     const routes = Object.values(highways);
-    const columns = Math.max(segments.length + 1, ...routes.map(route => Math.ceil(route.length) + 2));
+    const width = Math.max(segments.length + 1, ...routes.map(route => Math.ceil(route.length) + 2));
+    const columns = 2 * Math.ceil(width / 2);
     const profileRows = 4;
-    const rows = 3 + profileRows * routes.length;
+    const paintRow = 3 + profileRows * routes.length;
+    const rows = paintRow + Math.ceil(paint.length / (columns * 4));
     const table = new Float32Array(columns * rows * 4);
+    table.set(paint, paintRow * columns * 4);
     const put = (row: number, column: number, values: number[]) => table.set(values, (columns * row + column) * 4);
     const profiles = new Map<typeof segments[number], { start: number; row: number }>();
     for (const [index, route] of routes.entries()) {
@@ -38,7 +41,6 @@ export function laneSurface(span: number) {
         }
     }
     const coordinate = (i: number) => 2 * i + 1 - span / 2;
-    const cell = (x: number) => clamp(Math.floor((x + span / 2) / 2), 0, size - 1);
     // Intersections split a street into separate survey records. Join
     // both directions by position so a stripe can cross those seams.
     const neighbours = new Map<string, Point[]>();
@@ -99,9 +101,8 @@ export function laneSurface(span: number) {
             }
         }
     }
-    const paint = streetPaint(indices, size, cell);
     const laneIndex = new DataTexture(indices, size, size, RGIntegerFormat, UnsignedShortType);
     const laneGeometry = new DataTexture(table, columns, rows, RGBAFormat, FloatType);
     laneIndex.needsUpdate = laneGeometry.needsUpdate = true;
-    return { laneIndex, laneGeometry, paint };
+    return { laneIndex, laneGeometry, paintRow };
 }

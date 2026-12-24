@@ -168,9 +168,12 @@ void test('the wheel paths at Danbury stay in their lanes around the island and 
 });
 
 void test('stop bars, court lines and parking stripes share the same vector record across every cell they cross', () => {
-    const { laneIndex, paint } = laneSurface(3800);
-    const index = laneIndex.image.data, marks = paint.image.data;
-    assert.ok(index instanceof Uint16Array && marks instanceof Float32Array);
+    const { laneIndex, laneGeometry, paintRow } = laneSurface(3800);
+    const index = laneIndex.image.data;
+    const { width: columns, data } = laneGeometry.image;
+    assert.ok(index instanceof Uint16Array && data instanceof Float32Array);
+    assert.equal(columns % 2, 0, 'each stroke must fit its endpoints and style on the same row');
+    const marks = data.subarray(paintRow * columns * 4);
     const cell = (x: number) => Math.floor(x / 2 + laneIndex.image.width / 2);
     const check = (a: Point, b: Point, width: number) => {
         for (let k = 0; k <= 20; k++) {
@@ -198,7 +201,7 @@ void test('stop bars, court lines and parking stripes share the same vector reco
 
 void test('each marked street stays in the lane lookup between junctions, including across survey seams', () => {
     const span = 3800;
-    const { laneIndex, laneGeometry } = laneSurface(span);
+    const { laneIndex, laneGeometry, paintRow } = laneSurface(span);
     const { width, data } = laneIndex.image;
     assert.ok(data instanceof Uint16Array);
     const cell = (x: number) => Math.floor((x / span + 0.5) * width);
@@ -211,7 +214,7 @@ void test('each marked street stays in the lane lookup between junctions, includ
             const i = 4 * (2 * laneGeometry.image.width + column);
             assert.ok(Math.abs(geometry[i + 2] - start) < 0.001);
             const row = geometry[i + 3];
-            assert.ok(row >= 3 && row + 3 < laneGeometry.image.height);
+            assert.ok(row >= 3 && row + 3 < paintRow);
             assert.ok(laneGeometry.image.width > Math.ceil(start + part.length));
         }
     }

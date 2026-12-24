@@ -10,7 +10,9 @@ export function trackErrors(page: Page) {
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', entry => {
-        if (entry.type() === 'error') errors.push(entry.text());
+        // Three only warns when the ground material runs out of texture
+        // units. Some drivers can still draw that frame without a GL error.
+        if (entry.type() === 'error' || entry.text().includes('WebGLTextures: Trying to use')) errors.push(entry.text());
     });
     return errors;
 }
