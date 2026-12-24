@@ -36,7 +36,7 @@ async function drive() {
     const gauges = instruments();
     const navigate = radar(scene.elevation);
     const map = streetMap(moveTo);
-    const engine = sound();
+    const engine = sound(signal);
     const toast = document.querySelector<HTMLOutputElement>('#toast')!;
     const audio = document.querySelector<HTMLButtonElement>('#audio')!;
     const fullscreen = document.querySelector<HTMLButtonElement>('#fullscreen')!;
@@ -203,7 +203,6 @@ async function drive() {
         cancelAnimationFrame(frame);
         window.clearTimeout(signalTimer);
         window.clearTimeout(timeout);
-        engine.dispose();
     });
     dashboard.hidden = false;
     draw(performance.now());

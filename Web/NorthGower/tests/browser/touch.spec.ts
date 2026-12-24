@@ -68,3 +68,21 @@ test('a late audio acknowledgement cannot play through an interruption', async (
     await audio.tap();
     await expect(audio).toHaveAttribute('aria-pressed', 'false');
 });
+
+test('sound waits for the driver and can retry a missed sample without restarting the game', async ({ page }) => {
+    let requests = 0;
+    await page.route('**/sounds/run.wav', route => {
+        requests++;
+        return requests === 1 ? route.abort() : route.continue();
+    });
+    await page.goto('/');
+    const audio = page.getByRole('button', { name: 'Engine sound' });
+    await expect(audio).toBeVisible();
+    expect(requests).toBe(0);
+    await audio.tap();
+    await expect(page.locator('#toast')).toHaveText('Sound unavailable');
+    await expect(audio).toHaveAttribute('aria-pressed', 'false');
+    await audio.tap();
+    await expect(audio).toHaveAttribute('aria-pressed', 'true');
+    expect(requests).toBe(2);
+});

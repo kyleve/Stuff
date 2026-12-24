@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 const directory = fileURLToPath(new URL('./dist/', import.meta.url));
 const types = {
     '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript',
+    '.wav': 'audio/wav',
     '.bin': 'application/octet-stream', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain',
 };
 const files = new Map();

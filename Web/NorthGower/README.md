@@ -23,7 +23,7 @@ The game starts parked on Michelangelo Court. The elevation next to the street n
 | F | Toggle full screen in supported browsers |
 | V | Hide or restore the instruments |
 
-On a touchscreen, hold a steering arrow and pedal together. Tap the map for the street selector and the speaker to hear the engine. Sound starts muted.
+On a touchscreen, hold a steering arrow and pedal together. Tap the map for the street selector and the speaker to hear the engine. Sound starts muted. The idle, engine and tyre loops in [public/sounds](public/sounds/) were generated with OpenAI Sound, then edited for continuous playback. The game downloads them on the first tap. They approximate a four-cylinder car.
 
 ## Private preview
 
