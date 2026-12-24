@@ -1,11 +1,9 @@
-import outlines from './data/buildings.json' with { type: 'json' };
+import { landmarks, outlines, type Footprint } from './footprints.ts';
 import frontages from './data/frontages.json' with { type: 'json' };
 import { grocery, inParkingLot } from './parking.ts';
 import { proximity } from './proximity.ts';
 import { randomAt } from './random.ts';
 import { clamp, distance, mix, nearestRoad, offset, roadBarrier, type Point } from './roads.ts';
-
-type Footprint = typeof outlines[number];
 
 export function yard(house: Footprint, x: number, z: number) {
     return offset(house, -house.yaw, x, -z);
@@ -44,7 +42,7 @@ function driveway(house: Footprint, door: number, width: number, site?: Frontage
 
 export interface Building extends Footprint {
     pad: Point;
-    landmark?: 'grocery' | 'craigHouse';
+    landmark?: keyof typeof landmarks;
     drive?: ReturnType<typeof driveway>;
     style?: Pick<Section, 'role' | 'roof' | 'porchGable' | 'endEntry'> & { wall: string; shingles: string };
     walk?: Point[];
@@ -76,8 +74,8 @@ function frontWalk(house: Building, drive: NonNullable<Building['drive']>) {
 // A side-facing garage has its own orientation. Use its actual opening for the
 // driveway and mailbox, including when the house faces a different street.
 function place(house: Footprint): Building[] {
-    if (house.x === grocery.x && house.z === grocery.z) return [{ ...grocery, landmark: 'grocery' }];
-    if (house.x === -376.8 && house.z === 671.2) {
+    if (house === landmarks.grocery) return [{ ...grocery, landmark: 'grocery' }];
+    if (house === landmarks.craigHouse) {
         const pad = yard(house, -2.3, 7.3);
         const walk = [yard(house, 2.55, 6.32), yard(house, 2.55, 10.48)];
         return [{ ...house, pad, walk, landmark: 'craigHouse' }];

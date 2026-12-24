@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { advance, parked, transmission, type Controls } from '../src/drive/car.ts';
 import { buildings, onDriveway, yard } from '../src/world/buildings.ts';
+import { landmarks } from '../src/world/footprints.ts';
 import frontages from '../src/world/data/frontages.json' with { type: 'json' };
 import { blocked, hydro, lamps, trees } from '../src/world/neighbourhood.ts';
 import { barriers, bearing, bulbs, destinations, distance, home, junctions, laneStart, mix, nearestRoad, nearPavement, offset, roads, segments } from '../src/world/roads.ts';
@@ -90,6 +91,15 @@ void test('the whole paved turning circle has road grip, and the lawn beyond it 
             }
         }
         assert.ok(grass > 0, road.name);
+    }
+});
+
+void test('each landmark occupies one surveyed building without an inferred garage', () => {
+    for (const [name, footprint] of Object.entries(landmarks)) {
+        const matches = buildings.filter(h => h.landmark === name);
+        assert.equal(matches.length, 1, name);
+        assert.equal(distance(matches[0], footprint), 0, name);
+        assert.equal(matches[0].drive, undefined, name);
     }
 });
 

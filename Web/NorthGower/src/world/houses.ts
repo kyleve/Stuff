@@ -223,7 +223,8 @@ export function houses(textures: Textures, elevation: Elevation) {
         switch (h.landmark) {
             case 'grocery': return storefront(y, batch, materials, sign);
             case 'craigHouse': return craigHouse(h, y, batch, materials);
-            default: return build(h, y, batch, materials);
+            case undefined: return build(h, y, batch, materials);
+            default: return h.landmark satisfies never;
         }
     });
 }

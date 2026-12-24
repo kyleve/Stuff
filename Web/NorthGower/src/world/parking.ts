@@ -1,9 +1,9 @@
-import outlines from './data/buildings.json' with { type: 'json' };
+import { landmarks } from './footprints.ts';
 import { nearestRoad, offset, type Point } from './roads.ts';
 
 // The surveyed rectangle faces Andrew Street. The shop entrance is on
 // the long wall, looking across the north lot towards Fourth Line Road.
-const outline = outlines.find(b => b.x === -426.2 && b.z === 556.5)!;
+const outline = landmarks.grocery;
 const facing = Math.PI / 2 - outline.yaw;
 export function fromStore(right: number, out: number) {
     return offset(outline, facing, right, -out);
