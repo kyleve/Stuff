@@ -147,6 +147,20 @@ function landCover(size: number, span: number, pipes: PipeMouth[]) {
             ctx.restore();
         }
         streetLayer(true);
+        const lots = buildings.filter(h => (h.walk || h.drive) && visible(h, 96));
+        function pavingStrips(lanes: Point[][], width: number) {
+            ctx.lineWidth = width;
+            for (const lane of lanes) {
+                path(lane);
+                ctx.stroke();
+            }
+        }
+        // Draw the packed soil before the paving. A later strip can
+        // otherwise leave a seam across a walk or a shared entrance.
+        ctx.strokeStyle = '#00bf72';
+        for (const { drive } of lots) {
+            if (drive) pavingStrips(drive.paths, drive.width + 0.31);
+        }
         // One fill avoids a hairline through the asphalt at each slab.
         ctx.beginPath();
         for (const strip of margins) {
@@ -187,31 +201,22 @@ function landCover(size: number, span: number, pipes: PipeMouth[]) {
             ctx.fillStyle = lot.gravel ? '#ffefe5' : '#ffed58';
             ctx.fill('evenodd');
         }
-        for (const h of buildings) {
-            if (!visible(h, 96)) continue;
-            if (h.walk) {
-                path(h.walk);
-                ctx.lineWidth = 1.21;
-                ctx.strokeStyle = '#ffffcd';
-                ctx.stroke();
-            }
+        ctx.lineWidth = 1.21;
+        ctx.strokeStyle = '#ffffcd';
+        for (const { walk } of lots) {
+            if (!walk) continue;
+            path(walk);
+            ctx.stroke();
         }
-        for (const h of buildings) {
-            if (!visible(h, 96)) continue;
-            if (h.drive) {
-                const { paths, width, light, apron } = h.drive;
-                ctx.lineWidth = width;
-                ctx.strokeStyle = light ? '#ffee99' : '#ffdf00';
-                if (apron.length) {
-                    path(apron);
-                    ctx.fillStyle = ctx.strokeStyle;
-                    ctx.fill();
-                }
-                for (const lane of paths) {
-                    path(lane);
-                    ctx.stroke();
-                }
+        for (const { drive } of lots) {
+            if (!drive) continue;
+            ctx.strokeStyle = drive.light ? '#ffee99' : '#ffdf00';
+            if (drive.apron.length) {
+                path(drive.apron);
+                ctx.fillStyle = ctx.strokeStyle;
+                ctx.fill();
             }
+            pavingStrips(drive.paths, drive.width);
         }
         // A lane runs just past the shoulder. Trim it to the same curved
         // edge as the road so its end cap can't reach the driving lane.

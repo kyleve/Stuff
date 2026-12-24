@@ -247,7 +247,8 @@ vec3 surfaceColor(vec2 p) {
     pavement = mix(pavement, vec3(0.82, 0.81, 0.74), lines.g);
     pavement *= 1.0 - min(0.88, 0.78 * seal + 0.92 * splits);
     // Light driveways share the asphalt mask but carry extra fine aggregate.
-    pavement = mix(pavement, verge * 1.28, 0.84 * smoothstep(0.12, 0.69, mask.b) * smoothstep(0.7, 1.0, mask.r));
+    float loose = smoothstep(0.12, 0.69, mask.b) * smoothstep(0.7, 1.0, mask.r);
+    pavement = mix(pavement, verge * (0.62 + 0.61 * value), 0.84 * loose);
     float shade = max(0.12, mask.g * mask.g) * contact(p);
     sheen = shade * paved * (0.861 + 0.29 * track - 0.51 * mask.b + 0.82 * seal);
     return mix(ground, pavement, paved) * shade;
