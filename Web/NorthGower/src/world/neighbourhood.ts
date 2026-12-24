@@ -1,4 +1,3 @@
-import channels from './data/ditches.json' with { type: 'json' };
 import { inParkingLot } from './parking.ts';
 import { climbers, fencing, flagpole, goals, hoops, playShed, schoolSign } from './schoolSite.ts';
 import { proximity } from './proximity.ts';
@@ -12,7 +11,6 @@ import { openWater } from './waterways.ts';
 import { crossingAt } from './bridges.ts';
 import { onWalkway } from './walkways.ts';
 
-export const ditches = channels.map(line => line.map(([x, z]) => ({ x, z })));
 export const lamps = lights.filter(p => !nearPavement(p, 0.4) && !openWater(p) && !inParkingLot(p) && !onWalkway(p));
 
 // The city inventory provides public trunks. Outside it, only surface

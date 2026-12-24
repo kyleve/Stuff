@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { advance, parked, wheelPlane } from '../src/drive/car.ts';
-import { buildings, inside, nearbyBuildings } from '../src/world/buildings.ts';
+import { buildings, inside, nearbyBuildings, onDriveway } from '../src/world/buildings.ts';
 import { bridges, deckAt } from '../src/world/bridges.ts';
 import { creekStart, locationName } from '../src/world/locations.ts';
 import { openWater, waterwayAt } from '../src/world/waterways.ts';
+import { culverts } from '../src/world/drainage.ts';
 import { terrain } from '../src/world/elevation.ts';
 import { fieldRows, fields } from '../src/world/fields.ts';
 import { blocked, hydro, lamps, trees } from '../src/world/neighbourhood.ts';
@@ -132,6 +133,27 @@ void test('sidewalks follow the town blocks and the footpath meets the bend on M
         }
     }
     for (const p of [...trees, ...hydro, ...lamps]) assert.ok(!onWalkway(p));
+});
+
+void test('each visible culvert crosses a drive and disappears under both banks', () => {
+    const pairs = culverts(ground);
+    assert.ok(pairs.length > 0);
+    for (const { ends, radius } of pairs) {
+        const [a, b] = ends;
+        assert.ok(onDriveway(mix(a, b, 0.5)));
+        assert.ok(distance(offset(a, a.heading, 0, distance(a, b)), b) < 0.001);
+        for (const p of ends) {
+            assert.ok(!onDriveway(p) && !nearPavement(p));
+            assert.ok(ground(p) < p.y + radius * 1.4);
+            for (let i = 0; i < 24; i++) {
+                const angle = i * Math.PI / 12;
+                const back = offset(p, p.heading, radius * Math.cos(angle), 1);
+                const height = p.y + radius * (0.4 + Math.sin(angle));
+                assert.ok(ground(back) > height + 0.025, JSON.stringify(back));
+            }
+        }
+    }
+    assert.deepEqual(culverts(() => 90), []);
 });
 
 void test('driveway crossings bridge the ditches without tipping the car', () => {

@@ -1,14 +1,16 @@
 import { Color, Vector3 } from 'three';
 import type { Elevation } from './elevation.ts';
+import { proximity } from './proximity.ts';
 import { randomAt } from './random.ts';
-import { buildings, clearOfBuildingsAndDrives } from './buildings.ts';
+import { clearOfBuildingsAndDrives, onDriveway } from './buildings.ts';
 import { crossingAt } from './bridges.ts';
 import { shore } from './waterways.ts';
-import { ditches, trees } from './neighbourhood.ts';
+import { trees } from './neighbourhood.ts';
+import { ditches, type PipeMouth } from './drainage.ts';
 import { bearing, distance, nearPavement, offset, type Pose } from './roads.ts';
 import { canvas, canvasMap, type Textures } from './textures.ts';
 import { crossing } from './traffic.ts';
-import { tiles } from './tiles.ts';
+import { tiles, type Batch } from './tiles.ts';
 import { onWalkway } from './walkways.ts';
 
 function leafTexture() {
@@ -31,48 +33,81 @@ function leafTexture() {
 
 const colors = [0xc26931, 0xd69e46, 0xf6b332, 0x985d3b, 0xd4491c, 0xe3b565, 0x96602a].map(c => new Color(c));
 
-// Put the open end of a corrugated pipe on each low bank, just past the
-// driveway fill. Shallow swales need no exposed metal at ground level.
-function culverts(elevation: Elevation) {
-    const metal = new Color(0x8a8981), rim = new Color(0xbcb5a3), inside = new Color(0x1d1913);
-    return tiles(buildings.filter(h => h.style && h.drive), 122, (h, batch) => {
-        const { kerb, front, width } = h.drive!;
-        const heading = bearing(kerb, front);
+// The short bevel follows the face of the bank. Recess the upper edge
+// farther into the grass than the lip at the bottom of the channel.
+function pipeEnds(pipes: PipeMouth[], elevation: Elevation) {
+    const metal = new Color(0x686760), rim = new Color(0x999385), inside = new Color(0x140f0a);
+    return tiles(pipes, 112, (p, batch) => {
+        const { heading, y, radius } = p;
         const solid = batch.surface();
-        for (const side of [1, -1]) {
-            const edge = side * (width / 2 + 1.2);
-            let depth = 0, level = 0, along = 0;
-            for (let d = 1.5; d < 6; d += 0.25) {
-                const low = elevation(offset(kerb, heading, edge, d));
-                const drop = elevation(offset(kerb, heading, 0, d)) - low;
-                if (drop > depth) {
-                    depth = drop;
-                    level = low;
-                    along = d;
-                }
-            }
-            if (depth < 0.24) continue;
-            const radius = Math.min(0.236, depth * 0.46);
-            const v = (inset: number, angle = 0, r = 0) => {
-                const p = offset(kerb, heading, edge - inset * side, along + Math.sin(angle) * r);
-                return new Vector3(p.x, level + radius * 0.72 + Math.cos(angle) * r, p.z);
-            };
-            solid.beam(v(0), v(1.4), radius, radius, metal, 16);
-            for (let x = 0; x < 0.94; x += 0.086) {
-                solid.beam(v(x), v(x + 0.03), radius + 0.012, radius + 0.012, rim, 16);
-            }
-            for (let i = 0; i < 16; i++) {
-                const a = i * Math.PI / 8, b = (i + 1) * Math.PI / 8;
-                const r = radius - 0.015;
-                solid.quad(v(0, a, radius), v(0, b, radius), v(0, b, r), v(0, a, r), rim);
-                solid.quad(v(0, a, r), v(0, b, r), v(0.19), v(0.19), inside);
+        const v = (angle: number, r: number, inset: number) => {
+            const lip = (1 + Math.sin(angle)) * radius * 1.04;
+            const depth = lip + inset * (1 - lip);
+            const q = offset(p, heading, Math.cos(angle) * r, depth);
+            return new Vector3(q.x, y + radius * 0.4 + Math.sin(angle) * r, q.z);
+        };
+        for (let i = 0; i < 20; i++) {
+            const a = i * Math.PI / 10, b = (i + 1) * Math.PI / 10;
+            const ring = (from: number, to: number, r: number, s: number, tint: Color) =>
+                solid.quad(v(a, r, from), v(b, r, from), v(b, s, to), v(a, s, to), tint);
+            ring(0, 1, radius, radius, metal);
+            for (let d = 0; d < 0.64; d += 0.078) ring(d, d + 0.023, radius + 0.006, radius + 0.006, rim);
+            ring(0, 0, radius + 0.006, radius - 0.011, rim);
+            ring(0, 0.41, radius - 0.011, 0, inside);
+        }
+        const random = randomAt(p);
+        for (let i = 0; i < 41; i++) {
+            const angle = random() * Math.PI * 2;
+            const toe = i > 32;
+            const x = toe ? (random() - 0.5) * 2 * radius : (i % 2 ? -1 : 1) * (radius + 0.024 + 0.27 * random());
+            const stone = offset(p, heading, x, toe ? -random() * 0.53 : random() * 0.91 - 0.27);
+            if (onDriveway(stone, 0.1)) continue;
+            const level = elevation(stone);
+            const r = random() * (toe ? 0.023 : 0.076) + 0.021;
+            const tint = new Color(0x867f70).multiplyScalar(0.19 + random() * 0.77);
+            const top = new Vector3(stone.x + r * 0.14, level + r * 0.61, stone.z);
+            const edge = Array.from({ length: 6 }, (_, j) => {
+                const yaw = angle + j * Math.PI / 3;
+                const q = offset(stone, heading, 1.14 * r * Math.cos(yaw), r * (0.53 + random()) * Math.sin(yaw));
+                const base = new Vector3(q.x, level - 0.032, q.z);
+                const bevel = base.clone().lerp(top, 0.16 + random() * 0.49);
+                bevel.y = level + (0.14 + random() * 0.4) * r;
+                return { base, bevel };
+            });
+            for (let j = 0; j < edge.length; j++) {
+                const a = edge[j], b = edge[(j + 1) % edge.length];
+                solid.quad(a.base, b.base, b.bevel, a.bevel, tint, 1, 1, 0.32);
+                solid.quad(a.bevel, b.bevel, top, top, tint);
             }
         }
     });
 }
 
-export function verges(textures: Textures, elevation: Elevation) {
+// Short grass gets seen almost straight down from the car. Taper the
+// blades in separate directions so a clump still has depth from above.
+function grass(p: Pose, batch: Batch, elevation: Elevation, trimmed: boolean) {
+    const bed = batch.surface();
+    const random = randomAt(p);
+    const length = trimmed ? 0.061 : 0.093 + random() * 0.19;
+    for (let i = 0; i < 6; i++) {
+        const tuft = offset(p, p.heading, random() * 0.58 - 0.29, random() * 0.69 - 0.345);
+        const height = length * (0.54 + 0.57 * random());
+        const tint = new Color(random() > 0.3 ? 0x91a544 : 0xc9b877).multiplyScalar(0.43 + random() * 0.46);
+        for (let j = 0; j < 11; j++) {
+            const angle = random() * Math.PI * 2;
+            const root = offset(tuft, angle, 0, random() * 0.08);
+            const y = elevation(root) - 0.024;
+            const tip = offset(root, angle, 0, height * (0.25 + random() * 0.57));
+            const side = offset(root, angle, 0.016 + random() * 0.018);
+            const top = new Vector3(tip.x, y + height * (0.6 + random() * 0.68), tip.z);
+            bed.quad(new Vector3(root.x, y, root.z), new Vector3(side.x, y, side.z), top, top, tint, 1, 1, 0.32);
+        }
+    }
+}
+
+export function verges(textures: Textures, elevation: Elevation, pipes: PipeMouth[]) {
     const maple = leafTexture();
+    const nearMouth = proximity(pipes, () => 1);
     const patches: (Pose & { bank?: number })[] = [];
     for (const line of ditches) {
         for (let i = 1; i < line.length; i++) {
@@ -94,30 +129,33 @@ export function verges(textures: Textures, elevation: Elevation) {
         }
     }
     const shoulders = tiles(patches, 149, (p, batch) => {
-        const wet = p.bank !== undefined;
         if (p.bank !== undefined) {
             const rise = elevation(p) - p.bank;
             if (crossingAt(p) || rise < -0.23 || rise > 0.66) return;
         }
         if (distance(p, crossing) < 32 || nearPavement(p, 0.43) || onWalkway(p) || !clearOfBuildingsAndDrives(p)) return;
+        if (p.bank === undefined) {
+            grass(p, batch, elevation, nearMouth(p).some(m => distance(p, m) < 0.93));
+            return;
+        }
         const random = randomAt(p);
         const bed = batch.surface(textures.reeds, true);
-        const tint = new Color(wet ? 0x899c61 : 0xcbd8ab).multiplyScalar(0.81 + random() * 0.6);
-        const scale = wet ? 0.84 + random() * 0.91 : 1;
+        const tint = new Color(0x899c61).multiplyScalar(0.81 + random() * 0.6);
+        const scale = 0.84 + random() * 0.91;
         for (let i = 0; i < 4; i++) {
             const root = offset(p, p.heading, random() * 0.68 - 0.34, random() * 0.73 - 0.36);
             const half = 0.3 + random() * 0.39;
-            const angle = p.heading + random() * 1.6 - 0.8;
+            const angle = p.heading + i * 0.83 + random() * 0.56;
             const a = offset(root, angle, 0, -half), b = offset(root, angle, 0, half);
             const height = half * (0.28 + random() * 0.69) * scale;
             const ay = elevation(a), by = elevation(b);
-            const slope = (random() - 0.5) * height * (wet ? 0.86 : 1.86);
+            const slope = (random() - 0.5) * height * 0.79;
             const lean = offset({ x: 0, z: 0 }, angle, (random() - 0.5) * height);
             bed.quad(new Vector3(a.x, ay - height * 0.36, a.z), new Vector3(b.x, by - height * 0.36, b.z),
                 new Vector3(b.x + lean.x, by + height + slope, b.z + lean.z),
-                new Vector3(a.x + lean.x, ay + height - slope, a.z + lean.z), tint, 1, 1, wet ? 0.47 : 0.96);
+                new Vector3(a.x + lean.x, ay + height - slope, a.z + lean.z), tint, 1, 1, 0.47);
         }
-        if (wet && random() < 0.19) {
+        if (random() < 0.19) {
             const solid = batch.surface();
             const stalk = new Color(0x8b823b), head = new Color(0x4b2b1b);
             for (let i = 0; i < 7; i++) {
@@ -149,5 +187,5 @@ export function verges(textures: Textures, elevation: Elevation) {
             }
         }
     });
-    return [shoulders, leaves, culverts(elevation)];
+    return [shoulders, leaves, pipeEnds(pipes, elevation)];
 }

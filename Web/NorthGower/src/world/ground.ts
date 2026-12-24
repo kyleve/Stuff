@@ -7,7 +7,8 @@ import { fields as parcels } from './fields.ts';
 import { buildings, structures } from './buildings.ts';
 import { playAreas, schoolLot, schoolPaving } from './schoolSite.ts';
 import { parkingLots } from './parking.ts';
-import { ditches, trees } from './neighbourhood.ts';
+import { trees } from './neighbourhood.ts';
+import { ditches, type PipeMouth } from './drainage.ts';
 import { bulbRadius, bulbs, distance, offset, roads, segments, separationSquared, type Point, type Pose } from './roads.ts';
 import { canvas, type Textures } from './textures.ts';
 import { waterways } from './waterways.ts';
@@ -62,7 +63,7 @@ function farmland(span: number) {
 // Draw the road network into two masks. R is paving, G is ambient occlusion,
 // B is the gravel shoulder. A high resolution patch follows the player so
 // kerbs stay sharp without allocating a street-level texture for 10 km².
-function landCover(size: number, span: number) {
+function landCover(size: number, span: number, pipes: PipeMouth[]) {
     const ctx = canvas(size, size);
     const texture = new CanvasTexture(ctx.canvas);
     texture.flipY = false;
@@ -99,6 +100,20 @@ function landCover(size: number, span: number) {
             path(island);
             ctx.fillStyle = '#ffffff';
             ctx.fill();
+        }
+        for (const p of pipes) {
+            if (!visible(p, 2)) continue;
+            ctx.save();
+            ctx.translate(p.x, p.z);
+            ctx.rotate(p.heading);
+            ctx.scale(0.78, 1.38);
+            const soil = ctx.createRadialGradient(0, 0, 0.04, 0, 0, 1);
+            soil.addColorStop(0, '#0035d5');
+            soil.addColorStop(0.48, '#008595');
+            soil.addColorStop(1, '#00f00000');
+            ctx.fillStyle = soil;
+            ctx.fillRect(-1, -1, 2, 2);
+            ctx.restore();
         }
         streetLayer(0.79);
         if (visible(schoolLot.pose, 150)) {
@@ -306,10 +321,10 @@ function terrainMesh(elevation: Elevation) {
     return { geometry, move };
 }
 
-export function ground(textures: Textures, elevation: Elevation) {
-    const far = landCover(2048, 3800);
+export function ground(textures: Textures, elevation: Elevation, pipes: PipeMouth[]) {
+    const far = landCover(2048, 3800, pipes);
     const detail = 768;
-    const near = landCover(detail, 110);
+    const near = landCover(detail, 110, pipes);
     const fields = farmland(far.span);
     const paint = roadPaint(detail * 2, 126);
     const terrain = terrainMesh(elevation);
