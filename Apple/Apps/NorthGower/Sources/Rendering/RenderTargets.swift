@@ -159,8 +159,6 @@ final class LightTargets {
         swap(&probe, &nextProbe)
     }
 
-    let emptyCube: any MTLTexture
-
     init(device: any MTLDevice) throws {
         inner = try device.renderTexture(
             "Near shadows",
@@ -188,13 +186,6 @@ final class LightTargets {
             width: 192,
             height: 192,
             preserveDepth: false,
-            cube: true,
-        )
-        emptyCube = try device.renderTexture(
-            "Probe placeholder",
-            width: 1,
-            height: 1,
-            format: .rgba16Float,
             cube: true,
         )
     }

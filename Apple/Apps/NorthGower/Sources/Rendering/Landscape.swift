@@ -5,28 +5,30 @@ import simd
 /// The high-resolution mask covers the car and its eight neighbours.
 /// Retain overlapping tiles on a crossing. Publish a new texture so an
 /// earlier frame can still finish sampling its own set.
-final class RoadMask {
-    private let archive: Archive
-    private let maps: SceneCatalog.Maps
-    private var tiles: [Int: Data] = [:]
-    private(set) var origin: SIMD2<Int>?
-    private(set) var texture: (any MTLTexture)?
+struct RoadMask {
+    let origin: SIMD2<Int>
+    let texture: any MTLTexture
+    fileprivate let tiles: [Int: Data]
 
-    init(archive: Archive, maps: SceneCatalog.Maps) {
-        self.archive = archive
-        self.maps = maps
-    }
-
-    func update(device: any MTLDevice, at position: SIMD2<Float>) throws {
+    static func origin(at position: SIMD2<Float>, maps: SceneCatalog.Maps) -> SIMD2<Int> {
         let half = maps.span / 2
         let row = maps.span / maps.side
         let x = max(0, min(row - 3, Int(position.x + Float(half)) / maps.side - 1))
         let z = max(0, min(row - 3, Int(position.y + Float(half)) / maps.side - 1))
-        let next = SIMD2(x * maps.side - half, z * maps.side - half)
-        if origin == next {
-            return
-        }
+        return SIMD2(x * maps.side - half, z * maps.side - half)
+    }
 
+    init(
+        device: any MTLDevice,
+        archive: Archive,
+        maps: SceneCatalog.Maps,
+        origin: SIMD2<Int>,
+        retaining tiles: [Int: Data],
+    ) throws {
+        self.origin = origin
+        let x = (origin.x + maps.span / 2) / maps.side
+        let z = (origin.y + maps.span / 2) / maps.side
+        let row = maps.span / maps.side
         let size = maps.resolution
         let desc = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: .rgba8Unorm,
@@ -58,14 +60,15 @@ final class RoadMask {
             }
             updated[key] = tile
         }
-        tiles = updated
-        origin = next
+        self.tiles = updated
         texture = mask
     }
 }
 
 struct Landscape {
-    let mask: RoadMask
+    private let archive: Archive
+    private let layout: SceneCatalog.Maps
+    private(set) var mask: RoadMask
     let paintRow: Float
     let heights, skyline, vertices, indices: any MTLBuffer
     let maps: [any MTLTexture]
@@ -78,8 +81,15 @@ struct Landscape {
     ) throws {
         let source = files.catalog.maps
         paintRow = Float(source.paintRow)
-        mask = RoadMask(archive: files.terrain, maps: source)
-        try mask.update(device: device, at: map.survey.home.position)
+        archive = files.terrain
+        layout = source
+        mask = try RoadMask(
+            device: device,
+            archive: archive,
+            maps: layout,
+            origin: RoadMask.origin(at: map.survey.home.position, maps: layout),
+            retaining: [:],
+        )
         heights = try device.buffer(map.elevation.heights)
         guard files.catalog.heights.size == 576 * 576 else { throw SceneError.invalidCatalog }
         skyline = try files.terrain.buffer(files.catalog.heights, device: device)
@@ -133,6 +143,18 @@ struct Landscape {
             textures.named("daylight"),
             textures.named("yards"),
         ]
+    }
+
+    mutating func update(device: any MTLDevice, at position: SIMD2<Float>) throws {
+        let origin = RoadMask.origin(at: position, maps: layout)
+        guard mask.origin != origin else { return }
+        mask = try RoadMask(
+            device: device,
+            archive: archive,
+            maps: layout,
+            origin: origin,
+            retaining: mask.tiles,
+        )
     }
 
     /// A single continuous lattice follows the car. One metre near the

@@ -10,7 +10,6 @@ constexpr sampler shadowSampler(address::clamp_to_edge, filter::linear, compare_
 struct LightMaps {
     depth2d<float> inner;
     depth2d<float> outer;
-    texturecube<float> street;
 };
 
 struct Pixel {

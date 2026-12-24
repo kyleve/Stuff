@@ -64,10 +64,9 @@ struct SceneEncoder {
         encoder.setFragmentTexture(shadows.inner, index: 3)
         encoder.setFragmentTexture(shadows.outer, index: 4)
         encoder.setFragmentTexture(scenery.sky, index: 5)
-        encoder.setFragmentTexture(
-            pass == .probe ? shadows.emptyCube : shadows.probe.color,
-            index: 6,
-        )
+        // The reflection pass writes nextProbe. The completed cube stays
+        // available for sampling until all six new faces are ready.
+        encoder.setFragmentTexture(shadows.probe.color, index: 6)
         encoder.setFragmentTexture(
             pass == .view ? targets.road.color : scenery.textures.white,
             index: 7,

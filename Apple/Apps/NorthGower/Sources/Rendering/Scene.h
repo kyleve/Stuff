@@ -61,7 +61,6 @@ typedef struct {
     NGVector finish;     // roughness, metalness, cutout, tiling
     unsigned int kind;
     unsigned int hasNormal;
-    unsigned int hasPatch;
     unsigned int isCar;
 } NGMaterial;
 

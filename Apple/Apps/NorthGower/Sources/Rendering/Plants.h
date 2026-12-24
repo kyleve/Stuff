@@ -88,7 +88,7 @@ vertex Plant plantVertex(uint id [[vertex_id]], uint instance [[instance_id]],
 
 fragment half4 plantFragment(Plant in [[stage_in]], constant NGFrame &f [[buffer(0)]],
                              texture2d<float> plant [[texture(0)]], depth2d<float> inner [[texture(3)]],
-                             depth2d<float> outer [[texture(4)]], texturecube<float> street [[texture(6)]],
+                             depth2d<float> outer [[texture(4)]],
                              texture2d<float> daylight [[texture(19)]]) {
     if (f.pass.y > 0 && in.world.y < f.pass.x) discard_fragment();
     float4 sample = plant.sample(repeatSampler, in.uv);
@@ -99,7 +99,7 @@ fragment half4 plantFragment(Plant in [[stage_in]], constant NGFrame &f [[buffer
         tint = f.season.y > 0 ? (stem + 0.036) * float3(2.34,1.51,0.57) : (stem + 0.041) * float3(0.68,1.57,0.29);
     }
     float3 light = daylight.sample(edgeSampler, in.world.xz / 3584.0 + 0.5).rgb;
-    float sun = shadow(f, {inner, outer, street}, in.world, float3(0,1,0), light);
+    float sun = shadow(f, {inner, outer}, in.world, float3(0,1,0), light);
     float3 color = tint * (f.skylight.rgb * light.g + f.sunlight.rgb * (f.light.y * sun));
     return half4(half3(air(f, in.world, color)), half(smoothstep(0.24, 0.61, sample.a)));
 }

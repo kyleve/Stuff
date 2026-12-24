@@ -12,7 +12,6 @@ struct Surface {
             finish: SIMD4(finish.roughness, finish.metal, finish.cutout, finish.repeat ? 1 : 0),
             kind: finish.role.shader,
             hasNormal: finish.normal == nil ? 0 : 1,
-            hasPatch: 0,
             isCar: 0,
         )
     }

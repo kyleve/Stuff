@@ -83,7 +83,7 @@ struct Lighting {
         let illumination = Illumination(daylight: time, conditions: options)
         let effects = options.weather.effects
         let center = car.pose.position.atHeight(car.plane.height)
-        let mask = scenery.landscape.mask.origin ?? .zero
+        let mask = scenery.landscape.mask.origin
         let nearby = scenery.lights.filter { time.lamps > 0 && simd_distance_squared(
             $0.position,
             center,

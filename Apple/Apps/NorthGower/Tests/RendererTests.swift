@@ -24,8 +24,10 @@ struct RendererTests {
         // The bonnet and doors should occupy some of the centre of the
         // photograph, below the sky and above the tarmac.
         let body = day[(480 * 132) ..< (480 * 182)]
-        let blue = body.count { Int($0.x) > Int($0.y) + 12 && Int($0.y) > Int($0.z) + 25 }
-        #expect(blue > 1000)
+        func bluePaint(in slice: ArraySlice<SIMD4<UInt8>>) -> Int {
+            slice.count { Int($0.x) > Int($0.y) + 12 && Int($0.y) > Int($0.z) + 25 }
+        }
+        #expect(bluePaint(in: body) > 1000)
 
         renderer.invalidateAfterInterruption()
         let resumed = try photograph(drive, renderer: renderer, width: 480, height: 288)
@@ -49,6 +51,18 @@ struct RendererTests {
         }
         let winter = try photograph(drive, renderer: renderer, width: 264, height: 512)
         #expect(brightness(winter) > brightness(wet))
+
+        // At this point on Edward Kidd the portrait orbit passes inside
+        // an evergreen. The trunk used to fill the entire image.
+        let crescent = try #require(map.survey.starts.first { $0.name == "Edward Kidd Crescent" })
+        drive.reset(to: crescent.pose)
+        drive.select(.season(.summer), date: date)
+        drive.select(.time(.day), date: date)
+        drive.camera.rotate(delta: [-288, 0])
+        drive.camera.release()
+        let orbit = try photograph(drive, renderer: renderer, width: 264, height: 574)
+        let cabin = orbit[(264 * 269) ..< (264 * 344)]
+        #expect(bluePaint(in: cabin) > 3500)
     }
 
     private func photograph(

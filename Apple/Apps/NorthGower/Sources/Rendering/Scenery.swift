@@ -166,7 +166,7 @@ final class Scenery {
     private var season: Season?
     private(set) var vegetation: Vegetation
     let textures: SceneTextures
-    let landscape: Landscape
+    private(set) var landscape: Landscape
     let surfaces, snow: [Surface]
     let car, stationary: Mesh
     let joints: [SceneCatalog.Car.Pivot]
@@ -228,7 +228,7 @@ final class Scenery {
     }
 
     func update(device: any MTLDevice, around point: SIMD2<Float>, season: Season) throws {
-        try landscape.mask.update(device: device, at: point)
+        try landscape.update(device: device, at: point)
         if let last, self.season == season, simd_distance(last, point) < 10 {
             return
         }

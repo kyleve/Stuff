@@ -109,7 +109,7 @@ inline float3 film(constant NGFrame &f, Pixel in, RoadFinish road, texture2d<flo
 fragment half4 groundFragment(Pixel in [[stage_in]], constant NGFrame &f [[buffer(0)]],
                               constant NGMaterial &m [[buffer(1)]], constant NGLamp *lamps [[buffer(2)]],
                               depth2d<float> inner [[texture(3)]], depth2d<float> outer [[texture(4)]],
-                              texturecube<float> street [[texture(6)]], texture2d<float> road [[texture(7)]],
+                              texture2d<float> road [[texture(7)]],
                               texture2d<float> region [[texture(9)]], texture2d<float> fields [[texture(10)]],
                               texture2d<ushort, access::read> lanes [[texture(11)]],
                               texture2d<float, access::read> records [[texture(12)]],
@@ -124,7 +124,7 @@ fragment half4 groundFragment(Pixel in [[stage_in]], constant NGFrame &f [[buffe
     float3 baked = light.sample(edgeSampler, in.world.xz / 3584.0 + 0.5).rgb;
     float3 n = normalize(in.normal + material.surfaceRelief);
     float3 eye = normalize(f.eye.xyz - in.world);
-    Irradiance sun = illuminate(f, {inner, outer, street}, lamps, in.world, n, baked);
+    Irradiance sun = illuminate(f, {inner, outer}, lamps, in.world, n, baked);
     float gloss = pow(saturate(dot(n, normalize(eye + f.light.xyz))), 21.0);
     float grazing = pow(1 - saturate(dot(eye, n)), 3.0);
     float3 glint = 0.29 * sun.direct * gloss + float3(0.019, 0.028, 0.046) * grazing;
@@ -216,6 +216,18 @@ inline float3 creek(constant NGFrame &f, Pixel in, float3 eye, texture2d<float> 
     return mix(silt, reflection, 0.22 + 0.74 * pow(1.0 - saturate(dot(normal, eye)), 2.85)) + glint * lit.direct;
 }
 
+// Orbiting beside a spruce can put the camera inside its crown. Clear the
+// line to the cabin in the driver's view. Keep the tree in mirrors and shadows.
+inline bool blocksDriver(constant NGFrame &f, float3 world) {
+    if (f.pass.y > 0 || f.pass.z > 0) return false;
+    float3 cabin = f.focus.xyz + float3(0, 0.61, 0);
+    float target = (f.projection * float4(cabin, 1)).w;
+    float depth = (f.projection * float4(world, 1)).w;
+    if (depth >= target - 0.54) return false;
+    float3 gap = (world - f.eye.xyz) - (cabin - f.eye.xyz) * (depth / target);
+    return dot(gap, gap) < 5.76;
+}
+
 fragment half4 meshFragment(Pixel in [[stage_in]], constant NGFrame &f [[buffer(0)]],
                             constant NGMaterial &m [[buffer(1)]], constant NGLamp *lamps [[buffer(2)]],
                             texture2d<float> diffuse [[texture(0)]], texture2d<float> bump [[texture(1)]],
@@ -231,6 +243,7 @@ fragment half4 meshFragment(Pixel in [[stage_in]], constant NGFrame &f [[buffer(
     if ((m.kind == NG_LENS || m.kind == NG_SIGN) && dot(n, eye) <= 0.0) discard_fragment();
     if (m.kind == NG_LENS && texel.a < 0.34) discard_fragment();
     bool tree = m.kind == NG_MAPLE || m.kind == NG_SPRUCE;
+    if ((tree || m.kind == NG_TRUNK) && blocksDriver(f, in.world)) discard_fragment();
     if (tree || m.kind == NG_GRASS) {
         if (m.kind == NG_MAPLE) {
             if (f.season.y > 0) {
@@ -254,7 +267,7 @@ fragment half4 meshFragment(Pixel in [[stage_in]], constant NGFrame &f [[buffer(
         float3 grain = noise.sample(repeatSampler, in.world.xz * 1.7).rgb;
         albedo = float3(0.76, 0.824, 0.92) * (0.89 + (grain.b - 0.45) * 0.52);
     }
-    Irradiance light = illuminate(f, {inner, outer, street}, lamps, in.world, n, baked);
+    Irradiance light = illuminate(f, {inner, outer}, lamps, in.world, n, baked);
     float3 color = light.diffuse * albedo;
     float opacity = m.finish.z > 0 ? smoothstep(m.finish.z - 0.06, m.finish.z + 0.3, texel.a) : m.color.a;
     if (m.isCar != 0) {
