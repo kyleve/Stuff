@@ -29,6 +29,7 @@ final class RoadView: MTKView, MTKViewDelegate {
     private var firstFrameInFlight = false
     private var resolution = DrivingResolution()
     private var displayed: StillFrame?
+    private var presentedSize: CGSize?
     private var lastSubmitted: (any MTLCommandBuffer)?
 
     init(
@@ -95,6 +96,7 @@ final class RoadView: MTKView, MTKViewDelegate {
     private func pauseRendering() {
         isPaused = true
         displayed = nil
+        presentedSize = nil
         // The system can deny GPU work as soon as this scene enters the
         // background. Drain submission, without waiting for the GPU to finish.
         lastSubmitted?.waitUntilScheduled()
@@ -120,6 +122,20 @@ final class RoadView: MTKView, MTKViewDelegate {
         )
         if size != drawableSize {
             drawableSize = size
+            if live, window?.isKeyWindow == true {
+                updatePause(for: session.screen)
+            }
+        }
+    }
+
+    private func updatePause(for screen: DriveSession.Screen) {
+        // The map can replace the narrower conditions preview or rotate
+        // with the phone. Present the frozen trip at the new aspect once.
+        switch screen {
+            case .starting, .driving, .conditions: isPaused = false
+            case .map, .credits:
+                displayed = nil
+                isPaused = presentedSize == drawableSize
         }
     }
 
@@ -129,10 +145,7 @@ final class RoadView: MTKView, MTKViewDelegate {
             pauseRendering()
             return
         }
-        isPaused = screen == .map || screen == .credits
-        if isPaused {
-            displayed = nil
-        }
+        updatePause(for: screen)
         if window.isKeyWindow, !isFirstResponder {
             becomeFirstResponder()
         }
@@ -203,6 +216,7 @@ final class RoadView: MTKView, MTKViewDelegate {
                        commandError.code == .notPermitted
                     {
                         self.displayed = nil
+                        self.presentedSize = nil
                         self.renderer.invalidateAfterInterruption()
                         self.session.interrupt()
                     } else if let error {
@@ -216,6 +230,10 @@ final class RoadView: MTKView, MTKViewDelegate {
             command.commit()
             lastSubmitted = command
             displayed = still
+            presentedSize = CGSize(width: drawable.texture.width, height: drawable.texture.height)
+            if session.screen == .map || session.screen == .credits {
+                updatePause(for: session.screen)
+            }
         } catch {
             report(error)
         }

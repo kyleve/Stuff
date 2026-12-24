@@ -218,12 +218,14 @@ struct StreetReflection {
     let center: SIMD3<Float>
     let conditions: Conditions
     let sun, lights: SIMD3<Float>
+    private let inverseCar: simd_float4x4
     let signal: SignalPhase
 
     init(frame: NGFrame, conditions: Conditions, signal: SignalPhase) {
         center = SIMD3(frame.focus.x, frame.focus.y + 1.3, frame.focus.z)
         sun = SIMD3(frame.sun.x, frame.sun.y, frame.sun.z)
         lights = SIMD3(frame.motion.x, frame.motion.y, frame.motion.z)
+        inverseCar = frame.inverseCar
         self.conditions = conditions
         self.signal = signal
     }
@@ -247,6 +249,11 @@ struct StreetReflection {
             up: up,
         )
         result.inverseProjection = result.projection.inverse
+        // A short tap on the brake can begin and end during one sweep.
+        // Sample both the lamp state and its position at the sweep origin
+        // so a single face cannot retain the flash after the car stops.
+        result.motion = SIMD4(lights, frame.motion.w)
+        result.inverseCar = inverseCar
         result.eye = SIMD4(center, frame.eye.w)
         result.pass.z = 1
         return result
