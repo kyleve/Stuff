@@ -12,7 +12,6 @@ import { facades, glazing, wallLight } from './facades.ts';
 import { randomAt } from './random.ts';
 import { buildings, facade, type Building } from './buildings.ts';
 import { roofline } from './roofline.ts';
-import { buildingFrame } from './geometry.ts';
 import { craigHouse } from './craigHouse.ts';
 import type { StreetReflection } from './reflection.ts';
 import { hillHouse } from './villageHomes.ts';
@@ -46,30 +45,26 @@ function build(house: Building, baseY: number, batch: Batch, materials: HouseTex
     const accent = pick(shutters);
     const masonryType = style?.baseWall ?? style?.wall;
     const brick = style ? masonryType === 'red' || masonryType === 'buff' : random() < 0.51;
-    const storeys = height > 6.35 ? 2 : 1;
-    const eave = Math.min(height * 0.81, storeys === 1 ? 3.15 : 5.86);
-    const solid = batch.surface();
-    const { v, box } = buildingFrame(house, baseY, solid);
+    const eave = style?.eave ?? Math.min(height * 0.81, height > 6.35 ? 5.86 : 3.15);
+    const storeys = eave > 5.2 ? 2 : 1;
+    const shell = exterior(house, baseY, batch, materials);
+    const { v, box, solid, glass, tiles: roofTiles } = shell;
     const { garageWidth, slot, bays, spacing, bay, door } = facade(house);
     const porch = style ? style.role === 'home' && !style.endEntry && style.porchGable === undefined &&
         storeys > 1 && width >= 10 : !!drive && width >= 14 && random() < 0.74 &&
             spaceForGarden(v(bay(slot), 0, front + 1.9));
     const clapboard = batch.surface(materials.siding);
-    const roofTiles = batch.surface(materials.shingles);
     const wall = brick ? batch.surface(materials.brick) : clapboard;
-    const glass = batch.surface(materials.window);
     const brickColor = masonryType === 'buff' ? new Color(1.92, 2.21, 1.48) :
         style?.baseWall ? new Color(2.03, 1.09, 0.78) : new Color(0xfce7d2).multiplyScalar(0.62 + random() * 0.58);
     const color = brick ? brickColor : paint;
     const wallColor = color.clone().multiplyScalar(0.87);
     const repeat = brick ? 1.2 : 1.07;
     const overhang = 0.43;
-    const extent = half + overhang;
     const edge = front + overhang;
     const garden = randomAt({ x: house.z, z: house.x });
     const hipped = style ? style.roof === 'hip' : width > 13 && depth > 7 && garden() < 0.42;
     const hip = hipped ? Math.min(depth * 0.43, width * 0.42) : 0;
-    const ridge = extent - hip;
     const bushes = batch.surface(materials.maple, true);
     const evergreen = batch.surface(materials.spruce, true);
     function shrub(x: number, z: number, yew: boolean) {
@@ -88,11 +83,15 @@ function build(house: Building, baseY: number, batch: Batch, materials: HouseTex
         }
     }
     if (style?.role === 'home' && style.baseWall) {
-        twoStorey(house, exterior(house, baseY, batch, materials), paint, roof);
+        twoStorey(house, shell, paint, roof);
         shrub(half - 0.43, front + 2.68, true);
         shrub(-half + 0.37, front + 2.23, false);
         return;
     }
+    shell.pitched({
+        x: 0, z: 0, width, depth, eave, peak: height, roof, tint: paint, overhang, hip,
+        across: style?.roof !== 'endGable', ridgeOffset: style?.ridgeOffset,
+    });
     box(0, -2.4, 0, width + 0.05, 2.72, depth + 0.05, masonry);
     for (const side of [-1, 1]) {
         const z = side * front, x = side * half;
@@ -100,23 +99,7 @@ function build(house: Building, baseY: number, batch: Batch, materials: HouseTex
             color, width / repeat, (eave - 0.3) / repeat, 0.76);
         wall.quad(v(x, 0.3, z), v(x, 0.3, -z), v(x, eave, -z), v(x, eave, z),
             wallColor, depth / repeat, (eave - 0.3) / repeat, 0.77);
-        if (hip) {
-            const peak = v(ridge * side, height, 0);
-            roofTiles.quad(v(extent * side, eave, edge * side), v(extent * side, eave, -edge * side),
-                peak, peak, roof, edge / 1.02, Math.hypot(hip, height - eave) / 2.6);
-            box((extent - 0.24) * side, eave - 0.17, 0, 0.49, 0.18, edge * 2, cream);
-        } else {
-            clapboard.quad(v(x, eave, z), v(x, eave, -z), v(x, height, 0), v(x, height, 0),
-                paint, 1, height - eave);
-        }
-        roofTiles.quad(v(-extent * side, eave, edge * side), v(extent * side, eave, edge * side),
-            v(ridge * side, height, 0), v(-ridge * side, height, 0), roof,
-            extent / 1.02, Math.hypot(edge, height - eave) / 2.6);
-        box(0, eave - 0.17, (edge - 0.24) * side, extent * 2, 0.18, 0.49, cream);
         for (const incline of [-1, 1]) {
-            const outer = extent * side;
-            if (!hip) solid.quad(v(outer, eave - 0.15, edge * incline), v(outer, height - 0.15, 0),
-                v(outer, height, 0), v(outer, eave, edge * incline), cream);
             box(x, 0.32, front * incline, 0.11, eave - 0.32, 0.11, soffit);
             const drain = x - 0.18 * side;
             box(drain, 0.25, edge * incline - 0.34 * incline, 0.093, eave - 0.25, 0.09, cream);
@@ -186,14 +169,13 @@ function build(house: Building, baseY: number, batch: Batch, materials: HouseTex
         }
     }
     if (style?.role === 'garage' && style.baseWall === 'buff') {
-        const b = exterior(house, baseY, batch, materials);
         for (const z of [-1.59, 1.39]) {
-            b.sash(-half, 0.94, z, 1.11, 1.74, -Math.PI / 2);
+            shell.sash(-half, 0.94, z, 1.11, 1.74, -Math.PI / 2);
         }
     }
     if (style?.role === 'garage' || width < 7 || depth < 4 || eave < 2.43) return;
     if (style?.entrance !== undefined && style.porchGable !== undefined) {
-        portico(house, exterior(house, baseY, batch, materials), roof);
+        portico(house, shell, roof);
         for (const side of [-1, 1]) {
             shrub(door + 3.89 * side, front + 1.28, true);
             shrub(door + 4.66 * side, front + 1.07, false);

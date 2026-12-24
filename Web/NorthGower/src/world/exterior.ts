@@ -27,6 +27,9 @@ interface Roof extends Walls {
     hip?: number;
     overhang?: number;
     across?: boolean;
+    // Positive offsets move the ridge toward the front when it runs
+    // across the façade, or toward the right when it runs front to back.
+    ridgeOffset?: number;
     joinedRear?: boolean;
 }
 
@@ -62,29 +65,31 @@ export function exterior(house: Building, base: number, batch: Batch, materials:
         const half = (across ? plan.depth : plan.width) / 2;
         const end = (across ? plan.width : plan.depth) / 2;
         const edge = half + overhang, tip = end + overhang, ridge = tip - hip;
+        const shift = (plan.ridgeOffset ?? 0) * (across ? -1 : 1);
         const rise = peak - eave;
         for (const side of [-1, 1]) {
             const lip = edge * side;
-            tiles.quad(v(lip, eave, tip), v(lip, eave, -tip), v(0, peak, -ridge), v(0, peak, ridge),
-                roof, tip, Math.hypot(rise, edge) / 2.4);
-            box(lip - 0.14 * side, eave - 0.18, 0, 0.36, 0.19, tip * 2, trim);
+            tiles.quad(v(lip, eave, tip), v(lip, eave, -tip), v(shift, peak, -ridge), v(shift, peak, ridge),
+                roof, tip, Math.hypot(rise, lip - shift) / 2.4);
+            const fascia = overhang + 0.06;
+            box((edge - fascia / 2) * side, eave - 0.18, 0, fascia, 0.19, tip * 2, trim);
             if (hip) {
-                const top = v(0, peak, ridge * side);
+                const top = v(shift, peak, ridge * side);
                 tiles.quad(v(-edge, eave, tip * side), v(edge, eave, tip * side), top, top,
                     roof, edge, Math.hypot(rise, hip) / 2.4);
-                box(0, eave - 0.18, (tip - 0.14) * side, edge * 2, 0.19, 0.36, trim);
+                box(0, eave - 0.18, (tip - fascia / 2) * side, edge * 2, 0.19, fascia, trim);
             } else if (side > 0 || !plan.joinedRear) {
-                const front = end * side, top = v(0, peak, front);
+                const front = end * side, top = v(shift, peak, front);
                 const face = plan.brick ? brick : boards;
                 face.quad(v(-half, eave, front), v(half, eave, front), top, top, tint, half * 1.67, rise / 1.12);
                 for (const a of [-edge, edge]) {
                     // The rake board sits under the shingles and the
                     // soffit closes the gap back to the wall.
                     const lip = tip * side;
-                    solid.quad(v(a, eave - 0.18, lip), v(0, peak - 0.18, lip),
-                        v(0, peak, lip), v(a, eave, lip), trim);
-                    solid.quad(v(a, eave - 0.18, lip), v(0, peak - 0.18, lip),
-                        v(0, peak - 0.18, front), v(a, eave - 0.18, front), trim);
+                    solid.quad(v(a, eave - 0.18, lip), v(shift, peak - 0.18, lip),
+                        v(shift, peak, lip), v(a, eave, lip), trim);
+                    solid.quad(v(a, eave - 0.18, lip), v(shift, peak - 0.18, lip),
+                        v(shift, peak - 0.18, front), v(a, eave - 0.18, front), trim);
                 }
                 box(0, eave - 0.11, front, half * 2 + 0.1, 0.12, 0.15, trim);
             }

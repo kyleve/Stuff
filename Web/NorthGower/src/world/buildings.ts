@@ -15,6 +15,8 @@ export function yard(house: Footprint, x: number, z: number) {
 interface Section extends Omit<Footprint, 'yaw'> {
     role: string;
     roof: string;
+    ridgeOffset?: number;
+    eave?: number;
     door?: number;
     turn?: number;
     porchGable?: number;
@@ -57,7 +59,7 @@ export interface Building extends Footprint {
     parts?: Structure[];
     landmark?: keyof typeof landmarks;
     drive?: ReturnType<typeof driveway>;
-    style?: Pick<Section, 'role' | 'roof' | 'porchGable' | 'endEntry' | 'entrance'> &
+    style?: Pick<Section, 'role' | 'roof' | 'ridgeOffset' | 'eave' | 'porchGable' | 'endEntry' | 'entrance'> &
         Pick<Frontage, 'wall' | 'baseWall'> & { shingles: string };
     walk?: Point[];
 }
@@ -131,11 +133,14 @@ function place(house: Footprint): Building[] {
     const site: Frontage | undefined = frontages.find(s => s.x === house.x && s.z === house.z);
     if (site) {
         const parts: Building[] = site.parts.map(section => {
-            const { width, depth, height, role, roof, porchGable, endEntry, entrance, door } = section;
+            const { width, depth, height, role, roof, eave, ridgeOffset, porchGable, endEntry, entrance, door } = section;
             const centre = yard(house, section.x, section.z);
             const yaw = house.yaw + (section.turn ?? 0) * Math.PI / 2;
             const part = { ...centre, width, depth, height, yaw };
-            const style = { role, roof, porchGable, endEntry, entrance, wall: site.wall, baseWall: site.baseWall, shingles: site.roof };
+            const style = {
+                role, roof, ridgeOffset, eave, porchGable, endEntry, entrance,
+                wall: site.wall, baseWall: site.baseWall, shingles: site.roof,
+            };
             const drive = door === undefined ? undefined : driveway(part, door, site.width, site);
             return { ...part, style, drive, pad: house };
         });
