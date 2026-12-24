@@ -28,7 +28,9 @@ On iPhone, hold a steering arrow and a pedal together. The orange pedal accelera
 
 ![The iPhone controls as the Opel heads down Michelangelo Court](Screenshots/driving.jpg)
 
-On Mac use the keyboard, then drag and scroll to adjust the chase camera.
+On Mac use the keyboard, then drag and scroll to adjust the chase camera. The instruments stay in the lower corners, leaving the road clear of touch controls.
+
+![Mac Catalyst at the same garage in daylight](Screenshots/mac.jpg)
 
 | Keys | Action |
 | --- | --- |
@@ -55,9 +57,15 @@ For reflections, try **Roger Stevens & Fourth Line**, **Dusk**, **After rain** a
 
 ![Wet roads in the live conditions preview at Fourth Line](Screenshots/conditions.jpg)
 
+Choose **Drive** to use those conditions. The signals resume and their reflections update with the traffic lights.
+
+![Looking down Fourth Line Road in autumn just after rain](Screenshots/dusk.jpg)
+
 ## Development
 
 Run `./test NorthGowerTests` for the survey, driving, input and rendering checks. The app-hosted tests use their own Metal output targets. They skip the normal game at launch so a second village does not compete for GPU memory. Launch the app directly to play afterward.
+
+If **Drive unavailable** appears, use **Try again** to start a new loading attempt. A [missing village or car](Screenshots/retry.jpg) on every attempt can indicate an incomplete bundle. Check that the exported catalog and scene files are present, then rebuild the app.
 
 Swift owns the simulation. The renderer consumes a snapshot of the drive, updates nearby scenery and renders the car, shadows, road and water reflections into a Metal surface. Only that surface changes resolution during sustained slow frames. The instruments and controls keep their native resolution. A paused map stops the frame loop. At rest a clear or wet scene can hold the last image, letting the wind settle. The camera, signals, local sun, open water and active weather can still trigger fresh frames. A conditions preview finishes its reflections and holds until a selection, local minute or window size changes. Loading and driving both wait for a drawable.
 
