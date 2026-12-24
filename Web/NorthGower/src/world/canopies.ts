@@ -120,14 +120,18 @@ function grow(parts: ReturnType<typeof branches>, tree: Tree, elevation: Elevati
         .multiplyScalar(0.86 / height).clampLength(0, evergreen ? 0.066 : 0.144);
     const shaft = (h: number) => new Vector3(axis.x * h, h, axis.z * h).add(foot);
     const fork = Math.max(1.38, Math.min(foliage[0].y * 0.63, height * 0.26));
-    const middle = shaft(height * 0.53);
     const knee = shaft(fork * 0.56);
     knee.x += trunk * (roots() - 0.5) * 0.89;
     knee.z += trunk * (roots() - 0.5) * 0.89;
     limb(shoulder, knee, trunk * 1.19, true);
     limb(knee, shaft(fork), trunk, true);
-    limb(shaft(fork), middle, trunk * 0.82, true);
-    limb(middle, shaft(height * 0.91), trunk * 0.56);
+    // Estimated height includes the foliage. End the wood at the last
+    // attached branch so an offset crown never leaves a bare spike.
+    function leader(top: number) {
+        const middle = shaft(Math.min(height * 0.53, top));
+        limb(shaft(fork), middle, trunk * 0.82, true);
+        limb(middle, shaft(top), trunk * 0.56);
+    }
 
     function spray(from: Vector3, to: Vector3, width: number, light: number) {
         const d = to.clone().sub(from);
@@ -159,8 +163,10 @@ function grow(parts: ReturnType<typeof branches>, tree: Tree, elevation: Elevati
             }
         }
         const skirt = Math.max(0.76, Math.min(foliage[0].y - 0.91, height * 0.16));
-        for (let i = 0; i < 47; i++) {
-            const t = i / 47, a = i * 2.4;
+        const whorls = 47;
+        leader(height - (height - skirt) / whorls);
+        for (let i = 0; i < whorls; i++) {
+            const t = i / whorls, a = i * 2.4;
             const start = shaft(skirt + (height - skirt) * t);
             const radius = tree.radius * (0.71 + 0.41 * random()) * (1 - t * t * 0.91);
             const tip = new Vector3(radius * Math.cos(a), height * (t * 0.114 - 0.074),
@@ -170,14 +176,18 @@ function grow(parts: ReturnType<typeof branches>, tree: Tree, elevation: Elevati
         return;
     }
 
+    let top = fork;
     const forks: Vector3[] = [];
     for (const { x, y: rise, z, radius: half, halfHeight: tall } of foliage) {
         const centre = new Vector3(x, rise, z).add(foot);
         const horizontal = Math.hypot(x, z);
-        let parent = shaft(Math.max(fork, rise * (0.54 + 0.22 * random())));
+        const branchHeight = Math.max(fork, rise * (0.54 + 0.22 * random()));
+        const junction = shaft(branchHeight);
+        let parent = junction;
         for (const joint of forks) {
             if (joint.y < centre.y && joint.distanceToSquared(centre) < parent.distanceToSquared(centre)) parent = joint;
         }
+        if (parent === junction) top = Math.max(top, branchHeight);
         const elbow = parent.clone().lerp(centre, 0.48 + 0.21 * random());
         elbow.y -= 0.17 * horizontal * random();
         const radius = trunk * (0.49 + 0.37 * random()) * (1 - 0.54 * rise / height);
@@ -201,6 +211,7 @@ function grow(parts: ReturnType<typeof branches>, tree: Tree, elevation: Elevati
             spray(j % 3 === 0 ? twig : start, target, width, depth + h * 0.21);
         }
     }
+    leader(top);
 }
 
 interface Leaves {
