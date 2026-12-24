@@ -41,13 +41,22 @@ float stripe(float d, float width, float pixel) {
     return max(0.0, end - start) / pixel;
 }
 
+// Average the painted part of a cycle once several dashes fit
+// in a pixel. This keeps the horizon stable as the car moves.
+float stroke(float s, float phase, float cycle, float lengthOn, float pixel) {
+    if (lengthOn <= 0.0) return 0.0;
+    if (lengthOn >= cycle) return 1.0;
+    float d = mod(s - phase + 0.5 * (cycle - lengthOn), cycle) - 0.5 * cycle;
+    return mix(stripe(d, lengthOn, pixel), lengthOn / cycle, smoothstep(0.36, 1.0, pixel / cycle));
+}
+
 Lane markings(vec2 p, vec2 offset) {
     vec2 dx = dFdx(p), dz = dFdy(p);
     int id = int(texture(laneIndex, p / regionSpan + 0.5).r);
     if (id == 0) return Lane(vec2(0.0), 0.0, 0.0, 0.0, 0.53);
-    vec4 ab = texelFetch(laneGeometry, ivec2(0, id), 0);
-    vec4 ends = texelFetch(laneGeometry, ivec2(1, id), 0);
-    vec4 road = texelFetch(laneGeometry, ivec2(2, id), 0);
+    vec4 ab = texelFetch(laneGeometry, ivec2(id, 0), 0);
+    vec4 ends = texelFetch(laneGeometry, ivec2(id, 1), 0);
+    vec4 road = texelFetch(laneGeometry, ivec2(id, 2), 0);
     float halfWidth = road.x;
     vec2 gap = toLine(p, ab.xy, ab.zw, false);
     // Some surveyed chords are shorter than a lookup cell. Extend
@@ -61,19 +70,23 @@ Lane markings(vec2 p, vec2 offset) {
     float tread = abs(abs(across - lane + 0.42 * offset.y) - 0.795);
     float track = exp(-tread * tread * 7.9);
     float margin = smoothstep(-0.99, 0.065, across - halfWidth) * (1.0 - smoothstep(0.1, 0.6, across - halfWidth));
-    if (halfWidth < 4.0) return Lane(vec2(0.0), 0.48 * track, margin, 0.0, 0.48);
-    vec2 side = gap / max(length(gap), 0.0001);
+    if (road.w == 0.0) return Lane(vec2(0.0), 0.48 * track, margin, 0.0, 0.48);
+    vec2 tangent = normalize(ab.zw - ab.xy);
+    vec2 side = vec2(-tangent.y, tangent.x);
     float pixel = max(0.014, abs(dot(side, dx)) + abs(dot(side, dz)));
-    float centre = halfWidth > 4.4 ?
-        stripe(across - 0.122, 0.125, pixel) + stripe(across + 0.122, 0.125, pixel) :
-        stripe(across, 0.133, pixel);
-    float white = stripe(across - (halfWidth - 0.394), 0.1375, pixel);
-    if (p.y > road.y && p.y < road.z) {
-        vec4 edge = texelFetch(laneGeometry, ivec2(3, id), 0);
-        float dist = gap.x < 0.0 ? edge.z : edge.w;
-        white = p.y > edge.x && p.y < edge.y && dist > 0.0 ? stripe(across - dist, 0.12, pixel) : 0.0;
-    }
-    return Lane(vec2(centre, white), track, margin, road.w, 0.85 - 0.61 * road.w);
+    float along = max(0.014, abs(dot(tangent, dx)) + abs(dot(tangent, dz)));
+    float s = clamp(road.z + dot(p - ab.xy, tangent), 0.0, float(textureSize(laneGeometry, 0).x - 2));
+    int row = int(road.w);
+    int m = int(s + 0.5);
+    vec4 run = texelFetch(laneGeometry, ivec2(m, row), 0);
+    vec4 marks = texelFetch(laneGeometry, ivec2(m, row + 1), 0);
+    vec4 edge = texelFetch(laneGeometry, ivec2(m, row + 2), 0);
+    float lateral = dot(gap, side) < 0.0 ? -across : across;
+    float centre = stripe(lateral - marks.x, 0.125, pixel) * stroke(s, run.x, run.y, run.z, along)
+                 + stripe(lateral - marks.y, 0.125, pixel) * stroke(s, run.x, run.y, run.w, along);
+    float white = stripe(lateral - marks.z, 0.13, pixel) * edge.x
+                + stripe(lateral - marks.w, 0.13, pixel) * edge.y;
+    return Lane(vec2(centre, white), track, margin, road.y, 0.85 - 0.61 * road.y);
 }
 
 vec3 surfaceColor(vec2 p) {

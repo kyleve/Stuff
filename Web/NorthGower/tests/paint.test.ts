@@ -9,6 +9,8 @@ import { profile } from '../src/world/roofs.ts';
 import { roofline } from '../src/world/roofline.ts';
 import { facadeAtlas } from '../src/world/facadeAtlas.ts';
 import { laneSurface } from '../src/world/laneSurface.ts';
+import { highways } from '../src/world/highways.ts';
+import { crossSection } from '../src/world/laneProfile.ts';
 import { distance, junctions, offset, segments, type Point } from '../src/world/roads.ts';
 
 void test('each measured ridge lands inside a single roof above the eaves and garage door', () => {
@@ -65,6 +67,23 @@ void test('the garage doors opposite the start keep their own shadows when a bat
     assert.deepEqual(atlas(moved), new Uint16Array(8));
 });
 
+void test('a broken centre line carries its phase and correct passing side through a survey join', () => {
+    const { roger, prince, fourth } = highways;
+    const a = crossSection(roger, 2489), b = crossSection(roger, 2491);
+    // The City splits this road at x 657.4, midway through a series
+    // of passing dashes on the north side of Roger Stevens.
+    assert.ok(roger.at(2489).x < 657.4 && roger.at(2491).x > 657.4);
+    assert.deepEqual([a.phase, a.cycle, a.left, a.right], [2337.3, 9.4, 3.2, 9.4]);
+    assert.deepEqual([b.phase, b.cycle, b.left, b.right], [a.phase, a.cycle, a.left, a.right]);
+    const field = crossSection(roger, 184);
+    assert.ok(field.yellowLeft === 0);
+    assert.equal(field.right, 0);
+    const west = crossSection(fourth, 918);
+    assert.ok(west.left === west.cycle && west.right < west.cycle);
+    const mouth = crossSection(prince, 1881);
+    assert.equal(mouth.left + mouth.right, 0);
+});
+
 void test('each marked street stays in the lane lookup between junctions, including across survey seams', () => {
     const span = 3800;
     const { laneIndex, laneGeometry } = laneSurface(span);
@@ -72,6 +91,18 @@ void test('each marked street stays in the lane lookup between junctions, includ
     assert.ok(data instanceof Uint16Array);
     const cell = (x: number) => Math.floor((x / span + 0.5) * width);
     const at = (p: Point) => data[cell(p.z) * width + cell(p.x)];
+    const geometry = laneGeometry.image.data;
+    assert.ok(geometry instanceof Float32Array);
+    for (const route of Object.values(highways)) {
+        for (const { part, start } of route.steps) {
+            const column = segments.indexOf(part) + 1;
+            const i = 4 * (2 * laneGeometry.image.width + column);
+            assert.ok(Math.abs(geometry[i + 2] - start) < 0.001);
+            const row = geometry[i + 3];
+            assert.ok(row >= 3 && row + 2 < laneGeometry.image.height);
+            assert.ok(laneGeometry.image.width > Math.ceil(start + part.length));
+        }
+    }
     const crossings = junctions.filter(node => node.approaches.filter(a => a.road.width >= 8).length >= 3);
     for (const node of crossings) assert.equal(at(node), 0);
     for (const { a, heading, length, road } of segments) {
@@ -80,7 +111,7 @@ void test('each marked street stays in the lane lookup between junctions, includ
             const p = offset(a, heading, 0, d);
             if (crossings.some(node => distance(p, node) < 13)) continue;
             const id = at(p);
-            assert.ok(id > 0 && id < laneGeometry.image.height, `Missing paint on ${road.name} at ${p.x}, ${p.z}`);
+            assert.ok(id > 0 && id <= segments.length && id < laneGeometry.image.width, `Missing paint on ${road.name} at ${p.x}, ${p.z}`);
             assert.equal(segments[id - 1].road.name, road.name);
         }
     }

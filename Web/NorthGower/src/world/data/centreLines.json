@@ -1,0 +1,31 @@
+{
+  "Prince of Wales Drive": [
+    {"from":0,"mode":"both"},
+    {"from":1499,"mode":"leftBroken","first":1502.5,"cycle":9},
+    {"from":1871,"mode":"off"},
+    {"from":1892,"mode":"both"}
+  ],
+  "Fourth Line Road": [
+    {"from":0,"mode":"broken","first":6.5,"cycle":9},
+    {"from":322,"mode":"leftBroken","first":327.7,"cycle":9.5},
+    {"from":354,"mode":"both"},
+    {"from":773,"mode":"rightBroken","first":775.5,"cycle":9},
+    {"from":1043,"mode":"broken","first":1053.1,"cycle":9},
+    {"from":1257,"mode":"leftBroken","first":1271.1,"cycle":9},
+    {"from":1370,"mode":"both"},
+    {"from":2392,"mode":"rightBroken","first":2396.3,"cycle":9.2},
+    {"from":2467,"mode":"broken","first":2473.7,"cycle":9},
+    {"from":2606,"mode":"leftBroken","first":2611.7,"cycle":9}
+  ],
+  "Roger Stevens Drive": [
+    {"from":0,"mode":"broken","first":15.9,"cycle":9},
+    {"from":790,"mode":"leftBroken","first":791.9,"cycle":9.2},
+    {"from":1010,"mode":"both"},
+    {"from":1614,"mode":"rightBroken","first":1619.5,"cycle":9.4},
+    {"from":1777,"mode":"broken","first":1786.5,"cycle":9.4},
+    {"from":2334,"mode":"leftBroken","first":2337.3,"cycle":9.4},
+    {"from":2588,"mode":"both"},
+    {"from":2691,"mode":"rightBroken","first":2695.7,"cycle":9.4},
+    {"from":2942,"mode":"broken","first":2954.9,"cycle":9.4}
+  ]
+}

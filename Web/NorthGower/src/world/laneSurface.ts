@@ -1,29 +1,11 @@
 import { DataTexture, FloatType, RedIntegerFormat, RGBAFormat, UnsignedShortType } from 'three';
+import { highways, prince } from './highways.ts';
+import { crossSection } from './laneProfile.ts';
 import { clamp, junctions, segments, separationSquared, type Point } from './roads.ts';
 
 // Near Russvern the coarse shoulders reach the travel lanes. The edge
 // lines disappear along the same stretch.
-export const gravelSection = { street: 'Prince of Wales Drive', north: -411, south: 56, asphalt: 7.74 };
-
-// The roadside photos show gaps in the white edge lines through town
-// and beside the gravel shoulders near Russvern. These are the estimated
-// north and south limits, in local metres, of each unpainted stretch.
-function unmarked(name: string) {
-    switch (name) {
-        case gravelSection.street: return [gravelSection.north, gravelSection.south];
-        case 'Church Street': return [720, 1330];
-        case 'Fourth Line Road': return [451, 996];
-        case 'Roger Stevens Drive': return [613, 816];
-        default: return [0, 0];
-    }
-}
-
-// Between the creek and the school, a stripe separates the west curb
-// lane from traffic. Store the start and end southings and the distances
-// from yellow to white on the west and east sides. Zero omits a line.
-function edgeLines(name: string) {
-    return name === 'Church Street' ? [896, 1210, 3, 0] : [0, 0, 0, 0];
-}
+export const gravelSection = { street: prince, north: -411, south: 56, asphalt: 7.74 };
 
 // Store a segment number per two-metre square, not a picture of the lines.
 // The shader can then resolve a 12 cm stripe at any camera distance. Each
@@ -32,7 +14,25 @@ export function laneSurface(span: number) {
     const size = span / 2;
     const indices = new Uint16Array(size * size);
     const distances = new Float32Array(indices.length).fill(Infinity);
-    const chords = new Float32Array((segments.length + 1) * 16);
+    // Columns in the first three rows are indexed by chord. The
+    // remaining rows are indexed by distance in metres. Reuse one
+    // nearest-filtered texture so the ground stays within WebGL's
+    // sampler budget even with both shadow maps active.
+    const routes = Object.values(highways);
+    const columns = Math.max(segments.length + 1, ...routes.map(route => Math.ceil(route.length) + 2));
+    const table = new Float32Array(columns * (3 + 3 * routes.length) * 4);
+    const put = (row: number, column: number, values: number[]) => table.set(values, (columns * row + column) * 4);
+    const profiles = new Map<typeof segments[number], { start: number; row: number }>();
+    for (const [index, route] of routes.entries()) {
+        const row = 3 + index * 3;
+        for (const { part, start } of route.steps) profiles.set(part, { start, row });
+        for (let m = 0; m <= Math.ceil(route.length) + 1; m++) {
+            const p = crossSection(route, m);
+            put(row, m, [p.phase, p.cycle, p.left, p.right]);
+            put(row + 1, m, [p.yellowLeft, p.yellowRight, p.whiteLeft, p.whiteRight]);
+            put(row + 2, m, [Number(p.showLeft), Number(p.showRight), p.divider, p.dividerPhase]);
+        }
+    }
     const coordinate = (i: number) => 2 * i + 1 - span / 2;
     const cell = (x: number) => clamp(Math.floor((x + span / 2) / 2), 0, size - 1);
     // Intersections split a street into separate survey records. Join
@@ -53,9 +53,10 @@ export function laneSurface(span: number) {
         const before = neighbours.get(key(road.name, a))?.find(p => p !== b) ?? a;
         const after = neighbours.get(key(road.name, b))?.find(p => p !== a) ?? b;
         const id = i + 1;
-        chords.set([a.x, a.z, b.x, b.z, before.x, before.z, after.x, after.z,
-            road.width / 2, ...unmarked(road.name), road.name === gravelSection.street ? 1 : 0,
-            ...edgeLines(road.name)], 16 * id);
+        const profile = profiles.get(part);
+        put(0, id, [a.x, a.z, b.x, b.z]);
+        put(1, id, [before.x, before.z, after.x, after.z]);
+        put(2, id, [road.width / 2, Number(road.name === prince), profile?.start ?? 0, profile?.row ?? 0]);
         const left = cell(Math.min(a.x, b.x) - reach), right = cell(Math.max(a.x, b.x) + reach);
         const bottom = cell(Math.max(a.z, b.z) + reach);
         for (let row = cell(Math.min(a.z, b.z) - reach); row <= bottom; row++) {
@@ -86,7 +87,7 @@ export function laneSurface(span: number) {
         }
     }
     const laneIndex = new DataTexture(indices, size, size, RedIntegerFormat, UnsignedShortType);
-    const laneGeometry = new DataTexture(chords, 4, segments.length + 1, RGBAFormat, FloatType);
+    const laneGeometry = new DataTexture(table, columns, 3 + 3 * routes.length, RGBAFormat, FloatType);
     laneIndex.needsUpdate = laneGeometry.needsUpdate = true;
     return { laneIndex, laneGeometry };
 }
