@@ -27,9 +27,9 @@ const stations = [
     [0.61, 0.759, 0.824, 0.817, 0.198],
     [0.99, 0.805, 0.849, 0.85, 0.202],
     [1.24, 0.812, 0.86, 0.862, 0.206],
-    [1.52, 0.786, 0.852, 0.846, 0.228],
-    [1.61, 0.766, 0.838, 0.835, 0.279],
-    [1.73, 0.736, 0.822, 0.818, 0.296],
+    [1.52, 0.786, 0.852, 0.846, 0.286],
+    [1.61, 0.766, 0.838, 0.835, 0.315],
+    [1.73, 0.736, 0.822, 0.818, 0.313],
     [1.83, 0.711, 0.81, 0.808, 0.301],
     [tail, 0.695, 0.787, 0.77, 0.318],
 ];
@@ -94,8 +94,8 @@ export function flank(side: number, y: number, z: number, lift = 0): XYZ {
     const tuck = Math.max(0, 0.455 - y) / 0.31;
     const waist = 0.011 * Math.exp(-(((y - 0.505) / 0.103) ** 2));
     const rollover = 0.082 + 0.086 * MathUtils.smoothstep(Math.abs(z), 1.59, 1.9);
-    const under = Math.min(1.18, Math.max(0, 0.541 - y) / 0.225);
-    const narrowing = MathUtils.lerp(rollover * tuck ** 2, 0.162 * under ** 2, MathUtils.smoothstep(z, 1.525, 1.645));
+    const under = Math.min(1.02, Math.max(0, 0.541 - y) / 0.225);
+    const narrowing = MathUtils.lerp(rollover * tuck ** 2, 0.165 * under ** 2.75, MathUtils.smoothstep(z, 1.519, 1.635));
     const archFlare = (rolledLip + flare) * (1 - MathUtils.smoothstep(z, 1.572, 1.635));
     const x = width * (1 - 0.08 * wrap ** 2) - narrowing + waist + archFlare;
     return [side * (x + lift), y, z];
@@ -139,6 +139,10 @@ function hullSection(z: number) {
         point[2] += (point[1] - lampHeight) * rake + rolled * MathUtils.smoothstep(z, 1.73, tail);
     }
     return row;
+}
+
+function panelDepth(y: number) {
+    return tail + (y - lampHeight) * Math.tan(tailAngle) + 0.017;
 }
 
 function tubWall(axle: typeof front) {
@@ -194,33 +198,31 @@ export function shell(g: Group, m: Finishes) {
             // Continue under the rear panel between the two bumpers.
             // Closing straight to the middle would leave a triangular opening.
             const [x, base] = periphery[0];
-            const lip = sample(108, t => {
+            const lip = sample(160, t => {
                 const u = 2 * t - 1;
-                const clearance = exhaust.radius + 0.009;
-                const distance = Math.abs(x * u) - exhaust.offset;
-                const cutout = Math.sqrt(Math.max(0, clearance ** 2 - distance ** 2));
-                const h = 0.302 + (base - 0.302) * u ** 8 + cutout;
-                return [x * u, h, tail + (h - lampHeight) * Math.tan(tailAngle) + 0.017];
+                const gap = exhaust.radius + 0.012;
+                const distance = Math.abs(Math.abs(x * u) - exhaust.offset);
+                const lower = 0.302 + (base - 0.302) * u ** 8;
+                const h = distance >= gap ? lower : Math.max(lower, exhaust.height + Math.sqrt(gap ** 2 - distance ** 2));
+                return [x * u, h, panelDepth(h)];
             });
             // Fill the cutouts up to a level row before converging on
             // the centre. A fan across a concave cutout folds over itself.
             const ledge: XYZ[] = lip.map(([px, h]) => {
                 const height = Math.max(h, 0.354 - Math.abs(px / x) ** 4 * 0.036);
-                return [px, height, tail + (height - lampHeight) * Math.tan(tailAngle) + 0.017];
+                return [px, height, panelDepth(height)];
             });
             surface(g, m.paint, [lip, ledge]);
             periphery.push(...ledge.slice(1));
             surface(g, m.paint, [lip, lip.map(([px, h]) => [px, h - 0.009, 1.712]),
                 lip.map(([px, h]) => [px, h - 0.028, 1.61])]);
         }
-        const sections: XYZ[][] = [];
-        for (let i = 0; i <= 10; i++) {
+        const sections: XYZ[][] = [periphery];
+        for (let i = 1; i <= 10; i++) {
             const r = i / 10;
             sections.push(periphery.map(([x, y, z]) => {
                 const h = y * (1 - r) + (end === 1 ? lampHeight : 0.4) * r;
-                const roll = MathUtils.smoothstep(y, 0.355, 0.436);
-                const back = tail + (h - lampHeight) * Math.tan(tailAngle) + 0.017 * Math.min(1, r * 10 + 1 - roll);
-                return [x * (1 - r), h, end === 1 ? back : z - 0.018 * Math.sin(r * Math.PI) - r * 0.017];
+                return [x * (1 - r), h, end === 1 ? panelDepth(h) : z - 0.018 * Math.sin(r * Math.PI) - r * 0.017];
             }));
         }
         surface(g, m.paint, sections);

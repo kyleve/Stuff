@@ -1,12 +1,6 @@
-import { Float32BufferAttribute, Group, LatheGeometry, Vector2, type Material } from 'three';
+import { Float32BufferAttribute, Group } from 'three';
 import { axles, front, type Axle } from './dimensions.ts';
-import { disc, oval, part, ring, sides, surface, weld, type Finishes, type XYZ } from './parts.ts';
-
-// Radial sections spin around local z. Positive depth faces outwards.
-function turn(g: Group, material: Material, section: [number, number][]) {
-    const geometry = new LatheGeometry(section.map(([r, z]) => new Vector2(r, z)), 72);
-    part(g, material, geometry).rotation.x = Math.PI / 2;
-}
+import { disc, oval, ring, sides, surface, turn, weld, type Finishes, type XYZ } from './parts.ts';
 
 function tyre(g: Group, m: Finishes, { radius: r, rim, halfWidth: w }: Axle) {
     // Sweep a tread block around the tyre. Vary its angle across the face

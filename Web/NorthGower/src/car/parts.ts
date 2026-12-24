@@ -1,7 +1,7 @@
 import {
     BoxGeometry, BufferGeometry, CanvasTexture, CatmullRomCurve3, Color, CylinderGeometry, DoubleSide,
-    Float32BufferAttribute, Group, Material, Mesh, MeshPhysicalMaterial, MeshStandardMaterial,
-    SphereGeometry, SRGBColorSpace, TorusGeometry, TubeGeometry, Vector3,
+    Float32BufferAttribute, Group, LatheGeometry, Material, Mesh, MeshPhysicalMaterial, MeshStandardMaterial,
+    SphereGeometry, SRGBColorSpace, TorusGeometry, TubeGeometry, Vector2, Vector3,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -57,6 +57,12 @@ export function oval(g: Group, m: Material, p: XYZ, radii: XYZ) {
     const mesh = part(g, m, new SphereGeometry(1, Math.max(...radii) < 0.04 ? 10 : 24, 10), p);
     mesh.scale.set(...radii);
     return mesh;
+}
+
+// Spin a profile of radius and depth around the local z axis.
+export function turn(g: Group, m: Material, section: [number, number][], p: XYZ = [0, 0, 0]) {
+    const geometry = new LatheGeometry(section.map(([r, z]) => new Vector2(r, z)), 72);
+    part(g, m, geometry, p).rotation.x = Math.PI / 2;
 }
 
 export function ring(g: Group, m: Material, p: XYZ, radius: number, tube: number) {

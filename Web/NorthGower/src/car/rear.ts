@@ -1,7 +1,7 @@
 import { Group, MeshStandardMaterial, PlaneGeometry } from 'three';
 import { deck, lampHeight, tail, tailAngle } from './body.ts';
 import { exhaust } from './dimensions.ts';
-import { block, disc, label, oval, part, ring, sides, trim, type Finishes, type XYZ } from './parts.ts';
+import { block, disc, label, oval, part, ring, sides, trim, turn, type Finishes, type XYZ } from './parts.ts';
 
 function registration(g: Group, m: Finishes) {
     const plate = label(640, 320, ctx => {
@@ -69,7 +69,7 @@ function bumper(g: Group, m: Finishes, side: number) {
     trim(g, m.chrome, 0.032, edge).scale.y = 0.5;
     oval(g, m.polished, [side * 0.265, 0.451, 1.905], [0.035, 0.026, 0.058]);
     oval(g, m.chrome, [side * 0.265, 0.451, 1.857], [0.035, 0.028, 0.023]);
-    const x = 0.304 * side;
+    const x = 0.315 * side;
     const guard: XYZ[] = [[x, 0.442, 1.947], [x, 0.428, 1.962], [x, 0.34, 1.936],
         [x, 0.309, 1.906], [x, 0.302, 1.821]];
     trim(g, m.chrome, 0.019, guard);
@@ -93,10 +93,11 @@ function pipes(g: Group, m: Finishes) {
     const { offset, height, radius } = exhaust;
     for (const side of sides) {
         const x = side * offset;
-        trim(g, m.alloy, radius, [[x, 0.209, 1.356], [x, 0.244, 1.536],
-            [x, height, 1.771], [x, height, 1.861]]);
-        disc(g, m.black, [x, height, 1.857], radius - 0.002, 0.007);
-        ring(g, m.chrome, [x, height, 1.861], radius - 0.001, 0.0018);
+        trim(g, m.alloy, radius, [[x, 0.209, 1.356], [x, 0.244, 1.536], [x, height, 1.753]]);
+        const tip: XYZ = [x, height, 1.861];
+        const bore = radius - 0.0016;
+        turn(g, m.polished, [[radius, -0.112], [radius, -0.001], [bore, 0]], tip);
+        turn(g, m.black, [[bore, 0], [bore, -0.082], [0, -0.082]], tip);
     }
     block(g, m.black, [0, 0.289, 1.511], [0.638, 0.072, 0.131], 0.032);
 }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Box3, Group, Mesh, Raycaster, Vector3, type BufferGeometry } from 'three';
 import { deck, shell } from '../src/car/body.ts';
-import { axles, front, rear } from '../src/car/dimensions.ts';
+import { axles, exhaust, front, rear } from '../src/car/dimensions.ts';
 import { headlights, lampEdges } from '../src/car/headlights.ts';
 import { interior } from '../src/car/interior.ts';
 import { paintLine } from '../src/car/paint.ts';
@@ -76,6 +76,25 @@ void test('the wheel tubs and cabin clear the tread at rest and with the body le
                 }
             }
         }
+    }
+});
+
+void test('the rolled rear valance surrounds both exhausts without covering their tips', () => {
+    const body = new Group();
+    shell(body, finishes());
+    body.updateMatrixWorld(true);
+    const ray = new Raycaster();
+    ray.ray.direction.set(0, 0, -1);
+    ray.far = 0.25;
+    for (const side of [-1, 1]) {
+        const x = side * exhaust.offset;
+        for (let i = 0; i <= 12; i++) {
+            const a = Math.PI * i / 12;
+            ray.ray.origin.set(x + exhaust.radius * Math.cos(a), exhaust.height + exhaust.radius * Math.sin(a), 2);
+            assert.equal(ray.intersectObject(body).length, 0);
+        }
+        ray.ray.origin.set(x, exhaust.height + exhaust.radius + 0.02, 2);
+        assert.ok(ray.intersectObject(body).length);
     }
 });
 
