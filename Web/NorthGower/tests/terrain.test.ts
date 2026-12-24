@@ -53,12 +53,26 @@ void test('the distant survey meets the road terrain on every side of the drivin
 });
 
 void test('Prince of Wales keeps the west field open and the evergreens across the road', () => {
-    // The height scan shows a row of peaks where the canopy survey shows open ground.
+    // One bush on the field edge is visible in the KartaView approach to Russvern.
+    // The row of peaks behind it in the surface model has no supporting canopy.
     const west = trees.filter(t => t.z > -265 && t.z < -110 && t.x < -302 && t.x > -339);
     assert.equal(west.length, 0);
-    assert.ok(!thickets.some(p => p.z > -265 && p.z < -110 && p.x < -302 && p.x > -339));
+    const edge = thickets.filter(p => p.z > -265 && p.z < -110 && p.x < -302 && p.x > -339);
+    assert.equal(edge.length, 1);
+    assert.ok(distance(edge[0], { x: -302, z: -238 }) < 1 && edge[0].height < 5);
     assert.ok(trees.some(t => t.evergreen && t.z > -165 && t.z < -80 && t.x > -290 && t.x < -235));
     assert.ok(trees.every(t => t.radius > 0 && t.radius <= t.height));
+});
+
+void test('the hedge north of Stratton follows the back of the ditch and breaks at the driveway', () => {
+    const road = highways.prince;
+    for (let s = 1880; s <= 1970; s += 10) {
+        const hedge = road.at(s, -25);
+        assert.ok(thickets.some(p => p.radius && distance(p, hedge) < 3));
+        assert.ok(!thickets.some(p => distance(p, road.at(s, -13)) < 6));
+    }
+    const entrance = road.at(1855, -25);
+    assert.ok(!thickets.some(p => distance(p, entrance) < 5));
 });
 
 void test('the detailed canopy replaces the same mapped trees as the camera travels', () => {
