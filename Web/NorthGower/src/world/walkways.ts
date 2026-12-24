@@ -19,6 +19,13 @@ function panels(lines: number[][][], kind: 'walk' | 'path' | 'island') {
             const rise = kind === 'island' ? 0.105 : lowered ? 0.028 : concrete ? 0.112 : 0.056;
             return { left: { x, z, rise }, right: { x: u, z: v, rise } };
         });
+        // The survey can run either way. Keep the first edge to the
+        // left of travel so shadow bias lifts the surface toward the sky.
+        // A downward normal makes each slab cast stripes onto itself.
+        const { left, right } = stations[0], next = stations[1].left;
+        if ((right.x - left.x) * (next.z - left.z) > (right.z - left.z) * (next.x - left.x)) {
+            stations.reverse();
+        }
         // The wide triangular refuge curves over a small crown. Divide it
         // across the road as well, or one long chord cuts through the ground.
         const widest = Math.max(...stations.map(p => distance(p.left, p.right)));

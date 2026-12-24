@@ -23,13 +23,13 @@ export function sidewalks(textures: Textures, ground: Elevation) {
                 material.quad(p.clone().add(lift), q.clone().add(lift), inside(q, s), inside(p, r),
                     tint.clone().multiplyScalar(1.31), 0.41, 0.076);
             };
-            if (panel.left) edge(a, d, b, c);
-            if (panel.right) edge(c, b, d, a);
+            if (panel.left) edge(d, a, c, b);
+            if (panel.right) edge(b, c, a, d);
         }
 
         // Extend into the banks so irregular ground can't leave a gap under a raised edge.
         const skirt = (p: Vector3, q: Vector3) => material.quad(
-            p.clone().add(drop), q.clone().add(drop), q, p, tint, 0.63, 0.14, 0.34,
+            q.clone().add(drop), p.clone().add(drop), p, q, tint, 0.63, 0.14, 0.34,
         );
         if (panel.left) skirt(a, d);
         if (panel.right) skirt(c, b);

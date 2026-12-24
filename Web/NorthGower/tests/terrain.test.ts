@@ -20,7 +20,7 @@ import { bearing, distance, home, merges, mix, nearestRoad, nearPavement, offset
 import { climbers, flagpole, fromSchool, goals, hoops, schoolLot, schoolSign } from '../src/world/schoolSite.ts';
 import { skyline } from '../src/world/skyline.ts';
 import { aerial, fromWorkshop, pumpSign, rails } from '../src/world/workshopSite.ts';
-import { drivingHeight, onWalkway, walkways } from '../src/world/walkways.ts';
+import { drivingHeight, onWalkway, slabs, walkways } from '../src/world/walkways.ts';
 
 const bytes = await readFile(new URL('../public/elevation.bin', import.meta.url));
 const { earth, surface: ground } = await terrain(new Response(bytes));
@@ -160,6 +160,16 @@ void test('open water stays clear of houses, driveway routes, trees and poles', 
                 const length = distance(a, b);
                 for (let d = 0; d < length; d++) assert.ok(!openWater(mix(a, b, d / length)));
             }
+        }
+    }
+});
+
+void test('both triangles of every walkway and refuge face the sky', () => {
+    for (const { corners, x, z } of slabs) {
+        const [a, b, c, d] = corners;
+        for (const [p, q] of [[b, c], [c, d]]) {
+            const up = (p.z - a.z) * (q.x - a.x) - (p.x - a.x) * (q.z - a.z);
+            assert.ok(up > 0, `Inverted or empty slab at ${x}, ${z}`);
         }
     }
 });
