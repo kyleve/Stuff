@@ -58,15 +58,27 @@ vertex Particle stormVertex(uint id [[vertex_id]], uint i [[instance_id]],
     bool rain = f.weather.z > 0;
     bool spray = i < NG_SPRAY_COUNT;
     float width, height, alpha;
+    float3 color;
     if (spray) {
-        float age = fract(seed + t * 2.36);
-        float speed = saturate(abs(f.motion.w) / 15.0);
-        float side = (i % 2 == 0 ? -1.0 : 1.0);
-        float3 local = float3(side * (f.tyres.z + age * random.x), 0.059 + age * (1.0 - age) * (1.63 * random.y),
-                              f.focus.w + (age * f.motion.w * 0.29) + random.x);
-        p = (f.car * float4(local, 1)).xyz;
-        width = height = 0.069 + age * 0.27;
-        alpha = (1.0 - age) * 0.21 * speed * f.weather.x;
+        // Follow the trailing axle, even in reverse. As in the browser's
+        // spray.glsl, each droplet falls under gravity and fans out as it fades.
+        float speed = abs(f.motion.w);
+        float direction = sign(f.motion.w);
+        float life = fract(seed + t * (2.2 + random.y));
+        float age = life * (0.28 + 0.14 * random.y);
+        float travel = (2.5 + 0.57 * speed) * age;
+        float2 tyre = direction > 0 ? f.tyres.zw : f.tyres.xy;
+        float side = i % 2 == 0 ? -1.0 : 1.0;
+        float x = side * (tyre.x + tyre.y + (random.x - 0.39) * (2 * tyre.y + age * 2.48));
+        float y = 0.047 + (1.38 + 1.46 * random.y) * age - 4.9 * age * age;
+        float z = direction * (f.focus.w + 0.14 + travel);
+        p = (f.car * float4(x, y, z, 1)).xyz;
+        height = 0.051 + 0.41 * life;
+        width = 1.4 * height;
+        float fade = f.weather.x * (1.0 - life);
+        alpha = 0.048 * fade * fade * smoothstep(3.0, 17.0, speed);
+        float red = direction > 0 ? saturate(f.motion.y + f.motion.z) * exp(-2.6 * travel) : 0.0;
+        color = mix(float3(0.33,0.38,0.45) * (1 - 0.65 * f.sky.y), float3(1.0,0.06,0.01), red);
     } else {
         // Wrap world-space rain around the camera without dragging a
         // fixed layer across the screen when the driver turns.
@@ -83,10 +95,9 @@ vertex Particle stormVertex(uint id [[vertex_id]], uint i [[instance_id]],
         alpha = fade * (rain ? 0.24 : 0.83);
         float3 local = (f.inverseCar * float4(p,1)).xyz;
         if (abs(local.x) < 0.72 && abs(local.z) < 1.82 && local.y < 1.3) alpha = 0;
+        float beam = f.motion.x * (1.0 - smoothstep(0.0, 4.2, length(local.xy) + 0.21 * local.z)) * step(local.z, -1.8);
+        color = mix(float3(0.86,0.925,1.05), float3(0.56,0.66,0.92), f.sky.y) + float3(1.0,0.79,0.56) * beam;
     }
-    float3 local = (f.inverseCar * float4(p, 1)).xyz;
-    float beam = f.motion.x * (1.0 - smoothstep(0.0, 4.2, length(local.xy) + 0.21 * local.z)) * step(local.z, -1.8);
-    float3 color = mix(float3(0.86,0.925,1.05), float3(0.56,0.66,0.92), f.sky.y) + float3(1.0,0.79,0.56) * beam;
     float3 down = rain && !spray ? float3(0.09,-1,0.025) : aboveCamera(f);
     p += acrossCamera(f) * uv.x * width + down * uv.y * height;
     return {f.projection * float4(p, 1), uv, half4(half3(color), half(alpha))};

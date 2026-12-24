@@ -136,7 +136,7 @@ struct Lighting {
             drive.suspension.opening >= 1 ? 1 : 0,
             time.headlights ? 1 : 0,
             car.brakes ? 1 : 0,
-            car.speed,
+            car.offRoad ? 0 : car.speed,
         )
         result.patch = SIMD4(Float(mask.x), Float(mask.y), center.x.rounded(), center.z.rounded())
         result.pass.w = Float(min(8, lamps.count))

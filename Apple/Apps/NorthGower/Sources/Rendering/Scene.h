@@ -51,7 +51,7 @@ typedef struct {
     NGVector season;     // spring, autumn, winter, paint row
     NGVector focus;      // GT centre, half wheelbase
     NGVector tyres;      // front and rear half-track and tyre half-width
-    NGVector motion;     // headlamps, tail lights, brake lights, velocity
+    NGVector motion;     // headlamps, tail lights, brake lights, signed spray velocity on pavement
     NGVector patch;      // local mask origin xz, ground mesh anchor xz
     NGVector pass;       // reflection plane Y, is reflection, probe, nearby light count
 } NGFrame;
