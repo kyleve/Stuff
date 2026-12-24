@@ -23,6 +23,7 @@ GENERATOR="Apple/Shared/CreditKit/Tools/generate-attribution.rb"
 
 # One entry per app or plug-in that ships a report.
 CONFIGS=(
+    "Apple/Apps/NorthGower/attribution-sources.json"
     "Apple/Apps/Where/Where/attribution-sources.json"
 )
 

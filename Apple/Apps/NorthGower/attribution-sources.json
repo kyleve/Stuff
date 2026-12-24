@@ -1,0 +1,10 @@
+{
+  "output": "Apple/Apps/NorthGower/Resources/attribution.json",
+  "sources": [
+    {
+      "type": "shippedBinaryPackages",
+      "resolved": "Package.resolved",
+      "identities": ["sfsafesymbols"]
+    }
+  ]
+}

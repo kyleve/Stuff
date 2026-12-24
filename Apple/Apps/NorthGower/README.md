@@ -1,0 +1,76 @@
+# North Gower
+
+A Swift and Metal driving game for iPhone and Mac Catalyst. The 1971 Opel GT starts outside the double garage on Michelangelo Court. The map, car and sounds travel with the app. It works without a server, map credentials or location permission.
+
+The [web game](../../../Web/NorthGower/README.md#native-assets) owns the models and the [survey notes](../../../Web/NorthGower/src/world/data/README.md). Run its exporter when a source model changes. No browser code runs in the app.
+
+## Run it
+
+Use the [pinned Xcode version](../../../.xcode-version) on a Mac. Run `./ide --no-open` from the repository root, select the **NorthGower** scheme in `StuffApps.xcworkspace` and run on an iPhone or **My Mac (Mac Catalyst)**. The iPhone target inherits the repository’s [minimum system version](../../../Tuist/ProjectDescriptionHelpers/ProjectSettings.swift). For a physical phone, use your development team and a development profile for `com.stuff.northgower`. Set the team for this checkout with `./ide --no-open --team-id TEAM_ID`.
+
+For a locally signed Mac build, run the following after generation.
+
+```sh
+mise exec -- tuist xcodebuild build -workspace StuffApps.xcworkspace \
+  -scheme NorthGower -configuration Release \
+  -destination 'generic/platform=macOS,variant=Mac Catalyst' \
+  -derivedDataPath "$TMPDIR/NorthGower" CODE_SIGN_IDENTITY=-
+open "$TMPDIR/NorthGower/Build/Products/Release-maccatalyst/NorthGower.app"
+```
+
+The Catalyst product can inherit a newer minimum OS from the build SDK. For local testing on macOS 27.0 with Xcode 27.2, append `MACOSX_DEPLOYMENT_TARGET=27.0 IPHONEOS_DEPLOYMENT_TARGET=27.0` to the build command. Apply the override to that Catalyst build, including its libraries. Leave the shared deployment settings alone.
+
+## Drive
+
+![The Opel at the double garage on Michelangelo Court](Screenshots/garage.jpg)
+
+On iPhone, hold a steering arrow and a pedal together. The orange pedal accelerates. Hold the brake through a short stop to reverse. The circular button sets the handbrake. With VoiceOver, double-tap a pedal or steering button once to hold and again to release. Drag the view to orbit the car, then pinch to zoom. The camera follows the car when you pull away.
+
+![The iPhone controls as the Opel heads down Michelangelo Court](Screenshots/driving.jpg)
+
+On Mac use the keyboard, then drag and scroll to adjust the chase camera.
+
+| Keys | Action |
+| --- | --- |
+| W A S D or arrows | Accelerate, turn and brake or reverse |
+| Space | Handbrake |
+| C or B | Cycle chase, hood and overhead cameras with C. Hold B to look back. |
+| H | Roll the headlamps up or down |
+| V | Show or hide the instruments |
+| T | Preview the light, weather and season |
+| M, P or Escape | Pause and open the map, or resume |
+| R | Return to the garage |
+
+Tap the speaker to start the engine sound. The sound, pedals and trip pause when the game loses focus. The loading bar follows actual preparation stages, including the first frame reaching the GPU.
+
+![Starting the village and loading textures](Screenshots/loading.jpg)
+
+## Explore
+
+Tap the radar, then tap a road or choose a destination to start a fresh trip in the correct lane. The map includes Stevens Creek, North Gower/Marlborough Public School, Mulligan’s parking lot and the recreation centre. **Street View** and **Look Around** send the simulated position to Google or Apple only when you open the corresponding link. Availability varies by street.
+
+![Roads, streams, parking pins and the destination picker](Screenshots/map.jpg)
+
+For reflections, try **Roger Stevens & Fourth Line**, **Dusk**, **After rain** and **Autumn**. The live preview holds the trip and signal cycle still. **Local time** follows the sun in North Gower, even if the device uses a different time zone. **Sunset drive** lasts three minutes of active driving. **Snow** sets the season to winter. Switch to clear weather to stop the flakes and keep the snow on the ground.
+
+![Wet roads in the live conditions preview at Fourth Line](Screenshots/conditions.jpg)
+
+## Development
+
+Run `./test NorthGowerTests` for the survey, driving, input and rendering checks. The app-hosted tests use their own Metal output targets. They skip the normal game at launch so a second village does not compete for GPU memory. Launch the app directly to play afterward.
+
+Swift owns the simulation. The renderer consumes a snapshot of the drive, updates nearby scenery and renders the car, shadows, road and water reflections into a Metal surface. Only that surface changes resolution during sustained slow frames. The instruments and controls keep their native resolution. A paused map stops the frame loop. Loading does not submit GPU work until there is a drawable.
+
+## Local scene files
+
+The exporter writes a versioned catalog and independently compressed raw DEFLATE streams in little-endian order. The first four bytes of `Catalog.ng` give the decompressed JSON length. Its slices store file offset, compressed length and decompressed size in bytes.
+
+- `Village.ng` holds the GT, scenery tiles, bridge decks, signals, water and tree templates. Each mesh has 28-byte vertices followed by 32-bit indices. Draw offsets count indices.
+- `Terrain.ng` holds ground heights, planting sites, light-independent road masks, lane records, decals and the distant survey. A one-metre apron around each close road tile lets adjacent tiles filter across their shared edge.
+- `Groves.ng` holds transforms and colours for surveyed limbs and leaf clusters. Winter reuses those transforms for bare twigs. `Winter.ng` adds the plough banks.
+
+The [bundled credits](Resources/Credits.txt) identify the public survey and material sources. Open **Sources and licences** on the pause screen for these notices, the model tooling and the linked software.
+
+![The in-game sources and licences panel](Screenshots/credits.jpg)
+
+The models and traffic are illustrative. This game is unsuitable for navigation.

@@ -62,6 +62,7 @@ public let ordinaryTests: [TargetReference] = [
     sharedTarget("BroadwayCoreTests"),
     sharedTarget("BroadwayUITests"),
     appTarget("BroadwayCatalogTests"),
+    appTarget("NorthGowerTests"),
 ]
 
 /// Tuist's generated schemes do not give every unit bundle a standalone test action.

@@ -6,6 +6,7 @@ private let hostsAndApps = [
     appTarget("RegionViewer"),
     sharedTarget("StuffTestHost"),
     appTarget("BroadwayCatalog"),
+    appTarget("NorthGower"),
 ]
 
 private func ordinaryTestScheme(

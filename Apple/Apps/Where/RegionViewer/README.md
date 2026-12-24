@@ -30,7 +30,7 @@ mise exec -- tuist xcodebuild build -workspace StuffApps.xcworkspace -scheme Reg
 
 ### Build it with an SDK that matches your macOS
 
-As the only Mac Catalyst target, RegionViewer is sensitive to a build-SDK-vs-running-OS skew that the iOS-only targets never hit.
+Mac Catalyst links RegionViewer against libraries provided by the running Mac.
 **Build it with an Xcode whose SDK matches the macOS you will run it on** (e.g. Xcode 26.x → macOS SDK 26.x on macOS 26).
 If you build with a *newer* Xcode (say a beta one OS ahead), launch fails with a `dyld` error like:
 

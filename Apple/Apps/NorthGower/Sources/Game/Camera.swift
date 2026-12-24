@@ -141,7 +141,10 @@ struct DrivingCamera {
         let portrait = (1.32 / aspect).clamped(1, 2.7) - 1
         let degrees = (high ? 49 : 43) + min(10, speed * 0.34) + portrait * 7.6
         let halfWidth = aspect * tan(degrees * .pi / 360)
-        let parked = max(4.45, (2.48 + 0.45 * aspect) / halfWidth)
+        // On wide phones the pedals sit directly below the parked GT.
+        // Raise the showcase framing until its wheels clear the controls.
+        let wide = ((aspect - 1.72) / 0.4).clamped(0, 1)
+        let parked = max(4.45 + wide * 0.35, (2.48 + 0.45 * aspect) / halfWidth)
         let chase = (high ? 8.2 : 6.16 * zoom + speed * 0.019) * (1 + portrait * 0.318)
         let radius = chase + (parked * zoom - chase) * showcase
         let angle = follow + (high ? 0 : orbit) + look
@@ -159,7 +162,8 @@ struct DrivingCamera {
         let ground = map.height(at: eye)
         let rise = high ? 0 : (ground - plane.height).clamped(-0.48, 0.48) * 0.58
         let signal = ((48 - simd_distance(pose.position, map.survey.crossing)) / 28).clamped(0, 1)
-        let aim = min(1.18, 0.56 + y * 0.49) - portrait * 0.095 + 0.43 * signal - 0.247 * showcase
+        let aim = min(1.18, 0.56 + y * 0.49) - portrait * 0.095 + 0.43 * signal -
+            (0.247 + wide * 0.36) * showcase
         let lookout = ((height - 3) * 0.43).clamped(0, 1.1)
         return Viewpoint(
             eye: eye.atHeight(max(plane.height + y + rise, ground + 0.44)),
