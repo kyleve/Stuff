@@ -3,7 +3,7 @@ import type { Elevation } from '../world/elevation.ts';
 import { structures, yard } from '../world/buildings.ts';
 import { fields } from '../world/fields.ts';
 import { locationName, pins, creekStart } from '../world/locations.ts';
-import { parkingLots } from '../world/parking.ts';
+import { parkingLots, plazaLot } from '../world/parking.ts';
 import { waterways } from '../world/waterways.ts';
 import { destinations, distance, laneStart, mix, nearestRoad, paving, type Point, type Pose } from '../world/roads.ts';
 import { signalStart } from '../world/traffic.ts';
@@ -31,7 +31,11 @@ for (const { banks } of waterways) {
         water.addPath(edge);
     }
 }
-const lots = parkingLots.map(lot => path(lot.edge));
+const lots = parkingLots.map(lot => {
+    const fill = path(lot.edge);
+    for (const island of lot.islands ?? []) fill.addPath(path(island));
+    return fill;
+});
 const paths = new Path2D();
 for (const { corners: [a, b, c, d], first } of walkways) {
     if (first) {
@@ -70,7 +74,7 @@ function drawStreets(ctx: CanvasRenderingContext2D, scale: number, width: number
     ctx.fillStyle = '#c7d6e329';
     ctx.fill(footprints);
     ctx.fillStyle = '#468dc5';
-    for (const lot of lots) ctx.fill(lot);
+    for (const lot of lots) ctx.fill(lot, 'evenodd');
     ctx.lineCap = ctx.lineJoin = 'round';
     for (const [weight, color] of [[width + 2.8, '#090e15ac'], [width, '#d9dee1']] as const) {
         ctx.lineWidth = weight / scale;
@@ -186,7 +190,7 @@ export function streetMap(moveTo: (p: Pose) => void) {
     const note = document.querySelector('#map-note')!;
     const hint = note.textContent;
     const select = document.querySelector<HTMLSelectElement>('#destinations')!;
-    const starts = [...pins, signalStart, ...destinations];
+    const starts = [...pins, signalStart, plazaLot, ...destinations];
     for (const { name } of starts) select.add(new Option(name, name));
     select.addEventListener('change', () => {
         const destination = starts.find(d => d.name === select.value);

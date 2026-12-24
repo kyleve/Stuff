@@ -136,8 +136,12 @@ function landCover(size: number, span: number, pipes: PipeMouth[]) {
         for (const lot of parkingLots) {
             if (!visible(lot.pose, 80)) continue;
             path(lot.edge);
+            for (const island of lot.islands ?? []) {
+                ctx.moveTo(island[0].x, island[0].z);
+                for (const p of island) ctx.lineTo(p.x, p.z);
+            }
             ctx.fillStyle = '#ffed58';
-            ctx.fill();
+            ctx.fill('evenodd');
         }
         for (const h of buildings) {
             if (!visible(h, 96)) continue;

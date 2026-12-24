@@ -39,6 +39,7 @@ export function exterior(house: Building, base: number, batch: Batch, materials:
     const solid = batch.surface();
     const brick = batch.surface(materials.brick), boards = batch.surface(materials.siding);
     const tiles = batch.surface(materials.shingles), glass = batch.surface(materials.window);
+    const shop = batch.surface(materials.shop);
     const frame = (x: number, z: number, yaw = 0) =>
         buildingFrame({ ...yard(house, x, z), yaw: house.yaw + yaw }, base, solid);
 
@@ -145,7 +146,7 @@ export function exterior(house: Building, base: number, batch: Batch, materials:
         }
     }
 
-    return { ...frame(0, 0), solid, tiles, glass, boards, frame, walls, pitched, sash, entrance, steps, railing, canopy };
+    return { ...frame(0, 0), solid, tiles, glass, shop, boards, frame, walls, pitched, sash, entrance, steps, railing, canopy };
 }
 
 export type Exterior = ReturnType<typeof exterior>;

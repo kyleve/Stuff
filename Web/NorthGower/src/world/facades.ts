@@ -62,7 +62,12 @@ function windowGlass() {
 }
 
 export function facades() {
-    return { siding: siding(), garage: garage(), window: windowGlass() };
+    // A single pane spans the full opening behind a shop's freestanding
+    // mullions. Use a separate surface from the residential sash texture.
+    const pane = canvas(4, 4);
+    pane.fillStyle = '#0c131b';
+    pane.fillRect(0, 0, 4, 4);
+    return { siding: siding(), garage: garage(), window: windowGlass(), shop: canvasMap(pane) };
 }
 
 type Surface = ReturnType<Faces['mesh']>;

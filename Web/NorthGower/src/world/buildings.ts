@@ -3,7 +3,7 @@ import { farmSites, isFarm } from './farmSites.ts';
 import entries from './data/entries.json' with { type: 'json' };
 import frontages from './data/frontages.json' with { type: 'json' };
 import { floorPlans } from './floorPlans.ts';
-import { grocery, inParkingLot } from './parking.ts';
+import { grocery, inParkingLot, plaza } from './parking.ts';
 import { proximity } from './proximity.ts';
 import { fromSchool, wings } from './schoolSite.ts';
 import { clamp, distance, mix, nearestRoad, offset, type Point } from './roads.ts';
@@ -109,6 +109,7 @@ function placeLandmark(house: Footprint, landmark: keyof typeof landmarks): Buil
     if (landmark === 'school') {
         return { ...house, landmark, pad: fromSchool(11, 9), parts: wings.map(wing => wing.footprint) };
     }
+    if (landmark === 'plaza') return { ...plaza, landmark };
     if (landmark === 'grocery') return { ...grocery, landmark };
     const turn = landmark === 'church' ? 1 : landmark === 'balconyHouse' ? -1 : 0;
     const front = turn ? { ...house, width: house.depth, depth: house.width, yaw: house.yaw + turn * Math.PI / 2 } : house;

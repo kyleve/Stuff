@@ -32,10 +32,65 @@ export const storeLot = {
     ].map(([x, z]) => fromStore(x, z)),
 };
 
-export const parkingLots = [storeLot, schoolLot];
+// The short survey end faces Church Street. Enter the shops from
+// the courtyard around the corner, past the two planted islands.
+const strip = landmarks.plaza;
+export function fromPlaza(x: number, z: number) {
+    return offset(strip, -strip.yaw - Math.PI / 2, x, -z);
+}
 
-function contains(p: Point, { pose, edge }: typeof storeLot) {
-    if (Math.abs(p.x - pose.x) > 80 || Math.abs(p.z - pose.z) > 80) return false;
+export const plaza = {
+    ...strip, yaw: strip.yaw + Math.PI / 2, width: strip.depth, depth: strip.width,
+    pad: fromPlaza(0, 6.25), height: 6.1,
+};
+
+function plazaPath(points: number[][]) {
+    return points.map(([x, z]) => fromPlaza(x, z));
+}
+
+function island(x: number, z: number, width: number, depth: number) {
+    const a = width / 2, b = depth / 2, r = 0.46;
+    return plazaPath([
+        [x - a + r, z - b], [x + a - r, z - b], [x + a, z - b + r], [x + a, z + b - r],
+        [x + a - r, z + b], [x - a + r, z + b], [x - a, z + b - r], [x - a, z - b + r],
+    ]);
+}
+
+export const plazaLamp = fromPlaza(-3.71, 24.78);
+export const plazaLot = {
+    name: 'Church Street plaza',
+    location: 'Church Street plaza',
+    pose: { ...fromPlaza(-12, 31.6), heading: -plaza.yaw + 0.33 },
+    edge: plazaPath([
+        [-32.3, 6], [-32.3, 19.4], [-16, 35], [-18.8, 37.9], [-10.9, 46.8], [-8.2, 43.7],
+        [-5.1, 41.4], [-0.4, 45.5], [14.5, 30.8], [26.2, 30], [26.2, 6],
+    ]),
+    islands: [island(-3.75, 23.85, 3.85, 7.15), island(15.9, 25.9, 3.6, 7.3)],
+    gaps: [plazaPath([[-19.6, 36.9], [-10.3, 46.2]])],
+    stripes: [
+        ...Array.from({ length: 17 }, (_, i) => {
+            const x = -24.4 + 3.01 * i;
+            return plazaPath([[x, 9.4], [x, 14.6]]);
+        }),
+        ...Array.from({ length: 7 }, (_, i) => {
+            const x = 12.4 - 2.06 * i;
+            return plazaPath([[x, 32.1 + 2.06 * i], [x - 3.47, 28.63 + 2.06 * i]]);
+        }),
+    ],
+};
+
+interface ParkingArea {
+    location: string;
+    pose: Point;
+    edge: Point[];
+    islands?: Point[][];
+    gaps: Point[][];
+    stripes: Point[][];
+}
+
+export const parkingLots: ParkingArea[] = [storeLot, schoolLot, plazaLot];
+
+function contains(p: Point, edge: Point[]) {
     let inside = false;
     for (let i = 0, j = edge.length - 1; i < edge.length; j = i++) {
         const a = edge[j], b = edge[i];
@@ -46,7 +101,8 @@ function contains(p: Point, { pose, edge }: typeof storeLot) {
 }
 
 export function lotAt(p: Point) {
-    return parkingLots.find(lot => contains(p, lot));
+    return parkingLots.find(lot => Math.abs(p.x - lot.pose.x) <= 80 && Math.abs(p.z - lot.pose.z) <= 80 &&
+        contains(p, lot.edge) && !lot.islands?.some(island => contains(p, island)));
 }
 
 export function inParkingLot(p: Point) {

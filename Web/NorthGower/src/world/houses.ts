@@ -12,6 +12,7 @@ import { publicSchool, schoolMaterials } from './school.ts';
 import { facades, glazing, wallLight } from './facades.ts';
 import { randomAt } from './random.ts';
 import { buildings, facade, yard, type Building } from './buildings.ts';
+import { plazaSigns, shops } from './plaza.ts';
 import { roofline } from './roofline.ts';
 import { craigHouse } from './craigHouse.ts';
 import type { StreetReflection } from './reflection.ts';
@@ -261,6 +262,7 @@ function build(site: Building, baseY: number, batch: Batch, materials: HouseText
 export function houses(textures: Textures, elevation: Elevation, reflection: StreetReflection) {
     const materials = { ...textures, ...facades() };
     const farmSurfaces = farmMaterials(materials);
+    const signs = plazaSigns();
     const sign = shopSign(), board = churchBoard(), school = schoolMaterials(materials), wire = chainLink();
     return tiles(buildings, 273, (h, batch) => {
         if (h.landmark && isFarm(h.landmark)) return farm(farmSites[h.landmark], batch, elevation, farmSurfaces);
@@ -269,6 +271,7 @@ export function houses(textures: Textures, elevation: Elevation, reflection: Str
             case 'school':
                 schoolyard(batch, elevation, wire);
                 return publicSchool(exterior(h, y, batch, materials), batch, materials, school, elevation);
+            case 'plaza': return shops(exterior(h, y, batch, materials), batch, elevation, signs);
             case 'hillHouse': return hillHouse(exterior(h, y, batch, materials));
             case 'grocery': return storefront(y, batch, materials, sign);
             case 'church': return unitedChurch(exterior(h, y, batch, materials), batch, board);
@@ -278,7 +281,10 @@ export function houses(textures: Textures, elevation: Elevation, reflection: Str
         }
     }, mesh => {
         const material = mesh.material;
-        if (material.map === materials.window || material.map === materials.garage) glazing(mesh, reflection);
+        if (material.map === materials.shop) {
+            material.defines = { ...material.defines, SHOP_WINDOW: 1 };
+            glazing(mesh, reflection);
+        } else if (material.map === materials.window || material.map === materials.garage) glazing(mesh, reflection);
         if (material.map === materials.brick || material.map === materials.siding) wallLight(mesh);
         if (material.map === materials.brick) {
             material.normalMap = materials.brickNormal;

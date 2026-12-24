@@ -11,7 +11,7 @@ import { culverts, pipeInset } from '../src/world/drainage.ts';
 import { terrain } from '../src/world/elevation.ts';
 import { fieldRows, fields } from '../src/world/fields.ts';
 import { blocked, hydro, lamps, trees } from '../src/world/neighbourhood.ts';
-import { grocery, inParkingLot, storeLot } from '../src/world/parking.ts';
+import { fromPlaza, grocery, inParkingLot, plazaLamp, plazaLot, storeLot } from '../src/world/parking.ts';
 import { bearing, distance, home, merges, mix, nearestRoad, nearPavement, offset, segments } from '../src/world/roads.ts';
 import { climbers, flagpole, fromSchool, goals, hoops, schoolLot, schoolSign } from '../src/world/schoolSite.ts';
 import { skyline } from '../src/world/skyline.ts';
@@ -254,6 +254,32 @@ void test('the north corner lot connects to both roads and lets the GT back out 
         advance(car, { ...input, throttle: false, brake: true }, 1 / 60, surface);
     }
     assert.ok(car.speed < 0 && distance(car, grocery.pad) > parkedDistance + 2 && !car.offRoad);
+});
+
+void test('the plaza entrance crosses a lowered sidewalk and passes between the planted islands', () => {
+    const entrance = fromPlaza(-16.6, 44);
+    assert.equal(nearestRoad(entrance).road.name, 'Church Street');
+    assert.equal(locationName(plazaLot.pose), plazaLot.location);
+    assert.ok(!inParkingLot(plazaLamp) && blocked(plazaLamp));
+    assert.ok(!inParkingLot(fromPlaza(15.9, 25.9)));
+    let crossed = false;
+    const route = [entrance, plazaLot.pose, fromPlaza(-9.1, 17.2), fromPlaza(5.4, 17.2), fromPlaza(5.4, 28)];
+    for (let i = 1; i < route.length; i++) {
+        const a = route[i - 1], b = route[i], heading = bearing(a, b);
+        for (let d = 0; d < distance(a, b); d += 0.3) {
+            const p = offset(a, heading, 0, d);
+            if (onWalkway(p)) {
+                crossed = true;
+                assert.ok(elevation(p) - ground(p) < 0.05);
+            }
+            for (const side of [-0.93, 0.93]) {
+                const tyre = offset(p, heading, side);
+                assert.ok(inParkingLot(tyre) || nearPavement(tyre));
+                assert.ok(!blocked(tyre));
+            }
+        }
+    }
+    assert.ok(crossed);
 });
 
 void test('the school loop reaches both Church Street entrances and keeps the grass island clear', () => {
