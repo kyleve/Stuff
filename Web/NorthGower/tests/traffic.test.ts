@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { Vector3 } from 'three';
 import { parked, wheelPlane } from '../src/drive/car.ts';
 import { driveClock } from '../src/drive/clock.ts';
 import { drivingView } from '../src/drive/view.ts';
 import { inside, nearbyBuildings } from '../src/world/buildings.ts';
 import { locationName } from '../src/world/parking.ts';
 import { blocked } from '../src/world/neighbourhood.ts';
-import { distance, junctions, nearPavement, offset } from '../src/world/roads.ts';
+import { distance, home, junctions, nearPavement, offset } from '../src/world/roads.ts';
 import { approaches, crossing, signalPhase, signalStart, signsAt } from '../src/world/traffic.ts';
 import { onWalkway } from '../src/world/walkways.ts';
 
@@ -58,6 +59,30 @@ void test('the light destination faces the intersection, and both heads on each 
             assert.ok(blocked(p) && !onWalkway(p) && !nearPavement(p));
         }
     }
+});
+
+void test('the parked profile fits after a resize and the camera follows the car on departure', () => {
+    const level = () => 90;
+    const car = parked(home);
+    const plane = wheelPlane(car, level);
+    const view = drivingView(level);
+    view.reset(home);
+    for (const aspect of [390 / 844, 844 / 390, 1440 / 860]) {
+        view.camera.aspect = aspect;
+        view.update(car, 1, false, plane);
+        view.camera.updateMatrixWorld();
+        for (const end of [-1.98, 2.19]) {
+            for (const side of [-0.76, 0.76]) {
+                const p = offset(car, car.heading, side, end);
+                const screen = new Vector3(p.x, plane.y + 0.46, p.z).project(view.camera);
+                assert.ok(Math.abs(screen.x) < 0.975);
+            }
+        }
+    }
+    car.speed = 8;
+    for (let i = 0; i < 60; i++) view.update(car, 1 / 60, false, plane);
+    const chase = offset(home, car.heading, 0, -6.3);
+    assert.ok(distance(view.camera.position, chase) < 0.1);
 });
 
 void test('orbiting on Roger Stevens keeps the lens in front of the opposite wall', () => {

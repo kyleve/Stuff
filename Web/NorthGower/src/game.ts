@@ -43,6 +43,7 @@ async function drive() {
     const fullscreen = document.querySelector<HTMLButtonElement>('#fullscreen')!;
     const hints = document.querySelector('#hints')!;
     let car = parked(home);
+    scene.view.reset(home);
     let headlights = false;
     let timeout = 0;
     const clock = driveClock(performance.now());

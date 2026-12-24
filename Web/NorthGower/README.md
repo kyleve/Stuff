@@ -10,7 +10,7 @@ From the repository root, run `./prototype start Web/NorthGower` and open the UR
 
 ![Cyan GT on Michelangelo Court with a radar and street name at lower left, and speed and gear at lower right](docs/screenshots/drive.jpg)
 
-The game starts parked on Michelangelo Court. The high and low points of the drive around Michelangelo Court and Russvern Drive differ by about 3.6 m. The tyres and camera follow the terrain, and gravity affects acceleration on slopes. The number beside North Gower is the elevation in metres above sea level. Dashed green lines on the radar mark footpaths and sidewalks. The curb drops across driveways.
+The game starts with a side view of the GT parked on Michelangelo Court. Drag to look around the car or press **H** to roll the lamps up. The camera swings behind the car as you accelerate. The high and low points of the drive around Michelangelo Court and Russvern Drive differ by about 3.6 m. The tyres and camera follow the terrain, and gravity affects acceleration on slopes. The number beside North Gower is the elevation in metres above sea level. Dashed green lines on the radar mark footpaths and sidewalks. The curb drops across driveways.
 
 | Control | Action |
 | --- | --- |

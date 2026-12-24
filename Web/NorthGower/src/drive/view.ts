@@ -2,7 +2,7 @@ import { PerspectiveCamera } from 'three';
 import { inside, nearbyBuildings } from '../world/buildings.ts';
 import type { Elevation } from '../world/elevation.ts';
 import { crossing } from '../world/traffic.ts';
-import { clamp, distance, offset, type Pose } from '../world/roads.ts';
+import { clamp, distance, home, offset, type Pose } from '../world/roads.ts';
 import type { Car, wheelPlane } from './car.ts';
 
 const cameras = ['Chase', 'Hood', 'Overhead'] as const;
@@ -23,13 +23,16 @@ export function drivingView(elevation: Elevation) {
     const initial = { orbit: 0.7, height: 1.77 };
     let { orbit, height } = initial;
     let zoom = 1;
+    let showcase = 0;
     let follow = 0;
     let clearance = Infinity;
     let dragging = false;
     let introduced = false;
 
     function reset(pose: Pose) {
-        ({ orbit, height } = distance(pose, crossing) < 50 ? { orbit: 0, height: 2.65 } : initial);
+        showcase = distance(home, pose) < 1 ? 1 : 0;
+        ({ orbit, height } = showcase ? { orbit: 1.285, height: 1.29 }
+            : distance(pose, crossing) < 50 ? { orbit: 0, height: 2.65 } : initial);
         zoom = 1;
         clearance = Infinity;
         introduced = dragging = false;
@@ -38,6 +41,7 @@ export function drivingView(elevation: Elevation) {
     function cycle() {
         mode = cameras[(cameras.indexOf(mode) + 1) % cameras.length];
         orbit = 0;
+        showcase = 0;
         zoom = 1;
         clearance = Infinity;
         height = 2.53;
@@ -51,10 +55,11 @@ export function drivingView(elevation: Elevation) {
         const moving = speed > 0.2;
         if (!introduced) follow = car.heading;
         if (moving) introduced = true;
-        const spring = 1 - Math.exp(-6.6 * dt);
+        const spring = 1 - Math.exp(-(6.6 - 3.4 * showcase) * dt);
         const delta = car.heading - follow;
         follow += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-14 * dt));
         if (moving && !dragging) {
+            showcase *= 1 - spring;
             orbit -= Math.atan2(Math.sin(orbit), Math.cos(orbit)) * spring;
             height += (2.77 - height) * spring;
             zoom += (1 - zoom) * spring;
@@ -72,7 +77,13 @@ export function drivingView(elevation: Elevation) {
         } else {
             const high = mode === 'Overhead';
             const swing = high ? 0 : orbit;
-            const radius = (high ? 8.2 : 6.16 * zoom + speed * 0.019) * (1 + (portrait - 1) * 0.318);
+            // At the start the long axis of the car crosses the screen.
+            // Fit it to the horizontal field of view, also after a rotation.
+            camera.fov = (high ? 49 : 43) + Math.min(10, speed * 0.34) + (portrait - 1) * 7.6;
+            const halfWidth = camera.aspect * Math.tan(camera.fov * Math.PI / 360);
+            const parked = Math.max(4.45, (2.48 + 0.45 * camera.aspect) / halfWidth);
+            const chase = (high ? 8.2 : 6.16 * zoom + speed * 0.019) * (1 + (portrait - 1) * 0.318);
+            const radius = chase + (parked * zoom - chase) * showcase;
             const angle = follow + swing + look;
             // Pull in immediately at a wall and ease back on exit. Rise
             // above the car as the horizontal room runs out.
@@ -89,9 +100,8 @@ export function drivingView(elevation: Elevation) {
             // Raise the horizon gradually on approach so the overhead
             // signals remain visible when waiting at a stop line.
             const signal = clamp((48 - distance(car, crossing)) / 28, 0, 1);
-            const aim = high ? 0 : Math.min(1.18, 0.56 + y * 0.49) - (portrait - 1) * 0.095 + 0.43 * signal;
+            const aim = high ? 0 : Math.min(1.18, 0.56 + y * 0.49) - (portrait - 1) * 0.095 + 0.43 * signal - 0.247 * showcase;
             camera.lookAt(target.x, plane.y + aim, target.z);
-            camera.fov = (high ? 49 : 43) + Math.min(10, speed * 0.34) + (portrait - 1) * 7.6;
         }
         camera.updateProjectionMatrix();
         return recovering;
