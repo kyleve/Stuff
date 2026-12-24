@@ -1,5 +1,6 @@
 import outlines from './data/buildings.json' with { type: 'json' };
 import frontages from './data/frontages.json' with { type: 'json' };
+import { proximity } from './proximity.ts';
 import { randomAt } from './random.ts';
 import { clamp, distance, mix, nearestRoad, offset, type Point } from './roads.ts';
 
@@ -105,9 +106,17 @@ function place(house: Footprint): Building[] {
 
 export const buildings = outlines.flatMap(place);
 
+export const nearbyBuildings = proximity(buildings, h => {
+    let extent = Math.hypot(h.width, h.depth) / 2;
+    if (h.drive) for (const path of h.drive.paths) {
+        for (const p of path) extent = Math.max(extent, distance(h, p) + h.drive.width / 2);
+    }
+    if (h.walk) for (const p of h.walk) extent = Math.max(extent, distance(h, p));
+    return extent + 2;
+});
+
 export function inside(p: Point, h: Footprint, clearance: number) {
     const x = p.x - h.x, z = p.z - h.z;
-    if (Math.abs(x) + Math.abs(z) > h.width + h.depth + clearance * 2) return false;
     return Math.abs(x * Math.cos(h.yaw) - z * Math.sin(h.yaw)) < h.width / 2 + clearance &&
         Math.abs(x * Math.sin(h.yaw) + z * Math.cos(h.yaw)) < h.depth / 2 + clearance;
 }
@@ -123,8 +132,8 @@ function nearPath(p: Point, path: Point[], radius: number) {
 }
 
 export function onDriveway(p: Point, clearance = 0) {
-    for (const h of buildings) {
-        if (!h.drive || (h.x - p.x) ** 2 + (h.z - p.z) ** 2 > 95 ** 2) continue;
+    for (const h of nearbyBuildings(p)) {
+        if (!h.drive) continue;
         for (const path of h.drive.paths) {
             if (nearPath(p, path, h.drive.width / 2 + clearance)) return true;
         }
@@ -133,5 +142,5 @@ export function onDriveway(p: Point, clearance = 0) {
 }
 
 export function clearOfBuildingsAndDrives(p: Point) {
-    return !buildings.some(h => inside(p, h, 1.2) || (h.walk && nearPath(p, h.walk, 1.15))) && !onDriveway(p, 0.65);
+    return !nearbyBuildings(p).some(h => inside(p, h, 1.2) || (h.walk && nearPath(p, h.walk, 1.15))) && !onDriveway(p, 0.65);
 }

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { advance, parked, transmission, type Controls } from '../src/drive/car.ts';
-import { buildings, onDriveway } from '../src/world/buildings.ts';
+import { buildings, onDriveway, yard } from '../src/world/buildings.ts';
 import frontages from '../src/world/data/frontages.json' with { type: 'json' };
-import { blocked } from '../src/world/neighbourhood.ts';
+import { blocked, hydro, lamps, trees } from '../src/world/neighbourhood.ts';
 import { barriers, bearing, bulbs, destinations, distance, home, junctions, mix, nearestRoad, nearPavement, offset, onRoad, roads, segments } from '../src/world/roads.ts';
 
 const level = { blocked, elevation: () => 0 };
@@ -39,6 +39,20 @@ void test('both lanes remain clear of roadside scenery up to the edge barriers',
                 const point = offset(centre, part.heading, side * part.road.width / 4);
                 assert.ok(!blocked(point), part.road.name + ' near ' + JSON.stringify(point));
             }
+        }
+    }
+});
+
+void test('collisions reach every building corner, pole and tree even across cell boundaries', () => {
+    for (const h of buildings) {
+        for (const x of [-1, 1]) for (const z of [-1, 1]) {
+            const corner = yard(h, x * (h.width / 2 + 0.7), z * (h.depth / 2 + 0.7));
+            assert.ok(blocked(corner), 'Building at ' + JSON.stringify(corner));
+        }
+    }
+    for (const p of [...lamps, ...hydro, ...trees]) {
+        for (const x of [-0.5, 0.5]) for (const z of [-0.5, 0.5]) {
+            assert.ok(blocked({ x: p.x + x, z: p.z + z }), 'Obstacle at ' + p.x + ', ' + p.z);
         }
     }
 });

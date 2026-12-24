@@ -1,7 +1,8 @@
 import bridges from './data/bridges.json' with { type: 'json' };
 import channels from './data/ditches.json' with { type: 'json' };
+import { proximity } from './proximity.ts';
 import { randomAt } from './random.ts';
-import { buildings, clearOfBuildingsAndDrives, inside, yard } from './buildings.ts';
+import { buildings, clearOfBuildingsAndDrives, inside, nearbyBuildings, yard } from './buildings.ts';
 import inventory from './data/trees.json' with { type: 'json' };
 import lights from './data/lights.json' with { type: 'json' };
 import { barriers, bearing, distance, mix, nearPavement, offset, roads, type Point, type Pose } from './roads.ts';
@@ -88,6 +89,8 @@ for (const line of belts) {
     }
 }
 
+const nearbyTrees = proximity(trees, () => 2.4);
+
 // The hydro lines are scenery. Carry the pole spacing over short survey
 // segments so a bend does not grow an extra pole for every chord.
 export const hydro = roads.filter(road => road.width >= 8).flatMap(road => {
@@ -100,7 +103,7 @@ export const hydro = roads.filter(road => road.width >= 8).flatMap(road => {
         for (; next < length; next += 39) {
             const p = offset(a, heading, road.width / 2 + 3.75, next);
             if (nearPavement(p, 2.4) || !clearOfBuildingsAndDrives(p)) continue;
-            if (lamps.some(l => distance(l, p) < 4) || trees.some(t => distance(t, p) < 2.4)) continue;
+            if (lamps.some(l => distance(l, p) < 4) || nearbyTrees(p).some(t => distance(t, p) < 2.4)) continue;
             const previous = poles.at(-1);
             poles.push({ ...p, heading, previous: previous && distance(p, previous) < 81 ? previous : undefined });
         }
@@ -127,16 +130,16 @@ export function blocked(p: Point) {
         if (Math.abs(x * Math.cos(angle) + z * Math.sin(angle)) < 6 &&
             Math.abs(z * Math.cos(angle) - x * Math.sin(angle)) < 1.1) return true;
     }
-    for (const h of buildings) {
+    for (const h of nearbyBuildings(p)) {
         if (inside(p, h, 0.8)) return true;
     }
-    for (const pole of poles) {
+    for (const pole of nearbyPoles(p)) {
         if ((p.x - pole.x) ** 2 + (p.z - pole.z) ** 2 < 0.8) return true;
     }
-    for (const tree of trees) {
+    for (const tree of nearbyTrees(p)) {
         if ((p.x - tree.x) ** 2 + (p.z - tree.z) ** 2 < (0.72 + tree.height * 0.016) ** 2) return true;
     }
     return false;
 }
 
-const poles = [...lamps, ...hydro];
+const nearbyPoles = proximity([...lamps, ...hydro], () => 1);
