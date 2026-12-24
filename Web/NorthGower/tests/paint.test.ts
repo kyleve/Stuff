@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { Raycaster, Vector3 } from 'three';
+import { Color, Raycaster, Vector3 } from 'three';
 import { buildings, yard } from '../src/world/buildings.ts';
 import profiles from '../src/world/data/roofs.json' with { type: 'json' };
 import { Faces } from '../src/world/geometry.ts';
-import { profile } from '../src/world/roofs.ts';
+import { profile, roofPanels } from '../src/world/roofs.ts';
 import { roofline } from '../src/world/roofline.ts';
 import { facadeAtlas } from '../src/world/facadeAtlas.ts';
 import { laneSurface } from '../src/world/laneSurface.ts';
@@ -27,6 +27,19 @@ void test('each measured ridge lands inside a single roof above the eaves and ga
         assert.ok(eave < h.height && Math.abs(ridgeOffset) < span / 2);
         assert.ok(hip >= 0 && hip < length / 2 + 0.43);
         if (h.drive) assert.ok(eave >= 2.46);
+    }
+});
+
+void test('both roof slopes and both hips receive shadows on their upper face', () => {
+    for (const across of [true, false]) {
+        const faces = new Faces();
+        const point = (x: number, y: number, z: number) => across ? new Vector3(z, y, -x) : new Vector3(x, y, z);
+        roofPanels({ width: 9, depth: 12, eave: 3, peak: 5, hip: 2.3, ridgeOffset: 1.2, roof: new Color(), across }, point, faces);
+        const normals = faces.geometry().getAttribute('normal');
+        assert.equal(normals.count, 16);
+        for (let i = 0; i < normals.count; i += 4) {
+            assert.ok(normals.getY(i) > 0, 'Downward roof panel ' + i / 4);
+        }
     }
 });
 

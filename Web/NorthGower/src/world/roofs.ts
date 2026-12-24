@@ -48,12 +48,13 @@ export function roofPanels(plan: Pitch, v: Vertex, cover: Faces) {
     const rise = peak - eave;
     for (const side of [-1, 1]) {
         const lip = edge * side;
+        const winding = side < 0 ? 'reverse' : 'front';
         cover.quad(v(lip, eave, tip), v(lip, eave, -tip), v(shift, peak, -ridge), v(shift, peak, ridge),
-            roof, { span: tip, inset: hip / 2 }, Math.hypot(rise, lip - shift) / 2.4);
+            roof, { span: tip, inset: hip / 2 }, Math.hypot(rise, lip - shift) / 2.4, 1, winding);
         if (hip) {
             const top = v(shift, peak, ridge * side);
             cover.quad(v(-edge, eave, tip * side), v(edge, eave, tip * side), top, top,
-                roof, edge, Math.hypot(rise, hip) / 2.4);
+                roof, edge, Math.hypot(rise, hip) / 2.4, 1, winding);
         }
     }
     return { half, end, edge, tip, shift, rise, overhang };

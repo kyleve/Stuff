@@ -86,7 +86,8 @@ export function exterior(house: Building, base: number, batch: Batch, materials:
             } else if (side > 0 || !plan.joinedRear) {
                 const front = end * side, top = v(shift, peak, front);
                 const { face, repeatX, repeatY } = cladding(plan);
-                face.quad(v(-half, eave, front), v(half, eave, front), top, top, tint, half * 2 / repeatX, rise / repeatY);
+                face.quad(v(-half, eave, front), v(half, eave, front), top, top,
+                    tint, half * 2 / repeatX, rise / repeatY, 1, side < 0 ? 'reverse' : 'front');
                 for (const a of [-edge, edge]) {
                     // The rake board sits under the shingles and the
                     // soffit closes the gap back to the wall.

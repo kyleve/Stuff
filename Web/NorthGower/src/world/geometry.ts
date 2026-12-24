@@ -26,7 +26,8 @@ export class Faces {
     private indices: number[] = [];
 
     quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, tint: Color,
-        width: number | { span: number; inset: number } = 1, v: number | [number, number] = 1, base = 1) {
+        width: number | { span: number; inset: number } = 1, v: number | [number, number] = 1, base = 1,
+        winding: 'front' | 'reverse' = 'front') {
         const start = this.positions.length / 3;
         for (const p of [a, b, c, d]) {
             this.positions.push(p.x, p.y, p.z);
@@ -41,7 +42,10 @@ export class Faces {
             span - inset;
         const low = typeof v === 'number' ? 0 : v[0], high = typeof v === 'number' ? v : v[1];
         this.texcoords.push(0, low, span, low, top, high, inset, high);
-        this.indices.push(start, start + 1, start + 2, start, start + 2, start + 3);
+        // The ordered corners anchor the texture and baked light. Only
+        // reverse the triangles so shadow bias follows the outward normal.
+        if (winding === 'reverse') this.indices.push(start, start + 2, start + 1, start, start + 3, start + 2);
+        else this.indices.push(start, start + 1, start + 2, start, start + 2, start + 3);
     }
 
     beam(a: Vector3, b: Vector3, bottom: number, top: number, tint: Color, sides = 6, repeat = 1) {

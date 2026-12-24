@@ -65,9 +65,10 @@ export function roofline(h: Building, elevation: Elevation, faces: Faces) {
         const along = (x: number, y: number, z: number) => across ? v(z, y, -x) : v(x, y, z);
         const plan = { ...pitch, width, depth, peak: height, roof, overhang: 0.43 };
         const { half, end, shift } = roofPanels(plan, along, faces);
-        if (!pitch.hip) for (const z of [-end, end]) {
+        if (!pitch.hip) for (const side of [-1, 1]) {
+            const z = end * side, x = half * side;
             const tip = along(shift, height, z);
-            faces.quad(along(-half, eave, z), along(half, eave, z), tip, tip, sunlit);
+            faces.quad(along(-x, eave, z), along(x, eave, z), tip, tip, sunlit);
         }
     }
 }
