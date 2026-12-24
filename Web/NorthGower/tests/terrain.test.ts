@@ -6,7 +6,7 @@ import { buildings, inside, nearbyBuildings, onDriveway } from '../src/world/bui
 import { bridges, deckAt } from '../src/world/bridges.ts';
 import { creekStart, locationName } from '../src/world/locations.ts';
 import { openWater, waterwayAt } from '../src/world/waterways.ts';
-import { culverts } from '../src/world/drainage.ts';
+import { culverts, pipeInset } from '../src/world/drainage.ts';
 import { terrain } from '../src/world/elevation.ts';
 import { fieldRows, fields } from '../src/world/fields.ts';
 import { blocked, hydro, lamps, trees } from '../src/world/neighbourhood.ts';
@@ -137,23 +137,29 @@ void test('sidewalks follow the town blocks and the footpath meets the bend on M
 
 void test('each visible culvert crosses a drive and disappears under both banks', () => {
     const pairs = culverts(ground);
-    assert.ok(pairs.length > 0);
-    for (const { ends, radius } of pairs) {
+    const totals = new Map<string, number>();
+    for (const ends of pairs) {
         const [a, b] = ends;
-        assert.ok(onDriveway(mix(a, b, 0.5)));
+        const middle = mix(a, b, 0.5);
+        const street = nearestRoad(middle).road.name;
+        totals.set(street, (totals.get(street) ?? 0) + 1);
+        assert.ok(onDriveway(middle));
         assert.ok(distance(offset(a, a.heading, 0, distance(a, b)), b) < 0.001);
+        assert.ok(Math.abs(a.y - b.y) < distance(a, b) * 0.04);
         for (const p of ends) {
-            assert.ok(!onDriveway(p) && !nearPavement(p));
-            assert.ok(ground(p) < p.y + radius * 1.4);
+            assert.ok(!onDriveway(p, 0.4) && !nearPavement(p, 1));
+            assert.ok(!onWalkway(p) && trees.every(tree => distance(tree, p) > 0.65));
+            assert.ok(ground(p) < p.y && ground(p) > p.y - p.radius);
             for (let i = 0; i < 24; i++) {
                 const angle = i * Math.PI / 12;
-                const back = offset(p, p.heading, radius * Math.cos(angle), 1);
-                const height = p.y + radius * (0.4 + Math.sin(angle));
+                const back = offset(p, p.heading, p.radius * Math.cos(angle), pipeInset);
+                const height = p.y + p.radius * Math.sin(angle);
                 assert.ok(ground(back) > height + 0.025, JSON.stringify(back));
             }
         }
     }
-    assert.deepEqual(culverts(() => 90), []);
+    assert.equal(totals.get('Russvern Drive'), 10);
+    assert.equal(totals.get('Michelangelo Court'), 35);
 });
 
 void test('driveway crossings bridge the ditches without tipping the car', () => {

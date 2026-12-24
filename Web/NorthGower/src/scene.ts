@@ -5,7 +5,7 @@ import { wheelPlane, type Car } from './drive/car.ts';
 import { drivingView } from './drive/view.ts';
 import { crops } from './world/crops.ts';
 import { daylight } from './world/daylight.ts';
-import { pipeMouths } from './world/drainage.ts';
+import { culverts } from './world/drainage.ts';
 import { terrain } from './world/elevation.ts';
 import { forest } from './world/forest.ts';
 import { ground } from './world/ground.ts';
@@ -30,7 +30,7 @@ export async function createScene(canvas: HTMLCanvasElement) {
     const elevation = drivingHeight(base);
     const view = drivingView(elevation);
     const output = cameraOutput(renderer, scene, view.camera);
-    const pipes = pipeMouths(base);
+    const pipes = culverts(base).flat();
     const land = ground(textures, earth, pipes);
     const intersection = signals(base);
     const water = streams(textures, view.camera);

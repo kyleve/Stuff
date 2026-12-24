@@ -106,10 +106,10 @@ function landCover(size: number, span: number, pipes: PipeMouth[]) {
             ctx.save();
             ctx.translate(p.x, p.z);
             ctx.rotate(p.heading);
-            ctx.scale(0.78, 1.38);
+            ctx.scale(0.82, 1.26);
             const soil = ctx.createRadialGradient(0, 0, 0.04, 0, 0, 1);
-            soil.addColorStop(0, '#0035d5');
-            soil.addColorStop(0.48, '#008595');
+            soil.addColorStop(0, '#003fc0');
+            soil.addColorStop(0.48, '#00b462');
             soil.addColorStop(1, '#00f00000');
             ctx.fillStyle = soil;
             ctx.fillRect(-1, -1, 2, 2);

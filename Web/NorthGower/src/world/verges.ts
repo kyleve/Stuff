@@ -6,7 +6,7 @@ import { clearOfBuildingsAndDrives, onDriveway } from './buildings.ts';
 import { crossingAt } from './bridges.ts';
 import { shore } from './waterways.ts';
 import { trees } from './neighbourhood.ts';
-import { ditches, type PipeMouth } from './drainage.ts';
+import { ditches, pipeInset, type PipeMouth } from './drainage.ts';
 import { bearing, distance, nearPavement, offset, type Pose } from './roads.ts';
 import { canvas, canvasMap, type Textures } from './textures.ts';
 import { crossing } from './traffic.ts';
@@ -33,43 +33,56 @@ function leafTexture() {
 
 const colors = [0x938036, 0x877433, 0xb4994b, 0x88462a, 0xb7945f, 0x9f803f, 0x675922].map(c => new Color(c));
 
-// The short bevel follows the face of the bank. Recess the upper edge
-// farther into the grass than the lip at the bottom of the channel.
+// Galvanized corrugations catch direct light at the lip, then fade
+// into the bore. The straight tail ends entirely inside the bank.
 function pipeEnds(pipes: PipeMouth[], elevation: Elevation) {
-    const metal = new Color(0x686760), rim = new Color(0x999385), inside = new Color(0x140f0a);
+    const steel = new Color(0x898d8b), rolled = new Color(0xb9b7a8), inner = new Color(0x464746);
+    const dark = new Color(0x0d0c09);
     return tiles(pipes, 112, (p, batch) => {
         const { heading, y, radius } = p;
         const solid = batch.surface();
-        const v = (angle: number, r: number, inset: number) => {
-            const lip = (1 + Math.sin(angle)) * radius * 1.04;
-            const depth = lip + inset * (1 - lip);
-            const q = offset(p, heading, Math.cos(angle) * r, depth);
-            return new Vector3(q.x, y + radius * 0.4 + Math.sin(angle) * r, q.z);
-        };
-        for (let i = 0; i < 20; i++) {
-            const a = i * Math.PI / 10, b = (i + 1) * Math.PI / 10;
-            const ring = (from: number, to: number, r: number, s: number, tint: Color) =>
-                solid.quad(v(a, r, from), v(b, r, from), v(b, s, to), v(a, s, to), tint);
-            ring(0, 1, radius, radius, metal);
-            for (let d = 0; d < 0.64; d += 0.078) ring(d, d + 0.023, radius + 0.006, radius + 0.006, rim);
-            ring(0, 0, radius + 0.006, radius - 0.011, rim);
-            ring(0, 0.41, radius - 0.011, 0, inside);
-        }
         const random = randomAt(p);
-        for (let i = 0; i < 41; i++) {
+        const patina = new Color(0x825438);
+        const metal = steel.clone().lerp(patina, 0.11 + random() ** 3 * 0.55);
+        const v = (angle: number, r: number, inset: number) => {
+            const q = offset(p, heading, Math.cos(angle) * r, inset);
+            return new Vector3(q.x, y + Math.sin(angle) * r, q.z);
+        };
+        for (let i = 0; i < 24; i++) {
+            const a = i * Math.PI / 12, b = (i + 1) * Math.PI / 12;
+            const ring = (from: number, to: number, r: number, s: number, tint: Color, shade = 1) =>
+                solid.quad(v(a, r, from), v(b, r, from), v(b, s, to), v(a, s, to), tint, 1, 1, shade);
+            const rim = rolled.clone().lerp(patina, Math.max(0, -Math.sin(a)) * 0.73 + random() * 0.17);
+            const bore = radius - 0.009;
+            ring(0, 0, radius + 0.007, bore, rim);
+            for (let j = 0; j < 10; j++) {
+                const d = j * 0.066;
+                ring(d, d + 0.033, radius + 0.007, radius, metal, 1.32);
+                ring(d + 0.033, d + 0.066, radius, radius + 0.007, metal, 0.59);
+                if (j >= 5) continue;
+                const tint = inner.clone().lerp(dark, 1 - (1 - j / 5) ** 2);
+                ring(d, d + 0.033, bore, bore + 0.007, tint, 1.3);
+                ring(d + 0.033, d + 0.066, bore + 0.007, bore, tint, 0.58);
+            }
+            ring(0.66, pipeInset, radius + 0.007, radius, metal);
+            ring(0.33, 0.48, bore, 0, dark);
+        }
+        const stones = 18 + Math.round(random() * 33);
+        const size = 0.056 + random() ** 2 * 0.084;
+        for (let i = 0; i < stones; i++) {
             const angle = random() * Math.PI * 2;
-            const toe = i > 32;
-            const x = toe ? (random() - 0.5) * 2 * radius : (i % 2 ? -1 : 1) * (radius + 0.024 + 0.27 * random());
-            const stone = offset(p, heading, x, toe ? -random() * 0.53 : random() * 0.91 - 0.27);
-            if (onDriveway(stone, 0.1)) continue;
+            const toe = i % 4 === 0;
+            const x = toe ? (random() - 0.5) * 2 * radius : (i % 2 ? -1 : 1) * (radius + 0.024 + 0.25 * random());
+            const stone = offset(p, heading, x, toe ? -random() * 0.67 : random() * 1.08 - 0.31);
+            if (onDriveway(stone, 0.1) || onWalkway(stone)) continue;
             const level = elevation(stone);
-            const r = random() * (toe ? 0.023 : 0.076) + 0.021;
-            const tint = new Color(0x867f70).multiplyScalar(0.19 + random() * 0.77);
+            const r = random() * (toe ? 0.032 : size) + 0.022;
+            const tint = new Color(0x958978).multiplyScalar(0.24 + random() * 0.84);
             const top = new Vector3(stone.x + r * 0.14, level + r * 0.61, stone.z);
             const edge = Array.from({ length: 6 }, (_, j) => {
                 const yaw = angle + j * Math.PI / 3;
                 const q = offset(stone, heading, 1.14 * r * Math.cos(yaw), r * (0.53 + random()) * Math.sin(yaw));
-                const base = new Vector3(q.x, level - 0.032, q.z);
+                const base = new Vector3(q.x, level - r * 0.93, q.z);
                 const bevel = base.clone().lerp(top, 0.16 + random() * 0.49);
                 bevel.y = level + (0.14 + random() * 0.4) * r;
                 return { base, bevel };
@@ -78,6 +91,12 @@ function pipeEnds(pipes: PipeMouth[], elevation: Elevation) {
                 const a = edge[j], b = edge[(j + 1) % edge.length];
                 solid.quad(a.base, b.base, b.bevel, a.bevel, tint, 1, 1, 0.32);
                 solid.quad(a.bevel, b.bevel, top, top, tint);
+            }
+        }
+        for (const side of [-1, 1]) {
+            for (let i = 0; i < 6; i++) {
+                const tuft = offset(p, heading, side * (0.67 + random() * 0.24), random() * 1.59 - 0.66);
+                if (!onDriveway(tuft, 0.26) && !onWalkway(tuft)) grass({ ...tuft, heading }, batch, elevation, random() < 0.72);
             }
         }
     });
@@ -135,7 +154,7 @@ export function verges(textures: Textures, elevation: Elevation, pipes: PipeMout
         }
         if (distance(p, crossing) < 32 || nearPavement(p, 0.43) || onWalkway(p) || !clearOfBuildingsAndDrives(p)) return;
         if (p.bank === undefined) {
-            grass(p, batch, elevation, nearMouth(p).some(m => distance(p, m) < 0.93));
+            if (!nearMouth(p).some(m => distance(p, m) < 1.04)) grass(p, batch, elevation, false);
             return;
         }
         const random = randomAt(p);

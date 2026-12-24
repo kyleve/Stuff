@@ -61,7 +61,7 @@ function mailboxes(elevation: Elevation) {
         if (!h.drive) return;
         const { kerb, front, width, door } = h.drive;
         const angle = bearing(kerb, front);
-        const post = offset(kerb, angle, (width / 2 + 0.91) * (door < 0 ? 1 : -1), 1.62);
+        const post = offset(kerb, angle, (width / 2 + 0.91) * (door < 0 ? 1 : -1), 1.19);
         if (nearPavement(post, 0.49) || onWalkway(post)) return;
         const v = local(post, angle, elevation);
         const geom = batch.surface();
