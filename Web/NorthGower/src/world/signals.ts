@@ -1,12 +1,12 @@
 import { Color, Mesh, MeshBasicMaterial } from 'three';
 import type { Elevation } from './elevation.ts';
 import { buildingFrame, Faces } from './geometry.ts';
-import { keepRight } from './refuges.ts';
-import { distance, type Point } from './roads.ts';
+import { keepRight, medianPost } from './refuges.ts';
+import { bearing, distance, type Point } from './roads.ts';
 import { blade } from './streets.ts';
 import { canvas, canvasMap } from './textures.ts';
 import { Batch } from './tiles.ts';
-import { approaches, crossing, signalPhase } from './traffic.ts';
+import { approaches, crossing, masts, signalPhase } from './traffic.ts';
 
 const steel = new Color(0x869091), yellow = new Color(0xffb517);
 const caseColour = new Color(0xd6920a), black = new Color(0x18191a);
@@ -26,13 +26,8 @@ function lens(colour: string) {
     return new MeshBasicMaterial({ map: canvasMap(ctx), transparent: true, depthWrite: false });
 }
 
-function medianSign(batch: Batch, ground: Elevation) {
+function medianSigns(batch: Batch, ground: Elevation) {
     const metal = batch.surface();
-    const { v, box } = buildingFrame({ ...keepRight, yaw: -keepRight.heading }, ground(keepRight), metal);
-    metal.beam(v(0, -0.11, 0), v(0, 2.56, 0), 0.042, 0.032, steel);
-    box(0, 0.86, 0.05, 0.31, 0.98, 0.046, steel);
-    box(0, 1.91, 0.05, 0.63, 0.79, 0.046, steel);
-
     const sign = canvas(240, 300);
     sign.fillStyle = '#fafaf7';
     sign.fillRect(0, 0, 240, 300);
@@ -53,9 +48,6 @@ function medianSign(batch: Batch, ground: Elevation) {
     sign.lineTo(108, 97);
     sign.lineTo(220, 97);
     sign.fill();
-    batch.surface(canvasMap(sign)).quad(v(-0.31, 1.92, 0.083), v(0.31, 1.92, 0.083),
-        v(0.31, 2.69, 0.083), v(-0.31, 2.69, 0.083), new Color(0xffffff));
-
     const panel = canvas(90, 300);
     panel.fillStyle = '#ffb600';
     panel.fillRect(0, 0, 90, 300);
@@ -67,60 +59,137 @@ function medianSign(batch: Batch, ground: Elevation) {
         panel.lineTo(90, 93 * i + 90);
         panel.stroke();
     }
-    batch.surface(canvasMap(panel)).quad(v(-0.15, 0.87, 0.083), v(0.15, 0.87, 0.083),
-        v(0.15, 1.83, 0.083), v(-0.15, 1.83, 0.083), new Color(0xffffff));
+    const board = batch.surface(canvasMap(sign)), stripes = batch.surface(canvasMap(panel));
+    for (const site of [keepRight, medianPost]) {
+        const heading = site === keepRight ? site.heading : bearing(crossing, site);
+        const { v, box } = buildingFrame({ ...site, yaw: -heading }, ground(site), metal);
+        if (site === keepRight) metal.beam(v(0, -0.11, 0), v(0, 2.56, 0), 0.042, 0.032, steel);
+        box(0, 0.86, 0.17, 0.31, 0.98, 0.046, steel);
+        box(0, 1.91, 0.17, 0.63, 0.79, 0.046, steel);
+        board.quad(v(-0.31, 1.92, 0.202), v(0.31, 1.92, 0.202),
+            v(0.31, 2.69, 0.202), v(-0.31, 2.69, 0.202), new Color(0xffffff));
+        stripes.quad(v(-0.15, 0.87, 0.202), v(0.15, 0.87, 0.202),
+            v(0.15, 1.83, 0.202), v(-0.15, 1.83, 0.202), new Color(0xffffff));
+    }
+}
+
+// Each pedestrian display follows the parallel set of vehicle signals.
+// Paint the two states once and swap them on the same clock as the lamps.
+function pedestrianLight(walk: boolean) {
+    const ctx = canvas(128, 128);
+    ctx.fillStyle = '#141719';
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.fillStyle = ctx.strokeStyle = walk ? '#fffdeb' : '#ff4a17';
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 13;
+    if (walk) {
+        ctx.beginPath();
+        ctx.arc(69, 23, 12, 0, Math.PI * 2);
+        ctx.fill();
+        for (const path of [[44, 108, 59, 71, 65, 44, 85, 54, 91, 68], [36, 65, 65, 44], [59, 71, 82, 108]]) {
+            ctx.beginPath();
+            for (let i = 0; i < path.length; i += 2) ctx.lineTo(path[i], path[i + 1]);
+            ctx.stroke();
+        }
+    } else {
+        ctx.beginPath();
+        ctx.arc(68, 78, 30, 0, Math.PI * 2);
+        ctx.fill();
+        for (const [x, y] of [[44, 35], [60, 22], [76, 27], [92, 39], [21, 62]]) {
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(Math.max(51, x), 83);
+            ctx.stroke();
+        }
+    }
+    return new MeshBasicMaterial({ map: canvasMap(ctx) });
+}
+
+const signalFaces = () => ({ red: new Faces(), amber: new Faces(), green: new Faces(), crossing: new Faces() });
+
+type Frame = ReturnType<typeof buildingFrame>;
+
+function supports(metal: Faces, frame: (p: Point) => Frame) {
+    for (const p of masts) {
+        const { v } = frame(p);
+        metal.beam(v(0, -0.36, 0), v(0, 0.22, 0), 0.26, 0.24, steel, 10);
+        metal.beam(v(0, 0, 0), v(0, 7.06, 0), 0.133, 0.073, steel, 10);
+    }
+    // The cables span the road from pole to pole, with a shallow sag.
+    for (const [i, p] of masts.entries()) {
+        const end = masts[(i + 1) % masts.length];
+        const a = frame(p).v(0, 6.96, 0), b = frame(end).v(0, 6.96, 0);
+        let last = a;
+        for (let i = 1; i <= 10; i++) {
+            const t = i / 10, point = a.clone().lerp(b, t);
+            point.y -= 2.35 * t * (1 - t);
+            metal.beam(last, point, 0.019, 0.019, black, 3);
+            last = point;
+        }
+    }
+}
+
+function signalHead({ v, box }: Frame, lamps: ReturnType<typeof signalFaces>, y: number, metal: Faces) {
+    const size = 0.91;
+    const at = (u: number, h: number, d: number) => v(size * u, y + size * h, 0.22 + size * d);
+    box(0, y - 0.795 * size, 0.22, 0.76 * size, 1.59 * size, 0.066, yellow);
+    box(0, y - 0.643 * size, 0.186, 0.431 * size, 1.286 * size, 0.27, caseColour);
+    for (const [aspect, centre] of [['red', 0.431], ['amber', 0], ['green', -0.431]] as const) {
+        const arc = (i: number, z: number) => at(0.194 * Math.cos(i * Math.PI / 8),
+            centre + 0.194 * Math.sin(i * Math.PI / 8), z);
+        for (let i = 0; i < 16; i++) {
+            metal.quad(arc(i, 0.156), arc(i + 1, 0.156), at(0, centre, 0.156), at(0, centre, 0.156), black);
+            if (i < 8) metal.quad(arc(i, 0.156), arc(i, 0.42), arc(i + 1, 0.42), arc(i + 1, 0.156), black);
+        }
+        lamps[aspect].quad(at(-0.47, centre - 0.47, 0.17), at(0.47, centre - 0.47, 0.17),
+            at(0.47, centre + 0.47, 0.17), at(-0.47, centre + 0.47, 0.17), new Color(0xffffff));
+    }
 }
 
 export function signals(ground: Elevation) {
     const batch = new Batch();
-    medianSign(batch, ground);
+    medianSigns(batch, ground);
     const metal = batch.surface();
     const fourthName = blade('Fourth Line Road');
     const rogerName = blade('Roger Stevens Drive');
-    const faces = () => ({ red: new Faces(), amber: new Faces(), green: new Faces() });
-    const fourth = faces(), roger = faces();
+    const fourth = signalFaces(), roger = signalFaces();
+    const frame = (p: Point, outward = 0) =>
+        buildingFrame({ ...p, yaw: Math.PI - outward }, ground(p), metal);
 
+    supports(metal, frame);
     for (const approach of approaches) {
-        const { pole, secondary, outward } = approach;
+        const { heads, outward } = approach;
         const lamps = approach.fourth ? fourth : roger;
-        // Local +z faces the approaching driver, so +x is their right.
-        const frame = (p: Point) => buildingFrame({ ...p, yaw: Math.PI - outward }, ground(p), metal);
-        const { v } = frame(pole);
-        const across = (crossing.x - pole.x) * Math.cos(outward) + (crossing.z - pole.z) * Math.sin(outward);
-        const reach = Math.min(8.9, across - 1.5);
-        metal.beam(v(0, -0.36, 0), v(0, 0.22, 0), 0.29, 0.28, steel, 10);
-        metal.beam(v(0, 0, 0), v(0, 7.41, 0), 0.153, 0.087, steel, 10);
-        metal.beam(v(0, 5.82, 0), v(-reach, 6.25, 0), 0.113, 0.069, steel, 8);
-        metal.beam(v(0, 5.18, 0), v(-1.8, 5.82 + 0.78 / reach, 0), 0.065, 0.047, steel);
-        const x = -reach / 2;
-        const w = Math.min(1.87, -x - 0.64);
-        batch.surface(approach.fourth ? rogerName : fourthName).quad(
-            v(x - w, 5.64, 0.14), v(x + w, 5.64, 0.14), v(x + w, 6.22, 0.14), v(x - w, 6.22, 0.14),
-            new Color(0xffffff));
-
-        metal.quad(v(x + w, 5.64, 0.123), v(x - w, 5.64, 0.123),
-            v(x - w, 6.22, 0.123), v(x + w, 6.22, 0.123), steel);
-
-        function head(p: Point, x: number, y: number, size: number) {
-            const { v, box } = frame(p);
-            const at = (u: number, h: number, d: number) => v(x + size * u, y + size * h, 0.22 + size * d);
-            box(x, y - 0.795 * size, 0.22, 0.76 * size, 1.59 * size, 0.066, yellow);
-            box(x, y - 0.643 * size, 0.186, 0.431 * size, 1.286 * size, 0.27, caseColour);
-            for (const [aspect, centre] of [['red', 0.431], ['amber', 0], ['green', -0.431]] as const) {
-                const arc = (i: number, z: number) => at(0.194 * Math.cos(i * Math.PI / 8),
-                    centre + 0.194 * Math.sin(i * Math.PI / 8), z);
-                for (let i = 0; i < 16; i++) {
-                    metal.quad(arc(i, 0.156), arc(i + 1, 0.156), at(0, centre, 0.156), at(0, centre, 0.156), black);
-                    if (i < 8) metal.quad(arc(i, 0.156), arc(i, 0.42), arc(i + 1, 0.42), arc(i + 1, 0.156), black);
-                }
-                lamps[aspect].quad(at(-0.47, centre - 0.47, 0.17), at(0.47, centre - 0.47, 0.17),
-                    at(0.47, centre + 0.47, 0.17), at(-0.47, centre + 0.47, 0.17), new Color(0xffffff));
+        for (const [index, lamp] of heads.entries()) {
+            const { mast, height: y } = lamp;
+            const arm = frame(lamp, outward);
+            const post = frame(mast, outward);
+            if (distance(lamp, mast) > 0.1) {
+                const anchor = post.v(0, 5.02, 0), tip = arm.v(0, y, 0.11);
+                const joint = anchor.clone().lerp(tip, 0.73);
+                joint.y += 0.13;
+                metal.beam(anchor, joint, 0.092, 0.043, steel, 8);
+                metal.beam(joint, tip, 0.043, 0.04, steel);
             }
+            if (index === 0) {
+                const name = batch.surface(approach.fourth ? rogerName : fourthName);
+                post.box(-0.76, 4.11, 0.13, 1.84, 0.308, 0.046, steel);
+                name.quad(post.v(-1.66, 4.13, 0.162), post.v(0.14, 4.13, 0.162),
+                    post.v(0.14, 4.4, 0.162), post.v(-1.66, 4.4, 0.162), new Color(0xffffff));
+            }
+            post.box(0, 3.18, 0.19, 0.069, 0.071, 0.24, steel);
+            post.box(0, 2.98, 0.35, 0.49, 0.49, 0.2, black);
+            post.box(0, 3.44, 0.53, 0.51, 0.04, 0.28, caseColour);
+            lamps.crossing.quad(post.v(-0.216, 3, 0.458), post.v(0.216, 3, 0.458),
+                post.v(0.216, 3.43, 0.458), post.v(-0.216, 3.43, 0.458), new Color(0xffffff));
+            signalHead(arm, lamps, y, metal);
         }
-        head(pole, -reach, 6.25, 1);
-        head(secondary, 0, 3.86, 0.83);
     }
     const group = batch.group();
+    const walk = pedestrianLight(true), wait = pedestrianLight(false);
+    const fourthWalk = new Mesh(fourth.crossing.geometry(), wait);
+    const rogerWalk = new Mesh(roger.crossing.geometry(), wait);
+    group.add(fourthWalk, rogerWalk);
     const lenses = (Object.keys(colours) as Aspect[]).map(aspect => {
         const material = lens(colours[aspect]);
         const main = new Mesh(fourth[aspect].geometry(), material);
@@ -134,6 +203,8 @@ export function signals(ground: Elevation) {
             group.visible = distance(p, crossing) < 250;
             if (!group.visible) return;
             const phase = signalPhase(seconds);
+            fourthWalk.material = phase.fourth === 'green' ? walk : wait;
+            rogerWalk.material = phase.roger === 'green' ? walk : wait;
             for (const { aspect, main, side } of lenses) {
                 main.visible = phase.fourth === aspect;
                 side.visible = phase.roger === aspect;

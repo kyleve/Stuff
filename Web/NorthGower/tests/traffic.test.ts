@@ -7,9 +7,10 @@ import { drivingView } from '../src/drive/view.ts';
 import { inside, nearbyBuildings } from '../src/world/buildings.ts';
 import { locationName } from '../src/world/locations.ts';
 import { blocked } from '../src/world/neighbourhood.ts';
+import { medianPost } from '../src/world/refuges.ts';
 import { distance, home, junctions, nearPavement, offset } from '../src/world/roads.ts';
-import { approaches, crossing, signalPhase, signalStart, signsAt } from '../src/world/traffic.ts';
-import { onWalkway } from '../src/world/walkways.ts';
+import { approaches, crossing, masts, signalPhase, signalStart, signsAt } from '../src/world/traffic.ts';
+import { drivingHeight, onWalkway } from '../src/world/walkways.ts';
 
 void test('Roger Stevens and Fourth Line each go through amber and clear the crossing before releasing traffic', () => {
     for (const start of [0, 42, 84]) {
@@ -42,7 +43,7 @@ void test('waiting at the lights counts the parked interval, excludes the pause 
     assert.equal(clock.frame(41_520).dt, 0.02);
 });
 
-void test('the light destination faces the intersection, and both heads on each approach are on its far side', () => {
+void test('the light destination faces the crossing and every approach sees two or more heads beyond it', () => {
     const { pose } = signalStart;
     assert.ok(!blocked(pose) && nearPavement(pose));
     assert.equal(locationName(pose), 'Fourth Line Road');
@@ -50,14 +51,26 @@ void test('the light destination faces the intersection, and both heads on each 
     assert.deepEqual(signsAt(crossing), []);
     assert.equal(approaches.filter(a => a.fourth).length, 2);
     assert.equal(approaches.filter(a => !a.fourth).length, 2);
-    for (const { outward, width, stop, pole, secondary } of approaches) {
+    for (const { outward, width, stop, heads } of approaches) {
         const line = offset(crossing, outward, -width / 4, stop);
         assert.ok(nearPavement(line) && !blocked(line));
-        for (const p of [pole, secondary]) {
-            const intoIntersection = offset(crossing, outward, 0, -1);
-            assert.ok(distance(p, intoIntersection) < distance(p, crossing));
-            assert.ok(blocked(p) && !onWalkway(p) && !nearPavement(p));
+        assert.ok(heads.length >= 2);
+        const intoIntersection = offset(crossing, outward, 0, -1);
+        for (const lamp of heads) {
+            assert.ok(distance(lamp, intoIntersection) < distance(lamp, crossing));
+            assert.ok(distance(lamp.mast, intoIntersection) < distance(lamp.mast, crossing));
         }
+    }
+});
+
+void test('all five signal poles have foundations clear of the walks and driving lanes', () => {
+    const supports = new Set(approaches.flatMap(a => a.heads.map(h => h.mast)));
+    assert.deepEqual(supports, new Set(masts));
+    assert.equal(supports.size, 5);
+    for (const p of supports) {
+        assert.ok(blocked(p) && !onWalkway(p));
+        if (p === medianPost) assert.ok(drivingHeight(() => 0)(p) > 0.08);
+        else assert.ok(!nearPavement(p));
     }
 });
 

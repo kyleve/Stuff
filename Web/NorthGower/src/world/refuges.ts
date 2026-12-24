@@ -35,6 +35,10 @@ function medianStations() {
 }
 
 const stations = medianStations();
+// The east end carries one traffic signal. Anchor it on the last
+// full-width slab so editing the refuge cannot put it in the lane.
+export const medianPost = stations[stations.length - 2];
+
 export const median = stations.map((p, i, all) => {
     const w = i === 0 || i === all.length - 1 ? 0.23 : 0.57;
     const a = offset(p, p.heading, -w), b = offset(p, p.heading, w);
