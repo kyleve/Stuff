@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { parked, wheelPlane } from '../src/drive/car.ts';
+import { drivingView } from '../src/drive/view.ts';
+import { inside, nearbyBuildings } from '../src/world/buildings.ts';
 import { locationName } from '../src/world/parking.ts';
 import { blocked } from '../src/world/neighbourhood.ts';
 import { distance, junctions, nearPavement, offset } from '../src/world/roads.ts';
@@ -35,6 +38,22 @@ void test('the light destination faces the intersection, and both heads on each 
             assert.ok(blocked(p) && !onWalkway(p) && !nearPavement(p));
         }
     }
+});
+
+void test('orbiting on Roger Stevens keeps the lens in front of the opposite wall', () => {
+    const fromEast = approaches.find(a => !a.fourth && Math.sin(a.outward) > 0)!;
+    const car = parked({ ...offset(crossing, fromEast.outward, -2.2, 18.5), heading: fromEast.outward + Math.PI });
+    const level = () => 90;
+    const view = drivingView(level);
+    view.camera.aspect = 1440 / 860;
+    view.drag(true);
+    view.rotate(-351, 34);
+    view.drag(false);
+    view.zoomBy(280);
+    view.update(car, 1, false, wheelPlane(car, level));
+    const eye = view.camera.position;
+    assert.ok(distance(eye, car) > 4);
+    assert.ok(!nearbyBuildings(eye).some(h => inside(eye, h, 0.5)));
 });
 
 void test('the west end of Michelangelo yields and all three legs of Andrew at James Craig stop', () => {

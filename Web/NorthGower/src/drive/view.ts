@@ -1,10 +1,21 @@
 import { PerspectiveCamera } from 'three';
+import { inside, nearbyBuildings } from '../world/buildings.ts';
 import type { Elevation } from '../world/elevation.ts';
 import { crossing } from '../world/traffic.ts';
 import { clamp, distance, offset, type Pose } from '../world/roads.ts';
 import type { Car, wheelPlane } from './car.ts';
 
 const cameras = ['Chase', 'Hood', 'Overhead'] as const;
+
+// Test the whole sight line, including an orbit that ends beyond a
+// garage. The clearance covers the edge of the lens and projecting trim.
+function roomBehind(car: Pose, angle: number, radius: number) {
+    for (let d = 0.4; d < radius + 0.4; d += 0.4) {
+        const p = offset(car, angle, 0, -Math.min(d, radius));
+        if (nearbyBuildings(p).some(h => inside(p, h, 0.79))) return Math.max(0.2, d - 0.4);
+    }
+    return radius;
+}
 
 export function drivingView(elevation: Elevation) {
     const camera = new PerspectiveCamera(43, 1, 0.085, 500);
@@ -13,12 +24,14 @@ export function drivingView(elevation: Elevation) {
     let { orbit, height } = initial;
     let zoom = 1;
     let follow = 0;
+    let clearance = Infinity;
     let dragging = false;
     let introduced = false;
 
     function reset(pose: Pose) {
         ({ orbit, height } = distance(pose, crossing) < 50 ? { orbit: 0, height: 2.65 } : initial);
         zoom = 1;
+        clearance = Infinity;
         introduced = dragging = false;
     }
 
@@ -26,6 +39,7 @@ export function drivingView(elevation: Elevation) {
         mode = cameras[(cameras.indexOf(mode) + 1) % cameras.length];
         orbit = 0;
         zoom = 1;
+        clearance = Infinity;
         height = 2.53;
         dragging = false;
         return mode;
@@ -58,9 +72,14 @@ export function drivingView(elevation: Elevation) {
             const high = mode === 'Overhead';
             const swing = high ? 0 : orbit;
             const radius = (high ? 8.2 : 6.16 * zoom + speed * 0.019) * (1 + (portrait - 1) * 0.318);
-            const eye = offset(car, follow + swing + look, 0, -radius);
+            const angle = follow + swing + look;
+            // Pull in immediately at a wall and ease back on exit. Rise
+            // above the car as the horizontal room runs out.
+            clearance = Math.min(roomBehind(car, angle, radius), clearance + dt * 8);
+            const eye = offset(car, angle, 0, -clearance);
             const target = offset(car, car.heading + look, 0, high ? 3.2 : 0.85 * clamp(speed / 4, 0, 1));
-            const y = high ? 9.8 : height + (portrait - 1) * 0.55;
+            const lift = Math.sqrt(Math.max(0, Math.min(5.8, radius) ** 2 - clearance ** 2));
+            const y = high ? 9.8 : Math.max(height + (portrait - 1) * 0.55, 1.1 + lift);
             const road = elevation(eye);
             const rise = high ? 0 : clamp(road - plane.y, -0.48, 0.48) * 0.58;
             camera.position.set(eye.x, Math.max(plane.y + y + rise, road + 0.44), eye.z);
