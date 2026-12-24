@@ -1,5 +1,35 @@
 import { expect, test } from '@playwright/test';
 
+test('rapid accelerator taps drive without triggering browser gestures', async ({ page }) => {
+    await page.goto('/');
+    const gas = page.getByRole('button', { name: 'Accelerate' });
+    await expect(gas).toBeVisible();
+    // Desktop emulation can leave the viewport unchanged even when the browser
+    // is free to zoom. Check the native touch defaults as well as the scale.
+    const taps = await gas.evaluateHandle(button => {
+        const counts = { directHits: 0, presses: 0, releases: 0, canceled: 0 };
+        button.addEventListener('pointerdown', event => {
+            if (event.target === button) counts.directHits++;
+            if (button.classList.contains('held')) counts.presses++;
+        });
+        button.addEventListener('lostpointercapture', () => {
+            if (!button.classList.contains('held')) counts.releases++;
+        });
+        button.addEventListener('touchstart', event => {
+            if (event.defaultPrevented) counts.canceled++;
+        }, { passive: true });
+        return counts;
+    });
+    const scale = () => page.evaluate(() => window.visualViewport!.scale);
+    const before = await scale();
+    const rect = (await gas.boundingBox())!;
+    for (let i = 0; i < 3; i++) await page.touchscreen.tap(rect.x + rect.width / 2, rect.y + rect.height / 2);
+    expect(await taps.jsonValue()).toEqual({ directHits: 3, presses: 3, releases: 3, canceled: 3 });
+    expect(await scale()).toBe(before);
+    await page.getByRole('button', { name: 'Open map' }).tap();
+    await expect(page.getByRole('dialog')).toBeVisible();
+});
+
 test('a steering finger and pedal finger can drive together and cancel safely', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));

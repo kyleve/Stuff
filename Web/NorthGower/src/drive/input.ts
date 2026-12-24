@@ -49,6 +49,9 @@ export function driverInput(
     const pedals: (keyof Controls)[] = ['left', 'right', 'brake', 'throttle', 'handbrake'];
     for (const pedal of pedals) {
         const button = document.querySelector<HTMLButtonElement>('#' + pedal)!;
+        // Cancel the browser's double-tap gesture separately from pointerdown.
+        // Pointer capture still tracks each finger, even during rapid taps.
+        button.addEventListener('touchstart', event => event.preventDefault(), { passive: false, signal });
         button.addEventListener('pointerdown', event => {
             if (event.button !== 0 || menu.open) return;
             event.preventDefault();

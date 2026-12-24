@@ -526,6 +526,10 @@ kbd {
         transition: none;
     }
 
+    .pedals .icon {
+        pointer-events: none;
+    }
+
     #handbrake {
         margin-left: auto;
         width: clamp(44px, 12vw, 60px);
