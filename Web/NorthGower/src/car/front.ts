@@ -1,31 +1,10 @@
-import { Group } from 'three';
+import type { Group } from 'three';
 import { deck, flank } from './body.ts';
-import { block, disc, oval, ring, sample, sides, surface, trim, weld, type Finishes, type XYZ } from './parts.ts';
-
-function headlight(m: Finishes) {
-    const lamp = new Group();
-    oval(lamp, m.paint, [0, 0, 0.037], [0.135, 0.132, 0.136]);
-    disc(lamp, m.black, [0, 0, -0.067], 0.115, 0.082);
-    ring(lamp, m.chrome, [0, 0, -0.108], 0.098, 0.01);
-    oval(lamp, m.beam, [0, 0, -0.109], [0.09, 0.09, 0.018]);
-    return weld(lamp);
-}
+import { headlights } from './headlights.ts';
+import { block, disc, oval, ring, sample, sides, surface, trim, type Finishes, type XYZ } from './parts.ts';
 
 export function frontDetails(g: Group, m: Finishes) {
-    const rollover = sides.map(side => {
-        const socket = sample(39, t => {
-            const a = t * Math.PI * 2;
-            return deck(side * (0.513 + Math.cos(a) * 0.14 * (1 + 0.15 * Math.sin(a))),
-                -1.722 + Math.sin(a) * 0.221, 0.003);
-        });
-        trim(g, m.seam, 0.004, socket.slice(0, -1), true);
-        const pivot = new Group();
-        pivot.position.set(...deck(side * 0.516, -1.71, -0.05));
-        const lamp = headlight(m);
-        lamp.position.y = 0.11;
-        pivot.add(lamp);
-        return { side, pivot };
-    });
+    const rollover = headlights(g, m);
     const bumper: XYZ[] = [
         [-0.714, 0.451, -1.868], [-0.713, 0.45, -1.967], [-0.652, 0.441, -2.076],
         [-0.52, 0.439, -2.123], [-0.26, 0.432, -2.158], [0, 0.433, -2.176],

@@ -1,5 +1,6 @@
 import { CatmullRomCurve3, MathUtils, Vector3, type Group } from 'three';
 import { axles, front, rear } from './dimensions.ts';
+import { lampEdges, lampStations, seatHeight } from './headlights.ts';
 import { block, oval, sample, sides, surface, trim, type Finishes, type XYZ } from './parts.ts';
 
 export const nose = -2.13;
@@ -54,7 +55,7 @@ function bonnet(z: number, u: number) {
 
 export function deck(x: number, z: number, lift = 0): XYZ {
     const u = x / profile(z, 1);
-    return [x, bonnet(z, u) + lift, z];
+    return [x, seatHeight(x, z, bonnet(z, u)) + lift, z];
 }
 
 function bottom(z: number) {
@@ -81,19 +82,25 @@ export function flank(side: number, y: number, z: number, lift = 0): XYZ {
     return [side * (x + lift), y, z];
 }
 
+const flankSteps = 16;
+const wingSteps = 7;
+const seam = flankSteps + 1 + wingSteps;
+
 function hullSection(z: number) {
     const width = profile(z, 1);
     const top = bonnet(z, 0.92);
     const low = bottom(z);
-    const sidewall = (side: number) => sample(16, t => flank(side, top + (low - top) * t, z));
-    const crown = sample(40, t => {
-        const x = width * 1.84 * (t - 0.5);
+    const sidewall = (side: number) => sample(flankSteps, t => flank(side, top + (low - top) * t, z));
+    const [inner, outer] = lampEdges(z);
+    const crown = (x: number) => {
         // Open the passenger compartment between the sills.
         const limit = 0.613 - Math.max(z - 1.07, 0) * 0.36;
         const cut = MathUtils.clamp(Math.min((z + 0.441) * 7, (1.52 - z) * 6, (limit - Math.abs(x)) * 18), 0, 1);
         return deck(x, z, -cut * 0.414);
-    });
-    return [...sidewall(-1).reverse(), ...crown.slice(1, -1), ...sidewall(1)];
+    };
+    const wing = (side: number) => sample(wingSteps, t => crown(side * (outer + (width * 0.92 - outer) * t))).slice(0, -1);
+    const centre = sample(28, t => crown(inner * (2 * t - 1)));
+    return [...sidewall(-1).reverse(), ...wing(-1).reverse(), ...centre, ...wing(1), ...sidewall(1)];
 }
 
 export function shell(g: Group, m: Finishes) {
@@ -105,8 +112,11 @@ export function shell(g: Group, m: Finishes) {
         }
         for (let i = 0; i <= 40; i++) slices.push(axle + archRadius * Math.cos(i * Math.PI / 40));
     }
+    slices.push(...lampStations);
     const rows = slices.sort((a, b) => a - b).map(hullSection);
-    const { geometry } = surface(g, m.paint, rows);
+    // Stop at the inner and outer lips of each lamp opening. Elsewhere
+    // the two edges meet and the sheet metal continues uninterrupted.
+    const { geometry } = surface(g, m.paint, rows, [seam, rows[0].length - seam]);
     // The arch adds closely spaced sections between the regular stations.
     // Give each direction equal weight so a tight pair of slices cannot
     // leave vertical streaks in the reflected sky.
@@ -122,7 +132,12 @@ export function shell(g: Group, m: Finishes) {
         const row = rows[i];
         for (let j = 1; j < row.length - 1; j++) {
             tangent(along, rows[i - 1][j], row[j], rows[i + 1][j]);
-            tangent(across, row[j - 1], row[j], row[j + 1]);
+            const [x, , z] = row[j];
+            if (j === seam - 1 || j === seam || j === row.length - seam - 1 || j === row.length - seam) {
+                tangent(across, deck(x - 0.001, z), deck(x, z), deck(x + 0.001, z));
+            } else {
+                tangent(across, row[j - 1], row[j], row[j + 1]);
+            }
             const n = along.cross(across).normalize();
             normals.setXYZ(i * row.length + j, n.x, n.y, n.z);
         }

@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Box3, Group } from 'three';
+import { Box3, Group, Mesh, Vector3, type BufferGeometry } from 'three';
+import { deck } from '../src/car/body.ts';
 import { axles, front, rear, track } from '../src/car/dimensions.ts';
+import { headlights, lampEdges } from '../src/car/headlights.ts';
 import { paintLine } from '../src/car/paint.ts';
 import { finishes } from '../src/car/parts.ts';
 import { mountWheels } from '../src/car/wheels.ts';
@@ -38,4 +40,43 @@ void test('staggered wheels sit on the same road and roll once per tyre circumfe
         assert.ok(Math.abs(distance + side * wheel.rotation.z * axle.radius) < 1e-6);
     }
     assert.ok(front.radius < rear.radius);
+});
+
+void test('the headlamps roll together through the fenders and light only when seated', () => {
+    const nose = new Group();
+    const m = finishes();
+    const roll = headlights(nose, m);
+    const left = nose.getObjectByName('Left headlight');
+    const right = nose.getObjectByName('Right headlight');
+    assert.ok(left && right);
+    const vertex = new Vector3();
+
+    for (let i = 0; i <= 24; i++) {
+        roll(i / 24);
+        nose.updateMatrixWorld(true);
+        assert.equal(m.beam.emissiveIntensity > 0, i === 24);
+        assert.equal(left.rotation.z, right.rotation.z);
+        assert.ok(Math.abs(left.rotation.z + Math.PI * (1 - i / 24)) < 1e-7);
+
+        // Check the actual bucket mesh, including the brow and bezel.
+        // Sweeping too wide cuts through the blue steel halfway through.
+        let highest = -Infinity;
+        left.traverse(part => {
+            if (!(part instanceof Mesh)) return;
+            const position = (part.geometry as BufferGeometry).getAttribute('position');
+            for (let j = 0; j < position.count; j++) {
+                vertex.fromBufferAttribute(position, j).applyMatrix4(part.matrixWorld);
+                const { x, y, z } = vertex;
+                const above = y - deck(x, z)[1];
+                highest = Math.max(highest, above);
+                if (above < 0) continue;
+                const [a, b] = lampEdges(z);
+                assert.ok(Math.abs(x) >= a - 0.001 && Math.abs(x) <= b + 0.001, 'bucket strikes the fender');
+            }
+        });
+        if (i === 0) assert.ok(highest < 0.02, 'closed cover sits proud of the fender');
+        if (i === 24) assert.ok(highest > 0.1 && highest < 0.13, 'open lamp should show a low brow');
+    }
+    roll(0);
+    assert.equal(m.beam.emissiveIntensity, 0);
 });

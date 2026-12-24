@@ -31,7 +31,7 @@ export function finishes() {
         }),
         amber: new MeshPhysicalMaterial({ color: 0xf87403, emissive: 0x5f1700, roughness: 0.26, clearcoat: 1 }),
         red: new MeshPhysicalMaterial({ color: 0xaa0503, emissive: 0x5a0101, roughness: 0.26, clearcoat: 1 }),
-        beam: new MeshPhysicalMaterial({ color: 0xfff3ce, emissive: 0xffefbb, roughness: 0.17, clearcoat: 1 }),
+        beam: new MeshPhysicalMaterial({ color: 0xe2e1d9, emissive: 0xffe3b6, metalness: 0.8, roughness: 0.22, clearcoat: 1 }),
         white: solid(0xe3ded2, 0.28),
     };
 }
@@ -75,7 +75,7 @@ export function sample(steps: number, point: (t: number) => XYZ) {
     return Array.from({ length: steps + 1 }, (_, i) => point(i / steps));
 }
 
-export function surface(g: Group, m: Material, rows: XYZ[][]) {
+export function surface(g: Group, m: Material, rows: XYZ[][], breaks: readonly number[] = []) {
     const geometry = new BufferGeometry();
     const cols = rows[0].length;
     const uv: number[] = [];
@@ -83,7 +83,7 @@ export function surface(g: Group, m: Material, rows: XYZ[][]) {
     for (let row = 0; row < rows.length; row++) {
         for (let col = 0; col < cols; col++) {
             uv.push(col / (cols - 1), 1 - row / (rows.length - 1));
-            if (row && col) {
+            if (row && col && !breaks.includes(col)) {
                 const i = row * cols + col;
                 indices.push(i - cols - 1, i - 1, i, i - cols - 1, i, i - cols);
             }

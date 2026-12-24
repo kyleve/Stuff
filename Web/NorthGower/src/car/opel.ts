@@ -17,28 +17,21 @@ export function opel() {
     shell(body, m);
     cabin(body, m);
     rearDetails(body, m);
-    const lamps = frontDetails(body, m);
+    const rollLamps = frontDetails(body, m);
     weld(body);
     twoTone(body, m.paint);
-    for (const lamp of lamps) {
-        lamp.pivot.name = lamp.side < 0 ? 'Left headlight' : 'Right headlight';
-        body.add(lamp.pivot);
-    }
     chassis.add(body);
     const wheels = mountWheels(chassis, m);
-    let angle = 0;
+    let opening = 0;
+    rollLamps(opening);
     function update(car: Car, headlights: boolean, dt: number) {
         const damp = 1 - Math.exp(-7 * dt);
         body.rotation.x += (car.acceleration * 0.0024 - body.rotation.x) * damp;
         body.rotation.z += (car.yawRate * car.speed * 0.0032 - body.rotation.z) * damp;
         wheels(car.steer, car.travel);
         m.red.emissiveIntensity = car.brakes ? 14 : headlights ? 4 : 0.8;
-        m.beam.emissiveIntensity = headlights ? 2 : 0;
-        angle = Math.max(0, Math.min(1, angle + (headlights ? 1 : -1) * dt * 2.5));
-        for (const { pivot, side } of lamps) {
-            pivot.visible = angle > 0;
-            pivot.rotation.z = side * Math.PI * (1 - angle);
-        }
+        opening = Math.max(0, Math.min(1, opening + (headlights ? 1 : -1) * dt * 2.5));
+        rollLamps(opening);
     }
     return { chassis, update };
 }
