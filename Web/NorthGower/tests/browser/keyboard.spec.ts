@@ -67,6 +67,16 @@ test('the static build drives, releases held controls on pause and recovers from
     await destinations.selectOption('Roger Stevens & Fourth Line');
     await expect(page.locator('#street')).toHaveText('Fourth Line Road');
     await page.keyboard.press('m');
+    const link = page.getByRole('link', { name: /Street View/ });
+    const panorama = new URL((await link.getAttribute('href'))!);
+    expect(panorama.origin + panorama.pathname).toBe('https://www.google.com/maps/@');
+    expect(panorama.searchParams.get('map_action')).toBe('pano');
+    // The lights are southwest of the court. The car faces southeast here.
+    const [lat, lon] = panorama.searchParams.get('viewpoint')!.split(',').map(Number);
+    expect(lat).toBeCloseTo(45.13167, 4);
+    expect(lon).toBeCloseTo(-75.71639, 4);
+    expect(Number(panorama.searchParams.get('heading'))).toBeCloseTo(139, 0);
+    await expect(link).toHaveAttribute('target', '_blank');
     await destinations.selectOption('Russvern Drive');
     await expect(menu).not.toBeVisible();
     await expect(page.locator('#street')).toHaveText('Russvern Drive');

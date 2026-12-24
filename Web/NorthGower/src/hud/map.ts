@@ -129,10 +129,24 @@ function labelRoads(ctx: CanvasRenderingContext2D, scale: number) {
     }
 }
 
+// Invert the local survey projection. Only opening the link sends a position
+// to Google. The game does not request or cache any panorama imagery.
+function panorama({ x, z, heading }: Pose) {
+    const latitude = (45.1375 - z / 111133).toFixed(6);
+    const longitude = (-75.711 + x / 78666).toFixed(6);
+    const degrees = Math.round(heading * 180 / Math.PI);
+    const query = new URLSearchParams({
+        api: '1', map_action: 'pano', viewpoint: latitude + ',' + longitude,
+        heading: String((degrees % 360 + 360) % 360), pitch: '0', fov: '75',
+    });
+    return 'https://www.google.com/maps/@?' + query.toString();
+}
+
 export function streetMap(moveTo: (p: Pose) => void) {
     const map = document.querySelector<HTMLCanvasElement>('#map')!;
     const ctx = map.getContext('2d')!;
     const trip = document.querySelector('#trip')!;
+    const streetView = document.querySelector<HTMLAnchorElement>('#street-view')!;
     const note = document.querySelector('#map-note')!;
     const hint = note.textContent;
     const select = document.querySelector<HTMLSelectElement>('#destinations')!;
@@ -210,6 +224,7 @@ export function streetMap(moveTo: (p: Pose) => void) {
     });
     return (current: Car) => {
         car = current;
+        streetView.href = panorama(car);
         trip.textContent = (current.trip / 1000).toFixed(2) + ' km';
         draw();
     };

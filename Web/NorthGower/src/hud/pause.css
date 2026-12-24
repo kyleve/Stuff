@@ -42,6 +42,35 @@ dd {
     inset: 27px 32px auto;
     align-items: flex-start;
     pointer-events: none;
+    z-index: 1;
+}
+
+.trip-details {
+    display: grid;
+    justify-items: end;
+    gap: 3px;
+}
+
+#street-view {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 36px;
+    font-size: 14px;
+    color: white;
+    text-underline-offset: 4px;
+}
+
+#street-view:hover,
+#street-view:focus-visible {
+    color: var(--accent);
+}
+
+.trip-details .icon {
+    width: 15px;
+    height: 15px;
+    color: var(--accent);
 }
 
 .eyebrow {

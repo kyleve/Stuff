@@ -31,6 +31,8 @@ On a touchscreen, hold a steering arrow and pedal together. Tap the map for the 
 
 Press **M** or tap the radar to pause. The orange arrow shows the car’s heading. Click a road or choose a destination to move the car and start a new trip. The game keeps no driving history after a reload.
 
+**Street View** opens [Google Maps](https://developers.google.com/maps/documentation/urls/get-started#street-view-action) in a separate tab or its mobile app at the nearest available panorama. The link passes the simulated car’s position and heading when opened. The view may snap to another street where coverage is sparse. Playing the game requires no connection to Google.
+
 ![The pause menu shows the connected streets, the blue parking pin, the destination picker and the driving controls](docs/screenshots/map.jpg)
 
 - **Mulligan’s parking lot** is the blue **P** above the intersection of Andrew Street and Fourth Line Road. The lot opens onto both streets.
