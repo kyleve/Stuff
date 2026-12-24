@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { advance, parked, wheelPlane } from '../src/drive/car.ts';
 import { buildings, inside, nearbyBuildings, onDriveway } from '../src/world/buildings.ts';
+import { thickets } from '../src/world/brush.ts';
 import { bridges, deckAt, railOffset, railRange } from '../src/world/bridges.ts';
 import { creekStart, locationName } from '../src/world/locations.ts';
 import { openWater, waterwayAt } from '../src/world/waterways.ts';
@@ -23,8 +24,17 @@ void test('Prince of Wales keeps the west field open and the evergreens across t
     // The height scan shows a row of peaks where the canopy survey shows open ground.
     const west = trees.filter(t => t.z > -265 && t.z < -110 && t.x < -302 && t.x > -339);
     assert.equal(west.length, 0);
+    assert.ok(!thickets.some(p => p.z > -265 && p.z < -110 && p.x < -302 && p.x > -339));
     assert.ok(trees.some(t => t.evergreen && t.z > -165 && t.z < -80 && t.x > -290 && t.x < -235));
     assert.ok(trees.every(t => t.radius > 0 && t.radius <= t.height));
+});
+
+void test('low brush leaves room for the car at driveways and along the street', () => {
+    assert.ok(thickets.some(t => distance(t, home) < 70));
+    for (const p of thickets) {
+        assert.ok(!nearPavement(p, 1.2));
+        assert.ok(!onDriveway(p, 1) && !onWalkway(p) && !inParkingLot(p));
+    }
 });
 
 void test('the west fields on Prince of Wales change from corn to soy and stop before the shoulder', () => {

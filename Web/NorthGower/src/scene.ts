@@ -3,6 +3,7 @@ import { cameraOutput } from './cameraOutput.ts';
 import { opel } from './car/opel.ts';
 import { wheelPlane, type Car } from './drive/car.ts';
 import { drivingView } from './drive/view.ts';
+import { brush } from './world/brush.ts';
 import { crops } from './world/crops.ts';
 import { daylight } from './world/daylight.ts';
 import { culverts } from './world/drainage.ts';
@@ -36,7 +37,7 @@ export async function createScene(canvas: HTMLCanvasElement) {
     const water = streams(textures, view.camera);
     const surroundings = [
         sidewalks(textures, base), streets(base), houses(textures, base), forest(textures, base),
-        crops(textures, base), ...verges(textures, base, pipes),
+        crops(textures, base), brush(textures, base), ...verges(textures, base, pipes),
     ];
     scene.add(model.chassis, land.plane, land.decks, water.group, intersection.group, ...surroundings.map(s => s.group));
     const light = daylight(scene, textures.sky, elevation);
@@ -57,7 +58,7 @@ export async function createScene(canvas: HTMLCanvasElement) {
             const nextSignal = intersection.update(car, seconds);
             land.follow(car);
             water.follow(car, seconds);
-            for (const item of surroundings) item.follow(car, view.camera);
+            for (const item of surroundings) item.follow(car, view.camera, seconds);
             // Keep the car out of its own reflection when the local probe refreshes.
             model.chassis.visible = false;
             light.follow(car, view.camera, renderer);

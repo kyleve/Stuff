@@ -8,6 +8,7 @@ import { shore } from './waterways.ts';
 import { trees } from './neighbourhood.ts';
 import { ditches, pipeInset, type PipeMouth } from './drainage.ts';
 import { bearing, distance, nearPavement, offset, type Pose } from './roads.ts';
+import type { Faces } from './geometry.ts';
 import { canvas, canvasMap, type Textures } from './textures.ts';
 import { crossing } from './traffic.ts';
 import { tiles, type Batch } from './tiles.ts';
@@ -35,7 +36,7 @@ const colors = [0x938036, 0x877433, 0xb4994b, 0x88462a, 0xb7945f, 0x9f803f, 0x67
 
 // Galvanized corrugations catch direct light at the lip, then fade
 // into the bore. The straight tail ends entirely inside the bank.
-function pipeEnds(pipes: PipeMouth[], elevation: Elevation) {
+function pipeEnds(pipes: PipeMouth[], elevation: Elevation, textures: Textures) {
     const steel = new Color(0x898d8b), rolled = new Color(0xb9b7a8), inner = new Color(0x464746);
     const dark = new Color(0x0d0c09);
     return tiles(pipes, 112, (p, batch) => {
@@ -96,30 +97,47 @@ function pipeEnds(pipes: PipeMouth[], elevation: Elevation) {
         for (const side of [-1, 1]) {
             for (let i = 0; i < 6; i++) {
                 const tuft = offset(p, heading, side * (0.67 + random() * 0.24), random() * 1.59 - 0.66);
-                if (!onDriveway(tuft, 0.26) && !onWalkway(tuft)) grass({ ...tuft, heading }, batch, elevation, random() < 0.72);
+                if (!onDriveway(tuft, 0.26) && !onWalkway(tuft)) grass({ ...tuft, heading }, batch, elevation, textures, true);
             }
         }
+    }, mesh => {
+        if (mesh.material.map === textures.clover) lightStems(mesh);
     });
 }
 
-// Short grass gets seen almost straight down from the car. Taper the
-// blades in separate directions so a clump still has depth from above.
-function grass(p: Pose, batch: Batch, elevation: Elevation, trimmed: boolean) {
-    const bed = batch.surface();
+// A spray represents many stems. Light both sides from above to avoid
+// dark, edge-on strips when looking along the ditch.
+function lightStems(mesh: ReturnType<Faces['mesh']>) {
+    mesh.castShadow = false;
+    mesh.material.alphaTest = 0.29;
+    mesh.material.alphaToCoverage = true;
+    mesh.material.onBeforeCompile = shader => {
+        shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>',
+            '#include <normal_fragment_begin>\nnormal = normalize(viewMatrix[1].xyz + normal * 0.19);');
+    };
+}
+
+// Root both ends of each spray on the bank. A single horizontal strip
+// would bridge the ditch and float above the exposed end of a culvert.
+function grass(p: Pose, batch: Batch, elevation: Elevation, textures: Textures, trimmed: boolean) {
     const random = randomAt(p);
-    const length = trimmed ? 0.061 : 0.093 + random() * 0.19;
-    for (let i = 0; i < 6; i++) {
-        const tuft = offset(p, p.heading, random() * 0.58 - 0.29, random() * 0.69 - 0.345);
-        const height = length * (0.54 + 0.57 * random());
-        const tint = new Color(random() > 0.3 ? 0x91a544 : 0xc9b877).multiplyScalar(0.43 + random() * 0.46);
-        for (let j = 0; j < 11; j++) {
-            const angle = random() * Math.PI * 2;
-            const root = offset(tuft, angle, 0, random() * 0.08);
-            const y = elevation(root) - 0.024;
-            const tip = offset(root, angle, 0, height * (0.25 + random() * 0.57));
-            const side = offset(root, angle, 0.016 + random() * 0.018);
-            const top = new Vector3(tip.x, y + height * (0.6 + random() * 0.68), tip.z);
-            bed.quad(new Vector3(root.x, y, root.z), new Vector3(side.x, y, side.z), top, top, tint, 1, 1, 0.32);
+    const bed = batch.surface(textures.clover, true);
+    const length = trimmed ? 0.134 : 0.164 + 0.191 * random() ** 3.1;
+    const width = trimmed ? 0.33 : 0.67;
+    for (let i = 0; i < (trimmed ? 2 : 7); i++) {
+        const tuft = offset(p, p.heading, (random() - 0.5) * width * 1.52, (random() - 0.5) * width * 1.36);
+        const tint = new Color(0xb1c2e0).multiplyScalar(0.78 + random() * 0.53);
+        for (let j = 0; j < 3; j++) {
+            const angle = p.heading + j * 2.18 + random() * 0.68;
+            const span = width * (0.19 + random() * 0.24);
+            const rise = length * (0.74 + random() * 0.55);
+            const lean = new Vector3(Math.cos(angle) * rise * 0.32, rise, Math.sin(angle) * rise * 0.32);
+            const root = (side: number) => {
+                const at = offset(tuft, angle, 0.029, span * side);
+                return new Vector3(at.x, elevation(at) - 0.23 * rise, at.z);
+            };
+            const a = root(-0.5), b = root(0.5);
+            bed.quad(a, b, b.clone().add(lean), a.clone().add(lean), tint, 1, 1, 0.68);
         }
     }
 }
@@ -133,8 +151,8 @@ export function verges(textures: Textures, elevation: Elevation, pipes: PipeMout
             const a = line[i - 1], b = line[i];
             const heading = bearing(a, b), length = distance(a, b);
             const random = randomAt(a);
-            for (let d = random() * 0.65; d < length; d += 0.4 + random() * 0.7) {
-                patches.push({ ...offset(a, heading, random() - 0.5, d), heading });
+            for (let d = random() * 0.83; d < length; d += 0.32 + random() ** 2 * 1.84) {
+                patches.push({ ...offset(a, heading, (random() - 0.5) * 1.32, d), heading });
             }
         }
     }
@@ -154,7 +172,7 @@ export function verges(textures: Textures, elevation: Elevation, pipes: PipeMout
         }
         if (distance(p, crossing) < 32 || nearPavement(p, 0.43) || onWalkway(p) || !clearOfBuildingsAndDrives(p)) return;
         if (p.bank === undefined) {
-            if (!nearMouth(p).some(m => distance(p, m) < 1.04)) grass(p, batch, elevation, false);
+            if (!nearMouth(p).some(m => distance(p, m) < 1.04)) grass(p, batch, elevation, textures, false);
             return;
         }
         const random = randomAt(p);
@@ -186,6 +204,8 @@ export function verges(textures: Textures, elevation: Elevation, pipes: PipeMout
                 solid.beam(b, b.clone().lerp(a, -0.17), 0.019, 0.016, head, 5);
             }
         }
+    }, mesh => {
+        if (mesh.material.map === textures.clover || mesh.material.map === textures.reeds) lightStems(mesh);
     });
     const leaves = tiles(trees.filter(t => !t.evergreen), 106, (t, batch) => {
         const random = randomAt(t);
@@ -206,5 +226,5 @@ export function verges(textures: Textures, elevation: Elevation, pipes: PipeMout
             }
         }
     });
-    return [shoulders, leaves, pipeEnds(pipes, elevation)];
+    return [shoulders, leaves, pipeEnds(pipes, elevation, textures)];
 }
