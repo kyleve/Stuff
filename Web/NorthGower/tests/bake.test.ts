@@ -8,8 +8,12 @@ import type { bake } from '../src/bake/native.ts';
 import { survey } from '../src/bake/survey.ts';
 import { front, rear } from '../src/car/dimensions.ts';
 
-const resources = new URL('../../../Apple/Apps/NorthGower/Resources/', import.meta.url);
-const read = (file: keyof Awaited<ReturnType<typeof bake>>) => readFile(new URL(file, resources));
+const resources = {
+    'Catalog.ng': new URL('../../../Apple/Apps/NorthGower/Resources/Catalog.ng', import.meta.url),
+    'Terrain.ng': new URL('../../../Apple/Apps/NorthGower/Resources/Terrain.ng', import.meta.url),
+    'Village.ng': new URL('../../../Apple/Apps/NorthGower/Resources/Village.ng', import.meta.url),
+} satisfies Partial<Record<keyof Awaited<ReturnType<typeof bake>>, URL>>;
+const read = (file: keyof typeof resources) => readFile(resources[file]);
 
 type Slice = Awaited<ReturnType<Archive['append']>>;
 

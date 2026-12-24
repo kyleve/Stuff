@@ -12,16 +12,7 @@ import type { Skyline } from './skyline.ts';
 
 export const treeRange = 335;
 
-// The two rows of the atlas are orthographic renders of the close tree
-// models lit from behind and in front. Beyond the road survey, one
-// instance represents the crown cover in a whole 12 m cell.
-export function woodland(skyline: Skyline, elevation: Elevation, atlas: Texture, light: Lighting, year: Seasons) {
-    const plane = new PlaneGeometry();
-    const geometry = new InstancedBufferGeometry();
-    geometry.index = plane.index;
-    geometry.setAttribute('position', plane.attributes.position);
-    geometry.setAttribute('uv', plane.attributes.uv);
-
+export function woodlandSprites(skyline: Skyline, elevation: Elevation) {
     const sites: number[] = [], shapes: number[] = [];
     for (const tree of trees) {
         const random = randomAt(tree);
@@ -36,9 +27,23 @@ export function woodland(skyline: Skyline, elevation: Elevation, atlas: Texture,
         sites.push(patch.x + random() * 5 - 2.5, skyline.ground(patch) - 1, patch.z + random() * 5 - 2.5, patch.height + 1);
         shapes.push(width, variant, 0.48 + random() * 0.54, 0);
     }
+    return { sites: new Float32Array(sites), shapes: new Float32Array(shapes) };
+}
+
+// The two rows of the atlas are orthographic renders of the close tree
+// models lit from behind and in front. Beyond the road survey, one
+// instance represents the crown cover in a whole 12 m cell.
+export function woodland(skyline: Skyline, elevation: Elevation, atlas: Texture, light: Lighting, year: Seasons) {
+    const plane = new PlaneGeometry();
+    const geometry = new InstancedBufferGeometry();
+    geometry.index = plane.index;
+    geometry.setAttribute('position', plane.attributes.position);
+    geometry.setAttribute('uv', plane.attributes.uv);
+
+    const { sites, shapes } = woodlandSprites(skyline, elevation);
     geometry.instanceCount = sites.length / 4;
-    geometry.setAttribute('site', new InstancedBufferAttribute(new Float32Array(sites), 4));
-    geometry.setAttribute('shape', new InstancedBufferAttribute(new Float32Array(shapes), 4));
+    geometry.setAttribute('site', new InstancedBufferAttribute(sites, 4));
+    geometry.setAttribute('shape', new InstancedBufferAttribute(shapes, 4));
 
     const material = new ShaderMaterial({
         uniforms: { ...UniformsLib.fog, ...year.uniforms, sun: { value: light.sun }, twilight: light.twilight, night: light.night, atlas: { value: atlas } },

@@ -13,6 +13,7 @@ import { daylight } from './world/daylight.ts';
 import { culverts } from './world/drainage.ts';
 import { terrain } from './world/elevation.ts';
 import { facadeAtlas } from './world/facadeAtlas.ts';
+import { glazing } from './world/facades.ts';
 import { forest } from './world/forest.ts';
 import { ground } from './world/ground.ts';
 import { houses } from './world/houses.ts';
@@ -79,7 +80,7 @@ export async function createScene(
     scene.add(woodland(distant, earth, textures.woodland, light, year));
     const water = streams(textures, view.camera, light, year);
     const street = streets(base);
-    const homes = houses(textures, base, light, panels, year);
+    const homes = houses(textures, base, panels, year, shader => glazing(shader, light));
     const lighting = lamps(model.chassis, view.camera, street.fixtures, homes.fixtures);
     for (const material of model.reflective) light.reflection.finish(material);
     const { layers: edge } = verges(textures, base, pipes);

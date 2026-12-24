@@ -1,10 +1,9 @@
-import { Mesh, MeshLambertMaterial, Scene, WebGLRenderer, type Object3D } from 'three';
+import { Mesh, MeshLambertMaterial, type Object3D } from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { opel } from '../car/opel.ts';
 import { parked } from '../drive/car.ts';
 import { brush } from '../world/brush.ts';
 import { campers } from '../world/campers.ts';
-import { daylight } from '../world/daylight.ts';
 import { culverts } from '../world/drainage.ts';
 import { terrain } from '../world/elevation.ts';
 import { facadeAtlas } from '../world/facadeAtlas.ts';
@@ -23,7 +22,7 @@ import { loadTextures } from '../world/textures.ts';
 import type { tiles } from '../world/tiles.ts';
 import { verges } from '../world/verges.ts';
 import { waterSurface } from '../world/water.ts';
-import { woodland } from '../world/woodland.ts';
+import { woodlandSprites } from '../world/woodland.ts';
 import { groves } from './groves.ts';
 import { GeometryWriter, parts } from './geometry.ts';
 import { survey } from './survey.ts';
@@ -108,13 +107,11 @@ export async function bake() {
     const car = await vehicle(writer);
     const pipes = culverts(surface).flat();
     const year = seasons();
-    const renderer = new WebGLRenderer();
-    const light = daylight(new Scene(), textures.sky, surface, renderer);
     const street = streets(surface);
     const fixtures = [...street.fixtures];
     const { layers: edge, maple, plantings } = verges(textures, surface, pipes);
     const blocks = await scenery(writer, [
-        houses(textures, surface, light, atlas, year), sidewalks(textures, surface, year), ...street.details,
+        houses(textures, surface, atlas, year), sidewalks(textures, surface, year), ...street.details,
         campers(surface), edge.pipes, edge.gardens, brush(textures, surface, year),
     ], fixtures);
     const deck = new MeshLambertMaterial();
@@ -166,9 +163,9 @@ export async function bake() {
         [p.x, p.z, p.heading, 'bank' in p ? 2 : Number(p.growth === 'field')]));
     const roots = await archive.append(plants.buffer);
     const heights = await archive.append(skylineData.heights.slice().buffer);
-    const woods = woodland(skylineData, earth, textures.woodland, light, year).geometry;
-    const sites = await archive.append(woods.getAttribute('site').array.buffer as ArrayBuffer);
-    const shapes = await archive.append(woods.getAttribute('shape').array.buffer as ArrayBuffer);
+    const woods = woodlandSprites(skylineData, earth);
+    const sites = await archive.append(woods.sites.buffer);
+    const shapes = await archive.append(woods.shapes.buffer);
     const lights = fixtures.map(lamp => ({ position: lamp.position.toArray(), spill: lamp.spill.toArray(), porch: lamp.porch }));
     const decals = await writer.decals(archive);
     const catalog = {
@@ -176,7 +173,6 @@ export async function bake() {
         surfaces: writer.surfaces, banks: ploughBanks, snow: snow.surfaces, decals,
         textures: Object.entries(textures).map(([name, value]) => ({ name, srgb: value.colorSpace === 'srgb' })),
     };
-    renderer.dispose();
     const raw = new TextEncoder().encode(JSON.stringify(catalog));
     const file = await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).blob();
     return {
