@@ -1,6 +1,6 @@
 # 02a · Give the shipping app and private test helpers a clear home
 
-- Status: executing
+- Status: complete
 - Depends on: [01](01-run-every-test.md), [02](02-boundary-trials.md)
 - Shared context: [Overview](README.md) · [STU-407](https://linear.app/kve/issue/STU-407)
 
@@ -63,6 +63,10 @@ After [the host move](https://github.com/kyleve/Stuff/commit/73787a56d360b961836
 - The guidance, formatting, shell, symbol, attribution and lint checks passed, including all eight cases in `mise exec -- npm run test:lint`. `./xcstrings --lint` verified 11 catalogs. No test references changed.
 - Independent correctness, architecture and simplicity reviews covered the parent through both moves. Clarified which TLA tests share the builder and when new fixtures belong in the shared directory. [Reassessment](#reassessment) records the decision and remaining work.
 
+### Hosted verification
+
+[PR #820](https://github.com/kyleve/Stuff/pull/820) delivers revision `068ba988-f427-4ee0-bed4-0502a0a0b41d` above [#819](https://github.com/kyleve/Stuff/pull/819). At [`214c1fb61`](https://github.com/kyleve/Stuff/tree/214c1fb613802c67cdd76bbc47540eff93fe2b23), [CI](https://github.com/kyleve/Stuff/actions/runs/51479700048) passed Lint & Formatting and Web Checks & Tests. It skipped the five full-validation jobs and the lint rule tests inside the web job. [Distribution planning](https://github.com/kyleve/Stuff/actions/runs/51479698549) passed and skipped both publication jobs. GitHub reported no CircleCI validation on this upper PR. This is one observation for [Q-13](README.md#questions-and-resolutions). It does not establish every provider trigger.
+
 ## Resume point
 
-Publish the reviewed changes above #819 and record the upper PR checks.
+Both moves are complete. For [03](03-installer-handoff.md#refinement-trigger-and-resume-point), start with [Q-10](README.md#questions-and-resolutions). Trace the deployed and historical commands that need to keep working when InstallerKit becomes a package.

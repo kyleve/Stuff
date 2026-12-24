@@ -6,13 +6,13 @@ There is a reason to do this before buying a scheduler. Changing one Flyover col
 
 - [01 · Run every test](01-run-every-test.md) describes validation on the stack base.
 - [02 · Test module boundaries](02-boundary-trials.md) links the [inventory](inventory.md), [reproduction steps](experiments.md) and [tool comparison](research.md).
-- [02a · Normalize the layout](02a-normalize-layout.md) takes the agreed subset of [#818](https://github.com/kyleve/Stuff/pull/818). [03–08](#execution-order-and-planning-horizon) remain proposals.
+- [02a · Normalize the layout](02a-normalize-layout.md) delivers the agreed subset of [#818](https://github.com/kyleve/Stuff/pull/818) in [#820](https://github.com/kyleve/Stuff/pull/820). [03–08](#execution-order-and-planning-horizon) remain proposals.
 
 ## Planning checkpoint
 
 December 23, 2026. [#819](https://github.com/kyleve/Stuff/pull/819) at `6abeb1217` is the unmerged stack base. [01](01-run-every-test.md#hosted-verification) and [02](02-boundary-trials.md#progress-and-execution-record) are complete. This series follows [STU-407](https://linear.app/kve/issue/STU-407), [the earlier ownership plan](../2026-12-22-repository-ownership/README.md) and [#814](https://github.com/kyleve/Stuff/pull/814).
 
-After the [layout trial](#research-and-evidence), the owner requested a separate stack step above #819. Both [02a](02a-normalize-layout.md#resume-point) steps passed local verification and review. Publish the upper PR and check its status. The next planning horizon is [03](03-installer-handoff.md#refinement-trigger-and-resume-point), beginning with callers under [Q-10](#questions-and-resolutions). Leave the outlines, selection and merge decisions for later.
+After the [layout trial](#research-and-evidence), the owner requested a separate stack step above #819. [02a](02a-normalize-layout.md#resume-point) is complete in [#820](https://github.com/kyleve/Stuff/pull/820). Both PRs remain open. The next planning step is to refine [03](03-installer-handoff.md#refinement-trigger-and-resume-point), beginning with callers under [Q-10](#questions-and-resolutions). The later phases, test selection and merging remain outside this step.
 
 ## User stories
 
@@ -107,7 +107,7 @@ After 03, choose among independent follow-ups by their own evidence. The install
 | Q-10 | deferred | Which deployed or historical commands must survive the path transition? | R-03, R-07. Trace controller/source pairs before [03](03-installer-handoff.md) and [04](04-tools-and-delivery.md) move entry points. |
 | Q-11 | deferred | What older atlas and viewer combinations must be served? | R-06. Replay retained releases before choosing a split in [05](05-flyover-and-pages.md). |
 | Q-12 | deferred | Can a smaller generator remove a language crossing and still reproduce the release? | R-06. Compare offline output and recovery in [06](06-region-release.md) before replacing code. |
-| Q-13 | deferred | Which trigger and required check names work across real stack events? | R-06. Observe a stack and verify provider identities before the settings change in [07](07-circleci-macos.md). |
+| Q-13 | deferred | Which trigger and required check names work across real stack events? | R-06. [#820’s upper checks](02a-normalize-layout.md#hosted-verification) give one observation. Verify all triggers and provider identities before the settings change in [07](07-circleci-macos.md). |
 | Q-14 | deferred | How much time and spend can a safe installer-only decision actually save? | R-06, R-07. Collect paired runs in [08](08-affected-checks.md) before enabling any skip. |
 | Q-15 | closed | Owner, December 23. After the trial, extend Q-01 to implement the focused layout from Q-05 above #819. | R-08. [02a](02a-normalize-layout.md) covers the host and private helpers. [03](03-installer-handoff.md) still owns packaging. |
 
@@ -128,4 +128,4 @@ December 23 against `6abeb1217`. An independent reader asked which helpers move 
 
 Revision `6f1f72e0-a81f-455c-9fd7-27ae8f5392a9` began in [the reviewed plan](https://github.com/kyleve/Stuff/commit/fcc478d6ba4799ba765a4ef4c7d57801a4627b0d). [PR #819](https://github.com/kyleve/Stuff/pull/819) delivers 01 and 02. The [first verified head](https://github.com/kyleve/Stuff/tree/95005b342c42ccafa4a69abc844c18e290f707e8) contains the reset and proposal. The PR stays open as a base for further work. [STU-407](https://linear.app/kve/issue/STU-407) remains In Review because selective execution is still an open problem.
 
-Revision `068ba988-f427-4ee0-bed4-0502a0a0b41d` adds [02a](02a-normalize-layout.md) on top of #819 in [the reviewed proposal](https://github.com/kyleve/Stuff/commit/2b99efc5c6d4ad511a63736a95182fb01132ffcf). The earlier deliveries keep their original revision.
+Revision `068ba988-f427-4ee0-bed4-0502a0a0b41d` adds [02a](02a-normalize-layout.md) on top of #819 in [the reviewed proposal](https://github.com/kyleve/Stuff/commit/2b99efc5c6d4ad511a63736a95182fb01132ffcf). [PR #820](https://github.com/kyleve/Stuff/pull/820) delivers [the reviewed implementation](https://github.com/kyleve/Stuff/tree/214c1fb613802c67cdd76bbc47540eff93fe2b23). The earlier deliveries keep their original revision.
