@@ -1,4 +1,5 @@
 import { Group, Mesh, type Texture } from 'three';
+import type { Fixture } from './streetLights.ts';
 import { Faces } from './geometry.ts';
 import { viewLayer } from './layers.ts';
 import { distance, type Point } from './roads.ts';
@@ -25,10 +26,11 @@ export function tiles<T extends Point>(
     prepare?: Prepare, skyline?: (site: T, faces: Faces) => void,
 ) {
     const group = new Group();
+    const fixtures = new Set<Fixture>();
     // A long block of close details like culvert stones is visible
     // across several lots. Keep its diagonal within the loading range.
     const length = Math.min(94, Math.floor(radius * 0.7));
-    const blocks: (Point & { items: T[]; geometry?: Group; distant?: Mesh })[] = spatialBlocks(sites, length);
+    const blocks: (Point & { items: T[]; loaded?: { geometry: Group; fixtures: Fixture[] }; distant?: Mesh })[] = spatialBlocks(sites, length);
     // A single low-detail mesh keeps the block on the horizon until
     // we have its full set of materials. Never display both at once.
     if (skyline) for (const block of blocks) {
@@ -43,36 +45,39 @@ export function tiles<T extends Point>(
     }
     let last = { x: Infinity, z: Infinity };
     return {
-        group,
+        group, fixtures,
         follow(p: Point) {
             if (distance(last, p) < 12) return;
             last = { x: p.x, z: p.z };
             for (const block of blocks) {
                 const d = distance(p, block);
-                if (d < radius && !block.geometry) {
+                if (d < radius && !block.loaded) {
                     const batch = new Batch();
                     for (const item of block.items) build(item, batch);
-                    block.geometry = batch.group(prepare);
-                    group.add(block.geometry);
+                    block.loaded = { geometry: batch.group(prepare), fixtures: batch.fixtures };
+                    for (const site of batch.fixtures) fixtures.add(site);
+                    group.add(block.loaded.geometry);
                 }
-                if (block.geometry && d > radius + Math.min(length, 72)) {
-                    for (const mesh of block.geometry.children) {
+                if (block.loaded && d > radius + Math.min(length, 72)) {
+                    for (const mesh of block.loaded.geometry.children) {
                         if (mesh instanceof Mesh) {
                             const surface = mesh as Mesh;
                             surface.geometry.dispose();
                             if (!Array.isArray(surface.material)) surface.material.dispose();
                         }
                     }
-                    group.remove(block.geometry);
-                    block.geometry = undefined;
+                    for (const site of block.loaded.fixtures) fixtures.delete(site);
+                    group.remove(block.loaded.geometry);
+                    block.loaded = undefined;
                 }
-                if (block.distant) block.distant.visible = !block.geometry;
+                if (block.distant) block.distant.visible = !block.loaded;
             }
         },
     };
 }
 
 export class Batch {
+    readonly fixtures: Fixture[] = [];
     private faces = new Map<Texture | undefined, Faces>();
     private cutouts = new Set<Texture>();
 

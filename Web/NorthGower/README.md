@@ -14,7 +14,11 @@ The [loading screen](src/hud/loading.ts) counts scenery files as they finish loa
 
 ![The Opel GT above a progress bar showing 58% while the scenery loads](docs/screenshots/loading.jpg)
 
-The game starts with a side view of the GT parked on Michelangelo Court. Drag to look around the car or press **H** to roll the lamps up. The camera swings behind the car as you accelerate. The high and low points of the drive around Michelangelo Court and Russvern Drive differ by about 3.6 m. The tyres and camera follow the terrain, and gravity affects acceleration on slopes. The number beside North Gower is the elevation in metres above sea level. Dashed green lines on the radar mark footpaths and sidewalks. The curb drops across driveways.
+The game starts with a side view of the GT parked on Michelangelo Court. Drag to look around the car or press **H** to roll the lamps up or down. The camera swings behind the car as you accelerate. The high and low points of the drive around Michelangelo Court and Russvern Drive differ by about 3.6 m. The tyres and camera follow the terrain, and gravity affects acceleration on slopes. The number beside North Gower is the elevation in metres above sea level. Dashed green lines on the radar mark footpaths and sidewalks. The curb drops across driveways.
+
+**Local time** follows the sun in North Gower, even when the driver is in another time zone. The clock uses Ottawa time and handles daylight saving. The [solar calculation](src/world/sun.ts) uses the map origin, the device clock and [NOAA’s solar equations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF). It runs offline without location access.
+
+Tap the sunset icon or press **T** to pause and preview conditions. Pick **Day**, **Dusk** or **Night** to hold the light steady. **Sunset drive** runs from late afternoon into night over three minutes of driving time. The sunset and signals pause together, while the local clock follows real time. Select Sunset drive again to replay it. Lights come on at twilight. **H** overrides the car’s lamps until the next change in visibility.
 
 ![Blue and ivory GT on Michelangelo Court with a radar and street name at lower left, and speed and gear at lower right](docs/screenshots/drive.jpg)
 
@@ -26,6 +30,7 @@ The game starts with a side view of the GT parked on Michelangelo Court. Drag to
 | Drag and scroll | Orbit and zoom in chase view |
 | B | Hold to look back |
 | H | Roll the headlights up or down |
+| T | Preview driving conditions |
 | M or Escape | Pause or resume |
 | R | Return to Michelangelo Court |
 | F | Toggle full screen in supported browsers |
@@ -72,6 +77,6 @@ mise exec -- npm run test:browser --workspace stuff-north-gower
 
 The Node tests use the same surveyed streets, obstacles and vehicle simulation as the browser. They can run without a GPU. They check both traffic lanes, the route to each garage, the parking lot exits, the creek crossings and the timing of the signals.
 
-The browser suite uses the pinned Playwright Chromium shell and a fresh static build on loopback port 4373. Install the shell once with `mise exec -- npx playwright install --only-shell chromium`. It covers loading progress, a failed download, rotation during startup, keyboard input, two simultaneous touch contacts, interruption, graphics failure and recovery in the assembled game.
+The browser suite uses the pinned Playwright Chromium shell and a fresh static build on loopback port 4373. It uses Metal on macOS and SwiftShader on other hosts. Install the shell once with `mise exec -- npx playwright install --only-shell chromium`. It covers loading progress, a failed download, rotation during startup, keyboard input, two simultaneous touch contacts, interruption, graphics failure and recovery in the assembled game.
 
 In a browser, drive past the first bend, brake and reverse. Check the moving map, trip distance, speed, gear, headlights and camera changes. Pause while accelerating and release the key before resuming. Verify that the car coasts and that Reset returns it to the initial street. Check a narrow touch layout in portrait and landscape.

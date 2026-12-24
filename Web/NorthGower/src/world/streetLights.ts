@@ -3,6 +3,12 @@ import type { Faces } from './geometry.ts';
 import { canvas, canvasMap } from './textures.ts';
 
 const silver = new Color(0xa5aaa8), housing = new Color(0x565e60), diffuser = new Color(0xd9dcd4);
+export interface Fixture {
+    position: Vector3;
+    spill: Vector3;
+    porch: boolean;
+}
+
 type Frame = (right: number, up: number, forward: number) => Vector3;
 
 // Put the light at the listed height, even where the wooden support
@@ -19,6 +25,7 @@ export function bracket(faces: Faces, v: Frame, { arm, height }: { arm: number; 
     faces.beam(at(-0.08, 0.01), at(0.22, 0.01), 0.076, 0.134, housing, 8);
     faces.beam(at(0.22, 0.01), at(0.47, 0.01), 0.134, 0.057, housing, 8);
     faces.beam(at(0.26, -0.11), at(0.26, -0.048), 0.116, 0.145, diffuser, 10);
+    return { position: at(0.26, -0.135), spill: at(0.26, -0.52), porch: false };
 }
 
 export function schoolPlaque(crossing: boolean, back = false) {

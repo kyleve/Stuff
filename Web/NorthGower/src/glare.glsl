@@ -1,5 +1,6 @@
 uniform sampler2D source;
 uniform bool highlights;
+uniform float twilight;
 varying vec2 coord;
 
 // In the first pass, keep only bright patches. Bound each contribution
@@ -8,7 +9,9 @@ vec3 lightAt(vec2 uv) {
     vec3 c = texture2D(source, uv).rgb;
     if (!highlights) return c;
     float value = dot(c, vec3(0.2126, 0.7152, 0.0722));
-    return c * (smoothstep(0.50, 1.16, value) * 3.5 / (3.5 + value));
+    float clip = mix(3.5, 7.5, twilight);
+    float glow = smoothstep(0.5 - 0.25 * twilight, 1.16 - 0.35 * twilight, value);
+    return c * (glow * clip / (clip + value));
 }
 
 void main() {

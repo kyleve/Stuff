@@ -29,7 +29,7 @@ import { plazaSigns, shops } from './plaza.ts';
 import { profile } from './roofs.ts';
 import { roofline } from './roofline.ts';
 import { craigHouse } from './craigHouse.ts';
-import type { StreetReflection } from './reflection.ts';
+import type { Lighting } from './daylight.ts';
 import { beggs, creekHouse, kelly } from './heritageHomes.ts';
 import { doubleGallery, hillHouse, whiteGable } from './villageHomes.ts';
 import { shopSign, storefront } from './storefront.ts';
@@ -289,7 +289,7 @@ function build(site: Building, baseY: number, batch: Batch, materials: HouseText
     box(door, -0.48, front + (porch ? 1.88 : 0.45), 1.86, 0.644, 0.84, soffit);
 }
 
-export function houses(textures: Textures, elevation: Elevation, reflection: StreetReflection, atlas: FacadeAtlas) {
+export function houses(textures: Textures, elevation: Elevation, sky: Lighting, atlas: FacadeAtlas) {
     const materials = { ...textures, ...facades() };
     const farmSurfaces = farmMaterials(materials);
     const park = parkBoard();
@@ -357,7 +357,7 @@ export function houses(textures: Textures, elevation: Elevation, reflection: Str
             };
         } else if (material.map === materials.shop || material.map === materials.window) {
             if (material.map === materials.shop) material.defines = { ...material.defines, SHOP_WINDOW: 1 };
-            material.onBeforeCompile = shader => glazing(shader, reflection);
+            material.onBeforeCompile = shader => glazing(shader, sky);
         } else if (material.map === materials.garage) {
             material.defines = { ...material.defines, GARAGE_DOOR: 1 };
             material.normalMap = materials.garageNormal;
@@ -365,7 +365,7 @@ export function houses(textures: Textures, elevation: Elevation, reflection: Str
             const light = wallLight(mesh, atlas, textures.radiance);
             material.onBeforeCompile = shader => {
                 light(shader);
-                glazing(shader, reflection);
+                glazing(shader, sky);
             };
         } else if (material.map === materials.brick || material.map === materials.siding ||
             material.map === materials.limestone || material.map === materials.concrete ||

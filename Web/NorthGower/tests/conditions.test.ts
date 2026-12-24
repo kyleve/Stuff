@@ -33,12 +33,22 @@ void test('local light follows wall time by default and a manual choice holds un
     const dark = conditions.sample(0, midnight);
     assert.equal(dark.night, 1);
     assert.equal(dark.headlights, true);
-    conditions.toggleLights();
+    conditions.toggleLights(0, midnight);
     assert.equal(conditions.sample(1, midnight + 1000).headlights, false);
     conditions.setTime('day', 1);
     assert.equal(conditions.sample(2, midnight).twilight, 0);
     conditions.setTime('local', 2);
     assert.equal(conditions.sample(2, midnight).headlights, true);
+});
+
+void test('a light switch command wins if dusk arrived while the map was open', () => {
+    const conditions = driveConditions();
+    const day = Date.parse('2026-12-24T20:00Z');
+    const night = Date.parse('2026-12-24T22:00Z');
+    assert.equal(conditions.sample(0, day).headlights, false);
+    assert.equal(conditions.toggleLights(4, day).headlights, true);
+    assert.equal(conditions.toggleLights(4, night).headlights, false);
+    assert.equal(conditions.sample(5, night + 1000).headlights, false);
 });
 
 void test('the accelerated sunset pauses with the drive, ends at night and can be replayed', () => {

@@ -3,7 +3,9 @@
 export function driveClock(start: number) {
     let pausedAt: number | undefined;
     let previous: number | undefined;
+    const seconds = (now: number) => Math.max(0, ((pausedAt ?? now) - start) / 1000);
     return {
+        seconds,
         pause(now: number) {
             pausedAt ??= now;
         },
@@ -19,7 +21,7 @@ export function driveClock(start: number) {
             const time = pausedAt ?? now;
             const dt = previous === undefined ? 0 : Math.max(0, Math.min(0.15, (time - previous) / 1000));
             previous = time;
-            return { dt, seconds: Math.max(0, (time - start) / 1000) };
+            return { dt, seconds: seconds(now) };
         },
     };
 }

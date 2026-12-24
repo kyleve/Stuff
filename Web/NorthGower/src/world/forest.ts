@@ -129,7 +129,8 @@ function treeMaterial(texture: Texture, focus: { value: Vector3 }, breeze?: { va
                     float through = pow(max(0.0, -dot(sun, normalize(vViewPosition))), 5.0);
                     float rim = max(0.0, -dot(normal, sun));
                     vec3 scatter = diffuseColor.rgb * vec3(1.13, 1.0, 0.67);
-                    reflectedLight.indirectDiffuse += scatter * (0.073 + 0.064 * through);
+                    reflectedLight.indirectDiffuse += scatter * (0.073 + 0.064 * through) *
+                        min(vec3(1.0), sunLights[0].color * 0.29);
                     reflectedLight.directDiffuse += scatter * directLight.color * RECIPROCAL_PI *
                         (0.076 + 0.24 * rim + through * (0.23 + 0.59 * rim));
                 #endif

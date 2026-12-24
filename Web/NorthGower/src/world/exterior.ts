@@ -169,7 +169,7 @@ export function exterior(house: Building, base: number, batch: Batch, materials:
         }
     }
 
-    return { ...frame(0, 0), solid, tiles, glass, shop, boards, frame, walls, sheetWalls, pitched, clippedHip, sash, entrance, steps, railing, canopy };
+    return { ...frame(0, 0), fixtures: batch.fixtures, solid, tiles, glass, shop, boards, frame, walls, sheetWalls, pitched, clippedHip, sash, entrance, steps, railing, canopy };
 }
 
 export type Exterior = ReturnType<typeof exterior>;

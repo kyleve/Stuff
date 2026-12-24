@@ -8,7 +8,7 @@ import { cableSag, hydro, lamps, radioTower } from './neighbourhood.ts';
 import { onStreet } from './margins.ts';
 import { barriers, bearing, junctions, nearestRoad, offset, roads, type Point } from './roads.ts';
 import { canvas, canvasMap } from './textures.ts';
-import { bracket, schoolPlaque } from './streetLights.ts';
+import { bracket, schoolPlaque, type Fixture } from './streetLights.ts';
 import { tiles } from './tiles.ts';
 import { roadsideRails } from './spans.ts';
 import { highwaySigns } from './highwaySigns.ts';
@@ -53,7 +53,8 @@ function powerLines(elevation: Elevation) {
         if (light) {
             // Hanging arms always reach over the pavement, even if the
             // wire has just crossed to the other side of the road.
-            bracket(geom, local(p, bearing(p, nearestRoad(p)) - Math.PI / 2, elevation), light);
+            const frame = local(p, bearing(p, nearestRoad(p)) - Math.PI / 2, elevation);
+            batch.fixtures.push(bracket(geom, frame, light));
             if (light.sign) {
                 const faces = light.sign === 'zone' ? zone : crossing;
                 const top = light.sign === 'zone' ? 3.08 : 3.44;
@@ -266,7 +267,7 @@ function mast(elevation: Elevation) {
     return tower.mesh();
 }
 
-function fixtures(elevation: Elevation) {
+function lampPosts(elevation: Elevation, fixtures: Set<Fixture>) {
     const poles = new Faces();
     const timber = new Color(0x70533f);
     for (const p of lamps) {
@@ -274,19 +275,20 @@ function fixtures(elevation: Elevation) {
         const v = local(p, heading, elevation);
         if (p.wood) poles.beam(v(0, 0, 0), v(0, p.height + 0.19, 0), 0.159, 0.104, timber, 8);
         else poles.beam(v(0, 0, 0), v(0, p.height, 0), 0.128, 0.066, metal, 8);
-        bracket(poles, v, p);
+        fixtures.add(bracket(poles, v, p));
     }
     return poles.mesh();
 }
 
 export function streets(elevation: Elevation) {
     const group = new Group();
+    const power = powerLines(elevation);
     const details = [
-        mailboxes(elevation), signs(elevation), highwaySigns(elevation), powerLines(elevation), roadsideRails(elevation),
+        mailboxes(elevation), signs(elevation), highwaySigns(elevation), power, roadsideRails(elevation),
     ];
-    group.add(mast(elevation), fixtures(elevation), ...details.map(item => item.group));
+    group.add(mast(elevation), lampPosts(elevation, power.fixtures), ...details.map(item => item.group));
     return {
-        group,
+        group, fixtures: power.fixtures,
         follow(p: Point) {
             for (const item of details) item.follow(p);
         },

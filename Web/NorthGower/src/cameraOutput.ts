@@ -1,8 +1,9 @@
 import {
     DepthTexture, HalfFloatType, NearestFilter, RGFormat, ShaderMaterial, Vector2, WebGLRenderTarget,
-    type PerspectiveCamera, type Scene, type Vector3, type WebGLRenderer,
+    type PerspectiveCamera, type Scene, type WebGLRenderer,
 } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import type { Lighting } from './world/daylight.ts';
 import occlusion from './occlusion.glsl?raw';
 import glare from './glare.glsl?raw';
 import display from './display.glsl?raw';
@@ -27,18 +28,18 @@ function samplesForFrame(renderer: WebGLRenderer) {
 
 // The width of the glow scales with the size of the viewport. Downsample
 // the highlights twice to capture both nearby and more diffuse glare.
-function scatter(source: WebGLRenderTarget, highlights: boolean) {
+function scatter(source: WebGLRenderTarget, highlights: boolean, light: Lighting) {
     const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
     const pass = new FullScreenQuad(new ShaderMaterial({
         vertexShader, fragmentShader: glare, depthTest: false, depthWrite: false,
-        uniforms: { source: { value: source.texture }, highlights: { value: highlights } },
+        uniforms: { twilight: light.twilight, source: { value: source.texture }, highlights: { value: highlights } },
     }));
     return { target, pass };
 }
 
 // Only apply contact shadows and lens effects to the driver's view.
 // Reflections and the car's environment probe need the unprocessed light.
-export function cameraOutput(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, sun: Vector3) {
+export function cameraOutput(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, light: Lighting) {
     const samples = samplesForFrame(renderer);
     if (!samples) {
         return { resize() {}, draw: () => renderer.render(scene, camera) };
@@ -49,8 +50,8 @@ export function cameraOutput(renderer: WebGLRenderer, scene: Scene, camera: Pers
         type: HalfFloatType, format: RGFormat, depthBuffer: false,
         minFilter: NearestFilter, magFilter: NearestFilter,
     });
-    const glow = scatter(frame, true);
-    const halo = scatter(glow.target, false);
+    const glow = scatter(frame, true, light);
+    const halo = scatter(glow.target, false, light);
     const common = {
         projection: { value: camera.projectionMatrix },
         depth: { value: depth }, clipPlanes: { value: new Vector2(camera.near, camera.far) },
@@ -62,7 +63,8 @@ export function cameraOutput(renderer: WebGLRenderer, scene: Scene, camera: Pers
     const output = new FullScreenQuad(new ShaderMaterial({
         vertexShader, fragmentShader: display, depthTest: false, depthWrite: false,
         uniforms: {
-            ...common, sun: { value: sun }, viewToWorld: { value: camera.matrixWorld },
+            ...common, sun: { value: light.sun }, twilight: light.twilight,
+            horizon: { value: light.fog.color }, viewToWorld: { value: camera.matrixWorld },
             radiance: { value: frame.texture }, shade: { value: shade.texture },
             glow: { value: glow.target.texture }, halo: { value: halo.target.texture },
         },

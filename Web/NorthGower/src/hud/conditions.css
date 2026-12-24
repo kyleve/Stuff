@@ -1,0 +1,245 @@
+:root {
+    --panel: clamp(328px, 29vw, 400px);
+}
+
+#conditions {
+    width: auto;
+    min-width: 46px;
+    border-radius: 28px;
+    gap: 9px;
+    padding: 0 15px;
+    font-variant-numeric: tabular-nums;
+}
+
+#instruments.lit {
+    background: radial-gradient(#1b232ce6 10%, #0a101bd9 57%, #12141a99 69%, transparent 71%);
+    filter: drop-shadow(0 0 8px #e5944e33);
+    text-shadow: 0 0 7px #ffe0b94f;
+}
+
+.lit #dial {
+    filter: sepia(0.25) drop-shadow(0 0 2px #ffc7868a);
+}
+
+#menu:has(#conditions-panel:not([hidden])) {
+    width: var(--panel);
+    max-height: 100dvh;
+    margin-right: 0;
+    border: 0;
+    border-radius: 0;
+    background: #14191f;
+    height: 100dvh;
+    box-shadow: none;
+}
+
+#menu:has(#conditions-panel:not([hidden]))::backdrop {
+    background: transparent;
+    backdrop-filter: none;
+}
+
+body:has(#menu[open] #conditions-panel:not([hidden])) #dashboard {
+    visibility: hidden;
+}
+
+body:has(#menu[open] #conditions-panel:not([hidden])) #view {
+    width: calc(100% - var(--panel));
+}
+
+#conditions-panel {
+    min-height: 100%;
+    padding: max(24px, var(--top)) max(24px, var(--right)) max(24px, var(--bottom)) 24px;
+    display: flex;
+    flex-direction: column;
+    gap: clamp(20px, 4dvh, 40px);
+}
+
+#conditions-title {
+    margin-top: 4px;
+    font: var(--headline);
+    text-transform: uppercase;
+    font-size: 39px;
+}
+
+#close-conditions {
+    width: 40px;
+    height: 40px;
+    background: #ffffff0d;
+    border-radius: 50%;
+    border: 1px solid #ffffff29;
+}
+
+#conditions-panel fieldset {
+    min-width: 0;
+    margin: 0;
+    border: 0;
+    padding: 0;
+}
+
+#conditions-panel legend {
+    padding: 0;
+    margin-bottom: 11px;
+    color: #c1c8d0;
+    font-size: 13px;
+    letter-spacing: 0.115em;
+    text-transform: uppercase;
+}
+
+.choices {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 7px;
+}
+
+.choices label {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 50px;
+    grid-column: span 2;
+    border: 1px solid #ffffff20;
+    background: #222932;
+    border-radius: 10px;
+    color: #e7edf0;
+    font-size: 15px;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.choices input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: inherit;
+    margin: 0;
+    touch-action: manipulation;
+}
+
+.times label:nth-child(-n+2) {
+    grid-column: span 6;
+    justify-content: flex-start;
+    gap: 11px;
+    padding: 0 15px;
+}
+
+#local-time,
+.duration {
+    font-size: 14px;
+    margin-left: auto;
+    color: #c7cdd5;
+}
+
+.choices label:hover,
+#close-conditions:hover {
+    background: #313a46;
+}
+
+.choices label:has(input:checked) {
+    background: #412b21;
+    border-color: var(--accent);
+    color: #ffab72;
+}
+
+.choices label:has(input:focus-visible) {
+    outline: 2px solid white;
+    outline-offset: 2px;
+}
+
+#conditions-panel .actions {
+    margin-top: auto;
+}
+
+#drive {
+    border: 0;
+    background: var(--accent);
+    color: #171717;
+    justify-content: center;
+    font-size: 18px;
+}
+
+#drive:hover {
+    background: #ff975e;
+}
+
+@media (width <= 740px), (height < 540px), (pointer: coarse) {
+    #conditions {
+        min-width: 40px;
+        padding: 0 11px;
+    }
+}
+
+@media (width < 610px) {
+    #conditions {
+        padding: 0;
+        min-width: 36px;
+    }
+
+    #time {
+        display: none;
+    }
+}
+
+@media (width < 384px) {
+    h1 span {
+        display: none;
+    }
+
+    .badge {
+        display: none;
+    }
+}
+
+@media (width < 740px) and (orientation: portrait), (width < 580px) {
+    :root {
+        --sheet: min(368px, 59dvh);
+    }
+
+    #menu:has(#conditions-panel:not([hidden])) {
+        width: 100%;
+        height: var(--sheet);
+        margin: auto 0 0;
+    }
+
+    body:has(#menu[open] #conditions-panel:not([hidden])) #view {
+        width: 100%;
+        height: calc(100% - var(--sheet));
+    }
+}
+
+@media (height < 620px), (width < 740px) and (orientation: portrait) {
+    #conditions-panel {
+        padding: 14px max(14px, var(--right)) var(--bottom) 14px;
+        gap: 14px;
+    }
+
+    #conditions-title {
+        font-size: 30px;
+        margin-top: 0;
+    }
+
+    #conditions-panel .eyebrow {
+        display: none;
+    }
+
+    #conditions-panel legend {
+        font-size: 11px;
+        margin-bottom: 6px;
+    }
+
+    .choices {
+        gap: 5px;
+    }
+
+    .choices label {
+        font-size: 14px;
+        min-height: 40px;
+    }
+
+    #drive {
+        padding: 10px;
+        font-size: 16px;
+    }
+}

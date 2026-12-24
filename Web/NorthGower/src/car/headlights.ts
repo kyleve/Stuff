@@ -129,6 +129,6 @@ export function headlights(g: Group, m: Finishes) {
     // lamps only light once the housings have finished their half-turn.
     return (fraction: number) => {
         for (const bucket of buckets) bucket.rotation.z = Math.PI * (fraction - 1);
-        m.beam.emissiveIntensity = fraction >= 1 ? 1.94 : 0;
+        m.beam.emissiveIntensity = fraction >= 1 ? 9.74 : 0;
     };
 }

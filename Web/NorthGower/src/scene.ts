@@ -3,17 +3,19 @@ import { cameraOutput } from './cameraOutput.ts';
 import { opel } from './car/opel.ts';
 import { castShadows } from './car/shadows.ts';
 import { wheelPlane, type Car } from './drive/car.ts';
+import type { Conditions } from './drive/conditions.ts';
 import { drivingView } from './drive/view.ts';
 import { brush } from './world/brush.ts';
 import { campers } from './world/campers.ts';
 import { crops } from './world/crops.ts';
-import { daylight, sun } from './world/daylight.ts';
+import { daylight } from './world/daylight.ts';
 import { culverts } from './world/drainage.ts';
 import { terrain } from './world/elevation.ts';
 import { facadeAtlas } from './world/facadeAtlas.ts';
 import { forest } from './world/forest.ts';
 import { ground } from './world/ground.ts';
 import { houses } from './world/houses.ts';
+import { lamps } from './world/lamps.ts';
 import { shadowLayer, viewLayer } from './world/layers.ts';
 import { sidewalks } from './world/sidewalks.ts';
 import { signals } from './world/signals.ts';
@@ -25,9 +27,18 @@ import { verges } from './world/verges.ts';
 import { streams } from './world/water.ts';
 import { drivingHeight } from './world/walkways.ts';
 
+interface DriveFrame {
+    dt: number;
+    seconds: number;
+    backwards: boolean;
+    preview: boolean;
+    conditions: Conditions;
+}
+
 export async function createScene(
     canvas: HTMLCanvasElement,
     start: Car,
+    initial: Conditions,
     { track, stage }: {
         track: <T>(request: Promise<T>) => Promise<T>;
         stage: (name: 'terrain' | 'village' | 'lighting') => Promise<void>;
@@ -49,20 +60,23 @@ export async function createScene(
     const elevation = drivingHeight(base);
     const view = drivingView(elevation);
     view.camera.layers.enable(viewLayer);
-    const output = cameraOutput(renderer, scene, view.camera, sun);
     const pipes = culverts(base).flat();
     const land = ground(textures, earth, pipes, distant.ground);
-    scene.add(woodland(distant, earth, textures.woodland, sun));
     await stage('village');
     const intersection = signals(base);
     const light = daylight(scene, textures.sky, elevation, renderer);
-    const water = streams(textures, view.camera, light.reflection.type);
+    const output = cameraOutput(renderer, scene, view.camera, light);
+    scene.add(woodland(distant, earth, textures.woodland, light));
+    const water = streams(textures, view.camera, light);
+    const street = streets(base);
+    const homes = houses(textures, base, light, panels);
+    const lighting = lamps(model.chassis, view.camera, street.fixtures, homes.fixtures);
     for (const material of model.reflective) light.reflection.finish(material);
     const surroundings = [
-        land.turf, sidewalks(textures, base), streets(base), houses(textures, base, light.reflection, panels), forest(textures, base),
+        land.turf, sidewalks(textures, base), street, homes, forest(textures, base),
         campers(base), crops(textures, base), brush(textures, base), ...verges(textures, base, pipes),
     ];
-    scene.add(model.chassis, land.plane, land.decks, water.group, intersection.group, ...surroundings.map(s => s.group));
+    scene.add(model.chassis, lighting.group, land.plane, land.decks, water.group, intersection.group, ...surroundings.map(s => s.group));
 
     function resize() {
         const width = canvas.clientWidth, height = canvas.clientHeight;
@@ -71,20 +85,23 @@ export async function createScene(
         view.resize(width / height);
         output.resize();
     }
-    function prepare(car: Car, dt: number, backwards: boolean, seconds: number) {
+    function prepare(car: Car, { dt, backwards, seconds, conditions, preview }: DriveFrame) {
+        light.update(conditions);
         const plane = wheelPlane(car, elevation);
         const cameraMoving = view.update(car, dt, backwards, plane);
-        const nextSignal = intersection.update(car, seconds);
+        const phase = intersection.update(car, seconds, conditions.lamps);
         land.follow(car);
         water.follow(car, seconds);
         for (const item of surroundings) item.follow(car, view.camera, seconds);
-        // Keep the car out of its own reflection when the local probe refreshes.
-        model.chassis.visible = false;
-        light.follow(car);
-        model.chassis.visible = true;
         model.chassis.position.set(car.x, plane.y, car.z);
         model.chassis.rotation.set(plane.pitch, -car.heading, plane.roll, 'YXZ');
-        return { nextSignal, cameraMoving };
+        const ready = model.update(car, conditions.headlights, dt, preview);
+        lighting.update(car, conditions, ready);
+        // Keep the car out of its own reflection when the local probe refreshes.
+        model.chassis.visible = false;
+        const capturing = light.capture(car, { conditions, beams: ready, brakes: car.brakes, phase });
+        model.chassis.visible = true;
+        return { nextSignal: phase?.remaining, cameraMoving, capturing };
     }
 
     // The first frame can reuse the nearby meshes and all six reflection
@@ -92,12 +109,11 @@ export async function createScene(
     await stage('lighting');
     view.reset(start);
     view.resize(canvas.clientWidth / canvas.clientHeight);
-    prepare(start, 0, false, 0);
+    prepare(start, { dt: 0, seconds: 0, backwards: false, conditions: initial, preview: true });
     return {
         view, resize, elevation,
-        render(car: Car, dt: number, backwards: boolean, headlights: boolean, seconds: number) {
-            const frame = prepare(car, dt, backwards, seconds);
-            model.update(car, headlights, dt);
+        render(car: Car, state: DriveFrame) {
+            const frame = prepare(car, state);
             output.draw();
             return frame;
         },

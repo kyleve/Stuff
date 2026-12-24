@@ -11,6 +11,7 @@ function lantern(b: Exterior, x: number, y: number, z: number) {
     const { v, box, solid } = b;
     box(x, y, z, 0.119, 0.24, 0.26, black);
     const point = (h: number) => v(x, y + h, z + 0.18);
+    b.fixtures.push({ position: point(0), spill: v(x, y, z + 0.72), porch: true });
     solid.beam(point(-0.17), point(0.14), 0.083, 0.127, brass);
     solid.beam(point(0.14), point(0.23), 0.157, 0.033, black);
     solid.beam(point(-0.22), point(-0.16), 0.034, 0.092, black);

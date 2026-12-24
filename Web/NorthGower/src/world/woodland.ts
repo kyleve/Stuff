@@ -1,6 +1,7 @@
+import type { Lighting } from './daylight.ts';
 import {
     InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, ShaderMaterial, UniformsLib,
-    type Texture, type Vector3,
+    type Texture,
 } from 'three';
 import type { Elevation } from './elevation.ts';
 import { viewLayer } from './layers.ts';
@@ -13,7 +14,7 @@ export const treeRange = 335;
 // The two rows of the atlas are orthographic renders of the close tree
 // models lit from behind and in front. Beyond the road survey, one
 // instance represents the crown cover in a whole 12 m cell.
-export function woodland(skyline: Skyline, elevation: Elevation, atlas: Texture, sun: Vector3) {
+export function woodland(skyline: Skyline, elevation: Elevation, atlas: Texture, light: Lighting) {
     const plane = new PlaneGeometry();
     const geometry = new InstancedBufferGeometry();
     geometry.index = plane.index;
@@ -39,7 +40,7 @@ export function woodland(skyline: Skyline, elevation: Elevation, atlas: Texture,
     geometry.setAttribute('shape', new InstancedBufferAttribute(new Float32Array(shapes), 4));
 
     const material = new ShaderMaterial({
-        uniforms: { ...UniformsLib.fog, sun: { value: sun }, atlas: { value: atlas } },
+        uniforms: { ...UniformsLib.fog, sun: { value: light.sun }, twilight: light.twilight, night: light.night, atlas: { value: atlas } },
         fog: true, alphaToCoverage: true,
         vertexShader: `
             #include <fog_pars_vertex>
@@ -68,13 +69,16 @@ export function woodland(skyline: Skyline, elevation: Elevation, atlas: Texture,
         fragmentShader: `
             #include <fog_pars_fragment>
             uniform sampler2D atlas;
+            uniform float twilight, night;
             varying vec2 coord;
             varying vec3 shade;
             void main() {
                 vec4 crown = mix(texture2D(atlas, coord), texture2D(atlas, coord + vec2(0.0, 0.5)), shade.z);
                 float a = smoothstep(0.14, 0.64, crown.a * shade.x);
                 if (a < 0.1) discard;
-                gl_FragColor = vec4(crown.rgb * shade.y, a);
+                vec3 light = mix(vec3(1.0), vec3(0.53, 0.35, 0.28), twilight);
+                light = mix(light, vec3(0.042, 0.062, 0.12), night);
+                gl_FragColor = vec4(light * crown.rgb * shade.y, a);
                 #include <colorspace_fragment>
                 #include <fog_fragment>
             }`,

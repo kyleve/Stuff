@@ -36,6 +36,7 @@ export function finishes() {
         amber: new MeshPhysicalMaterial({ color: 0xdb5d03, emissive: 0x4b1300, metalness: 0.37, roughness: 0.22, clearcoat: 1 }),
         red: new MeshPhysicalMaterial({ color: 0xaa0503, emissive: 0x5a0101, roughness: 0.26, clearcoat: 1 }),
         beam: new MeshPhysicalMaterial({ color: 0xe2e1d9, emissive: 0xffe3b6, metalness: 0.8, roughness: 0.22, clearcoat: 1 }),
+        gauges: new MeshStandardMaterial({ color: 0xe3ded2, roughness: 0.28, emissive: 0xffd498 }),
         white: solid(0xe3ded2, 0.28),
     };
 }

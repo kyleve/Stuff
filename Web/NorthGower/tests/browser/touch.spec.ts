@@ -1,4 +1,58 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import { waitForDrive } from './start.ts';
+
+async function brightness(page: Page) {
+    return page.locator('#view').evaluate((canvas: HTMLCanvasElement) => {
+        // Copy the frame in the same paint as the preview resize. The
+        // browser can discard a WebGL back buffer after compositing.
+        window.dispatchEvent(new Event('resize'));
+        return new Promise<number>(resolve => requestAnimationFrame(() => {
+            const image = document.createElement('canvas');
+            const ctx = image.getContext('2d')!;
+            ctx.drawImage(canvas, 0, 0, 32, 32);
+            const pixels = ctx.getImageData(0, 0, 32, 32).data;
+            let sum = 0;
+            for (let i = 0; i < pixels.length; i += 4) sum += pixels[i] + pixels[i + 1] + pixels[i + 2];
+            resolve(sum / (32 * 32 * 3));
+        }));
+    });
+}
+
+test.describe('a driver outside Ontario', () => {
+    test.use({ timezoneId: 'Asia/Tokyo' });
+
+    test('the preview changes the street lighting in place and returns to village time', async ({ page }) => {
+        const errors: string[] = [];
+        page.on('pageerror', error => errors.push(error.message));
+        page.on('console', entry => {
+            if (entry.type() === 'error') errors.push(entry.text());
+        });
+        await page.clock.setFixedTime(new Date('2026-12-24T21:25:00Z'));
+        await page.goto('/');
+        await waitForDrive(page);
+        const conditions = page.getByRole('button', { name: 'Driving conditions' });
+        await conditions.tap();
+        const panel = page.getByRole('dialog', { name: 'Conditions' });
+        await expect(panel.getByRole('radio', { name: /Local time.*4:25/ })).toBeChecked();
+        await panel.getByRole('radio', { name: 'Day' }).tap();
+        const day = await brightness(page);
+        await panel.getByRole('radio', { name: 'Night' }).tap();
+        const night = await brightness(page);
+        expect(night).toBeGreaterThan(5);
+        expect(day).toBeGreaterThan(night * 1.5);
+        await panel.getByRole('button', { name: 'Drive', exact: true }).tap();
+        await expect(page.locator('#beams')).toBeVisible();
+        await expect(page.locator('#street')).toHaveText('Michelangelo Court');
+        await page.clock.setFixedTime(new Date('2026-06-21T16:05:00Z'));
+        await conditions.tap();
+        await panel.getByRole('radio', { name: /Local time/ }).tap();
+        await expect(panel.getByRole('radio', { name: /Local time.*12:05/ })).toBeChecked();
+        await page.keyboard.press('Escape');
+        await expect(page.locator('#beams')).toBeHidden();
+        await expect(page.getByRole('button', { name: 'Accelerate' })).toBeInViewport({ ratio: 1 });
+        expect(errors).toEqual([]);
+    });
+});
 
 test('scenery downloads advance the meter while a missing survey leaves a retry', async ({ page }) => {
     const textures = Promise.withResolvers<void>();
@@ -43,7 +97,7 @@ test('the last loading frame can rotate before the parked car is drawn', async (
         status.observe(document, { subtree: true, childList: true });
     });
     await page.goto('/');
-    await expect(page.locator('#dashboard')).toBeVisible();
+    await waitForDrive(page);
     await expect(page.locator('#loading')).toBeHidden();
     await expect(page.locator('#loading progress')).toHaveJSProperty('value', 100);
     const size = await page.locator('#view').evaluate((canvas: HTMLCanvasElement) => [canvas.width, canvas.height]);
@@ -52,6 +106,7 @@ test('the last loading frame can rotate before the parked car is drawn', async (
 
 test('rapid accelerator taps drive without triggering browser gestures', async ({ page }) => {
     await page.goto('/');
+    await waitForDrive(page);
     const gas = page.getByRole('button', { name: 'Accelerate' });
     await expect(gas).toBeVisible();
     // Desktop emulation can leave the viewport unchanged even when the browser
@@ -84,6 +139,7 @@ test('a steering finger and pedal finger can drive together and cancel safely', 
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.goto('/');
+    await waitForDrive(page);
     const gas = page.getByRole('button', { name: 'Accelerate' });
     const left = page.getByRole('button', { name: 'Steer left' });
     await expect(gas).toBeVisible();
@@ -153,6 +209,7 @@ test('a late audio acknowledgement cannot play through an interruption', async (
         };
     });
     await page.goto('/');
+    await waitForDrive(page);
     const audio = page.getByRole('button', { name: 'Engine sound' });
     await audio.tap();
     await expect(audio).toBeDisabled();
@@ -179,6 +236,7 @@ test('sound waits for the driver and can retry a missed sample without restartin
         return requests === 1 ? route.abort() : route.continue();
     });
     await page.goto('/');
+    await waitForDrive(page);
     const audio = page.getByRole('button', { name: 'Engine sound' });
     await expect(audio).toBeVisible();
     expect(requests).toBe(0);

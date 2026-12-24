@@ -1,7 +1,9 @@
 import { advance, parked } from './drive/car.ts';
 import { driveClock } from './drive/clock.ts';
+import { driveConditions } from './drive/conditions.ts';
 import { driverInput } from './drive/input.ts';
 import { sound } from './drive/sound.ts';
+import { conditionControls } from './hud/conditions.ts';
 import { instruments } from './hud/dial.ts';
 import { loadingScreen } from './hud/loading.ts';
 import { radar, streetMap } from './hud/map.ts';
@@ -30,7 +32,11 @@ function unavailable(reason: string) {
 async function drive() {
     await loading.stage('files');
     let car = parked(home);
-    const [scene] = await Promise.all([createScene(canvas, car, loading), document.fonts.load('600 16px Barlow')]);
+    const settings = driveConditions();
+    const [scene] = await Promise.all([
+        createScene(canvas, car, settings.sample(0, Date.now()), loading),
+        document.fonts.load('600 16px Barlow'),
+    ]);
     await loading.stage('view');
     // The phone can rotate during the last loading frame.
     scene.resize();
@@ -43,12 +49,17 @@ async function drive() {
     const audio = document.querySelector<HTMLButtonElement>('#audio')!;
     const fullscreen = document.querySelector<HTMLButtonElement>('#fullscreen')!;
     const hints = document.querySelector('#hints')!;
-    let headlights = false;
+    const pauseLayout = document.querySelector<HTMLElement>('.pause-layout')!;
+    const panel = document.querySelector<HTMLElement>('#conditions-panel')!;
     let timeout = 0;
     const clock = driveClock(performance.now());
-    let signalTimer = 0;
+    let wakeTimer = 0;
     let settleSeconds = 0;
     let frame = 0;
+    const syncConditions = conditionControls(time => {
+        settings.setTime(time, clock.seconds(performance.now()));
+        requestFrame();
+    });
 
     function message(text: string) {
         toast.textContent = text;
@@ -60,7 +71,7 @@ async function drive() {
     // Use the same capped time as the lamp and suspension animations. A long
     // background frame must not leave a parked car with its lamps halfway open.
     function requestFrame() {
-        if (!frame && !menu.open && !signal.aborted) frame = requestAnimationFrame(draw);
+        if (!frame && (!menu.open || !panel.hidden) && !document.hidden && !signal.aborted) frame = requestAnimationFrame(draw);
     }
     function wake() {
         settleSeconds = 0.8;
@@ -68,13 +79,24 @@ async function drive() {
     }
     function draw(now: number) {
         frame = 0;
-        if (menu.open) return;
+        const preview = menu.open && !panel.hidden;
+        if (menu.open && !preview) return;
         const { dt, seconds } = clock.frame(now);
-        window.clearTimeout(signalTimer);
-        signalTimer = 0;
+        window.clearTimeout(wakeTimer);
+        wakeTimer = 0;
+        const epoch = Date.now();
+        const conditions = settings.sample(seconds, epoch);
+        if (syncConditions(conditions, epoch)) settleSeconds = 0.8;
         const controls = input.read();
-        advance(car, controls, dt, road);
-        const { nextSignal, cameraMoving } = scene.render(car, dt, controls.backwards, headlights, seconds);
+        if (!preview) advance(car, controls, dt, road);
+        const { nextSignal, cameraMoving, capturing } = scene.render(car, {
+            dt: preview ? 0 : dt, seconds, conditions, preview, backwards: controls.backwards,
+        });
+        if (preview) {
+            if (capturing) requestFrame();
+            else wakeTimer = window.setTimeout(requestFrame, 60000 - epoch % 60000);
+            return;
+        }
         engine.update(car, controls.throttle);
         if (!dashboard.hidden) {
             gauges(car);
@@ -83,35 +105,57 @@ async function drive() {
         }
         if (car.speed || controls.throttle || controls.brake) settleSeconds = 0.8;
         else settleSeconds -= dt;
-        if (settleSeconds > 0 || cameraMoving) requestFrame();
+        if (settleSeconds > 0 || cameraMoving || capturing) requestFrame();
         else {
             clock.rest();
-            if (nextSignal !== undefined) signalTimer = window.setTimeout(requestFrame, Math.ceil(nextSignal * 1000));
+            const next = Math.min(nextSignal ?? Infinity, conditions.nextSky ?? Infinity);
+            if (Number.isFinite(next)) wakeTimer = window.setTimeout(requestFrame, Math.ceil(next * 1000));
         }
     }
 
     function resume() {
+        const preview = !panel.hidden;
         menu.close();
+        panel.hidden = true;
+        pauseLayout.hidden = false;
+        if (preview) scene.resize();
         canvas.focus({ preventScroll: true });
         clock.resume(performance.now());
         engine.pause(false);
         wake();
     }
-    function pause() {
-        if (menu.open) return;
+    function openMenu(preview: boolean) {
         clock.pause(performance.now());
         dashboard.hidden = false;
         toast.hidden = true;
-        window.clearTimeout(signalTimer);
-        menu.showModal();
+        window.clearTimeout(wakeTimer);
+        const resizing = preview || !panel.hidden;
+        pauseLayout.hidden = preview;
+        panel.hidden = !preview;
+        menu.setAttribute('aria-labelledby', preview ? 'conditions-title' : 'map-title');
+        if (!menu.open) menu.showModal();
         menu.scrollTop = 0;
         input.release();
         engine.pause(true);
-        map(car);
+        if (resizing) scene.resize();
+        if (preview) {
+            panel.querySelector<HTMLInputElement>('input:checked')!.focus({ preventScroll: true });
+            requestFrame();
+        } else {
+            document.querySelector<HTMLElement>('#resume')!.focus({ preventScroll: true });
+            map(car);
+        }
+    }
+    function pause() {
+        if (!menu.open) openMenu(false);
     }
     function toggleMenu() {
-        if (menu.open) resume();
-        else pause();
+        if (menu.open && panel.hidden) resume();
+        else openMenu(false);
+    }
+    function toggleConditions() {
+        if (menu.open && !panel.hidden) resume();
+        else openMenu(true);
     }
     function moveTo(pose: Pose) {
         input.release();
@@ -126,11 +170,10 @@ async function drive() {
         wake();
     }
     function lamps() {
-        headlights = !headlights;
-        document.querySelector('#headlights')!.setAttribute('aria-pressed', String(headlights));
-        document.querySelector('#lamp-state')!.textContent = headlights ? 'On' : 'Off';
-        document.querySelector<HTMLElement>('#beams')!.hidden = !headlights;
-        if (!menu.open) message(headlights ? 'Headlights on' : 'Headlights off');
+        const epoch = Date.now();
+        const state = settings.toggleLights(clock.seconds(performance.now()), epoch);
+        syncConditions(state, epoch);
+        if (!menu.open) message(state.headlights ? 'Headlights on' : 'Headlights off');
         wake();
     }
     async function toggleSound() {
@@ -156,7 +199,7 @@ async function drive() {
         }
     }
     const input = driverInput(canvas, scene.view, menu, {
-        Escape: pause, KeyP: toggleMenu, KeyM: toggleMenu, KeyR: reset,
+        Escape: pause, KeyP: toggleMenu, KeyM: toggleMenu, KeyT: toggleConditions, KeyR: reset,
         KeyH: lamps, KeyC: camera, KeyF: () => { void expand(); },
         KeyV: () => { dashboard.hidden = !dashboard.hidden; },
     }, wake, signal);
@@ -167,6 +210,10 @@ async function drive() {
     }, { signal });
     fullscreen.addEventListener('click', () => { void expand(); });
     audio.addEventListener('click', () => { void toggleSound(); });
+    document.querySelector('#conditions')!.addEventListener('click', toggleConditions);
+    document.querySelector('#change-conditions')!.addEventListener('click', toggleConditions);
+    document.querySelector('#close-conditions')!.addEventListener('click', resume);
+    document.querySelector('#drive')!.addEventListener('click', resume);
     document.querySelector('#camera')!.addEventListener('click', camera);
     document.querySelector('#location')!.addEventListener('click', pause);
     document.querySelector('#pause')!.addEventListener('click', pause);
@@ -183,7 +230,7 @@ async function drive() {
     });
     window.addEventListener('resize', () => {
         scene.resize();
-        if (menu.open) map(car);
+        if (menu.open && panel.hidden) map(car);
         wake();
     }, { signal });
     function interrupt() {
@@ -192,14 +239,23 @@ async function drive() {
     }
     window.addEventListener('blur', interrupt, { signal });
     document.addEventListener('visibilitychange', () => {
-        if (document.hidden) interrupt();
+        // An idle, silent car can still be partway through Sunset drive.
+        // Suspend simulated time offscreen even when no map is needed.
+        if (document.hidden) {
+            interrupt();
+            clock.pause(performance.now());
+            window.clearTimeout(wakeTimer);
+        } else {
+            if (!menu.open) clock.resume(performance.now());
+            wake();
+        }
     }, { signal });
     window.addEventListener('pagehide', event => {
         if (!event.persisted) session.abort();
     }, { signal });
     signal.addEventListener('abort', () => {
         cancelAnimationFrame(frame);
-        window.clearTimeout(signalTimer);
+        window.clearTimeout(wakeTimer);
         window.clearTimeout(timeout);
     });
     dashboard.hidden = false;

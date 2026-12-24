@@ -7,7 +7,11 @@ reflectedLight.indirectDiffuse += sunlight * (0.20 * light.b);
 // Tree shadows and overhangs then remain visible down the street.
 float outer = sunShadowCascade[SUN_LIGHT_CASCADES - 1].z;
 float farShade = smoothstep(0.68 * outer, outer, vSunShadowWorldPosition.w);
-vec3 distantSun = sunlight * light.r * max(0.0, dot(normal, sunLights[0].direction));
-reflectedLight.directDiffuse = mix(reflectedLight.directDiffuse, distantSun, farShade);
+// The baked ray only matches the original afternoon light. Keep the
+// other direct lights (especially headlights) in the accumulated colour.
+vec3 baked = normalize(mat3(viewMatrix) * vec3(0.73, 0.74, 0.64));
+float matchSun = smoothstep(0.67, 0.99, dot(baked, sunLights[0].direction));
+float shade = mix(1.0 - 0.36 * (1.0 - light.g), light.r, matchSun);
+reflectedLight.directDiffuse *= mix(1.0, shade, farShade);
 #endif
 #endif

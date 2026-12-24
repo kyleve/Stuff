@@ -199,17 +199,20 @@ export function signals(ground: Elevation) {
     });
     return {
         group,
-        update(p: Point, seconds: number) {
+        update(p: Point, seconds: number, light: number) {
             group.visible = distance(p, crossing) < 250;
             if (!group.visible) return;
             const phase = signalPhase(seconds);
+            walk.color.setScalar(1 + 0.42 * light);
+            wait.color.copy(walk.color);
             fourthWalk.material = phase.fourth === 'green' ? walk : wait;
             rogerWalk.material = phase.roger === 'green' ? walk : wait;
             for (const { aspect, main, side } of lenses) {
+                main.material.color.setScalar(1 + 5.3 * light);
                 main.visible = phase.fourth === aspect;
                 side.visible = phase.roger === aspect;
             }
-            return phase.remaining;
+            return phase;
         },
     };
 }

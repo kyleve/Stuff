@@ -25,7 +25,7 @@ function instruments(g: Group, m: Finishes) {
         ring(g, m.alloy, [x, 0.719, -0.073], r, 0.003);
         for (let i = -5; i <= 5; i++) {
             const a = 0.45 * i;
-            block(g, m.white, [x + 0.84 * r * Math.sin(a), 0.719 + 0.84 * r * Math.cos(a), -0.072],
+            block(g, m.gauges, [x + 0.84 * r * Math.sin(a), 0.719 + 0.84 * r * Math.cos(a), -0.072],
                 [0.002, 0.008, 0.002]).rotation.z = -a;
         }
         trim(g, m.amber, 0.0015, [[x, 0.719, -0.07], [x - 0.66 * r, 0.705, -0.07]]);

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { waitForDrive } from './start.ts';
 
 function trackErrors(page: Page) {
     const errors: string[] = [];
@@ -11,31 +12,29 @@ function trackErrors(page: Page) {
 
 test('the static build drives, releases held controls on pause and recovers from context loss', async ({ page }) => {
     const errors = trackErrors(page);
+    // Keep the paint sample and the initial H switch in daylight year-round.
+    await page.clock.setFixedTime(new Date('2026-03-30T14:41:00Z'));
     await page.goto('/');
-    const dashboard = page.locator('#dashboard');
     const speed = async () => Number(await page.locator('#speed').textContent());
     const menu = page.getByRole('dialog');
-    await expect(dashboard).toBeVisible();
+    await waitForDrive(page);
     await expect(page.locator('#street')).toHaveText('Michelangelo Court');
 
-    // Sample the actual WebGL frame before the browser discards its back buffer.
-    // The controls can work even when a shader failure leaves the road blank.
-    const paint = await page.locator('#view').evaluate(async (canvas: HTMLCanvasElement) => {
-        window.dispatchEvent(new Event('resize'));
-        return new Promise<number>(resolve => requestAnimationFrame(() => {
-            const copy = document.createElement('canvas');
-            copy.width = 100;
-            copy.height = 100;
-            const ctx = copy.getContext('2d')!;
-            ctx.drawImage(canvas, 0, 0, 100, 100);
-            const pixels = ctx.getImageData(34, 50, 36, 27).data;
-            let blue = 0;
-            for (let i = 0; i < pixels.length; i += 4) {
-                if (pixels[i + 2] > 126 && pixels[i + 1] > pixels[i] * 1.6 && pixels[i + 2] > pixels[i] * 2) blue++;
-            }
-            resolve(blue);
-        }));
-    });
+    // Sample what the driver actually sees. SwiftShader can discard
+    // the drawing buffer before a second canvas copies the WebGL frame.
+    const paint = await page.evaluate(async source => {
+        const image = new Image();
+        image.src = source;
+        await image.decode();
+        const ctx = document.createElement('canvas').getContext('2d')!;
+        ctx.drawImage(image, 0, 0, 100, 100);
+        const pixels = ctx.getImageData(34, 50, 36, 27).data;
+        let blue = 0;
+        for (let i = 0; i < pixels.length; i += 4) {
+            if (pixels[i + 2] > 126 && pixels[i + 1] > pixels[i] * 1.6 && pixels[i + 2] > pixels[i] * 2) blue++;
+        }
+        return blue;
+    }, 'data:image/png;base64,' + (await page.screenshot()).toString('base64'));
     expect(paint).toBeGreaterThan(50);
     await page.keyboard.down('w');
     await expect.poll(speed).toBeGreaterThan(10);
@@ -71,14 +70,14 @@ test('the static build drives, releases held controls on pause and recovers from
     await page.keyboard.press('m');
     await expect(menu).not.toBeVisible();
     await retry.click();
-    await expect(dashboard).toBeVisible();
+    await waitForDrive(page);
     expect(errors).toEqual([]);
 });
 
 test('the destination picker updates the street and panorama links after a jump', async ({ page }) => {
     const errors = trackErrors(page);
     await page.goto('/');
-    await expect(page.locator('#dashboard')).toBeVisible();
+    await waitForDrive(page);
     const menu = page.getByRole('dialog');
     await page.keyboard.press('m');
     const destinations = page.getByLabel('Choose a destination');
@@ -146,7 +145,7 @@ test('the street and Stevens Creek render without floating-point colour attachme
     const view = page.locator('#view');
     const error = () => view.evaluate((canvas: HTMLCanvasElement) => canvas.getContext('webgl2')!.getError());
     await page.goto('/');
-    await expect(page.locator('#dashboard')).toBeVisible();
+    await waitForDrive(page);
     expect(await error()).toBe(0);
     await page.keyboard.press('m');
     await page.getByLabel('Choose a destination').selectOption('Stevens Creek');

@@ -1,4 +1,5 @@
 ---
+import Conditions from '../hud/Conditions.astro';
 import Icon from '../hud/Icon.astro';
 import '../hud/dashboard.css';
 import '../hud/pause.css';
@@ -9,6 +10,7 @@ const controls = [
     ['Camera', 'C'],
     ['Look back', 'B'],
     ['Headlights', 'H'],
+    ['Conditions', 'T'],
     ['Hide instruments', 'V'],
     ['Reset car', 'R'],
     ['Map and pause', 'M', 'Esc'],
@@ -20,7 +22,7 @@ const controls = [
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <meta name="theme-color" content="#18191b" />
-        <meta name="description" content="Drive a 1971 Opel GT through the autumn streets of North Gower, Ontario, in this Three.js driving game." />
+        <meta name="description" content="Drive a 1971 Opel GT through the streets of North Gower, Ontario, in this Three.js driving game." />
         <link rel="icon" type="image/svg+xml" href={import.meta.env.BASE_URL + 'gt.svg'} />
         <title>1971 Opel GT · North Gower</title>
     </head>
@@ -37,6 +39,9 @@ const controls = [
                         Opel GT <span>1971</span>
                     </h1>
                     <div class="toolbar">
+                        <button id="conditions" aria-label="Driving conditions" title="Driving conditions (T)">
+                            <Icon name="dusk"/><span id="time"></span>
+                        </button>
                         <button id="camera" aria-label="Change camera" title="Change camera (C)"><Icon name="view"/></button>
                         <button id="audio" aria-label="Engine sound" title="Engine sound" aria-pressed="false">
                             <Icon name="silent"/><Icon name="sound"/>
@@ -125,6 +130,7 @@ const controls = [
                     <div class="actions">
                         <button id="resume" autofocus><Icon name="play"/>Resume drive</button>
                         <button id="reset"><Icon name="reset"/>Return to start</button>
+                        <button id="change-conditions"><Icon name="dusk"/>Driving conditions</button>
                         <button id="headlights" aria-pressed="false"><Icon name="lights"/>Headlights <span id="lamp-state">Off</span></button>
                     </div>
                     <section id="help" aria-label="Driving controls">
@@ -150,6 +156,7 @@ const controls = [
                     </small>
                 </section>
             </div>
+            <Conditions/>
         </dialog>
         <script>
             import '../game.ts';

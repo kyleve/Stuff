@@ -3,10 +3,19 @@ import {
     Vector3, WebGLCubeRenderTarget, type CubeTexture, type MeshStandardMaterial, type PerspectiveCamera, type Scene,
     type WebGLProgramParametersWithUniforms, type WebGLRenderer,
 } from 'three';
+import type { Conditions } from '../drive/conditions.ts';
+import type { signalPhase } from './traffic.ts';
 import { reflectionLayer } from './layers.ts';
 import projection from './streetReflection.glsl?raw';
 
 export type ReflectionType = typeof HalfFloatType | typeof UnsignedByteType;
+
+export interface ReflectedLight {
+    conditions: Conditions;
+    beams: boolean;
+    brakes: boolean;
+    phase?: ReturnType<typeof signalPhase>;
+}
 
 function buffer(type: ReflectionType) {
     const size = 256;
@@ -28,6 +37,7 @@ export function streetReflection(scene: Scene, renderer: WebGLRenderer) {
     const probe = new CubeCamera(clip.x, clip.y, back.target);
     probe.layers.enable(reflectionLayer);
     let face = 0;
+    let previous: ReflectedLight | undefined;
     const streetColour: { value: CubeTexture | null } = { value: null };
     const streetDepth: { value: CubeDepthTexture | null } = { value: null };
     function project(shader: WebGLProgramParametersWithUniforms) {
@@ -36,10 +46,20 @@ export function streetReflection(scene: Scene, renderer: WebGLRenderer) {
         });
         shader.fragmentShader = projection + '\n' + shader.fragmentShader;
     }
-    function capture(point: Vector3) {
+    function capture(point: Vector3, state: ReflectedLight) {
         const displacement = point.distanceTo(origin);
-        const immediate = !streetColour.value || displacement > 29;
-        if (face === 0 && !immediate && displacement < 10) return;
+        const { conditions, phase } = state;
+        const last = previous?.conditions;
+        const sun = conditions.sun;
+        const alignment = last ? sun.x * last.sun.x + sun.y * last.sun.y + sun.z * last.sun.z : 0;
+        const immediate = last?.time !== conditions.time || alignment < 0.994 || displacement > 29;
+        // A light can change even when parked. Start the new panorama when
+        // the beams actually reach the asphalt, after the housings roll up.
+        const lights = previous?.beams !== state.beams || previous.brakes !== state.brakes
+            || previous.phase?.fourth !== phase?.fourth || previous.phase?.roger !== phase?.roger;
+        if (lights) face = 0;
+        if (!face && !immediate && !lights && alignment > 0.99995 && displacement < 10) return false;
+        if (!face || immediate) previous = state;
 
         // Keep sampling the last complete panorama while filling the
         // other buffer, one face per driving frame. At launch or after
@@ -65,7 +85,7 @@ export function streetReflection(scene: Scene, renderer: WebGLRenderer) {
                 back.target.texture.mipmapsAutoUpdate = face === 5;
                 renderer.setRenderTarget(back.target, face);
                 renderer.render(scene, probe.children[face] as PerspectiveCamera);
-                if (++face < 6) return;
+                if (++face < 6) return true;
                 back.target.texture.needsPMREMUpdate = true;
             }
         } finally {
@@ -83,6 +103,7 @@ export function streetReflection(scene: Scene, renderer: WebGLRenderer) {
             scene.environment = streetColour.value;
             scene.environmentIntensity = 1.04;
         }
+        return false;
     }
 
     function finish(material: MeshStandardMaterial) {

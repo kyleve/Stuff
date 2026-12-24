@@ -3,7 +3,7 @@ import type { FacadeAtlas } from './facadeAtlas.ts';
 import type { Faces } from './geometry.ts';
 import indirect from './indirect.glsl?raw';
 import glass from './glass.glsl?raw';
-import type { StreetReflection } from './reflection.ts';
+import type { Lighting } from './daylight.ts';
 import { canvas, canvasMap } from './textures.ts';
 
 function windowGlass() {
@@ -30,13 +30,14 @@ export function facades() {
 
 type Surface = ReturnType<Faces['mesh']>;
 
-export function glazing(shader: WebGLProgramParametersWithUniforms, reflection: StreetReflection) {
-    reflection.project(shader);
+export function glazing(shader: WebGLProgramParametersWithUniforms, sky: Lighting) {
+    sky.reflection.project(shader);
+    shader.uniforms.lamps = sky.lamps;
     // A room occupies four consecutive vertices in the façade batch.
     // Vary the blinds per opening and keep both triangles in agreement.
     shader.vertexShader = 'flat out float room;\n' + shader.vertexShader.replace(
         '#include <begin_vertex>', '#include <begin_vertex>\nroom = fract(float(gl_VertexID / 4) * 0.618034);');
-    shader.fragmentShader = 'flat in float room;\n' + shader.fragmentShader.replace(
+    shader.fragmentShader = 'flat in float room; uniform float lamps;\n' + shader.fragmentShader.replace(
         '#include <envmap_fragment>', glass);
 }
 

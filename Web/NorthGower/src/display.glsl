@@ -1,6 +1,7 @@
 uniform sampler2D radiance, depth, shade, glow, halo;
 uniform mat4 projection, viewToWorld;
-uniform vec3 sun;
+uniform vec3 sun, horizon;
+uniform float twilight;
 uniform vec2 clipPlanes;
 varying vec2 coord;
 
@@ -32,7 +33,7 @@ vec3 aerialPerspective(vec3 light, vec3 ray, float d) {
     float distance = min(d * length(ray), 480.0);
     float haze = 1.0 - exp(-distance * (0.000275 + 0.00065 * scatter));
     vec3 colour = mix(vec3(0.49, 0.61, 0.77), vec3(1.0, 0.88, 0.67), scatter);
-    return mix(light, colour, haze);
+    return mix(light, mix(colour, horizon, twilight), haze);
 }
 
 void main() {
@@ -42,7 +43,8 @@ void main() {
     vec2 position = coord * 2.0 - 1.0;
     vec3 ray = vec3(position / vec2(projection[0][0], projection[1][1]), -1.0);
     if (depthValue < 1.0) light = aerialPerspective(light, ray, d);
-    light += texture2D(glow, coord).rgb * 0.044 + texture2D(halo, coord).rgb * 0.065;
+    light += texture2D(glow, coord).rgb * (0.044 + 0.02 * twilight);
+    light += texture2D(halo, coord).rgb * (0.065 + 0.042 * twilight);
     // Keep the roll-off in linear space. A white cloud and the specular
     // glint on a chrome bumper would otherwise clip to the same white.
     light *= 1.31 * (1.0 - 0.066 * dot(position, position));

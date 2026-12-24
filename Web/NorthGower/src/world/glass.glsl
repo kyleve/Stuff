@@ -46,6 +46,7 @@ vec3 office = vec3(0.073, 0.058, 0.044) * counter + vec3(0.039, 0.046, 0.05) * d
 vec3 inside = vec3(0.018, 0.014, 0.011) + mix(office, rack * filled * stock, step(0.59, room));
 inside += ceiling * (0.018 + strip * 0.83) * vec3(1.0, 0.94, 0.78) + floorHit * 0.022;
 fresnel *= 0.85;
+inside = mix(inside, vec3(1.0, 0.665, 0.33) * (inside * 4.1 + vec3(0.119 + 0.25 * smoothstep(0.36, 0.93, wall.y))), lamps);
 #else
 float depth = min(0.86, min(boundary.x, boundary.y));
 vec2 wall = uv + depth * ray;
@@ -60,6 +61,16 @@ float curtain = smoothstep(-0.012, 0.006, gap) * (1.0 - smoothstep(0.46, 0.506, 
 float blind = smoothstep(0.0, 0.014, fabric.y - 0.85 * smoothstep(0.0, 0.39, room) - 0.12);
 float slats = 0.87 + 0.13 * cos(fabric.y * 176.0) * (1.0 - smoothstep(0.005, 0.025, fwidth(fabric.y)));
 inside += roomTint * (0.066 * curtain * fold + 0.101 * blind * slats) * smoothstep(0.0, 0.21, depth);
+// Give each room a stable source of light behind the fabric.
+float lit = smoothstep(0.37, 0.48, room);
+vec3 warmth = mix(vec3(1.0, 0.475, 0.184), vec3(1.0, 0.734, 0.39), fract(room * 2.35));
+float ceilingLight = 0.082 + 0.128 * room + 0.19 * pow(clamp(wall.y + 0.08, 0.0, 1.0), 2.0);
+float bulb = exp(-8.0 * length(wall - vec2(fract(room * 3.2), 0.46)));
+float litBack = (0.23 + back * 0.77) * ceilingLight + back * bulb * 0.66;
+float shadow = 1.0 - 0.54 * blind * (1.8 - slats);
+float folds = mix(1.0, 0.36 + 0.36 * fold, curtain);
+vec3 lamp = warmth * (litBack * shadow * folds + 0.037 + curtain * fold * 0.04) * 2.24;
+inside = mix(inside, mix(inside * 0.11, lamp, lit), lamps);
 #endif
 #endif
 vec3 glass = mix(inside, reflection * vec3(1.27, 1.5, 1.58) + vec3(0.01, 0.041, 0.064), fresnel);

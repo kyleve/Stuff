@@ -3,8 +3,7 @@ import {
     type PerspectiveCamera,
 } from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { sun } from './daylight.ts';
-import type { ReflectionType } from './reflection.ts';
+import type { Lighting } from './daylight.ts';
 import { viewLayer } from './layers.ts';
 import { proximity } from './proximity.ts';
 import { clamp, type Point } from './roads.ts';
@@ -34,13 +33,13 @@ function surface() {
 
 const nearby = proximity(shore, s => 106 + s.length / 2);
 
-export function streams(textures: Textures, camera: PerspectiveCamera, type: ReflectionType) {
+export function streams(textures: Textures, camera: PerspectiveCamera, light: Lighting) {
     const group = new Reflector(surface(), {
         textureWidth: 768, textureHeight: 480, multisample: 0, color: 0x30443e,
         shader: {
             name: 'Creek',
             uniforms: {
-                ...UniformsLib.fog, sun: { value: sun },
+                ...UniformsLib.fog, sun: { value: light.sun },
                 color: { value: new Color() }, textureMatrix: { value: new Matrix4() }, tDiffuse: { value: null },
                 level: { value: 0 }, strength: { value: 0 }, time: { value: 0 }, ripple: { value: null },
             },
@@ -61,12 +60,16 @@ export function streams(textures: Textures, camera: PerspectiveCamera, type: Ref
             fragmentShader,
         },
     });
-    group.getRenderTarget().texture.type = type;
+    group.getRenderTarget().texture.type = light.reflection.type;
     // A single reflection pass serves both banks. Move just the mirror plane
     // to the nearest reach. The surveyed water surface stays fixed in space.
     const material = group.material as ShaderMaterial;
     material.fog = true;
     const { uniforms } = material;
+    // Reflector clones the initial uniforms. Rebind the live sky.
+    uniforms.sun.value = light.sun;
+    uniforms.twilight = light.twilight;
+    uniforms.night = light.night;
     uniforms.ripple.value = textures.relief;
     group.rotation.x = -Math.PI / 2;
     group.frustumCulled = false;
