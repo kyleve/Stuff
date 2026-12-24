@@ -1,6 +1,6 @@
 import { schoolLot } from './schoolSite.ts';
 import { landmarks } from './footprints.ts';
-import { nearestRoad, offset, type Point } from './roads.ts';
+import { offset, type Point } from './roads.ts';
 
 // The surveyed rectangle faces Andrew Street. The shop entrance is on
 // the long wall, looking across the north lot towards Fourth Line Road.
@@ -45,10 +45,10 @@ function contains(p: Point, { pose, edge }: typeof storeLot) {
     return inside;
 }
 
-export function inParkingLot(p: Point) {
-    return parkingLots.some(lot => contains(p, lot));
+export function lotAt(p: Point) {
+    return parkingLots.find(lot => contains(p, lot));
 }
 
-export function locationName(p: Point) {
-    return parkingLots.find(lot => contains(p, lot))?.location ?? nearestRoad(p).road.name;
+export function inParkingLot(p: Point) {
+    return lotAt(p) !== undefined;
 }

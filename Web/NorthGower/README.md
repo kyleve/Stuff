@@ -33,8 +33,9 @@ Press **M** or tap the radar to pause. The orange arrow shows the car’s headin
 
 **Street View** opens [Google Maps](https://developers.google.com/maps/documentation/urls/get-started#street-view-action) with the car’s position and heading. **Look Around** opens [Apple Maps](https://developer.apple.com/documentation/mapkit/unified-map-urls) at the same position. The nearest available panorama may be on a different street. The game works offline and shares these coordinates only if you open a link.
 
-![The pause menu shows the connected streets, the blue parking pin, the destination picker and the driving controls](docs/screenshots/map.jpg)
+![The pause menu shows the connected streets, creeks, fields, parking pins, the destination picker and the driving controls](docs/screenshots/map.jpg)
 
+- **Stevens Creek** is the teal wave on Roger Stevens Drive. Look along the creek, then accelerate to turn the camera back towards the road. Blue lines on the radar follow the water. The four Stevens Creek bridges and three Taylor Creek bridges carry the car above the banks.
 - **North Gower/Marlborough Public School** is the blue **S** on Church Street. Drive toward the covered entrance and follow the bend around the triangular lawn to the second exit.
 - **Mulligan’s parking lot** is the blue **P** above the intersection of Andrew Street and Fourth Line Road. The lot opens onto both streets.
 - **Roger Stevens & Fourth Line** puts the car on the north approach to the lights. Look for the red brick Thomas Craig House on the left and the white spire of North Gower United Church ahead on the right. The 42-second signal cycle pauses while the map is open.
@@ -62,7 +63,7 @@ mise exec -- npm run test:unit --workspace stuff-north-gower
 mise exec -- npm run test:browser --workspace stuff-north-gower
 ```
 
-The Node tests use the same surveyed streets, obstacles and vehicle simulation as the browser. They can run without a GPU. They check both traffic lanes, the route to each garage, the parking lot exits and the timing of the signals.
+The Node tests use the same surveyed streets, obstacles and vehicle simulation as the browser. They can run without a GPU. They check both traffic lanes, the route to each garage, the parking lot exits, the creek crossings and the timing of the signals.
 
 The browser suite uses the pinned Playwright Chromium shell and a fresh static build on loopback port 4373. Install the shell once with `mise exec -- npx playwright install --only-shell chromium`. It exercises keyboard input, two simultaneous touch contacts, interruption, graphics failure and recovery in the assembled game.
 

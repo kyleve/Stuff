@@ -1,6 +1,7 @@
 import { PerspectiveCamera } from 'three';
 import { inside, nearbyBuildings } from '../world/buildings.ts';
 import type { Elevation } from '../world/elevation.ts';
+import { creekStart } from '../world/locations.ts';
 import { schoolLot } from '../world/schoolSite.ts';
 import { crossing } from '../world/traffic.ts';
 import { clamp, distance, home, offset, type Pose } from '../world/roads.ts';
@@ -31,11 +32,13 @@ export function drivingView(elevation: Elevation) {
     let introduced = false;
 
     function reset(pose: Pose) {
+        const besideCreek = distance(pose, creekStart.pose) < 1;
         showcase = mode === 'Chase' && distance(home, pose) < 1 ? 1 : 0;
         ({ orbit, height } = showcase ? { orbit: 1.285, height: 1.29 }
+            : besideCreek ? { orbit: 1.44, height: 5.48 }
             : distance(pose, schoolLot.pose) < 1 ? { orbit: 0.18, height: 2.42 }
             : distance(pose, crossing) < 50 ? { orbit: 0, height: 2.65 } : initial);
-        zoom = 1;
+        zoom = besideCreek ? 1.15 : 1;
         clearance = Infinity;
         introduced = dragging = false;
     }
@@ -103,7 +106,8 @@ export function drivingView(elevation: Elevation) {
             // signals remain visible when waiting at a stop line.
             const signal = clamp((48 - distance(car, crossing)) / 28, 0, 1);
             const aim = high ? 0 : Math.min(1.18, 0.56 + y * 0.49) - (portrait - 1) * 0.095 + 0.43 * signal - 0.247 * showcase;
-            camera.lookAt(target.x, plane.y + aim, target.z);
+            const lookout = high ? 0 : clamp((height - 3) * 0.43, 0, 1.1);
+            camera.lookAt(target.x, plane.y + aim + lookout, target.z);
         }
         camera.updateProjectionMatrix();
         return recovering;

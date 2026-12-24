@@ -8,10 +8,12 @@ import inventory from './data/trees.json' with { type: 'json' };
 import lights from './data/lights.json' with { type: 'json' };
 import { bearing, distance, nearPavement, offset, roadBarrier, roads, type Point, type Pose } from './roads.ts';
 import { masts } from './traffic.ts';
+import { openWater } from './waterways.ts';
+import { crossingAt } from './bridges.ts';
 import { onWalkway } from './walkways.ts';
 
 export const ditches = channels.map(line => line.map(([x, z]) => ({ x, z })));
-export const lamps = lights.filter(p => !nearPavement(p, 0.4) && !inParkingLot(p) && !onWalkway(p));
+export const lamps = lights.filter(p => !nearPavement(p, 0.4) && !openWater(p) && !inParkingLot(p) && !onWalkway(p));
 
 // The city inventory provides public trunks. Outside it, only surface
 // peaks supported by canopy cover or mapped hedgerows become trees.
@@ -19,7 +21,7 @@ export const trees = [
     ...inventory,
     ...crowns.broadleaf.map(([x, z, height, radius]) => ({ x, z, height, radius, evergreen: false })),
     ...crowns.evergreen.map(([x, z, height, radius]) => ({ x, z, height, radius, evergreen: true })),
-].filter(p => !nearPavement(p, 1.3) && !masts.some(m => distance(p, m) < 6) && !onWalkway(p) && clearOfBuildingsAndDrives(p));
+].filter(p => !nearPavement(p, 1.3) && !openWater(p) && !crossingAt(p) && !masts.some(m => distance(p, m) < 6) && !onWalkway(p) && clearOfBuildingsAndDrives(p));
 
 const nearbyTrees = proximity(trees, () => 2.4);
 
@@ -34,7 +36,7 @@ export const hydro = roads.filter(road => road.width >= 8).flatMap(road => {
         const heading = bearing(a, b);
         for (; next < length; next += 39) {
             const p = offset(a, heading, road.width / 2 + 3.75, next);
-            if (nearPavement(p, 2.4) || onWalkway(p) || !clearOfBuildingsAndDrives(p)) continue;
+            if (nearPavement(p, 2.4) || openWater(p) || crossingAt(p) || onWalkway(p) || !clearOfBuildingsAndDrives(p)) continue;
             if (lamps.some(l => distance(l, p) < 4) || nearbyTrees(p).some(t => distance(t, p) < 2.4)) continue;
             const previous = poles.at(-1);
             poles.push({ ...p, heading, previous: previous && distance(p, previous) < 81 ? previous : undefined });
@@ -46,7 +48,7 @@ export const hydro = roads.filter(road => road.width >= 8).flatMap(road => {
 
 // Test the car's three overlapping discs against nearby trunks and oriented house walls.
 export function blocked(p: Point) {
-    if (roadBarrier(p)) return true;
+    if (roadBarrier(p) || openWater(p)) return true;
     for (const obstacle of nearbyYard(p)) {
         if (inside(p, obstacle, 0.8)) return true;
     }

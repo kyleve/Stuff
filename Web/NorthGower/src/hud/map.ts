@@ -2,7 +2,9 @@ import type { Car } from '../drive/car.ts';
 import type { Elevation } from '../world/elevation.ts';
 import { structures, yard } from '../world/buildings.ts';
 import { fields } from '../world/fields.ts';
-import { locationName, parkingLots } from '../world/parking.ts';
+import { locationName, pins, creekStart } from '../world/locations.ts';
+import { parkingLots } from '../world/parking.ts';
+import { waterways } from '../world/waterways.ts';
 import { destinations, distance, laneStart, mix, nearestRoad, roads, type Point, type Pose } from '../world/roads.ts';
 import { signalStart } from '../world/traffic.ts';
 import { walkways } from '../world/walkways.ts';
@@ -21,6 +23,14 @@ for (const { crop, rings } of fields) {
     farms.set(color, area);
 }
 
+const water = new Path2D();
+for (const { banks } of waterways) {
+    for (const ring of banks) {
+        const edge = path(ring);
+        edge.closePath();
+        water.addPath(edge);
+    }
+}
 const lots = parkingLots.map(lot => path(lot.edge));
 const paths = new Path2D();
 for (const { corners: [a, b, c, d], first } of walkways) {
@@ -48,6 +58,10 @@ function drawStreets(ctx: CanvasRenderingContext2D, scale: number, width: number
         ctx.fillStyle = color;
         ctx.fill(area, 'evenodd');
     }
+    ctx.strokeStyle = ctx.fillStyle = '#449fb6';
+    ctx.lineWidth = 1.65 / scale;
+    ctx.fill(water);
+    ctx.stroke(water);
     ctx.fillStyle = '#c7d6e329';
     ctx.fill(footprints);
     ctx.fillStyle = '#468dc5';
@@ -167,7 +181,7 @@ export function streetMap(moveTo: (p: Pose) => void) {
     const note = document.querySelector('#map-note')!;
     const hint = note.textContent;
     const select = document.querySelector<HTMLSelectElement>('#destinations')!;
-    const starts = [...parkingLots, signalStart, ...destinations];
+    const starts = [...pins, signalStart, ...destinations];
     for (const { name } of starts) select.add(new Option(name, name));
     select.addEventListener('change', () => {
         const destination = starts.find(d => d.name === select.value);
@@ -204,7 +218,7 @@ export function streetMap(moveTo: (p: Pose) => void) {
         drawStreets(ctx, scale, width > 460 ? 3.6 : 2.8, selected);
         labelRoads(ctx, scale);
         arrow(ctx, car, 19 / scale);
-        for (const { name, pose, letter } of parkingLots) {
+        for (const { name, pose, letter } of pins) {
             ctx.save();
             ctx.translate(pin(pose).x, pin(pose).z);
             ctx.scale(1 / scale, 1 / scale);
@@ -214,7 +228,7 @@ export function streetMap(moveTo: (p: Pose) => void) {
             ctx.lineTo(5, 6);
             ctx.arc(0, 0, 9, Math.PI / 4, Math.PI * 0.75, true);
             ctx.closePath();
-            ctx.fillStyle = selected === name ? '#ee6215' : '#1565ab';
+            ctx.fillStyle = selected === name ? '#ee6215' : name === creekStart.name ? '#007476' : '#1565ab';
             ctx.strokeStyle = '#fff';
             ctx.lineWidth = 1.5;
             ctx.fill();
@@ -229,7 +243,7 @@ export function streetMap(moveTo: (p: Pose) => void) {
     }
     function at(event: PointerEvent | MouseEvent) {
         const p = { x: (event.offsetX - x) / scale, z: (event.offsetY - y) / scale };
-        for (const lot of parkingLots) if (distance(p, pin(lot.pose)) * scale < 11) return lot;
+        for (const site of pins) if (distance(p, pin(site.pose)) * scale < 11) return site;
         const nearest = nearestRoad(p);
         if (nearest.distance * scale <= 15) return { name: nearest.road.name, pose: laneStart(nearest) };
     }

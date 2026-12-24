@@ -5,7 +5,7 @@ import { parked, wheelPlane } from '../src/drive/car.ts';
 import { driveClock } from '../src/drive/clock.ts';
 import { drivingView } from '../src/drive/view.ts';
 import { inside, nearbyBuildings } from '../src/world/buildings.ts';
-import { locationName } from '../src/world/parking.ts';
+import { locationName } from '../src/world/locations.ts';
 import { blocked } from '../src/world/neighbourhood.ts';
 import { distance, home, junctions, nearPavement, offset } from '../src/world/roads.ts';
 import { approaches, crossing, signalPhase, signalStart, signsAt } from '../src/world/traffic.ts';

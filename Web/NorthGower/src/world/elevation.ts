@@ -1,10 +1,11 @@
+import { deckAt } from './bridges.ts';
 import { clamp, type Point } from './roads.ts';
 
 export type Elevation = (p: Point) => number;
 
 // The survey covers the playable area plus a margin. Each row starts
 // with centimetres above 90 m, then signed changes for each metre east.
-export async function terrain(response: Response): Promise<Elevation> {
+export async function terrain(response: Response) {
     const span = 1792;
     const width = span * 2 + 1;
     if (!response.ok || !response.body) throw new Error('Could not load the North Gower terrain.');
@@ -14,7 +15,7 @@ export async function terrain(response: Response): Promise<Elevation> {
     for (let start = 0; start < grid.length; start += width) {
         for (let i = start + 1; i < start + width; i++) grid[i] += grid[i - 1];
     }
-    return p => {
+    const earth: Elevation = p => {
         const u = clamp(p.x + span, 0, width - 1);
         const v = clamp(p.z + span, 0, width - 1);
         const x = Math.min(width - 2, Math.floor(u)), z = Math.min(width - 2, Math.floor(v));
@@ -26,4 +27,8 @@ export async function terrain(response: Response): Promise<Elevation> {
             : grid[i + width + 1] * (a + b - 1) + grid[i + 1] * (1 - b) + grid[i + width] * (1 - a);
         return 90 + cm / 100;
     };
+    // The bare earth can now continue beneath a bridge. The car, walkways
+    // and camera share the top surface, including the road crown.
+    const surface: Elevation = p => deckAt(p) ?? earth(p);
+    return { earth, surface };
 }

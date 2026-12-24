@@ -1,0 +1,92 @@
+import {
+    BufferGeometry, Color, Float32BufferAttribute, Matrix4, ShaderMaterial, ShapeUtils, Vector2, Vector3,
+    type PerspectiveCamera,
+} from 'three';
+import { Reflector } from 'three/addons/objects/Reflector.js';
+import { proximity } from './proximity.ts';
+import { clamp, type Point } from './roads.ts';
+import type { Textures } from './textures.ts';
+import { shore, waterways } from './waterways.ts';
+import fragmentShader from './water.glsl?raw';
+
+// The survey includes the water level at each point along each bank.
+// Reflector expects a plane facing local +Z, so use north as local +Y.
+function surface() {
+    const positions: number[] = [], indices: number[] = [];
+    for (const { banks } of waterways) {
+        const base = positions.length / 3;
+        const [outer, ...holes] = banks.map(ring => ring.map(({ x, z, y }) => {
+            positions.push(x, -z, y);
+            return new Vector2(x, -z);
+        }));
+        for (const [a, b, c] of ShapeUtils.triangulateShape(outer, holes)) {
+            indices.push(base + a, base + b, base + c);
+        }
+    }
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+    geometry.setIndex(indices);
+    return geometry;
+}
+
+const nearby = proximity(shore, s => 106 + s.length / 2);
+
+export function streams(textures: Textures, camera: PerspectiveCamera) {
+    const group = new Reflector(surface(), {
+        textureWidth: 768, textureHeight: 480, multisample: 0, color: 0x30443e,
+        shader: {
+            name: 'Creek',
+            uniforms: {
+                color: { value: new Color() }, textureMatrix: { value: new Matrix4() }, tDiffuse: { value: null },
+                level: { value: 0 }, strength: { value: 0 }, time: { value: 0 }, ripple: { value: null },
+            },
+            vertexShader: `
+                uniform mat4 textureMatrix;
+                uniform float level;
+                varying vec3 location;
+                varying vec4 mirror;
+                void main() {
+                    vec4 p = vec4(position.xy, position.z - level, 1.0);
+                    mirror = textureMatrix * p;
+                    location = (modelMatrix * p).xyz;
+                    gl_Position = projectionMatrix * modelViewMatrix * p;
+                }`,
+            fragmentShader,
+        },
+    });
+    // A single reflection pass serves both banks. Move just the mirror plane
+    // to the nearest reach. The surveyed water surface stays fixed in space.
+    const uniforms = (group.material as ShaderMaterial).uniforms;
+    uniforms.ripple.value = textures.relief;
+    group.rotation.x = -Math.PI / 2;
+    group.frustumCulled = false;
+    group.layers.set(1);
+    camera.layers.enable(1);
+    const render = group.onBeforeRender.bind(group);
+    let reflect = false;
+    group.onBeforeRender = (...args) => {
+        if (reflect) render(...args);
+    };
+    const aim = new Vector3();
+    function follow(p: Point, seconds: number) {
+        camera.getWorldDirection(aim);
+        let closest = 100;
+        let level = 0;
+        for (const { a, b, length } of nearby(p)) {
+            const dx = b.x - a.x, dz = b.z - a.z;
+            const t = clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / (length * length), 0, 1);
+            const x = a.x + t * dx - p.x, z = a.z + t * dz - p.z;
+            if (x * aim.x + z * aim.z < -18) continue;
+            const d = Math.hypot(x, z);
+            if (d < closest) {
+                closest = d;
+                level = a.y + t * (b.y - a.y);
+            }
+        }
+        reflect = closest < 100 && camera.position.y > level;
+        uniforms.strength.value = reflect ? Math.min(1, (100 - closest) / 44) : 0;
+        uniforms.time.value = seconds;
+        uniforms.level.value = group.position.y = level;
+    }
+    return { group, follow };
+}

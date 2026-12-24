@@ -1,6 +1,7 @@
 import { landmarkNames, type landmarks, outlines, type Footprint } from './footprints.ts';
 import frontages from './data/frontages.json' with { type: 'json' };
 import { grocery, inParkingLot } from './parking.ts';
+import { openWater } from './waterways.ts';
 import { proximity } from './proximity.ts';
 import { fromSchool, wings } from './schoolSite.ts';
 import { randomAt } from './random.ts';
@@ -146,7 +147,7 @@ function layout() {
         const length = distance(kerb, front);
         for (let d = 0; d < length; d += 0.4) {
             const p = mix(kerb, front, d / length);
-            if (roadBarrier(p) || inParkingLot(p)) return false;
+            if (roadBarrier(p) || inParkingLot(p) || openWater(p)) return false;
             for (const wall of walls(p)) {
                 if (wall === house) {
                     // The final metre of paving is meant to meet the garage.

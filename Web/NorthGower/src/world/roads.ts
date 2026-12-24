@@ -1,4 +1,4 @@
-import bridges from './data/bridges.json' with { type: 'json' };
+import { crossingAt } from './bridges.ts';
 import survey from './data/roads.json' with { type: 'json' };
 
 // Local metres, with east along x and south along z. Heading turns clockwise from north.
@@ -122,13 +122,11 @@ export function nearPavement(p: Point, clearance = 0) {
 // driveway placement and the car, including when it leaves the road.
 export function roadBarrier(p: Point) {
     if (p.x < -1512 || p.x > 1522 || p.z < -1612 || p.z > 1662) return true;
-    for (const bridge of bridges) {
-        const x = p.x - bridge.x, z = p.z - bridge.z;
-        if (Math.abs(x) + Math.abs(z) > bridge.length) continue;
-        const across = x * Math.cos(bridge.heading) + z * Math.sin(bridge.heading);
-        const along = x * Math.sin(bridge.heading) - z * Math.cos(bridge.heading);
-        if (Math.abs(along) < bridge.length / 2 + 0.7 &&
-            Math.abs(Math.abs(across) - (bridge.width / 2 + 0.48)) < 0.79) return true;
+    const hit = crossingAt(p);
+    if (hit) {
+        const { bridge, across } = hit;
+        if (Math.abs(Math.abs(across) - (bridge.width / 2 + 0.48)) < 0.79 ||
+            across < -bridge.left + 0.84 || across > bridge.right - 0.84) return true;
     }
     for (const wall of barriers) {
         const angle = wall.approaches[0].outward;

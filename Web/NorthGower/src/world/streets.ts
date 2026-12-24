@@ -1,5 +1,4 @@
 import { Color, Group, Vector3 } from 'three';
-import bridges from './data/bridges.json' with { type: 'json' };
 import type { Elevation } from './elevation.ts';
 import { Faces } from './geometry.ts';
 import { randomAt } from './random.ts';
@@ -198,19 +197,6 @@ function fixtures(elevation: Elevation) {
         poles.beam(at(p, base), at(p, y), 0.128, 0.066, metal, 8);
         poles.beam(at(p, y - 0.57), at(end, y + 0.19), 0.045, 0.031, metal);
         poles.beam(at(end, y + 0.04), at(end, y + 0.26), 0.26, 0.15, metal, 9);
-    }
-    for (const bridge of bridges) {
-        const v = local(bridge, bridge.heading, elevation);
-        for (const side of [-1, 1]) {
-            const x = side * (bridge.width / 2 + 0.48);
-            const end = bridge.length / 2;
-            for (let z = -end; z <= end; z += 2) {
-                poles.beam(v(x, -0.34, z), v(x, 0.84, z), 0.102, 0.102, wood, 4);
-            }
-            for (const y of [0.46, 0.76]) {
-                poles.beam(v(x, y, -end), v(x, y, end), 0.12, 0.12, metal, 5);
-            }
-        }
     }
     return poles.mesh();
 }

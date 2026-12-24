@@ -22,9 +22,13 @@ vec3 surfaceColor(vec2 p) {
     float flecks = texture2D(gravel, p / 1.54).g;
     float stain = texture2D(patches, p / 4.8).g;
     vec2 offset = vec2(flecks - 0.085, stain - 0.19) * 0.51;
+    #ifdef BRIDGE_DECK
+    vec3 mask = vec3(1.0, 1.0, 0.0);
+    #else
     vec3 detail = texture2D(localMap, local + 0.5 + offset / localSpan).rgb;
     vec3 distant = texture2D(regionMap, p / regionSpan + 0.5).rgb;
     vec3 mask = mix(detail, distant, smoothstep(0.395, 0.495, max(abs(local.x), abs(local.y))));
+    #endif
     vec2 twist = mat2(0.8, -0.6, 0.6, 0.8) * p;
     // Multiple scales break up the conspicuous repetition of repaired asphalt.
     float fade = smoothstep(0.028, 0.24, texture2D(patches, twist / 14.7).g);

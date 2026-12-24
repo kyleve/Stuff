@@ -10,6 +10,9 @@ import { parkingLots } from './parking.ts';
 import { ditches, trees } from './neighbourhood.ts';
 import { bulbRadius, bulbs, distance, offset, roads, segments, separationSquared, type Point, type Pose } from './roads.ts';
 import { canvas, type Textures } from './textures.ts';
+import { waterways } from './waterways.ts';
+import { spans } from './spans.ts';
+import { bridges } from './bridges.ts';
 import { approaches, crossing, island } from './traffic.ts';
 import pavement from './pavement.glsl?raw';
 
@@ -32,6 +35,13 @@ function farmland(span: number) {
     }
     ctx.lineJoin = ctx.lineCap = 'round';
     ctx.beginPath();
+    for (const { banks } of waterways) {
+        for (const ring of banks) {
+            ctx.moveTo(ring[0].x, ring[0].z);
+            for (const p of ring) ctx.lineTo(p.x, p.z);
+            ctx.closePath();
+        }
+    }
     for (const line of ditches) {
         ctx.moveTo(line[0].x, line[0].z);
         for (const p of line) ctx.lineTo(p.x, p.z);
@@ -133,6 +143,15 @@ function landCover(size: number, span: number) {
         // A lane runs just past the shoulder. Trim it to the same curved
         // edge as the road so its end cap can't reach the driving lane.
         streetLayer(0);
+        // Beneath the deck the road gives way to shaded, grassy banks.
+        for (const bridge of bridges) {
+            if (!visible(bridge, 35)) continue;
+            const length = bridge.length / 2 - 1.1;
+            path([[-bridge.left, -length], [-bridge.left, length], [bridge.right, length], [bridge.right, -length]]
+                .map(([x, z]) => offset(bridge, bridge.heading, x, z)));
+            ctx.fillStyle = '#009900';
+            ctx.fill();
+        }
         for (const h of structures) {
             if (!visible(h, 50)) continue;
             ctx.save();
@@ -298,7 +317,7 @@ export function ground(textures: Textures, elevation: Elevation) {
     const wheels = new Vector4(front.track / 2, front.halfWidth, rear.track / 2, rear.halfWidth);
     far.draw({ x: 0, z: 0 });
     const material = new MeshLambertMaterial();
-    material.onBeforeCompile = shader => {
+    const shade: MeshLambertMaterial['onBeforeCompile'] = shader => {
         for (const [name, value] of Object.entries({
             ...textures, fields, chassis, wheels, axle: rear.z, paint: paint.texture, paintOrigin: paint.centre, paintSpan: paint.span,
             localMap: near.texture, regionMap: far.texture,
@@ -309,6 +328,10 @@ export function ground(textures: Textures, elevation: Elevation) {
         shader.fragmentShader = pavement + shader.fragmentShader.replace(
             '#include <map_fragment>', 'diffuseColor.rgb = surfaceColor(groundPoint);');
     };
+    const deck = new MeshLambertMaterial();
+    deck.defines = { BRIDGE_DECK: 1 };
+    material.onBeforeCompile = shade;
+    deck.onBeforeCompile = shade;
     // The geometry always surrounds the car. Its bounds do not need
     // recalculating when the terrain moves underneath the camera.
     const plane = new Mesh(terrain.geometry, material);
@@ -323,7 +346,7 @@ export function ground(textures: Textures, elevation: Elevation) {
     let painted = origin;
     const marked = segments.filter(s => s.road.width >= 8);
     return {
-        plane,
+        plane, decks: spans(deck, textures),
         follow(p: Pose) {
             chassis.set(p.x, p.z, Math.cos(p.heading), Math.sin(p.heading));
             if (distance(origin, p) >= 24) {

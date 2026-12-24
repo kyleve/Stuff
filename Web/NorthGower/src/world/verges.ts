@@ -2,6 +2,8 @@ import { Color, Vector3 } from 'three';
 import type { Elevation } from './elevation.ts';
 import { randomAt } from './random.ts';
 import { buildings, clearOfBuildingsAndDrives } from './buildings.ts';
+import { crossingAt } from './bridges.ts';
+import { shore } from './waterways.ts';
 import { ditches, trees } from './neighbourhood.ts';
 import { bearing, distance, nearPavement, offset, type Pose } from './roads.ts';
 import { canvas, canvasMap, type Textures } from './textures.ts';
@@ -71,7 +73,7 @@ function culverts(elevation: Elevation) {
 
 export function verges(textures: Textures, elevation: Elevation) {
     const maple = leafTexture();
-    const patches: Pose[] = [];
+    const patches: (Pose & { bank?: number })[] = [];
     for (const line of ditches) {
         for (let i = 1; i < line.length; i++) {
             const a = line[i - 1], b = line[i];
@@ -82,23 +84,50 @@ export function verges(textures: Textures, elevation: Elevation) {
             }
         }
     }
-    const shoulders = tiles(patches, 102, (p, batch) => {
+    // Walk the bank, varying the density along the waterline. Water is
+    // left of each survey edge. Keep the roots out of deep water.
+    for (const { a, b, heading, length } of shore) {
+        const random = randomAt(a);
+        for (let d = random() * 0.55; d < length; d += 0.24 + random() ** 3 * 1.26) {
+            const p = offset(a, heading, -0.79 + random() ** 1.55 * 1.73, d);
+            patches.push({ ...p, heading, bank: a.y + (b.y - a.y) * d / length });
+        }
+    }
+    const shoulders = tiles(patches, 149, (p, batch) => {
+        const wet = p.bank !== undefined;
+        if (p.bank !== undefined) {
+            const rise = elevation(p) - p.bank;
+            if (crossingAt(p) || rise < -0.23 || rise > 0.66) return;
+        }
         if (distance(p, crossing) < 32 || nearPavement(p, 0.43) || onWalkway(p) || !clearOfBuildingsAndDrives(p)) return;
         const random = randomAt(p);
         const bed = batch.surface(textures.reeds, true);
-        const tint = new Color(0xcbd8ab).multiplyScalar(0.81 + random() * 0.6);
+        const tint = new Color(wet ? 0x899c61 : 0xcbd8ab).multiplyScalar(0.81 + random() * 0.6);
+        const scale = wet ? 0.84 + random() * 0.91 : 1;
         for (let i = 0; i < 4; i++) {
             const root = offset(p, p.heading, random() * 0.68 - 0.34, random() * 0.73 - 0.36);
             const half = 0.3 + random() * 0.39;
             const angle = p.heading + random() * 1.6 - 0.8;
             const a = offset(root, angle, 0, -half), b = offset(root, angle, 0, half);
-            const height = half * (0.28 + random() * 0.69);
+            const height = half * (0.28 + random() * 0.69) * scale;
             const ay = elevation(a), by = elevation(b);
-            const slope = (random() - 0.5) * height * 1.86;
+            const slope = (random() - 0.5) * height * (wet ? 0.86 : 1.86);
             const lean = offset({ x: 0, z: 0 }, angle, (random() - 0.5) * height);
             bed.quad(new Vector3(a.x, ay - height * 0.36, a.z), new Vector3(b.x, by - height * 0.36, b.z),
                 new Vector3(b.x + lean.x, by + height + slope, b.z + lean.z),
-                new Vector3(a.x + lean.x, ay + height - slope, a.z + lean.z), tint, 1, 1, 0.96);
+                new Vector3(a.x + lean.x, ay + height - slope, a.z + lean.z), tint, 1, 1, wet ? 0.47 : 0.96);
+        }
+        if (wet && random() < 0.19) {
+            const solid = batch.surface();
+            const stalk = new Color(0x8b823b), head = new Color(0x4b2b1b);
+            for (let i = 0; i < 7; i++) {
+                const root = offset(p, random() * 6.28, random() * 0.49);
+                const y = elevation(root) - 0.084;
+                const a = new Vector3(root.x, y, root.z);
+                const b = a.clone().add(new Vector3(random() * 0.25 - 0.13, 0.71 + random() * 0.47, random() * 0.28 - 0.14));
+                solid.beam(a, b, 0.007, 0.004, stalk, 3);
+                solid.beam(b, b.clone().lerp(a, -0.17), 0.019, 0.016, head, 5);
+            }
         }
     });
     const leaves = tiles(trees.filter(t => !t.evergreen), 106, (t, batch) => {

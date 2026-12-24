@@ -13,6 +13,7 @@ import { signals } from './world/signals.ts';
 import { streets } from './world/streets.ts';
 import { loadTextures } from './world/textures.ts';
 import { verges } from './world/verges.ts';
+import { streams } from './world/water.ts';
 import { drivingHeight } from './world/walkways.ts';
 
 export async function createScene(canvas: HTMLCanvasElement) {
@@ -21,18 +22,19 @@ export async function createScene(canvas: HTMLCanvasElement) {
     renderer.shadowMap.type = PCFShadowMap;
     const scene = new Scene();
     const model = opel();
-    const [textures, base] = await Promise.all([
+    const [textures, { surface: base, earth }] = await Promise.all([
         loadTextures(), fetch(import.meta.env.BASE_URL + 'elevation.bin').then(terrain),
     ]);
     const elevation = drivingHeight(base);
     const view = drivingView(elevation);
-    const land = ground(textures, base);
+    const land = ground(textures, earth);
     const intersection = signals(base);
+    const water = streams(textures, view.camera);
     const surroundings = [
         sidewalks(textures, base), streets(base), houses(textures, base), forest(textures, base),
         crops(textures, base), ...verges(textures, base),
     ];
-    scene.add(model.chassis, land.plane, intersection.group, ...surroundings.map(s => s.group));
+    scene.add(model.chassis, land.plane, land.decks, water.group, intersection.group, ...surroundings.map(s => s.group));
     const light = daylight(scene, textures.sky, elevation);
 
     function resize() {
@@ -49,6 +51,7 @@ export async function createScene(canvas: HTMLCanvasElement) {
             const cameraMoving = view.update(car, dt, backwards, plane);
             const nextSignal = intersection.update(car, seconds);
             land.follow(car);
+            water.follow(car, seconds);
             for (const item of surroundings) item.follow(car, view.camera);
             // Keep the car out of its own reflection when the local probe refreshes.
             model.chassis.visible = false;

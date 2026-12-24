@@ -3,7 +3,9 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { advance, parked, wheelPlane } from '../src/drive/car.ts';
 import { buildings, inside, nearbyBuildings } from '../src/world/buildings.ts';
-import bridges from '../src/world/data/bridges.json' with { type: 'json' };
+import { bridges, deckAt } from '../src/world/bridges.ts';
+import { creekStart, locationName } from '../src/world/locations.ts';
+import { openWater, waterwayAt } from '../src/world/waterways.ts';
 import { terrain } from '../src/world/elevation.ts';
 import { fieldRows, fields } from '../src/world/fields.ts';
 import { blocked, hydro, lamps, trees } from '../src/world/neighbourhood.ts';
@@ -13,7 +15,7 @@ import { climbers, flagpole, fromSchool, goals, hoops, schoolLot, schoolSign } f
 import { drivingHeight, onWalkway, walkways } from '../src/world/walkways.ts';
 
 const bytes = await readFile(new URL('../public/elevation.bin', import.meta.url));
-const ground = await terrain(new Response(bytes));
+const { earth, surface: ground } = await terrain(new Response(bytes));
 const elevation = drivingHeight(ground);
 
 void test('Prince of Wales keeps the west field open and the evergreens across the road', () => {
@@ -69,11 +71,44 @@ void test('both lanes have a continuous driving surface even where the ground su
             }
         }
     }
-    assert.ok(bridges.length > 0);
+});
+
+void test('all seven spans carry the car over a channel that continues on either side', () => {
+    const { pose } = creekStart;
+    assert.equal(locationName(pose), 'Stevens Creek');
+    assert.equal(nearestRoad(pose).road.name, 'Roger Stevens Drive');
+    assert.ok(!blocked(pose) && !openWater(pose));
+    assert.equal(bridges.filter(b => waterwayAt(b) === 'Stevens Creek').length, 4);
+    assert.equal(bridges.filter(b => waterwayAt(b) === 'Taylor Creek').length, 3);
     for (const bridge of bridges) {
         assert.ok(!blocked(bridge));
+        assert.equal(deckAt(bridge), ground(bridge));
+        assert.ok(ground(bridge) - earth(bridge) > 2);
         for (const side of [-1, 1]) {
             assert.ok(blocked(offset(bridge, bridge.heading, side * (bridge.width / 2 + 0.48))));
+            const across = side < 0 ? -bridge.left - 2 : bridge.right + 2;
+            let width = 0;
+            for (let d = -bridge.length / 2; d < bridge.length / 2; d++) {
+                const p = offset(bridge, bridge.heading, across, d);
+                if (!openWater(p)) continue;
+                assert.equal(waterwayAt(p), locationName(bridge));
+                assert.ok(blocked(p) && deckAt(p) === undefined);
+                width++;
+            }
+            assert.ok(width >= 4, JSON.stringify(bridge));
+        }
+    }
+});
+
+void test('open water stays clear of houses, driveway routes, trees and poles', () => {
+    for (const p of [...buildings, ...trees, ...hydro, ...lamps]) assert.ok(!openWater(p));
+    for (const { drive } of buildings) {
+        for (const path of drive?.paths ?? []) {
+            for (let i = 1; i < path.length; i++) {
+                const a = path[i - 1], b = path[i];
+                const length = distance(a, b);
+                for (let d = 0; d < length; d++) assert.ok(!openWater(mix(a, b, d / length)));
+            }
         }
     }
 });

@@ -6,7 +6,7 @@ import { instruments } from './hud/dial.ts';
 import { radar, streetMap } from './hud/map.ts';
 import { createScene } from './scene.ts';
 import { blocked } from './world/neighbourhood.ts';
-import { locationName } from './world/parking.ts';
+import { locationName } from './world/locations.ts';
 import { home, type Pose } from './world/roads.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;

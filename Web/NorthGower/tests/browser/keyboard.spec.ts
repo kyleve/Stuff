@@ -86,6 +86,9 @@ test('the static build drives, releases held controls on pause and recovers from
     await expect(page.locator('#street')).toHaveText('North Gower P.S.');
     await page.keyboard.press('m');
     await expect(apple).not.toHaveAttribute('href', lookAround.href);
+    await destinations.selectOption('Stevens Creek');
+    await expect(page.locator('#street')).toHaveText('Stevens Creek');
+    await page.keyboard.press('m');
     await destinations.selectOption('Russvern Drive');
     await expect(menu).not.toBeVisible();
     await expect(page.locator('#street')).toHaveText('Russvern Drive');
