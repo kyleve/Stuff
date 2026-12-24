@@ -1,12 +1,16 @@
 import { DataTexture, FloatType, RedIntegerFormat, RGBAFormat, UnsignedShortType } from 'three';
 import { clamp, junctions, segments, separationSquared, type Point } from './roads.ts';
 
+// Near Russvern the coarse shoulders reach the travel lanes. The edge
+// lines disappear along the same stretch.
+export const gravelSection = { street: 'Prince of Wales Drive', north: -411, south: 56, asphalt: 7.74 };
+
 // The roadside photos show gaps in the white edge lines through town
 // and beside the gravel shoulders near Russvern. These are the estimated
 // north and south limits, in local metres, of each unpainted stretch.
 function unmarked(name: string) {
     switch (name) {
-        case 'Prince of Wales Drive': return [-411, 56];
+        case gravelSection.street: return [gravelSection.north, gravelSection.south];
         case 'Church Street': return [720, 1330];
         case 'Fourth Line Road': return [451, 996];
         case 'Roger Stevens Drive': return [613, 816];
@@ -50,7 +54,7 @@ export function laneSurface(span: number) {
         const after = neighbours.get(key(road.name, b))?.find(p => p !== a) ?? b;
         const id = i + 1;
         chords.set([a.x, a.z, b.x, b.z, before.x, before.z, after.x, after.z,
-            road.width / 2, ...unmarked(road.name), road.name === 'Prince of Wales Drive' ? 1 : 0,
+            road.width / 2, ...unmarked(road.name), road.name === gravelSection.street ? 1 : 0,
             ...edgeLines(road.name)], 16 * id);
         const left = cell(Math.min(a.x, b.x) - reach), right = cell(Math.max(a.x, b.x) + reach);
         const bottom = cell(Math.max(a.z, b.z) + reach);

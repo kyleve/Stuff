@@ -24,12 +24,13 @@ export async function loadTextures() {
         }
         texture.wrapS = RepeatWrapping;
         if (name !== 'sky') texture.wrapT = RepeatWrapping;
-        if (name !== 'sky' && name !== 'relief' && !name.endsWith('Normal')) texture.colorSpace = SRGBColorSpace;
+        const data = name === 'sky' || name === 'relief' || name === 'gravel' || name === 'wear' || name.endsWith('Normal');
+        if (!data) texture.colorSpace = SRGBColorSpace;
         texture.anisotropy = 4;
         return texture;
     }
     const names = [
-        'sky', 'asphalt', 'concrete', 'patches', 'relief', 'lawn', 'gravel', 'bark', 'brick',
+        'sky', 'asphalt', 'concrete', 'patches', 'wear', 'relief', 'lawn', 'lawnNormal', 'gravel', 'bark', 'brick',
         'shingles', 'maple', 'spruce', 'maize', 'soy', 'reeds', 'clover', 'daylight', 'yards',
         'limestone', 'limestoneNormal', 'brickNormal', 'shingleNormal', 'barkNormal', 'woodland',
     ] as const;

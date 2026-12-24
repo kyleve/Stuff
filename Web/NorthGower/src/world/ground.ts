@@ -18,7 +18,7 @@ import { spans } from './spans.ts';
 import { bridges } from './bridges.ts';
 import { keepRight, medianLines, turnApron, turnLine } from './refuges.ts';
 import { approaches, crossing } from './traffic.ts';
-import { laneSurface } from './laneSurface.ts';
+import { gravelSection, laneSurface } from './laneSurface.ts';
 import sunlight from './sunlight.glsl?raw';
 import pavement from './pavement.glsl?raw';
 
@@ -88,12 +88,26 @@ function landCover(size: number, span: number, pipes: PipeMouth[]) {
         ctx.fillRect(at.x - half, at.z - half, span, span);
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
+        // Narrow only the asphalt layer. Where a driveway or a side road
+        // meets the highway its own paving should run right up to the lane.
+        const fullWidth = ctx.createLinearGradient(0, gravelSection.north, 0, gravelSection.south);
+        fullWidth.addColorStop(0, '#ffff00');
+        fullWidth.addColorStop(0.012, '#ffff0000');
+        fullWidth.addColorStop(0.988, '#ffff0000');
+        fullWidth.addColorStop(1, '#ffff00');
         function streetLayer(shoulder: boolean) {
             ctx.strokeStyle = ctx.fillStyle = shoulder ? '#00ffff' : '#ffff00';
             for (const road of paving) {
                 path(road.points);
-                const apron = road.name === 'Prince of Wales Drive' ? 3.8 : road.width >= 8 ? 1.2 : 0.38;
-                ctx.lineWidth = road.width + (shoulder ? apron : 0);
+                const highway = road.name === gravelSection.street;
+                const apron = highway ? 4.58 : road.width >= 8 ? 1.2 : 0.38;
+                ctx.lineWidth = shoulder ? road.width + apron : road.width;
+                if (highway && !shoulder) {
+                    ctx.strokeStyle = fullWidth;
+                    ctx.stroke();
+                    ctx.strokeStyle = '#ffff00';
+                    ctx.lineWidth = gravelSection.asphalt;
+                }
                 ctx.stroke();
             }
             for (const end of bulbs) {

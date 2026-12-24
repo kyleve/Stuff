@@ -5,15 +5,22 @@ The original Opel and the scenery are procedural Three.js geometry. All textures
 | File | Source |
 | --- | --- |
 | sky.webp | [Kloofendal 48d Partly Cloudy](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky), logarithmic upper hemisphere |
-| asphalt.webp, relief.webp | [Clean Asphalt](https://polyhaven.com/a/clean_asphalt), diffuse and OpenGL normal |
+| asphalt.webp, relief.webp | [Clean Asphalt](https://polyhaven.com/a/clean_asphalt), footpath diffuse and packed road material |
 | concrete.webp | [Gravel Concrete](https://polyhaven.com/a/gravel_concrete) |
 | patches.webp | [Asphalt 04](https://polyhaven.com/a/asphalt_04) |
-| gravel.webp | [Grass Path 2](https://polyhaven.com/a/grass_path_2) |
-| lawn.webp | [Grass Ground](https://polyhaven.com/a/grass_ground) |
+| gravel.webp | [Gravel Stones](https://polyhaven.com/a/gravel_stones), packed shoulder material |
+| wear.webp | Crack profiles from [Asphalt 02](https://polyhaven.com/a/asphalt_02), with generated branches, seals and repairs |
+| lawn.webp, lawnNormal.webp | [Grass Ground](https://polyhaven.com/a/grass_ground), diffuse and OpenGL normal |
 | brick.webp, brickNormal.webp | [Red Brick 03](https://polyhaven.com/a/red_brick_03), diffuse and OpenGL normal |
 | limestone.webp, limestoneNormal.webp | [Castle Wall Slates](https://polyhaven.com/a/castle_wall_slates), diffuse and OpenGL normal |
 | shingles.webp, shingleNormal.webp | [Roof Slates 02](https://polyhaven.com/a/roof_slates_02), diffuse and OpenGL normal |
 | bark.webp, barkNormal.webp | [Trident Maple Bark](https://polyhaven.com/a/trident_maple_bark), diffuse and OpenGL normal |
+
+## Roads
+
+The [road shader](pavement.glsl) shares its texture budget with shadows, field boundaries and the survey. Keep each road material in one non-colour texture. Store the first two OpenGL normal components in red and green. Use the blue byte for contrast around the mean brightness of the aggregate, computed as twice the green byte of the diffuse scan minus 32, clamped to the byte range. The asphalt covers 4.86 m at 2,048 pixels per side. The gravel covers 3.46 m at 1,536 pixels. The [paths](sidewalks.ts) use a separate 1,024-pixel diffuse tile covering 2.08 m.
+
+The wear mask stores open cracks, sealant and asphalt infill in red, green and blue. Sample at two scales and angles, varying their strength along the road and across the lane. Tyre paths and the worn outer edge follow the same curves as the [lane markings](laneSurface.ts). By Russvern, the photographs show a band of loose stone between the travel lanes and the grass. The estimated 7.74 m of asphalt widens to the painted section at either end. The surface layers affect appearance only. The cracks and patches are illustrative.
 
 ## Sky
 
@@ -34,7 +41,7 @@ After 10 m of travel from the last capture point, the [reflection camera](reflec
 Two non-colour textures cover the same 3,584 m square as the [terrain survey](data/README.md#terrain), with north in the first row. They use clamp-to-edge sampling and no sRGB conversion.
 
 - `daylight.webp` is a lighting bake for the fixed [sun direction](daylight.ts). Trace from the metre grid of bare earth into the street, bridge, building and instanced tree meshes. Intersect leaves using the bough alpha mask. The red channel stores the fraction of rays reaching the sun. Green stores cosine-weighted sky visibility. Blue stores an estimate of sunlight bouncing once from nearby surfaces, scaled by five. For each metre within 14 m of a feature and 120 m of a road, use 32 sun rays and 96 hemisphere rays with jittered origins. Sample less often near distant objects and assume open sky beyond the road corridors. Reduce the three channels to 2,048 pixels per side before lossless WebP encoding. The [ground shader](sunlight.glsl) blends to the baked shadows near the boundary of the moving shadow map. The car and moving parts always use live lighting. Changes to the sun direction, buildings or tree geometry can invalidate this approximation.
-- `yards.webp` records estimates from the [Ontario aerial survey](data/README.md) and Canadian elevation data. Red is relative grass vigour from the difference between near infrared and red divided by their sum. Green identifies exposed surfaces near buildings using low vegetation response, low colour contrast and local continuity. Exclude water, crop fields, tree shadows and modelled roadways. Blue blends a synthetic mowing pattern along the building axes with rougher ground farther from homes. These observations were made in spring. The game estimates late-summer colour. This map affects appearance only.
+- `yards.webp` records estimates from the [Ontario aerial survey](data/README.md) and Canadian elevation data. Red is relative grass vigour from the difference between near infrared and red divided by their sum. Green identifies exposed surfaces near buildings using low vegetation response, low colour contrast and local continuity. Exclude water, crop fields, tree shadows and modelled roadways. Blue blends a synthetic mowing pattern along the building axes with rougher ground farther from homes. The alpha channel holds relative pavement brightness along the roads. Within the centre of each carriageway, downweight likely vegetation, lane paint, tall objects, bright vehicles and deep shade. Smooth the remaining visible brightness over 2.4 m, filling gaps from a wider 10 m average. Encode the result divided by 140, with 112 as the neutral value away from the roads. These observations were made in spring. The game estimates late-summer colour. This map affects appearance only.
 
 ## Boughs
 

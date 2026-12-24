@@ -15,7 +15,8 @@ export function sidewalks(textures: Textures, ground: Elevation) {
         const material = batch.surface(concrete ? textures.concrete : textures.asphalt);
         const tint = concrete ? new Color(0.99, 1.13, 1.33).multiplyScalar(0.86 + randomAt(panel)() * 0.22)
             : new Color(1.64, 1.65, 1.62);
-        material.quad(a, b, c, d, tint, a.distanceTo(b) / 4.15, a.distanceTo(d) / 4.15);
+        const repeat = concrete ? 4.15 : 2.08;
+        material.quad(a, b, c, d, tint, a.distanceTo(b) / repeat, a.distanceTo(d) / repeat);
         if (panel.island) {
             const edge = (p: Vector3, q: Vector3, r: Vector3, s: Vector3) => {
                 const inside = (from: Vector3, to: Vector3) =>

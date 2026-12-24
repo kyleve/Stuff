@@ -1,5 +1,5 @@
 varying vec2 groundPoint;
-uniform sampler2D asphalt, patches, gravel, relief, lawn, localMap, regionMap, fields, paint;
+uniform sampler2D patches, wear, gravel, relief, lawn, lawnNormal, localMap, regionMap, fields, paint;
 uniform highp usampler2D laneIndex;
 uniform sampler2D laneGeometry, daylight, yards;
 uniform vec2 localOrigin, paintOrigin;
@@ -9,18 +9,13 @@ uniform float axle;
 vec3 surfaceRelief;
 float sheen;
 
-// A tar seam changes direction at the edge of a resurfaced section.
-// Integrating its width over the pixel keeps it from sparkling as it recedes.
-float tarSeam(vec2 p, float chips, float variation) {
-    float band = floor(p.x / 14.0);
-    float phase = fract(0.754878 * band);
-    float centre = 14.0 * (band + 0.5) + 6.6 * (phase - 0.5);
-    float kink = abs(fract(p.y * 0.079 + phase) - 0.5) * (phase - 0.4);
-    float gap = p.x - centre + kink + 0.68 * variation + 0.17 * chips;
-    float size = max(0.013, fwidth(gap));
-    float seal = clamp(0.043 + chips * 0.07, 0.013, 0.073);
-    return (1.0 - smoothstep(0.0, size + seal, abs(gap))) * min(1.0, seal / size);
-}
+struct Lane {
+    vec2 lines;
+    float tracks;
+    float edge;
+    float ballast;
+    float wearRate;
+};
 
 // Apply contact darkening directly to the sloping surface. A flat
 // transparent quad intersects the road crown or clips at a ditch.
@@ -46,10 +41,10 @@ float stripe(float d, float width, float pixel) {
     return max(0.0, end - start) / pixel;
 }
 
-vec4 markings(vec2 p, vec2 offset) {
+Lane markings(vec2 p, vec2 offset) {
     vec2 dx = dFdx(p), dz = dFdy(p);
     int id = int(texture(laneIndex, p / regionSpan + 0.5).r);
-    if (id == 0) return vec4(0.0);
+    if (id == 0) return Lane(vec2(0.0), 0.0, 0.0, 0.0, 0.53);
     vec4 ab = texelFetch(laneGeometry, ivec2(0, id), 0);
     vec4 ends = texelFetch(laneGeometry, ivec2(1, id), 0);
     vec4 road = texelFetch(laneGeometry, ivec2(2, id), 0);
@@ -62,10 +57,11 @@ vec4 markings(vec2 p, vec2 offset) {
     if (dot(before, before) < dot(gap, gap)) gap = before;
     if (dot(after, after) < dot(gap, gap)) gap = after;
     float across = max(0.0, length(gap) + (offset.x + offset.y) * 0.041);
-    float lane = 0.5 * (halfWidth - (halfWidth > 4.0 ? 0.535 : 0.24));
+    float lane = min(1.88, 0.5 * (halfWidth - 0.24));
     float tread = abs(abs(across - lane + 0.42 * offset.y) - 0.795);
-    float track = exp(-tread * tread * 10.0);
-    if (halfWidth < 4.0) return vec4(0.0, 0.0, 0.56 * track, 0.0);
+    float track = exp(-tread * tread * 7.9);
+    float margin = smoothstep(-0.99, 0.065, across - halfWidth) * (1.0 - smoothstep(0.1, 0.6, across - halfWidth));
+    if (halfWidth < 4.0) return Lane(vec2(0.0), 0.48 * track, margin, 0.0, 0.48);
     vec2 side = gap / max(length(gap), 0.0001);
     float pixel = max(0.014, abs(dot(side, dx)) + abs(dot(side, dz)));
     float centre = halfWidth > 4.4 ?
@@ -77,13 +73,16 @@ vec4 markings(vec2 p, vec2 offset) {
         float dist = gap.x < 0.0 ? edge.z : edge.w;
         white = p.y > edge.x && p.y < edge.y && dist > 0.0 ? stripe(across - dist, 0.12, pixel) : 0.0;
     }
-    return vec4(centre, white, track, road.w);
+    return Lane(vec2(centre, white), track, margin, road.w, 0.85 - 0.61 * road.w);
 }
 
 vec3 surfaceColor(vec2 p) {
     vec2 local = (p - localOrigin) / localSpan;
     vec2 twist = mat2(0.8, -0.6, 0.6, 0.8) * p;
-    float stone = texture2D(gravel, p / 3.75).g;
+    // Red and green carry the gravel normal, blue holds the brightness
+    // of the same stone. Remap it around the mean for mixing with dirt.
+    vec3 rocks = texture2D(gravel, p / 3.46).rgb;
+    float stone = max(0.0, 0.235 + (rocks.b - 0.49) * 0.84);
     float chips = stone - 0.235;
     float stain = texture2D(patches, p / 5.87).g - 0.224;
     float weather = texture2D(patches, twist / 27.0).g - 0.224;
@@ -95,8 +94,10 @@ vec3 surfaceColor(vec2 p) {
     vec3 distant = texture2D(regionMap, p / regionSpan + 0.5).rgb;
     vec3 mask = mix(detail, distant, smoothstep(0.395, 0.495, max(abs(local.x), abs(local.y))));
     #endif
-    vec3 lot = texture2D(yards, (p + offset * 2.1) / 3584.0 + 0.5).rgb;
-    vec3 grass = texture2D(lawn, p / 3.59).rgb;
+    vec4 lot = texture2D(yards, (p + offset * 2.1) / 3584.0 + 0.5);
+    vec2 sod = p / 3.59;
+    vec3 grass = texture2D(lawn, sod).rgb;
+    vec2 bladesNormal = texture2D(lawnNormal, sod).xy - 0.5;
     vec3 field = texture2D(lawn, twist / 53.0).rgb;
     // A high near-infrared response suggests vigorous grass. Keep
     // broad patches of drier sod among the healthier, cooler greens.
@@ -128,41 +129,56 @@ vec3 surfaceColor(vec2 p) {
     float paved = smoothstep(0.24, 0.75, mask.r + jitter * 0.38);
     float shoulder = smoothstep(0.08, 1.0, mask.b + mask.r + jitter * 1.85 + weather);
     shoulder *= smoothstep(0.0, 0.29, mask.r + mask.b);
-    vec4 lanes = markings(p, offset);
+    Lane lanes = markings(p, offset);
     vec3 verge = vec3(1.08, 1.01, 0.85) * (stone * 0.64 + 0.029 + weather * 0.46);
-    vec3 ballast = vec3(0.95, 0.96, 0.98) * (stone * 0.31 + 0.032 + weather * 0.23);
-    vec3 ground = mix(blades, mix(verge, ballast, lanes.a), shoulder);
+    vec3 ballast = vec3(0.95, 0.96, 0.99) * (0.039 + 0.313 * stone + 0.13 * weather);
+    vec3 ground = mix(blades, mix(verge, ballast, lanes.ballast), shoulder);
 
-    vec2 texel = p / 4.8;
-    vec2 grain = texture2D(relief, texel).xy - 0.5;
-    float tar = mix(texture2D(asphalt, texel).g, texture2D(asphalt, twist / 16.73).g, 0.46);
-    float aggregate = clamp(tar - 0.062, -0.045, 0.132);
-    vec2 dx = dFdx(p), dz = dFdy(p);
-    float h = grass.g * 0.052 + stone * 0.008;
-    vec2 slope = (vec2(-dz.y, dz.x) * dFdx(h) + vec2(dx.y, -dx.x) * dFdy(h)) /
-        (dx.x * dz.y - dx.y * dz.x + 0.0000001);
-    vec2 tilt = mix(clamp(slope, vec2(-0.53), vec2(0.53)), grain * 1.13, max(paved, shoulder));
+    vec2 texel = p / 4.86;
+    vec3 grit = texture2D(relief, texel, -0.52).rgb;
+    vec2 grain = grit.rg - 0.5;
+    float tar = mix(grit.b, texture2D(relief, twist / 9.76, -0.42).b, 0.41);
+    float aggregate = clamp((tar - 0.423) * 0.34, -0.045, 0.1);
+    vec2 soilNormal = mix(bladesNormal * 2.7, (rocks.rg - 0.5) * 1.56, max(shoulder, earth));
+    vec2 tilt = mix(soilNormal, grain * 2.12, paved);
     surfaceRelief = vec3(tilt.x, 0.0, tilt.y);
 
     vec2 uv = (p - paintOrigin) / paintSpan + 0.5;
     vec3 localPaint = texture2D(paint, uv).rgb * (1.0 - smoothstep(0.44, 0.49, max(abs(uv.x - 0.5), abs(uv.y - 0.5))));
     float reach = 1.0 - smoothstep(110.0, 166.0, length(p - chassis.xy));
-    vec2 lines = mix(lanes.xy, vec2(0.0, 1.0), localPaint.g) * (1.0 - localPaint.r);
+    vec2 lines = mix(lanes.lines, vec2(0.0, 1.0), localPaint.g) * (1.0 - localPaint.r);
     lines.r = max(lines.r, localPaint.b);
-    float track = lanes.b * reach;
-    float worn = smoothstep(-0.056, 0.087, weather + stain * 0.36);
-    float seam = tarSeam(twist, chips, stain);
-    float grey = 0.127 + aggregate * 1.78 + stain * 0.217 + weather * 0.255;
-    grey *= (1.0 - track * (0.224 - 0.165 * worn)) * (1.0 - seam * (0.52 - 0.44 * worn));
-    vec3 pavement = vec3(0.93, 0.986, 1.015) * max(0.034, grey);
-    // Painted lines wear through at the high points of the aggregate.
-    float wear = clamp(0.64 + stain * 2.3 + 1.43 * weather - 4.3 * aggregate + 1.1 * grain.x, 0.11, 0.94);
-    lines *= reach * wear;
-    pavement = mix(pavement, vec3(0.71, 0.401, 0.026), lines.r);
+    // Wheel paths polish the centre of a lane. Beside them, accumulated
+    // dirt and crumbling asphalt give way to the granular shoulder.
+    float track = lanes.tracks * reach;
+    float margin = lanes.edge * reach;
+    float worn = smoothstep(-0.053, 0.061, weather + 0.37 * stain);
+    vec3 damage = texture2D(wear, p / 26.0).rgb;
+    vec3 repairs = texture2D(wear, (twist + vec2(4.0, 8.0)) / 19.7).rgb;
+    damage *= 1.0 - 0.91 * worn;
+    repairs *= 0.14 + 0.85 * worn;
+    // Weight by road type and by distance from the traffic. A clean
+    // main lane can still have a brittle edge beside the shoulder.
+    float ageing = (lanes.wearRate + 0.41 * margin) * (1.0 - 0.85 * mask.b);
+    float splits = max(damage.r, repairs.r) * ageing;
+    float seal = max(damage.g, repairs.g) * ageing;
+    float infill = repairs.b * ageing * (0.49 + 0.68 * margin);
+    // The aerial gives a relative brightness along each stretch of
+    // asphalt, smoothed through trees and vehicles.
+    float value = lot.a * 1.25;
+    float grey = 0.14 * value * value + aggregate * 1.96 + stain * 0.070 + weather * 0.12;
+    grey *= 1.0 - track * (0.229 - 0.129 * worn);
+    grey *= 1.0 - margin * (0.109 + 0.72 * stain) - 0.49 * infill;
+    vec3 pavement = vec3(0.959, 0.985, 1.012) * max(0.032, grey);
+    // The paint chips first at the high points of the aggregate.
+    float coverage = clamp(0.65 + stain * 2.3 + weather * 1.43 - 5.3 * aggregate + 1.45 * grain.x, 0.09, 0.96);
+    lines *= reach * coverage;
+    pavement = mix(pavement, vec3(0.69, 0.39, 0.026), lines.r);
     pavement = mix(pavement, vec3(0.82, 0.81, 0.74), lines.g);
+    pavement *= 1.0 - min(0.88, 0.78 * seal + 0.92 * splits);
     // Light driveways share the asphalt mask but carry extra fine aggregate.
-    pavement = mix(pavement, verge * 1.28, 0.84 * smoothstep(0.12, 0.69, mask.b) * paved);
+    pavement = mix(pavement, verge * 1.28, 0.84 * smoothstep(0.12, 0.69, mask.b) * smoothstep(0.7, 1.0, mask.r));
     float shade = max(0.12, mask.g * mask.g) * contact(p);
-    sheen = shade * paved * (1.0 + 0.53 * track - 0.51 * mask.b);
+    sheen = shade * paved * (0.861 + 0.29 * track - 0.51 * mask.b + 0.82 * seal);
     return mix(ground, pavement, paved) * shade;
 }
