@@ -82,7 +82,7 @@ struct SceneFiles {
         let contents = try JSONDecoder().decode(SceneCatalog.self, from: json)
         let maps = contents.maps
         let survey = contents.survey
-        guard contents.version == 3, maps.span == 3584, maps.side == 128, maps.resolution == 520,
+        guard contents.version == 4, maps.span == 3584, maps.side == 128, maps.resolution == 520,
               maps.patches.count == (maps.span / maps.side) * (maps.span / maps.side),
               maps.columns > 0, maps.columns <= 16384,
               maps.records.size.isMultiple(of: 16 * maps.columns),
@@ -92,6 +92,7 @@ struct SceneFiles {
               survey.walkways.allSatisfy({ $0.corners.count == 4 }),
               let cycle = survey.signalCycle.last, cycle.until > 0,
               Set(contents.car.joints.map(\.name)) == Set(Joint.allCases),
+              Set(contents.car.shadow.draws.compactMap(\.joint)) == Set(Joint.allCases),
               contents.models.count.isMultiple(of: 2),
               contents.trees.allSatisfy({ (0 ..< contents.models.count / 2).contains($0.seed) })
         else {

@@ -1,6 +1,7 @@
 import { Mesh, MeshLambertMaterial, type Object3D } from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { opel } from '../car/opel.ts';
+import { castShadows } from '../car/shadows.ts';
 import { parked } from '../drive/car.ts';
 import { brush } from '../world/brush.ts';
 import { campers } from '../world/campers.ts';
@@ -9,6 +10,7 @@ import { terrain } from '../world/elevation.ts';
 import { facadeAtlas } from '../world/facadeAtlas.ts';
 import { forest } from '../world/forest.ts';
 import { houses } from '../world/houses.ts';
+import { shadowLayer } from '../world/layers.ts';
 import { seasons } from '../world/seasons.ts';
 import { sidewalks } from '../world/sidewalks.ts';
 import { signals } from '../world/signals.ts';
@@ -30,6 +32,7 @@ import { terrainMaps } from './terrain.ts';
 
 async function vehicle(writer: GeometryWriter) {
     const car = opel();
+    castShadows(car.chassis, shadowLayer);
     // Bake the open position. The steering wheel and lamp pivots all
     // rotate about local Z, including the inclination of their shafts.
     car.update(parked(home), true, 0, true);
@@ -49,7 +52,11 @@ async function vehicle(writer: GeometryWriter) {
     for (const key of [...wheels, 'Left headlight', 'Right headlight', 'Steering wheel', 'Body']) {
         if (!joints.has(key)) throw new Error('Missing GT pivot ' + key);
     }
-    return { mesh: await writer.write(meshes), joints: Array.from(joints.values()) };
+    // Both representations use the exact same pivots. The silhouette
+    // omits details smaller than a shadow texel, including wheel bolts.
+    const silhouettes = meshes.filter(p => p.mesh.layers.isEnabled(shadowLayer));
+    const detail = meshes.filter(p => !p.mesh.layers.isEnabled(shadowLayer));
+    return { mesh: await writer.write(detail), joints: Array.from(joints.values()), silhouettes };
 }
 
 type MeshRecord = Awaited<ReturnType<GeometryWriter['write']>>;
@@ -104,7 +111,7 @@ export async function bake() {
         fetch('/skyline.bin').then(skyline), fetch('/facades.bin').then(facadeAtlas),
     ]);
     const writer = new GeometryWriter(textures);
-    const car = await vehicle(writer);
+    const { silhouettes, ...vehicleModel } = await vehicle(writer);
     const pipes = culverts(surface).flat();
     const year = seasons();
     const street = streets(surface);
@@ -168,8 +175,9 @@ export async function bake() {
     const shapes = await archive.append(woods.shapes.buffer);
     const lights = fixtures.map(lamp => ({ position: lamp.position.toArray(), spill: lamp.spill.toArray(), porch: lamp.porch }));
     const decals = await writer.decals(archive);
+    const car = { ...vehicleModel, shadow: await writer.write(silhouettes) };
     const catalog = {
-        version: 3, survey: survey(), car, maps, models, canopies, trees, heights, sites, shapes, leaf, verges: roots, blocks, stationary, lights,
+        version: 4, survey: survey(), car, maps, models, canopies, trees, heights, sites, shapes, leaf, verges: roots, blocks, stationary, lights,
         surfaces: writer.surfaces, banks: ploughBanks, snow: snow.surfaces, decals,
         textures: Object.entries(textures).map(([name, value]) => ({ name, srgb: value.colorSpace === 'srgb' })),
     };

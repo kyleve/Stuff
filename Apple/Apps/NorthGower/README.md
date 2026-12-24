@@ -65,7 +65,7 @@ Swift owns the simulation. The renderer consumes a snapshot of the drive, update
 
 The exporter writes a versioned catalog and independently compressed raw DEFLATE streams in little-endian order. The first four bytes of `Catalog.ng` give the decompressed JSON length. Its slices store file offset, compressed length and decompressed size in bytes.
 
-- `Village.ng` holds the GT, scenery tiles, bridge decks, signals, water and tree templates. Each mesh has 28-byte vertices followed by 32-bit indices. Draw offsets count indices.
+- `Village.ng` holds the GT, scenery tiles, bridge decks, signals, water and tree templates. Both shadow maps use the lighter GT silhouette with the same wheel, body, steering and lamp pivots. The driver and mirrors see the full model. Each mesh has 28-byte vertices followed by 32-bit indices. Draw offsets count indices.
 - `Terrain.ng` holds ground heights, planting sites, light-independent road masks, lane records, decals and the distant survey. A one-metre apron around each close road tile lets adjacent tiles filter across their shared edge.
 - `Groves.ng` holds transforms and colours for surveyed limbs and leaf clusters. Winter reuses those transforms for bare twigs. `Winter.ng` adds the plough banks.
 

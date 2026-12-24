@@ -168,7 +168,7 @@ final class Scenery {
     let textures: SceneTextures
     private(set) var landscape: Landscape
     let surfaces, snow: [Surface]
-    let car, stationary: Mesh
+    let car, carShadow, stationary: Mesh
     let joints: [SceneCatalog.Car.Pivot]
     let lights: [SceneCatalog.Light]
     let sites, shapes: any MTLBuffer
@@ -210,20 +210,19 @@ final class Scenery {
         ploughBanks = Tiles(file: files.winter, source: catalog.banks, surfaceCount: snow.count)
 
         try await progress(.vehicle)
-        car = try Mesh(
-            catalog.car.mesh,
-            file: files.village,
-            surfaceCount: surfaces.count,
-            device: device,
-        )
+        func mesh(_ geometry: Geometry) throws -> Mesh {
+            try Mesh(
+                geometry,
+                file: files.village,
+                surfaceCount: catalog.surfaces.count,
+                device: device,
+            )
+        }
+        car = try mesh(catalog.car.mesh)
+        carShadow = try mesh(catalog.car.shadow)
         joints = catalog.car.joints
         lights = catalog.lights
-        stationary = try Mesh(
-            catalog.stationary,
-            file: files.village,
-            surfaceCount: surfaces.count,
-            device: device,
-        )
+        stationary = try mesh(catalog.stationary)
         try update(device: device, around: map.survey.home.position, season: .summer)
     }
 

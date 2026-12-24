@@ -16,6 +16,7 @@ const resources = {
 const read = (file: keyof typeof resources) => readFile(resources[file]);
 
 type Slice = Awaited<ReturnType<Archive['append']>>;
+type Mesh = Awaited<ReturnType<GeometryWriter['write']>>;
 
 function unpack(file: Buffer, range: Slice) {
     const bytes = inflateRawSync(file.subarray(range.offset, range.offset + range.length));
@@ -32,13 +33,13 @@ async function loadCatalog() {
         survey: ReturnType<typeof survey>;
         maps: { records: Slice };
         surfaces: GeometryWriter['surfaces'];
-        car: { mesh: Awaited<ReturnType<GeometryWriter['write']>>; joints: { name: string; origin: number[] }[] };
+        car: { mesh: Mesh; shadow: Mesh; joints: { name: string; origin: number[] }[] };
     };
 }
 
 void test('the bundled streets and lane starts agree with the playable survey', async () => {
     const catalog = await loadCatalog();
-    assert.equal(catalog.version, 3);
+    assert.equal(catalog.version, 4);
     // Chromium and Node can differ in the last digit of a trig result.
     // Compare the single-precision coordinates Metal actually receives.
     const round = (value: ReturnType<typeof survey>): unknown => JSON.parse(JSON.stringify(value,
@@ -52,6 +53,16 @@ void test('the bundled streets and lane starts agree with the playable survey', 
         assert.deepEqual([0, 4, 8, 12].map(offset => records.readFloatLE(first + offset)),
             [a.x, a.z, b.x, b.z].map(Math.fround));
     }
+});
+
+void test('the lightweight shadows follow every moving GT part', async () => {
+    const { car } = await loadCatalog();
+    const { shadow, mesh } = car;
+    const indices = (model: Mesh) => model.draws.reduce((count, d) => count + d.count, 0);
+    assert.deepEqual(new Set(shadow.draws.map(d => d.joint)), new Set(car.joints.map(j => j.name)));
+    assert.ok(indices(shadow) > 0 && indices(shadow) < indices(mesh) / 4);
+    const bytes = unpack(await read('Village.ng'), shadow.data);
+    assert.equal(bytes.length, shadow.vertexCount * 28 + indices(shadow) * 4);
 });
 
 void test('the packed tyre meshes and pivots use the GT axle positions', async () => {

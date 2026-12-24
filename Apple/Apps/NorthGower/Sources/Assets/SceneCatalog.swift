@@ -9,7 +9,7 @@ struct SceneCatalog: Decodable {
             let origin, axis: SIMD3<Float>
         }
 
-        let mesh: Geometry
+        let mesh, shadow: Geometry
         let joints: [Pivot]
     }
 

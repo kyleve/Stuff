@@ -175,7 +175,7 @@ struct SceneEncoder {
 
     private func objects(_ encoder: any MTLRenderCommandEncoder, frame: NGFrame, pass: Pass) {
         if pass != .probe {
-            draw(scenery.car, encoder, pass: pass)
+            draw(pass == .shadow ? scenery.carShadow : scenery.car, encoder, pass: pass)
         }
         let position = SIMD2(frame.focus.x, frame.focus.z)
         let range: Float = switch pass {
