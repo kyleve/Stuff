@@ -7,7 +7,7 @@ import { onWalkway } from '../src/world/walkways.ts';
 import { landmarks, type Footprint } from '../src/world/footprints.ts';
 import frontages from '../src/world/data/frontages.json' with { type: 'json' };
 import { blocked, hydro, lamps, trees } from '../src/world/neighbourhood.ts';
-import { barriers, bearing, bulbs, distance, junctions, mix, nearestRoad, nearPavement, offset, roads, segments, separationSquared } from '../src/world/roads.ts';
+import { barriers, bearing, distance, junctions, mix, nearestRoad, nearPavement, offset, roads, segments, separationSquared, turningCircles } from '../src/world/roads.ts';
 import { destinations, home, laneStart } from '../src/world/starts.ts';
 
 const level = { blocked, elevation: () => 0 };
@@ -109,28 +109,32 @@ void test('the farmyard is open beside the gambrel barn and the Church Street to
     }
 });
 
-void test('the whole paved turning circle has road grip, and the lawn beyond it does not', () => {
-    assert.ok(bulbs.length > 0);
+void test('the whole turning circle has road grip up to the surveyed edge', () => {
     const paved = parked(home);
     paved.speed = 6;
     advance(paved, idle, 1 / 120, level);
-    for (const end of bulbs) {
-        const { outward, road } = end.approaches[0];
+    assert.ok(turningCircles.length > 0);
+    for (const circle of turningCircles) {
+        const end = nearestRoad(circle);
+        assert.equal(end.road.name, circle.name);
+        assert.ok(end.distance < circle.radius);
         let grass = 0;
-        for (const angle of [-1, -0.5, 0, 0.5, 1]) {
-            for (const d of [6, 10]) {
-                const point = offset(end, outward + angle, 0, -d);
-                // Some driveways leave the turning circle straight ahead.
-                if (d === 10 && onDriveway(point)) continue;
-                const car = parked({ ...point, heading: outward });
-                car.speed = 6;
-                advance(car, idle, 1 / 120, level);
-                assert.equal(car.offRoad, d === 10, road.name);
-                if (d === 6) assert.equal(car.speed, paved.speed, road.name);
-                else grass++;
-            }
+        for (let i = 0; i < 24; i++) {
+            const angle = i * Math.PI / 12;
+            const p = offset(circle, angle, 0, circle.radius - 1.6);
+            const car = parked({ ...p, heading: angle + Math.PI / 2 });
+            car.speed = 6;
+            advance(car, idle, 1 / 120, level);
+            assert.equal(car.speed, paved.speed, circle.name);
+            const outside = offset(circle, angle, 0, circle.radius + 1.5);
+            // The approach and driveways continue beyond the turning circle.
+            if (nearestRoad(outside).distance < 5 || onDriveway(outside)) continue;
+            const lawn = parked({ ...outside, heading: angle });
+            advance(lawn, idle, 1 / 120, level);
+            assert.ok(lawn.offRoad, circle.name);
+            grass++;
         }
-        assert.ok(grass > 0, road.name);
+        assert.ok(grass > 0, circle.name);
     }
 });
 

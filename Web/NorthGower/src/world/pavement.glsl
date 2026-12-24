@@ -102,7 +102,14 @@ Lane markings(vec2 p, vec2 offset, int id) {
     if (road.w == 0.0) {
         float lane = min(1.88, 0.5 * (halfWidth - 0.24));
         float tread = abs(across - lane + 0.42 * offset.y) - 0.795;
-        return Lane(vec2(0.0), 0.48 * exp(-tread * tread * 7.9), wornEdge(across - halfWidth), 0.0, 0.48);
+        // A missing continuation leaves a point at the end of the chord.
+        // Fade the wheel tracks as drivers disperse, before the distance
+        // field wraps them tightly around the centre of the cul-de-sac.
+        float straight = 1.0;
+        if (all(equal(ab.xy, ends.xy))) straight *= smoothstep(4.0, 14.0, length(before));
+        if (all(equal(ab.zw, ends.zw))) straight *= smoothstep(4.0, 14.0, length(after));
+        return Lane(vec2(0.0), straight * 0.48 * exp(-tread * tread * 7.9),
+            straight * wornEdge(across - halfWidth), 0.0, 0.48);
     }
     vec2 tangent = normalize(ab.zw - ab.xy);
     vec2 side = vec2(-tangent.y, tangent.x);

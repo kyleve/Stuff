@@ -142,8 +142,9 @@ export const junctions = Array.from(nodes.values());
 // a divided road. Its merge point needs no cul-de-sac or closure.
 const ends = junctions.filter(node => node.approaches.length === 1 && node.approaches[0].road.name !== 'Turn Lane');
 export const barriers = ends.filter(node => node.approaches[0].road.width >= 8);
-export const bulbs = ends.filter(node => node.approaches[0].road.width < 8);
-export const bulbRadius = 8.5;
+// The road survey often ends off-centre inside a turnaround. Community
+// Way runs into a parking lot without a turning circle.
+export const turningCircles = survey.flatMap(({ circle, name }) => circle ? [{ ...circle, name }] : []);
 
 export function contains(p: Point, edge: Point[]) {
     let inside = false;
@@ -160,7 +161,7 @@ export function nearPavement(p: Point, clearance = 0) {
     const indexed = halfWidth + Math.abs(clearance) <= margin;
     const meets = (s: Segment) => separationSquared(p, s) <= (s.road.width / 2 + clearance) ** 2;
     return (indexed ? localRoads(p) : segments).some(meets) || (indexed ? localTapers(p) : tapers).some(meets) ||
-        bulbs.some(end => distance(end, p) <= bulbRadius + clearance);
+        turningCircles.some(c => distance(c, p) <= c.radius + clearance);
 }
 
 // Bridge rails, closures and the edge of the world constrain both

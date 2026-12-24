@@ -5,7 +5,7 @@ import { fields } from '../world/fields.ts';
 import { locationName, pins, creekStart } from '../world/locations.ts';
 import { parkingLots, plazaLot } from '../world/parking.ts';
 import { waterways } from '../world/waterways.ts';
-import { distance, mix, nearestRoad, paving, type Point, type Pose } from '../world/roads.ts';
+import { distance, mix, nearestRoad, paving, turningCircles, type Point, type Pose } from '../world/roads.ts';
 import { destinations, laneStart } from '../world/starts.ts';
 import { signalStart } from '../world/traffic.ts';
 import { walkways } from '../world/walkways.ts';
@@ -77,15 +77,26 @@ function drawStreets(ctx: CanvasRenderingContext2D, scale: number, width: number
     ctx.fillStyle = '#468dc5';
     for (const lot of lots) ctx.fill(lot, 'evenodd');
     ctx.lineCap = ctx.lineJoin = 'round';
+    function circles(color: string, border: number, street?: string) {
+        ctx.fillStyle = color;
+        for (const c of turningCircles) {
+            if (street && street !== c.name) continue;
+            ctx.beginPath();
+            ctx.arc(c.x, c.z, c.radius + border / scale, 0, 2 * Math.PI);
+            ctx.fill();
+        }
+    }
     for (const [weight, color] of [[width + 2.8, '#090e15ac'], [width, '#d9dee1']] as const) {
         ctx.lineWidth = weight / scale;
         ctx.strokeStyle = color;
         for (const road of roadsByName.values()) ctx.stroke(road);
+        circles(color, (weight - width) / 2);
     }
     if (selected && roadsByName.has(selected)) {
         ctx.strokeStyle = '#ff822f';
         ctx.lineWidth = (width + 1.6) / scale;
         ctx.stroke(roadsByName.get(selected)!);
+        circles(ctx.strokeStyle, 0.8, selected);
     }
 }
 

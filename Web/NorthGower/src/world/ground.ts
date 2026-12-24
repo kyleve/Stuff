@@ -13,7 +13,7 @@ import { reflectionLayer, viewLayer } from './layers.ts';
 import { trees } from './neighbourhood.ts';
 import { ditches, type PipeMouth } from './drainage.ts';
 import {
-    bulbRadius, bulbs, distance, offset, paving, type Point, type Pose,
+    distance, offset, paving, turningCircles, type Point, type Pose,
 } from './roads.ts';
 import { canvas, type Textures } from './textures.ts';
 import { waterways } from './waterways.ts';
@@ -129,9 +129,9 @@ function landCover(size: number, span: number, pipes: PipeMouth[]) {
                     ctx.stroke();
                 }
             }
-            for (const end of bulbs) {
+            for (const end of turningCircles) {
                 ctx.beginPath();
-                ctx.arc(end.x, end.z, bulbRadius + (shoulder ? 0.19 : 0), 0, 2 * Math.PI);
+                ctx.arc(end.x, end.z, end.radius + (shoulder ? 0.19 : 0), 0, 2 * Math.PI);
                 ctx.fill();
             }
         }
