@@ -4,7 +4,7 @@ import { advance, parked, transmission, type Controls } from '../src/drive/car.t
 import { buildings, onDriveway, yard } from '../src/world/buildings.ts';
 import frontages from '../src/world/data/frontages.json' with { type: 'json' };
 import { blocked, hydro, lamps, trees } from '../src/world/neighbourhood.ts';
-import { barriers, bearing, bulbs, destinations, distance, home, junctions, mix, nearestRoad, nearPavement, offset, onRoad, roads, segments } from '../src/world/roads.ts';
+import { barriers, bearing, bulbs, destinations, distance, home, junctions, laneStart, mix, nearestRoad, nearPavement, offset, roads, segments } from '../src/world/roads.ts';
 
 const level = { blocked, elevation: () => 0 };
 const idle: Controls = { throttle: false, brake: false, left: false, right: false, handbrake: false };
@@ -28,6 +28,17 @@ void test('each named street is selectable and starts in a clear lane on that st
         for (let i = 0; i < 10; i++) advance(car, { ...idle, throttle: true }, 0.1, level);
         assert.ok(car.trip > 1.7 && !car.offRoad, name);
     }
+});
+
+void test('a map click west of Russvern keeps the selected Prince of Wales approach at their shared endpoint', () => {
+    const selected = nearestRoad({ x: -337.75, z: -76 });
+    assert.equal(selected.road.name, 'Prince of Wales Drive');
+    const car = parked(laneStart(selected));
+    assert.equal(nearestRoad(car).road.name, selected.road.name);
+    assert.equal(car.heading, selected.heading);
+    assert.ok(Math.abs(car.heading) < 0.2);
+    advance(car, { ...idle, throttle: true }, 0.1, level);
+    assert.ok(car.speed > 0 && !car.offRoad);
 });
 
 void test('both lanes remain clear of roadside scenery up to the edge barriers', () => {
@@ -118,7 +129,7 @@ void test('Prince of Wales pavement still has grip where the narrower Russvern c
 void test('selecting a closed end of the map places the car inside it facing town', () => {
     assert.ok(barriers.length > 0);
     for (const end of barriers) {
-        const car = parked(onRoad(end));
+        const car = parked(laneStart(nearestRoad(end)));
         const start = distance(end, car);
         for (let i = 0; i < 10; i++) advance(car, { ...idle, throttle: true }, 0.1, level);
         assert.ok(distance(end, car) > start + 1.7, end.approaches[0].road.name);
@@ -127,7 +138,7 @@ void test('selecting a closed end of the map places the car inside it facing tow
 
 void test('turning around and driving into each real closure stops the GT before its centre passes the fence', () => {
     for (const end of barriers) {
-        const car = parked(onRoad(end));
+        const car = parked(laneStart(nearestRoad(end)));
         car.heading += Math.PI;
         car.speed = 24;
         for (let i = 0; i < 2; i++) advance(car, idle, 0.1, level);

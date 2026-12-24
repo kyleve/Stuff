@@ -117,22 +117,27 @@ export function nearPavement(p: Point, clearance = 0) {
         bulbs.some(end => distance(end, p) <= bulbRadius + clearance);
 }
 
-export function onRoad(p: Point): Pose {
-    const centre = nearestRoad(p);
+// A junction can belong to several streets. Keep the original projection so a
+// click on one approach can't snap to a perpendicular lane on a second pass.
+export function laneStart(centre: Pose & { road: Road }): Pose {
     // A click beyond the map projects to the road closure itself. Start inside
     // the barrier facing back towards town so the car can leave immediately.
-    const end = barriers.find(wall => distance(wall, centre) < 10);
+    const end = barriers.find(wall => wall.approaches[0].road === centre.road && distance(wall, centre) < 10);
     if (end) {
         const { road, outward } = end.approaches[0];
         return { ...offset(end, outward, road.width / 4, 7), heading: outward };
     }
-    const heading = centre.heading;
-    return { ...offset(centre, heading, centre.road.width / 4), heading };
+    const { heading, road } = centre;
+    // Leave the car on the chosen approach, clear of the cross street's centreline.
+    const fromStart = distance(centre, road.points[0]);
+    const toEnd = distance(centre, road.points.at(-1)!);
+    const forward = Math.max(0, 6 - fromStart) - Math.max(0, 6 - toEnd);
+    return { ...offset(centre, heading, road.width / 4, forward), heading };
 }
 
 // Start a few metres before the double garage so the approach, house
 // and next bend are all in view before the camera swings behind the car.
-export const home = onRoad({ x: -2.2, z: 13.5 });
+export const home = laneStart(nearestRoad({ x: -2.2, z: 13.5 }));
 
 // Starting halfway along a street's longest straight leaves room to set off
 // before a bend or junction. The same straight has space for its map label.
@@ -143,8 +148,8 @@ for (const segment of segments) {
         straights.set(name, segment);
     }
 }
-export const destinations = Array.from(straights.values(), ({ a, b, road, length }) => ({
+export const destinations = Array.from(straights.values(), ({ a, b, road, length, heading }) => ({
     name: road.name,
-    pose: road.name === 'Michelangelo Court' ? home : onRoad(mix(a, b, 0.5)),
+    pose: road.name === 'Michelangelo Court' ? home : laneStart({ ...mix(a, b, 0.5), heading, road }),
     label: length > 330 ? { centre: mix(a, b, 0.5), angle: Math.atan((b.z - a.z) / (b.x - a.x)) } : undefined,
 })).sort((a, b) => a.name.localeCompare(b.name));

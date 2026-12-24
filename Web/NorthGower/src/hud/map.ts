@@ -2,7 +2,7 @@ import type { Car } from '../drive/car.ts';
 import type { Elevation } from '../world/elevation.ts';
 import { buildings, yard } from '../world/buildings.ts';
 import { locationName, parking } from '../world/parking.ts';
-import { destinations, distance, mix, nearestRoad, onRoad, roads, type Point, type Pose } from '../world/roads.ts';
+import { destinations, distance, laneStart, mix, nearestRoad, roads, type Point, type Pose } from '../world/roads.ts';
 import { signalStart } from '../world/traffic.ts';
 import { walkways } from '../world/walkways.ts';
 
@@ -197,7 +197,7 @@ export function streetMap(moveTo: (p: Pose) => void) {
         const p = { x: (event.offsetX - x) / scale, z: (event.offsetY - y) / scale };
         if (distance(p, pin()) * scale < 11) return parking;
         const nearest = nearestRoad(p);
-        if (nearest.distance * scale <= 15) return { name: nearest.road.name, pose: onRoad(nearest) };
+        if (nearest.distance * scale <= 15) return { name: nearest.road.name, pose: laneStart(nearest) };
     }
     map.addEventListener('pointermove', event => {
         const label = at(event)?.name;
