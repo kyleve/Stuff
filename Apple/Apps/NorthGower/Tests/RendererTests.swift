@@ -27,6 +27,10 @@ struct RendererTests {
         let blue = body.count { Int($0.x) > Int($0.y) + 12 && Int($0.y) > Int($0.z) + 25 }
         #expect(blue > 1000)
 
+        renderer.invalidateAfterInterruption()
+        let resumed = try photograph(drive, renderer: renderer, width: 480, height: 288)
+        #expect(abs(brightness(resumed) - brightness(day)) < brightness(day) / 100)
+
         drive.select(.time(.night), date: date)
         let night = try photograph(drive, renderer: renderer, width: 480, height: 288)
         func brightness(_ image: [SIMD4<UInt8>]) -> Int {

@@ -29,7 +29,7 @@ struct DrivingCamera {
     private var follow: Float
     private var clearance: Float?
     private var previousAspect: Float?
-    private var dragging = false
+    private(set) var dragging = false
 
     init(pose: Pose, survey: Survey) {
         follow = pose.heading

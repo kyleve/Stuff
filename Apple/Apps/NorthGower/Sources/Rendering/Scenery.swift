@@ -189,11 +189,10 @@ final class Scenery {
     init(
         files: SceneFiles,
         map: DrivingMap,
-        queue: any MTLCommandQueue,
+        device: any MTLDevice,
         progress: LoadingProgress,
     ) throws {
-        let device = queue.device
-        let images = try SceneTextures(files: files, queue: queue, progress: progress)
+        let images = try SceneTextures(files: files, device: device, progress: progress)
         textures = images
         sky = try images.named("sky")
         radiance = try images.named("radiance")

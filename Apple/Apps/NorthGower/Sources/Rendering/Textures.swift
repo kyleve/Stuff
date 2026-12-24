@@ -33,8 +33,7 @@ struct SceneTextures {
     let white: any MTLTexture
     let neutral: any MTLTexture
 
-    init(files: SceneFiles, queue: any MTLCommandQueue, progress: LoadingProgress) throws {
-        let device = queue.device
+    init(files: SceneFiles, device: any MTLDevice, progress: LoadingProgress) throws {
         var images: [String: any MTLTexture] = [:]
         let catalog = files.catalog
         for (index, source) in catalog.textures.enumerated() {
@@ -62,17 +61,6 @@ struct SceneTextures {
                 mipmaps: true,
             )
         }
-        guard let command = queue.makeCommandBuffer(),
-              let blit = command.makeBlitCommandEncoder()
-        else {
-            throw SceneError.frameEncoding
-        }
-        for texture in images.values where texture.mipmapLevelCount > 1 {
-            blit.generateMipmaps(for: texture)
-        }
-        blit.endEncoding()
-        command.commit()
-        // The render passes use this same queue, so no CPU wait is needed.
         white = try Self.upload(
             device,
             name: "White",
@@ -92,6 +80,16 @@ struct SceneTextures {
             mipmaps: false,
         )
         textures = images
+    }
+
+    /// Queue this work with the first visible frame. Preparing files while the
+    /// app is suspended must not itself submit work to the GPU.
+    func generateMipmaps(in command: any MTLCommandBuffer) throws {
+        guard let blit = command.makeBlitCommandEncoder() else { throw SceneError.frameEncoding }
+        for texture in textures.values where texture.mipmapLevelCount > 1 {
+            blit.generateMipmaps(for: texture)
+        }
+        blit.endEncoding()
     }
 
     func named(_ name: String) throws -> any MTLTexture {

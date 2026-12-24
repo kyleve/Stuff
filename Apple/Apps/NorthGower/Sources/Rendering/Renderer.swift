@@ -14,6 +14,7 @@ final class Renderer {
     private let pipelines: Pipelines
     private let shadows: LightTargets
     private var targets: FrameTargets?
+    private var needsMipmaps = true
     private var reflectionCycle = ReflectionCycle()
 
     init(
@@ -25,10 +26,15 @@ final class Renderer {
     ) throws {
         guard let queue = device.makeCommandQueue() else { throw SceneError.unavailableMetal }
         self.queue = queue
-        scenery = try Scenery(files: files, map: map, queue: queue, progress: progress)
+        scenery = try Scenery(files: files, map: map, device: device, progress: progress)
         progress(.lighting)
         pipelines = try Pipelines(device: device, library: library)
         shadows = try LightTargets(device: device)
+    }
+
+    func invalidateAfterInterruption() {
+        needsMipmaps = true
+        reflectionCycle = ReflectionCycle()
     }
 
     func encode(
@@ -38,6 +44,9 @@ final class Renderer {
     ) throws -> any MTLCommandBuffer {
         guard let command = queue.makeCommandBuffer() else { throw SceneError.frameEncoding }
         command.label = "North Gower"
+        if needsMipmaps {
+            try scenery.textures.generateMipmaps(in: command)
+        }
         if targets?.view.color.width != output.width || targets?.view.color.height != output
             .height
         {
@@ -119,6 +128,7 @@ final class Renderer {
         try scene.color(targets.view, frame: frame, pass: .view)
         try command.generateMipmaps(targets.view.color)
         try scene.display(output, frame: frame)
+        needsMipmaps = false
         return command
     }
 

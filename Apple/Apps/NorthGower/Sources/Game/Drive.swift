@@ -67,10 +67,14 @@ struct Drive {
             case let .weather(weather): conditions.select(weather: weather)
             case let .season(season): conditions.select(season: season)
         }
-        refreshSky(date: date, requested: nil)
+        preview(at: date)
         if conditions.season != .winter {
             tracks = TyreTracks()
         }
+    }
+
+    mutating func preview(at date: Date) {
+        refreshSky(date: date, requested: nil)
         suspension.preview(headlights: daylight.headlights)
     }
 
