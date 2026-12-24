@@ -197,21 +197,25 @@ void test('the walk from the raised landing leaves through the open side of the 
 void test('every driveway has a clear paved route from the street to the garage', () => {
     const drives = buildings.flatMap(h => h.drive ?? []);
     assert.equal(driveEntrances.length, frontages.length + entries.length);
-    for (const { paths, kerb, front } of drives) {
+    for (const pole of [...lamps, ...hydro]) assert.ok(!onDriveway(pole), 'Pole at ' + JSON.stringify(pole));
+    for (const { paths, kerb, front, twin } of drives) {
         assert.ok(nearPavement(kerb));
         assert.ok(blocked(front));
         for (const path of paths) {
             if (path.at(-1) !== front) assert.ok(nearPavement(path.at(-1)!));
             for (let i = 1; i < path.length; i++) {
                 const a = path[i - 1], b = path[i];
-                const length = distance(a, b);
+                const length = distance(a, b), heading = bearing(a, b);
                 for (let s = 0; s < length; s += 0.5) {
                     const p = mix(a, b, s / length);
                     if (distance(p, front) < 2.5) continue;
-                    const car = parked({ ...p, heading: bearing(a, b) });
-                    car.speed = 3;
-                    advance(car, idle, 1 / 60, level);
-                    assert.ok(car.speed > 0 && !car.offRoad, 'Driveway near ' + JSON.stringify(p));
+                    // A clear centreline alone can leave a lamp in front of one of the two doors.
+                    for (const side of twin ? [-1.4, 0, 1.4] : [0]) {
+                        const car = parked({ ...offset(p, heading, side, 0), heading });
+                        car.speed = 3;
+                        advance(car, idle, 1 / 60, level);
+                        assert.ok(car.speed > 0 && !car.offRoad, 'Driveway near ' + JSON.stringify(p));
+                    }
                 }
             }
         }
