@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { InstancedMesh, MeshLambertMaterial } from 'three';
+import { InstancedMesh, MeshDepthMaterial, MeshLambertMaterial } from 'three';
 import { advance, parked, wheelPlane } from '../src/drive/car.ts';
 import { buildings, inside, nearbyBuildings, onDriveway, yard } from '../src/world/buildings.ts';
 import { thickets } from '../src/world/brush.ts';
@@ -57,18 +57,30 @@ void test('Prince of Wales keeps the west field open and the evergreens across t
 
 void test('the detailed canopy replaces the same mapped trees as the camera travels', () => {
     const material = new MeshLambertMaterial();
-    const canopy = localCanopies(ground, material, material, material);
+    const leaf = { material, depth: new MeshDepthMaterial() };
+    const canopy = localCanopies(ground, material, leaf, leaf);
     const sites = new Set(outlines.map(([x, z]) => x + ',' + z));
     const detailed = trees.filter(t => sites.has(t.x + ',' + t.z));
     assert.equal(detailed.length, outlines.length);
     assert.ok(detailed.some(t => distance(t, home) < 30));
-    canopy.group.traverse(mesh => {
-        if (!(mesh instanceof InstancedMesh)) return;
-        mesh.computeBoundingSphere();
-        assert.ok(mesh.boundingSphere && Number.isFinite(mesh.boundingSphere.radius));
-    });
+    let instances = 0, retired = 0, shared = 0;
+    assert.equal(canopy.group.children.length, 0);
     for (const p of [home, schoolSign, home]) {
         canopy.follow(p);
+        assert.equal(retired, instances);
+        canopy.group.traverse(mesh => {
+            if (!(mesh instanceof InstancedMesh)) return;
+            const instance = mesh as InstancedMesh;
+            instance.computeBoundingSphere();
+            assert.ok(instance.boundingSphere && Number.isFinite(instance.boundingSphere.radius));
+            instances++;
+            instance.addEventListener('dispose', () => retired++);
+            instance.geometry.addEventListener('dispose', () => shared++);
+        });
+        assert.ok(instances > retired && shared === 0);
+        const live = retired;
+        canopy.follow(p);
+        assert.equal(retired, live, 'a stationary car keeps its tree meshes');
         assert.ok(detailed.some(tree => canopy.covers(tree)));
         for (const tree of detailed) {
             if (distance(tree, p) < 100) assert.ok(canopy.covers(tree));

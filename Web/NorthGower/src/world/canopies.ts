@@ -1,11 +1,12 @@
 import {
-    Color, Group, InstancedMesh, Matrix4, Quaternion, Vector3, type BufferGeometry, type MeshLambertMaterial,
+    Color, Group, InstancedMesh, Matrix4, Quaternion, Vector3, type BufferGeometry, type MeshDepthMaterial, type MeshLambertMaterial,
 } from 'three';
 import { bough } from './bough.ts';
 import outlines from './data/limbs.json' with { type: 'json' };
 import type { Elevation } from './elevation.ts';
 import { Faces } from './geometry.ts';
 import { trees } from './neighbourhood.ts';
+import { spatialBlocks } from './tiles.ts';
 import { randomAt } from './random.ts';
 import { distance, type Point } from './roads.ts';
 
@@ -49,7 +50,7 @@ class Instances {
         this.locations.push({ placement, colour });
     }
 
-    draw(group: Group, geometry: BufferGeometry, material: MeshLambertMaterial) {
+    draw(group: Group, geometry: BufferGeometry, material: MeshLambertMaterial, shadow?: MeshDepthMaterial) {
         if (!this.locations.length) return;
         const mesh = new InstancedMesh(geometry, material, this.locations.length);
         this.locations.forEach(({ placement, colour }, i) => {
@@ -57,13 +58,14 @@ class Instances {
             mesh.setColorAt(i, colour);
         });
         mesh.castShadow = mesh.receiveShadow = true;
+        if (shadow) mesh.customDepthMaterial = shadow;
         group.add(mesh);
     }
 }
 
-function block(centre: Point) {
+function branches() {
     return {
-        ...centre, group: new Group(), trunks: new Instances(), limbs: new Instances(),
+        trunks: new Instances(), limbs: new Instances(),
         needles: new Instances(), leaves: new Instances(),
     };
 }
@@ -82,7 +84,7 @@ function clusters(row: number[]) {
 
 // Trunks stay at their mapped positions. The branches are inferred. Join
 // a cluster to a lower fork along its bearing or, for a conifer, to the stem.
-function grow(parts: ReturnType<typeof block>, tree: Tree, elevation: Elevation, crown: number[]) {
+function grow(parts: ReturnType<typeof branches>, tree: Tree, elevation: Elevation, crown: number[]) {
     const y = elevation(tree);
     const random = randomAt(tree);
     const { height, evergreen } = tree;
@@ -201,39 +203,55 @@ function grow(parts: ReturnType<typeof block>, tree: Tree, elevation: Elevation,
     }
 }
 
-export function localCanopies(elevation: Elevation, bark: MeshLambertMaterial, maple: MeshLambertMaterial, fir: MeshLambertMaterial) {
+interface Leaves {
+    material: MeshLambertMaterial;
+    depth: MeshDepthMaterial;
+}
+
+export function localCanopies(elevation: Elevation, bark: MeshLambertMaterial, maple: Leaves, fir: Leaves) {
     const group = new Group();
     const sites = new Map(outlines.map(row => [row[0] + ',' + row[1], row]));
     const owners = new Map<Tree, Group>();
-    const blocks = new Map<string, ReturnType<typeof block>>();
-    for (const tree of trees) {
-        const data = sites.get(tree.x + ',' + tree.z);
-        if (!data) continue;
-        const x = Math.round(tree.x / 68) * 68, z = Math.round(tree.z / 68) * 68;
-        const key = x + ',' + z;
-        let batch = blocks.get(key);
-        if (!batch) {
-            batch = block({ x, z });
-            blocks.set(key, batch);
-        }
-        owners.set(tree, batch.group);
-        grow(batch, tree, elevation, data);
-    }
     const trunk = stem(true), limb = stem(false);
     const conifer = sprays(true), broad = sprays(false);
-    const cells = Array.from(blocks.values(), batch => {
-        batch.trunks.draw(batch.group, trunk, bark);
-        batch.limbs.draw(batch.group, limb, bark);
-        batch.leaves.draw(batch.group, broad, maple);
-        batch.needles.draw(batch.group, conifer, fir);
-        group.add(batch.group);
-        return { x: batch.x, z: batch.z, trees: batch.group };
+    const fitted = trees.flatMap(tree => {
+        const { x, z } = tree;
+        const outline = sites.get(x + ',' + z);
+        return outline ? [{ x, z, tree, outline }] : [];
     });
+    const blocks = spatialBlocks(fitted, 68).map(block => {
+        const cell = new Group();
+        cell.visible = false;
+        for (const { tree } of block.items) owners.set(tree, cell);
+        return { ...block, cell };
+    });
+
     return {
         group,
         covers(tree: Tree) { return owners.get(tree)?.visible ?? false; },
         follow(p: Point) {
-            for (const cell of cells) cell.trees.visible = distance(cell, p) < 168;
+            for (const block of blocks) {
+                const d = distance(block, p);
+                const { cell } = block;
+                cell.visible = d < 168;
+                if (cell.visible && !cell.parent) {
+                    const batch = branches();
+                    for (const { tree, outline } of block.items) grow(batch, tree, elevation, outline);
+                    batch.trunks.draw(cell, trunk, bark);
+                    batch.limbs.draw(cell, limb, bark);
+                    batch.leaves.draw(cell, broad, maple.material, maple.depth);
+                    batch.needles.draw(cell, conifer, fir.material, fir.depth);
+                    group.add(cell);
+                }
+                // Keep a block across small reversals at the threshold.
+                // Only instance buffers belong to this cell. Its bark,
+                // leaf geometry and shadow materials are shared by all trees.
+                if (cell.parent && d > 236) {
+                    for (const mesh of cell.children) if (mesh instanceof InstancedMesh) mesh.dispose();
+                    cell.clear();
+                    group.remove(cell);
+                }
+            }
         },
     };
 }

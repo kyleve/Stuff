@@ -151,7 +151,13 @@ export function forest(textures: Textures, elevation: Elevation) {
     const bark = treeMaterial(textures.bark, focus);
     bark.normalMap = textures.barkNormal;
     bark.normalScale.setScalar(0.66);
-    const maple = treeMaterial(textures.maple, focus, breeze), fir = treeMaterial(textures.spruce, focus, breeze);
+    function leaves(map: Texture) {
+        const material = treeMaterial(map, focus, breeze);
+        const depth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
+        depth.onBeforeCompile = shader => sway(shader, breeze);
+        return { material, depth };
+    }
+    const maple = leaves(textures.maple), fir = leaves(textures.spruce);
     const canopy = localCanopies(elevation, bark, maple, fir);
     const placements = trees.map(tree => {
         const random = randomAt(tree);
@@ -179,7 +185,9 @@ export function forest(textures: Textures, elevation: Elevation) {
         const { wood, foliage } = treeModel(evergreen, seed, far);
         const count = placements.filter(p => p.seed === seed).length;
         const trunk = new InstancedMesh(wood, bark, count);
-        const crown = new InstancedMesh(foliage, evergreen ? fir : maple, count);
+        const leaf = evergreen ? fir : maple;
+        const crown = new InstancedMesh(foliage, leaf.material, count);
+        crown.customDepthMaterial = leaf.depth;
         for (const mesh of [trunk, crown]) {
             mesh.castShadow = !far;
             mesh.receiveShadow = true;
@@ -189,17 +197,6 @@ export function forest(textures: Textures, elevation: Elevation) {
         return { trunk, crown };
     }));
     group.add(canopy.group);
-    const shadows = [fir, maple].map(material => {
-        const depth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
-        depth.onBeforeCompile = shader => sway(shader, breeze);
-        return { material, depth };
-    });
-    group.traverse(mesh => {
-        if (!(mesh instanceof InstancedMesh)) return;
-        for (const { material, depth } of shadows) {
-            if (mesh.material === material) mesh.customDepthMaterial = depth;
-        }
-    });
     let last = { x: Infinity, z: Infinity };
     const facing = new Vector3();
     const direction = new Vector3();
