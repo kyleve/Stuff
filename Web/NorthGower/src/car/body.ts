@@ -5,6 +5,8 @@ import { block, oval, sample, sides, surface, trim, type Finishes, type XYZ } fr
 
 export const nose = -2.13;
 export const tail = 1.885;
+export const tailAngle = Math.atan(0.345);
+export const lampHeight = 0.57;
 
 // Longitudinal stations through the steel shell. The fender crests rise above
 // the bonnet, fall at the waist and flare again over the rear wheels.
@@ -88,7 +90,8 @@ export function flank(side: number, y: number, z: number, lift = 0): XYZ {
     const wrap = Math.max(0, y - (top - 0.15)) / 0.15;
     const tuck = Math.max(0, 0.455 - y) / 0.31;
     const waist = 0.011 * Math.exp(-(((y - 0.505) / 0.103) ** 2));
-    const x = width * (1 - 0.08 * wrap ** 2) - 0.082 * tuck ** 2 + waist + rolledLip + flare;
+    const rollover = 0.082 + 0.086 * MathUtils.smoothstep(Math.abs(z), 1.59, 1.9);
+    const x = width * (1 - 0.08 * wrap ** 2) - rollover * tuck ** 2 + waist + rolledLip + flare;
     return [side * (x + lift), y, z];
 }
 
@@ -119,7 +122,12 @@ function hullSection(z: number) {
         const fixed = inletSteps[Math.round(Math.abs(u) * steps)] ?? inner;
         return crown(MathUtils.lerp(Math.sign(u) * fixed, inner * u, blend));
     });
-    return [...sidewall(-1).reverse(), ...wing(-1).reverse(), ...centre, ...wing(1), ...sidewall(1)];
+    const row = [...sidewall(-1).reverse(), ...wing(-1).reverse(), ...centre, ...wing(1), ...sidewall(1)];
+    // The top of the Kamm tail overhangs the lights. Blend the rake into
+    // the rear quarter behind the wheel, leaving the arch circular.
+    const rake = MathUtils.smoothstep(z, 1.604, tail) * Math.tan(tailAngle);
+    for (const point of row) point[2] += (point[1] - lampHeight) * rake;
+    return row;
 }
 
 export function shell(g: Group, m: Finishes) {
@@ -166,13 +174,27 @@ export function shell(g: Group, m: Finishes) {
     // painted panel for the lamps, without a trunk lid on this fastback.
     for (const [edge, end] of [[nose, -1], [tail, 1]]) {
         const periphery = hullSection(edge);
+        if (end === 1) {
+            // Continue under the rear panel between the two bumpers.
+            // Closing straight to the middle would leave a triangular opening.
+            const [x, base] = periphery[0];
+            const lip = sample(32, t => {
+                const u = 2 * t - 1;
+                const h = 0.28 + (base - 0.28) * u ** 8;
+                return [x * u, h, tail + (h - lampHeight) * Math.tan(tailAngle)];
+            });
+            periphery.push(...lip.slice(1));
+            surface(g, m.paint, [lip, lip.map(([px, h]) => [px * 0.872, h - 0.03, 1.72]),
+                lip.map(([px]) => [px * 0.843, 0.238, 1.64])]);
+        }
         const sections: XYZ[][] = [];
         for (let i = 0; i <= 10; i++) {
             const r = i / 10;
-            sections.push(periphery.map(([x, y, z]) => [
-                x * (1 - r), y * (1 - r) + (end === 1 ? 0.523 : 0.4) * r,
-                z + end * (0.018 * Math.sin(r * Math.PI) + r * 0.017),
-            ]));
+            sections.push(periphery.map(([x, y, z]) => {
+                const h = y * (1 - r) + (end === 1 ? lampHeight : 0.4) * r;
+                const back = tail + (h - lampHeight) * Math.tan(tailAngle) + 0.017 * Math.min(1, r * 10);
+                return [x * (1 - r), h, end === 1 ? back : z - 0.018 * Math.sin(r * Math.PI) - r * 0.017];
+            }));
         }
         surface(g, m.paint, sections);
     }

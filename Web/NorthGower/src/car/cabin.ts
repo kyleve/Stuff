@@ -12,19 +12,40 @@ function panel(g: Group, m: Material, at: Patch, u0 = 0, u1 = 1, v0 = 0, v1 = 1)
     surface(g, m, rows);
 }
 
-function framed(g: Group, m: Finishes, at: Patch, left: number, right: number, low: number, high: number) {
+// Use the same sampled outline for the surrounding sheet metal, optional
+// glass and seal. Extra rows near the ends keep small corner radii smooth.
+function opening(g: Group, m: Finishes, at: Patch, low: number, high: number,
+    limits: (t: number, v: number) => [number, number], glazed = true) {
     panel(g, m.paint, at, 0, 1, 0, low);
     panel(g, m.paint, at, 0, 1, high, 1);
-    panel(g, m.paint, at, 0, left, low, high);
-    panel(g, m.paint, at, right, 1, low, high);
-    panel(g, m.glass, at, left, right, low, high);
-    const edges = [
-        sample(24, t => at(left + (right - left) * t, low)),
-        sample(12, t => at(right, low + (high - low) * t)),
-        sample(24, t => at(right - (right - left) * t, high)),
-        sample(12, t => at(left, high - (high - low) * t)),
-    ];
-    const seal = edges.flatMap(edge => edge.slice(1));
+    const left: XYZ[] = [], right: XYZ[] = [], sill: XYZ[] = [], rail: XYZ[] = [];
+    const before: XYZ[][] = [], after: XYZ[][] = [], pane: XYZ[][] = [];
+    for (let i = 0; i <= 32; i++) {
+        const t = (1 - Math.cos(i * Math.PI / 32)) / 2;
+        const v = low + t * (high - low);
+        const [a, b] = limits(t, v);
+        const strip = sample(28, u => at(a + (b - a) * u, v));
+        before.push(sample(4, u => at(u * a, v)));
+        after.push(sample(4, u => at(b + u * (1 - b), v)));
+        if (glazed) pane.push(strip);
+        left.push(at(a, v));
+        if (a === b) continue;
+        right.push(at(b, v));
+        if (i === 0) sill.push(...strip.slice(1, -1).reverse());
+        else if (i === 32) rail.push(...strip.slice(1, -1));
+    }
+    surface(g, m.paint, before);
+    surface(g, m.paint, after);
+    if (glazed) surface(g, m.glass, pane);
+    return [...left, ...rail, ...right.reverse(), ...sill];
+}
+
+function screen(g: Group, m: Finishes, at: Patch, margin: number, low: number, high: number) {
+    const seal = opening(g, m, at, low, high, t => {
+        const h = Math.max(0, 1 - Math.min(t, 1 - t) / 0.1);
+        const inset = margin + 0.049 * (1 - Math.sqrt(1 - h * h));
+        return [inset, 1 - inset];
+    });
     trim(g, m.black, 0.007, seal, true);
     const rim: XYZ[] = seal.map(([x, y, z]) => [x * 1.007, y + 0.0055, z + (z - 0.59) * 0.0035]);
     trim(g, m.polished, 0.0036, rim, true);
@@ -66,33 +87,14 @@ function sideWindows(g: Group, m: Finishes, side: number, at: Patch) {
             const post = (0.61 + 0.018 * v - start) / (end - start);
             return at(aft ? post + (1 - post) * u : post * u, v);
         };
-        panel(g, m.paint, panelAt, 0, 1, 0, low);
-        panel(g, m.paint, panelAt, 0, 1, high, 1);
-        const left: XYZ[] = [], right: XYZ[] = [], sill: XYZ[] = [], rail: XYZ[] = [];
-        const before: XYZ[][] = [], after: XYZ[][] = [], pane: XYZ[][] = [];
-        for (let i = 0; i <= 32; i++) {
-            const t = (1 - Math.cos(i * Math.PI / 32)) / 2;
-            const v = low + t * (high - low);
+        const seal = opening(g, m, panelAt, low, high, (t, v) => {
             const width = panelAt(1, v)[2] - panelAt(0, v)[2];
-            const a = (aft ? 0.021 : 0.036 + 0.096 * t ** 16) / width;
+            if (!aft) return [(0.036 + 0.096 * t ** 16) / width, 1 - 0.022 / width];
+            const a = 0.021 / width;
             // The aft glass swells towards a rounded point below halfway up.
             const arc = Math.sqrt(1 - ((t - 0.34) / (t < 0.34 ? 0.34 : 0.66)) ** 2);
-            const b = aft ? a + (0.925 - a) * arc : 1 - 0.022 / width;
-            if (!aft && (i === 0 || i === 32)) {
-                const segment = sample(22, u => panelAt(a + (b - a) * u, v)).slice(1, -1);
-                if (i === 0) sill.push(...segment.reverse());
-                else rail.push(...segment);
-            }
-            left.push(panelAt(a, v));
-            right.push(panelAt(b, v));
-            before.push(sample(3, u => panelAt(u * a, v)));
-            after.push(sample(5, u => panelAt(b + u * (1 - b), v)));
-            if (aft) pane.push(sample(8, u => panelAt(a + (b - a) * u, v)));
-        }
-        surface(g, m.paint, before);
-        surface(g, m.paint, after);
-        if (aft) surface(g, m.glass, pane);
-        const seal = [...left, ...rail, ...(aft ? right.reverse().slice(1, -1) : right.reverse()), ...sill];
+            return [a, a + (0.925 - a) * arc];
+        }, aft);
         trim(g, m.black, 0.009, seal, true);
         trim(g, m.polished, 0.0054, seal.map(([x, y, z]) => [x + side * 0.009, y + 0.001, z]), true);
         if (aft) oval(g, m.chrome, panelAt(0.885, 0.34), [0.009, 0.009, 0.009]);
@@ -101,8 +103,16 @@ function sideWindows(g: Group, m: Finishes, side: number, at: Patch) {
 
 export function cabin(g: Group, m: Finishes) {
     panel(g, m.paint, roof);
-    framed(g, m, front, 0.029, 0.971, 0.033, 0.931);
-    framed(g, m, rear, 0.054, 0.946, 0.236, 0.916);
+    screen(g, m, front, 0.029, 0.033, 0.931);
+    screen(g, m, rear, 0.054, 0.236, 0.916);
+    for (let i = -4; i <= 4; i++) {
+        const edge = (v: number) => sample(8, t => {
+            const [x, y, z] = rear(0.5 + i * 0.083 + 0.071 * (t - 0.5), v);
+            return [x, y + 0.003, z + 0.004];
+        });
+        surface(g, m.black, [edge(0.953), edge(0.975)]);
+        trim(g, m.paint, 0.004, edge(0.979));
+    }
     for (const side of sides) {
         const edge = side > 0 ? 1 : 0;
         const rail = front(edge, 0), bEnd = rear(edge, 1);
