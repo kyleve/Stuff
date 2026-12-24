@@ -390,6 +390,23 @@ void test('the north corner lot connects to both roads and lets the GT back out 
     assert.ok(car.speed < 0 && distance(car, grocery.pad) > parkedDistance + 2 && !car.offRoad);
 });
 
+void test('the apron opposite Andrew connects both surfaces to Fourth Line beside the storefront', () => {
+    const site = landmarks.cornerInn;
+    assert.ok(blocked(yard(site, 6.7, 4.35)));
+    for (const x of [18.3, 36.7]) {
+        const kerb = yard(site, x, 14.5), space = yard(site, x, -6.5);
+        assert.ok(onWalkway(kerb) && elevation(kerb) - ground(kerb) < 0.05);
+        assert.ok(inParkingLot(space));
+        const street = yard(site, x, 19.8);
+        const car = parked({ ...street, heading: bearing(street, space) });
+        for (let i = 0; i < 300 && car.trip < distance(street, space); i++) {
+            advance(car, input, 1 / 60, surface);
+            assert.ok(!car.offRoad && !car.impact);
+        }
+        assert.ok(distance(car, space) < 0.45);
+    }
+});
+
 void test('the raised median separates Roger Stevens traffic and the right turn joins the westbound lane', () => {
     assert.ok(blocked(keepRight));
     const westbound = { x: -459, z: 671.6 };

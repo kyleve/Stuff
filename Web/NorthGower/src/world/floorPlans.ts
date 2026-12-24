@@ -105,7 +105,33 @@ export const pizzaPlan = {
 
 export const kitchenPlan = { main: flat(wing(-4.7, 4.7, -8.05, 8.05, 3.2)) };
 
+export const innPlan = {
+    main: wing(-8.72, 4.67, -3.93, 9.12, 12.02),
+    back: gable(wing(0.02, 6.65, -10.5, -3.93, 8.16), 4.67),
+    shop: flat(wing(4.67, 7.52, -3.08, 9.98, 3.11)),
+    door: flat(wing(2.92, 4.67, 9.12, 9.98, 3.11)),
+};
+
+export const gambrelPlan = {
+    main: wing(-4.68, 5.1, -2.59, 4.83, 6.84),
+    porch: wing(-1.71, 2.4, 4.83, 6.4, 3.71),
+    westRail: flat(wing(-4.84, -0.51, 7.35, 7.48, 0.87)),
+    eastRail: flat(wing(1.21, 5.31, 7.35, 7.48, 0.87)),
+    leanTo: wing(-0.72, 5.09, -5.76, -2.59, 3.23),
+};
+
+export const pairedPlan = {
+    left: wing(-7.64, 0.82, 0.73, 9.1, 9.69),
+    right: wing(0.82, 8.19, -1.22, 7.12, 9.58),
+    veranda: wing(0.82, 8.19, 7.12, 9.16, 3.79),
+    back: flat(wing(-1.78, 6.49, -8.57, -1.22, 7.18)),
+    link: flat(wing(-7.26, 0.82, -4.63, 0.73, 6.98)),
+};
+
 export const floorPlans: Partial<Record<keyof typeof landmarks, Record<string, Wing>>> = {
+    cornerInn: innPlan,
+    gambrelCottage: gambrelPlan,
+    pairedHips: pairedPlan,
     twinDoors: twinPlan,
     pizzeria: pizzaPlan,
     kitchen: kitchenPlan,

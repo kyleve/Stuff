@@ -1,4 +1,5 @@
 import { Color } from 'three';
+import { cornerInn, gambrelCottage, innSign, pairedHips } from './andrewStreet.ts';
 import { archivesSigns, library, townHall } from './archives.ts';
 import type { Elevation } from './elevation.ts';
 import { bungalow, crossGable, dormers, saltbox, splitLevel } from './homeWings.ts';
@@ -285,7 +286,7 @@ export function houses(textures: Textures, elevation: Elevation, reflection: Str
     const materials = { ...textures, ...facades() };
     const farmSurfaces = farmMaterials(materials);
     const lumber = lumberSigns(), parish = trinityBoard(), pumps = serviceSigns();
-    const pizza = pizzaSigns();
+    const pizza = pizzaSigns(), inn = innSign();
     const signs = plazaSigns(), archives = archivesSigns(), station = stationSigns();
     const sign = shopSign(), board = churchBoard(), school = schoolMaterials(materials), wire = chainLink();
     return tiles(buildings, 273, (h, batch) => {
@@ -295,6 +296,9 @@ export function houses(textures: Textures, elevation: Elevation, reflection: Str
             case 'school':
                 schoolyard(batch, elevation, wire);
                 return publicSchool(exterior(h, y, batch, materials), batch, materials, school, elevation);
+            case 'cornerInn': return cornerInn(exterior(h, y, batch, materials), batch, farmSurfaces.sheets, inn);
+            case 'gambrelCottage': return gambrelCottage(exterior(h, y, batch, materials));
+            case 'pairedHips': return pairedHips(exterior(h, y, batch, materials));
             case 'lumber': return lumberYard(exterior(h, y, batch, materials), batch, lumber, farmSurfaces.sheets);
             case 'fireHall': return fireHall(exterior(h, y, batch, materials), batch, station, elevation);
             case 'westOffice': return westOffice(exterior(h, y, batch, materials));

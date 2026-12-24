@@ -97,6 +97,19 @@ function apron(site: Point & { yaw: number }, location: string, edge: number[][]
     return { location, pose: site, edge: path(edge), stripes: stripes.map(path), gaps: [] };
 }
 
+// The two unmarked surfaces across Fourth Line from Andrew share
+// an entrance along the sidewalk. The older asphalt ends at the seam.
+const inn = landmarks.cornerInn;
+const innLot = apron(inn, 'Fourth Line opposite Andrew Street', [
+    [-2.09, 9.02], [2.99, 9.02], [2.99, 9.88], [7.42, 9.88], [7.42, -3.04],
+    [6.59, -3.04], [6.59, -10.1], [10.73, -12.91], [12.84, -19.06], [28.97, -19.88],
+    [29.04, 15.57], [2.81, 15.46], [-2.09, 12.23],
+], []);
+const overflow = apron(inn, innLot.location, [
+    [28.97, -19.88], [31.47, -31.77], [44.56, -32.75], [43.31, -10.83],
+    [45.32, -3.58], [44.87, 10.6], [42.73, 15.65], [29.04, 15.57],
+], []);
+
 const library = apron(landmarks.library, 'North Gower Library', [
     [-5.6, 6.1], [-2.04, 6.1], [-2.04, 10.24], [7.24, 10.24], [7.24, 16.1],
     [6.2, 20.4], [-5.64, 20.4],
@@ -151,7 +164,8 @@ const parishYard = apron(parish, 'Holy Trinity Anglican Church', [
 ], []);
 
 export const parkingLots: ParkingArea[] = [
-    storeLot, schoolLot, plazaLot, library, forecourt, lumber, pizzaLane, shopYard, ...sideDrives, { ...parishYard, gravel: true },
+    storeLot, schoolLot, plazaLot, library, forecourt, lumber, pizzaLane, shopYard, ...sideDrives,
+    innLot, { ...overflow, gravel: true }, { ...parishYard, gravel: true },
 ];
 
 export function lotAt(p: Point) {

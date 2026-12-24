@@ -86,6 +86,24 @@ export function exterior(house: Building, base: number, batch: Batch, materials:
         }
     }
 
+    // A truncated hip ends at a small level deck. The four slopes
+    // need the same seam spacing on the long and short edges.
+    function clippedHip(plan: Roof, deckWidth: number, deckDepth: number) {
+        const { x, z, eave, peak, roof, cover = tiles, overhang = 0.32 } = plan;
+        const { v, box } = frame(x, z);
+        const w = plan.width / 2 + overhang, d = plan.depth / 2 + overhang;
+        const u = deckWidth / 2, t = deckDepth / 2;
+        for (const s of [-1, 1]) {
+            cover.quad(v(-s * w, eave, s * d), v(s * w, eave, s * d), v(s * u, peak, s * t), v(-s * u, peak, s * t),
+                roof, { span: w, inset: (w - u) / 2 }, Math.hypot(peak - eave, d - t) / 2.4);
+            cover.quad(v(s * w, eave, s * d), v(s * w, eave, -s * d), v(s * u, peak, -s * t), v(s * u, peak, s * t),
+                roof, { span: d, inset: (d - t) / 2 }, Math.hypot(peak - eave, w - u) / 2.4);
+            box(0, eave - 0.2, (d - 0.17) * s, w * 2, 0.21, 0.4, trim);
+            box((w - 0.17) * s, eave - 0.2, 0, 0.4, 0.21, d * 2, trim);
+        }
+        box(0, peak - 0.08, 0, deckWidth + 0.15, 0.16, deckDepth + 0.15, stone);
+    }
+
     function sash(x: number, y: number, z: number, width: number, height: number, turn = 0, surround = trim) {
         const { v, box } = frame(x, z, turn);
         const end = width / 2;
@@ -135,7 +153,7 @@ export function exterior(house: Building, base: number, batch: Batch, materials:
         }
     }
 
-    return { ...frame(0, 0), solid, tiles, glass, shop, boards, frame, walls, pitched, sash, entrance, steps, railing, canopy };
+    return { ...frame(0, 0), solid, tiles, glass, shop, boards, frame, walls, pitched, clippedHip, sash, entrance, steps, railing, canopy };
 }
 
 export type Exterior = ReturnType<typeof exterior>;

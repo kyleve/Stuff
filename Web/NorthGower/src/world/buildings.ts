@@ -111,6 +111,10 @@ function frontWalk(house: Building, drive: NonNullable<Building['drive']>) {
     return [...path, join];
 }
 
+const streetFacing: Partial<Record<keyof typeof landmarks, 1 | -1>> = {
+    church: 1, gambrelCottage: 1, balconyHouse: -1, twinDoors: -1,
+};
+
 // End each short approach on the surveyed footpath. Turning a street face
 // by a quarter turn exchanges both extents to preserve all four corners.
 function placeLandmark(house: Footprint, landmark: keyof typeof landmarks): Building {
@@ -120,7 +124,7 @@ function placeLandmark(house: Footprint, landmark: keyof typeof landmarks): Buil
     }
     if (landmark === 'plaza') return { ...plaza, landmark };
     if (landmark === 'grocery') return { ...grocery, landmark };
-    const turn = landmark === 'church' ? 1 : (landmark === 'balconyHouse' || landmark === 'twinDoors') ? -1 : 0;
+    const turn = streetFacing[landmark] ?? 0;
     const front = turn ? { ...house, width: house.depth, depth: house.width, yaw: house.yaw + turn * Math.PI / 2 } : house;
     const pad = landmark === 'craigHouse' ? yard(house, -2.3, 7.3) : house;
     const walk = (x: number, start: number, end: number) => [yard(front, x, start), yard(front, x, end)];
@@ -132,6 +136,9 @@ function placeLandmark(house: Footprint, landmark: keyof typeof landmarks): Buil
         }));
     }
     switch (landmark) {
+        case 'cornerInn': return { ...site, pad: yard(front, 4.66, 8.9) };
+        case 'gambrelCottage': return { ...site, walk: walk(0.35, 6.4, 8.91) };
+        case 'pairedHips': return { ...site, pad: yard(front, 3.15, 9), walk: walk(3.15, 9.16, 12.58) };
         case 'lumber': return { ...site, pad: yard(front, 8.41, 20.44), walk: walk(8.41, 20.44, 24.01) };
         case 'fireHall': return { ...site, pad: yard(front, 1.2, 6.45) };
         case 'westOffice': return { ...site, pad: yard(front, 2.2, 3.34) };
