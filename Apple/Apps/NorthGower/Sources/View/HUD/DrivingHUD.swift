@@ -32,18 +32,29 @@ struct DrivingHUD: View {
     var body: some View {
         VStack(spacing: compact ? 10 : 18) {
             DriveToolbar(session: session, compact: compact)
+                .padding(.horizontal, margin)
             Spacer(minLength: 0)
-            if session.showInstruments {
-                Dashboard(
-                    session: session,
-                    atlas: atlas,
-                    diameter: diameter,
-                    vertical: touch || size.width < 800,
-                )
+            // On a short portrait screen the camera cutout can inset one
+            // side of the toolbar. Centre the lower controls on the road
+            // so the gauge stays clear of the car's right rear wheel.
+            VStack(spacing: compact ? 10 : 18) {
+                if session.showInstruments {
+                    Dashboard(
+                        session: session,
+                        atlas: atlas,
+                        diameter: diameter,
+                        vertical: touch || size.width < 800,
+                    )
+                }
+                if touch {
+                    Pedals(session: session, width: size.width - margin * 2)
+                }
             }
-            if touch {
-                Pedals(session: session, width: size.width - margin * 2)
-            }
+            .padding(.horizontal, margin)
+            .ignoresSafeArea(
+                .container,
+                edges: touch && size.height > size.width ? .horizontal : [],
+            )
         }
         .overlay(alignment: .bottom) {
             if !touch, !compact, size.width > 1150, session.showInstruments,
@@ -53,7 +64,7 @@ struct DrivingHUD: View {
             }
         }
         .foregroundStyle(.white)
-        .padding(margin)
+        .padding(.vertical, margin)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
