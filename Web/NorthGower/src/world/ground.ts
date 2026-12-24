@@ -3,15 +3,15 @@ import {
 } from 'three';
 import type { Elevation } from './elevation.ts';
 import { buildings } from './buildings.ts';
-import { trees } from './neighbourhood.ts';
+import { ditches, trees } from './neighbourhood.ts';
 import { bulbRadius, bulbs, distance, roads, type Point, type Pose } from './roads.ts';
 import { canvas, type Textures } from './textures.ts';
 import pavement from './pavement.glsl?raw';
 
-// Approximate crop colours and the darker drainage strips beside country
-// roads. Reserve the surveyed house lots and the more densely settled streets.
+// Crop colours stop at the house lots. The green channel follows actual
+// drainage lines, including the gaps where a driveway crosses a ditch.
 function farmland(span: number) {
-    const size = 1536;
+    const size = 2048;
     const ctx = canvas(size, size);
     const k = size / span;
     ctx.setTransform(k, 0, 0, k, size / 2, size / 2);
@@ -42,12 +42,15 @@ function farmland(span: number) {
         ctx.strokeStyle = '#000';
         ctx.lineWidth = road.width + (road.width < 8 ? 101 : 19);
         ctx.stroke();
-        if (road.width < 8) continue;
-        ctx.strokeStyle = '#00ff00';
-        ctx.lineWidth = road.width + 11;
-        ctx.stroke();
-        ctx.strokeStyle = '#000';
-        ctx.lineWidth = road.width + 5;
+    }
+    ctx.beginPath();
+    for (const line of ditches) {
+        ctx.moveTo(line[0].x, line[0].z);
+        for (const p of line) ctx.lineTo(p.x, p.z);
+    }
+    for (const [width, colour] of [[4.1, '#004400'], [2.1, '#00e900']] as const) {
+        ctx.lineWidth = width;
+        ctx.strokeStyle = colour;
         ctx.stroke();
     }
     const texture = new CanvasTexture(ctx.canvas);

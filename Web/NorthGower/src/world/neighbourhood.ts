@@ -1,10 +1,12 @@
 import bridges from './data/bridges.json' with { type: 'json' };
+import channels from './data/ditches.json' with { type: 'json' };
 import { randomAt } from './random.ts';
 import { buildings, clearOfBuildingsAndDrives, inside, yard } from './buildings.ts';
 import inventory from './data/trees.json' with { type: 'json' };
 import lights from './data/lights.json' with { type: 'json' };
 import { barriers, bearing, distance, mix, nearPavement, offset, roads, type Point, type Pose } from './roads.ts';
 
+export const ditches = channels.map(line => line.map(([x, z]) => ({ x, z })));
 export const lamps = lights.filter(p => !nearPavement(p, 0.4));
 
 // The survey includes public trees. Supplement private gardens and windbreaks
