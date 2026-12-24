@@ -1,7 +1,7 @@
 import danbury from './data/danbury.json' with { type: 'json' };
 import mouths from './data/roadMouths.json' with { type: 'json' };
 import { highways, prince } from './highways.ts';
-import { contains, distance, offset, separationSquared, type Point } from './roads.ts';
+import { contains, distance, separationSquared, type Point } from './roads.ts';
 
 const point = ([x, z]: number[]) => ({ x, z });
 
@@ -47,11 +47,5 @@ export function onApron(p: Point, clearance: number) {
     return false;
 }
 
-// The arrow points left across the lane. Its two positions are
-// estimates from the 2017 views.
-export const turnArrows = [1104, 1158.5].map(metres => {
-    const start = highways.prince.at(metres, 0.26);
-    const outline = [[0.19, 0], [0.19, 2.86], [-0.33, 3.62], [-0.33, 4.61],
-        [-1.32, 3.24], [-0.33, 1.96], [-0.33, 2.9], [-0.16, 2.5], [-0.16, 0]];
-    return outline.map(([right, along]) => offset(start, start.heading, right, along));
-});
+// The arrow positions within the turn lane are estimates from the 2017 views.
+export const turnArrows = [1104, 1158.5].map(metres => highways.prince.at(metres, 0.26));

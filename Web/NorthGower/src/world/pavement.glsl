@@ -2,8 +2,8 @@ varying vec2 groundPoint;
 uniform sampler2D patches, wear, gravel, relief, lawn, lawnNormal, localMap, regionMap, fields, paint;
 uniform highp usampler2D laneIndex;
 uniform sampler2D laneGeometry, daylight, yards;
-uniform vec2 localOrigin, paintOrigin;
-uniform float localSpan, regionSpan, paintSpan;
+uniform vec2 localOrigin;
+uniform float localSpan, regionSpan;
 uniform vec4 chassis, wheels;
 uniform float axle;
 vec3 surfaceRelief;
@@ -50,9 +50,38 @@ float stroke(float s, float phase, float cycle, float lengthOn, float pixel) {
     return mix(stripe(d, lengthOn, pixel), lengthOn / cycle, smoothstep(0.36, 1.0, pixel / cycle));
 }
 
-Lane markings(vec2 p, vec2 offset) {
+// Each pair of texels gives the endpoints, widths at both ends,
+// colour channel and cell population. Integrate over the pixel in
+// the stroke's own directions, including the ends of a stop bar.
+ivec2 paintAddress(int index) {
+    int columns = textureSize(paint, 0).x / 2;
+    return ivec2((index % columns) * 2, index / columns);
+}
+
+vec3 roadPaint(vec2 p, int first) {
     vec2 dx = dFdx(p), dz = dFdy(p);
-    int id = int(texture(laneIndex, p / regionSpan + 0.5).r);
+    vec3 coats = vec3(0.0);
+    if (first == 0) return coats;
+    int end = first + int(texelFetch(paint, paintAddress(first) + ivec2(1, 0), 0).w);
+    for (int i = first; i < end; ++i) {
+        ivec2 address = paintAddress(i);
+        vec4 ends = texelFetch(paint, address, 0);
+        vec3 style = texelFetch(paint, address + ivec2(1, 0), 0).xyz;
+        float span = length(ends.zw - ends.xy);
+        vec2 u = (ends.zw - ends.xy) / span;
+        mat2 axes = mat2(u.x, -u.y, u.y, u.x);
+        vec2 d = axes * (p - ends.xy);
+        vec2 pixel = max(vec2(0.012), abs(axes * dx) + abs(axes * dz));
+        float width = mix(style.x, style.y, clamp(d.x / span, 0.0, 1.0));
+        float layer = stripe(d.y, width, pixel.y) * stripe(d.x - 0.5 * span, span, pixel.x);
+        int channel = int(style.z);
+        coats[channel] = max(coats[channel], layer);
+    }
+    return coats;
+}
+
+Lane markings(vec2 p, vec2 offset, int id) {
+    vec2 dx = dFdx(p), dz = dFdy(p);
     if (id == 0) return Lane(vec2(0.0), 0.0, 0.0, 0.0, 0.53);
     vec4 ab = texelFetch(laneGeometry, ivec2(id, 0), 0);
     vec4 ends = texelFetch(laneGeometry, ivec2(id, 1), 0);
@@ -157,7 +186,8 @@ vec3 surfaceColor(vec2 p) {
     float paved = smoothstep(0.24, 0.75, mask.r + jitter * 0.38);
     float shoulder = smoothstep(0.08, 1.0, mask.b + mask.r + jitter * 1.85 + weather);
     shoulder *= smoothstep(0.0, 0.29, mask.r + mask.b);
-    Lane lanes = markings(p, offset);
+    ivec2 laneCell = ivec2(texture(laneIndex, p / regionSpan + 0.5).rg);
+    Lane lanes = markings(p, offset, laneCell.x);
     vec3 verge = vec3(1.08, 1.01, 0.85) * (stone * 0.64 + 0.029 + weather * 0.46);
     vec3 ballast = vec3(0.95, 0.96, 0.99) * (0.039 + 0.313 * stone + 0.13 * weather);
     vec3 ground = mix(blades, mix(verge, ballast, lanes.ballast), shoulder);
@@ -171,11 +201,9 @@ vec3 surfaceColor(vec2 p) {
     vec2 tilt = mix(soilNormal, grain * 2.12, paved);
     surfaceRelief = vec3(tilt.x, 0.0, tilt.y);
 
-    vec2 uv = (p - paintOrigin) / paintSpan + 0.5;
-    vec3 localPaint = texture2D(paint, uv).rgb * (1.0 - smoothstep(0.44, 0.49, max(abs(uv.x - 0.5), abs(uv.y - 0.5))));
+    vec3 localPaint = roadPaint(p, laneCell.y);
     float reach = 1.0 - smoothstep(110.0, 166.0, length(p - chassis.xy));
-    vec2 lines = mix(lanes.lines, vec2(0.0, 1.0), localPaint.g) * (1.0 - localPaint.r);
-    lines.r = max(lines.r, localPaint.b);
+    vec2 lines = max(lanes.lines * (1.0 - localPaint.r), localPaint.bg);
     // Wheel paths polish the centre of a lane. Beside them, accumulated
     // dirt and crumbling asphalt give way to the granular shoulder.
     float track = lanes.tracks * reach;

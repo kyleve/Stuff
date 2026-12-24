@@ -1,5 +1,6 @@
-import { DataTexture, FloatType, RedIntegerFormat, RGBAFormat, UnsignedShortType } from 'three';
+import { DataTexture, FloatType, RGIntegerFormat, RGBAFormat, UnsignedShortType } from 'three';
 import { highways, prince } from './highways.ts';
+import { streetPaint } from './streetPaint.ts';
 import { crossSection } from './laneProfile.ts';
 import { clamp, junctions, segments, separationSquared, type Point } from './roads.ts';
 
@@ -12,8 +13,8 @@ export const gravelSection = { street: prince, north: -383, south: 56, asphalt: 
 // record includes the adjoining chords for pixels on either side of a bend.
 export function laneSurface(span: number) {
     const size = span / 2;
-    const indices = new Uint16Array(size * size);
-    const distances = new Float32Array(indices.length).fill(Infinity);
+    const indices = new Uint16Array(size * size * 2);
+    const distances = new Float32Array(size * size).fill(Infinity);
     // Columns in the first three rows are indexed by chord. The
     // remaining rows are indexed by distance in metres. Reuse one
     // nearest-filtered texture so the ground stays within WebGL's
@@ -71,7 +72,7 @@ export function laneSurface(span: number) {
                 const index = row * size + col;
                 if (d < reach * reach && weight < distances[index]) {
                     distances[index] = weight;
-                    indices[index] = id;
+                    indices[2 * index] = id;
                 }
             }
         }
@@ -84,13 +85,14 @@ export function laneSurface(span: number) {
         for (let row = cell(node.z - radius); row <= cell(node.z + radius); row++) {
             for (let col = cell(node.x - radius); col <= cell(node.x + radius); col++) {
                 if (Math.hypot(coordinate(col) - node.x, coordinate(row) - node.z) < radius) {
-                    indices[row * size + col] = 0;
+                    indices[2 * (row * size + col)] = 0;
                 }
             }
         }
     }
-    const laneIndex = new DataTexture(indices, size, size, RedIntegerFormat, UnsignedShortType);
+    const paint = streetPaint(indices, size, cell);
+    const laneIndex = new DataTexture(indices, size, size, RGIntegerFormat, UnsignedShortType);
     const laneGeometry = new DataTexture(table, columns, 3 + 3 * routes.length, RGBAFormat, FloatType);
     laneIndex.needsUpdate = laneGeometry.needsUpdate = true;
-    return { laneIndex, laneGeometry };
+    return { laneIndex, laneGeometry, paint };
 }

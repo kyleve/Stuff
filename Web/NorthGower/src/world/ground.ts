@@ -11,16 +11,16 @@ import { reflectionLayer, viewLayer } from './layers.ts';
 import { trees } from './neighbourhood.ts';
 import { ditches, type PipeMouth } from './drainage.ts';
 import {
-    bearing, bulbRadius, bulbs, distance, merges, nearestRoad, offset, paving, type Point, type Pose,
+    bulbRadius, bulbs, distance, offset, paving, type Point, type Pose,
 } from './roads.ts';
 import { canvas, type Textures } from './textures.ts';
 import { waterways } from './waterways.ts';
 import { spans } from './spans.ts';
 import { bridges } from './bridges.ts';
-import { keepRight, medianLines, turnApron, turnLine } from './refuges.ts';
-import { approaches, crossing } from './traffic.ts';
+import { turnApron } from './refuges.ts';
+import { crossing } from './traffic.ts';
 import { turf } from './turf.ts';
-import { aprons, sideStreets, turnArrows } from './turns.ts';
+import { aprons } from './turns.ts';
 import { margins } from './margins.ts';
 import { slabs } from './walkways.ts';
 import { gravelSection, laneSurface } from './laneSurface.ts';
@@ -286,132 +286,6 @@ function landCover(size: number, span: number, pipes: PipeMouth[]) {
     return { texture, centre, draw, span };
 }
 
-// A merging lane tapers into the through lane. Mark the old shoulder
-// with dashes until there is no longer room for two cars side by side.
-const mergeLines = merges.map(({ name, width, points }) => {
-    const outside: Point[] = [], inside: Point[] = [], divider: Point[] = [];
-    for (const [i, v] of points.entries()) {
-        const heading = bearing(points[i - 1] ?? v, points[i + 1] ?? v);
-        const edge = offset(v, heading, width / 2 - 0.24);
-        outside.push(edge);
-        const centre = nearestRoad(offset(v, heading, -width / 2));
-        if (centre.road.name !== name) continue;
-        const border = offset(centre, centre.heading, centre.road.width / 2 - 0.39);
-        inside.push(border);
-        if (distance(edge, border) > 1.64) divider.push(offset(border, centre.heading, -0.39));
-    }
-    return { outside, inside, divider };
-});
-
-// Paint on the road's surface. A separate strip of geometry would cut
-// through the hills on long straights or hover over the dips.
-function roadPaint(size: number, span: number) {
-    const centre = new Vector2();
-    const ctx = canvas(size, size);
-    const texture = new CanvasTexture(ctx.canvas);
-    texture.flipY = false;
-    texture.anisotropy = 4;
-    function draw(p: Point) {
-        centre.set(p.x, p.z);
-        const k = size / span;
-        ctx.setTransform(k, 0, 0, k, size / 2 - k * p.x, size / 2 - k * p.z);
-        ctx.fillStyle = '#000';
-        ctx.fillRect(p.x - span / 2, p.z - span / 2, span, span);
-        ctx.lineJoin = 'round';
-        // Red erases the longitudinal paint under a junction, green
-        // adds individual stop bars, merge markings and parking bays.
-        const stripe = (path: Point[], colour: string, thickness: number, dash: number[] = []) => {
-            ctx.beginPath();
-            for (const v of path) ctx.lineTo(v.x, v.z);
-            ctx.strokeStyle = colour;
-            ctx.lineWidth = thickness;
-            ctx.setLineDash(dash);
-            ctx.stroke();
-        };
-        for (const mouth of sideStreets) {
-            if (distance(p, mouth.post) > span + 70) continue;
-            stripe(mouth.yellow, '#0000ff', 0.12);
-            if (mouth.dash.length) stripe(mouth.dash, '#00ff00', 0.14, [3.2, 2.9]);
-            for (const line of mouth.white) stripe(line, '#00ff00', 0.13);
-            stripe(mouth.stop, '#00ff00', 0.45);
-        }
-        ctx.fillStyle = '#00ff00';
-        for (const arrow of turnArrows) {
-            ctx.beginPath();
-            for (const v of arrow) ctx.lineTo(v.x, v.z);
-            ctx.fill();
-        }
-        for (const { inside, outside, divider } of mergeLines) {
-            stripe(inside, '#ff0000', 0.64);
-            stripe(divider, '#00ff00', 0.15, [3.15, 3.15]);
-            stripe(outside, '#00ff00', 0.14);
-        }
-        // Guide the two directions around the nose of the raised median.
-        // The blue channel holds yellow paint on either side of the sign.
-        ctx.strokeStyle = '#ff0000';
-        ctx.lineWidth = 1.08;
-        ctx.beginPath();
-        const start = offset(keepRight, keepRight.heading, 0, -16.3);
-        ctx.moveTo(start.x, start.z);
-        ctx.lineTo(keepRight.x, keepRight.z);
-        ctx.stroke();
-        ctx.strokeStyle = '#0000ff';
-        ctx.lineWidth = 0.147;
-        for (const line of medianLines) {
-            ctx.beginPath();
-            for (const p of line) ctx.lineTo(p.x, p.z);
-            ctx.stroke();
-        }
-        // Clear both sets of longitudinal lines inside the lights. The
-        // crossings follow each leg because Roger Stevens bends here.
-        ctx.strokeStyle = '#ff0000';
-        ctx.lineWidth = 10.6;
-        ctx.beginPath();
-        for (const { outward, stop } of approaches) {
-            const end = offset(crossing, outward, 0, stop);
-            ctx.moveTo(crossing.x, crossing.z);
-            ctx.lineTo(end.x, end.z);
-        }
-        ctx.stroke();
-        ctx.strokeStyle = '#00ff00';
-        ctx.lineWidth = 0.17;
-        ctx.beginPath();
-        for (const point of turnLine) ctx.lineTo(point.x, point.z);
-        ctx.stroke();
-        for (const { outward, stop, width } of approaches) {
-            for (const [along, thickness] of [[stop, 0.46], [stop - 1.36, 0.22], [stop - 4.1, 0.22]]) {
-                const left = offset(crossing, outward, -width / 2 + 0.14, along);
-                const right = offset(crossing, outward, along === stop ? 0 : width / 2 - 0.14, along);
-                ctx.lineWidth = thickness;
-                ctx.beginPath();
-                ctx.moveTo(left.x, left.z);
-                ctx.lineTo(right.x, right.z);
-                ctx.stroke();
-            }
-        }
-        for (const lot of parkingLots) {
-            if (distance(p, lot.pose) > span + 80) continue;
-            ctx.strokeStyle = '#ff0000';
-            ctx.lineWidth = 1.55;
-            for (const [a, b] of lot.gaps) {
-                ctx.beginPath();
-                ctx.moveTo(a.x, a.z);
-                ctx.lineTo(b.x, b.z);
-                ctx.stroke();
-            }
-            ctx.strokeStyle = '#00dc00';
-            ctx.lineWidth = 0.135;
-            for (const stripe of lot.stripes) {
-                ctx.beginPath();
-                for (const v of stripe) ctx.lineTo(v.x, v.z);
-                ctx.stroke();
-            }
-        }
-        texture.needsUpdate = true;
-    }
-    return { texture, centre, draw, span };
-}
-
 // Chrome and glass sample a cube with a range of 85 m per face. Reuse
 // terrain vertices out to the corners of that cube plus the offset from
 // the last terrain update. The 256 px reflections need fewer triangles.
@@ -485,7 +359,6 @@ export function ground(textures: Textures, elevation: Elevation, pipes: PipeMout
     const near = landCover(detail, 110, pipes);
     const fields = farmland(far.span);
     const lanes = laneSurface(far.span);
-    const paint = roadPaint(detail * 2, 126);
     const terrain = terrainMesh(elevation, distant);
     const chassis = new Vector4();
     const wheels = new Vector4(front.track / 2, front.halfWidth, rear.track / 2, rear.halfWidth);
@@ -493,7 +366,7 @@ export function ground(textures: Textures, elevation: Elevation, pipes: PipeMout
     const material = new MeshLambertMaterial();
     const shade: MeshLambertMaterial['onBeforeCompile'] = shader => {
         for (const [name, value] of Object.entries({
-            ...textures, ...lanes, fields, chassis, wheels, axle: rear.z, paint: paint.texture, paintOrigin: paint.centre, paintSpan: paint.span,
+            ...textures, ...lanes, fields, chassis, wheels, axle: rear.z,
             localMap: near.texture, regionMap: far.texture,
             localOrigin: near.centre, localSpan: near.span, regionSpan: far.span,
         })) shader.uniforms[name] = { value };
@@ -530,7 +403,6 @@ export function ground(textures: Textures, elevation: Elevation, pipes: PipeMout
     };
     let origin = { x: Infinity, z: Infinity };
     let last = origin;
-    let painted = origin;
     return {
         plane, decks: spans(deck, textures), turf: turf(textures, elevation, near, fields, far.span),
         follow(p: Pose) {
@@ -540,15 +412,10 @@ export function ground(textures: Textures, elevation: Elevation, pipes: PipeMout
                 terrain.move(origin);
                 plane.position.set(origin.x, 0, origin.z);
             }
-            // Snap both patches to texels, but refresh them at different
-            // intervals so the texture uploads rarely share a frame.
+            // Snap the centre to whole texels to keep the shoulder stable.
             if (distance(last, p) >= 24) {
                 last = snap(p, near.span);
                 near.draw(last);
-            }
-            if (distance(painted, p) >= 18) {
-                painted = snap(p, paint.span);
-                paint.draw(painted);
             }
         },
     };

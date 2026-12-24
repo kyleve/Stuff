@@ -11,7 +11,10 @@ import { facadeAtlas } from '../src/world/facadeAtlas.ts';
 import { laneSurface } from '../src/world/laneSurface.ts';
 import { highways } from '../src/world/highways.ts';
 import { crossSection } from '../src/world/laneProfile.ts';
-import { distance, junctions, offset, segments, type Point } from '../src/world/roads.ts';
+import { parkingLots } from '../src/world/parking.ts';
+import { approaches, crossing } from '../src/world/traffic.ts';
+import { sideStreets } from '../src/world/turns.ts';
+import { distance, junctions, mix, offset, segments, type Point } from '../src/world/roads.ts';
 
 void test('each measured ridge lands inside a single roof above the eaves and garage door', () => {
     const fitted = buildings.filter(b => b.ridge);
@@ -100,13 +103,41 @@ void test('the Danbury double yellow opens across the junction and returns aroun
     assert.ok(p(1316).yellowRight - p(1316).yellowLeft < 0.1);
 });
 
+void test('stop bars and parking stripes share the same vector record across every cell they cross', () => {
+    const { laneIndex, paint } = laneSurface(3800);
+    const index = laneIndex.image.data, marks = paint.image.data;
+    assert.ok(index instanceof Uint16Array && marks instanceof Float32Array);
+    const cell = (x: number) => Math.floor(x / 2 + laneIndex.image.width / 2);
+    const check = (a: Point, b: Point, width: number) => {
+        for (let k = 0; k <= 20; k++) {
+            const p = mix(a, b, k / 20);
+            const first = index[2 * (cell(p.z) * laneIndex.image.width + cell(p.x)) + 1];
+            const count = marks[first * 8 + 7];
+            assert.ok(first && count > 0 && (first + count) * 8 <= marks.length);
+            let found = false;
+            for (let j = first * 8; j < (first + count) * 8; j += 8) {
+                const expected = [a.x, a.z, b.x, b.z, width, width, 1];
+                if (expected.every((v, i) => Math.abs(v - marks[j + i]) < 0.0001)) found = true;
+            }
+            assert.ok(found, 'missing white stripe at ' + JSON.stringify(p));
+        }
+    };
+    for (const { stop } of sideStreets) check(stop[0], stop[1], 0.45);
+    for (const { outward, width, stop } of approaches) {
+        check(offset(crossing, outward, -width / 2 + 0.14, stop), offset(crossing, outward, 0, stop), 0.46);
+    }
+    for (const lot of parkingLots) {
+        for (const line of lot.stripes) check(line[0], line[1], 0.135);
+    }
+});
+
 void test('each marked street stays in the lane lookup between junctions, including across survey seams', () => {
     const span = 3800;
     const { laneIndex, laneGeometry } = laneSurface(span);
     const { width, data } = laneIndex.image;
     assert.ok(data instanceof Uint16Array);
     const cell = (x: number) => Math.floor((x / span + 0.5) * width);
-    const at = (p: Point) => data[cell(p.z) * width + cell(p.x)];
+    const at = (p: Point) => data[2 * (cell(p.z) * width + cell(p.x))];
     const geometry = laneGeometry.image.data;
     assert.ok(geometry instanceof Float32Array);
     for (const route of Object.values(highways)) {
