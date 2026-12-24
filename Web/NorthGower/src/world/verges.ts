@@ -134,9 +134,10 @@ export function verges(textures: Textures, elevation: Elevation, pipes: PipeMout
             const rise = elevation(p) - p.bank;
             if (crossingAt(p) || rise < -0.23 || rise > 0.66) return;
         }
-        if (distance(p, crossing) < 32 || onStreet(p, 0.43) || onWalkway(p) || !clearOfBuildingsAndDrives(p)) return;
+        const field = 'growth' in p && p.growth === 'field';
+        if (distance(p, crossing) < 32 || onStreet(p, field ? 3.1 : 0.43) || onWalkway(p)) return;
+        if (!clearOfBuildingsAndDrives(p, field ? 2.1 : undefined)) return;
         if ('growth' in p) {
-            if (p.growth === 'field' && (onStreet(p, 3.1) || onDriveway(p, 2.1))) return;
             if (!nearMouth(p).some(m => distance(p, m) < 1.04)) grass(p, batch, elevation, textures, p.growth);
             return;
         }

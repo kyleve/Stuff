@@ -1,5 +1,5 @@
 import { Color, Vector3 } from 'three';
-import { clearOfBuildingsAndDrives, onDriveway } from './buildings.ts';
+import { clearOfBuildingsAndDrives } from './buildings.ts';
 import { crossingAt } from './bridges.ts';
 import measured from './data/brush.json' with { type: 'json' };
 import type { Elevation } from './elevation.ts';
@@ -17,7 +17,7 @@ type Shrub = Point & { height: number; radius?: number };
 
 export const thickets: Shrub[] = measured.map(([x, z, height, radius]) => ({ x, z, height, radius })).filter(p =>
     !onStreet(p, 1.75) && !crossingAt(p) && !openWater(p) && spaceForGarden(p) &&
-    !masts.some(m => distance(p, m) < 9) && clearOfBuildingsAndDrives(p) && !onDriveway(p, 1.23));
+    !masts.some(m => distance(p, m) < 9) && clearOfBuildingsAndDrives(p, 1.23));
 
 // The surface model also picks up shrubs below the main tree canopy.
 // Sprays radiate from the low centre so a hedge can follow a sloping bank.

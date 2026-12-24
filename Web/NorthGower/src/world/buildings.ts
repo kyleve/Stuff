@@ -289,7 +289,7 @@ export function onDriveway(p: Point, clearance = 0) {
     return false;
 }
 
-export function clearOfBuildingsAndDrives(p: Point) {
-    if (inParkingLot(p) || onDriveway(p, 0.65)) return false;
+export function clearOfBuildingsAndDrives(p: Point, driveClearance = 0.65) {
+    if (inParkingLot(p) || onDriveway(p, driveClearance)) return false;
     return !nearbyBuildings(p).some(h => inside(p, h, 1.2) || (h.walk && nearPath(p, h.walk, 1.15)));
 }
