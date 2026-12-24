@@ -1,0 +1,12 @@
+[
+  {"x":-1253.06,"z":1130.9,"height":2.5,"reverse":false,"face":"village"},
+  {"x":-999.84,"z":987.04,"height":2.9,"reverse":false,"face":"begin50"},
+  {"x":-318.05,"z":-2.8,"height":3,"reverse":true,"face":"detour"},
+  {"x":-323.62,"z":51.06,"height":2.8,"reverse":true,"face":"turn"},
+  {"x":-325.61,"z":73.6,"height":2.6,"reverse":true,"face":"limit"},
+  {"x":-292.96,"z":-86.46,"height":2.9,"reverse":false,"face":"begin80"},
+  {"x":-288.96,"z":-111.71,"height":2.9,"reverse":false,"face":"right"},
+  {"x":-290.55,"z":-244.46,"height":2.6,"reverse":true,"face":"junction"},
+  {"x":-234.81,"z":-537.98,"height":2.2,"reverse":true,"face":"left"},
+  {"x":-22.06,"z":-1439.33,"height":2.8,"reverse":true,"face":"junction"}
+]

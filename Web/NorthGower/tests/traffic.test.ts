@@ -5,6 +5,8 @@ import { parked, wheelPlane } from '../src/drive/car.ts';
 import { driveClock } from '../src/drive/clock.ts';
 import { drivingView } from '../src/drive/view.ts';
 import { inside, nearbyBuildings } from '../src/world/buildings.ts';
+import signs from '../src/world/data/highwaySigns.json' with { type: 'json' };
+import { onStreet } from '../src/world/margins.ts';
 import { locationName } from '../src/world/locations.ts';
 import { blocked } from '../src/world/neighbourhood.ts';
 import { medianPost } from '../src/world/refuges.ts';
@@ -12,6 +14,15 @@ import { distance, junctions, nearPavement, offset } from '../src/world/roads.ts
 import { home } from '../src/world/starts.ts';
 import { approaches, crossing, masts, signalPhase, signalStart, signsAt } from '../src/world/traffic.ts';
 import { drivingHeight, onWalkway } from '../src/world/walkways.ts';
+
+void test('the entrance sign and warning posts stand outside the pavement and block the car', () => {
+    const entrance = signs.find(s => s.face === 'village')!;
+    assert.ok(entrance.x < -1200 && !entrance.reverse);
+    for (const sign of signs) {
+        assert.ok(!onStreet(sign, 0.5) && !onWalkway(sign));
+        assert.ok(blocked(sign));
+    }
+});
 
 void test('Roger Stevens and Fourth Line each go through amber and clear the crossing before releasing traffic', () => {
     for (const start of [0, 42, 84]) {

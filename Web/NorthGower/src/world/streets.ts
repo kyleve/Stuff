@@ -10,6 +10,7 @@ import { barriers, bearing, junctions, nearestRoad, offset, roads, type Point } 
 import { canvas, canvasMap } from './textures.ts';
 import { bracket, schoolPlaque } from './streetLights.ts';
 import { tiles } from './tiles.ts';
+import { highwaySigns } from './highwaySigns.ts';
 import { signsAt } from './traffic.ts';
 
 const metal = new Color(0x969b9c), night = new Color(0x252a2d);
@@ -262,7 +263,7 @@ function fixtures(elevation: Elevation) {
 
 export function streets(elevation: Elevation) {
     const group = new Group();
-    const details = [mailboxes(elevation), signs(elevation), powerLines(elevation)];
+    const details = [mailboxes(elevation), signs(elevation), highwaySigns(elevation), powerLines(elevation)];
     group.add(mast(elevation), fixtures(elevation), ...details.map(item => item.group));
     return {
         group,
