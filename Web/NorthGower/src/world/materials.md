@@ -34,6 +34,8 @@ The [sun](daylight.ts) fits two shadow maps to the driving camera and blends bet
 
 ## Distant crowns
 
+[Local trees](canopies.ts) use [surveyed clusters](data/README.md#terrain) of leaves around each trunk. The renderer shares four meshes across these trees and switches whole blocks between detailed and distant crowns. Leaf tips and their moving shadows follow the same [breeze](forest.ts). The ground light bake uses the detailed trees at rest.
+
 `woodland.webp` contains eight orthographic views of the [tree models](forest.ts), once with the light behind the tree and once facing it. The [distant forest](woodland.ts) blends the views by sun angle. Each column has 192 pixels per side with a margin around the crown. The nearest trees use their full trunks and branches. At about 335 m, one camera-facing plane per tree takes over. Beyond the detailed tree survey these planes approximate [the canopy in 12 m cells](data/README.md#terrain).
 
 ## Street reflections

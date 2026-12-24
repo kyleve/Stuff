@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
+import { InstancedMesh, MeshLambertMaterial } from 'three';
 import { advance, parked, wheelPlane } from '../src/drive/car.ts';
 import { buildings, inside, nearbyBuildings, onDriveway, yard } from '../src/world/buildings.ts';
 import { thickets } from '../src/world/brush.ts';
 import { bridges, deckAt, railOffset, railRange } from '../src/world/bridges.ts';
+import { localCanopies } from '../src/world/canopies.ts';
+import outlines from '../src/world/data/limbs.json' with { type: 'json' };
 import { creekStart, locationName } from '../src/world/locations.ts';
 import { openWater, waterwayAt } from '../src/world/waterways.ts';
 import { culverts, pipeInset } from '../src/world/drainage.ts';
@@ -50,6 +53,28 @@ void test('Prince of Wales keeps the west field open and the evergreens across t
     assert.ok(!thickets.some(p => p.z > -265 && p.z < -110 && p.x < -302 && p.x > -339));
     assert.ok(trees.some(t => t.evergreen && t.z > -165 && t.z < -80 && t.x > -290 && t.x < -235));
     assert.ok(trees.every(t => t.radius > 0 && t.radius <= t.height));
+});
+
+void test('the detailed canopy replaces the same mapped trees as the camera travels', () => {
+    const material = new MeshLambertMaterial();
+    const canopy = localCanopies(ground, material, material, material);
+    const sites = new Set(outlines.map(([x, z]) => x + ',' + z));
+    const detailed = trees.filter(t => sites.has(t.x + ',' + t.z));
+    assert.equal(detailed.length, outlines.length);
+    assert.ok(detailed.some(t => distance(t, home) < 30));
+    canopy.group.traverse(mesh => {
+        if (!(mesh instanceof InstancedMesh)) return;
+        mesh.computeBoundingSphere();
+        assert.ok(mesh.boundingSphere && Number.isFinite(mesh.boundingSphere.radius));
+    });
+    for (const p of [home, schoolSign, home]) {
+        canopy.follow(p);
+        assert.ok(detailed.some(tree => canopy.covers(tree)));
+        for (const tree of detailed) {
+            if (distance(tree, p) < 100) assert.ok(canopy.covers(tree));
+            if (distance(tree, p) > 250) assert.ok(!canopy.covers(tree));
+        }
+    }
 });
 
 void test('low brush leaves room for the car at driveways and along the street', () => {

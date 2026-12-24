@@ -1,6 +1,9 @@
 import {
-    Color, DoubleSide, Group, InstancedMesh, MeshLambertMaterial, Object3D, Vector3, type PerspectiveCamera, type Texture,
+    Color, DoubleSide, Group, InstancedMesh, MeshDepthMaterial, MeshLambertMaterial, Object3D, RGBADepthPacking,
+    Vector3, type PerspectiveCamera, type Texture, type WebGLProgramParametersWithUniforms,
 } from 'three';
+import { bough } from './bough.ts';
+import { localCanopies } from './canopies.ts';
 import type { Elevation } from './elevation.ts';
 import { Faces } from './geometry.ts';
 import { randomAt } from './random.ts';
@@ -9,28 +12,10 @@ import { distance, type Point } from './roads.ts';
 import type { Textures } from './textures.ts';
 import { treeRange } from './woodland.ts';
 
-const up = new Vector3(0, 1, 0);
-
-// Fork each spray off the branch at a different angle. When both planes
-// share the same tip, their edges form a conspicuous X from below.
-function bough(leaves: Faces, from: Vector3, to: Vector3, width: number, tint: Color, roll: number) {
-    const axis = to.clone().sub(from).normalize();
-    const side = axis.clone().cross(up).normalize().multiplyScalar(width / 2);
-    const d = side.clone().applyAxisAngle(axis, roll);
-    const fork = side.clone().applyAxisAngle(axis, roll + 1.16);
-    const tip = to.clone().addScaledVector(fork, 0.64);
-    const low = to.clone().addScaledVector(d, -0.57);
-    low.y -= width * 0.17;
-    leaves.quad(from.clone().sub(d), from.clone().add(d), tip.clone().addScaledVector(d, 0.72),
-        tip.clone().addScaledVector(d, -1.09), tint, 1, 1, 0.48);
-    leaves.quad(from.clone().sub(fork), from.clone().add(fork), low.clone().add(fork),
-        low.clone().addScaledVector(fork, -0.63), tint, 1, 1, 0.58);
-}
-
 function treeModel(evergreen: boolean, seed: number, far: boolean) {
     const random = randomAt({ x: seed + 9, z: 16 });
     const wood = new Faces(), leaves = new Faces();
-    const bark = new Color(0xaca8a3);
+    const bark = new Color(0.87, 1.12, 1.65);
     const lean = (random() - 0.5) * (evergreen ? 0.044 : 0.105);
     const axis = (y: number) => new Vector3(lean * y, y, 0);
     const branch = (a: number, r: number, h: number) => new Vector3(Math.cos(a) * r, h, Math.sin(a) * r);
@@ -103,9 +88,22 @@ function treeModel(evergreen: boolean, seed: number, far: boolean) {
     return { wood: wood.geometry(), foliage };
 }
 
+// Share the branch displacement with the sun's depth pass. Otherwise a
+// moving leaf can slip in and out of its own stationary shadow.
+function sway(shader: WebGLProgramParametersWithUniforms, seconds: { value: number }) {
+    shader.uniforms.seconds = seconds;
+    shader.vertexShader = 'uniform float seconds;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
+        #include <begin_vertex>
+        float branch = position.y * 8.0 + position.x * 4.0;
+        float gust = 2.13 * seconds + dot(instanceMatrix[3].xz, vec2(0.13, 0.16));
+        transformed.x += uv.y * 0.0034 * (sin(gust + branch) + 0.54 * sin(gust * 2.13 - branch));
+        transformed.z += uv.y * 0.0021 * sin(gust * 1.51 + 2.47 * branch);
+    `);
+}
+
 function treeMaterial(texture: Texture, focus: { value: Vector3 }, breeze?: { value: number }) {
     const mat = new MeshLambertMaterial({
-        map: texture, vertexColors: true, side: DoubleSide, alphaTest: breeze ? 0.43 : 0,
+        map: texture, vertexColors: true, side: DoubleSide, alphaTest: breeze ? 0.38 : 0, alphaToCoverage: !!breeze,
     });
     mat.onBeforeCompile = shader => {
         // A low orbit can place a trunk between the lens and the car.
@@ -120,23 +118,20 @@ function treeMaterial(texture: Texture, focus: { value: Vector3 }, breeze?: { va
             }
         `);
         if (breeze) {
-            shader.uniforms.seconds = breeze;
-            shader.vertexShader = 'uniform float seconds;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
-                #include <begin_vertex>
-                float branch = position.y * 8.0 + position.x * 4.0;
-                float gust = 2.13 * seconds + dot(instanceMatrix[3].xz, vec2(0.13, 0.16));
-                transformed.x += uv.y * 0.0034 * (sin(gust + branch) + 0.54 * sin(gust * 2.13 - branch));
-            `);
+            sway(shader, breeze);
             shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>',
-                '#include <normal_fragment_begin>\nnormal *= faceDirection;').replace('#include <aomap_fragment>', `
+                `#include <normal_fragment_begin>
+                normal = normalize(normal * faceDirection + viewMatrix[1].xyz * 0.27);`).replace('#include <aomap_fragment>', `
                 #if NUM_SUN_LIGHTS > 0
                     // Backlit foliage passes a little warm sunlight through
                     // the thin edges even when its crown faces away.
-                    vec3 sun = sunLights[0].direction;
+                    vec3 sun = directLight.direction;
                     float through = pow(max(0.0, -dot(sun, normalize(vViewPosition))), 5.0);
                     float rim = max(0.0, -dot(normal, sun));
-                    reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(1.16, 0.94, 0.65) *
-                        (0.077 + (0.11 + rim * 0.66) * through);
+                    vec3 scatter = diffuseColor.rgb * vec3(1.13, 1.0, 0.67);
+                    reflectedLight.indirectDiffuse += scatter * (0.073 + 0.064 * through);
+                    reflectedLight.directDiffuse += scatter * directLight.color * RECIPROCAL_PI *
+                        (0.076 + 0.24 * rim + through * (0.23 + 0.59 * rim));
                 #endif
             `);
         }
@@ -157,6 +152,7 @@ export function forest(textures: Textures, elevation: Elevation) {
     bark.normalMap = textures.barkNormal;
     bark.normalScale.setScalar(0.66);
     const maple = treeMaterial(textures.maple, focus, breeze), fir = treeMaterial(textures.spruce, focus, breeze);
+    const canopy = localCanopies(elevation, bark, maple, fir);
     const placements = trees.map(tree => {
         const random = randomAt(tree);
         const pose = new Object3D();
@@ -192,6 +188,18 @@ export function forest(textures: Textures, elevation: Elevation) {
         }
         return { trunk, crown };
     }));
+    group.add(canopy.group);
+    const shadows = [fir, maple].map(material => {
+        const depth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
+        depth.onBeforeCompile = shader => sway(shader, breeze);
+        return { material, depth };
+    });
+    group.traverse(mesh => {
+        if (!(mesh instanceof InstancedMesh)) return;
+        for (const { material, depth } of shadows) {
+            if (mesh.material === material) mesh.customDepthMaterial = depth;
+        }
+    });
     let last = { x: Infinity, z: Infinity };
     const facing = new Vector3();
     const direction = new Vector3();
@@ -211,10 +219,11 @@ export function forest(textures: Textures, elevation: Elevation) {
             const halfAngle = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect);
             const cut = Math.cos(halfAngle + 0.52);
             for (const { trunk, crown } of models) trunk.count = crown.count = 0;
+            canopy.follow(p);
             for (const { tree, matrix, color, seed } of placements) {
                 const x = tree.x - p.x, z = tree.z - p.z;
                 const d = x * x + z * z;
-                if (d > treeRange ** 2) continue;
+                if (d > treeRange ** 2 || canopy.covers(tree)) continue;
                 // Keep every nearby tree for shadows and 360° reflections.
                 // Distant rows behind the camera need no instances this frame.
                 if (d > 102 ** 2 && x * facing.x + z * facing.z < Math.sqrt(d) * cut) continue;
