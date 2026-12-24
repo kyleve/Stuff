@@ -7,6 +7,7 @@ import { clamp, junctions, segments, separationSquared, type Point } from './roa
 function unmarked(name: string) {
     switch (name) {
         case 'Prince of Wales Drive': return [-411, 56];
+        case 'Church Street': return [720, 1330];
         case 'Fourth Line Road': return [451, 996];
         case 'Roger Stevens Drive': return [613, 816];
         default: return [0, 0];

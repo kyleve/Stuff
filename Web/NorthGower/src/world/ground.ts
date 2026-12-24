@@ -181,8 +181,14 @@ function landCover(size: number, span: number, pipes: PipeMouth[]) {
             ctx.fillStyle = '#ffdaff';
             for (let inset = 0; inset < 12; inset++) {
                 const margin = 0.011 * inset ** 2;
-                ctx.fillRect(-h.width / 2 - margin, -h.depth / 2 - margin,
-                    h.width + margin * 2, h.depth + margin * 2);
+                if (h.radius !== undefined) {
+                    ctx.beginPath();
+                    ctx.arc(0, 0, h.radius + margin, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    ctx.fillRect(-h.width / 2 - margin, -h.depth / 2 - margin,
+                        h.width + margin * 2, h.depth + margin * 2);
+                }
             }
             ctx.restore();
         }

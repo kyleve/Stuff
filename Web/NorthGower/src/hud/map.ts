@@ -43,6 +43,11 @@ for (const { corners: [a, b, c, d], first } of walkways) {
 }
 const footprints = new Path2D();
 for (const h of structures) {
+    if (h.radius !== undefined) {
+        footprints.moveTo(h.x + h.radius, h.z);
+        footprints.arc(h.x, h.z, h.radius, 0, Math.PI * 2);
+        continue;
+    }
     const w = h.width / 2, d = h.depth / 2;
     footprints.addPath(path([yard(h, -w, -d), yard(h, w, -d), yard(h, w, d), yard(h, -w, d)]));
 }

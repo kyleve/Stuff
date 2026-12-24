@@ -7,7 +7,7 @@ import { crossingAt } from './bridges.ts';
 import { shore } from './waterways.ts';
 import { trees } from './neighbourhood.ts';
 import { ditches, pipeInset, type PipeMouth } from './drainage.ts';
-import { bearing, distance, nearPavement, offset, type Pose } from './roads.ts';
+import { bearing, distance, nearPavement, nearestRoad, offset, type Pose } from './roads.ts';
 import type { Faces } from './geometry.ts';
 import { canvas, canvasMap, type Textures } from './textures.ts';
 import { crossing } from './traffic.ts';
@@ -97,7 +97,7 @@ function pipeEnds(pipes: PipeMouth[], elevation: Elevation, textures: Textures) 
         for (const side of [-1, 1]) {
             for (let i = 0; i < 6; i++) {
                 const tuft = offset(p, heading, side * (0.67 + random() * 0.24), random() * 1.59 - 0.66);
-                if (!onDriveway(tuft, 0.26) && !onWalkway(tuft)) grass({ ...tuft, heading }, batch, elevation, textures, true);
+                if (!onDriveway(tuft, 0.26) && !onWalkway(tuft)) grass({ ...tuft, heading }, batch, elevation, textures, 'cut');
             }
         }
     }, mesh => {
@@ -119,17 +119,19 @@ function lightStems(mesh: ReturnType<Faces['mesh']>) {
 
 // Root both ends of each spray on the bank. A single horizontal strip
 // would bridge the ditch and float above the exposed end of a culvert.
-function grass(p: Pose, batch: Batch, elevation: Elevation, textures: Textures, trimmed: boolean) {
+function grass(p: Pose, batch: Batch, elevation: Elevation, textures: Textures, growth: 'cut' | 'lawn' | 'field') {
+    const trimmed = growth === 'cut', wild = growth === 'field';
     const random = randomAt(p);
-    const bed = batch.surface(textures.clover, true);
-    const length = trimmed ? 0.134 : 0.164 + 0.191 * random() ** 3.1;
-    const width = trimmed ? 0.33 : 0.67;
+    const bed = batch.surface(wild ? textures.reeds : textures.clover, true);
+    const length = wild ? 0.55 + 0.18 * Math.sin(p.z * 0.37 + p.x * 0.47) + random() * 0.27 :
+        trimmed ? 0.134 : 0.164 + 0.191 * random() ** 3.1;
+    const width = wild ? 1.74 : trimmed ? 0.33 : 0.67;
     for (let i = 0; i < (trimmed ? 2 : 7); i++) {
         const tuft = offset(p, p.heading, (random() - 0.5) * width * 1.52, (random() - 0.5) * width * 1.36);
-        const tint = new Color(0xb1c2e0).multiplyScalar(0.78 + random() * 0.53);
+        const tint = new Color(wild ? 0xaebb8d : 0xb1c2e0).multiplyScalar(0.78 + random() * 0.53);
         for (let j = 0; j < 3; j++) {
             const angle = p.heading + j * 2.18 + random() * 0.68;
-            const span = width * (0.19 + random() * 0.24);
+            const span = width * ((wild ? 0.37 : 0.19) + random() * 0.24);
             const rise = length * (0.74 + random() * 0.55);
             const lean = new Vector3(Math.cos(angle) * rise * 0.32, rise, Math.sin(angle) * rise * 0.32);
             const root = (side: number) => {
@@ -145,14 +147,19 @@ function grass(p: Pose, batch: Batch, elevation: Elevation, textures: Textures, 
 export function verges(textures: Textures, elevation: Elevation, pipes: PipeMouth[]) {
     const maple = leafTexture();
     const nearMouth = proximity(pipes, () => 1);
-    const patches: (Pose & { bank?: number })[] = [];
+    const patches: (Pose & ({ growth: 'lawn' | 'field' } | { bank: number }))[] = [];
     for (const line of ditches) {
         for (let i = 1; i < line.length; i++) {
             const a = line[i - 1], b = line[i];
             const heading = bearing(a, b), length = distance(a, b);
             const random = randomAt(a);
+            const road = nearestRoad(offset(a, heading, 0, length / 2)).road;
+            // The ditches beside the wider rural roads have a second,
+            // taller layer of uncut grass along the field side.
+            const rural = road.width >= 8;
             for (let d = random() * 0.83; d < length; d += 0.32 + random() ** 2 * 1.84) {
-                patches.push({ ...offset(a, heading, (random() - 0.5) * 1.32, d), heading });
+                patches.push({ ...offset(a, heading, (random() - 0.5) * 1.32, d), heading, growth: 'lawn' });
+                if (rural) patches.push({ ...offset(a, heading, (random() - 0.5) * 3.42, d), heading, growth: 'field' });
             }
         }
     }
@@ -166,13 +173,14 @@ export function verges(textures: Textures, elevation: Elevation, pipes: PipeMout
         }
     }
     const shoulders = tiles(patches, 149, (p, batch) => {
-        if (p.bank !== undefined) {
+        if ('bank' in p) {
             const rise = elevation(p) - p.bank;
             if (crossingAt(p) || rise < -0.23 || rise > 0.66) return;
         }
         if (distance(p, crossing) < 32 || nearPavement(p, 0.43) || onWalkway(p) || !clearOfBuildingsAndDrives(p)) return;
-        if (p.bank === undefined) {
-            if (!nearMouth(p).some(m => distance(p, m) < 1.04)) grass(p, batch, elevation, textures, false);
+        if ('growth' in p) {
+            if (p.growth === 'field' && (nearPavement(p, 3.1) || onDriveway(p, 2.1))) return;
+            if (!nearMouth(p).some(m => distance(p, m) < 1.04)) grass(p, batch, elevation, textures, p.growth);
             return;
         }
         const random = randomAt(p);

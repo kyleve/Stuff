@@ -59,6 +59,12 @@ void test('both lanes remain clear of roadside scenery up to the edge barriers',
 
 void test('collisions reach every building corner, pole and tree even across cell boundaries', () => {
     for (const h of structures) {
+        if (h.radius !== undefined) {
+            for (let i = 0; i < 16; i++) {
+                assert.ok(blocked(offset(h, i * Math.PI / 8, h.radius + 0.7)), 'Silo at ' + JSON.stringify(h));
+            }
+            continue;
+        }
         for (const x of [-1, 1]) for (const z of [-1, 1]) {
             const corner = yard(h, x * (h.width / 2 + 0.7), z * (h.depth / 2 + 0.7));
             assert.ok(blocked(corner), 'Building at ' + JSON.stringify(corner));
@@ -68,6 +74,20 @@ void test('collisions reach every building corner, pole and tree even across cel
         for (const x of [-0.5, 0.5]) for (const z of [-0.5, 0.5]) {
             assert.ok(blocked({ x: p.x + x, z: p.z + z }), 'Obstacle at ' + p.x + ', ' + p.z);
         }
+    }
+});
+
+void test('the farmyard is open beside the gambrel barn and the Church Street towers are solid', () => {
+    const silo = structures.find(h => distance(h, landmarks.highwaySilo) < 0.1)!;
+    assert.equal(silo.radius, 3.1);
+    assert.ok(inside(yard(silo, 2.1, 2.1), silo, 0));
+    assert.ok(!inside(yard(silo, 3, 3), silo, 0));
+    const yardCentre = { x: -215, z: -278 };
+    assert.ok(inside(yardCentre, landmarks.highwayBarn, 0));
+    assert.ok(!blocked(yardCentre));
+    for (const centre of [landmarks.hillSilo, landmarks.hillBin, { x: -699.7, z: 1350.8 }]) {
+        assert.ok(blocked(centre));
+        assert.ok(structures.some(h => h.radius && distance(h, centre) < 0.1));
     }
 });
 

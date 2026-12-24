@@ -12,6 +12,14 @@ function landmark(name: string, x: number, z: number) {
 }
 
 export const landmarks = {
+    highwayBarn: landmark('Gambrel barn north of Russvern', -226.7, -289.1),
+    highwaySilo: landmark('Prince of Wales silo', -233.4, -319.1),
+    highwayShed: landmark('Prince of Wales implement shed', -226.4, -230.4),
+    hillHouse: landmark('Farmhouse behind the school', -657.7, 1345.6),
+    hillBarn: landmark('Church Street barn', -701.7, 1363.5),
+    hillSilo: landmark('West silo behind the school', -707.4, 1373),
+    hillBin: landmark('Church Street grain bin', -688.7, 1387.9),
+    hillShed: landmark('Church Street implement shed', -738.1, 1406.9),
     school: landmark('North Gower/Marlborough Public School', -638.6, 1250.7),
     grocery: landmark('Mulligan’s Grocery', -426.2, 556.5),
     craigHouse: landmark('Thomas Craig House', -376.8, 671.2),

@@ -37,21 +37,29 @@ function powerLines(elevation: Elevation) {
             geom.beam(v(-0.33, 7.63, 0), v(-0.33, 8.37, 0), 0.24, 0.25, metal, 10);
             geom.beam(v(-0.33, 8.37, 0), v(-0.33, 8.44, 0), 0.27, 0.27, ceramic, 10);
         }
-        for (const side of [-1, 0, 1]) {
-            const x = side * 1.2;
-            const y = side === 0 ? 10.53 : 9.85;
-            geom.beam(v(x, y - 0.2, 0), v(x, y, 0), 0.078, 0.048, ceramic, 6);
-            if (!p.previous) continue;
+        function cable(x: number, y: number, sag: number, radius: number) {
+            if (!p.previous) return;
             const start = v(x, y, 0);
             const end = local(p.previous, p.previous.heading, elevation)(x, y, 0);
             let a = start;
             for (let i = 1; i <= 8; i++) {
                 const t = i / 8;
                 const b = start.clone().lerp(end, t);
-                b.y -= 3.2 * t * (1 - t);
-                geom.beam(a, b, 0.018, 0.018, wire, 3);
+                b.y -= 4 * sag * t * (1 - t);
+                geom.beam(a, b, radius, radius, wire, 3);
                 a = b;
             }
+        }
+        for (const side of [-1, 0, 1]) {
+            const x = side * 1.2;
+            const y = side === 0 ? 10.53 : 9.85;
+            geom.beam(v(x, y - 0.2, 0), v(x, y, 0), 0.078, 0.048, ceramic, 6);
+            cable(x, y, 0.76, 0.015);
+        }
+        if (p.lowerWires) {
+            geom.beam(v(-0.6, 6.83, 0), v(0.6, 6.83, 0), 0.068, 0.068, wood, 4);
+            for (const side of [-0.42, 0.42]) cable(side, 6.9, 0.68, 0.024);
+            cable(0, 6.09, 0.91, 0.035);
         }
     });
 }

@@ -1,6 +1,8 @@
 import { Color } from 'three';
 import type { Elevation } from './elevation.ts';
 import { portico, twoStorey } from './courtHomes.ts';
+import { farmSites, isFarm } from './farmSites.ts';
+import { farm, farmMaterials } from './farms.ts';
 import { fourthLine } from './fourthLine.ts';
 import { exterior, type HouseTextures } from './exterior.ts';
 import { unitedChurch, churchBoard } from './unitedChurch.ts';
@@ -12,6 +14,7 @@ import { buildings, facade, type Building } from './buildings.ts';
 import { buildingFrame } from './geometry.ts';
 import { craigHouse } from './craigHouse.ts';
 import type { StreetReflection } from './reflection.ts';
+import { hillHouse } from './villageHomes.ts';
 import { shopSign, storefront } from './storefront.ts';
 import { tiles, type Batch } from './tiles.ts';
 import type { Textures } from './textures.ts';
@@ -245,13 +248,16 @@ function build(house: Building, baseY: number, batch: Batch, materials: HouseTex
 
 export function houses(textures: Textures, elevation: Elevation, reflection: StreetReflection) {
     const materials = { ...textures, ...facades() };
+    const farmSurfaces = farmMaterials(materials);
     const sign = shopSign(), board = churchBoard(), school = schoolMaterials(materials), wire = chainLink();
     return tiles(buildings, 273, (h, batch) => {
+        if (h.landmark && isFarm(h.landmark)) return farm(farmSites[h.landmark], batch, elevation, farmSurfaces);
         const y = elevation(h.pad);
         switch (h.landmark) {
             case 'school':
                 schoolyard(batch, elevation, wire);
                 return publicSchool(exterior(h, y, batch, materials), batch, materials, school, elevation);
+            case 'hillHouse': return hillHouse(exterior(h, y, batch, materials));
             case 'grocery': return storefront(y, batch, materials, sign);
             case 'church': return unitedChurch(exterior(h, y, batch, materials), batch, board);
             case 'craigHouse': return craigHouse(h, y, batch, materials);

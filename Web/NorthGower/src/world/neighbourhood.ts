@@ -25,19 +25,28 @@ const nearbyTrees = proximity(trees, () => 2.4);
 
 // The hydro lines are scenery. Carry the pole spacing over short survey
 // segments so a bend does not grow an extra pole for every chord.
-export const hydro = roads.filter(road => road.width >= 8).flatMap(road => {
-    const poles: (Pose & { previous?: Pose })[] = [];
+const highway = 'Prince of Wales Drive';
+// The highway line continues across the mouths of side streets. Visit
+// consecutive sections south to north so the wire spans those gaps.
+const sections = roads.filter(road => road.width >= 8).sort((a, b) => b.points[0].z - a.points[0].z);
+let lastHighwayPole: Pose | undefined;
+export const hydro = sections.flatMap(road => {
+    const west = road.name === highway;
+    const poles: (Pose & { previous?: Pose; lowerWires: boolean })[] = [];
     let next = 16;
     for (let i = 1; i < road.points.length; i++) {
         const a = road.points[i - 1], b = road.points[i];
         const length = distance(a, b);
         const heading = bearing(a, b);
         for (; next < length; next += 39) {
-            const p = offset(a, heading, road.width / 2 + 3.75, next);
+            const side = west && Math.cos(heading) > 0 ? -1 : 1;
+            const p = offset(a, heading, side * (road.width / 2 + (west ? 6.4 : 3.75)), next);
             if (nearPavement(p, 2.4) || openWater(p) || crossingAt(p) || onWalkway(p) || !clearOfBuildingsAndDrives(p)) continue;
             if (lamps.some(l => distance(l, p) < 4) || nearbyTrees(p).some(t => distance(t, p) < 2.4)) continue;
-            const previous = poles.at(-1);
-            poles.push({ ...p, heading, previous: previous && distance(p, previous) < 81 ? previous : undefined });
+            const previous = west ? lastHighwayPole : poles.at(-1);
+            const pose = { ...p, heading };
+            if (west) lastHighwayPole = pose;
+            poles.push({ ...pose, lowerWires: west, previous: previous && distance(p, previous) < 81 ? previous : undefined });
         }
         next -= length;
     }

@@ -1,6 +1,8 @@
 import { landmarkNames, type landmarks, outlines, type Footprint } from './footprints.ts';
+import { farmSites, isFarm } from './farmSites.ts';
 import entries from './data/entries.json' with { type: 'json' };
 import frontages from './data/frontages.json' with { type: 'json' };
+import { floorPlans } from './floorPlans.ts';
 import { grocery, inParkingLot } from './parking.ts';
 import { proximity } from './proximity.ts';
 import { fromSchool, wings } from './schoolSite.ts';
@@ -46,9 +48,13 @@ function driveway(house: Footprint, door: number, width: number, site: Access) {
     return { door, front, kerb, width, paths, light: site.light, twin: site.twin, dark: site.darkDoors };
 }
 
+interface Structure extends Footprint {
+    radius?: number;
+}
+
 export interface Building extends Footprint {
     pad: Point;
-    parts?: Footprint[];
+    parts?: Structure[];
     landmark?: keyof typeof landmarks;
     drive?: ReturnType<typeof driveway>;
     style?: Pick<Section, 'role' | 'roof' | 'porchGable' | 'endEntry' | 'entrance'> &
@@ -89,6 +95,7 @@ function frontWalk(house: Building, drive: NonNullable<Building['drive']>) {
 // End each short approach on the surveyed footpath. Turning a street face
 // by a quarter turn exchanges both extents to preserve all four corners.
 function placeLandmark(house: Footprint, landmark: keyof typeof landmarks): Building {
+    if (isFarm(landmark)) return { ...house, pad: house, landmark, parts: farmSites[landmark] };
     if (landmark === 'school') {
         return { ...house, landmark, pad: fromSchool(11, 9), parts: wings.map(wing => wing.footprint) };
     }
@@ -97,7 +104,13 @@ function placeLandmark(house: Footprint, landmark: keyof typeof landmarks): Buil
     const front = turn ? { ...house, width: house.depth, depth: house.width, yaw: house.yaw + turn * Math.PI / 2 } : house;
     const pad = landmark === 'craigHouse' ? yard(house, -2.3, 7.3) : house;
     const walk = (x: number, start: number, end: number) => [yard(front, x, start), yard(front, x, end)];
-    const site = { ...front, pad, landmark };
+    const site: Building = { ...front, pad, landmark };
+    const plan = floorPlans[landmark];
+    if (plan) {
+        site.parts = Object.values(plan).map(wing => ({
+            ...wing, ...yard(front, wing.x, wing.z), yaw: front.yaw,
+        }));
+    }
     switch (landmark) {
         case 'craigHouse': return { ...site, walk: walk(2.55, 6.32, 10.48) };
         case 'church': return { ...site, walk: walk(0, 10, 22.85) };
@@ -155,10 +168,13 @@ const accesses = new Map(entries.map(([x, z, turn, door, u, v, width, light]) =>
 ]));
 
 export const buildings = outlines.flatMap(place);
-export const structures = buildings.flatMap(h => h.parts ?? [h]);
+export const structures = buildings.flatMap<Structure>(h => h.parts ?? [h]);
 
 export const nearbyBuildings = proximity(buildings, h => {
     let extent = Math.hypot(h.width, h.depth) / 2;
+    if (h.parts) for (const part of h.parts) {
+        extent = Math.max(extent, distance(h, part) + Math.hypot(part.width, part.depth) / 2);
+    }
     if (h.drive) for (const path of h.drive.paths) {
         for (const p of path) extent = Math.max(extent, distance(h, p) + h.drive.width / 2);
     }
@@ -166,8 +182,9 @@ export const nearbyBuildings = proximity(buildings, h => {
     return extent + 2;
 });
 
-export function inside(p: Point, h: Footprint & { parts?: Footprint[] }, clearance: number): boolean {
+export function inside(p: Point, h: Structure & { parts?: Structure[] }, clearance: number): boolean {
     if (h.parts) return h.parts.some(part => inside(p, part, clearance));
+    if (h.radius !== undefined) return distance(p, h) < h.radius + clearance;
     const x = p.x - h.x, z = p.z - h.z;
     return Math.abs(x * Math.cos(h.yaw) - z * Math.sin(h.yaw)) < h.width / 2 + clearance &&
         Math.abs(x * Math.sin(h.yaw) + z * Math.cos(h.yaw)) < h.depth / 2 + clearance;
