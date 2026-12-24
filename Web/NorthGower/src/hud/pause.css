@@ -22,6 +22,7 @@ dialog::backdrop {
 }
 
 .map {
+    container-type: inline-size;
     background: #222b30;
     position: relative;
     min-height: 450px;
@@ -48,10 +49,11 @@ dd {
 .trip-details {
     display: grid;
     justify-items: end;
-    gap: 3px;
+    grid-template-columns: auto auto;
+    gap: 3px 15px;
 }
 
-#street-view {
+.panorama {
     pointer-events: auto;
     display: flex;
     align-items: center;
@@ -62,8 +64,8 @@ dd {
     text-underline-offset: 4px;
 }
 
-#street-view:hover,
-#street-view:focus-visible {
+.panorama:hover,
+.panorama:focus-visible {
     color: var(--accent);
 }
 
@@ -78,7 +80,19 @@ dd {
     margin-bottom: 6px;
 }
 
+@container (width < 500px) {
+    .trip-details {
+        grid-template-columns: auto;
+        gap: 0;
+    }
+
+    .panorama {
+        min-height: 33px;
+    }
+}
+
 #trip {
+    grid-column: 1 / -1;
     font-variant-numeric: tabular-nums;
     color: #c5cbcd;
 }

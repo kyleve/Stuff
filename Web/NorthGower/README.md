@@ -8,7 +8,7 @@ The [car](src/car/opel.ts) is a custom metallic blue Three.js model with an ivor
 
 From the repository root, run `./prototype start Web/NorthGower` and open the URL it prints in a WebGL 2 browser. Use `./prototype status Web/NorthGower` to find an existing server and `./prototype stop Web/NorthGower` to stop it. The static build contains the [surface textures](src/world/materials.md) and fonts. It needs no map keys or third-party services.
 
-![Cyan GT on Michelangelo Court with a radar and street name at lower left, and speed and gear at lower right](docs/screenshots/drive.jpg)
+![Blue and ivory GT on Michelangelo Court with a radar and street name at lower left, and speed and gear at lower right](docs/screenshots/drive.jpg)
 
 The game starts with a side view of the GT parked on Michelangelo Court. Drag to look around the car or press **H** to roll the lamps up. The camera swings behind the car as you accelerate. The high and low points of the drive around Michelangelo Court and Russvern Drive differ by about 3.6 m. The tyres and camera follow the terrain, and gravity affects acceleration on slopes. The number beside North Gower is the elevation in metres above sea level. Dashed green lines on the radar mark footpaths and sidewalks. The curb drops across driveways.
 
@@ -31,10 +31,11 @@ On a touchscreen, hold a steering arrow and pedal together. Tap the map for the 
 
 Press **M** or tap the radar to pause. The orange arrow shows the car’s heading. Click a road or choose a destination to move the car and start a new trip. The game keeps no driving history after a reload.
 
-**Street View** opens [Google Maps](https://developers.google.com/maps/documentation/urls/get-started#street-view-action) in a separate tab or its mobile app at the nearest available panorama. The link passes the simulated car’s position and heading when opened. The view may snap to another street where coverage is sparse. Playing the game requires no connection to Google.
+**Street View** opens [Google Maps](https://developers.google.com/maps/documentation/urls/get-started#street-view-action) with the car’s position and heading. **Look Around** opens [Apple Maps](https://developer.apple.com/documentation/mapkit/unified-map-urls) at the same position. The nearest available panorama may be on a different street. The game works offline and shares these coordinates only if you open a link.
 
 ![The pause menu shows the connected streets, the blue parking pin, the destination picker and the driving controls](docs/screenshots/map.jpg)
 
+- **North Gower/Marlborough Public School** is the blue **S** on Church Street. Drive toward the covered entrance and follow the bend around the triangular lawn to the second exit.
 - **Mulligan’s parking lot** is the blue **P** above the intersection of Andrew Street and Fourth Line Road. The lot opens onto both streets.
 - **Roger Stevens & Fourth Line** puts the car on the north approach to the lights. Look for the red brick Thomas Craig House on the left and the white spire of North Gower United Church ahead on the right. The 42-second signal cycle pauses while the map is open.
 - **Michelangelo Court** returns to the start. Continue through the bend to Russvern Drive and follow it west to Prince of Wales Drive.

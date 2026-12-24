@@ -142,9 +142,9 @@ function labelRoads(ctx: CanvasRenderingContext2D, scale: number) {
     }
 }
 
-// Invert the local survey projection. Only opening the link sends a position
-// to Google. The game does not request or cache any panorama imagery.
-function panorama({ x, z, heading }: Pose) {
+// Invert the local projection without making a network request. Both
+// providers get the simulated position only when the driver follows a link.
+function streetViews({ x, z, heading }: Pose) {
     const latitude = (45.1375 - z / 111133).toFixed(6);
     const longitude = (-75.711 + x / 78666).toFixed(6);
     const degrees = Math.round(heading * 180 / Math.PI);
@@ -152,7 +152,10 @@ function panorama({ x, z, heading }: Pose) {
         api: '1', map_action: 'pano', viewpoint: latitude + ',' + longitude,
         heading: String((degrees % 360 + 360) % 360), pitch: '0', fov: '75',
     });
-    return 'https://www.google.com/maps/@?' + query.toString();
+    return {
+        google: 'https://www.google.com/maps/@?' + query.toString(),
+        apple: `https://maps.apple.com/look-around?coordinate=${latitude},${longitude}`,
+    };
 }
 
 export function streetMap(moveTo: (p: Pose) => void) {
@@ -160,6 +163,7 @@ export function streetMap(moveTo: (p: Pose) => void) {
     const ctx = map.getContext('2d')!;
     const trip = document.querySelector('#trip')!;
     const streetView = document.querySelector<HTMLAnchorElement>('#street-view')!;
+    const lookAround = document.querySelector<HTMLAnchorElement>('#look-around')!;
     const note = document.querySelector('#map-note')!;
     const hint = note.textContent;
     const select = document.querySelector<HTMLSelectElement>('#destinations')!;
@@ -240,7 +244,9 @@ export function streetMap(moveTo: (p: Pose) => void) {
     });
     return (current: Car) => {
         car = current;
-        streetView.href = panorama(car);
+        const views = streetViews(car);
+        streetView.href = views.google;
+        lookAround.href = views.apple;
         trip.textContent = (current.trip / 1000).toFixed(2) + ' km';
         draw();
     };

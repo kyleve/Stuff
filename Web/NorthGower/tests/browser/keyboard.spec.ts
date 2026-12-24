@@ -77,9 +77,15 @@ test('the static build drives, releases held controls on pause and recovers from
     expect(lon).toBeCloseTo(-75.71639, 4);
     expect(Number(panorama.searchParams.get('heading'))).toBeCloseTo(139, 0);
     await expect(link).toHaveAttribute('target', '_blank');
+    const apple = page.getByRole('link', { name: /Look Around/ });
+    const lookAround = new URL((await apple.getAttribute('href'))!);
+    expect(lookAround.origin + lookAround.pathname).toBe('https://maps.apple.com/look-around');
+    expect(lookAround.searchParams.get('coordinate')).toBe(panorama.searchParams.get('viewpoint'));
+    await expect(apple).toHaveAttribute('rel', 'noopener noreferrer');
     await destinations.selectOption('North Gower/Marlborough Public School');
     await expect(page.locator('#street')).toHaveText('North Gower P.S.');
     await page.keyboard.press('m');
+    await expect(apple).not.toHaveAttribute('href', lookAround.href);
     await destinations.selectOption('Russvern Drive');
     await expect(menu).not.toBeVisible();
     await expect(page.locator('#street')).toHaveText('Russvern Drive');
