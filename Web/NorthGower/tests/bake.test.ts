@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { inflateRawSync } from 'node:zlib';
+import type { Archive, GeometryWriter } from '../src/bake/geometry.ts';
+import { segments } from '../src/world/roads.ts';
 import type { bake } from '../src/bake/native.ts';
 import { survey } from '../src/bake/survey.ts';
 import { front, rear } from '../src/car/dimensions.ts';
@@ -9,27 +11,66 @@ import { front, rear } from '../src/car/dimensions.ts';
 const resources = new URL('../../../Apple/Apps/NorthGower/Resources/', import.meta.url);
 const read = (file: keyof Awaited<ReturnType<typeof bake>>) => readFile(new URL(file, resources));
 
-void test('the bundled streets, lane starts and steering pivots agree with the playable survey', async () => {
+type Slice = Awaited<ReturnType<Archive['append']>>;
+
+function unpack(file: Buffer, range: Slice) {
+    const bytes = inflateRawSync(file.subarray(range.offset, range.offset + range.length));
+    assert.equal(bytes.length, range.size);
+    return bytes;
+}
+
+async function loadCatalog() {
     const file = await read('Catalog.ng');
     const json = inflateRawSync(file.subarray(4));
     assert.equal(json.byteLength, file.readUInt32LE());
-    const catalog = JSON.parse(json.toString()) as {
+    return JSON.parse(json.toString()) as {
         version: number;
         survey: ReturnType<typeof survey>;
-        car: { joints: { name: string; origin: number[] }[] };
+        maps: { records: Slice };
+        surfaces: GeometryWriter['surfaces'];
+        car: { mesh: Awaited<ReturnType<GeometryWriter['write']>>; joints: { name: string; origin: number[] }[] };
     };
+}
+
+void test('the bundled streets and lane starts agree with the playable survey', async () => {
+    const catalog = await loadCatalog();
     assert.equal(catalog.version, 1);
     // Chromium and Node can differ in the last digit of a trig result.
     // Compare the single-precision coordinates Metal actually receives.
     const round = (value: ReturnType<typeof survey>): unknown => JSON.parse(JSON.stringify(value,
         (_, item: unknown) => typeof item === 'number' ? Math.fround(item) : item));
     assert.deepEqual(round(catalog.survey), round(survey()), 'Rebuild the North Gower Apple assets.');
+    // Read the actual lane records used to shade the road, too. A stale
+    // Terrain.ng could otherwise pass after only updating Catalog.ng.
+    const records = unpack(await read('Terrain.ng'), catalog.maps.records);
+    for (const [i, { a, b }] of segments.entries()) {
+        const first = (i + 1) * 16;
+        assert.deepEqual([0, 4, 8, 12].map(offset => records.readFloatLE(first + offset)),
+            [a.x, a.z, b.x, b.z].map(Math.fround));
+    }
+});
+
+void test('the packed tyre meshes and pivots use the GT axle positions', async () => {
+    const catalog = await loadCatalog();
+    const { mesh } = catalog.car;
+    const bytes = unpack(await read('Village.ng'), mesh.data);
     for (const [name, axle] of [['Front', front], ['Rear', rear]] as const) {
         for (const side of ['left', 'right']) {
             const pivot = catalog.car.joints.find(p => p.name === name + ' ' + side);
             assert.ok(pivot);
             assert.equal(pivot.origin[2], axle.z);
             assert.equal(pivot.origin[0], (side === 'left' ? -1 : 1) * axle.track / 2);
+            let low = Infinity, high = -Infinity;
+            for (const draw of mesh.draws) {
+                if (draw.joint !== pivot.name || catalog.surfaces[draw.surface].role !== 'tyre') continue;
+                for (let i = draw.first; i < draw.first + draw.count; i++) {
+                    const index = bytes.readUInt32LE(mesh.vertexCount * 28 + i * 4);
+                    const z = bytes.readFloatLE(index * 28 + 8);
+                    low = Math.min(low, z);
+                    high = Math.max(high, z);
+                }
+            }
+            assert.ok(Math.abs((high + low) / 2 - axle.z) < 0.0001, pivot.name);
         }
     }
 });

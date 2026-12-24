@@ -21,7 +21,7 @@ try {
     await page.goto(base);
     const files = await page.evaluateHandle(async () => (await import('/src/bake/native.ts')).bake());
     await mkdir(output, { recursive: true });
-    for (const name of ['Village.ng', 'Terrain.ng', 'Winter.ng', 'Catalog.ng']) {
+    for (const name of ['Village.ng', 'Terrain.ng', 'Winter.ng', 'Groves.ng', 'Catalog.ng']) {
         const finished = page.waitForEvent('download');
         await files.evaluate((data, name) => {
             const a = globalThis.document.createElement('a');

@@ -3,7 +3,7 @@ import { bridges } from '../world/bridges.ts';
 import { buildings, structures } from '../world/buildings.ts';
 import { fields } from '../world/fields.ts';
 import { pins } from '../world/locations.ts';
-import { margins } from '../world/margins.ts';
+import { drivingClearance, margins } from '../world/margins.ts';
 import { poleSites, smallStructures, yardObstacles } from '../world/neighbourhood.ts';
 import { parkingLots, plazaLot } from '../world/parking.ts';
 import { turnApron } from '../world/refuges.ts';
@@ -28,19 +28,22 @@ export function survey() {
         front, rear, wheelbase, home, origin: northGower, bounds: drivingBounds, signalCycle, crossing: point(crossing),
         starts: [...pins, signalStart, plazaLot, ...destinations].map(({ name, pose }, i) =>
             ({ name, pose, pin: pins[i]?.letter })),
-        roads: roads.map(({ name, width, points, circle }) => ({ name, width, path: path(points), circle })),
-        // Sample the real lane planner, including turn pockets on Prince
-        // of Wales and the safe inward-facing starts at road closures.
-        resets: segments.flatMap(({ road, a, b, heading, length }) => {
-            const count = Math.ceil(length / 2);
-            return Array.from({ length: count }, (_, i) => {
-                const center = mix(a, b, (i + 0.5) / count);
-                return { center: point(center), pose: laneStart({ ...center, road, heading }) };
-            });
-        }),
+        // Keep lane starts with the exact segment that owns them. A tap
+        // at a junction must choose the road before the nearest sample.
+        drivingClearance,
+        roads: roads.map(road => ({
+            name: road.name, width: road.width, circle: road.circle,
+            segments: segments.filter(part => part.road === road).map(({ a, b, heading, length }) => {
+                const count = Math.ceil(length / 2);
+                const starts = Array.from({ length: count }, (_, i) =>
+                    laneStart({ ...mix(a, b, (i + 0.5) / count), road, heading }));
+                return { a: point(a), b: point(b), starts };
+            }),
+        })),
         strips: [
             ...drives.flatMap(d => d.paths.map(line => ({ width: d.width, path: path(line) }))),
-            ...merges.map(r => ({ width: r.width + 0.7, path: path(r.points) })),
+            ...merges.map(r => ({ width: r.width + 2 * drivingClearance, path: path(r.points) })),
+            ...aprons.map(a => ({ width: 2 * drivingClearance, path: path([...a.edge, a.edge[0]]) })),
         ],
         barriers: barriers.map(b => ({ center: point(b), heading: b.approaches[0].outward })),
         buildings: [...structures, ...smallStructures].map(obstacle),

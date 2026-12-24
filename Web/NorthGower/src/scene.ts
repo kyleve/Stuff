@@ -82,7 +82,7 @@ export async function createScene(
     const homes = houses(textures, base, light, panels, year);
     const lighting = lamps(model.chassis, view.camera, street.fixtures, homes.fixtures);
     for (const material of model.reflective) light.reflection.finish(material);
-    const edge = verges(textures, base, pipes);
+    const { layers: edge } = verges(textures, base, pipes);
     const fields = crops(textures, base, year.uniforms);
     const banks = snowbanks(base, textures.rockNormal);
     const tracks = tyreTracks(elevation);

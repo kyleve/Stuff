@@ -116,7 +116,7 @@ export class GeometryWriter {
         for (const [key, texture] of Object.entries(textures)) texture.name = key;
     }
 
-    private image(texture: Texture) {
+    image(texture: Texture) {
         const existing = this.paintings.get(texture);
         if (existing) return existing;
         if (texture.image instanceof HTMLImageElement) return texture.name;

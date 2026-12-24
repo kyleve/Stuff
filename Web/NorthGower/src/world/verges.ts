@@ -130,16 +130,20 @@ export function verges(textures: Textures, elevation: Elevation, pipes: PipeMout
             patches.push({ ...p, heading, bank: a.y + (b.y - a.y) * d / length });
         }
     }
-    const shoulders = tiles(patches, 149, (p, batch) => {
+    function plantable(p: typeof patches[number]) {
         if ('bank' in p) {
             const rise = elevation(p) - p.bank;
-            if (crossingAt(p) || rise < -0.23 || rise > 0.66) return;
+            if (crossingAt(p) || rise < -0.23 || rise > 0.66) return false;
         }
         const field = 'growth' in p && p.growth === 'field';
-        if (distance(p, crossing) < 32 || onStreet(p, field ? 3.1 : 0.43) || onWalkway(p)) return;
-        if (!clearOfBuildingsAndDrives(p, field ? 2.1 : undefined)) return;
+        if (distance(p, crossing) < 32 || onStreet(p, field ? 3.1 : 0.43) || onWalkway(p)) return false;
+        if (!clearOfBuildingsAndDrives(p, field ? 2.1 : undefined)) return false;
+        return !('growth' in p) || !nearMouth(p).some(m => distance(p, m) < 1.04);
+    }
+    const shoulders = tiles(patches, 149, (p, batch) => {
+        if (!plantable(p)) return;
         if ('growth' in p) {
-            if (!nearMouth(p).some(m => distance(p, m) < 1.04)) grass(p, batch, elevation, textures, p.growth);
+            grass(p, batch, elevation, textures, p.growth);
             return;
         }
         const random = randomAt(p);
@@ -196,5 +200,6 @@ export function verges(textures: Textures, elevation: Elevation, pipes: PipeMout
     });
     const leaves = fallen(106, 4, colors);
     const autumn = fallen(61, 29, [0xb8410b, 0xe3a12a, 0xe06a11, 0xb42b0f, 0x88462a].map(c => new Color(c)));
-    return { shoulders, leaves, autumn, pipes: pipeEnds(pipes, elevation, textures), gardens: gardenStone(textures, elevation) };
+    const layers = { shoulders, leaves, autumn, pipes: pipeEnds(pipes, elevation, textures), gardens: gardenStone(textures, elevation) };
+    return { layers, maple, plantings: () => patches.filter(plantable) };
 }

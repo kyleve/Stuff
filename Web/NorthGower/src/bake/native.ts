@@ -24,6 +24,7 @@ import type { tiles } from '../world/tiles.ts';
 import { verges } from '../world/verges.ts';
 import { waterSurface } from '../world/water.ts';
 import { woodland } from '../world/woodland.ts';
+import { groves } from './groves.ts';
 import { GeometryWriter, parts } from './geometry.ts';
 import { survey } from './survey.ts';
 import { terrainMaps } from './terrain.ts';
@@ -111,7 +112,7 @@ export async function bake() {
     const light = daylight(new Scene(), textures.sky, surface, renderer);
     const street = streets(surface);
     const fixtures = [...street.fixtures];
-    const edge = verges(textures, surface, pipes);
+    const { layers: edge, maple, plantings } = verges(textures, surface, pipes);
     const blocks = await scenery(writer, [
         houses(textures, surface, light, atlas, year), sidewalks(textures, surface, year), ...street.details,
         campers(surface), edge.pipes, edge.gardens, brush(textures, surface, year),
@@ -150,22 +151,28 @@ export async function bake() {
         crown[0].role = model.crown.material.map === textures.maple ? 'maple' : 'spruce';
         models.push(await writer.write([...trunk, ...crown]));
     }
+    const { canopies, owners, branches } = await groves(writer, grove.canopy);
     const trees = grove.placements.map(({ tree, matrix, color, seed }) => {
         const m = matrix.elements;
-        return { center: m.slice(12, 15), radius: tree.radius, height: tree.height,
+        return { center: m.slice(12, 15), grove: owners.get(tree), radius: tree.radius, height: tree.height,
             axes: [m[0], m[2], m[8], m[10]], tint: color.toArray(), seed };
     });
 
     const snow = new GeometryWriter(textures);
     const ploughBanks = await banks(snow, snowbanks(surface, textures.rockNormal));
     const { archive, maps } = await terrainMaps(grid, pipes);
+    const leaf = writer.image(maple);
+    const plants = new Float32Array(plantings().flatMap(p =>
+        [p.x, p.z, p.heading, 'bank' in p ? 2 : Number(p.growth === 'field')]));
+    const roots = await archive.append(plants.buffer);
+    const heights = await archive.append(skylineData.heights.slice().buffer);
     const woods = woodland(skylineData, earth, textures.woodland, light, year).geometry;
     const sites = await archive.append(woods.getAttribute('site').array.buffer as ArrayBuffer);
     const shapes = await archive.append(woods.getAttribute('shape').array.buffer as ArrayBuffer);
     const lights = fixtures.map(lamp => ({ position: lamp.position.toArray(), spill: lamp.spill.toArray(), porch: lamp.porch }));
     const decals = await writer.decals(archive);
     const catalog = {
-        version: 1, survey: survey(), car, maps, models, trees, sites, shapes, blocks, stationary, lights,
+        version: 1, survey: survey(), car, maps, models, canopies, trees, heights, sites, shapes, leaf, verges: roots, blocks, stationary, lights,
         surfaces: writer.surfaces, banks: ploughBanks, snow: snow.surfaces, decals,
         textures: Object.entries(textures).map(([name, value]) => ({ name, srgb: value.colorSpace === 'srgb' })),
     };
@@ -174,6 +181,6 @@ export async function bake() {
     const file = await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).blob();
     return {
         'Catalog.ng': new Blob([new Uint32Array([raw.byteLength]), file]), 'Terrain.ng': archive.file,
-        'Village.ng': writer.archive.file, 'Winter.ng': snow.archive.file,
+        'Village.ng': writer.archive.file, 'Winter.ng': snow.archive.file, 'Groves.ng': branches.file,
     };
 }
