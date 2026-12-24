@@ -149,7 +149,7 @@ function landCover(size: number, span: number) {
         ctx.globalCompositeOperation = 'multiply';
         for (const t of trees) {
             if (!visible(t, 14)) continue;
-            const radius = t.height * 0.54;
+            const radius = t.radius * 1.28;
             const shade = ctx.createRadialGradient(t.x, t.z, 0, t.x, t.z, radius);
             shade.addColorStop(0, '#ff13ff');
             shade.addColorStop(0.18, '#ff6eff');

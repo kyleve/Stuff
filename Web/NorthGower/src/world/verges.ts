@@ -131,7 +131,7 @@ export function verges(elevation: Elevation) {
         const random = randomAt(t);
         const bed = batch.surface(maple, true);
         for (let i = 0; i < 9; i++) {
-            const drift = offset(t, random() * 6.28, random() * t.height * 0.66);
+            const drift = offset(t, random() * 6.28, random() * t.radius * 1.38);
             const count = 4 + random() * 19;
             for (let j = 0; j < count; j++) {
                 const centre = offset(drift, random() * 6.28, random() * 3.4);

@@ -14,6 +14,14 @@ const bytes = await readFile(new URL('../public/elevation.bin', import.meta.url)
 const ground = await terrain(new Response(bytes));
 const elevation = drivingHeight(ground);
 
+void test('Prince of Wales keeps the west field open and the evergreens across the road', () => {
+    // The height scan shows a row of peaks where the canopy survey shows open ground.
+    const west = trees.filter(t => t.z > -265 && t.z < -110 && t.x < -302 && t.x > -339);
+    assert.equal(west.length, 0);
+    assert.ok(trees.some(t => t.evergreen && t.z > -165 && t.z < -80 && t.x > -290 && t.x < -235));
+    assert.ok(trees.every(t => t.radius > 0 && t.radius <= t.height));
+});
+
 void test('the high bend, low bend and roadside ditch keep their surveyed elevations', () => {
     // Independent metre samples of the ungraded federal bare-earth model.
     for (const [x, z, metres] of [[5, -9, 90.17], [-59, 167, 92.83], [-18, -185, 89.26], [-14, 74, 90.6], [-7, 75, 89.73]]) {

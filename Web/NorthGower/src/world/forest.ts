@@ -131,14 +131,16 @@ export function forest(textures: Textures, elevation: Elevation) {
         const pose = new Object3D();
         pose.position.set(tree.x, elevation(tree), tree.z);
         pose.rotation.y = random() * Math.PI * 2;
-        const w = tree.height * (0.92 + random() * 0.62);
+        // A tall, narrow tree by a field should leave the road just as
+        // open as its measured crown. The two models use different spans.
+        const w = tree.radius / (tree.evergreen ? 0.193 : 0.396);
         pose.scale.set(w, tree.height, w);
         pose.updateMatrix();
         const color = new Color();
         if (tree.evergreen) color.setRGB(0.48, 0.58, 0.51).multiplyScalar(0.52 + random() * 0.66);
-        else if (random() < 0.29) {
-            color.setHex(autumn[Math.floor(random() * autumn.length)]).multiply(new Color(1.52, 1.19, 1.01));
-        } else color.setRGB(0.38 + random() * 0.62, 0.38 + random() * 0.44, 0.54 + random() * 0.66);
+        else if (random() < 0.145) {
+            color.setHex(autumn[Math.floor(random() * autumn.length)]).multiply(new Color(1.07, 0.92, 0.82));
+        } else color.setRGB(0.36 + random() * 0.37, 0.42 + random() * 0.34, 0.64 + random() * 0.46);
         return { tree, matrix: pose.matrix, color, seed: tree.evergreen ? 2 : Math.floor(random() * 2) };
     });
     let last = { x: Infinity, z: Infinity };
@@ -162,7 +164,7 @@ export function forest(textures: Textures, elevation: Elevation) {
             for (const { tree, matrix, color, seed } of placements) {
                 const x = tree.x - p.x, z = tree.z - p.z;
                 const d = x * x + z * z;
-                if (d > 285 ** 2) continue;
+                if (d > 423 ** 2) continue;
                 // Keep every nearby tree for shadows and 360° reflections.
                 // Distant rows behind the camera need no instances this frame.
                 if (d > 102 ** 2 && x * facing.x + z * facing.z < Math.sqrt(d) * cut) continue;

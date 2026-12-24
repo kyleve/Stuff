@@ -12,12 +12,12 @@ import { onWalkway } from './walkways.ts';
 export const ditches = channels.map(line => line.map(([x, z]) => ({ x, z })));
 export const lamps = lights.filter(p => !nearPavement(p, 0.4) && !inParkingLot(p) && !onWalkway(p));
 
-// Prefer the city's surveyed trunks. Elsewhere use peaks from the surface
-// model and individual trees along dense hedgerows with a single canopy.
+// The city inventory provides public trunks. Outside it, only surface
+// peaks supported by canopy cover or mapped hedgerows become trees.
 export const trees = [
     ...inventory,
-    ...crowns.broadleaf.map(([x, z, height]) => ({ x, z, height, evergreen: false })),
-    ...crowns.evergreen.map(([x, z, height]) => ({ x, z, height, evergreen: true })),
+    ...crowns.broadleaf.map(([x, z, height, radius]) => ({ x, z, height, radius, evergreen: false })),
+    ...crowns.evergreen.map(([x, z, height, radius]) => ({ x, z, height, radius, evergreen: true })),
 ].filter(p => !nearPavement(p, 1.3) && !masts.some(m => distance(p, m) < 6) && !onWalkway(p) && clearOfBuildingsAndDrives(p));
 
 const nearbyTrees = proximity(trees, () => 2.4);
