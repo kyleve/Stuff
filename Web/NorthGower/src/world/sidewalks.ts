@@ -13,9 +13,9 @@ export function sidewalks(textures: Textures, ground: Elevation) {
         const { concrete, corners, first, last } = panel;
         const [a, b, c, d] = corners.map(p => new Vector3(p.x, ground(p) + p.rise, p.z));
         const material = batch.surface(concrete ? textures.concrete : textures.asphalt);
-        const tint = concrete ? new Color(1.63, 1.72, 2.06).multiplyScalar(0.86 + randomAt(panel)() * 0.22)
-            : new Color(1.12, 1.12, 1.1);
-        material.quad(a, b, c, d, tint, 1.16, 1.28);
+        const tint = concrete ? new Color(0.99, 1.13, 1.33).multiplyScalar(0.86 + randomAt(panel)() * 0.22)
+            : new Color(1.64, 1.65, 1.62);
+        material.quad(a, b, c, d, tint, 0.37, 0.43);
 
         // Extend into the banks so irregular ground can't leave a gap under a raised edge.
         const skirt = (p: Vector3, q: Vector3) => material.quad(

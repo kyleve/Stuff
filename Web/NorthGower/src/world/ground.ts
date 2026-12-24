@@ -10,13 +10,14 @@ import { parkingLots } from './parking.ts';
 import { trees } from './neighbourhood.ts';
 import { ditches, type PipeMouth } from './drainage.ts';
 import {
-    bearing, bulbRadius, bulbs, distance, merges, nearestRoad, offset, paving, roads, segments, separationSquared, type Point, type Pose,
+    bearing, bulbRadius, bulbs, distance, merges, nearestRoad, offset, paving, type Point, type Pose,
 } from './roads.ts';
 import { canvas, type Textures } from './textures.ts';
 import { waterways } from './waterways.ts';
 import { spans } from './spans.ts';
 import { bridges } from './bridges.ts';
 import { approaches, crossing, island } from './traffic.ts';
+import { laneSurface } from './laneSurface.ts';
 import pavement from './pavement.glsl?raw';
 
 // Crop colours stop at the house lots. The green channel follows actual
@@ -85,16 +86,17 @@ function landCover(size: number, span: number, pipes: PipeMouth[]) {
         ctx.fillRect(at.x - half, at.z - half, span, span);
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
-        function streetLayer(overhang: number) {
-            ctx.strokeStyle = ctx.fillStyle = overhang ? '#00ffff' : '#ffff00';
+        function streetLayer(shoulder: boolean) {
+            ctx.strokeStyle = ctx.fillStyle = shoulder ? '#00ffff' : '#ffff00';
             for (const road of paving) {
                 path(road.points);
-                ctx.lineWidth = road.width + overhang;
+                const apron = road.name === 'Prince of Wales Drive' ? 3.8 : road.width >= 8 ? 1.2 : 0.38;
+                ctx.lineWidth = road.width + (shoulder ? apron : 0);
                 ctx.stroke();
             }
             for (const end of bulbs) {
                 ctx.beginPath();
-                ctx.arc(end.x, end.z, bulbRadius + overhang / 2, 0, 2 * Math.PI);
+                ctx.arc(end.x, end.z, bulbRadius + (shoulder ? 0.19 : 0), 0, 2 * Math.PI);
                 ctx.fill();
             }
         }
@@ -117,7 +119,7 @@ function landCover(size: number, span: number, pipes: PipeMouth[]) {
             ctx.fillRect(-1, -1, 2, 2);
             ctx.restore();
         }
-        streetLayer(0.79);
+        streetLayer(true);
         if (visible(schoolLot.pose, 150)) {
             for (const area of playAreas) {
                 path(area);
@@ -159,7 +161,7 @@ function landCover(size: number, span: number, pipes: PipeMouth[]) {
         }
         // A lane runs just past the shoulder. Trim it to the same curved
         // edge as the road so its end cap can't reach the driving lane.
-        streetLayer(0);
+        streetLayer(false);
         // Beneath the deck the road gives way to shaded, grassy banks.
         for (const bridge of bridges) {
             if (!visible(bridge, 35)) continue;
@@ -233,26 +235,8 @@ function roadPaint(size: number, span: number) {
         ctx.fillStyle = '#000';
         ctx.fillRect(p.x - span / 2, p.z - span / 2, span, span);
         ctx.lineJoin = 'round';
-        for (const road of roads) {
-            if (road.width < 8) continue;
-            ctx.beginPath();
-            for (const v of road.points) ctx.lineTo(v.x, v.z);
-            ctx.strokeStyle = '#00ff00';
-            ctx.lineWidth = road.width - 0.65;
-            ctx.stroke();
-            ctx.strokeStyle = '#000';
-            ctx.lineWidth = road.width - 0.925;
-            ctx.stroke();
-            ctx.strokeStyle = '#ff0000';
-            const double = road.name === 'Prince of Wales Drive' || road.name === 'Fourth Line Road' || road.name === 'Roger Stevens Drive';
-            ctx.lineWidth = double ? 0.365 : 0.133;
-            ctx.stroke();
-            if (double) {
-                ctx.strokeStyle = '#000';
-                ctx.lineWidth = 0.115;
-                ctx.stroke();
-            }
-        }
+        // Red erases the longitudinal paint under a junction, green
+        // adds individual stop bars, merge markings and parking bays.
         for (const { inside, outside, divider } of mergeLines) {
             const stripe = (path: Point[], colour: string, thickness: number, dash: number[] = []) => {
                 ctx.beginPath();
@@ -262,13 +246,13 @@ function roadPaint(size: number, span: number) {
                 ctx.setLineDash(dash);
                 ctx.stroke();
             };
-            stripe(inside, '#000', 0.64);
+            stripe(inside, '#ff0000', 0.64);
             stripe(divider, '#00ff00', 0.15, [3.15, 3.15]);
             stripe(outside, '#00ff00', 0.14);
         }
         // Clear both sets of longitudinal lines inside the lights. The
         // crossings follow each leg because Roger Stevens bends here.
-        ctx.strokeStyle = '#000';
+        ctx.strokeStyle = '#ff0000';
         ctx.lineWidth = 10.6;
         ctx.beginPath();
         for (const { outward, stop } of approaches) {
@@ -291,7 +275,7 @@ function roadPaint(size: number, span: number) {
         }
         for (const lot of parkingLots) {
             if (distance(p, lot.pose) > span + 80) continue;
-            ctx.strokeStyle = '#000';
+            ctx.strokeStyle = '#ff0000';
             ctx.lineWidth = 1.55;
             for (const [a, b] of lot.gaps) {
                 ctx.beginPath();
@@ -358,6 +342,7 @@ export function ground(textures: Textures, elevation: Elevation, pipes: PipeMout
     const detail = 768;
     const near = landCover(detail, 110, pipes);
     const fields = farmland(far.span);
+    const lanes = laneSurface(far.span);
     const paint = roadPaint(detail * 2, 126);
     const terrain = terrainMesh(elevation);
     const chassis = new Vector4();
@@ -366,14 +351,15 @@ export function ground(textures: Textures, elevation: Elevation, pipes: PipeMout
     const material = new MeshLambertMaterial();
     const shade: MeshLambertMaterial['onBeforeCompile'] = shader => {
         for (const [name, value] of Object.entries({
-            ...textures, fields, chassis, wheels, axle: rear.z, paint: paint.texture, paintOrigin: paint.centre, paintSpan: paint.span,
+            ...textures, ...lanes, fields, chassis, wheels, axle: rear.z, paint: paint.texture, paintOrigin: paint.centre, paintSpan: paint.span,
             localMap: near.texture, regionMap: far.texture,
             localOrigin: near.centre, localSpan: near.span, regionSpan: far.span,
         })) shader.uniforms[name] = { value };
         shader.vertexShader = 'varying vec2 groundPoint;\n' + shader.vertexShader.replace(
             '#include <begin_vertex>', '#include <begin_vertex>\n groundPoint = (modelMatrix * vec4(position, 1.0)).xz;');
         shader.fragmentShader = pavement + shader.fragmentShader.replace(
-            '#include <map_fragment>', 'diffuseColor.rgb = surfaceColor(groundPoint);');
+            '#include <map_fragment>', 'diffuseColor.rgb = surfaceColor(groundPoint);').replace(
+            '#include <normal_fragment_maps>', 'normal = normalize(normal + mat3(viewMatrix) * surfaceRelief);');
     };
     const deck = new MeshLambertMaterial();
     deck.defines = { BRIDGE_DECK: 1 };
@@ -391,7 +377,6 @@ export function ground(textures: Textures, elevation: Elevation, pipes: PipeMout
     let origin = { x: Infinity, z: Infinity };
     let last = origin;
     let painted = origin;
-    const marked = segments.filter(s => s.road.width >= 8);
     return {
         plane, decks: spans(deck, textures),
         follow(p: Pose) {
@@ -407,12 +392,9 @@ export function ground(textures: Textures, elevation: Elevation, pipes: PipeMout
                 last = snap(p, near.span);
                 near.draw(last);
             }
-            if (distance(painted, p) >= 31) {
+            if (distance(painted, p) >= 18) {
                 painted = snap(p, paint.span);
-                // An old patch is invisible outside its own bounds. In
-                // unmarked neighbourhoods we can leave it entirely alone.
-                const reach = paint.span / 2 + 42;
-                if (marked.some(s => separationSquared(p, s) < reach ** 2)) paint.draw(painted);
+                paint.draw(painted);
             }
         },
     };
