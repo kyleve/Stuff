@@ -1,0 +1,114 @@
+#pragma once
+#include "Plants.h"
+
+struct Particle {
+    float4 position [[position]];
+    float2 uv;
+    half4 tint;
+};
+
+inline float3 acrossCamera(constant NGFrame &f) {
+    return normalize(float3(f.projection[0].x, f.projection[1].x, f.projection[2].x));
+}
+
+inline float3 aboveCamera(constant NGFrame &f) {
+    return normalize(float3(f.projection[0].y, f.projection[1].y, f.projection[2].y));
+}
+
+vertex Particle lampVertex(uint id [[vertex_id]], uint i [[instance_id]],
+                           constant NGFrame &f [[buffer(2)]], constant NGLamp *lights [[buffer(5)]]) {
+    float2 uv = corners[id] - 0.5;
+    float3 p;
+    float size;
+    float4 tint;
+    if (i < 4) {
+        bool front = i < 2;
+        float side = (i % 2 == 0 ? -1 : 1);
+        float3 local = front ? float3(side * 0.474,0.634,-1.96) : float3(side * 0.505,0.55,2.056);
+        float z = (f.inverseCar * float4(f.eye.xyz, 1)).z;
+        float brightness = front ? f.motion.x * smoothstep(1.9, 3.5, -z)
+            : (f.motion.y + f.motion.z) * smoothstep(2.0, 3.2, z);
+        p = (f.car * float4(local, 1)).xyz;
+        size = front ? 1.41 : 0.87;
+        tint = front ? float4(1.0,0.78,0.47,brightness*0.32) : float4(1.0,0.027,0.014,brightness*0.096);
+    } else {
+        NGLamp lamp = lights[i - 4];
+        bool porch = lamp.lamp.w < 10;
+        p = mix(lamp.lamp.xyz, f.eye.xyz, 0.009);
+        size = porch ? 3.03 : 7.33 + f.weather.x * 3.37;
+        tint = float4(1.0,0.7,0.32,f.sky.z * (porch ? 0.82 : 1.29));
+    }
+    p += (acrossCamera(f) * uv.x + aboveCamera(f) * uv.y) * size;
+    return {f.projection * float4(p, 1), uv, half4(tint)};
+}
+
+fragment half4 lampFragment(Particle in [[stage_in]]) {
+    float d = length(in.uv);
+    float halo = 4.6 * exp(-d * d * 4570.0) + 0.23 * exp(-d * 12.1) + 0.094 * exp(-d * 7.9);
+    return half4(in.tint.rgb * in.tint.a * half(halo), 1);
+}
+
+vertex Particle stormVertex(uint id [[vertex_id]], uint i [[instance_id]],
+                            constant NGFrame &f [[buffer(2)]]) {
+    float2 uv = corners[id] - 0.5;
+    float t = f.eye.w;
+    float2 random = float2(hashSite(float2(i, 17.5)), hashSite(float2(i, 53.1)));
+    float seed = hashSite(float2(i, 0.19));
+    float3 p;
+    bool rain = f.weather.z > 0;
+    bool spray = i < 384;
+    float width, height, alpha;
+    if (spray) {
+        float age = fract(seed + t * 2.36);
+        float speed = saturate(abs(f.motion.w) / 15.0);
+        float side = (i % 2 == 0 ? -1.0 : 1.0);
+        float3 local = float3(side * (f.tyres.z + age * random.x), 0.059 + age * (1.0 - age) * (1.63 * random.y),
+                              f.focus.w + (age * f.motion.w * 0.29) + random.x);
+        p = (f.car * float4(local, 1)).xyz;
+        width = height = 0.069 + age * 0.27;
+        alpha = (1.0 - age) * 0.21 * speed * f.weather.x;
+    } else {
+        // Wrap world-space rain around the camera without dragging a
+        // fixed layer across the screen when the driver turns.
+        float fall = rain ? 14.2 : 1.13 + seed * 1.26;
+        float sway = rain ? 0.0 : sin(t * 1.6 + seed * 374.0) * 0.45;
+        float3 field = float3(random.x, seed, random.y) * float3(38, 18, 38);
+        field += float3(1.32 * t + sway, -t * fall, t * 0.28 + sway);
+        float3 volume = float3(38, 18, 38);
+        p = f.eye.xyz + (fract((field - f.eye.xyz) / volume) - 0.5) * volume;
+        float d = distance(p, f.eye.xyz);
+        float fade = smoothstep(0.48, 2.4, d) * (1.0 - smoothstep(13.0, 18.5, d));
+        width = rain ? 0.011 + 0.0011 * d : 0.018 + seed * 0.035;
+        height = rain ? 0.16 + 0.23 * seed : width;
+        alpha = fade * (rain ? 0.24 : 0.83);
+        float3 local = (f.inverseCar * float4(p,1)).xyz;
+        if (abs(local.x) < 0.72 && abs(local.z) < 1.82 && local.y < 1.3) alpha = 0;
+    }
+    float3 local = (f.inverseCar * float4(p, 1)).xyz;
+    float beam = f.motion.x * (1.0 - smoothstep(0.0, 4.2, length(local.xy) + 0.21 * local.z)) * step(local.z, -1.8);
+    float3 color = mix(float3(0.86,0.925,1.05), float3(0.56,0.66,0.92), f.sky.y) + float3(1.0,0.79,0.56) * beam;
+    float3 down = rain && !spray ? float3(0.09,-1,0.025) : aboveCamera(f);
+    p += acrossCamera(f) * uv.x * width + down * uv.y * height;
+    return {f.projection * float4(p, 1), uv, half4(half3(color), half(alpha))};
+}
+
+fragment half4 stormFragment(Particle in [[stage_in]]) {
+    float opacity = 1 - smoothstep(0.025, 0.25, dot(in.uv, in.uv));
+    return half4(in.tint.rgb, in.tint.a * half(opacity));
+}
+
+vertex Particle treadVertex(uint id [[vertex_id]], uint i [[instance_id]],
+                            device const float4x4 *tracks [[buffer(0)]], constant NGFrame &f [[buffer(2)]]) {
+    float2 uv = corners[id % 6];
+    uint side = id >= 6 ? 2 : 0;
+    float4 point = tracks[2 * i + uint(uv.y)][side + uint(uv.x)];
+    return {f.projection * float4(point.xyz, 1), float2(uv.x, point.w), half4(0.087,0.104,0.139,0.45)};
+}
+
+fragment half4 treadFragment(Particle in [[stage_in]]) {
+    float x = abs(in.uv.x - 0.5);
+    float rib = min(abs(x - 0.17), abs(x - 0.33));
+    float channel = fract(in.uv.y * 4 + x * 3.0);
+    float detail = min(smoothstep(0.01,0.042,rib), smoothstep(0.18,0.28,channel));
+    return half4(in.tint.rgb, in.tint.a * half((0.41 + 0.59 * detail) * (1.0 - smoothstep(0.399,0.49,x))));
+}

@@ -1,0 +1,116 @@
+import Foundation
+import Metal
+@testable import NorthGower
+import simd
+import Testing
+
+struct RendererTests {
+    /// Use a real drawable format and bundled shaders. Compare areas, not
+    /// exact pixels, since the Simulator and phone have different sampling.
+    @Test func villageAndCarReachTheDisplay() throws {
+        let device = try #require(MTLCreateSystemDefaultDevice())
+        let files = try sceneFiles()
+        let map = try files.drivingMap()
+        let renderer = try Renderer(
+            device: device,
+            library: device.makeDefaultLibrary(bundle: .main),
+            files: files,
+            map: map,
+            progress: { _ in },
+        )
+        let date = try Date("2026-06-21T14:41:00Z", strategy: .iso8601)
+        var drive = Drive(map: map, date: date)
+        let day = try photograph(drive, renderer: renderer, width: 480, height: 288)
+        // The bonnet and doors should occupy some of the centre of the
+        // photograph, below the sky and above the tarmac.
+        let body = day[(480 * 132) ..< (480 * 182)]
+        let blue = body.count { Int($0.x) > Int($0.y) + 12 && Int($0.y) > Int($0.z) + 25 }
+        #expect(blue > 1000)
+
+        drive.select(.time(.night), date: date)
+        let night = try photograph(drive, renderer: renderer, width: 480, height: 288)
+        func brightness(_ image: [SIMD4<UInt8>]) -> Int {
+            image.reduce(0) { $0 + Int($1.y) }
+        }
+        #expect(brightness(night) * 2 < brightness(day))
+        let signal = try #require(map.survey.starts
+            .first { $0.name == "Roger Stevens & Fourth Line" })
+        drive.reset(to: signal.pose)
+        drive.select(.time(.dusk), date: date)
+        drive.select(.weather(.wet), date: date)
+        let wet = try photograph(drive, renderer: renderer, width: 264, height: 512)
+        drive.select(.weather(.snow), date: date)
+        for _ in 0 ..< 10 {
+            drive.advance(0.1, input: DriverInput(throttle: 1), date: date)
+        }
+        let winter = try photograph(drive, renderer: renderer, width: 264, height: 512)
+        #expect(brightness(winter) > brightness(wet))
+    }
+
+    private func photograph(
+        _ drive: Drive,
+        renderer: Renderer,
+        width: Int,
+        height: Int,
+    ) throws -> [SIMD4<UInt8>] {
+        var trip = drive
+        let desc = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: .bgra8Unorm_srgb,
+            width: width,
+            height: height,
+            mipmapped: false,
+        )
+        desc.storageMode = .shared
+        desc.usage = .renderTarget
+        let target = try #require(renderer.device.makeTexture(descriptor: desc))
+        let camera = trip.viewpoint(aspect: Float(width) / Float(height), backwards: false, dt: 0)
+        let command = try renderer.encode(drive: trip, view: camera, into: target)
+        command.commit()
+        command.waitUntilCompleted()
+        if let error = command.error {
+            throw error
+        }
+        var result = [SIMD4<UInt8>](repeating: .zero, count: width * height)
+        try result.withUnsafeMutableBytes { buffer in
+            let base = try #require(buffer.baseAddress)
+            target.getBytes(
+                base,
+                bytesPerRow: width * 4,
+                from: MTLRegionMake2D(0, 0, width, height),
+                mipmapLevel: 0,
+            )
+        }
+        return result
+    }
+
+    @Test func streetReflectionsUseOneOriginAndFollowParkedLights() throws {
+        var cycle = ReflectionCycle()
+        var frame = NGFrame()
+        frame.sun = [0, 1, 0, 0]
+        let green = SignalPhase(until: 16, fourth: .green, roger: .red)
+        let red = SignalPhase(until: 39, fourth: .red, roger: .green)
+        func capture(_ signal: SignalPhase) -> ReflectionCycle.Sweep? {
+            cycle.advance(to: StreetReflection(
+                frame: frame,
+                conditions: Conditions(),
+                signal: signal,
+            ))
+        }
+        #expect(capture(green)?.faces == 0 ..< 6)
+        #expect(capture(green) == nil)
+        frame.motion.x = 1
+        for index in 0 ..< 6 {
+            frame.focus.x = Float(index)
+            let pass = try #require(capture(green))
+            #expect(pass.faces == index ..< (index + 1))
+            #expect(pass.street.center.x == 0)
+        }
+        for _ in 0 ..< 6 {
+            _ = capture(green)
+        }
+        #expect(capture(green) == nil)
+        #expect(capture(red)?.faces == 0 ..< 1)
+        frame.focus.x = 100
+        #expect(capture(red)?.faces == 0 ..< 6)
+    }
+}
