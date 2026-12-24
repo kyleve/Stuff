@@ -32,7 +32,7 @@ export function crops(textures: Textures, elevation: Elevation) {
         const { dx, dz, corn, length } = p;
         const plants = batch.surface(corn ? textures.maize : textures.soy, true);
         const count = Math.max(1, Math.round(length / (corn ? 4.1 : 3.2)));
-        const tint = new Color(corn ? 0xccc092 : 0xcba47e).multiplyScalar(0.72 + random() * 0.56);
+        const tint = new Color(corn ? 0xb1dfb2 : 0x90bc93).multiplyScalar(0.72 + random() * 0.56);
         const height = corn ? 2.39 : 0.93;
         const base = (d: number) => {
             const shift = d > 0 && d < length ? (random() - 0.5) * 0.18 : 0;

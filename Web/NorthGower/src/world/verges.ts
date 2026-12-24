@@ -31,7 +31,7 @@ function leafTexture() {
     return canvasMap(ctx);
 }
 
-const colors = [0xc26931, 0xd69e46, 0xf6b332, 0x985d3b, 0xd4491c, 0xe3b565, 0x96602a].map(c => new Color(c));
+const colors = [0x938036, 0x877433, 0xb4994b, 0x88462a, 0xb7945f, 0x9f803f, 0x675922].map(c => new Color(c));
 
 // The short bevel follows the face of the bank. Recess the upper edge
 // farther into the grass than the lip at the bottom of the channel.
@@ -171,9 +171,9 @@ export function verges(textures: Textures, elevation: Elevation, pipes: PipeMout
     const leaves = tiles(trees.filter(t => !t.evergreen), 106, (t, batch) => {
         const random = randomAt(t);
         const bed = batch.surface(maple, true);
-        for (let i = 0; i < 9; i++) {
+        for (let i = 0; i < 4; i++) {
             const drift = offset(t, random() * 6.28, random() * t.radius * 1.38);
-            const count = 4 + random() * 19;
+            const count = 2 + random() * 9;
             for (let j = 0; j < count; j++) {
                 const centre = offset(drift, random() * 6.28, random() * 3.4);
                 const angle = random() * 6.28;

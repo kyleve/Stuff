@@ -10,15 +10,20 @@ import type { Textures } from './textures.ts';
 
 const up = new Vector3(0, 1, 0);
 
-// A bough is two crossing sprays running from its branch to its tip. Real
-// forks underneath keep both the canopy and its shadow volumetric from the road.
+// Fork each spray off the branch at a different angle. When both planes
+// share the same tip, their edges form a conspicuous X from below.
 function bough(leaves: Faces, from: Vector3, to: Vector3, width: number, tint: Color, roll: number) {
     const axis = to.clone().sub(from).normalize();
     const side = axis.clone().cross(up).normalize().multiplyScalar(width / 2);
-    for (const angle of [roll, roll + 1.37]) {
-        const d = side.clone().applyAxisAngle(axis, angle);
-        leaves.quad(from.clone().sub(d), from.clone().add(d), to.clone().add(d), to.clone().sub(d), tint, 1, 1, 0.61);
-    }
+    const d = side.clone().applyAxisAngle(axis, roll);
+    const fork = side.clone().applyAxisAngle(axis, roll + 1.16);
+    const tip = to.clone().addScaledVector(fork, 0.64);
+    const low = to.clone().addScaledVector(d, -0.57);
+    low.y -= width * 0.17;
+    leaves.quad(from.clone().sub(d), from.clone().add(d), tip.clone().addScaledVector(d, 0.72),
+        tip.clone().addScaledVector(d, -1.09), tint, 1, 1, 0.48);
+    leaves.quad(from.clone().sub(fork), from.clone().add(fork), low.clone().add(fork),
+        low.clone().addScaledVector(fork, -0.63), tint, 1, 1, 0.58);
 }
 
 function treeModel(evergreen: boolean, seed: number, far: boolean) {
@@ -43,30 +48,30 @@ function treeModel(evergreen: boolean, seed: number, far: boolean) {
             bough(leaves, root, tip, radius * (far ? 1.58 : 1.14), tint, random() * Math.PI);
         }
     } else {
-        const fork = axis(0.182 + random() * 0.136);
+        const fork = axis(0.148 + random() * 0.17);
         wood.beam(axis(-0.01), axis(0.048), 0.03, 0.019, bark, far ? 5 : 9, 0.39);
         wood.beam(axis(0.048), fork, 0.019, 0.014, bark, far ? 5 : 9, 2);
         wood.beam(fork, axis(0.8), 0.016, 0.004, bark, far ? 4 : 7, 3);
-        const count = far ? 8 : 14;
+        const count = far ? 9 : 15;
         for (let i = 0; i < count; i++) {
             const t = i / count;
             const a = i * 2.4 + random() * 0.6;
             const start = axis(fork.y + 0.43 * t);
-            const r = (0.172 + random() * 0.122) * (1 - t ** 3 * 0.74);
+            const r = (0.132 + random() * 0.186) * (1 - t ** 3 * 0.72);
             const elbow = start.clone().add(branch(a, r * 0.58, 0.06 + random() * 0.076));
-            const end = start.clone().add(branch(a + random() * 0.4, r, 0.128 + random() * 0.073));
+            const end = start.clone().add(branch(a + random() * 0.46, r, 0.10 + random() * 0.138));
             wood.beam(start, elbow, 0.012 * (1 - t * 0.6), 0.007, bark, far ? 3 : 5);
             wood.beam(elbow, end, 0.007, 0.004, bark, far ? 3 : 4);
-            for (let j = 0; j < (far ? 3 : 6); j++) {
+            for (let j = 0; j < (far ? 3 : 7); j++) {
                 const angle = a + j * 2.4;
-                const twig = end.clone().add(branch(angle, random() * 0.083, random() * 0.073 - 0.035));
+                const twig = end.clone().add(branch(angle, random() * 0.094, random() * 0.105 - 0.042));
                 if (!far) wood.beam(elbow, twig, 0.0038, 0.0016, bark, 3);
-                const size = (far ? 0.33 : 0.19) * (0.8 + random() * 0.38);
-                const tint = new Color().multiplyScalar(0.62 + t * 0.48 + random() * 0.46);
+                const size = (far ? 0.278 : 0.157) * (0.73 + random() * 0.56);
+                const tint = new Color().multiplyScalar(0.42 + t * 0.46 + random() * 0.66);
                 const tip = twig.clone().add(branch(angle, size * 0.76, size * (random() * 1.04 - 0.23)));
-                bough(leaves, twig.clone().lerp(elbow, 0.45), tip, size * 1.27, tint, random() * Math.PI);
+                bough(leaves, twig.clone().lerp(elbow, 0.45), tip, size * 1.09, tint, random() * Math.PI);
                 if (!far) {
-                    const tuft = end.clone().add(branch(angle, 0.069, 0.103 + random() * 0.081));
+                    const tuft = end.clone().add(branch(angle, 0.092, 0.079 + random() * 0.113));
                     bough(leaves, end, tuft, size * 0.98, tint, random() * Math.PI);
                 }
             }
@@ -78,24 +83,27 @@ function treeModel(evergreen: boolean, seed: number, far: boolean) {
     // sheet flash light and dark as the player passes the same branch.
     const n = new Vector3();
     for (let i = 0; i < pos.count; i++) {
-        n.set(pos.getX(i), evergreen ? 0.11 : pos.getY(i) - 0.429, pos.getZ(i)).normalize();
+        n.set(pos.getX(i), evergreen ? 0.087 : pos.getY(i) - 0.50, pos.getZ(i)).normalize();
         normal.setXYZ(i, n.x, n.y, n.z);
     }
     return { wood: wood.geometry(), foliage };
 }
 
-function treeMaterial(texture: Texture, ground: { value: number }, foliage = false) {
+function treeMaterial(texture: Texture, focus: { value: Vector3 }, foliage = false) {
     const mat = new MeshLambertMaterial({
-        map: texture, vertexColors: true, side: DoubleSide, alphaTest: foliage ? 0.31 : 0,
+        map: texture, vertexColors: true, side: DoubleSide, alphaTest: foliage ? 0.41 : 0,
     });
     mat.onBeforeCompile = shader => {
-        // The overhead camera can pass through a canopy. Cut away the foreground
-        // above the road, leaving shadows and branches beyond the car intact.
-        shader.uniforms.groundLevel = ground;
-        shader.fragmentShader = 'uniform float groundLevel;\n' + shader.fragmentShader.replace('#include <clipping_planes_fragment>', `
+        // A low orbit can place a trunk between the lens and the car.
+        // Clear a corridor to the body, leaving the shadow pass alone.
+        shader.uniforms.focus = focus;
+        shader.fragmentShader = 'uniform vec3 focus;\n' + shader.fragmentShader.replace('#include <clipping_planes_fragment>', `
             #include <clipping_planes_fragment>
-            float height = cameraPosition.y - groundLevel;
-            if (height > 3.5 && vViewPosition.z < height * 1.36) discard;
+            vec3 target = -(viewMatrix * vec4(focus, 1.0)).xyz;
+            if (vViewPosition.z < target.z - 0.54) {
+                vec2 gap = vViewPosition.xy - target.xy * (vViewPosition.z / target.z);
+                if (cameraPosition.y - focus.y > 2.8 || dot(gap, gap) < 5.76) discard;
+            }
         `);
         if (foliage) {
             shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>',
@@ -105,17 +113,41 @@ function treeMaterial(texture: Texture, ground: { value: number }, foliage = fal
     return mat;
 }
 
-const autumn = [0xffb756, 0xff702b, 0xf45123, 0xffc061, 0xfec447, 0xefa936];
+// Each entry uses the same measured crown diameter. Different fork
+// heights and branch lengths let the sky show through in different places.
+const broadleafModels = 5;
+const variants = broadleafModels + 2;
 
 export function forest(textures: Textures, elevation: Elevation) {
     const group = new Group();
-    const floor = { value: 0 };
-    const bark = treeMaterial(textures.bark, floor);
-    const maple = treeMaterial(textures.maple, floor, true), fir = treeMaterial(textures.spruce, floor, true);
-    const models = [false, true].flatMap(far => [0, 1, 2].map(seed => {
-        const evergreen = seed === 2;
+    const focus = { value: new Vector3() };
+    const bark = treeMaterial(textures.bark, focus);
+    const maple = treeMaterial(textures.maple, focus, true), fir = treeMaterial(textures.spruce, focus, true);
+    const placements = trees.map(tree => {
+        const random = randomAt(tree);
+        const pose = new Object3D();
+        pose.position.set(tree.x, elevation(tree), tree.z);
+        pose.rotation.y = random() * Math.PI * 2;
+        // A tall, narrow tree by a field should leave the road just as
+        // open as its measured crown. The two models use different spans.
+        const w = tree.radius / (tree.evergreen ? 0.193 : 0.396);
+        pose.scale.set(w, tree.height, w * (0.82 + random() * 0.35));
+        pose.updateMatrix();
+        const color = new Color();
+        if (tree.evergreen) color.setRGB(0.47, 0.60, 0.68).multiplyScalar(0.48 + random() * 0.7);
+        else if (random() < 0.027) color.setRGB(0.75, 0.17, 0.39);
+        else {
+            const warmth = random();
+            color.setRGB(0.21 + warmth * 0.19, 0.46 + warmth * 0.14, 0.79 + random() * 0.68)
+                .multiplyScalar(0.56 + random() * 0.60);
+        }
+        const seed = tree.evergreen ? broadleafModels + Math.floor(random() * 2) : Math.floor(random() * broadleafModels);
+        return { tree, matrix: pose.matrix, color, seed };
+    });
+    const models = [false, true].flatMap(far => Array.from({ length: variants }, (_, seed) => {
+        const evergreen = seed >= broadleafModels;
         const { wood, foliage } = treeModel(evergreen, seed, far);
-        const count = trees.filter(t => t.evergreen === evergreen).length;
+        const count = placements.filter(p => p.seed === seed).length;
         const trunk = new InstancedMesh(wood, bark, count);
         const crown = new InstancedMesh(foliage, evergreen ? fir : maple, count);
         for (const mesh of [trunk, crown]) {
@@ -126,23 +158,6 @@ export function forest(textures: Textures, elevation: Elevation) {
         }
         return { trunk, crown };
     }));
-    const placements = trees.map(tree => {
-        const random = randomAt(tree);
-        const pose = new Object3D();
-        pose.position.set(tree.x, elevation(tree), tree.z);
-        pose.rotation.y = random() * Math.PI * 2;
-        // A tall, narrow tree by a field should leave the road just as
-        // open as its measured crown. The two models use different spans.
-        const w = tree.radius / (tree.evergreen ? 0.193 : 0.396);
-        pose.scale.set(w, tree.height, w);
-        pose.updateMatrix();
-        const color = new Color();
-        if (tree.evergreen) color.setRGB(0.48, 0.58, 0.51).multiplyScalar(0.52 + random() * 0.66);
-        else if (random() < 0.145) {
-            color.setHex(autumn[Math.floor(random() * autumn.length)]).multiply(new Color(1.07, 0.92, 0.82));
-        } else color.setRGB(0.36 + random() * 0.37, 0.42 + random() * 0.34, 0.64 + random() * 0.46);
-        return { tree, matrix: pose.matrix, color, seed: tree.evergreen ? 2 : Math.floor(random() * 2) };
-    });
     let last = { x: Infinity, z: Infinity };
     const facing = new Vector3();
     const direction = new Vector3();
@@ -150,7 +165,7 @@ export function forest(textures: Textures, elevation: Elevation) {
     return {
         group,
         follow(p: Point, camera: PerspectiveCamera) {
-            floor.value = elevation(p);
+            focus.value.set(p.x, elevation(p) + 0.61, p.z);
             camera.getWorldDirection(direction);
             direction.y = 0;
             direction.normalize();
@@ -168,7 +183,7 @@ export function forest(textures: Textures, elevation: Elevation) {
                 // Keep every nearby tree for shadows and 360° reflections.
                 // Distant rows behind the camera need no instances this frame.
                 if (d > 102 ** 2 && x * facing.x + z * facing.z < Math.sqrt(d) * cut) continue;
-                const { trunk, crown } = models[seed + (d < 103 ** 2 ? 0 : 3)];
+                const { trunk, crown } = models[seed + (d < 93 ** 2 ? 0 : variants)];
                 const i = trunk.count++;
                 trunk.setMatrixAt(i, matrix);
                 crown.setMatrixAt(i, matrix);
