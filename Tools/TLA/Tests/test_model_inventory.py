@@ -6,7 +6,7 @@ import shutil
 import tempfile
 import unittest
 
-from Tools.Tests.model_fixture import write_model
+from Tools.TLA.Tests.Support.model_fixture import write_model
 from Tools.TLA.model_inventory import validate_models
 
 

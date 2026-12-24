@@ -7,7 +7,7 @@ from unittest.mock import patch
 import zipfile
 
 from Tools.Flyover.flyover_bundle import pack_bundle, unpack_bundle, validate_bundle
-from Tools.Flyover.Tests.flyover_bundle_support import SHA, create_bundle
+from Tools.Flyover.Tests.Support.flyover_bundle_support import SHA, create_bundle
 
 
 class FlyoverBundleTests(unittest.TestCase):

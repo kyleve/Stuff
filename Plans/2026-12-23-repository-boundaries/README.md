@@ -12,7 +12,7 @@ There is a reason to do this before buying a scheduler. Changing one Flyover col
 
 December 23, 2026. [#819](https://github.com/kyleve/Stuff/pull/819) at `6abeb1217` is the unmerged stack base. [01](01-run-every-test.md#hosted-verification) and [02](02-boundary-trials.md#progress-and-execution-record) are complete. This series follows [STU-407](https://linear.app/kve/issue/STU-407), [the earlier ownership plan](../2026-12-22-repository-ownership/README.md) and [#814](https://github.com/kyleve/Stuff/pull/814).
 
-After the [layout trial](#research-and-evidence), the owner requested a separate stack step above #819. [02a](02a-normalize-layout.md#resume-point) is in progress. The host checks passed. Move private test support next. The next planning horizon is [03](03-installer-handoff.md#refinement-trigger-and-resume-point), beginning with callers under [Q-10](#questions-and-resolutions). Leave the outlines, selection and merge decisions for later.
+After the [layout trial](#research-and-evidence), the owner requested a separate stack step above #819. Both [02a](02a-normalize-layout.md#resume-point) steps passed local verification and review. Publish the upper PR and check its status. The next planning horizon is [03](03-installer-handoff.md#refinement-trigger-and-resume-point), beginning with callers under [Q-10](#questions-and-resolutions). Leave the outlines, selection and merge decisions for later.
 
 ## User stories
 

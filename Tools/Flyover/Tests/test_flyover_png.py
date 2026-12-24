@@ -7,7 +7,7 @@ from unittest.mock import patch
 import zlib
 
 from Tools.Flyover.flyover_png import validate_png
-from Tools.Flyover.Tests.flyover_test_support import png_fixture
+from Tools.Flyover.Tests.Support.flyover_test_support import png_fixture
 
 
 def chunk(kind, data):

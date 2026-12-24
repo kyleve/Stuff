@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from Tools.Flyover.Tests.flyover_test_support import (
+from Tools.Flyover.Tests.Support.flyover_test_support import (
     create_flyover_artifact,
     png_fixture,
     write_manifest,

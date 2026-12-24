@@ -371,8 +371,11 @@ python3 -m Tools.Testing.tool_tests --language ruby
 Without options the runner discovers both languages in `Tools/Tests` (shared), each `Tools/<group>/Tests` and product command tests under `Apple/**/Tools/Tests/Commands`. Repeat `--group` for a union. Run an individual Python case by its qualified name with `python3 -m unittest`. Use `--list` to inspect the inventory without executing cases.
 
 These Python and Ruby tests must not require Xcode, Java/TLC, networking, or the developer's real
-repository state. Add shared fixtures under `Tools/Tests/Fixtures`; otherwise
-create the smallest useful input in the test's temporary directory.
+repository state. Create the smallest useful input in the test's temporary directory.
+Keep helpers shared by suites in one group under `Tools/<group>/Tests/Support/`.
+For example, the model inventory and capture tests share the [model fixture builder](TLA/Tests/Support/model_fixture.py).
+The [discovery rules](repository.py) also apply inside `Support/`, so reserve `test_*.py` and `*_test.rb` for tests.
+Put new inputs in [shared fixtures](Tests/Fixtures/) only when multiple groups or test runners use them.
 
 The install site's image tests run on the pinned iOS simulator:
 

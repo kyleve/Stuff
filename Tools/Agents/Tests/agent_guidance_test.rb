@@ -3,7 +3,7 @@
 require "json"
 require "minitest/autorun"
 require_relative "../agent_guidance"
-require_relative "agent_guidance_test_support"
+require_relative "Support/agent_guidance_test_support"
 
 class AgentGuidanceTest < Minitest::Test
   include AgentGuidanceTestSupport

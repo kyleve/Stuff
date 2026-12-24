@@ -36,6 +36,12 @@ Keep the host move and helper move in separate commits. If a check finds a stale
 
 December 23. The owner chose the [focused trial](README.md#research-and-evidence) in [Q-15](README.md#questions-and-resolutions). This is groundwork above the run-all base. Keep [X-01 through X-03](README.md#not-required-and-explicitly-avoided) in force. Leave CI, release authority, web workspaces and production tool imports intact. Package work begins in [03](03-installer-handoff.md) and the independent generator extraction belongs to [06](06-region-release.md). No protocol or model changes.
 
+### Reassessment
+
+Keep the focused layout. In an in-memory trial with a second app, the [project parser](../../Tools/Testing/test_targets.py) found the new host, [CircleCI’s coverage check](../../.circleci/verify_coverage.py) found its test bundle, and the PR report kept the two product names distinct. A new host still needs intentional registration in [the aggregate suites](../../Tuist/ProjectDescriptionHelpers/TestSuites.swift) and [workspace](../../Workspace.swift). Signing remains a separate decision.
+
+A group can share a helper by ordinary import or relative load. It needs no new runner. The directory change does nothing to separate the installer producer from its consumers. [03](03-installer-handoff.md) still needs its own installed-package check and a fixture that the site can read independently.
+
 ## Progress and execution record
 
 Captured the baseline at `6abeb1217`. Tool discovery listed 746 cases. The shard check found 85 suites. The installer fixture matched [the earlier measurement](experiments.md#can-the-installer-site-consume-an-artifact).
@@ -44,10 +50,19 @@ Captured the baseline at `6abeb1217`. Tool discovery listed 746 cases. The shard
 
 The no-Git report test and Flyover's clean checkout could both pick up a Python shim when constructing their own search paths. The first also failed on #819. [Test setup](https://github.com/kyleve/Stuff/commit/a841cbf71a124adf5b7311b4f3322cad929ec6cb) now uses the running interpreter. The report test and the Flyover command suite passed with the shim still on the outer path. Five new report subcases failed before the host label fix and passed afterward.
 
-- The graph comparison found the same 62 repository targets, 240 internal links, 1,944 source memberships and 32 schemes. Compared device destinations as sets because Tuist can reorder them. Resources, scripts, bundle IDs and tested host settings matched. Tuist reported no implicit dependencies. All 36 Bumper tests and the architecture scan passed.
+- The graph comparison found the same 62 repository targets, 240 internal links, 1,944 source memberships and 32 schemes. Tuist can reorder device destinations and build configurations. Compared destinations as sets and matched each configuration to its settings by name. Resources, scripts, bundle IDs and tested host settings matched. Tuist reported no implicit dependencies. All 36 Bumper tests and the architecture scan passed.
 - `./test WhereTests ToolsSnapshotTests --record never --review` passed 53 app tests and one installer snapshot test on iPhone 17, iOS 27.2. Seven captures differed from their references by at most three channel levels within tolerance. No references changed. All 12 pages in the built fixture matched #819 byte for byte. The built app contained both extensions and the original attribution report. Unsigned preflight passed with both main's controller at `04ee60039` and the proposed controller.
 - The icon dry run covered three icons. Attribution verified 36 credits. The symbol check, 55 Architecture, Icons and Reports tests, guidance and lint passed. Of 32 moved files, only the attribution output path changed.
 
+### Private test helpers
+
+After [the host move](https://github.com/kyleve/Stuff/commit/73787a56d360b9618364ef7f338d1f9df92e2bf5), moved four helpers and changed 19 imports or relative loads in 18 files. Discovery was byte-identical to the parent across 91 test files in 15 groups and all 13 models. The existing shard plan still covers 85 suites.
+
+- `python3 -B -m Tools.Testing.tool_tests` passed 589 Python and 157 Ruby cases. `python3 -B -m Tools.Testing.run_unittests .circleci/Tests` passed 27 cases. `mise exec -- npm run test:unit --workspaces` passed 141 cases across the three sites.
+- Repeated the graph and installer input comparisons. The 12 pages still matched. The new icon paths produce the same published URLs and bytes. Adding `--timings` to the native run confirmed 24 distinct captures. The same seven had the same within-tolerance differences as in the host step. All 53 app tests passed again.
+- The guidance, formatting, shell, symbol, attribution and lint checks passed, including all eight cases in `mise exec -- npm run test:lint`. `./xcstrings --lint` verified 11 catalogs. No test references changed.
+- Independent correctness, architecture and simplicity reviews covered the parent through both moves. Clarified which TLA tests share the builder and when new fixtures belong in the shared directory. [Reassessment](#reassessment) records the decision and remaining work.
+
 ## Resume point
 
-Move the four private helpers and compare discovery with the same baseline.
+Publish the reviewed changes above #819 and record the upper PR checks.

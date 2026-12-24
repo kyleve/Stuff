@@ -9,7 +9,7 @@ from urllib.error import HTTPError
 
 from Tools.Flyover.flyover_distribution import CaptureRequest, download, main, publish
 from Tools.circleci_pipeline import CircleCI, wait_for_archive
-from Tools.Flyover.Tests.flyover_bundle_support import SHA
+from Tools.Flyover.Tests.Support.flyover_bundle_support import SHA
 from Tools.Tests.Fixtures.circleci_distribution_fixtures import (
     PROJECT,
     PIPELINE,
