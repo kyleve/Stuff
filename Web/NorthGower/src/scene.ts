@@ -9,6 +9,7 @@ import { crops } from './world/crops.ts';
 import { daylight, sun } from './world/daylight.ts';
 import { culverts } from './world/drainage.ts';
 import { terrain } from './world/elevation.ts';
+import { facadeAtlas } from './world/facadeAtlas.ts';
 import { forest } from './world/forest.ts';
 import { ground } from './world/ground.ts';
 import { houses } from './world/houses.ts';
@@ -30,9 +31,10 @@ export async function createScene(canvas: HTMLCanvasElement) {
     const scene = new Scene();
     const model = opel();
     castShadows(model.chassis, shadowLayer);
-    const [textures, { surface: base, earth }, distant] = await Promise.all([
+    const [textures, { surface: base, earth }, distant, panels] = await Promise.all([
         loadTextures(), fetch(import.meta.env.BASE_URL + 'elevation.bin').then(terrain),
         fetch(import.meta.env.BASE_URL + 'skyline.bin').then(skyline),
+        fetch(import.meta.env.BASE_URL + 'facades.bin').then(facadeAtlas),
     ]);
     const elevation = drivingHeight(base);
     const view = drivingView(elevation);
@@ -46,7 +48,7 @@ export async function createScene(canvas: HTMLCanvasElement) {
     const water = streams(textures, view.camera, light.reflection.type);
     for (const material of model.reflective) light.reflection.finish(material);
     const surroundings = [
-        land.turf, sidewalks(textures, base), streets(base), houses(textures, base, light.reflection), forest(textures, base),
+        land.turf, sidewalks(textures, base), streets(base), houses(textures, base, light.reflection, panels), forest(textures, base),
         crops(textures, base), brush(textures, base), ...verges(textures, base, pipes),
     ];
     scene.add(model.chassis, land.plane, land.decks, water.group, intersection.group, ...surroundings.map(s => s.group));

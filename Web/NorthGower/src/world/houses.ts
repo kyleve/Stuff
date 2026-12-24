@@ -15,6 +15,7 @@ import { holyTrinity, trinityBoard } from './holyTrinity.ts';
 import { unitedChurch, churchBoard } from './unitedChurch.ts';
 import { chainLink, schoolyard } from './schoolyard.ts';
 import { publicSchool, schoolMaterials } from './school.ts';
+import type { FacadeAtlas } from './facadeAtlas.ts';
 import { facades, glazing, wallLight } from './facades.ts';
 import { randomAt } from './random.ts';
 import { buildings, facade, yard, type Building } from './buildings.ts';
@@ -266,7 +267,7 @@ function build(site: Building, baseY: number, batch: Batch, materials: HouseText
     box(door, -0.48, front + (porch ? 1.88 : 0.45), 1.86, 0.644, 0.84, soffit);
 }
 
-export function houses(textures: Textures, elevation: Elevation, reflection: StreetReflection) {
+export function houses(textures: Textures, elevation: Elevation, reflection: StreetReflection, atlas: FacadeAtlas) {
     const materials = { ...textures, ...facades() };
     const farmSurfaces = farmMaterials(materials);
     const lumber = lumberSigns(), parish = trinityBoard(), pumps = serviceSigns();
@@ -302,13 +303,19 @@ export function houses(textures: Textures, elevation: Elevation, reflection: Str
         }
     }, mesh => {
         const material = mesh.material;
-        if (material.map === materials.shop) {
-            material.defines = { ...material.defines, SHOP_WINDOW: 1 };
-            glazing(mesh, reflection);
-        } else if (material.map === materials.window || material.map === materials.garage) glazing(mesh, reflection);
-        if (material.map === materials.brick || material.map === materials.siding ||
-            material.map === materials.limestone || material.map === materials.concrete) {
-            wallLight(mesh);
+        if (material.map === materials.shop || material.map === materials.window) {
+            if (material.map === materials.shop) material.defines = { ...material.defines, SHOP_WINDOW: 1 };
+            material.onBeforeCompile = shader => glazing(shader, reflection);
+        } else if (material.map === materials.garage) {
+            const light = wallLight(mesh, atlas, textures.radiance);
+            material.onBeforeCompile = shader => {
+                light(shader);
+                glazing(shader, reflection);
+            };
+        } else if (material.map === materials.brick || material.map === materials.siding ||
+            material.map === materials.limestone || material.map === materials.concrete ||
+            material.map === materials.shingles) {
+            material.onBeforeCompile = wallLight(mesh, atlas, textures.radiance);
         }
         if (material.map === materials.limestone) {
             material.normalMap = materials.limestoneNormal;

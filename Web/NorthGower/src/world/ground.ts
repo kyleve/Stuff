@@ -23,6 +23,7 @@ import { turf } from './turf.ts';
 import { margins } from './margins.ts';
 import { slabs } from './walkways.ts';
 import { gravelSection, laneSurface } from './laneSurface.ts';
+import indirect from './indirect.glsl?raw';
 import sunlight from './sunlight.glsl?raw';
 import pavement from './pavement.glsl?raw';
 
@@ -477,7 +478,12 @@ export function ground(textures: Textures, elevation: Elevation, pipes: PipeMout
         shader.fragmentShader = pavement + shader.fragmentShader.replace(
             '#include <map_fragment>', 'diffuseColor.rgb = surfaceColor(groundPoint);').replace(
             '#include <normal_fragment_maps>', 'normal = normalize(normal + mat3(viewMatrix) * surfaceRelief);').replace(
-            '#include <aomap_fragment>', sunlight);
+            '#include <aomap_fragment>', `
+                #ifndef BRIDGE_DECK
+                    vec3 light = texture2D(daylight, groundPoint / 3584.0 + 0.5).rgb;
+                    ${indirect}
+                #endif
+                ${sunlight}`);
     };
     const deck = new MeshLambertMaterial();
     deck.defines = { BRIDGE_DECK: 1 };

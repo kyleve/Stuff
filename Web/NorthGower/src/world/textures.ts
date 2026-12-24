@@ -1,4 +1,4 @@
-import { CanvasTexture, RepeatWrapping, SRGBColorSpace, TextureLoader } from 'three';
+import { CanvasTexture, LinearFilter, RepeatWrapping, SRGBColorSpace, TextureLoader } from 'three';
 
 export function canvas(width: number, height: number) {
     const element = document.createElement('canvas');
@@ -18,6 +18,14 @@ export async function loadTextures() {
     const loader = new TextureLoader();
     async function load(name: string) {
         const texture = await loader.loadAsync(import.meta.env.BASE_URL + 'textures/' + name + '.webp');
+        if (name === 'radiance') {
+            // Each patch has a one-pixel border for bilinear filtering.
+            // Mipmaps would mix the light from different buildings.
+            texture.flipY = false;
+            texture.generateMipmaps = false;
+            texture.minFilter = LinearFilter;
+            return texture;
+        }
         if (name === 'daylight' || name === 'yards') {
             texture.flipY = false;
             return texture;
@@ -32,7 +40,7 @@ export async function loadTextures() {
     const names = [
         'sky', 'asphalt', 'concrete', 'patches', 'wear', 'relief', 'lawn', 'lawnNormal', 'gravel', 'bark', 'brick',
         'shingles', 'maple', 'spruce', 'maize', 'soy', 'reeds', 'clover', 'daylight', 'yards',
-        'limestone', 'limestoneNormal', 'brickNormal', 'shingleNormal', 'barkNormal', 'woodland',
+        'limestone', 'limestoneNormal', 'brickNormal', 'shingleNormal', 'barkNormal', 'woodland', 'radiance',
     ] as const;
     const maps = await Promise.all(names.map(load));
     return Object.fromEntries(names.map((name, i) => [name, maps[i]])) as Record<typeof names[number], typeof maps[number]>;

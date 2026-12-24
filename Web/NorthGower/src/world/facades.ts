@@ -1,5 +1,7 @@
-import { Float32BufferAttribute, RepeatWrapping } from 'three';
+import { BufferAttribute, RepeatWrapping, type Texture, type WebGLProgramParametersWithUniforms } from 'three';
+import type { FacadeAtlas } from './facadeAtlas.ts';
 import type { Faces } from './geometry.ts';
+import indirect from './indirect.glsl?raw';
 import glass from './glass.glsl?raw';
 import type { StreetReflection } from './reflection.ts';
 import { canvas, canvasMap } from './textures.ts';
@@ -72,39 +74,28 @@ export function facades() {
 
 type Surface = ReturnType<Faces['mesh']>;
 
-export function glazing(mesh: Surface, reflection: StreetReflection) {
-    mesh.material.onBeforeCompile = shader => {
-        reflection.project(shader);
-        // A room occupies four consecutive vertices in the façade batch.
-        // Vary the blinds per opening and keep both triangles in agreement.
-        shader.vertexShader = 'flat out float room;\n' + shader.vertexShader.replace(
-            '#include <begin_vertex>', '#include <begin_vertex>\nroom = fract(float(gl_VertexID / 4) * 0.618034);');
-        shader.fragmentShader = 'flat in float room;\n' + shader.fragmentShader.replace(
-            '#include <envmap_fragment>', glass);
-    };
+export function glazing(shader: WebGLProgramParametersWithUniforms, reflection: StreetReflection) {
+    reflection.project(shader);
+    // A room occupies four consecutive vertices in the façade batch.
+    // Vary the blinds per opening and keep both triangles in agreement.
+    shader.vertexShader = 'flat out float room;\n' + shader.vertexShader.replace(
+        '#include <begin_vertex>', '#include <begin_vertex>\nroom = fract(float(gl_VertexID / 4) * 0.618034);');
+    shader.fragmentShader = 'flat in float room;\n' + shader.fragmentShader.replace(
+        '#include <envmap_fragment>', glass);
 }
 
-// The ambient contribution falls off under the eave even beyond the
-// directional shadow map. Measure from each wall's own top and sill.
-export function wallLight(mesh: Surface) {
-    const p = mesh.geometry.getAttribute('position');
-    const distances = new Float32Array(p.count * 2);
-    for (let i = 0; i < p.count; i += 4) {
-        const low = Math.min(p.getY(i), p.getY(i + 1));
-        const high = Math.max(p.getY(i + 2), p.getY(i + 3));
-        for (let j = i; j < i + 4; j++) {
-            distances[j * 2] = Math.max(0, p.getY(j) - low);
-            distances[j * 2 + 1] = Math.max(0, high - p.getY(j));
-        }
-    }
-    mesh.geometry.setAttribute('edges', new Float32BufferAttribute(distances, 2));
-    mesh.material.onBeforeCompile = shader => {
-        shader.vertexShader = 'attribute vec2 edges; varying vec2 reveal;\n' + shader.vertexShader.replace(
-            '#include <begin_vertex>', '#include <begin_vertex>\nreveal = edges;');
-        shader.fragmentShader = 'varying vec2 reveal;\n' + shader.fragmentShader.replace('#include <aomap_fragment>', `
-            float underRoof = exp(-3.7 * reveal.y);
-            reflectedLight.indirectDiffuse *= (1.0 - 0.42 * exp(-2.7 * reveal.x)) * (1.0 - 0.72 * underRoof);
-            reflectedLight.directDiffuse *= 1.0 - 0.48 * underRoof;
-        `);
+export function wallLight(mesh: Surface, atlas: FacadeAtlas, texture: Texture) {
+    const uv = atlas(mesh.geometry.getAttribute('position').array);
+    mesh.geometry.setAttribute('patchUV', new BufferAttribute(uv, 2, true));
+    return (shader: WebGLProgramParametersWithUniforms) => {
+        shader.uniforms.radianceMap = { value: texture };
+        shader.vertexShader = 'attribute vec2 patchUV; varying vec2 sunlightUV;\n' + shader.vertexShader.replace(
+            '#include <begin_vertex>', '#include <begin_vertex>\nsunlightUV = patchUV;');
+        shader.fragmentShader = 'uniform sampler2D radianceMap; varying vec2 sunlightUV;\n' +
+            shader.fragmentShader.replace('#include <aomap_fragment>', `
+                if (sunlightUV.x > 0.0) {
+                    vec3 light = texture2D(radianceMap, sunlightUV).rgb;
+                    ${indirect}
+                }`);
     };
 }
