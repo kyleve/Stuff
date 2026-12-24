@@ -67,9 +67,9 @@ void test('the parked profile fits after a resize and the camera follows the car
     const plane = wheelPlane(car, level);
     const view = drivingView(level);
     view.reset(home);
-    for (const aspect of [390 / 844, 844 / 390, 1440 / 860]) {
-        view.camera.aspect = aspect;
-        view.update(car, 1, false, plane);
+    for (const aspect of [390 / 844, 844 / 390, 390 / 844, 1440 / 860]) {
+        view.resize(aspect);
+        assert.equal(view.update(car, 0, false, plane), false);
         view.camera.updateMatrixWorld();
         for (const end of [-1.98, 2.19]) {
             for (const side of [-0.76, 0.76]) {
@@ -85,12 +85,27 @@ void test('the parked profile fits after a resize and the camera follows the car
     assert.ok(distance(view.camera.position, chase) < 0.1);
 });
 
+void test('returning home keeps the overhead camera clear of the side profile', () => {
+    const level = () => 90;
+    const car = parked(home);
+    const plane = wheelPlane(car, level);
+    const view = drivingView(level);
+    view.resize(1440 / 860);
+    view.cycle();
+    assert.equal(view.cycle(), 'Overhead');
+    view.update(car, 0, false, plane);
+    const overhead = view.camera.position.clone();
+    view.reset(home);
+    view.update(car, 0, false, plane);
+    assert.deepEqual(view.camera.position, overhead);
+});
+
 void test('orbiting on Roger Stevens keeps the lens in front of the opposite wall', () => {
     const fromEast = approaches.find(a => !a.fourth && Math.sin(a.outward) > 0)!;
     const car = parked({ ...offset(crossing, fromEast.outward, -2.2, 18.5), heading: fromEast.outward + Math.PI });
     const level = () => 90;
     const view = drivingView(level);
-    view.camera.aspect = 1440 / 860;
+    view.resize(1440 / 860);
     view.drag(true);
     view.rotate(-351, 34);
     view.drag(false);
@@ -106,7 +121,7 @@ void test('the parked camera keeps requesting frames until it fully clears a gar
     const level = () => 90;
     const plane = wheelPlane(car, level);
     const view = drivingView(level);
-    view.camera.aspect = 390 / 844;
+    view.resize(390 / 844);
     view.update(car, 0, false, plane);
     const radius = distance(view.camera.position, car);
     view.update(car, 1 / 60, true, plane);

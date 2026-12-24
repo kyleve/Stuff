@@ -30,7 +30,7 @@ export function drivingView(elevation: Elevation) {
     let introduced = false;
 
     function reset(pose: Pose) {
-        showcase = distance(home, pose) < 1 ? 1 : 0;
+        showcase = mode === 'Chase' && distance(home, pose) < 1 ? 1 : 0;
         ({ orbit, height } = showcase ? { orbit: 1.285, height: 1.29 }
             : distance(pose, crossing) < 50 ? { orbit: 0, height: 2.65 } : initial);
         zoom = 1;
@@ -109,6 +109,12 @@ export function drivingView(elevation: Elevation) {
 
     return {
         camera, update, reset, cycle,
+        resize(aspect: number) {
+            // On rotation the parked clock can wake with dt = 0. Fit the
+            // new frame immediately, still checking walls on the new ray.
+            if (aspect !== camera.aspect) clearance = Infinity;
+            camera.aspect = aspect;
+        },
         drag(active: boolean) { dragging = active && mode === 'Chase'; },
         rotate(x: number, y: number) {
             if (!dragging) return;

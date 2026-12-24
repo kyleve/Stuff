@@ -35,7 +35,7 @@ export async function createScene(canvas: HTMLCanvasElement) {
         const width = canvas.clientWidth, height = canvas.clientHeight;
         const ratio = Math.min(devicePixelRatio, 2, Math.sqrt(2600000 / (width * height)));
         renderer.setSize(Math.round(width * ratio), Math.round(height * ratio), false);
-        view.camera.aspect = width / height;
+        view.resize(width / height);
     }
     resize();
     return {
