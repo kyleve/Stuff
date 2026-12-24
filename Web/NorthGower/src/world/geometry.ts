@@ -1,4 +1,21 @@
 import { BufferGeometry, Color, Float32BufferAttribute, Mesh, MeshLambertMaterial, DoubleSide, Vector3, type Texture } from 'three';
+import type { Point } from './roads.ts';
+
+export function buildingFrame(house: Point & { yaw: number }, baseY: number, solid: Faces) {
+    const { yaw } = house;
+    const sin = Math.sin(yaw), cos = Math.cos(yaw);
+    const v = (x: number, y: number, z: number) =>
+        new Vector3(house.x + x * cos + z * sin, baseY + y, house.z - x * sin + z * cos);
+    const box = (x: number, base: number, z: number, w: number, h: number, d: number, tint: Color) => {
+        const a = x - w / 2, b = x + w / 2, c = z - d / 2, f = z + d / 2, y = base + h;
+        solid.quad(v(a, base, f), v(b, base, f), v(b, y, f), v(a, y, f), tint, 1, 1, 0.79);
+        solid.quad(v(b, base, c), v(a, base, c), v(a, y, c), v(b, y, c), tint);
+        solid.quad(v(b, base, f), v(b, base, c), v(b, y, c), v(b, y, f), tint);
+        solid.quad(v(a, base, c), v(a, base, f), v(a, y, f), v(a, y, c), tint);
+        solid.quad(v(a, y, f), v(b, y, f), v(b, y, c), v(a, y, c), tint);
+    };
+    return { v, box };
+}
 
 // The static scenery is made from many small parts. Write the visible faces
 // directly into one indexed mesh per material instead of drawing each plank.

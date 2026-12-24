@@ -1,5 +1,6 @@
 import outlines from './data/buildings.json' with { type: 'json' };
 import frontages from './data/frontages.json' with { type: 'json' };
+import { grocery, inParkingLot } from './parking.ts';
 import { proximity } from './proximity.ts';
 import { randomAt } from './random.ts';
 import { clamp, distance, mix, nearestRoad, offset, type Point } from './roads.ts';
@@ -73,6 +74,7 @@ function frontWalk(house: Building, drive: ReturnType<typeof driveway>) {
 // A side-facing garage has its own orientation. Use its actual opening for the
 // driveway and mailbox, including when the house faces a different street.
 function place(house: Footprint): Building[] {
+    if (house.x === grocery.x && house.z === grocery.z) return [grocery];
     const site: Frontage | undefined = frontages.find(s => s.x === house.x && s.z === house.z);
     if (site) {
         const parts: Building[] = site.parts.map(section => {
@@ -142,5 +144,6 @@ export function onDriveway(p: Point, clearance = 0) {
 }
 
 export function clearOfBuildingsAndDrives(p: Point) {
-    return !nearbyBuildings(p).some(h => inside(p, h, 1.2) || (h.walk && nearPath(p, h.walk, 1.15))) && !onDriveway(p, 0.65);
+    if (inParkingLot(p) || onDriveway(p, 0.65)) return false;
+    return !nearbyBuildings(p).some(h => inside(p, h, 1.2) || (h.walk && nearPath(p, h.walk, 1.15)));
 }

@@ -11,6 +11,8 @@ These records are a local, simplified extract for a driving game, prepared 23 De
 - [Tree Inventory](https://maps.ottawa.ca/arcgis/rest/services/Forestry/MapServer/0) provides public tree locations. Evergreen classification comes from species and approximate heights from trunk diameter. [Street Lights](https://maps.ottawa.ca/arcgis/rest/services/Road_Information/MapServer/7) provides pole locations and heights.
 - [Municipal address points](https://maps.ottawa.ca/arcgis/rest/services/Address_Information/MapServer/0) and [geoOttawa aerial photography](https://ottawa.ca/en/planning-development-and-construction/maps-and-zoning/geoottawa) informed the start and the layout of yards, field edges and trees. The game ships neither imagery nor an address database.
 
+The [parking lot](../parking.ts) on the north corner of Andrew Street and Fourth Line Road uses the shop's long wall as its baseline. The [provincial outlet directory](https://www.doingbusinesswithlcbo.com/content/dam/dbwl/wholesale/lco/resources/LCO%20Directory%2007.Jan.26.pdf#page=7) identifies Mulligan's Grocery on Andrew Street. The apron and roof sections are estimates from aerial views and surface heights. The façade, sign and parking stripes are original scenery.
+
 ## Terrain
 
 Contains information licensed under the [Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada). The elevation source is Natural Resources Canada's [1 m High Resolution Digital Elevation Model Mosaic](https://datacube.services.geo.ca/en/viewer/elevation/index.html), [tile 9_2](https://datacube.services.geo.ca/api/collections/hrdem-mosaic-1m/items/9_2-mosaic-1m). The DTM measures bare earth. The DSM measures the surface above it.

@@ -1,8 +1,11 @@
-import { Color, Vector3 } from 'three';
+import { Color } from 'three';
 import type { Elevation } from './elevation.ts';
 import { facades } from './facades.ts';
 import { randomAt } from './random.ts';
 import { buildings, facade, type Building } from './buildings.ts';
+import { buildingFrame } from './geometry.ts';
+import { grocery } from './parking.ts';
+import { shopSign, storefront } from './storefront.ts';
 import { tiles, type Batch } from './tiles.ts';
 import type { Textures } from './textures.ts';
 
@@ -23,7 +26,7 @@ const wallColours: Record<string, number> = {
 function build(house: Building, baseY: number, batch: Batch, materials: Textures & ReturnType<typeof facades>) {
     const random = randomAt(house);
     const pick = (options: number[]) => new Color(options[Math.floor(random() * options.length)]);
-    const { width, depth, height, yaw, drive, style } = house;
+    const { width, depth, height, drive, style } = house;
     const front = depth / 2;
     const half = width / 2;
     const paint = style ? new Color(wallColours[style.wall]) : pick(siding);
@@ -43,17 +46,7 @@ function build(house: Building, baseY: number, batch: Batch, materials: Textures
     const brickColor = style?.wall === 'buff' ? new Color(1.67, 1.97, 1.64) :
         new Color(0xfce7d2).multiplyScalar(0.62 + random() * 0.58);
     const color = brick ? brickColor : paint;
-    const sin = Math.sin(yaw), cos = Math.cos(yaw);
-    const v = (x: number, y: number, z: number) =>
-        new Vector3(house.x + x * cos + z * sin, baseY + y, house.z - x * sin + z * cos);
-    const box = (x: number, base: number, z: number, w: number, h: number, d: number, tint: Color) => {
-        const a = x - w / 2, b = x + w / 2, c = z - d / 2, f = z + d / 2, y = base + h;
-        solid.quad(v(a, base, f), v(b, base, f), v(b, y, f), v(a, y, f), tint, 1, 1, 0.79);
-        solid.quad(v(b, base, c), v(a, base, c), v(a, y, c), v(b, y, c), tint);
-        solid.quad(v(b, base, f), v(b, base, c), v(b, y, c), v(b, y, f), tint);
-        solid.quad(v(a, base, c), v(a, base, f), v(a, y, f), v(a, y, c), tint);
-        solid.quad(v(a, y, f), v(b, y, f), v(b, y, c), v(a, y, c), tint);
-    };
+    const { v, box } = buildingFrame(house, baseY, solid);
     const wallColor = color.clone().multiplyScalar(0.87);
     const repeat = brick ? 1.2 : 1.07;
     const overhang = 0.43;
@@ -221,5 +214,10 @@ function build(house: Building, baseY: number, batch: Batch, materials: Textures
 
 export function houses(textures: Textures, elevation: Elevation) {
     const materials = { ...textures, ...facades(textures) };
-    return tiles(buildings, 273, (h, batch) => build(h, elevation(h.pad), batch, materials));
+    const sign = shopSign();
+    return tiles(buildings, 273, (h, batch) => {
+        const y = elevation(h.pad);
+        if (h === grocery) storefront(y, batch, materials, sign);
+        else build(h, y, batch, materials);
+    });
 }

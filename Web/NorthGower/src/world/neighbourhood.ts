@@ -1,5 +1,6 @@
 import bridges from './data/bridges.json' with { type: 'json' };
 import channels from './data/ditches.json' with { type: 'json' };
+import { inParkingLot } from './parking.ts';
 import { proximity } from './proximity.ts';
 import crowns from './data/crowns.json' with { type: 'json' };
 import { clearOfBuildingsAndDrives, inside, nearbyBuildings } from './buildings.ts';
@@ -8,7 +9,7 @@ import lights from './data/lights.json' with { type: 'json' };
 import { barriers, bearing, distance, nearPavement, offset, roads, type Point, type Pose } from './roads.ts';
 
 export const ditches = channels.map(line => line.map(([x, z]) => ({ x, z })));
-export const lamps = lights.filter(p => !nearPavement(p, 0.4));
+export const lamps = lights.filter(p => !nearPavement(p, 0.4) && !inParkingLot(p));
 
 // Prefer the city's surveyed trunks. Elsewhere use peaks from the surface
 // model and individual trees along dense hedgerows with a single canopy.

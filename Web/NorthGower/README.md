@@ -8,7 +8,7 @@ The [car](src/car/opel.ts) is a metallic cyan Three.js model with twin white rac
 
 From the repository root, run `./prototype start Web/NorthGower` and open the URL it prints in a WebGL 2 browser. Use `./prototype status Web/NorthGower` to find an existing server and `./prototype stop Web/NorthGower` to stop it. The static build contains the [surface textures](src/world/materials.md) and fonts. It needs no map keys or third-party services.
 
-The game starts parked on Michelangelo Court. The elevation next to the street name is in metres above sea level. The tyres and camera track the terrain, and gravity affects the drive up and down the slopes. The road bends left onto Russvern Drive, which connects to Prince of Wales Drive. The map traces the same streets as the simulation. Select a road in the pause menu to move there and start a new trip. The game keeps no driving history after a reload.
+The game starts parked on Michelangelo Court. The elevation next to the street name is in metres above sea level. The tyres and camera track the terrain, and gravity affects the drive up and down the slopes. The road bends left onto Russvern Drive, which connects to Prince of Wales Drive. The map traces the same streets as the simulation. Select a road in the pause menu to move there and start a new trip. Choose **Mulligan’s parking lot** or tap the blue **P** for the north corner of Andrew Street and Fourth Line Road. The lot opens onto both streets. The game keeps no driving history after a reload.
 
 | Control | Action |
 | --- | --- |

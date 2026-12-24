@@ -6,7 +6,8 @@ import { buildings } from '../src/world/buildings.ts';
 import bridges from '../src/world/data/bridges.json' with { type: 'json' };
 import { terrain } from '../src/world/elevation.ts';
 import { blocked } from '../src/world/neighbourhood.ts';
-import { bearing, distance, home, mix, offset, segments } from '../src/world/roads.ts';
+import { grocery, inParkingLot, parking } from '../src/world/parking.ts';
+import { bearing, distance, home, mix, nearestRoad, offset, segments } from '../src/world/roads.ts';
 
 const bytes = await readFile(new URL('../public/elevation.bin', import.meta.url));
 const elevation = await terrain(new Response(bytes));
@@ -56,6 +57,37 @@ void test('driveway crossings bridge the ditches without tipping the car', () =>
             }
         }
     }
+});
+
+void test('the north corner lot connects to both roads and lets the GT back out of a space', () => {
+    const surface = { blocked, elevation };
+    const input = { throttle: true, brake: false, left: false, right: false, handbrake: false };
+    const corner = { x: -453.3, z: 611.4 };
+    assert.ok(parking.pose.z < corner.z && inParkingLot(parking.pose) && !blocked(parking.pose));
+    for (const [name, from, to] of [
+        ['Fourth Line Road', { x: -468.8, z: 593.6 }, { x: -440, z: 568.5 }],
+        ['Andrew Street', { x: -429, z: 591.3 }, { x: -445, z: 572.8 }],
+    ] as const) {
+        assert.equal(nearestRoad(from).road.name, name);
+        for (const [a, b] of [[from, to], [to, from]]) {
+            const car = parked({ ...a, heading: bearing(a, b) });
+            for (let frame = 0; frame < 300 && car.trip < distance(a, b); frame++) {
+                advance(car, input, 1 / 60, surface);
+                assert.ok(!car.offRoad && !car.impact, name);
+            }
+            assert.ok(distance(car, b) < 0.35, name);
+            assert.equal(inParkingLot(car), b === to);
+        }
+    }
+    const car = parked({ ...parking.pose, heading: bearing(parking.pose, grocery.pad) });
+    for (let frame = 0; frame < 300 && !car.impact; frame++) advance(car, input, 1 / 60, surface);
+    assert.ok(car.impact && car.speed === 0);
+    const parkedDistance = distance(car, grocery.pad);
+    assert.ok(parkedDistance > 1.9 && parkedDistance < 2.6);
+    for (let frame = 0; frame < 90; frame++) {
+        advance(car, { ...input, throttle: false, brake: true }, 1 / 60, surface);
+    }
+    assert.ok(car.speed < 0 && distance(car, grocery.pad) > parkedDistance + 2 && !car.offRoad);
 });
 
 void test('reversing the heading swaps uphill and downhill without moving a parked GT', () => {

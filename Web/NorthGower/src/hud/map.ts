@@ -1,6 +1,7 @@
 import type { Car } from '../drive/car.ts';
 import type { Elevation } from '../world/elevation.ts';
 import { buildings, yard } from '../world/buildings.ts';
+import { locationName, parking } from '../world/parking.ts';
 import { destinations, distance, nearestRoad, onRoad, roads, type Point, type Pose } from '../world/roads.ts';
 
 function path(points: Point[]) {
@@ -9,6 +10,7 @@ function path(points: Point[]) {
     return line;
 }
 
+const lot = path(parking.edge);
 const footprints = new Path2D();
 for (const h of buildings) {
     const w = h.width / 2, d = h.depth / 2;
@@ -24,6 +26,8 @@ for (const { name, points } of roads) {
 function drawStreets(ctx: CanvasRenderingContext2D, scale: number, width: number, selected?: string) {
     ctx.fillStyle = '#c7d6e329';
     ctx.fill(footprints);
+    ctx.fillStyle = '#468dc5';
+    ctx.fill(lot);
     ctx.lineCap = ctx.lineJoin = 'round';
     for (const [weight, color] of [[width + 2.8, '#090e15ac'], [width, '#d9dee1']] as const) {
         ctx.lineWidth = weight / scale;
@@ -65,7 +69,7 @@ export function radar(elevation: Elevation) {
     return (car: Pose) => {
         if (distance(car, last) < 0.55 && Math.abs(last.heading - car.heading) < 0.015) return;
         last = { x: car.x, z: car.z, heading: car.heading };
-        const current = nearestRoad(car).road.name;
+        const current = locationName(car);
         if (current !== street.textContent) street.textContent = current;
         const altitude = '· ' + elevation(car).toFixed(1) + ' m';
         if (altitude !== level.textContent) level.textContent = altitude;
@@ -116,15 +120,19 @@ export function streetMap(moveTo: (p: Pose) => void) {
     const note = document.querySelector('#map-note')!;
     const hint = note.textContent;
     const select = document.querySelector<HTMLSelectElement>('#destinations')!;
-    for (const { name } of destinations) select.add(new Option(name, name));
+    const starts = [parking, ...destinations];
+    for (const { name } of starts) select.add(new Option(name, name));
     select.addEventListener('change', () => {
-        const destination = destinations.find(d => d.name === select.value);
+        const destination = starts.find(d => d.name === select.value);
         if (destination) moveTo(destination.pose);
         select.value = '';
     });
     let car: Pose;
     let scale = 1, x = 0, y = 0;
 
+    // Lift the parking pin above the junction so the streets underneath
+    // remain selectable even at the smallest map scale.
+    const pin = () => ({ x: parking.pose.x, z: parking.pose.z - 15 / scale });
     function draw(selected?: string) {
         const ratio = Math.min(devicePixelRatio, 2);
         const width = map.clientWidth, height = map.clientHeight;
@@ -150,21 +158,39 @@ export function streetMap(moveTo: (p: Pose) => void) {
         drawStreets(ctx, scale, width > 460 ? 3.6 : 2.8, selected);
         labelRoads(ctx, scale);
         arrow(ctx, car, 19 / scale);
+        ctx.translate(pin().x, pin().z);
+        ctx.scale(1 / scale, 1 / scale);
+        ctx.beginPath();
+        ctx.moveTo(-5, 6);
+        ctx.lineTo(0, 15);
+        ctx.lineTo(5, 6);
+        ctx.arc(0, 0, 9, Math.PI / 4, Math.PI * 0.75, true);
+        ctx.closePath();
+        ctx.fillStyle = selected === parking.name ? '#ee6215' : '#1565ab';
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 1.5;
+        ctx.fill();
+        ctx.stroke();
+        ctx.font = '600 13px Barlow, sans-serif';
+        ctx.fillStyle = '#fff';
+        ctx.textAlign = 'center';
+        ctx.fillText('P', 0, 4.2);
         note.textContent = selected ?? hint;
     }
     function at(event: PointerEvent | MouseEvent) {
         const p = { x: (event.offsetX - x) / scale, z: (event.offsetY - y) / scale };
+        if (distance(p, pin()) * scale < 11) return parking;
         const nearest = nearestRoad(p);
-        if (nearest.distance * scale <= 15) return nearest;
+        if (nearest.distance * scale <= 15) return { name: nearest.road.name, pose: onRoad(nearest) };
     }
     map.addEventListener('pointermove', event => {
-        const label = at(event)?.road.name;
+        const label = at(event)?.name;
         if ((label ?? hint) !== note.textContent) draw(label);
     });
     map.addEventListener('pointerleave', () => draw());
     map.addEventListener('click', event => {
         const point = at(event);
-        if (point) moveTo(onRoad(point));
+        if (point) moveTo(point.pose);
     });
     return (current: Car) => {
         car = current;

@@ -3,6 +3,7 @@ import {
 } from 'three';
 import type { Elevation } from './elevation.ts';
 import { buildings } from './buildings.ts';
+import { fromStore, parking } from './parking.ts';
 import { ditches, trees } from './neighbourhood.ts';
 import { bulbRadius, bulbs, distance, roads, type Point, type Pose } from './roads.ts';
 import { canvas, type Textures } from './textures.ts';
@@ -95,6 +96,11 @@ function landCover(size: number, span: number) {
             }
         }
         streetLayer(0.79);
+        if (visible(parking.pose, 42)) {
+            path(parking.edge);
+            ctx.fillStyle = '#ffed58';
+            ctx.fill();
+        }
         for (const h of buildings) {
             if (!visible(h, 96)) continue;
             if (h.walk) {
@@ -179,6 +185,20 @@ function roadPaint(span: number) {
             ctx.lineWidth = 0.15;
             ctx.stroke();
         }
+        // Interrupt the edge stripe at the Fourth Line Road entrance.
+        const line = (x: number, z: number, width: number, depth: number) => {
+            const a = fromStore(x, z), b = fromStore(x + width, z + depth);
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.z);
+            ctx.lineTo(b.x, b.z);
+            ctx.stroke();
+        };
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 1.55;
+        line(-6, 52.42, 19, 0);
+        ctx.strokeStyle = '#006600';
+        ctx.lineWidth = 0.124;
+        for (let i = 0; i <= 8; i++) line(-7.4 + 3.05 * i, 8, 0, 5.3);
         texture.needsUpdate = true;
     }
     return { texture, draw, span };

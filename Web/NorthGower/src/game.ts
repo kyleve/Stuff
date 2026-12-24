@@ -5,7 +5,8 @@ import { instruments } from './hud/dial.ts';
 import { radar, streetMap } from './hud/map.ts';
 import { createScene } from './scene.ts';
 import { blocked } from './world/neighbourhood.ts';
-import { home, nearestRoad, type Pose } from './world/roads.ts';
+import { locationName } from './world/parking.ts';
+import { home, type Pose } from './world/roads.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const dashboard = document.querySelector<HTMLElement>('#dashboard')!;
@@ -106,7 +107,7 @@ async function drive() {
         car = parked(pose);
         scene.view.reset();
         resume();
-        message(nearestRoad(car).road.name);
+        message(locationName(car));
     }
     function reset() { moveTo(home); }
     function camera() {
