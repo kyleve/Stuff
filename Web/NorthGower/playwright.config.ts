@@ -9,6 +9,7 @@ export default defineConfig({
     webServer: {
         command: 'cd ../.. && ./prototype build Web/NorthGower && node Web/NorthGower/serve.mjs',
         url: baseURL,
+        env: { NORTH_GOWER_PORT: new URL(baseURL).port, NORTH_GOWER_BASE: '/' },
         reuseExistingServer: false,
     },
     use: {

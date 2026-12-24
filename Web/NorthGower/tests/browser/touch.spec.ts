@@ -13,10 +13,22 @@ test('a steering finger and pedal finger can drive together and cancel safely', 
         const rect = (await button.boundingBox())!;
         return { id, x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
     }));
+    // The orange marker starts pointing just east of north. A left turn must
+    // move its tip into the northwest quadrant while the other finger keeps driving.
+    const pointingLeft = () => page.locator('#radar').evaluate((canvas: HTMLCanvasElement) => {
+        const middle = canvas.width / 2;
+        const pixels = canvas.getContext('2d')!.getImageData(middle - 18, middle - 22, 8, 6).data;
+        for (let i = 0; i < pixels.length; i += 4) {
+            if (pixels[i] > 225 && pixels[i + 1] < 145 && pixels[i + 2] < 60) return true;
+        }
+        return false;
+    });
+    expect(await pointingLeft()).toBe(false);
     await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints });
     await expect(gas).toHaveClass(/held/);
     await expect(left).toHaveClass(/held/);
     await expect(page.locator('#gear')).toHaveText('1');
+    await expect.poll(pointingLeft).toBe(true);
     await client.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
     await expect(gas).not.toHaveClass(/held/);
     await expect(left).not.toHaveClass(/held/);

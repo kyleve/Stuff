@@ -38,7 +38,13 @@ test('the static build drives, releases held controls on pause and recovers from
     await expect(menu).toBeVisible();
     const paused = await speed();
     await page.getByRole('button', { name: 'Resume drive' }).click();
-    await expect.poll(speed).toBeLessThan(paused);
+    // A stuck throttle can also drop the speed to zero by hitting a wall later.
+    // Inspect the first change after resuming, while the key is still down.
+    const changed = await page.waitForFunction(before => {
+        const value = document.querySelector('#speed')!.textContent;
+        return Number(value) !== before && value;
+    }, paused);
+    expect(Number(await changed.jsonValue())).toBeLessThan(paused);
     await page.keyboard.up('w');
 
     await page.keyboard.down('ArrowDown');
@@ -53,7 +59,8 @@ test('the static build drives, releases held controls on pause and recovers from
     await expect(page.locator('#beams')).toBeVisible();
     await page.keyboard.press('m');
     const destinations = page.getByLabel('Choose a destination');
-    await destinations.selectOption('Mulligan’s parking lot');
+    // The menu shortcut must not intercept native type-ahead in the picker.
+    await destinations.press('m');
     await expect(menu).not.toBeVisible();
     await expect(page.locator('#street')).toHaveText('Mulligan’s Grocery');
     await page.keyboard.press('m');

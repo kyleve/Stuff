@@ -31,7 +31,8 @@ export function driverInput(
     window.addEventListener('keydown', event => {
         const key = event.code;
         if (event.altKey || event.metaKey || event.ctrlKey) return;
-        if (menu.open && key !== 'KeyM' && key !== 'KeyP') return;
+        // M and P are also the first letters of destinations in the native picker.
+        if (menu.open && (event.target instanceof HTMLSelectElement || (key !== 'KeyM' && key !== 'KeyP'))) return;
         if (key === 'Space' && event.target instanceof HTMLButtonElement) return;
         if (!bindings[key] && !shortcuts[key]) return;
         event.preventDefault();
