@@ -4,7 +4,7 @@ import { Faces } from './geometry.ts';
 import { randomAt } from './random.ts';
 import { buildings } from './buildings.ts';
 import { onWalkway } from './walkways.ts';
-import { hydro, lamps, radioTower } from './neighbourhood.ts';
+import { cableSag, hydro, lamps, radioTower } from './neighbourhood.ts';
 import { onStreet } from './margins.ts';
 import { barriers, bearing, junctions, nearestRoad, offset, roads, type Point } from './roads.ts';
 import { canvas, canvasMap } from './textures.ts';
@@ -27,22 +27,32 @@ function local(p: Point, angle: number, elevation: Elevation) {
 }
 
 function powerLines(elevation: Elevation) {
-    const pole = new Color(0x69503c), wire = new Color(0x333230), ceramic = new Color(0x53625c);
+    const pole = new Color(0x675343), wire = new Color(0x333230), ceramic = new Color(0x53625c);
     const zone = [schoolPlaque(false), schoolPlaque(false, true)];
     const crossing = [schoolPlaque(true), schoolPlaque(true, true)];
     return tiles(hydro, 290, (p, batch) => {
         const geom = batch.surface();
         const v = local(p, p.heading, elevation);
-        const { height, light } = p;
-        const arm = height - 0.73;
-        const half = light ? 0.87 : 1.43;
-        geom.beam(v(0, 0, 0), v(0, height, 0), 0.192, 0.107, pole, 8);
-        geom.beam(v(-half, arm, 0), v(half, arm, 0), 0.078, 0.078, wood, 4);
-        for (const side of [-1, 1]) {
-            geom.beam(v(0, arm - 0.54, 0), v(0.67 * half * side, arm, 0), 0.025, 0.025, metal, 4);
+        const { height, light, style } = p;
+        const timber = pole.clone().lerp(wood, randomAt(p)());
+        const phone = style === 'phone';
+        const branch = style === 'service';
+        const deep = style === 'distribution';
+        const crossarm = deep || style === 'primary';
+        const half = deep ? light ? 0.87 : 1.38 : 0.69;
+        const drop = deep ? 0.73 : 1.11;
+        const arm = height - drop;
+        geom.beam(v(0, -0.17, 0), v(0, height, 0), phone ? 0.136 : 0.173, 0.099, timber, 9);
+        if (crossarm) {
+            geom.beam(v(-half, arm, 0), v(half, arm, 0), 0.078, 0.078, timber, 4);
+            for (const side of [-1, 1]) {
+                geom.beam(v(0, arm - 0.54, 0), v(0.67 * half * side, arm, 0), 0.025, 0.025, metal, 4);
+            }
         }
         if (light) {
-            bracket(geom, v, light);
+            // Hanging arms always reach over the pavement, even if the
+            // wire has just crossed to the other side of the road.
+            bracket(geom, local(p, bearing(p, nearestRoad(p)) - Math.PI / 2, elevation), light);
             if (light.sign) {
                 const faces = light.sign === 'zone' ? zone : crossing;
                 const top = light.sign === 'zone' ? 3.08 : 3.44;
@@ -53,7 +63,7 @@ function powerLines(elevation: Elevation) {
                 }
             }
         }
-        const cans = light?.cans ?? (randomAt(p)() < 0.22 ? 1 : 0);
+        const cans = p.cans ?? (deep && randomAt(p)() < 0.16 ? 1 : 0);
         for (let i = 0; i < cans; i++) {
             const x = i ? 0.42 : -0.42;
             const y = height - (light ? 3.44 : 2.71);
@@ -64,32 +74,40 @@ function powerLines(elevation: Elevation) {
         }
         const last = p.previous;
         const prev = last && local(last, last.heading, elevation);
-        function cable(x: number, tieHeight: (top: number) => number, sag: number, radius: number) {
+        function cable(x: number, drop: number, slack: number, radius: number) {
             if (!last || !prev) return;
-            const start = v(x, tieHeight(height), 0);
-            const end = prev(x, tieHeight(last.height), 0);
+            const start = v(x, height - drop, 0);
+            const end = prev(x, last.height - drop, 0);
+            const sag = slack * cableSag(p, last);
             let a = start;
-            for (let i = 1; i <= 8; i++) {
-                const t = i / 8;
+            for (let i = 1; i <= 10; i++) {
+                const t = i / 10;
                 const b = start.clone().lerp(end, t);
                 b.y -= 4 * sag * t * (1 - t);
                 geom.beam(a, b, radius, radius, wire, 3);
                 a = b;
             }
         }
-        for (const side of [-1, 0, 1]) {
-            const x = side * (half - 0.18);
-            const tie = (top: number) => top + (side === 0 ? 0.19 : -0.49);
-            const y = tie(height);
-            geom.beam(v(x, y - 0.2, 0), v(x, y, 0), 0.078, 0.048, ceramic, 6);
-            cable(x, tie, 0.76, 0.015);
+        if (crossarm) {
+            for (const side of [-1, 0, 1]) {
+                const x = side * (half - 0.16);
+                const y = side ? arm + 0.24 : height + 0.19;
+                geom.beam(v(x, y - 0.25, 0), v(x, y, 0), 0.078, 0.046, ceramic, 6);
+                cable(x, height - y, 0.81, 0.015);
+            }
+        } else {
+            // The shorter second row beside Roger Stevens has a pair
+            // of heavy lines on the side of the pole and no top arm.
+            for (const drop of [0.42, phone || branch ? 1.43 : 1.98]) {
+                geom.beam(v(0, height - drop, 0), v(0.25, height - drop, 0), 0.049, 0.061, metal);
+                cable(0.24, drop, 1.07, phone ? 0.031 : 0.022);
+            }
         }
-        if (p.lowerWires) {
-            const crossbar = (top: number) => light ? 6.7 : top - 3.51;
-            const low = crossbar(height);
-            geom.beam(v(-0.6, low, 0), v(0.6, low, 0), 0.068, 0.068, wood, 4);
-            for (const side of [-0.42, 0.42]) cable(side, top => crossbar(top) + 0.07, 0.68, 0.024);
-            cable(0, top => crossbar(top) - 0.74, 0.91, 0.035);
+        if (deep) {
+            const low = height - 3.54;
+            geom.beam(v(-0.59, low, 0), v(0.59, low, 0), 0.068, 0.068, timber, 4);
+            for (const side of [-0.42, 0.42]) cable(side, 3.47, 0.88, 0.022);
+            cable(0, 4.2, 1, 0.034);
         }
     });
 }

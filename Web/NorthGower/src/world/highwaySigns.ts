@@ -210,7 +210,9 @@ export function highwaySigns(elevation: Elevation) {
         };
         // The entrance sign spans a bank. Bury each post at its own
         // footing while keeping both painted panels level.
-        for (const x of village ? [-0.67, 0.67] : [0]) {
+        // The west-side 50 plate is bolted to the short cable pole.
+        const footings = village ? [-0.67, 0.67] : p.face === 'begin50' ? [] : [0];
+        for (const x of footings) {
             const ground = elevation(offset(p, heading, x));
             const r = village ? 0.082 : 0.041;
             batch.surface().beam(v(x, ground - 0.16, 0), v(x, top - (village ? 0.41 : 0.13), 0),
@@ -218,7 +220,7 @@ export function highwaySigns(elevation: Elevation) {
         }
         const w = width / 2;
         for (const map of [face, back]) {
-            const z = (village ? 0.1 : 0.059) + (map === face ? 0.009 : 0);
+            const z = (village ? 0.1 : p.face === 'begin50' ? 0.18 : 0.059) + (map === face ? 0.009 : 0);
             batch.surface(map, true).quad(v(w, top - h, z), v(-w, top - h, z), v(-w, top, z), v(w, top, z), front);
         }
     });

@@ -19,7 +19,7 @@ import { crossSection } from '../src/world/laneProfile.ts';
 import { sideStreets } from '../src/world/turns.ts';
 import { alongCurb, margins, onHardSurface, onStreet } from '../src/world/margins.ts';
 import { stormDrains } from '../src/world/storm.ts';
-import { blocked, hydro, lamps, trees } from '../src/world/neighbourhood.ts';
+import { blocked, cableSag, hydro, lamps, trees } from '../src/world/neighbourhood.ts';
 import {
     fromPlaza, grocery, inParkingLot, parishSign, plazaLamp, plazaLot, stationFlag, stationLight, storeLot,
 } from '../src/world/parking.ts';
@@ -302,6 +302,29 @@ void test('the Church Street crown follows the painted centre past the west walk
             assert.ok(fall > 0.01 && fall < 0.09);
         }
         if (z < 1200) assert.ok(onWalkway(offset(centre, centre.heading, -5)));
+    }
+});
+
+void test('the short and tall rows on Roger Stevens stay apart and every span clears the road below it', () => {
+    const road = highways.roger;
+    const rows = hydro.filter(p => distance(p, road.at(300)) < 224);
+    const near = (right: number) => rows.filter(p => distance(p, road.at(road.metres(p), right)) < 1.5);
+    assert.ok(near(-11).length >= 5 && near(7).length >= 7);
+    assert.ok(near(-11).every(p => p.height > 10) && near(7).every(p => p.height < 10));
+    for (const post of hydro) {
+        assert.ok(!onStreet(post, 0.35) && !lamps.some(l => distance(l, post) < 2));
+        const last = post.previous;
+        if (!last) continue;
+        const span = distance(post, last);
+        const sag = cableSag(post, last);
+        const lower = post.style === 'distribution' ? 4.2 : 2;
+        for (let i = 0; i <= span; i++) {
+            const t = i / span;
+            const p = mix(last, post, t);
+            if (!onStreet(p, 0)) continue;
+            const wire = (ground(last) + last.height) * (1 - t) + (ground(post) + post.height) * t;
+            assert.ok(wire - lower - 4 * t * (1 - t) * sag > elevation(p) + 4.9);
+        }
     }
 });
 
