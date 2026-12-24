@@ -1,5 +1,6 @@
 import { Color } from 'three';
 import type { Elevation } from './elevation.ts';
+import { crossGable, saltbox, splitLevel } from './courtWings.ts';
 import { portico, twoStorey } from './courtHomes.ts';
 import { farmSites, isFarm } from './farmSites.ts';
 import { farm, farmMaterials } from './farms.ts';
@@ -111,6 +112,11 @@ function build(site: Building, baseY: number, batch: Batch, materials: HouseText
         }
     }
     garageDoors(house, shell, batch, materials);
+    switch (style?.design) {
+        case 'crossGable': return crossGable(house, shell, eave, paint, roof);
+        case 'saltbox': return saltbox(house, shell, eave, paint, roof);
+        case 'splitLevel': return splitLevel(house, shell, eave, roof);
+    }
     if (style?.role === 'home' && (style.design === 'landing' || style.design === 'veranda')) {
         twoStorey(house, shell, paint, roof);
         shrub(half - 0.43, front + 2.68, true);

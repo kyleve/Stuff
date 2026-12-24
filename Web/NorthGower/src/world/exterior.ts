@@ -145,7 +145,7 @@ export function exterior(house: Building, base: number, batch: Batch, materials:
         }
     }
 
-    return { ...frame(0, 0), solid, tiles, glass, frame, walls, pitched, sash, entrance, steps, railing, canopy };
+    return { ...frame(0, 0), solid, tiles, glass, boards, frame, walls, pitched, sash, entrance, steps, railing, canopy };
 }
 
 export type Exterior = ReturnType<typeof exterior>;

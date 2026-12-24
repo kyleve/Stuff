@@ -1,0 +1,125 @@
+import { Color } from 'three';
+import { facade, type Building } from './buildings.ts';
+import { frontDoor, pictureWindow } from './courtHomes.ts';
+import { charcoal, stone, trim, type Exterior } from './exterior.ts';
+
+const green = new Color(0x314640), stucco = new Color(0xebebdd);
+const dark = new Color(0x2e3034), red = new Color(1.19, 0.88, 0.72);
+
+// The drive cuts and front walks belong to the ground-floor parts.
+// For these three homes a single roof extends across the boundary
+// between living space and garage. Draw that roof from the house frame.
+export function crossGable(h: Building, b: Exterior, eave: number, paint: Color, roof: Color) {
+    const { width, depth, height } = h;
+    const { walls, pitched, sash, canopy, box } = b;
+    const front = depth / 2;
+    walls({ x: 0, z: 0, width, depth, eave, tint: paint });
+    canopy(0, 3.01, front - 0.04, width + 0.11, 0.91, 0.39, roof);
+    if (h.drive) {
+        pitched({ x: 0, z: 0, width, depth, peak: height, eave, tint: paint, roof });
+        for (const x of [-1.13, 1.13]) sash(x, 3.82, front, 1.04, 1.23);
+        for (const z of [-2.2, 1.4]) sash(width / 2, 3.73, z, 1.16, 1.34, Math.PI / 2);
+        return;
+    }
+    pitched({ x: 1.42, z: 0, width: width + 2.84, depth, roof, tint: paint, across: true, eave, peak: height,
+        ridgeOffset: h.style?.ridgeOffset });
+    const { door } = facade(h);
+    frontDoor(b, door, 0.43, front, green);
+    box(door, -0.5, front + 0.55, 2.31, 0.93, 1.21, stone);
+    b.steps(door, 0.27, front + 1.16, 2.22);
+    for (const x of [-3.29, 3.29]) pictureWindow(b, x, front, 2.24, 0.94, 1.56);
+    for (const x of [-3.29, 0, 3.29]) {
+        sash(x, 3.83, front, 1.38, 1.21);
+        sash(x, 3.83, -front, 1.39, 1.23, Math.PI);
+        for (const side of [-1, 1]) box(x + side * 0.94, 3.76, front + 0.07, 0.35, 1.36, 0.074, dark);
+    }
+    for (const z of [-3, 0.5, 3.5]) sash(-width / 2, 1.13, z, 1.04, 1.35, -Math.PI / 2);
+}
+
+// On the inner bend the street side has only one storey. The rear
+// wall reaches the upper floor and the ridge is well behind centre.
+export function saltbox(h: Building, b: Exterior, eave: number, paint: Color, roof: Color) {
+    const { width, depth, height } = h, front = depth / 2;
+    const { v, solid, tiles, boards, sash, box } = b;
+    b.walls({ x: 0, z: 0, width, depth, eave, tint: paint });
+    if (h.drive) return;
+    const left = -12, right = width / 2;
+    const ridge = h.style?.ridgeOffset ?? 0, back = 5.99;
+    for (const [edge, y] of [[front + 0.32, eave], [-front - 0.32, back]]) {
+        tiles.quad(v(left - 0.34, y, edge), v(right + 0.34, y, edge),
+            v(right + 0.34, height, ridge), v(left - 0.34, height, ridge), roof,
+            (right - left) / 2.1, Math.hypot(ridge - edge, height - y) / 2.4);
+        box((left + right) / 2, y - 0.18, edge - Math.sign(edge) * 0.16, right - left + 0.74, 0.2, 0.39, trim);
+        for (const x of [left, right]) {
+            const end = Math.sign(edge) * front;
+            boards.quad(v(x, eave, end), v(x, eave, ridge), v(x, height, ridge), v(x, y, end), paint, 1, 3.71);
+            const lip = x + Math.sign(x) * 0.34;
+            solid.quad(v(lip, y - 0.19, edge), v(lip, height - 0.19, ridge),
+                v(lip, height, ridge), v(lip, y, edge), trim);
+            solid.quad(v(lip, y - 0.19, edge), v(lip, height - 0.19, ridge),
+                v(x, height - 0.19, ridge), v(x, y - 0.19, edge), trim);
+        }
+    }
+    boards.quad(v(left, eave, -front), v(right, eave, -front), v(right, back, -front), v(left, back, -front),
+        paint, 12.4, 2.7);
+    // The little peak in the returns just ahead of the long ridge
+    // corresponds to a dormer and a pair of skylights in the aerial.
+    const dormer = { x: 2.87, z: -1.34, width: 3.21, depth: 1.99, tint: paint, eave: 7.13 };
+    b.walls({ ...dormer, base: { storey: 5.91 } });
+    b.pitched({ ...dormer, roof, peak: 7.94, joinedRear: true, overhang: 0.16 });
+    for (const x of [2.24, 3.49]) {
+        sash(x, 6.29, -0.34, 0.84, 0.63);
+        const pane = (w: number, offset: number, tint: Color) => {
+            const point = (dx: number, z: number) =>
+                v(x + dx, height + (eave - height) * (z - ridge) / (front + 0.32 - ridge) + offset, z);
+            solid.quad(point(-w, 1.99 + w), point(w, 1.99 + w), point(w, 1.99 - w), point(-w, 1.99 - w), tint);
+        };
+        pane(0.53, 0.055, dark);
+        pane(0.43, 0.069, new Color(0x445360));
+    }
+    for (const x of [-9.5, -6.1, -2.3, 1.4, 4.1]) sash(x, 3.74, -front, 1.25, 1.34, Math.PI);
+    for (const x of [left, right]) sash(x, 3.73, ridge, 1.27, 1.34, Math.sign(x) * Math.PI / 2);
+    const { door } = facade(h);
+    frontDoor(b, door, 0.47, front, charcoal);
+    b.steps(door, 0.37, front, 2.26);
+    for (const x of [-3.28, 3.28]) pictureWindow(b, x, front, 2.63, 0.96, 1.46);
+    for (const z of [-2.8, 0.34, 3.21]) sash(right, 1.1, z, 1.19, 1.4, Math.PI / 2);
+}
+
+export function splitLevel(h: Building, b: Exterior, eave: number, roof: Color) {
+    const { width, depth, height } = h;
+    const { pitched, walls, sash, box } = b;
+    const front = depth / 2;
+    if (h.drive) {
+        walls({ x: 0, z: 0, width, depth, eave: 2.74, tint: red, brick: true });
+        pitched({ x: -1.67, z: 0, width: 3.17, depth, eave: 2.76, peak: 4.09, across: true, tint: stucco, roof });
+        const high = { x: 4.51, z: -1.5, width: 9.98, depth: 11.4, eave, tint: stucco };
+        walls({ ...high, base: { storey: 2.73 } });
+        pitched({ ...high, across: true, peak: height, roof });
+        box(3.89, 2.66, -5.64, 9.05, 0.11, 3.22, charcoal);
+        for (const x of [1.48, 4.6, 7.68]) {
+            sash(x, 3.5, 4.2, 1.42, 1.22);
+            sash(x, 3.5, -7.2, 1.42, 1.22, Math.PI);
+        }
+        return;
+    }
+    if (h.style?.role === 'wing') {
+        walls({ x: 0, z: 0, width, depth, eave, tint: stucco });
+        pitched({ x: 0, z: 0, width, depth, eave, peak: height, across: true, tint: stucco, roof });
+        return;
+    }
+    // The high roof above the double door extends into this part of
+    // the house. The lower ridge starts just to the left of the entry.
+    const lower = { x: 3.2, z: 0, width: 7.8, depth, eave, tint: stucco };
+    walls({ x: 0, z: 0, width, depth, eave: 2.74, tint: red, brick: true });
+    walls({ ...lower, base: { storey: 2.73 }, brick: true, tint: red });
+    pitched({ ...lower, peak: height, across: true, roof, ridgeOffset: h.style?.ridgeOffset });
+    const { door } = facade(h);
+    frontDoor(b, door, 1.24, front, green);
+    box(door, -0.61, front + 0.54, 2.74, 1.85, 1.21, stone);
+    b.steps(door, 1.07, front + 1.13, 2.19);
+    b.canopy(door, 3.56, front - 0.12, 3.23, 1.54, 0.49, roof);
+    pictureWindow(b, 4.82, front, 2.86, 1.69, 1.69);
+    for (const x of [-5.28, -2.52]) sash(x, 1.28, front, 1.33, 0.92);
+    for (const z of [-3, 0.2, 3.4]) sash(width / 2, 1.8, z, 1.44, 1.38, Math.PI / 2);
+}
