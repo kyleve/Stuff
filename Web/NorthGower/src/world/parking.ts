@@ -137,6 +137,11 @@ const forecourt = apron(station, 'Fire Station 83', [
     ...[25.3, 28.4, 31.5, 37.04, 40.14].map(x => [[x, 7.46], [x, 12.4]]),
 ]);
 
+const galleryLane = apron(landmarks.doubleGallery, 'Roger Stevens Drive', [
+    [-11.97, -13.24], [-5.91, -13.21], [-5.84, 5.14], [-4.89, 5.3],
+    [-4.78, 10.08], [-7.69, 10.47], [-12.76, 10.05], [-12.35, 6.95],
+], []);
+
 const lumber = apron(landmarks.lumber, 'Perkins Lumber', [
     [-13.38, 18.9], [12.87, 18.9], [12.87, 5.02], [10.11, -16.62],
     [16.74, -18.13], [34.06, -17.63], [34.25, 0.45], [45.3, 0.78], [46.65, 20.96],
@@ -171,7 +176,7 @@ const parishYard = apron(parish, 'Holy Trinity Anglican Church', [
 
 export const parkingLots: ParkingArea[] = [
     storeLot, schoolLot, plazaLot, library, garage, forecourt, lumber, pizzaLane, shopYard, ...sideDrives,
-    innLot, { ...overflow, gravel: true }, { ...parishYard, gravel: true },
+    galleryLane, innLot, { ...overflow, gravel: true }, { ...parishYard, gravel: true },
 ];
 
 export function lotAt(p: Point) {

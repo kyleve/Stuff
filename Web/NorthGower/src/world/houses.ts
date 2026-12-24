@@ -27,7 +27,7 @@ import { roofline } from './roofline.ts';
 import { craigHouse } from './craigHouse.ts';
 import type { StreetReflection } from './reflection.ts';
 import { beggs, creekHouse, kelly } from './heritageHomes.ts';
-import { hillHouse } from './villageHomes.ts';
+import { doubleGallery, hillHouse, whiteGable } from './villageHomes.ts';
 import { shopSign, storefront } from './storefront.ts';
 import { tiles, type Batch } from './tiles.ts';
 import type { Textures } from './textures.ts';
@@ -300,6 +300,8 @@ export function houses(textures: Textures, elevation: Elevation, reflection: Str
             case 'cornerInn': return cornerInn(exterior(h, y, batch, materials), batch, farmSurfaces.sheets, inn);
             case 'gambrelCottage': return gambrelCottage(exterior(h, y, batch, materials));
             case 'pairedHips': return pairedHips(exterior(h, y, batch, materials));
+            case 'doubleGallery': return doubleGallery(exterior(h, y, batch, materials));
+            case 'whiteGable': return whiteGable(exterior(h, y, batch, materials));
             case 'lumber': return lumberYard(exterior(h, y, batch, materials), batch, lumber, farmSurfaces.sheets);
             case 'fireHall': return fireHall(exterior(h, y, batch, materials), batch, station, elevation);
             case 'westOffice': return westOffice(exterior(h, y, batch, materials));

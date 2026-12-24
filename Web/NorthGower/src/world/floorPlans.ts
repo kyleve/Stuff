@@ -54,6 +54,19 @@ export const lumberPlan = {
     leanTo: wing(1.05, 9.64, -20.81, -16.48, 3.13, 0.124),
 };
 
+export const doubleGalleryPlan = {
+    main: wing(-5.87, 4.26, -1.26, 5.23, 8.52),
+    back: gable(wing(-0.09, 5.86, -6.43, 1.89, 7.08), 5.61),
+    leanTo: wing(-5.87, -0.09, -6.51, -1.26, 5.67),
+    porch: wing(-4.65, 3.11, 5.23, 8.03, 5.84),
+};
+
+export const whiteGablePlan = {
+    front: gable(wing(-4.91, 1.81, -5.91, 7.64, 8.22), 4.98),
+    porch: wing(-4.91, 1.81, 7.64, 9.72, 3.61),
+    back: gable(wing(-1.48, 5.03, -9.73, -3.26, 5.31), 3.32),
+};
+
 export const unitedPlan = {
     nave: gable(wing(-6.91, 5.81, -9.8, 9.04, 12.1), 7.91),
     tower: spire(wing(-3.13, 1.83, 7.04, 11.56, 26.95), 18.88),
@@ -176,6 +189,8 @@ export const floorPlans: Partial<Record<keyof typeof landmarks, Record<string, W
     bay: bayPlan,
     church: unitedPlan,
     trinity: trinityPlan,
+    doubleGallery: doubleGalleryPlan,
+    whiteGable: whiteGablePlan,
     lumber: lumberPlan,
     hillHouse: hillHousePlan,
     library: libraryPlan,

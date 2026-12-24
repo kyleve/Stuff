@@ -143,6 +143,8 @@ function placeLandmark(house: Footprint, landmark: keyof typeof landmarks): Buil
         case 'cornerInn': return { ...site, pad: yard(front, 4.66, 8.9) };
         case 'gambrelCottage': return { ...site, walk: walk(0.35, 6.4, 8.91) };
         case 'pairedHips': return { ...site, pad: yard(front, 3.15, 9), walk: walk(3.15, 9.16, 12.58) };
+        case 'doubleGallery': return { ...site, pad: yard(front, -3.68, 8.03), walk: walk(-3.68, 8.03, 10.53) };
+        case 'whiteGable': return { ...site, walk: walk(0.35, 9.72, 14.89) };
         case 'lumber': return { ...site, pad: yard(front, 8.41, 20.44), walk: walk(8.41, 20.44, 24.01) };
         case 'fireHall': return { ...site, pad: yard(front, 1.2, 6.45) };
         case 'westOffice': return { ...site, pad: yard(front, 2.2, 3.34) };
