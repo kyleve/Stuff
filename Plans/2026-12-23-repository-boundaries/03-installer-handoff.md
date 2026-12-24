@@ -1,7 +1,7 @@
 # 03 · Give the installer site a prepared input
 
 - Status: outline
-- Depends on: [01](01-run-every-test.md), [02](02-boundary-trials.md)
+- Depends on: [01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md)
 - Shared context: [Overview](README.md)
 
 ## Intended outcome
@@ -10,13 +10,13 @@ A contributor can run the installer site's four TypeScript tests with Node and a
 
 On a clean checkout an unprivileged preparation step would run the installed Python producer against synthetic catalogs and write `unit.json`. The Node command would only read that file. Keep it out of Git. A developer needs the preparation command once and after input changes, or the same prepared artifact from the build. The precise bootstrap command remains open. See [the tested flow](experiments.md#can-the-installer-site-consume-an-artifact).
 
-This is the first proposed stack slice. Keep full CI throughout. [The trial](experiments.md#can-the-installer-site-consume-an-artifact) showed that an installed producer and a staged site can reproduce all 12 pages exactly. A production implementation still needs a clean bootstrap, a real caller and compatibility with the trusted deployment.
+This is the first proposed package after [the host move](02a-normalize-layout.md). Read the artwork paths from the updated app registration. Keep full CI throughout. [The trial](experiments.md#can-the-installer-site-consume-an-artifact) showed that an installed producer and a staged site can reproduce all 12 pages exactly. A production implementation still needs a clean bootstrap, a real caller and compatibility with the trusted deployment.
 
 ## Known design and assumptions
 
 1. Start with one private Python project under `Tools/InstallerKit/Presentation/`. Keep registration display fields, catalog validation, OTA URL and manifest construction in importable modules. Take catalog, base URL, repository, registration data and artwork location as arguments. Do not import [the feed writer](../../Tools/InstallerKit/installer_update_feed.py) to validate a catalog. Move the pure code once and have the existing callers import it.
 2. Pin Python and uv with mise. Use a `pyproject.toml` workspace, one lock, `src/installer_presentation` and external tests. Keep the root commands and deployed entry points stable. Validate a non-editable install from outside the checkout. The ordinary tests, local preview, native build and Pages should invoke the same producer. Keep the synthetic scenario factory in test support.
-3. Deliver `site.json` and `public/` to [the existing Astro renderer](../../Web/InstallerKit/astro.config.mjs). Supply prepared JSON to [Node tests](../../Web/InstallerKit/tests/site-data.test.ts). Give the native adapter the rendered directory. It owns inlining and the existing `InstallerSiteSnapshots.json` structure. The renderer owns HTML and CSS. Keep the [Swift consumer](../../Tools/SnapshotTests/InstallerSiteSnapshotTests.swift) unchanged.
+3. Give [Node tests](../../Web/InstallerKit/tests/site-data.test.ts) only `unit.json`. Give [the existing Astro renderer](../../Web/InstallerKit/astro.config.mjs) `site.json` and `public/`. Pages and the native adapter consume the rendered directory. The native adapter owns inlining and the existing `InstallerSiteSnapshots.json` structure. The renderer owns HTML and CSS. Keep the [Swift consumer](../../Tools/SnapshotTests/InstallerSiteSnapshotTests.swift) unchanged.
 
 The [tool runner](../../Tools/repository.py) discovers `Tools/<group>/Tests`. It would silently miss `Presentation/tests`. Add an installed-package test command to required CI and keep the existing suites running. Show that deliberately breaking a new test fails the required check. Scope the [private tool rule](../../Tools/AGENTS.md) and [qualified import rule](../../Tools/InstallerKit/AGENTS.md) to allow this one private distribution while keeping the root commands.
 
