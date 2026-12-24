@@ -1,9 +1,10 @@
-import { Color, RepeatWrapping } from 'three';
+import { Color, RepeatWrapping, type Texture } from 'three';
 import { canadianFlag } from './flag.ts';
 import { buildingFrame } from './geometry.ts';
 import { canvas, canvasMap } from './textures.ts';
 import { charcoal, trim, type Exterior, type HouseTextures } from './exterior.ts';
-import { flagpole, schoolSign, wings } from './schoolSite.ts';
+import { playground } from './playground.ts';
+import { climbers, fencing, flagpole, goals, hoops, playShed, schoolSign, wings } from './schoolSite.ts';
 import type { Elevation } from './elevation.ts';
 import type { Batch } from './tiles.ts';
 
@@ -111,6 +112,14 @@ function entrance(b: Exterior, batch: Batch, materials: Materials) {
     const letters = batch.surface(materials.name, true);
     letters.quad(face.v(-4.05, 4.26, 0), face.v(4.05, 4.26, 0),
         face.v(4.05, 5.61, 0), face.v(-4.05, 5.61, 0), trim.clone().multiplyScalar(1.54));
+}
+
+export function schoolyard(batch: Batch, elevation: Elevation, wire: Texture) {
+    playground({ fencing, goals, hoops, climbers }, batch, elevation, wire);
+    const { box } = buildingFrame(playShed, elevation(playShed), batch.surface());
+    box(0, -0.28, 0, playShed.width, 2.8, playShed.depth, new Color(0xb2a78c));
+    box(0, 2.47, 0, 3.39, 0.24, 3.34, new Color(0x687375));
+    box(0.38, -0.28, 1.54, 1.4, 2.51, 0.09, new Color(0x9a9c93));
 }
 
 function schoolLawn(b: Exterior, batch: Batch, materials: Materials, elevation: Elevation) {

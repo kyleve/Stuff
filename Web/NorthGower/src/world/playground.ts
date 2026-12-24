@@ -1,7 +1,7 @@
 import { Color, RepeatWrapping, Vector3, type Texture } from 'three';
 import type { Elevation } from './elevation.ts';
 import { buildingFrame } from './geometry.ts';
-import { climbers, fencing, goals, hoops, playShed } from './schoolSite.ts';
+import type { Equipment } from './playingFields.ts';
 import { mix } from './roads.ts';
 import { canvas, canvasMap } from './textures.ts';
 import type { Batch } from './tiles.ts';
@@ -24,7 +24,8 @@ export function chainLink() {
     return wire;
 }
 
-export function schoolyard(batch: Batch, elevation: Elevation, wire: Texture) {
+export function playground(site: Equipment, batch: Batch, elevation: Elevation, wire: Texture) {
+    const { fencing, goals, hoops, climbers } = site;
     const solid = batch.surface();
     const mesh = batch.surface(wire, true);
     const frame = (p: { x: number; z: number; yaw: number }) => buildingFrame(p, elevation(p), solid);
@@ -49,21 +50,17 @@ export function schoolyard(batch: Batch, elevation: Elevation, wire: Texture) {
     }
     for (const goal of goals) {
         const { v } = frame(goal);
-        const w = goal.width / 2, h = goal.height;
+        const w = goal.width / 2, h = goal.height, net = 0.11 - goal.depth;
         solid.beam(v(-w, h, 0), v(w, h, 0), 0.058, 0.058, white);
         for (const x of [-w, w]) {
             solid.beam(v(x, -0.28, 0), v(x, h, 0), 0.059, 0.059, white);
-            solid.beam(v(x, h, 0), v(x, 0, -1.26), 0.033, 0.033, zinc);
+            solid.beam(v(x, h, 0), v(x, 0, net), 0.033, 0.033, zinc);
         }
-        mesh.quad(v(-w, 0, -1.26), v(w, 0, -1.26), v(w, h, 0), v(-w, h, 0), white, 18, 9);
+        mesh.quad(v(-w, 0, net), v(w, 0, net), v(w, h, 0), v(-w, h, 0), white, 18, 9);
     }
 
-    const shed = frame(playShed);
-    shed.box(0, -0.28, 0, playShed.width, 2.8, playShed.depth, new Color(0xb2a78c));
-    shed.box(0, 2.47, 0, 3.39, 0.24, 3.34, iron);
-    shed.box(0.38, -0.28, 1.54, 1.4, 2.51, 0.09, zinc);
-    for (const [i, p] of hoops.entries()) {
-        const { box, v } = frame({ ...p, yaw: i ? -1.14 : 2.25 });
+    for (const p of hoops) {
+        const { box, v } = frame(p);
         solid.beam(v(0, -0.13, 0), v(0, 3.72, 0), 0.078, 0.067, iron);
         box(0, 2.75, 0.16, 1.78, 1.14, 0.12, white);
         const ring = (i: number) => v(Math.cos(i) * 0.23, 3.02, 0.5 + Math.sin(i) * 0.23);
