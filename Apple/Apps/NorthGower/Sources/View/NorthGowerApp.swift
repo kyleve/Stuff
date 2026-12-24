@@ -36,13 +36,15 @@ struct GameWindow: View {
                     }
             }
         }
-        .task(id: host.attempt) { await host.load() }
+        .task(id: host.attempt) {
+            await host.load { progress in try await PreparedGame.load(progress: progress) }
+        }
     }
 }
 
 private struct StartFailure: View {
     @Environment(\.gameStyle) private var style
-    let error: any Error
+    let error: GameHost.Failure
     let retry: () -> Void
 
     var body: some View {
@@ -59,8 +61,9 @@ private struct StartFailure: View {
     }
 
     private var message: LocalizedStringResource {
-        switch error as? SceneError {
-            case .unavailableMetal, .missingShader, .allocation: .loadMetal
+        guard case let .preparing(cause) = error else { return .loadRunning }
+        return switch cause as? SceneError {
+            case .unavailableMetal, .missingShader, .graphics, .allocation: .loadMetal
             case .frameEncoding: .loadRunning
             case .invalidCatalog, .invalidImage, .invalidSlice, .invalidGeometry, .missingSurface,
                  nil: .loadScene
@@ -70,5 +73,7 @@ private struct StartFailure: View {
 
 #if DEBUG
     #Preview("Loading") { StartView(stage: .survey).gameRoot() }
-    #Preview("Retry") { StartFailure(error: SceneError.unavailableMetal, retry: {}).gameRoot() }
+    #Preview("Retry") {
+        StartFailure(error: .preparing(SceneError.unavailableMetal), retry: {}).gameRoot()
+    }
 #endif

@@ -4,14 +4,52 @@ import Metal
 import simd
 import Testing
 
+/// Keep only one copy of the full village resident during app-hosted tests.
+@Suite(.serialized)
 struct RendererTests {
+    @Test @MainActor func aLateFrameCannotStopTheReplacementDrive() async throws {
+        let prepared = try await PreparedGame.load { _ in }
+        let host = GameHost()
+        await host.load { _ in prepared }
+        guard case let .loaded(first, _, _) = host.phase else {
+            Issue.record("The prepared drive never reached its first frame.")
+            return
+        }
+        first.firstFrame()
+        first.hold(.throttle, down: true)
+        host.frameFailed(SceneError.frameEncoding, in: first)
+        #expect(!first.fingerDown(.throttle))
+        guard case .failed(.drawing) = host.phase else {
+            Issue.record("The frame failure was attributed to loading.")
+            return
+        }
+
+        host.retry()
+        await host.load { _ in prepared }
+        guard case let .loaded(second, _, _) = host.phase else {
+            Issue.record("Retry did not start a fresh drive.")
+            return
+        }
+        #expect(second !== first)
+        first.firstFrame()
+        host.frameFailed(SceneError.frameEncoding, in: first)
+        guard case let .loaded(current, _, _) = host.phase else {
+            Issue.record("A late frame failed the new drive.")
+            return
+        }
+        #expect(current === second)
+        #expect(current.screen == .starting)
+        current.firstFrame()
+        #expect(current.screen == .driving)
+    }
+
     /// Use a real drawable format and bundled shaders. Compare areas, not
     /// exact pixels, since the Simulator and phone have different sampling.
-    @Test func villageAndCarReachTheDisplay() throws {
+    @Test func villageAndCarReachTheDisplay() async throws {
         let device = try #require(MTLCreateSystemDefaultDevice())
         let files = try sceneFiles()
         let map = try files.drivingMap()
-        let renderer = try Renderer(
+        let renderer = try await Renderer(
             device: device,
             library: device.makeDefaultLibrary(bundle: .main),
             files: files,

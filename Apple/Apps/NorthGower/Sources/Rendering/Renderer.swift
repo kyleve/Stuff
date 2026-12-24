@@ -29,11 +29,11 @@ final class Renderer {
         files: SceneFiles,
         map: DrivingMap,
         progress: LoadingProgress,
-    ) throws {
+    ) async throws {
         guard let queue = device.makeCommandQueue() else { throw SceneError.unavailableMetal }
         self.queue = queue
-        scenery = try Scenery(files: files, map: map, device: device, progress: progress)
-        progress(.lighting)
+        scenery = try await Scenery(files: files, map: map, device: device, progress: progress)
+        try await progress(.lighting)
         pipelines = try Pipelines(device: device, library: library)
         shadows = try LightTargets(device: device)
     }

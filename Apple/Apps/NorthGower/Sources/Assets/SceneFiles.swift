@@ -8,6 +8,7 @@ enum SceneError: Error {
     case invalidImage(String)
     case missingSurface(String)
     case unavailableMetal
+    case graphics(any Error)
     case missingShader(String)
     case allocation(String)
     case frameEncoding

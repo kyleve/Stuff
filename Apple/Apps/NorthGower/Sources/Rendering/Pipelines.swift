@@ -41,7 +41,11 @@ struct Pipelines {
                     .oneMinusSourceAlpha
                 attachment?.destinationAlphaBlendFactor = .oneMinusSourceAlpha
             }
-            return try device.makeRenderPipelineState(descriptor: descriptor)
+            do {
+                return try device.makeRenderPipelineState(descriptor: descriptor)
+            } catch {
+                throw SceneError.graphics(error)
+            }
         }
 
         mesh = try pipeline("meshVertex", "meshFragment")

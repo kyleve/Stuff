@@ -191,13 +191,13 @@ final class Scenery {
         map: DrivingMap,
         device: any MTLDevice,
         progress: LoadingProgress,
-    ) throws {
-        let images = try SceneTextures(files: files, device: device, progress: progress)
+    ) async throws {
+        let images = try await SceneTextures(files: files, device: device, progress: progress)
         textures = images
         sky = try images.named("sky")
         radiance = try images.named("radiance")
         woodland = try images.named("woodland")
-        progress(.landscape)
+        try await progress(.landscape)
         let catalog = files.catalog
         landscape = try Landscape(files: files, map: map, textures: images, device: device)
         surfaces = try catalog.surfaces.map { try Surface(finish: $0, textures: images) }
@@ -209,7 +209,7 @@ final class Scenery {
         village = Tiles(file: files.village, source: catalog.blocks, surfaceCount: surfaces.count)
         ploughBanks = Tiles(file: files.winter, source: catalog.banks, surfaceCount: snow.count)
 
-        progress(.vehicle)
+        try await progress(.vehicle)
         car = try Mesh(
             catalog.car.mesh,
             file: files.village,

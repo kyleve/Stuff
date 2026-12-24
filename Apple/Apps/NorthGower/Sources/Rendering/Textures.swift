@@ -24,7 +24,7 @@ enum LoadingStage: Equatable {
     }
 }
 
-typealias LoadingProgress = @Sendable (LoadingStage) -> Void
+typealias LoadingProgress = @MainActor @Sendable (LoadingStage) throws -> Void
 
 /// WebP is decoded by ImageIO. Packed light maps and normals are sampled
 /// as data, while albedo maps use hardware sRGB conversion.
@@ -33,18 +33,18 @@ struct SceneTextures {
     let white: any MTLTexture
     let neutral: any MTLTexture
 
-    init(files: SceneFiles, device: any MTLDevice, progress: LoadingProgress) throws {
+    init(files: SceneFiles, device: any MTLDevice, progress: LoadingProgress) async throws {
         var images: [String: any MTLTexture] = [:]
         let catalog = files.catalog
         for (index, source) in catalog.textures.enumerated() {
             try Task.checkCancellation()
-            progress(.textures(loaded: index, total: catalog.textures.count))
+            try await progress(.textures(loaded: index, total: catalog.textures.count))
             images[source.name] = try autoreleasepool {
                 let url = files.folder.appending(path: source.name + ".webp")
                 return try Self.load(device, url: url, image: source)
             }
         }
-        progress(.textures(loaded: catalog.textures.count, total: catalog.textures.count))
+        try await progress(.textures(loaded: catalog.textures.count, total: catalog.textures.count))
         for decal in catalog.decals {
             try Task.checkCancellation()
             let pixels = try files.terrain.read(

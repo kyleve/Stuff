@@ -678,7 +678,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn’t start the drive"
+            "value" : "Drive unavailable"
           }
         }
       }
@@ -722,7 +722,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This device couldn’t start Metal."
+            "value" : "Couldn’t prepare the 3D graphics."
           }
         }
       }
@@ -755,7 +755,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Check that all of the game files are installed."
+            "value" : "Couldn’t load the village and the car."
           }
         }
       }
