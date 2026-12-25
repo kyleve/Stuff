@@ -4,9 +4,15 @@
 - Depends on: [02a — Preserve a ground choice across sync and backup](02a-ground-decisions.md)
 - Shared context: [Overview](README.md)
 
-## Deliverable
+## Summary
 
-A traveler can fly over a region without visiting it. Today the region can count until the traveler accepts a correction after landing. Remove that approval step. As soon as Where identifies a particular location fix as airborne, keep it on the flight path and leave its region out of presence. A traveler who was on the ground can choose **Count as ground** on that point, even while arrival is pending.
+Today, travelers may have to approve a correction after landing to remove a region they flew over.
+
+1. **[Exclude only fixes identified as airborne.](#which-fixes-lose-their-regions)** They leave region totals immediately, even while arrival is pending.
+2. **[Keep the flight path and transit day.](#derive-presence-from-the-shared-assessment)** Ground observations still count.
+3. **[Correct a mistaken point.](#keep-correction-review-and-display-consistent)** “Count as ground” follows that fix’s GPS location across rescans.
+4. **[Restore automatic detection.](#one-point-through-a-rescan)** Undo one choice or use “Reset to GPS” to clear the day’s edits.
+5. **[Keep choices accessible in Resolve.](#keep-flight-review-available)** Travelers can still undo a choice if the flight disappears or they dismiss a border suggestion.
 
 ## One point through a rescan
 

@@ -11,7 +11,7 @@ A traveler using Where on a second device should see which phone recorded a flig
 ## Planning checkpoint
 
 - 2026-12-25 at `04ee60039`. The user requested a plan only after investigating a taxiing flight. [STU-410](https://linear.app/kve/issue/STU-410) owns the work.
-- 2026-12-25, revision of `7ad4b5f7f` for [PR #825](https://github.com/kyleve/Stuff/pull/825). The requested synced flight table, recording device, adaptive lookback and [checkpoint clarification](#why-the-save-order-matters) are integrated. Both reviews are complete. All four phases are ready. This is a planning handoff. Await an implementation request, then [start with 01](01-flight-evidence.md#resume-point).
+- 2026-12-25, revision of `3e2ea3bee` for [PR #825](https://github.com/kyleve/Stuff/pull/825). At the user’s request, all four phases now open with a list of outcomes using the [format proposed in PR #826](https://github.com/kyleve/Stuff/pull/826). Review is complete. All four phases remain ready. Await an implementation request, then [start with 01](01-flight-evidence.md#resume-point).
 
 ## User stories
 
@@ -144,8 +144,12 @@ Independent correctness and lifecycle reviewers traced the four phases through s
 
 Rechecked the revised paths, phase dependencies, local links, suite names and five existing protocol manifests. This establishes planning readiness only. The proposed implementation, model checks, CloudKit mirroring, archive, accessibility and device timings remain unverified.
 
+### Phase summaries
+
+On 2026-12-25 the author checked all four summaries against the decisions and examples at `3e2ea3bee`, including the first ground fix, the 24-hour starting window and the split between saving and offering a ground choice. Verified all 18 summary links and compared the phase bodies byte for byte. Scope, acceptance checks and prior validation limits are unchanged.
+
 ## Review and delivery
 
 [PR #825](https://github.com/kyleve/Stuff/pull/825) originally proposed [revision `d395cc73bb0c05e1254ef55c318dd21036d9a59f`](https://github.com/kyleve/Stuff/tree/d395cc73bb0c05e1254ef55c318dd21036d9a59f/Plans/2026-12-25-where-visit-flight-evidence) for 01 and 02. The overflight revision [`5dbb19180452023f89a7d2090de08a7f3c63360d`](https://github.com/kyleve/Stuff/blob/5dbb19180452023f89a7d2090de08a7f3c63360d/Plans/2026-12-25-where-visit-flight-evidence/README.md) expanded it to 01, 02, 02a and 03.
 
-[PR #825](https://github.com/kyleve/Stuff/pull/825) now proposes [revision `d2faaea6af46f3010b3c7e31a8ea10d1be7eee45`](https://github.com/kyleve/Stuff/blob/d2faaea6af46f3010b3c7e31a8ea10d1be7eee45/Plans/2026-12-25-where-visit-flight-evidence/README.md) for the same four phases. This revision adds synced flights and adaptive history reads in 02. Implementation has not started.
+The synced flights revision [`d2faaea6af46f3010b3c7e31a8ea10d1be7eee45`](https://github.com/kyleve/Stuff/blob/d2faaea6af46f3010b3c7e31a8ea10d1be7eee45/Plans/2026-12-25-where-visit-flight-evidence/README.md) added the flight table and adaptive history reads to 02. Implementation has not started.

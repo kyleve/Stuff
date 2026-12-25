@@ -4,9 +4,13 @@
 - Depends on: [02 — Sync detected flights and hold visits until fixes confirm a stop](02-visit-presence.md)
 - Shared context: [Overview](README.md)
 
-## Deliverable
+## Summary
 
-A traveler who corrects one mistaken airborne point should find that point still counting after a rescan, a sync or a restore. Reset to GPS should put the detector back in charge. Today's data format cannot express both instructions. Prepare the storage and backup paths for [03](03-airborne-presence.md). This phase introduces no new point action and must preserve 02's totals. Release 02 through 03 together.
+Today’s data format cannot distinguish a deliberate ground choice from a reset.
+
+1. **[Store “Count as ground” separately from a reset.](#what-survives-an-upgrade)** The choice follows one fix’s GPS location so Elsewhere can still name the place.
+2. **[Preserve choices across sync and restore.](#2-keep-the-new-choice-readable)** Use data version 7 and backup format 13, with an external upgrade for older backups.
+3. **[Preserve Phase 02 totals.](#1-store-one-decision)** The control arrives in [Phase 03](03-airborne-presence.md#keep-correction-review-and-display-consistent). Release 02, 02a and 03 together.
 
 ## Review focus
 

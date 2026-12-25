@@ -4,9 +4,13 @@
 - Depends on: None
 - Shared context: [Overview](README.md)
 
-## Deliverable
+## Summary
 
-Where can reject a real airport stop when iOS reports a visit at the gate with an approximate time during taxiing. Where interprets the distance to the gate as movement over a few seconds. Near a border, two fixes inside a region could bracket a visit just outside it. Treating the visit as a timed fix can lead Where to suggest moving that visit into the region. Use the phone's timed location fixes for both calculations, even when those fixes lack speed or altitude. [Plan 02](02-visit-presence.md) uses the resulting flights to decide which visits count.
+An iOS visit can pair the gate’s location with an approximate time during taxiing, creating an apparent burst of speed.
+
+1. **[Detect flights from timed location fixes.](#one-rule-for-the-whole-track)** Fixes can qualify even without a reported speed or altitude.
+2. **[Preserve a supported arrival.](#the-same-stop-with-three-inputs)** A visit cannot overturn a stop, but a contradictory fix still can.
+3. **[Use only fixes for border suggestions.](#steps)** Check the suspect fix against earlier and later fixes from the same device.
 
 ## The same stop with three inputs
 

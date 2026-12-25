@@ -4,11 +4,15 @@
 - Depends on: [01 — Use location fixes for flight and border speeds](01-flight-evidence.md)
 - Shared context: [Overview](README.md)
 
-## Deliverable
+## Summary
 
-Sync a phone's detected flights to a tablet, including flights still awaiting arrival. Keep the phone's identity on each flight. Once the tablet has enough of the phone's fixes to recognize the flight, it can show the flight in Resolve. With the same fixes, both devices should agree on the stop and which visits count. Opening yesterday's map should not require replaying years of GPS history.
+An iOS visit gives an approximate stop time, which can fall mid-flight.
 
-An iOS visit reports a stop with an approximate time. A location fix records where the phone was at a particular time. Keep the original visit for recovery. Hold it out of the calendar and Resolve during travel. Once fixes confirm a stop, count eligible visits back to the first ground fix. That can include a visit during taxiing.
+1. **[Keep in-flight visits out of totals and edits.](#which-visits-count)** Preserve the originals in case later fixes change the result.
+2. **[Count eligible visits during taxiing.](#ownership-across-dates)** Once fixes confirm a stop, count from the first ground fix.
+3. **[Sync pending and completed flights.](#when-a-flight-syncs-before-its-fixes)** Each device checks the recording phone’s fixes before using a flight.
+4. **[Reuse verified flights for day views.](#why-keep-a-checkpoint-on-this-device)** Updates start with [24 hours of GPS history](#how-far-back-to-read) and reach further back for unresolved flights, late fixes or unchecked history.
+5. **[Correct past days automatically.](#refresh-totals-when-a-fix-changes-an-earlier-day)** New evidence refreshes the calendar, badge and widget.
 
 ## Which visits count?
 
