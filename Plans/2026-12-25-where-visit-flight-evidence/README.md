@@ -7,7 +7,7 @@ The traveler should see the same flight with or without the visit. Where should 
 ## Planning checkpoint
 
 - 2026-12-25 at `04ee60039`. The user requested a plan only after investigating a taxiing flight. [STU-410](https://linear.app/kve/issue/STU-410) owns the work.
-- Drafted both phases after source tracing, independent architecture input, [replays](#research-and-evidence) and [scope decisions](#questions-and-resolutions). [Review](#plan-review) completed. Publish the proposal and link the issue, then wait for an implementation request. Start with [01](01-flight-evidence.md#resume-point) and continue to [02](02-visit-presence.md#resume-point) after its prerequisite.
+- Drafted both phases after source tracing, independent architecture input, [replays](#research-and-evidence) and [scope decisions](#questions-and-resolutions). [Review](#plan-review) completed. Published for review in [PR #825](https://github.com/kyleve/Stuff/pull/825). Wait for an implementation request. Start with [01](01-flight-evidence.md#resume-point) and continue to [02](02-visit-presence.md#resume-point) after its prerequisite.
 
 ## User stories
 
@@ -82,4 +82,4 @@ Both plans are ready. Execution requires a new request. The standalone compariso
 
 ## Review and delivery
 
-Planning PR pending. Implementation has not started.
+[PR #825](https://github.com/kyleve/Stuff/pull/825) proposes [revision `d395cc73bb0c05e1254ef55c318dd21036d9a59f`](https://github.com/kyleve/Stuff/tree/d395cc73bb0c05e1254ef55c318dd21036d9a59f/Plans/2026-12-25-where-visit-flight-evidence) for 01 and 02. Implementation has not started.
