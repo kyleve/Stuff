@@ -49,9 +49,24 @@ def eligible(pr: dict, repository: str) -> bool:
     )
 
 
-def select_plan(
+@dataclass(frozen=True)
+class ManualPullRequest:
+    """A dispatch names the PR. The controller SHA is never its source."""
+
+    number: int
+
+    def plan(self, repository, pr) -> Publication:
+        if not eligible(pr, repository):
+            raise ValueError(
+                "Manual PR publication requires an open same-repository PR labeled installable"
+            )
+        return pr_publication(self.number, pr)
+
+
+def select_request(
     event_name: str, event: dict, repository: str, ref: str, sha: str
-) -> Plan:
+) -> Union[Plan, ManualPullRequest]:
+    number = _manual_pr_number(event_name, event)
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
         raise ValueError("Invalid GitHub repository")
     if event["repository"]["full_name"] != repository:
@@ -62,6 +77,8 @@ def select_plan(
         revision = event["after"] if event_name == "push" else sha
         if not re.fullmatch(r"[0-9a-f]{40}", revision):
             raise ValueError("Invalid main commit SHA")
+        if number is not None:
+            return ManualPullRequest(number)
         return Publication(revision, None)
     if event_name != "pull_request_target":
         return None
@@ -92,7 +109,7 @@ def pr_publication(number, pr):
     return Publication(revision, number)
 
 
-def manual_pr_number(event_name, event):
+def _manual_pr_number(event_name, event):
     number = (
         (event.get("inputs") or {}).get("pull_request", "")
         if event_name == "workflow_dispatch"
@@ -105,23 +122,24 @@ def manual_pr_number(event_name, event):
     return int(number)
 
 
-def completion_plan(event_name, event, repository, ref, sha, source_sha):
-    """Retain the planned source; finish checks live eligibility without replacing its identity."""
-    number = manual_pr_number(event_name, event)
-    selected = select_plan(event_name, event, repository, ref, sha)
-    if number is None:
-        if (
-            isinstance(selected, Publication)
-            and source_sha is not None
-            and source_sha != selected.sha
+def completion_plan(event_name, event, repository, ref, sha, source_sha) -> Plan:
+    """Finish checks eligibility against the originally planned source."""
+    request = select_request(event_name, event, repository, ref, sha)
+    if isinstance(request, ManualPullRequest):
+        if not isinstance(source_sha, str) or not re.fullmatch(
+            r"[0-9a-f]{40}", source_sha
         ):
-            raise ValueError("Planned source SHA does not match the event")
-        return selected
-    if selected is None:
-        return None
-    if not isinstance(source_sha, str) or not re.fullmatch(r"[0-9a-f]{40}", source_sha):
-        raise ValueError("Manual PR completion requires the exact planned --source-sha")
-    return Publication(source_sha, number)
+            raise ValueError(
+                "Manual PR completion requires the exact planned --source-sha"
+            )
+        return Publication(source_sha, request.number)
+    if (
+        isinstance(request, Publication)
+        and source_sha is not None
+        and source_sha != request.sha
+    ):
+        raise ValueError("Planned source SHA does not match the event")
+    return request
 
 
 def matches_source(plan: Publication, repository: str, observed: dict) -> bool:

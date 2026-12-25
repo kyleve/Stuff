@@ -11,7 +11,6 @@ import subprocess
 import sys
 
 from Tools.InstallerKit.distribution_checks import source_available
-from Tools.InstallerKit.distribution_policy import Publication
 from Tools.InstallerKit.installer_apps import archive_product, load_app
 from Tools.repository import repository_root
 from Tools.InstallerKit.installer_setup_credentials import signing_environment
@@ -134,8 +133,8 @@ def setup(
     )
     if pr:
         if not source_available(
-            app,
-            Publication(pr.sha, pr.number),
+            app.source_directory,
+            pr.sha,
             repository,
             lambda path: json.loads(command(["gh", "api", path])),
         ):

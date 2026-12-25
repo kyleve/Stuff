@@ -13,7 +13,7 @@ from Tools.InstallerKit.distribution_policy import (
     Publication,
     Retirement,
     completion_plan,
-    select_plan,
+    select_request,
 )
 from Tools.InstallerKit.distribution_checks import (
     approved_state,
@@ -64,7 +64,9 @@ def pr_event(
 
 
 def plan(event):
-    return select_plan("pull_request_target", event, REPO, "refs/heads/main", "b" * 40)
+    return select_request(
+        "pull_request_target", event, REPO, "refs/heads/main", "b" * 40
+    )
 
 
 class InstallerDistributionTests(unittest.TestCase):
@@ -72,12 +74,14 @@ class InstallerDistributionTests(unittest.TestCase):
         event = {"repository": {"full_name": REPO}, "after": SHA}
         for kind in ("push", "workflow_dispatch"):
             self.assertEqual(
-                select_plan(kind, event, REPO, "refs/heads/main", SHA),
+                select_request(kind, event, REPO, "refs/heads/main", SHA),
                 Publication(SHA, None),
             )
-            self.assertIsNone(select_plan(kind, event, REPO, "refs/heads/feature", SHA))
+            self.assertIsNone(
+                select_request(kind, event, REPO, "refs/heads/feature", SHA)
+            )
         self.assertIsNone(
-            select_plan(
+            select_request(
                 "push", {**event, "deleted": True}, REPO, "refs/heads/main", SHA
             )
         )
@@ -89,7 +93,7 @@ class InstallerDistributionTests(unittest.TestCase):
         for event in (pr_event(fork=True), pr_event("edited")):
             self.assertIsNone(plan(event))
         self.assertIsNone(
-            select_plan(
+            select_request(
                 "pull_request", pr_event(), REPO, "refs/pull/42/merge", "b" * 40
             )
         )
@@ -689,29 +693,29 @@ class InstallerDistributionTests(unittest.TestCase):
                 self.assertFalse(receipt.exists())
                 service.assert_not_called()
 
-    def test_missing_app_source_skips_build_but_never_suppresses_retirement(self):
-        from Tools.InstallerKit.installer_apps import load_app
-
-        publication = Publication(SHA, 42)
+    def test_optional_app_source_must_exist_at_the_requested_commit(self):
+        self.assertTrue(
+            source_available(None, SHA, REPO, Mock(side_effect=AssertionError))
+        )
         for app_id in ("throw", "mrreview"):
             with self.subTest(app=app_id):
                 app = load_app(app_id)
                 tree = [{"path": "Where", "type": "tree"}]
                 fetch = Mock(return_value={"truncated": False, "tree": tree})
-                self.assertFalse(source_available(app, publication, REPO, fetch))
+                self.assertFalse(
+                    source_available(app.source_directory, SHA, REPO, fetch)
+                )
                 if app_id == "throw":
                     tree.append({"path": "Throw", "type": "tree"})
-                    self.assertTrue(source_available(app, publication, REPO, fetch))
-                fetch.reset_mock()
-                self.assertTrue(source_available(app, Retirement(42), REPO, fetch))
-                fetch.assert_not_called()
+                    self.assertTrue(
+                        source_available(app.source_directory, SHA, REPO, fetch)
+                    )
                 fetch.return_value = {"truncated": True, "tree": []}
                 with self.assertRaises(ValueError):
-                    source_available(app, publication, REPO, fetch)
+                    source_available(app.source_directory, SHA, REPO, fetch)
 
     def test_nested_app_checks_each_tree_at_the_selected_revision(self):
         app = load_app("mrreview")
-        plan = Publication(SHA, 42)
 
         def tree(name, sha, kind="tree"):
             return {
@@ -723,9 +727,9 @@ class InstallerDistributionTests(unittest.TestCase):
         second = tree("Apps", "d" * 40)
         family = tree("MrReview", "e" * 40)
         server = Mock(side_effect=[first, second, family, tree("Tools", "f" * 40)])
-        self.assertFalse(source_available(app, plan, REPO, server))
+        self.assertFalse(source_available(app.source_directory, SHA, REPO, server))
         fetch = Mock(side_effect=[first, second, family, tree("App", "f" * 40)])
-        self.assertTrue(source_available(app, plan, REPO, fetch))
+        self.assertTrue(source_available(app.source_directory, SHA, REPO, fetch))
         self.assertEqual(
             [call.args[0] for call in fetch.call_args_list],
             [
@@ -734,10 +738,12 @@ class InstallerDistributionTests(unittest.TestCase):
             ],
         )
         missing = Mock(side_effect=[first, {"truncated": False, "tree": []}])
-        self.assertFalse(source_available(app, plan, REPO, missing))
+        self.assertFalse(source_available(app.source_directory, SHA, REPO, missing))
         for path in ([first, tree("Apps", "d" * 40, "blob")], [tree("Apple", "bad")]):
             with self.assertRaises(ValueError):
-                source_available(app, plan, REPO, Mock(side_effect=path))
+                source_available(
+                    app.source_directory, SHA, REPO, Mock(side_effect=path)
+                )
 
     def test_cli_skips_absent_app_before_emitting_archive_work(self):
         with tempfile.TemporaryDirectory() as temporary:

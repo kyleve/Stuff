@@ -232,6 +232,10 @@ Python's syntax tree showed seven imports between the commands at `d8e56953f` an
 
 The [required checks](#which-other-callers-must-work-in-isolation) passed 216 discovered Python, 26 Ruby, 11 installed and 12 workflow tests. System Python 3.9.6 passed 12 startup probes and 140 cases including setup and both CircleCI suites. Lint, eight lint guards, 27 CircleCI tests and guidance sync passed.
 
+### Review and verification
+
+**Manual PR dispatch.** The first extraction still returned a main publication for a manual PR. Both callers replaced it, so their successful results concealed the wrong intermediate decision. [The policy](../../Tools/InstallerKit/distribution_policy.py) now returns the unresolved PR number. Planning checks that PR. Completion requires the planned SHA. Setup checks the registered directory at a revision without constructing a publication. The standalone policy test distinguishes the two SHAs. All 88 system Python policy, setup, isolation and CircleCI cases passed.
+
 ## Resume point
 
 Next, finish independent review, verify the unsigned handoff and publish 04 on #820.

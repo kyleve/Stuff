@@ -106,7 +106,11 @@ with patch("builtins.open", deny), patch("io.open", deny), patch("time.sleep", d
     pr = {"head": head, "base": head, "labels": [{"name": "installable"}],
           "state": "open", "mergeable": None}
     event = {"repository": head["repo"], "number": 42, "action": "opened", "pull_request": pr}
-    plan = policy.select_plan("pull_request_target", event, repo, "refs/heads/main", "b" * 40)
+    manual = {"repository": head["repo"], "inputs": {"pull_request": "42"}}
+    request = policy.select_request("workflow_dispatch", manual, repo, "refs/heads/main", "b" * 40)
+    assert request == policy.ManualPullRequest(42)
+    assert request.plan(repo, pr) == policy.Publication(sha, 42)
+    plan = policy.select_request("pull_request_target", event, repo, "refs/heads/main", "b" * 40)
     assert plan == policy.Publication(sha, 42)
     assert policy.matches_source(plan, repo, pr)
     assert policy.decide(plan, repo, pr) is policy.Decision.WAIT

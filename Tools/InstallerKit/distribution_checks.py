@@ -6,28 +6,19 @@ from typing import Optional
 
 from Tools.InstallerKit.distribution_policy import (
     Decision,
+    ManualPullRequest,
     Plan,
-    Publication,
     decide,
-    eligible,
-    manual_pr_number,
-    pr_publication,
-    select_plan,
+    select_request,
 )
 
 
-def event_plan(event_name, event, repository, ref, sha, fetch):
-    """Resolve manual PR requests only after checking the repository and ref."""
-    number = manual_pr_number(event_name, event)
-    selected = select_plan(event_name, event, repository, ref, sha)
-    if number is None or selected is None:
-        return selected
-    pr = fetch(f"repos/{repository}/pulls/{number}")
-    if not eligible(pr, repository):
-        raise ValueError(
-            "Manual PR publication requires an open same-repository PR labeled installable"
-        )
-    return pr_publication(number, pr)
+def event_plan(event_name, event, repository, ref, sha, fetch) -> Plan:
+    request = select_request(event_name, event, repository, ref, sha)
+    if isinstance(request, ManualPullRequest):
+        pr = fetch(f"repos/{repository}/pulls/{request.number}")
+        return request.plan(repository, pr)
+    return request
 
 
 def observe(plan, repository, fetch):
@@ -55,12 +46,13 @@ def approved_state(plan: Plan, repository: str, fetch) -> Optional[dict]:
     )
 
 
-def source_available(app, plan, repository, fetch):
+def source_available(
+    directory: Optional[str], revision: str, repository: str, fetch
+) -> bool:
     """A registered app may exist only on an installable branch before its first merge."""
-    if not isinstance(plan, Publication) or app.source_directory is None:
+    if directory is None:
         return True
-    revision = plan.sha
-    parts = app.source_directory.split("/")
+    parts = directory.split("/")
     for index, name in enumerate(parts):
         tree = fetch(f"repos/{repository}/git/trees/{revision}")
         if tree.get("truncated") is not False or not isinstance(tree.get("tree"), list):

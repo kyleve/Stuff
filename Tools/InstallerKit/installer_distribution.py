@@ -171,7 +171,9 @@ def plan_distribution(args, plan, attempt):
         for app_id in apps:
             app = load_app(app_id)
             try:
-                available = source_available(app, plan, args.repository, fetch_tree)
+                available = source_available(
+                    app.source_directory, plan.sha, args.repository, fetch_tree
+                )
             except (
                 OSError,
                 HTTPException,
