@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="552" viewBox="0 0 720 552" role="img" aria-labelledby="title desc">
+  <title id="title">A retry briefly shows the same comment twice</title>
+  <desc id="desc">Illustrative failure. Step six shows two copies of comment A on the Mac, even though the mini saved A once. Step seven shows one copy. The earlier failure still counts.</desc>
+  <style>
+    text { font: 18px -apple-system, Arial, sans-serif; fill: #203544 }
+    .heading { font: bold 30px Georgia, serif }
+    .kicker { font-weight: 600; font-size: 15px; letter-spacing: 1.3px; fill: #536876 }
+    .bold { font-weight: 600 }
+    .muted { fill: #5b6d7a }
+    .good { fill: #0a695f }
+    .bad { fill: #a33c25; font-weight: 600 }
+    .link { fill: #145fa9; font-weight: 600 }
+  </style>
+  <rect width="720" height="552" rx="20" fill="#f6f6f3"/>
+  <rect x="9" y="9" width="702" height="534" rx="15" fill="white" stroke="#dbdedf"/>
+  <text x="32" y="41" class="kicker">ILLUSTRATIVE RECORDING</text>
+  <text x="32" y="78" class="heading">The reply went missing</text>
+  <rect x="536" y="33" width="151" height="40" rx="20" fill="#e8f1fa"/>
+  <text x="612" y="59" class="link" text-anchor="middle">Comment A ⌄</text>
+  <g text-anchor="middle">
+    <text x="48" y="121" class="kicker">STEP</text>
+    <text x="176" y="121" class="bold">iPhone</text>
+    <text x="378" y="121" class="bold">Mac mini</text>
+    <text x="586" y="121" class="bold">MacBook</text>
+    <path d="M28 136H692 M28 393H692 M82 100V393 M276 100V393 M478 100V393" stroke="#e4e8e9" fill="none"/>
+    <path d="M176 161V302 M378 190V302 M586 244V380" stroke="#c2cfd6" stroke-dasharray="4 5" fill="none" stroke-width="2"/>
+    <rect x="89" y="142" width="180" height="30" rx="8" fill="#ecf2f8"/>
+    <rect x="284" y="178" width="186" height="30" rx="8" fill="#e4f4ee"/>
+    <rect x="89" y="214" width="180" height="30" rx="8" fill="#fff2d8"/>
+    <rect x="486" y="250" width="200" height="30" rx="8" fill="#ecf2f8"/>
+    <rect x="89" y="286" width="180" height="30" rx="8" fill="#ecf2f8"/>
+    <rect x="25" y="321" width="670" height="33" rx="8" fill="#fff0e9"/>
+    <rect x="486" y="359" width="200" height="30" rx="8" fill="#f1f2f3"/>
+    <text x="48" y="163" class="muted">1</text><text x="176" y="163">Send A</text>
+    <text x="48" y="199" class="muted">2</text><text x="378" y="199" class="good">Save A once</text>
+    <text x="48" y="235" class="muted">3</text><text x="176" y="235">Reply lost</text>
+    <text x="48" y="271" class="muted">4</text><text x="586" y="271">Show A</text>
+    <text x="48" y="307" class="muted">5</text><text x="176" y="307">Retry A</text>
+    <text x="48" y="344" class="bad">6</text><text x="176" y="344" class="bad">First failure</text>
+    <text x="378" y="344">1 saved</text><text x="586" y="344" class="bad">Show A twice</text>
+    <text x="48" y="380" class="muted">7</text><text x="586" y="380" class="muted">Show A once</text>
+  </g>
+  <text x="32" y="426" class="bold">One saved comment appeared twice on the MacBook.</text>
+  <text x="32" y="453" class="muted">2 attempts  ·  1 saved  ·  2 visible</text>
+  <path d="M33 478H686" stroke="#d7dee5" stroke-width="6" stroke-linecap="round"/>
+  <path d="M33 478H577" stroke="#2579bb" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="577" cy="478" r="10" fill="white" stroke="#2579bb" stroke-width="4"/>
+  <text x="32" y="520" class="muted">Step 6 of 7</text>
+  <g text-anchor="middle">
+    <text x="267" y="520" class="link">Previous</text>
+    <rect x="326" y="493" width="86" height="38" rx="19" fill="#145fa9"/>
+    <text x="369" y="519" style="fill:white;font-weight:600">Play</text>
+    <text x="455" y="520" class="link">Next</text>
+  </g>
+  <text x="687" y="520" class="link" text-anchor="end">First failure</text>
+</svg>

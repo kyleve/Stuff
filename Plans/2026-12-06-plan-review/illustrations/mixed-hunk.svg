@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="540" viewBox="0 0 600 540" role="img" aria-labelledby="title desc">
+<title id="title">One hunk with two edits</title>
+<desc id="desc">In Package.resolved a critical version bump stays visible while a generated hash folds. Expanding the hash reveals the other two changed lines in the same hunk. The file and source line numbers stay fixed.</desc>
+<style>text{font:22px -apple-system,BlinkMacSystemFont,Arial,sans-serif;fill:#162c45}.label{font-weight:650}.small{font-size:19px;fill:#425570}.code{font:19px Menlo,monospace}.hint{font-weight:650;fill:#834406}</style>
+<rect width="600" height="540" rx="16" fill="#f3f6fa"/>
+<text x="22" y="34" class="label">Package.resolved · lines 9–10</text>
+<text x="22" y="62" class="small">Illustrative review of #539  ·  hashes shortened</text>
+<g transform="translate(22 85)">
+<text y="20" class="label">With the hash rule active</text>
+<rect y="35" width="556" height="141" rx="10" fill="#fff" stroke="#cbd5e1"/>
+<rect x="11" y="46" width="534" height="50" rx="7" fill="#e6eef8"/>
+<text x="22" y="79" class="code">9   ▸</text><text x="100" y="79">Revision hash · 2 lines folded</text>
+<rect x="11" y="101" width="534" height="67" rx="7" fill="#fff0d2"/>
+<text x="15" y="127" class="code">10  −  version     0.12.0</text>
+<text x="15" y="156" class="code">10  +  version     0.13.1</text>
+<text x="442" y="142" class="hint">Critical</text>
+</g>
+<g transform="translate(22 284)">
+<text y="20" class="label">After expanding the hash</text>
+<rect y="35" width="556" height="141" rx="10" fill="#fff" stroke="#cbd5e1"/>
+<text x="15" y="63" class="code">9   −  revision    c1605f10…</text>
+<text x="15" y="94" class="code">9   +  revision    7a1d34ae…</text>
+<rect x="11" y="101" width="534" height="67" rx="7" fill="#fff0d2"/>
+<text x="15" y="127" class="code">10  −  version     0.12.0</text>
+<text x="15" y="156" class="code">10  +  version     0.13.1</text>
+<text x="442" y="142" class="hint">Critical</text>
+</g>
+<text x="22" y="504" class="label">Both views cover the same four changed lines.</text>
+<text x="22" y="529" class="small">Expanding a fold leaves your review progress alone.</text>
+</svg>

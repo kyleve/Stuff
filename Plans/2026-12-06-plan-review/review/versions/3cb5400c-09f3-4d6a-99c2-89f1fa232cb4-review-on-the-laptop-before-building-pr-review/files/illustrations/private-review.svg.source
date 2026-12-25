@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="510" viewBox="0 0 800 510" role="img" aria-labelledby="title desc">
+  <title id="title">Review on the laptop while the Mac mini runs the service</title>
+  <desc id="desc">In phase 05 the laptop pairs over Tailscale with the Mac mini. The mini keeps the checkout and runs Codex even when the laptop sleeps. PR review uses this connection. In 05a the iPhone pairs separately.</desc>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, Arial, sans-serif; fill: #173545 }
+    .title { font-size: 28px; font-weight: bold }
+    .body { font-size: 22px }
+    .step { font-size: 19px; font-weight: bold; letter-spacing: 1px; fill: #075d59 }
+    .wire { stroke: #14746e; stroke-width: 3; fill: none }
+  </style>
+  <rect width="800" height="510" rx="18" fill="#f5f8fa"/>
+  <rect x="24" y="24" width="359" height="161" rx="14" fill="#def4ec" stroke="#14746e" stroke-width="2"/>
+  <text x="46" y="59" class="step">05 · FIRST</text>
+  <text x="46" y="98" class="title">Laptop</text>
+  <text x="46" y="135" class="body">Review plans in Mac Catalyst.</text>
+  <text x="46" y="163" class="body">Keep drafts and pairing here.</text>
+  <rect x="24" y="244" width="359" height="135" rx="14" fill="white" stroke="#69818c" stroke-width="2" stroke-dasharray="8 6"/>
+  <text x="46" y="280" class="step">05a · AFTER THE INBOX</text>
+  <text x="46" y="318" class="title">iPhone</text>
+  <text x="46" y="353" class="body">Pair separately and resume.</text>
+  <path class="wire" d="M383 108h56M383 312h56" stroke-dasharray="0"/>
+  <path class="wire" d="M394 100l-9 8 9 8m34-16 9 8-9 8M394 304l-9 8 9 8m34-16 9 8-9 8"/>
+  <rect x="439" y="24" width="337" height="355" rx="14" fill="#e3edf9" stroke="#40668a" stroke-width="2"/>
+  <text x="462" y="59" class="step">ALWAYS ON</text>
+  <text x="462" y="98" class="title">Mac mini</text>
+  <text x="462" y="137" class="body">Private Tailscale connection</text>
+  <text x="462" y="166" class="body">to the local Mr Review API</text>
+  <path d="M462 192h289" stroke="#95aec3"/>
+  <text x="462" y="232" class="body">Hosts the checkout</text>
+  <text x="462" y="267" class="body">Saves threads and revisions</text>
+  <text x="462" y="302" class="body">Runs Git and Codex</text>
+  <text x="462" y="350" class="body" font-weight="bold">No app window required</text>
+  <text x="30" y="430" class="title">Use the laptop to review what comes next.</text>
+  <text x="30" y="469" class="body">PR review, progress and the inbox use the same service in 04a–04e.</text>
+</svg>
