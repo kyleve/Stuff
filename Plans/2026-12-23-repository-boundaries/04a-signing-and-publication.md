@@ -1,39 +1,43 @@
-# 04a · Separate signing from publication
+# 04a · Verify and publish one signed build
 
 - Status: outline
-- Depends on: [04 · Installer distribution](04-tools-and-delivery.md)
-- Shared context: [Overview](README.md)
+- Depends on: [04 · Release catalog](04-tools-and-delivery.md)
+- Shared context: [Overview](README.md#who-owns-an-installer-release)
 
 ## Intended outcome
 
-A signed IPA arrives from CircleCI. A maintainer can verify which source and app it contains, publish that exact file and recover a failed catalog update without signing again. A retirement or progress update needs no binary at all.
+A maintainer requests a build of Where for PR 42. The signer produces one IPA for the approved source. A trusted publisher verifies that exact file and returns a receipt for the published GitHub asset. [04](04-tools-and-delivery.md) can still reject the receipt if the label has disappeared. Uploading the IPA alone never adds an install button.
 
-For example, if a catalog write fails after upload, recheck the receipt and live PR before retrying that write. If the write succeeded and the request to rebuild the site failed, only the site request needs recovery. Neither path should upload the IPA again.
+This phase changes the producer of the receipt. Start it after the consumer works with today's publisher. Keep the current workflow, credentials, CLI and receipt format.
 
-[04](04-tools-and-delivery.md) separates the commands' imports and decisions. A different dependency can remain. Today [the archive worker](../../Tools/InstallerKit/circleci_archive.py) imports IPA validation from [the distribution command](../../Tools/InstallerKit/installer_distribution.py), which also loads the public release client. The signer needs to check the file. It has no reason to load code for uploading it.
+## Why share the file checks?
+
+Today [staging](https://github.com/kyleve/Stuff/blob/88141d4a5a834e6e50d9c7adeeb475c6f36ec0b3/Tools/InstallerKit/circleci_archive.py#L73-L100) and [download](https://github.com/kyleve/Stuff/blob/88141d4a5a834e6e50d9c7adeeb475c6f36ec0b3/Tools/InstallerKit/circleci_distribution.py#L32-L59) validate an IPA through `ArchiveRequest`. The archive imports [distribution's validator](https://github.com/kyleve/Stuff/blob/88141d4a5a834e6e50d9c7adeeb475c6f36ec0b3/Tools/InstallerKit/installer_distribution.py#L158-L178), which brings in the uploader. [Publication](https://github.com/kyleve/Stuff/blob/88141d4a5a834e6e50d9c7adeeb475c6f36ec0b3/Tools/InstallerKit/installer_distribution.py#L468-L522) checks many of the same stamps again. Adding a new field can leave one path behind.
+
+Run the same IPA validator at staging, download and publication. Check the expected app, bundle, source, channel, repository, feed URL, run and attempt. Return verified build details to the caller. Reusing the entire [archive request](https://github.com/kyleve/Stuff/blob/88141d4a5a834e6e50d9c7adeeb475c6f36ec0b3/Tools/InstallerKit/circleci_archive.py#L33-L55) would make publication read the signing registry just to check a file. Pass the expected values directly.
 
 ## Where does authority change hands?
 
-Keep the [existing guarantees](../../Tools/InstallerKit/AGENTS.md#publication). Separate the following roles behind today's commands. Keep them in ordinary modules where that suffices.
+| Owner | Responsibility and test |
+| --- | --- |
+| [Local setup](../../Tools/InstallerKit/installer_setup.py) | Keep registration, provisioning and local maintenance separate from building. Dry runs need no prompt, checkout, tool installation, signing or mutation. |
+| Trusted controller on main | Request signing only after approval. Verify the pipeline, job and app-scoped artifact. Reject a late or mismatched result. Keep the CircleCI token here. |
+| [CircleCI signer](../../.circleci/config.yml) | Use trusted configuration and read-only signing material. Preserve the product and provisioning checks at staging. Return `app.ipa` without loading either distribution command or the GitHub release client. Keep repository write access out. |
+| Binary publisher | With signing tools absent, recheck freshness and the catalog's newer-build guard. Verify the IPA and publish it through [GitHub Releases](../../Tools/InstallerKit/github_releases.py). Check asset identity, size, digest and canonical URL. Reuse only a matching asset. Never overwrite it. |
+| [04’s catalog writer](04-tools-and-delivery.md#where-does-authority-change-hands) | Consume the receipt independently. Recheck the source and channel, determine release notes, then decide whether to advertise the build. |
 
-| Responsibility | Required handoff | What to verify independently |
-| --- | --- | --- |
-| [Local setup](../../Tools/InstallerKit/installer_setup.py) | Trusted app registration and provisioning profiles | Dry runs need no prompt, checkout, tool installation, signing or mutations. Keep local maintenance separate from archives. |
-| Trusted controller on main | Eligible app, channel, source SHA, run and attempt | Only the controller requests signing. Verify the pipeline, job and app-scoped artifact. Refuse a late or mismatched result. |
-| [CircleCI signer](../../.circleci/config.yml) | Stamped, signed `app.ipa` for that request | Use trusted configuration and read-only signing material. Test the shared IPA checks with the uploader unavailable. Keep repository write credentials out. |
-| [Public release](../../Tools/InstallerKit/github_releases.py) | Verified IPA on Stuff and a receipt | With signing tools absent, check signed identity, eligibility, size, digest and canonical URL. Never replace a published asset. |
-| Catalog writer | Receipt, progress or retirement, a fresh decision, then a committed catalog revision and site request | Write without the signer or release client. Preserve sibling apps and channels on retries. Validate with [03's contract](03-installer-handoff.md#one-catalog-two-outputs). |
+The release tag points at trusted main. The signed stamp and receipt carry the actual source SHA. Preserve that distinction for PRs. The release summary links to the source. Commit history belongs to the catalog, which knows the last accepted build.
 
 ## How should failures look?
 
-- A failed replacement records the current attempt's failure and keeps the previous working build available. Missing artifacts, stale completions, rejected receipts and failed uploads never grant install access.
-- Retirement clears progress across the PR's apps and removes installation actions and manifests on the next successful InstallerKit deployment. In the [PR 714 replay](experiments.md#what-survives-retirement), all 165 PR releases remain in the history. Where can offer its main build. Mr Review has no main fallback.
-- Preserve the Pages trigger until [05a](05a-pages-deployment.md) changes it. The writer never selects companion sites or holds private storage credentials.
+- A bad stamp, missing signing resource, wrong job or changed asset must stop publication before a usable receipt is returned. A failed replacement keeps the last successful build available.
+- The [receipt exists within the publish job](https://github.com/kyleve/Stuff/blob/88141d4a5a834e6e50d9c7adeeb475c6f36ec0b3/.github/workflows/installer-distribute-app.yml#L99-L136). On a publication retry with the original artifact available, verify it again and reuse a matching release. Preserve the original archive attempt. Never assume a temporary file survived another job.
+- A failed catalog write and a missed site request have [different recovery paths](04-tools-and-delivery.md#recovery). Progress, cleanup and retirement need no new binary. Keep the current trigger until [05a](05a-pages-deployment.md) changes it.
 
 ## Refinement trigger and resume point
 
-After 04, trace the remaining imports and [deployed callers](03-installer-handoff.md#which-callers-must-keep-working) again. Start with the actual archive and publication commands using fake services and synthetic IPAs. Remove the unnecessary import, corrupt a stamped identity or uploaded digest and require rejection. Exercise the late archive, superseded attempt, concurrent catalog edit, stale retry, failed upload and lost dispatch. Preserve [both unsigned preflights](../../.github/workflows/ci.yml) against the exact PR source. Reopen [Q-10](README.md#questions-and-resolutions) before removing an interface.
+After 04, recheck [the deployed callers](03-installer-handoff.md#which-callers-must-keep-working) and trace a receipt from a synthetic IPA to a checked catalog and exact manifest. Run staging and download checks without the uploader. Test publication without signing tools or a signing registry. Change the stamped identity separately at each boundary, corrupt the uploaded digest and replay a lost response. A wrong result must never grant install access. Keep [both unsigned preflights](../../.github/workflows/ci.yml) and the [publication guarantees](../../Tools/InstallerKit/AGENTS.md#publication).
 
-For subsequent tool migrations, use the [package trial](experiments.md#will-a-package-catch-a-missing-import-dependency) when a second consumer needs isolation. Candidates include shared CircleCI transport and a local Ruby gem for the file transactions used by agents, icons and regions. Migrate one command with its tests at a time. Keep transport independent of products, reporting independent of publication and private test helpers beside their tests. No other migration is a prerequisite for this delivery.
+[Q-10](README.md#questions-and-resolutions) must reopen before removing a deployed interface. [Q-24](README.md#why-start-with-the-catalog) keeps the scope at the verified binary and receipt. Other tool migrations follow the [shared guidance](README.md#which-responsibilities-belong-together) independently.
 
-[US-02, US-03 and R-03, R-06–07, R-09, R-12](README.md#requirements) apply. Follow [X-01–03](README.md#not-required-and-explicitly-avoided). No bulk rewrite, credential rotation or public URL change. No implementation started.
+[US-02, US-03 and R-03, R-06–07, R-09, R-12–13](README.md#requirements) apply. Follow [X-01–03](README.md#not-required-and-explicitly-avoided). No bulk rewrite, credential rotation or changes to retention, signing setup, public URLs or schemas. Verification uses fake services and synthetic files. No implementation started.

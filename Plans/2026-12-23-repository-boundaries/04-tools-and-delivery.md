@@ -1,37 +1,61 @@
-# 04 · Break the InstallerKit distribution cycle
+# 04 · Give the release catalog one owner
 
 - Status: ready
 - Depends on: [03 · Installer handoff](03-installer-handoff.md)
-- Shared context: [Overview](README.md)
+- Shared context: [Who owns an installer release?](README.md#who-owns-an-installer-release)
 
 ## Deliverable
 
-A maintainer removes `installable` from a PR while CircleCI is signing a build. When the build arrives, the controller checks the PR again and discards the stale result. If the IPA was already uploaded, the catalog writer has its own chance to stop the install from being advertised.
+A maintainer removes `installable` from PR 42. Where and every other app on that PR must stop offering its builds on the next successful installer deployment. The signed files and release history can stay on GitHub. A late build must pass a fresh PR check before the catalog can advertise it.
 
-Both commands need the same rule for recognizing an eligible PR. Today they import one another. The writer also combines permission from one PR response with a title from a second, possibly ineligible response. Share the rule, run the commands independently and use one checked response for both permission and title. Keep the commands, release formats and URLs stable. Stop there and review the result before [04a](04a-signing-and-publication.md).
+Give one catalog manager responsibility for releases, progress, cleanup and retirement. It can calculate the next catalog entirely in memory. A writer supplies the facts, saves the result and requests a site build. Keep the `installer_distribution` and `installer_update_feed` commands and their flags. Neither command needs to import the other.
+
+The existing publisher already returns a **receipt** identifying the app, channel, source revision, run, attempt and URLs of the verified build. Start there. [04a](04a-signing-and-publication.md) will change how the signer and publisher produce it. The catalog can be tested against today's receipt first.
 
 ## Review focus
 
-- [Which PR response authorizes a write?](#which-pr-response-authorizes-a-write) Can a stale receipt or an earlier retry supply a title or permission after the PR changes?
-- [Where does authority change hands?](#where-does-authority-change-hands) Which callers need a stronger check than status reporting? Requiring the label everywhere would prevent setup from adding it.
-- [How can we tell the cycle is gone?](#how-can-we-tell-the-cycle-is-gone) Would restoring a delayed import break a test even if both commands still start?
+- [Which release is the comparison based on?](#which-release-is-the-comparison-based-on) If a write conflicts, could the next attempt keep notes for the wrong predecessor?
+- [Which PR response authorizes a write?](#which-pr-response-authorizes-a-write) Can a stale receipt or an earlier attempt still supply permission or a title?
+- [Recovery](#recovery) Can a failed site request be retried when the catalog already contains the correct release?
+
+## Where does authority change hands?
+
+![A signed build enters the catalog through a receipt. Progress and retirement reach the same writer without a binary. The writer requests Pages after applying the catalog decision.](illustrations/installer-ownership.svg)
+
+Arrows show data and requests. A successful build flows from 04a to 04. We can implement 04 first because the receipt already exists. Setup and the other sites are omitted.
+
+Today [the GitHub client](https://github.com/kyleve/Stuff/blob/88141d4a5a834e6e50d9c7adeeb475c6f36ec0b3/Tools/InstallerKit/installer_update_feed.py#L264-L340) chooses the previous release, edits channels, handles conflicts and requests Pages. Moving that class intact would still require a GitHub client to exercise retirement. Split the decisions from the calls.
+
+| Owner | Input and result |
+| --- | --- |
+| Distribution policy | Observed event, branch and PR facts → select a plan or decide whether the current action may proceed. Callers own fetching, credentials and waits. |
+| Catalog manager | Current catalog and app/channel → previous accepted release. Catalog plus an authorized release, status, cleanup or retirement → next catalog and whether an unchanged result still needs a site request. |
+| Git history | Repository, optional previous SHA and verified source SHA → base, ancestry result and commit IDs and subjects. No knowledge of apps, channels or GitHub Releases. |
+| Catalog writer | Run one attempt against a loaded revision. Supply the checked title, time, registration and Git result when needed. Decide whether to stop, save then request Pages, or request Pages without a write. |
+| GitHub access | Load a catalog and its revision, conditionally store a replacement or report a conflict. Send the existing Pages request separately. No eligibility or release selection. |
+
+These are ordinary functions and modules behind the two commands. Keep the [03 package](03-installer-handoff.md#one-catalog-two-outputs) responsible for shared validation, public files and website inputs. The writer never renders a site or selects companion products.
+
+## Which release is the comparison based on?
+
+Suppose Where build 100 is available on `pr-42`. When 102 arrives, [the result depends on 101](README.md#what-determines-the-release-notes).
+
+| Outcome of 101 | Notes for 102 on the website and in the native build browser | Update offered to a device running 100 |
+| --- | --- | --- |
+| Accepted | Changes since 101 | Changes from 100 through 101 and 102 |
+| Failed | Changes since 100 | The same complete range from 100 to 102 |
+
+Now suppose the writer compares 102 with 100, but GitHub rejects the save because the catalog changed. After reload, 101 is present. Keeping the first comparison would give 102 the wrong base. Discard those notes, recheck permission and compare 102 with 101. We injected this case to test recovery. Requests for the same channel normally run in sequence.
+
+Use the most recent accepted release of that app and channel, ordered by run and attempt. Ignore progress and sibling channels. Compare actual source revisions. GitHub release tags can point to trusted main even for PR builds. Preserve repository-wide commit subjects and IDs. The [native updater](../../Apple/Shared/InstallerKit/Sources/UpdateCatalog.swift#L224-L256) combines connected ranges. If a base is missing or history was rewritten, preserve the existing incomplete-history signal.
 
 ## Which PR response authorizes a write?
 
-A **receipt** records the published build, its app, source commit and release URLs. It cannot authorize a catalog write. Today [the writer checks the PR](https://github.com/kyleve/Stuff/blob/0e16e721dbba3a16f247143ab3925e6862928999/Tools/InstallerKit/installer_update_feed.py#L305-L335) after loading the catalog. It [reads the PR again for its title](https://github.com/kyleve/Stuff/blob/0e16e721dbba3a16f247143ab3925e6862928999/Tools/InstallerKit/installer_update_feed.py#L364-L378) but ignores the rest of that response.
+A receipt cannot authorize a catalog write. Today [the writer checks the PR](https://github.com/kyleve/Stuff/blob/0e16e721dbba3a16f247143ab3925e6862928999/Tools/InstallerKit/installer_update_feed.py#L305-L335) after loading the catalog. It [reads the PR again for its title](https://github.com/kyleve/Stuff/blob/0e16e721dbba3a16f247143ab3925e6862928999/Tools/InstallerKit/installer_update_feed.py#L364-L378) but ignores the rest of that response.
 
-We replayed Where's `pr-42` receipt against the real writer with fake GitHub responses on Python 3.9.6 at `0e16e721d`. Each row starts with the same receipt and an empty catalog.
+In [the earlier replay](https://github.com/kyleve/Stuff/blob/88141d4a5a834e6e50d9c7adeeb475c6f36ec0b3/Plans/2026-12-23-repository-boundaries/04-tools-and-delivery.md#which-pr-response-authorizes-a-write) that second response had lost the label and the writer still sent the update. Use the final approved response for its validated title. Do not read the PR again just for display or trust a receipt title.
 
-| PR responses in order | Catalog writes attempted | Pages requests |
-| --- | ---: | ---: |
-| Eligible, still eligible | 1 | 1 |
-| Eligible, label gone on the title read | **1** | **1** |
-| Label already gone on the first read | 0 | 0 |
-| Eligible twice, write rejected with 409 or 422, label gone on retry | 1 rejected | 0 |
-
-**Proposed rule.** After each catalog load, read live state. If mergeability is pending, wait and check again. Use the final approved response for the title too. Never trust a receipt title. If the write conflicts, discard the decision and title, reload the catalog and start over. Keep the five-attempt limit. A newly observed missing label, closure or changed head stops publication.
-
-Consider the second row above. In this illustration the same person removes the label and edits the title between approval and the write.
+Illustrative example with the same PR and timing in both designs.
 
 | Moment | Today | Proposed in 04 |
 | --- | --- | --- |
@@ -41,52 +65,50 @@ Consider the second row above. In this illustration the same person removes the 
 
 **The write can still win that race.** This change keeps the facts consistent. It cannot make checking the PR and writing the catalog atomic. A conflict forces a fresh check. Retirement removes install actions and manifests on the next successful InstallerKit deployment. Historical releases remain available.
 
-## Where does authority change hands?
-
-![Existing commands import one another in seven places. The proposal removes both directions and shares decisions, live checks and catalog operations.](illustrations/installer-imports.svg)
-
-Arrows show imports between the two existing commands and their proposed shared code. Counts are import statements, including those inside functions. The drawing omits other callers and the release service. The commands still exchange a receipt through the workflow. The change removes their need to import one another.
+### Which checks differ by caller?
 
 | Caller | Rule to preserve |
 | --- | --- |
 | [Setup](../../Tools/InstallerKit/installer_setup.py) | Can add a missing label. Preserve the checks for an open same-repository PR, its exact head, mergeability and subsequent removal of an observed label. |
 | [Planner](../../Tools/InstallerKit/installer_distribution.py), archive, finish and publication | An open same-repository PR needs the full label set to include `installable`, the planned head and confirmed mergeability. For main, verify the planned SHA against main. Recheck before upload and separately before advertising the result. |
 | [Feed writer](../../Tools/InstallerKit/installer_update_feed.py) reporting progress | Check eligibility and head for a PR or the head for main. Progress needs no mergeability verdict and grants no install. Clear only matching superseded main progress. |
-| Retirement | A same-repository PR event may select retirement even during a merge conflict. Check that the PR is still ineligible on every attempt. Stop on restored eligibility. Cover all apps for that PR, including disabled and removed ones. |
+| Retirement | A same-repository PR event may select retirement even during a merge conflict. Check that the PR is still ineligible on every attempt. Stop on restored eligibility. The `retire` command covers every app on that PR. An existing `finish --app` retirement receipt covers only the named app. |
 
-A manual request for an ineligible PR fails. It cannot select retirement. Carry the original `--source-sha` through completion. Preserve per-channel serialization, per-app output, run and attempt ordering and the existing per-app receipt path for in-flight callers.
-
-## How can we tell the cycle is gone?
-
-At the same revision, [distribution](https://github.com/kyleve/Stuff/blob/0e16e721dbba3a16f247143ab3925e6862928999/Tools/InstallerKit/installer_distribution.py#L334-L338) imports the feed at lines 335, 445 and 471. [The feed](https://github.com/kyleve/Stuff/blob/0e16e721dbba3a16f247143ab3925e6862928999/Tools/InstallerKit/installer_update_feed.py#L282-L286) imports distribution at 283, 344, 408 and 451. Moving only `eligible` would leave the cycle through live checks, authenticated fetch and catalog operations.
-
-We set the other command's fully qualified name to `None` in `sys.modules` before importing each command in a fresh `/usr/bin/python3 -B -S` process. Both imports succeeded. A skipped plan and an absent receipt each failed with `ModuleNotFoundError`. Keep that inexpensive test, then exercise the paths that actually write through fake providers. A green `--help` alone misses every one of these imports.
+A manual request for an ineligible PR fails. It cannot select retirement. Carry the original `--source-sha` through completion. Preserve per-channel serialization, per-app output, run and attempt ordering and the per-app receipt path for in-flight callers.
 
 ## Steps
 
-Move each helper, its callers and the tests that patch it in the same commit. Use the existing command names throughout.
+Move helpers, callers and affected tests together in each commit. From the repository root first record the current main and proposed SHAs, compare [the callers](03-installer-handoff.md#which-callers-must-keep-working) and reproduce [the baseline](README.md#what-determines-the-release-notes) with fake providers.
 
-### 1. Pin the existing behavior
+### 1. Separate decisions from observations
 
-From the repository root, compare [the callers](03-installer-handoff.md#which-callers-must-keep-working) on current main and the proposed revision. Record both SHAs. Reproduce the [receipt cases](#which-pr-response-authorizes-a-write) with [the existing fixture and fake transport](../../Tools/InstallerKit/Tests/test_installer_update_feed.py). Keep today's successful paths, stale first read and conflict cases green. Demonstrate the contradictory read before replacing it in step 2.
+Extract plan values, event selection, eligibility and freshness from [distribution](../../Tools/InstallerKit/installer_distribution.py) into a standard-library-only policy module under [Tools/InstallerKit](../../Tools/InstallerKit/). Move live checks and source tree lookup alongside it. Keep the authenticated fetch beside [GitHub transport](../../Tools/InstallerKit/github_api.py). Update both commands, [CircleCI controller](../../Tools/InstallerKit/circleci_distribution.py), [archive](../../Tools/InstallerKit/circleci_archive.py) and setup together. Keep the archive's public fetch.
 
-### 2. Let the writer check a PR without importing distribution
+Recheck eligibility and SHA after every mergeability wait of 2, 4, 8 and 16 seconds. Preserve distinct conflict, malformed state and timeout errors. Pass the final approved observation through to the release builder on that attempt. Only a PR release needs a title. Verify the feed command with distribution unavailable.
 
-Under [Tools/InstallerKit](../../Tools/InstallerKit/), extract plan values, event selection, eligibility and decisions on observed facts into `distribution_policy.py`. It uses only values and the standard library. Move live reads, source tree lookup and polling into `distribution_checks.py`. Use the caller's fetch function. Keep the authenticated fetch beside [GitHub transport](../../Tools/InstallerKit/github_api.py) and pass it only from trusted commands.
+### 2. Separate the catalog rules from Git and GitHub
 
-Update both commands, the [CircleCI controller](../../Tools/InstallerKit/circleci_distribution.py), [archive](../../Tools/InstallerKit/circleci_archive.py) and setup together. Keep the archive's public fetch. Check eligibility and SHA after each wait of 2, 4, 8 and 16 seconds. Preserve distinct errors for conflict, malformed state and timeout.
+Start with [`apply_change` and its helpers](https://github.com/kyleve/Stuff/blob/88141d4a5a834e6e50d9c7adeeb475c6f36ec0b3/Tools/InstallerKit/installer_update_feed.py#L36-L148). Give the manager both the existing per-app edits and whole-PR retirement. Keep build ordering, status precedence, the 100-release limit per channel, bundle identity and the rules for retrying an unchanged result together. Reuse [the catalog definitions](../../Tools/InstallerKit/Catalog/src/installer_catalog/catalog.py). Pass values directly. A failed eligibility check stops before an edit. An eligible build can be too old to change a channel and still need a [site request](#recovery).
 
-[A yes or no from the live check](https://github.com/kyleve/Stuff/blob/0e16e721dbba3a16f247143ab3925e6862928999/Tools/InstallerKit/installer_update_feed.py#L264-L280) loses the title. Pass the approved response directly to the release builder for this attempt. Only a PR release needs its title. Never cache it across retries. Make a stale decision stop the attempt before building the edit. Keep an explicit retirement distinct from stopping. Verify the writer with distribution blocked, including retries and the absent receipt.
+Extract [`changes_since`](https://github.com/kyleve/Stuff/blob/88141d4a5a834e6e50d9c7adeeb475c6f36ec0b3/Tools/InstallerKit/installer_update_feed.py#L151-L187) as a Git operation using revisions. The writer supplies its result to the manager. No process, clock, registration lookup or network call belongs in the edit. Test both pieces independently.
 
-### 3. Let distribution read and retire channels without importing the writer
+### 3. Route every change through the same writer
 
-Extract `GitHubUpdateFeed` and its catalog operations into `catalog_store.py`. Let callers supply the check to run after each load, including retirement. Keep eligibility, release upload and argument parsing out of storage. Switch both commands and the [Pages reader](../../Tools/InstallerKit/installer_update_site.py) together.
+Keep storage to reads and conditional writes. Move the retry loop out of the client. The receipt, status and clear commands and `installer_distribution retire` use the same writer. Preserve branch creation, size checks and the five-attempt limit. After a 409 or 422 reload and check again. Discard the whole earlier decision, including its title, predecessor and notes. Other errors still fail.
 
-Use [the existing installation adapter](../../Tools/InstallerKit/installer_installation.py) for `build_order` and move `build_id` there. Update both commands and the archive. The archive can keep using distribution's IPA validation until [04a](04a-signing-and-publication.md). Verify distribution with the writer blocked. No shared code imports either command.
+Keep read access for the planner's retirement lookup, the `finish` check for a newer build before upload and [Pages](../../Tools/InstallerKit/installer_update_site.py). The writer must check ordering again when applying a release. Move `build_id` beside `build_order` in [the installation adapter](../../Tools/InstallerKit/installer_installation.py) and update both commands and the archive. The archive can still reach distribution's IPA validator until 04a.
 
-### 4. Prove both entry points
+### 4. Prove the command boundaries
 
-Run the acceptance checks below. Patch the actual transport so the real command, policy and catalog operations run together. Preserve the [module-entry retirement test](../../Tools/InstallerKit/Tests/test_installer_distribution.py) so execution as `__main__` cannot introduce an incompatible second plan type. Document ownership and the remaining IPA dependency in the [tool README](../../Tools/InstallerKit/README.md#publication-contract).
+Run `installer_distribution finish --app where --receipt …` with a synthetic IPA. Pass the receipt file unchanged to `installer_update_feed --receipt …`. The [`finish` command](https://github.com/kyleve/Stuff/blob/88141d4a5a834e6e50d9c7adeeb475c6f36ec0b3/Tools/InstallerKit/installer_distribution.py#L524-L529) adds the run and attempt. Calling the helper alone would miss this handoff.
+
+Keep [the module-entry retirement test](../../Tools/InstallerKit/Tests/test_installer_distribution.py). Execute as `__main__` to catch plan type identity errors. Patch transports so the commands exercise the actual decisions and edits. Document the real handoffs and remaining IPA dependency in the [tool README](../../Tools/InstallerKit/README.md#publication-contract).
+
+## How can we tell the cycle is gone?
+
+At [`0e16e721d`](https://github.com/kyleve/Stuff/blob/88141d4a5a834e6e50d9c7adeeb475c6f36ec0b3/Plans/2026-12-23-repository-boundaries/04-tools-and-delivery.md#how-can-we-tell-the-cycle-is-gone), [distribution](https://github.com/kyleve/Stuff/blob/0e16e721dbba3a16f247143ab3925e6862928999/Tools/InstallerKit/installer_distribution.py#L334-L338) imports the feed at lines 335, 445 and 471. [The feed](https://github.com/kyleve/Stuff/blob/0e16e721dbba3a16f247143ab3925e6862928999/Tools/InstallerKit/installer_update_feed.py#L282-L286) imports distribution at 283, 344, 408 and 451. The [import comparison](illustrations/installer-imports.svg) shows the intended result.
+
+We set the other command's fully qualified name to `None` in `sys.modules` before importing each command in a fresh `/usr/bin/python3 -B -S` process. Both imports succeeded. A skipped plan and an absent receipt each failed with `ModuleNotFoundError`. Keep that inexpensive test, then exercise the paths that actually write through fake providers. A green `--help` alone misses every one of these imports.
 
 ## Acceptance and verification
 
@@ -96,9 +118,13 @@ Work from the proposed checkout root with temporary files, dummy tokens and fake
 | --- | --- |
 | R-06, R-12 | Run the policy decisions above without checkout imports, resource reads, environment lookups, sleeps or network calls. A restored command import must fail. |
 | R-07, R-12 | In fresh processes block the other command before startup as above. Exercise `plan`, `finish` and `retire` on one side and receipt, status and clear on the other. Include the skipped plan and missing receipt. Remove a required receipt field and require rejection before a write. |
+| R-12, R-13 | Using [the existing fixtures](../../Tools/InstallerKit/Tests/test_installer_update_feed.py), give the manager a catalog and plain values. Block Git, files, clock and network access during the edit. A successful 102 preserves pending 103. Failed 103 preserves 102. The input stays unchanged. |
+| R-09, R-13 | Start two apps on PR 42. A Where retirement receipt retires only Where. From the same starting point `retire` must clear both apps’ progress and availability, even if one app was disabled or removed. Keep history and other channels. |
+| R-09, R-13 | In a temporary Git repository compare connected revisions, a first release, a missing base and rewritten history. Pair the real Git result with the [100–102 cases](README.md#what-determines-the-release-notes). Add newer releases with different commits to Where’s `main` and another app’s `pr-42`. Require exact bases and commits for Where on `pr-42` before and after a conflict. Keep the reviewed public example unchanged. |
 | R-03, R-09 | Lose the label during signing or after upload. At finish expect no stale upload. At the writer expect no stale catalog write or dispatch. For immediate approval require one PR read and use its validated title. Reject an extra title lookup. Check again after every polling delay. |
 | R-03, R-09 | Approve title A, reject the write with 409 or 422, then return a missing label on the first PR read after reload. Expect one rejected write and no dispatch. Repeat with continued eligibility and title B. Keep a concurrent sibling edit and publish B. A missing or invalid title on retry must fail before another write or dispatch, even with a valid earlier title. |
 | R-03, R-09 | Exercise manual and event paths, stale SHA, conflict, unknown mergeability, superseded attempts, failed replacement, relabel during retirement and a missed retirement dispatch. Check every eligible main app, prior working releases, exact manifests, preserved history and sibling channels. Recover the dispatch on the same workflow run without uploading another IPA. |
+| R-03, R-13 | Run the [two commands](#4-prove-the-command-boundaries) with a fake release service and no signing or upload code available to the writer. Check the new release, exact manifest, public feed and dispatch. Exercise each [recovery case](#recovery). Verify writes and site requests separately. |
 
 ### Which other callers must work in isolation?
 
@@ -129,11 +155,24 @@ Follow [InstallerKit's contract](../../Tools/InstallerKit/AGENTS.md), [tool rule
 
 ## Recovery
 
-Keep each caller working at every commit. If isolation or parity fails, stop at the last passing step, restore the affected imports together and repeat the failing case. Use fresh temporary catalogs for replays. No stored data or workflow migration is needed.
+If a check fails during the refactor, restore each helper and its callers together to the last passing step. Use new temporary catalogs for replays. No persisted schema or workflow migration is required.
+
+Keep the following outcomes distinct. Use a fake GitHub transport and the [existing failure reporter](https://github.com/kyleve/Stuff/blob/88141d4a5a834e6e50d9c7adeeb475c6f36ec0b3/.github/workflows/installer-distribute-app.yml#L139-L166).
+
+| What happened | Expected recovery |
+| --- | --- |
+| The head changed or the PR lost its label | Reject that publication. No catalog edit or site request. |
+| 102 is active and the same head is eligible | With unchanged registration, replay a 101 receipt, a duplicate 102 and failed reports for 101 and 102 separately. Each leaves 102 intact and requests Pages once without a write. |
+| A superseded main run has no more progress to clear | [Retry the site request](https://github.com/kyleve/Stuff/blob/88141d4a5a834e6e50d9c7adeeb475c6f36ec0b3/Tools/InstallerKit/installer_update_feed.py#L51-L58) only after attempt one, on an existing channel with no status and no equal or newer release. |
+| Catalog write failed before saving 102 | The previous release stays available. Record failure only if that attempt is still applicable. Retry publication with fresh checks. |
+| 102 was saved but the Pages request failed | Failure reporting cannot demote 102. Repeat the request without rewriting an unchanged catalog or issuing a new binary. |
+| Retirement was saved but dispatch was lost | Preserve same-run retry detection. Recheck live eligibility before requesting Pages again. An old empty channel alone does not justify another request. |
+
+The receipt is temporary within a job. A job retry may reverify the release. No new durable receipt store is needed. Check the [PR 714 replay](experiments.md#what-survives-retirement) for retained history and the same-app main fallback.
 
 ## User stories and requirements
 
-[US-02 and US-03](README.md#user-stories) need stable publication and independently testable tools. [R-03, R-06, R-07, R-09 and R-12](README.md#requirements) cover their authority, launch paths, retained catalog and isolation checks.
+[US-02 and US-03](README.md#user-stories) need a release catalog they can change without signing a build. [R-03, R-06, R-07, R-09, R-12 and R-13](README.md#requirements) cover authority, launch paths, retained history, isolation and ownership.
 
 ## Not required and explicitly avoided
 
@@ -141,15 +180,15 @@ Apply [X-01–03](README.md#not-required-and-explicitly-avoided). Review the dif
 
 ## Decisions and revisions
 
-December 25, 2026. [Q-23](README.md#questions-and-resolutions) narrows the original outline to this cycle. Use ordinary modules because both commands run in the trusted checkout before installation. Scripted responses cover the unchanged retry order. Reconsider modeling if coordination changes. [04a](04a-signing-and-publication.md) retains the wider work.
+December 25, 2026. [Q-23](README.md#questions-and-resolutions) targeted the circular imports. [Q-24](README.md#why-start-with-the-catalog) moves the stopping point to the catalog and site request. Scripted responses test the existing ordering. No InstallerKit model owns these operations. Reassess protocol modeling if retries or serialization change.
 
 ## Progress and execution record
 
-- [ ] Characterize the calls and stale receipt.
-- [ ] Separate decisions, live checks and catalog operations.
-- [ ] Verify both commands and all retained callers.
+- [ ] Separate observed facts from decisions.
+- [ ] Exercise catalog edits in memory and Git history independently.
+- [ ] Verify the single writer and every command path.
 - [ ] Review and publish the implementation.
 
 ## Resume point
 
-No implementation started. After authorization, begin with step 1. The observations above describe the existing code only.
+No implementation started. After authorization, compare the deployed callers and replay the baseline before step 1.
