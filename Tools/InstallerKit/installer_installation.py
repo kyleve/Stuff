@@ -15,3 +15,14 @@ from Tools.InstallerKit.Catalog.src.installer_catalog.installation import (
     validate_channel as validate_channel,
     manifest as manifest,
 )
+
+
+def build_id(run, attempt):
+    if (
+        not str(run).isdigit()
+        or not str(attempt).isdigit()
+        or int(run) < 1
+        or int(attempt) < 1
+    ):
+        raise ValueError("A positive GitHub run ID and attempt are required")
+    return {"run": int(run), "attempt": int(attempt)}

@@ -22,8 +22,7 @@ from Tools.InstallerKit.installer_apps import (
 from Tools.InstallerKit.distribution_checks import approved_state
 from Tools.InstallerKit.distribution_policy import Publication
 from Tools.InstallerKit.installer_distribution import validate_ipa
-from Tools.InstallerKit.installer_installation import manifest_url
-from Tools.InstallerKit.installer_update_feed import build_id
+from Tools.InstallerKit.installer_installation import build_id, manifest_url
 from Tools.InstallerKit.signing_profiles import validate_icloud_environment
 
 

@@ -25,7 +25,7 @@ December 25. The owner requested the [dependency rule](#does-this-dependency-nee
 
 December 25. The owner asked to reconsider [04 and 04a](#why-start-with-the-catalog) before implementation. [Review and offline trials](#reviewing-the-receipt) closed Q-24.
 
-December 25. The owner authorized [04 only](04-tools-and-delivery.md#progress-and-execution-record) under [the reviewed plan](https://github.com/kyleve/Stuff/commit/d8e56953f7b2b3ec195ae0a2a1eab7af7e59c735). Steps 1 and 2 separated decisions, live reads, catalog edits and Git history. Next, put every edit through the same writer in step 3. Keep [04a](04a-signing-and-publication.md) outlined.
+December 25. The owner authorized [04 only](04-tools-and-delivery.md#progress-and-execution-record) under [the reviewed plan](https://github.com/kyleve/Stuff/commit/d8e56953f7b2b3ec195ae0a2a1eab7af7e59c735). Steps 1 through 3 separated decisions, history and storage and routed every change through the writer. Next, prove the command boundaries in step 4. Keep [04a](04a-signing-and-publication.md) outlined.
 
 ## User stories
 

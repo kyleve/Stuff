@@ -1,0 +1,123 @@
+"""Exercise retries at the GitHub boundary, including the failure reporter."""
+
+import io
+import unittest
+from unittest.mock import Mock
+from urllib.error import HTTPError
+
+from Tools.InstallerKit.Catalog.src.installer_catalog.catalog import BuildStatus
+from Tools.InstallerKit.catalog_manager import apply_change, channel_in
+from Tools.InstallerKit.catalog_writer import (
+    publish_receipt,
+    publish_status,
+    retire_pull_request,
+)
+from Tools.InstallerKit.distribution_policy import Publication
+from Tools.InstallerKit.github_catalog import GitHubUpdateFeed
+from Tools.InstallerKit.Tests.Support.catalog_fixtures import (
+    APP,
+    FEED_URL,
+    REPO,
+    FeedServer,
+    empty,
+    pull_request,
+    receipt,
+    release,
+)
+from Tools.Tests.Fixtures.where_distribution_fixtures import SHA
+
+
+def failed(run):
+    return BuildStatus("failed", {"run": run, "attempt": 1}, SHA)
+
+
+class CatalogWriterTests(unittest.TestCase):
+    def setUp(self):
+        self.server = FeedServer(apply_change(empty(), APP, "pr-42", release(101)))
+        self.feed = GitHubUpdateFeed(REPO, "fake", self.server)
+        self.fetch = Mock(return_value=pull_request())
+
+    def publish(self, run):
+        # All builds in this fixture have the same source revision.
+        git = Mock(return_value=Mock(returncode=0, stdout=""))
+        publish_receipt(receipt(run), self.feed, self.fetch, FEED_URL, run=git)
+
+    def test_older_or_duplicate_builds_and_failure_reports_only_refresh_pages(self):
+        original = apply_change(self.server.catalog, APP, "pr-42", release(102))
+        self.server.catalog = original
+        for run in (101, 102):
+            for action in ("release", "failure"):
+                with self.subTest(run=run, action=action):
+                    before = self.server.dispatches
+                    if action == "release":
+                        self.publish(run)
+                    else:
+                        publish_status(
+                            "where", "pr-42", failed(run), self.feed, self.fetch
+                        )
+                    self.assertEqual(self.server.catalog, original)
+                    self.assertEqual(self.server.writes, [])
+                    self.assertEqual(self.server.dispatches, before + 1)
+
+    def test_recheck_each_conflict_and_give_up_after_five_writes(self):
+        def conflicted(request, **options):
+            if request.method == "PUT":
+                self.server.rejected_write = (409, self.server.catalog)
+            return self.server(request, **options)
+
+        self.feed.transport = conflicted
+        with self.assertRaisesRegex(ValueError, "changed repeatedly"):
+            self.publish(102)
+        self.assertEqual(len(self.server.writes), 5)
+        self.assertEqual(self.fetch.call_count, 5)
+        self.assertEqual(self.server.dispatches, 0)
+
+    def test_failed_save_leaves_101_available_until_102_is_retried(self):
+        self.server.rejected_write = (503, self.server.catalog)
+        with self.assertRaisesRegex(ValueError, "HTTP 503"):
+            self.publish(102)
+        self.assertEqual(len(self.server.writes), 1)
+        self.assertEqual(self.server.dispatches, 0)
+        publish_status("where", "pr-42", failed(102), self.feed, self.fetch)
+        channel = channel_in(self.server.catalog, "where", "pr-42")
+        self.assertTrue(channel["active"])
+        self.assertEqual(channel["releases"], [release(101)])
+        self.assertEqual(channel["buildStatus"], failed(102).metadata())
+
+        self.publish(102)
+        channel = channel_in(self.server.catalog, "where", "pr-42")
+        self.assertEqual([r["id"]["run"] for r in channel["releases"]], [102, 101])
+        self.assertNotIn("buildStatus", channel)
+        self.assertEqual(self.fetch.call_count, 3)
+        self.assertEqual(self.server.dispatches, 2)
+
+    def test_dispatch_conflict_does_not_retry_the_save_or_demote_102(self):
+        def lost_dispatch(request, **options):
+            response = self.server(request, **options)
+            if request.method == "POST" and self.server.dispatches == 1:
+                with HTTPError(
+                    request.full_url, 409, "busy", {}, io.BytesIO()
+                ) as error:
+                    raise ValueError("Pages unavailable") from error
+            return response
+
+        self.feed.transport = lost_dispatch
+        with self.assertRaisesRegex(ValueError, "Pages unavailable"):
+            self.publish(102)
+        self.assertEqual(self.server.dispatches, 1)
+        saved = self.server.catalog
+        self.assertEqual(
+            channel_in(saved, "where", "pr-42")["releases"][0]["id"]["run"], 102
+        )
+
+        publish_status("where", "pr-42", failed(102), self.feed, self.fetch)
+        self.assertEqual(self.server.writes, [saved])
+        self.assertEqual(self.server.catalog, saved)
+        self.assertEqual(self.server.dispatches, 2)
+
+    def test_eligible_publication_cannot_authorize_batch_retirement(self):
+        with self.assertRaisesRegex(ValueError, "ineligible PR"):
+            retire_pull_request(Publication(SHA, 42), self.feed, self.fetch)
+        self.fetch.assert_not_called()
+        self.assertEqual(self.server.writes, [])
+        self.assertEqual(self.server.dispatches, 0)

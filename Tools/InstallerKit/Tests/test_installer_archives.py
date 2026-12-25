@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from Tools.InstallerKit import installer_distribution as distribution
-from Tools.InstallerKit.installer_update_feed import GitHubUpdateFeed
+from Tools.InstallerKit.github_catalog import GitHubUpdateFeed
 from Tools.Tests.Fixtures.installer_update_fixtures import REPO
 
 

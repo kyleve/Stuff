@@ -186,7 +186,8 @@ December 25, 2026. [Q-23](README.md#questions-and-resolutions) targeted the circ
 
 - [x] Separate observed facts from decisions.
 - [x] Exercise catalog edits in memory and Git history independently.
-- [ ] Verify the single writer and every command path.
+- [x] Verify the single writer.
+- [ ] Prove the command boundaries.
 - [ ] Review and publish the implementation.
 
 ### Starting point
@@ -209,6 +210,14 @@ We compared the per-app decisions with `GitHubUpdateFeed.save` at `d8e56953f` us
 
 The same commands passed 201 Python, 26 Ruby, 11 installed and 12 workflow tests, 12 startup probes and Ruff. Including [the catalog](../../Tools/InstallerKit/Tests/test_catalog_manager.py), [history](../../Tools/InstallerKit/Tests/test_release_history.py) and [policy isolation](../../Tools/InstallerKit/Tests/test_distribution_boundaries.py) in the system Python run gave 44 cases.
 
+### 3. One writer
+
+[The writer](../../Tools/InstallerKit/catalog_writer.py) now owns retries for releases, progress, cleanup and both kinds of retirement. [The GitHub client](../../Tools/InstallerKit/github_catalog.py) reports a conflict only for a conditional save. Pages, the planner and the pre-upload check can read the catalog directly.
+
+[Recovery tests](../../Tools/InstallerKit/Tests/test_catalog_writer.py) counted rejected writes and site requests separately. Five conflicts stopped with an error and no dispatch. A 503 during save left 101 available with a failure report for 102. A 409 from Pages after saving 102 propagated immediately. The failure report for that run requested Pages again without rewriting 102.
+
+The same commands passed 210 Python, 26 Ruby, 11 installed and 12 workflow tests, 12 startup probes and Ruff. Including the new writer cases gave 52 system Python tests.
+
 ## Resume point
 
-Next, put every edit through the same writer in step 3.
+Next, prove the command boundaries in step 4.

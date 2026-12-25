@@ -9,6 +9,7 @@ import sys
 import tempfile
 
 from Tools.InstallerKit.catalog_project import build_environment
+from Tools.InstallerKit.github_catalog import GitHubUpdateFeed
 from Tools.InstallerKit.installer_files import (
     assemble,
     join_files,
@@ -119,8 +120,6 @@ def main(argv=None):
         site_url(args.feed_url)
         validate_repository(args.repository)
         if args.published_catalog:
-            from Tools.InstallerKit.installer_update_feed import GitHubUpdateFeed
-
             feed = GitHubUpdateFeed(args.repository, os.environ.get("GH_TOKEN", ""))
             catalog = feed.load_for_deployment()
         else:

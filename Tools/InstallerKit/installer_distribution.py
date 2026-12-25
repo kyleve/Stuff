@@ -15,6 +15,7 @@ from urllib.error import URLError
 import zipfile
 
 from Tools.InstallerKit.catalog_manager import latest_release, retirement_channels
+from Tools.InstallerKit.catalog_writer import retire_pull_request
 from Tools.InstallerKit.distribution_checks import (
     approved_state,
     event_plan,
@@ -27,9 +28,11 @@ from Tools.InstallerKit.distribution_policy import (
     completion_plan,
 )
 from Tools.InstallerKit.github_api import github_fetch
+from Tools.InstallerKit.github_catalog import GitHubUpdateFeed
 from Tools.InstallerKit.github_releases import GitHubReleases
 from Tools.InstallerKit.installer_apps import enabled_apps, load_app
 from Tools.InstallerKit.installer_installation import (
+    build_id,
     build_order,
     manifest_url,
     site_url,
@@ -140,8 +143,6 @@ def missed_retirement(repository, fetch, run, attempt):
 
 
 def plan_distribution(args, plan, attempt):
-    from Tools.InstallerKit.installer_update_feed import GitHubUpdateFeed
-
     selected = []
     blocked = []
     if approved_state(plan, args.repository, github_fetch) is None:
@@ -247,12 +248,8 @@ def main(argv=None):
             )
             attempt = int(os.environ.get("GITHUB_RUN_ATTEMPT", "1"))
             if args.command == "retire":
-                from Tools.InstallerKit.installer_update_feed import GitHubUpdateFeed
-
                 feed = GitHubUpdateFeed(args.repository, os.environ.get("GH_TOKEN", ""))
-                if not isinstance(plan, Retirement):
-                    raise ValueError("Retirement requires an ineligible PR")
-                feed.retire(plan.pull_request, github_fetch, retry=attempt > 1)
+                retire_pull_request(plan, feed, github_fetch, retry=attempt > 1)
                 return 0
             output = plan_distribution(args, plan, attempt)
             if args.output:
@@ -273,11 +270,6 @@ def main(argv=None):
             if args.receipt and isinstance(plan, Publication):
                 if args.ipa is None:
                     raise ValueError("An IPA is required for publication")
-                from Tools.InstallerKit.installer_update_feed import (
-                    GitHubUpdateFeed,
-                    build_id,
-                )
-
                 identifier = build_id(args.run, args.attempt)
                 with zipfile.ZipFile(args.ipa) as archive:
                     info = plistlib.loads(archive.read(f"{app.bundle_path}/Info.plist"))

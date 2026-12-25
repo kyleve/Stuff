@@ -98,6 +98,15 @@ class InstallerDistributionTests(unittest.TestCase):
         event["pull_request"]["labels"] = [{"name": "unrelated"}]
         self.assertEqual(plan(event), Retirement(42))
 
+    def test_invalid_pr_numbers_never_select_publication_or_retirement(self):
+        for labeled in (True, False):
+            for number in (0, -1, True, None):
+                with (
+                    self.subTest(labeled=labeled, number=number),
+                    self.assertRaisesRegex(ValueError, "pull request number"),
+                ):
+                    plan(dict(pr_event(labeled=labeled), number=number))
+
     def test_label_removal_and_close_retire_pages(self):
         self.assertEqual(plan(pr_event("unlabeled", labeled=False)), Retirement(42))
         self.assertEqual(plan(pr_event("closed", state="closed")), Retirement(42))
@@ -254,7 +263,7 @@ class InstallerDistributionTests(unittest.TestCase):
             self.assertEqual(service.method_calls, [])
 
     def test_trusted_planner_emits_only_real_work(self):
-        from Tools.InstallerKit.installer_update_feed import GitHubUpdateFeed
+        from Tools.InstallerKit.github_catalog import GitHubUpdateFeed
 
         with tempfile.TemporaryDirectory() as tmp:
             event = Path(tmp) / "event.json"
@@ -302,7 +311,9 @@ class InstallerDistributionTests(unittest.TestCase):
                     GITHUB_RUN_ATTEMPT="1",
                 ),
                 patch.object(GitHubUpdateFeed, "load_for_deployment") as catalog,
-                patch.object(GitHubUpdateFeed, "retire") as retire,
+                patch(
+                    "Tools.InstallerKit.installer_distribution.retire_pull_request"
+                ) as retire,
             ):
                 tree = {"truncated": False, "tree": [{"path": "Throw", "type": "tree"}]}
                 self.assertEqual(
@@ -344,7 +355,7 @@ class InstallerDistributionTests(unittest.TestCase):
                 retire.assert_not_called()
                 run(closed, command="retire")
                 retire.assert_called_once()
-                self.assertEqual(retire.call_args.args[0], 42)
+                self.assertEqual(retire.call_args.args[0], Retirement(42))
 
     def test_retirement_module_entry_point_rechecks_live_pr_and_deploys(self):
         import subprocess
@@ -357,7 +368,7 @@ import runpy
 from unittest.mock import Mock
 from Tools.InstallerKit import github_api
 github_api.request_json = Mock(return_value={"state": "closed"})
-from Tools.InstallerKit.installer_update_feed import GitHubUpdateFeed
+from Tools.InstallerKit.github_catalog import GitHubUpdateFeed
 from Tools.Tests.Fixtures.installer_update_fixtures import catalog
 GitHubUpdateFeed.load = Mock(return_value=(catalog(), "revision"))
 try:
@@ -586,7 +597,7 @@ finally:
                     return_value=pr_event()["pull_request"],
                 ),
                 patch(
-                    "Tools.InstallerKit.installer_update_feed.GitHubUpdateFeed"
+                    "Tools.InstallerKit.installer_distribution.GitHubUpdateFeed"
                 ) as feed,
                 redirect_stdout(io.StringIO()),
                 redirect_stderr(io.StringIO()),
@@ -933,7 +944,7 @@ finally:
                         return_value=live,
                     ),
                     patch(
-                        "Tools.InstallerKit.installer_update_feed.GitHubUpdateFeed"
+                        "Tools.InstallerKit.installer_distribution.GitHubUpdateFeed"
                     ) as feed,
                     patch(
                         "Tools.InstallerKit.installer_distribution.GitHubReleases"
@@ -1026,7 +1037,7 @@ finally:
                         "Tools.InstallerKit.installer_distribution.github_fetch"
                     ) as fetch,
                     patch(
-                        "Tools.InstallerKit.installer_update_feed.GitHubUpdateFeed"
+                        "Tools.InstallerKit.installer_distribution.GitHubUpdateFeed"
                     ) as feed,
                     patch(
                         "Tools.InstallerKit.installer_distribution.GitHubReleases"

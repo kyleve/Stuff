@@ -19,9 +19,17 @@ class Publication:
         return f"pr-{self.pull_request}" if self.pull_request else "main"
 
 
+def _validate_pr_number(number):
+    if type(number) is not int or number < 1:
+        raise ValueError("Invalid pull request number")
+
+
 @dataclass(frozen=True)
 class Retirement:
     pull_request: int
+
+    def __post_init__(self):
+        _validate_pr_number(self.pull_request)
 
     @property
     def channel(self):
@@ -70,8 +78,6 @@ def select_plan(
     if pr["head"]["repo"] is None or pr["head"]["repo"]["full_name"] != repository:
         return None
     number = event["number"]
-    if not isinstance(number, int) or isinstance(number, bool) or number < 1:
-        raise ValueError("Invalid pull request number")
     # Check the PR's full label set even when another label caused the event.
     if not eligible(pr, repository):
         return Retirement(number)
@@ -79,6 +85,7 @@ def select_plan(
 
 
 def pr_publication(number, pr):
+    _validate_pr_number(number)
     revision = pr["head"]["sha"]
     if not re.fullmatch(r"[0-9a-f]{40}", revision):
         raise ValueError("Invalid pull request commit SHA")

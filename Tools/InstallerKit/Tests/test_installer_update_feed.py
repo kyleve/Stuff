@@ -11,12 +11,14 @@ from urllib.error import HTTPError
 
 from Tools.InstallerKit.Catalog.src.installer_catalog.catalog import BuildStatus
 from Tools.InstallerKit.catalog_manager import apply_change
-from Tools.InstallerKit.installer_update_feed import (
-    GitHubUpdateFeed,
-    main,
+from Tools.InstallerKit.catalog_writer import (
     publish_receipt,
     publish_status,
+    retire_pull_request,
 )
+from Tools.InstallerKit.distribution_policy import Retirement
+from Tools.InstallerKit.github_catalog import GitHubUpdateFeed
+from Tools.InstallerKit.installer_update_feed import main
 from Tools.Tests.Fixtures.where_distribution_fixtures import SHA
 from Tools.Tests.Fixtures.installer_update_fixtures import catalog as app_catalog
 from Tools.InstallerKit.installer_installation import asset_url, manifest_url
@@ -34,7 +36,7 @@ from Tools.InstallerKit.Tests.Support.catalog_fixtures import (
 )
 
 
-class InstallerUpdateFeedTests(unittest.TestCase):
+class GitHubCatalogTests(unittest.TestCase):
     def test_deployment_before_first_publication_reads_an_empty_catalog_without_writing(
         self,
     ):
@@ -130,6 +132,54 @@ class InstallerUpdateFeedTests(unittest.TestCase):
                     feed.load_for_deployment()
                 transport.assert_called_once()
 
+    def test_first_publication_creates_branch_at_main_and_writes_without_a_revision(
+        self,
+    ):
+        transport = Mock(side_effect=[None, {"object": {"sha": SHA}}, {}, None, {}])
+        feed = GitHubUpdateFeed(REPO, "fake", transport)
+        feed.ensure_branch()
+        catalog, revision = feed.load()
+        self.assertEqual((catalog, revision), (empty(), None))
+        self.assertTrue(
+            feed.replace(catalog, revision=revision, message="First release")
+        )
+        requests = [call.args[0] for call in transport.call_args_list]
+        self.assertTrue(requests[1].full_url.endswith("/git/ref/heads/main"))
+        self.assertEqual(requests[2].method, "POST")
+        self.assertEqual(
+            json.loads(requests[2].data),
+            {"ref": "refs/heads/installer-update-feed", "sha": SHA},
+        )
+        self.assertEqual(requests[4].method, "PUT")
+        self.assertNotIn("sha", json.loads(requests[4].data))
+
+    def test_concurrent_branch_creation_requires_a_successful_lookup(self):
+        with HTTPError("fixture", 422, "already exists", {}, io.BytesIO()) as conflict:
+            rejected = ValueError("HTTP 422")
+            rejected.__cause__ = conflict
+            branch = {"object": {"sha": SHA}}
+            transport = Mock(
+                side_effect=[None, branch, rejected, ValueError("missing branch")]
+            )
+            feed = GitHubUpdateFeed(REPO, "fake", transport)
+            with self.assertRaisesRegex(ValueError, "missing branch"):
+                feed.ensure_branch()
+        lookup = transport.call_args
+        self.assertEqual(lookup.args[0].method, "GET")
+        self.assertTrue(
+            lookup.args[0].full_url.endswith("/git/ref/heads/installer-update-feed")
+        )
+        self.assertFalse(lookup.kwargs["allow_missing"])
+
+    def test_size_limit_counts_encoded_bytes_before_sending_the_catalog(self):
+        transport = Mock()
+        feed = GitHubUpdateFeed(REPO, "fake", transport)
+        with self.assertRaisesRegex(ValueError, "too large"):
+            feed.replace({"large": "é" * 450_000}, revision="before", message="Too big")
+        transport.assert_not_called()
+
+
+class InstallerUpdateFeedTests(unittest.TestCase):
     @staticmethod
     def clear_command(attempt):
         return main(
@@ -370,8 +420,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
                 publish_status(
                     "where", "pr-42", BuildStatus(state, identifier, sha), feed, Mock()
                 )
-            feed.save.assert_not_called()
-            feed.deploy.assert_not_called()
+            self.assertEqual(feed.method_calls, [])
 
     def test_batch_retirement_keeps_history_and_recovers_a_missed_dispatch(self):
         catalog = apply_change(empty(), APP, "pr-42", release(1))
@@ -389,7 +438,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
         feed.deploy = Mock(side_effect=[ValueError("missed dispatch"), None])
         closed = Mock(return_value={"state": "closed"})
         with self.assertRaisesRegex(ValueError, "missed dispatch"):
-            feed.retire(42, closed)
+            retire_pull_request(Retirement(42), feed, closed)
         feed.request.assert_called_once()
         method, _, body = feed.request.call_args.args
         self.assertEqual((method, body["sha"]), ("PUT", "before"))
@@ -404,10 +453,10 @@ class InstallerUpdateFeedTests(unittest.TestCase):
         )
         self.assertEqual(saved["apps"][-1]["channels"][1]["releases"], [release(1)])
         feed.load.return_value = saved, "after"
-        feed.retire(42, closed)
-        feed.retire(43, closed, retry=True)
+        retire_pull_request(Retirement(42), feed, closed)
+        retire_pull_request(Retirement(43), feed, closed, retry=True)
         feed.deploy.assert_called_once()
-        feed.retire(42, closed, retry=True)
+        retire_pull_request(Retirement(42), feed, closed, retry=True)
         self.assertEqual(feed.deploy.call_count, 2)
         feed.request.assert_called_once()
 
@@ -429,7 +478,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
                 "base": repo,
             }
             fetch = Mock(side_effect=[{"state": "closed"}, relabeled])
-            feed.retire(42, fetch)
+            retire_pull_request(Retirement(42), feed, fetch)
         self.assertEqual(fetch.call_count, 2)
         feed.request.assert_called_once()
         feed.deploy.assert_not_called()
@@ -437,7 +486,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
     def test_cas_conflict_reloads_and_preserves_concurrent_app(self):
         other = app_catalog("example", "Example Dev", "com.example.development")
         service = FeedServer(empty())
-        service.conflict = (409, other)
+        service.rejected_write = (409, other)
         feed = GitHubUpdateFeed(REPO, "fake", service)
         fetch = Mock(return_value=pull_request())
         progress = BuildStatus("preparing", {"run": 2, "attempt": 1}, SHA)
@@ -534,7 +583,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
             ):
                 with self.subTest(code=code, final=final):
                     service = FeedServer(empty())
-                    service.conflict = (code, other)
+                    service.rejected_write = (code, other)
                     feed = GitHubUpdateFeed(REPO, "fake", service)
                     fetch = Mock(side_effect=[pull_request("A"), final])
                     if not final.get("title", "").strip():
@@ -660,8 +709,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
         fetch = Mock()
         with self.assertRaisesRegex(ValueError, "Manifest URL"):
             publish_receipt(receipt, feed, fetch, FEED_URL)
-        feed.save.assert_not_called()
-        feed.deploy.assert_not_called()
+        self.assertEqual(feed.method_calls, [])
         fetch.assert_not_called()
 
     def test_invalid_build_details_fail_before_catalog_or_deployment_mutation(self):
@@ -689,8 +737,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
             fetch = Mock()
             with self.subTest(details=details), self.assertRaises(ValueError):
                 publish_receipt(receipt, feed, fetch, FEED_URL)
-            feed.save.assert_not_called()
-            feed.deploy.assert_not_called()
+            self.assertEqual(feed.method_calls, [])
             fetch.assert_not_called()
 
     def test_cli_missing_receipt_is_noop_and_failure_reports_nonzero(self):
@@ -722,7 +769,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
                 ) as feed,
                 redirect_stderr(io.StringIO()) as stderr,
             ):
-                feed.return_value.save.side_effect = ValueError("write rejected")
+                feed.return_value.load.side_effect = ValueError("write rejected")
                 self.assertEqual(main(args), 1)
                 self.assertIn("write rejected", stderr.getvalue())
                 feed.return_value.deploy.assert_not_called()

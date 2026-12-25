@@ -19,7 +19,7 @@ from Tools.InstallerKit.installer_installation import manifest_url
 from Tools.InstallerKit.installer_apps import load_app
 from Tools.InstallerKit.installer_site_data import display_registrations, prepared_sites
 from Tools.InstallerKit.installer_files import read_tree, write_site
-from Tools.InstallerKit.installer_update_feed import GitHubUpdateFeed
+from Tools.InstallerKit.github_catalog import GitHubUpdateFeed
 from Tools.InstallerKit.installer_update_site import (
     BUILD_ROOT,
     build_astro,
@@ -48,7 +48,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
     def test_invalid_destination_stops_before_fetch_or_tool_setup(self):
         with (
             tempfile.TemporaryDirectory() as temporary,
-            patch("Tools.InstallerKit.installer_update_feed.GitHubUpdateFeed") as feed,
+            patch("Tools.InstallerKit.installer_update_site.GitHubUpdateFeed") as feed,
             patch("Tools.InstallerKit.installer_update_site.build_installer") as build,
         ):
             root = Path(temporary)
@@ -90,7 +90,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
         with (
             tempfile.TemporaryDirectory() as temporary,
             patch.dict(os.environ, GH_TOKEN="fixture-token"),
-            patch("Tools.InstallerKit.installer_update_feed.GitHubUpdateFeed") as feed,
+            patch("Tools.InstallerKit.installer_update_site.GitHubUpdateFeed") as feed,
             patch("Tools.InstallerKit.catalog_project.resolve_mise") as resolve,
             patch("subprocess.Popen", wraps=subprocess.Popen) as processes,
             patch("Tools.InstallerKit.installer_update_site.render_site") as render,
@@ -146,7 +146,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             output = Path(temporary) / "site"
             with (
                 patch(
-                    "Tools.InstallerKit.installer_update_feed.GitHubUpdateFeed",
+                    "Tools.InstallerKit.installer_update_site.GitHubUpdateFeed",
                     side_effect=fetch,
                 ),
                 patch.dict(
@@ -223,7 +223,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             output = Path(temporary) / "site"
             with (
                 patch(
-                    "Tools.InstallerKit.installer_update_feed.GitHubUpdateFeed",
+                    "Tools.InstallerKit.installer_update_site.GitHubUpdateFeed",
                     return_value=feed,
                 ),
                 redirect_stdout(io.StringIO()) as stdout,
@@ -295,7 +295,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
                 output = Path(temporary) / "site"
                 with (
                     patch(
-                        "Tools.InstallerKit.installer_update_feed.GitHubUpdateFeed"
+                        "Tools.InstallerKit.installer_update_site.GitHubUpdateFeed"
                     ) as feed,
                     patch(
                         "Tools.InstallerKit.installer_update_site.build_installer"

@@ -50,7 +50,7 @@ class FeedServer:
         self.catalog = catalog
         self.writes = []
         self.dispatches = 0
-        self.conflict = None
+        self.rejected_write = None
 
     def __call__(self, request, allow_missing=False):
         if request.method == "GET":
@@ -65,13 +65,13 @@ class FeedServer:
             body = json.loads(request.data)
             assert body["sha"] == str(len(self.writes))
             self.writes.append(json.loads(base64.b64decode(body["content"])))
-            if self.conflict is not None:
-                code, self.catalog = self.conflict
-                self.conflict = None
+            if self.rejected_write is not None:
+                code, self.catalog = self.rejected_write
+                self.rejected_write = None
                 with HTTPError(
-                    request.full_url, code, "conflict", {}, io.BytesIO()
+                    request.full_url, code, "write failed", {}, io.BytesIO()
                 ) as error:
-                    raise ValueError("conflict") from error
+                    raise ValueError(f"HTTP {code}") from error
             self.catalog = self.writes[-1]
         else:
             assert request.method == "POST" and request.full_url.endswith(

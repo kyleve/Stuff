@@ -9,7 +9,8 @@ from unittest.mock import Mock
 from Tools.InstallerKit.Catalog.src.installer_catalog.catalog import BuildStatus
 from Tools.InstallerKit.catalog_manager import apply_change, latest_release
 from Tools.InstallerKit.git_history import changes_since
-from Tools.InstallerKit.installer_update_feed import GitHubUpdateFeed, publish_receipt
+from Tools.InstallerKit.github_catalog import GitHubUpdateFeed
+from Tools.InstallerKit.catalog_writer import publish_receipt
 from Tools.InstallerKit.Tests.Support.catalog_fixtures import (
     APP,
     THROW,
@@ -113,7 +114,7 @@ class ReleaseHistoryTests(unittest.TestCase):
             with self.subTest(conflict=conflict, bases=expected_bases):
                 service = FeedServer(prior)
                 if conflict:
-                    service.conflict = (conflict, accepted)
+                    service.rejected_write = (conflict, accepted)
                 fetch = Mock(return_value=pull_request(sha=self.third))
                 publish_receipt(
                     receipt(102, self.third),
