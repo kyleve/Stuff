@@ -46,6 +46,13 @@ Planning alone does not start implementation.
 Suppose a download replaces an offline guide. A reviewer wants to know whether a failed update can destroy the last good copy. Show both outcomes and put the review question beside the decision.
 
 ````markdown
+## Summary
+
+Travelers may lose their connection while updating an offline guide.
+
+1. **Keep reading during the download.** The saved guide stays available even if the download stops halfway.
+2. **Open the new guide only after it passes verification.** If the check fails, the previous copy remains available.
+
 ## Review focus
 
 - [Replacement](#replace-the-guide) Can the traveler still open the old guide after a failed check?

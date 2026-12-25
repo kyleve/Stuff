@@ -90,7 +90,11 @@ Question closure does not authorize resolution of its GitHub review thread.
 
 ## Reviewable design
 
-Start with the problem and what someone should experience when the change works.
+Open each numbered plan or outline with a short `## Summary` after the metadata.
+State the problem in one sentence, then give each outcome its own numbered item.
+Lead with the outcome in bold. Add a short sentence when a decision, limit or exception changes what someone should expect.
+Keep implementation steps and detailed reasoning below. Recheck the summary against the body when revising the phase.
+
 Before prescribing a tricky step, explain what happens today, where it can go wrong, and why the proposed change helps.
 For example, a plan to identify the store behind a sync event could start with a person switching accounts while an import is running.
 If the old import finishes late, the new account could appear to have synced. That explains why matching the event to the open store matters.
