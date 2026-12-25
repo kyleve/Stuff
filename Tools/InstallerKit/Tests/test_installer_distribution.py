@@ -358,8 +358,8 @@ from unittest.mock import Mock
 from Tools.InstallerKit import github_api
 github_api.request_json = Mock(return_value={"state": "closed"})
 from Tools.InstallerKit.installer_update_feed import GitHubUpdateFeed
-channel = {"name": "pr-42", "active": True, "releases": []}
-GitHubUpdateFeed.load = Mock(return_value=({"apps": [{"channels": [channel]}]}, "revision"))
+from Tools.Tests.Fixtures.installer_update_fixtures import catalog
+GitHubUpdateFeed.load = Mock(return_value=(catalog(), "revision"))
 try:
     runpy.run_module("Tools.InstallerKit.installer_distribution", run_name="__main__")
 finally:

@@ -14,6 +14,7 @@ from typing import Optional
 from urllib.error import URLError
 import zipfile
 
+from Tools.InstallerKit.catalog_manager import latest_release, retirement_channels
 from Tools.InstallerKit.distribution_checks import (
     approved_state,
     event_plan,
@@ -29,6 +30,7 @@ from Tools.InstallerKit.github_api import github_fetch
 from Tools.InstallerKit.github_releases import GitHubReleases
 from Tools.InstallerKit.installer_apps import enabled_apps, load_app
 from Tools.InstallerKit.installer_installation import (
+    build_order,
     manifest_url,
     site_url,
     validate_build_details,
@@ -138,10 +140,7 @@ def missed_retirement(repository, fetch, run, attempt):
 
 
 def plan_distribution(args, plan, attempt):
-    from Tools.InstallerKit.installer_update_feed import (
-        GitHubUpdateFeed,
-        retirement_channels,
-    )
+    from Tools.InstallerKit.installer_update_feed import GitHubUpdateFeed
 
     selected = []
     blocked = []
@@ -277,8 +276,6 @@ def main(argv=None):
                 from Tools.InstallerKit.installer_update_feed import (
                     GitHubUpdateFeed,
                     build_id,
-                    build_order,
-                    channel_in,
                 )
 
                 identifier = build_id(args.run, args.attempt)
@@ -299,13 +296,9 @@ def main(argv=None):
                         )
                 feed = GitHubUpdateFeed(args.repository, os.environ.get("GH_TOKEN", ""))
                 catalog, _ = feed.load()
-                channel = channel_in(catalog, app.id, plan.channel)
-                if (
-                    channel
-                    and channel["releases"]
-                    and build_order(channel["releases"][0]["id"])
-                    > build_order(identifier)
-                ):
+                latest = latest_release(catalog, app.id, plan.channel)
+                # Equal IDs may need to verify an existing upload and retry Pages.
+                if latest and build_order(latest["id"]) > build_order(identifier):
                     print("Skipped: this channel already has a newer published build.")
                     return 0
             if isinstance(plan, Publication) and identifier is None:

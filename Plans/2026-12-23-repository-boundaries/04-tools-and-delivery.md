@@ -185,7 +185,7 @@ December 25, 2026. [Q-23](README.md#questions-and-resolutions) targeted the circ
 ## Progress and execution record
 
 - [x] Separate observed facts from decisions.
-- [ ] Exercise catalog edits in memory and Git history independently.
+- [x] Exercise catalog edits in memory and Git history independently.
 - [ ] Verify the single writer and every command path.
 - [ ] Review and publish the implementation.
 
@@ -201,6 +201,14 @@ Shared the [decisions](../../Tools/InstallerKit/distribution_policy.py) and [liv
 
 The [InstallerKit and workflow commands](#which-other-callers-must-work-in-isolation) passed 199 Python, 26 Ruby, 11 installed and 12 workflow tests. System Python passed the 12 probes and 41 compatibility tests. With `-I -B -S` the policy ran alone. With `-B -S` the title and conflict checks passed with distribution blocked. The real setup dry run also passed with both commands absent. Ruff passed.
 
+### 2. Catalog decisions and source history
+
+The [manager](../../Tools/InstallerKit/catalog_manager.py) receives app metadata, the current catalog and a change. Returning a catalog requests a refresh, even if its bytes are unchanged. Returning `None` stops. [Git history](../../Tools/InstallerKit/git_history.py) takes just two revisions. Local Git tests reproduced the 100–102 results with newer sibling releases present. Both 409 and 422 changed the comparison base on retry.
+
+We compared the per-app decisions with `GitHubUpdateFeed.save` at `d8e56953f` using the [fake provider](../../Tools/InstallerKit/Tests/Support/catalog_fixtures.py). In 32 sequences of 100 synthetic changes (seed 42) across two apps and three channels, all catalogs and requested effects matched. There were 996 writes with refresh, 1,965 refreshes without a write and 239 stops. This sample covers edits after permission checks.
+
+The same commands passed 201 Python, 26 Ruby, 11 installed and 12 workflow tests, 12 startup probes and Ruff. Including [the catalog](../../Tools/InstallerKit/Tests/test_catalog_manager.py), [history](../../Tools/InstallerKit/Tests/test_release_history.py) and [policy isolation](../../Tools/InstallerKit/Tests/test_distribution_boundaries.py) in the system Python run gave 44 cases.
+
 ## Resume point
 
-Next, isolate the catalog edits and Git history in step 2.
+Next, put every edit through the same writer in step 3.

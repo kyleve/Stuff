@@ -1,0 +1,104 @@
+"""Small schema-3 inputs for the catalog rules and publication tests."""
+
+import base64
+import io
+import json
+from urllib.error import HTTPError
+
+from Tools.InstallerKit.installer_installation import asset_url, manifest_url
+from Tools.Tests.Fixtures.where_distribution_fixtures import SHA
+
+
+APP = {
+    "id": "where",
+    "name": "Where Dev",
+    "bundleIdentifier": "com.stuff.where.development",
+}
+THROW = {
+    "id": "throw",
+    "name": "Throw",
+    "bundleIdentifier": "com.stuff.throw.development",
+}
+REPO = "fixture/Stuff"
+FEED_URL = "https://fixture.github.io/Stuff/updates.json"
+
+
+def release(run, sha=SHA, attempt=1, channel="pr-42", *, app_id="where"):
+    return {
+        "id": {"run": run, "attempt": attempt},
+        "sha": sha,
+        "publishedAt": "2026-10-18T00:00:00Z",
+        "manifestURL": manifest_url(
+            FEED_URL, app_id, channel, {"run": run, "attempt": attempt}
+        ),
+        "ipaURL": asset_url(REPO, app_id, channel, {"run": run, "attempt": attempt}),
+        "bundleVersion": "1",
+        "baseSHA": None,
+        "historyChanged": False,
+        "commits": [],
+    }
+
+
+def empty():
+    return {"schemaVersion": 3, "apps": []}
+
+
+class FeedServer:
+    """Simulate the catalog branch and record writes separately from site requests."""
+
+    def __init__(self, catalog):
+        self.catalog = catalog
+        self.writes = []
+        self.dispatches = 0
+        self.conflict = None
+
+    def __call__(self, request, allow_missing=False):
+        if request.method == "GET":
+            if "/git/ref/" in request.full_url:
+                return {"object": {"sha": SHA}}
+            return {
+                "sha": str(len(self.writes)),
+                "encoding": "base64",
+                "content": base64.b64encode(json.dumps(self.catalog).encode()).decode(),
+            }
+        if request.method == "PUT":
+            body = json.loads(request.data)
+            assert body["sha"] == str(len(self.writes))
+            self.writes.append(json.loads(base64.b64decode(body["content"])))
+            if self.conflict is not None:
+                code, self.catalog = self.conflict
+                self.conflict = None
+                with HTTPError(
+                    request.full_url, code, "conflict", {}, io.BytesIO()
+                ) as error:
+                    raise ValueError("conflict") from error
+            self.catalog = self.writes[-1]
+        else:
+            assert request.method == "POST" and request.full_url.endswith(
+                "/installer-pages.yml/dispatches"
+            )
+            self.dispatches += 1
+        return {}
+
+
+def pull_request(title="Where update", *, sha=SHA):
+    return {
+        "title": title,
+        "state": "open",
+        "mergeable": True,
+        "labels": [{"name": "installable"}],
+        "head": {"sha": sha, "repo": {"full_name": REPO}},
+        "base": {"repo": {"full_name": REPO}},
+    }
+
+
+def receipt(run=2, sha=SHA):
+    return {
+        **release(run, sha),
+        "action": "publish",
+        "appID": "where",
+        "channel": "pr-42",
+        "run": str(run),
+        "attempt": "1",
+        "pullRequestTitle": "Stale receipt title",
+    }

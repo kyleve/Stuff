@@ -2,8 +2,6 @@
 
 import argparse
 import base64
-from copy import deepcopy
-from dataclasses import dataclass
 from datetime import datetime, timezone
 import json
 import os
@@ -14,6 +12,13 @@ import sys
 from urllib.error import HTTPError
 from urllib.request import Request
 
+from Tools.InstallerKit.catalog_manager import (
+    ClearPreparing,
+    apply_change,
+    latest_release,
+    retire_pr,
+)
+from Tools.InstallerKit.git_history import changes_since
 from Tools.InstallerKit.distribution_checks import approved_state, observe
 from Tools.InstallerKit.distribution_policy import (
     Publication,
@@ -22,7 +27,6 @@ from Tools.InstallerKit.distribution_policy import (
 )
 from Tools.InstallerKit.github_api import API_VERSION, github_fetch, request_json
 from Tools.InstallerKit.installer_installation import (
-    build_order,
     validate_pull_request_title,
     validate_release,
 )
@@ -35,33 +39,6 @@ from Tools.InstallerKit.Catalog.src.installer_catalog.catalog import (
 
 BRANCH = "installer-update-feed"
 FILE = "updates.json"
-HISTORY_LIMIT = 100
-
-
-@dataclass(frozen=True)
-class ClearPreparing:
-    identifier: dict
-    sha: str
-
-    def __post_init__(self):
-        BuildStatus("preparing", self.identifier, self.sha).metadata()
-
-    def matches(self, status):
-        return (
-            status["state"] == "preparing"
-            and status["sha"] == self.sha
-            and status["id"]["run"] == self.identifier["run"]
-            and status["id"]["attempt"] <= self.identifier["attempt"]
-        )
-
-    def retry_deployment(self, channel):
-        # A previous attempt may have saved the clear before its dispatch failed.
-        if self.identifier["attempt"] == 1 or not channel or "buildStatus" in channel:
-            return False
-        releases = channel["releases"]
-        return not releases or build_order(releases[0]["id"]) < build_order(
-            self.identifier
-        )
 
 
 def build_id(run, attempt):
@@ -73,124 +50,6 @@ def build_id(run, attempt):
     ):
         raise ValueError("A positive GitHub run ID and attempt are required")
     return {"run": int(run), "attempt": int(attempt)}
-
-
-def app_in(catalog, app_id):
-    return next((app for app in catalog["apps"] if app["id"] == app_id), None)
-
-
-def channel_in(catalog, app_id, name):
-    app = app_in(catalog, app_id)
-    return (
-        next((channel for channel in app["channels"] if channel["name"] == name), None)
-        if app
-        else None
-    )
-
-
-def retirement_channels(catalog, name, *, retry=False):
-    # Removed or disabled apps can still have a live PR page or pending status.
-    # On a workflow retry the write may have succeeded but dispatch failed.
-    for app in catalog["apps"]:
-        for channel in app["channels"]:
-            if channel["name"] == name and (
-                channel["active"] or "buildStatus" in channel or retry
-            ):
-                yield channel
-
-
-def apply_change(catalog, app, channel, release):
-    """Merge one channel without replacing unrelated concurrent publications."""
-    result = deepcopy(read_catalog(catalog))
-    if isinstance(release, ClearPreparing):
-        current = channel_in(result, app.id, channel)
-        if (
-            current
-            and "buildStatus" in current
-            and release.matches(current["buildStatus"])
-        ):
-            del current["buildStatus"]
-        return result
-    current_app = app_in(result, app.id)
-    if current_app is None:
-        current_app = {**app.metadata, "channels": []}
-        result["apps"].append(current_app)
-    elif current_app["bundleIdentifier"] != app.bundle_identifier:
-        raise ValueError("An installer app ID cannot change its bundle identifier")
-    current_app["name"] = app.name
-    current = channel_in(result, app.id, channel)
-    if current is None:
-        if isinstance(release, Retirement):
-            # A retired channel must not create a new entry. Still reject ID reuse.
-            read_catalog(result)
-            return catalog
-        current = {"name": channel, "active": False, "releases": []}
-        current_app["channels"].append(current)
-    status = current.get("buildStatus")
-    if isinstance(release, BuildStatus):
-        metadata = release.metadata()
-        order = build_order(release.identifier)
-        if current["releases"] and order <= build_order(current["releases"][0]["id"]):
-            return result
-        if status and (
-            order < build_order(status["id"])
-            or (order == build_order(status["id"]) and status["state"] == "failed")
-        ):
-            return result
-        current["buildStatus"] = metadata
-    elif isinstance(release, Retirement):
-        current["active"] = False
-        current.pop("buildStatus", None)
-    else:
-        releases = current["releases"]
-        if releases and build_order(release["id"]) <= build_order(releases[0]["id"]):
-            return result
-        current["active"] = True
-        current["releases"] = [release] + releases[: HISTORY_LIMIT - 1]
-        if status and build_order(status["id"]) <= build_order(release["id"]):
-            current.pop("buildStatus")
-    current_app["channels"].sort(key=lambda item: item["name"])
-    result["apps"].sort(key=lambda item: item["id"])
-    return read_catalog(result)
-
-
-def changes_since(previous, sha, run=subprocess.run):
-    """Keep all incoming commits; mark rebases and unavailable ancestry explicitly."""
-    if previous is None:
-        return {"baseSHA": None, "historyChanged": False, "commits": []}
-    base = previous["sha"]
-    available = (
-        run(
-            ["git", "cat-file", "-e", f"{base}^{{commit}}"], capture_output=True
-        ).returncode
-        == 0
-    )
-    if not available:
-        available = (
-            run(["git", "fetch", "origin", base], capture_output=True).returncode == 0
-        )
-    if not available:
-        return {"baseSHA": None, "historyChanged": True, "commits": []}
-    ancestry = run(
-        ["git", "merge-base", "--is-ancestor", base, sha], capture_output=True
-    )
-    if ancestry.returncode not in (0, 1):
-        raise ValueError("Could not check update ancestry")
-    history = run(
-        ["git", "log", "--format=%H%x00%s", f"{base}..{sha}"],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    commits = []
-    for line in history.stdout.splitlines():
-        commit_sha, subject = line.split("\0", 1)
-        commits.append({"sha": commit_sha, "subject": subject})
-    return {
-        "baseSHA": base,
-        "historyChanged": ancestry.returncode == 1,
-        "commits": commits,
-    }
 
 
 class GitHubUpdateFeed:
@@ -269,20 +128,11 @@ class GitHubUpdateFeed:
 
     def save(self, app, channel, propose):
         def update(catalog):
-            current = channel_in(catalog, app.id, channel)
-            previous = (
-                current["releases"][0] if current and current["releases"] else None
-            )
-            release = propose(previous)
-            if release is None:
-                return catalog, False
-            updated = apply_change(catalog, app, channel, release)
-            retry = (
-                release.retry_deployment(current)
-                if isinstance(release, ClearPreparing)
-                else not isinstance(release, Retirement) or current is not None
-            )
-            return updated, retry
+            previous = latest_release(catalog, app.id, channel)
+            change = propose(previous)
+            if change is None:
+                return None
+            return apply_change(catalog, app.metadata, channel, change)
 
         self.ensure_branch()
         return self._update(f"Update {app.id} channel {channel}", update)
@@ -294,14 +144,8 @@ class GitHubUpdateFeed:
 
         def update(catalog):
             if approved_state(plan, self.repository, fetch) is None:
-                return catalog, False
-            updated = deepcopy(catalog)
-            deploy = False
-            for channel in retirement_channels(updated, plan.channel, retry=retry):
-                channel["active"] = False
-                channel.pop("buildStatus", None)
-                deploy = True
-            return updated, deploy
+                return None
+            return retire_pr(catalog, plan, retry=retry)
 
         if self._update(f"Retire {plan.channel}", update):
             self.deploy()
@@ -309,9 +153,11 @@ class GitHubUpdateFeed:
     def _update(self, message, update):
         for _ in range(5):
             catalog, revision = self.load()
-            updated, deploy_unchanged = update(catalog)
+            updated = update(catalog)
+            if updated is None:
+                return False
             if updated == catalog:
-                return deploy_unchanged
+                return True
             content = json.dumps(
                 updated, ensure_ascii=False, separators=(",", ":")
             ).encode()
@@ -381,7 +227,7 @@ def publish_receipt(receipt, feed, fetch, feed_url, run=subprocess.run):
                 "publishedAt": datetime.now(timezone.utc).strftime(
                     "%Y-%m-%dT%H:%M:%SZ"
                 ),
-                **changes_since(previous, plan.sha, run),
+                **changes_since(previous["sha"] if previous else None, plan.sha, run),
             }
     elif receipt["action"] == "retire" and number is not None:
         plan = Retirement(number)
