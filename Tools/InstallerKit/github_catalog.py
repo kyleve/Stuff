@@ -1,6 +1,7 @@
 """Read and conditionally replace the installer catalog on GitHub."""
 
 import base64
+from dataclasses import dataclass
 import json
 import re
 from urllib.error import HTTPError
@@ -12,6 +13,11 @@ from Tools.InstallerKit.github_api import API_VERSION, request_json
 
 BRANCH = "installer-update-feed"
 FILE = "updates.json"
+
+
+@dataclass(frozen=True)
+class _MissingBranch:
+    base_sha: str
 
 
 class GitHubUpdateFeed:
@@ -57,36 +63,45 @@ class GitHubUpdateFeed:
             json.loads(base64.b64decode(response["content"]))
         ), response["sha"]
 
+    def _branch_exists(self):
+        return (
+            self.request("GET", f"git/ref/heads/{BRANCH}", allow_missing=True)
+            is not None
+        )
+
     def load_for_deployment(self):
         """Use an empty catalog only before the publication branch exists."""
         catalog, revision = self.load()
-        if revision is None:
-            branch = self.request("GET", f"git/ref/heads/{BRANCH}", allow_missing=True)
-            if branch is not None:
-                raise ValueError(
-                    f"{FILE} is missing from {BRANCH}; restore the catalog before deploying"
-                )
+        if revision is None and self._branch_exists():
+            raise ValueError(
+                f"{FILE} is missing from {BRANCH}; restore the catalog before deploying"
+            )
         return catalog
 
-    def _ensure_branch(self):
-        if (
-            self.request("GET", f"git/ref/heads/{BRANCH}", allow_missing=True)
-            is not None
-        ):
-            return
-        main = self.request("GET", "git/ref/heads/main")["object"]["sha"]
+    def load_for_update(self):
+        """Read any branch base before the writer makes its final freshness check."""
+        catalog, revision = self.load()
+        if revision is None and not self._branch_exists():
+            main = self.request("GET", "git/ref/heads/main")
+            revision = _MissingBranch(main["object"]["sha"])
+        return catalog, revision
+
+    def _create_branch(self, main: str) -> bool:
         try:
             self.request(
                 "POST", "git/refs", {"ref": f"refs/heads/{BRANCH}", "sha": main}
             )
+            return True
         except ValueError as error:
             if (
                 not isinstance(error.__cause__, HTTPError)
                 or error.__cause__.code != 422
             ):
                 raise
-            # Another channel can create the branch concurrently.
+            # If another writer won, recheck permission even if the first
+            # file is still absent and an unconditional create would succeed.
             self.request("GET", f"git/ref/heads/{BRANCH}")
+            return False
 
     def replace(self, catalog, *, revision, message) -> bool:
         """Return False only when another writer may have changed the catalog."""
@@ -102,11 +117,12 @@ class GitHubUpdateFeed:
             "message": message,
             "content": base64.b64encode(content).decode(),
         }
-        if revision is None:
-            # Pages treats a branch without updates.json as damaged. A stale or
-            # unnecessary update must leave the branch absent on a fresh install.
-            self._ensure_branch()
-        else:
+        if isinstance(revision, _MissingBranch):
+            # Pages treats a branch without updates.json as damaged. Create
+            # the branch only after the writer has approved the first save.
+            if not self._create_branch(revision.base_sha):
+                return False
+        elif revision is not None:
             body["sha"] = revision
         try:
             self.request("PUT", f"contents/{FILE}", body)

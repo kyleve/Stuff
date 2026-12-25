@@ -138,8 +138,8 @@ class GitHubCatalogTests(unittest.TestCase):
     ):
         transport = Mock(side_effect=[None, None, {"object": {"sha": SHA}}, {}, {}])
         feed = GitHubUpdateFeed(REPO, "fake", transport)
-        catalog, revision = feed.load()
-        self.assertEqual((catalog, revision), (empty(), None))
+        catalog, revision = feed.load_for_update()
+        self.assertEqual(catalog, empty())
         self.assertTrue(
             feed.replace(catalog, revision=revision, message="First release")
         )
@@ -159,11 +159,12 @@ class GitHubCatalogTests(unittest.TestCase):
             rejected.__cause__ = conflict
             branch = {"object": {"sha": SHA}}
             transport = Mock(
-                side_effect=[None, branch, rejected, ValueError("missing branch")]
+                side_effect=[None, None, branch, rejected, ValueError("missing branch")]
             )
             feed = GitHubUpdateFeed(REPO, "fake", transport)
+            catalog, revision = feed.load_for_update()
             with self.assertRaisesRegex(ValueError, "missing branch"):
-                feed.replace(empty(), revision=None, message="First release")
+                feed.replace(catalog, revision=revision, message="First release")
         lookup = transport.call_args
         self.assertEqual(lookup.args[0].method, "GET")
         self.assertTrue(
@@ -769,7 +770,9 @@ class InstallerUpdateFeedTests(unittest.TestCase):
                 ) as feed,
                 redirect_stderr(io.StringIO()) as stderr,
             ):
-                feed.return_value.load.side_effect = ValueError("write rejected")
+                feed.return_value.load_for_update.side_effect = ValueError(
+                    "write rejected"
+                )
                 self.assertEqual(main(args), 1)
                 self.assertIn("write rejected", stderr.getvalue())
                 feed.return_value.deploy.assert_not_called()

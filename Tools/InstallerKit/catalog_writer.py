@@ -28,7 +28,7 @@ from Tools.InstallerKit.installer_installation import (
 
 def _write(feed, message: str, edit: Callable[[dict], Optional[dict]]) -> None:
     for _ in range(5):
-        catalog, revision = feed.load()
+        catalog, revision = feed.load_for_update()
         updated = edit(catalog)
         if updated is None:
             return

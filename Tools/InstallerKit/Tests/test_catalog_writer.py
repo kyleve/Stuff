@@ -60,6 +60,59 @@ class CatalogWriterTests(unittest.TestCase):
         self.assertEqual(feed.load_for_deployment(), empty())
         self.fetch.assert_called_once_with(f"repos/{REPO}/pulls/42")
 
+    def test_first_main_update_checks_freshness_after_reading_the_branch_base(self):
+        heads = iter([SHA, "b" * 40])
+        mutations = []
+
+        def main_head(_):
+            return {"object": {"sha": next(heads)}}
+
+        def transport(request, allow_missing=False):
+            if request.full_url.endswith("/git/ref/heads/main"):
+                return main_head(request)
+            if request.method == "GET":
+                self.assertTrue(allow_missing)
+                return None
+            mutations.append(request.method)
+            return {}
+
+        feed = GitHubUpdateFeed(REPO, "fake", transport)
+        status = BuildStatus("preparing", {"run": 1, "attempt": 1}, SHA)
+        publish_status("where", "main", status, feed, main_head)
+        self.assertEqual(mutations, [])
+
+    def test_losing_a_branch_creation_race_reloads_before_writing_the_first_file(self):
+        # The winning job has created only the ref. A PUT could still succeed
+        # without a file revision even though the PR has since lost its label.
+        reads = []
+        mutations = []
+
+        def transport(request, allow_missing=False):
+            if request.full_url.endswith("/git/ref/heads/main"):
+                return {"object": {"sha": SHA}}
+            if request.full_url.endswith("/git/refs"):
+                mutations.append("create ref")
+                with HTTPError(
+                    request.full_url, 422, "already exists", {}, io.BytesIO()
+                ) as error:
+                    raise ValueError("HTTP 422") from error
+            if request.full_url.endswith("/git/ref/heads/installer-update-feed"):
+                return {"object": {"sha": SHA}} if mutations else None
+            if request.method == "GET":
+                reads.append("catalog")
+                return None
+            mutations.append(request.method)
+            return {}
+
+        def fetch(_):
+            reads.append("pr")
+            return dict(pull_request(), labels=[]) if mutations else pull_request()
+
+        feed = GitHubUpdateFeed(REPO, "fake", transport)
+        publish_receipt(receipt(), feed, fetch, FEED_URL)
+        self.assertEqual(mutations, ["create ref"])
+        self.assertEqual(reads, ["catalog", "pr", "catalog", "pr"])
+
     def test_older_or_duplicate_builds_and_failure_reports_only_refresh_pages(self):
         original = apply_change(self.server.catalog, APP, "pr-42", release(102))
         self.server.catalog = original

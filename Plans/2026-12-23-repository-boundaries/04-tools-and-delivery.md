@@ -238,6 +238,8 @@ The [required checks](#which-other-callers-must-work-in-isolation) passed 216 di
 
 **Release input.** Passing a serialized failure report to the first manager could activate a channel. The commands used typed progress already. [The manager](../../Tools/InstallerKit/catalog_manager.py) now accepts only an explicit `Release` for activation and rejects a bare dictionary. The writer asks for history by revision, leaving process execution to Git. The regression and 49 related tests passed on system Python. Repeating the 3,200 valid changes gave exactly the same outcomes.
 
+**First-save ordering.** Deferring creation also deferred reading the branch base. That could read a newer main after approving an older build. A concurrent branch creation could also invalidate approval before the first file existed. Both [injected cases](../../Tools/InstallerKit/Tests/test_catalog_writer.py) first sent a stale write. [Storage](../../Tools/InstallerKit/github_catalog.py) now reads the base before the live check, creates the branch only for an approved save and reports a confirmed creation conflict to the writer for a full retry. All 52 targeted system Python cases passed. Creation and the first file save remain separate. An interruption between them leaves Pages closed to updates until a writer restores the file.
+
 ## Resume point
 
 Next, finish independent review, verify the unsigned handoff and publish 04 on #820.

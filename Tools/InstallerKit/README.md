@@ -222,7 +222,7 @@ The signed URL fixes an installed build's update location.
 
 [The catalog writer](catalog_writer.py) requests **App Install Site** on `main`.
 That workflow [reads the latest complete catalog](installer_update_site.py) from `installer-update-feed` and deploys all pages and manifests together.
-Before the first publication the branch is absent and the site has an empty catalog.
+The first catalog save creates the branch. It can record a preparing build before any IPA is available.
 It has one deployment concurrency group for all apps.
 The deployment command uses `--published-catalog` with `GH_TOKEN` and `contents: read` permission.
 Use `--catalog <path>` for local Pages builds. Select a synthetic catalog for `dev` or `preview` with `--fixture`.
@@ -236,7 +236,7 @@ A missing `updates.json` on an existing publication branch also fails deployment
 1. [Distribution](installer_distribution.py) checks the IPA and rechecks the selected source before [publishing the asset](github_releases.py). Both the [CircleCI archive](circleci_archive.py) and distribution still use distribution’s IPA validator. After a verified upload, `finish --app … --receipt …` writes the app, channel, exact source, run, attempt, build details and URLs into a temporary file.
 2. [The feed command](installer_update_feed.py) reads that file with `--receipt`. [The writer](catalog_writer.py) loads the current catalog and [rechecks the source](distribution_checks.py). For a PR the same [approved observation](distribution_policy.py) supplies the title. Losing the label after upload can therefore leave a binary on GitHub without an install offer.
 3. [The catalog manager](catalog_manager.py) selects the last accepted release of this app on this channel, even after a failed replacement or retirement. [Git history](git_history.py) compares that release’s source with the new source. A failed 101 leaves 100 as the comparison base for 102. If 101 succeeded, 102 starts from 101.
-4. The manager calculates the next catalog in memory. [GitHub storage](github_catalog.py) saves a change against the revision read in step 2. A 409 or 422 on that write restarts from the latest catalog, including fresh approval, title and history. The writer tries at most five times. The approval and save are separate requests.
+4. The manager calculates the next catalog in memory. [GitHub storage](github_catalog.py) saves a change against the revision read in step 2. A 409 or 422 on that write restarts from the latest catalog, including fresh approval, title and history. Losing a race to create the branch also restarts the attempt. The writer tries at most five times. The approval and save are separate requests.
 
 Progress, superseded cleanup and retirement use the same writer. `installer_distribution retire` covers every app on the PR, including removed registrations. A retirement receipt from an in-flight per-app workflow affects only the named app. Neither path uploads a binary.
 
