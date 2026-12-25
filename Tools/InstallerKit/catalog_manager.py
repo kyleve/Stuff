@@ -13,7 +13,10 @@ from Tools.InstallerKit.Catalog.src.installer_catalog.catalog import (
     read_catalog,
 )
 from Tools.InstallerKit.distribution_policy import Retirement
-from Tools.InstallerKit.installer_installation import build_order
+from Tools.InstallerKit.installer_installation import (
+    build_order,
+    validate_native_build_id,
+)
 
 
 HISTORY_LIMIT = 100
@@ -158,6 +161,7 @@ def apply_change(
         releases = current["releases"]
         status = current.get("buildStatus")
         record = change.metadata()
+        validate_native_build_id(record["id"])
         order = build_order(record["id"])
         if releases and order <= build_order(releases[0]["id"]):
             return result

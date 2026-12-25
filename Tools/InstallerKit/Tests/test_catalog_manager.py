@@ -100,6 +100,24 @@ class CatalogManagerTests(unittest.TestCase):
         ):
             self.assertIsNone(apply_change(other, APP, "main", stale))
 
+    def test_newer_main_run_can_replace_oversized_legacy_progress(self):
+        published = apply_change(empty(), APP, "main", release(1, channel="main"))
+        failed = BuildStatus("failed", {"run": 2, "attempt": 2**64}, SHA)
+        with self.assertRaisesRegex(ValueError, "UInt64"):
+            apply_change(published, APP, "main", failed)
+
+        legacy = deepcopy(published)
+        channel_in(legacy, "where", "main")["buildStatus"] = failed.metadata()
+        for change in (
+            BuildStatus("preparing", {"run": 3, "attempt": 1}, SHA),
+            release(3, channel="main"),
+        ):
+            with self.subTest(change=change):
+                self.assertEqual(
+                    apply_change(legacy, APP, "main", change),
+                    apply_change(published, APP, "main", change),
+                )
+
     def test_publishing_an_older_success_preserves_newer_build_progress(self):
         preparing = BuildStatus("preparing", {"run": 3, "attempt": 1}, SHA)
         catalog = apply_change(empty(), APP, "pr-42", preparing)

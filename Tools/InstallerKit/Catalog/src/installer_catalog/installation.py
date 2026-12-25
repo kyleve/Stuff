@@ -145,7 +145,8 @@ def validate_native_build_id(identifier):
 
 
 def build_order(identifier):
-    validate_native_build_id(identifier)
+    # A newer run can replace legacy progress whose attempt exceeds UInt64.
+    # Check the range on new records and on the feed we actually serve.
     return identifier["run"], identifier["attempt"]
 
 
@@ -169,10 +170,12 @@ def validate_channel(app_id, channel, repository, feed_url):
     prior = None
     if "buildStatus" in channel:
         # Progress belongs to the next attempt, never an already published build.
+        validate_native_build_id(channel["buildStatus"]["id"])
         prior = build_order(channel["buildStatus"]["id"])
     for release in channel["releases"]:
         validate_release(release, repository, app_id, name, feed_url)
         validate_history(release)
+        validate_native_build_id(release["id"])
         order = build_order(release["id"])
         if "buildDetails" in release and release["buildDetails"]["sizeBytes"] >= 2**63:
             raise ValueError("Build size exceeds the installed client's Int64 limit")
