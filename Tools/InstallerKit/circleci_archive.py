@@ -19,11 +19,9 @@ from Tools.InstallerKit.installer_apps import (
     load_app,
     archive_product,
 )
-from Tools.InstallerKit.installer_distribution import (
-    Publication,
-    is_current,
-    validate_ipa,
-)
+from Tools.InstallerKit.distribution_checks import approved_state
+from Tools.InstallerKit.distribution_policy import Publication
+from Tools.InstallerKit.installer_distribution import validate_ipa
 from Tools.InstallerKit.installer_installation import manifest_url
 from Tools.InstallerKit.installer_update_feed import build_id
 from Tools.InstallerKit.signing_profiles import validate_icloud_environment
@@ -121,7 +119,7 @@ def prepare(request, source, fetch=public_github_fetch, run=subprocess.run):
         or repository.get("full_name") != request.repository
     ):
         raise ValueError("Archives require the registered public repository")
-    if not is_current(request.plan, request.repository, fetch):
+    if approved_state(request.plan, request.repository, fetch) is None:
         if request.channel == "main":
             return False
         raise ValueError("Archive request is no longer current and installable")

@@ -7,7 +7,8 @@ import unittest
 import zipfile
 
 from Tools.InstallerKit.installer_apps import load_app, REGISTRY, validate_app_id
-from Tools.InstallerKit.installer_distribution import Publication, validate_ipa
+from Tools.InstallerKit.distribution_policy import Publication
+from Tools.InstallerKit.installer_distribution import validate_ipa
 
 
 class InstallerAppsTests(unittest.TestCase):

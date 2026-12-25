@@ -1,6 +1,6 @@
 # Repository boundaries and test coverage
 
-**Run everything while we simplify the dependencies.** A signed build can exist on GitHub after a PR loses its `installable` label. [04](04-tools-and-delivery.md) gives the release catalog one owner for deciding what to offer. [04a](04a-signing-and-publication.md) separates the signer from the code that verifies and publishes the binary. This update covers planning only.
+**Run everything while we simplify the dependencies.** A signed build can exist on GitHub after a PR loses its `installable` label. [04](04-tools-and-delivery.md) gives the release catalog one owner for deciding what to offer. [04a](04a-signing-and-publication.md) separates the signer from the code that verifies and publishes the binary. Only 04 is in progress.
 
 Changing one Flyover color broke a [temporary installer reader on the target branch](https://github.com/kyleve/Stuff/blob/234062e862f356d2603dbcf98a566bffca14488d/Plans/2026-12-22-repository-ownership/15d-module-inputs.md#which-test-would-we-have-skipped). Changing a real Swift fixture broke a Flyover website test. [Turbo missed both](experiments.md#can-a-workspace-tool-see-a-real-cross-language-dependency) until we provided the missing inputs. A skipped test cannot tell us what it was about to read.
 
@@ -23,7 +23,9 @@ December 23. The owner authorized only [03a](03a-flyover-trial.md#progress-and-r
 
 December 25. The owner requested the [dependency rule](#does-this-dependency-need-to-exist) and a narrow proposal after 03a. [Review](#removing-unnecessary-dependencies) closed [Q-23](#questions-and-resolutions).
 
-December 25. The owner asked to reconsider [04 and 04a](#why-start-with-the-catalog) before implementation. [Review and offline trials](#reviewing-the-receipt) closed Q-24. [04](04-tools-and-delivery.md#resume-point) is ready for an implementation decision. Keep [04a](04a-signing-and-publication.md#refinement-trigger-and-resume-point) outlined until we see the result. No implementation started.
+December 25. The owner asked to reconsider [04 and 04a](#why-start-with-the-catalog) before implementation. [Review and offline trials](#reviewing-the-receipt) closed Q-24.
+
+December 25. The owner authorized [04 only](04-tools-and-delivery.md#progress-and-execution-record) under [the reviewed plan](https://github.com/kyleve/Stuff/commit/d8e56953f7b2b3ec195ae0a2a1eab7af7e59c735). Step 1 separated decisions and live reads. Next, isolate the catalog edits and Git history in step 2. Keep [04a](04a-signing-and-publication.md) outlined.
 
 ## User stories
 
@@ -170,7 +172,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 
 ## Execution order and planning horizon
 
-[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md) and [03a](03a-flyover-trial.md) are complete. Only [04](04-tools-and-delivery.md) is ready. Reassess [04a](04a-signing-and-publication.md) after the catalog can accept or reject a receipt independently. This planning decision does not start implementation.
+[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md) and [03a](03a-flyover-trial.md) are complete. Only [04](04-tools-and-delivery.md) is executing. Reassess [04a](04a-signing-and-publication.md) after the catalog can accept or reject a receipt independently. Later phases remain outlines.
 
 | Proposed order | Stopping point |
 | --- | --- |

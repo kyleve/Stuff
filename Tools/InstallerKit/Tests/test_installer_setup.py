@@ -36,7 +36,13 @@ class InstallerSetupTests(unittest.TestCase):
         shutil.copytree(
             ROOT / "Tools/InstallerKit",
             self.root / "Tools/InstallerKit",
-            ignore=shutil.ignore_patterns("Tests", "tests", "__pycache__"),
+            ignore=shutil.ignore_patterns(
+                "Tests",
+                "tests",
+                "__pycache__",
+                "installer_distribution.py",
+                "installer_update_feed.py",
+            ),
         )
         (self.root / ".git").mkdir()
         (self.root / "ide").touch()

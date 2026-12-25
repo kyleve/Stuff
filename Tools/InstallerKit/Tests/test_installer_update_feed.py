@@ -11,6 +11,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 
+from Tools.InstallerKit.distribution_policy import Retirement
 from Tools.InstallerKit.installer_apps import load_app
 from Tools.InstallerKit.installer_update_feed import (
     BuildStatus,
@@ -51,6 +52,67 @@ def release(run, sha=SHA, attempt=1, channel="pr-42"):
 
 def empty():
     return {"schemaVersion": 3, "apps": []}
+
+
+class FeedServer:
+    """Simulate the catalog branch and record writes separately from site requests."""
+
+    def __init__(self, catalog):
+        self.catalog = catalog
+        self.writes = []
+        self.dispatches = 0
+        self.conflict = None
+
+    def __call__(self, request, allow_missing=False):
+        if request.method == "GET":
+            if "/git/ref/" in request.full_url:
+                return {"object": {"sha": SHA}}
+            return {
+                "sha": str(len(self.writes)),
+                "encoding": "base64",
+                "content": base64.b64encode(json.dumps(self.catalog).encode()).decode(),
+            }
+        if request.method == "PUT":
+            body = json.loads(request.data)
+            assert body["sha"] == str(len(self.writes))
+            self.writes.append(json.loads(base64.b64decode(body["content"])))
+            if self.conflict is not None:
+                code, self.catalog = self.conflict
+                self.conflict = None
+                with HTTPError(
+                    request.full_url, code, "conflict", {}, io.BytesIO()
+                ) as error:
+                    raise ValueError("conflict") from error
+            self.catalog = self.writes[-1]
+        else:
+            assert request.method == "POST" and request.full_url.endswith(
+                "/installer-pages.yml/dispatches"
+            )
+            self.dispatches += 1
+        return {}
+
+
+def pull_request(title="Where update"):
+    return {
+        "title": title,
+        "state": "open",
+        "mergeable": True,
+        "labels": [{"name": "installable"}],
+        "head": {"sha": SHA, "repo": {"full_name": REPO}},
+        "base": {"repo": {"full_name": REPO}},
+    }
+
+
+def receipt(run=2, sha=SHA):
+    return {
+        **release(run, sha),
+        "action": "publish",
+        "appID": "where",
+        "channel": "pr-42",
+        "run": str(run),
+        "attempt": "1",
+        "pullRequestTitle": "Stale receipt title",
+    }
 
 
 class InstallerUpdateFeedTests(unittest.TestCase):
@@ -190,7 +252,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
         self.assertEqual(
             rebuilding["apps"][0]["channels"][1]["releases"], [release(2, attempt=2)]
         )
-        retired = apply_change(rebuilding, APP, "pr-42", None)
+        retired = apply_change(rebuilding, APP, "pr-42", Retirement(42))
         self.assertFalse(retired["apps"][0]["channels"][1]["active"])
         self.assertNotIn("buildStatus", retired["apps"][0]["channels"][1])
         self.assertEqual(
@@ -218,7 +280,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
                 "main",
                 BuildStatus("preparing", {"run": 2, "attempt": 2}, SHA),
             ),
-            apply_change(preparing, APP, "main", None),
+            apply_change(preparing, APP, "main", stale),
             apply_change(preparing, APP, "main", release(3, channel="main")),
             apply_change(published, APP, "pr-42", pending),
         ):
@@ -255,33 +317,27 @@ class InstallerUpdateFeedTests(unittest.TestCase):
             ("", False, False),
         ):
             with self.subTest(head=head):
-                saved = []
-                feed = Mock()
-
-                def save(app, channel, change, current):
-                    if not current():
-                        return False
-                    saved.append(apply_change(catalog, app, channel, change(None)))
-                    return True
-
-                feed.save.side_effect = save
+                service = FeedServer(catalog)
+                feed = GitHubUpdateFeed(REPO, "fake", service)
                 with (
                     patch(
                         "Tools.InstallerKit.installer_update_feed.GitHubUpdateFeed",
                         return_value=feed,
                     ),
                     patch(
-                        "Tools.InstallerKit.installer_distribution.github_fetch",
+                        "Tools.InstallerKit.installer_update_feed.github_fetch",
                         return_value={"object": {"sha": head}},
                     ),
                     redirect_stderr(io.StringIO()),
                 ):
                     code = self.clear_command(1)
                     self.assertEqual(code, 0 if success else 1)
-                self.assertEqual(len(saved), int(clears))
-                self.assertEqual(feed.deploy.called, clears)
+                self.assertEqual(len(service.writes), int(clears))
+                self.assertEqual(service.dispatches, int(clears))
                 if clears:
-                    self.assertNotIn("buildStatus", saved[0]["apps"][0]["channels"][0])
+                    self.assertNotIn(
+                        "buildStatus", service.catalog["apps"][0]["channels"][0]
+                    )
 
     def test_clear_command_does_not_dispatch_for_replaced_or_absent_progress(self):
         preparing = BuildStatus("preparing", {"run": 3, "attempt": 1}, SHA)
@@ -300,7 +356,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
                     return_value=feed,
                 ),
                 patch(
-                    "Tools.InstallerKit.installer_distribution.github_fetch",
+                    "Tools.InstallerKit.installer_update_feed.github_fetch",
                     return_value={"object": {"sha": "b" * 40}},
                 ),
             ):
@@ -341,7 +397,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
                         return_value=feed,
                     ),
                     patch(
-                        "Tools.InstallerKit.installer_distribution.github_fetch",
+                        "Tools.InstallerKit.installer_update_feed.github_fetch",
                         return_value={"object": {"sha": "b" * 40}},
                     ),
                     redirect_stderr(io.StringIO()),
@@ -386,8 +442,8 @@ class InstallerUpdateFeedTests(unittest.TestCase):
             {**pr, "head": {**pr["head"], "repo": {"full_name": "other/Stuff"}}},
         ]
         for value in invalid:
-            feed = Mock(repository=REPO)
-            feed.save.side_effect = lambda app, channel, change, current: current()
+            service = FeedServer(empty())
+            feed = GitHubUpdateFeed(REPO, "fake", service)
             publish_status(
                 "where",
                 "pr-42",
@@ -395,7 +451,8 @@ class InstallerUpdateFeedTests(unittest.TestCase):
                 feed,
                 lambda _: value,
             )
-            feed.deploy.assert_not_called()
+            self.assertEqual(service.writes, [])
+            self.assertEqual(service.dispatches, 0)
 
     def test_status_command_publishes_progress_without_advertising_an_install(self):
         saved = []
@@ -449,7 +506,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
                     return_value=feed,
                 ),
                 patch(
-                    "Tools.InstallerKit.installer_distribution.github_fetch",
+                    "Tools.InstallerKit.installer_update_feed.github_fetch",
                     return_value={"object": {"sha": SHA}},
                 ),
                 redirect_stdout(io.StringIO()) as stdout,
@@ -502,7 +559,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
         self.assertEqual(
             rerun["apps"][0]["channels"][0]["releases"][0]["id"]["attempt"], 2
         )
-        retired = apply_change(rerun, APP, "pr-42", None)
+        retired = apply_change(rerun, APP, "pr-42", Retirement(42))
         self.assertFalse(retired["apps"][0]["channels"][0]["active"])
         self.assertEqual(
             retired["apps"][0]["channels"][0]["releases"],
@@ -615,48 +672,24 @@ class InstallerUpdateFeedTests(unittest.TestCase):
         self.assertEqual(changes["commits"], [])
 
     def test_cas_conflict_reloads_and_preserves_concurrent_app(self):
-        catalogs = [
-            empty(),
-            app_catalog("example", "Example Dev", "com.example.development"),
-        ]
-        writes = []
-
-        def transport(request, allow_missing=False):
-            if "/git/ref/" in request.full_url:
-                return {"object": {"sha": SHA}}
-            if request.method == "GET":
-                catalog = catalogs[min(len(writes), 1)]
-                return {
-                    "sha": str(len(writes)),
-                    "encoding": "base64",
-                    "content": base64.b64encode(json.dumps(catalog).encode()).decode(),
-                }
-            body = json.loads(request.data)
-            writes.append(json.loads(base64.b64decode(body["content"])))
-            if len(writes) == 1:
-                with HTTPError(
-                    request.full_url, 409, "conflict", {}, io.BytesIO()
-                ) as error:
-                    raise ValueError("conflict") from error
-            return {}
-
-        feed = GitHubUpdateFeed("fixture/Stuff", "fixture-token", transport)
-        current = Mock(return_value=True)
+        other = app_catalog("example", "Example Dev", "com.example.development")
+        service = FeedServer(empty())
+        service.conflict = (409, other)
+        feed = GitHubUpdateFeed(REPO, "fake", service)
+        fetch = Mock(return_value=pull_request())
         progress = BuildStatus("preparing", {"run": 2, "attempt": 1}, SHA)
-        self.assertTrue(feed.save(APP, "pr-42", lambda _: progress, current))
-        self.assertEqual(
-            [app["id"] for app in writes[-1]["apps"]], ["example", "where"]
-        )
-        self.assertEqual(writes[-1]["apps"][0], catalogs[1]["apps"][0])
-        self.assertEqual(writes[-1]["apps"][1]["channels"][0]["name"], "pr-42")
-        self.assertEqual(
-            writes[-1]["apps"][1]["channels"][0]["buildStatus"], progress.metadata()
-        )
-        self.assertEqual(current.call_count, 2)
+        publish_status(APP.id, "pr-42", progress, feed, fetch)
+        apps = service.catalog["apps"]
+        self.assertEqual([app["id"] for app in apps], ["example", "where"])
+        self.assertEqual(apps[0], other["apps"][0])
+        self.assertEqual(apps[1]["channels"][0]["name"], "pr-42")
+        self.assertEqual(apps[1]["channels"][0]["buildStatus"], progress.metadata())
+        self.assertEqual(fetch.call_count, 2)
+        self.assertEqual(service.dispatches, 1)
 
     def test_stale_receipt_never_changes_catalog_or_deploys(self):
-        feed = Mock(repository="fixture/Stuff")
-        feed.save.side_effect = lambda app, channel, make_release, current: current()
+        service = FeedServer(empty())
+        feed = GitHubUpdateFeed(REPO, "fake", service)
         receipt = {
             "action": "publish",
             "appID": "where",
@@ -673,60 +706,99 @@ class InstallerUpdateFeedTests(unittest.TestCase):
         publish_receipt(
             receipt, feed, lambda _: {"object": {"sha": "b" * 40}}, FEED_URL
         )
-        feed.deploy.assert_not_called()
+        self.assertEqual(service.writes, [])
+        self.assertEqual(service.dispatches, 0)
 
     def test_pr_publication_uses_live_title_and_preserves_it_through_retirement(self):
-        catalog = empty()
+        service = FeedServer(empty())
+        feed = GitHubUpdateFeed(REPO, "fake", service)
         title = "Fix **refresh** & keep <older builds> working — 更新"
-        pr = {
-            "title": title,
-            "state": "open",
-            "mergeable": True,
-            "labels": [{"name": "installable"}],
-            "head": {"sha": SHA, "repo": {"full_name": REPO}},
-            "base": {"repo": {"full_name": REPO}},
-        }
-        fetch = Mock(return_value=pr)
-        feed = Mock(repository=REPO)
-
-        def save(app, channel, make_release, current):
-            nonlocal catalog
-            if not current():
-                return False
-            catalog = apply_change(catalog, app, channel, make_release(None))
-            return True
-
-        feed.save.side_effect = save
-        receipt = {
-            **release(2),
-            "action": "publish",
-            "appID": "where",
-            "channel": "pr-42",
-            "run": "2",
-            "attempt": "1",
-            "pullRequestTitle": "Stale receipt title",
-        }
-        publish_receipt(
-            receipt, feed, fetch, FEED_URL, run=Mock(return_value=Mock(returncode=1))
-        )
-        published = catalog["apps"][0]["channels"][0]["releases"][0]
+        fetch = Mock(return_value=pull_request(title))
+        publish_receipt(receipt(), feed, fetch, FEED_URL)
+        published = service.catalog["apps"][0]["channels"][0]["releases"][0]
         self.assertEqual(published["pullRequestTitle"], title)
-        self.assertTrue(
-            all(
-                call.args == (f"repos/{REPO}/pulls/42",)
-                for call in fetch.call_args_list
-            )
-        )
-        feed.deploy.assert_called_once()
-        pr["state"] = "closed"
+        fetch.assert_called_once_with(f"repos/{REPO}/pulls/42")
+        self.assertEqual(service.dispatches, 1)
+        fetch.return_value = {"state": "closed"}
         publish_receipt(
             {"action": "retire", "appID": "where", "channel": "pr-42"},
             feed,
             fetch,
             FEED_URL,
         )
-        self.assertFalse(catalog["apps"][0]["channels"][0]["active"])
-        self.assertEqual(catalog["apps"][0]["channels"][0]["releases"][0], published)
+        retired = service.catalog["apps"][0]["channels"][0]
+        self.assertFalse(retired["active"])
+        self.assertEqual(retired["releases"][0], published)
+
+    def test_receipt_uses_only_the_final_approved_title_after_each_wait(self):
+        waiting = dict(pull_request("Pending"), mergeable=None)
+        for final in (pull_request("Ready"), dict(pull_request(), labels=[])):
+            with (
+                self.subTest(final=final),
+                patch("Tools.InstallerKit.distribution_checks.time.sleep") as sleep,
+            ):
+                fetch = Mock(side_effect=[waiting] * 4 + [final])
+                service = FeedServer(empty())
+                publish_receipt(
+                    receipt(), GitHubUpdateFeed(REPO, "fake", service), fetch, FEED_URL
+                )
+                self.assertEqual(
+                    [call.args[0] for call in sleep.call_args_list], [2, 4, 8, 16]
+                )
+                self.assertEqual(fetch.call_count, 5)
+                if final["labels"]:
+                    self.assertEqual(
+                        service.catalog["apps"][0]["channels"][0]["releases"][0][
+                            "pullRequestTitle"
+                        ],
+                        "Ready",
+                    )
+                    self.assertEqual(service.dispatches, 1)
+                else:
+                    self.assertEqual(service.writes, [])
+                    self.assertEqual(service.dispatches, 0)
+
+    def test_conflicted_receipt_discards_permission_and_title_before_reloading(self):
+        other = app_catalog("example", "Example Dev", "com.example.development")
+        missing = pull_request()
+        del missing["title"]
+        for code in (409, 422):
+            for final in (
+                pull_request("B"),
+                dict(pull_request(), labels=[]),
+                missing,
+                pull_request(" "),
+            ):
+                with self.subTest(code=code, final=final):
+                    service = FeedServer(empty())
+                    service.conflict = (code, other)
+                    feed = GitHubUpdateFeed(REPO, "fake", service)
+                    fetch = Mock(side_effect=[pull_request("A"), final])
+                    if not final.get("title", "").strip():
+                        with self.assertRaises((KeyError, ValueError)):
+                            publish_receipt(receipt(), feed, fetch, FEED_URL)
+                    else:
+                        publish_receipt(receipt(), feed, fetch, FEED_URL)
+                    self.assertEqual(fetch.call_count, 2)
+                    self.assertEqual(
+                        service.writes[0]["apps"][0]["channels"][0]["releases"][0][
+                            "pullRequestTitle"
+                        ],
+                        "A",
+                    )
+                    self.assertEqual(service.catalog["apps"][0], other["apps"][0])
+                    if final.get("title") == "B":
+                        self.assertEqual(len(service.writes), 2)
+                        self.assertEqual(
+                            service.catalog["apps"][1]["channels"][0]["releases"][0][
+                                "pullRequestTitle"
+                            ],
+                            "B",
+                        )
+                        self.assertEqual(service.dispatches, 1)
+                    else:
+                        self.assertEqual(len(service.writes), 1)
+                        self.assertEqual(service.dispatches, 0)
 
     def test_app_cannot_reuse_a_retained_bundle_identifier(self):
         catalog = apply_change(empty(), APP, "main", release(1, channel="main"))
@@ -747,7 +819,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
         with self.assertRaisesRegex(
             ValueError, "Duplicate installer app or bundle identifier"
         ):
-            feed.save(renamed, "pr-42", lambda _: None, lambda: True)
+            feed.save(renamed, "pr-42", lambda _: Retirement(42))
         self.assertTrue(all(request.method == "GET" for request in requests))
 
     def test_publication_command_saves_a_catalog_that_renders_the_exact_ipa_manifest(
@@ -792,7 +864,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
                     return_value=feed,
                 ),
                 patch(
-                    "Tools.InstallerKit.installer_distribution.github_fetch",
+                    "Tools.InstallerKit.installer_update_feed.github_fetch",
                     return_value={"object": {"sha": SHA}},
                 ),
                 redirect_stdout(io.StringIO()) as stdout,
@@ -926,7 +998,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
             "example", "Example Dev", "com.example.development"
         )["apps"][0]["channels"][1]["releases"][0]
         catalog = apply_change(catalog, other, "pr-42", other_release)
-        retired = apply_change(catalog, APP, "pr-42", None)
+        retired = apply_change(catalog, APP, "pr-42", Retirement(42))
         by_id = {app["id"]: app for app in retired["apps"]}
         self.assertFalse(by_id["where"]["channels"][0]["active"])
         self.assertTrue(by_id["example"]["channels"][0]["active"])

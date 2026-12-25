@@ -8,13 +8,20 @@ import unittest
 from unittest.mock import Mock, patch
 
 from Tools.InstallerKit.installer_apps import load_app
-from Tools.InstallerKit.installer_distribution import (
+from Tools.InstallerKit.distribution_policy import (
     Publication,
     Retirement,
-    finish as finish_distribution,
-    is_current,
-    main,
+    completion_plan,
     select_plan,
+)
+from Tools.InstallerKit.distribution_checks import (
+    approved_state,
+    event_plan,
+    source_available,
+)
+from Tools.InstallerKit.installer_distribution import (
+    finish as finish_distribution,
+    main,
     validate_ipa,
 )
 from Tools.Tests.Fixtures.where_distribution_fixtures import SHA, write_ipa
@@ -99,16 +106,16 @@ class InstallerDistributionTests(unittest.TestCase):
     def test_late_publish_and_retirement_are_rechecked_against_live_state(self):
         publication = Publication(SHA, 42)
         current = pr_event()["pull_request"]
-        self.assertTrue(is_current(publication, REPO, lambda _: current))
+        self.assertIs(approved_state(publication, REPO, lambda _: current), current)
         for live in (
             pr_event(labeled=False)["pull_request"],
             pr_event(state="closed")["pull_request"],
             {**current, "head": {**current["head"], "sha": "c" * 40}},
         ):
-            self.assertFalse(is_current(publication, REPO, lambda _: live))
-        self.assertFalse(is_current(Retirement(42), REPO, lambda _: current))
-        self.assertFalse(
-            is_current(
+            self.assertIsNone(approved_state(publication, REPO, lambda _: live))
+        self.assertIsNone(approved_state(Retirement(42), REPO, lambda _: current))
+        self.assertIsNone(
+            approved_state(
                 Publication(SHA, None), REPO, lambda _: {"object": {"sha": "c" * 40}}
             )
         )
@@ -117,8 +124,8 @@ class InstallerDistributionTests(unittest.TestCase):
         pending = pr_event(mergeable=None)["pull_request"]
         ready = {**pr_event()["pull_request"], "mergeable_state": "blocked"}
         fetch = Mock(side_effect=[pending, ready])
-        with patch("Tools.InstallerKit.installer_distribution.time.sleep") as sleep:
-            self.assertTrue(is_current(Publication(SHA, 42), REPO, fetch))
+        with patch("Tools.InstallerKit.distribution_checks.time.sleep") as sleep:
+            self.assertIs(approved_state(Publication(SHA, 42), REPO, fetch), ready)
         self.assertEqual(fetch.call_count, 2)
         sleep.assert_called_once()
 
@@ -133,10 +140,10 @@ class InstallerDistributionTests(unittest.TestCase):
         ):
             with (
                 self.subTest(live=live),
-                patch("Tools.InstallerKit.installer_distribution.time.sleep"),
+                patch("Tools.InstallerKit.distribution_checks.time.sleep"),
             ):
                 fetch = Mock(side_effect=[pending, live])
-                self.assertFalse(is_current(Publication(SHA, 42), REPO, fetch))
+                self.assertIsNone(approved_state(Publication(SHA, 42), REPO, fetch))
                 self.assertEqual(fetch.call_count, 2)
 
     def test_pending_mergeability_can_resolve_to_a_conflict(self):
@@ -147,10 +154,10 @@ class InstallerDistributionTests(unittest.TestCase):
             ]
         )
         with (
-            patch("Tools.InstallerKit.installer_distribution.time.sleep"),
+            patch("Tools.InstallerKit.distribution_checks.time.sleep"),
             self.assertRaisesRegex(ValueError, "has merge conflicts"),
         ):
-            is_current(Publication(SHA, 42), REPO, fetch)
+            approved_state(Publication(SHA, 42), REPO, fetch)
 
     def test_retirement_ignores_conflicts_and_pending_mergeability(self):
         for mergeable in (False, None):
@@ -160,9 +167,7 @@ class InstallerDistributionTests(unittest.TestCase):
             ):
                 with (
                     self.subTest(event=event),
-                    patch(
-                        "Tools.InstallerKit.installer_distribution.time.sleep"
-                    ) as sleep,
+                    patch("Tools.InstallerKit.distribution_checks.time.sleep") as sleep,
                 ):
                     service = Mock()
                     self.assertIn(
@@ -346,7 +351,7 @@ class InstallerDistributionTests(unittest.TestCase):
         import sys
         from Tools.repository import repository_root
 
-        # Run the controller as __main__. The feed imports the module by name.
+        # The module entry point and its collaborators must share a single plan type.
         script = """
 import runpy
 from unittest.mock import Mock
@@ -466,9 +471,7 @@ finally:
                         "Tools.InstallerKit.installer_distribution.github_fetch",
                         return_value=pr_event(mergeable=mergeable)["pull_request"],
                     ) as fetch,
-                    patch(
-                        "Tools.InstallerKit.installer_distribution.time.sleep"
-                    ) as sleep,
+                    patch("Tools.InstallerKit.distribution_checks.time.sleep") as sleep,
                     redirect_stdout(io.StringIO()) as stdout,
                     redirect_stderr(io.StringIO()) as stderr,
                 ):
@@ -649,10 +652,6 @@ finally:
 
     def test_missing_app_source_skips_build_but_never_suppresses_retirement(self):
         from Tools.InstallerKit.installer_apps import load_app
-        from Tools.InstallerKit.installer_distribution import (
-            source_available,
-            Retirement,
-        )
 
         publication = Publication(SHA, 42)
         for app_id in ("throw", "mrreview"):
@@ -672,8 +671,6 @@ finally:
                     source_available(app, publication, REPO, fetch)
 
     def test_nested_app_checks_each_tree_at_the_selected_revision(self):
-        from Tools.InstallerKit.installer_distribution import source_available
-
         app = load_app("mrreview")
         plan = Publication(SHA, 42)
 
@@ -744,8 +741,6 @@ finally:
             self.assertIn("Skipping throw", stderr.getvalue())
 
     def test_manual_pr_dispatch_uses_live_head_and_keeps_opt_in(self):
-        from Tools.InstallerKit.installer_distribution import event_plan
-
         event = {"repository": {"full_name": REPO}, "inputs": {"pull_request": "42"}}
         fetch = Mock(return_value=pr_event()["pull_request"])
         self.assertEqual(
@@ -774,8 +769,6 @@ finally:
                 )
 
     def test_manual_pr_dispatch_rejects_invalid_numbers_and_untrusted_refs(self):
-        from Tools.InstallerKit.installer_distribution import event_plan
-
         for number in ("0", "-1", "01", "1/../../", 0, 42, True, False, None, "42\n"):
             event = {
                 "repository": {"full_name": REPO},
@@ -803,8 +796,6 @@ finally:
         )
 
     def test_manual_dispatch_without_pr_retains_main_behavior(self):
-        from Tools.InstallerKit.installer_distribution import event_plan
-
         fetch = Mock(side_effect=AssertionError("No PR lookup expected"))
         for inputs in ({}, {"pull_request": ""}):
             event = {"repository": {"full_name": REPO}, "inputs": inputs}
@@ -1057,8 +1048,6 @@ finally:
                     service.assert_not_called()
 
     def test_completion_plan_keeps_event_identity_and_trusted_controller_gate(self):
-        from Tools.InstallerKit.installer_distribution import completion_plan
-
         main_event = {"repository": {"full_name": REPO}, "after": SHA}
         for kind in ("push", "workflow_dispatch"):
             with self.subTest(kind=kind):

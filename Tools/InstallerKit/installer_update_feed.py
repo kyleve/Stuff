@@ -14,7 +14,13 @@ import sys
 from urllib.error import HTTPError
 from urllib.request import Request
 
-from Tools.InstallerKit.github_api import API_VERSION, request_json
+from Tools.InstallerKit.distribution_checks import approved_state, observe
+from Tools.InstallerKit.distribution_policy import (
+    Publication,
+    Retirement,
+    matches_source,
+)
+from Tools.InstallerKit.github_api import API_VERSION, github_fetch, request_json
 from Tools.InstallerKit.installer_installation import (
     build_order,
     validate_pull_request_title,
@@ -114,7 +120,7 @@ def apply_change(catalog, app, channel, release):
     current_app["name"] = app.name
     current = channel_in(result, app.id, channel)
     if current is None:
-        if release is None:
+        if isinstance(release, Retirement):
             # A retired channel must not create a new entry. Still reject ID reuse.
             read_catalog(result)
             return catalog
@@ -132,7 +138,7 @@ def apply_change(catalog, app, channel, release):
         ):
             return result
         current["buildStatus"] = metadata
-    elif release is None:
+    elif isinstance(release, Retirement):
         current["active"] = False
         current.pop("buildStatus", None)
     else:
@@ -261,32 +267,34 @@ class GitHubUpdateFeed:
             # Another channel can create the branch concurrently.
             self.request("GET", f"git/ref/heads/{BRANCH}")
 
-    def save(self, app, channel, make_release, is_current):
+    def save(self, app, channel, propose):
         def update(catalog):
             current = channel_in(catalog, app.id, channel)
             previous = (
                 current["releases"][0] if current and current["releases"] else None
             )
-            release = make_release(previous)
+            release = propose(previous)
+            if release is None:
+                return catalog, False
             updated = apply_change(catalog, app, channel, release)
             retry = (
                 release.retry_deployment(current)
                 if isinstance(release, ClearPreparing)
-                else release is not None or current is not None
+                else not isinstance(release, Retirement) or current is not None
             )
             return updated, retry
 
         self.ensure_branch()
-        return self._update(f"Update {app.id} channel {channel}", update, is_current)
+        return self._update(f"Update {app.id} channel {channel}", update)
 
     def retire(self, number, fetch, *, retry=False):
-        from Tools.InstallerKit.installer_distribution import Retirement, is_current
-
         if type(number) is not int or number < 1:
             raise ValueError("Expected a PR number")
         plan = Retirement(number)
 
         def update(catalog):
+            if approved_state(plan, self.repository, fetch) is None:
+                return catalog, False
             updated = deepcopy(catalog)
             deploy = False
             for channel in retirement_channels(updated, plan.channel, retry=retry):
@@ -295,18 +303,12 @@ class GitHubUpdateFeed:
                 deploy = True
             return updated, deploy
 
-        if self._update(
-            f"Retire {plan.channel}",
-            update,
-            lambda: is_current(plan, self.repository, fetch),
-        ):
+        if self._update(f"Retire {plan.channel}", update):
             self.deploy()
 
-    def _update(self, message, update, is_current):
+    def _update(self, message, update):
         for _ in range(5):
             catalog, revision = self.load()
-            if not is_current():
-                return False
             updated, deploy_unchanged = update(catalog)
             if updated == catalog:
                 return deploy_unchanged
@@ -341,12 +343,6 @@ class GitHubUpdateFeed:
 
 
 def publish_receipt(receipt, feed, fetch, feed_url, run=subprocess.run):
-    from Tools.InstallerKit.installer_distribution import (
-        Publication,
-        Retirement,
-        is_current,
-    )
-
     app = load_app(receipt["appID"])
     channel = receipt["channel"]
     if not re.fullmatch(r"main|pr-[1-9][0-9]*", channel):
@@ -362,17 +358,14 @@ def publish_receipt(receipt, feed, fetch, feed_url, run=subprocess.run):
         )
 
         def make_release(previous):
-            # Record GitHub's current display title, not untrusted receipt metadata.
-            # Each CAS retry reads it again after the existing eligibility check.
-            title = (
-                {}
-                if number is None
-                else {
-                    "pullRequestTitle": validate_pull_request_title(
-                        fetch(f"repos/{feed.repository}/pulls/{number}")["title"]
-                    )
-                }
-            )
+            approved = approved_state(plan, feed.repository, fetch)
+            if approved is None:
+                return None
+            title = {}
+            if number is not None:
+                title["pullRequestTitle"] = validate_pull_request_title(
+                    approved["title"]
+                )
             return {
                 "id": identifier,
                 "sha": plan.sha,
@@ -394,34 +387,30 @@ def publish_receipt(receipt, feed, fetch, feed_url, run=subprocess.run):
         plan = Retirement(number)
 
         def make_release(_):
-            return None
+            return (
+                plan
+                if approved_state(plan, feed.repository, fetch) is not None
+                else None
+            )
     else:
         raise ValueError("Invalid publication receipt")
-    if feed.save(
-        app, channel, make_release, lambda: is_current(plan, feed.repository, fetch)
-    ):
+    if feed.save(app, channel, make_release):
         feed.deploy()
 
 
 def publish_status(app_id, channel, status, feed, fetch):
     """Expose progress without granting installability or weakening archive checks."""
-    from Tools.InstallerKit.installer_distribution import eligible
-
     app = load_app(app_id)
     status.metadata()
     if not re.fullmatch(r"main|pr-[1-9][0-9]*", channel):
         raise ValueError("Invalid distribution channel")
+    plan = Publication(status.sha, None if channel == "main" else int(channel[3:]))
 
-    def current():
-        if channel == "main":
-            return (
-                fetch(f"repos/{feed.repository}/git/ref/heads/main")["object"]["sha"]
-                == status.sha
-            )
-        pr = fetch(f"repos/{feed.repository}/pulls/{int(channel[3:])}")
-        return eligible(pr, feed.repository) and pr["head"]["sha"] == status.sha
+    def progress(_):
+        current = observe(plan, feed.repository, fetch)
+        return status if matches_source(plan, feed.repository, current) else None
 
-    if feed.save(app, channel, lambda _: status, current):
+    if feed.save(app, channel, progress):
         feed.deploy()
 
 
@@ -448,12 +437,6 @@ def main(argv=None):
     if args.clear_superseded and args.channel != "main":
         parser.error("--clear-superseded is only valid for main archives")
     try:
-        from Tools.InstallerKit.installer_distribution import (
-            Publication,
-            github_fetch,
-            is_current,
-        )
-
         if args.receipt and not args.receipt.exists():
             print("No publication receipt; update catalog unchanged.")
             return 0
@@ -461,12 +444,13 @@ def main(argv=None):
         if args.clear_superseded:
             clearing = ClearPreparing(build_id(args.run, args.attempt), args.sha)
             plan = Publication(args.sha, None)
-            if feed.save(
-                load_app(args.app),
-                args.channel,
-                lambda _: clearing,
-                lambda: not is_current(plan, args.repository, github_fetch),
-            ):
+
+            def clear(_):
+                if approved_state(plan, args.repository, github_fetch) is None:
+                    return clearing
+                return None
+
+            if feed.save(load_app(args.app), args.channel, clear):
                 feed.deploy()
         elif args.status:
             publish_status(

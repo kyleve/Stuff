@@ -1,6 +1,6 @@
 # 04 · Give the release catalog one owner
 
-- Status: ready
+- Status: executing
 - Depends on: [03 · Installer handoff](03-installer-handoff.md)
 - Shared context: [Who owns an installer release?](README.md#who-owns-an-installer-release)
 
@@ -184,11 +184,23 @@ December 25, 2026. [Q-23](README.md#questions-and-resolutions) targeted the circ
 
 ## Progress and execution record
 
-- [ ] Separate observed facts from decisions.
+- [x] Separate observed facts from decisions.
 - [ ] Exercise catalog edits in memory and Git history independently.
 - [ ] Verify the single writer and every command path.
 - [ ] Review and publish the implementation.
 
+### Starting point
+
+December 25, 2026. The owner requested 04 on [#820](https://github.com/kyleve/Stuff/pull/820) under revision `eae07cfa-0c71-406a-8ca8-e2f4b21b1bc5`. No outstanding feedback on either PR at 21:48 UTC. Compared [main](https://github.com/kyleve/Stuff/tree/04ee600398a170de52c5b326573f2a8fbb910a63) with [the proposed checkout](https://github.com/kyleve/Stuff/tree/d8e56953f7b2b3ec195ae0a2a1eab7af7e59c735). The stack changes the planner's runner and the Pages bootstrap. The deployed command names, arguments and receipt handoff still apply.
+
+Replayed [the receipt and history cases](README.md#what-determines-the-release-notes) on Python 3.9.6 with local Git and fake services. Confirmed both blocked imports, the extra PR read, both conflict codes, both retirement scopes and different outcomes for a failed write and a failed Pages request. The [baseline suites](#which-other-callers-must-work-in-isolation) passed 196 Python, 26 Ruby, 11 installed and 12 workflow cases. All 12 startup probes and 39 system Python cases passed.
+
+### 1. Distribution policy
+
+Shared the [decisions](../../Tools/InstallerKit/distribution_policy.py) and [live checks](../../Tools/InstallerKit/distribution_checks.py). PR titles now come from the approved observation on that attempt. The feed no longer imports the distribution command. Setup can still add the first label. A progress update can still proceed before mergeability resolves.
+
+The [InstallerKit and workflow commands](#which-other-callers-must-work-in-isolation) passed 199 Python, 26 Ruby, 11 installed and 12 workflow tests. System Python passed the 12 probes and 41 compatibility tests. With `-I -B -S` the policy ran alone. With `-B -S` the title and conflict checks passed with distribution blocked. The real setup dry run also passed with both commands absent. Ruff passed.
+
 ## Resume point
 
-No implementation started. After authorization, compare the deployed callers and replay the baseline before step 1.
+Next, isolate the catalog edits and Git history in step 2.

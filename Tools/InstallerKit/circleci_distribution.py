@@ -11,7 +11,7 @@ from urllib.request import Request, build_opener
 import zipfile
 
 from Tools.InstallerKit.circleci_archive import ArchiveRequest, public_github_fetch
-from Tools.InstallerKit.installer_distribution import is_current
+from Tools.InstallerKit.distribution_checks import approved_state
 from Tools.circleci_pipeline import (
     ArchiveTimeout,
     ArtifactRedirects,
@@ -108,8 +108,10 @@ def main(argv=None):
         print(f"Waiting for CircleCI archive pipeline {pipeline}", flush=True)
         artifact = wait_for_archive(client, pipeline)
         if artifact == SUPERSEDED_MAIN:
-            if request.channel != "main" or is_current(
-                request.plan, request.repository, public_github_fetch
+            if (
+                request.channel != "main"
+                or approved_state(request.plan, request.repository, public_github_fetch)
+                is not None
             ):
                 raise ValueError("Unexpected superseded marker for the archive request")
             outcome = "superseded"

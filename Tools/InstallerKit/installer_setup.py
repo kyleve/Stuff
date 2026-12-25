@@ -10,6 +10,8 @@ import re
 import subprocess
 import sys
 
+from Tools.InstallerKit.distribution_checks import source_available
+from Tools.InstallerKit.distribution_policy import Publication
 from Tools.InstallerKit.installer_apps import archive_product, load_app
 from Tools.repository import repository_root
 from Tools.InstallerKit.installer_setup_credentials import signing_environment
@@ -131,11 +133,6 @@ def setup(
         else None
     )
     if pr:
-        from Tools.InstallerKit.installer_distribution import (
-            Publication,
-            source_available,
-        )
-
         if not source_available(
             app,
             Publication(pr.sha, pr.number),

@@ -1,8 +1,9 @@
 """GitHub JSON transport. Never forward credentials through a redirect."""
 
 import json
+import os
 from urllib.error import HTTPError
-from urllib.request import HTTPRedirectHandler, build_opener
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 
 # This is GitHub's REST contract version, not the current date. Keep the pin
@@ -28,3 +29,19 @@ def request_json(request, allow_missing=False):
             return None
         # Response bodies and headers can contain credentials or private data.
         raise ValueError(f"{request.host}: HTTP {error.code}") from error
+
+
+def github_fetch(path: str):
+    token = os.environ.get("GH_TOKEN", "")
+    if not token:
+        raise ValueError("GH_TOKEN is required to check the current branch and label")
+    return request_json(
+        Request(
+            f"https://api.github.com/{path}",
+            headers={
+                "Authorization": f"Bearer {token}",
+                "Accept": "application/vnd.github+json",
+                "X-GitHub-Api-Version": API_VERSION,
+            },
+        )
+    )
