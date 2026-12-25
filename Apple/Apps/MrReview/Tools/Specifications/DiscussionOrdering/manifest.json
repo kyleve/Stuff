@@ -1,0 +1,52 @@
+{
+  "source": "pluscal",
+  "module": "DiscussionOrdering.tla",
+  "cases": [
+    {
+      "name": "Arrival",
+      "config": "Arrival.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NeverRollBack is violated."
+    },
+    {
+      "name": "LostDraft",
+      "config": "LostDraft.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoVanishingDraft is violated."
+    },
+    {
+      "name": "Issued",
+      "config": "Issued.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NeverRollBack is violated."
+    },
+    {
+      "name": "IssuedLoss",
+      "config": "IssuedLoss.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoVanishingDraft is violated."
+    },
+    {
+      "name": "Two",
+      "config": "Two.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "Three",
+      "config": "Three.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "Late",
+      "config": "Late.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoLateSuccessWithFailure is violated."
+    },
+    {
+      "name": "SaveLast",
+      "config": "SaveLast.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoReorderedSave is violated."
+    }
+  ]
+}

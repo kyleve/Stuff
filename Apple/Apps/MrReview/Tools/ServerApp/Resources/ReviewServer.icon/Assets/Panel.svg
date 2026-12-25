@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs><radialGradient id="led" cx="0.38" cy="0.34" r="0.7"><stop offset="0%" stop-color="#DAFFCD"/><stop offset="42%" stop-color="#5DFF8D"/><stop offset="85%" stop-color="#14D84C"/><stop offset="100%" stop-color="#07A934"/></radialGradient></defs>
+<rect x="143" y="695" width="11" height="50" rx="5.5" fill="#333441"/>
+<rect x="162" y="695" width="11" height="50" rx="5.5" fill="#333441"/>
+<rect x="181" y="695" width="11" height="50" rx="5.5" fill="#333441"/>
+<circle cx="857" cy="722" r="22" fill="#fff" opacity="0.5"/>
+<circle cx="857" cy="720" r="22" fill="#222637"/>
+<circle cx="857" cy="720" r="15.5" fill="url(#led)"/>
+</svg>

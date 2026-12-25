@@ -1,0 +1,69 @@
+{
+  "source": "pluscal",
+  "module": "ReviewDispatch.tla",
+  "cases": [
+    {
+      "name": "One",
+      "config": "One.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "Two",
+      "config": "Two.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "Three",
+      "config": "Three.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "SaveBeforeCheck",
+      "config": "SaveBeforeCheck.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant CancellationKeepsStep is violated."
+    },
+    {
+      "name": "CancelledCreate",
+      "config": "CancelledCreate.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant CreatePreflightSafe is violated."
+    },
+    {
+      "name": "ReplayUnknown",
+      "config": "ReplayUnknown.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoReplay is violated."
+    },
+    {
+      "name": "RepeatMutation",
+      "config": "RepeatMutation.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoDuplicateEffect is violated."
+    },
+    {
+      "name": "RetryAfterCancel",
+      "config": "RetryAfterCancel.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoRetryAfterCancel is violated."
+    },
+    {
+      "name": "LateCancellation",
+      "config": "LateCancellation.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoLateCancellation is violated."
+    },
+    {
+      "name": "UnsentHold",
+      "config": "UnsentHold.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoUnsentHold is violated."
+    },
+    {
+      "name": "LostReplyHold",
+      "config": "LostReplyHold.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoLostReplyHold is violated."
+    }
+  ]
+}
