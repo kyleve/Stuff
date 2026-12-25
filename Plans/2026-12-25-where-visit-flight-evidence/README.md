@@ -9,7 +9,7 @@ A fix recorded over a region can also add that region to the day until the trave
 ## Planning checkpoint
 
 - 2026-12-25 at `04ee60039`. The user requested a plan only after investigating a taxiing flight. [STU-410](https://linear.app/kve/issue/STU-410) owns the work.
-- Revision of `b8063c579` on [PR #825](https://github.com/kyleve/Stuff/pull/825). The user requested automatic exclusion of confidently airborne fixes on 2026-12-25. Integrated and reviewed the [new answers](#questions-and-resolutions) in 02a and 03. All four plans are ready. Update the PR and issue with this revision. Implementation awaits a separate request.
+- Revision of `b8063c579` on [PR #825](https://github.com/kyleve/Stuff/pull/825). The user requested automatic exclusion of confidently airborne fixes on 2026-12-25. Integrated and reviewed the [new answers](#questions-and-resolutions) in 02a and 03. All four plans are ready. Implementation awaits a separate request. Start at the [01 resume point](01-flight-evidence.md#resume-point).
 
 ## User stories
 
@@ -107,4 +107,4 @@ An independent technical reviewer traced the series through history, storage, ba
 
 ## Review and delivery
 
-[PR #825](https://github.com/kyleve/Stuff/pull/825) originally proposed [revision `d395cc73bb0c05e1254ef55c318dd21036d9a59f`](https://github.com/kyleve/Stuff/tree/d395cc73bb0c05e1254ef55c318dd21036d9a59f/Plans/2026-12-25-where-visit-flight-evidence) for 01 and 02. Implementation has not started.
+[PR #825](https://github.com/kyleve/Stuff/pull/825) originally proposed [revision `d395cc73bb0c05e1254ef55c318dd21036d9a59f`](https://github.com/kyleve/Stuff/tree/d395cc73bb0c05e1254ef55c318dd21036d9a59f/Plans/2026-12-25-where-visit-flight-evidence) for 01 and 02. The same PR now proposes [revision `5dbb19180452023f89a7d2090de08a7f3c63360d`](https://github.com/kyleve/Stuff/blob/5dbb19180452023f89a7d2090de08a7f3c63360d/Plans/2026-12-25-where-visit-flight-evidence/README.md) for 01, 02, 02a and 03. Implementation has not started.
