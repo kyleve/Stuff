@@ -28,7 +28,7 @@ If Flyover chose its companions before waiting, the last row could contain I1. *
 
 Preserve the current main push and manual paths, even when signing is disabled. On a main push allow all three product builds to run independently, including Station Type, template and artwork changes, and viewer changes with the retained capture. A failure in one build cannot withhold another product's candidate. Manual rebuilds use trusted main. A retry may request the exact existing candidate, subject to the same freshness checks.
 
-Today the [catalog writer](../../Tools/InstallerKit/installer_update_feed.py) and [Flyover controller](../../Tools/Flyover/flyover_distribution.py) request the same rebuild. Route catalog changes to the installer builder and new captures to the viewer builder. Adapt the deployed entry points in place. Neither [04](04-tools-and-delivery.md) nor [04a](04a-signing-and-publication.md) blocks this change. A trusted step verifies and uploads each completed product, then requests publication of that candidate.
+The [catalog writer](../../Tools/InstallerKit/catalog_writer.py) [requests Pages](../../Tools/InstallerKit/github_catalog.py) after a change or a retry. The [Flyover controller](../../Tools/Flyover/flyover_distribution.py) requests the same rebuild. Route catalog changes to the installer builder and new captures to the viewer builder. Adapt the deployed entry points in place. Neither [04](04-tools-and-delivery.md) nor [04a](04a-signing-and-publication.md) blocks this change. A trusted step verifies and uploads each completed product, then requests publication of that candidate.
 
 ## Who stores and publishes what?
 

@@ -1,6 +1,6 @@
 # 04 · Give the release catalog one owner
 
-- Status: executing
+- Status: complete
 - Depends on: [03 · Installer handoff](03-installer-handoff.md)
 - Shared context: [Who owns an installer release?](README.md#who-owns-an-installer-release)
 
@@ -8,9 +8,9 @@
 
 A maintainer removes `installable` from PR 42. Where and every other app on that PR must stop offering its builds on the next successful installer deployment. The signed files and release history can stay on GitHub. A late build must pass a fresh PR check before the catalog can advertise it.
 
-Give one catalog manager responsibility for releases, progress, cleanup and retirement. It can calculate the next catalog entirely in memory. A writer supplies the facts, saves the result and requests a site build. Keep the `installer_distribution` and `installer_update_feed` commands and their flags. Neither command needs to import the other.
+[The manager](../../Tools/InstallerKit/catalog_manager.py) calculates releases, progress, cleanup and retirement in memory. [One writer](../../Tools/InstallerKit/catalog_writer.py) supplies the facts, saves the result and requests a site build. The `installer_distribution` and `installer_update_feed` commands retain their flags. Neither imports the other.
 
-The existing publisher already returns a **receipt** identifying the app, channel, source revision, run, attempt and URLs of the verified build. Start there. [04a](04a-signing-and-publication.md) will change how the signer and publisher produce it. The catalog can be tested against today's receipt first.
+The existing publisher returns a **receipt** identifying the app, channel, source revision, run, attempt and URLs of the verified build. The catalog consumes that file unchanged. [04a](04a-signing-and-publication.md) can now revisit how the signer and publisher produce it.
 
 ## Review focus
 
@@ -71,7 +71,7 @@ Illustrative example with the same PR and timing in both designs.
 | --- | --- |
 | [Setup](../../Tools/InstallerKit/installer_setup.py) | Can add a missing label. Preserve the checks for an open same-repository PR, its exact head, mergeability and subsequent removal of an observed label. |
 | [Planner](../../Tools/InstallerKit/installer_distribution.py), archive, finish and publication | An open same-repository PR needs the full label set to include `installable`, the planned head and confirmed mergeability. For main, verify the planned SHA against main. Recheck before upload and separately before advertising the result. |
-| [Feed writer](../../Tools/InstallerKit/installer_update_feed.py) reporting progress | Check eligibility and head for a PR or the head for main. Progress needs no mergeability verdict and grants no install. Clear only matching superseded main progress. |
+| [Catalog writer](../../Tools/InstallerKit/catalog_writer.py) reporting progress | Check eligibility and head for a PR or the head for main. Progress needs no mergeability verdict and grants no install. Clear only matching superseded main progress. |
 | Retirement | A same-repository PR event may select retirement even during a merge conflict. Check that the PR is still ineligible on every attempt. Stop on restored eligibility. The `retire` command covers every app on that PR. An existing `finish --app` retirement receipt covers only the named app. |
 
 A manual request for an ineligible PR fails. It cannot select retirement. Carry the original `--source-sha` through completion. Preserve per-channel serialization, per-app output, run and attempt ordering and the per-app receipt path for in-flight callers.
@@ -120,7 +120,7 @@ Work from the proposed checkout root with temporary files, dummy tokens and fake
 | --- | --- |
 | R-06, R-12 | Run the policy decisions above without checkout imports, resource reads, environment lookups, sleeps or network calls. A restored command import must fail. |
 | R-07, R-12 | In fresh processes block the other command before startup as above. Exercise `plan`, `finish` and `retire` on one side and receipt, status and clear on the other. Include the skipped plan and missing receipt. Remove a required receipt field and require rejection before a write. |
-| R-12, R-13 | Using [the existing fixtures](../../Tools/InstallerKit/Tests/test_installer_update_feed.py), give the manager a catalog and plain values. Block Git, files, clock and network access during the edit. A successful 102 preserves pending 103. Failed 103 preserves 102. The input stays unchanged. |
+| R-12, R-13 | Using [the catalog fixtures](../../Tools/InstallerKit/Tests/Support/catalog_fixtures.py), give the manager a catalog and plain values. Block Git, files, clock and network access during the edit. A successful 102 preserves pending 103. Failed 103 preserves 102. The input stays unchanged. |
 | R-09, R-13 | Start two apps on PR 42. A Where retirement receipt retires only Where. From the same starting point `retire` must clear both apps’ progress and availability, even if one app was disabled or removed. Keep history and other channels. |
 | R-09, R-13 | In a temporary Git repository compare connected revisions, a first release, a missing base and rewritten history. Pair the real Git result with the [100–102 cases](README.md#what-determines-the-release-notes). Add newer releases with different commits to Where’s `main` and another app’s `pr-42`. Require exact bases and commits for Where on `pr-42` before and after a conflict. Keep the reviewed public example unchanged. |
 | R-03, R-09 | Lose the label during signing or after upload. At finish expect no stale upload. At the writer expect no stale catalog write or dispatch. For immediate approval require one PR read and use its validated title. Reject an extra title lookup. Check again after every polling delay. |
@@ -190,7 +190,7 @@ December 25, 2026. [Q-23](README.md#questions-and-resolutions) targeted the circ
 - [x] Exercise catalog edits in memory and Git history independently.
 - [x] Verify the single writer.
 - [x] Prove the command boundaries.
-- [ ] Review and publish the implementation.
+- [x] Review and publish the implementation.
 
 ### Starting point
 
@@ -242,6 +242,24 @@ The [required checks](#which-other-callers-must-work-in-isolation) passed 216 di
 
 **Numeric limits.** A synthetic run of `2**64` could reach storage before the installed producer rejected it. The writer now uses [the existing native and display limits](../../Tools/InstallerKit/Catalog/src/installer_catalog/installation.py) before saving. [Tests](../../Tools/InstallerKit/Tests/test_catalog_writer.py) rejected oversized run IDs, attempts and displayed sizes without a write. Retirement still removed oversized progress from a legacy catalog. The installed suite accepted the largest native ID in the feed and the largest JavaScript safe integer on the website. All 11 installed and 98 targeted system Python tests passed.
 
+Applying that check during ordering initially blocked a valid main release after an older failed run had an oversized attempt. [The regression](../../Tools/InstallerKit/Tests/test_catalog_manager.py) failed for both new progress and publication. We now compare run and attempt as integers, check new records on entry and validate every retained ID before serving the feed. In the replay each repair saved once, requested Pages once and preserved the previous release.
+
+**Independent review.** Architecture, lifecycle, correctness, test design, simplicity and readability reviews covered the new owners and the callers on the stack above [#819](https://github.com/kyleve/Stuff/pull/819). Early fakes accepted an upload for the wrong revision or channel, a save on the wrong branch and a request for the wrong Pages ref. After we tightened the assertions, [the tests](../../Tools/InstallerKit/Tests/test_distribution_boundaries.py) caught all four substitutions and an import hidden in archive preparation. The manual source, first-save and recovery fixes were rechecked with fake services.
+
+### Final checks
+
+December 25. [#820](https://github.com/kyleve/Stuff/pull/820) contains the [implementation](https://github.com/kyleve/Stuff/commit/b7fa565cf8e9b563823e9d26036cd0013294b6ed) above the unchanged #819. This upper PR passed [lint and web checks](https://github.com/kyleve/Stuff/actions/runs/51859275488) and [distribution planning](https://github.com/kyleve/Stuff/actions/runs/51859270849). The [run-all policy](01-run-every-test.md) covers the bottom PR and main.
+
+- `python3 -B -m Tools.Testing.tool_tests` passed 623 Python and 157 Ruby tests. The [scoped checks](#which-other-callers-must-work-in-isolation) passed 222 Python, 26 Ruby, 11 installed catalog and 12 workflow tests. All 12 pre-mise startup probes and 146 system Python cases passed. Lint, eight lint guards, 27 CircleCI cases and guidance sync passed.
+- After `./ide --no-open`, the [unsigned checks](03-installer-handoff.md#acceptance-and-verification) used controllers from `04ee60039` and `b7fa565cf` against that same proposed source. Both found Where, WhereShareExtension and WhereWidgets. Optional Throw and Mr Review sources were absent. No live signing, release or deployment took place.
+- `./test InstallerKitTests InstallerKitUITests InstallerKitUISnapshotTests ToolsSnapshotTests --no-generate --record never --review` passed 76 unit and six snapshot tests. The 12 embedded pages matched [the original digest](experiments.md#can-the-installer-site-consume-an-artifact). On repeat the iPad index difference fell from 40,771 pixels to nine. All six differing captures passed with a maximum channel difference of three. No references changed.
+
+### What did the split cost?
+
+The commands shrank from 1,044 lines together to 418. Across all of 04, Python outside tests grew by 166 lines relative to `d8e56953f` and tests grew by 1,111 lines. These tests run commands in separate interpreters, simulate failures and check real Git history. Keep these tests close to InstallerKit. The [inventory](inventory.md#what-is-actually-tangled) found more file pairs and no remaining literal Python import cycle. It cannot identify every runtime input or justify a skip.
+
+We can now test a catalog change without a signed binary. Keep the existing receipt for [04a](04a-signing-and-publication.md). Its remaining question is how to verify an IPA without giving the archive code access to the uploader. The live PR check and the GitHub write still happen separately. Retirement withdraws the offer on the next successful deployment. Existing downloads remain accessible.
+
 ## Resume point
 
-Next, finish independent review, verify the unsigned handoff and publish 04 on #820.
+04 is complete on [#820](https://github.com/kyleve/Stuff/pull/820). [04a](04a-signing-and-publication.md#refinement-trigger-and-resume-point) remains an outline pending owner direction. Reuse [the receipt test](../../Tools/InstallerKit/Tests/test_distribution_boundaries.py) when reviewing the IPA handoff.

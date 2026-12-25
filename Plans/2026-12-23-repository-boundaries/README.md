@@ -1,6 +1,6 @@
 # Repository boundaries and test coverage
 
-**Run everything while we simplify the dependencies.** A signed build can exist on GitHub after a PR loses its `installable` label. [04](04-tools-and-delivery.md) gives the release catalog one owner for deciding what to offer. [04a](04a-signing-and-publication.md) separates the signer from the code that verifies and publishes the binary. Only 04 is in progress.
+**Run everything while we simplify the dependencies.** A signed build can exist on GitHub after a PR loses its `installable` label. [04](04-tools-and-delivery.md#review-and-verification) gives the release catalog one owner for deciding what to offer. It is complete on [#820](https://github.com/kyleve/Stuff/pull/820). [04a](04a-signing-and-publication.md) remains an outline for separating the signer from the code that verifies and publishes the binary.
 
 Changing one Flyover color broke a [temporary installer reader on the target branch](https://github.com/kyleve/Stuff/blob/234062e862f356d2603dbcf98a566bffca14488d/Plans/2026-12-22-repository-ownership/15d-module-inputs.md#which-test-would-we-have-skipped). Changing a real Swift fixture broke a Flyover website test. [Turbo missed both](experiments.md#can-a-workspace-tool-see-a-real-cross-language-dependency) until we provided the missing inputs. A skipped test cannot tell us what it was about to read.
 
@@ -25,7 +25,7 @@ December 25. The owner requested the [dependency rule](#does-this-dependency-nee
 
 December 25. The owner asked to reconsider [04 and 04a](#why-start-with-the-catalog) before implementation. [Review and offline trials](#reviewing-the-receipt) closed Q-24.
 
-December 25. The owner authorized [04 only](04-tools-and-delivery.md#progress-and-execution-record) under [the reviewed plan](https://github.com/kyleve/Stuff/commit/d8e56953f7b2b3ec195ae0a2a1eab7af7e59c735). All four steps are implemented. Next, finish independent review, verify the unsigned handoff and publish 04 on #820. Keep [04a](04a-signing-and-publication.md) outlined.
+December 25. The owner authorized [04 only](04-tools-and-delivery.md#progress-and-execution-record) under [the reviewed plan](https://github.com/kyleve/Stuff/commit/d8e56953f7b2b3ec195ae0a2a1eab7af7e59c735). The [verified implementation](https://github.com/kyleve/Stuff/commit/b7fa565cf8e9b563823e9d26036cd0013294b6ed) is on [#820](https://github.com/kyleve/Stuff/pull/820) above the unchanged #819. Both PRs remain open. [The next handoff](04-tools-and-delivery.md#resume-point) awaits owner direction.
 
 ## User stories
 
@@ -66,9 +66,9 @@ December 25. The owner authorized [04 only](04-tools-and-delivery.md#progress-an
 
 The former archive planner imported test selection. Test setup, native builds, web assignments and result verification all had their own views of what should run. Even a selected installer test could see old HTML through a separate input cache. The reset deletes those decisions, renders the fixture fresh and keeps the independent checks of what actually ran.
 
-The same problem appears in release tooling. Removing `installable` must retire every app on that PR. The [distribution command](https://github.com/kyleve/Stuff/blob/88141d4a5a834e6e50d9c7adeeb475c6f36ec0b3/Tools/InstallerKit/installer_distribution.py#L444-L451) asks the feed client to do it. That [client](https://github.com/kyleve/Stuff/blob/88141d4a5a834e6e50d9c7adeeb475c6f36ec0b3/Tools/InstallerKit/installer_update_feed.py#L282-L303) reaches back into the command to check the label, edits the catalog and requests a site build. Moving the client intact would leave those decisions tangled.
+Before 04 the same problem appeared in release tooling. Removing `installable` must retire every app on that PR. The [distribution command](https://github.com/kyleve/Stuff/blob/88141d4a5a834e6e50d9c7adeeb475c6f36ec0b3/Tools/InstallerKit/installer_distribution.py#L444-L451) asked the feed client to do it. That [client](https://github.com/kyleve/Stuff/blob/88141d4a5a834e6e50d9c7adeeb475c6f36ec0b3/Tools/InstallerKit/installer_update_feed.py#L282-L303) reached back into the command to check the label, edited the catalog and requested a site build. [The writer](../../Tools/InstallerKit/catalog_writer.py) now checks the live PR. The same [manager](../../Tools/InstallerKit/catalog_manager.py) applies the rules for both commands.
 
-[The earlier investigation](https://github.com/kyleve/Stuff/blob/234062e862f356d2603dbcf98a566bffca14488d/Plans/2026-12-22-repository-ownership/LESSONS.md) needed only 45 lines to walk a graph and check for cycles. Inferring its edges took most of the work. [The inventory](inventory.md#what-is-actually-tangled) shows what deletion alone accomplished. The 15-file Python cycle disappeared. The installer writer and planner still refer to each other. [#818](https://github.com/kyleve/Stuff/pull/818) breaks the RegionKit Ruby cycle, but its moves leave the Python cycles intact. Preserve useful moves separately, especially the shipping `App/` convention and the single-direction RegionKit launcher. Avoid a wholesale merge across deleted code.
+[The earlier investigation](https://github.com/kyleve/Stuff/blob/234062e862f356d2603dbcf98a566bffca14488d/Plans/2026-12-22-repository-ownership/LESSONS.md) needed only 45 lines to walk a graph and check for cycles. Inferring its edges took most of the work. [The inventory](inventory.md#what-is-actually-tangled) shows two distinct changes. Removing the selector eliminated the 15-file Python cycle. Giving the catalog one owner removed the last pair of mutually importing Python commands. [#818](https://github.com/kyleve/Stuff/pull/818) breaks the RegionKit Ruby cycle, but its moves leave the Python cycles intact. Preserve useful moves separately, especially the shipping `App/` convention and the single-direction RegionKit launcher. Avoid a wholesale merge across deleted code.
 
 ## Shared decisions
 
@@ -104,11 +104,12 @@ The app and the website answer different questions about the same release histor
 
 | Responsibility | Inputs and result |
 | --- | --- |
-| Distribution policy | Event, app registration and observed branch or PR state → request a build, retire a PR or do nothing. Trusted commands fetch facts and act on the result. |
+| [Distribution policy](../../Tools/InstallerKit/distribution_policy.py) | Event, app registration and observed branch or PR state → request a build, retire a PR or do nothing. Trusted commands fetch facts and act on the result. |
 | Builder and signer | Approved app, revision, channel and run identity → stamped, signed IPA on [CircleCI](../../Tools/InstallerKit/circleci_archive.py). |
 | Binary publisher | Verified IPA and fresh permission → verified [GitHub Release](../../Tools/InstallerKit/github_releases.py) on Stuff and a receipt identifying that build. |
-| Git history | Source revision and optional previous revision in a repository → commit IDs, subjects and evidence of incomplete or rewritten history. |
-| Catalog manager | Current catalog and one authorized change → updated catalog or no change. It selects the previous release for this app and channel. A separate writer handles retries, storage and the existing site request. |
+| [Git history](../../Tools/InstallerKit/git_history.py) | Source revision and optional previous revision in a repository → commit IDs, subjects and evidence of incomplete or rewritten history. |
+| [Catalog manager](../../Tools/InstallerKit/catalog_manager.py) | Current catalog and one authorized change → next catalog or stop. It selects the previous release for this app and channel. |
+| [Catalog writer](../../Tools/InstallerKit/catalog_writer.py) | Load one revision, recheck live facts, apply the edit, save if changed and request Pages when needed. Recompute after a conflict. |
 | Installation files | [03's producer](03-installer-handoff.md#one-catalog-two-outputs) validates retained history and emits public `updates.json` and an exact `.plist` manifest for every retained release on an active channel. |
 | Website | The same catalog, registration and artwork → private `site.json` and images → [Astro](../../Web/InstallerKit/README.md) library, app and channel pages. Join the pages and installation files from one catalog revision. |
 | Embedded updater | [InstallerKit](../../Apple/Shared/InstallerKit/README.md) reads the public feed. [InstallerKitUI](../../Apple/Shared/InstallerKitUI/README.md) shows builds of the host app. The host owns identity, branding and navigation. |
@@ -120,18 +121,18 @@ These are responsibilities. Several can share an ordinary module or run in the s
 
 Use the existing **publication receipt** as the boundary. It records which binary reached GitHub. It cannot decide what users can install. A retirement needs no receipt from a new build. A replacement whose upload succeeded can still fail its final PR check.
 
-[04](04-tools-and-delivery.md) starts on the receiving side. Today's publisher can supply the receipt while we test failures, retries and retirement. [04a](04a-signing-and-publication.md) can then change how the binary reaches GitHub and prove it against the same consumer. The order of implementation runs opposite to the flow of a successful release.
+[04](04-tools-and-delivery.md#review-and-verification) proved the receiving side first. In a replay, the writer accepted the receipt while the label was present. It skipped the same receipt after the label disappeared. [04a](04a-signing-and-publication.md) can change how the binary reaches GitHub and verify its output against this consumer.
 
 The [earlier proposal](https://github.com/kyleve/Stuff/blob/88141d4a5a834e6e50d9c7adeeb475c6f36ec0b3/Plans/2026-12-23-repository-boundaries/04-tools-and-delivery.md) would have removed seven imports but left catalog edits and retries together in a storage module. Changing both sides at once would also put the signing checks in play while the catalog rules move. Keep the import tests as regression checks and leave the signing changes for a separate review.
 
 ### What remains for InstallerKit?
 
-[03](03-installer-handoff.md) separated the website inputs from the installation files. The [comparison](03a-flyover-trial.md#what-to-keep) settled the package question. These are the remaining handoffs.
+[03](03-installer-handoff.md) separated the website inputs from the installation files. The [comparison](03a-flyover-trial.md#what-to-keep) settled the package question. The table tracks completed work and the remaining handoffs.
 
 | Follow-up | Where it belongs | How to tell it helped |
 | --- | --- | --- |
 | Package cost reviewed | [03a · Flyover trial](03a-flyover-trial.md#what-to-keep) | Keep the installed catalog and pre-mise adapters. Passing the workspace directly preserved all 144 files with registered artwork. |
-| Manage the release catalog | [04 · Catalog changes](04-tools-and-delivery.md#where-does-authority-change-hands) | Recompute a release after a conflict. Retire a PR in memory. Keep the two commands independent. |
+| Release catalog verified | [04 · Catalog changes](04-tools-and-delivery.md#review-and-verification) | A conflict forced a fresh comparison and approval. Retirement worked in memory. Each command ran with the other blocked. |
 | Produce and publish the IPA | [04a · Signed builds](04a-signing-and-publication.md) | Verify the same build at staging, download and publication. Keep the signer free of repository write access. |
 | Separate website builds | [05 · Website products](05-flyover-and-pages.md#which-output-does-each-product-own) | The installer builds when Station Type is broken. Flyover can build without an installer directory. [05a](05a-pages-deployment.md) owns releasing those products independently. |
 
@@ -139,11 +140,11 @@ The [earlier proposal](https://github.com/kyleve/Stuff/blob/88141d4a5a834e6e50d9
 
 ### What determines the release notes?
 
-At [`88141d4a5`](https://github.com/kyleve/Stuff/blob/88141d4a5a834e6e50d9c7adeeb475c6f36ec0b3/Tools/InstallerKit/installer_update_feed.py#L343-L404) we ran the current writer with macOS Python 3.9.6, real local Git history and fake GitHub responses. These were synthetic Where builds on `pr-42`. No IPA was signed or published.
+At [`88141d4a5`](https://github.com/kyleve/Stuff/blob/88141d4a5a834e6e50d9c7adeeb475c6f36ec0b3/Tools/InstallerKit/installer_update_feed.py#L343-L404) we ran the writer from that revision with macOS Python 3.9.6, real local Git history and fake GitHub responses. These were synthetic Where builds on `pr-42`. No IPA was signed or published.
 
-We passed the file from [`finish --receipt`](../../Tools/InstallerKit/Tests/test_installer_distribution.py) unchanged to `installer_update_feed --receipt`. With a synthetic Where IPA and the label removed, there was no catalog write or site request. With the label present, the same file produced one write and one request. We verified the saved catalog through 03's producer functions. The public feed and `manifests/where/pr-42/2-1.plist` pointed to the expected build. This is why 04 can go first.
+We passed the file from [`finish --receipt`](../../Tools/InstallerKit/Tests/test_distribution_boundaries.py) unchanged to `installer_update_feed --receipt`. With a synthetic Where IPA and the label removed, there was no catalog write or site request. With the label present, the same file produced one write and one request. We verified the saved catalog through 03's producer functions. The public feed and `manifests/where/pr-42/2-1.plist` pointed to the expected build. This is why 04 could go first.
 
-For the history check, use [the test fixture](../../Tools/InstallerKit/Tests/test_installer_update_feed.py) to seed 100, 101 and 102 with consecutive revisions [`a579023da`](https://github.com/kyleve/Stuff/commit/a579023da3e66eec7a8d894ed86b1cd266ce8b73), [`0e16e721d`](https://github.com/kyleve/Stuff/commit/0e16e721dbba3a16f247143ab3925e6862928999) and [`88141d4a5`](https://github.com/kyleve/Stuff/commit/88141d4a5a834e6e50d9c7adeeb475c6f36ec0b3). Start with 100 active, vary 101, then pass 102's receipt to `publish_receipt`. Allow only local Git reads. These commits changed plans. The current history includes all intervening repository commits.
+The [retained tests](../../Tools/InstallerKit/Tests/test_release_history.py) create three local commits. In the earlier replay we seeded 100, 101 and 102 with consecutive revisions [`a579023da`](https://github.com/kyleve/Stuff/commit/a579023da3e66eec7a8d894ed86b1cd266ce8b73), [`0e16e721d`](https://github.com/kyleve/Stuff/commit/0e16e721dbba3a16f247143ab3925e6862928999) and [`88141d4a5`](https://github.com/kyleve/Stuff/commit/88141d4a5a834e6e50d9c7adeeb475c6f36ec0b3). We started with 100 active, varied 101 and passed 102's receipt to `publish_receipt`. These commits changed plans. The history includes all intervening repository commits.
 
 | Injected event | Observed result |
 | --- | --- |
@@ -172,7 +173,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 
 ## Execution order and planning horizon
 
-[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md) and [03a](03a-flyover-trial.md) are complete. Only [04](04-tools-and-delivery.md) is executing. Reassess [04a](04a-signing-and-publication.md) after the catalog can accept or reject a receipt independently. Later phases remain outlines.
+[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04a](04a-signing-and-publication.md#refinement-trigger-and-resume-point) and later phases remain outlines.
 
 | Proposed order | Stopping point |
 | --- | --- |
@@ -283,4 +284,4 @@ Revision `a1785af2-c03a-4138-8b89-9900edff6b36` in [#820](https://github.com/kyl
 
 Revision `edee73b7-868d-4773-8c77-1058ad6f0133` in [#820](https://github.com/kyleve/Stuff/pull/820) applies the [dependency decision](#does-this-dependency-need-to-exist) to [the original 04 proposal](https://github.com/kyleve/Stuff/blob/88141d4a5a834e6e50d9c7adeeb475c6f36ec0b3/Plans/2026-12-23-repository-boundaries/04-tools-and-delivery.md) and the [04a through 08 outlines](https://github.com/kyleve/Stuff/blob/88141d4a5a834e6e50d9c7adeeb475c6f36ec0b3/Plans/2026-12-23-repository-boundaries/README.md#execution-order-and-planning-horizon). Work through 03a retains its original revisions.
 
-Revision `eae07cfa-0c71-406a-8ca8-e2f4b21b1bc5` in [#820](https://github.com/kyleve/Stuff/pull/820) revises [04](04-tools-and-delivery.md) and the [04a outline](04a-signing-and-publication.md) around [the publication receipt](#why-start-with-the-catalog). The other phases retain their earlier revisions.
+Revision `eae07cfa-0c71-406a-8ca8-e2f4b21b1bc5` in [#820](https://github.com/kyleve/Stuff/pull/820) revises [04](04-tools-and-delivery.md) and the [04a outline](04a-signing-and-publication.md) around [the publication receipt](#why-start-with-the-catalog). The same PR delivers [04](04-tools-and-delivery.md#final-checks). The other phases retain their earlier revisions.

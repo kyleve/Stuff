@@ -90,7 +90,7 @@ This tests two separate processes sharing one source definition. It does not exe
 
 ### What survives retirement?
 
-Use a read-only copy of [the December 23 feed](https://github.com/kyleve/Stuff/blob/6738e857a0c9aae3e5065cd872cfc8894c3a3e52/updates.json). For Where and Mr Review, apply a newer failed attempt on PR 714 using `apply_change`. Then call [the retirement transform](../../Tools/InstallerKit/installer_update_feed.py) with a fake closed PR and an in-memory write. Prepare the site and check the Swift browser with the identity of the most recent PR build in each state.
+Use a read-only copy of [the December 23 feed](https://github.com/kyleve/Stuff/blob/6738e857a0c9aae3e5065cd872cfc8894c3a3e52/updates.json). For Where and Mr Review, apply a newer failed attempt on PR 714 using [`apply_change`](../../Tools/InstallerKit/catalog_manager.py). Then call [`retire_pull_request`](../../Tools/InstallerKit/catalog_writer.py) with a fake closed PR and an in-memory write. Prepare the site and check the Swift browser with the identity of the most recent PR build in each state.
 
 | Across the same three apps | Active | Replacement failed | PR retired |
 | --- | ---: | ---: | ---: |
