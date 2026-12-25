@@ -265,8 +265,8 @@ def main(argv=None):
                 event,
                 args.repository,
                 args.ref,
-                args.sha,
-                args.source_sha,
+                controller_sha=args.sha,
+                source_sha=args.source_sha,
             )
             identifier = None
             if args.receipt and isinstance(plan, Publication):

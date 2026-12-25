@@ -122,9 +122,11 @@ def _manual_pr_number(event_name, event):
     return int(number)
 
 
-def completion_plan(event_name, event, repository, ref, sha, source_sha) -> Plan:
+def completion_plan(
+    event_name, event, repository, ref, *, controller_sha, source_sha
+) -> Plan:
     """Finish checks eligibility against the originally planned source."""
-    request = select_request(event_name, event, repository, ref, sha)
+    request = select_request(event_name, event, repository, ref, controller_sha)
     if isinstance(request, ManualPullRequest):
         if not isinstance(source_sha, str) or not re.fullmatch(
             r"[0-9a-f]{40}", source_sha

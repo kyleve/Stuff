@@ -1098,23 +1098,43 @@ class InstallerDistributionTests(unittest.TestCase):
             with self.subTest(kind=kind):
                 self.assertEqual(
                     completion_plan(
-                        kind, main_event, REPO, "refs/heads/main", SHA, SHA
+                        kind,
+                        main_event,
+                        REPO,
+                        "refs/heads/main",
+                        controller_sha=SHA,
+                        source_sha=SHA,
                     ),
                     Publication(SHA, None),
                 )
                 with self.assertRaisesRegex(ValueError, "does not match the event"):
                     completion_plan(
-                        kind, main_event, REPO, "refs/heads/main", SHA, "b" * 40
+                        kind,
+                        main_event,
+                        REPO,
+                        "refs/heads/main",
+                        controller_sha=SHA,
+                        source_sha="b" * 40,
                     )
         event = {"repository": {"full_name": REPO}, "inputs": {"pull_request": "42"}}
         self.assertIsNone(
             completion_plan(
-                "workflow_dispatch", event, REPO, "refs/heads/feature", SHA, SHA
+                "workflow_dispatch",
+                event,
+                REPO,
+                "refs/heads/feature",
+                controller_sha=SHA,
+                source_sha=SHA,
             )
         )
         event["repository"]["full_name"] = "other/Stuff"
         self.assertIsNone(
             completion_plan(
-                "workflow_dispatch", event, REPO, "refs/heads/main", SHA, SHA
+                "workflow_dispatch",
+                event,
+                REPO,
+                "refs/heads/main",
+                controller_sha=SHA,
+                source_sha=SHA,
             )
         )
