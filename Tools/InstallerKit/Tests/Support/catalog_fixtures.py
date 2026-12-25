@@ -53,16 +53,21 @@ class FeedServer:
         self.rejected_write = None
 
     def __call__(self, request, allow_missing=False):
+        repo = f"https://api.github.com/repos/{REPO}/"
         if request.method == "GET":
-            if "/git/ref/" in request.full_url:
-                return {"object": {"sha": SHA}}
+            assert (
+                request.full_url
+                == repo + "contents/updates.json?ref=installer-update-feed"
+            )
             return {
                 "sha": str(len(self.writes)),
                 "encoding": "base64",
                 "content": base64.b64encode(json.dumps(self.catalog).encode()).decode(),
             }
         if request.method == "PUT":
+            assert request.full_url == repo + "contents/updates.json"
             body = json.loads(request.data)
+            assert body["branch"] == "installer-update-feed"
             assert body["sha"] == str(len(self.writes))
             self.writes.append(json.loads(base64.b64decode(body["content"])))
             if self.rejected_write is not None:
@@ -74,9 +79,12 @@ class FeedServer:
                     raise ValueError(f"HTTP {code}") from error
             self.catalog = self.writes[-1]
         else:
-            assert request.method == "POST" and request.full_url.endswith(
-                "/installer-pages.yml/dispatches"
+            assert request.method == "POST"
+            assert (
+                request.full_url
+                == repo + "actions/workflows/installer-pages.yml/dispatches"
             )
+            assert json.loads(request.data) == {"ref": "main"}
             self.dispatches += 1
         return {}
 

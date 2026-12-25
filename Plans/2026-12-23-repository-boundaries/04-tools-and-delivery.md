@@ -22,17 +22,17 @@ The existing publisher already returns a **receipt** identifying the app, channe
 
 ![A signed build enters the catalog through a receipt. Progress and retirement reach the same writer without a binary. The writer requests Pages after applying the catalog decision.](illustrations/installer-ownership.svg)
 
-Arrows show data and requests. A successful build flows from 04a to 04. We can implement 04 first because the receipt already exists. Setup and the other sites are omitted.
+Arrows show data and requests. A successful build flows from 04a to 04. The publisher already produces the receipt, so we could build the consumer first. Setup and the other sites are omitted.
 
-Today [the GitHub client](https://github.com/kyleve/Stuff/blob/88141d4a5a834e6e50d9c7adeeb475c6f36ec0b3/Tools/InstallerKit/installer_update_feed.py#L264-L340) chooses the previous release, edits channels, handles conflicts and requests Pages. Moving that class intact would still require a GitHub client to exercise retirement. Split the decisions from the calls.
+Before 04 [the GitHub client](https://github.com/kyleve/Stuff/blob/88141d4a5a834e6e50d9c7adeeb475c6f36ec0b3/Tools/InstallerKit/installer_update_feed.py#L264-L340) chose the previous release, edited channels, handled conflicts and requested Pages. Moving that class intact would still have required a GitHub client to exercise retirement. These responsibilities now have separate owners.
 
 | Owner | Input and result |
 | --- | --- |
-| Distribution policy | Observed event, branch and PR facts → select a plan or decide whether the current action may proceed. Callers own fetching, credentials and waits. |
-| Catalog manager | Current catalog and app/channel → previous accepted release. Catalog plus an authorized release, status, cleanup or retirement → next catalog and whether an unchanged result still needs a site request. |
-| Git history | Repository, optional previous SHA and verified source SHA → base, ancestry result and commit IDs and subjects. No knowledge of apps, channels or GitHub Releases. |
-| Catalog writer | Run one attempt against a loaded revision. Supply the checked title, time, registration and Git result when needed. Decide whether to stop, save then request Pages, or request Pages without a write. |
-| GitHub access | Load a catalog and its revision, conditionally store a replacement or report a conflict. Send the existing Pages request separately. No eligibility or release selection. |
+| [Distribution policy](../../Tools/InstallerKit/distribution_policy.py) | Observed event, branch and PR facts → select a plan or decide whether the current action may proceed. Callers own fetching, credentials and waits. |
+| [Catalog manager](../../Tools/InstallerKit/catalog_manager.py) | Current catalog and app/channel → previous accepted release. Catalog plus an authorized release, status, cleanup or retirement → next catalog and whether an unchanged result still needs a site request. |
+| [Git history](../../Tools/InstallerKit/git_history.py) | Repository, optional previous SHA and verified source SHA → base, ancestry result and commit IDs and subjects. No knowledge of apps, channels or GitHub Releases. |
+| [Catalog writer](../../Tools/InstallerKit/catalog_writer.py) | Run one attempt against a loaded revision. Supply the checked title, time, registration and Git result when needed. Decide whether to stop, save then request Pages, or request Pages without a write. |
+| [GitHub access](../../Tools/InstallerKit/github_catalog.py) | Load a catalog and its revision, conditionally store a replacement or report a conflict. Send the existing Pages request separately. No eligibility or release selection. |
 
 These are ordinary functions and modules behind the two commands. Keep the [03 package](03-installer-handoff.md#one-catalog-two-outputs) responsible for shared validation, public files and website inputs. The writer never renders a site or selects companion products.
 
@@ -51,13 +51,13 @@ Use the most recent accepted release of that app and channel, ordered by run and
 
 ## Which PR response authorizes a write?
 
-A receipt cannot authorize a catalog write. Today [the writer checks the PR](https://github.com/kyleve/Stuff/blob/0e16e721dbba3a16f247143ab3925e6862928999/Tools/InstallerKit/installer_update_feed.py#L305-L335) after loading the catalog. It [reads the PR again for its title](https://github.com/kyleve/Stuff/blob/0e16e721dbba3a16f247143ab3925e6862928999/Tools/InstallerKit/installer_update_feed.py#L364-L378) but ignores the rest of that response.
+A receipt cannot authorize a catalog write. Before 04 [the writer checked the PR](https://github.com/kyleve/Stuff/blob/0e16e721dbba3a16f247143ab3925e6862928999/Tools/InstallerKit/installer_update_feed.py#L305-L335) after loading the catalog. It [read the PR again for its title](https://github.com/kyleve/Stuff/blob/0e16e721dbba3a16f247143ab3925e6862928999/Tools/InstallerKit/installer_update_feed.py#L364-L378) but ignored the rest of that response.
 
-In [the earlier replay](https://github.com/kyleve/Stuff/blob/88141d4a5a834e6e50d9c7adeeb475c6f36ec0b3/Plans/2026-12-23-repository-boundaries/04-tools-and-delivery.md#which-pr-response-authorizes-a-write) that second response had lost the label and the writer still sent the update. Use the final approved response for its validated title. Do not read the PR again just for display or trust a receipt title.
+In [the earlier replay](https://github.com/kyleve/Stuff/blob/88141d4a5a834e6e50d9c7adeeb475c6f36ec0b3/Plans/2026-12-23-repository-boundaries/04-tools-and-delivery.md#which-pr-response-authorizes-a-write) that second response had lost the label and the writer still sent the update. [The writer](../../Tools/InstallerKit/catalog_writer.py) now validates the title from the final approved response. It never trusts the receipt for that title.
 
 Illustrative example with the same PR and timing in both designs.
 
-| Moment | Today | Proposed in 04 |
+| Moment | Before 04 | After 04 |
 | --- | --- | --- |
 | PR is eligible with title A | Approve | Approve and retain title A |
 | Label disappears and title becomes B | Read again for the title, ignore the missing label | No further read on this attempt |
@@ -106,9 +106,11 @@ Keep [the module-entry retirement test](../../Tools/InstallerKit/Tests/test_inst
 
 ## How can we tell the cycle is gone?
 
-At [`0e16e721d`](https://github.com/kyleve/Stuff/blob/88141d4a5a834e6e50d9c7adeeb475c6f36ec0b3/Plans/2026-12-23-repository-boundaries/04-tools-and-delivery.md#how-can-we-tell-the-cycle-is-gone), [distribution](https://github.com/kyleve/Stuff/blob/0e16e721dbba3a16f247143ab3925e6862928999/Tools/InstallerKit/installer_distribution.py#L334-L338) imports the feed at lines 335, 445 and 471. [The feed](https://github.com/kyleve/Stuff/blob/0e16e721dbba3a16f247143ab3925e6862928999/Tools/InstallerKit/installer_update_feed.py#L282-L286) imports distribution at 283, 344, 408 and 451. The [import comparison](illustrations/installer-imports.svg) shows the intended result.
+At [`0e16e721d`](https://github.com/kyleve/Stuff/blob/88141d4a5a834e6e50d9c7adeeb475c6f36ec0b3/Plans/2026-12-23-repository-boundaries/04-tools-and-delivery.md#how-can-we-tell-the-cycle-is-gone), [distribution](https://github.com/kyleve/Stuff/blob/0e16e721dbba3a16f247143ab3925e6862928999/Tools/InstallerKit/installer_distribution.py#L334-L338) imports the feed at lines 335, 445 and 471. [The feed](https://github.com/kyleve/Stuff/blob/0e16e721dbba3a16f247143ab3925e6862928999/Tools/InstallerKit/installer_update_feed.py#L282-L286) imports distribution at 283, 344, 408 and 451. The same seven imports remained at the start of 04. Both commands now use the [shared modules](#where-does-authority-change-hands).
 
-We set the other command's fully qualified name to `None` in `sys.modules` before importing each command in a fresh `/usr/bin/python3 -B -S` process. Both imports succeeded. A skipped plan and an absent receipt each failed with `ModuleNotFoundError`. Keep that inexpensive test, then exercise the paths that actually write through fake providers. A green `--help` alone misses every one of these imports.
+![Before 04, distribution imported the feed command in three places and the feed command imported distribution in four. After 04, neither imports the other.](illustrations/installer-imports.svg)
+
+We set the other command's fully qualified name to `None` in `sys.modules` before importing each command in a fresh `/usr/bin/python3 -B -S` process. Before 04 both imports succeeded, but a skipped plan and an absent receipt each failed with `ModuleNotFoundError`. [The retained tests](../../Tools/InstallerKit/Tests/test_distribution_boundaries.py) now run both no-ops and the paths that write. A green `--help` alone missed all seven imports.
 
 ## Acceptance and verification
 
@@ -187,7 +189,7 @@ December 25, 2026. [Q-23](README.md#questions-and-resolutions) targeted the circ
 - [x] Separate observed facts from decisions.
 - [x] Exercise catalog edits in memory and Git history independently.
 - [x] Verify the single writer.
-- [ ] Prove the command boundaries.
+- [x] Prove the command boundaries.
 - [ ] Review and publish the implementation.
 
 ### Starting point
@@ -220,6 +222,16 @@ The same commands passed 210 Python, 26 Ruby, 11 installed and 12 workflow tests
 
 **First publication.** Review found an older failure path. A PR that lost its label before the first progress report could create the branch and leave it without `updates.json`. The next Pages read then failed. We reproduced the unwanted `POST git/refs` and failed read. [The regression test](../../Tools/InstallerKit/Tests/test_catalog_writer.py) now sees only reads and a valid empty catalog. Only a first conditional save can create a branch. The same checks passed with 211 Python and 53 system Python cases.
 
+### 4. Command boundaries
+
+[The handoff test](../../Tools/InstallerKit/Tests/test_distribution_boundaries.py) passed the exact file from `finish` to the feed command. A missing run failed before any GitHub request. Removing the label after upload caused no write or dispatch. With approval, the same bytes produced one write, one site request and matching `updates.json` and `manifests/where/pr-42/2-1.plist`. [The retirement test](../../Tools/InstallerKit/Tests/test_installer_distribution.py) checked per-app and whole-PR scope from the same two-app catalog.
+
+[The child process](../../Tools/InstallerKit/Tests/Support/isolated_command.py) blocks the other command before import. The writer also ran without the upload and signing modules. Setup ran without either command on disk. Pages loaded an existing published catalog without either command. The archive and CircleCI handoff ran without the feed command. The archive prepared only the approved source, using unauthenticated reads.
+
+Python's syntax tree showed seven imports between the commands at `d8e56953f` and zero after 04. In a disposable checkout, restoring an import on each no-op path and each half of publication broke the corresponding test. So did importing upload code from the writer or a command from the standalone policy. Restoring the files passed. We discarded the copy.
+
+The [required checks](#which-other-callers-must-work-in-isolation) passed 216 discovered Python, 26 Ruby, 11 installed and 12 workflow tests. System Python 3.9.6 passed 12 startup probes and 140 cases including setup and both CircleCI suites. Lint, eight lint guards, 27 CircleCI tests and guidance sync passed.
+
 ## Resume point
 
-Next, prove the command boundaries in step 4.
+Next, finish independent review, verify the unsigned handoff and publish 04 on #820.

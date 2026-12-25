@@ -1,4 +1,5 @@
 from contextlib import redirect_stderr, redirect_stdout
+from copy import deepcopy
 import io
 import json
 import os
@@ -24,6 +25,8 @@ from Tools.InstallerKit.installer_distribution import (
     main,
     validate_ipa,
 )
+from Tools.InstallerKit.Tests.Support.isolated_command import invoke
+from Tools.Tests.Fixtures.installer_update_fixtures import multiple_apps
 from Tools.Tests.Fixtures.where_distribution_fixtures import SHA, write_ipa
 
 
@@ -358,49 +361,74 @@ class InstallerDistributionTests(unittest.TestCase):
                 self.assertEqual(retire.call_args.args[0], Retirement(42))
 
     def test_retirement_module_entry_point_rechecks_live_pr_and_deploys(self):
-        import subprocess
-        import sys
-        from Tools.repository import repository_root
-
-        # The module entry point and its collaborators must share a single plan type.
-        script = """
-import runpy
-from unittest.mock import Mock
-from Tools.InstallerKit import github_api
-github_api.request_json = Mock(return_value={"state": "closed"})
-from Tools.InstallerKit.github_catalog import GitHubUpdateFeed
-from Tools.Tests.Fixtures.installer_update_fixtures import catalog
-GitHubUpdateFeed.load = Mock(return_value=(catalog(), "revision"))
-try:
-    runpy.run_module("Tools.InstallerKit.installer_distribution", run_name="__main__")
-finally:
-    methods = [call.args[0].get_method() for call in github_api.request_json.call_args_list]
-    assert methods == ["GET", "PUT", "POST"], methods
-"""
+        # Executing as __main__ catches different plan types in the command and writer.
+        closed = pr_event("closed", state="closed")
+        catalog = multiple_apps()
+        for app in catalog["apps"]:
+            app["channels"][1]["buildStatus"] = {
+                "id": {"run": 3, "attempt": 1},
+                "sha": SHA,
+                "state": "preparing",
+            }
         with tempfile.TemporaryDirectory() as tmp:
             event = Path(tmp) / "event.json"
-            event.write_text(json.dumps(pr_event("closed", state="closed")))
-            subprocess.run(
-                [
-                    sys.executable,
-                    "-c",
-                    script,
-                    "retire",
-                    "--event",
-                    str(event),
-                    "--event-name",
-                    "pull_request_target",
-                    "--repository",
-                    REPO,
-                    "--ref",
-                    "refs/heads/main",
-                    "--sha",
-                    "b" * 40,
-                ],
-                env={"PATH": os.environ["PATH"], "GH_TOKEN": "fixture"},
-                cwd=repository_root(__file__),
-                check=True,
+            event.write_text(json.dumps(closed))
+            args = [
+                "--event",
+                event,
+                "--event-name",
+                "pull_request_target",
+                "--repository",
+                REPO,
+                "--ref",
+                "refs/heads/main",
+                "--sha",
+                "b" * 40,
+            ]
+            planned, _ = invoke(
+                "installer_distribution",
+                "plan",
+                *args,
+                pr=closed["pull_request"],
+                catalog=catalog,
             )
+            self.assertEqual(planned, "action=retire\nsha=\nchannel=pr-42\napps=[]\n")
+            _, all_apps = invoke(
+                "installer_distribution",
+                "retire",
+                *args,
+                pr=closed["pull_request"],
+                catalog=catalog,
+            )
+
+            # A receipt from an in-flight per-app controller can retire only that app.
+            receipt = Path(tmp) / "receipt.json"
+            receipt.write_text(
+                json.dumps({"action": "retire", "appID": "where", "channel": "pr-42"})
+            )
+            _, one_app = invoke(
+                "installer_update_feed",
+                "--receipt",
+                receipt,
+                "--repository",
+                REPO,
+                "--feed-url",
+                FEED_URL,
+                pr=closed["pull_request"],
+                catalog=catalog,
+            )
+        for result, ids in ((one_app, {"where"}), (all_apps, {"where", "example"})):
+            self.assertEqual(result["reads"], ["catalog", "pr"])
+            self.assertEqual(result["dispatches"], 1)
+            self.assertEqual(result["uploads"], [])
+            [saved] = result["writes"]
+            expected = deepcopy(catalog)
+            for app in expected["apps"]:
+                if app["id"] in ids:
+                    channel = app["channels"][1]
+                    channel["active"] = False
+                    del channel["buildStatus"]
+            self.assertCountEqual(saved["apps"], expected["apps"])
 
     def test_cli_writes_action_outputs_and_fails_closed_on_api_errors(self):
         with tempfile.TemporaryDirectory() as temporary:

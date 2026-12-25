@@ -1,18 +1,84 @@
 """Run the real distribution operations with unwanted dependencies unavailable."""
 
+import json
+from pathlib import Path
+import plistlib
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 
+from Tools.InstallerKit.Catalog.src.installer_catalog.catalog import (
+    validate_and_encode_feed,
+)
+from Tools.InstallerKit.Catalog.src.installer_catalog.installation import (
+    installation_files,
+)
+from Tools.InstallerKit.installer_apps import load_app
+from Tools.InstallerKit.Tests.Support.catalog_fixtures import (
+    FEED_URL,
+    REPO,
+    pull_request,
+)
+from Tools.InstallerKit.Tests.Support.isolated_command import invoke
 from Tools.repository import repository_root
+from Tools.Tests.Fixtures.where_distribution_fixtures import SHA, write_ipa
 
 
 ROOT = repository_root(__file__)
 
 
 class DistributionBoundaryTests(unittest.TestCase):
+    def run_without(self, unavailable, *cases):
+        # Import the existing caller fixtures only after blocking their dependencies.
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                "-S",
+                "-c",
+                """
+import sys
+import unittest
+
+for module in sys.argv.pop(1).split(","):
+    sys.modules["Tools.InstallerKit." + module] = None
+unittest.main(module=None)
+""",
+                ",".join(unavailable),
+                *(f"Tools.InstallerKit.Tests.{case}" for case in cases),
+            ],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_pages_reads_the_published_catalog_without_either_command(self):
+        self.run_without(
+            ("installer_distribution", "installer_update_feed"),
+            "test_installer_update_site.InstallerUpdateSiteTests."
+            "test_published_catalog_command_keeps_existing_builds_and_retired_history",
+        )
+
+    def test_circleci_can_prepare_and_hand_off_an_archive_without_the_feed_command(
+        self,
+    ):
+        archive = "test_circleci_archive.CircleCIArchiveTests."
+        controller = "test_circleci_distribution.CircleCIDistributionTests."
+        self.run_without(
+            ("installer_update_feed",),
+            archive
+            + "test_checkout_uses_the_exact_current_commit_and_separate_arguments",
+            archive
+            + "test_stale_unlabeled_forked_or_conflicted_requests_never_checkout_code",
+            controller
+            + "test_command_uses_default_transport_to_retry_discovery_until_its_deadline",
+            controller
+            + "test_only_a_confirmed_main_supersession_skips_the_signed_handoff",
+        )
+
     def test_policy_needs_only_observed_values(self):
         # -I excludes the checkout. Make only the standalone policy available.
         with tempfile.TemporaryDirectory() as tmp:
@@ -56,3 +122,186 @@ with patch("builtins.open", deny), patch("io.open", deny), patch("time.sleep", d
                 cwd=tmp,
                 check=True,
             )
+
+
+class CommandHandoffTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.event = self.root / "event.json"
+        self.receipt = self.root / "receipt.json"
+        self.pr = pull_request()
+        self.event.write_text(
+            json.dumps(
+                {
+                    "action": "synchronize",
+                    "number": 42,
+                    "repository": {"full_name": REPO},
+                    "pull_request": self.pr,
+                }
+            )
+        )
+        self.event_args = [
+            "--event",
+            self.event,
+            "--event-name",
+            "pull_request_target",
+            "--ref",
+            "refs/heads/main",
+            "--sha",
+            "b" * 40,
+            "--repository",
+            REPO,
+        ]
+        self.site_args = ["--repository", REPO, "--feed-url", FEED_URL]
+
+    def test_skipped_plan_and_absent_receipt_need_neither_the_other_command_nor_github(
+        self,
+    ):
+        self.event.write_text(
+            json.dumps({"action": "edited", "repository": {"full_name": REPO}})
+        )
+        output, plan = invoke("installer_distribution", "plan", *self.event_args)
+        self.assertEqual(output, "action=skip\nsha=\nchannel=\napps=[]\n")
+        output, feed = invoke(
+            "installer_update_feed", "--receipt", self.receipt, *self.site_args
+        )
+        self.assertIn("unchanged", output)
+        for result in (plan, feed):
+            self.assertEqual(
+                result, {"reads": [], "uploads": [], "writes": [], "dispatches": 0}
+            )
+
+    def test_progress_and_superseded_cleanup_need_no_distribution_or_release_service(
+        self,
+    ):
+        args = [
+            "--app",
+            "where",
+            "--channel",
+            "main",
+            "--sha",
+            SHA,
+            "--run",
+            "2",
+            "--attempt",
+            "1",
+            *self.site_args,
+        ]
+        _, preparing = invoke(
+            "installer_update_feed", "--status", "preparing", *args, head=SHA
+        )
+        [catalog] = preparing["writes"]
+        channel = catalog["apps"][0]["channels"][0]
+        self.assertEqual(channel["buildStatus"]["state"], "preparing")
+        self.assertFalse(channel["active"])
+
+        _, cleanup = invoke(
+            "installer_update_feed",
+            "--clear-superseded",
+            *args,
+            catalog=catalog,
+            head="b" * 40,
+        )
+        [cleared] = cleanup["writes"]
+        self.assertNotIn("buildStatus", cleared["apps"][0]["channels"][0])
+        for result in (preparing, cleanup):
+            self.assertEqual(result["reads"], ["catalog", "main"])
+            self.assertEqual(result["dispatches"], 1)
+
+    def test_finish_hands_the_exact_receipt_to_a_writer_without_upload_access(self):
+        ipa = self.root / "Where.ipa"
+        write_ipa(
+            ipa,
+            {
+                "InstallerRepositoryURL": f"https://github.com/{REPO}",
+                "InstallerChannel": "pr-42",
+                "InstallerRun": "2",
+                "InstallerAttempt": "1",
+                "InstallerFeedURL": FEED_URL,
+            },
+        )
+        _, finish = invoke(
+            "installer_distribution",
+            "finish",
+            "--app",
+            "where",
+            *self.event_args,
+            "--ipa",
+            ipa,
+            "--run",
+            "2",
+            "--attempt",
+            "1",
+            "--receipt",
+            self.receipt,
+            "--feed-url",
+            FEED_URL,
+            pr=self.pr,
+        )
+        self.assertEqual(
+            finish,
+            {
+                "reads": ["catalog", "pr"],
+                "uploads": [
+                    {
+                        "ipa": str(ipa),
+                        "app": "where",
+                        "channel": "pr-42",
+                        "id": {"run": 2, "attempt": 1},
+                        "sha": SHA,
+                    }
+                ],
+                "writes": [],
+                "dispatches": 0,
+            },
+        )
+        content = self.receipt.read_bytes()
+        build = json.loads(content)
+        self.assertEqual(
+            (build["run"], build["attempt"], build["sha"]), ("2", "1", SHA)
+        )
+        self.assertFalse({"pullRequestTitle", "baseSHA", "commits"} & build.keys())
+
+        args = ["--receipt", self.receipt, *self.site_args]
+        _, stale = invoke("installer_update_feed", *args, pr=dict(self.pr, labels=[]))
+        self.assertEqual(
+            stale,
+            {"reads": ["catalog", "pr"], "uploads": [], "writes": [], "dispatches": 0},
+        )
+        _, fresh = invoke(
+            "installer_update_feed", *args, pr=pull_request("Current title")
+        )
+        self.assertEqual(self.receipt.read_bytes(), content)
+        self.assertEqual(fresh["reads"], ["catalog", "pr"])
+        self.assertEqual(fresh["dispatches"], 1)
+        [catalog] = fresh["writes"]
+        feed = validate_and_encode_feed(
+            catalog, REPO, FEED_URL, {"where": load_app("where")}
+        )
+        files = dict(installation_files(catalog, feed))
+        manifest = "manifests/where/pr-42/2-1.plist"
+        self.assertEqual(set(files), {"updates.json", manifest})
+        [release] = json.loads(files["updates.json"])["apps"][0]["channels"][0][
+            "releases"
+        ]
+        self.assertEqual(release["pullRequestTitle"], "Current title")
+        self.assertEqual(release["id"], {"run": 2, "attempt": 1})
+        for field in ("sha", "ipaURL", "manifestURL", "bundleVersion", "buildDetails"):
+            self.assertEqual(release[field], build[field])
+        self.assertEqual(
+            release["manifestURL"], f"https://fixture.github.io/Stuff/{manifest}"
+        )
+        [item] = plistlib.loads(files[manifest])["items"]
+        self.assertEqual(
+            item["assets"], [{"kind": "software-package", "url": build["ipaURL"]}]
+        )
+        self.assertEqual(item["metadata"]["bundle-version"], build["bundleVersion"])
+
+        del build["run"]
+        self.receipt.write_text(json.dumps(build))
+        _, invalid = invoke("installer_update_feed", *args, pr=self.pr, error="'run'")
+        self.assertEqual(
+            invalid, {"reads": [], "uploads": [], "writes": [], "dispatches": 0}
+        )

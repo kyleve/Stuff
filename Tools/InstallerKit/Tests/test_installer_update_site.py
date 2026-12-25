@@ -14,8 +14,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from Tools.InstallerKit.catalog_project import tool_paths
-from Tools.InstallerKit.github_releases import asset_url
-from Tools.InstallerKit.installer_installation import manifest_url
+from Tools.InstallerKit.installer_installation import asset_url, manifest_url
 from Tools.InstallerKit.installer_apps import load_app
 from Tools.InstallerKit.installer_site_data import display_registrations, prepared_sites
 from Tools.InstallerKit.installer_files import read_tree, write_site
