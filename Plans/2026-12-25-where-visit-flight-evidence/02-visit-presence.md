@@ -6,7 +6,7 @@
 
 ## Deliverable
 
-A visit during a flight should add neither a place to the calendar nor a point to edit in Resolve. Keep the original record for recovery. Once the device confirms a stop, count eligible visits back to the first ground fix. That can include a visit during taxiing.
+An iOS visit reports a stop with an approximate time. A location fix records where the phone was at a particular time. A visit during a flight should add neither a place to the calendar nor a point to edit in Resolve. Keep the original record for recovery. Once the device confirms a stop, count eligible visits back to the first ground fix. That can include a visit during taxiing.
 
 ## Which visits count?
 
@@ -30,7 +30,9 @@ Counts means ordinary attribution rules apply, including prior corrections. A vi
 
 Derive the hold per recording source from the fix-only assessments in 01. Start inclusively at `startedAt`. A completed flight ends the hold exclusively at `arrival.firstGroundAt`, even if the arrival timing is uncertain. Only confirmation unlocks that boundary. A pending flight holds through the evaluation time, including gaps after its last fix. A later flight on that track takes over at its start, so a stale pending flight cannot shadow a later confirmed stop. Use the most recent start at or before the visit. Separate legacy samples from identified installations.
 
-No age limit, midnight, silence or app restart releases a visit. An unresolved flight can hold visits for days. This does not extend flight indicators, add supported intervals or make gaps correctable. Other devices, timed location fixes, manual assertions and evidence retain their own rules. Until detection, visits may count provisionally.
+No age limit, midnight, silence or app restart releases a visit. An unresolved flight can hold visits for days. This does not extend flight indicators, add supported intervals or make gaps correctable. Other devices, manual assertions and evidence retain their own rules. [Plan 03](03-airborne-presence.md) handles airborne fixes by identity. Until detection, visits may count provisionally.
+
+For example, a Sunday departure with no confirmed arrival can hold a Monday visit. If the same device detects a new flight on Tuesday and confirms a stop at noon, a Tuesday afternoon visit can count. The Monday visit stays held unless evidence changes.
 
 A day query can miss yesterday's flight. Even the scanner's 24-hour padding can miss an older unresolved departure. [LocationHistoryReader](../../Apple/Apps/Where/WhereCore/Sources/Devices/LocationHistoryReader.swift) must derive the same answer independently of the requested display interval. Filtering at ingestion would miss delayed detection, imports and changes to evidence.
 
@@ -115,7 +117,7 @@ The user chose reversible suppression and release from the first supported groun
 
 - [ ] Verify the shared read and assessment path.
 - [ ] Activate the hold and verify projections, corrections, live consumers and budgets.
-- [ ] Reassess, review and publish the complete series.
+- [ ] Reassess and verify the shared read before 02a.
 
 ## Execution record
 
