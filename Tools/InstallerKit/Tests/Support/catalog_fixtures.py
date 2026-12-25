@@ -5,6 +5,7 @@ import io
 import json
 from urllib.error import HTTPError
 
+from Tools.InstallerKit.catalog_manager import Release
 from Tools.InstallerKit.installer_installation import asset_url, manifest_url
 from Tools.Tests.Fixtures.where_distribution_fixtures import SHA
 
@@ -24,6 +25,13 @@ FEED_URL = "https://fixture.github.io/Stuff/updates.json"
 
 
 def release(run, sha=SHA, attempt=1, channel="pr-42", *, app_id="where"):
+    record = release_record(run, sha, attempt, channel, app_id=app_id)
+    history = {key: record.pop(key) for key in ("baseSHA", "historyChanged", "commits")}
+    published_at = record.pop("publishedAt")
+    return Release(record, published_at, history)
+
+
+def release_record(run, sha=SHA, attempt=1, channel="pr-42", *, app_id="where"):
     return {
         "id": {"run": run, "attempt": attempt},
         "sha": sha,
@@ -102,7 +110,7 @@ def pull_request(title="Where update", *, sha=SHA):
 
 def receipt(run=2, sha=SHA):
     return {
-        **release(run, sha),
+        **release_record(run, sha),
         "action": "publish",
         "appID": "where",
         "channel": "pr-42",

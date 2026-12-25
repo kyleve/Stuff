@@ -13,7 +13,13 @@ from Tools.InstallerKit.catalog_manager import (
     retire_pr,
 )
 from Tools.InstallerKit.distribution_policy import Retirement
-from Tools.InstallerKit.Tests.Support.catalog_fixtures import APP, THROW, empty, release
+from Tools.InstallerKit.Tests.Support.catalog_fixtures import (
+    APP,
+    THROW,
+    empty,
+    release,
+    release_record,
+)
 from Tools.Tests.Fixtures.where_distribution_fixtures import SHA
 
 
@@ -57,7 +63,8 @@ class CatalogManagerTests(unittest.TestCase):
         )
         self.assertTrue(rebuilding["apps"][0]["channels"][1]["active"])
         self.assertEqual(
-            rebuilding["apps"][0]["channels"][1]["releases"], [release(2, attempt=2)]
+            rebuilding["apps"][0]["channels"][1]["releases"],
+            [release_record(2, attempt=2)],
         )
         retired = apply_change(rebuilding, APP, "pr-42", Retirement(42))
         self.assertFalse(retired["apps"][0]["channels"][1]["active"])
@@ -107,10 +114,13 @@ class CatalogManagerTests(unittest.TestCase):
         for run in range(1, 105):
             catalog = apply_change(catalog, APP, "pr-42", release(run))
         self.assertEqual(
-            catalog["apps"][0]["channels"][0]["releases"], [release(1, channel="main")]
+            catalog["apps"][0]["channels"][0]["releases"],
+            [release_record(1, channel="main")],
         )
         self.assertEqual(len(catalog["apps"][0]["channels"][1]["releases"]), 100)
-        self.assertEqual(catalog["apps"][0]["channels"][1]["releases"][0], release(104))
+        self.assertEqual(
+            catalog["apps"][0]["channels"][1]["releases"][0], release_record(104)
+        )
 
     def test_older_reruns_cannot_replace_newer_builds_and_retirement_keeps_history(
         self,
@@ -143,7 +153,10 @@ class CatalogManagerTests(unittest.TestCase):
         by_id = {app["id"]: app for app in retired["apps"]}
         self.assertFalse(by_id["where"]["channels"][0]["active"])
         self.assertTrue(by_id["example"]["channels"][0]["active"])
-        self.assertEqual(by_id["example"]["channels"][0]["releases"], [other_release])
+        self.assertEqual(
+            by_id["example"]["channels"][0]["releases"],
+            [release_record(2, app_id="example")],
+        )
         with self.assertRaisesRegex(ValueError, "cannot change"):
             apply_change(
                 catalog,
@@ -184,8 +197,10 @@ class CatalogManagerTests(unittest.TestCase):
         self.assertEqual(
             channel_in(replacement, "where", "pr-42")["buildStatus"], failed.metadata()
         )
-        self.assertEqual(latest_release(replacement, "where", "pr-42"), incoming)
-        incoming["id"]["run"] = 0
+        self.assertEqual(
+            latest_release(replacement, "where", "pr-42"), release_record(102)
+        )
+        incoming.build["id"]["run"] = 0
         failed.identifier["run"] = 0
         self.assertEqual(
             latest_release(replacement, "where", "pr-42")["id"]["run"], 102
@@ -206,6 +221,11 @@ class CatalogManagerTests(unittest.TestCase):
             self.assertEqual(
                 channel_in(catalog, "where", "main"), channel_in(start, "where", "main")
             )
+
+    def test_a_serialized_failure_cannot_be_accepted_as_a_release(self):
+        failure = BuildStatus("failed", {"run": 1, "attempt": 1}, SHA)
+        with self.assertRaisesRegex(ValueError, "Unsupported catalog change"):
+            apply_change(empty(), APP, "pr-42", failure.metadata())
 
     def test_app_cannot_reuse_a_retained_bundle_identifier(self):
         catalog = apply_change(empty(), APP, "main", release(1, channel="main"))

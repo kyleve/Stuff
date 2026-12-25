@@ -2,11 +2,11 @@
 
 from datetime import datetime, timezone
 import re
-import subprocess
 from typing import Callable, Optional
 
 from Tools.InstallerKit.catalog_manager import (
     ClearPreparing,
+    Release,
     apply_change,
     latest_release,
     retire_pr,
@@ -68,46 +68,44 @@ def _pr_number(channel):
     return int(channel[3:])
 
 
-def publish_receipt(receipt, feed, fetch, feed_url, run=subprocess.run):
+def publish_receipt(receipt, feed, fetch, feed_url, *, history=changes_since):
     app = load_app(receipt["appID"])
     channel = receipt["channel"]
     number = _pr_number(channel)
-    if receipt["action"] == "publish":
-        plan = Publication(receipt["sha"], number)
-        identifier = build_id(receipt["run"], receipt["attempt"])
-        if not re.fullmatch(r"[0-9a-f]{40}", plan.sha):
-            raise ValueError("Invalid published commit")
-        validate_release(
-            {**receipt, "id": identifier}, feed.repository, app.id, channel, feed_url
-        )
-    elif receipt["action"] == "retire" and number is not None:
-        plan = Retirement(number)
-    else:
+    if receipt["action"] == "retire" and number is not None:
+        retirement = Retirement(number)
+
+        def retire(catalog):
+            if approved_state(retirement, feed.repository, fetch) is None:
+                return None
+            # In-flight per-app jobs can retire only the app named on their receipt.
+            return apply_change(catalog, app.metadata, channel, retirement)
+
+        return _write_channel(feed, app, channel, retire)
+
+    if receipt["action"] != "publish":
         raise ValueError("Invalid publication receipt")
+    plan = Publication(receipt["sha"], number)
+    if not re.fullmatch(r"[0-9a-f]{40}", plan.sha):
+        raise ValueError("Invalid published commit")
+    build = {**receipt, "id": build_id(receipt["run"], receipt["attempt"])}
+    validate_release(build, feed.repository, app.id, channel, feed_url)
 
     def edit(catalog):
         approved = approved_state(plan, feed.repository, fetch)
         if approved is None:
             return None
-        if isinstance(plan, Retirement):
-            # In-flight per-app jobs can retire only the app named on their receipt.
-            return apply_change(catalog, app.metadata, channel, plan)
-
+        title = (
+            validate_pull_request_title(approved["title"])
+            if number is not None
+            else None
+        )
         previous = latest_release(catalog, app.id, channel)
-        release = {
-            "id": identifier,
-            "sha": plan.sha,
-            "manifestURL": receipt["manifestURL"],
-            "ipaURL": receipt["ipaURL"],
-            "bundleVersion": receipt["bundleVersion"],
-            "publishedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        }
-        if number is not None:
-            release["pullRequestTitle"] = validate_pull_request_title(approved["title"])
-        if "buildDetails" in receipt:
-            release["buildDetails"] = receipt["buildDetails"]
-        release.update(
-            changes_since(previous["sha"] if previous else None, plan.sha, run)
+        release = Release(
+            build=build,
+            published_at=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            history=history(previous["sha"] if previous else None, plan.sha),
+            title=title,
         )
         return apply_change(catalog, app.metadata, channel, release)
 

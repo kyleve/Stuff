@@ -33,6 +33,7 @@ from Tools.InstallerKit.Tests.Support.catalog_fixtures import (
     receipt,
     empty,
     release,
+    release_record,
 )
 
 
@@ -448,7 +449,9 @@ class InstallerUpdateFeedTests(unittest.TestCase):
         self.assertEqual(
             saved["apps"][-1]["channels"][0], catalog["apps"][-1]["channels"][0]
         )
-        self.assertEqual(saved["apps"][-1]["channels"][1]["releases"], [release(1)])
+        self.assertEqual(
+            saved["apps"][-1]["channels"][1]["releases"], [release_record(1)]
+        )
         feed.load.return_value = saved, "after"
         retire_pull_request(Retirement(42), feed, closed)
         retire_pull_request(Retirement(43), feed, closed, retry=True)
@@ -627,7 +630,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
                 )
             return {}
 
-        published = release(2, channel="main")
+        published = release_record(2, channel="main")
         published["buildDetails"] = {
             "version": "0.9.2",
             "minimumOSVersion": "27.0",
@@ -692,7 +695,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
 
     def test_wrong_build_manifest_fails_before_catalog_or_deployment_mutation(self):
         receipt = {
-            **release(2, channel="main"),
+            **release_record(2, channel="main"),
             "action": "publish",
             "appID": "where",
             "channel": "main",
@@ -722,7 +725,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
         ]
         for details in invalid:
             receipt = {
-                **release(2, channel="main"),
+                **release_record(2, channel="main"),
                 "action": "publish",
                 "appID": "where",
                 "channel": "main",

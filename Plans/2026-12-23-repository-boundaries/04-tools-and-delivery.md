@@ -236,6 +236,8 @@ The [required checks](#which-other-callers-must-work-in-isolation) passed 216 di
 
 **Manual PR dispatch.** The first extraction still returned a main publication for a manual PR. Both callers replaced it, so their successful results concealed the wrong intermediate decision. [The policy](../../Tools/InstallerKit/distribution_policy.py) now returns the unresolved PR number. Planning checks that PR. Completion requires the planned SHA. Setup checks the registered directory at a revision without constructing a publication. The standalone policy test distinguishes the two SHAs. All 88 system Python policy, setup, isolation and CircleCI cases passed.
 
+**Release input.** Passing a serialized failure report to the first manager could activate a channel. The commands used typed progress already. [The manager](../../Tools/InstallerKit/catalog_manager.py) now accepts only an explicit `Release` for activation and rejects a bare dictionary. The writer asks for history by revision, leaving process execution to Git. The regression and 49 related tests passed on system Python. Repeating the 3,200 valid changes gave exactly the same outcomes.
+
 ## Resume point
 
 Next, finish independent review, verify the unsigned handoff and publish 04 on #820.

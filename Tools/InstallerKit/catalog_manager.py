@@ -20,6 +20,32 @@ HISTORY_LIMIT = 100
 
 
 @dataclass(frozen=True)
+class Release:
+    """A verified installation with the facts from one approved catalog attempt."""
+
+    build: dict
+    published_at: str
+    history: dict
+    title: Optional[str] = None
+
+    def metadata(self):
+        # Only the installation fields come from the receipt. A receipt may
+        # already contain a stale title or a comparison against another build.
+        record = {
+            key: self.build[key]
+            for key in ("id", "sha", "manifestURL", "ipaURL", "bundleVersion")
+        }
+        record["publishedAt"] = self.published_at
+        if self.title is not None:
+            record["pullRequestTitle"] = self.title
+        if "buildDetails" in self.build:
+            record["buildDetails"] = self.build["buildDetails"]
+        for key in ("baseSHA", "historyChanged", "commits"):
+            record[key] = self.history[key]
+        return record
+
+
+@dataclass(frozen=True)
 class ClearPreparing:
     identifier: dict
     sha: str
@@ -92,7 +118,7 @@ def apply_change(
     catalog,
     app,
     channel: str,
-    change: Union[dict, BuildStatus, ClearPreparing, Retirement],
+    change: Union[Release, BuildStatus, ClearPreparing, Retirement],
 ) -> Optional[dict]:
     """Edit just one app. Never let a stale status or release replace a newer one."""
     result = deepcopy(read_catalog(catalog))
@@ -125,18 +151,17 @@ def apply_change(
             read_catalog(result)
             return None
         _retire(current)
-    else:
+    elif isinstance(change, (BuildStatus, Release)):
         if current is None:
             current = {"name": channel, "active": False, "releases": []}
             current_app["channels"].append(current)
         releases = current["releases"]
         status = current.get("buildStatus")
-        progress = isinstance(change, BuildStatus)
-        record = change.metadata() if progress else change
+        record = change.metadata()
         order = build_order(record["id"])
         if releases and order <= build_order(releases[0]["id"]):
             return result
-        if progress:
+        if isinstance(change, BuildStatus):
             if status and (
                 order < build_order(status["id"])
                 or (order == build_order(status["id"]) and status["state"] == "failed")
@@ -148,6 +173,8 @@ def apply_change(
             current["releases"] = [deepcopy(record)] + releases[: HISTORY_LIMIT - 1]
             if status and build_order(status["id"]) <= order:
                 del current["buildStatus"]
+    else:
+        raise ValueError("Unsupported catalog change")
     current_app["channels"].sort(key=lambda item: item["name"])
     result["apps"].sort(key=lambda item: item["id"])
     return read_catalog(result)

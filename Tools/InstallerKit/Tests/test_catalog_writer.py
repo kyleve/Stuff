@@ -23,6 +23,7 @@ from Tools.InstallerKit.Tests.Support.catalog_fixtures import (
     pull_request,
     receipt,
     release,
+    release_record,
 )
 from Tools.Tests.Fixtures.where_distribution_fixtures import SHA
 
@@ -39,8 +40,10 @@ class CatalogWriterTests(unittest.TestCase):
 
     def publish(self, run):
         # All builds in this fixture have the same source revision.
-        git = Mock(return_value=Mock(returncode=0, stdout=""))
-        publish_receipt(receipt(run), self.feed, self.fetch, FEED_URL, run=git)
+        def history(base, head):
+            return {"baseSHA": base, "historyChanged": False, "commits": []}
+
+        publish_receipt(receipt(run), self.feed, self.fetch, FEED_URL, history=history)
 
     def test_lost_label_before_first_progress_leaves_pages_on_the_empty_catalog(self):
         def transport(request, allow_missing=False):
@@ -96,7 +99,7 @@ class CatalogWriterTests(unittest.TestCase):
         publish_status("where", "pr-42", failed(102), self.feed, self.fetch)
         channel = channel_in(self.server.catalog, "where", "pr-42")
         self.assertTrue(channel["active"])
-        self.assertEqual(channel["releases"], [release(101)])
+        self.assertEqual(channel["releases"], [release_record(101)])
         self.assertEqual(channel["buildStatus"], failed(102).metadata())
 
         self.publish(102)

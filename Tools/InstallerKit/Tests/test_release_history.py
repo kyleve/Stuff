@@ -1,5 +1,6 @@
 """Check release notes against a local repository with no network remotes."""
 
+from functools import partial
 import os
 import subprocess
 import tempfile
@@ -121,7 +122,7 @@ class ReleaseHistoryTests(unittest.TestCase):
                     GitHubUpdateFeed(REPO, "fake", service),
                     fetch,
                     FEED_URL,
-                    run=self.run_git,
+                    history=partial(changes_since, run=self.run_git),
                 )
                 attempts = [
                     latest_release(catalog, "where", "pr-42")
