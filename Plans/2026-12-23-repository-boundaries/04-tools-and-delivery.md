@@ -240,6 +240,8 @@ The [required checks](#which-other-callers-must-work-in-isolation) passed 216 di
 
 **First-save ordering.** Deferring creation also deferred reading the branch base. That could read a newer main after approving an older build. A concurrent branch creation could also invalidate approval before the first file existed. Both [injected cases](../../Tools/InstallerKit/Tests/test_catalog_writer.py) first sent a stale write. [Storage](../../Tools/InstallerKit/github_catalog.py) now reads the base before the live check, creates the branch only for an approved save and reports a confirmed creation conflict to the writer for a full retry. All 52 targeted system Python cases passed. Creation and the first file save remain separate. An interruption between them leaves Pages closed to updates until a writer restores the file.
 
+**Numeric limits.** A synthetic run of `2**64` could reach storage before the installed producer rejected it. The writer now uses [the existing native and display limits](../../Tools/InstallerKit/Catalog/src/installer_catalog/installation.py) before saving. [Tests](../../Tools/InstallerKit/Tests/test_catalog_writer.py) rejected oversized run IDs, attempts and displayed sizes without a write. Retirement still removed oversized progress from a legacy catalog. The installed suite accepted the largest native ID in the feed and the largest JavaScript safe integer on the website. All 11 installed and 98 targeted system Python tests passed.
+
 ## Resume point
 
 Next, finish independent review, verify the unsigned handoff and publish 04 on #820.

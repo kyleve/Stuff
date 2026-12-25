@@ -135,8 +135,25 @@ def validate_history(release):
         seen.add(sha)
 
 
+def validate_native_build_id(identifier):
+    """Check the range after the command or reader has validated the positive integers."""
+    if max(identifier["run"], identifier["attempt"]) >= 2**64:
+        raise ValueError(
+            "The distribution build identity exceeds the installed client's UInt64 limit"
+        )
+    return identifier
+
+
 def build_order(identifier):
+    validate_native_build_id(identifier)
     return identifier["run"], identifier["attempt"]
+
+
+def validate_displayed_build(identifier, details):
+    """A new release must display the same run and size on the web and in the app."""
+    size = details["sizeBytes"] if details else 0
+    if max(identifier["run"], identifier["attempt"], size) >= 2**53:
+        raise ValueError("Displayed build exceeds JavaScript's safe integer limit")
 
 
 def validate_channel(app_id, channel, repository, feed_url):
@@ -153,16 +170,10 @@ def validate_channel(app_id, channel, repository, feed_url):
     if "buildStatus" in channel:
         # Progress belongs to the next attempt, never an already published build.
         prior = build_order(channel["buildStatus"]["id"])
-        if max(prior) >= 2**64:
-            raise ValueError("Invalid distribution build identity")
     for release in channel["releases"]:
         validate_release(release, repository, app_id, name, feed_url)
         validate_history(release)
         order = build_order(release["id"])
-        if max(order) >= 2**64:
-            raise ValueError(
-                "Build identity exceeds the installed client's UInt64 limit"
-            )
         if "buildDetails" in release and release["buildDetails"]["sizeBytes"] >= 2**63:
             raise ValueError("Build size exceeds the installed client's Int64 limit")
         if prior is not None and order >= prior:

@@ -3,7 +3,7 @@
 import hashlib
 from urllib.parse import urlsplit
 
-from .installation import install_url, site_url
+from .installation import install_url, site_url, validate_displayed_build
 from .registration import AppPresentation
 
 
@@ -63,10 +63,7 @@ def release_data(release):
     """Keep installation and archive fields out of the browser's input."""
     identity = release["id"]
     details = release.get("buildDetails")
-    # The browser must display the same run and size as the native client.
-    size = details["sizeBytes"] if details else 0
-    if max(identity["run"], identity["attempt"], size) >= 2**53:
-        raise ValueError("Displayed build exceeds JavaScript's safe integer limit")
+    validate_displayed_build(identity, details)
     data = {
         "id": {"run": identity["run"], "attempt": identity["attempt"]},
         "sha": release["sha"],

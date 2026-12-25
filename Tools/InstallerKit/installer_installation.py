@@ -3,6 +3,8 @@
 from Tools.InstallerKit.Catalog.src.installer_catalog.installation import (
     asset_url as asset_url,
     build_order as build_order,
+    validate_native_build_id,
+    validate_displayed_build as validate_displayed_build,
     validate_repository as validate_repository,
     site_url as site_url,
     manifest_path as manifest_path,
@@ -25,4 +27,4 @@ def build_id(run, attempt):
         or int(attempt) < 1
     ):
         raise ValueError("A positive GitHub run ID and attempt are required")
-    return {"run": int(run), "attempt": int(attempt)}
+    return validate_native_build_id({"run": int(run), "attempt": int(attempt)})

@@ -21,6 +21,7 @@ from Tools.InstallerKit.git_history import changes_since
 from Tools.InstallerKit.installer_apps import load_app
 from Tools.InstallerKit.installer_installation import (
     build_id,
+    validate_displayed_build,
     validate_pull_request_title,
     validate_release,
 )
@@ -90,6 +91,7 @@ def publish_receipt(receipt, feed, fetch, feed_url, *, history=changes_since):
         raise ValueError("Invalid published commit")
     build = {**receipt, "id": build_id(receipt["run"], receipt["attempt"])}
     validate_release(build, feed.repository, app.id, channel, feed_url)
+    validate_displayed_build(build["id"], build.get("buildDetails"))
 
     def edit(catalog):
         approved = approved_state(plan, feed.repository, fetch)

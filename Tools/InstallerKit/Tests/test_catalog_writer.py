@@ -186,6 +186,55 @@ class CatalogWriterTests(unittest.TestCase):
         self.assertEqual(self.server.catalog, saved)
         self.assertEqual(self.server.dispatches, 2)
 
+    def test_reject_undisplayable_builds_before_the_first_write(self):
+        oversized = {"version": "1", "minimumOSVersion": "27", "sizeBytes": 2**53}
+        for build in (
+            receipt(2**64),
+            receipt(2**53),
+            dict(receipt(), buildDetails=oversized),
+        ):
+            with (
+                self.subTest(build=build),
+                self.assertRaisesRegex(ValueError, "UInt64|safe integer"),
+            ):
+                publish_receipt(
+                    build,
+                    self.feed,
+                    self.fetch,
+                    FEED_URL,
+                    history=Mock(side_effect=AssertionError),
+                )
+        self.fetch.assert_not_called()
+        for identifier in ({"run": 2**64, "attempt": 1}, {"run": 2, "attempt": 2**64}):
+            with (
+                self.subTest(identifier=identifier),
+                self.assertRaisesRegex(ValueError, "UInt64"),
+            ):
+                publish_status(
+                    "where",
+                    "pr-42",
+                    BuildStatus("preparing", identifier, SHA),
+                    self.feed,
+                    self.fetch,
+                )
+        self.assertEqual(self.server.writes, [])
+        self.assertEqual(self.server.dispatches, 0)
+
+    def test_retirement_can_clear_oversized_progress_in_an_old_catalog(self):
+        channel = channel_in(self.server.catalog, "where", "pr-42")
+        channel["buildStatus"] = failed(2**64).metadata()
+        self.fetch.return_value = {"state": "closed"}
+        publish_receipt(
+            {"action": "retire", "appID": "where", "channel": "pr-42"},
+            self.feed,
+            self.fetch,
+            FEED_URL,
+        )
+        retired = channel_in(self.server.catalog, "where", "pr-42")
+        self.assertNotIn("buildStatus", retired)
+        self.assertFalse(retired["active"])
+        self.assertEqual(retired["releases"], channel["releases"])
+
     def test_eligible_publication_cannot_authorize_batch_retirement(self):
         with self.assertRaisesRegex(ValueError, "ineligible PR"):
             retire_pull_request(Publication(SHA, 42), self.feed, self.fetch)

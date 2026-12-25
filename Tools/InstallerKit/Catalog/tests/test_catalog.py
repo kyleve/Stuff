@@ -157,9 +157,15 @@ class CatalogTests(unittest.TestCase):
     def test_run_ids_must_fit_the_native_client_and_display_without_rounding(self):
         value = catalog()
         channel = value["apps"][0]["channels"][0]
+        channel["releases"][0] = release(2**64 - 1)
+        validate_and_encode_feed(value, REPO, URL, {})
         channel["releases"][0] = release(2**64)
         with self.assertRaisesRegex(ValueError, "UInt64"):
             validate_and_encode_feed(value, REPO, URL, {})
+        channel["releases"][0] = release(2**53 - 1)
+        web, _ = website(value, REPO, URL, {}, Path.cwd())
+        shown = web["apps"][0]["channels"][0]["release"]
+        self.assertEqual(shown["id"]["run"], 2**53 - 1)
         channel["releases"][0] = release(2**53)
         with self.assertRaisesRegex(ValueError, "safe integer"):
             website(value, REPO, URL, {}, Path.cwd())
