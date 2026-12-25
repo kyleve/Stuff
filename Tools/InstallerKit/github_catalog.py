@@ -68,7 +68,7 @@ class GitHubUpdateFeed:
                 )
         return catalog
 
-    def ensure_branch(self):
+    def _ensure_branch(self):
         if (
             self.request("GET", f"git/ref/heads/{BRANCH}", allow_missing=True)
             is not None
@@ -102,7 +102,11 @@ class GitHubUpdateFeed:
             "message": message,
             "content": base64.b64encode(content).decode(),
         }
-        if revision is not None:
+        if revision is None:
+            # Pages treats a branch without updates.json as damaged. A stale or
+            # unnecessary update must leave the branch absent on a fresh install.
+            self._ensure_branch()
+        else:
             body["sha"] = revision
         try:
             self.request("PUT", f"contents/{FILE}", body)

@@ -44,7 +44,6 @@ def _write(feed, message: str, edit: Callable[[dict], Optional[dict]]) -> None:
 
 
 def _write_channel(feed, app, channel, edit):
-    feed.ensure_branch()
     _write(feed, f"Update {app.id} channel {channel}", edit)
 
 

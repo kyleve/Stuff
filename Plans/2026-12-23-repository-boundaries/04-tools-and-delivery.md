@@ -218,6 +218,8 @@ The same commands passed 201 Python, 26 Ruby, 11 installed and 12 workflow tests
 
 The same commands passed 210 Python, 26 Ruby, 11 installed and 12 workflow tests, 12 startup probes and Ruff. Including the new writer cases gave 52 system Python tests.
 
+**First publication.** Review found an older failure path. A PR that lost its label before the first progress report could create the branch and leave it without `updates.json`. The next Pages read then failed. We reproduced the unwanted `POST git/refs` and failed read. [The regression test](../../Tools/InstallerKit/Tests/test_catalog_writer.py) now sees only reads and a valid empty catalog. Only a first conditional save can create a branch. The same checks passed with 211 Python and 53 system Python cases.
+
 ## Resume point
 
 Next, prove the command boundaries in step 4.

@@ -42,6 +42,21 @@ class CatalogWriterTests(unittest.TestCase):
         git = Mock(return_value=Mock(returncode=0, stdout=""))
         publish_receipt(receipt(run), self.feed, self.fetch, FEED_URL, run=git)
 
+    def test_lost_label_before_first_progress_leaves_pages_on_the_empty_catalog(self):
+        def transport(request, allow_missing=False):
+            self.assertEqual(request.method, "GET", request.full_url)
+            if request.full_url.endswith("/git/ref/heads/main"):
+                return {"object": {"sha": SHA}}
+            self.assertTrue(allow_missing)
+            return None
+
+        feed = GitHubUpdateFeed(REPO, "fake", transport)
+        self.fetch.return_value = dict(pull_request(), labels=[])
+        status = BuildStatus("preparing", {"run": 1, "attempt": 1}, SHA)
+        publish_status("where", "pr-42", status, feed, self.fetch)
+        self.assertEqual(feed.load_for_deployment(), empty())
+        self.fetch.assert_called_once_with(f"repos/{REPO}/pulls/42")
+
     def test_older_or_duplicate_builds_and_failure_reports_only_refresh_pages(self):
         original = apply_change(self.server.catalog, APP, "pr-42", release(102))
         self.server.catalog = original

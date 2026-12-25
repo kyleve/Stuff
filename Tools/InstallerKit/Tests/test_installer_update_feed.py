@@ -135,19 +135,18 @@ class GitHubCatalogTests(unittest.TestCase):
     def test_first_publication_creates_branch_at_main_and_writes_without_a_revision(
         self,
     ):
-        transport = Mock(side_effect=[None, {"object": {"sha": SHA}}, {}, None, {}])
+        transport = Mock(side_effect=[None, None, {"object": {"sha": SHA}}, {}, {}])
         feed = GitHubUpdateFeed(REPO, "fake", transport)
-        feed.ensure_branch()
         catalog, revision = feed.load()
         self.assertEqual((catalog, revision), (empty(), None))
         self.assertTrue(
             feed.replace(catalog, revision=revision, message="First release")
         )
         requests = [call.args[0] for call in transport.call_args_list]
-        self.assertTrue(requests[1].full_url.endswith("/git/ref/heads/main"))
-        self.assertEqual(requests[2].method, "POST")
+        self.assertTrue(requests[2].full_url.endswith("/git/ref/heads/main"))
+        self.assertEqual(requests[3].method, "POST")
         self.assertEqual(
-            json.loads(requests[2].data),
+            json.loads(requests[3].data),
             {"ref": "refs/heads/installer-update-feed", "sha": SHA},
         )
         self.assertEqual(requests[4].method, "PUT")
@@ -163,7 +162,7 @@ class GitHubCatalogTests(unittest.TestCase):
             )
             feed = GitHubUpdateFeed(REPO, "fake", transport)
             with self.assertRaisesRegex(ValueError, "missing branch"):
-                feed.ensure_branch()
+                feed.replace(empty(), revision=None, message="First release")
         lookup = transport.call_args
         self.assertEqual(lookup.args[0].method, "GET")
         self.assertTrue(
@@ -243,7 +242,6 @@ class InstallerUpdateFeedTests(unittest.TestCase):
             feed = GitHubUpdateFeed(REPO, "fixture-token", Mock())
             with (
                 self.subTest(catalog=catalog),
-                patch.object(feed, "ensure_branch"),
                 patch.object(feed, "load", return_value=(catalog, "revision")),
                 patch(
                     "Tools.InstallerKit.installer_update_feed.GitHubUpdateFeed",
@@ -282,7 +280,6 @@ class InstallerUpdateFeedTests(unittest.TestCase):
 
                 feed = GitHubUpdateFeed(REPO, "fixture-token", transport)
                 with (
-                    patch.object(feed, "ensure_branch"),
                     patch.object(
                         feed, "load", side_effect=lambda: (catalog, "revision")
                     ),
