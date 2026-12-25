@@ -146,4 +146,6 @@ Rechecked the revised paths, phase dependencies, local links, suite names and fi
 
 ## Review and delivery
 
-[PR #825](https://github.com/kyleve/Stuff/pull/825) originally proposed [revision `d395cc73bb0c05e1254ef55c318dd21036d9a59f`](https://github.com/kyleve/Stuff/tree/d395cc73bb0c05e1254ef55c318dd21036d9a59f/Plans/2026-12-25-where-visit-flight-evidence) for 01 and 02. The overflight revision [`5dbb19180452023f89a7d2090de08a7f3c63360d`](https://github.com/kyleve/Stuff/blob/5dbb19180452023f89a7d2090de08a7f3c63360d/Plans/2026-12-25-where-visit-flight-evidence/README.md) expanded it to 01, 02, 02a and 03. Implementation has not started.
+[PR #825](https://github.com/kyleve/Stuff/pull/825) originally proposed [revision `d395cc73bb0c05e1254ef55c318dd21036d9a59f`](https://github.com/kyleve/Stuff/tree/d395cc73bb0c05e1254ef55c318dd21036d9a59f/Plans/2026-12-25-where-visit-flight-evidence) for 01 and 02. The overflight revision [`5dbb19180452023f89a7d2090de08a7f3c63360d`](https://github.com/kyleve/Stuff/blob/5dbb19180452023f89a7d2090de08a7f3c63360d/Plans/2026-12-25-where-visit-flight-evidence/README.md) expanded it to 01, 02, 02a and 03.
+
+[PR #825](https://github.com/kyleve/Stuff/pull/825) now proposes [revision `d2faaea6af46f3010b3c7e31a8ea10d1be7eee45`](https://github.com/kyleve/Stuff/blob/d2faaea6af46f3010b3c7e31a8ea10d1be7eee45/Plans/2026-12-25-where-visit-flight-evidence/README.md) for the same four phases. This revision adds synced flights and adaptive history reads in 02. Implementation has not started.
