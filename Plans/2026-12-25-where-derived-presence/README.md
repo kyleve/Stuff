@@ -31,7 +31,7 @@ The June day still exists. Only its link from Nevada disappears. A newer reset r
 ## Planning checkpoint
 
 - 2026-12-25 · The user requested a separate phased plan on `main` for these three tables, Daily Presence first. Based on `04ee600398a170de52c5b326573f2a8fbb910a63`, independent of [the flight plan](https://github.com/kyleve/Stuff/pull/825).
-- Publishing the reviewed proposal. All [decisions](#questions-and-resolutions) are integrated and [both reviews](#plan-review) are complete. Next, link the planning PR and named revision. Implementation awaits a separate request.
+- Handoff · [PR #827](https://github.com/kyleve/Stuff/pull/827) contains the [reviewed proposal](#review-and-delivery). All [decisions](#questions-and-resolutions) are integrated and [both reviews](#plan-review) are complete. Await an implementation request, then [start 01](01-daily-presence.md#resume-point).
 
 ## User stories
 
@@ -132,7 +132,7 @@ On 2026-12-25 the user confirmed sync for all three tables, including GPS, and r
 
 ## Review and delivery
 
-Planning PR pending. Implementation has not started.
+[Planning PR #827](https://github.com/kyleve/Stuff/pull/827) · Phases 01, 02 and 03 · [Named revision `6f11857d34d3f08227b9cc142269eb72a936980c`](https://github.com/kyleve/Stuff/tree/6f11857d34d3f08227b9cc142269eb72a936980c/Plans/2026-12-25-where-derived-presence). Implementation has not started. Continue on that PR while it is open.
 
 ## Outcome
 
