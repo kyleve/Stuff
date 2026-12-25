@@ -30,8 +30,8 @@ class PrototypeCommandTests(unittest.TestCase):
         (self.checkout / ".git").touch()
         for source in (
             "prototype",
-            "Tools/Web/prototype.py",
-            "Tools/Web/astro_site.py",
+            "Tools/Web/Sources/prototype.py",
+            "Tools/Web/Sources/astro_site.py",
             "Tools/repository.py",
         ):
             (self.checkout / source).parent.mkdir(parents=True, exist_ok=True)

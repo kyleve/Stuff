@@ -35,7 +35,7 @@ Read the root [`AGENTS.md`](../../../AGENTS.md) first. That file owns build, for
 - **Validate every stable screen and variant identifier before capture.** Use generated ordinals for image paths.
 - **Reject non-finite or non-positive fixed viewport dimensions before capture.** Guard: `FlyoverWebExporterTests`.
 - **Serve only a private copy of a validated generated artifact through Astro.** Bind to loopback unless the user selects LAN access. Reject replacement links and special files without blocking (`test_flyover_artifact_access.py`, `test_flyover_site.py`).
-- Keep command policy in `Tools/Flyover/flyover_cli.py`, export composition in `Tools/Flyover/flyover_export.py`, and recovery in `Tools/Flyover/flyover_publication.py`.
+- Keep command policy in `Tools/Flyover/Sources/flyover_cli.py`, export composition in `Tools/Flyover/Sources/flyover_export.py`, and recovery in `Tools/Flyover/Sources/flyover_publication.py`.
 - **Use the repository's shared npm lockfile and Astro launcher.** Keep capture and publication policy outside the web project. Preserve relative hosted asset paths; direct `file://` viewing is unsupported.
 - Register hosted export adapters in `.github/flyover-apps.json`. Keep CI capture serial and unsigned. Publish only complete, validated bundles through the shared Pages publisher.
 - **Load a thumbnail for every visible web screen.** Select its size from the displayed preview and device pixel density. Reserve full-resolution captures for the inspector and raw PNG link.

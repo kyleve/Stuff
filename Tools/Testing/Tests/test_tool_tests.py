@@ -37,11 +37,12 @@ class ToolDiscoveryTests(unittest.TestCase):
         self.root = Path(temporary.name)
         subprocess.run(["git", "init", "-q"], check=True, cwd=self.root)
         (self.root / "Tools/Tests").mkdir(parents=True)
-        (self.root / "Tools/Testing").mkdir()
+        (self.root / "Tools/Testing/Sources").mkdir(parents=True)
         for path in [
             "Tools/repository.py",
             "Tools/Testing/tool_tests.py",
-            "Tools/Testing/tool_tests.rb",
+            "Tools/Testing/Sources/tool_tests.py",
+            "Tools/Testing/Sources/tool_tests.rb",
         ]:
             shutil.copyfile(repository_root(__file__) / path, self.root / path)
 

@@ -4,8 +4,7 @@ require "minitest/autorun"
 require "open3"
 require "rbconfig"
 require_relative "../../../../../../../Tools/repository"
-require_relative "../../generate-regions"
-require_relative "../../region_release"
+require_relative "../../Release/Sources/region_release"
 
 class RegionReleaseTest < Minitest::Test
   def setup
@@ -15,10 +14,12 @@ class RegionReleaseTest < Minitest::Test
     @candidate = File.join(@work, "candidate")
     @source = File.join(@tools, "source")
     @resources = File.join(@root, "Sources/Resources")
-    FileUtils.mkdir_p([@source, @candidate, @resources, File.join(@work, "Tools")])
-    FileUtils.cp(File.join(Repository.root(__FILE__), "Tools/file_transaction.rb"), File.join(@work, "Tools"))
-    %w[generate-regions.rb region_release.rb tiny_wkb.rb region_artwork.rb ExportArtwork.swift europe.json aliases.json].each do |file|
-      FileUtils.cp(File.join(__dir__, "../..", file), @tools)
+    FileUtils.mkdir_p([@source, @candidate, @resources, File.join(@work, "Tools/Shared/Sources")])
+    FileUtils.cp(File.join(Repository.root(__FILE__), "Tools/Shared/Sources/file_transaction.rb"), File.join(@work, "Tools/Shared/Sources"))
+    %w[generate-regions.rb Release Shared Artwork europe.json aliases.json Boundaries/Sources/convert_boundaries.py].each do |path|
+      target = File.join(@tools, path)
+      FileUtils.mkdir_p(File.dirname(target))
+      FileUtils.cp_r(File.join(__dir__, "../..", path), target)
     end
     RegionArtwork::SOURCES.each do |name|
       FileUtils.cp(File.join(__dir__, "../../../Sources", "#{name}.swift"), File.join(@root, "Sources"))
@@ -199,7 +200,8 @@ class RegionReleaseTest < Minitest::Test
       require "fileutils"
       args = ARGV.dup
       args.shift if args.first == "-B"
-      abort "wrong converter" unless File.basename(args.shift) == "convert_boundaries.py"
+      converter = args.shift
+      abort "wrong converter" unless File.file?(converter) && File.basename(converter) == "convert_boundaries.py"
       mode = args.shift
       stage = args.last
       source = ENV.fetch("REGION_FIXTURE_SOURCE")

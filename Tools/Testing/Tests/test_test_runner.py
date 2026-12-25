@@ -6,11 +6,11 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from Tools.Tests.model_fixture import write_model
+from Tools.Tests.Support.model_fixture import write_model
 from Tools.Testing.Tests.test_test_selection import SelectionCommandFixture
 
 
-from Tools.Testing.test_runner import (
+from Tools.Testing.Sources.test_runner import (
     ProgressReporter,
     affected_bundles,
     failure_report,
@@ -42,7 +42,8 @@ class TestRunnerTests(unittest.TestCase):
         }
         with (
             patch(
-                "Tools.Testing.test_runner.repository_selection", return_value=report
+                "Tools.Testing.Sources.test_runner.repository_selection",
+                return_value=report,
             ),
             patch("sys.stdout", io.StringIO()) as output,
             patch("sys.stderr", io.StringIO()) as diagnostics,
@@ -56,7 +57,7 @@ class TestRunnerTests(unittest.TestCase):
         self.assertEqual("warning: unavailable history\n", diagnostics.getvalue())
 
     def test_grouped_filters_keep_the_owner_of_each_module_and_nested_test(self):
-        from Tools.Testing.grouped_tests import GroupedTestSuites
+        from Tools.Testing.Sources.grouped_tests import GroupedTestSuites
 
         suites = GroupedTestSuites(
             bundles={"CoreTests", "UITests"},
@@ -125,7 +126,7 @@ class TestRunnerTests(unittest.TestCase):
     def test_empty_affected_input_does_not_invoke_swift_package_manager(self):
         with (
             patch("sys.stdin", io.StringIO("")),
-            patch("Tools.Testing.test_runner.subprocess.run") as run,
+            patch("Tools.Testing.Sources.test_runner.subprocess.run") as run,
         ):
             self.assertEqual(main(["affected-bundles"]), 0)
         run.assert_not_called()
@@ -392,7 +393,7 @@ class TestRunnerTests(unittest.TestCase):
             with self.subTest(suite_path=suite_path):
                 suite["children"][0]["nodeIdentifier"] = f"{suite_path}/fails()"
                 with patch(
-                    "Tools.Testing.grouped_tests.GroupedTestSuites.from_repository"
+                    "Tools.Testing.Sources.grouped_tests.GroupedTestSuites.from_repository"
                 ) as load:
                     load.return_value.owners = {"ValueTests": "CoreTests"}
                     report = failure_report(document, "/tmp/grouped.xcresult")
@@ -400,7 +401,7 @@ class TestRunnerTests(unittest.TestCase):
                 self.assertIn(f"./test --only 'CoreTests/{suite_path}'", report)
 
     def test_failed_file_scope_case_reruns_only_the_original_function(self):
-        from Tools.Testing.grouped_tests import GroupedTestSuites
+        from Tools.Testing.Sources.grouped_tests import GroupedTestSuites
 
         document = {
             "testNodes": [

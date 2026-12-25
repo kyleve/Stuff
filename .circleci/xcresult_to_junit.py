@@ -15,9 +15,9 @@ import xml.etree.ElementTree as ET
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
-from Tools.Testing.grouped_tests import GROUPED_BUNDLE, GroupedTestSuites
+from Tools.Testing.Sources.grouped_tests import GROUPED_BUNDLE, GroupedTestSuites
 from Tools.repository import repository_root
-from Tools.Testing.xcode_results import test_duration
+from Tools.Testing.Sources.xcode_results import test_duration
 
 
 OUTCOMES = {

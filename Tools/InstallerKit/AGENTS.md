@@ -5,7 +5,7 @@ See [README.md](README.md) for setup and contracts.
 The [tooling rules](../AGENTS.md) and [repository rules](../../AGENTS.md) also apply.
 
 Keep these modules private to the repository.
-Use qualified imports under `Tools.InstallerKit` and run commands with `python3 -m` from the repository root.
+Use qualified imports under `Tools.InstallerKit.Sources` and run commands with `python3 -m` from the repository root.
 Use `Tools.repository.repository_root` for checkout resources.
 Shared signing policy lives in `signing_profiles.py`; `signing_workflow.rb` orchestrates Match and Gym.
 `.github/installer-signing-apps.json` in the trusted checkout selects schemes and targets. Derive bundle IDs from generated build settings.

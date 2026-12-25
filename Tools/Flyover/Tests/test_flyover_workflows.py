@@ -93,7 +93,7 @@ class FlyoverWorkflowTests(unittest.TestCase):
     def test_unsigned_worker_is_main_only_and_serial(self):
         text = (repository_root(__file__) / ".circleci/continue.yml").read_text()
         job = text.split("  export-flyover:", 1)[1].split("  archive-app:", 1)[0]
-        self.assertIn("Tools.Flyover.flyover_ci", job)
+        self.assertIn("Tools.Flyover.Sources.flyover_ci", job)
         self.assertNotIn("context:", job)
         self.assertNotIn("parallelism:", job)
         workflow = text.split('  "Flyover Export":', 1)[1].split('  "iOS CI":', 1)[0]

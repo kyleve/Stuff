@@ -12,7 +12,7 @@ from urllib.error import HTTPError
 import warnings
 from zipfile import ZipFile, ZipInfo
 
-from Tools.Reports import ci_cost_records as records
+from Tools.Reports.Sources import ci_cost_records as records
 
 
 JOB = "cda1fcab-2034-480a-a4af-602af1e2b18d"

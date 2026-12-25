@@ -22,4 +22,4 @@ cd "$root"
 export BUNDLE_GEMFILE="$root/Gemfile"
 export BUNDLE_PATH="$root/vendor/bundle"
 export BUNDLE_FROZEN=true
-exec mise exec -- bundle exec ruby "$root/Tools/InstallerKit/signing_state.rb" "$@"
+exec mise exec -- bundle exec ruby "$root/Tools/InstallerKit/Sources/signing_state.rb" "$@"

@@ -10,7 +10,9 @@ import unittest
 from Tools.repository import repository_root
 
 
-SCRIPT = repository_root(__file__) / "Tools/InstallerKit/stamp-installer-info.sh"
+SCRIPT = (
+    repository_root(__file__) / "Tools/InstallerKit/Sources/stamp-installer-info.sh"
+)
 
 
 @unittest.skipUnless(sys.platform == "darwin", "Requires the Xcode host's PlistBuddy")

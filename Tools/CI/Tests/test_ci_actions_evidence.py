@@ -3,8 +3,11 @@ import json
 import unittest
 from unittest.mock import Mock
 
-from Tools.CI.ci_actions_evidence import matches_validation, validated_actions_run
-from Tools.CI.ci_changes import Decision
+from Tools.CI.Sources.ci_actions_evidence import (
+    matches_validation,
+    validated_actions_run,
+)
+from Tools.CI.Sources.ci_changes import Decision
 from Tools.repository import repository_root
 
 

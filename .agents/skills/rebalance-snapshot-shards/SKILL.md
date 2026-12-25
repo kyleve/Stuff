@@ -5,7 +5,7 @@ description: Rebalance snapshot test shards from successful CircleCI timing samp
 
 # Rebalance snapshot shards
 
-Use `./snapshot-shards`; its `--help` owns flags and [its implementation](../../../Tools/Testing/snapshot_shards.py) owns the balancing algorithm.
+Use `./snapshot-shards`; its `--help` owns flags and [its implementation](../../../Tools/Testing/Sources/snapshot_shards.py) owns the balancing algorithm.
 [github-workflow](../github-workflow/SKILL.md) owns publication.
 
 ## Select timing samples

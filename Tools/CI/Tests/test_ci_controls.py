@@ -6,9 +6,9 @@ import subprocess
 import tempfile
 import unittest
 
-from Tools.CI.ci_changes import Decision, full
-from Tools.CI.ci_controls import RUNTIME, controls, select_tool_setup
-from Tools.CI.ci_suites import assignments
+from Tools.CI.Sources.ci_changes import Decision, full
+from Tools.CI.Sources.ci_controls import RUNTIME, controls, select_tool_setup
+from Tools.CI.Sources.ci_suites import assignments
 from Tools.repository import repository_root
 
 
@@ -76,7 +76,7 @@ class ControlTests(unittest.TestCase):
         )
         self.assertEqual(rows[-1]["role"], "skip")
         self.assertEqual(
-            rows[-1]["command"], "python3 -m Tools.CI.ci_circleci_policy skip"
+            rows[-1]["command"], "python3 -m Tools.CI.Sources.ci_circleci_policy skip"
         )
 
     def test_native_and_focused_routes_cover_every_swift_input_check(self):
@@ -117,7 +117,7 @@ class ControlTests(unittest.TestCase):
                 self.assertFalse(any(row["role"] == "publication" for row in rows))
                 if route == "review":
                     self.assertIn(
-                        "python3 -m Tools.CI.ci_circleci_policy mr_review",
+                        "python3 -m Tools.CI.Sources.ci_circleci_policy mr_review",
                         [row["command"] for row in rows],
                     )
                     self.assertFalse({row["job"] for row in rows} & set(CIRCLE["jobs"]))

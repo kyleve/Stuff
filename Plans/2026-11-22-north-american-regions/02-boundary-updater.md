@@ -19,7 +19,7 @@ The [Ruby entry point](../../Where/RegionKit/Tools/generate-regions.rb) owns the
 | Repeat the conversion | `--replay` reads a lock and checks cached publisher bytes by digest. Both conversion modes use the pinned Python environment and write a new candidate directory. Compare the trees before installation. |
 | Install a reviewed candidate | `--adopt` verifies the candidate and installs its normalized data, pins, report and generated resources together. Run `--check` afterwards. |
 
-[Release installation](../../Where/RegionKit/Tools/region_release.rb) serializes writes. It records a complete verified replacement in a journal before changing destinations. After an interruption, rerun the no-argument command to finish offline and check the result. If validation rejects input, retain the installed release, investigate the reported ID or digest and rebuild in a fresh directory. Replay an old lock with the checkout that produced it. A new format needs a fresh conversion.
+[Release installation](../../Apple/Apps/Where/RegionKit/Tools/Release/Sources/region_release.rb) serializes writes. It records a complete verified replacement in a journal before changing destinations. After an interruption, rerun the no-argument command to finish offline and check the result. If validation rejects input, retain the installed release, investigate the reported ID or digest and rebuild in a fresh directory. Replay an old lock with the checkout that produced it. A new format needs a fresh conversion.
 
 The [Ruby generator tests](../../Tools/Tests/generate_regions_test.rb), [release tests](../../Tools/Tests/region_release_test.rb) and [Python fixtures](../../Where/RegionKit/Tools/Tests) cover reproduction and failures including bad cache data, changed membership and interrupted adoption. The first implementation exercised rollback and recovery through the public command and had five offline adapter tests.
 
@@ -33,7 +33,7 @@ The service returned all 13 IDs. Prince Edward Island alone had 111 polygon part
 
 The app credits Statistics Canada under the [Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada). [Canadian service terms](https://geo.statcan.gc.ca/geo_wa/rest/services/2026/Cartographic_boundary_files/MapServer/info/iteminfo?f=pjson)
 
-The [converter](../../Where/RegionKit/Tools/convert_boundaries.py) uses PyShp for Census input, Shapely and GEOS for topology, and pyproj and PROJ for projection. The lock pins the toolchain and projection database. It also pins the Canadian service responses because the publisher controls that conversion. Two independent acquisitions of the first candidate matched all 17 input hashes across 298,861,381 bytes.
+The [converter](../../Apple/Apps/Where/RegionKit/Tools/Boundaries/Sources/convert_boundaries.py) uses PyShp for Census input, Shapely and GEOS for topology, and pyproj and PROJ for projection. The lock pins the toolchain and projection database. It also pins the Canadian service responses because the publisher controls that conversion. Two independent acquisitions of the first candidate matched all 17 input hashes across 298,861,381 bytes.
 
 ## Why the first candidate kept so much Canadian detail
 

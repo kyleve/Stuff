@@ -4,9 +4,9 @@ import unittest
 from contextlib import redirect_stderr
 from unittest.mock import patch
 
-from Tools.CI.ci_changes import _docs_only, classify_changes
-from Tools.CI.Tests.ci_test_support import GitRepository
-from Tools.Tests.model_fixture import write_model
+from Tools.CI.Sources.ci_changes import _docs_only, classify_changes
+from Tools.Tests.Support.ci_test_support import GitRepository
+from Tools.Tests.Support.model_fixture import write_model
 
 
 class DocumentationFollowupTests(unittest.TestCase):
@@ -48,7 +48,7 @@ class DocumentationFollowupTests(unittest.TestCase):
         self.get.return_value = self.pr
 
     def mock(self, name):
-        context = patch(f"Tools.CI.ci_followup.{name}")
+        context = patch(f"Tools.CI.Sources.ci_followup.{name}")
         self.addCleanup(context.stop)
         return context.start()
 
@@ -244,7 +244,7 @@ class DocumentationFollowupTests(unittest.TestCase):
         self.assertTrue(self.classify(force=True).all_models)
 
     def test_report_refresh_can_reuse_tools_but_a_test_edit_cannot(self):
-        tested = self.change("Tools/Reports/ci_cost.py", "# report")
+        tested = self.change("Tools/Reports/Sources/ci_cost.py", "# report")
         self.change("CI_COST.md")
         self.assertEqual(self.classify().selection, "reused")
         self.assertEqual(self.matches.call_args.args[-1].selection, "tools")

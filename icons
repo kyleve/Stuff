@@ -14,7 +14,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 
-APP_CATALOG="Apple/Apps/Where/Where/Resources/AppIcon.xcassets"
+APP_CATALOG="Apple/Apps/Where/App/Resources/AppIcon.xcassets"
 PREVIEW_CATALOG="Apple/Apps/Where/WhereUI/Sources/Resources/AppIconPreviews.xcassets"
 MANIFEST="Apple/Apps/Where/WhereUI/Sources/Resources/AppIcons.json"
 PROJECT_MANIFEST="Apps/Project.swift"
@@ -113,4 +113,4 @@ ROOT="$PWD" MODE="$MODE" DRY_RUN="$DRY_RUN" \
     APP_CATALOG="$APP_CATALOG" PREVIEW_CATALOG="$PREVIEW_CATALOG" MANIFEST="$MANIFEST" \
     PROJECT_MANIFEST="$PROJECT_MANIFEST" \
     LIGHT="$LIGHT" NAME="$NAME" ID="$ID" DARK="$DARK" TINTED="$TINTED" TARGET="$TARGET" \
-    mise exec -- ruby Tools/Icons/icon_catalog.rb
+    mise exec -- ruby Tools/Icons/Sources/icon_catalog.rb

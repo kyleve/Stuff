@@ -1,6 +1,6 @@
 # Reproduce the November experiment
 
-Use the converter at `eb5a2acdf`, Ruby 3.4.10 and Python 3.12.14 with [the pinned wheels](../../../Where/RegionKit/Tools/requirements-boundaries.txt). The trial used PyArrow 26.0.1 for extraction only. Keep raw rows outside Git. The [inventory](november.json) supplies all extraction keys, inputs, expectations and output digests. Overture rotates public releases, so retain the verified WKB by digest for offline replay.
+Use the converter at `eb5a2acdf`, Ruby 3.4.10 and Python 3.12.14 with [the pinned wheels](../../../Apple/Apps/Where/RegionKit/Tools/Boundaries/requirements-boundaries.txt). The trial used PyArrow 26.0.1 for extraction only. Keep raw rows outside Git. The [inventory](november.json) supplies all extraction keys, inputs, expectations and output digests. Overture rotates public releases, so retain the verified WKB by digest for offline replay.
 
 ## Extract once
 

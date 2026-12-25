@@ -19,7 +19,7 @@ class WhereArchiveTests(unittest.TestCase):
         for name in (
             "signing",
             "Apple/Apps/Where/archive",
-            "Tools/InstallerKit/signing_command.rb",
+            "Tools/InstallerKit/Sources/signing_command.rb",
             ".github/installer-signing-apps.json",
             "Tools/repository.rb",
         ):

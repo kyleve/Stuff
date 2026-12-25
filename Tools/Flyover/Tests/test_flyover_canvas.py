@@ -1,8 +1,8 @@
 import unittest
 
-from Tools.Flyover.flyover_canvas import validate_canvas
-from Tools.Flyover.flyover_schema_values import FlyoverArtifactError
-from Tools.Flyover.Tests.flyover_test_support import flyover_manifest_fixture
+from Tools.Flyover.Sources.flyover_canvas import validate_canvas
+from Tools.Flyover.Sources.flyover_schema_values import FlyoverArtifactError
+from Tools.Flyover.Tests.Support.flyover_test_support import flyover_manifest_fixture
 
 
 class FlyoverCanvasTests(unittest.TestCase):

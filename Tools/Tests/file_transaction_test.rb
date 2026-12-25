@@ -4,7 +4,7 @@ require "minitest/autorun"
 require "ostruct"
 require "tmpdir"
 
-require File.expand_path("../file_transaction", __dir__)
+require File.expand_path("../Shared/Sources/file_transaction", __dir__)
 
 class FileTransactionTest < Minitest::Test
   def test_commits_replacements_and_removals

@@ -7,9 +7,9 @@ import tempfile
 import unittest
 from uuid import uuid4
 
-from Tools.CI import web_evidence as web
-from Tools.CI.ci_native_evidence import CIRCLECI_BOT_ID
-from Tools.CI.web_selection import web_comparison
+from Tools.CI.Sources import web_evidence as web
+from Tools.CI.Sources.ci_native_evidence import CIRCLECI_BOT_ID
+from Tools.CI.Sources.web_selection import web_comparison
 from Tools.repository import repository_root
 
 

@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from Tools.Web import prototype
+from Tools.Web.Sources import prototype
 
 
 class PrototypeTests(unittest.TestCase):

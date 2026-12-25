@@ -9,9 +9,9 @@ Separate observations, decisions and effects. That can be as simple as reading i
 
 | Need | Approach | Example |
 | --- | --- | --- |
-| Decide from known facts | Pass the values directly. | [`documentation_path`](../../Tools/CI/ci_paths.py) needs only the path, even if the caller starts reading paths from a pinned revision. |
+| Decide from known facts | Pass the values directly. | [`documentation_path`](../../Tools/CI/Sources/ci_paths.py) needs only the path, even if the caller starts reading paths from a pinned revision. |
 | Perform a straightforward operation | Call the system directly. | [`Repository.root`](../../Tools/repository.rb) checks the filesystem. [Temporary directories](../../Tools/Tests/repository_test.rb) exercise real files and symlinks. |
-| Vary behavior between callers or control timing and failures | Inject the specific operation. | [CircleCI polling](../../Tools/circleci_pipeline.py) takes a lookup function, a clock and a sleep function. A single lookup result would hide changes between polls. |
+| Vary behavior between callers or control timing and failures | Inject the specific operation. | [CircleCI polling](../../Tools/Shared/Sources/circleci_pipeline.py) takes a lookup function, a clock and a sleep function. A single lookup result would hide changes between polls. |
 
 ## Who chooses the dependencies?
 
@@ -33,7 +33,7 @@ Keep snapshots independent of later mutations. Freezing an outer record can stil
 
 ## Who can recover?
 
-Preserve the original failure until a caller has enough context to choose a recovery. Represent [distinct outcomes](modeling-state.md) when they permit different next steps. In [Ruby file transactions](../../Tools/file_transaction.rb), a failed rollback needs recovery, while a backup cleanup failure means the new files are already committed.
+Preserve the original failure until a caller has enough context to choose a recovery. Represent [distinct outcomes](modeling-state.md) when they permit different next steps. In [Ruby file transactions](../../Tools/Shared/Sources/file_transaction.rb), a failed rollback needs recovery, while a backup cleanup failure means the new files are already committed.
 
 Expose failure or an explicit degraded result. Format user-facing diagnostics at the command or UI boundary and follow local redaction rules. Preserving an exception internally does not make its text safe to print.
 

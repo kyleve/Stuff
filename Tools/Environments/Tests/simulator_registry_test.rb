@@ -4,7 +4,7 @@ require "json"
 require "minitest/autorun"
 require "tmpdir"
 
-require File.expand_path("../simulator_registry", __dir__)
+require File.expand_path("../Sources/simulator_registry", __dir__)
 
 class SimulatorRegistryTest < Minitest::Test
   RUNTIME = "com.apple.CoreSimulator.SimRuntime.iOS-27-0"

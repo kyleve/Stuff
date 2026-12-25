@@ -13,7 +13,7 @@ For audit-only requests, report proposals without editing or publishing.
 
 - Use the selected checkout; unattended runs start from current `origin/main` in an isolated worktree. Continue an unfinished matching PR when one exists.
 - Record the source revision and the prior completed audit revision, or establish a first baseline.
-- Run `mise exec ruby -- ./sync-agents --check`. Use [AgentFiles](../../../Tools/Agents/agent_files.rb) for canonical inventory and [the validator](../../../Tools/Agents/agent_guidance.rb) for budgets and chain accounting.
+- Run `mise exec ruby -- ./sync-agents --check`. Use [AgentFiles](../../../Tools/Agents/Sources/agent_files.rb) for canonical inventory and [the validator](../../../Tools/Agents/Sources/agent_guidance.rb) for budgets and chain accounting.
 - Cover instruction chains, owned skill entry points, and required references. Count canonical sources once; report absent external installations and other coverage gaps.
 
 ## Remove content that does not change a decision

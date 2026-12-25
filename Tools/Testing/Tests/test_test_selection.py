@@ -8,10 +8,10 @@ import tempfile
 import unittest
 
 from Tools.repository import repository_root
-from Tools.Tests.model_fixture import write_model
+from Tools.Tests.Support.model_fixture import write_model
 from Tools.Testing.Tests.test_xcode_command_contracts import XcodeCommandFixture
 
-from Tools.Testing.test_selection import Graph
+from Tools.Testing.Sources.test_selection import Graph
 
 
 def manifests():
@@ -136,7 +136,7 @@ class SelectionPolicyTests(unittest.TestCase):
     def test_generated_site_inputs_and_unknown_tooling(self):
         for path in (
             "Web/InstallerKit/src/components/EmptyState.astro",
-            "Tools/InstallerKit/installer_update_site.py",
+            "Tools/InstallerKit/Sources/installer_update_site.py",
             "Tools/Tests/Fixtures/installer_update_fixtures.py",
             "Tools/Tests/Fixtures/installer_update_site_snapshots.py",
             "package-lock.json",
@@ -145,14 +145,14 @@ class SelectionPolicyTests(unittest.TestCase):
                 ["ToolsSnapshotTests"], self.graph.select([path])["selected"]
             )
         for path in (
-            "Tools/Testing/test_runner.py",
+            "Tools/Testing/Sources/test_runner.py",
             ".circleci/continue.yml",
             "unknown.swift",
             "Apps/Project.swift",
             "Tests/Project.swift",
             "Workspace.swift",
             "Tuist/ProjectDescriptionHelpers/TestSuites.swift",
-            "Tools/InstallerKit/stamp-installer-info.sh",
+            "Tools/InstallerKit/Sources/stamp-installer-info.sh",
         ):
             report = self.graph.select([path])
             self.assertEqual("full", report["mode"])
@@ -171,7 +171,7 @@ class SelectionPolicyTests(unittest.TestCase):
                 self.assertIn("subway mosaic", mixed["independent_checks"])
         for paths in (
             ["Web/SubwayMosaic/package.json"],
-            [editor, "Tools/Testing/test_runner.py"],
+            [editor, "Tools/Testing/Sources/test_runner.py"],
         ):
             with self.subTest(paths=paths):
                 report = self.graph.select(paths)
@@ -529,7 +529,7 @@ class SelectionCommandTests(SelectionCommandFixture):
         write_model(self.root, "Capture")
         for path, expected in (
             ("tla-check", ["Capture", "Replay"]),
-            ("Tools/TLA/tla_selection.py", ["Capture", "Replay"]),
+            ("Tools/TLA/Sources/tla_selection.py", ["Capture", "Replay"]),
             ("Specifications/Where/NoSuchModel/Model.tla", ["Capture", "Replay"]),
         ):
             with self.subTest(path=path):
@@ -597,7 +597,7 @@ class SelectionCommandTests(SelectionCommandFixture):
         self.assertIn("broken worker", result.stderr)
 
     def test_standalone_tooling_runs_the_previewed_suites_without_a_simulator(self):
-        self.write("Tools/Reports/report.py", "report")
+        self.write("Tools/Reports/Sources/report.py", "report")
         self.write("CI_COST.md", "weekly report")
         report = self.preview()
         self.assertEqual(["Python tool tests"], report["independent_checks"])
@@ -747,7 +747,7 @@ class SelectionCommandTests(SelectionCommandFixture):
             [
                 sys.executable,
                 "-m",
-                "Tools.Testing.test_runner",
+                "Tools.Testing.Sources.test_runner",
                 command,
                 "--project",
                 project,

@@ -8,9 +8,9 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import patch
 
-from Tools.CI.ci_changes import classify_changes, classify_diff, main
-from Tools.CI.Tests.ci_test_support import GitRepository
-from Tools.Tests.model_fixture import write_model
+from Tools.CI.Sources.ci_changes import classify_changes, classify_diff, main
+from Tools.Tests.Support.ci_test_support import GitRepository
+from Tools.Tests.Support.model_fixture import write_model
 
 
 class MergedValidationTests(unittest.TestCase):
@@ -32,7 +32,7 @@ class MergedValidationTests(unittest.TestCase):
         self.repository = "example/Stuff"
         self.associate_pr(*self.docs)
         self.http = self.enter_patch(
-            "Tools.CI.ci_merge_validation.build_opener"
+            "Tools.CI.Sources.ci_merge_validation.build_opener"
         ).return_value.open
         self.http.side_effect = lambda req, timeout: io.BytesIO(
             json.dumps(
@@ -44,7 +44,7 @@ class MergedValidationTests(unittest.TestCase):
             ).encode()
         )
         self.actions = self.enter_patch(
-            "Tools.CI.ci_merge_validation.validated_actions_run"
+            "Tools.CI.Sources.ci_merge_validation.validated_actions_run"
         )
         self.actions.return_value = (
             "https://github.com/example/Stuff/actions/runs/123",
@@ -61,10 +61,10 @@ class MergedValidationTests(unittest.TestCase):
             },
         )
         self.native = self.enter_patch(
-            "Tools.CI.ci_merge_validation.validated_native_run"
+            "Tools.CI.Sources.ci_merge_validation.validated_native_run"
         )
         self.native.return_value = "https://app.circleci.com/workflow/example"
-        self.sleep = self.enter_patch("Tools.CI.ci_merge_validation.sleep")
+        self.sleep = self.enter_patch("Tools.CI.Sources.ci_merge_validation.sleep")
 
     def enter_patch(self, path):
         context = patch(path)
@@ -204,7 +204,7 @@ class MergedValidationTests(unittest.TestCase):
         }
 
     def test_tool_push_requires_both_tool_checks_and_the_native_skip(self):
-        self.squash("report", "Tools/Reports/ci_cost.py", "# report")
+        self.squash("report", "Tools/Reports/Sources/ci_cost.py", "# report")
         self.require_proof("tools")
         self.assertEqual(self.classify().selection, "reused")
         self.assertTrue(self.native.call_args.kwargs["skip_native"])
@@ -344,7 +344,7 @@ class MergedValidationTests(unittest.TestCase):
     def assert_requires_landed_specs(self, specs):
         # All four provider responses describe the same two immutable commits.
         # Keep classification real, but only read each pinned range once.
-        with patch("Tools.CI.ci_changes.classify_diff", cache(classify_diff)):
+        with patch("Tools.CI.Sources.ci_changes.classify_diff", cache(classify_diff)):
             self.check_provider_coverage(specs)
 
     def check_provider_coverage(self, specs):
@@ -370,7 +370,9 @@ class MergedValidationTests(unittest.TestCase):
     def assert_merge_command(self, reason, *, base=None):
         stdout, stderr = io.StringIO(), io.StringIO()
         with (
-            patch("Tools.CI.ci_changes.repository_root", return_value=self.root),
+            patch(
+                "Tools.CI.Sources.ci_changes.repository_root", return_value=self.root
+            ),
             redirect_stdout(stdout),
             redirect_stderr(stderr),
         ):

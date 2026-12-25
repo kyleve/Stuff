@@ -6,9 +6,13 @@ import subprocess
 import tempfile
 import unittest
 
-from Tools.CI.ci_observation import FLYOVER, PUBLICATION
-from Tools.CI.tool_consumers import tool_comparison
-from Tools.CI.web_selection import playwright_projects, web_comparison, web_lines
+from Tools.CI.Sources.ci_observation import FLYOVER, PUBLICATION
+from Tools.CI.Sources.tool_consumers import tool_comparison
+from Tools.CI.Sources.web_selection import (
+    playwright_projects,
+    web_comparison,
+    web_lines,
+)
 from Tools.repository import repository_root
 
 
@@ -19,7 +23,7 @@ FLYOVER_CSS = "Web/Flyover/src/styles/base.css"
 RENDERINGS = "Web/SubwayMosaic/tests/browser/renderings.spec.ts"
 INSTALLER_PAGE = "Web/InstallerKit/src/pages/apps/index.astro"
 NATIVE = "Apple/Apps/Where/WhereCore/Sources/About/BuildInfo.swift"
-REPORT = "Tools/Reports/ci_cost_selection.py"
+REPORT = "Tools/Reports/Sources/ci_cost_selection.py"
 
 
 class SiteSelectionTests(unittest.TestCase):
@@ -32,9 +36,9 @@ class SiteSelectionTests(unittest.TestCase):
             INSTALLER_PAGE,
             NATIVE,
             REPORT,
-            "Tools/Flyover/flyover_site.py",
+            "Tools/Flyover/Sources/flyover_site.py",
             "Tools/Tests/Fixtures/installer_update_fixtures.py",
-            "Tools/Web/astro_site.py",
+            "Tools/Web/Sources/astro_site.py",
             "package-lock.json",
             "Web/Flyover/package.json",
             "Future/unknown",
@@ -48,7 +52,7 @@ class SiteSelectionTests(unittest.TestCase):
         return web_comparison(self.root, trace, self.tools, **flags)
 
     def test_linux_traces_generated_fixtures_to_the_installer_site(self):
-        from Tools.CI.ci_routing import _trace
+        from Tools.CI.Sources.ci_routing import _trace
 
         path = "Tools/Tests/Fixtures/installer_update_site_snapshots.py"
         trace = _trace({path: (b"100644", b"100644")}, set())
@@ -58,7 +62,7 @@ class SiteSelectionTests(unittest.TestCase):
         )
 
     def test_real_projection_keeps_the_worker_and_only_proven_groups(self):
-        from Tools.CI.ci_suites import assignments, project_consumers
+        from Tools.CI.Sources.ci_suites import assignments, project_consumers
 
         trace = {
             REPORT: {
@@ -152,7 +156,7 @@ class SiteSelectionTests(unittest.TestCase):
 
     def test_cross_root_inputs_include_each_consuming_site(self):
         for path, site in (
-            ("Tools/Flyover/flyover_site.py", FLYOVER_SITE),
+            ("Tools/Flyover/Sources/flyover_site.py", FLYOVER_SITE),
             ("Tools/Tests/Fixtures/installer_update_fixtures.py", INSTALLER_SITE),
             (INSTALLER_PAGE, INSTALLER_SITE),
         ):
@@ -165,7 +169,7 @@ class SiteSelectionTests(unittest.TestCase):
     def test_shared_inputs_unknowns_and_missing_graph_widen(self):
         all_sites = [FLYOVER_SITE, INSTALLER_SITE, MOSAIC_SITE]
         for path in (
-            "Tools/Web/astro_site.py",
+            "Tools/Web/Sources/astro_site.py",
             "package-lock.json",
             "Web/Flyover/package.json",
             "Future/unknown",

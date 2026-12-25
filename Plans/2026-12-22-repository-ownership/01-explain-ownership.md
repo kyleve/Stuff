@@ -20,7 +20,7 @@ Extend the existing selector with an explanation for a path or diff, an ownershi
 
 ### When a declaration is justified
 
-Use source and resource roots, test hosts and reverse dependencies from [the Mac graph](../../Tools/Testing/test_selection.py). Read the [npm workspace list](../../package.json), existing test discovery patterns, registered artwork, model manifests and established build inputs before looking for overrides. A new workspace can be recognized as web code without proving that it is safe to skip iOS. Keep broad coverage until the consumers are known.
+Use source and resource roots, test hosts and reverse dependencies from [the Mac graph](../../Tools/Testing/Sources/test_selection.py). Read the [npm workspace list](../../package.json), existing test discovery patterns, registered artwork, model manifests and established build inputs before looking for overrides. A new workspace can be recognized as web code without proving that it is safe to skip iOS. Keep broad coverage until the consumers are known.
 
 Take the installer case. If the fixture builder already exposes a machine-readable site input, use it. Otherwise the site can supply the missing relationship in a regular, non-executable `.ciconfig`. This illustrative JSON names an existing consumer.
 
@@ -58,7 +58,7 @@ Extend the existing Git fixtures with a conventional new native module, test-onl
 
 ### Map suites to workers
 
-A successful “Host-side regression tests” step currently wraps several checks behind `./test --skip-architecture PeriscopeMacrosTests`. For example, [the wrapper](../../test) skips the Flyover command if its script is missing. The [GitHub evidence reader](../../Tools/CI/ci_actions_evidence.py) can see a passing host step even though the command never ran.
+A successful “Host-side regression tests” step currently wraps several checks behind `./test --skip-architecture PeriscopeMacrosTests`. For example, [the wrapper](../../test) skips the Flyover command if its script is missing. The [GitHub evidence reader](../../Tools/CI/Sources/ci_actions_evidence.py) can see a passing host step even though the command never ran.
 
 1. Enumerate the commands in [GitHub Actions](../../.github/workflows/ci.yml), [CircleCI setup](../../.circleci/config.yml) and [continuation](../../.circleci/continue.yml). Follow wrappers and script calls. Record each command’s triggers, required toolchain, fixtures and setup dependencies. Cover lint, TLA+, tool discovery, web checks, architecture, host checks and native assignments. Identify orchestration, installation, publication and verification steps separately.
 2. Derive a stable suite identity from its existing test target, workspace script, named model or discovery root. Expand wildcard workspace calls and discovery to the same identities as direct calls. For example, match a named Subway Mosaic publication case to that same Python test inside discovery. For commands with no discoverable identity, give the check one stable name at its existing owner. Reuse [the validation job catalog](../../Tools/CI/ci-validation-jobs.json) for provider and step names. Keep commands in trusted repository code. Never copy job names or executable commands into `.ciconfig`.
@@ -84,13 +84,13 @@ Route hosted iOS builds, simulator inventory, unit tests, UI tests and snapshots
 
 Validate the provider **and** the pinned Xcode and applicable simulator runtime. Unavailable or mismatched infrastructure leaves iOS coverage unverified. Block success and retry on CircleCI. A GitHub Mac, host result, diagnostic or earlier attempt cannot supply a missing result for the current run. This applies equally to ordinary, mixed, focused, manual, nightly and fallback runs. Keep [verified reuse](#keep-documentation-reuse-honest) separate. It can excuse a new run only under the existing rules and must identify the original proof.
 
-GitHub can run host Swift checks, conditional Mac Catalyst builds and the [unsigned installer preflight](../../Tools/InstallerKit/signing_preflight.rb). That preflight queries schemes and iOS build settings. Check the operation and destination, since an SDK reference alone is not a build. GitHub’s assignment audit is read-only. It never compiles an iOS target or launches a simulator.
+GitHub can run host Swift checks, conditional Mac Catalyst builds and the [unsigned installer preflight](../../Tools/InstallerKit/Sources/signing_preflight.rb). That preflight queries schemes and iOS build settings. Check the operation and destination, since an SDK reference alone is not a build. GitHub’s assignment audit is read-only. It never compiles an iOS target or launches a simulator.
 
 ### 2. Resolve once and explain the result
 
-Share path facts through [ci_paths.py](../../Tools/CI/ci_paths.py). Keep event and worker decisions in [ci_changes.py](../../Tools/CI/ci_changes.py) and native dependencies on macOS. Compute a single set of reasons with each consumer’s source, relevant edges and fallback category. Reuse that result for execution and display.
+Share path facts through [ci_paths.py](../../Tools/CI/Sources/ci_paths.py). Keep event and worker decisions in [ci_changes.py](../../Tools/CI/Sources/ci_changes.py) and native dependencies on macOS. Compute a single set of reasons with each consumer’s source, relevant edges and fallback category. Reuse that result for execution and display.
 
-Extend [test](../../test) and [test_runner.py](../../Tools/Testing/test_runner.py). Document these proposed preview forms, the audit, exit codes and JSON examples in `./test --help` and the [tooling guide](../../Tools/README.md#testing). Run from the repository root.
+Extend [test](../../test) and [test_runner.py](../../Tools/Testing/Sources/test_runner.py). Document these proposed preview forms, the audit, exit codes and JSON examples in `./test --help` and the [tooling guide](../../Tools/README.md#testing). Run from the repository root.
 
 ```sh
 ./test --explain Web/InstallerKit/src/data.ts
@@ -98,7 +98,7 @@ Extend [test](../../test) and [test_runner.py](../../Tools/Testing/test_runner.p
 ./test --dry-run --json --base origin/main
 ```
 
-The first two are read-only, single-path questions against the current checkout. Label them hypothetical. Reject escaping paths and incompatible execution or revision options. The third explains the actual diff, retaining staged, unstaged and untracked handling. With `--head` the diff is pinned but the [graph](../../Tools/Testing/test_selection.py) reads the current checkout’s manifests. Label both sources. If those inputs differ from the requested head, widen and require a matching checkout before using the result as proof.
+The first two are read-only, single-path questions against the current checkout. Label them hypothetical. Reject escaping paths and incompatible execution or revision options. The third explains the actual diff, retaining staged, unstaged and untracked handling. With `--head` the diff is pinned but the [graph](../../Tools/Testing/Sources/test_selection.py) reads the current checkout’s manifests. Label both sources. If those inputs differ from the requested head, widen and require a matching checkout before using the result as proof.
 
 Keep the version 2 top-level contract consumed by [CircleCI](../../.circleci/selection.py). Add an independently versioned explanation object keyed by path with owners, provenance, consumer chains, included checks and reason codes. Keep the selected and skipped inventories, base and head identity, and explain decisions made for the whole diff once. Stable ordering and one JSON document on stdout let tools compare runs. Send diagnostics to stderr.
 
@@ -114,7 +114,7 @@ Before any skip, both Linux classifiers must account for applicable declarations
 
 Resolve applicable declarations before classifying Markdown, including in the local preview. Keep top-level `Plans/` inert under the [tools contract](../../Tools/AGENTS.md). Never load a declaration from it or treat a plan artifact as a build input. A configuration change anywhere else must not take the documentation shortcut.
 
-The `docs_only` callback in [ci_changes.py](../../Tools/CI/ci_changes.py) receives both revisions but passes only their diff to the classifier. Pass both identities through to the resolver so [follow-up reuse](../../Tools/CI/ci_followup.py) checks inherited consumers for each pair of branch commits **and** each pair of prospective merge trees. Reclassify the whole [landed range](../../Tools/CI/ci_merge_validation.py) with the same resolver. Decline reuse on uncertainty. In `Tools.Tests.test_ci_followup` add a passing mixed PR followed only by a Markdown edit in a directory whose `.ciconfig` names `ToolsSnapshotTests`. The earlier pass cannot cover it. Also test a rename on main that moves the Markdown into that directory only in the prospective merge, an unrelated guide that still qualifies and inert example files in `Plans/`.
+The `docs_only` callback in [ci_changes.py](../../Tools/CI/Sources/ci_changes.py) receives both revisions but passes only their diff to the classifier. Pass both identities through to the resolver so [follow-up reuse](../../Tools/CI/Sources/ci_followup.py) checks inherited consumers for each pair of branch commits **and** each pair of prospective merge trees. Reclassify the whole [landed range](../../Tools/CI/Sources/ci_merge_validation.py) with the same resolver. Decline reuse on uncertainty. In `Tools.Tests.test_ci_followup` add a passing mixed PR followed only by a Markdown edit in a directory whose `.ciconfig` names `ToolsSnapshotTests`. The earlier pass cannot cover it. Also test a rename on main that moves the Markdown into that directory only in the prospective merge, an unrelated guide that still qualifies and inert example files in `Plans/`.
 
 ### Where a blocking finding survives a full run
 
@@ -133,7 +133,7 @@ Add `./test --audit-ownership --json` as a read-only operation over the tracked 
 
 Run cheap changed-path checks before skipping, and the full inventory on existing Mac builds for ownership changes and changed-main nightlies. Report findings even without a prior baseline. Compare five same-tree runs with [the measured baseline](README.md#how-expensive-is-an-ownership-check). Count Git and SwiftPM invocations. If the scan launches per-file processes or adds a runner, fix the design before enabling it.
 
-Write a small versioned decision record in [GitHub classification](../../.github/workflows/ci.yml), [CircleCI setup](../../Tools/CI/ci_circleci.py) and [the builder](../../.circleci/selection.py) before expensive work. Preserve it with provider artifact steps that run on failure where possible. Record provider, repository, PR, base/head and checkout, pipeline or run, attempt/workflow, job, policy revision, stage, requested scope, stable reason and bounded repo-relative examples. Distinguish intentional full, global inputs, unsafe modes, unowned paths, invalid policy and unavailable evidence. Escape examples. Exclude raw exceptions, credentials and source contents.
+Write a small versioned decision record in [GitHub classification](../../.github/workflows/ci.yml), [CircleCI setup](../../Tools/CI/Sources/ci_circleci.py) and [the builder](../../.circleci/selection.py) before expensive work. Preserve it with provider artifact steps that run on failure where possible. Record provider, repository, PR, base/head and checkout, pipeline or run, attempt/workflow, job, policy revision, stage, requested scope, stable reason and bounded repo-relative examples. Distinguish intentional full, global inputs, unsafe modes, unowned paths, invalid policy and unavailable evidence. Escape examples. Exclude raw exceptions, credentials and source contents.
 
 Carry the decision reference and full inventory counts through [verified coverage](../../.circleci/verify_coverage.py). Capture actual units, snapshot bundles and suites separately, including explicit empty assignments. Keep diagnostics outside authorization and execution proof. A killed process can leave no record. Preserve that case as unknown. Retain fixtures for a verified selection, a failed setup, a retry and a missing artifact for [05](05-weekly-audit.md).
 

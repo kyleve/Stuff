@@ -8,7 +8,7 @@ import unittest
 from Tools.repository import repository_root
 from unittest.mock import patch
 
-from Tools.Flyover import flyover_cli
+from Tools.Flyover.Sources import flyover_cli
 
 
 class FlyoverCLITests(unittest.TestCase):

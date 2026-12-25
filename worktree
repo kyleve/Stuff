@@ -84,7 +84,7 @@ case "$mode" in
         # Resolve resources from the wrapper, even when invoked outside the checkout.
         cd "$(dirname "$0")"
         status=0
-        python3 -B -m Tools.Environments.worktree_cleanup "${cleanup_args[@]}" || status=$?
+        python3 -B -m Tools.Environments.Sources.worktree_cleanup "${cleanup_args[@]}" || status=$?
         if [ "$mode" = --cleanup ]; then
             if [ "$dry_run" = true ]; then
                 echo "Would run ./simulator --delete in $(pwd -P)" >&2

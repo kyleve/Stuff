@@ -58,7 +58,7 @@ class InstallerSigningCommandTests(unittest.TestCase):
                     "bundle",
                     "exec",
                     "ruby",
-                    str(root / "Tools/InstallerKit/signing_state.rb"),
+                    str(root / "Tools/InstallerKit/Sources/signing_state.rb"),
                     "prepare",
                 ],
             )

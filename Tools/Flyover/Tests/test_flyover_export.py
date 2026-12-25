@@ -5,8 +5,12 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from Tools.Flyover.flyover_export import ExportRequest, build_environment, export_atlas
-from Tools.Flyover.Tests.flyover_test_support import create_flyover_artifact
+from Tools.Flyover.Sources.flyover_export import (
+    ExportRequest,
+    build_environment,
+    export_atlas,
+)
+from Tools.Flyover.Tests.Support.flyover_test_support import create_flyover_artifact
 
 
 class FlyoverExportTests(unittest.TestCase):
@@ -37,10 +41,12 @@ class FlyoverExportTests(unittest.TestCase):
             with (
                 patch.dict(os.environ, {"FLYOVER_WEB_BUILD_RUNNER": "build"}),
                 patch(
-                    "Tools.Flyover.flyover_export.build_environment", return_value={}
+                    "Tools.Flyover.Sources.flyover_export.build_environment",
+                    return_value={},
                 ),
                 patch(
-                    "Tools.Flyover.flyover_export.run_capture_process", side_effect=run
+                    "Tools.Flyover.Sources.flyover_export.run_capture_process",
+                    side_effect=run,
                 ),
             ):
                 export_atlas(ExportRequest(destination, ("phone-light",)), root)
@@ -69,11 +75,11 @@ class FlyoverExportTests(unittest.TestCase):
                 with (
                     patch.dict(os.environ, {"FLYOVER_WEB_BUILD_RUNNER": "build"}),
                     patch(
-                        "Tools.Flyover.flyover_export.build_environment",
+                        "Tools.Flyover.Sources.flyover_export.build_environment",
                         return_value={},
                     ),
                     patch(
-                        "Tools.Flyover.flyover_export.run_capture_process",
+                        "Tools.Flyover.Sources.flyover_export.run_capture_process",
                         side_effect=run,
                     ),
                 ):
@@ -84,7 +90,9 @@ class FlyoverExportTests(unittest.TestCase):
 
     def test_git_failure_is_not_a_clean_tree(self):
         result = subprocess.CompletedProcess([], 71, stdout="")
-        with patch("Tools.Flyover.flyover_export.subprocess.run", return_value=result):
+        with patch(
+            "Tools.Flyover.Sources.flyover_export.subprocess.run", return_value=result
+        ):
             with self.assertRaisesRegex(
                 ValueError, "could not read the Git working-tree status"
             ):
@@ -99,7 +107,8 @@ class FlyoverExportTests(unittest.TestCase):
             with (
                 patch.dict(os.environ, {"FLYOVER_XCODE_VERSION_OVERRIDE": "Tests"}),
                 patch(
-                    "Tools.Flyover.flyover_export.subprocess.run", return_value=result
+                    "Tools.Flyover.Sources.flyover_export.subprocess.run",
+                    return_value=result,
                 ) as run,
             ):
                 environment = build_environment(root, output)

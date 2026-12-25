@@ -5,9 +5,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from Tools.Flyover.Tests.flyover_test_support import create_flyover_artifact
-from Tools.Flyover.flyover_manifest import validate_artifact
-from Tools.Flyover import flyover_artifact_access
+from Tools.Flyover.Tests.Support.flyover_test_support import create_flyover_artifact
+from Tools.Flyover.Sources.flyover_manifest import validate_artifact
+from Tools.Flyover.Sources import flyover_artifact_access
 from Tools.repository import repository_root
 
 
@@ -30,7 +30,7 @@ class FlyoverArtifactAccessTests(unittest.TestCase):
                         "-c",
                         """
 import sys
-from Tools.Flyover.flyover_artifact_access import open_file_beneath
+from Tools.Flyover.Sources.flyover_artifact_access import open_file_beneath
 try:
     with open_file_beneath(int(sys.argv[1]), sys.argv[2]):
         raise AssertionError("preview accepted a FIFO")

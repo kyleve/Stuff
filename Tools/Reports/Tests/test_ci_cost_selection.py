@@ -4,7 +4,7 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
-from Tools.Reports import ci_cost_selection
+from Tools.Reports.Sources import ci_cost_selection
 
 
 NATIVE = ["Build iOS Tests", "Build & Test (iOS)", "Snapshot Tests (iOS)"]

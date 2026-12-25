@@ -10,8 +10,8 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from uuid import uuid4
 
-from Tools.CI import ci_web_verifier as verifier, web_evidence as web
-from Tools.CI.ci_native_evidence import CIRCLECI_BOT_ID
+from Tools.CI.Sources import ci_web_verifier as verifier, web_evidence as web
+from Tools.CI.Sources.ci_native_evidence import CIRCLECI_BOT_ID
 
 
 class WebVerifierTests(unittest.TestCase):

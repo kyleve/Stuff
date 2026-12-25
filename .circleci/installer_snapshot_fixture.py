@@ -13,7 +13,7 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from Tools.InstallerKit.installer_apps import load_apps
+from Tools.InstallerKit.Sources.installer_apps import load_apps
 from Tools.repository import INSTALLER_WORKSPACE, TEST_PROJECT_MANIFEST, repository_root
 
 
@@ -23,9 +23,9 @@ INPUT_PATHS = (
     ":(exclude)Tools/InstallerKit/Tests",
     INSTALLER_WORKSPACE.as_posix(),
     "Tools/Tests/Fixtures",
-    "Tools/Web/astro_site.py",
+    "Tools/Web/Sources/astro_site.py",
     "Tools/repository.py",
-    "Tools/circleci_pipeline.py",
+    "Tools/Shared/Sources/circleci_pipeline.py",
     ".circleci/installer_snapshot_fixture.py",
     ".circleci/continue.yml",
     ".github/installer-apps.json",

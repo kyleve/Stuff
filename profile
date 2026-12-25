@@ -164,7 +164,7 @@ if [ "$DO_BUILD" = true ]; then
     # Parsing is best-effort: if xcodebuild's log format ever shifts, warn and
     # keep going rather than aborting the run with a traceback.
     set +e
-    python3 -m Tools.Testing.profile_results build \
+    python3 -m Tools.Testing.Sources.profile_results build \
         --log "$BUILD_LOG" --typecheck-threshold "$TC_THRESHOLD"
     set -e
     echo
@@ -268,7 +268,7 @@ if [ "$DO_TESTS" = true ]; then
         rule
         echo "SNAPSHOT CAPTURE PHASES"
         rule
-        python3 -m Tools.Testing.snapshot_reports timings "$SNAPSHOT_TIMINGS" \
+        python3 -m Tools.Testing.Sources.snapshot_reports timings "$SNAPSHOT_TIMINGS" \
             --detailed --empty-message "no timing lines found"
         TEST_JSON_PATHS="$TESTS_JSON:$SNAPSHOT_TESTS_JSON"
         WALL_SUMMARY="$TEST_WALL_LABEL: ${test_wall}s (unit) + ${snapshot_wall}s (snapshot)"
@@ -280,7 +280,7 @@ if [ "$DO_TESTS" = true ]; then
     rule
     # Best-effort parse: warn and continue if the xcresult schema shifts.
     set +e
-    python3 -m Tools.Testing.profile_results tests \
+    python3 -m Tools.Testing.Sources.profile_results tests \
         --tests-json-paths "$TEST_JSON_PATHS" \
         --top "$TOP" --threshold "$TEST_THRESHOLD"
     set -e

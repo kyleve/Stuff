@@ -10,14 +10,15 @@ import re
 from pathlib import Path
 import tempfile
 import subprocess
+import sys
 import unittest
 
-from Tools.CI import ci_observation, web_evidence
-from Tools.CI.ci_changes import Decision, path_inputs
-from Tools.CI.ci_decision import record_classification
+from Tools.CI.Sources import ci_observation, web_evidence
+from Tools.CI.Sources.ci_changes import Decision, path_inputs
+from Tools.CI.Sources.ci_decision import record_classification
 from Tools.repository import repository_root
-from Tools.CI.Tests.ci_test_support import GitRepository
-from Tools.Tests.model_fixture import write_model
+from Tools.Tests.Support.ci_test_support import GitRepository
+from Tools.Tests.Support.model_fixture import write_model
 
 
 class CIWorkflowTests(unittest.TestCase):
@@ -96,7 +97,7 @@ class CIWorkflowTests(unittest.TestCase):
             gates = [
                 step
                 for step in job["steps"]
-                if "Tools.CI.ci_observation verify" in step.get("run", "")
+                if "Tools.CI.Sources.ci_observation verify" in step.get("run", "")
             ]
             self.assertEqual(len(gates), 1)
             gate = gates[0]
@@ -316,7 +317,7 @@ class CIWorkflowTests(unittest.TestCase):
 
     def test_read_error_during_mac_consumer_check_requires_inventory(self):
         from unittest.mock import patch
-        from Tools.CI import ci_actions_ownership as ownership
+        from Tools.CI.Sources import ci_actions_ownership as ownership
 
         with (
             patch.object(ownership.subprocess, "run") as command,
@@ -332,7 +333,7 @@ class CIWorkflowTests(unittest.TestCase):
 
     def test_mac_rejects_a_missing_site_or_tool_consumer(self):
         from unittest.mock import patch
-        from Tools.CI.ci_actions_ownership import missing_consumers
+        from Tools.CI.Sources.ci_actions_ownership import missing_consumers
 
         env = dict(
             CI_BASE_SHA="base",
@@ -346,7 +347,9 @@ class CIWorkflowTests(unittest.TestCase):
             tools={"required": ["Reports", "Testing"]},
             web={"chains": {"artifact": {"reader": ["artifact"]}}},
         )
-        with patch("Tools.CI.ci_routing.web_plan", return_value={"sites": []}) as plan:
+        with patch(
+            "Tools.CI.Sources.ci_routing.web_plan", return_value={"sites": []}
+        ) as plan:
             self.assertEqual(
                 missing_consumers(None, env, info),
                 ["Missing tool group: Testing", "Missing web workspace: reader"],
@@ -369,9 +372,10 @@ class CIWorkflowTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             repo = GitRepository(directory)
             repo.write(
-                "Tools/CI/ci_actions_ownership.py",
+                "Tools/CI/Sources/ci_actions_ownership.py",
                 (
-                    repository_root(__file__) / "Tools/CI/ci_actions_ownership.py"
+                    repository_root(__file__)
+                    / "Tools/CI/Sources/ci_actions_ownership.py"
                 ).read_text(),
             )
             repo.write(
@@ -561,7 +565,7 @@ fi
         self.assertEqual(classifier["runs-on"], "ubuntu-latest")
         self.assertEqual(classifier["steps"][0]["with"]["fetch-depth"], 0)
         command = classifier["steps"][1]
-        self.assertIn("Tools.CI.ci_changes", command["run"])
+        self.assertIn("Tools.CI.Sources.ci_changes", command["run"])
         self.assertIn('--checkout "$GITHUB_SHA"', command["run"])
         outputs = classifier["outputs"]
         self.assertEqual(outputs["verified"], "${{ steps.verify.outcome }}")
@@ -584,7 +588,9 @@ fi
         step = next(
             s for s in tools["steps"] if s.get("name") == "Python and Ruby tool tests"
         )
-        self.assertEqual(step["run"], "python3 -m Tools.CI.ci_observation tools")
+        self.assertEqual(
+            step["run"], "python3 -m Tools.CI.Sources.ci_observation tools"
+        )
         self.assertNotIn("if", step)
         self.assertNotIn("continue-on-error", step)
         self.assertEqual(tools["steps"][-2]["name"], "Verify tool suites")
@@ -653,7 +659,7 @@ fi
         )
         self.assertEqual(gate["name"], "Verify CircleCI web assignment")
         self.assertEqual(gate["id"], "web")
-        self.assertEqual(gate["run"], "python3 -m Tools.CI.ci_web_verifier")
+        self.assertEqual(gate["run"], "python3 -m Tools.CI.Sources.ci_web_verifier")
         for step in (gate, upload):
             self.assertNotIn("if", step)
             self.assertNotIn("continue-on-error", step)
@@ -754,7 +760,8 @@ fi
             in step.get("run", "")
         )
         self.assertIn(
-            "Apple/Apps/Where/RegionKit/Tools/requirements-boundaries.txt", step["run"]
+            "Apple/Apps/Where/RegionKit/Tools/Boundaries/requirements-boundaries.txt",
+            step["run"],
         )
         self.assertIn("needs.changes.outputs.run_boundary_tests", step["if"])
 
@@ -890,7 +897,9 @@ fi
         job = self.setup["jobs"]["select-workflows"]
         self.assertIn("docker", job)
         self.assertNotIn("context", job)
-        self.assertIn("Tools.CI.ci_circleci", job["steps"][-3]["run"]["command"])
+        self.assertIn(
+            "Tools.CI.Sources.ci_circleci", job["steps"][-3]["run"]["command"]
+        )
         self.assertEqual(
             job["steps"][-2]["store_artifacts"],
             {
@@ -1096,7 +1105,9 @@ fi
     def test_tool_installs_require_a_proven_skip(self):
         steps = self.github["jobs"]["test-tools"]["steps"]
         setup = next(step for step in steps if step.get("id") == "setup")
-        self.assertEqual(setup["run"], "python3 -m Tools.CI.ci_observation setup")
+        self.assertEqual(
+            setup["run"], "python3 -m Tools.CI.Sources.ci_observation setup"
+        )
         with tempfile.TemporaryDirectory() as temporary:
             output = Path(temporary) / "setup"
             subprocess.run(
@@ -1129,13 +1140,13 @@ fi
     def test_report_edit_runs_reports_and_its_downstream_tests(self):
         with tempfile.TemporaryDirectory() as directory:
             repo = GitRepository(directory)
-            module = "Tools/Reports/summary.py"
+            module = "Tools/Reports/Sources/summary.py"
             repo.write(module, "total = 1\n")
             repo.write("Tools/Tests/README.md", "Shared fixtures")
             for group in ("Reports", "Dashboard"):
                 repo.write(
                     f"Tools/{group}/Tests/test_summary.py",
-                    "import unittest\nfrom Tools.Reports.summary import total\n"
+                    "import unittest\nfrom Tools.Reports.Sources.summary import total\n"
                     "class Summary(unittest.TestCase):\n"
                     "    def test_total(self): self.assertEqual(total, 2)\n",
                 )
@@ -1189,10 +1200,10 @@ fi
         audit = [
             "CI_COST.md",
             "Tools/README.md",
-            "Tools/Reports/ci_cost.py",
-            "Tools/Reports/ci_cost_actions.py",
-            "Tools/Reports/ci_cost_circleci.py",
-            "Tools/Reports/ci_cost_selection.py",
+            "Tools/Reports/Sources/ci_cost.py",
+            "Tools/Reports/Sources/ci_cost_actions.py",
+            "Tools/Reports/Sources/ci_cost_circleci.py",
+            "Tools/Reports/Sources/ci_cost_selection.py",
             "Tools/Reports/Tests/test_ci_cost.py",
             "Tools/Reports/Tests/test_ci_cost_actions.py",
             "Tools/Reports/Tests/test_ci_cost_circleci.py",
@@ -1259,7 +1270,7 @@ fi
             checker = root / "tla-check"
             checker.write_text(
                 '#!/bin/bash\nprintf "%s\\n" "$@"\nshift\n'
-                'for spec in "$@"; do python3 -m Tools.CI.ci_observation result "tla:$spec" 0; done\n'
+                'for spec in "$@"; do python3 -m Tools.CI.Sources.ci_observation result "tla:$spec" 0; done\n'
             )
             checker.chmod(0o755)
             repo = GitRepository(root)
@@ -1299,7 +1310,9 @@ fi
             jobs["changes"]["steps"][0]["with"]["ref"], "${{ github.sha }}"
         )
         self.assertEqual(controller["name"], config["nightly_native_step"])
-        self.assertEqual(controller["run"], "python3 -m Tools.CI.ci_nightly_native")
+        self.assertEqual(
+            controller["run"], "python3 -m Tools.CI.Sources.ci_nightly_native"
+        )
         self.assertEqual(
             controller["env"],
             {
@@ -1514,7 +1527,7 @@ fi
         command = "\n".join(step["run"]["command"] for step in checks)
         for check in (
             "python3 -m unittest Tools.Architecture.Tests.test_direct_imports",
-            "python3 -m Tools.Architecture.swift_layout_lint",
+            "python3 -m Tools.Architecture.Sources.swift_layout_lint",
             "tuist inspect dependencies --only implicit",
         ):
             self.assertIn(check, command)
@@ -1843,7 +1856,8 @@ fi
             steps = self.continued["jobs"][key]["steps"]
             self.assertEqual(steps[0], "pin_validation_event")
             self.assertIn(
-                f"python3 -m Tools.CI.ci_circleci_policy {scope}", json.dumps(steps)
+                f"python3 -m Tools.CI.Sources.ci_circleci_policy {scope}",
+                json.dumps(steps),
             )
         self.assertNotIn("checkout_without_lfs", job["steps"])
 
@@ -1888,7 +1902,14 @@ fi
         pin, execute, proof, diagnostics = job["steps"]
         self.assertEqual(pin, "pin_validation_event")
         command = execute["run_with_timeout"]["command"]
+        # The PR head supplies this command, but the merge checkout runs it.
         self.assertEqual(command.count("python3 -m Tools.CI.web_worker"), 1)
+        help_output = subprocess.check_output(
+            [sys.executable, "-B", "-m", "Tools.CI.web_worker", "--help"],
+            cwd=repository_root(__file__),
+            text=True,
+        )
+        self.assertIn("--assignment", help_output)
         self.assertIn(
             '--assignment "$TMPDIR/web-assignment.json" --output ci-web-results',
             command,
@@ -1944,7 +1965,7 @@ fi
         command = gate["steps"][0]["run"]["command"]
         shell = """
             proof_status="$1"
-            python3() { [[ "$*" == "-m Tools.CI.ci_daily_audiences" ]] || exit 99; return "$proof_status"; }
+            python3() { [[ "$*" == "-m Tools.CI.Sources.ci_daily_audiences" ]] || exit 99; return "$proof_status"; }
             circleci-agent() { [[ "$*" == "step halt" ]] || exit 99; echo halted; }
         """
         for proof_status, expected in ((0, "halted"), (1, ""), (2, "")):

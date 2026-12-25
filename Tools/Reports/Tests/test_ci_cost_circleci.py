@@ -6,9 +6,9 @@ from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
-from Tools.Reports import ci_cost_circleci
-from Tools.Reports.ci_cost_circleci import Check
-from Tools.Reports.ci_cost_selection import Native
+from Tools.Reports.Sources import ci_cost_circleci
+from Tools.Reports.Sources.ci_cost_circleci import Check
+from Tools.Reports.Sources.ci_cost_selection import Native
 
 
 def page(*items, token=None):

@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from Tools.Flyover.flyover_retention import expired_releases, main
+from Tools.Flyover.Sources.flyover_retention import expired_releases, main
 from Tools.repository import repository_root
 
 
@@ -74,12 +74,12 @@ class FlyoverRetentionTests(unittest.TestCase):
     def test_cli_paginates_and_deletes_only_expired_release_ids(self):
         with (
             patch.dict("os.environ", {"GITHUB_REPOSITORY": "owner/repo"}),
-            patch("Tools.Flyover.flyover_retention.datetime") as clock,
+            patch("Tools.Flyover.Sources.flyover_retention.datetime") as clock,
             patch(
-                "Tools.Flyover.flyover_retention.subprocess.check_output",
+                "Tools.Flyover.Sources.flyover_retention.subprocess.check_output",
                 return_value=json.dumps([[release(1, 9)], [release(2, 0)]]),
             ) as inventory,
-            patch("Tools.Flyover.flyover_retention.subprocess.run") as delete,
+            patch("Tools.Flyover.Sources.flyover_retention.subprocess.run") as delete,
             patch("sys.stdout", new_callable=io.StringIO) as output,
         ):
             clock.now.return_value = NOW
@@ -108,10 +108,12 @@ class FlyoverRetentionTests(unittest.TestCase):
                 self.subTest(bad=bad),
                 patch.dict("os.environ", {"GITHUB_REPOSITORY": "owner/repo"}),
                 patch(
-                    "Tools.Flyover.flyover_retention.subprocess.check_output",
+                    "Tools.Flyover.Sources.flyover_retention.subprocess.check_output",
                     return_value=json.dumps([[release(1, 90), bad, release(4, 0)]]),
                 ),
-                patch("Tools.Flyover.flyover_retention.subprocess.run") as delete,
+                patch(
+                    "Tools.Flyover.Sources.flyover_retention.subprocess.run"
+                ) as delete,
                 patch("sys.stderr", new_callable=io.StringIO) as error,
             ):
                 self.assertEqual(main(["--deployed-release", "flyover-atlas-4-1"]), 1)
@@ -128,11 +130,13 @@ class FlyoverRetentionTests(unittest.TestCase):
             with (
                 self.subTest(phase=phase),
                 patch.dict("os.environ", {"GITHUB_REPOSITORY": "owner/repo"}),
-                patch("Tools.Flyover.flyover_retention.datetime") as clock,
+                patch("Tools.Flyover.Sources.flyover_retention.datetime") as clock,
                 patch(
-                    "Tools.Flyover.flyover_retention.subprocess.check_output"
+                    "Tools.Flyover.Sources.flyover_retention.subprocess.check_output"
                 ) as inventory,
-                patch("Tools.Flyover.flyover_retention.subprocess.run") as delete,
+                patch(
+                    "Tools.Flyover.Sources.flyover_retention.subprocess.run"
+                ) as delete,
                 patch("sys.stderr", new_callable=io.StringIO) as error,
             ):
                 clock.now.return_value = NOW

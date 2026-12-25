@@ -11,7 +11,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
-from Tools.Testing.grouped_tests import GroupedTestSuites
+from Tools.Testing.Sources.grouped_tests import GroupedTestSuites
 
 
 REPOSITORY = pathlib.Path(__file__).resolve().parents[1]

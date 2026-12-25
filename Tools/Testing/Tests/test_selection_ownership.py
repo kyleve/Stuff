@@ -16,7 +16,7 @@ class ShortcutTests(unittest.TestCase):
         for root, path in (
             ("Specifications/Where", "Specifications/Where/NewCase/NewCase.tla"),
             ("Web/SubwayMosaic/src", "Web/SubwayMosaic/src/preview.ts"),
-            ("Tools/Reports", "Tools/Reports/cost.py"),
+            ("Tools/Reports", "Tools/Reports/Sources/cost.py"),
             ("Tools/Tests", "Tools/Tests/test_report.py"),
             ("Tools/Reports/Tests", "Tools/Reports/Tests/test_report.py"),
             (
@@ -49,7 +49,7 @@ class ShortcutTests(unittest.TestCase):
         for path in (
             "Web/SubwayMosaic/public/Icon.png",
             "Plans/Artwork/Icon.png",
-            "Tools/Reports/report.py",
+            "Tools/Reports/Sources/report.py",
             "Tools/Tests/test_report.py",
         ):
             with self.subTest(path=path), self.assertRaises(ValueError):
@@ -57,7 +57,7 @@ class ShortcutTests(unittest.TestCase):
         for pattern in (
             "Specifications/**",
             "Tools/**",
-            "Tools/Reports/*.py",
+            "Tools/Reports/Sources/*.py",
             "Tools/Tests/example_test.rb",
             "Apple/**",
             "Apple/Apps/Example/**",
@@ -83,7 +83,7 @@ class ShortcutTests(unittest.TestCase):
 
     def test_standalone_tools_keep_models_but_do_not_mask_other_inputs(self):
         graph = Graph.read(*manifests())
-        path = "Tools/Reports/example.py"
+        path = "Tools/Reports/Sources/example.py"
         report = graph.select(
             [path, "Specifications/Where/Sync/Sync.tla", "CI_COST.md"]
         )
@@ -94,7 +94,9 @@ class ShortcutTests(unittest.TestCase):
         )
         self.assertFalse(report["tests_only"])
         self.assertEqual("full", graph.select([path], unsafe={path})["mode"])
-        self.assertEqual("full", graph.select([path, "Tools/CI/ci_changes.py"])["mode"])
+        self.assertEqual(
+            "full", graph.select([path, "Tools/CI/Sources/ci_changes.py"])["mode"]
+        )
         mixed = graph.select([path, "Shared/UI/Sources/View.swift"])
         self.assertEqual(["UISnapshotTests", "UITests"], mixed["selected"])
         self.assertIn("Python tool tests", mixed["independent_checks"])
@@ -509,7 +511,7 @@ exec "{self.git_binary}" "$@"
         self.assertNotIn("effective", report["explanation"])
 
     def test_invalid_assignment_is_detected_before_combining_with_full_results(self):
-        from Tools.CI.ci_suites import assignment_errors
+        from Tools.CI.Sources.ci_suites import assignment_errors
 
         catalog = json.loads(
             (self.root / "Tools/CI/ci-validation-jobs.json").read_text()
@@ -534,7 +536,7 @@ exec "{self.git_binary}" "$@"
     def test_augmented_graph_rejects_a_shortcut_even_when_all_bundles_run(self):
         file = self.root / "Tests/Project.swift"
         file.write_text(
-            file.read_text().replace("Shared/UI/Tests/**", "Tools/Reports/**")
+            file.read_text().replace("Shared/UI/Tests/**", "Tools/Reports/Sources/**")
         )
         report = self.preview()
         self.assertEqual("full", report["mode"])
