@@ -112,7 +112,7 @@ class CIWorkflowTests(unittest.TestCase):
         for key, name in expected["nightly_jobs"].items():
             self.assertEqual(jobs[key]["name"], name)
 
-    def test_github_native_commands_only_execute_host_suites_and_catalyst(self):
+    def test_github_native_commands_only_run_host_tests_and_build_mac_products(self):
         # Keep the list of execution entry points small. The installer can query
         # iOS build settings, and the nightly controller requests CircleCI work.
         commands = [
@@ -133,13 +133,22 @@ class CIWorkflowTests(unittest.TestCase):
                 ("test-macos", "./test --skip-architecture PeriscopeMacrosTests"),
             ],
         )
-        self.assertEqual(len(commands), 4)
+        self.assertEqual(len(commands), 5)
+        job, server = commands[4]
+        self.assertEqual(job, "test-macos")
+        self.assertEqual(
+            " ".join(server.split()),
+            "mise exec -- tuist xcodebuild build -workspace StuffApps.xcworkspace "
+            '-scheme MrReviewServer -configuration Debug -derivedDataPath "$RUNNER_TEMP/mr-review-server" '
+            "-destination 'platform=macOS,arch=arm64' CODE_SIGNING_ALLOWED=NO ENABLE_DEBUG_DYLIB=NO",
+        )
         job, catalyst = commands[3]
         self.assertEqual(job, "test-macos")
         self.assertEqual(
             " ".join(catalyst.split()),
             "mise exec -- tuist xcodebuild build -workspace StuffApps.xcworkspace "
-            "-scheme MrReview -destination 'generic/platform=macOS,variant=Mac Catalyst' CODE_SIGNING_ALLOWED=NO",
+            '-scheme MrReview -configuration Debug -derivedDataPath "$RUNNER_TEMP/mr-review-catalyst" '
+            "-destination 'generic/platform=macOS,variant=Mac Catalyst' CODE_SIGNING_ALLOWED=NO",
         )
 
     def test_host_success_cannot_hide_a_missing_failed_or_stale_child(self):
@@ -224,7 +233,10 @@ class CIWorkflowTests(unittest.TestCase):
 
     def test_github_host_no_longer_installs_or_runs_flyover(self):
         job = self.github["jobs"]["test-macos"]
-        self.assertNotIn("npm", json.dumps(job))
+        self.assertEqual(
+            [s["run"] for s in job["steps"] if "npm" in s.get("run", "")],
+            ["mise exec -- npm ci --workspaces=false"],
+        )
         self.assertNotIn("flyover", json.dumps(job).lower())
         step = next(
             s for s in job["steps"] if s.get("name") == "Host-side regression tests"
@@ -758,15 +770,64 @@ fi
         )
         self.assertIn("needs.changes.outputs.run_boundary_tests", step["if"])
 
-    def test_mac_jobs_require_the_review_runner(self):
+    def test_review_history_runs_before_docs_skip_and_in_required_fallback(self):
+        jobs = self.github["jobs"]
+        for name in ("changes", "format"):
+            job = jobs[name]
+            steps = job["steps"]
+            checkout = next(
+                s for s in steps if s.get("uses", "").startswith("actions/checkout@")
+            )
+            self.assertEqual(checkout["with"]["fetch-depth"], 0)
+            self.assertFalse(checkout["with"]["persist-credentials"])
+            self.assertEqual(job["permissions"]["pull-requests"], "read")
+            check = next(
+                s for s in steps if "Tools.CI.ci_review_history" in s.get("run", "")
+            )
+            self.assertNotIn("if", check)
+            self.assertNotIn("continue-on-error", check)
+            self.assertEqual(check["env"]["REVIEW_FETCH_TOKEN"], "${{ github.token }}")
+            if name == "changes":
+                verify = next(s for s in steps if s.get("id") == "verify")
+                self.assertLess(steps.index(check), steps.index(verify))
+                self.assertIn("--linux", check["run"])
+                self.assertIn("--test", check["run"])
+                self.assertEqual(
+                    check["env"]["FULL_CHECK"],
+                    "${{ steps.classify.outputs.run_native != 'false' }}",
+                )
+        self.assertIn("needs.changes.result != 'success'", jobs["format"]["if"])
+
+    def test_mac_jobs_install_renderer_dependencies_run_host_and_load_updater(self):
         steps = self.github["jobs"]["test-macos"]["steps"]
         commands = [
             s["run"]
             for s in steps
             if s.get("if") == "hashFiles('Apple/Apps/MrReview/Tools/test.rb') != ''"
         ]
-        self.assertIn("mise exec -- ruby Apple/Apps/MrReview/Tools/test.rb", commands)
-        self.assertIn("-scheme MrReview", "\n".join(commands))
+        self.assertLess(
+            commands.index("mise exec -- npm ci --workspaces=false"),
+            commands.index("mise exec -- ruby Apple/Apps/MrReview/Tools/test.rb"),
+        )
+        runner = (
+            repository_root(__file__) / "Apple/Apps/MrReview/Tools/test.rb"
+        ).read_text()
+        for required in (
+            "Apple/Apps/MrReview/API",
+            "Apple/Apps/MrReview/Portable",
+            "Apple/Apps/MrReview/Tools",
+            "Render/render.test.mjs",
+            "Tests/command_test.rb",
+        ):
+            self.assertIn(required, runner)
+        catalyst = next(
+            command for command in commands if "-scheme MrReview" in command
+        )
+        self.assertIn(
+            "xcrun swift Apple/Apps/MrReview/Tools/MacUpdates/VerifyPlugin.swift",
+            catalyst,
+        )
+        self.assertIn("Debug-maccatalyst/MrReview.app", catalyst)
 
     def test_installer_preflight_uses_main_controller_and_exact_pr_source(self):
         jobs = self.github["jobs"]
@@ -1522,12 +1583,12 @@ fi
             self.assertIn("check_swift_inputs", self.continued["jobs"][job]["steps"])
 
     def test_review_job_runs_all_and_only_product_bundles(self):
-        names = {
-            "MrReviewCoreTests",
-            "MrReviewUITests",
-            "MrReviewTests",
-            "MrReviewUISnapshotTests",
-        }
+        root = repository_root(__file__)
+        names = set()
+        for manifest in ("Apps/Project.swift", "Tests/Project.swift"):
+            names.update(
+                re.findall(r'name: "(MrReview\w*Tests)"', (root / manifest).read_text())
+            )
         steps = self.continued["jobs"]["mr-review-ios"]["steps"]
         command = next(
             step["run_with_timeout"]["command"]

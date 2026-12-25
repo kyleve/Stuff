@@ -47,6 +47,7 @@
       "Compare native ownership": {"job": "Build & Test (macOS)", "flag": "run_native"},
       "Verify host suites and ownership": {"job": "Build & Test (macOS)", "flag": "run_native"},
       "Host-side regression tests": {"job": "Build & Test (macOS)", "flag": "run_host_tests"},
+      "Build Mr Review Server on the Mac": {"job": "Build & Test (macOS)", "flag": "run_review_tests"},
       "Test Mr Review on the Mac": {"job": "Build & Test (macOS)", "flag": "run_review_tests"},
       "Build the shared Mr Review app for Mac Catalyst": {"job": "Build & Test (macOS)", "flag": "run_review_tests"},
       "Check out installer source": {"job": "Build & Test (macOS)", "flag": "run_installer_preflight"},

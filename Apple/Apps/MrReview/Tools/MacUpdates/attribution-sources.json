@@ -1,0 +1,10 @@
+{
+  "output": "Apple/Apps/MrReview/Tools/MacUpdates/attribution.json",
+  "sources": [
+    {
+      "type": "shippedBinaryPackages",
+      "resolved": "Tuist/Package.resolved",
+      "identities": ["sparkle"]
+    }
+  ]
+}

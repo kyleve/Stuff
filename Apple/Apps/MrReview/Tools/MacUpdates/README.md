@@ -1,7 +1,5 @@
 # Ship a Mac update
 
-The [reader PR](https://github.com/kyleve/Stuff/pull/714) adds the Sparkle dependency and Catalyst plug-in described here. On this branch the release tests use a disposable installation.
-
 Use the [release command](Release.md) for regular updates on the mini. It stages a signed download, verifies it through the private route and checks the installed library when the service changes alongside the app. Follow the one-time signing instructions below first.
 
 The mini publishes an Apple Development build for registered Apple silicon Macs on a private tailnet. The first time, download the numbered ZIP from the publisher, verify its SHA-256, quit Mr Review and replace the app in Applications. Keep the existing pairing. Launch the replacement from Applications and choose **Mr Review → Check for Updates…**. Sparkle can check periodically with permission. You choose when to install.
@@ -45,4 +43,4 @@ The number orders Mac downloads independently of the API version. The command re
 
 For the first release, [configure private hosting](Hosting.md) for the output directory. After every release, read the feed over Tailscale, download the printed ZIP and compare its hash with the local file. Give first-time installers both the link and the hash. Test **Check for Updates…** from an older installed copy, install, reopen a paired plan and check again. A Mac update leaves the mini’s service, checkout and phone app alone.
 
-Run `mise exec -- ruby Apple/Apps/MrReview/Tools/host_tests.rb` for publication and HTTP regression tests. They use fixtures without a real signing key. Exercise the signed path on a provisioned Mac whenever changing Sparkle, signing or packaging.
+Run `./test MrReviewHostTests` for publication and HTTP regression tests. They use fixtures without a real signing key. Exercise the signed path on a provisioned Mac whenever changing Sparkle, signing or packaging.

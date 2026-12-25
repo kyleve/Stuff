@@ -74,6 +74,10 @@ class ControlTests(unittest.TestCase):
         self.assertIn(
             "mise exec ruby -- ./sync-agents --check", [row["command"] for row in rows]
         )
+        self.assertIn(
+            "python3 -m Tools.CI.ci_review_history --linux",
+            [row["command"] for row in rows],
+        )
         self.assertEqual(rows[-1]["role"], "skip")
         self.assertEqual(
             rows[-1]["command"], "python3 -m Tools.CI.ci_circleci_policy skip"
@@ -103,6 +107,28 @@ class ControlTests(unittest.TestCase):
         ):
             with self.subTest(route=route):
                 rows = controls(ROOT, JOBS, Decision(route, ""))
+                self.assertEqual(
+                    [
+                        (row["environment"], row["command"])
+                        for row in rows
+                        if row["step"] == "Verify published Mr Review history"
+                    ],
+                    [
+                        (
+                            "Linux",
+                            "python3 -m Tools.CI.ci_review_history --linux --test",
+                        ),
+                        ("macOS", "python3 -m Tools.CI.ci_review_history"),
+                    ],
+                )
+                self.assertIn(
+                    "mise exec -- npm ci --workspaces=false",
+                    [
+                        row["command"]
+                        for row in rows
+                        if row["job"] == "Build & Test (macOS)"
+                    ],
+                )
                 checks = [row for row in rows if row["step"] == command["name"]]
                 self.assertEqual(
                     [row["command"] for row in checks], command["command"].splitlines()

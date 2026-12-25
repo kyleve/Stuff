@@ -48,7 +48,7 @@ Refresh before confirming a batch or sharing a question with Codex. Replay the s
 
 The reader uses private store format 3. Before changing from an older format, save unsynced work with the old app. Use the [device recovery instructions](../App/README.md#recovery-and-inspection) in the new app.
 
-On the service branch, `mise exec -- ruby Apple/Apps/MrReview/Tools/host_tests.rb` exercises the client through two-device tests. The [reader PR](https://github.com/kyleve/Stuff/pull/714) adds the `./test MrReviewCoreTests` bundle. For a transport check, pair a disposable library, open a figure, edit the draft on the Mac and confirm a refresh offer. Stop and restart the service. A different loopback certificate at the same address must fail until paired explicitly.
+Run `./test MrReviewCoreTests`. For a transport check, pair a disposable library, open a figure, edit the draft on the Mac and confirm a refresh offer. Stop and restart the service. A different loopback certificate at the same address must fail until paired explicitly.
 
 ## Pull requests
 

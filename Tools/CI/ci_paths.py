@@ -21,10 +21,18 @@ DOCUMENTATION_SUFFIXES = {".md", ".markdown"}
 # Markdown here can be rendered content or a test/build input. Add new
 # consumers before allowing their documentation to skip validation.
 INPUT_DIRECTORIES = {"resources", "fixtures", "__snapshots__", "src", "public"}
-INSTALLER_SITE = INSTALLER_WORKSPACE.as_posix() + "/"
-MOSAIC_SITE = MOSAIC_WORKSPACE.as_posix() + "/"
 MR_REVIEW_ROOT = "Apple/Apps/MrReview"
 MR_REVIEW_RUNNER = MR_REVIEW_ROOT + "/Tools/test.rb"
+# A literal resource is a fixed prefix in the native graph, even if it is
+# currently one file. A future directory at that path must stay covered.
+REVIEW_RESOURCE_ROOTS = (
+    f"{MR_REVIEW_ROOT}/MrReviewUI/Sources/IconPreviews/",
+    f"{MR_REVIEW_ROOT}/MrReviewUI/Sources/ProtocolAssets/",
+    f"{MR_REVIEW_ROOT}/Tools/MacUpdates/attribution.json/",
+    f"{MR_REVIEW_ROOT}/Tools/Tests/ReviewShapes.json/",
+)
+INSTALLER_SITE = INSTALLER_WORKSPACE.as_posix() + "/"
+MOSAIC_SITE = MOSAIC_WORKSPACE.as_posix() + "/"
 TLA_ROOT = "Specifications/Where/"
 # A comparison can include the same concern under both old and new names.
 TLA_ROOTS = (TLA_ROOT, "Where/Specifications/")
@@ -70,6 +78,7 @@ def documentation_path(path: str) -> bool:
     return (
         file.suffix.lower() in DOCUMENTATION_SUFFIXES
         and not any(part.lower() in INPUT_DIRECTORIES for part in file.parts[:-1])
+        and not path.startswith(REVIEW_RESOURCE_ROOTS)
         and not path.startswith(INSTALLER_SITE)
         and not independent_input(path)
     )

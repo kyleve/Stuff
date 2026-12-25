@@ -109,6 +109,8 @@ For ordinary native PRs the **Mac builder** reads SwiftPM and performs [affected
 For [manual full validation](../../Tools/README.md#manual-full-validation), start CircleCI with `manual_full_gate=true` first. Within one hour, enter its pipeline UUID in GitHub's `circleci_pipeline` input on the same revision.
 
 The [nightly full check](../../Tools/README.md#nightly-full-validation-on-changed-main) checks prior successful coverage for the scheduled main revision. When due, the GitHub controller starts one full CircleCI pipeline and passes its ID to the web verifier. Check **Nightly coverage** for the exact revision. A separate [daily CircleCI schedule](../../Tools/README.md#daily-where-audience-builds) compiles **Where Beta** and **Where App Store** when main has changed.
+
+For [Mr Review-only PRs](../../Tools/README.md#mr-review-changes), GitHub installs the locked npm dependencies for the host tests and builds both the Mac Catalyst reader and the native server app. CircleCI runs the product’s iOS unit and image tests on one Mac.
 Main pushes check both providers for completed PR validation on the landed tree. [CI selection](../../Tools/AGENTS.md#ci-selection) owns reuse and fallback.
 PRs with `NO-CI` in their title skip both CI systems.
 Use this marker only for prototypes and exploratory work. The marker does not

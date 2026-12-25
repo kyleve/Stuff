@@ -317,7 +317,7 @@ The [Home publication model](Specifications/InboxPublication/README.md) checks w
 
 For a local check of the standing demo PR, set `MR_REVIEW_DEMO_OBJECTS` to a private bare Git fixture containing the demo commits. `PullDocumentTests` checks the original chat link, the three named revisions, the archived figure, its standalone SVG preview and both clipped tables in the protocol README.
 
-After renderer setup, run `mise exec -- ruby Apple/Apps/MrReview/Tools/host_tests.rb` from the trusted repository root. It includes all three standalone Swift packages. To isolate a failing service check, use the corresponding command below.
+After renderer setup, run `./test MrReviewHostTests` from the trusted repository root. It includes all three standalone Swift packages. To isolate a failing service check, use the corresponding command below.
 
 ```sh
 swift test --package-path Apple/Apps/MrReview/Tools --disable-automatic-resolution
@@ -344,7 +344,7 @@ Start a new scenario with [ReviewTestWorld.run](Tests/MrReviewServiceCoreTests/R
 
 Each run owns a locked directory under `MrReviewTests` in the system temporary directory. The next run reclaims abandoned directories after checking their owner and lock. Unexpected entries stop the check. Inspect them before removing anything. An active helper may still be writing there.
 
-The [coverage guide](Tests/WorldCoverage.md) maps the shared operations and the protocol models to the suites that check them. The [host runner](host_tests.rb) checks the actual Swift Testing results in temporary XML files. A disabled inventory or missing required recovery check fails the job. The large example stays in the opt-in stress suite.
+The [coverage guide](Tests/WorldCoverage.md) maps the shared operations and the protocol models to the suites that check them. The [host runner](test.rb) checks the actual Swift Testing results in temporary XML files. A disabled inventory or missing required recovery check fails the job. The large example stays in the opt-in stress suite.
 
 ### Replay a failed example
 

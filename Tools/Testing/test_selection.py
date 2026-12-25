@@ -567,7 +567,11 @@ class Graph:
                         entry.setdefault("redundant", []).append([source, name])
                     else:
                         chains[node] = [source, node]
-            reached = False
+            # The server is built by the Mac job and has no simulator bundle.
+            # Continue tracing in case a shared input also reaches iOS tests.
+            reached = review_available and "target:MrReviewServer" in chains
+            if reached:
+                entry["chains"]["MrReviewServer"] = chains["target:MrReviewServer"]
             for name, node in all_tests.items():
                 if node in chains:
                     chain = chains[node]
