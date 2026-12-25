@@ -152,4 +152,6 @@ On 2026-12-25 the author checked all four summaries against the decisions and ex
 
 [PR #825](https://github.com/kyleve/Stuff/pull/825) originally proposed [revision `d395cc73bb0c05e1254ef55c318dd21036d9a59f`](https://github.com/kyleve/Stuff/tree/d395cc73bb0c05e1254ef55c318dd21036d9a59f/Plans/2026-12-25-where-visit-flight-evidence) for 01 and 02. The overflight revision [`5dbb19180452023f89a7d2090de08a7f3c63360d`](https://github.com/kyleve/Stuff/blob/5dbb19180452023f89a7d2090de08a7f3c63360d/Plans/2026-12-25-where-visit-flight-evidence/README.md) expanded it to 01, 02, 02a and 03.
 
-The synced flights revision [`d2faaea6af46f3010b3c7e31a8ea10d1be7eee45`](https://github.com/kyleve/Stuff/blob/d2faaea6af46f3010b3c7e31a8ea10d1be7eee45/Plans/2026-12-25-where-visit-flight-evidence/README.md) added the flight table and adaptive history reads to 02. Implementation has not started.
+The synced flights revision [`d2faaea6af46f3010b3c7e31a8ea10d1be7eee45`](https://github.com/kyleve/Stuff/blob/d2faaea6af46f3010b3c7e31a8ea10d1be7eee45/Plans/2026-12-25-where-visit-flight-evidence/README.md) added the flight table and adaptive history reads to 02.
+
+[PR #825](https://github.com/kyleve/Stuff/pull/825) now proposes [revision `58687de0562de69217a7d8f40439e84828674a35`](https://github.com/kyleve/Stuff/blob/58687de0562de69217a7d8f40439e84828674a35/Plans/2026-12-25-where-visit-flight-evidence/README.md) for 01, 02, 02a and 03. It adds the phase summaries. Implementation has not started.
