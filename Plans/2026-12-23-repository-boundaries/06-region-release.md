@@ -6,7 +6,14 @@
 
 ## Intended outcome
 
-A Where developer can check a data change offline with Ruby and Swift. A GIS maintainer can reproduce a candidate with the pinned Python wheels and the original download cache. Neither operation should replace installed geometry. Only explicit adoption or regeneration can do that.
+A Where developer can check a data change offline with Ruby and Swift. A GIS maintainer can reproduce a candidate with the pinned Python wheels and the original download cache. Neither operation should replace installed geometry. Keep the [current command](../../Apple/Apps/Where/RegionKit/Tools/generate-regions.rb) and make the write destinations clear.
+
+| Operation | What it writes |
+| --- | --- |
+| `--check` | Temporary comparison files only. Report an interrupted adoption without resuming it. |
+| `--refresh` or `--replay` | A separate candidate directory. Refresh also populates the download cache. |
+| No arguments | First recover any interrupted adoption, then regenerate the installed resources offline. |
+| `--adopt DIR` | Verify the candidate and install its normalized inputs and generated resources together. |
 
 ## Known design and assumptions
 
@@ -23,6 +30,8 @@ Keep the existing [release invariants](../../Apple/Apps/Where/RegionKit/AGENTS.m
 
 ## Refinement trigger and resume point
 
-This is technically independent of the installer. After [03](03-installer-handoff.md), start with [the five-file Ruby extraction](README.md#research-and-evidence) that lets the generator run without loading the release command. Compare both launchers and run `--check` from the same normalized inputs. Prove a changed alias, one missing polygon, altered artwork source and an interrupted adoption independently. Validate the 17 GIS cases, ordinary command tests, runtime lookup and `WherePackagingTests`. Preserve [the documented offline path](../../Apple/Apps/Where/RegionKit/README.md#regenerating). Prove whether eliminating a language crossing preserves offline results [under Q-12](README.md#questions-and-resolutions) before replacing either generator language.
+Start with [the five-file Ruby extraction](README.md#research-and-evidence). Compare the original and proposed launcher against the same normalized inputs. In a fresh Ruby process run the offline generator with the release command unavailable. Retain a test that fails if the generator loads release code, even indirectly. Compare all 385 geometry files, the 79 catalog nodes and artwork against the unchanged baseline. Run `--check` with installed outputs read-only. Changing an alias or removing a polygon must still be detected.
 
-[US-02, US-03 and R-04–07](README.md#requirements) apply. Follow [X-01–03](README.md#not-required-and-explicitly-avoided). No boundary refresh, changed geometry, app relocation or format migration is required. No implementation started.
+Then exercise a changed artwork source and interrupted adoption. Validate the 17 GIS cases, ordinary command tests, runtime lookup and `WherePackagingTests`. Preserve [the documented offline path](../../Apple/Apps/Where/RegionKit/README.md#regenerating). Resolve [Q-12](README.md#questions-and-resolutions) by comparing offline results and recovery before replacing either generator language. The Ruby import fix can stand on its own.
+
+[US-02, US-03 and R-04–07, R-12](README.md#requirements) apply. Follow [X-01–03](README.md#not-required-and-explicitly-avoided). No boundary refresh, changed geometry, app relocation or format migration is required. No implementation started.

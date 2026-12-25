@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="540" height="414" viewBox="0 0 540 414" role="img" aria-labelledby="title desc">
+  <title id="title">InstallerKit command imports before and after the proposed change</title>
+  <desc id="desc">At 0e16e721d the distribution command imports the feed writer in three places and the writer imports distribution in four. In phase 04 both commands would import shared modules. Neither command would import the other. Arrows point to the code imported.</desc>
+  <rect width="540" height="414" fill="#fff"/>
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" fill="#172e43">
+    <text x="16" y="30" font-size="21" font-weight="bold">Today</text>
+    <text x="524" y="30" text-anchor="end" font-size="17" fill="#8f3716">7 imports between commands</text>
+    <g fill="#edf3f8" stroke="#9ab0c5">
+      <rect x="16" y="54" width="163" height="82" rx="9"/>
+      <rect x="361" y="54" width="163" height="82" rx="9"/>
+      <rect x="16" y="222" width="163" height="82" rx="9"/>
+      <rect x="361" y="222" width="163" height="82" rx="9"/>
+    </g>
+    <g text-anchor="middle" font-size="20" font-weight="bold">
+      <text x="97.5" y="102">Distribution</text>
+      <text x="442.5" y="102">Feed writer</text>
+      <text x="97.5" y="270">Distribution</text>
+      <text x="442.5" y="270">Feed writer</text>
+    </g>
+    <path d="M179 80H355 M361 110H185" stroke="#b64717" stroke-width="2.5"/>
+    <path d="M345 73l14 7-14 7z M195 103l-14 7 14 7z" fill="#b64717"/>
+    <g text-anchor="middle" font-size="17" font-weight="bold" fill="#8f3716">
+      <text x="270" y="67">3 imports</text>
+      <text x="270" y="135">4 imports</text>
+    </g>
+    <path d="M16 162H524" stroke="#cdd9e4"/>
+    <text x="16" y="198" font-size="21" font-weight="bold">Proposed in 04</text>
+    <text x="524" y="198" text-anchor="end" font-size="17" fill="#006459">0 imports between commands</text>
+    <path d="M97.5 304V337 M442.5 304V337" stroke="#007267" stroke-width="2.5"/>
+    <path d="M90.5 327l7 14 7-14z M435.5 327l7 14 7-14z" fill="#007267"/>
+    <rect x="16" y="343" width="508" height="61" rx="9" fill="#e2f5ee" stroke="#68a99b"/>
+    <g text-anchor="middle" fill="#074e48">
+      <text x="270" y="367" font-size="18" font-weight="bold">Shared modules</text>
+      <text x="270" y="391" font-size="17">Decisions  ·  Live checks  ·  Catalog operations</text>
+    </g>
+  </g>
+</svg>

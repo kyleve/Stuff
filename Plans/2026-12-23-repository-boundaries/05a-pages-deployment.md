@@ -6,7 +6,7 @@
 
 ## Intended outcome
 
-A fix to the installer can go live while Station Type has a broken build. Users still get the working editor and Flyover atlas at their existing URLs. A second release that finishes a minute later keeps the installer fix. The three products share one Pages deployment, so somebody has to choose all three versions each time.
+A fix to the installer can go live while Station Type has a broken build. Users still get the working editor and Flyover atlas at their existing URLs. That requires intact copies of both deployed products. A missing or damaged editor archive blocks the release. A second release that finishes a minute later keeps the installer fix. The three products share one Pages deployment, so somebody has to choose all three versions each time.
 
 ## Which work waits?
 
@@ -28,7 +28,7 @@ If Flyover chose its companions before waiting, the last row could contain I1. *
 
 Preserve the current main push and manual paths, even when signing is disabled. On a main push allow all three product builds to run independently, including Station Type, template and artwork changes, and viewer changes with the retained capture. A failure in one build cannot withhold another product's candidate. Manual rebuilds use trusted main. A retry may request the exact existing candidate, subject to the same freshness checks.
 
-Today the [catalog writer](../../Tools/InstallerKit/installer_update_feed.py) and [Flyover controller](../../Tools/Flyover/flyover_distribution.py) request the same rebuild. Route catalog changes to the installer builder and new captures to the viewer builder. Adapt the deployed entry points whether or not [04](04-tools-and-delivery.md) has landed. A trusted step verifies and uploads each completed product, then requests publication of that candidate.
+Today the [catalog writer](../../Tools/InstallerKit/installer_update_feed.py) and [Flyover controller](../../Tools/Flyover/flyover_distribution.py) request the same rebuild. Route catalog changes to the installer builder and new captures to the viewer builder. Adapt the deployed entry points in place. Neither [04](04-tools-and-delivery.md) nor [04a](04a-signing-and-publication.md) blocks this change. A trusted step verifies and uploads each completed product, then requests publication of that candidate.
 
 ## Who stores and publishes what?
 
@@ -45,8 +45,10 @@ Today the [catalog writer](../../Tools/InstallerKit/installer_update_feed.py) an
 
 ## Refinement trigger and resume point
 
-After 05, rehearse the table in both orders with fake providers. Include a failing editor, an older same-product retry, a queue overflow, an old workflow retry at cutover, a catalog write during rendering, a deployment accepted before a crash and a delayed cleanup. Verify byte-identical companions, a recoverable version record and no return of retired manifests after I2. A failed or missing deployment must never be reported as live.
+After 05, give the trusted publisher its own code, the assembler and verified archives. Rehearse the table in both orders with fake providers, no product sources, build commands or signing tools. Withhold or corrupt the pinned editor archive. The installer release must then stop before Pages upload. Never fall back to a rebuild or to an unverified candidate.
+
+Repeat the queue rehearsal with the actual candidate format. Include a failing editor, an older same-product retry, a queue overflow, an old workflow retry at cutover, a catalog write during rendering, a deployment accepted before a crash and a delayed cleanup. Verify byte-identical companions, a recoverable version record and no return of retired manifests after I2. A failed or missing deployment must never be reported as live.
 
 [Q-20](README.md#questions-and-resolutions) covers the exact recovery evidence, candidate ordering and cutover. Start with deterministic interleavings. Reconsider a small TLA+ model if recovery ordering still changes the design. No existing model owns Pages deployment.
 
-[US-02, US-04 and R-06, R-09–11](README.md#requirements) apply. [X-01–03](README.md#not-required-and-explicitly-avoided) apply. Verification uses temporary files and fake services. Provisioning the private repository and App, configuring credentials and switching live traffic require separate authorization. No implementation started.
+[US-02, US-04 and R-06, R-09–12](README.md#requirements) apply. [X-01–03](README.md#not-required-and-explicitly-avoided) apply. Verification uses temporary files and fake services. Provisioning the private repository and App, configuring credentials and switching live traffic require separate authorization. No implementation started.

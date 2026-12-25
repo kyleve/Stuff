@@ -1,13 +1,13 @@
 # Repository boundaries and test coverage
 
-**Run everything while we make ownership explicit.** [02a](02a-normalize-layout.md) gives the shipping app and private test helpers predictable homes. [03](03-installer-handoff.md) gives InstallerKit one installed Python package and two outputs. Python and Swift tests share an example of the public feed consumed by the embedded updater. The website gets private display data and artwork. Node reads prepared scenarios and WebKit still captures the same 12 offline pages.
+**Run everything while we simplify the dependencies.** [04 · Installer distribution](04-tools-and-delivery.md) is the next proposal. The planner and the feed writer need the same facts about a PR. Each should be able to run without the other command. This revision updates the plan only. [04a through 08](#execution-order-and-planning-horizon) remain outlines.
 
-There is a reason to do this before buying a scheduler. Changing one Flyover color broke a [temporary installer reader on the target branch](https://github.com/kyleve/Stuff/blob/234062e862f356d2603dbcf98a566bffca14488d/Plans/2026-12-22-repository-ownership/15d-module-inputs.md#which-test-would-we-have-skipped). Changing a real Swift fixture broke a Flyover website test. [Turbo missed both](experiments.md#can-a-workspace-tool-see-a-real-cross-language-dependency) until we provided the missing inputs. A skipped test cannot tell us what it was about to read.
+Changing one Flyover color broke a [temporary installer reader on the target branch](https://github.com/kyleve/Stuff/blob/234062e862f356d2603dbcf98a566bffca14488d/Plans/2026-12-22-repository-ownership/15d-module-inputs.md#which-test-would-we-have-skipped). Changing a real Swift fixture broke a Flyover website test. [Turbo missed both](experiments.md#can-a-workspace-tool-see-a-real-cross-language-dependency) until we provided the missing inputs. A skipped test cannot tell us what it was about to read.
 
 - [01 · Run every test](01-run-every-test.md) describes validation on the stack base.
 - [02 · Test module boundaries](02-boundary-trials.md) links the [inventory](inventory.md), [reproduction steps](experiments.md) and [tool comparison](research.md).
 - [02a · Normalize the layout](02a-normalize-layout.md) delivers the agreed subset of [#818](https://github.com/kyleve/Stuff/pull/818) in [#820](https://github.com/kyleve/Stuff/pull/820). [03 · Installer handoff](03-installer-handoff.md) is complete in the same PR.
-- [03a · Flyover trial](03a-flyover-trial.md) reused one Where export in two Linux viewers. The [results](03a-flyover-trial.md#what-to-keep) support a dedicated capture scheme and the existing Python modules. [04 through 08, including 05a](#execution-order-and-planning-horizon) remain outlines.
+- [03a · Flyover trial](03a-flyover-trial.md) reused one Where export in two Linux viewers. The [results](03a-flyover-trial.md#what-to-keep) support a dedicated capture scheme and the existing Python modules.
 
 ## Planning checkpoint
 
@@ -19,7 +19,9 @@ December 23, 2026. The owner requested a plan revision and consistency review af
 
 December 23. [03](03-installer-handoff.md#progress-and-execution-record) is complete in [#820](https://github.com/kyleve/Stuff/pull/820). The [reassessment](03-installer-handoff.md#decision-after-the-trial) weighs the extra tooling against the failures it caught. Signing authority, Pages deployment and the run-all policy are unchanged.
 
-December 23. The owner authorized only [03a](03a-flyover-trial.md#progress-and-resume-point) after the InstallerKit handoff. [#820](https://github.com/kyleve/Stuff/pull/820) now contains the [reviewed evidence](https://github.com/kyleve/Stuff/commit/a579023da3e66eec7a8d894ed86b1cd266ce8b73). The prototype is gone. Stop here for review of the [recommendations](03a-flyover-trial.md#what-to-keep) before any adoption or further implementation.
+December 23. The owner authorized only [03a](03a-flyover-trial.md#progress-and-resume-point) after the InstallerKit handoff. [#820](https://github.com/kyleve/Stuff/pull/820) now contains the [reviewed evidence](https://github.com/kyleve/Stuff/commit/a579023da3e66eec7a8d894ed86b1cd266ce8b73). The prototype is gone.
+
+December 25. The owner requested the [dependency rule](#does-this-dependency-need-to-exist) and a narrow proposal after 03a. [Review](#removing-unnecessary-dependencies) closed [Q-23](#questions-and-resolutions). Only [04](04-tools-and-delivery.md#resume-point) is ready. Stop for a separate decision to implement. Later work remains outlined.
 
 ## User stories
 
@@ -36,15 +38,16 @@ December 23. The owner authorized only [03a](03a-flyover-trial.md#progress-and-r
 | --- | --- | --- | --- |
 | R-01 | Delete automatic test selection, reuse and skipped-work evidence. Validate every ordinary bottom PR and main push including documentation. Keep basic upper checks and the explicit PR opt-out. | US-01 | [01](01-run-every-test.md) |
 | R-02 | Plain `./test` checks every model and runs host, architecture, unit and snapshot tests. Retain explicit scopes and artifact execution. | US-01 | [01](01-run-every-test.md) |
-| R-03 | Keep signed publication separate. Plan an archive for every eligible app on main. Keep the existing validation providers in this step. | US-02 | [01](01-run-every-test.md) |
+| R-03 | Keep signed publication separate. Plan an archive for every eligible app on main. Keep the existing validation providers in this step. | US-02 | [01](01-run-every-test.md), preserved by [04](04-tools-and-delivery.md) and [04a](04a-signing-and-publication.md) |
 | R-04 | Inventory languages, products and responsibilities, including generators, checks, shared data, tools and publication. Compare real repositories and build tools. | US-02, US-03 | [02](02-boundary-trials.md) |
 | R-05 | Try local Python and Ruby packages and reproduce the missing stylesheet reader. Explain what simpler structure can prevent and where full coverage must remain. | US-03 | [02](02-boundary-trials.md) |
 | R-06 | Design explicit boundaries for developer tooling, InstallerKit, Flyover and RegionKit. Plan moving the remaining Mac jobs to CircleCI and eventual test selection. | US-01–03 | [02](02-boundary-trials.md), [03a trial](03a-flyover-trial.md), [03–08](#execution-order-and-planning-horizon) |
-| R-07 | Design for a small pinned bootstrap, an installer handoff first, then whole bundles, workspaces and package suites with uncertain consumers kept together. | US-01–03 | [03](03-installer-handoff.md), [03a](03a-flyover-trial.md), [04](04-tools-and-delivery.md), [08](08-affected-checks.md) |
+| R-07 | Design for a small pinned bootstrap, an installer handoff first, then whole bundles, workspaces and package suites with uncertain consumers kept together. | US-01–03 | [03](03-installer-handoff.md), [03a](03a-flyover-trial.md), [04](04-tools-and-delivery.md), [04a](04a-signing-and-publication.md), [08](08-affected-checks.md) |
 | R-08 | Make the app host and each private test helper easy to find without changing what builds, runs or ships. | US-01–03 | [02a](02a-normalize-layout.md) |
-| R-09 | Keep the native updater scoped to its host and the web library open to all registered apps. Validate retained history, publish the feed, exact manifests and rendered pages together, and preserve existing URLs. | US-02, US-03 | [03](03-installer-handoff.md), [04](04-tools-and-delivery.md), [05](05-flyover-and-pages.md), [05a](05a-pages-deployment.md), [08](08-affected-checks.md) |
+| R-09 | Keep the native updater scoped to its host and the web library open to all registered apps. Validate retained history, publish the feed, exact manifests and rendered pages together, and preserve existing URLs. | US-02, US-03 | [03](03-installer-handoff.md), [04](04-tools-and-delivery.md), [04a](04a-signing-and-publication.md), [05](05-flyover-and-pages.md), [05a](05a-pages-deployment.md), [08](08-affected-checks.md) |
 | R-10 | Build and check three independent products. Verify a complete Pages tree offline. In production reuse the verified deployed versions of unchanged products. | US-04 | [05](05-flyover-and-pages.md), [05a](05a-pages-deployment.md), [08](08-affected-checks.md) |
 | R-11 | Keep candidates and rollback copies private. Queue the complete publication step. Preserve unrelated releases, detect late work and recover interrupted deployments. | US-04 | [05a](05a-pages-deployment.md), [08](08-affected-checks.md) |
+| R-12 | For each dependency we remove, run the real consumer without it. Show that breaking a required input or restoring a forbidden dependency still fails. | US-01–04 | [04 through 08, including 04a and 05a](#execution-order-and-planning-horizon) |
 
 ## Not required and explicitly avoided
 
@@ -64,7 +67,17 @@ The former archive planner imported test selection. Test setup, native builds, w
 
 **Consistent responsibilities across languages, with idiomatic structure within each language.** Give the shipping host a distinct `App/` directory alongside the product's modules. Keep a private test helper with its tests. Retain Swift's `Sources/` and the websites' `src/` and `tests/`. When a tool becomes a package, go directly to Python's `src/<package>/` or Ruby's `lib/`. The owner chose this sequence after comparing [the two layouts](#research-and-evidence) on December 23.
 
-Use two views of the same system. **Source dependencies** describe who can import what. **Build inputs** include everything actually supplied to produce or validate an output. A command can import nothing from another package and still use its generated data.
+### Does this dependency need to exist?
+
+**Whenever we find ourselves adding a special case to represent a dependency, we should first investigate whether that dependency needs to exist.**
+
+Trace an ordinary command from setup to the result someone uses. Ask what information its consumer actually needs. A Where capture needs a simulator. It built an unrelated installer fixture because a test scheme prepared both targets. Filtering the tests came too late. By contrast, Swift, Python and the viewer all check the [same manifest example](../../Apple/Shared/Flyover/Tests/Fixtures/manifest-v1.json). Changing that example really does concern all three.
+
+- **Remove the unnecessary work at its source.** Use ordinary one-way imports within one tool. Pass verified files when producers can run independently. Require installation when it protects a real consumer. [03 and 03a](03a-flyover-trial.md#what-to-keep) justify keeping InstallerKit's installed package and using Flyover's existing modules.
+- **Prove the difference.** Deny the unwanted input from setup through the real command. Break an input it still needs or restore the unwanted read and require a visible failure. Keep the smallest useful regression check with the owner. A successful isolated helper says little about its caller.
+- **Keep the remaining dependencies visible.** Source imports and actual build inputs are distinct. A shared runner can schedule independent checks together. Permission to publish is a separate decision. Let the existing build or producer declare a real input. When readers cannot be bounded, run them together and explain why. Avoid a second list of paths for a selector.
+
+### Which responsibilities belong together?
 
 | Responsibility | Proposed owner and allowed direction |
 | --- | --- |
@@ -94,15 +107,18 @@ Keep checks beside each owner. At a handoff, test a real producer output against
 
 ### What remains for InstallerKit?
 
-[03](03-installer-handoff.md) separated the website inputs from the installation files. The [cost comparison](03a-flyover-trial.md#what-to-keep) is in. Signing and independent website builds remain open.
+[03](03-installer-handoff.md) separated the website inputs from the installation files. The [comparison](03a-flyover-trial.md#what-to-keep) settled the package question. The next proposal tackles the circular imports first. The rest of the release path can change separately.
 
 | Follow-up | Where it belongs | How to tell it helped |
 | --- | --- | --- |
 | Package cost reviewed | [03a · Flyover trial](03a-flyover-trial.md#what-to-keep) | Keep the installed catalog and pre-mise adapters. Passing the workspace directly preserved all 144 files with registered artwork. |
-| Untangle signing and distribution | [04 · Distribution policy](04-tools-and-delivery.md#where-does-authority-change-hands) | The planner and feed writer use one eligibility decision without importing each other. A late signed build cannot restore an install after label removal. |
+| Remove the circular imports | [04 · Distribution decisions](04-tools-and-delivery.md#where-does-authority-change-hands) | Both commands run in isolation. Each catalog write attempt uses the same checked PR response for authorization and the title. |
+| Separate signing from publication | [04a · Signing and publication](04a-signing-and-publication.md) | The signer needs no repository write access. The publisher verifies the exact returned build without invoking signing. |
 | Separate website builds | [05 · Website products](05-flyover-and-pages.md#which-output-does-each-product-own) | The installer builds when Station Type is broken. Flyover can build without an installer directory. [05a](05a-pages-deployment.md) owns releasing those products independently. |
 
 ## Research and evidence
+
+**Why run both installer commands?** At [`0e16e721d`](https://github.com/kyleve/Stuff/tree/0e16e721dbba3a16f247143ab3925e6862928999/Tools/InstallerKit), Python 3.9.6 loaded each command without its peer. [Even no-op paths broke](04-tools-and-delivery.md#how-can-we-tell-the-cycle-is-gone) once called. Replaying [two different PR responses](04-tools-and-delivery.md#which-pr-response-authorizes-a-write) exposed a second problem. The writer used a later title even when that response had lost the label. These were offline observations of existing code.
 
 **Why test a real Flyover export?** At `ec256132d`, [a synthetic Where atlas](../../Tools/Flyover/Tests/Support/flyover_bundle_support.py) passed bundle validation. [Dev mode’s copy step](../../Tools/Flyover/flyover_site.py) kept two of six allowed files, the manifest and a PNG. Removing only the old stylesheet still failed validation before the copy. That small example exposed a dependency on a file the viewer would replace. [03a](03a-flyover-trial.md#did-both-viewers-reuse-the-capture) tested a real export with two viewers. Older releases still need their own checks.
 
@@ -118,21 +134,22 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 
 ## Execution order and planning horizon
 
-[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md) and [03a](03a-flyover-trial.md) are complete. The current horizon ends with [the comparison](03a-flyover-trial.md#what-to-keep). No further phase has been selected for refinement or execution.
+[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md) and [03a](03a-flyover-trial.md) are complete. Only [04](04-tools-and-delivery.md) is ready. Reassess the remaining outlines after those two commands run independently. This planning decision does not start implementation.
 
 | Proposed order | Stopping point |
 | --- | --- |
 | [02a · App and test layout](02a-normalize-layout.md) | Where host and private test helpers with their callers. Keep existing package roots and commands. |
 | [03 · Installer handoff](03-installer-handoff.md) | One installed Python project, separate install and web outputs, and an unchanged WebKit fixture contract. |
 | [03a · Flyover trial](03a-flyover-trial.md) | Test capture and viewer independence in both directions. Compare the tooling needed with 03 and discard the prototype. |
-| [04 · Tools and delivery](04-tools-and-delivery.md) | Separate signing, eligibility, public releases and catalog writes. Migrate one real tool consumer at a time. |
+| [04 · Installer distribution](04-tools-and-delivery.md) | Break both import directions. Prove the commands independently and recheck a late publication on each write attempt. |
+| [04a · Signing and publication](04a-signing-and-publication.md) | Separate archive, public release and catalog authority. Keep the verified receipt as the handoff. |
 | [05 · Website products](05-flyover-and-pages.md) | Separate capture from the viewer. Build three verified products and check their combined tree offline. |
 | [05a · Queued Pages publication](05a-pages-deployment.md) | Use private release assets and a scoped GitHub App. Serialize read, assembly, deployment and recording of the live versions. |
 | [06 · RegionKit](06-region-release.md) | Keep offline generation reproducible and adoption explicit. Independent of the web work. |
 | [07 · Mac validation](07-circleci-macos.md) | Equivalent required checks on CircleCI before retiring GitHub Mac jobs. Independent of packaging. |
-| [08 · Affected checks](08-affected-checks.md) | Compare predictions with forced results for one family. Other families keep running. |
+| [08 · Affected checks](08-affected-checks.md) | First measure what could be saved. If worthwhile, compare predictions with forced results for one family. Keep all required checks running. |
 
-[04](04-tools-and-delivery.md) still depends only on 03. Use 03a’s findings when refining [05](05-flyover-and-pages.md). Neither implementation depends on the other. Only 05a waits for 05. The first comparison in 08 needs neither live deployments nor completion of 04–07. Add each later consumer to the comparison when it exists. The RegionKit and Mac validation work remain independent.
+[04](04-tools-and-delivery.md) needs 03. Only [04a](04a-signing-and-publication.md) depends on 04. [05](05-flyover-and-pages.md) needs 03 and 03a. Only 05a waits for 05. RegionKit and Mac validation can proceed independently. The first comparison in 08 needs neither live deployments nor completion of 04–07. Include each new consumer once it exists.
 
 ## Questions and resolutions
 
@@ -147,7 +164,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 | Q-07 | closed | Owner, December 23. Prove one InstallerKit slice first, including real packages and a clean handoff to the site and snapshot fixture. | R-05–07. [03](03-installer-handoff.md) uses [the rehearsed handoff](experiments.md#can-the-installer-site-consume-an-artifact). |
 | Q-08 | closed | Owner, December 23. Whole native bundles, site workspaces and tool package suites are useful. Keep uncertain consumers together. | R-06, R-07. [08](08-affected-checks.md) keeps uncontrolled consumers together. |
 | Q-09 | closed | Owner, December 23. A pinned Python and package installer through mise are acceptable. Keep startup small and the root commands stable. | R-05–07. [03](03-installer-handoff.md) includes clean setup and an installed consumer. |
-| Q-10 | closed | Previously deferred. The December 23 [caller trace](03-installer-handoff.md#which-callers-must-keep-working) identified pre-mise and main-checkout callers. Preserve all deployed commands through 03. | R-03, R-07. [Trial](experiments.md#can-the-controller-still-start). Reopen before removing an interface in [04](04-tools-and-delivery.md). |
+| Q-10 | closed | Previously deferred. The December 23 [caller trace](03-installer-handoff.md#which-callers-must-keep-working) identified pre-mise and main-checkout callers. Preserve all deployed commands through 03. Rechecked both command names on main and the stack on December 25. | R-03, R-07. [Trial](experiments.md#can-the-controller-still-start). Reopen before removing an interface in [04](04-tools-and-delivery.md) or [04a](04a-signing-and-publication.md). |
 | Q-11 | deferred | What older atlas and viewer combinations must be served? | R-06. The one pair in 03a cannot settle this. Replay retained releases [before choosing the production split](05-flyover-and-pages.md#refinement-trigger-and-resume-point). |
 | Q-12 | deferred | Can a smaller generator remove a language crossing and still reproduce the release? | R-06. Compare offline output and recovery in [06](06-region-release.md) before replacing code. |
 | Q-13 | deferred | Which trigger and required check names work across real stack events? | R-06. [#820’s upper checks](02a-normalize-layout.md#hosted-verification) give one observation. Verify all triggers and provider identities before the settings change in [07](07-circleci-macos.md). |
@@ -158,8 +175,9 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 | Q-18 | closed | Owner, December 23. Use a separate private repository, Release assets and a dedicated GitHub App. Keep public IPA downloads and URLs. | R-09–11. [Storage and authority](05a-pages-deployment.md#who-stores-and-publishes-what). No provisioning in this revision. |
 | Q-19 | closed | Owner, December 23. Build in parallel and queue deployments through GitHub Actions. | R-11. [05a](05a-pages-deployment.md#which-work-waits) reads deployed versions inside the queue. |
 | Q-20 | deferred | How will the publisher prove the last successful set after interruption and order same-product requests, including rollback? | R-11. Before [05a](05a-pages-deployment.md#refinement-trigger-and-resume-point) is ready, rehearse recovery, initial seeding, old workflow retries, cutover and retention against 05's actual artifacts. No effect on 03. |
-| Q-21 | closed | Owner, December 23. Plan the Flyover comparison next. Keep the three [InstallerKit follow-ups](#what-remains-for-installerkit) visible. | R-06–07, R-09–10. [03a](03a-flyover-trial.md) is a disposable experiment. 04 and 05 remain outlines. |
+| Q-21 | closed | Owner, December 23. Plan the Flyover comparison next. Keep the three [InstallerKit follow-ups](#what-remains-for-installerkit) visible. | R-06–07, R-09–10. [03a](03a-flyover-trial.md) was a disposable experiment. 04 and 05 stayed outlines during the trial. |
 | Q-22 | closed | Which parts of 03 help separate Flyover capture from the viewer, and what can we simplify in InstallerKit? | R-06–07. [03a’s measurements](03a-flyover-trial.md#what-to-keep) support verified files, existing Flyover modules and a direct workspace argument in [05](05-flyover-and-pages.md#can-the-viewer-run-without-capture). Keep InstallerKit’s installed consumer. |
+| Q-23 | closed | Owner, December 25. Investigate removing dependencies before adding special cases. Apply the [rule](#does-this-dependency-need-to-exist) to the remaining work. | R-03, R-06–07, R-09–12. Detail only [04](04-tools-and-delivery.md). Keep wider release changes in [04a](04a-signing-and-publication.md). [Reviewed](#removing-unnecessary-dependencies) for planning only. |
 
 ## Plan review
 
@@ -198,6 +216,14 @@ December 23 against `2d19971e9`. Independent test review caught a hidden mobile 
 - An independent reader asked which files survive and whether the installer probe ran. Clarified the disposable inputs, measured comparison and current dev behavior. The reader rechecked the capture and viewer changes.
 - A separate technical review traced [05](05-flyover-and-pages.md#can-the-viewer-run-without-capture) through the full export, host scripts and `StuffTestHost`. Clarified where the first build stopped and which wrapper calls still need Astro. Rechecked those paths and the simulated interruption. Closed Q-22. [Older release support](05-flyover-and-pages.md#refinement-trigger-and-resume-point) stays deferred under Q-11.
 
+### Removing unnecessary dependencies
+
+December 25 against [`0e16e721d`](https://github.com/kyleve/Stuff/tree/0e16e721dbba3a16f247143ab3925e6862928999). Reviewed [04](04-tools-and-delivery.md) for execution and [04a through 08](#execution-order-and-planning-horizon) as outlines. Independent architecture review found the second PR read. We reproduced [the conflicting responses](04-tools-and-delivery.md#which-pr-response-authorizes-a-write) and both missing imports offline on Python 3.9.6.
+
+- An independent reader initially expected a label removal after approval to prevent the write. Added the same timeline for both designs and clarified what each later phase can change. The reader rechecked those examples and the order of the retry cases.
+- A separate technical reviewer traced the callers and reproduced the failures. We moved caller updates into each extraction step, added isolation checks for setup, Pages and CircleCI and separated portable tests from Mac compatibility checks. The reviewer rechecked the changes, including the first read after a conflict.
+- Verified phase order, links, IDs, the figure at 360 and 540 px, and the [existing commands](04-tools-and-delivery.md#which-other-callers-must-work-in-isolation). The retained suite passed 196 Python and 26 Ruby tests. The installed catalog passed 11, workflow guards 12, and system Python passed 12 startup probes and 39 compatibility tests. These results describe the baseline. No implementation, preflight, signing or deployment took place in this review.
+
 ## Review and delivery
 
 Revision `6f1f72e0-a81f-455c-9fd7-27ae8f5392a9` began in [the reviewed plan](https://github.com/kyleve/Stuff/commit/fcc478d6ba4799ba765a4ef4c7d57801a4627b0d). [PR #819](https://github.com/kyleve/Stuff/pull/819) delivers 01 and 02. The [first verified head](https://github.com/kyleve/Stuff/tree/95005b342c42ccafa4a69abc844c18e290f707e8) contains the reset and proposal. The PR stays open as a base for further work. [STU-407](https://linear.app/kve/issue/STU-407) remains In Review because selective execution is still an open problem.
@@ -207,3 +233,5 @@ Revision `068ba988-f427-4ee0-bed4-0502a0a0b41d` adds [02a](02a-normalize-layout.
 Revision `91b25f5f-ec67-43e4-8e02-01dbd131d36d` in [#820](https://github.com/kyleve/Stuff/pull/820) covers [the reviewed plans](https://github.com/kyleve/Stuff/commit/effb34f1eaaaebeb8376b087f0f5de57bf42112a) for 03, 04, 05, 05a and 08. The [phase 03 implementation](https://github.com/kyleve/Stuff/tree/be397441a2638875ad6f6d8280a0e6a7e6234022) follows that revision. The host and helper changes above retain their reviewed 02a revision.
 
 Revision `a1785af2-c03a-4138-8b89-9900edff6b36` in [#820](https://github.com/kyleve/Stuff/pull/820) introduced [the 03a comparison](https://github.com/kyleve/Stuff/commit/2d19971e902b8eae0b5442a60576caa1b6d4ef35). The [verified trial](https://github.com/kyleve/Stuff/tree/a579023da3e66eec7a8d894ed86b1cd266ce8b73) informs [05’s packaging choice](05-flyover-and-pages.md#can-the-viewer-run-without-capture). The delivered 03 work retains its original revision.
+
+Revision `edee73b7-868d-4773-8c77-1058ad6f0133` in [#820](https://github.com/kyleve/Stuff/pull/820) applies the [dependency decision](#does-this-dependency-need-to-exist) to [04](04-tools-and-delivery.md) and the [04a through 08 outlines](#execution-order-and-planning-horizon). Work through 03a retains its original revisions.
