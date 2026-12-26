@@ -5,12 +5,18 @@ from collections import defaultdict
 from html.parser import HTMLParser
 from pathlib import Path
 import re
+from subprocess import run
 import sys
 import tempfile
 from urllib.parse import urljoin, urlsplit
 
 from Tools.repository import MOSAIC_WORKSPACE, repository_root
-from Tools.Web.astro_site import build_astro, build_environment, stage_workspace
+from Tools.Web.astro_site import (
+    build_astro,
+    build_environment,
+    node_command,
+    stage_workspace,
+)
 from Tools.Web.site_files import read_tree, require_new_output, write_site
 
 
@@ -21,7 +27,8 @@ def editor_url(value):
     url = urlsplit(value)
     if (
         not value.startswith("https://")
-        or not re.fullmatch(r"[A-Za-z0-9.-]+", url.netloc)
+        or not url.hostname
+        or any(c in url.netloc for c in "\\@:%")
         or url.query
         or url.fragment
         or not value.endswith("/")
@@ -31,7 +38,18 @@ def editor_url(value):
         or any(part in (".", "..") for part in url.path.split("/"))
     ):
         raise ValueError("Expected an HTTPS editor directory URL ending in /")
-    return url._replace(netloc=url.netloc.lower()).geturl()
+    # Use Astro's URL parser for the canonical form. Python's IDNA codec can
+    # turn a name like faß.example into a different domain, fass.example.
+    result = run(
+        node_command("-p", "new URL(process.argv[1]).href", value),
+        cwd=PROJECT,
+        env=build_environment(),
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode:
+        raise ValueError("Invalid Station Type URL")
+    return result.stdout.strip()
 
 
 class EditorLinks(HTMLParser):

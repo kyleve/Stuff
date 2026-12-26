@@ -58,24 +58,23 @@ def build_environment():
     }
 
 
+def node_command(*arguments):
+    return [resolve_mise(), "exec", "node", "--", "node", *arguments]
+
+
 def astro_command(site, workspace, *arguments):
     """Run a site's Astro configuration with the repository's locked toolchain."""
     entry = SOURCE_ROOT / "node_modules/.bin/astro"
     if not entry.is_file():
         raise ValueError("Install the web dependencies: mise exec -- npm ci")
-    return [
-        resolve_mise(),
-        "exec",
-        "node",
-        "--",
-        "node",
+    return node_command(
         str(entry),
         *arguments,
         "--root",
         str(workspace),
         "--config",
         os.path.relpath(site / "astro.config.mjs", workspace),
-    ]
+    )
 
 
 def stage_workspace(site, workspace):

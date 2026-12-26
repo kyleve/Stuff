@@ -370,7 +370,7 @@ mise exec -- npm run test:browser --workspace stuff-subway-mosaic -- --project=r
 
 Git LFS stores the PNGs in `tests/browser/__Snapshots__`. The CircleCI web worker fetches these images when the rendering suite starts. Local tests stay offline. If your checkout contains pointers, run `git lfs pull --include="Web/SubwayMosaic/tests/browser/__Snapshots__/*.png" --exclude=""` from the repository root.
 
-A missing reference fails the test. For a mismatch, compare the expected, actual and diff PNGs in `Web/SubwayMosaic/test-results/` or the CI artifact `subway-mosaic-browser-failures`. After an intentional visual change, update only the affected group on macOS with the repository’s Playwright Chromium. For example, to refresh the San Francisco street plates, run the following command, inspect the changed PNGs and rerun the comparisons without the update flag.
+A missing reference fails the test. For a mismatch, compare the expected, actual and diff PNGs in `Web/SubwayMosaic/test-results/` or the CircleCI artifact `web/stuff-subway-mosaic-results/`. After an intentional visual change, update only the affected group on macOS with the repository’s Playwright Chromium. For example, to refresh the San Francisco street plates, run the following command, inspect the changed PNGs and rerun the comparisons without the update flag.
 
 ```sh
 mise exec -- npm run test:browser --workspace stuff-subway-mosaic -- --project=renderings --grep "San Francisco street plates" --update-snapshots=all

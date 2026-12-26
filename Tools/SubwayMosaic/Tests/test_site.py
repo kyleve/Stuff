@@ -13,7 +13,7 @@ from Tools.Web.site_files import read_tree
 class StationTypeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.url = "https://installs.example/subway-tile/"
+        cls.url = "https://xn--fa-hia.example/subway-tile/"
         with tempfile.TemporaryDirectory(prefix="site ü ") as directory:
             output = Path(directory) / "editor"
             subprocess.run(
@@ -23,7 +23,7 @@ class StationTypeTests(unittest.TestCase):
                     "-m",
                     "Tools.SubwayMosaic.site",
                     "--site-url",
-                    cls.url,
+                    "https://faß.example/subway-tile/",
                     "--output",
                     str(output),
                 ],
