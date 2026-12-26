@@ -8,6 +8,7 @@ struct PresenceJourneyRail: View {
     enum Marker {
         case region(String)
         case flight
+        case gap
     }
 
     let marker: Marker
@@ -62,9 +63,12 @@ private struct PresenceJourneyMarker: View {
 
     var body: some View {
         let rail = timeline.rail
+        let fill: Color = switch marker {
+            case .region, .flight: tint.opacity(rail.nodeFillOpacity)
+            case .gap: .clear
+        }
         ZStack {
-            Circle()
-                .fill(tint.opacity(rail.nodeFillOpacity))
+            Circle().fill(fill)
             Circle()
                 .stroke(tint, lineWidth: rail.nodeStrokeWidth)
             switch marker {
@@ -72,6 +76,7 @@ private struct PresenceJourneyMarker: View {
                 case .flight:
                     Image(systemSymbol: .airplane).font(timeline.flight.iconFont)
                         .foregroundStyle(tint)
+                case .gap: EmptyView()
             }
         }
         .frame(width: rail.nodeSize, height: rail.nodeSize)

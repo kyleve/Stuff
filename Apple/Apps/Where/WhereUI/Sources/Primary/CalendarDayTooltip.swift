@@ -16,6 +16,7 @@ struct CalendarDayTooltip: View {
         let heading = CalendarInspectionHeading(
             day: facts.day,
             calendar: report.calendar,
+            showsYear: facts.day.year != report.selectedYear,
             previous: previous,
             next: next,
             close: close,

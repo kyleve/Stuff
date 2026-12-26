@@ -25,6 +25,7 @@ struct CalendarModel {
         let flightDayKeys: Set<CalendarDay>
         let referenceDay: Date
         let focusedRegion: Region?
+        let additionalMonths: [CalendarDay]
     }
 
     func loadID(for yearReport: YearReport, focusedRegion: Region?) -> LoadID {
@@ -35,22 +36,32 @@ struct CalendarModel {
             flightDayKeys: report.flightDayKeys,
             referenceDay: report.calendar.startOfDay(for: report.referenceDate),
             focusedRegion: focusedRegion,
+            additionalMonths: focusedRegion == nil ? report.yearPlanning?
+                .additionalMonths ?? [] : [],
         )
     }
 
-    func months(
-        from yearReport: YearReport,
-        focusedRegion: Region?,
-    ) -> Result<[CalendarMonth], Error> {
+    func months(for load: LoadID) -> Result<[CalendarMonth], Error> {
         Result {
-            try yearReport.calendarMonths(
+            let months = try load.report.calendarMonths(
                 calendar: report.calendar,
-                referenceDate: report.referenceDate,
-                missingDates: report.missingDayKeys,
-                evidenceDays: report.evidenceDayKeys,
-                flightDays: report.flightDayKeys,
-                focusedRegion: focusedRegion,
+                referenceDate: load.referenceDay,
+                missingDates: load.missingDayKeys,
+                evidenceDays: load.evidenceDayKeys,
+                flightDays: load.flightDayKeys,
+                focusedRegion: load.focusedRegion,
             )
+            // Later grids contain planning overlays only. Their days never enter the report.
+            return try months + load.additionalMonths.map { first in
+                try PresenceCalendar.month(
+                    year: first.year,
+                    month: first.month,
+                    regionsByDay: [:],
+                    calendar: report.calendar,
+                    referenceDate: load.referenceDay,
+                    flightDays: [],
+                )
+            }
         }
     }
 
@@ -86,6 +97,6 @@ struct CalendarModel {
         let lastShownMonth = finalDay.map {
             CalendarDay(year: $0.year, month: $0.month, day: 1).startOfDay(in: report.calendar)
         }.map { max(currentMonthStart, $0) } ?? currentMonthStart
-        return months.filter { $0.startOfMonth <= lastShownMonth }
+        return months.filter { $0.year > report.selectedYear || $0.startOfMonth <= lastShownMonth }
     }
 }
