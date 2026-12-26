@@ -8,7 +8,7 @@ import unittest
 
 from Tools.InstallerKit.installer_files import assemble, join_files, read_tree
 from Tools.InstallerKit.installer_installation import install_url
-from Tools.Tests.Fixtures.installer_update_fixtures import FEED_URL
+from Tools.InstallerKit.Examples.installer_update_fixtures import FEED_URL
 
 
 class InstallerFilesTests(unittest.TestCase):

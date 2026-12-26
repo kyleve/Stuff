@@ -198,7 +198,7 @@ A batch uses one temporary, offline, non-editable installation. Disable the whee
 - **Installation** contains the public feed and exact manifests for each release of each active channel. Retired builds remain in the feed.
 - **Website** contains private `site.json` and only the referenced PNGs under `public/assets/`. Astro gets the latest visible builds and progress links. It never needs an IPA, a signing descriptor or the feed token.
 
-[Assembly](installer_files.py) checks the rendered links and manifest inventory, rejects overlapping paths and adds `.nojekyll`. The Pages command stages the entire site before exposing the new directory. Local previews and WebKit snapshots share deterministic catalogs and the production templates. The [offline adapter](../Tests/Fixtures/installer_update_site_snapshots.py) needs only rendered pages, CSS and artwork.
+[Assembly](installer_files.py) checks the rendered links and manifest inventory, rejects overlapping paths and adds `.nojekyll`. The Pages command stages the entire site before exposing the new directory. Local previews, website tests and WebKit snapshots share [example catalogs](Examples/installer_update_fixtures.py). Previews and snapshots render the production templates. The [offline adapter](Examples/installer_update_site_snapshots.py) needs only rendered pages, CSS and artwork.
 WebKit retains every page state at phone baseline. Index, app, and channel layouts
 cover both appearances and tablet; selected status pages add dark or tablet checks.
 

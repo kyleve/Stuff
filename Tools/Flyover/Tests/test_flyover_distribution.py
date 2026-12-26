@@ -10,13 +10,19 @@ from urllib.error import HTTPError
 from Tools.Flyover.flyover_distribution import CaptureRequest, download, main, publish
 from Tools.circleci_pipeline import CircleCI, wait_for_archive
 from Tools.Flyover.Tests.Support.flyover_bundle_support import SHA
-from Tools.Tests.Fixtures.circleci_distribution_fixtures import (
+from Tools.Testing.circleci_distribution_fixtures import (
     PROJECT,
     PIPELINE,
     DEFINITION,
     CircleCIServer,
     ARTIFACT_URL,
 )
+
+
+def export_server():
+    return CircleCIServer(
+        workflow="Flyover Export", job="Export Flyover", artifact="flyover/atlases.zip"
+    )
 
 
 class FlyoverDistributionTests(unittest.TestCase):
@@ -30,8 +36,8 @@ class FlyoverDistributionTests(unittest.TestCase):
             "CIRCLECI_TOKEN": "fixture-api-token",
         }
         for status in ("failed", "canceled"):
-            server = CircleCIServer()
-            server.workflows[0].update(name="Flyover Export", status=status)
+            server = export_server()
+            server.workflows[0]["status"] = status
             client = CircleCI(
                 PROJECT,
                 "fixture-api-token",
@@ -249,10 +255,7 @@ class FlyoverDistributionTests(unittest.TestCase):
     ):
         for recovers in (True, False):
             with self.subTest(recovers=recovers):
-                server = CircleCIServer()
-                server.workflows[0]["name"] = "Flyover Export"
-                server.jobs[0]["name"] = "Export Flyover"
-                server.artifacts[0]["path"] = "flyover/atlases.zip"
+                server = export_server()
                 lookups = 0
 
                 def transport(request):

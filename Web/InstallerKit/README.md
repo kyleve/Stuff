@@ -16,7 +16,7 @@ mise exec -- npm ci
 mise exec -- npm run test:unit --workspace stuff-installer-site
 ```
 
-Each unit run installs the [catalog package](../../Tools/InstallerKit/README.md#website-development) into a fresh environment and prepares one JSON array from the preview scenarios without registered artwork. The TypeScript tests consume only that file. A failed preparation stops the run. To inspect the input or rerun the same cases with just Node, use the pinned Node on your path and run these commands from the repository root.
+Each unit run installs the [catalog package](../../Tools/InstallerKit/README.md#website-development) into a fresh environment and prepares one JSON array from [the preview scenarios](../../Tools/InstallerKit/Examples/installer_update_fixtures.py) without registered artwork. The TypeScript tests consume only that file. A failed preparation stops the run. To inspect the input or rerun the same cases with just Node, use the pinned Node on your path and run these commands from the repository root.
 
 ```bash
 tmp="$(mktemp -d)"

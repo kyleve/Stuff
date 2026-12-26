@@ -7,7 +7,7 @@ from urllib.error import HTTPError
 
 from Tools.InstallerKit.catalog_manager import Release
 from Tools.InstallerKit.installer_installation import asset_url, manifest_url
-from Tools.Tests.Fixtures.where_distribution_fixtures import SHA
+from Tools.InstallerKit.Tests.Support.where_distribution_fixtures import SHA
 
 
 APP = {

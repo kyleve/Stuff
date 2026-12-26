@@ -12,7 +12,7 @@ from unittest.mock import patch
 from Tools.InstallerKit.catalog_project import tool_paths
 from Tools.InstallerKit.installer_files import read_tree
 from Tools.InstallerKit.installer_site_preview import main
-from Tools.Tests.Fixtures.installer_update_fixtures import site_scenarios
+from Tools.InstallerKit.Examples.installer_update_fixtures import site_scenarios
 from Tools.repository import repository_root
 
 

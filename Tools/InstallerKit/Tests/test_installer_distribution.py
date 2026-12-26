@@ -26,8 +26,8 @@ from Tools.InstallerKit.installer_distribution import (
     validate_ipa,
 )
 from Tools.InstallerKit.Tests.Support.isolated_command import invoke
-from Tools.Tests.Fixtures.installer_update_fixtures import multiple_apps
-from Tools.Tests.Fixtures.where_distribution_fixtures import SHA, write_ipa
+from Tools.InstallerKit.Examples.installer_update_fixtures import multiple_apps
+from Tools.InstallerKit.Tests.Support.where_distribution_fixtures import SHA, write_ipa
 
 
 APP = load_app("where")

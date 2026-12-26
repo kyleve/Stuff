@@ -19,8 +19,8 @@ from Tools.InstallerKit.catalog_writer import (
 from Tools.InstallerKit.distribution_policy import Retirement
 from Tools.InstallerKit.github_catalog import GitHubUpdateFeed
 from Tools.InstallerKit.installer_update_feed import main
-from Tools.Tests.Fixtures.where_distribution_fixtures import SHA
-from Tools.Tests.Fixtures.installer_update_fixtures import catalog as app_catalog
+from Tools.InstallerKit.Tests.Support.where_distribution_fixtures import SHA
+from Tools.InstallerKit.Examples.installer_update_fixtures import catalog as app_catalog
 from Tools.InstallerKit.installer_installation import asset_url, manifest_url
 from Tools.InstallerKit.installer_update_site import build_installer
 

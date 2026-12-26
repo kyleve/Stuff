@@ -23,7 +23,7 @@ from Tools.InstallerKit.Tests.Support.catalog_fixtures import (
 )
 from Tools.InstallerKit.Tests.Support.isolated_command import invoke
 from Tools.repository import repository_root
-from Tools.Tests.Fixtures.where_distribution_fixtures import SHA, write_ipa
+from Tools.InstallerKit.Tests.Support.where_distribution_fixtures import SHA, write_ipa
 
 
 ROOT = repository_root(__file__)

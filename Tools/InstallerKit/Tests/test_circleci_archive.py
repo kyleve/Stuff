@@ -11,7 +11,7 @@ from unittest.mock import Mock, patch
 import zipfile
 
 from Tools.InstallerKit.circleci_archive import main, prepare, stage
-from Tools.Tests.Fixtures.circleci_distribution_fixtures import (
+from Tools.InstallerKit.Tests.Support.archive import (
     archive_request,
     pull_request,
     write_archive,

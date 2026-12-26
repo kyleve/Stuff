@@ -8,7 +8,7 @@ from Tools.InstallerKit.catalog_project import build_environment, installed_pyth
 from Tools.InstallerKit.installer_site_data import prepared_sites
 from Tools.repository import repository_root
 from Tools.InstallerKit.installer_files import read_tree
-from Tools.Tests.Fixtures.installer_update_fixtures import (
+from Tools.InstallerKit.Examples.installer_update_fixtures import (
     catalog,
     site_scenarios,
     FEED_URL,

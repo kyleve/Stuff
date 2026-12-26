@@ -22,21 +22,26 @@ from Tools.InstallerKit.circleci_distribution import (
     main,
     wait_for_archive,
 )
+from Tools.InstallerKit.Tests.Support.archive import archive_request, write_archive
 from Tools.repository import repository_root
-from Tools.Tests.Fixtures.circleci_distribution_fixtures import (
+from Tools.Testing.circleci_distribution_fixtures import (
     ARTIFACT_URL,
     DEFINITION,
     PIPELINE,
     PROJECT,
     CircleCIServer,
-    archive_request,
-    write_archive,
 )
+
+
+def archive_server():
+    return CircleCIServer(
+        workflow="Installer Archive", job="Archive App", artifact="installer/app.ipa"
+    )
 
 
 class CircleCIDistributionTests(unittest.TestCase):
     def setUp(self):
-        self.server = CircleCIServer()
+        self.server = archive_server()
         self.client = CircleCI(PROJECT, "fixture-api-token", self.server)
 
     def test_command_uses_default_transport_to_retry_discovery_until_its_deadline(self):
@@ -54,7 +59,7 @@ class CircleCIDistributionTests(unittest.TestCase):
                     write_archive(fixture)
                     output = root / "output/app.ipa"
                     outputs = root / "outputs"
-                    server = CircleCIServer()
+                    server = archive_server()
                     lookups = 0
                     downloads = []
 
@@ -213,7 +218,7 @@ class CircleCIDistributionTests(unittest.TestCase):
             {"errors": [{"message": "invalid config"}]},
         ):
             with self.subTest(changes=changes):
-                server = CircleCIServer()
+                server = archive_server()
                 server.pipeline.update(changes)
                 with self.assertRaises(ValueError):
                     CircleCI(PROJECT, "token", server).artifact(PIPELINE)

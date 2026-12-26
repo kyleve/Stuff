@@ -379,7 +379,9 @@ repository state. Create the smallest useful input in the test's temporary direc
 Keep helpers shared by suites in one group under `Tools/<group>/Tests/Support/`.
 For example, the model inventory and capture tests share the [model fixture builder](TLA/Tests/Support/model_fixture.py).
 The [discovery rules](repository.py) also apply inside `Support/`, so reserve `test_*.py` and `*_test.rb` for tests.
-Put new inputs in [shared fixtures](Tests/Fixtures/) only when multiple groups or test runners use them.
+Keep cross-group test services independent of the products that use them. For example, the [CircleCI fake](Testing/circleci_distribution_fixtures.py) accepts a workflow, job and artifact from each suite. [Installer archive helpers](InstallerKit/Tests/Support/archive.py) stay with the installer tests.
+
+The [two fixture launchers](Tests/Fixtures/) preserve the commands used by [npm](../Web/InstallerKit/package.json) and [the native build](../Tests/Project.swift). From Python, import [InstallerKit’s examples](InstallerKit/Examples/) directly. Importing a launcher back into InstallerKit would make the two packages depend on each other.
 
 The install site's image tests run on the pinned iOS simulator:
 
@@ -387,7 +389,7 @@ The install site's image tests run on the pinned iOS simulator:
 ./test ToolsSnapshotTests --review
 ```
 
-Local and CircleCI builds run [the fixture generator](Tests/Fixtures/installer_update_site_snapshots.py) against the production Astro build every time. The bundle loads those pages in offline
+Local and CircleCI builds run [the fixture generator](InstallerKit/Examples/installer_update_site_snapshots.py) against the production Astro build every time. The bundle loads those pages in offline
 `WKWebView` instances through `SnapshotKitTesting.assertHTMLSnapshots`.
 The generator inlines the emitted CSS and artwork for offline capture.
 References cover the main-build homepage, app PR pages, release details, unavailable commit history,

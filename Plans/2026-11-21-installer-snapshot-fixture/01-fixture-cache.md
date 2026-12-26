@@ -6,7 +6,7 @@ Generating the same pages twice looked wasteful, but a cache adds work to every 
 
 ## Baseline
 
-We first checked whether the production [fixture generator](../../Tools/Tests/Fixtures/installer_update_site_snapshots.py) could reproduce its own output. With dependencies already installed, two local runs on the `327b3f58e` inputs took 4.439 and 3.983 seconds. Both matched the independently built #554 test bundle. All 24 reference PNGs were available for comparison.
+We first checked whether the production [fixture generator](https://github.com/kyleve/Stuff/blob/327b3f58e6896ce72a037aef0462187ff78e711b/Tools/Tests/Fixtures/installer_update_site_snapshots.py) could reproduce its own output. With dependencies already installed, two local runs on the `327b3f58e` inputs took 4.439 and 3.983 seconds. Both matched the independently built #554 test bundle. All 24 reference PNGs were available for comparison.
 
 The twelve pages occupied 19,340,117 bytes. The SHA-256 below identifies the trial fixture. Future site edits can legitimately change it.
 

@@ -29,7 +29,7 @@ from Tools.InstallerKit.installer_update_site import (
     stage_input,
 )
 from Tools.repository import repository_root
-from Tools.Tests.Fixtures.installer_update_fixtures import (
+from Tools.InstallerKit.Examples.installer_update_fixtures import (
     catalog,
     multiple_apps,
     FEED_URL,

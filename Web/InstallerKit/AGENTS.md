@@ -16,7 +16,7 @@ and the [repository rules](../../AGENTS.md).
 - Render app names and commit subjects as escaped text. Never pass catalog text to `set:html`.
 - Build through `../../Tools/InstallerKit/installer_update_site.py`. Publish its complete output as one Pages artifact.
   Keep generated files isolated so previews and snapshot builds can run concurrently.
-- Use [the scenario factory](../../Tools/Tests/Fixtures/installer_update_fixtures.py) for previews and tests.
+- Use [the scenario factory](../../Tools/InstallerKit/Examples/installer_update_fixtures.py) for previews and tests.
   Prepare a fresh file for every workspace unit run. TypeScript reads `INSTALLER_UNIT_DATA` without launching Python.
   Snapshots must consume the production build, including its emitted CSS and artwork.
 - Pin dependencies in the root npm workspace and commit its lockfile. Run the type check,

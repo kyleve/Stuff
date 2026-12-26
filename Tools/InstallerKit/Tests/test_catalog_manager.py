@@ -20,7 +20,7 @@ from Tools.InstallerKit.Tests.Support.catalog_fixtures import (
     release,
     release_record,
 )
-from Tools.Tests.Fixtures.where_distribution_fixtures import SHA
+from Tools.InstallerKit.Tests.Support.where_distribution_fixtures import SHA
 
 
 class CatalogManagerTests(unittest.TestCase):

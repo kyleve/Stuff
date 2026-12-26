@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from Tools.InstallerKit import installer_distribution as distribution
 from Tools.InstallerKit.github_catalog import GitHubUpdateFeed
-from Tools.Tests.Fixtures.installer_update_fixtures import REPO
+from Tools.InstallerKit.Examples.installer_update_fixtures import REPO
 
 
 class ArchivePlanTests(unittest.TestCase):

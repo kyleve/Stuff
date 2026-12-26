@@ -63,7 +63,7 @@ Validate the complete retained history before emitting either output. Check iden
 
 ### 3. Give tests the files their owners consume
 
-**Node.** Add an output option to the [test scenario factory](../../Tools/Tests/Fixtures/installer_update_fixtures.py). The proposed commands for a developer who wants to inspect and reuse an example are below. Start at the checkout root with an absolute temporary directory in `tmp`.
+**Node.** Add an output option to the [test scenario factory](https://github.com/kyleve/Stuff/blob/effb34f1eaaaebeb8376b087f0f5de57bf42112a/Tools/Tests/Fixtures/installer_update_fixtures.py). The proposed commands for a developer who wants to inspect and reuse an example are below. Start at the checkout root with an absolute temporary directory in `tmp`.
 
 ```sh
 python3 -B -m Tools.Tests.Fixtures.installer_update_fixtures --output "$tmp/unit.json"
@@ -72,13 +72,13 @@ python3 -B -m Tools.Tests.Fixtures.installer_update_fixtures --output "$tmp/unit
 
 The workspace's ordinary `test:unit` command runs both stages with a fresh directory, the installed producer and the existing empty registration map. Stop before Node on preparation failure. Keep the array out of Git. The [TypeScript test](../../Web/InstallerKit/tests/site-data.test.ts) reads only the supplied file.
 
-**Installed apps.** Share one small, reviewed public wire example between two required checks. Generate a feed from the [factory's synthetic `full` scenario](../../Tools/Tests/Fixtures/installer_update_fixtures.py). Compare its bytes with `Apple/Shared/InstallerKit/Tests/Fixtures/installer-catalog-v3.json` in the retained tool suite. Have [UpdateCatalogTests](../../Apple/Shared/InstallerKit/Tests/UpdateCatalogTests.swift) decode those same bytes with `.iso8601`, validate them against `https://fixture.github.io/Stuff/updates.json` and check the exact install URL. The [Swift test helper](../../Apple/Shared/InstallerKit/Tests/UpdateTestSupport.swift) uses a different host.
+**Installed apps.** Share one small, reviewed public wire example between two required checks. Generate a feed from the [factory's synthetic `full` scenario](https://github.com/kyleve/Stuff/blob/effb34f1eaaaebeb8376b087f0f5de57bf42112a/Tools/Tests/Fixtures/installer_update_fixtures.py). Compare its bytes with `Apple/Shared/InstallerKit/Tests/Fixtures/installer-catalog-v3.json` in the retained tool suite. Have [UpdateCatalogTests](../../Apple/Shared/InstallerKit/Tests/UpdateCatalogTests.swift) decode those same bytes with `.iso8601`, validate them against `https://fixture.github.io/Stuff/updates.json` and check the exact install URL. The [Swift test helper](../../Apple/Shared/InstallerKit/Tests/UpdateTestSupport.swift) uses a different host.
 
 Independently duplicate an older commit in each test. The producer must refuse to write either output, and Swift must reject the malformed bytes.
 
 Declare the example as a resource of `InstallerKitTests` in [Tests/Project.swift](../../Tests/Project.swift), following [Flyover](../../Apple/Shared/Flyover/Tests/FlyoverWebManifestTests.swift). This also supplies the grouped target. Never add a Python script to grouped unit tests. The wire example pins compatibility independently of the package. Changes require review, never automatic regeneration during checks.
 
-**WebKit.** Use [the production renderer](../../Tools/InstallerKit/installer_update_site.py) in [preview](../../Tools/InstallerKit/installer_site_preview.py), Pages and [fixture generation](../../Tools/Tests/Fixtures/installer_update_site_snapshots.py). Keep orchestration separate from the inliner, which takes built pages, CSS and artwork only. Keep [the Swift snapshot consumer](../../Tools/SnapshotTests/InstallerSiteSnapshotTests.swift) unchanged.
+**WebKit.** Use [the production renderer](../../Tools/InstallerKit/installer_update_site.py) in [preview](../../Tools/InstallerKit/installer_site_preview.py), Pages and [fixture generation](https://github.com/kyleve/Stuff/blob/effb34f1eaaaebeb8376b087f0f5de57bf42112a/Tools/Tests/Fixtures/installer_update_site_snapshots.py). Keep orchestration separate from the inliner, which takes built pages, CSS and artwork only. Keep [the Swift snapshot consumer](../../Tools/SnapshotTests/InstallerSiteSnapshotTests.swift) unchanged.
 
 Local servers also serve synthetic installation URLs. In `preview`, join the install files to the rendered tree before serving. In `dev`, which has no static build step, add the same batch's install files to the temporary public directory for the development server only. Keep templates on `site.json`. Document the commands and handoffs in the tool and site READMEs and update [the site's rules](../../Web/InstallerKit/AGENTS.md).
 
