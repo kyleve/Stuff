@@ -1,10 +1,16 @@
 # 02 · Visited Regions
 
-Opening the destination picker currently reads every recorded location through the requested day. A traveler should get the same list from one row per named region per year. Link that row to the recorded days that support it. When a correction removes a visit, keep the other days, even if the correction does not change any reported totals.
-
 - Status: ready
 - Depends on: [01 · Daily Presence](01-daily-presence.md) for stable day identity, verified ranges and maintenance
 - [Overview](README.md) · [STU-411](https://linear.app/kve/issue/STU-411)
+
+## Summary
+
+Opening the destination picker can make Where reread every recorded location through the selected day.
+
+1. **[Fill the picker from verified annual records.](#3-switch-the-destination-picker)** Include places named in Elsewhere and count only visits through the selected day.
+2. **[Count each day once per region.](#the-relationship)** A region’s annual record links to distinct Daily Presence IDs. Several regions can share the same day.
+3. **[Keep other visits intact after a correction.](#which-days-belong-to-nevada)** Nevada can disappear from June’s list while July’s visit still counts, even if both days still say Other.
 
 ## Which days belong to Nevada?
 

@@ -31,6 +31,7 @@ The June day still exists. Only its link from Nevada disappears. A newer reset r
 ## Planning checkpoint
 
 - 2026-12-25 · The user requested a separate phased plan on `main` for these three tables, Daily Presence first. Based on `04ee600398a170de52c5b326573f2a8fbb910a63`, independent of [the flight plan](https://github.com/kyleve/Stuff/pull/825).
+- 2026-12-25 · At the user’s request, merged `main` at `6b5c2a776` into the planning branch and applied [PR #826’s summary format](https://github.com/kyleve/Stuff/pull/826) to all three phases. [Summary review](#phase-summaries) is complete.
 - Handoff · [PR #827](https://github.com/kyleve/Stuff/pull/827) contains the [reviewed proposal](#review-and-delivery). All [decisions](#questions-and-resolutions) are integrated and [both reviews](#plan-review) are complete. Await an implementation request, then [start 01](01-daily-presence.md#resume-point).
 
 ## User stories
@@ -129,6 +130,10 @@ On 2026-12-25 the user confirmed sync for all three tables, including GPS, and r
 - **Readability.** An independent reader had to infer when a day disappears, why Other can lose a name and whether corrections override saved matches. Added the tablet sequence, explained catalog eligibility, ordered the GPS cases and clarified the distinction between a fresh request and an automatic refresh. The reader confirmed the revised examples and recovery flow.
 - **Technical review.** Independent correctness and lifecycle reviewers flagged incomplete geometry, conflicting manual assertions, validation outside one date, Development signing, coalesced notifications and retirement during a save. Revised the checks and worker ownership. A second pass found a summary could interrupt a correction already being read. Added recovery for affected readers and an interrupted-picker test. Both reviewers rechecked the changes and found no remaining blocker.
 - **Readiness.** 01, 02 and 03 are ready in order. Checked requirements, exclusions, focus links, dependency order, suite names, model inventory and source ranges. Inspected the illustration at 390 and 1120 pixels. Runtime behavior, protocol checks for the proposed design, device sync and cost measurements still require implementation.
+
+### Phase summaries
+
+2026-12-25 · Checked the new openings against the examples and limits at `9b3aca3e1`, including stale daily results, corrections that change a named visit without changing totals, and the risk that fetching a saved GPS match could cost more than calculating it. Rendered all three summaries and verified the nine linked outcomes. The phase metadata and everything after each summary match the previous revision byte for byte. The implementation order and validation limits are unchanged.
 
 ## Review and delivery
 

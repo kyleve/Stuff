@@ -1,10 +1,16 @@
 # 03 · GPS Region Attribution
 
-Daily Presence answers counts and Visited Regions answers the destination picker. A map still needs individual points, and a correction still needs its evidence. Today Where repeats the same polygon test for each uncorrected point on those reads. Save the automatic tracked result for each GPS observation so it can be reused when the inputs still match.
-
 - Status: ready
 - Depends on: [01 · Daily Presence](01-daily-presence.md) for safe reuse and [02 · Visited Regions](02-visited-regions.md) for shared correction handling and the performance baseline
 - [Overview](README.md) · [STU-412](https://linear.app/kve/issue/STU-412)
+
+## Summary
+
+Maps and correction reviews still need individual GPS points, so Where can repeat the same boundary checks on every read.
+
+1. **[Remember whether a GPS point matched a tracked region.](#what-a-match-means)** Recheck the coordinate when the point, tracked regions or boundaries change.
+2. **[Honor the traveler’s corrections.](#2-join-verified-results-in-batches)** Reset to GPS uses the current tracked regions. Elsewhere can still name a place outside them.
+3. **[Keep direct matching unless the full read gets faster.](#what-is-the-cost-of-a-hit)** Fetching and checking a saved match can take longer than testing the coordinate directly.
 
 ## What a match means
 

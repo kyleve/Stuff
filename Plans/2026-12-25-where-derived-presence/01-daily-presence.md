@@ -1,10 +1,16 @@
 # 01 · Daily Presence
 
-A Siri question about one day currently loads a whole year of locations. The widget does the same work to publish annual totals. Save one record for each logged day so both can read just the days they need. If a correction arrives while the widget is building, a new read must see the corrected day even if nobody has updated the saved summary yet.
-
 - Status: ready
 - Depends on: None. Start on `main`.
 - [Overview](README.md) · [STU-202](https://linear.app/kve/issue/STU-202)
+
+## Summary
+
+Where can load a year of individual locations to answer a Siri question about one date or refresh the widget.
+
+1. **[Answer Siri from one verified daily record.](#3-activate-readers-and-check-rollout)** Reports and widgets can reuse those records for annual totals.
+2. **[Keep transit days distinct from missing days.](#what-counts-as-a-day)** A logged day can count toward several regions or none.
+3. **[Reflect corrections on the next read.](#when-is-a-saved-result-safe)** If Where cannot verify a saved result, it recalculates from the records on this device.
 
 ## What counts as a day?
 
