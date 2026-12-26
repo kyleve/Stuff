@@ -3,21 +3,44 @@ import SnapshotKit
 import SwiftUI
 import WhereCore
 
+extension GPSCorrectionReview {
+    /// An actionable day keeps its edit. Otherwise an unrelated wait takes
+    /// precedence over an unfinished member of a confirmed trip.
+    func primaryJourney(in journeys: [FlightJourney]) -> FlightJourney? {
+        if proposal == nil, let pending = journeys.first(where: \.isPending) {
+            return pending
+        }
+        if let flight, let selected = journeys.first(where: { $0.members.contains(flight) }) {
+            return selected
+        }
+        return journeys.first
+    }
+
+    func flightRegions(for journey: FlightJourney) -> FlightRegions {
+        // The recorder providing the status may be outside the visible day.
+        let flight = journey.representative
+        if flights.contains(flight) {
+            return flightRegions(for: flight)
+        }
+        return flightRegions(for: journey.members.first(where: flights.contains) ?? flight)
+    }
+}
+
 /// The standalone card on Locations and Flight Day.
 struct FlightStatusBanner: View {
     let review: GPSCorrectionReview
-    private let flight: FlightAssessment?
+    private let journey: FlightJourney?
 
-    init(review: GPSCorrectionReview, flight: FlightAssessment? = nil) {
+    init(review: GPSCorrectionReview, journey: FlightJourney? = nil) {
         self.review = review
-        self.flight = flight ?? review.flight
+        self.journey = journey ?? review.flight.map(FlightJourney.init)
     }
 
     @Environment(\.stylesheet.flightStatus) private var style
 
     var body: some View {
-        let regions = flight.map(review.flightRegions(for:))
-        let status = WhereFormat.flightStatus(review.state, flight: flight)
+        let regions = journey.map(review.flightRegions(for:))
+        let status = WhereFormat.flightStatus(review, journey: journey)
         let title = String(localized: status.title)
         VStack(alignment: .leading, spacing: style.spacing) {
             if let regions {
@@ -28,11 +51,11 @@ struct FlightStatusBanner: View {
             }
             Text(status.explanation)
                 .font(style.bodyFont)
-                .foregroundStyle(flight == nil ? Color.secondary : style.ink
+                .foregroundStyle(journey == nil ? Color.secondary : style.ink
                     .opacity(style.explanationOpacity))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(flight == nil ? style.driftInset : style.padding)
+        .padding(journey == nil ? style.driftInset : style.padding)
         .background {
             if let regions {
                 FlightBannerSurface(regions: regions.distinctRegions)
@@ -42,7 +65,7 @@ struct FlightStatusBanner: View {
         }
         .contentShape(style.shape)
         .accessibilityElement(children: .combine)
-        .modifier(FlightBannerReveal(hasFlight: flight != nil))
+        .modifier(FlightBannerReveal(hasFlight: journey != nil))
     }
 }
 
@@ -117,10 +140,10 @@ struct FlightBannerTransition: Transition {
                     prepareForCapture: PreviewSupport.prepareFlightArtwork,
                 ) {
                     VStack {
-                        ForEach(review.flights) { flight in
+                        ForEach(review.flights.map(FlightJourney.init)) { journey in
                             FlightStatusBanner(
                                 review: review,
-                                flight: flight,
+                                journey: journey,
                             )
                         }
                     }

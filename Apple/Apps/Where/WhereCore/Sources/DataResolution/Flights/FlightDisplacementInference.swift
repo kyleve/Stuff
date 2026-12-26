@@ -188,7 +188,7 @@ enum FlightDisplacementInference {
 }
 
 extension [LocationSample] {
-    fileprivate func flightPartitionIndex(_ predicate: (Element) -> Bool) -> Int {
+    func flightPartitionIndex(_ predicate: (Element) -> Bool) -> Int {
         var lower = startIndex
         var upper = endIndex
         while lower < upper {

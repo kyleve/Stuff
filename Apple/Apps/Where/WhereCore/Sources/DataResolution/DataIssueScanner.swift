@@ -141,12 +141,20 @@ public actor DataIssueScanner: WhereShutdownable {
                         )
                 }
                 let assessedReviews = assessment.reviews
+                // Match the full trajectories once, before dismissal can hide a
+                // recording. Correction transactions never consult these groups.
+                let journeys = FlightJourneyReconciler.reconcile(
+                    flights: assessment.flights,
+                    samples: reads.history.rawSamples,
+                    now: currentDate,
+                )
                 let otherIssues = detectors.flatMap { detector in
                     Self.logger.measure(.detect(detector.detects)) {
                         detector.detectAnyIssues(in: input)
                     }
                 }
-                let flightDays = Set(assessedReviews.filter { !$0.flights.isEmpty }.map(\.day.day))
+                // A hidden pending tail still rules out a whole-day rewrite.
+                let flightDays = assessment.protectedFlightDays
                 let unexplainedIssues = otherIssues.filter { issue in
                     // Flight reviews own these transitions before and after
                     // arrival, including their exact-sample correction. Do not
@@ -168,17 +176,34 @@ public actor DataIssueScanner: WhereShutdownable {
                 let issues = Self.sortIssues((unexplainedIssues + gpsIssues).filter {
                     !reads.dismissedIssueIDs.contains($0.id)
                 })
-                let deadlines = reviews.flatMap(\.flights)
-                    .compactMap(\.reassessment.scheduledDate)
-                    .filter { $0 > currentDate }
+                let completed = assessment.flights.filter {
+                    $0.completedDays(in: calendar).contains { $0.year == year }
+                }
+                let visible = Set(reviews.flatMap(\.flights).map(FlightJourney.MemberID.init))
+                let relevant = visible.union(completed.map(FlightJourney.MemberID.init))
+                // A recorder outside this report year can supply a visible
+                // journey's only recent cruise evidence. Expire it on time.
+                var nextReassessmentAt = assessment.nextReassessmentAt
+                for journey in journeys where journey.isPending && journey.members.contains(
+                    where: { visible.contains(FlightJourney.MemberID($0)) },
+                ) {
+                    for member in journey.members {
+                        if let date = member.reassessment.scheduledDate, date > currentDate,
+                           date < (nextReassessmentAt ?? .distantFuture)
+                        {
+                            nextReassessmentAt = date
+                        }
+                    }
+                }
                 return DataIssueScanResult(
                     revision: UUID(),
                     issues: issues,
                     reviews: reviews,
-                    completedFlights: assessment.flights.filter {
-                        $0.completedDays(in: calendar).contains { $0.year == year }
+                    completedFlights: completed,
+                    journeys: journeys.filter { journey in
+                        journey.members.contains { relevant.contains(FlightJourney.MemberID($0)) }
                     },
-                    nextReassessmentAt: deadlines.min(),
+                    nextReassessmentAt: nextReassessmentAt,
                 )
             }
             guard revision == invalidationRevision,

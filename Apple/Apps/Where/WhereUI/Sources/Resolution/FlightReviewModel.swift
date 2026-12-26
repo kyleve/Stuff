@@ -4,14 +4,19 @@ import PeriscopeCore
 import RegionKit
 import WhereCore
 
-/// Owns review refresh and transactional Apply; a stale proposal stays on screen
-/// with the newly assessed evidence and requires an explicit second review.
+/// Keeps the selected day open as the scene accepts new reviews and journeys.
 @MainActor
 @Observable
 final class FlightReviewModel {
+    enum RefreshReason: Equatable {
+        case stale
+        case pointApplied
+    }
+
     enum SaveState: Equatable {
         case idle
         case applying
+        case refreshing(RefreshReason)
         case refreshed
         case failed(String)
         case applied
@@ -19,8 +24,13 @@ final class FlightReviewModel {
     }
 
     private var presentation: FlightReviewPresentation?
+    private var receivedRevision: UUID?
     var review: GPSCorrectionReview? {
         presentation?.review
+    }
+
+    var journeys: [FlightJourney] {
+        presentation?.journeys ?? []
     }
 
     private(set) var saveState = SaveState.idle
@@ -30,15 +40,62 @@ final class FlightReviewModel {
     private let report: YearReportModel
     private static let logger = WhereLog.session(ResolveModelLog.self)
 
-    init(review: GPSCorrectionReview, report: YearReportModel) {
-        presentation = Self.prepare(review)
+    convenience init(review: GPSCorrectionReview, report: YearReportModel) {
+        if let scan = report.dataIssueScan, scan.reviews.contains(review) {
+            self.init(review: review, journeys: scan.journeys(for: review), report: report)
+        } else {
+            self.init(
+                review: review,
+                journeys: review.flights.map(FlightJourney.init),
+                report: report,
+            )
+        }
+    }
+
+    init(review: GPSCorrectionReview, journeys: [FlightJourney], report: YearReportModel) {
+        presentation = Self.prepare(review, journeys: journeys)
+        // Resolve may already have removed a dismissed proposal. Replaying the
+        // scene's same revision on mount would briefly restore the old edits.
+        if let scan = report.dataIssueScan,
+           let previous = scan.reviews.first(where: { $0.id == review.id }),
+           previous.proposal != nil, previous.dismissingProposal() == review
+        {
+            receivedRevision = scan.revision
+        }
         reviewID = review.id
         initialDay = review.day
         self.report = report
     }
 
     var canApply: Bool {
-        review?.proposal != nil && saveState != .applying && saveState != .applied
+        review?.proposal != nil && canEditPoints
+    }
+
+    var refreshError: String? {
+        report.dataIssueScanError
+    }
+
+    var showsRecordingDevices: Bool {
+        let current = FlightAssessment.RecordingSource
+            .device(report.services.recording.currentDevice.id)
+        return presentation?.recordingSources.contains { $0 != current } == true
+    }
+
+    var showsIndividualEvidence: Bool {
+        showsRecordingDevices || journeys.count > 1
+    }
+
+    func deviceLabel(for point: SampleCorrectionPoint) -> String? {
+        showsRecordingDevices ? report.flightDeviceLabel(point.recordingSource) : nil
+    }
+
+    var editedSources: [FlightAssessment.RecordingSource] {
+        guard showsRecordingDevices else { return [] }
+        return presentation?.editedSources ?? []
+    }
+
+    func deviceLabel(for source: FlightAssessment.RecordingSource) -> String {
+        report.flightDeviceLabel(source)
     }
 
     var mapData: RecordedMapData {
@@ -54,7 +111,11 @@ final class FlightReviewModel {
     }
 
     var canEditPoints: Bool {
-        saveState != .applying && saveState != .applied
+        guard report.selectedYear == initialDay.day.year, review != nil else { return false }
+        switch saveState {
+            case .applying, .refreshing, .applied: return false
+            case .idle, .refreshed, .failed, .pointApplied: return true
+        }
     }
 
     var isConfirmingPointCorrection: Bool {
@@ -88,66 +149,98 @@ final class FlightReviewModel {
     }
 
     func receive(_ scan: DataIssueScanResult?) {
-        guard let scan, saveState != .applying, saveState != .applied else { return }
+        guard saveState != .applied else { return }
+        guard report.selectedYear == initialDay.day.year else {
+            pointConfirmation = nil
+            presentation = nil
+            receivedRevision = nil
+            if saveState != .applying {
+                saveState = .refreshed
+            }
+            return
+        }
+        guard let scan else { return }
         let updated = scan.reviews.first { $0.id == reviewID }
-        guard updated != review else { return }
-        pointConfirmation = nil
-        presentation = updated.map(Self.prepare)
-        saveState = .refreshed
+        let isNewScan = scan.revision != receivedRevision
+        // Optimistic dismissal can remove the proposal without a new scan. It
+        // must neither restore old edits nor satisfy a pending forced refresh.
+        guard isNewScan || (review?.proposal != nil && updated?.proposal == nil) else { return }
+        receivedRevision = scan.revision
+        let groups = updated.map { scan.journeys(for: $0) } ?? []
+        let changed = updated != review || Set(groups) != Set(journeys)
+        if changed {
+            pointConfirmation = nil
+            presentation = updated.map { Self.prepare($0, journeys: groups) }
+        }
+        switch saveState {
+            case let .refreshing(reason):
+                guard isNewScan else { return }
+                saveState = switch reason {
+                    case .stale: .refreshed
+                    case .pointApplied: .pointApplied
+                }
+            case .applying, .applied: break
+            case .idle, .refreshed, .failed, .pointApplied:
+                if changed {
+                    saveState = .refreshed
+                }
+        }
     }
 
     func apply() async {
         guard canApply, let proposal = review?.proposal else { return }
-        saveState = .applying
-        do {
-            switch try await report.services.corrections.apply(proposal) {
-                case .applied:
-                    saveState = .applied
-                    await report.rescanForIssues()
-                case let .stale(updated):
-                    presentation = updated.map(Self.prepare)
-                    saveState = .refreshed
-                    await report.rescanForIssues()
-            }
-        } catch {
-            Self.logger.correctionApplyFailed(
-                issueID: .restricted(.identifier, reviewID),
-                attachments: [.error(error, name: "sample-correction-error")],
-            )
-            saveState = .failed(error.localizedDescription)
-        }
+        await save(.proposal(proposal))
     }
 
     func applyPointCorrection(_ correction: FlightPointCorrection) async {
-        guard canEditPoints, correction.day == initialDay.day else { return }
+        guard canEditPoints, correction.day == initialDay.day,
+              review?.pointCorrections.contains(correction) == true else { return }
+        await save(.point(correction))
+    }
+
+    private enum Decision {
+        case proposal(SampleCorrectionProposal)
+        case point(FlightPointCorrection)
+    }
+
+    private func save(_ decision: Decision) async {
         pointConfirmation = nil
         saveState = .applying
         do {
-            let result = try await report.services.corrections.apply(correction)
-            await report.rescanForIssues()
-            if let message = report.dataIssueScanError {
-                saveState = .failed(message)
-                return
+            let result = switch decision {
+                case let .proposal(proposal): try await report.services.corrections.apply(proposal)
+                case let .point(correction): try await report.services.corrections.apply(correction)
             }
-            // The shared scan applies dismissal filtering to both successful and
-            // stale decisions, keeping this detail consistent with the issue list.
-            presentation = report.correctionReviews.first { $0.id == reviewID }.map(Self.prepare)
-            saveState = switch result {
-                case .applied: .pointApplied
-                case .stale: .refreshed
+            // The coordinator's stale payload has neither dismissal filtering nor
+            // journey membership. Only a new, accepted scene scan can authorize edits.
+            receive(report.dataIssueScan)
+            switch (decision, result) {
+                case (.proposal, .applied): saveState = .applied
+                case (.point, .applied): saveState = .refreshing(.pointApplied)
+                case (_, .stale): saveState = .refreshing(.stale)
             }
+            if report.selectedYear == initialDay.day.year {
+                await report.rescanForIssues()
+            }
+            receive(report.dataIssueScan)
         } catch {
             Self.logger.correctionApplyFailed(
                 issueID: .restricted(.identifier, reviewID),
                 attachments: [.error(error, name: "sample-correction-error")],
             )
+            // The scene can publish while the write is suspended, even if the
+            // view missed that change. Keep the new evidence and the write error.
+            receive(report.dataIssueScan)
             saveState = .failed(error.localizedDescription)
         }
     }
 
-    private static func prepare(_ review: GPSCorrectionReview) -> FlightReviewPresentation {
+    private static func prepare(
+        _ review: GPSCorrectionReview,
+        journeys: [FlightJourney],
+    ) -> FlightReviewPresentation {
         logger.measure(.prepareReview, budget: .milliseconds(100)) {
-            FlightReviewPresentation(review: review)
+            FlightReviewPresentation(review: review, journeys: journeys)
         }
     }
 }

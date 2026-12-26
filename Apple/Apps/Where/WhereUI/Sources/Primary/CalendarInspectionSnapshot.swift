@@ -13,7 +13,7 @@
         init() {
             let report = PreviewSupport.interruptedStayYearReportModel()
             self.report = report
-            guard let flight = report.completedFlights.first else {
+            guard let flight = report.flightHistory.journeys.first else {
                 preconditionFailure("Expected the completed flight fixture")
             }
             let day = CalendarDay(from: flight.startedAt, in: report.calendar)

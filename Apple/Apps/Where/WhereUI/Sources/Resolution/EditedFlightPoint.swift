@@ -15,6 +15,10 @@ struct EditedFlightPoint: View {
                 point.sample.timestamp,
                 format: .dateTime.hour().minute().second(),
             )
+            if let deviceLabel = model.deviceLabel(for: point) {
+                Text(deviceLabel)
+                    .font(stylesheet.flightReviewPoint.detailFont)
+            }
             Text(model.replacementDescription(for: point.sample.id))
                 .foregroundStyle(.secondary)
             if let explanation = model
@@ -39,6 +43,7 @@ struct EditedFlightPoint: View {
                     .foregroundStyle(.secondary)
             }
         }
+        .accessibilityElement(children: .combine)
     }
 }
 

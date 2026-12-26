@@ -42,8 +42,7 @@ enum SampleCorrectionAssessmentFixtures {
     ) -> [GPSCorrectionReview] {
         let calendar = SampleCorrectionTestSupport.calendar
         let projection = LocationHistoryProjection(
-            samples: AttributedLocationSample.raw(samples, attributor: attributor)
-                .sorted { $0.sample.timestamp < $1.sample.timestamp },
+            samples: AttributedLocationSample.raw(samples, attributor: attributor),
             revisions: [],
         )
         let report = SampleCorrectionTestSupport.aggregator.report(

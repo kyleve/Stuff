@@ -7,11 +7,11 @@ import WhereCore
 enum PresenceJourneyItem: Identifiable, Hashable {
     enum ID: Hashable {
         case stay(region: Region, start: Date)
-        case flight(FlightAssessment.ID)
+        case flight(FlightJourney.ID)
     }
 
     case stay(RegionStint)
-    case flight(FlightAssessment)
+    case flight(FlightHistory.Journey)
 
     var id: ID {
         switch self {
@@ -29,15 +29,11 @@ enum PresenceJourneyItem: Identifiable, Hashable {
 
     static func items(
         stints: [RegionStint],
-        flights: [FlightAssessment],
+        flightHistory: FlightHistory,
         year: Int,
         calendar: Calendar,
     ) -> [Self] {
-        var seen: Set<FlightAssessment.ID> = []
-        let flights = flights.filter {
-            !$0.isPending && $0.completedDays(in: calendar).contains { $0.year == year }
-                && seen.insert($0.id).inserted
-        }.sorted(by: flightOrder)
+        let flights = flightHistory.journeys.filter { $0.days.contains { $0.year == year } }
         let yearStart = CalendarDay(year: year, month: 1, day: 1).startOfDay(in: calendar)
         let boundaries = Set(stints.map(\.start))
             .union(flights.map { max(yearStart, calendar.startOfDay(for: $0.startedAt)) })
@@ -64,7 +60,7 @@ enum PresenceJourneyItem: Identifiable, Hashable {
                 return left < right
             }
             switch (lhs, rhs) {
-                case let (.flight(a), .flight(b)): return flightOrder(a, b)
+                case let (.flight(a), .flight(b)): return FlightHistory.Journey.chronological(a, b)
                 case (.flight, .stay): return true
                 case (.stay, .flight): return false
                 case let (.stay(a), .stay(b)):
@@ -74,21 +70,6 @@ enum PresenceJourneyItem: Identifiable, Hashable {
                     return Region.declarationOrder[a.region, default: 0]
                         < Region.declarationOrder[b.region, default: 0]
             }
-        }
-    }
-
-    static func flightOrder(_ lhs: FlightAssessment, _ rhs: FlightAssessment) -> Bool {
-        if lhs.startedAt != rhs.startedAt {
-            return lhs.startedAt < rhs.startedAt
-        }
-        if lhs.id.departureSampleID != rhs.id.departureSampleID {
-            return lhs.id.departureSampleID.uuidString < rhs.id.departureSampleID.uuidString
-        }
-        switch (lhs.id.recordingSource, rhs.id.recordingSource) {
-            case (.legacy, .legacy): return false
-            case (.legacy, .device): return true
-            case (.device, .legacy): return false
-            case let (.device(a), .device(b)): return a.rawValue.uuidString < b.rawValue.uuidString
         }
     }
 

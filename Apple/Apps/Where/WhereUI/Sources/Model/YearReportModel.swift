@@ -187,27 +187,19 @@ public final class YearReportModel {
     /// One coherent assessment drives Locations, the review list, and actionable badges.
     public private(set) var dataIssueScan: DataIssueScanResult? {
         didSet {
-            guard oldValue?.completedFlights != dataIssueScan?.completedFlights else { return }
-            // Timing can change without changing a badge. Refresh details once per
-            // assessment so a finger moving across days only needs a dictionary lookup.
-            calendarFlights = CalendarDayInspection.flightsByDay(
-                completedFlights,
-                calendar: calendar,
-            )
+            // Matching can change without changing a single completed recording.
+            guard oldValue?.journeys != dataIssueScan?.journeys else { return }
+            flightHistory = FlightHistory(dataIssueScan?.journeys ?? [], calendar: calendar)
         }
     }
 
-    private(set) var calendarFlights: [CalendarDay: [FlightAssessment]] = [:]
+    private(set) var flightHistory = FlightHistory()
     public private(set) var dataIssueScanError: String?
     private var recordingDeviceNames: [RecordingDeviceID: String] = [:]
     public private(set) var dataIssueCount = 0
 
-    var completedFlights: [FlightAssessment] {
-        dataIssueScan?.completedFlights ?? []
-    }
-
     var flightDayKeys: Set<CalendarDay> {
-        Set(calendarFlights.keys.filter { $0.year == selectedYear })
+        Set(flightHistory.byDay.keys.filter { $0.year == selectedYear })
     }
 
     var correctionReviews: [GPSCorrectionReview] {
@@ -219,36 +211,90 @@ public final class YearReportModel {
         !correctionReviews.isEmpty
     }
 
+    struct LiveFlightNotice {
+        let journey: FlightJourney
+        let review: GPSCorrectionReview
+    }
+
     var liveFlightReview: GPSCorrectionReview? {
-        correctionReviews.filter { liveFlightAssessment(in: $0) != nil }.max { lhs, rhs in
-            (liveFlightAssessment(in: lhs)?.lastObservationAt ?? .distantPast)
-                < (liveFlightAssessment(in: rhs)?.lastObservationAt ?? .distantPast)
+        liveFlightNotice?.review
+    }
+
+    var liveFlightNotice: LiveFlightNotice? {
+        guard let scan = dataIssueScan else { return nil }
+        let local = FlightAssessment.RecordingSource.device(services.recording.currentDevice.id)
+        let cutoff = flightNoticeReferenceDate
+            .addingTimeInterval(-flightNoticeDuration.timeInterval)
+        let eligible = scan.journeys.filter { journey in
+            journey.noticeDate > cutoff && journey.members
+                .contains { $0.id.recordingSource == local }
         }
-    }
-
-    func liveFlightAssessment(in review: GPSCorrectionReview) -> FlightAssessment? {
-        review.flights.filter { flight in
-            flight.id.recordingSource == .device(services.recording.currentDevice.id)
-                && flightNoticeReferenceDate.timeIntervalSince(flight.lastObservationAt)
-                < flightNoticeDuration.timeInterval
-        }.max { $0.lastObservationAt < $1.lastObservationAt }
-    }
-
-    func showsFlightDevices(in review: GPSCorrectionReview) -> Bool {
-        let current = FlightAssessment.RecordingSource.device(services.recording.currentDevice.id)
-        return review.flights.contains { $0.id.recordingSource != current }
+        for journey in eligible.sorted(by: {
+            if $0.noticeDate != $1.noticeDate {
+                return $0.noticeDate > $1.noticeDate
+            }
+            return $0.id < $1.id
+        }) {
+            let ids = Set(journey.members.map(FlightJourney.MemberID.init))
+            let reviews = scan.reviews.filter { review in
+                review.flights.contains { ids.contains(FlightJourney.MemberID($0)) }
+            }
+            // Prefer a travel day over a later day with only a reversible exclusion.
+            let supported = reviews.filter { review in
+                let day = review.day.day
+                return journey.members.contains { flight in
+                    flight.supportedIntervals.contains {
+                        CalendarDay(from: $0.start, in: calendar) <= day
+                            && day <= CalendarDay(from: $0.end, in: calendar)
+                    }
+                }
+            }
+            if let review = (supported.isEmpty ? reviews : supported).max(by: {
+                $0.day.day < $1.day.day
+            }) {
+                return LiveFlightNotice(journey: journey, review: review)
+            }
+        }
+        return nil
     }
 
     func flightDeviceLabel(_ flight: FlightAssessment) -> String {
-        switch flight.id.recordingSource {
+        flightDeviceLabel(flight.id.recordingSource)
+    }
+
+    func flightDeviceLabel(_ source: FlightAssessment.RecordingSource) -> String {
+        switch source {
             case .legacy:
                 return String(localized: .flightStatusDeviceLegacy)
             case let .device(deviceID):
                 if deviceID == services.recording.currentDevice.id {
                     return String(localized: .flightStatusDeviceCurrent)
                 }
-                let name = recordingDeviceNames[deviceID] ?? deviceID.rawValue.uuidString
-                return String(localized: .flightStatusDeviceNamed(name))
+                guard let name = recordingDeviceNames[deviceID] else {
+                    return String(localized: .flightStatusDeviceNamed(deviceID.rawValue.uuidString))
+                }
+                let label = String(localized: .flightStatusDeviceNamed(name))
+                let peers = recordingDeviceNames.filter {
+                    $0.key != deviceID && $0.key != services.recording.currentDevice.id && $0
+                        .value == name
+                }
+                guard !peers.isEmpty || label == String(localized: .flightStatusDeviceCurrent)
+                else { return label }
+                // Two recordings may have the same model name and timestamp.
+                // Use just enough of the stable identity to distinguish them.
+                var length = 4
+                let identity = deviceID.rawValue.uuidString
+                while peers.keys
+                    .contains(where: {
+                        $0.rawValue.uuidString.suffix(length) == identity.suffix(length)
+                    })
+                {
+                    length += 1
+                }
+                return String(localized: .flightStatusDeviceQualified(
+                    name,
+                    String(identity.suffix(length)),
+                ))
         }
     }
 
@@ -530,6 +576,7 @@ public final class YearReportModel {
 
     public func select(year: Int) async {
         guard year != selectedYear else { return }
+        scanRequestID = UUID()
         Self.logger.selectedYear(year: .restricted(.domainValue, year))
         selectedYear = year
         elsewhere.invalidate()
@@ -620,6 +667,18 @@ public final class YearReportModel {
         }
     }
 
+    /// The journal has committed. Keep every newly mounted screen consistent
+    /// even if the next read fails. The underlying evidence revision is unchanged.
+    func acceptIssueDismissal(id: DataIssueID, year: Int) {
+        guard selectedYear == year, let scan = dataIssueScan,
+              scan.issues.contains(where: { $0.id == id }) else { return }
+        let filtered = scan.dismissingIssue(id: id)
+        dataIssueScan = filtered
+        dataIssueCount = filtered.issues.count
+        evidenceRevision = UUID()
+        scheduleFlightNoticeExpiry()
+    }
+
     /// Explicit refresh shares the same publication and deadline scheduling as
     /// live writes. Its token also refreshes an already-open review after failure.
     public func rescanForIssues() async {
@@ -684,9 +743,8 @@ public final class YearReportModel {
         flightNoticeExpiryTask = nil
         let currentDate = now()
         flightNoticeReferenceDate = currentDate
-        guard isActive, let review = liveFlightReview,
-              let flight = liveFlightAssessment(in: review) else { return }
-        let deadline = flight.lastObservationAt
+        guard isActive, let notice = liveFlightNotice else { return }
+        let deadline = notice.journey.noticeDate
             .addingTimeInterval(flightNoticeDuration.timeInterval)
         let delay = deadline.timeIntervalSince(currentDate)
         flightNoticeExpiryTask = Task { @MainActor [weak self] in
@@ -702,12 +760,14 @@ public final class YearReportModel {
         reassessmentTask?.cancel()
         reassessmentTask = nil
         let currentDate = now()
-        guard isActive, let deadline = dataIssueScan?.nextReassessmentAt,
-              deadline > currentDate else { return }
+        guard isActive, let deadline = dataIssueScan?.nextReassessmentAt else { return }
         let delay = deadline.timeIntervalSince(currentDate)
         reassessmentTask = Task { @MainActor [weak self] in
             do {
-                try await Task.sleep(for: .seconds(delay))
+                // A slow read may already have outlived its cruise evidence.
+                if delay > 0 {
+                    try await Task.sleep(for: .seconds(delay))
+                }
             } catch is CancellationError {
                 return
             } catch {
@@ -718,6 +778,9 @@ public final class YearReportModel {
                 return
             }
             guard let self, isActive, !Task.isCancelled else { return }
+            // A successful scan schedules its successor before loading device
+            // names. It must not cancel its own name lookup in the process.
+            reassessmentTask = nil
             await refreshDataIssueCount(force: true)
         }
     }
@@ -917,7 +980,13 @@ public final class YearReportModel {
         }
 
         /// Inject a badge count for previews/tests without seeding raw samples.
-        public func setDataIssueScan(_ scan: DataIssueScanResult) {
+        public func setDataIssueScan(
+            _ scan: DataIssueScanResult,
+            deviceNames: [RecordingDeviceID: String]? = nil,
+        ) {
+            if let deviceNames {
+                recordingDeviceNames = deviceNames
+            }
             dataIssueScan = scan
             dataIssueCount = scan.issues.count
             scheduleFlightNoticeExpiry()

@@ -33,20 +33,49 @@ public final class ResolveModel {
         }
     }
 
-    /// Unresolved data-quality issues for the selected year, grouped and sorted
-    /// by the scanner.
-    public private(set) var dataIssues: [any DataIssue] = []
-    public private(set) var reviews: [GPSCorrectionReview] = []
-    public private(set) var loadError: String?
+    private var state: ResolutionSourceState
+    private var dismissedIssueIDs: Set<DataIssueID> = []
     private var loadRequestID = UUID()
 
-    /// Whether the source has published a scan or a failure. Until it
-    /// has, `ResolutionView` shows a spinner rather than the "all clear" empty
-    /// state — otherwise a populated tab (whose badge already scanned) would
-    /// flash empty for the frame before this model's own `load` lands. Once true
-    /// it stays true, so later re-scans update the list in place without a
-    /// spinner flicker.
-    public private(set) var hasLoaded = false
+    private var scan: DataIssueScanResult? {
+        applyingDismissals(to: state.scan)
+    }
+
+    /// A new scan may have arrived between activating a link and mounting
+    /// the destination, before the list's refresh task has accepted it.
+    var latestScan: DataIssueScanResult? {
+        let latest = source.resolutionState
+        guard latest.year == state.year else { return nil }
+        return applyingDismissals(to: latest.scan)
+    }
+
+    private func applyingDismissals(to scan: DataIssueScanResult?) -> DataIssueScanResult? {
+        guard scan?.revision == state.scan?.revision else { return scan }
+        return dismissedIssueIDs.reduce(scan) { $0?.dismissingIssue(id: $1) }
+    }
+
+    public var dataIssues: [any DataIssue] {
+        scan?.issues ?? []
+    }
+
+    public var reviews: [GPSCorrectionReview] {
+        scan?.reviews ?? []
+    }
+
+    public var loadError: String? {
+        switch state {
+            case .idle, .loaded: nil
+            case let .failed(_, message, _): message
+        }
+    }
+
+    public var hasLoaded: Bool {
+        state.year != nil
+    }
+
+    func hasLoaded(year: Int) -> Bool {
+        state.year == year
+    }
 
     private let services: WhereServices
     private let source: any ResolutionSource
@@ -62,34 +91,34 @@ public final class ResolveModel {
     init(services: WhereServices, source: any ResolutionSource) {
         self.services = services
         self.source = source
-        receive(source.resolutionState)
+        state = source.resolutionState
     }
 
     public func load(year: Int, primaryRegions: [Region]) async {
+        guard !Task.isCancelled else { return }
         let requestID = UUID()
         loadRequestID = requestID
+        if state.year != year {
+            state = .idle
+            dismissedIssueIDs.removeAll()
+        }
         await source.refreshResolution(year: year, primaryRegions: primaryRegions)
         guard requestID == loadRequestID, !Task.isCancelled else { return }
-        receive(source.resolutionState)
+        let next = source.resolutionState
+        guard next.year == nil || next.year == year else { return }
+        // A failed rescan may return the same revision, before the scanner
+        // has observed a committed dismissal. Keep that suggestion hidden.
+        if state.scan?.revision != next.scan?.revision {
+            dismissedIssueIDs.removeAll()
+        }
+        state = next
     }
 
-    private func receive(_ state: ResolutionSourceState) {
-        switch state {
-            case .idle:
-                break
-            case let .loaded(scan):
-                dataIssues = scan.issues
-                reviews = scan.reviews
-                loadError = nil
-                hasLoaded = true
-            case let .failed(error, previous):
-                if let previous {
-                    dataIssues = previous.issues
-                    reviews = previous.reviews
-                }
-                loadError = error
-                hasLoaded = true
-        }
+    /// Core looks up every recording by both its assessment ID and departure
+    /// time. A pending member can belong to an already confirmed journey.
+    func journeys(for review: GPSCorrectionReview) -> [FlightJourney] {
+        guard let scan = state.scan, state.year == review.day.day.year else { return [] }
+        return review.orderedJourneys(scan.journeys(for: review))
     }
 
     var flightMonths: [FlightMonth] {
@@ -109,21 +138,27 @@ public final class ResolveModel {
     }
 
     public func dismiss(_ issue: any DataIssue) async {
-        guard issue.isDismissible else { return }
+        guard issue.isDismissible, let year = state.year else { return }
         do {
             try await services.journal.dismissIssue(id: issue.id)
-            // Optimistically drop the row for instant feedback; the committed
-            // write pings the store-change signal, so the scene's `YearReportModel`
-            // recomputes the badge count a beat later.
-            dataIssues.removeAll { $0.id == issue.id }
-            reviews = reviews.compactMap {
-                $0.id == issue.id ? $0.dismissingProposal() : $0
-            }
+            guard state.year == year else { return }
+            dismissedIssueIDs.insert(issue.id)
+            source.didDismissIssue(id: issue.id, year: year)
         } catch {
             Self.logger.dismissFailed(
                 issueID: .restricted(.identifier, issue.id.storeURL.absoluteString),
                 error: .restricted(.errorDetails, error),
             )
         }
+    }
+}
+
+extension GPSCorrectionReview {
+    /// The same journey leads the day's summary and its detail, including
+    /// when a dismissal changes which journey needs the traveler's attention.
+    func orderedJourneys(_ journeys: [FlightJourney]) -> [FlightJourney] {
+        let ordered = journeys.sorted { $0.id < $1.id }
+        guard let primary = primaryJourney(in: ordered) else { return ordered }
+        return [primary] + ordered.filter { $0.id != primary.id }
     }
 }

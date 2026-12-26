@@ -395,6 +395,11 @@ private struct ResolveIssueCountBadge: View {
                 LocationsView(report: PreviewSupport
                     .flightYearReportModel(state: .uncertainArrival))
             }
+            artworkSnapshot(
+                name: "Flight-SharedArrival",
+                report: PreviewSupport.pairedFlightReport(),
+                configurations: .fullContentPhoneLightDark,
+            )
             for state in [FlightReviewPreviewState.flightLikely, .stale, .ready, .completed] {
                 artworkSnapshot(
                     name: "Flight-" + state.rawValue,

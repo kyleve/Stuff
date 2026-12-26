@@ -18,8 +18,14 @@ final class ScannerResolutionSource: ResolutionSource {
     }
 
     func refreshResolution(year: Int, primaryRegions: [Region]) async {
+        guard !Task.isCancelled else { return }
         let request = UUID()
         requestID = request
+        // A failed load may retain this report's last successful scan. Clear
+        // the previous year before suspending, even when this load is cancelled.
+        if resolutionState.year != year {
+            resolutionState = .idle
+        }
         do {
             let scan = try await scanner.scan(
                 year: year,
@@ -28,17 +34,16 @@ final class ScannerResolutionSource: ResolutionSource {
                 force: false,
             )
             guard request == requestID, !Task.isCancelled else { return }
-            resolutionState = .loaded(scan)
+            resolutionState = .loaded(year: year, scan: scan)
         } catch is CancellationError {
             return
         } catch {
             guard request == requestID, !Task.isCancelled else { return }
-            let previous: DataIssueScanResult? = switch resolutionState {
-                case .idle: nil
-                case let .loaded(scan): scan
-                case let .failed(_, previous): previous
-            }
-            resolutionState = .failed(error.localizedDescription, previous: previous)
+            resolutionState = .failed(
+                year: year,
+                message: error.localizedDescription,
+                previous: resolutionState.scan,
+            )
             Self.logger.dataIssueScanFailed(error: .restricted(
                 .errorDetails,
                 error,

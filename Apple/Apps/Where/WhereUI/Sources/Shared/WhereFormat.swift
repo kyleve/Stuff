@@ -693,11 +693,11 @@ enum WhereFormat {
     }
 
     static func flightStatus(
-        _ state: GPSCorrectionReview.State,
-        flight: FlightAssessment?,
+        _ review: GPSCorrectionReview,
+        journey: FlightJourney?,
     ) -> FlightStatusText {
-        if let flight {
-            switch flight.progress {
+        if let journey {
+            switch journey.progress {
                 case .flightLikely:
                     return .init(
                         title: .flightStatusLikelyTitle,
@@ -715,9 +715,17 @@ enum WhereFormat {
                             explanation: .flightStatusUncertainDescription,
                         )
                     }
+                    if journey.members.count > 1 {
+                        return .init(
+                            title: .flightStatusArrivalTitle,
+                            explanation: review.proposal == nil
+                                ? .flightStatusSharedArrivalDescription :
+                                .flightStatusReadyDescription,
+                        )
+                    }
             }
         }
-        return switch state {
+        return switch review.state {
             case .pending:
                 .init(
                     title: .flightStatusArrivalTitle,

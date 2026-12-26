@@ -57,7 +57,7 @@ struct CalendarDayInspectionTests {
 
     @Test func focusedPresenceKeepsDateWideItemsFreshWithoutChangingGridKeys() throws {
         let report = PreviewSupport.interruptedStayYearReportModel()
-        let flight = try #require(report.completedFlights.first)
+        let flight = try #require(report.flightHistory.journeys.first)
         let day = CalendarDay(from: flight.startedAt, in: report.calendar)
         let month = try PresenceCalendar.month(
             year: day.year,
@@ -125,7 +125,54 @@ struct CalendarDayInspectionTests {
         #expect(withoutPlans.presence.regions.isEmpty)
     }
 
-    @Test func groupsOnlySupportedTravelAndReplacesTimingUnderTheSameBadge() {
+    @Test func regroupingOvernightFlightsRefreshesTheSameDayWithoutChangingTotals() throws {
+        let report = PreviewSupport.loadedYearReportModel()
+        let original = report.report
+        let day = CalendarDay(year: report.selectedYear, month: 10, day: 14)
+        let previous = day.adding(days: -1)
+        let trip = FlightHistoryFixture(overnightInto: day, calendar: report.calendar)
+        let completed = [trip.first, trip.second]
+        func publish(_ journeys: [FlightJourney]) {
+            report.setDataIssueScan(DataIssueScanResult(
+                revision: UUID(),
+                issues: [],
+                reviews: [],
+                completedFlights: completed,
+                journeys: journeys,
+                nextReassessmentAt: nil,
+            ))
+        }
+        let separate = completed.map(FlightJourney.init)
+        publish(separate)
+        let month = try PresenceCalendar.month(
+            year: day.year,
+            month: day.month,
+            regionsByDay: [:],
+            calendar: report.calendar,
+            referenceDate: report.referenceDate,
+            flightDays: report.flightDayKeys,
+        )
+        let cell = try #require(month.days.first { $0.dayOfMonth == day.day })
+        func facts() -> CalendarDayInspection {
+            CalendarDayInspection(cell: cell, report: report, focusedRegion: nil)
+        }
+        #expect(facts().flights.map(\.id) == separate.map(\.id))
+        publish([trip.journey])
+        let flights = facts().flights
+        try #require(flights.count == 1)
+        #expect(flights[0].id == trip.journey.id)
+        #expect(flights[0].periods == trip.periods)
+        #expect(flights[0].arrival == trip.second.progress.arrival)
+        #expect(report.flightHistory.byDay[previous] == flights)
+        #expect(report.flightDayKeys == [previous, day])
+        #expect(report.correctionReviews.isEmpty)
+        publish(separate.reversed())
+        #expect(facts().flights.map(\.id) == separate.map(\.id))
+        #expect(report.report == original)
+    }
+
+    @Test(arguments: [false, true])
+    func groupsOnlySupportedTravelAndReplacesTimingUnderTheSameBadge(reversed: Bool) throws {
         let report = PreviewSupport.loadedYearReportModel()
         let start = CalendarDay(year: report.selectedYear, month: 10, day: 14)
         let first = start.startOfDay(in: report.calendar)
@@ -164,8 +211,9 @@ struct CalendarDayInspectionTests {
             )
         }
         let morning = assessment(firstID, split, complete)
+        // Conflicting samples can reuse the same departure ID at different times.
         let evening = assessment(
-            .init(recordingSource: .legacy, departureSampleID: UUID()),
+            firstID,
             [.init(
                 start: first.addingTimeInterval(36000),
                 end: first.addingTimeInterval(39600),
@@ -174,37 +222,48 @@ struct CalendarDayInspectionTests {
             complete,
         )
         let pending = assessment(firstID, split, .awaitingArrival)
-        #expect(CalendarDayInspection.flightsByDay([pending], calendar: report.calendar).isEmpty)
-        let unique = CalendarDayInspection.flightsByDay(
-            [pending, morning, morning],
+        let unique = FlightHistory(
+            [pending, morning, morning].map(FlightJourney.init),
             calendar: report.calendar,
         )
-        #expect(unique[start] == [morning])
+        #expect(unique.byDay[start]?.map(\.id) == [FlightJourney(morning).id])
         func publish(_ flights: [FlightAssessment]) {
+            let journeys = flights.map(FlightJourney.init)
             report.setDataIssueScan(DataIssueScanResult(
                 revision: UUID(),
                 issues: [],
                 reviews: [],
                 completedFlights: flights,
+                journeys: reversed ? journeys.reversed() : journeys,
                 nextReassessmentAt: nil,
             ))
         }
         publish([evening, morning])
         let keys = report.flightDayKeys
         #expect(keys == [start, start.adding(days: 2)])
-        #expect(report.calendarFlights[start] == [morning, evening])
-        #expect(report.calendarFlights[start.adding(days: 2)] == [morning])
-        #expect(morning.supportedPeriods.count == 2)
-        #expect(morning.progress.arrival?.isTimingUncertain == true)
+        let order = [morning, evening].map { FlightJourney($0).id }
+        #expect(report.flightHistory.byDay[start]?.map(\.id) == order)
+        let laterFlights = try #require(report.flightHistory.byDay[start.adding(days: 2)])
+        #expect(laterFlights.map(\.id) == [FlightJourney(morning).id])
+        #expect(laterFlights.first?.periods.count == 2)
+        #expect(laterFlights.first?.arrival.isTimingUncertain == true)
         let observed = assessment(firstID, split, .completed(arrival: .observedGround(
             firstObservedAt: later,
             confirmedAt: later,
         )))
         publish([evening, observed])
         #expect(report.flightDayKeys == keys)
-        #expect(report.calendarFlights[start] == [observed, evening])
+        #expect(report.flightHistory.byDay[start]?.map(\.id) == order)
+        #expect(report.flightHistory.byDay[start]?.first?.arrival == observed.progress.arrival)
+        let extended = assessment(firstID, [
+            .init(start: first, end: first.addingTimeInterval(3600), kind: .observedMotion),
+            split[1],
+        ], observed.progress)
+        publish([evening, extended])
+        #expect(report.flightDayKeys == keys)
+        #expect(report.flightHistory.byDay[start]?.first?.periods == extended.supportedPeriods)
         publish([])
         #expect(report.flightDayKeys.isEmpty)
-        #expect(report.calendarFlights.isEmpty)
+        #expect(report.flightHistory.byDay.isEmpty)
     }
 }

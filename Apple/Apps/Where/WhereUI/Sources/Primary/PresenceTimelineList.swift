@@ -20,7 +20,7 @@ struct PresenceTimelineList: View {
 
     enum RowID: Hashable {
         case recorded(RegionStint.ID)
-        case flight(FlightAssessment.ID)
+        case flight(FlightJourney.ID)
         case planned(PlanningTimelineItem.ID)
         case estimate
 
@@ -68,7 +68,7 @@ struct PresenceTimelineList: View {
             .map { PresenceTimeline.stints(from: $0, calendar: report.calendar) } ?? []
         let recordedItems = PresenceJourneyItem.items(
             stints: stints,
-            flights: report.completedFlights,
+            flightHistory: report.flightHistory,
             year: report.selectedYear,
             calendar: report.calendar,
         )

@@ -6,12 +6,19 @@ import WhereCore
 /// One recorded GPS point, its flight evidence, and its available reversible decision.
 struct FlightReviewPointRow: View {
     let point: FlightReviewPresentation.Point
+    var deviceLabel: String?
     let select: (FlightPointCorrection) -> Void
+
     var body: some View {
         if let correction = point.correction {
-            FlightReviewPointButton(point: point, correction: correction, select: select)
+            FlightReviewPointButton(
+                point: point,
+                deviceLabel: deviceLabel,
+                correction: correction,
+                select: select,
+            )
         } else {
-            FlightReviewPointContent(point: point)
+            FlightReviewPointContent(point: point, deviceLabel: deviceLabel)
                 .accessibilityElement(children: .combine)
         }
     }
@@ -19,20 +26,26 @@ struct FlightReviewPointRow: View {
 
 private struct FlightReviewPointButton: View {
     let point: FlightReviewPresentation.Point
+    let deviceLabel: String?
     let correction: FlightPointCorrection
     let select: (FlightPointCorrection) -> Void
 
+    private var inputLabel: LocalizedStringResource {
+        let time = point.point.sample.timestamp.formatted(.dateTime.hour().minute().second())
+        if let deviceLabel {
+            return .flightReviewPointActionAtSource(correction.action.title, time, deviceLabel)
+        }
+        return .flightReviewPointActionAt(correction.action.title, time)
+    }
+
     var body: some View {
         Button { select(correction) } label: {
-            FlightReviewPointContent(point: point)
+            FlightReviewPointContent(point: point, deviceLabel: deviceLabel)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityInputLabels([
-            Text(String(localized: .flightReviewPointActionAt(
-                correction.action.title,
-                point.point.sample.timestamp.formatted(.dateTime.hour().minute().second()),
-            ))),
+            Text(inputLabel),
             Text(correction.action.title),
         ])
     }
@@ -117,6 +130,23 @@ extension FlightPointCorrection.Action {
                         evidence: .ground,
                         correction: nil,
                     ), select: { _ in })
+                }
+            }
+            whereSnapshot(
+                name: "SameSecond",
+                configurations: .fullContentPhoneLightDarkWithAX5AndAnnotations,
+                measurementReadiness: .immediate,
+            ) {
+                let report = PreviewSupport.pairedFlightReport(ready: true)
+                let model = FlightReviewModel(review: report.correctionReviews[0], report: report)
+                Form {
+                    ForEach(model.recordedPoints.dropFirst(2).prefix(2)) { point in
+                        FlightReviewPointRow(
+                            point: point,
+                            deviceLabel: model.deviceLabel(for: point.point),
+                            select: model.selectPointCorrection,
+                        )
+                    }
                 }
             }
         }

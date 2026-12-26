@@ -91,7 +91,7 @@ private struct EditableTimelinePlan: View {
 
 /// A completed flight on the same connected rail as recorded and planned stays.
 struct FlightJourneyRow: View {
-    let flight: FlightAssessment
+    let flight: FlightHistory.Journey
     let calendar: Calendar
     let isFirst: Bool
     let isLast: Bool
@@ -99,23 +99,21 @@ struct FlightJourneyRow: View {
     @Environment(\.stylesheet) private var stylesheet
 
     var body: some View {
-        if case let .completed(arrival) = flight.progress {
-            HStack(spacing: stylesheet.timeline.rail.toCardSpacing) {
-                Color.clear.frame(width: stylesheet.timeline.rail.nodeSize)
+        HStack(spacing: stylesheet.timeline.rail.toCardSpacing) {
+            Color.clear.frame(width: stylesheet.timeline.rail.nodeSize)
 
-                FlightJourneyDetails(flight: flight, arrival: arrival, calendar: calendar)
-            }
-            .padding(.vertical, stylesheet.timeline.flight.verticalPadding)
-            .background(alignment: .leading) {
-                PresenceJourneyRail(
-                    tint: stylesheet.timeline.flight.tint,
-                    marker: .flight,
-                    isFirst: isFirst,
-                    isLast: isLast,
-                )
-            }
-            .accessibilityElement(children: .combine)
+            FlightJourneyDetails(flight: flight, calendar: calendar)
         }
+        .padding(.vertical, stylesheet.timeline.flight.verticalPadding)
+        .background(alignment: .leading) {
+            PresenceJourneyRail(
+                tint: stylesheet.timeline.flight.tint,
+                marker: .flight,
+                isFirst: isFirst,
+                isLast: isLast,
+            )
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

@@ -110,8 +110,12 @@ public struct FlightAssessment: Identifiable, Hashable, Sendable {
 
     /// Coalesced display intervals never bridge an unsupported recording gap.
     public var supportedPeriods: [DateInterval] {
+        Self.supportedPeriods(for: supportedIntervals)
+    }
+
+    static func supportedPeriods(for intervals: [TravelInterval]) -> [DateInterval] {
         var periods: [DateInterval] = []
-        for interval in supportedIntervals.sorted(by: { $0.start < $1.start }) {
+        for interval in intervals.sorted(by: { $0.start < $1.start }) {
             if let previous = periods.last, interval.start <= previous.end {
                 periods[periods.count - 1] = DateInterval(
                     start: previous.start,

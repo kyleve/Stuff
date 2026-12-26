@@ -532,6 +532,56 @@ struct WhereServicesTests {
         #expect(await recorder.pingCount == 1)
     }
 
+    @Test func remoteGPSImportsJoinAndSplitJourneysWithoutChangingTheReport() async throws {
+        let pair = FlightTrajectoryFixtures.PairedFlight()
+        let remoteChanges = ScriptedStoreRemoteChangeSource()
+        let store = try SwiftDataStore.inMemory(remoteChangeSource: remoteChanges)
+        try await store.perform {
+            for sample in pair.pending + pair.conflictingFixes.prefix(1) {
+                try await store.add(sample: sample)
+            }
+        }
+        let attribution = SampleCorrectionTestSupport.attribution
+        let services = WhereServices.forTesting(
+            store: store,
+            locationSource: ScriptedLocationSource(),
+            attributor: attribution,
+            aggregator: SampleCorrectionTestSupport.aggregator,
+            now: { pair.now },
+        )
+        @Sendable func scan() async throws -> DataIssueScanResult {
+            try await services.resolution.scan(
+                year: 2026,
+                primaryRegions: attribution.loadedRegions,
+                driftThresholdMeters: 1000,
+                force: false,
+            )
+        }
+        let before = try await services.reports.yearReport(for: 2026)
+        let first = try await scan()
+        #expect(first.journeys.map(\.progress) == [.flightLikely])
+
+        try await store.simulateRemoteDayImport(samples: pair.confirmed, manualDays: [])
+        remoteChanges.yield()
+        try await waitUntil { try await scan().journeys.first?.members.count == 2 }
+        let joined = try await scan()
+        #expect(joined.revision != first.revision)
+        #expect(joined.journeys.first?.progress.arrival?.confirmedAt == pair.now)
+
+        // Only the other phone's late fix reveals the simultaneous disagreement.
+        let last = try #require(pair.conflictingFixes.last)
+        try await store.simulateRemoteDayImport(samples: [last], manualDays: [])
+        remoteChanges.yield()
+        try await waitUntil { try await scan().journeys.count == 2 }
+        let split = try await scan()
+        #expect(split.revision != joined.revision)
+        #expect(split.journeys.map(\.isPending) == [true, false])
+        let after = try await services.reports.yearReport(for: 2026)
+        #expect(after.days == before.days)
+        #expect(after.totals == before.totals)
+        await services.shutdown()
+    }
+
     @Test func remoteDayImportReconcilesNotificationsAndWidgets() async throws {
         let remoteChanges = ScriptedStoreRemoteChangeSource()
         let store = try SwiftDataStore.inMemory(remoteChangeSource: remoteChanges)
