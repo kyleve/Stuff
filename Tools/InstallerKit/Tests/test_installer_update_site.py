@@ -386,7 +386,12 @@ class InstallerUpdateSiteTests(unittest.TestCase):
     def test_public_command_handles_paths_with_spaces_and_help_outside_the_repository(
         self,
     ):
-        command = [sys.executable, "-m", "Tools.InstallerKit.installer_update_site"]
+        command = [
+            sys.executable,
+            "-S",
+            "-m",
+            "Tools.InstallerKit.installer_update_site",
+        ]
         environment = {
             "PATH": "/usr/bin:/bin",
             "PYTHONDONTWRITEBYTECODE": "1",

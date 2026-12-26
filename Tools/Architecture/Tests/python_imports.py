@@ -186,7 +186,7 @@ class PythonImportTests(unittest.TestCase):
         self.lint()
         self.write_installer_module("archive_request", *SIGNING)
         report = self.lint(failure="Download must not load the signing worker BROKEN")
-        for name in SIGNING:
+        for name in ("circleci_distribution", "archive_request", *SIGNING):
             self.assertIn(f"Tools.InstallerKit.{name}", report)
 
     def test_site_can_read_the_catalog_without_loading_publication_commands(self):
@@ -202,6 +202,7 @@ class PythonImportTests(unittest.TestCase):
             failure="The installer site must not load the distribution or feed commands BROKEN"
         )
         for name in (
+            "installer_update_site",
             "installer_site_data",
             "installer_update_feed",
             "installer_distribution",

@@ -5,6 +5,7 @@ import io
 from pathlib import Path
 import plistlib
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
@@ -18,6 +19,7 @@ from Tools.InstallerKit.Tests.Support.archive import (
     pull_request,
     write_archive,
 )
+from Tools.repository import repository_root
 
 
 def archive_environment(request):
@@ -221,17 +223,29 @@ class CircleCIArchiveTests(unittest.TestCase):
                     prepare(archive_request(), Path(temporary) / "source", fetch, run)
 
     def test_validate_requires_the_requested_run(self):
+        request = archive_request()
+        command = [
+            sys.executable,
+            "-B",
+            "-S",
+            "-m",
+            "Tools.InstallerKit.circleci_archive",
+        ]
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "Where.ipa"
-            write_archive(path)
-            with patch.dict(
-                "os.environ", archive_environment(archive_request()), clear=True
-            ):
-                self.assertEqual(main(["validate", str(path)]), 0)
-                write_archive(path, {"InstallerRun": "99"})
-                with redirect_stderr(io.StringIO()) as error:
-                    self.assertEqual(main(["validate", str(path)]), 1)
-                self.assertIn("InstallerRun", error.getvalue())
+            for run, status in ((request.run, 0), ("99", 1)):
+                with self.subTest(run=run):
+                    write_archive(path, {"InstallerRun": run})
+                    result = subprocess.run(
+                        [*command, "validate", path],
+                        cwd=repository_root(__file__),
+                        env=archive_environment(request),
+                        capture_output=True,
+                        text=True,
+                    )
+                    self.assertEqual(result.returncode, status, result.stderr)
+                    if status:
+                        self.assertIn("InstallerRun", result.stderr)
 
     def test_stage_rejects_wrong_stamps_and_missing_extension_before_host_inspection(
         self,
