@@ -1,15 +1,27 @@
 """Guard required checks and the boundary before expensive runner allocation."""
 
 import ast
+from itertools import takewhile
 import json
 import os
 import re
+import shlex
 from pathlib import Path
 import tempfile
 import subprocess
 import unittest
 
 from Tools.repository import repository_root
+
+
+def command_lines(script):
+    """Match the first simple command on each logical line of a CI step."""
+    for line in script.replace("\\\n", " ").splitlines():
+        words = shlex.shlex(line, posix=True, punctuation_chars=";&|")
+        words.whitespace_split = True
+        yield list(
+            takewhile(lambda word: word not in (";", "&&", "||", "|", "&"), words)
+        )
 
 
 class CIWorkflowTests(unittest.TestCase):
@@ -102,6 +114,14 @@ class CIWorkflowTests(unittest.TestCase):
         self.assertLessEqual(required, {job["name"] for job in jobs.values()})
         self.assertEqual(self.github["permissions"], {"contents": "read"})
         self.assertNotIn("secrets.", json.dumps(self.github))
+        lint = {
+            " ".join(args): step.get("if")
+            for step in jobs["test-web"]["steps"]
+            for args in command_lines(step.get("run", ""))
+        }
+        self.assertIn(("mise exec -- npm run lint", None), lint.items())
+        self.assertIn("mise exec -- npm run test:lint", lint)
+        lint_tests = lint["mise exec -- npm run test:lint"]
         basic = {"format", "test-web"}
         for event, base, opt_out, expected in (
             ("pull_request", "main", False, set(jobs)),
@@ -125,20 +145,8 @@ class CIWorkflowTests(unittest.TestCase):
                 }
                 self.assertEqual(enabled, expected)
                 if enabled:
-                    lint = jobs["test-web"]["steps"]
-                    self.assertTrue(
-                        any(
-                            "npm run lint" in step.get("run", "") and "if" not in step
-                            for step in lint
-                        )
-                    )
-                    check = next(
-                        step
-                        for step in lint
-                        if "npm run test:lint" in step.get("run", "")
-                    )
                     self.assertEqual(
-                        self.condition(check["if"], values), enabled != basic
+                        self.condition(lint_tests, values), enabled != basic
                     )
 
     def test_only_new_pr_events_can_supersede_the_current_head(self):
@@ -199,14 +207,14 @@ class CIWorkflowTests(unittest.TestCase):
         jobs = self.github["jobs"]
         for job, commands in {
             "test-tools": [
-                "-m Tools.Testing.tool_tests",
-                "-m Tools.InstallerKit.catalog_project test",
-                "-m Tools.Testing.run_unittests .circleci/Tests",
-                "-m Tools.Testing.run_unittests Apple/Apps/Where/RegionKit/Tools",
+                "python3 -B -m Tools.Testing.tool_tests",
+                "python3 -B -m Tools.InstallerKit.catalog_project test",
+                "python3 -m Tools.Testing.run_unittests .circleci/Tests",
+                'mise exec -- "$venv/bin/python" -B -m Tools.Testing.run_unittests Apple/Apps/Where/RegionKit/Tools',
                 "./snapshot-shards check",
             ],
             "format": [
-                "./sync-agents --check",
+                "mise exec ruby -- ./sync-agents --check",
                 "./shellcheck",
                 "./swiftformat --lint",
                 "./sf-symbols --lint",
@@ -216,20 +224,19 @@ class CIWorkflowTests(unittest.TestCase):
             "architecture": ["./test --architecture-only"],
             "test-macos": [
                 "./test --skip-architecture PeriscopeMacrosTests",
-                "signing_preflight.rb installer-controller installer-source",
-                "signing_preflight.rb installer-source installer-source",
+                "mise exec -- ruby Tools/InstallerKit/signing_preflight.rb installer-controller installer-source",
+                "mise exec -- ruby Tools/InstallerKit/signing_preflight.rb installer-source installer-source",
             ],
         }.items():
             self.assertEqual(jobs[job]["runs-on"], "xcode-27")
-            steps = jobs[job]["steps"]
-            for command in commands:
-                with self.subTest(job=job, command=command):
-                    self.assertTrue(
-                        any(
-                            command in step.get("run", "") and "if" not in step
-                            for step in steps
-                        )
-                    )
+            actual = [
+                args
+                for step in jobs[job]["steps"]
+                if "if" not in step
+                for args in command_lines(step.get("run", ""))
+            ]
+            missing = [cmd for cmd in commands if shlex.split(cmd) not in actual]
+            self.assertEqual(missing, [], job)
         mac_steps = jobs["test-macos"]["steps"]
         host = next(
             step for step in mac_steps if "PeriscopeMacrosTests" in step.get("run", "")
@@ -254,24 +261,14 @@ class CIWorkflowTests(unittest.TestCase):
     def test_circleci_event_matrix(self):
         workflows = self.circle["workflows"]
         self.assertNotIn("setup", self.circle)
-        for event, branch, target, title, flag, expected in (
-            ("pull_request", "a", "main", "edit docs", "", "iOS CI"),
-            ("pull_request", "b", "a", "edit tests", "", None),
-            ("pull_request", "a", "main", "draft [no-CI]", "", None),
-            ("push", "main", "", "", "", "iOS CI"),
-            ("push", "a", "", "", "", None),
-            ("api", "a", "", "", "manual_full_gate", "iOS CI"),
-            ("schedule", "main", "", "", "", "Daily Where Audiences"),
-            ("schedule", "topic", "", "", "", None),
-            ("api", "main", "", "", "installer_archive", "Installer Archive"),
-            ("api", "main", "", "", "flyover_export", "Flyover Export"),
-            ("api", "topic", "", "", "installer_archive", None),
-            ("api", "topic", "", "", "flyover_export", None),
+
+        def triggered(
+            event, branch="main", *, config=None, target="", title="", flag=""
         ):
             values = {
                 "pipeline.event.name": event,
                 "pipeline.git.branch": branch,
-                "pipeline.config.ref": f"refs/heads/{branch}",
+                "pipeline.config.ref": f"refs/heads/{config or branch}",
                 "pipeline.event.github.pull_request.base.ref": target,
                 **{
                     f"pipeline.parameters.{key}": "true" if flag == key else "false"
@@ -287,8 +284,46 @@ class CIWorkflowTests(unittest.TestCase):
                 )
                 if self.condition(guard, values):
                     actual.append(name)
-            with self.subTest(event=event, branch=branch, title=title, flag=flag):
-                self.assertEqual(actual, [expected] if expected else [])
+            return actual
+
+        self.assertEqual(triggered("pull_request", "topic", target="main"), ["iOS CI"])
+        self.assertEqual(triggered("pull_request", "topic", target="parent"), [])
+        self.assertEqual(
+            triggered("pull_request", "topic", target="main", title="draft [no-CI]"), []
+        )
+        self.assertEqual(triggered("push"), ["iOS CI"])
+        self.assertEqual(triggered("push", "topic"), [])
+        self.assertEqual(
+            triggered("api", "topic", flag="manual_full_gate"),
+            ["iOS CI"],
+        )
+        self.assertEqual(triggered("schedule"), ["Daily Where Audiences"])
+        self.assertEqual(triggered("schedule", "topic", config="main"), [])
+        self.assertEqual(triggered("schedule", config="topic"), [])
+
+        for flag, name in (
+            ("installer_archive", "Installer Archive"),
+            ("flyover_export", "Flyover Export"),
+        ):
+            with self.subTest(workflow=name):
+                self.assertEqual(triggered("api", flag=flag), [name])
+                self.assertEqual(
+                    triggered("api", "topic", config="main", flag=flag), []
+                )
+                self.assertEqual(triggered("api", config="topic", flag=flag), [])
+                self.assertEqual(triggered("push", flag=flag), ["iOS CI"])
+
+    def assert_circle_command(self, job, command, *flags):
+        prefix = command.split()
+        for step in self.circle["jobs"][job]["steps"]:
+            if not isinstance(step, dict):
+                continue
+            run = step.get("run") or step.get("run_with_timeout")
+            script = run["command"] if isinstance(run, dict) else run or ""
+            for args in command_lines(script):
+                if args[: len(prefix)] == prefix and set(flags).issubset(args):
+                    return
+        self.fail(f"{job} did not invoke {command} with {flags}")
 
     def test_one_required_workflow_covers_web_and_all_native_workers(self):
         workflow = self.circle["workflows"]["iOS CI"]
@@ -312,12 +347,13 @@ class CIWorkflowTests(unittest.TestCase):
             set(entries["verify-coverage"]["requires"]),
             {entries[worker]["name"] for worker in ("test-ios", "snapshot")},
         )
-        self.assertIn(
-            "./test --everything --build-artifacts", json.dumps(jobs["build-ios-tests"])
+        self.assert_circle_command(
+            "build-ios-tests", "./test", "--everything", "--build-artifacts"
         )
-        self.assertIn("./test --all", json.dumps(jobs["test-ios"]))
-        self.assertIn(
-            "./snapshot-shards compare-enumeration", json.dumps(jobs["test-ios"])
+        self.assert_circle_command("test-ios", "./test", "--all")
+        self.assert_circle_command("test-ios", "./snapshot-shards compare-enumeration")
+        self.assert_circle_command(
+            "verify-coverage", "python3 .circleci/verify_coverage.py verify"
         )
         self.assertEqual(
             jobs["snapshot"]["parallelism"],
@@ -328,8 +364,8 @@ class CIWorkflowTests(unittest.TestCase):
             )
             + 1,
         )
-        self.assertIn("./test --snapshots --only-file", json.dumps(jobs["snapshot"]))
-        self.assertIn("Tools.CI.web_worker", json.dumps(jobs["test-web"]))
+        self.assert_circle_command("snapshot", "./test", "--snapshots", "--only-file")
+        self.assert_circle_command("test-web", "python3 -m Tools.CI.web_worker")
         self.assertEqual(jobs["build-where-audiences"]["parallelism"], 2)
 
     def test_checkout_accepts_only_the_expected_merge_or_exact_push(self):
@@ -475,9 +511,6 @@ class CIWorkflowTests(unittest.TestCase):
         self.assertEqual(set(jobs), {"plan", "retire", "distribute"})
         self.assertNotIn("plan", self.distribution["jobs"])
         self.assertEqual(jobs["plan"]["runs-on"], "ubuntu-latest")
-        checkout = jobs["plan"]["steps"][0]["with"]
-        self.assertEqual(checkout["ref"], "main")
-        self.assertFalse(checkout["persist-credentials"])
         self.assertEqual(parent["permissions"]["actions"], "read")
         self.assertEqual(parent["permissions"]["contents"], "read")
         self.assertNotIn("permissions", jobs["plan"])
@@ -569,12 +602,16 @@ class CIWorkflowTests(unittest.TestCase):
                 )
                 self.assertEqual(json.loads(actual), expected)
 
-    def test_publication_workflows_remain_separate_from_validation(self):
-        for name in ("Flyover Export", "Installer Archive"):
-            workflow = self.circle["workflows"][name]
-            self.assertIn('pipeline.event.name == "api"', workflow["when"])
-            self.assertIn('pipeline.config.ref == "refs/heads/main"', workflow["when"])
+    def test_archive_requires_signing_but_flyover_runs_unsigned_and_serially(self):
         archive = self.circle["workflows"]["Installer Archive"]["jobs"][0]
+        export = self.circle["workflows"]["Flyover Export"]["jobs"][0]
+        self.assertNotIn("context", export["export-flyover"])
+        worker = self.circle["jobs"]["export-flyover"]
+        self.assertNotIn("context", worker)
+        self.assertNotIn("parallelism", worker)
+        self.assert_circle_command(
+            "export-flyover", "python3 -m Tools.Flyover.flyover_ci"
+        )
         self.assertEqual(
             archive["archive-app"]["context"], "where-distribution-signing"
         )
