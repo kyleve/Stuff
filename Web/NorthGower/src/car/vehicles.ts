@@ -1,7 +1,7 @@
 import { cabDepth, rail } from '../r68/dimensions.ts';
 import { front, rear, wheelbase } from './dimensions.ts';
 
-const lampDepth = (cabDepth(0.72) + 0.064) * rail.scale;
+const lampDepth = (cabDepth(rail.markerX) + 0.064) * rail.scale;
 const truck = {
     track: rail.gauge * rail.scale, radius: rail.radius * rail.scale, halfWidth: 0.068 * rail.scale,
 };
@@ -44,14 +44,16 @@ export const vehicles = {
         // Keep the lower sill and wiper in view without letting the gauge
         // pods obstruct the street on a phone in landscape.
         eye: { x: 0.87 * rail.scale, y: 2.36 * rail.scale, z: -10.51 * rail.scale },
-        head: { x: 0.72 * rail.scale, y: 1.61 * rail.scale, z: -lampDepth },
-        tail: { x: 0.72 * rail.scale, y: 1.89 * rail.scale, z: lampDepth },
+        head: { x: rail.markerX * rail.scale, y: rail.lampY * rail.scale, z: -lampDepth },
+        tail: { x: rail.markerX * rail.scale, y: rail.markerY * rail.scale, z: lampDepth },
     },
 };
 export type Vehicle = keyof typeof vehicles;
 
 // The red end markers on the subway stay on in daylight.
 export const rearLighting = {
-    opel: { plate: true, constant: false },
-    r68: { plate: false, constant: true },
-} satisfies Record<Vehicle, { plate: boolean; constant: boolean }>;
+    opel: { plate: true, constant: false, spill: { down: 0.19, back: 0.51, power: 1 } },
+    // Keep the small marker's reflection inside its surround. The GT's
+    // wider pool of light would put a second red spot on the cab door.
+    r68: { plate: false, constant: true, spill: { down: 0, back: 0.115, power: 0.039 } },
+} satisfies Record<Vehicle, { plate: boolean; constant: boolean; spill: { down: number; back: number; power: number } }>;

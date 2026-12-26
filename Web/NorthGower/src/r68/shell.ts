@@ -6,8 +6,11 @@ import { aperture, attach, decal, vent } from './panels.ts';
 
 const { halfBody: halfWidth, eave, skirt } = rail;
 const corner = halfWidth - rail.brow;
-const endSide = cabDepth(rail.brow) - corner;
-const waist = 2.045;
+// The crown rolls farther along the car than the corner turns
+// across it. Give the longitudinal arc its own radius so changing
+// the window width doesn't flatten the transition into the roof.
+const endSide = cabDepth(rail.brow) - 0.224;
+const waist = rail.waist;
 const top = 3.128;
 const pitch = rail.doorPitch;
 
@@ -39,7 +42,7 @@ function doorway(g: Group, m: Finishes, x: number) {
 // broad flat section between. Leave the courses uninterrupted at the cab.
 function ribbing(g: Group, m: Finishes, x: number, width: number) {
     const profile: [number, number][] = [[skirt, -0.026], [skirt + 0.035, 0]];
-    for (const y of [1.202, 1.293, 1.384, 1.864, 1.952, 2.024]) {
+    for (const y of [1.202, 1.293, ...rail.belt, 1.952, 2.024]) {
         profile.push([y - 0.026, 0], [y - 0.01, 0.018], [y + 0.006, 0.018], [y + 0.018, 0]);
     }
     profile.push([waist, 0]);
@@ -53,7 +56,7 @@ function sideWall(body: Group, m: Finishes, sign: number) {
     const span = pitch - 2 * opening;
     const mid = (waist + top) / 2;
     block(wall, m.steel, [0, (top + eave) / 2, -0.026], [2 * endSide, eave - top, 0.052]);
-    block(wall, m.chrome, [0, eave - 0.024, 0.004], [2 * endSide, 0.021, 0.015]);
+    block(wall, m.chrome, [0, eave - 0.017, 0.004], [2 * endSide, 0.021, 0.015]);
     for (let i = 0; i < 4; i++) {
         const x = (i - 1.5) * pitch;
         doorway(wall, m, x);
@@ -97,7 +100,7 @@ function sideWall(body: Group, m: Finishes, sign: number) {
         }
         for (let i = 0; i < 38; i++) {
             const x = (i + 0.5) * endSide / 38;
-            disc(wall, m.sill, [side * x, 3.233, 0.001], 0.01, 0.006);
+            disc(wall, m.sill, [side * x, 3.192, 0.001], 0.01, 0.006);
         }
     }
     wall.position.x = sign * halfWidth;
@@ -113,42 +116,57 @@ function shoulder(angle: number, x: number) {
     return endSide + (cabDepth(x) - endSide) * Math.sin(angle);
 }
 
+// A broad crown and tighter shoulders than a half ellipse. The seams
+// and vents sit on this same profile so they follow changes to the roof.
+function crown(angle: number) {
+    return (rail.height - eave) * Math.sin(angle) * (1 + 0.29 * Math.cos(angle) ** 2);
+}
+
+function roofSlope(angle: number) {
+    const dx = halfWidth * Math.sin(angle);
+    const dy = (rail.height - eave) * Math.cos(angle) * (1.29 - 0.87 * Math.sin(angle) ** 2);
+    return Math.atan2(dy, dx);
+}
+
 function roof(g: Group, m: Finishes) {
     const layers: XYZ[][] = [];
     for (const s of sides) {
         const cap = (angle: number) => {
             const width = rail.brow + corner * Math.cos(angle);
-            const rise = (rail.height - eave) * Math.cos(angle);
             return sample(48, t => {
                 const x = -Math.cos(Math.PI * t) * width;
-                return [x, eave + rise * Math.sin(Math.PI * t), s * shoulder(angle, x)];
+                return [x, eave + Math.cos(angle) * crown(Math.PI * t), s * shoulder(angle, x)];
             });
         };
         const sections = Array.from({ length: 13 }, (_, i) => cap(arc * i / 12));
         layers.push(...(s < 0 ? sections.reverse() : sections));
         for (const t of sides) {
-            const bend = (y: number) => sample(12, f => {
+            const bend = (y: number, rib = 0) => sample(12, f => {
                 const x = t * (rail.brow + corner * Math.cos(f * arc));
-                return [x, y, s * shoulder(f * arc, x)];
+                return [x + t * rib * Math.cos(f * arc), y, s * (shoulder(f * arc, x) + rib * Math.sin(f * arc))];
             });
-            surface(g, m.steel, [bend(skirt), bend(eave)]);
+            surface(g, m.steel, [bend(skirt), bend(waist), bend(eave)]);
+            for (const y of rail.belt) {
+                surface(g, m.steel, [bend(y - 0.017), bend(y - 0.006, 0.012), bend(y + 0.008, 0.011), bend(y + 0.016)]);
+            }
         }
         // Raised roof seams follow the arched section, with a pair of louvres at each end.
-        for (let n = 0; n < 12; n++) {
-            const a = 0.144 + n * 0.113;
-            const x = halfWidth * Math.cos(a), y = eave + (rail.height - eave) * Math.sin(a);
-            block(g, m.steel, [s * x, y, 0], [0.019, 0.019, 2 * endSide])
-                .rotation.z = -s * Math.atan(0.248 / Math.tan(a));
+        for (let n = 0; n < 10; n++) {
+            const a = 0.248 + n * 0.128;
+            const x = halfWidth * Math.cos(a), y = eave + crown(a);
+            block(g, m.steel, [s * x, y, 0], [0.016, 0.014, 2 * (endSide - 0.37)])
+                .rotation.z = -s * roofSlope(a);
         }
         for (const z of [-9.24, 9.24]) {
             const grille = new Group();
             vent(grille, m, [0, 0, 0], 0.914, 0.327, 8);
-            grille.rotation.set(-1.135, s * Math.PI / 2, 0, 'YXZ');
-            grille.position.set(s * 1.29, 3.537, z);
+            const a = 0.556;
+            grille.rotation.set(roofSlope(a) - arc, s * arc, 0, 'YXZ');
+            grille.position.set(s * halfWidth * Math.cos(a), eave + crown(a), z);
             attach(g, grille);
         }
     }
-    surface(g, m.alloy, layers);
+    surface(g, m.roof, layers);
 }
 
 export function shell(g: Group, m: Finishes) {

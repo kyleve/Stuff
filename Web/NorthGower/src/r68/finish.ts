@@ -1,4 +1,4 @@
-import { DoubleSide, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, RepeatWrapping, type BufferGeometry, type Group } from 'three';
+import { DoubleSide, Float32BufferAttribute, MathUtils, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, RepeatWrapping, type BufferGeometry, type Group } from 'three';
 import { randomAt } from '../world/random.ts';
 import { label } from '../car/parts.ts';
 import { rail } from './dimensions.ts';
@@ -31,7 +31,7 @@ function rollsign(end: boolean) {
         ctx.fillStyle = '#0d1015';
         ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
         if (end) {
-            bullet(ctx, 256, 356, 210);
+            bullet(ctx, 256, 358, 195);
         } else {
             // Both destinations and their boroughs share the small upper
             // pane, with a separate compartment for the route at its right.
@@ -80,17 +80,27 @@ export function brushedSteel(body: Group, m: Finishes) {
     });
     map!.wrapS = map!.wrapT = RepeatWrapping;
     m.steel.map = m.alloy.map = map;
+    m.steel.vertexColors = m.alloy.vertexColors = true;
     for (const child of body.children) {
         if (!(child instanceof Mesh) || (child.material !== m.steel && child.material !== m.alloy)) continue;
         const g = (child.geometry as BufferGeometry);
         const p = g.getAttribute('position'), uv = g.getAttribute('uv');
         const normal = g.getAttribute('normal');
+        const tint = new Float32BufferAttribute(new Float32Array(p.count * 3).fill(1), 3);
         for (let i = 0; i < p.count; i++) {
             const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
             const end = Math.abs(normal.getZ(i)) > 0.55;
             const top = y > rail.eave && Math.abs(normal.getY(i)) > 0.65;
             uv.setXY(i, (end && !top ? x : z) / 3.2, (top ? x : y) / 1.66);
+            // The recess sees very little sky near the jambs or lintel.
+            // Bake this soft falloff into the steel for both renderers.
+            if (Math.abs(x) <= rail.jamb + 0.001 && Math.abs(Math.abs(z) - (rail.endWall - rail.recess)) < 0.03) {
+                const edge = Math.min(rail.jamb - Math.abs(x), rail.lintel - y, y - rail.floor);
+                const light = 0.36 + 0.64 * MathUtils.clamp(edge / 0.215, 0, 1);
+                tint.setXYZ(i, light * 0.84, light * 0.975, light);
+            }
         }
+        g.setAttribute('color', tint);
     }
 }
 
@@ -112,12 +122,13 @@ export function finishes() {
     const light = (color: number, emissive: number) =>
         new MeshStandardMaterial({ color, emissive, metalness: 0.34, roughness: 0.24 });
     return {
-        steel: solid(0xdadbdc, 0.34, 0.74), alloy: solid(0xb4b5b5, 0.37, 0.81),
+        steel: solid(0xc7cbce, 0.36, 0.72), alloy: solid(0xb4b5b5, 0.37, 0.81),
+        roof: solid(0xdce1e4, 0.46, 0.53), spring: solid(0x97705a, 0.45, 0.71),
         chrome: solid(0xf1f0ed, 0.171, 0.94), sill: solid(0x73757a, 0.39, 0.84),
         black: solid(0x141518, 0.57), iron: solid(0x343335, 0.59, 0.43),
         rubber: solid(0x242327, 0.64), oxide: solid(0x645143, 0.68, 0.38),
         liner: cabin(0xc4bbaa), tangerine: cabin(0xe66523), yellow: cabin(0xf9ac40),
-        glass, marker: solid(0xbd150e, 0.22, 0.21), beam: light(0xc7c6b8, 0xffe9c7), red: light(0x9e0404, 0x680302),
+        glass, marker: solid(0xbd150e, 0.22, 0.21), beam: light(0xc7c6b8, 0xffe9c7), red: light(0x9e0404, 0x8e1108),
         tube: light(0xfffce8, 0xfff6dc), rollsign: rollsign(true), destination: rollsign(false),
         number: label(384, 160, ctx => {
             ctx.fillStyle = '#111319';

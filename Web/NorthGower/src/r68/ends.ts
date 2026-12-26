@@ -1,74 +1,9 @@
 import { Group, Mesh, type BufferGeometry } from 'three';
-import { block, disc, oval, ring, sample, sides, surface, trim, weld, type XYZ } from '../car/parts.ts';
+import { block, sample, sides, surface, weld, type XYZ } from '../car/parts.ts';
 import type { Finishes } from './finish.ts';
-import { aperture, attach, decal } from './panels.ts';
+import { aperture, attach, decal, windscreen } from './panels.ts';
 import { cabDepth, cabSlope, rail } from './dimensions.ts';
-
-function lights(g: Group, m: Finishes, x: number, leading: boolean) {
-    block(g, m.sill, [x, 1.75, 0.018], [0.252, 0.31, 0.021]);
-    for (const [y, lens] of [[1.89, leading ? m.marker : m.red], [1.61, leading ? m.beam : m.chrome]] as const) {
-        disc(g, m.sill, [x, y, 0.018], 0.131, 0.023);
-        disc(g, m.black, [x, y, 0.035], 0.112, 0.022);
-        ring(g, m.chrome, [x, y, 0.043], 0.107, 0.012);
-        ring(g, m.alloy, [x, y, 0.053], 0.095, 0.008);
-        oval(g, lens, [x, y, 0.047], [0.087, 0.087, 0.022]);
-        for (const side of sides) disc(g, m.iron, [x + side * 0.119, y, 0.032], 0.008, 0.008);
-    }
-}
-
-function handrail(g: Group, m: Finishes, p: XYZ, y: number) {
-    const [x, low, z] = p;
-    trim(g, m.chrome, 0.014, [[x, low, z], [x, low, z + 0.072], [x, low + 0.044, z + 0.081],
-        [x, y - 0.044, z + 0.081], [x, y, z + 0.072], [x, y, z]]);
-}
-
-function guards(g: Group, m: Finishes) {
-    // Even the leading cab carries three chains across the recessed door.
-    // The safety springs rest on hooks below the destination window.
-    for (const y of [2.754, 2.389, 2.023]) {
-        for (const s of sides) {
-            block(g, m.sill, [s * 0.466, y, 0.029], [0.068, 0.054, 0.062]);
-            ring(g, m.chrome, [s * 0.457, y, 0.077], 0.021, 0.006).rotation.y = Math.PI / 2;
-        }
-        trim(g, m.iron, 0.0105, [[-0.457, y, 0.081], [-0.21, y - 0.114, 0.106], [0, y - 0.169, 0.123],
-            [0.21, y - 0.114, 0.106], [0.457, y, 0.081]]);
-        ring(g, m.sill, [0, y - 0.161, 0.125], 0.021, 0.005);
-    }
-    for (const [start, end] of [[1.171, 1.286], [1.245, 1.688], [2.038, 2.338]]) {
-        const dy = end - start;
-        const nodes: XYZ[] = [[0.57, start, 0.053], [0.847, start + dy * 0.25 - 0.083, 0.109],
-            [1.18, start + dy * 0.62 - 0.044, 0.087], [1.412, end, -0.035]];
-        trim(g, m.sill, 0.018, nodes);
-        for (let i = 0; i < nodes.length; i++) {
-            const point = nodes[i];
-            if (i === 0 || i === 3) block(g, m.sill, point, [0.063, 0.054, 0.093]);
-            else block(g, m.chrome, point, [0.03, 0.053, 0.052]).rotation.z = dy;
-        }
-    }
-}
-
-function coupler(g: Group, m: Finishes) {
-    for (let j = 0; j < 4; j++) {
-        block(g, m.iron, [0, 1.01 + 0.041 * j, 0.136], [1.067, 0.022, 0.455]);
-    }
-    for (let i = -10; i <= 10; i++) {
-        block(g, m.sill, [i * 0.049, 1.147, 0.139], [0.021, 0.016, 0.433]);
-    }
-    block(g, m.black, [0, 0.773, -0.215], [0.694, 0.362, 0.65]);
-    block(g, m.iron, [0, 0.758, 0.134], [0.37, 0.267, 0.456], 0.024);
-    block(g, m.oxide, [0, 0.707, 0.365], [0.412, 0.252, 0.092], 0.022);
-    block(g, m.rubber, [0, 0.523, 0.251], [0.394, 0.122, 0.274]);
-    block(g, m.black, [0.057, 0.751, 0.414], [0.16, 0.146, 0.012]);
-    for (const s of sides) {
-        disc(g, m.sill, [s * 0.112, 0.662, 0.404], 0.04, 0.044);
-        disc(g, m.black, [s * 0.112, 0.662, 0.429], 0.028, 0.009);
-        trim(g, m.rubber, 0.027, [[s * 0.51, 0.883, -0.032], [s * 0.454, 0.511, -0.085],
-            [s * 0.274, 0.472, -0.049], [s * 0.143, 0.641, 0.214]]);
-    }
-    for (let i = 0; i < 9; i++) disc(g, m.oxide, [(i - 4) * 0.039, 0.53, 0.39], 0.01, 0.009);
-    for (const x of [-1.128, -0.956]) block(g, m.iron, [x, 0.833, -0.06], [0.028, 0.27, 0.046]);
-    block(g, m.iron, [-1.042, 0.698, -0.06], [0.203, 0.036, 0.046]);
-}
+import { coupler, footplate, guards, lights } from './hardware.ts';
 
 // Form the pressing and all its fittings together, in end-local space.
 // For z' = z + f(x) the inverse transpose subtracts f'(x) * nz from nx.
@@ -88,49 +23,81 @@ function formCab(face: Group) {
     }
 }
 
-// The end door closes into a recess behind the windshield posts. It and
-// the coupler stay straight even though the car front wraps around them.
+// A rounded return around the two upper corners runs all the way back
+// to the end door. Keep the back edge straight while the front follows
+// the bow, so there is no daylight between the recess and its jambs.
+function vestibule(face: Group, m: Finishes) {
+    const { jamb, eave, recess, endWall } = rail;
+    const top = rail.lintel;
+    const radius = 0.067;
+    const front = (x: number, y: number): XYZ => [x, y, cabDepth(x) - endWall];
+    const lip: XYZ[] = [], boundary: XYZ[] = [];
+    for (const s of sides) {
+        const arc = sample(8, t => {
+            const a = t * Math.PI / 2;
+            return front(s * (jamb - radius + radius * Math.cos(a)), top - radius + radius * Math.sin(a));
+        });
+        const corner = arc.map(() => front(s * jamb, eave));
+        if (s < 0) {
+            lip.push(...arc, ...sample(12, t => front((2 * t - 1) * (jamb - radius), top)).slice(1, -1));
+            boundary.push(...corner, ...sample(12, t => front((2 * t - 1) * jamb, eave)).slice(1, -1));
+        } else {
+            lip.push(...arc.reverse());
+            boundary.push(...corner);
+        }
+    }
+    surface(face, m.steel, [boundary, lip]);
+    lip.unshift(front(-jamb, rail.floor - 0.045));
+    lip.push(front(jamb, rail.floor - 0.045));
+    const behind = (depth: number) => lip.map(([x,y]): XYZ => [x, y, -depth]);
+    surface(face, m.sill, [lip, behind(0.062)]);
+    surface(face, m.iron, [behind(0.062), behind(recess - 0.031)]);
+    surface(face, m.black, [behind(recess - 0.031), behind(recess + 0.034)]);
+    block(face, m.iron, [0, 1.046, -0.071], [jamb * 2, 0.197, 0.115]);
+}
+
 function endDoor(g: Group, m: Finishes) {
-    const z = -0.242;
-    aperture(g, m, [0, 2.669, z], [0.825, 1.234], [0.616, 0.992], 0.081, m.steel);
-    block(g, m.steel, [0, 1.596, z - 0.012], [0.823, 0.914, 0.024]);
-    block(g, m.sill, [0, 1.139, z - 0.026], [0.832, 0.026, 0.074]);
-    block(g, m.iron, [-0.283, 1.956, z + 0.006], [0.164, 0.022, 0.016]);
-    block(g, m.marker, [0.267, 2.071, z + 0.005], [0.147, 0.033, 0.009]);
-    for (const y of [1.295, 2.316, 3.072]) block(g, m.chrome, [-0.377, y, z + 0.017], [0.065, 0.072, 0.034]);
+    const z = -rail.recess;
+    const width = rail.jamb * 2;
+    aperture(g, m, [0, 2.579, z], [width, 1.176], [0.545, 0.941], 0.074);
+    block(g, m.black, [0, 2.579, z - 0.038], [0.613, 1.026, 0.026]);
+    surface(g, m.steel, [1.139, 1.334, 1.641, 1.991].map(y =>
+        sample(12, t => [width * (0.5 - t), y, z])));
+    block(g, m.sill, [0, 1.163, z + 0.002], [width, 0.051, 0.015]);
+    for (const s of sides) block(g, m.sill, [s * 0.376, 2.137, z + 0.004], [0.03, 1.933, 0.019]);
+    block(g, m.iron, [-0.283, 1.956, z + 0.006], [0.145, 0.021, 0.016]);
+    block(g, m.marker, [0.228, 2.014, z + 0.005], [0.151, 0.031, 0.009]);
+    for (const y of [1.295, 2.316, 3.072]) block(g, m.sill, [-0.369, y, z + 0.017], [0.056, 0.072, 0.034]);
+}
+
+// Horizontal pressed ribs run from the doorway, around the corners,
+// and onto the sides. Use the same bend as the outer stainless panels.
+function cheek(g: Group, m: Finishes, side: number) {
+    const { jamb, skirt, brow } = rail;
+    const at = (y: number, z = 0) => sample(18, t => [side * (jamb + (brow - jamb) * t), y, z]);
+    const base = 1.96;
+    surface(g, m.steel, [at(skirt), at(base)]);
+    for (const y of rail.belt) {
+        surface(g, m.steel, [at(y - 0.017), at(y - 0.006, 0.012), at(y + 0.008, 0.011), at(y + 0.016)]);
+    }
+    windscreen(g, m, side, base);
 }
 
 export function cabEnd(body: Group, m: Finishes, leading: boolean) {
     const face = new Group();
-    for (const s of sides) {
-        const x = s * 0.85;
-        aperture(face, m, [x, 2.659, 0], [0.844, 1.338], [0.708, 1.152], 0.089);
-        block(face, m.steel, [x, 1.4685, -0.012], [0.844, 1.043, 0.024]);
-        for (const y of [1.36, 1.927]) {
-            block(face, m.alloy, [s * 1.08, y, 0.008], [0.381, 0.022, 0.012]);
-            block(face, m.sill, [s * 1.074, y - 0.015, 0.004], [0.392, 0.008, 0.007]);
-        }
-        lights(face, m, s * 0.72, leading);
-        handrail(face, m, [s * 0.474, 1.232, 0], 1.582);
-        handrail(face, m, [s * 0.474, 2.84, 0], 3.286);
-        block(face, m.sill, [s * 0.424, 2.213, -0.14], [0.029, 2.157, 0.28]);
+    for (const side of sides) {
+        cheek(face, m, side);
+        lights(face, m, side * rail.markerX, leading);
     }
-    // The rolled edge laps over the end of the flat window glass.
-    surface(face, m.steel, [[3.282, -0.033], [3.293, 0], [rail.eave, 0]].map(([y,z]) =>
-        sample(48, f => [-rail.brow * Math.cos(Math.PI * f), y, z])));
-    block(face, m.sill, [0, 3.306, -0.153], [0.869, 0.036, 0.264]);
-    block(face, m.black, [0, 1.038, -0.063], [0.865, 0.182, 0.11]);
-    // The sign sits inside the glazing on the viewer's right at both ends.
-    block(face, m.black, [0.85, 2.662, -0.127], [0.741, 1.182, 0.105]);
-    decal(face, m.rollsign, [0.85, 2.658, -0.061], 0.707, 1.061);
-    // Pantograph wiper, driver's left windscreen as viewed from outside.
-    disc(face, m.black, [-0.79, 3.296, 0.022], 0.036, 0.077);
-    for (const dx of [0, 0.029]) trim(face, m.iron, 0.009,
-        [[-0.79 + dx, 3.296, 0.064], [-0.632 + dx, 2.913, 0.082], [-0.587 + dx, 2.618, 0.077]]);
-    block(face, m.black, [-0.587, 2.62, 0.044], [0.022, 0.702, 0.034]).rotation.z = -0.025;
+    // The rollsign and its casing sit behind the right window at both ends.
+    const x = rail.pane;
+    block(face, m.black, [x, 2.6, -0.159], [0.783, 1.116, 0.141]);
+    decal(face, m.rollsign, [x, 2.591, -0.066], 0.706, 0.996);
     guards(face, m);
     formCab(face);
+    vestibule(face, m);
     endDoor(face, m);
+    footplate(face, m);
     coupler(face, m);
     face.rotation.y = leading ? Math.PI : 0;
     face.position.z = leading ? -rail.endWall : rail.endWall;

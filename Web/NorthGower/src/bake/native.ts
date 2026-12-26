@@ -34,7 +34,7 @@ import { terrainMaps } from './terrain.ts';
 // The app only needs roles that change how Metal shades the surface.
 // Colour, textures, metalness and roughness are already part of the mesh.
 const subwayFinish = {
-    steel: 'alloy', alloy: 'alloy', chrome: 'chrome', sill: 'alloy', glass: 'glass',
+    steel: 'alloy', alloy: 'alloy', roof: 'alloy', spring: 'alloy', chrome: 'chrome', sill: 'alloy', glass: 'glass',
     black: 'black', iron: 'detail', rubber: 'detail', oxide: 'detail', marker: 'detail',
     tangerine: 'interior', yellow: 'interior', liner: 'interior', tube: 'illuminated',
     rollsign: 'illuminated', destination: 'illuminated', red: 'tail', beam: 'beam',

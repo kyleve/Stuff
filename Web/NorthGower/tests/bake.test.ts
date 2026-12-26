@@ -168,6 +168,7 @@ void test('both R68 cabs bow toward the centre and turn smoothly into the roof',
     for (const end of [-1, 1]) {
         const roof: { x: number; y: number; z: number }[] = [];
         let seat = false, desk = false;
+        let waist = 0, doorway = false;
         for (let i = 0; i < mesh.vertexCount * 28; i += 28) {
             const y = bytes.readFloatLE(i + 4) / rail.scale;
             const z = end * bytes.readFloatLE(i + 8) / rail.scale;
@@ -177,9 +178,16 @@ void test('both R68 cabs bow toward the centre and turn smoothly into the roof',
                 if (z > 9.72 && z < 10.24) seat = true;
                 if (z > 10.32 && z < 10.82) desk = true;
             }
+            if (z > 10.6 && Math.abs(y - rail.waist) < 0.01) waist = Math.max(waist, Math.abs(x));
+            if (Math.abs(x) < 0.2 && y > 1.2 && y < 1.8 && Math.abs(z - (rail.endWall - rail.recess)) < 0.01) {
+                doorway = true;
+            }
             if (y >= rail.eave - 0.001 && z >= 10.6) roof.push({ x, y, z });
         }
         assert.ok(seat && desk, 'operator controls at end ' + end);
+        assert.ok(doorway, 'the end door sits behind the platform at both ends');
+        const eaves = Math.max(...roof.map(p => Math.abs(p.x)));
+        assert.ok(waist - eaves > 0.09 && waist - eaves < 0.15, 'the upper body tapers inward');
         const centre = roof.filter(p => Math.abs(p.x) < 0.01);
         const edge = roof.filter(p => Math.abs(p.x) > 1.26);
         const nose = Math.max(...centre.map(p => p.z));

@@ -52,7 +52,7 @@ function operatingCab(body: Group, m: Finishes, side: number) {
     aperture(cab, m, [0, 2.672, 9.638], [0.829, 1.272], [0.584, 0.927], 0.081, m.alloy);
     block(cab, m.rubber, [0, 2.672, 9.593], [0.611, 0.961, 0.014]);
     block(cab, m.alloy, [0, 1.594, 9.621], [0.829, 0.887, 0.034]);
-    block(cab, m.sill, [0, 3.301, 10.187], [2.831, 0.052, 1.14]);
+    block(cab, m.sill, [0, 3.241, 10.137], [2.797, 0.041, 1.062]);
     vent(cab, m, [0.891, 2.814, 9.668], 0.43, 0.182, 5);
 
     // Adjustable seat, control stand, brake gauges and handles. The
@@ -63,9 +63,9 @@ function operatingCab(body: Group, m: Finishes, side: number) {
     block(cab, m.iron, [-0.872, 1.591, 10.574], [0.885, 0.866, 0.398]);
     block(cab, m.black, [-0.872, 2.019, 10.584], [0.917, 0.109, 0.451], 0.028);
     for (const x of [-0.586, -0.799, -1.012]) {
-        disc(cab, m.sill, [x, 2.11, 10.637], 0.098, 0.088);
-        disc(cab, m.liner, [x, 2.11, 10.589], 0.083, 0.016);
-        block(cab, m.iron, [x, 2.11, 10.573], [0.01, 0.083, 0.014]).rotation.z = (x + 0.699) * 4;
+        disc(cab, m.sill, [x, 2.079, 10.637], 0.098, 0.088);
+        disc(cab, m.liner, [x, 2.079, 10.589], 0.083, 0.016);
+        block(cab, m.iron, [x, 2.079, 10.573], [0.01, 0.083, 0.014]).rotation.z = (x + 0.699) * 4;
     }
     for (const x of [-1.199, -0.521]) {
         block(cab, m.chrome, [x, 2.158, 10.458], [0.029, 0.184, 0.029]);

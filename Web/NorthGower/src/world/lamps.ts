@@ -69,17 +69,17 @@ export function lamps(chassis: Group, camera: Camera, streets: Set<Fixture>, hom
         vehicle.quaternion.copy(chassis.quaternion);
         vehicle.worldToLocal(eye.copy(camera.position));
         const { head: beam, tail: marker } = vehicles[car.vehicle];
-        const rear = rearLighting[car.vehicle];
-        const tailLights = headlights || rear.constant;
-        plate.intensity = headlights && rear.plate ? 0.035 : 0;
+        const { constant, plate: hasPlate, spill: reflection } = rearLighting[car.vehicle];
+        const tailLights = headlights || constant;
+        plate.intensity = headlights && hasPlate ? 0.035 : 0;
         for (const { side, head, tail, front, rear } of beams) {
             front.position.set(beam.x * side, beam.y, beam.z);
             rear.position.set(marker.x * side, marker.y, marker.z);
             head.position.set(beam.x * side, beam.y, beam.z - 0.24);
             head.target.position.set(1.47 * side + 0.47, 0.205, beam.z - 19);
-            tail.position.set(marker.x * side, marker.y - 0.19, marker.z + 0.51);
+            tail.position.set(marker.x * side, marker.y - reflection.down, marker.z + reflection.back);
             head.intensity = ready ? (season === 'winter' ? 66 : 147) : 0;
-            tail.intensity = car.brakes ? 0.46 : tailLights ? 0.152 : 0;
+            tail.intensity = (car.brakes ? 0.46 : tailLights ? 0.152 : 0) * reflection.power;
             front.visible = ready && eye.z < beam.z - 0.22;
             rear.visible = (car.brakes || tailLights) && eye.z > marker.z + 0.06;
             front.material.opacity = 0.44;
