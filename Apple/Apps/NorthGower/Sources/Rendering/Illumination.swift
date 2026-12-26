@@ -103,6 +103,10 @@ struct Lighting {
         result.inverseProjection = result.projection.inverse
         result.car = car.chassis
         result.inverseCar = result.car.inverse
+        // The beams and flares pitch and roll with the body. Tyre spray
+        // and the contact shadow stay level with the axles.
+        result.body = car.body(on: drive.suspension)
+        result.inverseBody = result.body.inverse
         result.eye = SIMD4(view.eye, drive.seconds)
         result.sun = SIMD4(time.sun.direction, illumination.slope)
         result.light = SIMD4(illumination.direction, 0)

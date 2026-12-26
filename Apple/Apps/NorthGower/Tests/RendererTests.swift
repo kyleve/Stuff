@@ -270,10 +270,12 @@ struct RendererTests {
         for face in 1 ..< 6 {
             frame.motion.z = face == 4 ? 1 : 0
             frame.inverseCar.columns.3.x = Float(face)
+            frame.inverseBody.columns.3.x = Float(face)
             let pass = try #require(capture(red))
             let view = pass.street.view(face: face, frame: frame)
             #expect(view.motion.z == 0)
             #expect(view.inverseCar.columns.3.x == 0)
+            #expect(view.inverseBody.columns.3.x == 0)
         }
         #expect(capture(red) == nil)
         frame.focus.x = 100

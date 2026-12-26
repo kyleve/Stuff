@@ -127,6 +127,25 @@ void test('a driver can lower the camera and zoom in for a platform-height view 
     }
 });
 
+void test('pinching to zoom keeps the nearest cab windows in portrait at every named start', () => {
+    const view = drivingView(level.elevation);
+    for (const { pose, name } of starts) {
+        const train = startAt(pose, 'r68');
+        view.reset(train);
+        view.resize(390 / 844);
+        view.magnify(2);
+        for (const backwards of [false, true]) {
+            view.update(train, 0, backwards, wheelPlane(train, level.elevation));
+            view.camera.updateMatrixWorld();
+            for (const side of [-1, 1]) {
+                const p = offset(train, train.heading, side * rail.brow * rail.scale, (backwards ? 1 : -1) * rail.endWall * rail.scale);
+                const edge = new Vector3(p.x, 2, p.z).project(view.camera);
+                assert.ok(Math.abs(edge.x) < 1, name);
+            }
+        }
+    }
+});
+
 void test('the operator stays at the same height above the desk as the body pitches and rolls', () => {
     const train = parked(home, 'r68');
     const view = drivingView(level.elevation);

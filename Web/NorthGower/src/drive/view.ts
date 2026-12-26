@@ -122,7 +122,11 @@ export function drivingView(elevation: Elevation) {
         // Ease the target towards the centre as the view opens up.
         const reach = Math.min(radius, half + 6.2);
         const squeeze = high ? 0 : clamp((reach - clearance) / 6.2, 0, 1);
-        const aim = high ? 3.3 : -showcase * half * half * Math.cos(swing) / radius * (1 - squeeze);
+        // On a narrow screen, zoom toward the near cab so the outer
+        // window and its rollsign stay in frame at a three-quarter angle.
+        const blend = Math.max(0, 1 - zoom) * (portrait - 1);
+        const fraction = half / radius + (1 - half / radius) * blend;
+        const aim = high ? 3.3 : -showcase * half * Math.cos(swing) * fraction * (1 - squeeze);
         camera.fov += 24 * Math.sqrt(squeeze);
         const target = offset(car, car.heading + look, 0, aim);
         // Rise above the roof as a house forces the camera closer.

@@ -77,8 +77,8 @@ inline float shadow(constant NGFrame &frame, LightMaps maps, float3 p, float3 n,
 inline float3 artificialLight(constant NGFrame &f, constant NGLamp *lamps, float3 world, float3 n) {
     float3 light = 0;
     if (f.motion.x > 0.0 || f.motion.z > 0.0) {
-        float3 p = (f.inverseCar * float4(world, 1)).xyz;
-        float3 normal = (f.inverseCar * float4(n, 0)).xyz;
+        float3 p = (f.inverseBody * float4(world, 1)).xyz;
+        float3 normal = (f.inverseBody * float4(n, 0)).xyz;
         if (p.z < f.headlamp.z && f.motion.x > 0.0) {
             float forward = f.headlamp.z - p.z;
             float reach = 1.0 - smoothstep(27.0, 70.0, forward);

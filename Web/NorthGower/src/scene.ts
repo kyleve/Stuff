@@ -1,4 +1,4 @@
-import { Group, PCFShadowMap, Scene, WebGLRenderer } from 'three';
+import { Group, Matrix4, PCFShadowMap, Scene, WebGLRenderer } from 'three';
 import { cameraOutput } from './cameraOutput.ts';
 import { buildVehicle } from './car/model.ts';
 import type { Vehicle } from './car/vehicles.ts';
@@ -57,6 +57,7 @@ export async function createScene(
     const scene = new Scene();
     scene.matrixWorldAutoUpdate = false;
     const chassis = new Group();
+    const body = new Matrix4();
     const [textures, { surface: base, earth }, distant, panels] = await Promise.all([
         loadTextures(track),
         track(fetch(import.meta.env.BASE_URL + 'elevation.bin').then(terrain)),
@@ -80,7 +81,7 @@ export async function createScene(
     const water = streams(textures, view.camera, light, year);
     const street = streets(base);
     const homes = houses(textures, base, panels, year, shader => glazing(shader, light));
-    const lighting = lamps(chassis, view.camera, street.fixtures, homes.fixtures);
+    const lighting = lamps(view.camera, street.fixtures, homes.fixtures);
     // Keep spray, lighting and reflection cameras bound to a stable pose.
     // Build each detailed mesh only the first time its driver asks for it.
     const models = new Map<Vehicle, ReturnType<typeof buildVehicle>>();
@@ -148,8 +149,11 @@ export async function createScene(
         const phase = intersection.update(car, seconds, conditions.lamps);
         land.follow(car);
         for (const item of surroundings) if (item.group.visible) item.follow(car, view.camera, seconds);
-        lighting.update(car, conditions, ready);
-        const nextWeather = atmosphere.update(conditions, seconds, car, ready);
+        // Spray follows the wheels, but the lenses and beams move with the suspension.
+        chassis.updateMatrix();
+        body.makeRotationFromQuaternion(model.suspension).premultiply(chassis.matrix);
+        lighting.update(car, conditions, ready, body);
+        const nextWeather = atmosphere.update(conditions, seconds, car, ready, body);
         const illumination = { vehicle: car.vehicle, conditions, beams: ready, brakes: car.brakes, phase };
         const reflections = { seconds, light: illumination, driving };
         const creekHeldSince = water.follow(car, reflections);

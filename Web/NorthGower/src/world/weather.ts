@@ -58,7 +58,7 @@ export function weather(chassis: Group, patches: Texture) {
     const spray = particles(plume, sprayShader);
     chassis.add(spray);
 
-    function update(conditions: Conditions, seconds: number, car: Car, ready: boolean) {
+    function update(conditions: Conditions, seconds: number, car: Car, ready: boolean, body: Matrix4) {
         const { head, front, rear } = vehicles[car.vehicle];
         uniforms.frontWheel.value.set(front.track / 2, front.z);
         uniforms.rearWheel.value.set(rear.track / 2, rear.z);
@@ -72,8 +72,7 @@ export function weather(chassis: Group, patches: Texture) {
         air.seconds.value = seconds;
         air.beams.value = ready;
         speed.value = car.speed;
-        chassis.updateMatrix();
-        air.worldToCar.value.copy(chassis.matrix).invert();
+        air.worldToCar.value.copy(body).invert();
         return veil.visible ? 1 / 30 : Infinity;
     }
     return { veil, air, update };

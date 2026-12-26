@@ -223,7 +223,7 @@ struct StreetReflection {
     let center: SIMD3<Float>
     let conditions: Conditions
     let sun, lights: SIMD3<Float>
-    private let inverseCar: simd_float4x4
+    private let inverseCar, inverseBody: simd_float4x4
     let signal: SignalPhase
 
     init(frame: NGFrame, vehicle: Vehicle, conditions: Conditions, signal: SignalPhase) {
@@ -232,6 +232,7 @@ struct StreetReflection {
         sun = SIMD3(frame.sun.x, frame.sun.y, frame.sun.z)
         lights = SIMD3(frame.motion.x, frame.motion.y, frame.motion.z)
         inverseCar = frame.inverseCar
+        inverseBody = frame.inverseBody
         self.conditions = conditions
         self.signal = signal
     }
@@ -260,6 +261,7 @@ struct StreetReflection {
         // so a single face cannot retain the flash after the car stops.
         result.motion = SIMD4(lights, frame.motion.w)
         result.inverseCar = inverseCar
+        result.inverseBody = inverseBody
         result.eye = SIMD4(center, frame.eye.w)
         result.pass.z = 1
         return result

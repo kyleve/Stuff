@@ -69,6 +69,31 @@ void test('the lightweight shadows follow every moving GT part', async () => {
     assert.equal(bytes.length, shadow.vertexCount * 28 + indices(shadow) * 4);
 });
 
+void test('the flares on both vehicles sit on the faces of the baked lenses', async () => {
+    const { vehicles: models, surfaces } = await loadCatalog();
+    const file = await read('Village.ng');
+    for (const id of ['opel', 'r68'] as const) {
+        const { mesh } = models[id];
+        const bytes = unpack(file, mesh.data);
+        for (const end of ['head', 'tail'] as const) {
+            const { x, y, z } = vehicles[id][end];
+            const role = end === 'head' ? 'beam' : id === 'opel' ? 'red' : 'tail';
+            for (const side of [-1, 1]) {
+                let nearest = Infinity;
+                for (const draw of mesh.draws) {
+                    if (surfaces[draw.surface].role !== role) continue;
+                    for (let i = draw.first; i < draw.first + draw.count; i++) {
+                        const v = bytes.readUInt32LE(mesh.vertexCount * 28 + i * 4) * 28;
+                        nearest = Math.min(nearest, Math.hypot(
+                            bytes.readFloatLE(v) - side * x, bytes.readFloatLE(v + 4) - y, bytes.readFloatLE(v + 8) - z));
+                    }
+                }
+                assert.ok(nearest < 0.015, `${id} ${end} lens (${side}) is ${nearest} m from its flare`);
+            }
+        }
+    }
+});
+
 void test('the packed tyre meshes and pivots use the GT axle positions', async () => {
     const catalog = await loadCatalog();
     const { mesh } = catalog.vehicles.opel;

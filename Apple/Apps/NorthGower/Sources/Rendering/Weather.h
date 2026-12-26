@@ -26,11 +26,12 @@ vertex Particle lampVertex(uint id [[vertex_id]], uint i [[instance_id]],
         float side = (i % 2 == 0 ? -1 : 1);
         float3 local = front ? f.headlamp.xyz : f.marker.xyz;
         local.x *= side;
-        local.z += front ? -0.15 : 0.03;
-        float z = (f.inverseCar * float4(f.eye.xyz, 1)).z;
+        float z = (f.inverseBody * float4(f.eye.xyz, 1)).z;
         float brightness = front ? f.motion.x * smoothstep(0.0, 1.6, local.z - z)
             : (f.motion.y + f.motion.z) * smoothstep(0.0, 1.2, z - local.z);
-        p = (f.car * float4(local, 1)).xyz;
+        // Bias along the sight line so the flare clears the lens
+        // without sliding off its center in a three-quarter view.
+        p = mix((f.body * float4(local, 1)).xyz, f.eye.xyz, 0.009);
         size = front ? 1.41 : 0.87;
         tint = front ? float4(1.0,0.78,0.47,brightness*0.32) : float4(1.0,0.027,0.014,brightness*0.096);
     } else {
@@ -95,7 +96,7 @@ vertex Particle stormVertex(uint id [[vertex_id]], uint i [[instance_id]],
         width = rain ? 0.011 + 0.0011 * d : 0.018 + seed * 0.035;
         height = rain ? 0.16 + 0.23 * seed : width;
         alpha = fade * (rain ? 0.24 : 0.83);
-        float3 local = (f.inverseCar * float4(p,1)).xyz;
+        float3 local = (f.inverseBody * float4(p,1)).xyz;
         if (all(abs(local.xz) < f.hull.xy - float2(0.1, 0.24)) && local.y < f.hull.z) alpha = 0;
         float forward = f.headlamp.z - local.z;
         float2 offset = float2(abs(local.x), local.y) - f.headlamp.xy;

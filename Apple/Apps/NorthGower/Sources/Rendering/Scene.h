@@ -39,6 +39,8 @@ typedef struct {
     NGMatrix creekMirror;
     NGMatrix inverseCar;
     NGMatrix car;
+    NGMatrix inverseBody;
+    NGMatrix body;
     NGVector eye;        // camera position, seconds
     NGVector sun;        // direction, slope of sky panorama
     NGVector light;      // direction, shadow texel size

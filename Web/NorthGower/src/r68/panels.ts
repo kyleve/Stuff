@@ -26,7 +26,7 @@ function outline(width: number, height: number, radius: number, z: number, secti
             else points.push([Math.sign(x) * width / 2, y * t, z]);
         }
     }
-    points.push(points[0]);
+    points.push([...points[0]]);
     return points;
 }
 

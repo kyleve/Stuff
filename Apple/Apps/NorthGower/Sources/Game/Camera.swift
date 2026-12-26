@@ -290,7 +290,11 @@ struct DrivingCamera {
         // Ease the target towards the centre as the view opens up.
         let reach = min(radius, half + 6.2)
         let squeeze: Float = high ? 0 : ((reach - space) / 6.2).clamped(0, 1)
-        let aim: Float = high ? 3.3 : -showcase * half * half * cos(swing) / radius * (1 - squeeze)
+        // On a narrow screen, zoom toward the near cab so the outer
+        // window and its rollsign stay in frame at a three-quarter angle.
+        let blend = max(0, 1 - zoom) * portrait
+        let fraction = half / radius + (1 - half / radius) * blend
+        let aim: Float = high ? 3.3 : -showcase * half * cos(swing) * fraction * (1 - squeeze)
         let target = pose.position + (pose.heading + look).offset(right: 0, forward: aim)
         let lift = sqrt(max(0, reach * reach - space * space))
         // Keep the lift near walls, but allow a clear line of sight

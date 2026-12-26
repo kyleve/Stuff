@@ -80,13 +80,13 @@ export function brushedSteel(body: Group, m: Finishes) {
     });
     map!.wrapS = map!.wrapT = RepeatWrapping;
     m.steel.map = m.alloy.map = map;
-    m.steel.vertexColors = m.alloy.vertexColors = true;
+    m.steel.vertexColors = true;
     for (const child of body.children) {
         if (!(child instanceof Mesh) || (child.material !== m.steel && child.material !== m.alloy)) continue;
         const g = (child.geometry as BufferGeometry);
         const p = g.getAttribute('position'), uv = g.getAttribute('uv');
         const normal = g.getAttribute('normal');
-        const tint = new Float32BufferAttribute(new Float32Array(p.count * 3).fill(1), 3);
+        const tint = child.material === m.steel ? new Float32BufferAttribute(new Float32Array(p.count * 3).fill(1), 3) : undefined;
         for (let i = 0; i < p.count; i++) {
             const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
             const end = Math.abs(normal.getZ(i)) > 0.55;
@@ -94,13 +94,13 @@ export function brushedSteel(body: Group, m: Finishes) {
             uv.setXY(i, (end && !top ? x : z) / 3.2, (top ? x : y) / 1.66);
             // The recess sees very little sky near the jambs or lintel.
             // Bake this soft falloff into the steel for both renderers.
-            if (Math.abs(x) <= rail.jamb + 0.001 && Math.abs(Math.abs(z) - (rail.endWall - rail.recess)) < 0.03) {
+            if (tint && Math.abs(x) <= rail.jamb + 0.001 && Math.abs(Math.abs(z) - (rail.endWall - rail.recess)) < 0.03) {
                 const edge = Math.min(rail.jamb - Math.abs(x), rail.lintel - y, y - rail.floor);
                 const light = 0.36 + 0.64 * MathUtils.clamp(edge / 0.215, 0, 1);
                 tint.setXYZ(i, light * 0.84, light * 0.975, light);
             }
         }
-        g.setAttribute('color', tint);
+        if (tint) g.setAttribute('color', tint);
     }
 }
 

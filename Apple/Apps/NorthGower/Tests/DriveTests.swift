@@ -108,6 +108,25 @@ struct DriveTests {
         }
     }
 
+    @Test func zoomKeepsTheNearestCabWindowsInPortrait() throws {
+        let map = try sceneFiles().drivingMap()
+        var train = Drive(map: map, date: Date(timeIntervalSince1970: 0))
+        train.selectVehicle(.r68)
+        let aspect = Float(390) / 844
+        for start in map.survey.starts {
+            train.reset(to: start.pose)
+            train.camera.magnify(by: 2)
+            for backwards in [false, true] {
+                let view = train.viewpoint(aspect: aspect, backwards: backwards, dt: 0)
+                let projection = view.projection(aspect: aspect) * train.car.chassis
+                for x in [Float(-1.08), 1.08] {
+                    let edge = projection * SIMD4(x, 2, backwards ? -8.8 : 8.8, 1)
+                    #expect(abs(edge.x) < edge.w, "\(start.name)")
+                }
+            }
+        }
+    }
+
     @Test func theDriverCanInspectBothCabsFromPlatformHeight() throws {
         let map = try sceneFiles().drivingMap()
         var drive = Drive(map: map, date: Date(timeIntervalSince1970: 0))

@@ -1,6 +1,6 @@
 import {
     AdditiveBlending, Group, Mesh, MeshBasicMaterial, PointLight, SphereGeometry, SpotLight,
-    Sprite, SpriteMaterial, Vector3, type Camera,
+    Sprite, SpriteMaterial, Vector3, type Camera, type Matrix4,
 } from 'three';
 import { rearLighting, vehicles } from '../car/vehicles.ts';
 import type { Car } from '../drive/car.ts';
@@ -25,12 +25,13 @@ function makeFlare() {
     };
 }
 
-export function lamps(chassis: Group, camera: Camera, streets: Set<Fixture>, homes: Set<Fixture>) {
+export function lamps(camera: Camera, streets: Set<Fixture>, homes: Set<Fixture>) {
     const group = new Group();
     const flare = makeFlare();
     const plate = new PointLight(0xffe5c6, 0.035, 0.64, 1.9);
     plate.position.set(0, 0.73, 2.25);
     const vehicle = new Group();
+    vehicle.matrixAutoUpdate = false;
     vehicle.add(plate);
     group.add(vehicle);
     const beams = [-1, 1].map(side => {
@@ -59,22 +60,24 @@ export function lamps(chassis: Group, camera: Camera, streets: Set<Fixture>, hom
     const nearby: Fixture[] = [];
     const eye = new Vector3();
 
-    function update(car: Car, { lamps, headlights, wetness, season }: Conditions, ready: boolean) {
+    function update(car: Car, { lamps, headlights, wetness, season }: Conditions, ready: boolean, body: Matrix4) {
         // Three specializes every lit shader for the number of light
         // sources. Keep the pool attached and dim unused lamps to zero
         // so the first sunset or press of H never recompiles the village.
         // The probe temporarily hides the chassis. Keep its pools of light
         // on the street while it captures the view reflected in the paint.
-        vehicle.position.copy(chassis.position);
-        vehicle.quaternion.copy(chassis.quaternion);
+        vehicle.matrix.copy(body);
+        vehicle.matrixWorldNeedsUpdate = true;
         vehicle.worldToLocal(eye.copy(camera.position));
         const { head: beam, tail: marker } = vehicles[car.vehicle];
         const { constant, plate: hasPlate, spill: reflection } = rearLighting[car.vehicle];
         const tailLights = headlights || constant;
         plate.intensity = headlights && hasPlate ? 0.035 : 0;
         for (const { side, head, tail, front, rear } of beams) {
-            front.position.set(beam.x * side, beam.y, beam.z);
-            rear.position.set(marker.x * side, marker.y, marker.z);
+            // A small bias along the sight line clears the lens without
+            // creating a second bright spot at oblique viewing angles.
+            front.position.set(beam.x * side, beam.y, beam.z).lerp(eye, 0.009);
+            rear.position.set(marker.x * side, marker.y, marker.z).lerp(eye, 0.009);
             head.position.set(beam.x * side, beam.y, beam.z - 0.24);
             head.target.position.set(1.47 * side + 0.47, 0.205, beam.z - 19);
             tail.position.set(marker.x * side, marker.y - reflection.down, marker.z + reflection.back);

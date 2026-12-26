@@ -28,7 +28,7 @@ export const vehicles = {
         },
         front, rear, wheelbase, length: 4.12, width: 1.66, height: 1.24,
         eye: { x: -0.25, y: 1.072, z: -0.37 },
-        head: { x: 0.474, y: 0.634, z: -1.81 }, tail: { x: 0.505, y: 0.55, z: 2.031 },
+        head: { x: 0.474, y: 0.634, z: -1.798 }, tail: { x: 0.546, y: 0.572, z: 1.929 },
     },
     r68: {
         probes: trainFootprint(),
