@@ -361,6 +361,19 @@ Use the same controls to delay, duplicate or reorder [parts of one save](#send-o
 
 Use the same linked moves, split deliveries, repeated acknowledgements, incompatible writes and account changes for any candidate. Race two independent commits editing the same stay. Retry a rejected publication against the current history with the same authored inputs. Preserve unfamiliar fields, timestamps and newer edits. Verify per-record outcomes, then read a tagged edit in both directions and on a clean installation. Inspect values and identities independently of [sync activity](../2026-12-02-where-cloudkit-diagnostics/README.md#what-a-timeline-can-tell-us).
 
+### Can a complete set of commits still stall?
+
+Use [the two failures in 01](experiment-results.md#when-every-edit-has-arrived) to compare the proposed immutable commits with the earlier field transfers. Give each device only its own initial copy, the authored commits and the delivery schedule. Do not tell the reader which stalled groups to join.
+
+| Replay | Required result after all inputs are available |
+| --- | --- |
+| [Four saves to one stay](experiment-results.md#one-stay-and-a-clock-rollback) | **2–3** from the phone at 09:30. The tablet replaced its 10:00 arrival even though the clock went back. |
+| [Two stays, a gap and two separate edits](experiment-results.md#two-stays-with-ordered-clocks) | **8–9 and 11–15** with the phone’s four field revisions. No linked move was requested. |
+
+First keep one commit per publication. Then put the same intact trees in batches and split a document across parts. Redeliver the old tablet edit last. Check a fresh reader, a reader restarted after each partial delivery and a reader restored from a checkpoint. A reader can defer a pending group while it needs evidence. Once it has everything, it must reach the expected valid state without another user edit. Reject any design that shows reversed dates, gets stuck or requires unrelated traffic. Retain the shortest failing schedule for [Q-06](README.md#q-06).
+
+Compare that failure with a genuinely [unresolved linked move](#recover-without-syncing-an-issue). Preserving one invalid result as a pending issue cannot substitute for recognizing a valid result that is already available.
+
 ### Two deliveries of March 9
 
 Start with the [same March 1–10 stay](02-local-contexts.md#which-dates-should-survive), originally saved on the phone. Three devices edit it independently. A Mac moves arrival to March 9 at 08:30 UTC (edit B). The phone makes the same change at 09:00 (edit A). A disconnected tablet shortens the stay to March 8 at 10:00.
@@ -438,7 +451,7 @@ Change only the group's rule for hidden edits. Given the same known arrival A an
 
 Also change only the validator, for example by making a same-day stay invalid on one version. Treat changes to selection or validity as compatibility changes. Include a change to a failure policy if it changes how a reader handles synced data. Establish the required rule version before executing a rule or writing back. Verify that unsupported clients preserve the evidence and cannot publish a conflicting result. Include this evidence in the [first-read and reconnect checks](#what-the-local-experiment-cannot-settle).
 
-Replay the [stay deletion](02-local-contexts.md#what-did-the-traveler-delete) with separate and combined uploads. Delete a stay while the tablet edits it offline. Recreate the stay under a new ID. After a delayed edit or delete, a compatible reader must recover the original tombstone and keep the replacement visible. Repeat with a previously committed v6 tombstone and a concurrent [incompatible v7 edit](../../Apple/Apps/Where/WhereCore/Tests/CloudSyncKitReplayTests.swift#L597-L631). Preserve both inputs and block v6. Require a capable reader to hide the original ID without losing the v7 bytes or minimum.
+Replay the [stay deletion](02-local-contexts.md#what-did-the-traveler-delete) with separate and combined uploads. Delete a stay while the tablet edits it offline. Recreate the stay under a new ID. After a delayed edit or delete, a compatible reader must recover the original tombstone and keep the replacement visible. Repeat with a previously committed v6 tombstone and a concurrent [incompatible v7 edit](../../Apple/Apps/Where/WhereCore/Tests/CloudSyncKitReplayTests.swift#L666-L729). Preserve both inputs and block v6. Require a capable reader to hide the original ID without losing the v7 bytes or minimum.
 
 Repeat the [trip deletion and offline child addition](02-local-contexts.md#what-did-the-traveler-delete) in both orders and after restart. An owner may be delayed, explicitly deleted or outside the current history. Never infer which from absence alone. Extend the [PlusCal comparison](01b-equivalence.md#compare-the-same-future) before retiring this evidence. Compare a full reader and a checkpoint reader when the new child arrives after retirement. Require a failing control that forgets the owner’s deletion. The earlier single-stay check covers no ownership tree.
 
@@ -458,7 +471,7 @@ Remove the fallback from a required addition and supply no migration. Require ad
 
 For an incompatible change to day counts, check that the old reader blocks before reporting, merging or deleting once it learns the requirement. Include an offline delete racing the newer write. Then revert the exclusion feature after a device saves an excluded stay. Keeping the bytes and version number alone would let the reverted build count that stay again. Require it to honor the exclusion or block before displaying totals or writing.
 
-Test with preserved reader and writer behavior where the outcome depends on code. Replaying JSON through today's rules alone cannot demonstrate how a distributed build behaves. The [phase 01 replay](../../Apple/Apps/Where/WhereCore/Tests/CloudSyncKitReplayTests.swift#L568-L631) uses simulated peers. The [merge check](04-where.md#when-to-freeze-the-model) still needs evidence from actual supported versions.
+Test with preserved reader and writer behavior where the outcome depends on code. Replaying JSON through today's rules alone cannot demonstrate how a distributed build behaves. The [phase 01 replay](../../Apple/Apps/Where/WhereCore/Tests/CloudSyncKitReplayTests.swift#L637-L729) uses simulated peers. The [merge check](04-where.md#when-to-freeze-the-model) still needs evidence from actual supported versions.
 
 ### Which commits were published?
 

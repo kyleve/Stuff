@@ -2,9 +2,16 @@
 
 **Status** `complete` · **Depends on** None · [CloudSyncKit for Where](README.md) · [STU-391](https://linear.app/kve/issue/STU-391)
 
-A phone moves the shared travel day of two stays twice while the tablet is asleep. The tablet may skip the first move. Showing the new departure beside the old arrival would create a trip the traveler never saved.
+## Summary
 
-Test whether current objects, field revisions and temporary pending work can preserve complete results as revisions accumulate. Measure the cost before designing macros or a public API. [Results and measured costs](experiment-results.md) cover the local experiment with synthetic records. No live CloudKit access or production changes.
+A tablet can receive the two halves of a trip change separately, and choosing the newest whole stay can erase an independent edit.
+
+1. **Field revisions preserved independent edits.** The phone’s Spain and the tablet’s March 12 both survived. Choosing a whole stay lost Spain.
+2. **The grouping rule can stall even with every edit present.** References to the opposite endpoints’ revisions repaired [one four-date example](experiment-results.md#why-a-valid-save-can-get-stuck). [Two further examples](experiment-results.md#when-every-edit-has-arrived) rule out relying on this algorithm for delivery.
+3. **Remembering concurrent edits matters.** After a clock rollback, keeping only the winner gave the wrong destination in four of six orders. Keeping the alternatives recovered Portugal in all six.
+4. **Size grew slowly for one repeatedly edited stay.** The settled JSON grew from 1,393 to 1,413 bytes between one and 100,000 saves. The [measurement](experiment-results.md#revision-cost) excludes a real database and the later proposal to transfer whole commits.
+
+This test replica and bounded model establish no production guarantee. The separate [date and deletion conflicts](experiment-results.md#two-unresolved-outcomes) also predate Where’s policy decisions.
 
 ## Which states can a reader see?
 
@@ -73,7 +80,13 @@ A pairwise comparison can produce different winners depending on delivery order.
 | B · tablet at 16:05 | Portugal | Original stay |
 | C · phone at 16:00 | Italy | A |
 
-C deliberately replaces A. A beats B by time, B beats C by time, and C supersedes A by observation. Removing A before comparing B and C should yield Portugal and B's author in all six orders. A receiver that forgets B when A arrives can no longer reach that result when C arrives. Compare retaining concurrent candidates with retaining only the winner, including C arriving before A. Test equal-time pairs separately for a repeatable winner. Preserve the counterexample if a smaller representation loses information.
+C deliberately replaces A. A beats B by time, B beats C by time, and C supersedes A by observation. Remove A before comparing B and C. The [six delivery orders](experiment-results.md#when-a-lost-edit-matters) give a direct check on whether the reader remembered enough.
+
+| Same delivery | Keep only the winner | Keep concurrent candidates |
+| --- | --- | --- |
+| A, then B, then C | Italy. B was forgotten when it lost to A. | **Portugal**. C removes A, then B beats C. |
+
+Also deliver C before A. Test equal-time pairs separately for a repeatable winner. Preserve the counterexample if a smaller representation loses information.
 
 ## What grows with each save?
 
@@ -111,10 +124,20 @@ Interrupt before and after saving, combining, applying and acknowledging. Discar
 
 One counterexample rejects a candidate for that guarantee. A supported negative result can complete the experiment. An inconclusive result may also complete it if the trace, limits, missing evidence and next decision are recorded. Neither permits adoption. If versioned objects fail with both the winner alone and the added evidence, propose a separate comparison of the [immutable fallback](README.md#what-survives-many-saves) on the smallest failing case.
 
+## Decisions and revisions
+
+The [December 19 design](README.md#q-05) let the tablet skip an intermediate save. This experiment therefore tried consolidating pending edits by field. The later decision to exchange immutable outer commits keeps the result useful for local reads and [changes the transport cost to measure](03-transport.md#send-one-outer-commit).
+
+December 26 · The owner requested a branch review. [One stay after clock rollback](experiment-results.md#one-stay-and-a-clock-rollback) is enough to reject the grouping rule. The negative result satisfies the [experiment criterion](#acceptance-and-recovery). Use those four authored saves to compare the [immutable alternative](03-transport.md#compare-the-same-outcomes) before choosing a representation. Keeping a whole save alone does not establish convergence.
+
 ## Progress and resume point
 
-December 19 · replaces the December 18 log experiment after the owner accepted skipping intermediate saves. Execution requested December 19. Checked [#754](https://github.com/kyleve/Stuff/pull/754) at `bc1ba008c` at 20:22 UTC with no review feedback. [#626](https://github.com/kyleve/Stuff/pull/626) at `f7013aae0` contains plans only, so use an isolated queue. [#738](https://github.com/kyleve/Stuff/pull/738) at `3a34c6525` retains its local delete counterexample. The experiment follows [this design](README.md#q-05) and named revision `b2d66a41-a0be-467d-b64a-c32b55220c82` in [implementation PR #754](https://github.com/kyleve/Stuff/pull/754).
+December 19 · the owner requested this experiment. Checked [#754](https://github.com/kyleve/Stuff/pull/754) at `bc1ba008c` at 20:22 UTC with no review feedback. [#626](https://github.com/kyleve/Stuff/pull/626) at `f7013aae0` contains plans only, so use an isolated queue. [#738](https://github.com/kyleve/Stuff/pull/738) at `3a34c6525` retains its local delete counterexample. The experiment follows [this design](README.md#q-05) and named revision `b2d66a41-a0be-467d-b64a-c32b55220c82` in [implementation PR #754](https://github.com/kyleve/Stuff/pull/754).
 
-December 19 · The test-only Swift [replays](https://github.com/kyleve/Stuff/commit/8b3c4a44aca5ee0c34d00b1a6242b2e11d9274b8) and [cost suite](https://github.com/kyleve/Stuff/commit/d2a87d29929cd0dd44f74247c3279705d4e983da) and the [bounded model](https://github.com/kyleve/Stuff/commit/843ec63e3cc83f3a2ec876f846de6d2ea895d718) are in #754. [All 18 focused tests](experiment-results.md#reproducing-the-result) passed, including the opt-in workloads. All 11 model cases matched. The full WhereCore bundle passed. [Results](experiment-results.md) include the controls, schedules, cost breakdown, decisions and limits. Review uncovered a four-date stall, missing evidence on a replacement and a changed retry of an incompatible packet. Added regression cases and checked retained identities, opposite endpoints and dependencies. The reversed-date fixture initially reused the same save twice. It now replays independent copies.
+December 19 · The test-only Swift [replays](https://github.com/kyleve/Stuff/commit/8b3c4a44aca5ee0c34d00b1a6242b2e11d9274b8) and [cost suite](https://github.com/kyleve/Stuff/commit/d2a87d29929cd0dd44f74247c3279705d4e983da) and the [bounded model](https://github.com/kyleve/Stuff/commit/843ec63e3cc83f3a2ec876f846de6d2ea895d718) are in #754. [All 18 focused tests](experiment-results.md#reproducing-the-result) passed, including the opt-in workloads. All nine visibility cases and both existing store cases matched. The full WhereCore bundle passed.
 
-Retain the test-only replica, deterministic cases, model inputs and measurements. No backend or public API selected. Resume with the owner at [Q-02](README.md#q-02) and [Q-06](README.md#q-06). [02](02-local-contexts.md) and [03](03-transport.md) remain outlines.
+Review exposed a stall with all four dates present. The corrected replica reached **21–22 and 22–25** in all 24 orders of the four current edits. Regression checks also cover a replacement losing a required field, a changed retry of an incompatible packet and independently authored reversed dates.
+
+December 26 · [#754](https://github.com/kyleve/Stuff/pull/754) revision `6d3efced-9c1c-4325-96f0-017eb22ac442`. The [focused rerun](experiment-results.md#reproducing-the-result) passed 23 tests, including the two new counterexamples. The candidate can now reconsider a staged import after a local correction. The stored byte counts were unchanged.
+
+Retain the test replica, deterministic cases, model inputs and measurements. [Q-02](README.md#q-02) now records the later policy decisions. [02](02-local-contexts.md#refinement-and-resume-point) and [03](03-transport.md#refinement-and-resume-point) still need to check those policies on disk and in transit under [Q-06](README.md#q-06).

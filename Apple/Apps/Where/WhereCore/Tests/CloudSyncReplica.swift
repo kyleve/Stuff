@@ -82,6 +82,7 @@ struct CloudSyncReplica: Codable {
         case wrongScope
         case reusedIdentity
         case invalidGroup
+        case staleDraft
         case unavailable
     }
 
@@ -127,8 +128,24 @@ struct CloudSyncReplica: Codable {
         })
     }
 
-    /// The draft supplies only fields changed against its baseline. A second save of the
-    /// same values must leave both the logical sequence and the pending queue alone.
+    /// This fixture edits existing fields with a single known revision. A remote
+    /// change to an untouched field should survive. If an edited field has new
+    /// evidence, the old draft cannot claim to have observed it.
+    mutating func save(
+        draft: [Field: Value],
+        relativeTo baseline: [Field: Edit],
+        at time: Int,
+    ) throws -> [Edit] {
+        let changes = draft.filter { baseline[$0.key]?.value != $0.value }
+        for field in changes.keys {
+            guard let original = baseline[field], current[field] == [original] else {
+                throw Failure.staleDraft
+            }
+        }
+        return try save(changes, at: time)
+    }
+
+    /// A repeated patch must leave the logical sequence and the queue alone.
     @discardableResult
     mutating func save(_ changes: [Field: Value], at time: Int, minimum: Int = 6) throws -> [Edit] {
         guard verified, reader >= max(minimum, required) else { throw Failure.unavailable }
@@ -166,6 +183,7 @@ struct CloudSyncReplica: Codable {
         sequence = commit.sequence
         required = max(required, minimum)
         pending.append(contentsOf: edits)
+        reconsiderStagedEdits()
         return edits
     }
 
@@ -301,7 +319,15 @@ struct CloudSyncReplica: Codable {
         }
         required = max(required, edit.minimum)
         staged.append(edit)
-        guard reader >= required else { return .accepted }
+        if reader >= required {
+            reconsiderStagedEdits()
+        }
+        return .accepted
+    }
+
+    /// A local correction can make an earlier import valid even if the network
+    /// never delivers another packet. Revisit waiting groups after either change.
+    private mutating func reconsiderStagedEdits() {
         var index = 0
         while index < staged.count {
             if let ready = group(startingAt: staged[index]), apply(ready) {
@@ -312,7 +338,6 @@ struct CloudSyncReplica: Codable {
                 index += 1
             }
         }
-        return .accepted
     }
 
     /// A later edit can discharge a missing member only if its own dependencies are
@@ -360,8 +385,8 @@ struct CloudSyncReplica: Codable {
         }
 
         for (field, candidates) in updates {
-            // No domain decision yet on deletion racing an edit, or on a reversed stay.
-            // Leave the group staged and retain the last validated result.
+            // Phase 01 predates the domain policies for a delete racing an edit
+            // and for reversed dates. Preserve that experiment's unresolved state.
             if candidates.count > 1, candidates.contains(where: { $0.value == .deleted }) {
                 return false
             }

@@ -82,9 +82,12 @@ struct CloudSyncKitReplayTests {
         return [departure: .window(move.updated.departure), arrival: .window(next.arrival)]
     }
 
-    private func installed(_ writer: Int) throws -> CloudSyncReplica {
-        var origin = CloudSyncReplica(writer: 0)
-        var reader = CloudSyncReplica(writer: writer)
+    private func installed(
+        _ writer: Int,
+        scope: CloudSyncReplica.Scope = .init(account: 1, generation: 1),
+    ) throws -> CloudSyncReplica {
+        var origin = CloudSyncReplica(writer: 0, scope: scope)
+        var reader = CloudSyncReplica(writer: writer, scope: scope)
         let initial = try origin.save(
             [destination: .region(.france), departure: window(10), arrival: window(10)],
             at: 0,
@@ -192,18 +195,21 @@ struct CloudSyncKitReplayTests {
         try deliver(#require(tablet.pending.first), to: &broken)
         #expect(broken.winner(departure)?.value == window(12))
 
-        for upload in [separate, phone.pending] {
-            for queue in [upload + tablet.pending, tablet.pending + upload] {
-                for var reader in try [phone, tablet, installed(3)] {
-                    for edit in queue {
-                        try deliver(edit, to: &reader)
-                    }
-                    for snapshot in try [copy(reader), fresh(reader)] {
-                        #expect(snapshot.winner(destination) == end)
-                        #expect(snapshot.winner(departure) == tablet.pending.first)
-                        #expect(snapshot.winner(departure)?.time == 1030)
-                        #expect(snapshot.winner(departure)?.value == window(14))
-                    }
+        // The tablet's correction can arrive between the two consolidated edits.
+        let combinedOrders = orders(phone.pending + tablet.pending)
+        try #require(combinedOrders.count == 6)
+        let separateOrders = [separate + tablet.pending, tablet.pending + separate]
+        for queue in separateOrders + combinedOrders {
+            for var reader in try [phone, tablet, installed(3)] {
+                for edit in queue {
+                    try deliver(edit, to: &reader)
+                }
+                for snapshot in try [copy(reader), fresh(reader)] {
+                    #expect(snapshot.staged.isEmpty)
+                    #expect(snapshot.winner(destination) == end)
+                    #expect(snapshot.winner(departure) == tablet.pending.first)
+                    #expect(snapshot.winner(departure)?.time == 1030)
+                    #expect(snapshot.winner(departure)?.value == window(14))
                 }
             }
         }
@@ -410,15 +416,18 @@ struct CloudSyncKitReplayTests {
         let italy = try #require(Region(rawValue: "it"))
         var phone = try installed(1)
         var tablet = try installed(2)
-        let baseline = [destination: Value.region(.france), departure: window(10)]
-        var draft = baseline
+        let baseline = try [
+            destination: #require(phone.winner(destination)),
+            departure: #require(phone.winner(departure)),
+        ]
+        var draft = baseline.mapValues(\.value)
         draft[destination] = .region(spain)
         draft[destination] = .region(.france)
         let remote = try tablet.save([departure: window(12)], at: 845)
         try phone.receive(#require(remote.first))
         let count = phone.applications
         for _ in 0 ..< 2 {
-            let unchanged = try phone.save(draft.filter { baseline[$0.key] != $0.value }, at: 900)
+            let unchanged = try phone.save(draft: draft, relativeTo: baseline, at: 900)
             #expect(unchanged.isEmpty)
             #expect(phone.sequence == 0)
             #expect(phone.applications == count)
@@ -426,7 +435,10 @@ struct CloudSyncKitReplayTests {
             #expect(phone.winner(departure) == remote.first)
         }
 
-        let chosen = try phone.save([destination: .region(spain)], at: 900)
+        draft[destination] = .region(spain)
+        let chosen = try phone.save(draft: draft, relativeTo: baseline, at: 900)
+        #expect(chosen.map(\.field) == [destination])
+        #expect(phone.winner(departure) == remote.first)
         let repeated = try phone.save([destination: .region(spain)], at: 905)
         #expect(repeated.isEmpty)
         let intervening = try tablet.save([destination: .region(italy)], at: 1000)
@@ -452,6 +464,27 @@ struct CloudSyncKitReplayTests {
         #expect(cleared.count == 1)
         let restored = try fresh(phone)
         #expect(restored.winner(badge)?.value == .clear)
+    }
+
+    @Test func aDraftCannotSettleANewerRevisionWithTheSameValue() throws {
+        var phone = try installed(1)
+        var tablet = try installed(2)
+        let original = try #require(phone.winner(destination))
+        let spain = try #require(Region(rawValue: "es"))
+        let italy = try #require(Region(rawValue: "it"))
+        let draft = [destination: Value.region(spain)]
+        try tablet.save([destination: .region(italy)], at: 900)
+        let restored = try #require(try tablet.save([destination: .region(.france)], at: 930).first)
+        try deliver(restored, to: &phone)
+        try #require(phone.winner(destination)?.value == original.value)
+        let before = phone.applications
+        #expect(throws: CloudSyncReplica.Failure.staleDraft) {
+            try phone.save(draft: draft, relativeTo: [destination: original], at: 1000)
+        }
+        #expect(phone.winner(destination) == restored)
+        #expect(phone.applications == before)
+        #expect(phone.pending.isEmpty)
+        #expect(phone.sequence == 0)
     }
 
     @Test func interruptedDeliveryAndRetryMatchTheThreeModelControls() throws {
@@ -500,6 +533,40 @@ struct CloudSyncKitReplayTests {
         #expect(pair(tablet) == pair(phone))
     }
 
+    @Test func changedRetryCannotReplaceAStagedMoveOrRaiseItsRequiredVersion() throws {
+        var phone = try installed(1)
+        let move = try phone.save(preview(from: 10, to: 12), at: 900)
+        let first = try #require(move.first { $0.field == departure })
+        let sibling = try #require(move.first { $0.field == arrival })
+        var tablet = try installed(2)
+        try deliver(first, to: &tablet)
+        tablet = try copy(tablet)
+        let before = tablet.applications
+        try #require(tablet.staged == [first])
+
+        // A higher minimum takes the envelope-only path before value decoding.
+        var changedDate = first
+        changedDate.value = window(15)
+        var changedMinimum = first
+        changedMinimum.minimum = tablet.reader + 1
+        for retry in [changedDate, changedMinimum] {
+            let packet = try JSONEncoder().encode(retry)
+            #expect(throws: CloudSyncReplica.Failure.reusedIdentity) {
+                try tablet.receive(packet)
+            }
+            #expect(tablet.required == 6)
+            #expect(tablet.incompatible.isEmpty)
+            #expect(tablet.staged == [first])
+            #expect(tablet.applications == before)
+            #expect(pair(tablet) == both(10))
+        }
+
+        try deliver(sibling, to: &tablet)
+        #expect(tablet.staged.isEmpty)
+        #expect(tablet.applications == before + 1)
+        #expect(pair(tablet) == both(12))
+    }
+
     @Test func delayedReceiptRetiresOnlyTheProvenEditsInTheOriginalStore() throws {
         var phone = try installed(1)
         var tablet = try installed(2)
@@ -540,10 +607,12 @@ struct CloudSyncKitReplayTests {
             CloudSyncReplica.Scope(account: 2, generation: 1),
             .init(account: 1, generation: 2),
         ] {
-            var other = CloudSyncReplica(writer: 1, scope: scope)
-            try other.save(preview(from: 10, to: 12), at: 900)
+            // Hold the original revisions, writer and store fixed. Only the
+            // account or generation should distinguish these two receipts.
+            var other = try installed(1, scope: scope)
+            let pending = try other.save(preview(from: 10, to: 12), at: 900)
             other.acknowledge(sent)
-            #expect(other.pending.count == 2)
+            #expect(other.pending == pending)
             #expect(throws: CloudSyncReplica.Failure.wrongScope) {
                 try other.receive(sent.edits[0])
             }
@@ -626,8 +695,8 @@ struct CloudSyncKitReplayTests {
                         try reader.save([newYork: .deleted], at: 1100)
                     }
                 } else {
-                    // The other candidate is still staged. Which one the user
-                    // should see after resolution remains a Where decision.
+                    // Keep the unresolved behavior of the original experiment.
+                    // This replica does not implement the later deletion policy.
                     #expect(reader.staged.count == 1)
                 }
             }
@@ -709,6 +778,37 @@ struct CloudSyncKitReplayTests {
         }
     }
 
+    @Test func localCorrectionRechecksStagedDatesWithoutAnotherDelivery() throws {
+        let start = Field.arrival(1)
+        var phone = CloudSyncReplica(writer: 1)
+        var tablet = CloudSyncReplica(writer: 2)
+        let seed = try phone.save([start: window(1), departure: window(10)], at: 800)
+        for edit in seed {
+            try tablet.receive(edit)
+        }
+        let late = try #require(try phone.save([start: window(9)], at: 900).first)
+        let early = try #require(try tablet.save([departure: window(8)], at: 1000).first)
+        try deliver(early, to: &phone)
+        try deliver(late, to: &tablet)
+        try #require(phone.staged == [early])
+        try #require(tablet.staged == [late])
+
+        // Neither installation can apply 9–8. Replacing 9 with 5 makes both
+        // edits compatible under the phase 01 rules, without another download.
+        phone = try copy(phone)
+        let correction = try #require(try phone.save([start: window(5)], at: 1100).first)
+        try deliver(correction, to: &tablet)
+        for reader in try [copy(phone), copy(tablet)] {
+            #expect(reader.staged.isEmpty)
+            #expect(reader.winner(start) == correction)
+            #expect(reader.winner(departure) == early)
+        }
+        let applied = phone.applications
+        try deliver(early, to: &phone)
+        #expect(phone.applications == applied)
+        #expect(phone.winner(departure) == early)
+    }
+
     @Test func aValidMoveCanDependOnAnEndpointThatWasLaterReplaced() throws {
         let firstArrival = Field.arrival(1)
         let lastDeparture = Field.departure(2)
@@ -758,6 +858,101 @@ struct CloudSyncKitReplayTests {
                 #expect(pair(snapshot) == both(22))
                 #expect(snapshot.winner(lastDeparture)?.value == window(25))
             }
+        }
+    }
+
+    // MARK: - Counterexamples to the phase 01 candidate
+
+    /// These traces reject the replica's grouping rule. The stalled results
+    /// characterize that experiment, never the behavior Where should adopt.
+    @Test func separateDeliveryCanStrandAValidStayAfterClockRollback() throws {
+        let start = Field.arrival(1)
+        var origin = CloudSyncReplica(writer: 0)
+        let seed = try origin.save([start: window(1), departure: window(10)], at: 0)
+        var phone = CloudSyncReplica(writer: 1)
+        var tablet = CloudSyncReplica(writer: 2)
+        var reader = CloudSyncReplica(writer: 3)
+        for edit in seed {
+            try phone.receive(edit)
+            try tablet.receive(edit)
+            try reader.receive(edit)
+        }
+        let short = try phone.save([departure: window(5)], at: 900)
+        let final = try phone.save([start: window(2), departure: window(3)], at: 930)
+        let first = try tablet.save([start: window(4)], at: 1000)
+        let replacement = try tablet.save([start: window(8)], at: 800)
+
+        // The 08:00 edit supersedes 10:00 by observation. The phone's
+        // independent 09:30 arrival then wins by time.
+        phone.consolidate()
+        tablet.consolidate()
+        let combined = orders(phone.pending + tablet.pending)
+        try #require(combined.count == 6)
+        for queue in combined {
+            var latest = reader
+            for edit in queue {
+                try deliver(edit, to: &latest)
+            }
+            #expect(latest.staged.isEmpty)
+            #expect(latest.winner(start)?.value == window(2))
+            #expect(latest.winner(departure)?.value == window(3))
+        }
+
+        // Starting at 4–5, one group alone gives 8–5 and the other 4–3.
+        for edit in short + first + replacement + final {
+            try deliver(edit, to: &reader)
+        }
+        reader = try copy(reader)
+        #expect(reader.missing.isEmpty)
+        #expect(reader.staged == replacement + final)
+        #expect(reader.winner(start)?.value == window(4))
+        #expect(reader.winner(departure)?.value == window(5))
+    }
+
+    @Test func twoIndependentRepairsCanStrandFourDatesEvenWithOrderedClocks() throws {
+        let firstArrival = Field.arrival(1)
+        let lastDeparture = Field.departure(2)
+        var origin = CloudSyncReplica(writer: 0)
+        let seed = try origin.save([
+            firstArrival: window(1),
+            departure: window(10),
+            arrival: window(10),
+            lastDeparture: window(20),
+        ], at: 800)
+        var phone = CloudSyncReplica(writer: 1)
+        var tablet = CloudSyncReplica(writer: 2)
+        for edit in seed {
+            try phone.receive(edit)
+            try tablet.receive(edit)
+        }
+        // These stays can have a gap. Neither author requests a linked move.
+        try tablet.save([departure: window(7), arrival: window(16)], at: 900)
+        try phone.save([firstArrival: window(8), lastDeparture: window(15)], at: 1000)
+        try phone.save([departure: window(9)], at: 1100)
+        try phone.save([arrival: window(11)], at: 1200)
+        for edit in tablet.pending {
+            try deliver(edit, to: &phone)
+        }
+        #expect(phone.staged.isEmpty)
+        #expect(phone.winner(firstArrival)?.value == window(8))
+        #expect(pair(phone) == [window(9), window(11)])
+        #expect(phone.winner(lastDeparture)?.value == window(15))
+
+        // Each inner date brings in the outer pair but misses the other repair.
+        // Every group the tablet tries reverses at least one stay.
+        let queues = orders(phone.pending)
+        try #require(queues.count == 24)
+        for queue in queues {
+            var reader = tablet
+            for edit in queue {
+                try deliver(edit, to: &reader)
+            }
+            reader = try copy(reader)
+            #expect(reader.missing.isEmpty)
+            #expect(reader.staged == queue)
+            #expect(reader.winner(firstArrival)?.value == window(1))
+            #expect(pair(reader) == [window(7), window(16)])
+            #expect(reader.winner(lastDeparture)?.value == window(20))
         }
     }
 }

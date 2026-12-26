@@ -12,7 +12,7 @@ The head names one immutable checkpoint and the subsequent commits, called the t
 
 ## Proposed correspondence
 
-Each action is one labeled PlusCal step. The [earlier visibility model](../CloudSyncKitCommitVisibility/README.md) covers partial receipt of linked moves. Here the competing entry points are upload, compaction, resumption, receipt processing and cleanup. No Swift implementation exists. [Replica identities and requirements](../../../Apple/Apps/Where/WhereCore/Tests/CloudSyncReplica.swift#L43-L76) and the [late receipt test](../../../Apple/Apps/Where/WhereCore/Tests/CloudSyncKitReplayTests.swift#L503-L565) supply examples, not an implementation of these boundaries.
+Each action is one labeled PlusCal step. The [earlier visibility model](../CloudSyncKitCommitVisibility/README.md) covers partial receipt of linked moves. Here the competing entry points are upload, compaction, resumption, receipt processing and cleanup. No Swift implementation exists. [Replica identities and requirements](../../../Apple/Apps/Where/WhereCore/Tests/CloudSyncReplica.swift#L43-L76) and the [late receipt test](../../../Apple/Apps/Where/WhereCore/Tests/CloudSyncKitReplayTests.swift#L570-L635) illustrate the inputs to the model.
 
 | Action and state | Required boundary |
 | --- | --- |

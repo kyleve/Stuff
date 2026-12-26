@@ -2,9 +2,11 @@
 
 [Phase 01](01-replay.md) · [Design](README.md) · [Measurements](#revision-cost) · [Model checks](../../Specifications/Where/CloudSyncKitCommitVisibility/README.md)
 
-**Keep versioned objects as the next candidate. Reject keeping just the winning revision or just the list of changed fields.** A disconnected edit that loses today can become the correct winner tomorrow. A move can depend on a date the author checked but never changed. Both facts matter even when nobody wants to browse old edits.
+**Keep field revisions for comparison. Reject this replica’s rule for deciding which edits to apply together.** Tracking concurrent edits preserved Spain through March 12. Tracking the date used to validate an edit helped one linked move. [Two additional replays](#when-every-edit-has-arrived) still got stuck with every required record present.
 
-These December 19, 2026 results concern the [test replica](../../Apple/Apps/Where/WhereCore/Tests/CloudSyncReplica.swift). No shipping model, sync engine or database changed. The synthetic phone, tablet and new reader exchange copies of edits. The fixture grants a new reader access only after supplying the current records. It cannot establish when a real download is complete.
+The December 19, 2026 experiment used a [test replica](../../Apple/Apps/Where/WhereCore/Tests/CloudSyncReplica.swift) and synthetic phone, tablet and new reader. A fixture explicitly tells the new reader when the current records are complete. It cannot establish when a real download is complete.
+
+The December 26 review extended the replay tests. The dated measurements below describe the original run. Neither run includes a production store, sync engine or the [later choice of immutable commits](README.md#q-05).
 
 ## When a lost edit matters
 
@@ -33,9 +35,47 @@ This is the two-stay counterexample found in review. Each row is a valid March t
 
 After combining saves, the tablet gets all four final dates. If it tries the middle dates first, the second stay would run from 22 to 20. If it tries the outer dates first, the first stay would run from 21 to 10. **Commit membership alone stalls with four fields staged and zero missing.** Restarting cannot supply a better answer.
 
-The revised candidate records the opposite endpoint read during validation. It follows those requirements through replacements and validates the four dates together. Separate delivery and all 24 orders of the four current edits reached **21–22 and 22–25**, including after restart and on a fresh reader. This is one bounded fix. The amount of evidence needed for a long chain of changing neighbors is still unknown.
+The revised candidate records a reference to the revision of the opposite endpoint read during validation. It follows those requirements through replacements and validates the four dates together. Separate delivery and all 24 orders of the four current edits reached **21–22 and 22–25**, including after restart and on a fresh reader. This is one bounded fix. The amount of evidence needed for a long chain of changing neighbors is still unknown.
 
 A related two-field control sent Portugal before the March 12 departure originally saved with Italy. Dropping the earlier save's other required field exposed Portugal through March 10. Carrying that requirement forward kept France through March 10 until both records arrived in either order. Without the tablet correction, all 24 orders of the four original phone edits reached Portugal through March 12.
+
+## When every edit has arrived
+
+In these December 26 replays, the replica has all the edits it asked for. It starts from one waiting edit and follows its recorded requirements. The resulting group would make a stay invalid. Another waiting group could repair the dates, but no requirement leads the replica to consider both together.
+
+### One stay and a clock rollback
+
+Both writers start at March 1–10. The phone saves **1–5** at 09:00 and **2–3** at 09:30 UTC. The tablet saves **4–10** at 10:00 and then **8–10** after its clock moves back to 08:00. The tablet’s 8 replaces its own 4. The phone’s 2 then wins by time against 8. Both current fields should come from the phone’s 09:30 save.
+
+| Same authored saves | [Third reader after delivery](../../Apple/Apps/Where/WhereCore/Tests/CloudSyncKitReplayTests.swift#L868-L910) |
+| --- | --- |
+| Send only the three surviving field edits, in any of six orders | **2–3**, with no edits waiting |
+| Send departure 5, arrival 4, arrival 8, then the phone’s 2 and 3 | **4–5**, with three edits still waiting after restart |
+
+From 4–5, the tablet’s replacement alone gives 8–5. Applying the phone’s pair alone leaves the 10:00 arrival of 4 ahead of 2 and gives 4–3. Both results fail validation. Consolidation changed the outcome even though every authored stay was valid.
+
+### Two stays with ordered clocks
+
+The tablet deliberately opens a gap. The phone edits the outer dates together and then adjusts the inner dates in two separate saves. Neither author requests a linked move. All times are UTC on one day.
+
+| After each save | Phone | Offline tablet |
+| --- | --- | --- |
+| Starting dates in March | 1–10 and 10–20 | 1–10 and 10–20 |
+| Tablet at 09:00 | 1–10 and 10–20 | 1–**7** and **16**–20 |
+| Phone at 10:00 | **8**–10 and 10–**15** | 1–7 and 16–20 |
+| Phone at 11:00 | 8–**9** and 10–15 | 1–7 and 16–20 |
+| Phone at 12:00 | 8–9 and **11**–15 | 1–7 and 16–20 |
+| Both receive all edits | **8–9 and 11–15** | **1–7 and 16–20** |
+
+The phone wins every field by time. The [tablet stalled in all 24 orders](../../Apple/Apps/Where/WhereCore/Tests/CloudSyncKitReplayTests.swift#L912-L956) of the four phone edits. Applying the outer pair alone would give 8–7 and 16–15. Each later save brings in that pair and repairs only one stay. Four edits remain staged after restart with zero missing dependencies.
+
+**Consequence for [Q-06](README.md#q-06).** Keeping the complete authored commits makes it possible to inspect what each writer validated. It does not by itself tell the reader when to reconsider related saves. Replay these schedules against the proposed local and transport rules before adopting them. Check every visible result, original authorship and unrelated work, including after a checkpoint. The [single-writer model](../../Specifications/Where/CloudSyncKitCommitVisibility/README.md) excludes these races.
+
+### A local correction must also retry waiting work
+
+In the [correction replay](../../Apple/Apps/Where/WhereCore/Tests/CloudSyncKitReplayTests.swift#L781-L810), two edits to March 1–10 would combine into 9–8. The phone has 9–10 with the tablet’s departure staged. It corrects arrival to 5. Before the fix, only a new incoming edit caused a retry. The phone stayed at 5–10 while the tablet reached 5–8. Restarting and retrying the same packet did not help.
+
+The test replica now rechecks staged edits after a local change as well. Both readers reach **5–8** without another download. This result describes the December 19 selection rules. The [later rule for accepting displayed dates](02-local-contexts.md#when-a-hidden-arrival-can-return) requires separate checks of what the traveler saw.
 
 ## Other observed outcomes
 
@@ -56,7 +96,7 @@ A related two-field control sent Portugal before the March 12 departure original
 - **Reversed dates.** March 1–10 becomes 9–10 on one device and 1–8 on another. Combining the edits would give 9–8. The test kept whichever valid edit arrived first, staged the other and allowed unrelated work. The two orders still disagree.
 - **Concurrent deletion.** A v6 delete and v7 edit to the same ID both survived. The older reader blocked. A capable reader retained the first state and held the other for resolution. This does not settle which should win, or demonstrate a fix for the [on-disk race in #738](01-replay.md#challenge-consolidation-and-retries).
 
-These are safety checks. Neither conflict converged. [Q-02](README.md#q-02) needs a Where decision. [Q-06](README.md#q-06) still needs proof that transport can deliver the dependencies and concurrent edits. If those cannot be preserved, compare immutable commits on the failed schedule before changing representations.
+Neither conflict converged in the original replica. [Q-02](README.md#q-02) now records the product decisions. The replica deliberately preserves the earlier behavior so the two failures remain reproducible. [Q-06](README.md#q-06) still needs to establish what a reader must retain and reconsider.
 
 ## Revision cost
 
@@ -144,7 +184,13 @@ TEST_RUNNER_CLOUD_SYNC_BENCHMARK=1 ./test --only WhereCoreTests/CloudSyncKitRepl
 ./tla-check CloudSyncKitCommitVisibility StorePerformSerialization
 ```
 
-All 16 replay tests and both cost tests passed. With the opt-in flag removed, `./test --no-build WhereCoreTests` passed. Xcode's result summary recorded 1,044 passes, zero failures and three skips (timings, archive export and backup upgrade fixtures). The root wrapper reported 1,043 tests. `./swiftformat --lint Apple/Apps/Where/WhereCore/Tests/CloudSync*.swift` passed.
+**December 19 baseline.** All 16 replay tests and both cost tests passed. With the opt-in flag removed, `./test --no-build WhereCoreTests` passed. Xcode's result summary recorded 1,044 passes, zero failures and three skips (timings, archive export and backup upgrade fixtures). The root wrapper reported 1,043 tests. `./swiftformat --lint Apple/Apps/Where/WhereCore/Tests/CloudSync*.swift` passed.
+
+**December 26 review.** Repeated the focused command above on an iPhone 17 simulator, iOS 27.2. All 21 replay tests and both cost tests passed. The 22 workload rows matched the original counts and encoded byte columns. The table retains the December 19 timings and process memory samples.
+
+The new tests include two [negative results](#when-every-edit-has-arrived). Passing those tests means they reproduced the stalls. The local correction test failed before the change to reconsider pending groups. The other checks exercise all six orders of the consolidated Portugal and March 14 example, changed packets while a sibling is missing and receipts with only the account or generation changed.
+
+The [draft fixture](../../Apple/Apps/Where/WhereCore/Tests/CloudSyncKitReplayTests.swift#L414-L488) now supplies the original field revisions and the full draft. A destination edit preserved an imported departure. A new destination revision still saying France invalidated the draft without creating a save. This checks fields with one original candidate. [02](02-local-contexts.md#proposed-context-api) still needs real context lifetimes and conflict previews.
 
 The [PlusCal model](../../Specifications/Where/CloudSyncKitCommitVisibility/README.md#results-from-december-19-2026) exhausted 1,464 and 108,350 distinct states for one and two moves respectively. All three deliberate faults and four reachability checks produced the expected traces. Both existing store cases matched.
 
