@@ -4,11 +4,14 @@
 - Depends on [03 — Month ranges and zoom](03-month-ranges.md), including [02 — Day inspection](02-day-inspection.md).
 - [Decisions Q-02 and Q-03](README.md#questions-and-resolutions) · [PR #656](https://github.com/kyleve/Stuff/pull/656)
 
-## Deliverable
+## Summary
 
-In the year overview, one tap on October takes you to October in the detailed calendar.
-Tap a date there to see its flight and open its saved items.
-If October is unavailable, the tile shakes or pulses and VoiceOver announces that the month is unavailable.
+The month card added an extra tap between the year overview and the detailed calendar.
+
+1. **Zoom straight to the tapped month.** Day inspection and attachments stay available in the detailed calendar.
+2. **Signal an unavailable month with a shake or pulse and a VoiceOver announcement.**
+
+## What changed after phase 03
 
 The month card in 03 added a second tap to reach the calendar and grouped every date just to show that intermediate view.
 Remove that step and keep the day interactions. This revises [R-05 and R-06](README.md#requirements) for US-02 and US-03 while preserving R-01–04, R-07 and [X-01–03](README.md#scope-boundaries).

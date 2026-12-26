@@ -4,6 +4,15 @@
 - Depends on: [01 — Settings navigation](01-settings-navigation.md) and [02 — Region welcome cards](02-region-welcome-cards.md)
 - Shared context: [Overview](README.md)
 
+## Summary
+
+Travelers can miss a welcome when Where is closed or get two greetings at once when it is open.
+
+1. **Opt in to arrival notifications on each device.** The switch starts off and iOS controls delivery timing.
+2. **Use the card alone in the foreground.** A background notification attempt still leaves the card available on return.
+
+## An arrival while Where is in the background
+
 A traveler who has enabled alerts can receive “Welcome to Ontario” while Where is in the background.
 When the traveler opens Where, a fresh fix in Ontario can still bring up the card.
 If the traveler was already looking at Where, the card is enough.

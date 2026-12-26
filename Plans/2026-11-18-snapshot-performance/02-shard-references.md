@@ -2,6 +2,15 @@
 
 Status: complete. No dependencies. This covers [R-02 and R-03](README.md#stories-requirements-and-exclusions).
 
+## Summary
+
+Each CircleCI snapshot worker downloaded hundreds of reference images it would never use.
+
+1. **Fetch and verify only the images for the assigned suites.**
+2. **Include new suites automatically.** The worker that picks up an unassigned suite also gets its references.
+
+## What a worker downloads
+
 A CircleCI worker checks out small Git LFS pointers in place of the approved PNGs. Before tests run, it needs to replace those pointers with the images its suites will read. This step is called hydration in the job log.
 
 In November all four active Macs downloaded all 877 images. Worker 2 used only 207. We already had a list telling that worker exactly which suites to run. Using the same list for downloads meant a new suite could bring its own references even before anyone assigned it a permanent worker.

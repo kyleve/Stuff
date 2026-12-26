@@ -2,6 +2,16 @@
 
 **Status** · `complete` · [STU-407](https://linear.app/kve/issue/STU-407) · [Revision and requirements](README.md#review-and-delivery)
 
+## Summary
+
+Routine PR events launched redundant distribution jobs, and Tool Tests spent minutes installing unused dependencies.
+
+1. **Plan distribution once per event and retire related channels together.** A PR that was never eligible needs no catalog write.
+2. **Skip an app archive only when all relevant changes have shipped.** An older unpublished fix still requires a build.
+3. **Limit setup to the tools in use and run Python and Ruby together.** Either runner can fail the job.
+
+## Which events should cause work?
+
 Opening and closing [#810](https://github.com/kyleve/Stuff/pull/810) each ran seven distribution jobs. [Tool Tests on #811](https://github.com/kyleve/Stuff/actions/runs/51162241138/job/158010570850) took 19m18s, including 11m26s for Python and 2m14s for npm and Bundler.
 
 Use the [tool groups](03-developer-tools.md), [Apple layout](04-apple-and-specifications.md) and [landed selectors](05-weekly-audit.md#cutover). The weekly audit and remaining phase 05 samples stay independent. [US-01–04, R-03, R-09–12](README.md#requirements) and [X-01–05](README.md#not-required-and-explicitly-avoided) apply.

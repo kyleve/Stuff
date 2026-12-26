@@ -1,8 +1,17 @@
 # Migrate presentation lifetimes and triggers
 
-When two Locations cards trade places, Where needs to know which animation just finished. It may also need to request a haptic because the day counts changed. Finishing the wrong animation can move the cards out of order. Sending feedback once per changed card can buzz twice for a single update.
-
 **Status: complete.** [#589](https://github.com/kyleve/Stuff/pull/589) merged at `626c2d441`. This was the only step and had no prerequisites. The [overview](README.md) records the requirements, exclusions and inventory.
+
+## Summary
+
+A late animation callback can affect a later presentation, while one update can trigger duplicate feedback.
+
+1. **Give each presentation its own identity.** Closing an old calendar cannot clear the new one’s zoom state.
+2. **Let repeated actions trigger feedback again.** Multiple changes in one view update can still coalesce.
+
+## What happens when two cards trade places?
+
+When two Locations cards trade places, Where needs to know which animation just finished. It may also need to request a haptic because the day counts changed. Finishing the wrong animation can move the cards out of order. Sending feedback once per changed card can buzz twice for a single update.
 
 ## Why the two values live in BroadwayCore
 

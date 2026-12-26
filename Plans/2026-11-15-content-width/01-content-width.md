@@ -4,10 +4,12 @@
 - Depends on: None
 - Shared context: [Requirements, exclusions and delivery](README.md)
 
-A person zooming into November on an iPad should see the month expand from
-the tile they tapped. Centering the calendar makes it easier to read, but it
-also moves that tile inward. This step gave four screens a shared column and
-kept the measurements their interactions depend on.
+## Summary
+
+Wide iPad panes stretched content, but narrowing an entire screen would also move its scroll indicator.
+
+1. **Center content across four screens.** Each screen keeps its own scrolling surface.
+2. **Zoom from the tapped month.** The calendar accounts for the column’s new position.
 
 ## How the column works
 

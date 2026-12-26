@@ -2,6 +2,15 @@
 
 **Status** `outline` · **Integration** [03 · Manual-day identity and revisions](03-manual-day-edits.md) · [US-04 · R-12](README.md#stories-and-requirements) · [STU-360](https://linear.app/kve/issue/STU-360)
 
+## Summary
+
+Deleting a manual day can silently reset GPS corrections made on another phone.
+
+1. **Delete only the reviewed manual entry.** Leave corrected GPS points alone.
+2. **Ask for confirmation before restoring a day to GPS.** Refresh the preview if the evidence changes.
+
+## What a swipe currently clears
+
 Suppose you corrected two GPS points on phone A and later delete a manual entry for that day on phone B. You still want your corrections to count. If you want to clear the corrections too, you can choose **Restore to GPS** separately. The owner confirmed that distinction in Q-08.
 
 Today a swipe in Logged Days passes a date to the journal. The journal clears the manual entry, finds all GPS samples on that date and writes a newer reset for each one. The raw samples survive, but a correction made on A even after B opened the list can disappear from the report. The day relabel screen uses the same call when the person actually asks to restore GPS. [Logged Days](../../Where/WhereUI/Sources/Manual/LoggedDaysView.swift) · [Entry editor](../../Where/WhereUI/Sources/Manual/ManualDayView.swift) · [Day relabel](../../Where/WhereUI/Sources/Elsewhere/DayRelabelView.swift) · [Journal](../../Where/WhereCore/Sources/Journal/DayJournal.swift)

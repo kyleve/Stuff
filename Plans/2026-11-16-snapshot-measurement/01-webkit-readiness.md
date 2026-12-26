@@ -4,6 +4,15 @@
 - Depends on: None. The baseline was #511 at `f4e3b4c8c`.
 - Shared scope: [US-01, requirements and exclusions](README.md#what-counted-as-an-improvement)
 
+## Summary
+
+Installer snapshots spent about 49 seconds waiting for WebKit before measuring pages.
+
+1. **Identify navigation as the main cost.** It took about 46 seconds in the baseline.
+2. **Keep the existing readiness checks.** Neither trial justified changing how fresh views load.
+
+## Where the wait might come from
+
 The installer snapshots spent about 49 seconds waiting for WebKit before the runner could measure the pages. If painting accounted for most of that time, a better signal for when the page was visible might help. If navigation dominated, changing the paint check would save little and risk capturing a page before it reached its final height.
 
 ## Where the page had to be ready

@@ -4,7 +4,14 @@
 - Depends on: [02 · Compare on CI](02-compare-on-ci.md)
 - Shared context: [Overview](README.md) · [R-05 to R-07](README.md#requirements) · [US-03](README.md#user-stories)
 
-## Deliverable
+## Summary
+
+A test-only change can still affect snapshots when both bundles compile the same helper.
+
+1. **Narrow PR runs only where the dependency graph and verified results support it.** Uncertain coverage keeps the full suite.
+2. **Show what actually ran and check changed main revisions in full overnight.** Rollout and cost verification remain in progress.
+
+## When a test edit still needs snapshots
 
 Editing a WhereUI demo test can omit all snapshots. Editing TestStore.swift in the same test tree must still run WhereUISnapshotTests because that bundle also compiles the helper. The graph decides this for both tests and production dependencies. Reviewers can tell what actually ran. Uncertain coverage keeps the full gate. Every night with a new main revision gets a full check independent of PR shortcuts.
 

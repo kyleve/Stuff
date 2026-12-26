@@ -1,12 +1,21 @@
 # 03 — Lockout presentation and runtime lifecycle
 
-An account can become incompatible while the map is still on screen. Where must hide that history immediately, even if an earlier store open or GPS operation takes time to finish. The same recovery screen should work when the app starts in that state.
-
-There is a second timing problem. iOS can wake Where for location delivery before any window exists. A window can also go inactive while another is still visible. Tying process work to one root view would make both cases harder to handle.
-
 - Status: complete
 - Depends on: [01 · Unified access](01-unified-access.md) and [02 · Widget access](02-widget-access.md).
 - [Overview](README.md) · US-02 and US-03, R-07–R-09, X-01–X-05
+
+## Summary
+
+A window may still show incompatible history while Where closes the store, and location updates can arrive without any window open.
+
+1. **Hide history immediately behind one recovery screen.** The same screen handles launch and a running session.
+2. **Coordinate location and foreground work across windows.** One inactive window cannot suspend work another still needs.
+
+## Two events that can outlive a window
+
+An account can become incompatible while the map is still on screen. Where must hide that history immediately, even if an earlier store open or GPS operation takes time to finish. The same recovery screen should work when the app starts in that state.
+
+There is a second timing problem. iOS can wake Where for location delivery before any window exists. A window can also go inactive while another is still visible. Tying process work to one root view would make both cases harder to handle.
 
 ## One screen can cover every phase of launch
 

@@ -6,6 +6,15 @@ Dependencies: none. [Plan 01](01-elsewhere-artwork.md) ran first to keep its mea
 
 Scope: [US-01, R-01–R-03 and X-01](README.md#outcome-and-constraints)
 
+## Summary
+
+A preloaded MainTabs report can look ready before the newly mounted screen has refreshed it.
+
+1. **Wait for the refresh the screen already started.** The fixture avoids starting a competing refresh.
+2. **Wait for each retry to finish its own refresh.** A previous attempt’s loaded state cannot satisfy the new check.
+
+## How a loaded report can be stale
+
 Imagine a welcome screen whose first capture times out. The renderer retries with the same SwiftUI view value in a new hosting controller. The report still says `.loaded`, even while the new screen is waiting for its first store read. A test that checks only that flag can take the picture too early.
 
 Even the first attempt has this problem. The fixture starts with a loaded report to keep the calendar from moving during a loading transition.

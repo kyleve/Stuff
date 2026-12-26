@@ -2,6 +2,15 @@
 
 **Status** `outline` · Independent of region setup and journal edits · [US-04 · R-11](README.md#stories-and-requirements) · [STU-359](https://linear.app/kve/issue/STU-359)
 
+## Summary
+
+Changing a destination on one phone can prevent the other phone from saving an independent date change.
+
+1. **Combine compatible edits and validate the resulting dates.** An unchanged draft needs no new revision.
+2. **Ask again when a conflict or a changed neighboring stay alters the proposed move.** Offline reconciliation remains open.
+
+## Two edits to one trip
+
 Phone B opens a trip due to end March 10 and changes the destination. Phone A extends the trip to March 12. If the extension reaches B before Save, Where detects that the original trip has changed and rejects the save. That protects March 12, but B cannot save the new destination from that draft.
 
 The [editor](../../Where/WhereUI/Sources/Forecasting/PlannedStayEditorModel.swift) also enables Save for an unchanged valid draft. If the original trip still matches, the [coordinator](../../Where/WhereCore/Sources/Forecasting/PlannedStayCoordinator.swift) can write a redundant revision. When the phones save offline, neither sees the other’s edit in time to reject it.

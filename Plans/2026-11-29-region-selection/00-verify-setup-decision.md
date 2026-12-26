@@ -2,6 +2,14 @@
 
 **Status** `blocked` on signed verification · **Dependencies** None · [Overview](README.md) · [STU-356](https://linear.app/kve/issue/STU-356) · [STU-183](https://linear.app/kve/issue/STU-183)
 
+## Summary
+
+An empty region list on a second phone can mean iCloud is still copying the first phone’s choices.
+
+1. **Wait for a successful import into the right store before reading saved regions.** Local-only stores can read immediately.
+2. **Offer Retry on failure or timeout.** Even a successful read describes only what has arrived so far.
+3. **Verify the import signal on signed builds before using personal history.**
+
 ## Does this phone have saved regions yet?
 
 Imagine setting up phone B while phone A already has New York and Ontario saved. A query on B can return an empty list in two quite different situations. The account might genuinely have no selections, or iCloud might still be copying them onto B. The query can succeed in both cases.

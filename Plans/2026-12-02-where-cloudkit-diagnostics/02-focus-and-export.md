@@ -2,6 +2,15 @@
 
 **Status** `outline`. This covers the two-phone comparison in US-02, requirements R-03 and R-04. It depends on seeing both kinds of event from [phase 01](01-observe-sync-and-store-changes.md) in Logs. [Design decisions](README.md#design-decisions)
 
+## Summary
+
+When two phones disagree about Friday, it is hard to find the relevant activity among unrelated log entries.
+
+1. **Filter Developer Logs to one timeline of CloudKit attempts and local changes.** This depends on both observations from phase 01.
+2. **Export all matching entries from each phone, including unseen pages.** Check the saved value separately to confirm delivery.
+
+## Tracing Friday’s correction
+
 Suppose Friday still shows New York on phone B after we changed it to Ontario on A. On A, we want to find the manual edit and see whether an export followed. On B, we want to see whether an import ran, how it ended and whether any manual days changed locally.
 
 Today we can browse a phone’s logs in Periscope. The difficult part during a trial would be finding the relevant entries among everything else Where records. Give **Developer → Logs** a **CloudKit Sync** choice that brings those entries together in one action.

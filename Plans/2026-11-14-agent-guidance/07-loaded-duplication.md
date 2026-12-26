@@ -6,6 +6,15 @@ Dependencies: [06](06-native-claude.md)
 
 Scope: [Q-10](README.md#shared-decisions-and-questions), preserving [R-01–R-06 and X-01–X-04](README.md#outcome-and-requirements). Review baseline `6a52313e8`.
 
+## Summary
+
+Shortening the root file alone could leave contributors reading the same advice twice elsewhere.
+
+1. **Give each obligation one home across the guides a task requires.**
+2. **Preserve exceptions where they matter.** For example, onboarding can prepare a store to discover recording devices.
+
+## What contributors read for a whole task
+
 Moving a paragraph out of the root makes the root smaller. If every contributor still reads that paragraph in two required references, the maintenance problem remains. The user wanted to know whether the whole repository had less guidance to keep consistent.
 
 We followed common Swift, UI, testing, review, publication, and planning tasks through the files they require. We removed duplicate obligations, inventories that the source already supplied, and explanations that had gone stale. This pass added no replacement reference files and changed no executable code, external skills, or earlier execution records.

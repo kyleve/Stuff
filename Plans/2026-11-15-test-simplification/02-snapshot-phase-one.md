@@ -4,6 +4,15 @@
 - Depends on: [01 — Unit tests and guidance](01-unit-tests-and-guidance.md)
 - [Requirements and exclusions](README.md#outcome-and-requirements) cover R-03, R-05, X-01 and X-02.
 
+## Summary
+
+Several snapshots showed the same layout, but two fold positions with identical dimensions can expose different bugs.
+
+1. **Remove 29 redundant images across five suites.**
+2. **Keep every Locations pose in the tab container.** Separate tests still exercise the transition during a fold.
+
+## Why the fold matters for Locations
+
 A folded device can reserve part of the display while leaving the same outer dimensions.
 Settings looked the same in several such poses. Locations uses the reserved regions to lay out its panes, so an identical viewport size alone was a poor reason to drop a Locations image.
 The review kept every Locations pose in the tab container, including the selected region in tabletop, and kept the unit checks for what happens *during* a fold.

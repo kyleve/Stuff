@@ -6,7 +6,12 @@ Dependencies: [05](05-deduplication.md)
 
 Scope: [US-06, R-04, R-06 and exclusions X-01–X-04](README.md#outcome-and-requirements). Preserve the earlier requirements. The user requested the migration and bootstrap rename in [Q-08 and Q-09](README.md#shared-decisions-and-questions). Review baseline `aaae5b0f8`.
 
-With generated copies, editing an instruction left Claude reading yesterday's version until someone ran sync. A locally edited copy posed a harder problem. Replacing it could destroy work, while leaving it beside the shared instructions could change what Claude discovered.
+## Summary
+
+Claude could read stale instructions or skills until someone regenerated its copies.
+
+1. **Read edits directly from the shared files.** Claude uses native instruction discovery and links to installed skills.
+2. **Protect local work during migration.** Sync preserves manual instructions and stops on conflicting skill copies.
 
 ## Which files Claude reads
 

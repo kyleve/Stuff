@@ -4,6 +4,15 @@
 - **Depends on** [01 — Reader](01-reader.md)
 - **Shared context** [Overview and sample diff](README.md#what-goes-into-git)
 
+## Summary
+
+A squash merge can obscure which version of a proposal someone reviewed and why it changed.
+
+1. **Compare named revisions and the live draft, including diagrams and explanations.** Ordinary saves do not create revisions.
+2. **Read older versions without switching the editor’s checkout.**
+
+## Comparing two drafts after a squash merge
+
 A reviewer who last read “First draft” should be able to return after a squash merge, select “Safer updates” and see the new failure branch beside the original. Opening yesterday's page must never swap files under today's editor.
 
 ## Contract

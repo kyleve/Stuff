@@ -1,12 +1,19 @@
 # 03 — Group tools without losing their callers
 
-A contributor fixing a CI cost calculation will find the code in `Tools/Reports` and its tests in `Tools/Reports/Tests`. They can run that group locally and ask `./test --explain Tools/Reports/ci_cost_selection.py` which other checks depend on it. CI still runs the existing set of checks during this move. [Phase 05](05-weekly-audit.md#retire-one-rule-at-a-time) decides when that set can shrink.
-
 - Status: complete
 - Depends on: [02 · Web workspaces](02-web-workspaces.md)
 - Shared context: [Overview](README.md)
 
-## Deliverable
+## Summary
+
+Tests far from the tools they cover made it hard to find and run one group’s checks.
+
+1. **Keep each tool group’s tests beside its implementation.** Shared fixtures and cross-cutting checks stay in `Tools/Tests`.
+2. **Discover conventional groups through existing commands without adding a CI job per group.**
+
+## Tracing a Reports change
+
+A contributor fixing a CI cost calculation will find the code in `Tools/Reports` and its tests in `Tools/Reports/Tests`. They can run that group locally and ask `./test --explain Tools/Reports/ci_cost_selection.py` which other checks depend on it. CI still runs the existing set of checks during this move. [Phase 05](05-weekly-audit.md#retire-one-rule-at-a-time) decides when that set can shrink.
 
 Move each group's tests beside its implementation. Keep shared fixtures and cross-cutting contract tests in `Tools/Tests`. Teach existing commands, CI and the ownership audit to find the same cases in both layouts during migration. A new conventional group should appear without an extra workflow job or a declaration listing its own tests.
 

@@ -2,6 +2,15 @@
 
 **Status** `blocked` pending a signed rehearsal with disposable data · **Depends on** [onboarding phases 00 and 01](../2026-11-29-region-selection/README.md#before-connecting-b-to-personal-history) · [Rollout scope](README.md#scope-and-decisions)
 
+## Summary
+
+Restoring the same backup on both phones could replace history that the first phone already uploaded.
+
+1. **Rehearse on signed builds with disposable data first.** Personal history must wait for verification and authorization.
+2. **Restore once on phone A and let B join after upload.** This applies only to the first upload to an empty account.
+
+## When this checklist applies
+
 Use this checklist for the first upload to an empty account, when only phone A has Where history. Restore the backup once, on A. When A has uploaded the restored history, B can join the same account without choosing regions again. **If the phones already share history, leave both installations in place.** Repeating Replace would start a new history for the account.
 
 ## Before using personal history

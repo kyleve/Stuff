@@ -4,7 +4,14 @@
 - Depends on: None
 - Shared context: [Overview](README.md) · [R-01 to R-03](README.md#requirements) · [US-01 and US-02](README.md#user-stories)
 
-## Deliverable
+## Summary
+
+Adding a model change to a focused test edit could cause the local runner to select every iOS bundle.
+
+1. **Select model checks and affected native tests independently from the same change set.**
+2. **Preview the same work the runner will execute without downloading the model checker.** CI adoption comes later.
+
+## A test edit and a specification change
 
 A contributor edits a WhereUI demo test and the LaunchLifecycle TLA+ specification. Today adding that specification makes local selection fall back to every iOS bundle. After this phase, the two files contribute work independently. A new module picks up the same behavior through its ordinary manifest declarations.
 

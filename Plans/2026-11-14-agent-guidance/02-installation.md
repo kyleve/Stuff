@@ -6,7 +6,12 @@ Dependencies: [01](01-guidance.md)
 
 Scope: [US-03, R-03 and exclusions X-01–X-04](README.md#outcome-and-requirements)
 
-The pinned Swift Testing package shipped a standalone skill alongside a plugin variant. The old installer saw the top-level `SKILL.md` and skipped the package, so rerunning setup left two discoverable entries. A clean install and a repair both needed to produce one entry at the same revision.
+## Summary
+
+Rerunning setup left two Swift Testing skills because the installer accepted a package as soon as it found its top-level entry.
+
+1. **Make fresh installs and repairs expose exactly one skill.** Both use the same pinned revision.
+2. **Keep the previous installation usable if fetching or validating its replacement fails.**
 
 ## Select the useful files before walking the package
 

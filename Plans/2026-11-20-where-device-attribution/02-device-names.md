@@ -5,6 +5,15 @@
 - [Series overview](README.md)
 - Merged in [#575](https://github.com/kyleve/Stuff/pull/575) as `1dac18cbd` on December 2, 2026
 
+## Summary
+
+A model label alone cannot tell two identical phones apart in history.
+
+1. **Name a device during setup or later in Devices.** A blank name uses the model suggestion.
+2. **Show the current name on earlier activity.** Renaming leaves the installation ID intact and keeps no name history.
+
+## Two phones with the same model name
+
 Two phones can both say “iPhone”. Even “iPhone 15 Pro” may describe both of them. The owner can call one **Travel Phone** during setup and rename it later in Devices. Historical labels follow the new name. The installation ID still distinguishes the two phones if the owner gives them identical names.
 
 This covers [US-01 through US-03](README.md#user-stories) and [R-01, R-02, R-06 and R-07](README.md#requirements). The [owner's answers](README.md#questions-and-resolutions) explain the fallback. The [scope boundaries](README.md#scope-boundaries) keep recording consent local.
