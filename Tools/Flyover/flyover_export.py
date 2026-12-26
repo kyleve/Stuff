@@ -10,7 +10,6 @@ import subprocess
 import time
 
 from Tools.Flyover.flyover_manifest import (
-    FlyoverArtifact,
     validate_artifact,
     validate_recording,
     require_exact_files,
@@ -100,7 +99,7 @@ def build_environment(workspace: Path, destination: Path) -> dict[str, str]:
 
 def record_capture(
     request: ExportRequest, workspace: Path, metadata: dict[str, str]
-) -> FlyoverArtifact:
+) -> None:
     """Record into a fresh, private directory. A passing test alone can mean no output."""
     run_capture_process(
         [
@@ -114,13 +113,6 @@ def record_capture(
             "FLYOVER_EXPORT_DIRECTORY": str(request.destination),
             "FLYOVER_EXPORT_PROFILES": ",".join(request.profiles),
         },
-    )
-    return validate_recording(
-        request.destination,
-        app_id=request.app.app_id,
-        commit=metadata["FLYOVER_EXPORT_COMMIT"],
-        dirty=metadata["FLYOVER_EXPORT_DIRTY"] == "true",
-        profiles=request.profiles,
     )
 
 
@@ -136,6 +128,13 @@ def export_atlas(request: ExportRequest, workspace: Path, *, viewer: bool) -> No
         )
         record_capture(
             ExportRequest(staging, request.profiles, request.app), workspace, metadata
+        )
+        validate_recording(
+            staging,
+            app_id=request.app.app_id,
+            commit=metadata["FLYOVER_EXPORT_COMMIT"],
+            dirty=metadata["FLYOVER_EXPORT_DIRTY"] == "true",
+            profiles=request.profiles,
         )
         if viewer:
             builder = os.environ.get("FLYOVER_WEB_BUILD_RUNNER")

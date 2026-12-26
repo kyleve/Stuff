@@ -7,7 +7,9 @@ import unittest
 from unittest.mock import patch
 
 from Tools.Flyover.flyover_bundle import pack_bundle
-from Tools.Flyover.flyover_pages import compose, latest_release, main, version_images
+from Tools.Flyover.flyover_pages import compose, latest_release, main
+from Tools.Flyover.flyover_render import version_images
+from Tools.Flyover.flyover_manifest import validate_artifact
 from Tools.Flyover.Tests.Support.flyover_bundle_support import SHA, create_bundle
 from Tools.Flyover.Tests.Support.flyover_test_support import png_fixture
 
@@ -53,7 +55,7 @@ class FlyoverPagesTests(unittest.TestCase):
                 manifest = json.loads((atlas / "manifest.json").read_text())
                 original = manifest["images"][0]["relativePath"]
                 (atlas / original).write_bytes(content)
-                version_images(atlas)
+                version_images(validate_artifact(atlas))
                 manifest = json.loads((atlas / "manifest.json").read_text())
                 updated = manifest["images"][0]["relativePath"]
                 paths.append(updated)
@@ -88,7 +90,7 @@ class FlyoverPagesTests(unittest.TestCase):
             (atlas / "images/large.png").write_bytes(png_fixture(512, 1024))
             (atlas / "images/small.png").write_bytes(content)
             (atlas / "manifest.json").write_text(json.dumps(manifest))
-            version_images(atlas)
+            version_images(validate_artifact(atlas))
             thumbnail = json.loads((atlas / "manifest.json").read_text())["images"][0][
                 "thumbnailVariants"
             ][0]

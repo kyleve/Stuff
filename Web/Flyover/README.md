@@ -27,6 +27,19 @@ Both commands accept `--output`, `--port`, and `--lan`. The default bind address
 Upload the generated directory to any static HTTP host. Subdirectory hosting works without a rebuild.
 Direct `file://` viewing is unsupported. Viewers need no Node installation.
 
+## Build one published viewer offline
+
+With the locked dependencies installed, use a private input directory containing `capture.zip` and `capture.json`.
+The receipt pins the release tag, title, byte count and SHA-256 digest. The renderer verifies the requested app, clean capture commit and both phone profiles before adding the current viewer.
+
+```sh
+python3 -m Tools.Flyover.flyover_pages render --app where \
+    --input "$tmp/input/where" --output "$tmp/site/where" > "$tmp/where.json"
+```
+
+Serve only `$tmp/site/where/` at the app’s route. Keep the build record outside the site.
+It identifies the source capture, viewer checkout and final file list. The original ZIP stays unchanged.
+
 ## Ownership
 
 The root npm workspace supplies the locked Astro, TypeScript, and Node type dependencies for all three websites.

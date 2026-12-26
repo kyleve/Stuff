@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import html
 import json
 import os
 from pathlib import Path
@@ -12,41 +11,14 @@ import re
 import shutil
 import subprocess
 import tempfile
+import sys
 
+from Tools.repository import repository_root
 from Tools.Flyover.flyover_apps import load_apps
 from Tools.Flyover.flyover_bundle import MAX_BYTES, unpack_bundle
 from Tools.Flyover.flyover_manifest import validate_artifact
-
-
-def version_images(root: Path) -> None:
-    """Give published captures immutable URLs across daily deployments."""
-    manifest_path = root / "manifest.json"
-    manifest = json.loads(manifest_path.read_text())
-    replacements = {}
-    image_records = [
-        record
-        for image in manifest["images"]
-        for record in [image, *image.get("thumbnailVariants", [])]
-    ]
-    for image in image_records:
-        for field in ("relativePath", "thumbnailRelativePath"):
-            if field not in image:
-                continue
-            relative = image[field]
-            source = root / relative
-            digest = hashlib.sha256(source.read_bytes()).hexdigest()
-            destination = source.with_name(f"{source.stem}-{digest}{source.suffix}")
-            source.rename(destination)
-            replacements[relative] = destination.relative_to(root).as_posix()
-            image[field] = replacements[relative]
-    for screen in manifest["screens"]:
-        for variant in screen["variants"]:
-            variant["imagesByProfile"] = {
-                profile: replacements[path]
-                for profile, path in variant["imagesByProfile"].items()
-            }
-    manifest_path.write_text(json.dumps(manifest))
-    validate_artifact(root)
+from Tools.Flyover.flyover_directory import write_directory
+from Tools.Flyover.flyover_render import render, version_images
 
 
 def latest_release(releases: list[dict]) -> dict | None:
@@ -116,26 +88,14 @@ def compose(output: Path, repository: str) -> str | None:
             published_apps = receipt["apps"]
         registered = {app.app_id for app in load_apps()}
         destination.mkdir()
-        links = []
+        sites = {}
         for app in published_apps:
             if app["id"] in registered:
                 shutil.copytree(extracted / app["id"], destination / app["id"])
-                version_images(destination / app["id"])
-                links.append(
-                    f'<li><a href="./{app["id"]}/">{html.escape(app["title"])}</a></li>'
-                )
-        content = (
-            "<ul>" + "".join(links) + "</ul>"
-            if links
-            else "<p>No published atlases yet.</p>"
-        )
-        (destination / "index.html").write_text(
-            '<!doctype html><html lang="en"><meta charset="utf-8">'
-            '<meta name="viewport" content="width=device-width, initial-scale=1">'
-            "<title>Flyover QA atlases</title><main><h1>Flyover QA atlases</h1>"
-            + content
-            + '<p><a href="../apps/">App downloads</a></p></main></html>'
-        )
+                version_images(validate_artifact(destination / app["id"]))
+                validate_artifact(destination / app["id"])
+                sites[app["id"]] = app["title"]
+        write_directory(destination, sites)
         if (
             sum(path.stat().st_size for path in output.rglob("*") if path.is_file())
             > 1_000_000_000
@@ -146,6 +106,17 @@ def compose(output: Path, repository: str) -> str | None:
 
 def main(arguments=None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
+    arguments = sys.argv[1:] if arguments is None else arguments
+    if arguments[:1] == ["render"]:
+        parser.add_argument("--app", required=True)
+        parser.add_argument("--input", required=True, type=Path)
+        parser.add_argument("--output", required=True, type=Path)
+        args = parser.parse_args(arguments[1:])
+        viewer = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=repository_root(__file__), text=True
+        ).strip()
+        print(json.dumps(render(args.app, args.input, args.output, viewer=viewer)))
+        return
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args(arguments)
     tag = compose(args.output, os.environ["GITHUB_REPOSITORY"])

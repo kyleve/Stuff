@@ -298,6 +298,7 @@ fi
 # schemes for focused Mr Review runs, including --no-build retries. Artifact
 # producers and consumers must keep their shared aggregate scheme names.
 mr_review_selection() {
+    # These routes already own their schemes, even when they pass test filters.
     [ -z "$BUILD_ARTIFACTS$TEST_ARTIFACTS$FLYOVER_TEST" ] || return 1
     local identifier
     for identifier in ${BUNDLES[@]+"${BUNDLES[@]}"} ${ONLY[@]+"${ONLY[@]}"}; do

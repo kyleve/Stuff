@@ -36,7 +36,6 @@ class XcodeCommandFixture:
         for command in ("test", "profile", "flaky"):
             self._copy(command)
         for module in (
-            "Flyover/flyover_apps.py",
             "Testing/flaky_results.py",
             "Testing/grouped_tests.py",
             "Testing/periscope_macro_package.py",
@@ -837,6 +836,8 @@ class XcodeCommandContractTests(unittest.TestCase):
 
     def test_flyover_record_builds_just_the_registered_snapshot_bundle(self):
         fixture = self.fixture()
+        fixture._copy("Tools/Flyover/flyover_apps.py")
+        fixture._copy("Tools/Flyover/flyover_schema_values.py")
         method = "MrReviewUISnapshotTests/Reader/export()"
         registry = fixture.root / ".github/flyover-apps.json"
         registry.parent.mkdir()

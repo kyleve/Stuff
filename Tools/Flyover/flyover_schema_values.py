@@ -4,6 +4,22 @@ import math
 from pathlib import PurePosixPath
 
 
+APP_ID = r"[a-z][a-z0-9-]*"
+DEFAULT_PROFILES = ("phone-light", "phone-dark")
+PROFILES = (
+    *DEFAULT_PROFILES,
+    "tablet-light",
+    "phone-landscape",
+    "phone-small",
+    "phone-xxxl",
+    "phone-ax3",
+    "phone-contrast",
+    "phone-rtl",
+    "phone-bold",
+    "phone-voiceover",
+)
+
+
 class FlyoverArtifactError(ValueError):
     """A generated atlas is incomplete or unsafe to serve."""
 

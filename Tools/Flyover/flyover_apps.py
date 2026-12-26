@@ -9,22 +9,8 @@ import os
 import re
 import sys
 
+from Tools.Flyover.flyover_schema_values import APP_ID, PROFILES
 from Tools.repository import repository_root
-
-
-DEFAULT_PROFILES = ("phone-light", "phone-dark")
-PROFILES = (
-    *DEFAULT_PROFILES,
-    "tablet-light",
-    "phone-landscape",
-    "phone-small",
-    "phone-xxxl",
-    "phone-ax3",
-    "phone-contrast",
-    "phone-rtl",
-    "phone-bold",
-    "phone-voiceover",
-)
 
 
 @dataclass(frozen=True)
@@ -49,7 +35,7 @@ def load_apps(path: Path | None = None) -> tuple[FlyoverApp, ...]:
             raise ValueError("Invalid Flyover app registration")
         if (
             not isinstance(row["id"], str)
-            or not re.fullmatch(r"[a-z][a-z0-9-]*", row["id"])
+            or not re.fullmatch(APP_ID, row["id"])
             or not isinstance(row["title"], str)
             or not row["title"].strip()
             or not isinstance(row["testIdentifier"], str)

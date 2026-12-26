@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from html.parser import HTMLParser
 import json
 import os
 import stat
@@ -149,6 +150,33 @@ def validate_recording(
     return capture
 
 
+class _ViewerLinks(HTMLParser):
+    """A build can omit a linked file from both the directory and the inventory."""
+
+    def __init__(self, assets: set[str]):
+        super().__init__()
+        self.assets = assets
+        self.has_script = False
+
+    def handle_starttag(self, tag, attrs):
+        attributes = dict(attrs)
+        if tag == "script" and "src" in attributes:
+            reference = attributes["src"]
+            suffix = ".js"
+            self.has_script = True
+        elif tag == "link" and attributes.get("rel") == "stylesheet":
+            reference = attributes.get("href")
+            suffix = ".css"
+        else:
+            return
+        if (
+            not reference
+            or not reference.endswith(suffix)
+            or reference.removeprefix("./") not in self.assets
+        ):
+            raise FlyoverArtifactError(f"invalid or missing linked asset: {reference}")
+
+
 def validate_artifact(
     directory: Path, *, require_marker: bool = True
 ) -> FlyoverArtifact:
@@ -189,6 +217,12 @@ def validate_artifact(
     }
     if set(web_assets) != actual_web_assets:
         raise FlyoverArtifactError("web asset files do not match web-assets.json")
+
+    links = _ViewerLinks(actual_web_assets)
+    links.feed((root / "index.html").read_text())
+    links.close()
+    if not links.has_script:
+        raise FlyoverArtifactError("the viewer does not load a script")
 
     return replace(
         capture,

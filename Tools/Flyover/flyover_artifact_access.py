@@ -3,7 +3,7 @@
 import os
 import stat
 from contextlib import contextmanager
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import BinaryIO, Iterator, Optional
 
 from Tools.Flyover.flyover_manifest import FlyoverArtifact, FlyoverArtifactError
@@ -42,18 +42,26 @@ def open_file_beneath(root_descriptor: int, relative: str) -> BinaryIO:
 
 
 @contextmanager
-def open_artifact_root(artifact: FlyoverArtifact) -> Iterator[int]:
-    """Pin the validated atlas directory while copying its allowlisted files."""
+def open_directory(root: Path) -> Iterator[int]:
     try:
         descriptor = os.open(
-            artifact.root,
+            root,
             os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
         )
     except OSError as error:
         raise FlyoverArtifactError(
-            f"could not open the validated atlas directory {artifact.root}: {error}"
+            f"could not open the validated atlas directory {root}: {error}"
         ) from error
     try:
+        yield descriptor
+    finally:
+        os.close(descriptor)
+
+
+@contextmanager
+def open_artifact_root(artifact: FlyoverArtifact) -> Iterator[int]:
+    """Pin the validated atlas directory while copying its allowlisted files."""
+    with open_directory(artifact.root) as descriptor:
         status = os.fstat(descriptor)
         if (status.st_dev, status.st_ino) != (
             artifact.root_device,
@@ -63,5 +71,3 @@ def open_artifact_root(artifact: FlyoverArtifact) -> Iterator[int]:
                 "the atlas directory changed during server startup"
             )
         yield descriptor
-    finally:
-        os.close(descriptor)

@@ -8,7 +8,8 @@ import subprocess
 import sys
 
 from Tools.Flyover.flyover_export import ExportRequest, export_atlas
-from Tools.Flyover.flyover_apps import DEFAULT_PROFILES, PROFILES, load_app
+from Tools.Flyover.flyover_apps import load_app
+from Tools.Flyover.flyover_schema_values import DEFAULT_PROFILES, PROFILES
 from Tools.Flyover.flyover_publication import resolve_destination
 from Tools.repository import repository_root
 

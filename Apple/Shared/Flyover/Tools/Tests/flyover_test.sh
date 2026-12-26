@@ -184,6 +184,12 @@ FLYOVER_CAPTURE_RUNNER="$SUCCESS_RUNNER" FLYOVER_WEB_BUILD_RUNNER="$FAILURE_RUNN
     || fail "capture did not produce just the native data"
 expect_failure env FLYOVER_CAPTURE_RUNNER="$SUCCESS_RUNNER" "$ROOT/flyover" capture --output "$CAPTURE"
 grep -q 'fresh output' "$TEMP/stderr" || fail "capture accepted a replacement"
+ln -s "$TEMP/absent" "$TEMP/dangling"
+expect_failure env FLYOVER_CAPTURE_RUNNER="$SUCCESS_RUNNER" "$ROOT/flyover" capture --output "$TEMP/dangling"
+grep -q 'symbolic link' "$TEMP/stderr" || fail "capture accepted a dangling link"
+ln -s "$CAPTURE" "$TEMP/capture-alias"
+expect_failure env FLYOVER_CAPTURE_RUNNER="$SUCCESS_RUNNER" "$ROOT/flyover" export --output "$TEMP/capture-alias"
+grep -q 'symbolic link' "$TEMP/stderr" || fail "export accepted a linked directory"
 
 OUTPUT="$TEMP/output"
 FLYOVER_CAPTURE_RUNNER="$SUCCESS_RUNNER" FLYOVER_XCODE_VERSION_OVERRIDE=Tests \
@@ -456,15 +462,12 @@ chmod +x "$STANDARD_CACHE_PYTHON_BIN/python3"
 REAL_PYTHON="$(python3 -c 'import sys; print(sys.executable)')"
 
 CLEAN_REPO="$TEMP/clean-repo"
-mkdir -p "$CLEAN_REPO/Web/Flyover/src/scripts" "$CLEAN_REPO/Web/Flyover/src/styles"
 mkdir -p "$CLEAN_REPO/Tools/Flyover"
 mkdir -p "$CLEAN_REPO/.github"
 cp "$ROOT/.github/flyover-apps.json" "$CLEAN_REPO/.github/flyover-apps.json"
 cp "$ROOT/flyover" "$CLEAN_REPO/flyover"
 cp "$ROOT"/Tools/Flyover/flyover_*.py "$CLEAN_REPO/Tools/Flyover/"
 cp "$ROOT/Tools/repository.py" "$CLEAN_REPO/Tools/"
-cp "$ROOT/Web/Flyover/src/scripts/viewer.ts" "$CLEAN_REPO/Web/Flyover/src/scripts/viewer.ts"
-cp "$ROOT/Web/Flyover/src/styles/styles.css" "$CLEAN_REPO/Web/Flyover/src/styles/styles.css"
 chmod +x "$CLEAN_REPO/flyover"
 git -C "$CLEAN_REPO" init -q
 git -C "$CLEAN_REPO" add .

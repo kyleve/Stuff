@@ -33,7 +33,8 @@ class StagedDirectory:
 
 
 def resolve_destination(value: str, workspace: Path, *, action: str) -> Path:
-    destination = Path(os.path.realpath(os.path.abspath(os.path.expanduser(value))))
+    requested = Path(os.path.abspath(os.path.expanduser(value)))
+    destination = requested.resolve()
     for protected, label in (
         (Path("/"), "filesystem root"),
         (Path.home().resolve(), "home directory"),
@@ -43,6 +44,8 @@ def resolve_destination(value: str, workspace: Path, *, action: str) -> Path:
             destination.exists() and destination.samefile(protected)
         ):
             raise ValueError(f"refusing to {action} the {label}")
+    if requested.is_symlink():
+        raise ValueError(f"refusing to {action} a symbolic link: {requested}")
     return destination
 
 

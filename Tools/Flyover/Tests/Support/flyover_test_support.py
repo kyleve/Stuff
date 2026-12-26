@@ -33,7 +33,10 @@ def write_manifest(root: Path, manifest: object) -> None:
 
 def write_viewer(root: Path) -> None:
     (root / "assets").mkdir(parents=True)
-    (root / "index.html").write_text("<!doctype html>")
+    (root / "index.html").write_text(
+        '<!doctype html><link rel="stylesheet" href="./assets/styles.css">'
+        '<script type="module" src="./assets/app.js"></script>'
+    )
     (root / "assets/app.js").write_text("")
     (root / "assets/styles.css").write_text("")
     (root / "web-assets.json").write_text(
