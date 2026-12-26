@@ -262,4 +262,4 @@ We can now test a catalog change without a signed binary. Keep the existing rece
 
 ## Resume point
 
-04 is complete on [#820](https://github.com/kyleve/Stuff/pull/820). [04a](04a-signing-and-publication.md#refinement-trigger-and-resume-point) remains an outline pending owner direction. Reuse [the receipt test](../../Tools/InstallerKit/Tests/test_distribution_boundaries.py) when reviewing the IPA handoff.
+04 is complete on [#820](https://github.com/kyleve/Stuff/pull/820). At completion, 04a was an outline. See [04a’s current status](04a-signing-and-publication.md#refinement-trigger-and-resume-point) for the next step. Reuse [the receipt test](../../Tools/InstallerKit/Tests/test_distribution_boundaries.py) when reviewing the IPA handoff.
