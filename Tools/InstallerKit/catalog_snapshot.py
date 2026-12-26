@@ -11,6 +11,9 @@ from typing import Optional
 from Tools.InstallerKit.Catalog.src.installer_catalog.catalog import read_catalog
 
 
+FIRST_USE = "first-use"
+
+
 def checked_revision(value):
     if (
         not isinstance(value, str)
@@ -26,6 +29,11 @@ class CatalogSnapshot:
     repository: str
     catalog: dict
     revision: Optional[str]  # Only a confirmed first publication has no blob.
+
+    @property
+    def source(self) -> str:
+        """An absent workflow output must never be mistaken for first use."""
+        return FIRST_USE if self.revision is None else self.revision
 
     def write(self, output: Path):
         source = (

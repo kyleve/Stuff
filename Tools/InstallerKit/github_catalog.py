@@ -13,7 +13,11 @@ from urllib.error import HTTPError
 from urllib.request import Request
 
 from Tools.InstallerKit.Catalog.src.installer_catalog.catalog import read_catalog
-from Tools.InstallerKit.catalog_snapshot import CatalogSnapshot, checked_revision
+from Tools.InstallerKit.catalog_snapshot import (
+    FIRST_USE,
+    CatalogSnapshot,
+    checked_revision,
+)
 from Tools.InstallerKit.github_api import API_VERSION, request_json
 
 
@@ -163,27 +167,56 @@ class GitHubUpdateFeed:
         )
 
 
+def _feed_values(catalog):
+    # Dict equality treats true and 1 as equal. Ignore only formatting and key order.
+    return json.dumps(catalog, sort_keys=True, allow_nan=False)
+
+
+def _verify(client, source, path):
+    if source != FIRST_USE:
+        checked_revision(source)
+    public = _feed_values(json.loads(path.read_bytes()))
+    current = client.load_for_deployment()
+    if current.source != source or _feed_values(current.catalog) != public:
+        raise ValueError(
+            "The built feed or its source differs from the current catalog"
+        )
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        description="Fetch a read-only catalog snapshot for a Pages build.",
+        description="Fetch a private Pages snapshot or verify the built feed before upload.",
         allow_abbrev=False,
     )
     parser.add_argument("--repository", required=True)
-    parser.add_argument("--output", type=Path, required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--output", type=Path, help="New private snapshot path")
+    mode.add_argument("--verify-source", help="Accepted Git blob revision or first-use")
+    parser.add_argument("--feed", type=Path, help="Built updates.json for verification")
     args = parser.parse_args(argv)
+    if (args.feed is None) != (args.verify_source is None):
+        parser.error("--verify-source and --feed must be supplied together")
     try:
-        if (
-            args.output.exists()
-            or args.output.is_symlink()
-            or not args.output.parent.is_dir()
-        ):
-            raise ValueError(
-                "Expected a new catalog file in an existing private directory"
-            )
         feed = GitHubUpdateFeed(args.repository, os.environ.get("GH_TOKEN", ""))
-        feed.load_for_deployment().write(args.output)
+        if args.output is not None:
+            if (
+                args.output.exists()
+                or args.output.is_symlink()
+                or not args.output.parent.is_dir()
+            ):
+                raise ValueError(
+                    "Expected a new catalog file in an existing private directory"
+                )
+            feed.load_for_deployment().write(args.output)
+        else:
+            _verify(feed, args.verify_source, args.feed)
     except (HTTPException, OSError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)
+        if args.verify_source is not None:
+            print(
+                "Check the catalog and start a fresh App Install Site run on main.",
+                file=sys.stderr,
+            )
         return 1
     return 0
 

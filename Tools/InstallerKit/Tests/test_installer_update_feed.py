@@ -20,7 +20,7 @@ from Tools.InstallerKit.catalog_writer import (
 )
 from Tools.InstallerKit.distribution_policy import Retirement
 from Tools.InstallerKit.catalog_snapshot import CatalogSnapshot
-from Tools.InstallerKit.github_catalog import GitHubUpdateFeed, main as fetch_catalog
+from Tools.InstallerKit.github_catalog import GitHubUpdateFeed, main as catalog_command
 from Tools.InstallerKit.installer_update_feed import main
 from Tools.InstallerKit.Tests.Support.where_distribution_fixtures import SHA
 from Tools.InstallerKit.Examples.installer_update_fixtures import catalog as app_catalog
@@ -41,6 +41,76 @@ from Tools.InstallerKit.Tests.Support.catalog_fixtures import (
 
 
 class GitHubCatalogTests(unittest.TestCase):
+    def verify(self, transport, source, public):
+        with (
+            tempfile.TemporaryDirectory() as temporary,
+            patch(
+                "Tools.InstallerKit.github_catalog.GitHubUpdateFeed",
+                return_value=GitHubUpdateFeed(REPO, "fixture-token", transport),
+            ),
+            redirect_stderr(io.StringIO()) as error,
+        ):
+            path = Path(temporary) / "updates.json"
+            path.write_text(json.dumps(public, sort_keys=True, indent=2))
+            status = catalog_command(
+                ["--repository", REPO, "--verify-source", source, "--feed", str(path)]
+            )
+            if status:
+                self.assertIn("fresh App Install Site", error.getvalue())
+            return status
+
+    def test_verification_requires_both_the_accepted_blob_and_the_decoded_feed(self):
+        server = FeedServer(app_catalog())
+        revision = f"{1:040x}"
+        self.assertEqual(self.verify(server, revision, app_catalog()), 0)
+        self.assertEqual(self.verify(server, SHA, app_catalog()), 1)
+        changed = app_catalog()
+        changed["apps"][0]["channels"][0]["active"] = 1
+        self.assertEqual(changed, server.catalog)  # Python treats True as 1.
+        self.assertEqual(self.verify(server, revision, changed), 1)
+        self.assertEqual(server.writes, [])
+        self.assertEqual(server.dispatches, 0)
+
+    def test_first_use_requires_a_fresh_confirmation_even_for_an_empty_feed(self):
+        for replies, expected in (
+            ([None, None, {"object": {"sha": SHA}}], 0),
+            ([None, {"object": {"sha": SHA}}], 1),
+            ([None, None, ValueError("api.github.com: HTTP 403")], 1),
+        ):
+            with self.subTest(replies=replies):
+                self.assertEqual(
+                    self.verify(Mock(side_effect=replies), "first-use", empty()),
+                    expected,
+                )
+        self.assertEqual(self.verify(FeedServer(empty()), "first-use", empty()), 1)
+
+    def test_incomplete_or_conflicting_commands_fail_before_a_read(self):
+        with patch("Tools.InstallerKit.github_api.build_opener") as opener:
+            for options in (
+                ["--verify-source", SHA],
+                ["--feed", "updates.json"],
+                ["--output", "snapshot", "--feed", "updates.json"],
+                [
+                    "--output",
+                    "snapshot",
+                    "--verify-source",
+                    SHA,
+                    "--feed",
+                    "updates.json",
+                ],
+            ):
+                with (
+                    self.subTest(options=options),
+                    redirect_stderr(io.StringIO()),
+                    self.assertRaises(SystemExit) as error,
+                ):
+                    catalog_command(["--repository", REPO, *options])
+                self.assertEqual(error.exception.code, 2)
+            opener.assert_not_called()
+        transport = Mock()
+        self.assertEqual(self.verify(transport, "", empty()), 1)
+        transport.assert_not_called()
+
     def test_deployment_before_first_publication_reads_an_empty_catalog_without_writing(
         self,
     ):
@@ -154,7 +224,7 @@ class GitHubCatalogTests(unittest.TestCase):
                 opener.return_value.open.side_effect = failure
                 output = Path(temporary) / "snapshot.json"
                 self.assertEqual(
-                    fetch_catalog(["--repository", REPO, "--output", str(output)]), 1
+                    catalog_command(["--repository", REPO, "--output", str(output)]), 1
                 )
                 self.assertFalse(output.exists())
                 self.assertNotIn("fixture-token", error.getvalue())
@@ -185,7 +255,9 @@ class GitHubCatalogTests(unittest.TestCase):
                 redirect_stderr(io.StringIO()) as error,
             ):
                 output = Path(temporary) / "snapshot.json"
-                status = fetch_catalog(["--repository", REPO, "--output", str(output)])
+                status = catalog_command(
+                    ["--repository", REPO, "--output", str(output)]
+                )
                 self.assertEqual(status, 1)
                 self.assertNotIn("fixture-token", error.getvalue())
                 self.assertNotIn("bad!encoded!body", error.getvalue())
