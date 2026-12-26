@@ -82,6 +82,8 @@ class PRChangeCountsTests(unittest.TestCase):
             **os.environ,
             "GIT_CONFIG_GLOBAL": os.devnull,
             "GIT_CONFIG_NOSYSTEM": "1",
+            # A later fixture commit stages every file left by the previous run.
+            "PYTHONDONTWRITEBYTECODE": "1",
         }
         for name in (
             "pr-change-counts",
