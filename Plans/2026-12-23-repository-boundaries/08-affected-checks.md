@@ -16,7 +16,7 @@ A shorter test run only helps if it catches the failures a full run would find.
 
 After [03](03-installer-handoff.md), an installer template edit should reach the site, its generated pages and the WebKit bundle. Keep the full InstallerKit and Flyover tool suites running. Today they exercise the two site builders separately. The [deployment workflow](../../.github/workflows/installer-pages.yml) assembles the tree on main.
 
-Include [05.2’s offline assembly check](05.2-offline-assembly.md#check-the-three-outputs-together) once available. Exercise [05a's publisher](05a-pages-deployment.md) with fake services, including interleaved updates and a failed retry. Neither check needs release authority. A new site registers with npm and its producer, without edits to a central source scanner.
+Include [05.2’s offline assembly check](05.2-offline-assembly.md#which-sites-go-into-the-deployment) once available. Exercise [05a's publisher](05a-pages-deployment.md) with fake services, including interleaved updates and a failed retry. Neither check needs release authority. A new site registers with npm and its producer, without edits to a central source scanner.
 
 For example, the [accent probe](experiments.md#can-a-workspace-tool-see-a-real-cross-language-dependency) changes a Flyover color. “Flyover alone” describes one prediction within the site units. The trial still runs every check.
 
@@ -41,7 +41,15 @@ The same catalog source also runs before package installation. Follow its checko
 
 If [04](04-tools-and-delivery.md) has landed, both commands depend on the shared policy even though neither imports the other. Change the label rule and require both callers' tests. An import removed inside a suite does not split that suite.
 
-[05](05-flyover-and-pages.md) separates capture from the viewer. [05.1](05.1-installer-and-editor.md) separates the other two builders. [05.2](05.2-offline-assembly.md) checks their three outputs together. Verify that the checks receive freshly built outputs from the tested revision. Reusing previously deployed products in production says nothing about whether a PR passed its tests. The deployment queue, private archives and successful deployment record are never evidence for a skip.
+[05](05-flyover-and-pages.md) separates capture from the viewer. [05.1](05.1-installer-and-editor.md) separates the other two builders. [05.2](05.2-offline-assembly.md) checks the installer, editor and each included Flyover site together. Verify that the checks receive freshly built outputs from the tested revision. Reusing previously deployed products in production says nothing about whether a PR passed its tests. The deployment queue, private archives and successful deployment record are never evidence for a skip.
+
+## Could we record only changed apps?
+
+[05](05-flyover-and-pages.md#what-can-retry) gives the daily loop a list of registered apps and a one-app operation. Keep the full list in 05. A future experiment can change which apps enter the loop without changing how a test records them. Keep the InstallerKit trial first. Selective recording needs its own evidence and approval.
+
+Compare each app to **its own last verified published capture**. A valid ZIP whose upload failed cannot supply the website. Suppose Mr Review changes at B and its recording fails. At C only Where changes. Looking just at B to C would miss the outstanding Mr Review change since A. A new app, missing history or uncertain inputs require recording. Use the complete input set, including registration, native dependencies, assets, fixtures, profiles, renderer and toolchain. A shared renderer change can require both apps. A viewer-only change should need no new images once isolation is proven.
+
+First predict while recording every app. Check a failed previous capture, a shared input and a viewer-only change. Measure Mac time saved after shared setup. This concerns daily artifacts only. A published screenshot cannot stand in for a PR test.
 
 ## What has to be true before a skip?
 

@@ -11,11 +11,11 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**Agreed retry policy.** Reserve a main commit once. Allow up to three capture attempts inside that CircleCI job. A failed upload must reuse the completed archive.
-
-December 26, 2026. The owner requested [research](#what-does-a-flyover-archive-prove) and discussion before implementation. After the [first review](#planning-the-flyover-handoff), the owner accepted retries inside one job. The [reviewed update](#retrying-a-failed-capture) integrates [Q-34](#questions-and-resolutions) into [05](05-flyover-and-pages.md). Implementation awaits an explicit request.
+**One Flyover site per registered app.** December 26, 2026. The owner chose a shared Mac and separate app releases. [05](05-flyover-and-pages.md#what-if-only-where-succeeds) covers recording, capture publication and website builds. [05a](05a-pages-deployment.md) will allow independent deployment of each complete site. The [two-app trial](#can-where-publish-if-mr-review-fails) and [reviews](#independent-flyover-sites) are complete. [05](05-flyover-and-pages.md#refinement-trigger-and-resume-point) is ready. Wait for an explicit implementation request.
 
 ### Earlier checkpoints
+
+December 26, 2026. The owner requested [research](#what-does-a-flyover-archive-prove) and discussion before implementation. After the [first review](#planning-the-flyover-handoff), the owner accepted retries inside one job. The [first retry review](#retrying-a-failed-capture) covered a whole batch. The [per-app review](#independent-flyover-sites) supersedes that policy.
 
 December 26, 2026. At the owner’s request, we [retired redundant tests after 04a](#retiring-probes-after-04a). At that point the five remaining phases adopted R-12 to [decide which checks to keep](#which-checks-should-survive-a-trial). [05](05-flyover-and-pages.md#refinement-trigger-and-resume-point) was an outline awaiting [Q-11](#questions-and-resolutions).
 
@@ -67,7 +67,7 @@ December 25. The owner requested execution of [04a](04a-signing-and-publication.
 | R-07 | Design for a small pinned bootstrap, an installer handoff first, then whole bundles, workspaces and package suites with uncertain consumers kept together. | US-01–03 | [03](03-installer-handoff.md), [03a](03a-flyover-trial.md), [04](04-tools-and-delivery.md), [04.2](04.2-python-fixtures.md), [04a](04a-signing-and-publication.md), [05](05-flyover-and-pages.md), [05.1](05.1-installer-and-editor.md), [08](08-affected-checks.md) |
 | R-08 | Make the app host and each private test helper easy to find without changing what builds, runs or ships. | US-01–03 | [02a](02a-normalize-layout.md) |
 | R-09 | Keep the native updater scoped to its host and the web library open to all registered apps. Validate retained history, publish the feed, exact manifests and rendered pages together, and preserve existing URLs. | US-02, US-03 | [03](03-installer-handoff.md), [04](04-tools-and-delivery.md), [04a](04a-signing-and-publication.md), [05.1](05.1-installer-and-editor.md), [05.2](05.2-offline-assembly.md), [05a](05a-pages-deployment.md), [08](08-affected-checks.md) |
-| R-10 | Build and check three independent products. Publish capture data separately, with at most one successful daily capture per main commit. Verify a complete Pages tree offline. In production reuse the verified deployed versions of unchanged products. | US-04 | [05](05-flyover-and-pages.md), [05.1](05.1-installer-and-editor.md), [05.2](05.2-offline-assembly.md), [05a](05a-pages-deployment.md), [08](08-affected-checks.md) |
+| R-10 | Build and check InstallerKit, Station Type and each Flyover app site independently. Share one Mac job per main commit. Accept at most one successful daily capture per app and commit. Verify the whole Pages tree offline and reuse verified live sites for unchanged products. | US-04 | [05](05-flyover-and-pages.md), [05.1](05.1-installer-and-editor.md), [05.2](05.2-offline-assembly.md), [05a](05a-pages-deployment.md), [08](08-affected-checks.md) |
 | R-11 | Keep candidates and rollback copies private. Queue the complete publication step. Preserve unrelated releases, detect late work and recover interrupted deployments. | US-04 | [05a](05a-pages-deployment.md), [08](08-affected-checks.md) |
 | R-12 | When removing a dependency, run the real consumer without it. Break a required input or restore the forbidden dependency and show the failure. [Decide which checks to keep](#which-checks-should-survive-a-trial) before closing the phase. | US-01–04 | [Every step from 04 through 08](#execution-order-and-planning-horizon) |
 | R-13 | Keep binary publication and catalog changes independently testable. Choose release notes from accepted builds of the same app and channel. Progress and retirement need no binary. | US-02, US-03 | [04](04-tools-and-delivery.md), [04a](04a-signing-and-publication.md) |
@@ -182,6 +182,27 @@ Two temporary apps exposed a gap. With a registry containing Where and a second 
 
 Removing HTML or JavaScript broke the same check even with intact capture data. A missing declared thumbnail broke validation of [the v1 example](../../Apple/Shared/Flyover/Tests/Fixtures/manifest-v1.json) with matching temporary images. Both Python and TypeScript rejected schema 999. [05](05-flyover-and-pages.md#what-crosses-the-boundary) separates the checks and supplies expected membership from the producer’s trusted checkout.
 
+### Can Where publish if Mr Review fails?
+
+The owner chose [one recording operation per app](05-flyover-and-pages.md#what-if-only-where-succeeds), one shared Mac setup and a separate website under `/flyover/<id>/`. We tried Where and a **simulated** Mr Review against [`b2623bc33`](https://github.com/kyleve/Stuff/tree/b2623bc33301b4d01d59711e81d226c780fbfd05). The real registry has only Where. Adding a temporary declaration to the target list expanded [the snapshot inventory](../../Tools/Testing/test_runner.py) from six bundles to seven without changing its parser.
+
+In a disposable Python harness we used the existing [export staging](../../Tools/Flyover/flyover_export.py), [fixtures](../../Tools/Flyover/Tests/Support/flyover_test_support.py), [workflow polling](../../Tools/circleci_pipeline.py) and [image versioning](../../Tools/Flyover/flyover_pages.py). We simulated native commands, a per-app loop, the artifact listing and the previous releases. A is the previous commit and B is the requested commit.
+
+| Simulated result at B | Where test calls | Mr Review test calls | Inputs for the next build |
+| --- | ---: | ---: | --- |
+| Mr Review failed before or after writing files, tested in both app orders | 1 | 3 | Where B, Mr Review A |
+| Mr Review succeeded on its third attempt | 1 | 3 | Both B |
+| Mr Review returned success with no files | 1 | 1 | Where B, Mr Review A |
+| Both tests passed but the Mac workflow failed | 1 | 1 | Both A |
+
+All seven cases gave the expected inputs. When Mr Review failed twice and then passed, retrying the whole batch in an earlier comparison ran Where three times. Keeping the retry inside the loop ran Where once. This justifies accepting rare re-rendering after a failed test without trying to classify its failure.
+
+The [current packer](../../Tools/Flyover/flyover_bundle.py) rejected a mixed-commit ZIP even though both fixtures passed individually. Each passed a separate archive round trip at its original SHA. Versioning the served copies preserved both source directories. [The viewer](../../Web/Flyover/src/scripts/controls.ts) reads its own manifest for the displayed commit. These were current-format fixtures. We did not exercise Xcode, a hosted Mac, the proposed capture-only wire format or a deployment.
+
+**Does sharing a Mac save setup?** In [the command fixture](../../Tools/Testing/Tests/test_xcode_command_contracts.py) with fake Xcode tools, we ran `./ide --no-open` and four focused `./test --only` invocations with host checks disabled. That generated the workspace five times and ran four architecture checks. With one `./test --architecture-only` and `--no-generate --skip-architecture` on each invocation we counted one generation, one architecture check and the same four test commands. This checks existing flags. The new recording route still needs its own proof.
+
+**What needs protection during cleanup?** We used [the retention fixtures](../../Tools/Flyover/Tests/test_flyover_retention.py) with legacy tags to simulate six releases. Mr Review’s live capture was 29 days old and its latest was 22 days old. With Where as the one deployed tag, [the current calculation](../../Tools/Flyover/flyover_retention.py) marked both Mr Review releases for deletion. Applying the same protection separately to each app kept both. No releases were changed.
+
 ### Does the same commit show the same screen?
 
 The owner challenged an inference from unequal ZIP digests. ZIP timestamps and the real `build.generatedAt` can change even when every screenshot matches. We compared three verified releases of [`04ee600398`](https://github.com/kyleve/Stuff/commit/04ee600398a170de52c5b326573f2a8fbb910a63), all reporting Xcode 27.2 build 27B52, iPhone 17 and iOS 27.2. This separate investigation compared files and pixels without rebuilding the viewer.
@@ -207,7 +228,7 @@ We compared all 2,259 paths and file hashes across the three ZIPs, then decoded 
 
 With a late tag, the first controller lost contact. The retry saw no tag, started a second worker and both succeeded. With an early tag a request rejected before worker start could retry and succeed. A failed or still-running worker stayed reserved. A pruned release left its tag intact. [The implementation checks](05-flyover-and-pages.md#acceptance-and-verification) must cover those sequences.
 
-The trial models one terminal result per worker. [Q-34’s sequential attempts](05-flyover-and-pages.md#what-can-retry) happen inside that worker. The model does not check the attempt limit, staging cleanup or upload recovery. Test each of those behaviors in the component that owns it.
+The trial modeled one terminal worker result and one publication. [The revised design](05-flyover-and-pages.md#when-can-we-start-circleci) retains the same reservation before launch and separates app tags from that reservation. Only the launch comparison carries over. The model does not cover per-app attempts, partial success, uploads or retention of several releases. Verify these separately.
 
 The safety claim is verified only for these bounds and assumptions. Each accepted start creates one worker, [tag creation](https://docs.github.com/en/rest/git/refs#create-a-reference) is exclusive, only a confirmed rejection before a worker starts can clear the reservation, and nothing else rewrites tags or reruns a worker. An uncertain start can leave the commit reserved. The model establishes no automatic recovery, provider behavior or live deployment guarantee.
 
@@ -315,7 +336,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 
 ## Execution order and planning horizon
 
-[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md#outcome) and [04a](04a-signing-and-publication.md#outcome) are also complete. [05](05-flyover-and-pages.md) is ready and awaits an implementation request. Six later phases remain outlines.
+[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md#outcome) and [04a](04a-signing-and-publication.md#outcome) are also complete. [05](05-flyover-and-pages.md) is ready for implementation when requested. Six later phases remain outlines.
 
 | Proposed order | Stopping point |
 | --- | --- |
@@ -326,9 +347,9 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 | [04.1 · Python package and linting trial](04.1-python-boundaries.md) | Compare the same reader in a checkout and an isolated installation. Challenge import rules with real and deliberately broken paths. |
 | [04.2 · Python fixtures and cycles](04.2-python-fixtures.md) | Move private helpers to their owners, keep both entry points and check module and package cycles throughout Tools. |
 | [04a · Signed builds](04a-signing-and-publication.md) | Verify and publish one signed build through the existing receipt. Exercise 04’s real consumer. |
-| [05 · Flyover](05-flyover-and-pages.md) | Reserve one job per main SHA. Reuse verified data with a new viewer. Keep local export complete. |
+| [05 · Flyover](05-flyover-and-pages.md) | Use one Mac to record each app separately. Publish successful captures and build a site for each app. Keep local export complete. |
 | [05.1 · InstallerKit and Station Type](05.1-installer-and-editor.md) | Build the app library and editor independently with their own inputs and checks. |
-| [05.2 · Offline assembly](05.2-offline-assembly.md) | Check three complete local products together before uploading a site. |
+| [05.2 · Offline assembly](05.2-offline-assembly.md) | Verify the installer, editor and all included Flyover sites together. Derive the directory from that set. |
 | [05a · Queued Pages publication](05a-pages-deployment.md) | Use private release assets and a scoped GitHub App. Serialize read, assembly, deployment and recording of the live versions. |
 | [06 · RegionKit](06-region-release.md) | Keep offline generation reproducible and adoption explicit. Return to Ruby dependencies under [Q-27](#questions-and-resolutions). |
 | [07 · Mac validation](07-circleci-macos.md) | Equivalent required checks on CircleCI before retiring GitHub Mac jobs. Independent of packaging. |
@@ -363,7 +384,7 @@ RegionKit and Mac validation can proceed independently. The first comparison in 
 | Q-17 | closed | Owner, December 23. Release products independently on one site, reusing verified outputs. | R-10. [Builders and assembly](#execution-order-and-planning-horizon) precede [05a](05a-pages-deployment.md). |
 | Q-18 | closed | Owner, December 23. Use a separate private repository, Release assets and a dedicated GitHub App. Keep public IPA downloads and URLs. | R-09–11. [Storage and authority](05a-pages-deployment.md#who-stores-and-publishes-what). No provisioning in this revision. |
 | Q-19 | closed | Owner, December 23. Build in parallel and queue deployments through GitHub Actions. | R-11. [05a](05a-pages-deployment.md#which-work-waits) reads deployed versions inside the queue. |
-| Q-20 | deferred | How will the publisher prove the last successful set after interruption and order same-product requests, including rollback? | R-11. Before [05a](05a-pages-deployment.md#refinement-trigger-and-resume-point) is ready, rehearse recovery, initial seeding, old workflow retries, cutover and retention against [05.2’s actual inputs and assembled output](05.2-offline-assembly.md#refinement-trigger-and-resume-point). No effect on 03. |
+| Q-20 | deferred | How will the publisher prove the last successful set after interruption and order same-product requests, including a viewer racing a capture for one app and rollback? | R-11. Before [05a](05a-pages-deployment.md#refinement-trigger-and-resume-point) is ready, rehearse recovery, initial seeding, old workflow retries, cutover and retention against [05.2’s actual inputs and assembled output](05.2-offline-assembly.md#refinement-trigger-and-resume-point). No effect on 03. |
 | Q-21 | closed | Owner, December 23. Plan the Flyover comparison next. Keep the three [InstallerKit follow-ups](#what-remains-for-installerkit) visible. | R-06–07, R-09–10. [03a](03a-flyover-trial.md) was a disposable experiment. 04 and 05 stayed outlines during the trial. |
 | Q-22 | closed | Which parts of 03 help separate Flyover capture from the viewer, and what can we simplify in InstallerKit? | R-06–07. [03a’s measurements](03a-flyover-trial.md#what-to-keep) support verified files, existing Flyover modules and a direct InstallerKit workspace argument. See [05](05-flyover-and-pages.md#can-the-viewer-run-without-capture) and [05.1](05.1-installer-and-editor.md#which-output-does-each-product-own). Keep InstallerKit’s installed consumer. |
 | Q-23 | closed | Owner, December 25. Investigate removing dependencies before adding special cases. Apply the [rule](#does-this-dependency-need-to-exist) to the remaining work. | R-03, R-06–07, R-09–12. The first review detailed [04](04-tools-and-delivery.md) and left the binary producer for [04a](04a-signing-and-publication.md). [Reviewed](#removing-unnecessary-dependencies) for planning only. |
@@ -376,8 +397,9 @@ RegionKit and Mac validation can proceed independently. The first comparison in 
 | Q-30 | closed | Should the daily Flyover ZIP open as a website? | Owner, December 26. R-06–07, R-10. Keep only [capture data](05-flyover-and-pages.md#what-crosses-the-boundary). Pages and local export provide the viewer. |
 | Q-31 | closed | What should visitors see before the first fresh capture? | Owner delegated the simplest transition, December 26. R-10. Reuse the [empty Flyover index](05-flyover-and-pages.md#what-happens-on-the-first-day) on confirmed absence. Fail on lookup or validation errors. No archive migration or deletion. |
 | Q-32 | closed | How much of the website work should be detailed now? | Owner, December 26. R-06–07, R-09–12. Discuss [05](05-flyover-and-pages.md) before implementation. Keep [05.1](05.1-installer-and-editor.md) and [05.2](05.2-offline-assembly.md) as follow-up outlines before [05a](05a-pages-deployment.md). |
-| Q-33 | closed | Should a daily run repeat a successful capture at the same commit? | Owner, December 26. R-06, R-10, R-12. [One success per main SHA](05-flyover-and-pages.md#when-can-we-start-circleci). Fix the [date leak](#does-the-same-commit-show-the-same-screen) alongside it. Keep local exports repeatable. |
-| Q-34 | closed | How can we retry a failed capture without launching another worker? | Owner, December 26. R-10, R-12. Allow [up to three attempts inside the reserved job](05-flyover-and-pages.md#what-can-retry). Stop after the first verified batch or an uncertain result. Retain the previous release and deployment if the job fails. |
+| Q-33 | closed | Should a daily run repeat a successful capture at the same commit? | Owner, December 26. R-06, R-10, R-12. Apply [one success](05-flyover-and-pages.md#when-can-we-start-circleci) to each registered app and main SHA. Fix the [date leak](#does-the-same-commit-show-the-same-screen) alongside it. Keep local exports repeatable. |
+| Q-34 | closed | How can we retry a failed capture without launching another worker? | Owner, December 26. R-10, R-12. [Retry the failed app’s test](05-flyover-and-pages.md#what-can-retry) up to three attempts total. The earlier whole-batch policy required proving how far a failed test got. The owner accepts rare repeated rendering. |
+| Q-35 | closed | Can Where publish while Mr Review fails? | Owner, December 26. R-10–11. [05](05-flyover-and-pages.md#what-if-only-where-succeeds) shares a Mac and releases captures independently. [05.2](05.2-offline-assembly.md) combines the sites. [05a](05a-pages-deployment.md) can deploy one without rebuilding others. Keep [recording every app](08-affected-checks.md#could-we-record-only-changed-apps) for now. |
 
 ## Plan review
 
@@ -502,8 +524,16 @@ December 26. An independent architecture review traced capture through mise setu
 December 26. Reviewed the [retry policy](05-flyover-and-pages.md#what-can-retry) against [`4017f1b5b`](https://github.com/kyleve/Stuff/commit/4017f1b5bb0cceb2f828f094a3569ea809ccaa41). The owner accepted the first-day behavior and asked for a few attempts before giving up on a commit.
 
 - **Readability.** An independent reader asked what counts as an attempt and what happens if the command fails after writing all the images. The reader rechecked the whole-batch example, the uncertain result and the distinction between a lost upload and a lost reply.
-- **Technical review.** A separate reviewer found that logging can fail after rendering and cleanup can hide the files. The reviewer rechecked the requirement to confirm early failure before cleanup, the shared time limit and the checks that protect the previous release and deployment.
+- **Technical review.** A separate reviewer found that logging can fail after rendering and cleanup can hide the files. At that point we required proof of early failure before cleanup. [The per-app design](05-flyover-and-pages.md#what-can-retry) removes that condition. The shared time limit and protection of the prior deployment remain.
 - **Scope.** Checked the plan links and dependency order. All 32 existing tests covering Flyover CI, distribution, retention, workflows and CircleCI polling passed. The [earlier model](#can-a-retry-start-the-same-capture-twice) covers worker starts. The new retry cases await implementation. No live capture or publication.
+
+### Independent Flyover sites
+
+December 26. Reopened Q-33–34 after the owner simplified the definition of success. Q-35 adds independent site releases. An independent architecture review traced the shared worker, the current all-or-nothing artifact lookup and the single release protected by cleanup. See the [two-app trial](#can-where-publish-if-mr-review-fails).
+
+- **Readability.** An independent reader identified two different meanings of a failed workflow. The reader rechecked the outcome table, who supplies expected sites, what blocks the queue and the last published capture used for future comparisons.
+- **Technical review.** A separate reviewer found repeated workspace generation, incomplete thumbnail fixtures and missing checks for packaging and upload failures. The reviewer rechecked those changes, reproduced the cleanup risk and found no remaining blocker in 05. Q-33–35 are integrated. [Q-20](#questions-and-resolutions) stays with 05a.
+- **Scope.** At [`b2623bc33`](https://github.com/kyleve/Stuff/tree/b2623bc33301b4d01d59711e81d226c780fbfd05), 98 existing Flyover tests, six CircleCI polling tests and five focused [command tests](../../Tools/Testing/Tests/test_xcode_command_contracts.py) passed. Checked the 16-phase dependency order, local links and both diagrams at 360 pixels and full width. The new behavior remains an implementation check. No live capture, deployment or change to CI.
 
 ## Review and delivery
 
@@ -532,3 +562,5 @@ The owner then requested execution of 04a on the same PR. [Archive and download]
 Revision `5fdec510-534f-43d5-a314-e43ea974b0da` in [#820](https://github.com/kyleve/Stuff/pull/820) refines [05](05-flyover-and-pages.md) and splits [the earlier outline](https://github.com/kyleve/Stuff/blob/65b094ccbd4584da374af77b0b098e19d95f73c0/Plans/2026-12-23-repository-boundaries/05-flyover-and-pages.md) into Flyover, [the other builders](05.1-installer-and-editor.md) and [offline assembly](05.2-offline-assembly.md). [05a](05a-pages-deployment.md) and [08](08-affected-checks.md) follow that split. Planning only.
 
 Revision `6fc0d820-291c-40b5-9185-4d7d82aa89ed` in [#820](https://github.com/kyleve/Stuff/pull/820) records [the retry policy](05-flyover-and-pages.md#what-can-retry) agreed after discussion of [the first 05 proposal](https://github.com/kyleve/Stuff/blob/4017f1b5bb0cceb2f828f094a3569ea809ccaa41/Plans/2026-12-23-repository-boundaries/05-flyover-and-pages.md). No execution requested.
+
+Revision `5e248a15-7376-43ea-804d-81c91092e652` in [#820](https://github.com/kyleve/Stuff/pull/820) updates [05](05-flyover-and-pages.md), [05.2](05.2-offline-assembly.md), [05a](05a-pages-deployment.md) and [08](08-affected-checks.md). It replaces [the shared capture and retry policy](https://github.com/kyleve/Stuff/blob/b2623bc33301b4d01d59711e81d226c780fbfd05/Plans/2026-12-23-repository-boundaries/05-flyover-and-pages.md) with independent app results. Planning only.
