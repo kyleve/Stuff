@@ -123,12 +123,38 @@ header {
 h1 {
     display: flex;
     align-items: center;
-    gap: 0.29em;
     text-transform: uppercase;
     font: var(--headline);
     font-size: clamp(33px, 3vw, 48px);
     white-space: nowrap;
     filter: drop-shadow(0 2px 5px #0005);
+}
+
+#vehicle {
+    gap: 0.29em;
+    min-height: 44px;
+    text-transform: inherit;
+    border-radius: 8px;
+}
+
+#vehicle .icon-down {
+    width: 0.58em;
+    height: 0.58em;
+    stroke-width: 3px;
+}
+
+#model {
+    font: inherit;
+}
+
+#route {
+    background: #ee352e;
+    border-radius: 50%;
+    font: 700 0.79em/1 Arial, sans-serif;
+    width: 1.37em;
+    height: 1.37em;
+    display: grid;
+    place-items: center;
 }
 
 .badge {
@@ -448,6 +474,12 @@ kbd {
     }
 }
 
+@media (width <= 1380px) {
+    #hints span:last-child {
+        display: none;
+    }
+}
+
 @media (width <= 1250px) {
     #hints {
         left: 56%;
@@ -542,8 +574,15 @@ kbd {
     }
 }
 
+@media (width < 415px) {
+    #number {
+        display: none;
+    }
+}
+
 @media (width < 355px) {
-    .badge {
+    .badge,
+    #route {
         display: none;
     }
 }
@@ -662,5 +701,12 @@ kbd {
 
     #radar {
         width: 88px;
+    }
+}
+
+
+@media (hover: hover) {
+    #vehicle:hover .icon-down {
+        color: var(--accent);
     }
 }

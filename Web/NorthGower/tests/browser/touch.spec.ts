@@ -265,3 +265,37 @@ test('sound waits for the driver and can retry a missed sample without restartin
     await expect(audio).toHaveAttribute('aria-pressed', 'true');
     expect(requests).toBe(2);
 });
+
+
+test('a touch driver can switch with sound enabled and retry just the missing train effect', async ({ page }) => {
+    let attempts = 0;
+    await page.route('**/sounds/airbrake.wav', route => {
+        attempts++;
+        return attempts === 1 ? route.abort() : route.continue();
+    });
+    await page.goto('/');
+    await waitForDrive(page);
+    const audio = page.getByRole('button', { name: 'Engine sound' });
+    await audio.tap();
+    await expect(audio).toHaveAttribute('aria-pressed', 'true');
+    expect(attempts).toBe(0);
+    const badge = page.getByRole('button', { name: /Change vehicle/ });
+    await badge.tap();
+    const chooser = page.getByRole('dialog', { name: 'Choose a vehicle' });
+    const train = chooser.getByRole('button', { name: /R68/ });
+    await expect(train).toBeInViewport({ ratio: 1 });
+    await train.tap();
+    await expect(page.locator('#toast')).toHaveText('Sound unavailable');
+    await expect(audio).toHaveAttribute('aria-pressed', 'false');
+    await audio.tap();
+    await expect(audio).toHaveAttribute('aria-pressed', 'true');
+    expect(attempts).toBe(2);
+    await badge.tap();
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(train).toBeInViewport({ ratio: 1 });
+    await expect(train).toHaveAttribute('aria-pressed', 'true');
+    await chooser.getByRole('button', { name: /Opel GT/ }).tap();
+    await expect(audio).toBeEnabled();
+    await expect(audio).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: 'Accelerate' })).toBeInViewport({ ratio: 1 });
+});

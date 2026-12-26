@@ -2,6 +2,7 @@ import {
     AdditiveBlending, Group, Mesh, MeshBasicMaterial, PointLight, SphereGeometry, SpotLight,
     Sprite, SpriteMaterial, Vector3, type Camera,
 } from 'three';
+import { vehicles } from '../car/vehicles.ts';
 import type { Car } from '../drive/car.ts';
 import type { Conditions } from '../drive/conditions.ts';
 import type { Fixture } from './streetLights.ts';
@@ -34,18 +35,13 @@ export function lamps(chassis: Group, camera: Camera, streets: Set<Fixture>, hom
     group.add(vehicle);
     const beams = [-1, 1].map(side => {
         const head = new SpotLight(0xffe5bf, 0, 71, 0.338, 0.886, 1.05);
-        head.position.set(0.477 * side, 0.636, -2.051);
-        head.target.position.set(1.47 * side + 0.47, 0.205, -20.9);
         const tail = new PointLight(0xff260c, 0, 2.3, 1.86);
-        tail.position.set(0.53 * side, 0.361, 2.54);
         const front = flare(0xffe3b3, 1.09);
-        front.position.set(0.474 * side, 0.634, -1.81);
         const rear = flare(0xff1f11, 0.87);
-        rear.position.set(0.505 * side, 0.55, 2.031);
         front.layers.set(viewLayer);
         rear.layers.set(viewLayer);
         vehicle.add(head, head.target, tail, front, rear);
-        return { head, tail, front, rear };
+        return { side, head, tail, front, rear };
     });
 
     // Only nearby lights need to illuminate geometry. A larger ring of
@@ -72,12 +68,19 @@ export function lamps(chassis: Group, camera: Camera, streets: Set<Fixture>, hom
         vehicle.position.copy(chassis.position);
         vehicle.quaternion.copy(chassis.quaternion);
         vehicle.worldToLocal(eye.copy(camera.position));
-        plate.intensity = headlights ? 0.035 : 0;
-        for (const { head, tail, front, rear } of beams) {
+        const { head: beam, tail: marker } = vehicles[car.vehicle];
+        const tailLights = headlights || car.vehicle === 'r68';
+        plate.intensity = headlights && car.vehicle === 'opel' ? 0.035 : 0;
+        for (const { side, head, tail, front, rear } of beams) {
+            front.position.set(beam.x * side, beam.y, beam.z);
+            rear.position.set(marker.x * side, marker.y, marker.z);
+            head.position.set(beam.x * side, beam.y, beam.z - 0.24);
+            head.target.position.set(1.47 * side + 0.47, 0.205, beam.z - 19);
+            tail.position.set(marker.x * side, marker.y - 0.19, marker.z + 0.51);
             head.intensity = ready ? (season === 'winter' ? 66 : 147) : 0;
-            tail.intensity = car.brakes ? 0.46 : headlights ? 0.152 : 0;
-            front.visible = ready && eye.z < -2.03;
-            rear.visible = (car.brakes || headlights) && eye.z > 2.09;
+            tail.intensity = car.brakes ? 0.46 : tailLights ? 0.152 : 0;
+            front.visible = ready && eye.z < beam.z - 0.22;
+            rear.visible = (car.brakes || tailLights) && eye.z > marker.z + 0.06;
             front.material.opacity = 0.44;
             rear.material.opacity = car.brakes ? 0.32 : 0.163;
         }

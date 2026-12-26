@@ -32,7 +32,7 @@ export function driverInput(
         const key = event.code;
         if (event.altKey || event.metaKey || event.ctrlKey) return;
         // M and P are also the first letters of destinations in the native picker.
-        if (menu.open && (event.target instanceof HTMLSelectElement || (key !== 'KeyM' && key !== 'KeyP' && key !== 'KeyT'))) return;
+        if (menu.open && (event.target instanceof HTMLSelectElement || (key !== 'KeyM' && key !== 'KeyP' && key !== 'KeyT' && key !== 'KeyG'))) return;
         if (key === 'Space' && event.target instanceof HTMLButtonElement) return;
         if (!bindings[key] && !shortcuts[key]) return;
         event.preventDefault();

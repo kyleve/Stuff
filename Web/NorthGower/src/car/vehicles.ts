@@ -1,0 +1,53 @@
+import { front, rear, wheelbase } from './dimensions.ts';
+
+// NYCT R68 drawing, dimensions in metres before fitting the car to the roads.
+// The train keeps its proportions, including the ratio of truck spacing to length.
+const inch = 0.0254;
+export const rail = {
+    scale: 0.8, length: 75 * 12 * inch, width: 120 * inch, height: 145.5 * inch,
+    truck: 54 * 6 * inch, axle: 41 * inch, radius: 17 * inch, gauge: 56.5 * inch,
+    doorPitch: 218.25 * inch, doorWidth: 50 * inch, floor: 45.5 * inch, doorHeight: 75 * inch,
+};
+const truck = {
+    track: rail.gauge * rail.scale, radius: rail.radius * rail.scale, halfWidth: 0.068 * rail.scale,
+};
+
+// The map expands walls, trees and poles by about 0.8 m per probe.
+// Two overlapping rows keep the sides and both ends of the R68 covered
+// as the trucks turn. Bake these same local coordinates for Metal.
+function trainFootprint() {
+    const end = rail.length * rail.scale / 2 - 0.68;
+    const side = rail.width * rail.scale / 2 - 0.65;
+    const steps = Math.ceil(end);
+    return Array.from({ length: steps * 2 + 1 }, (_, i) => {
+        const forward = end * (i - steps) / steps;
+        return [{ right: side, forward }, { right: -side, forward }];
+    }).flat();
+}
+
+export const vehicles = {
+    opel: {
+        probes: [0, -1.25, 1.25].map(forward => ({ right: 0, forward })),
+        handling: {
+            thrust: 7.3, reverse: 4.5, brake: 12.9, emergency: 14.8, lift: 1.12, maxSpeed: 54, maxReverse: 9,
+            lock: 0.61, steeringFalloff: 0.0115, steeringAxles: 1, lateral: 15,
+        },
+        front, rear, wheelbase, length: 4.12, width: 1.66, height: 1.24,
+        head: { x: 0.474, y: 0.634, z: -1.81 }, tail: { x: 0.505, y: 0.55, z: 2.031 },
+    },
+    r68: {
+        probes: trainFootprint(),
+        // A single car on road-going, counter-steering trucks. Enough
+        // low-speed lock to round the corner onto Russvern Drive.
+        handling: {
+            thrust: 3.1, reverse: 2.6, brake: 6.4, emergency: 8.3, lift: 0.32, maxSpeed: 24, maxReverse: 6,
+            lock: 0.697, steeringFalloff: 0.004, steeringAxles: 2, lateral: 7.5,
+        },
+        front: { ...truck, z: -rail.truck * rail.scale }, rear: { ...truck, z: rail.truck * rail.scale },
+        wheelbase: 2 * rail.truck * rail.scale,
+        length: rail.length * rail.scale, width: rail.width * rail.scale, height: rail.height * rail.scale,
+        head: { x: 0.72 * rail.scale, y: 1.61 * rail.scale, z: -11.084 * rail.scale },
+        tail: { x: 0.72 * rail.scale, y: 1.89 * rail.scale, z: 11.084 * rail.scale },
+    },
+};
+export type Vehicle = keyof typeof vehicles;

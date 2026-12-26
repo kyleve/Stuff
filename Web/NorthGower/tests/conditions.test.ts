@@ -93,7 +93,7 @@ void test('a snow shower leaves a ploughed road when it clears, without changing
 void test('wet reflections follow the sun through a pause and a replay even when lamps stay on', () => {
     const c = driveConditions();
     c.setWeather('rain');
-    const light = (epoch: number) => ({ conditions: c.sample(180, epoch), brakes: false, beams: true });
+    const light = (epoch: number) => ({ vehicle: 'opel' as const, conditions: c.sample(180, epoch), brakes: false, beams: true });
     const before = Date.parse('2026-12-24T20:30Z');
     const afternoon = light(before);
     assert.equal(lightChange(afternoon, light(before + 50)), 'none');
@@ -115,7 +115,7 @@ void test('wet pavement reuses a nearby view briefly but follows turns, slopes a
     const c = driveConditions();
     c.setTime('dusk', 0);
     c.setWeather('wet');
-    const light = { conditions: c.sample(0, 0), brakes: false, beams: true };
+    const light = { vehicle: 'opel' as const, conditions: c.sample(0, 0), brakes: false, beams: true };
     const camera = new PerspectiveCamera(43, 1.6);
     camera.position.set(100, 91.5, 100);
     const view = { camera, seconds: 4, level: 89, light, driving: true };
@@ -136,6 +136,7 @@ void test('wet pavement reuses a nearby view briefly but follows turns, slopes a
     assert.ok(nextCapture(first, { ...next, seconds: 4.06 }));
     assert.ok(nextCapture(first, { ...next, level: 89.12 }));
     assert.ok(nextCapture(first, { ...next, light: { ...light, brakes: true } }));
+    assert.ok(nextCapture(first, { ...next, light: { ...light, vehicle: 'r68' } }));
     const phase = { fourth: 'red', roger: 'green', remaining: 8 } as const;
     const green = { ...first, light: { ...light, phase } };
     assert.ok(!nextCapture(green, {

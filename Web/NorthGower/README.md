@@ -1,10 +1,14 @@
 # North Gower
 
-This standalone Astro workspace models a 1971 Opel GT and the streets around Michelangelo Court in North Gower, Ontario. The [map notes](src/world/data/README.md) record the City of Ottawa data, coordinate conventions and approximations.
+This standalone Astro workspace lets you drive a 1971 Opel GT or a New York subway car through the streets around Michelangelo Court in North Gower, Ontario. The [map notes](src/world/data/README.md) record the City of Ottawa data, coordinate conventions and approximations.
 
 The [car](src/car/opel.ts) is a custom metallic blue Three.js model with an ivory band following the wheel arches. The body leans under load, polished wheels turn on staggered tyres and both headlamps roll through 180 degrees. A red roll bar, exposed air cleaner and wood-rimmed steering wheel complete the custom build. [Opel GT 1900 dimensions](https://www.auto-motor-und-sport.de/test/opel-gt-1900/technische-daten/) guided the scale and 2.43 m wheelbase. The [model-year guide](https://opelgtsource.com/system/notes/files/000/000/007/original/07OpelGTModelIdentification.pdf) informed the badges and rear lamps. [Side and rear views](https://bringatrailer.com/listing/1971-opel-gt-13/), [open and closed headlamp views](https://bringatrailer.com/listing/1971-opel-gt-4/) and the [GT mechanism in the Opel service manual](https://opelgtforum.nl/downloads/service_manual.pdf#page=503) guided the shapes and movement. The game gives the car sportier handling than the original. It reaches 100 km/h in about six seconds, loses speed when you lift off the accelerator and straightens out quickly when you release a turn.
 
-The game combines two kinds of light. [Two overlapping shadow maps](src/world/materials.md#moving-shadows) and a reflection camera follow the GT. The [ground](src/world/materials.md#ground-light-and-vegetation), [walls and roofs](src/world/materials.md#light-on-buildings) use ray-traced skylight and reflected light calculated ahead of time. Baked sunlight takes over as live shadows fade into the distance. The browser shades the result with WebGL 2. No dedicated ray tracing hardware is required.
+The [R68](src/r68/r68.ts) is modelled on Westinghouse-Amrail car 2924, one of the [single units](https://www.nycsubway.org/wiki/R-68_%28Westinghouse-Amrail%29_--_R-68A_%28Kawasaki%29). The [NYCT drawing](https://images.cf.nycsubway.org/images/cars/sheet-r68.jpg) supplies the 75-foot length, 54-foot truck centres, 34-inch wheels and door spacing. The [end](https://images.cf.nycsubway.org/images/i57000/img_57616.jpg), [sides](https://images.cf.nycsubway.org/images/i86000/img_86190.jpg) and [interior](https://commons.wikimedia.org/wiki/File:R68_D_Train_Interior.jpg) guided the recessed gangway, fluted steel and seating. The models and sign artwork are drawn from scratch.
+
+Three details are fictional. The B Division car carries the [1 line’s terminals](https://www.mta.info/maps/subway-line-maps/1-line) on its side rollsign and a red 1 in both end windows. It runs at 80% scale (18.29 m long and 2.44 m wide) to fit a lane. The two trucks steer in opposite directions so it can turn at road intersections.
+
+The game combines two kinds of light. [Two overlapping shadow maps](src/world/materials.md#moving-shadows) and a reflection camera follow the selected vehicle. The [ground](src/world/materials.md#ground-light-and-vegetation), [walls and roofs](src/world/materials.md#light-on-buildings) use ray-traced skylight and reflected light calculated ahead of time. Baked sunlight takes over as live shadows fade into the distance. The browser shades the result with WebGL 2. No dedicated ray tracing hardware is required.
 
 ## Play
 
@@ -15,6 +19,12 @@ On large displays the game renders up to 2.6 million pixels. If driving stays be
 The [loading screen](src/hud/loading.ts) counts scenery files as they finish loading. It then shows the game building the terrain and village, lighting the streets and rendering the first view. Those steps can take different amounts of time on each device. If loading fails, check your connection and WebGL 2 support, then tap **Try again**.
 
 ![The Opel GT above a progress bar showing 58% while the scenery loads](docs/screenshots/loading.jpg)
+
+Tap the vehicle name in the upper left, press **G** or choose **Change vehicle** on the map. Pick a different vehicle to stop and swap, keeping the trip distance and conditions. If the longer body would touch a building or road closure, the game looks for space along the same heading, then on the nearest street. Selecting the current vehicle or closing the chooser resumes the drive. The selection lasts through map jumps and resets until you reload.
+
+![The vehicle chooser with previews of both models](docs/screenshots/vehicles.jpg)
+
+![R68 car 2924 on Michelangelo Court](docs/screenshots/r68.jpg)
 
 The game starts with a side view of the GT parked on Michelangelo Court. Drag to look around the car or press **H** to roll the lamps up or down. The camera swings behind the car as you accelerate. The high and low points of the drive around Michelangelo Court and Russvern Drive differ by about 3.6 m. The tyres and camera follow the terrain, and gravity affects acceleration on slopes. The number beside North Gower is the elevation in metres above sea level. Dashed green lines on the radar mark footpaths and sidewalks. The curb drops across driveways.
 
@@ -38,17 +48,18 @@ Try **Dusk**, **After rain** and **Autumn** at **Roger Stevens & Fourth Line**. 
 | --- | --- |
 | W A S D or arrow keys | Accelerate, steer, brake and hold the brake for reverse |
 | Space | Handbrake |
-| C | Switch between chase, hood and overhead views |
+| G | Choose a vehicle |
+| C | Switch between chase, hood or cab, and overhead views |
 | Drag and scroll | Orbit and zoom in chase view |
 | B | Hold to look back |
-| H | Roll the headlights up or down |
+| H | Switch headlights on or off |
 | T | Preview driving conditions |
 | M or Escape | Pause or resume |
 | R | Return to Michelangelo Court |
 | F | Toggle full screen in supported browsers |
 | V | Hide or restore the instruments |
 
-On a touchscreen, hold a steering arrow and pedal together. Tap the map for the street selector and the speaker to hear the engine. Sound starts muted. The idle, engine and tyre loops in [public/sounds](public/sounds/) were generated with OpenAI Sound, then edited for continuous playback. The game downloads them on the first tap. They approximate a four-cylinder car.
+On a touchscreen, hold a steering arrow and pedal together. Tap the map for the street selector and the speaker to hear the engine. Sound starts muted. The [effects](public/sounds/) were generated with OpenAI Sound and edited for continuous playback. The game loads sounds for the selected vehicle when you enable audio. The Opel blends idle, running and tyre sounds across four gears. The R68 has a compressor hum, speed-dependent traction whine and an air brake hiss.
 
 ## Find a street
 
@@ -97,7 +108,7 @@ mise exec -- npm run test:unit --workspace stuff-north-gower
 mise exec -- npm run test:browser --workspace stuff-north-gower
 ```
 
-The Node tests use the same surveyed streets, obstacles and vehicle simulation as the browser. They can run without a GPU. They check the North Gower sun, changes in road grip, winter access, tyre tracks, both traffic lanes, the route to each garage, the parking lot exits, the creek crossings and the timing of the signals.
+The Node tests use the same surveyed streets, obstacles and vehicle simulation as the browser. They can run without a GPU. They check the North Gower sun, changes in road grip, winter access, tyre tracks, both traffic lanes, clearance for both vehicles at map starts, the route to each garage, the parking lot exits, the creek crossings and the timing of the signals.
 
 The browser suite uses the pinned Playwright Chromium shell and a fresh static build on loopback port 4373. It uses Metal on macOS and SwiftShader on other hosts. Install the shell once with `mise exec -- npx playwright install --only-shell chromium`. It covers the local clock from a different time zone, lighting and snow previews, wet driving without floating-point render targets, loading progress, a failed download, rotation during startup, keyboard input, two simultaneous touch contacts, interruption, graphics failure and recovery in the assembled game.
 

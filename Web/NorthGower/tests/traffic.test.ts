@@ -93,7 +93,7 @@ void test('the parked profile fits after a resize and the camera follows the car
     const car = parked(home);
     const plane = wheelPlane(car, level);
     const view = drivingView(level);
-    view.reset(home);
+    view.reset(car);
     for (const aspect of [390 / 844, 844 / 390, 390 / 844, 1440 / 860]) {
         view.resize(aspect);
         assert.equal(view.update(car, 0, false, plane), false);
@@ -122,7 +122,7 @@ void test('returning home keeps the overhead camera clear of the side profile', 
     assert.equal(view.cycle(), 'Overhead');
     view.update(car, 0, false, plane);
     const overhead = view.camera.position.clone();
-    view.reset(home);
+    view.reset(car);
     view.update(car, 0, false, plane);
     assert.deepEqual(view.camera.position, overhead);
 });

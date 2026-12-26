@@ -1,4 +1,5 @@
-import { PerspectiveCamera } from 'three';
+import { Euler, PerspectiveCamera } from 'three';
+import { rail, vehicles, type Vehicle } from '../car/vehicles.ts';
 import type { Elevation } from '../world/elevation.ts';
 import { creekStart } from '../world/locations.ts';
 import { nearWalls } from '../world/neighbourhood.ts';
@@ -29,6 +30,7 @@ function roomBehind(car: Pose, angle: number, radius: number) {
 
 export function drivingView(elevation: Elevation) {
     const camera = new PerspectiveCamera(43, 1, 0.085, 1850);
+    let vehicle: Vehicle = 'opel';
     let mode: typeof cameras[number] = 'Chase';
     const initial = { orbit: 0.7, height: 1.77 };
     let { orbit, height } = initial;
@@ -39,14 +41,25 @@ export function drivingView(elevation: Elevation) {
     let dragging = false;
     let introduced = false;
 
-    function reset(pose: Pose) {
-        const entrance = entrances.find(site => distance(pose, site.pose) < 1);
-        const besideCreek = distance(pose, creekStart.pose) < 1;
-        showcase = mode === 'Chase' && distance(home, pose) < 1 ? 1 : 0;
-        ({ orbit, height } = showcase ? { orbit: 1.285, height: 1.29 }
-            : besideCreek ? { orbit: 1.44, height: 5.48 }
-            : entrance ?? (distance(pose, crossing) < 50 ? { orbit: 0, height: 2.65 } : initial));
-        zoom = besideCreek ? 1.15 : 1;
+    function reset(pose: Car) {
+        vehicle = pose.vehicle;
+        const atHome = distance(home, pose) < 1;
+        if (vehicle === 'r68') {
+            showcase = mode === 'Chase' ? 1 : 0;
+            // At home the open verge gives the long car a wider side
+            // profile. In the village look from the lane, clear of shops.
+            orbit = atHome ? -0.64 : 0.52;
+            height = 3.92;
+            zoom = 1;
+        } else {
+            const entrance = entrances.find(site => distance(pose, site.pose) < 1);
+            const besideCreek = distance(pose, creekStart.pose) < 1;
+            showcase = mode === 'Chase' && atHome ? 1 : 0;
+            ({ orbit, height } = showcase ? { orbit: 1.285, height: 1.29 }
+                : besideCreek ? { orbit: 1.44, height: 5.48 }
+                : entrance ?? (distance(pose, crossing) < 50 ? { orbit: 0, height: 2.65 } : initial));
+            zoom = besideCreek ? 1.15 : 1;
+        }
         clearance = Infinity;
         introduced = dragging = false;
     }
@@ -57,9 +70,48 @@ export function drivingView(elevation: Elevation) {
         showcase = 0;
         zoom = 1;
         clearance = Infinity;
-        height = 2.53;
+        height = vehicle === 'r68' ? 7.55 : 2.53;
         dragging = false;
-        return mode;
+        return mode === 'Hood' && vehicle === 'r68' ? 'Cab' : mode;
+    }
+
+    // A view from the operator's side of the end window. Looking back
+    // uses the other cab so the full passenger compartment stays behind us.
+    const orientation = new Euler();
+    function cab(car: Car, backwards: boolean, plane: ReturnType<typeof wheelPlane>) {
+        const side = backwards ? -1 : 1;
+        orientation.set(plane.pitch, -car.heading, plane.roll, 'YXZ');
+        camera.position.set(side * 0.861, 2.65, -side * 10.67).multiplyScalar(rail.scale).applyEuler(orientation);
+        camera.position.x += car.x;
+        camera.position.y += plane.y;
+        camera.position.z += car.z;
+        camera.rotation.copy(orientation);
+        if (backwards) camera.rotateY(Math.PI);
+        camera.rotateX(-0.106);
+        camera.fov = 68 + Math.min(6, Math.abs(car.speed) * 0.28);
+    }
+
+    function train(car: Car, dt: number, look: number, portrait: number, plane: ReturnType<typeof wheelPlane>) {
+        const high = mode === 'Overhead';
+        const half = vehicles.r68.length / 2;
+        const swing = high ? 0 : orbit / (1 + 0.46 * (portrait - 1));
+        const angle = follow + swing + look;
+        camera.fov = (high ? 51 : 43) + Math.min(8, Math.abs(car.speed) * 0.34) + (portrait - 1) * 8;
+        const halfWidth = camera.aspect * Math.tan(camera.fov * Math.PI / 360);
+        const parked = (half + 4.93 + 2.19 / halfWidth) * zoom;
+        const chase = half + (high ? 4 : 11.92 * zoom + (portrait - 1) * 1.55);
+        const radius = high ? chase : Math.max(half + 2.5, chase + (parked - chase) * showcase);
+        const room = roomBehind(car, angle, radius);
+        clearance = Math.min(room, clearance + dt * 12);
+        const eye = offset(car, angle, 0, -clearance);
+        const aim = high ? 3.3 : -showcase * half * half * Math.cos(swing) / radius;
+        const target = offset(car, car.heading + look, 0, aim);
+        // Rise above the roof as a house forces the camera closer.
+        const lift = Math.sqrt(Math.max(0, (half + 4.8) ** 2 - clearance ** 2));
+        const y = Math.max(high ? 25.5 : height + (portrait - 1) * 0.68, 3.65 + lift);
+        camera.position.set(eye.x, Math.max(plane.y + y, elevation(eye) + 0.59), eye.z);
+        camera.lookAt(target.x, plane.y + (high ? 0 : 1.89 - showcase * 0.41), target.z);
+        return clearance < room;
     }
 
     function update(car: Car, dt: number, backwards: boolean, plane: ReturnType<typeof wheelPlane>) {
@@ -74,12 +126,15 @@ export function drivingView(elevation: Elevation) {
         if (moving && !dragging) {
             showcase *= 1 - spring;
             orbit -= Math.atan2(Math.sin(orbit), Math.cos(orbit)) * spring;
-            height += (2.77 - height) * spring;
+            height += ((car.vehicle === 'r68' ? 7.55 : 2.77) - height) * spring;
             zoom += (1 - zoom) * spring;
         }
         const portrait = clamp(1.32 / camera.aspect, 1, 2.7);
         const look = backwards ? Math.PI : 0;
-        if (mode === 'Hood') {
+        if (car.vehicle === 'r68') {
+            if (mode === 'Hood') cab(car, backwards, plane);
+            else recovering = train(car, dt, look, portrait, plane);
+        } else if (mode === 'Hood') {
             const eye = offset(car, car.heading, -0.25, 0.37);
             const goal = offset(car, car.heading + look, -0.25, 24);
             camera.position.set(eye.x, plane.y + (backwards ? 1.35 : 1.072), eye.z);
@@ -133,7 +188,7 @@ export function drivingView(elevation: Elevation) {
         rotate(x: number, y: number) {
             if (!dragging) return;
             orbit += x * 0.007;
-            height = clamp(height + y * 0.014, 0.5, 5.8);
+            height = vehicle === 'r68' ? clamp(height + y * 0.026, 0.81, 13) : clamp(height + y * 0.014, 0.5, 5.8);
         },
         zoomBy(amount: number) {
             if (mode === 'Chase') zoom = clamp(zoom + amount * 0.00078, 0.59, 1.84);

@@ -1,0 +1,28 @@
+---
+import opel from './opel-preview.webp';
+import r68 from './r68-preview.webp';
+import { choices, fleet } from './fleet.ts';
+import type { Vehicle } from '../car/vehicles.ts';
+import Icon from './Icon.astro';
+import './garage.css';
+
+const preview = { opel, r68 } satisfies Record<Vehicle, ImageMetadata>;
+---
+<section id="garage" hidden>
+    <div class="row">
+        <h2 id="garage-title">Choose a vehicle</h2>
+        <button id="close-garage" aria-label="Close vehicle chooser"><Icon name="close"/></button>
+    </div>
+    <div class="fleet">
+        {choices.map(id => (
+            <button id={'select-' + id} aria-pressed={id === 'opel' ? 'true' : 'false'}>
+                <img src={preview[id].src} width={preview[id].width} height={preview[id].height} alt=""/>
+                <span class="row">
+                    <span class="model-name">{fleet[id].name}{id === 'r68' && <b aria-label="1 line">1</b>}</span>
+                    <Icon name="check"/>
+                </span>
+                <span class="description">{fleet[id].detail}</span>
+            </button>
+        ))}
+    </div>
+</section>

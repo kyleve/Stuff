@@ -1,7 +1,7 @@
-import { PCFShadowMap, Scene, WebGLRenderer } from 'three';
+import { Group, PCFShadowMap, Scene, WebGLRenderer } from 'three';
 import { cameraOutput } from './cameraOutput.ts';
-import { opel } from './car/opel.ts';
-import { castShadows } from './car/shadows.ts';
+import { buildVehicle } from './car/model.ts';
+import type { Vehicle } from './car/vehicles.ts';
 import { wheelPlane, type Car } from './drive/car.ts';
 import type { Conditions } from './drive/conditions.ts';
 import { drivingView } from './drive/view.ts';
@@ -18,7 +18,7 @@ import { forest } from './world/forest.ts';
 import { ground } from './world/ground.ts';
 import { houses } from './world/houses.ts';
 import { lamps } from './world/lamps.ts';
-import { shadowLayer, viewLayer } from './world/layers.ts';
+import { viewLayer } from './world/layers.ts';
 import { roadMirror } from './world/roadMirror.ts';
 import { seasons } from './world/seasons.ts';
 import { sidewalks } from './world/sidewalks.ts';
@@ -56,8 +56,7 @@ export async function createScene(
     renderer.shadowMap.type = PCFShadowMap;
     const scene = new Scene();
     scene.matrixWorldAutoUpdate = false;
-    const model = opel();
-    castShadows(model.chassis, shadowLayer);
+    const chassis = new Group();
     const [textures, { surface: base, earth }, distant, panels] = await Promise.all([
         loadTextures(track),
         track(fetch(import.meta.env.BASE_URL + 'elevation.bin').then(terrain)),
@@ -75,14 +74,28 @@ export async function createScene(
     const land = ground(textures, earth, pipes, distant.ground, mirror, year);
     await stage('village');
     const intersection = signals(base);
-    const atmosphere = weather(model.chassis, textures.patches);
+    const atmosphere = weather(chassis, textures.patches);
     const output = cameraOutput(renderer, scene, view.camera, light, atmosphere.air);
     scene.add(woodland(distant, earth, textures.woodland, light, year));
     const water = streams(textures, view.camera, light, year);
     const street = streets(base);
     const homes = houses(textures, base, panels, year, shader => glazing(shader, light));
-    const lighting = lamps(model.chassis, view.camera, street.fixtures, homes.fixtures);
-    for (const material of model.reflective) light.reflection.finish(material);
+    const lighting = lamps(chassis, view.camera, street.fixtures, homes.fixtures);
+    // Keep spray, lighting and reflection cameras bound to a stable pose.
+    // Build each detailed mesh only the first time its driver asks for it.
+    const models = new Map<Vehicle, ReturnType<typeof buildVehicle>>();
+    function select(vehicle: Vehicle) {
+        let model = models.get(vehicle);
+        if (!model) {
+            model = buildVehicle(vehicle);
+            for (const material of model.reflective) light.reflection.finish(material);
+            models.set(vehicle, model);
+        }
+        chassis.add(model.chassis);
+        return model;
+    }
+    let selected = start.vehicle;
+    let model = select(selected);
     const { layers: edge } = verges(textures, base, pipes);
     const fields = crops(textures, base, year.uniforms);
     const banks = snowbanks(base, textures.rockNormal);
@@ -91,7 +104,7 @@ export async function createScene(
         land.turf, sidewalks(textures, base, year), street, homes, forest(textures, base, year),
         campers(base), fields, banks, brush(textures, base, year), ...Object.values(edge),
     ];
-    scene.add(model.chassis, lighting.group, land.plane, land.decks, water.group, intersection.group,
+    scene.add(chassis, lighting.group, land.plane, land.decks, water.group, intersection.group,
         atmosphere.veil, tracks.mesh, ...surroundings.map(s => s.group));
 
     const resolution = drivingResolution();
@@ -126,21 +139,27 @@ export async function createScene(
         const phase = intersection.update(car, seconds, conditions.lamps);
         land.follow(car);
         for (const item of surroundings) if (item.group.visible) item.follow(car, view.camera, seconds);
-        model.chassis.position.set(car.x, plane.y, car.z);
-        model.chassis.rotation.set(plane.pitch, -car.heading, plane.roll, 'YXZ');
-        const ready = model.update(car, conditions.headlights, dt, preview);
+        chassis.position.set(car.x, plane.y, car.z);
+        chassis.rotation.set(plane.pitch, -car.heading, plane.roll, 'YXZ');
+        const changed = selected !== car.vehicle;
+        if (changed) {
+            chassis.remove(model.chassis);
+            selected = car.vehicle;
+            model = select(selected);
+        }
+        const ready = model.update(car, conditions.headlights, dt, preview || changed);
         lighting.update(car, conditions, ready);
         const nextWeather = atmosphere.update(conditions, seconds, car, ready);
-        const illumination = { conditions, beams: ready, brakes: car.brakes, phase };
+        const illumination = { vehicle: car.vehicle, conditions, beams: ready, brakes: car.brakes, phase };
         const reflections = { seconds, light: illumination, driving };
         const creekHeldSince = water.follow(car, reflections);
         // The paint, puddles, creek and driver all see the same poses.
         // Update the scene graph once before any of those cameras draw.
         scene.updateMatrixWorld();
         // Keep the car out of its own reflection when the local probe refreshes.
-        model.chassis.visible = false;
+        chassis.visible = false;
         const capturing = light.capture(car, illumination);
-        model.chassis.visible = true;
+        chassis.visible = true;
         const next = Math.min(phase?.remaining ?? Infinity, conditions.nextSky ?? Infinity, nextWeather);
         return { next, cameraMoving, capturing, reflections, creekHeldSince };
     }

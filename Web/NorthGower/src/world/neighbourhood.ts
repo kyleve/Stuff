@@ -95,7 +95,7 @@ export function nearWalls(p: Point, clearance: number) {
         nearbyWalls(p).some(t => inside(p, t, clearance));
 }
 
-// Test the car's three overlapping discs against nearby trunks and oriented house walls.
+// Allow a disc around each vehicle probe for trunks, oriented house walls and poles.
 export function blocked(p: Point) {
     if (roadBarrier(p) || openWater(p)) return true;
     for (const obstacle of nearbyYard(p)) {

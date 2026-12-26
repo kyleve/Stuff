@@ -47,7 +47,7 @@ async function vehicle(writer: GeometryWriter) {
         part.joint = pivot.name;
         joints.set(pivot.name, { name: pivot.name, origin: m.slice(12, 15), axis: m.slice(8, 11) });
         part.role = Object.entries(car.materials).find(([, value]) => value === part.mesh.material)?.[0] ??
-            (car.reflective.includes(part.mesh.material as typeof car.materials.paint) ? 'twoTone' : 'detail');
+            'detail';
     }
     for (const key of [...wheels, 'Left headlight', 'Right headlight', 'Steering wheel', 'Body']) {
         if (!joints.has(key)) throw new Error('Missing GT pivot ' + key);

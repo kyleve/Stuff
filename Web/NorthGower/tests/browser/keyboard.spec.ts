@@ -169,3 +169,52 @@ test('wet pavement and Stevens Creek render without floating-point colour attach
     expect(await error()).toBe(0);
     expect(errors).toEqual([]);
 });
+
+
+test('the garage swaps a moving GT for the 1 train, retains the trip and restores the GT', async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.clock.setFixedTime(new Date('2026-06-21T14:00:00Z'));
+    await page.goto('/');
+    await waitForDrive(page);
+    await page.keyboard.down('w');
+    await expect.poll(async () => Number(await page.locator('#speed').textContent())).toBeGreaterThan(35);
+    await page.keyboard.press('m');
+    await page.keyboard.up('w');
+    const distance = await page.locator('#trip').innerText();
+    expect(distance).not.toBe('0.00 km');
+    await page.getByRole('button', { name: 'Change vehicle', exact: true }).click();
+    const chooser = page.getByRole('dialog', { name: 'Choose a vehicle' });
+    await expect(chooser.getByRole('button', { name: /Opel GT/ })).toHaveAttribute('aria-pressed', 'true');
+    await chooser.getByRole('button', { name: /R68/ }).click();
+    await expect(page.locator('#speed')).toHaveText('0');
+    await expect(page.locator('#route')).toHaveText('1');
+    await page.keyboard.press('m');
+    await expect(page.locator('#trip')).toHaveText(distance);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('r');
+    await page.keyboard.press('c');
+    await expect(page.locator('#toast')).toHaveText('Cab view');
+    await page.keyboard.press('c');
+    await page.keyboard.press('c');
+    await expect(page.locator('#toast')).toHaveText('Chase view');
+    // The rear rollsign must be visible on the mesh with the HUD hidden.
+    await page.keyboard.press('v');
+    const pixels = await viewPixels(page, [48, 56, 12, 20]);
+    let red = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i] > 104 && pixels[i] > 1.8 * Math.max(pixels[i + 1], pixels[i + 2])) red++;
+    }
+    expect(red).toBeGreaterThan(6);
+    await page.keyboard.press('v');
+    await page.keyboard.down('w');
+    await expect(page.locator('#gear')).toHaveText('F');
+    await page.keyboard.press('g');
+    await page.keyboard.up('w');
+    await expect(chooser.getByRole('button', { name: /R68/ })).toHaveAttribute('aria-pressed', 'true');
+    await chooser.getByRole('button', { name: /Opel GT/ }).click();
+    await expect(page.locator('#route')).toBeHidden();
+    await expect(page.locator('#gear')).toHaveText('N');
+    await page.keyboard.press('c');
+    await expect(page.locator('#toast')).toHaveText('Hood view');
+    expect(errors).toEqual([]);
+});
