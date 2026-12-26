@@ -130,7 +130,7 @@ Time five calls to [`build_installer`](../../Tools/InstallerKit/installer_update
 
 ### What does Flyover reuse save?
 
-Use the [December 20 Where archive](https://github.com/kyleve/Stuff/releases/tag/flyover-atlas-50607442624-1) from [the capture comparison](README.md#what-does-a-flyover-archive-prove) on the same Mac. Verify the size, GitHub digest and source. In each of three fresh directories [unpack](../../Tools/Flyover/flyover_bundle.py) the old bundle, [copy just the capture and build a new Astro shell](../../Tools/Flyover/flyover_site.py), then [version the images](../../Tools/Flyover/flyover_pages.py). All 2,253 capture files matched their source hashes before versioning.
+Use the [December 20 Where archive](https://github.com/kyleve/Stuff/releases/tag/flyover-atlas-50607442624-1) from [the capture comparison](README.md#what-does-a-flyover-archive-prove) on the same Mac. Verify the size, GitHub digest and source. In each of three fresh directories [unpack](https://github.com/kyleve/Stuff/blob/18dc5111681dfdc7def03eaecdffea0d260f0078/Tools/Flyover/flyover_bundle.py) the old bundle, [copy just the capture and build a new Astro shell](https://github.com/kyleve/Stuff/blob/18dc5111681dfdc7def03eaecdffea0d260f0078/Tools/Flyover/flyover_site.py), then [version the images](https://github.com/kyleve/Stuff/blob/18dc5111681dfdc7def03eaecdffea0d260f0078/Tools/Flyover/flyover_pages.py). All 2,253 capture files matched their source hashes before versioning.
 
 ![Median local times for a Where site. Copying and rendering each took under half a second. Writing a compressed ZIP took 6.47 seconds.](illustrations/flyover-costs.svg)
 
@@ -140,6 +140,31 @@ Copying took 0.35 s and the viewer took 0.40 s. Checking the original site took 
 - **Same packaging, different content.** Deflating just the capture yielded 425,035,478 bytes. The versioned site with the viewer used 425,456,395 bytes compressed and 452,609,382 bytes expanded. Reusing the site avoids rebuilding it but still moves roughly the same volume of data.
 
 One `gh release download` of the original 425,087,573-byte ZIP took 20.24 s here. It does not predict hosted transfer time. No candidate upload or Pages deployment ran. The next comparison uses completed deployments.
+
+### Would JPEG shrink Flyover?
+
+Yes. **Lossless WebP also cut the ZIP by more than half** and produced fewer bytes for Pages than JPEG at quality 90. [Phase 05](05-flyover-and-pages.md#execution-record) keeps PNG. These are disposable comparisons from one local Where export on December 26, before deciding whether to change formats.
+
+| Encoding | Image files on Pages | Capture ZIP | What changed after decoding? |
+| --- | ---: | ---: | --- |
+| Current PNG | 451.8 MB | 425.0 MB | Reference |
+| PNG with Xcode’s compressor | 361.6 MB | 351.0 MB | All RGBA samples matched |
+| PNG with adaptive filters | 345.4 MB | 337.1 MB | RGBA matched. All files lost the explicit sRGB declaration. |
+| JPEG 90, 4:4:4 | 223.2 MB | 181.9 MB | Lost transparency. 0.85% of opaque pixels differed by over 8 levels in a channel. |
+| JPEG 85, 4:2:0 | 157.8 MB | 133.5 MB | Lost transparency. 2.62% crossed the same threshold. |
+| WebP lossless | 198.2 MB | 197.8 MB | All visible colors and alpha matched. Some RGB values changed under fully transparent pixels. |
+
+**Why the two columns?** The browser downloads individual images. GitHub distributes one deflated ZIP with the manifest and original paths. Repacking JPEG saves more than repacking WebP. For example, quality 90 saves another 16 MB on the archive compared with WebP but adds 25 MB to the expanded site. Neither figure measures deployment time.
+
+**What about the [raw PNG link](../../Web/Flyover/src/scripts/inspector.ts)?** Replacing every image with WebP would break it. Keeping full PNGs and switching just thumbnails to WebP yielded 397.8 MB of images and a 373.1 MB ZIP. Recompressing the full PNGs with Xcode as well reduced those figures to 323.6 and 314.2 MB. The thumbnail options would still require new validation and viewer support.
+
+**How to repeat it.** Use the same 452 screenshots and 1,800 thumbnails from one `./flyover export --app where`. The sample came from the [fixture fix](https://github.com/kyleve/Stuff/commit/156d299c0354931397b5f6aba62cc3ecc35b169f) with local capture changes. Every PNG declared sRGB. Sum the image bytes and write a ZIP with Python’s `ZIP_DEFLATED`, updating image suffixes in paths and the manifest. Check all 2,253 entries. The JPEG and WebP ZIPs measure size only. They cannot pass the current PNG contract.
+
+- Decode through sharp 0.35.5 on Node 24.22.0 to 8-bit sRGB RGBA. For PNG, use adaptive filtering at level 6. For WebP use libwebp 1.6.0, lossless, effort 4. Omit the alpha channel for wholly opaque files. Compare the decoded bytes. WebP changed RGB under 3,129,321 transparent pixels.
+- Use optimized JPEG coding with the settings above. Composite on white for light and black for dark. **256 images used transparency**, including 104 full screenshots. A widget gained a white rectangle against a tinted background. The largest opaque channel changes were 66 and 170 levels respectively. The 8-level count describes the changed pixels, without establishing a perceptual threshold.
+- Separately run Xcode 27.2’s `pngcrush -q -m 7 -f 5 -l 6 -z 0 -force` on each original. Keep a smaller candidate only when its sRGB declaration, dimensions and decoded samples match. [PNG validation](../../Tools/Flyover/flyover_png.py) passed. Two workers took 55.6 seconds including comparison and kept 2,212 smaller images. Adding `-reduce` broke one early full image. Both libpng and our validator rejected it.
+
+**What would justify a switch?** Keep the recorder independent of web tools. Compare the extra time and dependencies at the archive writer with savings on repeated downloads and Pages uploads. Exercise a transparent widget, fine text, both browsers and a tall capture. The tallest sample measured 16,140 pixels, close to [WebP’s 16,383-pixel limit](https://developers.google.com/speed/webp/faq). Prove a PNG fallback and preserve raw image downloads, or keep PNG throughout. An optimization during Pages rendering alone leaves the daily ZIP and its transfer unchanged.
 
 ### What did the Pages workflow spend time on?
 
@@ -158,7 +183,7 @@ We inspected five successful [App Install Site runs](https://github.com/kyleve/S
 
 ### Can a newer run number contain older Pages?
 
-Yes. At [`91d132a91`](https://github.com/kyleve/Stuff/blob/91d132a9121574e59c9676a00b44fd33b6235f49/.github/workflows/installer-pages.yml#L77-L101), use [the retention test’s fake GitHub CLI](../../Tools/Flyover/Tests/test_flyover_retention.py) to run the actual Bash freshness check shared by deployment and cleanup.
+Yes. At [`91d132a91`](https://github.com/kyleve/Stuff/blob/91d132a9121574e59c9676a00b44fd33b6235f49/.github/workflows/installer-pages.yml#L77-L101), use [the retention test’s fake GitHub CLI](https://github.com/kyleve/Stuff/blob/91d132a9121574e59c9676a00b44fd33b6235f49/Tools/Flyover/Tests/test_flyover_retention.py) to run the actual Bash freshness check shared by deployment and cleanup.
 
 1. Run 10 built a site. In the simulation run 9 then reran in full with newer data, such as [a retirement](#what-survives-retirement). Its build and deploy attempts matched, so the guard accepted it.
 2. Retry just the deployment of run 10. The fake API’s highest run number was still 10. The guard returned `current=true` for its **older** artifact. With run 11 pending instead, it skipped run 10.

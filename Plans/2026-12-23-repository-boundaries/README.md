@@ -11,7 +11,9 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**Execute [05 · Flyover](05-flyover-and-pages.md#execution-record).** December 26, 2026. The owner requested this phase after the [whole-site review](#reviewing-the-whole-site-refresh). [03](03-installer-handoff.md) and [03a](03a-flyover-trial.md) are complete. The clean capture, illustrative second app and isolated Linux render passed. The worker, controller and Pages now use per-app ZIPs. Rehearse the resolved worker in another clean checkout and render its real ZIP from two viewer revisions before closing the phase. Keep [05.1](05.1-installer-and-editor.md) and [05.2](05.2-offline-assembly.md) as outlines. No live publication.
+**[05 · Flyover](05-flyover-and-pages.md#outcome) is complete in [#820](https://github.com/kyleve/Stuff/pull/820).** December 26, 2026. The owner requested implementation after the [whole-site review](#reviewing-the-whole-site-refresh). A clean Mac recorded Where without web tools. Two Linux viewers reused that capture. A combined build kept all installer and editor files intact. [Execution and limits](05-flyover-and-pages.md#execution-record) cover the simulated release and the live checks still needed at rollout. No live publication.
+
+**Next discussion.** Decide whether the [image measurements](experiments.md#would-jpeg-shrink-flyover) warrant a short 05b (Q-39). Flyover still uses PNG. The next planned work is to refine [05.1](05.1-installer-and-editor.md) with the owner before implementation. [05.2](05.2-offline-assembly.md) needs both builders. Neither phase is authorized yet.
 
 ### Earlier checkpoints
 
@@ -196,7 +198,7 @@ On December 26 at [`65b094ccb`](https://github.com/kyleve/Stuff/tree/65b094ccbd4
 
 The Python validator accepted the rebuilt site. TypeScript read the manifest and selected thumbnails for all 452 images. This was a file and parser check. [03a](03a-flyover-trial.md#did-both-viewers-reuse-the-capture) exercised a changed viewer in a browser. The owner waived archive compatibility, so we stopped the historical viewer replay after one complete example.
 
-Two temporary apps exposed a gap. With a registry containing Where and a second app, [the current bundle check](../../Tools/Flyover/flyover_bundle.py) accepted both a two-app batch and a one-app batch that mentioned only Where. It also accepted a single light profile. The producer normally loops over all apps. This demonstrates what the receiver cannot detect independently.
+Two temporary apps exposed a gap. With a registry containing Where and a second app, [the original bundle check](https://github.com/kyleve/Stuff/blob/65b094ccbd4584da374af77b0b098e19d95f73c0/Tools/Flyover/flyover_bundle.py) accepted both a two-app batch and a one-app batch that mentioned only Where. It also accepted a single light profile. The producer normally looped over all apps. The receiver could not independently detect omissions.
 
 Removing HTML or JavaScript broke the same check even with intact capture data. A missing declared thumbnail broke validation of [the v1 example](../../Apple/Shared/Flyover/Tests/Fixtures/manifest-v1.json) with matching temporary images. Both Python and TypeScript rejected schema 999. [05](05-flyover-and-pages.md#what-crosses-the-boundary) separates the checks and supplies expected membership from the producer’s trusted checkout.
 
@@ -204,7 +206,7 @@ Removing HTML or JavaScript broke the same check even with intact capture data. 
 
 The owner chose [one recording operation per app](05-flyover-and-pages.md#what-if-only-where-succeeds), one shared Mac setup and a separate website under `/flyover/<id>/`. We tried Where and a **simulated** Mr Review against [`b2623bc33`](https://github.com/kyleve/Stuff/tree/b2623bc33301b4d01d59711e81d226c780fbfd05). The real registry has only Where. Adding a temporary declaration to the target list expanded [the snapshot inventory](../../Tools/Testing/test_runner.py) from six bundles to seven without changing its parser.
 
-In a disposable Python harness we used the existing [export staging](../../Tools/Flyover/flyover_export.py), [fixtures](../../Tools/Flyover/Tests/Support/flyover_test_support.py), [workflow polling](../../Tools/circleci_pipeline.py) and [image versioning](../../Tools/Flyover/flyover_pages.py). We simulated native commands, a per-app loop, the artifact listing and the previous releases. A is the previous commit and B is the requested commit.
+In a disposable Python harness we used the existing [export staging](https://github.com/kyleve/Stuff/blob/b2623bc33301b4d01d59711e81d226c780fbfd05/Tools/Flyover/flyover_export.py), [fixtures](https://github.com/kyleve/Stuff/blob/b2623bc33301b4d01d59711e81d226c780fbfd05/Tools/Flyover/Tests/Support/flyover_test_support.py), [workflow polling](https://github.com/kyleve/Stuff/blob/b2623bc33301b4d01d59711e81d226c780fbfd05/Tools/circleci_pipeline.py) and [image versioning](https://github.com/kyleve/Stuff/blob/b2623bc33301b4d01d59711e81d226c780fbfd05/Tools/Flyover/flyover_pages.py). We simulated native commands, a per-app loop, the artifact listing and the previous releases. A is the previous commit and B is the requested commit.
 
 | Simulated result at B | Where test calls | Mr Review test calls | Inputs for the next build |
 | --- | ---: | ---: | --- |
@@ -215,11 +217,11 @@ In a disposable Python harness we used the existing [export staging](../../Tools
 
 All seven cases gave the expected inputs. When Mr Review failed twice and then passed, retrying the whole batch in an earlier comparison ran Where three times. Keeping the retry inside the loop ran Where once. This justifies accepting rare re-rendering after a failed test without trying to classify its failure.
 
-The [current packer](../../Tools/Flyover/flyover_bundle.py) rejected a mixed-commit ZIP even though both fixtures passed individually. Each passed a separate archive round trip at its original SHA. Versioning the served copies preserved both source directories. [The viewer](../../Web/Flyover/src/scripts/controls.ts) reads its own manifest for the displayed commit. These were current-format fixtures. We did not exercise Xcode, a hosted Mac, the proposed capture-only wire format or a deployment.
+The [old batch packer](https://github.com/kyleve/Stuff/blob/b2623bc33301b4d01d59711e81d226c780fbfd05/Tools/Flyover/flyover_bundle.py) rejected a mixed-commit ZIP even though both fixtures passed individually. Each passed a separate archive round trip at its original SHA. Versioning the served copies preserved both source directories. [The viewer](../../Web/Flyover/src/scripts/controls.ts) reads its own manifest for the displayed commit. The fixtures used the old archive format. This trial did not exercise Xcode, a hosted Mac or deployment.
 
-**Does sharing a Mac save setup?** In [the command fixture](../../Tools/Testing/Tests/test_xcode_command_contracts.py) with fake Xcode tools, we ran `./ide --no-open` and four focused `./test --only` invocations with host checks disabled. That generated the workspace five times and ran four architecture checks. With one `./test --architecture-only` and `--no-generate --skip-architecture` on each invocation we counted one generation, one architecture check and the same four test commands. This checks existing flags. The new recording route still needs its own proof.
+**Does sharing a Mac save setup?** In [the command fixture](../../Tools/Testing/Tests/test_xcode_command_contracts.py) with fake Xcode tools, we ran `./ide --no-open` and four focused `./test --only` invocations with host checks disabled. That generated the workspace five times and ran four architecture checks. With one `./test --architecture-only` and `--no-generate --skip-architecture` on each invocation we counted one generation, one architecture check and the same four test commands. [05’s worker rehearsal](05-flyover-and-pages.md#execution-record) subsequently ran the dedicated recording route with the real simulator.
 
-**What needs protection during cleanup?** We used [the retention fixtures](../../Tools/Flyover/Tests/test_flyover_retention.py) with legacy tags to simulate six releases. Mr Review’s live capture was 29 days old and its latest was 22 days old. With Where as the one deployed tag, [the current calculation](../../Tools/Flyover/flyover_retention.py) marked both Mr Review releases for deletion. Applying the same protection separately to each app kept both. No releases were changed.
+**What needs protection during cleanup?** We used [the retention fixtures](https://github.com/kyleve/Stuff/blob/b2623bc33301b4d01d59711e81d226c780fbfd05/Tools/Flyover/Tests/test_flyover_retention.py) with legacy tags to simulate six releases. Mr Review’s live capture was 29 days old and its latest was 22 days old. With Where as the one deployed tag, [the old calculation](https://github.com/kyleve/Stuff/blob/b2623bc33301b4d01d59711e81d226c780fbfd05/Tools/Flyover/flyover_retention.py) marked both Mr Review releases for deletion. Applying the same protection separately to each app kept both. No releases were changed.
 
 ### Does the same commit show the same screen?
 
@@ -354,7 +356,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 
 ## Execution order and planning horizon
 
-[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md#outcome) and [04a](04a-signing-and-publication.md#outcome) are also complete. [05](05-flyover-and-pages.md) is in progress. Five later phases remain outlines. [05a](05a-pages-deployment.md) is superseded.
+[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md#outcome) and [04a](04a-signing-and-publication.md#outcome) are also complete. [05](05-flyover-and-pages.md#outcome) is complete. Five later phases remain outlines. [05a](05a-pages-deployment.md) is superseded.
 
 | Proposed order | Stopping point |
 | --- | --- |
@@ -374,7 +376,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 
 [04](04-tools-and-delivery.md) needs 03. [04.1](04.1-python-boundaries.md) builds on 04. Its findings guide [04.2](04.2-python-fixtures.md), which supplies the fixture layout and lint checks for [04a](04a-signing-and-publication.md). The inserted numbers keep 04a’s reviewed filename and links stable.
 
-[05](05-flyover-and-pages.md) and [05.1](05.1-installer-and-editor.md) both use 03 and 03a. Review Flyover first. Neither builder needs the other. [05.2](05.2-offline-assembly.md) needs both phases. It finishes the Pages work. [05a](05a-pages-deployment.md) remains only as a record of the superseded proposal.
+[05](05-flyover-and-pages.md) and [05.1](05.1-installer-and-editor.md) both use 03 and 03a. The two builders can be developed independently. [05.2](05.2-offline-assembly.md) needs both phases. It finishes the Pages work. [05a](05a-pages-deployment.md) remains only as a record of the superseded proposal.
 
 RegionKit and Mac validation can proceed independently. The first comparison in 08 needs neither live deployments nor completion of 04–07. Include each new consumer once it exists.
 
@@ -420,6 +422,7 @@ RegionKit and Mac validation can proceed independently. The first comparison in 
 | Q-36 | closed | What can be replaced independently? | Owner, December 26. R-09–11. Preserve the [release unit rule](#what-can-ship-independently) for builds and local assembly. One [installer](05.1-installer-and-editor.md), one editor and each Flyover site have disjoint paths. Production builds all units together. |
 | Q-37 | closed | Is it worth reusing files for unchanged apps within InstallerKit? | R-09–10, R-12. On December 26 the owner questioned the benefit after signing. The [trial and timings](experiments.md#which-files-change-with-a-where-build) support [full regeneration in 05.1](05.1-installer-and-editor.md#why-rebuild-the-whole-installer). No per-app reuse work or blocker for 05. |
 | Q-38 | closed | Is copying Flyover assets more expensive than building the viewer? | R-10–11. The owner raised transfer costs on December 26. [Local copying and rendering](experiments.md#what-does-flyover-reuse-save) each took under half a second. The [hosted comparison](experiments.md#what-did-the-pages-workflow-spend-time-on) measured combined steps. It supports [one deployment](#why-publish-everything-together) without establishing a transfer speedup. No blocker for 05. |
+| Q-39 | open | Should we shrink the capture ZIP by changing image formats? | Owner question, December 26. R-06–07, R-10. [Matched comparisons](experiments.md#would-jpeg-shrink-flyover) show JPEG loses widget transparency. Decide whether to schedule a short 05b comparing better PNG compression with lossless WebP and a tall-image fallback. This choice is independent of [05’s PNG contract](05-flyover-and-pages.md#what-crosses-the-boundary) and [05.1](05.1-installer-and-editor.md). The former [05a](05a-pages-deployment.md) remains superseded. |
 
 ## Plan review
 
@@ -571,6 +574,14 @@ December 26. An independent architecture review at [`91d132a91`](https://github.
 - **Technical review.** A separate reviewer reproduced the retry failure and found that a non-main request could displace a waiting refresh. Pages could also finish a submission after the job timed out. Both reviewers rechecked [queue isolation and cutover](05-flyover-and-pages.md#how-should-pages-retry), [interruption](05-flyover-and-pages.md#recovery) and cleanup against the original checkout. Q-17–20, Q-35–36 and Q-38 are integrated. No blocker for 05.
 - **Scope.** Passed 84 existing Flyover and InstallerKit tests. Checked [five runs](experiments.md#what-did-the-pages-workflow-spend-time-on), local links, all 24 dependencies and the new diagram at 360 and 560 pixels. The retry trial used simulated responses. No workflow changes, provisioning or live deployment.
 
+### Reviewing the Flyover implementation
+
+December 26. Compared the [reviewed scope](https://github.com/kyleve/Stuff/tree/7b77d3afaa0dd5d79ba078e8c7a6369673c97206) with the [implemented boundary](05-flyover-and-pages.md#outcome). No feedback on #819 or #820 at 18:07 or 19:11 UTC.
+
+- **Architecture and simplicity.** Independent reviewers traced recording through delivery. A second adapter needed no dispatch changes. Keep the app catalog local and wait for a second real adapter before sharing its test setup. Keep one queue and rebuild the whole site.
+- **Correctness and lifecycle.** Reviews found that a lost upload reply could trigger a second upload. Check the draft receipt first. An interrupted deployment could hide behind a skipped attempt. Look back to the last confirmed submission. [The provider and workflow checks](05-flyover-and-pages.md#execution-record) exercise both failures.
+- **Tests and readability.** Reviewers checked which failures survive the disposable trials and what callers need to know about partial success. Separate plan passes clarified the first refresh, the environment needed to reproduce the Mac run and the [limitations of the format comparison](experiments.md#would-jpeg-shrink-flyover).
+
 ## Review and delivery
 
 Revision `6f1f72e0-a81f-455c-9fd7-27ae8f5392a9` began in [the reviewed plan](https://github.com/kyleve/Stuff/commit/fcc478d6ba4799ba765a4ef4c7d57801a4627b0d). [PR #819](https://github.com/kyleve/Stuff/pull/819) delivers 01 and 02. The [first verified head](https://github.com/kyleve/Stuff/tree/95005b342c42ccafa4a69abc844c18e290f707e8) contains the reset and proposal. The PR stays open as a base for further work. [STU-407](https://linear.app/kve/issue/STU-407) remains In Review because selective execution is still an open problem.
@@ -603,4 +614,6 @@ Revision `5e248a15-7376-43ea-804d-81c91092e652` in [#820](https://github.com/kyl
 
 Revision `c1958678-fedc-48b8-a0d6-ddb5e16adc4f` in [#820](https://github.com/kyleve/Stuff/pull/820) generalizes [the separate sites](https://github.com/kyleve/Stuff/blob/18dc5111681dfdc7def03eaecdffea0d260f0078/Plans/2026-12-23-repository-boundaries/05.2-offline-assembly.md) into [release units](05.2-offline-assembly.md#what-defines-a-release-unit). [05](05-flyover-and-pages.md) supplies the first example, [05.1](05.1-installer-and-editor.md) keeps the installer together after the file and timing comparisons and [05a](https://github.com/kyleve/Stuff/blob/91d132a9121574e59c9676a00b44fd33b6235f49/Plans/2026-12-23-repository-boundaries/05a-pages-deployment.md) proposed queuing changes by unit. Planning only.
 
-Revision `7a7c0cf5-791d-4b6c-bd99-708332c1375f` in [#820](https://github.com/kyleve/Stuff/pull/820) replaces [05a](05a-pages-deployment.md) with [one Pages refresh](05.2-offline-assembly.md#who-queues-the-refresh). [05](05-flyover-and-pages.md#how-should-pages-retry) covers retries, [05.1](05.1-installer-and-editor.md) retains separate builders and [08](08-affected-checks.md) checks the combined workflow. Planning only.
+Revision `7a7c0cf5-791d-4b6c-bd99-708332c1375f` in [#820](https://github.com/kyleve/Stuff/pull/820) replaces [05a](05a-pages-deployment.md) with [one Pages refresh](05.2-offline-assembly.md#who-queues-the-refresh). [05](05-flyover-and-pages.md#how-should-pages-retry) covers retries, [05.1](05.1-installer-and-editor.md) retains separate builders and [08](08-affected-checks.md) checks the combined workflow. This was the [planning checkpoint](https://github.com/kyleve/Stuff/commit/7b77d3afaa0dd5d79ba078e8c7a6369673c97206).
+
+The owner requested [05](05-flyover-and-pages.md#outcome) under that revision on the same PR. [Fixture](https://github.com/kyleve/Stuff/commit/156d299c0354931397b5f6aba62cc3ecc35b169f), [native capture](https://github.com/kyleve/Stuff/commit/98846d2b49997b754f3bdc48b4f0e547aacd695f), [site builder](https://github.com/kyleve/Stuff/commit/be701bdd135687af6a978f06272ecfdc216e0e71) and [delivery](https://github.com/kyleve/Stuff/commit/f65f0d537be82030f8fbb1785e16fd63f6878598) complete that work. The stack remains open. Neither test selection nor a live cutover is part of this delivery.
