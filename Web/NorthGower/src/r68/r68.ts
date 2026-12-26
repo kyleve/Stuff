@@ -1,6 +1,6 @@
 import { Group } from 'three';
 import { weld } from '../car/parts.ts';
-import { rail } from '../car/vehicles.ts';
+import { rail } from './dimensions.ts';
 import type { Car } from '../drive/car.ts';
 import { cabEnd } from './ends.ts';
 import { brushedSteel, finishes } from './finish.ts';
@@ -8,8 +8,8 @@ import { interior } from './interior.ts';
 import { shell } from './shell.ts';
 import { undercarriage } from './undercarriage.ts';
 
-// R68 2924 is one of the cars that retained both cabs. The route is
-// a fictional assignment so the driver sees the 1 at either end.
+// Our road-going 2924 has the full-width operating cab at both ends.
+// The two faces differ only in which headlights and markers are active.
 export function r68() {
     const chassis = new Group();
     chassis.name = 'R68 2924';

@@ -1,6 +1,7 @@
 import { DoubleSide, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, RepeatWrapping, type BufferGeometry, type Group } from 'three';
 import { randomAt } from '../world/random.ts';
 import { label } from '../car/parts.ts';
+import { rail } from './dimensions.ts';
 
 // Draw the mylar artwork in its own coordinate system. Keeping the red disc in
 // the sign texture means that the running lights can never change its colour.
@@ -32,13 +33,17 @@ function rollsign(end: boolean) {
         if (end) {
             bullet(ctx, 256, 356, 210);
         } else {
-            bullet(ctx, 128, 128, 106);
-            ctx.font = 'bold 73px Helvetica, Arial, sans-serif';
+            // Both destinations and their boroughs share the small upper
+            // pane, with a separate compartment for the route at its right.
             ctx.fillStyle = '#fffbe9';
-            ctx.fillText('Van Cortlandt Pk–242 St', 266, 100, 732);
-            ctx.fillText('South Ferry', 266, 206);
-            ctx.fillStyle = '#77756c';
-            ctx.fillRect(263, 128, 740, 4);
+            ctx.font = '55px Helvetica, Arial, sans-serif';
+            ctx.fillText('Van Cortlandt Park–242 St', 32, 60, 697);
+            ctx.fillText('Bronx', 32, 111);
+            ctx.fillText('South Ferry', 32, 183);
+            ctx.fillText('Manhattan', 32, 234);
+            ctx.fillStyle = '#444545';
+            ctx.fillRect(765, 0, 4, 256);
+            bullet(ctx, 889, 128, 99);
         }
         const sheen = ctx.createLinearGradient(0, 0, 0, ctx.canvas.height);
         sheen.addColorStop(0, '#0007');
@@ -79,9 +84,12 @@ export function brushedSteel(body: Group, m: Finishes) {
         if (!(child instanceof Mesh) || (child.material !== m.steel && child.material !== m.alloy)) continue;
         const g = (child.geometry as BufferGeometry);
         const p = g.getAttribute('position'), uv = g.getAttribute('uv');
+        const normal = g.getAttribute('normal');
         for (let i = 0; i < p.count; i++) {
             const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-            uv.setXY(i, (Math.abs(z) > 10.99 ? x : z) / 3.2, (y > 3.32 ? x : y) / 1.66);
+            const end = Math.abs(normal.getZ(i)) > 0.55;
+            const top = y > rail.eave && Math.abs(normal.getY(i)) > 0.65;
+            uv.setXY(i, (end && !top ? x : z) / 3.2, (top ? x : y) / 1.66);
         }
     }
 }
@@ -115,9 +123,9 @@ export function finishes() {
             ctx.fillStyle = '#111319';
             ctx.fillRect(0, 0, 384, 160);
             ctx.fillStyle = '#fffff8';
-            ctx.font = 'bold 155px Helvetica, Arial, sans-serif';
+            ctx.font = '146px Helvetica, Arial, sans-serif';
             ctx.textAlign = 'center';
-            ctx.fillText('2924', 192, 136, 354);
+            ctx.fillText('2924', 192, 134, 357);
         }),
         roundel: label(384, 384, ctx => {
             ctx.beginPath();

@@ -1,5 +1,5 @@
 import { Euler, PerspectiveCamera } from 'three';
-import { rail, vehicles, type Vehicle } from '../car/vehicles.ts';
+import { vehicles, type Vehicle } from '../car/vehicles.ts';
 import type { Elevation } from '../world/elevation.ts';
 import { creekStart } from '../world/locations.ts';
 import { nearWalls } from '../world/neighbourhood.ts';
@@ -81,14 +81,15 @@ export function drivingView(elevation: Elevation) {
     function cab(car: Car, backwards: boolean, plane: ReturnType<typeof wheelPlane>) {
         const side = backwards ? -1 : 1;
         orientation.set(plane.pitch, -car.heading, plane.roll, 'YXZ');
-        camera.position.set(side * 0.861, 2.65, -side * 10.67).multiplyScalar(rail.scale).applyEuler(orientation);
+        const { x, y, z } = vehicles.r68.eye;
+        camera.position.set(side * x, y, side * z).applyEuler(orientation);
         camera.position.x += car.x;
         camera.position.y += plane.y;
         camera.position.z += car.z;
         camera.rotation.copy(orientation);
         if (backwards) camera.rotateY(Math.PI);
-        camera.rotateX(-0.106);
-        camera.fov = 68 + Math.min(6, Math.abs(car.speed) * 0.28);
+        camera.rotateX(-0.154);
+        camera.fov = 64 + Math.min(6, Math.abs(car.speed) * 0.28);
     }
 
     function train(car: Car, dt: number, look: number, portrait: number, plane: ReturnType<typeof wheelPlane>) {
@@ -135,9 +136,10 @@ export function drivingView(elevation: Elevation) {
             if (mode === 'Hood') cab(car, backwards, plane);
             else recovering = train(car, dt, look, portrait, plane);
         } else if (mode === 'Hood') {
-            const eye = offset(car, car.heading, -0.25, 0.37);
-            const goal = offset(car, car.heading + look, -0.25, 24);
-            camera.position.set(eye.x, plane.y + (backwards ? 1.35 : 1.072), eye.z);
+            const { x, y, z } = vehicles.opel.eye;
+            const eye = offset(car, car.heading, x, -z);
+            const goal = offset(car, car.heading + look, x, 24);
+            camera.position.set(eye.x, plane.y + (backwards ? 1.35 : y), eye.z);
             const grade = (elevation(goal) - plane.y) * 0.54 + (backwards ? -1 : 1) * plane.pitch * 11;
             camera.lookAt(goal.x, plane.y + grade - 1.37, goal.z);
             camera.rotateZ(plane.roll * (backwards ? -0.55 : 0.55));

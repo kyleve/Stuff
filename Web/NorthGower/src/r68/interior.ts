@@ -1,8 +1,8 @@
 import { Group } from 'three';
-import { rail } from '../car/vehicles.ts';
+import { rail } from './dimensions.ts';
 import { block, disc, sides, surface, trim, type XYZ } from '../car/parts.ts';
 import type { Finishes } from './finish.ts';
-import { attach } from './panels.ts';
+import { aperture, attach, vent } from './panels.ts';
 
 // One moulded fibreglass shell. The seat edge curls under at the front.
 function seat(g: Group, m: Finishes, p: XYZ, yaw: number, orange: boolean) {
@@ -38,6 +38,43 @@ function seating(g: Group, m: Finishes, x: number, center: number) {
     }
 }
 
+function operatingCab(body: Group, m: Finishes, side: number) {
+    const cab = new Group();
+    // Full-width cab at each end. The shut partition stops the bright saloon
+    // lights from showing through where the driver's desk should be.
+    for (const s of sides) {
+        block(cab, m.sill, [s * 0.944, 2.225, 9.592], [1.027, 2.158, 0.064]);
+        block(cab, m.liner, [s * 0.944, 2.225, 9.551], [1.027, 2.158, 0.024]);
+        block(cab, m.iron, [s * 0.944, 2.49, 9.636], [0.719, 0.894, 0.034], 0.045);
+        block(cab, m.chrome, [s * 0.427, 2.209, 9.599], [0.035, 2.144, 0.127]);
+    }
+    block(cab, m.sill, [0, 2.238, 9.57], [0.852, 2.182, 0.034]);
+    aperture(cab, m, [0, 2.672, 9.638], [0.829, 1.272], [0.584, 0.927], 0.081, m.alloy);
+    block(cab, m.rubber, [0, 2.672, 9.593], [0.611, 0.961, 0.014]);
+    block(cab, m.alloy, [0, 1.594, 9.621], [0.829, 0.887, 0.034]);
+    block(cab, m.sill, [0, 3.301, 10.187], [2.831, 0.052, 1.14]);
+    vent(cab, m, [0.891, 2.814, 9.668], 0.43, 0.182, 5);
+
+    // Adjustable seat, control stand, brake gauges and handles. The
+    // operator is on the train's right when looking out through the glass.
+    block(cab, m.iron, [-0.889, 1.454, 9.987], [0.261, 0.606, 0.263]);
+    block(cab, m.rubber, [-0.889, 1.81, 9.987], [0.526, 0.117, 0.465], 0.039);
+    block(cab, m.rubber, [-0.889, 2.11, 9.799], [0.519, 0.603, 0.088], 0.042);
+    block(cab, m.iron, [-0.872, 1.591, 10.574], [0.885, 0.866, 0.398]);
+    block(cab, m.black, [-0.872, 2.019, 10.584], [0.917, 0.109, 0.451], 0.028);
+    for (const x of [-0.586, -0.799, -1.012]) {
+        disc(cab, m.sill, [x, 2.11, 10.637], 0.098, 0.088);
+        disc(cab, m.liner, [x, 2.11, 10.589], 0.083, 0.016);
+        block(cab, m.iron, [x, 2.11, 10.573], [0.01, 0.083, 0.014]).rotation.z = (x + 0.699) * 4;
+    }
+    for (const x of [-1.199, -0.521]) {
+        block(cab, m.chrome, [x, 2.158, 10.458], [0.029, 0.184, 0.029]);
+        block(cab, m.rubber, [x, 2.248, 10.431], [0.051, 0.054, 0.133]);
+    }
+    if (side < 0) cab.rotation.y = Math.PI;
+    attach(body, cab);
+}
+
 export function interior(g: Group, m: Finishes) {
     for (const s of sides) {
         for (let i = -1; i <= 1; i++) {
@@ -48,21 +85,7 @@ export function interior(g: Group, m: Finishes) {
             block(g, m.tube, [s * 0.801, 3.224, i * 2.125], [0.234, 0.045, 2.08]);
             block(g, m.chrome, [s * 0.535, 3.17, i * 2.125], [0.034, 0.136, 0.034]);
         }
-        // Keep the narrow cab at the opposite end and the gangway open to view.
-        block(g, m.alloy, [s * 0.944, 2.205, -9.592], [1.027, 2.106, 0.064]);
-        block(g, m.iron, [s * 0.949, 2.392, -9.538], [0.666, 0.668, 0.034]);
+        operatingCab(g, m, s);
     }
-    block(g, m.alloy, [-0.948, 2.207, 9.551], [1.026, 2.106, 0.063]);
-    block(g, m.alloy, [-0.457, 2.207, 10.192], [0.044, 2.106, 1.287]);
     block(g, m.liner, [0, 3.295, 0], [2.841, 0.085, 19.24]);
-    // Instrument desk below the windscreen.
-    block(g, m.iron, [0.901, 1.743, -10.755], [0.986, 0.613, 0.449]);
-    block(g, m.black, [0.9, 2.018, -10.678], [0.981, 0.115, 0.494]);
-    for (const x of [0.567, 0.799, 1.031]) {
-        disc(g, m.sill, [x, 2.061, -10.61], 0.106, 0.071);
-        disc(g, m.liner, [x, 2.061, -10.562], 0.092, 0.026);
-        block(g, m.iron, [x, 2.068, -10.545], [0.01, 0.083, 0.014]).rotation.z = (x - 0.67) * 4;
-    }
-    block(g, m.chrome, [1.213, 2.136, -10.513], [0.027, 0.156, 0.027]);
-    block(g, m.rubber, [1.212, 2.217, -10.532], [0.05, 0.051, 0.107]);
 }

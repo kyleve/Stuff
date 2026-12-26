@@ -36,7 +36,7 @@ struct VehicleSpec: Decodable {
         let right, forward: Float
     }
 
-    struct Lamp: Decodable {
+    struct Point: Decodable {
         let x, y, z: Float
     }
 
@@ -47,7 +47,7 @@ struct VehicleSpec: Decodable {
 
     let front, rear: Axle
     let wheelbase, length, width, height: Float
-    let head, tail: Lamp
+    let eye, head, tail: Point
     let probes: [Probe]
     let handling: Handling
 }

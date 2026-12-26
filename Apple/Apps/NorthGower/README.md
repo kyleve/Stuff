@@ -26,7 +26,11 @@ The Catalyst product can inherit a newer minimum OS from the build SDK. For loca
 
 Tap the badge at the upper left, choose **Change vehicle** on the pause screen or press **G** on a keyboard. The vehicles share a trip counter and the same driving conditions. Changing vehicles stops you and releases the pedals. If the train would hit a tree, a building or a barrier, the game looks for space nearby. Reset and map jumps keep the chosen vehicle and start a fresh trip.
 
-The [R68 model and references](../../../Web/NorthGower/README.md) use the proportions of a 75-foot New York subway car. At 80% size it measures 18.29 metres over the couplers. Both trucks steer to make turns possible on village streets. The red **1** assignment is fictional.
+![Choosing the train or the Opel on iPhone](Screenshots/vehicles.jpg)
+
+The [R68 model and references](../../../Web/NorthGower/README.md) use the proportions of a 75-foot New York subway car. At 80% size it measures 18.29 metres over the couplers. Both trucks steer to make turns possible on village streets. The game gives it a full-width cab at each end and a fictional red **1** assignment.
+
+![Car 2924 on Michelangelo Court in daylight](Screenshots/r68.jpg)
 
 On iPhone, hold a steering arrow and a pedal together. The orange pedal accelerates. Hold the brake through a short stop to reverse. The circular button sets the handbrake. With VoiceOver, double-tap a pedal or steering button once to hold and again to release. Drag the view to orbit the car, then pinch to zoom. The camera follows the car when you pull away.
 
@@ -47,6 +51,10 @@ On Mac use the keyboard, then drag and scroll to adjust the chase camera. The in
 | T | Preview the light, weather and season |
 | M, P or Escape | Pause and open the map, or resume |
 | R | Return to the garage |
+
+The cab camera sits behind the right-hand windscreen. On a keyboard, hold **B** to look out through the cab at the other end.
+
+![The operator’s view along Michelangelo Court](Screenshots/cab.jpg)
 
 Tap the speaker for the Opel’s engine or the R68’s compressor, traction motors and air brakes. The sound, pedals and trip pause when the game loses focus. The loading bar follows actual preparation stages, including the first frame reaching the GPU.
 
@@ -78,7 +86,7 @@ Swift owns the simulation. The renderer consumes a snapshot of the drive, update
 
 The exporter writes a versioned catalog and independently compressed raw DEFLATE streams in little-endian order. The first four bytes of `Catalog.ng` give the decompressed JSON length. Its slices store file offset, compressed length and decompressed size in bytes.
 
-- `Village.ng` holds both vehicles, scenery tiles, bridge decks, signals, water and tree templates. Each vehicle has its own full mesh and a lighter silhouette for both shadow maps. The models share their pivots, including the R68’s trucks and four wheelsets. The catalog also records the dimensions, handling, lamp locations and clearance probes used by each vehicle. Each mesh has 28-byte vertices followed by 32-bit indices. Draw offsets count indices.
+- `Village.ng` holds both vehicles, scenery tiles, bridge decks, signals, water and tree templates. Each vehicle has its own full mesh and a lighter silhouette for both shadow maps. The models share their pivots, including the R68’s trucks and four wheelsets. The catalog also records the dimensions, handling, camera and lamp locations and clearance probes used by each vehicle. Each mesh has 28-byte vertices followed by 32-bit indices. Draw offsets count indices.
 - `Terrain.ng` holds ground heights, planting sites, light-independent road masks, lane records, decals and the distant survey. A one-metre apron around each close road tile lets adjacent tiles filter across their shared edge.
 - `Groves.ng` holds transforms and colours for surveyed limbs and leaf clusters. Winter reuses those transforms for bare twigs. `Winter.ng` adds the plough banks.
 

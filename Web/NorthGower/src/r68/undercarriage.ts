@@ -1,5 +1,5 @@
 import { Group } from 'three';
-import { rail } from '../car/vehicles.ts';
+import { rail } from './dimensions.ts';
 import { block, disc, ring, sides, trim, weld } from '../car/parts.ts';
 import type { Finishes } from './finish.ts';
 import { attach, vent } from './panels.ts';

@@ -2,7 +2,7 @@ import Metal
 import simd
 
 /// Owned by one game window. Never bind a reflection target as its
-/// own input. The six street faces omit the GT, while the wet road and
+/// own input. The six street faces omit the player’s vehicle, while the wet road and
 /// creek see the same wheel, lamp and traffic signal poses as the driver.
 final class Renderer {
     private let queue: any MTLCommandQueue

@@ -6,7 +6,8 @@ import type { Archive, GeometryWriter } from '../src/bake/geometry.ts';
 import { segments } from '../src/world/roads.ts';
 import type { bake } from '../src/bake/native.ts';
 import { survey } from '../src/bake/survey.ts';
-import { rail, vehicles, type Vehicle } from '../src/car/vehicles.ts';
+import { vehicles, type Vehicle } from '../src/car/vehicles.ts';
+import { rail } from '../src/r68/dimensions.ts';
 import { front, rear } from '../src/car/dimensions.ts';
 
 const resources = {
@@ -91,7 +92,6 @@ void test('the packed tyre meshes and pivots use the GT axle positions', async (
     }
 });
 
-
 void test('the R68 keeps all four axles on the road through a full revolution', async () => {
     const { vehicles: models, surfaces } = await loadCatalog();
     const { mesh, joints, shadow } = models.r68;
@@ -125,4 +125,27 @@ void test('the R68 keeps all four axles on the road through a full revolution', 
     for (const joint of joints) assert.ok(Math.abs(Math.hypot(...joint.axis) - 1) < 0.0001);
     const lit = mesh.draws.map(d => surfaces[d.surface]).filter(s => s.role === 'illuminated' && s.map);
     assert.equal(new Set(lit.map(s => s.map)).size, 2, 'end and side rollsigns');
+});
+
+void test('both R68 cabs bow toward the centre and turn smoothly into the roof', async () => {
+    const { mesh } = (await loadCatalog()).vehicles.r68;
+    const bytes = unpack(await read('Village.ng'), mesh.data);
+    for (const end of [-1, 1]) {
+        const roof: { x: number; y: number; z: number }[] = [];
+        for (let i = 0; i < mesh.vertexCount * 28; i += 28) {
+            const y = bytes.readFloatLE(i + 4) / rail.scale;
+            const z = end * bytes.readFloatLE(i + 8) / rail.scale;
+            if (y < rail.eave - 0.001 || z < 10.6) continue;
+            roof.push({ x: bytes.readFloatLE(i) / rail.scale, y, z });
+        }
+        const centre = roof.filter(p => Math.abs(p.x) < 0.01);
+        const edge = roof.filter(p => Math.abs(p.x) > 1.26);
+        const nose = Math.max(...centre.map(p => p.z));
+        const setback = nose - Math.max(...edge.map(p => p.z));
+        assert.ok(setback > 0.12 && setback < 0.2, 'the outer window posts sweep back');
+        // Halfway up a rolled brow the curve still projects ahead of
+        // the straight bevel that would join the same two endpoints.
+        assert.ok(centre.some(p => p.y > rail.eave + 0.17 && p.z > nose - 0.08));
+        assert.ok(centre.some(p => p.y > rail.height - 0.002 && p.z < nose - 0.3));
+    }
 });

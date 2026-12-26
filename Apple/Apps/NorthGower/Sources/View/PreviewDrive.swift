@@ -22,6 +22,7 @@
                     length: length,
                     width: 1.8,
                     height: 1.4,
+                    eye: .init(x: -0.25, y: 1.072, z: -0.37),
                     head: .init(x: 0.5, y: 0.6, z: -length / 2),
                     tail: .init(x: 0.5, y: 0.6, z: length / 2),
                     probes: [.init(right: 0, forward: 0)],

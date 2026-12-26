@@ -139,14 +139,18 @@ struct DrivingCamera {
         let high: Bool
         switch mode {
             case .hood:
-                let eye = pose.offset(right: -0.25, forward: 0.37)
-                let target = pose.position + (pose.heading + look).offset(right: -0.25, forward: 24)
+                let origin = car.spec.eye
+                let eye = pose.offset(right: origin.x, forward: -origin.z)
+                let target = pose.position + (pose.heading + look).offset(
+                    right: origin.x,
+                    forward: 24,
+                )
                 let grade = (map.height(at: target) - plane.height) * 0.54 + (
                     backwards ? -11 : 11
                 ) *
                     plane.pitch
                 return Viewpoint(
-                    eye: eye.atHeight(plane.height + (backwards ? 1.35 : 1.072)),
+                    eye: eye.atHeight(plane.height + (backwards ? 1.35 : origin.y)),
                     target: target.atHeight(plane.height + grade - 1.37),
                     roll: plane.roll * (backwards ? -0.55 : 0.55),
                     verticalDegrees: 63 + min(12, speed * 0.28),
@@ -204,14 +208,15 @@ struct DrivingCamera {
         if mode == .hood {
             // Look through the operator's window in the cab at either end.
             let side: Float = backwards ? -1 : 1
-            let origin = car.chassis * SIMD4<Float>(0.689 * side, 2.12, -8.536 * side, 1)
-            let direction = car.chassis * SIMD4<Float>(0, -0.1064, -side, 0)
+            let eye = car.spec.eye
+            let origin = car.chassis * SIMD4<Float>(eye.x * side, eye.y, eye.z * side, 1)
+            let direction = car.chassis * SIMD4<Float>(0, -tan(0.154), -side, 0)
             let window = SIMD3(origin.x, origin.y, origin.z)
             return Viewpoint(
                 eye: window,
                 target: window + SIMD3(direction.x, direction.y, direction.z),
                 roll: car.plane.roll * side,
-                verticalDegrees: 68 + min(6, speed * 0.28),
+                verticalDegrees: 64 + min(6, speed * 0.28),
             )
         }
         let high = mode == .overhead

@@ -1,13 +1,7 @@
+import { cabDepth, rail } from '../r68/dimensions.ts';
 import { front, rear, wheelbase } from './dimensions.ts';
 
-// NYCT R68 drawing, dimensions in metres before fitting the car to the roads.
-// The train keeps its proportions, including the ratio of truck spacing to length.
-const inch = 0.0254;
-export const rail = {
-    scale: 0.8, length: 75 * 12 * inch, width: 120 * inch, height: 145.5 * inch,
-    truck: 54 * 6 * inch, axle: 41 * inch, radius: 17 * inch, gauge: 56.5 * inch,
-    doorPitch: 218.25 * inch, doorWidth: 50 * inch, floor: 45.5 * inch, doorHeight: 75 * inch,
-};
+const lampDepth = (cabDepth(0.72) + 0.064) * rail.scale;
 const truck = {
     track: rail.gauge * rail.scale, radius: rail.radius * rail.scale, halfWidth: 0.068 * rail.scale,
 };
@@ -33,6 +27,7 @@ export const vehicles = {
             lock: 0.61, steeringFalloff: 0.0115, steeringAxles: 1, lateral: 15,
         },
         front, rear, wheelbase, length: 4.12, width: 1.66, height: 1.24,
+        eye: { x: -0.25, y: 1.072, z: -0.37 },
         head: { x: 0.474, y: 0.634, z: -1.81 }, tail: { x: 0.505, y: 0.55, z: 2.031 },
     },
     r68: {
@@ -46,8 +41,11 @@ export const vehicles = {
         front: { ...truck, z: -rail.truck * rail.scale }, rear: { ...truck, z: rail.truck * rail.scale },
         wheelbase: 2 * rail.truck * rail.scale,
         length: rail.length * rail.scale, width: rail.width * rail.scale, height: rail.height * rail.scale,
-        head: { x: 0.72 * rail.scale, y: 1.61 * rail.scale, z: -11.084 * rail.scale },
-        tail: { x: 0.72 * rail.scale, y: 1.89 * rail.scale, z: 11.084 * rail.scale },
+        // Keep the lower sill and wiper in view without letting the gauge
+        // pods obstruct the street on a phone in landscape.
+        eye: { x: 0.87 * rail.scale, y: 2.36 * rail.scale, z: -10.51 * rail.scale },
+        head: { x: 0.72 * rail.scale, y: 1.61 * rail.scale, z: -lampDepth },
+        tail: { x: 0.72 * rail.scale, y: 1.89 * rail.scale, z: lampDepth },
     },
 };
 export type Vehicle = keyof typeof vehicles;

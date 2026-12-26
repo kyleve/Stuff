@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Vector3 } from 'three';
-import { rail, vehicles } from '../src/car/vehicles.ts';
+import { vehicles } from '../src/car/vehicles.ts';
+import { rail } from '../src/r68/dimensions.ts';
 import { advance, fits, parked, wheelPlane, type Controls } from '../src/drive/car.ts';
 import { changeVehicle, startAt } from '../src/drive/placement.ts';
 import { drivingView } from '../src/drive/view.ts';

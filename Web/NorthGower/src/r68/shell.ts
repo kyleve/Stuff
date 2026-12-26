@@ -1,15 +1,12 @@
 import { Group } from 'three';
-import { rail } from '../car/vehicles.ts';
+import { cabDepth, rail } from './dimensions.ts';
 import { block, disc, ring, sample, sides, surface, type XYZ } from '../car/parts.ts';
 import type { Finishes } from './finish.ts';
 import { aperture, attach, decal, vent } from './panels.ts';
 
-export const endWall = 11.02;
-const halfWidth = 1.486;
-const corner = 0.214;
-const endSide = endWall - corner;
-const eave = 3.328;
-const skirt = 0.947;
+const { halfBody: halfWidth, eave, skirt } = rail;
+const corner = halfWidth - rail.brow;
+const endSide = cabDepth(rail.brow) - corner;
 const waist = 2.045;
 const top = 3.128;
 const pitch = rail.doorPitch;
@@ -72,15 +69,16 @@ function sideWall(body: Group, m: Finishes, sign: number) {
         ribbing(wall, m, x, span);
         block(wall, m.liner, [x, 1.592, -0.052], [span, 0.905, 0.024]);
         aperture(wall, m, [x, mid, 0], [span, top - waist], [1.55, 0.889], 0.068);
-        block(wall, m.chrome, [x, 2.774, 0.002], [1.55, 0.044, 0.031]);
+        const signWindow = i * sign < 0;
+        block(wall, m.alloy, [x, signWindow ? 2.634 : 2.774, 0.002], [1.55, 0.051, 0.031]);
         if (i !== 0) {
             const plaque = x + i * 1.248;
             block(wall, m.iron, [plaque, 2.948, 0.012], [0.667, 0.292, 0.022]);
             decal(wall, m.number, [plaque, 2.948, 0.028], 0.648, 0.27);
-            if (i * sign > 0) decal(wall, m.flag, [x - i * 1.218, 2.75, 0.014], 0.457, 0.239);
-            else {
-                block(wall, m.black, [x, 2.891, -0.084], [1.56, 0.329, 0.088]);
-                decal(wall, m.destination, [x, 2.892, -0.035], 1.51, 0.304);
+            if (i < 0) decal(wall, m.flag, [plaque, 2.571, 0.014], 0.663, 0.346);
+            if (signWindow) {
+                block(wall, m.black, [x, 2.849, -0.084], [1.56, 0.416, 0.088]);
+                decal(wall, m.destination, [x, 2.844, -0.035], 1.51, 0.371);
             }
         }
     }
@@ -107,26 +105,31 @@ function sideWall(body: Group, m: Finishes, sign: number) {
     attach(body, wall);
 }
 
+// Sweep the same cross-section up from the sides and forward over each
+// cab. The rise falls to zero as the roof turns down to meet the windscreen.
+// At the eaves the end of each section traces the rounded vertical corner.
+const arc = Math.PI / 2;
+function shoulder(angle: number, x: number) {
+    return endSide + (cabDepth(x) - endSide) * Math.sin(angle);
+}
+
 function roof(g: Group, m: Finishes) {
-    const cap = (angle: number): XYZ[] => {
-        const inset = corner * (1 - Math.cos(angle));
-        const width = halfWidth - Math.abs(inset);
-        const rise = rail.height - eave - 0.158 * (1 - Math.cos(angle));
-        return sample(48, t => {
-            const a = Math.PI * t;
-            return [-Math.cos(a) * width, eave + rise * Math.sin(a), Math.sign(angle) *
-                (endSide + corner * Math.abs(Math.sin(angle)))];
-        });
-    };
-    const layers = Array.from({ length: 11 }, (_, i) => cap((i - 5) * Math.PI / 10));
-    surface(g, m.alloy, layers);
+    const layers: XYZ[][] = [];
     for (const s of sides) {
-        const contour = cap(s * Math.PI / 2);
-        surface(g, m.steel, [contour, contour.map(([x, , z]) => [x, eave, z])]);
+        const cap = (angle: number) => {
+            const width = rail.brow + corner * Math.cos(angle);
+            const rise = (rail.height - eave) * Math.cos(angle);
+            return sample(48, t => {
+                const x = -Math.cos(Math.PI * t) * width;
+                return [x, eave + rise * Math.sin(Math.PI * t), s * shoulder(angle, x)];
+            });
+        };
+        const sections = Array.from({ length: 13 }, (_, i) => cap(arc * i / 12));
+        layers.push(...(s < 0 ? sections.reverse() : sections));
         for (const t of sides) {
-            const bend = (y: number) => sample(10, f => {
-                const a = f * Math.PI / 2;
-                return [t * (halfWidth - corner + corner * Math.cos(a)), y, s * (endSide + corner * Math.sin(a))];
+            const bend = (y: number) => sample(12, f => {
+                const x = t * (rail.brow + corner * Math.cos(f * arc));
+                return [x, y, s * shoulder(f * arc, x)];
             });
             surface(g, m.steel, [bend(skirt), bend(eave)]);
         }
@@ -145,11 +148,12 @@ function roof(g: Group, m: Finishes) {
             attach(g, grille);
         }
     }
+    surface(g, m.alloy, layers);
 }
 
 export function shell(g: Group, m: Finishes) {
     for (const sign of sides) sideWall(g, m, sign);
     roof(g, m);
-    block(g, m.iron, [0, 1.015, 0], [2.917, 0.141, 21.94]);
-    block(g, m.rubber, [0, 1.12, 0], [2.911, 0.07, 21.32]);
+    block(g, m.iron, [0, 1.015, 0], [2.917, 0.141, 2 * endSide]);
+    block(g, m.rubber, [0, 1.12, 0], [2.911, 0.07, 2 * endSide]);
 }
