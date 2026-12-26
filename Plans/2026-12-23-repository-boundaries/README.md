@@ -13,7 +13,7 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 **[05 · Flyover](05-flyover-and-pages.md#outcome) is complete in [#820](https://github.com/kyleve/Stuff/pull/820).** December 26, 2026. The owner requested implementation after the [whole-site review](#reviewing-the-whole-site-refresh). A clean Mac recorded Where without web tools. Two Linux viewers reused that capture. A combined build kept all installer and editor files intact. [Execution and limits](05-flyover-and-pages.md#execution-record) cover the simulated release and the live checks still needed at rollout. No live publication.
 
-**[05b · Lossless Flyover images](05b-flyover-images.md) is ready for a separate execution request.** December 26. The owner asked for a short trial after the [JPEG comparison](experiments.md#would-jpeg-shrink-flyover). [Review is complete](#reviewing-the-image-trial). The next step, if requested, is to compare two lossless options on one recording. [05](05-flyover-and-pages.md#outcome) keeps PNG. [05.1](05.1-installer-and-editor.md) and [05.2](05.2-offline-assembly.md) remain outlines and do not depend on this trial.
+**Paused for review of [Phase 05](https://github.com/kyleve/Stuff/compare/7b77d3afaa0dd5d79ba078e8c7a6369673c97206...f65f0d537be82030f8fbb1785e16fd63f6878598).** December 26. The owner withdrew the proposed image trial and asked to stop here. The [measurements](experiments.md#would-jpeg-shrink-flyover) remain available. No later phase is underway.
 
 ### Earlier checkpoints
 
@@ -72,10 +72,10 @@ December 25. The owner requested execution of [04a](04a-signing-and-publication.
 | R-04 | Inventory languages, products and responsibilities, including generators, checks, shared data, tools and publication. Compare real repositories and build tools. | US-02, US-03 | [02](02-boundary-trials.md) |
 | R-05 | Try local Python and Ruby packages and reproduce the missing stylesheet reader. Explain what simpler structure can prevent and where full coverage must remain. | US-03 | [02](02-boundary-trials.md) |
 | R-06 | Design explicit boundaries for developer tooling, InstallerKit, Flyover and RegionKit. Plan moving the remaining Mac jobs to CircleCI and eventual test selection. | US-01–03 | [02](02-boundary-trials.md), [03a trial](03a-flyover-trial.md), [03–08](#execution-order-and-planning-horizon) |
-| R-07 | Design for a small pinned bootstrap, an installer handoff first, then whole bundles, workspaces and package suites with uncertain consumers kept together. | US-01–03 | [03](03-installer-handoff.md), [03a](03a-flyover-trial.md), [04](04-tools-and-delivery.md), [04.2](04.2-python-fixtures.md), [04a](04a-signing-and-publication.md), [05](05-flyover-and-pages.md), [05b](05b-flyover-images.md), [05.1](05.1-installer-and-editor.md), [08](08-affected-checks.md) |
+| R-07 | Design for a small pinned bootstrap, an installer handoff first, then whole bundles, workspaces and package suites with uncertain consumers kept together. | US-01–03 | [03](03-installer-handoff.md), [03a](03a-flyover-trial.md), [04](04-tools-and-delivery.md), [04.2](04.2-python-fixtures.md), [04a](04a-signing-and-publication.md), [05](05-flyover-and-pages.md), [05.1](05.1-installer-and-editor.md), [08](08-affected-checks.md) |
 | R-08 | Make the app host and each private test helper easy to find without changing what builds, runs or ships. | US-01–03 | [02a](02a-normalize-layout.md) |
 | R-09 | Keep the native updater scoped to its host and the web library open to all registered apps. Validate retained history, publish the feed, exact manifests and rendered pages together, and preserve existing URLs. | US-02, US-03 | [03](03-installer-handoff.md), [04](04-tools-and-delivery.md), [04a](04a-signing-and-publication.md), [05.1](05.1-installer-and-editor.md), [05.2](05.2-offline-assembly.md), [08](08-affected-checks.md) |
-| R-10 | Build and check InstallerKit, Station Type and each Flyover app site as [release units](#what-can-ship-independently). Give each file one owner. Allow independent builds and local replacement. Build every required site afresh for deployment and verify the whole tree offline. Share one Mac job per main commit with at most one successful daily capture per app and commit. | US-04 | [05](05-flyover-and-pages.md), [05b](05b-flyover-images.md), [05.1](05.1-installer-and-editor.md), [05.2](05.2-offline-assembly.md), [08](08-affected-checks.md) |
+| R-10 | Build and check InstallerKit, Station Type and each Flyover app site as [release units](#what-can-ship-independently). Give each file one owner. Allow independent builds and local replacement. Build every required site afresh for deployment and verify the whole tree offline. Share one Mac job per main commit with at most one successful daily capture per app and commit. | US-04 | [05](05-flyover-and-pages.md), [05.1](05.1-installer-and-editor.md), [05.2](05.2-offline-assembly.md), [08](08-affected-checks.md) |
 | R-11 | Queue the full refresh, read current inputs after waiting and publish one complete tree. Prevent retries from deploying or pruning with stale outputs. | US-04 | [05](05-flyover-and-pages.md), [05.2](05.2-offline-assembly.md), [08](08-affected-checks.md) |
 | R-12 | When removing a dependency, run the real consumer without it. Break a required input or restore the forbidden dependency and show the failure. [Decide which checks to keep](#which-checks-should-survive-a-trial) before closing the phase. | US-01–04 | [Every step from 04 through 08](#execution-order-and-planning-horizon) |
 | R-13 | Keep binary publication and catalog changes independently testable. Choose release notes from accepted builds of the same app and channel. Progress and retirement need no binary. | US-02, US-03 | [04](04-tools-and-delivery.md), [04a](04a-signing-and-publication.md) |
@@ -356,7 +356,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 
 ## Execution order and planning horizon
 
-[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md#outcome) and [04a](04a-signing-and-publication.md#outcome) are also complete. [05](05-flyover-and-pages.md#outcome) is complete. [05b](05b-flyover-images.md) is ready. Five later phases remain outlines. [05a](05a-pages-deployment.md) is superseded.
+[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md#outcome) and [04a](04a-signing-and-publication.md#outcome) are also complete. [05](05-flyover-and-pages.md#outcome) is complete. Five later phases remain outlines. [05a](05a-pages-deployment.md) is superseded.
 
 | Proposed order | Stopping point |
 | --- | --- |
@@ -368,7 +368,6 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 | [04.2 · Python fixtures and cycles](04.2-python-fixtures.md) | Move private helpers to their owners, keep both entry points and check module and package cycles throughout Tools. |
 | [04a · Signed builds](04a-signing-and-publication.md) | Verify and publish one signed build through the existing receipt. Exercise 04’s real consumer. |
 | [05 · Flyover](05-flyover-and-pages.md) | Use one Mac to record each app separately. Publish successful captures and build one complete release unit per app. Keep local export browsable. |
-| [05b · Lossless image trial](05b-flyover-images.md) | Compare smaller PNGs and lossless WebP thumbnails on one capture. Keep the raw PNG link and measure extra recording costs. |
 | [05.1 · InstallerKit and Station Type](05.1-installer-and-editor.md) | Build the installer and editor independently. Regenerate the entire installer from one catalog. |
 | [05.2 · Offline assembly and Pages](05.2-offline-assembly.md) | Verify independent outputs offline. Use the existing queue to rebuild every required website and deploy one complete tree. |
 | [06 · RegionKit](06-region-release.md) | Keep offline generation reproducible and adoption explicit. Return to Ruby dependencies under [Q-27](#questions-and-resolutions). |
@@ -377,7 +376,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 
 [04](04-tools-and-delivery.md) needs 03. [04.1](04.1-python-boundaries.md) builds on 04. Its findings guide [04.2](04.2-python-fixtures.md), which supplies the fixture layout and lint checks for [04a](04a-signing-and-publication.md). The inserted numbers keep 04a’s reviewed filename and links stable.
 
-[05](05-flyover-and-pages.md) and [05.1](05.1-installer-and-editor.md) both use 03 and 03a. [05b](05b-flyover-images.md) uses 05’s archive. It is next for discussion and can run independently of the site builders. [05.2](05.2-offline-assembly.md) needs only 05 and 05.1. It finishes the Pages work. [05a](05a-pages-deployment.md) remains only as a record of the superseded proposal.
+[05](05-flyover-and-pages.md) and [05.1](05.1-installer-and-editor.md) both use 03 and 03a. [05.2](05.2-offline-assembly.md) needs only 05 and 05.1. It finishes the Pages work. [05a](05a-pages-deployment.md) remains only as a record of the superseded proposal.
 
 RegionKit and Mac validation can proceed independently. The first comparison in 08 needs neither live deployments nor completion of 04–07. Include each new consumer once it exists.
 
@@ -423,8 +422,8 @@ RegionKit and Mac validation can proceed independently. The first comparison in 
 | Q-36 | closed | What can be replaced independently? | Owner, December 26. R-09–11. Preserve the [release unit rule](#what-can-ship-independently) for builds and local assembly. One [installer](05.1-installer-and-editor.md), one editor and each Flyover site have disjoint paths. Production builds all units together. |
 | Q-37 | closed | Is it worth reusing files for unchanged apps within InstallerKit? | R-09–10, R-12. On December 26 the owner questioned the benefit after signing. The [trial and timings](experiments.md#which-files-change-with-a-where-build) support [full regeneration in 05.1](05.1-installer-and-editor.md#why-rebuild-the-whole-installer). No per-app reuse work or blocker for 05. |
 | Q-38 | closed | Is copying Flyover assets more expensive than building the viewer? | R-10–11. The owner raised transfer costs on December 26. [Local copying and rendering](experiments.md#what-does-flyover-reuse-save) each took under half a second. The [hosted comparison](experiments.md#what-did-the-pages-workflow-spend-time-on) measured combined steps. It supports [one deployment](#why-publish-everything-together) without establishing a transfer speedup. No blocker for 05. |
-| Q-39 | closed | Should we switch Flyover to JPEG during 05? | R-06–07, R-10. Owner, December 26. [JPEG lost transparency](experiments.md#would-jpeg-shrink-flyover). Keep PNG for [05](05-flyover-and-pages.md#outcome) and add [a short lossless trial](05b-flyover-images.md) for the remaining decision. [Reviewed here](#reviewing-the-image-trial). [05a](05a-pages-deployment.md) stays superseded. |
-| Q-40 | open | Is a smaller lossless capture worth adopting? | R-06–07, R-10, R-12. [05b](05b-flyover-images.md#acceptance-and-verification) will compare size, time, browser behavior and dependencies. Decide on adoption separately. This blocks a format change only. |
+| Q-39 | closed | Should we switch Flyover to JPEG during 05? | R-06–07, R-10. Owner, December 26. [JPEG lost transparency](experiments.md#would-jpeg-shrink-flyover). Keep PNG for [05](05-flyover-and-pages.md#outcome). |
+| Q-40 | deferred | Is a smaller lossless capture worth adopting? | R-06–07, R-10, R-12. On December 26 the owner paused at 05 for review. If the owner reopens compression, start with the [existing measurements](experiments.md#would-jpeg-shrink-flyover). No work is scheduled. |
 
 ## Plan review
 
@@ -584,14 +583,6 @@ December 26. Compared the [reviewed scope](https://github.com/kyleve/Stuff/tree/
 - **Correctness and lifecycle.** Reviews found that a lost upload reply could trigger a second upload. Check the draft receipt first. An interrupted deployment could hide behind a skipped attempt. Look back to the last confirmed submission. [The provider and workflow checks](05-flyover-and-pages.md#execution-record) exercise both failures.
 - **Tests and readability.** Reviewers checked which failures survive the disposable trials and what callers need to know about partial success. Separate plan passes clarified the first refresh, the environment needed to reproduce the Mac run and the [limitations of the format comparison](experiments.md#would-jpeg-shrink-flyover).
 
-### Reviewing the image trial
-
-December 26. The owner chose to keep PNG in [05](05-flyover-and-pages.md#outcome) and compare lossless options in [05b](05b-flyover-images.md). The [estimates](experiments.md#would-jpeg-shrink-flyover) informed the proposal. They do not establish delivery costs or compatibility.
-
-- **Readability.** An independent reader initially took 425 MB to be a visitor’s download. The revised comparison distinguishes CI transfer from individual images, identifies the missing WebP timing and names all three recommendations. The reader rechecked the explanation and phase order.
-- **Technical review.** A separate reviewer checked the reader, renderer, thumbnail cap and raw link. Each PNG ZIP needs its own receipt. Only thumbnails would use WebP, so a tall full screenshot needs no special case. The reviewer rechecked the revised procedure. The chart matched the measurements at 360 and 536 pixels in Chromium and WebKit.
-- **Scope.** Verified links and the 25 dependencies across 17 plans. [Q-40](#questions-and-resolutions) remains open for adoption. It blocks neither the trial nor the other site builders.
-
 ## Review and delivery
 
 Revision `6f1f72e0-a81f-455c-9fd7-27ae8f5392a9` began in [the reviewed plan](https://github.com/kyleve/Stuff/commit/fcc478d6ba4799ba765a4ef4c7d57801a4627b0d). [PR #819](https://github.com/kyleve/Stuff/pull/819) delivers 01 and 02. The [first verified head](https://github.com/kyleve/Stuff/tree/95005b342c42ccafa4a69abc844c18e290f707e8) contains the reset and proposal. The PR stays open as a base for further work. [STU-407](https://linear.app/kve/issue/STU-407) remains In Review because selective execution is still an open problem.
@@ -628,4 +619,4 @@ Revision `7a7c0cf5-791d-4b6c-bd99-708332c1375f` in [#820](https://github.com/kyl
 
 The owner requested [05](05-flyover-and-pages.md#outcome) under that revision on the same PR. [Fixture](https://github.com/kyleve/Stuff/commit/156d299c0354931397b5f6aba62cc3ecc35b169f), [native capture](https://github.com/kyleve/Stuff/commit/98846d2b49997b754f3bdc48b4f0e547aacd695f), [site builder](https://github.com/kyleve/Stuff/commit/be701bdd135687af6a978f06272ecfdc216e0e71) and [delivery](https://github.com/kyleve/Stuff/commit/f65f0d537be82030f8fbb1785e16fd63f6878598) complete that work. The stack remains open. Neither test selection nor a live cutover is part of this delivery.
 
-Revision `95d4052d-d466-4a07-b7f2-9d88e2f20380` in [#820](https://github.com/kyleve/Stuff/pull/820) adds [05b](05b-flyover-images.md) after [the 05 delivery](https://github.com/kyleve/Stuff/commit/5195c157ea7c7659f81702b491508cafa72b42e6). Planning only.
+[Revision `95d4052d-d466-4a07-b7f2-9d88e2f20380`](https://github.com/kyleve/Stuff/commit/67c90809c86c60091f5c6aeb7050dad05c54086d) proposed an image compression trial in [#820](https://github.com/kyleve/Stuff/pull/820). The owner withdrew it before execution. The [Phase 05 delivery](05-flyover-and-pages.md#outcome) is unchanged.
