@@ -465,6 +465,7 @@ class CircleCIDistributionTests(unittest.TestCase):
             result = subprocess.run(
                 [
                     sys.executable,
+                    "-S",
                     "-m",
                     "Tools.InstallerKit.circleci_distribution",
                     "--help",

@@ -1,6 +1,4 @@
 import io
-import subprocess
-import sys
 import unittest
 from unittest.mock import Mock
 from urllib.error import HTTPError
@@ -10,7 +8,6 @@ from Tools.circleci_pipeline import (
     CircleCI,
     wait_for_archive,
 )
-from Tools.repository import repository_root
 from Tools.Testing.circleci_distribution_fixtures import (
     PROJECT,
     PIPELINE,
@@ -25,27 +22,6 @@ def build_server():
 
 
 class CircleCIPipelineTests(unittest.TestCase):
-    def test_pipeline_and_flyover_tests_load_without_installerkit(self):
-        # Discovery can already have loaded the installer in this interpreter.
-        result = subprocess.run(
-            [
-                sys.executable,
-                "-B",
-                "-S",
-                "-c",
-                """\
-import sys
-sys.modules["Tools.InstallerKit"] = None
-import Tools.Tests.test_circleci_pipeline
-import Tools.Flyover.Tests.test_flyover_distribution
-""",
-            ],
-            cwd=repository_root(__file__),
-            capture_output=True,
-            text=True,
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
-
     def test_workflow_can_appear_between_polls(self):
         server = build_server()
         pending = server.workflows.pop()

@@ -50,8 +50,13 @@ class PythonImportTests(unittest.TestCase):
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(checkout / path, target)
         # Import Linter must find the named endpoints even in a clean miniature repo.
-        for module in ("circleci_distribution", *SIGNING, *PUBLICATION):
-            self.write(f"Tools/InstallerKit/{module}.py")
+        for module in (
+            "installer_update_site",
+            "circleci_distribution",
+            *SIGNING,
+            *PUBLICATION,
+        ):
+            self.write_installer_module(module)
         for path in SHARED_SUITES:
             self.write(path)
         self.write("Tools/InstallerKit/ipa/__init__.py")
@@ -65,6 +70,12 @@ class PythonImportTests(unittest.TestCase):
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(source)
         return target
+
+    def write_installer_module(self, name, *dependencies):
+        return self.write(
+            f"Tools/InstallerKit/{name}.py",
+            "".join(f"import Tools.InstallerKit.{dep}\n" for dep in dependencies),
+        )
 
     def lint(self, *, failure=None):
         result = subprocess.run(
@@ -102,9 +113,6 @@ class PythonImportTests(unittest.TestCase):
 
                 launcher.write_text("")
                 self.lint()
-                helper.write_text("")
-                launcher.write_text(forward)
-                self.lint()
 
     def test_implementation_cannot_import_its_own_public_reexport(self):
         self.write("Tools/Reader/__init__.py", "from ._ipa import read")
@@ -122,24 +130,22 @@ class PythonImportTests(unittest.TestCase):
         self.write(
             "Tools/InstallerKit/ipa/__init__.py", "from ._reader import open_for_run"
         )
-        for path, prefix in (
-            ("Tools/InstallerKit/circleci_distribution.py", ""),
-            ("Tools/InstallerKit/Tests/test_new.py", ""),
-            ("Tools/Other/helper.py", "def unused():\n    "),
-        ):
-            with self.subTest(path=path):
-                public = prefix + "from Tools.InstallerKit.ipa import open_for_run"
-                source = self.write(path, public)
-                self.lint()
-                source.write_text(
-                    prefix + "from Tools.InstallerKit.ipa._reader import open_for_run"
-                )
-                report = self.lint(
-                    failure="Callers must use the public IPA reader BROKEN"
-                )
-                self.assertIn("Tools.InstallerKit.ipa._reader", report)
-                source.write_text(public)
+        callers = {
+            "Tools/InstallerKit/circleci_distribution.py": "",
+            "Tools/InstallerKit/Tests/test_new.py": "",
+            "Tools/Other/helper.py": "def unused():\n    ",
+        }
+        for path, prefix in callers.items():
+            self.write(path, prefix + "from Tools.InstallerKit.ipa import open_for_run")
         self.lint()
+        for path, prefix in callers.items():
+            self.write(
+                path, prefix + "from Tools.InstallerKit.ipa._reader import open_for_run"
+            )
+        report = self.lint(failure="Callers must use the public IPA reader BROKEN")
+        self.assertIn("Tools.InstallerKit.ipa._reader", report)
+        for path in callers:
+            self.assertIn(path.removesuffix(".py").replace("/", "."), report)
 
     def test_ipa_reader_imports_only_itself_and_the_standard_library(self):
         self.write("Tools/InstallerKit/Catalog/src/installer_catalog/catalog.py")
@@ -151,10 +157,8 @@ class PythonImportTests(unittest.TestCase):
         ):
             with self.subTest(source=source, dependency=dependency):
                 module = self.write(
-                    f"Tools/InstallerKit/ipa/{source}.py", "import plistlib"
+                    f"Tools/InstallerKit/ipa/{source}.py", f"import {dependency}"
                 )
-                self.lint()
-                module.write_text(f"import {dependency}")
                 owner = "Tools.InstallerKit.ipa" + (
                     "" if source == "__init__" else "." + source
                 )
@@ -162,49 +166,60 @@ class PythonImportTests(unittest.TestCase):
                 module.write_text("import plistlib")
         self.lint()
 
-    def test_download_cannot_load_signing_and_neither_command_can_publish(self):
-        helper = self.write(
-            "Tools/InstallerKit/added_helper.py",
-            "import Tools.InstallerKit.github_releases",
+    def test_archive_and_download_cannot_reach_publication_through_a_helper(self):
+        callers = ("circleci_archive", "circleci_distribution")
+        for command in callers:
+            self.write_installer_module(command, "archive_request")
+        self.write_installer_module("archive_request", "ipa")
+        self.lint()
+        self.write_installer_module("archive_request", *PUBLICATION)
+        report = self.lint(
+            failure="Archive and download must not load publication tools BROKEN"
         )
+        for name in (*callers, "archive_request", *PUBLICATION):
+            self.assertIn(f"Tools.InstallerKit.{name}", report)
+
+    def test_download_cannot_reach_the_signing_worker_or_profiles(self):
+        self.write_installer_module("circleci_archive", "signing_profiles")
+        self.write_installer_module("circleci_distribution", "archive_request")
+        self.write_installer_module("archive_request", "ipa")
         self.lint()
-        for command in ("circleci_archive", "circleci_distribution"):
-            with self.subTest(command=command):
-                source = self.write(
-                    f"Tools/InstallerKit/{command}.py",
-                    "import Tools.InstallerKit.added_helper",
-                )
-                report = self.lint(
-                    failure="Archive and download must not load publication tools BROKEN"
-                )
-                for name in (command, "added_helper", "github_releases"):
-                    self.assertIn(f"Tools.InstallerKit.{name}", report)
-                source.write_text("")
-        helper.write_text("")
+        self.write_installer_module("archive_request", *SIGNING)
+        report = self.lint(failure="Download must not load the signing worker BROKEN")
+        for name in SIGNING:
+            self.assertIn(f"Tools.InstallerKit.{name}", report)
+
+    def test_site_can_read_the_catalog_without_loading_publication_commands(self):
+        self.write_installer_module("installer_update_site", "installer_site_data")
+        data = self.write_installer_module("installer_site_data", "github_catalog")
         self.lint()
-        download = self.root / "Tools/InstallerKit/circleci_distribution.py"
-        for target in (*SIGNING, *PUBLICATION):
-            with self.subTest(target=target):
-                download.write_text(f"import Tools.InstallerKit.{target}")
-                report = self.lint(failure=f"Tools.InstallerKit.{target}")
-                self.assertIn("Tools.InstallerKit.circleci_distribution", report)
-                download.write_text("")
-        self.lint()
+        data.write_text(
+            "def unused():\n"
+            "    import Tools.InstallerKit.installer_update_feed\n"
+            "    import Tools.InstallerKit.installer_distribution\n"
+        )
+        report = self.lint(
+            failure="The installer site must not load the distribution or feed commands BROKEN"
+        )
+        for name in (
+            "installer_site_data",
+            "installer_update_feed",
+            "installer_distribution",
+        ):
+            self.assertIn(f"Tools.InstallerKit.{name}", report)
 
     def test_shared_suites_cannot_reach_installerkit_through_a_fixture(self):
-        self.write(
-            "Tools/Testing/fixture.py", "import Tools.InstallerKit.circleci_archive"
-        )
-        self.lint()
         for path in SHARED_SUITES:
-            with self.subTest(path=path):
-                suite = self.write(path, "import Tools.Testing.fixture")
-                report = self.lint(
-                    failure="Shared pipeline and Flyover tests must run without InstallerKit BROKEN"
-                )
-                self.assertIn("Tools.Testing.fixture", report)
-                suite.write_text("")
+            self.write(path, "import Tools.Testing.fixture")
+        fixture = self.write("Tools/Testing/fixture.py")
         self.lint()
+        fixture.write_text("import Tools.InstallerKit.circleci_archive")
+        report = self.lint(
+            failure="Shared pipeline and Flyover tests must run without InstallerKit BROKEN"
+        )
+        self.assertIn("Tools.Testing.fixture", report)
+        for path in SHARED_SUITES:
+            self.assertIn(path.removesuffix(".py").replace("/", "."), report)
 
     def test_self_import(self):
         module = self.write("Tools/loop.py", "import Tools.loop")

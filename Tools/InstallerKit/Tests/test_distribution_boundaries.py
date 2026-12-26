@@ -39,67 +39,6 @@ ROOT = repository_root(__file__)
 
 
 class DistributionBoundaryTests(unittest.TestCase):
-    def run_without(self, unavailable, *cases):
-        # Import the existing caller fixtures only after blocking their dependencies.
-        result = subprocess.run(
-            [
-                sys.executable,
-                "-B",
-                "-S",
-                "-c",
-                """
-import sys
-import unittest
-
-for module in sys.argv.pop(1).split(","):
-    sys.modules["Tools.InstallerKit." + module] = None
-unittest.main(module=None)
-""",
-                ",".join(unavailable),
-                *(f"Tools.InstallerKit.Tests.{case}" for case in cases),
-            ],
-            cwd=ROOT,
-            capture_output=True,
-            text=True,
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
-
-    def test_pages_reads_the_published_catalog_without_either_command(self):
-        self.run_without(
-            ("installer_distribution", "installer_update_feed"),
-            "test_installer_update_site.InstallerUpdateSiteTests."
-            "test_published_catalog_command_keeps_existing_builds_and_retired_history",
-        )
-
-    def test_reader_needs_no_signing_or_release_clients(self):
-        self.run_without(
-            (
-                "archive_request",
-                "circleci_archive",
-                "circleci_distribution",
-                "signing_profiles",
-                "github_api",
-                "github_releases",
-            ),
-            "test_ipa",
-        )
-
-    def test_archive_and_download_need_no_publication_tools(self):
-        publication = (
-            "installer_distribution",
-            "publication",
-            "github_releases",
-            "installer_update_feed",
-            "catalog_writer",
-            "github_catalog",
-            "git_history",
-        )
-        self.run_without(publication, "test_circleci_archive")
-        self.run_without(
-            (*publication, "circleci_archive", "signing_profiles"),
-            "test_circleci_distribution",
-        )
-
     def test_policy_needs_only_observed_values(self):
         # -I excludes the checkout. Make only the standalone policy available.
         with tempfile.TemporaryDirectory() as tmp:

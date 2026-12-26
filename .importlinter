@@ -42,6 +42,15 @@ forbidden_modules =
     Tools.InstallerKit.github_catalog
     Tools.InstallerKit.git_history
 
+[importlinter:contract:installer-site]
+name = The installer site must not load the distribution or feed commands
+type = forbidden
+source_modules =
+    Tools.InstallerKit.installer_update_site
+forbidden_modules =
+    Tools.InstallerKit.installer_distribution
+    Tools.InstallerKit.installer_update_feed
+
 [importlinter:contract:shared-pipeline-tests]
 name = Shared pipeline and Flyover tests must run without InstallerKit
 type = forbidden
