@@ -107,6 +107,8 @@
 
 ### Q-01
 
+#### [What must we decide or verify?]
+
 - Answer and source: [Pending, or dated answer with a source path, GitHub comment URL, or summary of the user's response]
 - Integration: [Pending, or links to changed requirements, decisions, design sections, steps, and acceptance criteria]
 - Resolution history: [Dated closure after consistency review, or reopening with its reason and previous answer retained]

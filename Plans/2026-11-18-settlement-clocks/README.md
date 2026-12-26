@@ -29,13 +29,19 @@ An ordinary reference comparison allows small differences. For a fixture to skip
 
 ### Q-01. Can we make the UI progress faster?
 
+#### Can clock changes make scheduled tasks or animations finish sooner during snapshot capture?
+
 Closed for R-01 and R-02. The scheduling probes showed that a timer can fire while a queued Swift task is still blocked. Speeding up the window layer advanced an explicit animation but left the task on its original schedule. In the [suite trials](01-clock-and-readiness-trials.md#which-clocks-can-move), polling more often saved just 1.4% locally and required 10% more draws.
 
 ### Q-02. Can one size check stand in for both waits?
 
+#### Can the renderer use one stability check for both measurement and capture without cropping the view?
+
 Closed for R-01 and R-03. Root could change after a quiet interval, and Settings could report the wrong height. We looked for cases where the view kept the same size and safe area across both mounts. None of the 36 measured examples did. The [height trials](01-clock-and-readiness-trials.md#can-the-two-waits-be-combined) also reproduced the missing About row. A later design kept eligible views mounted throughout capture.
 
 ### Q-03. Which Calendar cases can skip the final wait?
+
+#### Which standalone Calendar snapshots can skip the final wait and still match both control captures pixel for pixel?
 
 Closed November 18 for R-03. All 40 standalone variants passed their ordinary comparisons. Only 32 matched both controls exactly. The [pixel audit](01-clock-and-readiness-trials.md#which-calendar-waits-can-be-removed) explains why the eight images with diagonal planned-stay markings kept their original policy.
 

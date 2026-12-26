@@ -81,6 +81,9 @@ Keep a question register in the overview with stable `Q-NN` IDs and these status
 | `closed` | Resolution incorporated into affected plan sections and reviewed for consistency. |
 | `deferred` | Deliberately postponed with a reason, revisit condition, and next action. |
 
+Use `### Q-NN` for each new question record so its ID is the link target. Immediately below it, use a `####` heading to state the question in one or two short, self-contained sentences.
+Keep the summary visible at every status. Put context and the answer below it.
+
 Record each question's affected requirements or plans, blocking impact, answer source, and resolution history.
 For deferred questions within selected work, link the affected plan and its refinement trigger.
 Link work deferred outside the series to its Linear issue.
