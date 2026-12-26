@@ -237,6 +237,14 @@ test('the garage swaps a moving GT for the 1 train, retains the trip and restore
         if (pixels[i] > 104 && pixels[i] > 1.8 * Math.max(pixels[i + 1], pixels[i + 2])) red++;
     }
     expect(red).toBeGreaterThan(6);
+    // At the Michelangelo Court reset, the tree to the right of the cab
+    // sits between the chase camera and the midpoint of the train.
+    const tree = await viewPixels(page, [77, 22, 11, 22]);
+    let green = 0;
+    for (let i = 0; i < tree.length; i += 4) {
+        if (tree[i + 1] > tree[i] * 1.2 && tree[i + 1] > tree[i + 2] * 1.25) green++;
+    }
+    expect(green).toBeGreaterThan(120);
     await page.keyboard.press('v');
     await page.keyboard.down('w');
     await expect(page.locator('#gear')).toHaveText('F');
