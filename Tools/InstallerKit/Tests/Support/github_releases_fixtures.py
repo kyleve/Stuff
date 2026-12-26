@@ -3,7 +3,8 @@
 import hashlib
 import json
 
-from Tools.InstallerKit.github_releases import asset_url
+# The fake server and the client must not share the calculation under test.
+PUBLISHED_URL = "https://github.com/fixture/Stuff/releases/download/installer-where-pr-42-12-1/app.ipa"
 
 
 class ReleaseServer:
@@ -16,6 +17,7 @@ class ReleaseServer:
         self.fail_publish = False
         self.asset_changes = asset_changes or {}
         self.published_asset_changes = {}
+        self.published_release_changes = {}
 
     def __call__(self, request, **kwargs):
         self.requests.append(request)
@@ -54,12 +56,11 @@ class ReleaseServer:
             if self.fail_publish:
                 raise ValueError("publication interrupted")
             self.release.update(json.loads(request.data))
+            self.release.update(self.published_release_changes)
             self.assets = [
                 {
                     **asset,
-                    "browser_download_url": asset_url(
-                        "fixture/Stuff", "where", "pr-42", {"run": 12, "attempt": 1}
-                    ),
+                    "browser_download_url": PUBLISHED_URL,
                     **self.published_asset_changes,
                 }
                 for asset in self.assets

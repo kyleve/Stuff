@@ -47,6 +47,15 @@ def release_record(run, sha=SHA, attempt=1, channel="pr-42", *, app_id="where"):
     }
 
 
+def where_catalog(run, attempt=1):
+    channel = {
+        "name": "pr-42",
+        "active": True,
+        "releases": [release_record(run, attempt=attempt)],
+    }
+    return {"schemaVersion": 3, "apps": [{**APP, "channels": [channel]}]}
+
+
 def empty():
     return {"schemaVersion": 3, "apps": []}
 

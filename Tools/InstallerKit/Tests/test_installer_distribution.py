@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
+from Tools.InstallerKit.github_releases import GitHubReleases
 from Tools.InstallerKit.installer_apps import load_app
 from Tools.InstallerKit.distribution_policy import (
     Publication,
@@ -21,13 +22,19 @@ from Tools.InstallerKit.distribution_checks import (
     source_available,
 )
 from Tools.InstallerKit.installer_distribution import (
-    finish as finish_distribution,
+    finish_publication,
+    finish_retirement,
     main,
-    validate_ipa,
 )
+from Tools.InstallerKit.Tests.Support.github_releases_fixtures import ReleaseServer
 from Tools.InstallerKit.Tests.Support.isolated_command import invoke
 from Tools.InstallerKit.Examples.installer_update_fixtures import multiple_apps
-from Tools.InstallerKit.Tests.Support.where_distribution_fixtures import SHA, write_ipa
+from Tools.InstallerKit.publication import check_build
+from Tools.InstallerKit.Tests.Support.where_distribution_fixtures import (
+    SHA,
+    publication_stamps,
+    write_ipa,
+)
 
 
 APP = load_app("where")
@@ -36,9 +43,24 @@ FEED_URL = "https://fixture.github.io/Stuff/updates.json"
 IPA_URL = "https://github.com/fixture/Stuff/releases/download/installer-where-pr-42-2-1/app.ipa"
 
 
-def finish(plan, repository, ipa, fetch, service):
-    return finish_distribution(
-        plan, repository, ipa, fetch, service, {"run": 2, "attempt": 1}, FEED_URL, APP
+def checked_build(ipa, plan=Publication(SHA, 42)):
+    write_ipa(
+        ipa,
+        {
+            **publication_stamps(run="2"),
+            "InstallerChannel": plan.channel,
+            "InstallerGitSHA": plan.sha,
+        },
+    )
+    return check_build(
+        ipa,
+        APP,
+        plan,
+        repository=REPO,
+        run="2",
+        attempt="1",
+        feed_url=FEED_URL,
+        load_catalog=lambda: {"apps": []},
     )
 
 
@@ -185,89 +207,82 @@ class InstallerDistributionTests(unittest.TestCase):
                     self.subTest(event=event),
                     patch("Tools.InstallerKit.distribution_checks.time.sleep") as sleep,
                 ):
-                    service = Mock()
-                    self.assertIn(
-                        "retirement",
-                        finish(
-                            plan(event),
-                            REPO,
-                            None,
-                            lambda _: event["pull_request"],
-                            service,
-                        ).summary,
+                    result = finish_retirement(
+                        plan(event),
+                        APP,
+                        REPO,
+                        lambda _: event["pull_request"],
+                        run="2",
+                        attempt="1",
                     )
-                    self.assertEqual(service.method_calls, [])
-                    service.publish.assert_not_called()
+                    self.assertIn("retirement", result.summary)
+                    self.assertEqual(result.receipt["action"], "retire")
                     sleep.assert_not_called()
-
-    def test_publishing_requires_clean_optimized_development_identity_and_matching_commit(
-        self,
-    ):
-        with tempfile.TemporaryDirectory() as temporary:
-            ipa = Path(temporary) / "Where.ipa"
-            write_ipa(ipa)
-            validate_ipa(ipa, Publication(SHA, 42), APP)
-            for changes in (
-                {"CFBundleIdentifier": "com.stuff.where"},
-                {"WhereAudience": "beta"},
-                {"InstallerGitStatus": "dirty"},
-                {"WhereSwiftOptimizationLevel": "-Onone"},
-                {"WhereConfiguration": "Release"},
-                {"InstallerGitSHA": "b" * 40},
-            ):
-                with self.subTest(changes=changes):
-                    write_ipa(ipa, changes)
-                    with self.assertRaises(ValueError):
-                        validate_ipa(ipa, Publication(SHA, 42), APP)
-            write_ipa(
-                ipa,
-                omit="Payload/Where.app/PlugIns/WhereWidgets.appex/embedded.mobileprovision",
-            )
-            with self.assertRaises(KeyError):
-                validate_ipa(ipa, Publication(SHA, 42), APP)
 
     def test_finish_mutates_only_current_channels_and_records_install_link(self):
         with tempfile.TemporaryDirectory() as temporary:
             ipa = Path(temporary) / "Where.ipa"
-            write_ipa(ipa)
-            service = Mock()
-            service.publish.return_value = IPA_URL
-            current = Mock(return_value=pr_event()["pull_request"])
-            summary = finish(Publication(SHA, 42), REPO, ipa, current, service).summary
-            self.assertIn("[pr-42: install Where Dev]", summary)
-            self.assertIn(SHA, summary)
-            service.publish.assert_called_once()
-            service.reset_mock()
-            current.return_value = pr_event(labeled=False)["pull_request"]
-            self.assertIn(
-                "Skipped",
-                finish(Publication(SHA, 42), REPO, ipa, current, service).summary,
-            )
-            service.publish.assert_not_called()
-            finish(Retirement(42), REPO, None, current, service)
-            self.assertEqual(service.method_calls, [])
-            service.reset_mock()
-            current.return_value = pr_event()["pull_request"]
-            self.assertIn(
-                "Skipped", finish(Retirement(42), REPO, None, current, service).summary
-            )
-            self.assertEqual(service.method_calls, [])
+            build = checked_build(ipa)
+            contents = ipa.read_bytes()
+        service = Mock()
+        service.publish.return_value = IPA_URL
+        current = Mock(return_value=pr_event()["pull_request"])
+        result = finish_publication(build, current, service)
+        self.assertIn("[pr-42: install Where Dev]", result.summary)
+        self.assertIn(SHA, result.summary)
+        service.publish.assert_called_once()
+        self.assertEqual(service.publish.call_args.args[0], contents)
+
+        service.reset_mock()
+        current.return_value = pr_event(labeled=False)["pull_request"]
+        skipped = finish_publication(build, current, service)
+        self.assertIn("Skipped", skipped.summary)
+        self.assertIsNone(skipped.receipt)
+        service.publish.assert_not_called()
+        retired = finish_retirement(
+            Retirement(42), APP, REPO, current, run="2", attempt="1"
+        )
+        self.assertEqual(retired.receipt["action"], "retire")
+        current.return_value = pr_event()["pull_request"]
+        kept = finish_retirement(
+            Retirement(42), APP, REPO, current, run="2", attempt="1"
+        )
+        self.assertIn("Skipped", kept.summary)
+        self.assertIsNone(kept.receipt)
+
+    def test_main_must_still_match_when_the_release_resolves_its_tag_target(self):
+        # The simulated release service sees main at B after the permission check.
+        for source in (SHA, "b" * 40):
+            with self.subTest(source=source), tempfile.TemporaryDirectory() as tmp:
+                build = checked_build(Path(tmp) / "app.ipa", Publication(source, None))
+                server = ReleaseServer()
+                server.published_asset_changes = {
+                    "browser_download_url": "https://github.com/fixture/Stuff/releases/download/installer-where-main-2-1/app.ipa"
+                }
+                result = finish_publication(
+                    build,
+                    lambda _: {"object": {"sha": source}},
+                    GitHubReleases(REPO, "fixture-token", server),
+                )
+                if source == SHA:
+                    self.assertIsNone(result.receipt)
+                    self.assertIn("Skipped", result.summary)
+                    self.assertTrue(
+                        all(request.method == "GET" for request in server.requests)
+                    )
+                else:
+                    self.assertEqual(server.release["target_commitish"], source)
+                    self.assertEqual(result.receipt["sha"], source)
 
     def test_conflict_that_develops_during_archive_blocks_publication(self):
         with tempfile.TemporaryDirectory() as temporary:
-            ipa = Path(temporary) / "Where.ipa"
-            write_ipa(ipa)
-            service = Mock()
-            with self.assertRaisesRegex(ValueError, "has merge conflicts"):
-                finish(
-                    Publication(SHA, 42),
-                    REPO,
-                    ipa,
-                    lambda _: pr_event(mergeable=False)["pull_request"],
-                    service,
-                )
-            service.publish.assert_not_called()
-            self.assertEqual(service.method_calls, [])
+            build = checked_build(Path(temporary) / "Where.ipa")
+        service = Mock()
+        with self.assertRaisesRegex(ValueError, "has merge conflicts"):
+            finish_publication(
+                build, lambda _: pr_event(mergeable=False)["pull_request"], service
+            )
+        self.assertEqual(service.method_calls, [])
 
     def test_trusted_planner_emits_only_real_work(self):
         from Tools.InstallerKit.github_catalog import GitHubUpdateFeed
@@ -585,16 +600,7 @@ class InstallerDistributionTests(unittest.TestCase):
             event = root / "event.json"
             event.write_text(json.dumps(pr_event()))
             ipa, receipt = root / "Where.ipa", root / "receipt.json"
-            feed_url = "https://fixture.github.io/Stuff/updates.json"
-            metadata = {
-                "InstallerAppID": "where",
-                "InstallerRepositoryURL": "https://github.com/fixture/Stuff",
-                "InstallerChannel": "pr-42",
-                "InstallerRun": "2",
-                "InstallerAttempt": "1",
-                "InstallerGitSHA": SHA,
-                "InstallerFeedURL": feed_url,
-            }
+            metadata = publication_stamps(run="2")
             args = [
                 "finish",
                 "--app",
@@ -618,7 +624,7 @@ class InstallerDistributionTests(unittest.TestCase):
                 "--attempt",
                 "1",
                 "--feed-url",
-                feed_url,
+                FEED_URL,
             ]
             with (
                 patch(
@@ -948,12 +954,9 @@ class InstallerDistributionTests(unittest.TestCase):
                 write_ipa(
                     ipa,
                     {
-                        "InstallerRepositoryURL": f"https://github.com/{REPO}",
+                        **publication_stamps(run="2"),
                         "InstallerChannel": outputs["channel"],
                         "InstallerGitSHA": outputs["sha"],
-                        "InstallerRun": "2",
-                        "InstallerAttempt": "1",
-                        "InstallerFeedURL": FEED_URL,
                     },
                 )
                 args = [
@@ -1025,14 +1028,7 @@ class InstallerDistributionTests(unittest.TestCase):
             )
             write_ipa(
                 ipa,
-                {
-                    "InstallerRepositoryURL": f"https://github.com/{REPO}",
-                    "InstallerChannel": "pr-42",
-                    "InstallerGitSHA": "c" * 40,
-                    "InstallerRun": "2",
-                    "InstallerAttempt": "1",
-                    "InstallerFeedURL": FEED_URL,
-                },
+                {**publication_stamps(run="2"), "InstallerGitSHA": "c" * 40},
             )
             args = [
                 "finish",

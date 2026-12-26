@@ -35,6 +35,7 @@ source_modules =
     Tools.InstallerKit.circleci_distribution
 forbidden_modules =
     Tools.InstallerKit.installer_distribution
+    Tools.InstallerKit.publication
     Tools.InstallerKit.github_releases
     Tools.InstallerKit.installer_update_feed
     Tools.InstallerKit.catalog_writer

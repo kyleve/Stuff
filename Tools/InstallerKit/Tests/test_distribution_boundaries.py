@@ -1,5 +1,7 @@
 """Run the real distribution operations with unwanted dependencies unavailable."""
 
+import base64
+import hashlib
 import json
 from pathlib import Path
 import plistlib
@@ -20,10 +22,16 @@ from Tools.InstallerKit.Tests.Support.catalog_fixtures import (
     FEED_URL,
     REPO,
     pull_request,
+    where_catalog,
 )
 from Tools.InstallerKit.Tests.Support.isolated_command import invoke
 from Tools.repository import repository_root
-from Tools.InstallerKit.Tests.Support.where_distribution_fixtures import SHA, write_ipa
+from Tools.InstallerKit.Tests.Support.where_distribution_fixtures import (
+    SHA,
+    WIDGET_PROFILE,
+    publication_stamps,
+    write_ipa,
+)
 
 
 ROOT = repository_root(__file__)
@@ -78,6 +86,7 @@ unittest.main(module=None)
     def test_archive_and_download_need_no_publication_tools(self):
         publication = (
             "installer_distribution",
+            "publication",
             "github_releases",
             "installer_update_feed",
             "catalog_writer",
@@ -225,19 +234,8 @@ class CommandHandoffTests(unittest.TestCase):
             self.assertEqual(result["reads"], ["catalog", "main"])
             self.assertEqual(result["dispatches"], 1)
 
-    def test_finish_hands_the_exact_receipt_to_a_writer_without_upload_access(self):
-        ipa = self.root / "Where.ipa"
-        write_ipa(
-            ipa,
-            {
-                "InstallerRepositoryURL": f"https://github.com/{REPO}",
-                "InstallerChannel": "pr-42",
-                "InstallerRun": "2",
-                "InstallerAttempt": "1",
-                "InstallerFeedURL": FEED_URL,
-            },
-        )
-        _, finish = invoke(
+    def finish(self, ipa, **options):
+        return invoke(
             "installer_distribution",
             "finish",
             "--app",
@@ -246,37 +244,104 @@ class CommandHandoffTests(unittest.TestCase):
             "--ipa",
             ipa,
             "--run",
-            "2",
+            "12",
             "--attempt",
             "1",
             "--receipt",
             self.receipt,
             "--feed-url",
             FEED_URL,
+            head="b" * 40,
             pr=self.pr,
+            **options,
         )
+
+    def test_a_newer_catalog_supersedes_a_missing_profile_but_never_a_wrong_run(self):
+        ipa = self.root / "app.ipa"
+        catalog = where_catalog(13)
+        write_ipa(ipa, publication_stamps(run="99"))
+        _, wrong = self.finish(ipa, catalog=catalog, error="IPA InstallerRun")
         self.assertEqual(
-            finish,
-            {
-                "reads": ["catalog", "pr"],
-                "uploads": [
-                    {
-                        "ipa": str(ipa),
-                        "app": "where",
-                        "channel": "pr-42",
-                        "id": {"run": 2, "attempt": 1},
-                        "sha": SHA,
-                    }
-                ],
-                "writes": [],
-                "dispatches": 0,
-            },
+            wrong, {"reads": [], "uploads": [], "writes": [], "dispatches": 0}
         )
+        self.assertFalse(self.receipt.exists())
+
+        write_ipa(ipa, publication_stamps(), omit=WIDGET_PROFILE)
+        output, older = self.finish(ipa, catalog=catalog)
+        self.assertIn("newer published build", output)
+        self.assertEqual(
+            older, {"reads": ["catalog"], "uploads": [], "writes": [], "dispatches": 0}
+        )
+        self.assertFalse(self.receipt.exists())
+
+    def test_lost_approval_or_a_moved_head_prevents_release_and_receipt(self):
+        ipa = self.root / "app.ipa"
+        write_ipa(ipa, publication_stamps())
+        for pr in (dict(self.pr, labels=[]), pull_request(sha="d" * 40)):
+            with self.subTest(pr=pr):
+                self.pr = pr
+                output, effects = self.finish(ipa)
+                self.assertIn("Skipped:", output)
+                self.assertEqual(
+                    effects,
+                    {
+                        "reads": ["catalog", "pr"],
+                        "uploads": [],
+                        "writes": [],
+                        "dispatches": 0,
+                    },
+                )
+                self.assertFalse(self.receipt.exists())
+
+    def test_a_same_size_replacement_during_the_pr_check_cannot_change_the_upload(self):
+        ipa = self.root / "app.ipa"
+        other = self.root / "replacement.ipa"
+        write_ipa(ipa, publication_stamps())
+        write_ipa(other, {**publication_stamps(), "InstallerGitSHA": "d" * 40})
+        expected, replacement = ipa.read_bytes(), other.read_bytes()
+        self.assertEqual(len(expected), len(replacement))
+        self.assertNotEqual(expected, replacement)
+        _, effects = self.finish(ipa, replace_ipa=(other, ipa))
+        self.assertEqual(ipa.read_bytes(), replacement)
+        [uploaded] = effects["uploads"]
+        self.assertEqual(base64.b64decode(uploaded), expected)
+        digest = hashlib.sha256(expected).hexdigest()
+        self.assertEqual(effects["assets"][0]["digest"], "sha256:" + digest)
+        self.assertIn(digest, effects["release"]["body"])
+        self.assertIn("/commit/" + SHA, effects["release"]["body"])
+        receipt = json.loads(self.receipt.read_text())
+        self.assertEqual(receipt["sha"], SHA)
+        self.assertEqual(receipt["buildDetails"]["sizeBytes"], len(expected))
+
+    def test_finish_hands_the_exact_receipt_to_a_writer_without_upload_access(self):
+        ipa = self.root / "app.ipa"
+        write_ipa(ipa, publication_stamps())
+        expected = ipa.read_bytes()
+        _, finish = self.finish(ipa)
+        self.assertEqual(finish["reads"], ["catalog", "pr", "main"])
+        self.assertEqual(finish["writes"], [])
+        self.assertEqual(finish["dispatches"], 0)
+        self.assertEqual(finish["release"]["target_commitish"], "b" * 40)
+        self.assertEqual(finish["release"]["tag_name"], "installer-where-pr-42-12-1")
+        self.assertIs(finish["release"]["draft"], False)
+        [uploaded] = finish["uploads"]
+        self.assertEqual(base64.b64decode(uploaded), expected)
+        [asset] = finish["assets"]
+        self.assertEqual(
+            asset["digest"], "sha256:" + hashlib.sha256(expected).hexdigest()
+        )
+
         content = self.receipt.read_bytes()
         build = json.loads(content)
         self.assertEqual(
-            (build["run"], build["attempt"], build["sha"]), ("2", "1", SHA)
+            (build["run"], build["attempt"], build["sha"]), ("12", "1", SHA)
         )
+        self.assertEqual(
+            build["ipaURL"],
+            "https://github.com/fixture/Stuff/releases/download/installer-where-pr-42-12-1/app.ipa",
+        )
+        self.assertEqual(build["ipaURL"], asset["browser_download_url"])
+        self.assertEqual(build["buildDetails"]["sizeBytes"], len(expected))
         self.assertFalse({"pullRequestTitle", "baseSHA", "commits"} & build.keys())
 
         args = ["--receipt", self.receipt, *self.site_args]
@@ -296,13 +361,13 @@ class CommandHandoffTests(unittest.TestCase):
             catalog, REPO, FEED_URL, {"where": load_app("where")}
         )
         files = dict(installation_files(catalog, feed))
-        manifest = "manifests/where/pr-42/2-1.plist"
+        manifest = "manifests/where/pr-42/12-1.plist"
         self.assertEqual(set(files), {"updates.json", manifest})
         [release] = json.loads(files["updates.json"])["apps"][0]["channels"][0][
             "releases"
         ]
         self.assertEqual(release["pullRequestTitle"], "Current title")
-        self.assertEqual(release["id"], {"run": 2, "attempt": 1})
+        self.assertEqual(release["id"], {"run": 12, "attempt": 1})
         for field in ("sha", "ipaURL", "manifestURL", "bundleVersion", "buildDetails"):
             self.assertEqual(release[field], build[field])
         self.assertEqual(

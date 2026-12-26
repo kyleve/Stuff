@@ -7,14 +7,13 @@ from http.client import HTTPException
 import json
 import os
 from pathlib import Path
-import plistlib
 import re
 import sys
 from typing import Optional
 from urllib.error import URLError
 import zipfile
 
-from Tools.InstallerKit.catalog_manager import latest_release, retirement_channels
+from Tools.InstallerKit.catalog_manager import retirement_channels
 from Tools.InstallerKit.catalog_writer import retire_pull_request
 from Tools.InstallerKit.distribution_checks import (
     approved_state,
@@ -22,7 +21,6 @@ from Tools.InstallerKit.distribution_checks import (
     source_available,
 )
 from Tools.InstallerKit.distribution_policy import (
-    Plan,
     Publication,
     Retirement,
     completion_plan,
@@ -31,14 +29,7 @@ from Tools.InstallerKit.github_api import github_fetch
 from Tools.InstallerKit.github_catalog import GitHubUpdateFeed
 from Tools.InstallerKit.github_releases import GitHubReleases
 from Tools.InstallerKit.installer_apps import enabled_apps, load_app
-from Tools.InstallerKit.installer_installation import (
-    build_id,
-    build_order,
-    manifest_url,
-    site_url,
-    validate_build_details,
-    validate_bundle_version,
-)
+from Tools.InstallerKit.publication import CheckedBuild, check_build
 
 
 @dataclass(frozen=True)
@@ -47,83 +38,35 @@ class DistributionResult:
     receipt: Optional[dict]
 
 
-def validate_ipa(path: Path, plan: Publication, app) -> None:
-    with zipfile.ZipFile(path) as archive:
-        info = plistlib.loads(archive.read(f"{app.bundle_path}/Info.plist"))
-        expected = {
-            **app.required_info,
-            "CFBundleIdentifier": app.bundle_identifier,
-            "InstallerAppID": app.id,
-            "InstallerGitStatus": "clean",
-            "InstallerGitSHA": plan.sha,
-        }
-        for key, value in expected.items():
-            if info.get(key) != value:
-                raise ValueError(f"IPA {key} does not match the registered app build")
-        for bundle in app.signed_bundles:
-            for resource in (
-                "embedded.mobileprovision",
-                "_CodeSignature/CodeResources",
-            ):
-                if not archive.getinfo(f"{bundle}/{resource}").file_size:
-                    raise ValueError(f"IPA has no signing resource for {bundle}")
-
-
-def finish(
-    plan: Plan,
-    repository: str,
-    ipa: Optional[Path],
-    fetch,
-    service,
-    identifier,
-    feed_url,
-    app,
-) -> DistributionResult:
-    if plan is None:
-        return DistributionResult("No distribution change.", None)
-    if isinstance(plan, Publication):
-        if ipa is None:
-            raise ValueError("An IPA is required for publication")
-        validate_ipa(ipa, plan, app)
-        url = manifest_url(feed_url, app.id, plan.channel, identifier)
-        with zipfile.ZipFile(ipa) as archive:
-            info = plistlib.loads(archive.read(f"{app.bundle_path}/Info.plist"))
-        version = validate_bundle_version(info.get("CFBundleVersion"))
-        details = validate_build_details(
-            {
-                "version": info.get("CFBundleShortVersionString"),
-                "minimumOSVersion": info.get("MinimumOSVersion"),
-                "sizeBytes": ipa.stat().st_size,
-            }
-        )
-    # Recheck before upload or issuing a retirement receipt. The feed publisher
-    # checks again before saving the catalog. Each channel is serialized.
-    if approved_state(plan, repository, fetch) is None:
-        return DistributionResult(
-            "Skipped: the branch, label, or pull request state changed.", None
-        )
-    if isinstance(plan, Retirement):
-        return DistributionResult(
-            f"Selected {plan.channel} for retirement in the next Pages deployment. Historical GitHub releases remain available.",
-            {"action": "retire", "appID": app.id, "channel": plan.channel},
-        )
-    ipa_url = service.publish(
-        ipa, app.id, plan.channel, identifier, plan.sha, f"{app.name} — {plan.channel}"
-    )
-    page_url = site_url(feed_url) + f"apps/{app.id}/{plan.channel}/"
+def finish_publication(build: CheckedBuild, fetch, service) -> DistributionResult:
+    receipt = build.publish_if_approved(fetch, service)
+    if receipt is None:
+        return changed_source()
     return DistributionResult(
-        f"[{plan.channel}: install {app.name}]({page_url})\n\n"
-        f"Available after the Pages deployment succeeds.\n\nCommit: `{plan.sha}`",
+        f"[{build.plan.channel}: install {build.app.name}]({build.page_url})\n\n"
+        f"Available after the Pages deployment succeeds.\n\nCommit: `{build.plan.sha}`",
+        receipt,
+    )
+
+
+def finish_retirement(plan: Retirement, app, repository, fetch, *, run, attempt):
+    if approved_state(plan, repository, fetch) is None:
+        return changed_source()
+    return DistributionResult(
+        f"Selected {plan.channel} for retirement in the next Pages deployment. Historical GitHub releases remain available.",
         {
-            "action": "publish",
+            "action": "retire",
             "appID": app.id,
             "channel": plan.channel,
-            "sha": plan.sha,
-            "manifestURL": url,
-            "ipaURL": ipa_url,
-            "bundleVersion": version,
-            "buildDetails": details,
+            "run": run,
+            "attempt": attempt,
         },
+    )
+
+
+def changed_source():
+    return DistributionResult(
+        "Skipped: the branch, label, or pull request state changed.", None
     )
 
 
@@ -268,58 +211,47 @@ def main(argv=None):
                 controller_sha=args.sha,
                 source_sha=args.source_sha,
             )
-            identifier = None
-            if args.receipt and isinstance(plan, Publication):
+            if isinstance(plan, Publication):
+                if args.receipt is None:
+                    raise ValueError(
+                        "Publication requires a receipt, run, attempt, and feed URL"
+                    )
                 if args.ipa is None:
                     raise ValueError("An IPA is required for publication")
-                identifier = build_id(args.run, args.attempt)
-                with zipfile.ZipFile(args.ipa) as archive:
-                    info = plistlib.loads(archive.read(f"{app.bundle_path}/Info.plist"))
-                for key, value in {
-                    "InstallerAppID": app.id,
-                    "InstallerRepositoryURL": f"https://github.com/{args.repository}",
-                    "InstallerChannel": plan.channel,
-                    "InstallerRun": args.run,
-                    "InstallerAttempt": args.attempt,
-                    "InstallerGitSHA": plan.sha,
-                    "InstallerFeedURL": args.feed_url,
-                }.items():
-                    if not value or info.get(key) != value:
-                        raise ValueError(
-                            f"IPA {key} does not match this distribution run"
-                        )
-                feed = GitHubUpdateFeed(args.repository, os.environ.get("GH_TOKEN", ""))
-                catalog, _ = feed.load()
-                latest = latest_release(catalog, app.id, plan.channel)
-                # Equal IDs may need to verify an existing upload and retry Pages.
-                if latest and build_order(latest["id"]) > build_order(identifier):
+                token = os.environ.get("GH_TOKEN", "")
+
+                def load_catalog():
+                    return GitHubUpdateFeed(args.repository, token).load()[0]
+
+                build = check_build(
+                    args.ipa,
+                    app,
+                    plan,
+                    repository=args.repository,
+                    run=args.run,
+                    attempt=args.attempt,
+                    feed_url=args.feed_url,
+                    load_catalog=load_catalog,
+                )
+                if build is None:
                     print("Skipped: this channel already has a newer published build.")
                     return 0
-            if isinstance(plan, Publication) and identifier is None:
-                raise ValueError(
-                    "Publication requires a receipt, run, attempt, and feed URL"
+                result = finish_publication(
+                    build, github_fetch, GitHubReleases(build.repository, token)
                 )
-            service = (
-                GitHubReleases(args.repository, os.environ.get("GH_TOKEN", ""))
-                if isinstance(plan, Publication)
-                else None
-            )
-            result = finish(
-                plan,
-                args.repository,
-                args.ipa,
-                github_fetch,
-                service,
-                identifier,
-                args.feed_url,
-                app,
-            )
+            elif isinstance(plan, Retirement):
+                result = finish_retirement(
+                    plan,
+                    app,
+                    args.repository,
+                    github_fetch,
+                    run=args.run,
+                    attempt=args.attempt,
+                )
+            else:
+                result = DistributionResult("No distribution change.", None)
             if args.receipt and result.receipt is not None:
-                args.receipt.write_text(
-                    json.dumps(
-                        {**result.receipt, "run": args.run, "attempt": args.attempt}
-                    )
-                )
+                args.receipt.write_text(json.dumps(result.receipt))
             print(result.summary)
             if args.output:
                 with args.output.open("a") as destination:

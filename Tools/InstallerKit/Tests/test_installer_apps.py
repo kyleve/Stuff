@@ -8,7 +8,7 @@ import zipfile
 
 from Tools.InstallerKit.installer_apps import load_app, REGISTRY, validate_app_id
 from Tools.InstallerKit.distribution_policy import Publication
-from Tools.InstallerKit.installer_distribution import validate_ipa
+from Tools.InstallerKit.ipa import open_for_run
 
 
 class InstallerAppsTests(unittest.TestCase):
@@ -43,6 +43,11 @@ class InstallerAppsTests(unittest.TestCase):
                 "InstallerAppID": app.id,
                 "InstallerGitSHA": sha,
                 "InstallerGitStatus": "clean",
+                "InstallerRepositoryURL": "https://github.com/fixture/Stuff",
+                "InstallerChannel": "main",
+                "InstallerRun": "12",
+                "InstallerAttempt": "1",
+                "InstallerFeedURL": "https://fixture.github.io/Stuff/updates.json",
                 "ExampleAudience": "development",
             }
             ipa = root / "Example.ipa"
@@ -53,9 +58,22 @@ class InstallerAppsTests(unittest.TestCase):
                     "_CodeSignature/CodeResources",
                 ):
                     archive.writestr(f"{app.bundle_path}/{resource}", b"signed fixture")
-            validate_ipa(ipa, Publication(sha, None), app)
+
+            def check(app):
+                with open_for_run(
+                    ipa,
+                    app,
+                    Publication(sha, None),
+                    repository="fixture/Stuff",
+                    run="12",
+                    attempt="1",
+                    feed_url="https://fixture.github.io/Stuff/updates.json",
+                ) as inspection:
+                    inspection.check_product()
+
+            check(app)
             with self.assertRaises((ValueError, KeyError)):
-                validate_ipa(ipa, Publication(sha, None), load_app("where"))
+                check(load_app("where"))
 
     def test_registry_rejects_duplicate_apps_bundles_and_unsafe_paths(self):
         original = json.loads(REGISTRY.read_text())

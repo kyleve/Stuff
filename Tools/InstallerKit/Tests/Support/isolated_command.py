@@ -1,5 +1,6 @@
 """Run an InstallerKit command as __main__ with only its side of the handoff."""
 
+import base64
 import json
 import os
 from pathlib import Path
@@ -11,7 +12,9 @@ import tempfile
 from Tools.repository import repository_root
 
 
-def invoke(command, *arguments, catalog=None, pr=None, head=None, error=None):
+def invoke(
+    command, *arguments, catalog=None, pr=None, head=None, error=None, replace_ipa=None
+):
     """Run a command in a fresh pre-mise interpreter. Observe only its external effects."""
     with tempfile.TemporaryDirectory() as temporary:
         effects = Path(temporary) / "effects.json"
@@ -28,7 +31,16 @@ def invoke(command, *arguments, catalog=None, pr=None, head=None, error=None):
             ],
             cwd=repository_root(__file__),
             env={"PATH": os.environ["PATH"], "GH_TOKEN": "fixture"},
-            input=json.dumps({"catalog": catalog, "pr": pr, "head": head}),
+            input=json.dumps(
+                {
+                    "catalog": catalog,
+                    "pr": pr,
+                    "head": head,
+                    "replace_ipa": [str(path) for path in replace_ipa]
+                    if replace_ipa
+                    else None,
+                }
+            ),
             capture_output=True,
             text=True,
         )
@@ -44,14 +56,30 @@ def invoke(command, *arguments, catalog=None, pr=None, head=None, error=None):
 def main():
     command = sys.argv.pop(1)
     effects = Path(sys.argv.pop(1))
+    blocked = [
+        "archive_request",
+        "circleci_archive",
+        "circleci_distribution",
+        "signing_profiles",
+    ]
     if command == "installer_distribution":
-        sys.modules["Tools.InstallerKit.installer_update_feed"] = None
+        blocked.append("installer_update_feed")
     elif command == "installer_update_feed":
-        sys.modules["Tools.InstallerKit.installer_distribution"] = None
-        sys.modules["Tools.InstallerKit.github_releases"] = None
-        sys.modules["Tools.InstallerKit.signing_profiles"] = None
+        blocked.extend(
+            ("installer_distribution", "publication", "github_releases", "ipa")
+        )
     else:
         raise AssertionError(command)
+    for name in blocked:
+        sys.modules[f"Tools.InstallerKit.{name}"] = None
+
+    def isolate(event, args):
+        if event in {"socket.connect", "socket.getaddrinfo", "subprocess.Popen"}:
+            raise AssertionError(f"Unexpected external operation: {event}")
+        if event == "open" and str(args[0]).endswith("installer-signing-apps.json"):
+            raise AssertionError("Publication must work without signing configuration")
+
+    sys.addaudithook(isolate)
 
     # Install the fake before the GitHub client captures its default transport.
     from Tools.InstallerKit import github_api
@@ -63,54 +91,52 @@ def main():
     fixture = json.load(sys.stdin)
     server = FeedServer(fixture["catalog"] or empty())
     reads = []
+    uploads = []
+    releases = None
 
     def request_json(request, **options):
-        if request.get_method() == "GET" and request.full_url.endswith("/pulls/42"):
+        method = request.get_method()
+        path = request.full_url.split("/repos/fixture/Stuff", 1)[1]
+        if method == "GET" and path == "/pulls/42":
             reads.append("pr")
+            if fixture["replace_ipa"]:
+                replacement, target = fixture["replace_ipa"]
+                Path(replacement).replace(target)
             return fixture["pr"]
-        if request.get_method() == "GET" and request.full_url.endswith(
-            "/git/ref/heads/main"
-        ):
+        if method == "GET" and path == "/git/ref/heads/main":
             reads.append("main")
             return {"object": {"sha": fixture["head"]}}
-        if request.get_method() == "GET":
+        if path == "" or path.startswith("/releases"):
+            if releases is None:
+                raise AssertionError("The writer cannot access releases")
+            if request.host == "uploads.github.com":
+                uploads.append(base64.b64encode(request.data).decode("ascii"))
+            return releases(request, **options)
+        if method == "GET":
             reads.append("catalog")
         return server(request, **options)
 
     github_api.request_json = request_json
-    uploads = []
     if command == "installer_distribution":
-        from Tools.InstallerKit import github_releases
+        from Tools.InstallerKit.Tests.Support.github_releases_fixtures import (
+            ReleaseServer,
+        )
 
-        from Tools.InstallerKit.installer_installation import asset_url
-
-        def publish(service, ipa, app_id, channel, identifier, source_sha, notes):
-            uploads.append(
-                {
-                    "ipa": str(ipa),
-                    "app": app_id,
-                    "channel": channel,
-                    "id": identifier,
-                    "sha": source_sha,
-                }
-            )
-            return asset_url(service.repository, app_id, channel, identifier)
-
-        github_releases.GitHubReleases.publish = publish
+        releases = ReleaseServer()
 
     try:
         runpy.run_module(f"Tools.InstallerKit.{command}", run_name="__main__")
     finally:
-        effects.write_text(
-            json.dumps(
-                {
-                    "reads": reads,
-                    "uploads": uploads,
-                    "writes": server.writes,
-                    "dispatches": server.dispatches,
-                }
-            )
-        )
+        result = {
+            "reads": reads,
+            "uploads": uploads,
+            "writes": server.writes,
+            "dispatches": server.dispatches,
+        }
+        if releases and releases.requests:
+            result["release"] = releases.release
+            result["assets"] = releases.assets
+        effects.write_text(json.dumps(result))
 
 
 if __name__ == "__main__":

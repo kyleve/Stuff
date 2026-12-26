@@ -15,6 +15,7 @@ CHECKER = "Tools/Architecture/python_imports.py"
 SIGNING = ("circleci_archive", "signing_profiles")
 PUBLICATION = (
     "installer_distribution",
+    "publication",
     "github_releases",
     "installer_update_feed",
     "catalog_writer",

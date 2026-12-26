@@ -1,19 +1,17 @@
 from copy import deepcopy
 import json
-from pathlib import Path
-import tempfile
 import unittest
 
-from Tools.InstallerKit.github_releases import GitHubReleases, asset_url
-from Tools.InstallerKit.Tests.Support.github_releases_fixtures import ReleaseServer
+from Tools.InstallerKit.github_releases import GitHubReleases
+from Tools.InstallerKit.Tests.Support.github_releases_fixtures import (
+    PUBLISHED_URL,
+    ReleaseServer,
+)
 
 
 class GitHubReleasesTests(unittest.TestCase):
     def setUp(self):
-        self.temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(self.temporary.cleanup)
-        self.ipa = Path(self.temporary.name) / "Where.ipa"
-        self.ipa.write_bytes(b"signed IPA fixture")
+        self.ipa = b"signed IPA fixture"
         self.server = ReleaseServer()
         self.publisher = GitHubReleases("fixture/Stuff", "fixture-token", self.server)
 
@@ -24,9 +22,7 @@ class GitHubReleasesTests(unittest.TestCase):
 
     def test_upload_verifies_digest_before_publishing_and_targets_trusted_main(self):
         url = self.publish()
-        self.assertEqual(
-            url, asset_url("fixture/Stuff", "where", "pr-42", {"run": 12, "attempt": 1})
-        )
+        self.assertEqual(url, PUBLISHED_URL)
         writes = [
             request for request in self.server.requests if request.method != "GET"
         ]
@@ -40,7 +36,7 @@ class GitHubReleasesTests(unittest.TestCase):
         self.assertEqual(create["target_commitish"], "b" * 40)
         self.assertIn("/commit/" + "a" * 40, create["body"])
         self.assertEqual(writes[1].host, "uploads.github.com")
-        self.assertEqual(writes[1].data, self.ipa.read_bytes())
+        self.assertEqual(writes[1].data, self.ipa)
         self.assertFalse(self.server.release["draft"])
         self.assertEqual(self.server.requests[-1].method, "GET")
         self.assertIn("/assets?", self.server.requests[-1].full_url)
@@ -58,6 +54,13 @@ class GitHubReleasesTests(unittest.TestCase):
             ]
             self.assertEqual(writes, ["PATCH"] if draft else [])
 
+    def test_empty_and_mutable_payloads_fail_before_contacting_github(self):
+        for contents, error in ((b"", ValueError), (bytearray(self.ipa), TypeError)):
+            with self.subTest(contents=contents), self.assertRaises(error):
+                self.ipa = contents
+                self.publish()
+        self.assertEqual(self.server.requests, [])
+
     def test_private_repository_fails_before_mutation(self):
         self.server.private = True
         with self.assertRaisesRegex(ValueError, "public release repository"):
@@ -73,6 +76,7 @@ class GitHubReleasesTests(unittest.TestCase):
             {"size": 0},
             {"id": None},
             {"id": True},
+            {"size": float(len(self.ipa))},
             {"id": 0},
             {"browser_download_url": "https://evil.example/Where.ipa"},
             {
@@ -138,6 +142,22 @@ class GitHubReleasesTests(unittest.TestCase):
                     all(request.method == "GET" for request in self.server.requests)
                 )
 
+    def test_publishing_the_draft_must_confirm_the_same_release_and_build(self):
+        for change in (
+            {"id": 321},
+            {"tag_name": "other"},
+            {"body": "another build"},
+            {"prerelease": False},
+        ):
+            with self.subTest(change=change):
+                self.server = ReleaseServer()
+                self.server.published_release_changes = change
+                self.publisher = GitHubReleases(
+                    "fixture/Stuff", "fixture-token", self.server
+                )
+                with self.assertRaisesRegex(ValueError, "release"):
+                    self.publish()
+
     def test_publication_cannot_replace_the_verified_asset(self):
         self.server.published_asset_changes = {"id": 789}
         with self.assertRaisesRegex(ValueError, "identity changed"):
@@ -164,7 +184,7 @@ class GitHubReleasesTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "does not match"):
                 self.publish()
         self.server.release = original
-        self.ipa.write_bytes(b"different build")
+        self.ipa = b"different build"
         with self.assertRaisesRegex(ValueError, "does not match"):
             self.publish()
 

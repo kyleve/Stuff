@@ -100,7 +100,7 @@ Keep [04.2’s cycle and source coverage checks](04.2-python-fixtures.md#2-check
 | --- | --- |
 | All Python callers under `Tools` outside `ipa`, including tests | Protect `ipa.*`. Only the package can import its implementation. |
 | `circleci_distribution` (download) | `circleci_archive` and `signing_profiles` |
-| `circleci_archive` and `circleci_distribution` | `installer_distribution`, `github_releases`, `installer_update_feed`, `catalog_writer`, `github_catalog` and `git_history` |
+| `circleci_archive` and `circleci_distribution` | `installer_distribution`, `publication`, `github_releases`, `installer_update_feed`, `catalog_writer`, `github_catalog` and `git_history` |
 | `Tools.Tests.test_circleci_pipeline` and `Tools.Flyover.Tests.test_flyover_distribution` | Anything under `Tools.InstallerKit` |
 
 The [coverage scan](../../Tools/Architecture/python_imports.py) counts checkout modules. It cannot tell us whether the reader imports an installed package. Use [Grimp with external imports](04.1-python-boundaries.md#which-checks-failed) separately. For `ipa` and every descendant, allow direct imports only within the package or from the standard library. Compare the top-level name against `sys.stdlib_module_names` in the pinned lint interpreter. Keep that check out of the Python 3.9 commands.
@@ -176,7 +176,7 @@ Use temporary directories, synthetic IPAs and fake providers. Run the commands f
 | R-06–07, R-12, R-14 | A private file rename needs only a re-export change. Accept public imports, imports between private files and standard-library imports. Reject private imports from callers, new tests and unused functions. Reject new dependencies in the package and its children, including both `installer_catalog` and `Tools.InstallerKit.Catalog.src.installer_catalog`. |
 | R-06–07, R-12 | Exercise every forbidden destination in the [caller rules](#what-can-a-caller-import), including `catalog_writer` and `github_catalog`. An indirect path to the uploader must identify both hops. |
 | R-09, R-12 | With a missing run field, fail before a catalog read. After the inspection ends, reject a product check. Require a new Where setting from registration alone and check correct, wrong and missing values at all three commands. Retain the Throw example. |
-| R-03, R-06, R-12 | In fresh `-B -S` interpreters, run prepare, validate, stage and download with all six publication dependencies blocked. Also block signing and profile tools for download. Run the shared pipeline and Flyover distribution suites with InstallerKit blocked. Reintroduce each removed dependency separately in a disposable copy and verify the failure. |
+| R-03, R-06, R-12 | In fresh `-B -S` interpreters, run prepare, validate, stage and download with all seven publication dependencies blocked. Also block signing and profile tools for download. Run the shared pipeline and Flyover distribution suites with InstallerKit blocked. Reintroduce each removed dependency separately in a disposable copy and verify the failure. |
 | R-03, R-07 | Reject an invalid product before a trigger or checkout. Keep exact public checkout, main supersession and PR rejection distinct. A wrong job, ambiguous marker, oversized download or existing destination must leave the destination absent or unchanged. Retain the default transport, redaction and redirect tests. |
 | R-03, R-09 | At each file boundary start with a valid Where IPA. Change each expected stamp separately and remove a required extension resource. Fail before exposing an output. Test the signed entitlement separately at staging and invalid versions at publication. Keep a second app independent of Where’s settings. |
 | R-09, R-12–13 | Run `finish` with the signing registry, profile tools, CircleCI commands and feed command unavailable. Replace the path during the PR check. The upload, digest, size, source and receipt must agree with the inspected build. Test an empty file, the exact limit, one byte either side and a length change using a small test limit. A missing label or changed PR head on the fresh check yields a skip (exit 0), no release write and no receipt. |
@@ -212,7 +212,7 @@ December 25. [04.1](04.1-python-boundaries.md) supports the checkout package und
 ## Progress and execution record
 
 - [x] Isolate the reader and request. Enforce the import rules.
-- [ ] Tie the published bytes to the checked build.
+- [x] Tie the published bytes to the checked build.
 - [ ] Verify the real release and receipt handoff, review and publish the implementation.
 
 ### Archive and download
@@ -224,9 +224,18 @@ December 25, 2026. The [deployed callers](#which-callers-must-keep-working) stil
 - Independent architecture review found that a caller could mutate required settings between checks. The [registration](../../Tools/InstallerKit/installer_apps.py) now freezes them. [The regression test](../../Tools/InstallerKit/Tests/test_ipa.py) tries to relax a requirement mid-inspection. Simplicity review removed a signing lookup from the IPA fixture and made both commands name their inputs. Correctness review confirmed the callers and isolation tests.
 - The [verification commands](#acceptance-and-verification) passed 232 Python and 26 Ruby InstallerKit tests, 11 installed catalog tests, 30 pipeline, Flyover and CI tests and 27 CircleCI tests. Lint covered 165 Python files and kept all five contracts. All 14 import tests and eight web lint tests passed. The unsigned preflights follow the publication work.
 
+### One checked build
+
+December 25, 2026. [Step 1](https://github.com/kyleve/Stuff/commit/aeea4dedcc3c87358469fe6baad50a0f7cb01cee) passed all three hosted checks. [Hosted lint](https://github.com/kyleve/Stuff/actions/runs/51886014362/job/160416252894) saw 165 Python files and kept all five contracts.
+
+- [The command regression](../../Tools/InstallerKit/Tests/test_distribution_boundaries.py) replaced the file during the live PR read. With the real client and simulated HTTP, the old publisher uploaded D and issued a receipt for A. The new publisher kept A for the upload, digest, size, source link and receipt. For a 33,557,305-byte synthetic IPA, `tracemalloc` peaked below 1.01 times the file size on both interpreters. The client used the original bytes object. This measures Python allocations in the offline test.
+- [The publisher table](../../Tools/InstallerKit/Tests/test_publication.py) preserved all 39 trial results and added 12 cases across two more settings and two more version fields. In disposable checkouts we added only `WhereSwiftCompilationMode = wholemodule` to registration. On both interpreters staging, download and publication accepted the same bytes with the expected value and produced no output for a missing or incorrect value. Publication ran with the signing registry removed.
+- Independent review found that a new caller could bypass the permission check on the checked build. [The only publication operation](../../Tools/InstallerKit/publication.py) now performs that check. Review also reproduced two existing gaps. [A changed main](../../Tools/InstallerKit/Tests/test_installer_distribution.py) at the tag lookup now skips before creating a draft. [The release client](../../Tools/InstallerKit/Tests/test_github_releases.py) rejects a changed release ID, tag, body or prerelease flag when GitHub confirms publication. PR sources can still differ from the tag target.
+- The [same commands](#acceptance-and-verification) passed on both Python versions for 12 startup probes and 103 focused tests. Discovery found 242 InstallerKit Python tests. The full InstallerKit group passed all 242 and 26 Ruby tests. Catalog, shared suites and CircleCI passed 11, 30 and 27 tests. Lint covered 167 files, kept five contracts and passed 14 import and eight web tests. Both archive commands now [explicitly exclude the new publisher](../../.importlinter) as well. All 17 restored imports failed as expected on both interpreters.
+
 ## Refinement trigger and resume point
 
-Execution began on December 25 from [the reviewed proposal](https://github.com/kyleve/Stuff/blob/f97daa20bd26713cc2f089ac7c13dc7db81155d8/Plans/2026-12-23-repository-boundaries/04a-signing-and-publication.md). Continue with [step 2](#2-publish-one-checked-build). Reopen Q-10 if a deployed caller needs to change.
+Execution began on December 25 from [the reviewed proposal](https://github.com/kyleve/Stuff/blob/f97daa20bd26713cc2f089ac7c13dc7db81155d8/Plans/2026-12-23-repository-boundaries/04a-signing-and-publication.md). Continue with [step 3](#3-exercise-recovery-and-the-receipt-handoff). Reopen Q-10 if a deployed caller needs to change.
 
 ## Outcome
 

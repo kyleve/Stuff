@@ -242,9 +242,17 @@ The presence of a profile and signing resources cannot establish the signed enti
 On the Mac, [the signing worker](signing_profiles.py) separately inspects the host executable when the product requires an iCloud environment.
 Keep app-specific expectations for existing stamps in [`requiredInfo`](../../.github/installer-apps.json).
 
+### What can be published?
+
+[The publisher](publication.py) opens the IPA once and retains the bytes until publication finishes. The file must be nonempty and smaller than 2 GiB. It rejects a change in length during the read. It checks the seven run fields before reading the catalog. Only a strictly newer build of that app and channel allows a skip before the product and version checks. An equal build may need recovery.
+
+The checked build rechecks [live permission](distribution_checks.py) before sending those same bytes to [the release client](github_releases.py). A new tag targets trusted main. If main advances between approval and the tag lookup, a main build skips. For a PR, the IPA, release body and receipt identify the selected PR head even though the tag points to main.
+
+The client hashes and uploads the retained bytes. Replacing the file during a network call cannot substitute another build. This costs one IPA in memory during the checks, even when the publisher skips. Each job checks the file it receives. The transfer still relies on CircleCI and the controller. The signer supplies no independent digest.
+
 ### From a signed build to an install offer
 
-1. [Distribution](installer_distribution.py) checks the IPA and rechecks the selected source before [publishing the asset](github_releases.py). After a verified upload, `finish --app … --receipt …` writes the app, channel, exact source, run, attempt, build details and URLs into a temporary file.
+1. After verifying the published release and its asset, [`installer_distribution finish --app … --receipt …`](installer_distribution.py) writes the app, channel, selected source, run, archive attempt, bundle version, build details and URLs to a temporary file.
 2. [The feed command](installer_update_feed.py) reads that file with `--receipt`. [The writer](catalog_writer.py) loads the current catalog and [rechecks the source](distribution_checks.py). For a PR the same [approved observation](distribution_policy.py) supplies the title. Losing the label after upload can therefore leave a binary on GitHub without an install offer.
 3. [The catalog manager](catalog_manager.py) selects the last accepted release of this app on this channel, even after a failed replacement or retirement. [Git history](git_history.py) compares that release’s source with the new source. A failed 101 leaves 100 as the comparison base for 102. If 101 succeeded, 102 starts from 101.
 4. The manager calculates the next catalog in memory. [GitHub storage](github_catalog.py) saves a change against the revision read in step 2. A 409 or 422 on that write restarts from the latest catalog, including fresh approval, title and history. Losing a race to create the branch also restarts the attempt. The writer tries at most five times. The approval and save are separate requests.
