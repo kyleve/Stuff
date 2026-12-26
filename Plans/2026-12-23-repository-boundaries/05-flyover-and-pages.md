@@ -1,6 +1,6 @@
 # 05 · Record and publish Flyover captures per app
 
-- Status: ready
+- Status: executing
 - Depends on: [03 · Installer handoff](03-installer-handoff.md), [03a · Flyover trial](03a-flyover-trial.md)
 - Shared context: [Overview](README.md)
 
@@ -221,4 +221,10 @@ December 26. [Q-11 and Q-30–35](README.md#questions-and-resolutions) replace t
 
 ## Refinement trigger and resume point
 
-The [whole-site review](README.md#reviewing-the-whole-site-refresh) updates the [per-app plan](README.md#independent-flyover-sites) for the new deployment decision. When the owner requests implementation, begin with the fixture and clean Mac capture. Revisit if adding a second app needs special dispatch, recording still builds another website, or an app failure erases another’s result. [08](08-affected-checks.md#could-we-record-only-changed-apps) covers evidence for future selective recording. No implementation or live cutover has started.
+The [whole-site review](README.md#reviewing-the-whole-site-refresh) updates the [per-app plan](README.md#independent-flyover-sites) for the new deployment decision. When the owner requests implementation, begin with the fixture and clean Mac capture. Revisit if adding a second app needs special dispatch, recording still builds another website, or an app failure erases another’s result. [08](08-affected-checks.md#could-we-record-only-changed-apps) covers evidence for future selective recording. No live cutover during verification.
+
+## Execution record
+
+December 26. The owner requested 05 in [#820](https://github.com/kyleve/Stuff/pull/820) at [the reviewed plan](https://github.com/kyleve/Stuff/tree/7b77d3afaa0dd5d79ba078e8c7a6369673c97206). Checked #819 and #820 at 18:07 UTC. Neither had review feedback. The two required [trials](03a-flyover-trial.md#what-to-keep) are complete.
+
+**1. Fixture.** The new regression failed on the wall clock. After passing `PreviewSupport.referenceNow` to the preview model, `./test --only WhereUITests/AddEvidenceModelTests --only WhereUITests/WhereFlyoverCatalogTests --no-generate` passed all 11 cases on Xcode 27.2 and iOS 27.2. SwiftFormat and SF Symbols lint passed. Check both rendered themes during the first full capture in step 2.

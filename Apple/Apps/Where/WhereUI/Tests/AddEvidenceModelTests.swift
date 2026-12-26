@@ -9,6 +9,10 @@ import Testing
 /// save persists something the evidence reader can read back.
 @MainActor
 struct AddEvidenceModelTests {
+    @Test func previewUsesTheDemoDateForFlyover() {
+        #expect(PreviewSupport.addEvidenceModel().capturedAt == PreviewSupport.referenceNow)
+    }
+
     @Test func attachmentFailureAcceptsTheOriginalError() throws {
         let model = try AddEvidenceModel(services: makeServices())
         let error = NSError(domain: "Attachment", code: 7, userInfo: [

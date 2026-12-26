@@ -11,9 +11,11 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**One complete Pages refresh.** December 26, 2026. The owner chose [independent builders and a shared deployment](#why-publish-everything-together). The [timings and retry trial](experiments.md#what-did-the-pages-workflow-spend-time-on) and [reviews](#reviewing-the-whole-site-refresh) are complete. [05a](05a-pages-deployment.md) is superseded. [05](05-flyover-and-pages.md#refinement-trigger-and-resume-point) is ready and awaits an implementation request.
+**Execute [05 · Flyover](05-flyover-and-pages.md#execution-record).** December 26, 2026. The owner requested this phase after the [whole-site review](#reviewing-the-whole-site-refresh). [03](03-installer-handoff.md) and [03a](03a-flyover-trial.md) are complete. The date fixture passed its regression. Next, isolate the recording route. Keep [05.1](05.1-installer-and-editor.md) and [05.2](05.2-offline-assembly.md) as outlines. No live publication.
 
 ### Earlier checkpoints
+
+**One complete Pages refresh.** December 26, 2026. The owner chose [independent builders and a shared deployment](#why-publish-everything-together). The [timings and retry trial](experiments.md#what-did-the-pages-workflow-spend-time-on) and [reviews](#reviewing-the-whole-site-refresh) are complete. [05a](05a-pages-deployment.md) is superseded. [05](05-flyover-and-pages.md#refinement-trigger-and-resume-point) was ready pending an implementation request.
 
 **One owner for every published file.** December 26, 2026. The owner approved the [release unit principle](#what-can-ship-independently). The [comparisons](experiments.md#pages-release-units) and [reviews](#reviewing-release-units) for Q-36–38 are complete. [05](05-flyover-and-pages.md#refinement-trigger-and-resume-point) was ready pending an implementation request. The later phases were outlines.
 
@@ -231,7 +233,7 @@ The owner challenged an inference from unequal ZIP digests. ZIP timestamps and t
 
 We compared all 2,259 paths and file hashes across the three ZIPs, then decoded every differing PNG with the installed `sharp` 0.35.5. Only the generation time differed in the parsed manifests. **432 of 452 screenshots and 1,781 of 1,800 thumbnails were byte-identical.** Both Add evidence screenshots and their eight thumbnails changed with the clock. The remaining 18 screenshots and 11 thumbnails varied by at most one level per 8-bit channel. The cause of that smaller variation is unknown.
 
-[The fixture](../../Apple/Apps/Where/WhereUI/Sources/Preview/PreviewSupport.swift) omits the clock when it constructs [the model](../../Apple/Apps/Where/WhereUI/Sources/Model/AddEvidenceModel.swift). [The Flyover world](../../Apple/Apps/Where/WhereUI/Sources/Developer/Flyover/WhereFlyoverWorld.swift) already uses the fixed reference date. The owner chose a fixture fix and one successful daily capture per commit. Keep the true capture time and use the digest for transfer integrity.
+[The original fixture](https://github.com/kyleve/Stuff/blob/7b77d3afaa0dd5d79ba078e8c7a6369673c97206/Apple/Apps/Where/WhereUI/Sources/Preview/PreviewSupport.swift#L843) omitted the clock when it constructed [the model](../../Apple/Apps/Where/WhereUI/Sources/Model/AddEvidenceModel.swift). [The Flyover world](../../Apple/Apps/Where/WhereUI/Sources/Developer/Flyover/WhereFlyoverWorld.swift) already uses the fixed reference date. The owner chose a fixture fix and one successful daily capture per commit. Keep the true capture time and use the digest for transfer integrity.
 
 ### Can a retry start the same capture twice?
 
@@ -352,7 +354,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 
 ## Execution order and planning horizon
 
-[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md#outcome) and [04a](04a-signing-and-publication.md#outcome) are also complete. [05](05-flyover-and-pages.md) is ready for implementation when requested. Five later phases remain outlines. [05a](05a-pages-deployment.md) is superseded.
+[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md#outcome) and [04a](04a-signing-and-publication.md#outcome) are also complete. [05](05-flyover-and-pages.md) is in progress. Five later phases remain outlines. [05a](05a-pages-deployment.md) is superseded.
 
 | Proposed order | Stopping point |
 | --- | --- |
