@@ -302,7 +302,8 @@ fi
 if [ "$SCOPE" != bundles ]; then
     RUN_MR_REVIEW=false
 fi
-if [ "$RUN_MR_REVIEW" = true ] && [ ! -f MrReview/Tools/test.rb ]; then
+MR_REVIEW_RUNNER=Apple/Apps/MrReview/Tools/test.rb
+if [ "$RUN_MR_REVIEW" = true ] && [ ! -f "$MR_REVIEW_RUNNER" ]; then
     echo "error: this checkout does not include MrReviewHostTests" >&2
     exit 1
 fi
@@ -466,11 +467,11 @@ if [ "$RUN_HOST_TESTS" = true ]; then
         run_observed_suite attribution:generator mise exec -- ruby Apple/Shared/CreditKit/Tools/Tests/generate_attribution_test.rb
     fi
     if [ "$SCOPE" = all ] || [ "$SCOPE" = everything ]; then
-        if [ -f MrReview/Tools/test.rb ]; then RUN_MR_REVIEW=true; fi
+        if [ -f "$MR_REVIEW_RUNNER" ]; then RUN_MR_REVIEW=true; fi
     fi
     if [ "$RUN_MR_REVIEW" = true ]; then
         echo "==> Testing Mr Review packages, service and renderer"
-        mise exec -- ruby MrReview/Tools/test.rb
+        mise exec -- ruby "$MR_REVIEW_RUNNER"
     fi
 fi
 

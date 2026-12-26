@@ -4,6 +4,15 @@
 - **Depends on** [07 — Deliver v1](07-ios.md)
 - **Shared context** [Visualizations after v1](README.md#visualizations-after-v1), [Q-23 and Q-25](README.md#visualization-decisions) and [STU-370](https://linear.app/kve/issue/STU-370)
 
+## Summary
+
+A large textual diff can hide a new point where two operations can interleave.
+
+1. **Compare TLA+ and PlusCal models in context and follow changes to the exact source lines.** This is the first proposed viewer after v1.
+2. **Step through a failing schedule when evidence exists.** Keep the ordinary source available in every case.
+
+## A protocol rewrite in review
+
 You open a PR that rewrites a concurrency model. Most of the lines have changed. Did an operation split into two steps? Can another process now run between them? Did the author remove a check, or just express it differently?
 
 Start with the whole protocol, follow a changed action to the exact lines and step through a failing schedule when evidence exists. The same mechanism should eventually let a reviewer open a dependency graph from a manifest or compare several variants of a screenshot together. Deliver the shared framework and **one built-in viewer family** here. Those other viewers remain examples. [09](09-custom-visualizations.md) adds one-off author bundles separately.

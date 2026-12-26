@@ -162,7 +162,7 @@ class VerificationTests(SelectionFixture):
         )
         self.assertTrue((self.root / "ownership-audit.json").exists())
 
-    @patch.object(selection, "POLICY", "test-only")
+    @patch.object(selection, "POLICY", "production")
     def test_filtered_coverage_includes_explicit_empty_intake(self):
         self.propose("AppTests", "TwoSnapshotTests")
         self.attach()

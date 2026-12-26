@@ -1,8 +1,17 @@
 # 01. Publish the completed demo dataset once
 
-When Where opens a demo, it can first put someone in New York from a GPS sample and then correct that same day to California. The widget used to rebuild the year's history after importing the samples and again after each manual entry. Nobody opening the finished demo needed the intermediate versions.
-
 Status: complete. [PR 549](https://github.com/kyleve/Stuff/pull/549) merged as `88e17d8fb` ([STU-203](https://linear.app/kve/issue/STU-203)). The [original plan](https://github.com/kyleve/Stuff/blob/26745d86c/Plans/2026-11-20-ios-test-performance/01-demo-journal-batch.md) was reviewed against `798c61cc4` on November 20. It could land independently of [Calendar zoom](02-calendar-zoom-layout.md).
+
+## Summary
+
+Demo setup rebuilt the widget’s year after every correction, exposing unfinished travel history.
+
+1. **Publish the completed year once.** The final days, authors and audit records stay the same.
+2. **Roll back the day writes if a correction fails.** The widget receives nothing from the failed batch.
+
+## How an intermediate result could reach the widget
+
+When Where opens a demo, it can first put someone in New York from a GPS sample and then correct that same day to California. The widget used to rebuild the year's history after importing the samples and again after each manual entry. Nobody opening the finished demo needed the intermediate versions.
 
 ## Which writes belong together?
 

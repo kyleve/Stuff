@@ -4,6 +4,15 @@
 - **Depends on** [04c — Code discussion](04c-code-discussion.md)
 - **Shared context** [Returning to a review](README.md#return-to-a-review) and [Q-20](README.md#incremental-review-decision)
 
+## Summary
+
+Showing only changes since the last visit can hide entire files a reviewer never read.
+
+1. **Resume at the last reliable position and see what remains across plans and code.**
+2. **Show updates to reviewed material and the full diff for unread work.** Skipped items return in full when they change.
+
+## Returning after a new push
+
 You reviewed the download logic on Monday, skipped a generated snapshot and stopped before the tests. On Tuesday the author changes one retry condition and updates that snapshot. You want just the new edit to the retry logic, the changed image and the **whole** test diff. A single “since Monday” comparison would lose tests you never read.
 
 Deliver [US-13 and R-26](README.md#requirements) locally for standalone plans, embedded plans and code. The controls, matching strategy and private storage below are proposals. Keep the [scope boundaries](README.md#not-required-and-explicitly-avoided). The [roadmap](ROADMAP.md) describes separate possibilities.

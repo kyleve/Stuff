@@ -4,6 +4,16 @@
 - Dependencies: [01 — Settings destinations](01-settings-destinations.md)
 - [US-03 and US-04](README.md#user-stories) · [R-04 through R-07](README.md#requirements) · [X-01 through X-03](README.md#exclusions)
 
+## Summary
+
+A search or permission prompt can linger too long, while a trip draft can disappear too soon.
+
+1. **Start each Home search fresh.**
+2. **Keep a stay draft through picker visits and folds.** Reopening the same stay starts a separate edit.
+3. **Discard unanswered diagnostics prompts on exit.** An old confirmation cannot authorize a changed logging policy.
+
+## Which choices should survive navigation?
+
 Open Home, type a search and back out. The next visit should start with an empty field. Now imagine choosing a region inside an unfinished stay. Backing out of that picker or unfolding the device should leave the draft exactly where it was.
 
 The owner grouped these planner changes with a similar question in Privacy & Diagnostics. How long should an unanswered confirmation remain valid?

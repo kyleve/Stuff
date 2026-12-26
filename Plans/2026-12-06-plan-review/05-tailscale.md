@@ -4,6 +4,15 @@
 - **Depends on** [04e — Review inbox](04e-inbox.md)
 - **Shared context** [Review from the Mac mini](README.md#review-from-the-mac-mini)
 
+## Summary
+
+An iPhone can lose its connection to the review Mac just as the owner submits a question.
+
+1. **Continue a review over Tailscale on a paired iPhone.** Local Mac review still works with Tailscale off.
+2. **Keep unsent work across restarts.** Only a confirmed save on the Mac counts toward sign-off.
+
+## Losing signal on the train
+
 On the train, choose **Continue reviewing** to reopen the diagram you were reading on the Mac. Post a question as the train loses signal. The phone can keep it queued across a restart. Only **Saved on Mac mini** means the comment reached the designated working tree and counts toward sign-off. Once connected, find the reply on either device.
 
 This is the first private device trial for [US-05](README.md#user-stories), covering [R-09, R-10, R-12 and R-18](README.md#requirements). Install the iOS build matching the Mac mini service and Mac Catalyst app. Carry the [exact build check](06-api.md#require-the-same-build) from 01 through the private connection. Both installations render natively. Extend the existing API to a paired device and retain all [scope boundaries](README.md#not-required-and-explicitly-avoided). Local Catalyst review must keep working with Tailscale disabled.

@@ -4,6 +4,15 @@
 - Dependencies: none
 - [US-01 and US-04](README.md#user-stories) · [R-01, R-02 and R-07](README.md#requirements) · [X-01 through X-03](README.md#exclusions)
 
+## Summary
+
+Work started in Settings can finish after the user leaves and affect a later visit.
+
+1. **Start each Data visit fresh.** A late backup cannot replace a newer archive or present its share sheet.
+2. **Honor the latest alert choice across visits, even if an earlier permission request finishes last.**
+
+## Two different consequences of leaving Settings
+
 Suppose a backup is still reading evidence when someone leaves Data, opens Alerts and then comes back to try again. The first request may finish last. It must leave the new share sheet and its archive alone.
 
 A similar sequence in Alerts has a different consequence. If someone turns on the daily summary, leaves and turns it off again, the scheduler must end up with the summary off even if the first change was still waiting for permission.

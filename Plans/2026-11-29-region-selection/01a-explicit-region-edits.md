@@ -2,6 +2,15 @@
 
 **Status** `outline` · **Follows** [01 · Join without replacing regions](01-safe-onboarding.md) · [US-01 and US-02, R-03 and R-05](README.md#stories-and-requirements) · [STU-356](https://linear.app/kve/issue/STU-356)
 
+## Summary
+
+Saving an entire region picker draft could undo changes received from another phone while the picker was open.
+
+1. **Save only deliberate changes.** A color edit should leave a newly synced symbol and other regions alone.
+2. **Discard drafts that belong to a different account, store or history.** Joining without edits still writes no regions.
+
+## Why this can follow the first trial
+
 The first personal trial can leave both phones’ region settings untouched. Before changing those settings, make sure the editor cannot erase an update that arrived while it was open. The December 12 decision moved this work out of phase 01. Setup still skips the picker when it finds existing choices.
 
 ## Why prefilling alone is insufficient

@@ -18,6 +18,7 @@ from Tools.CI.ci_declarations import (
 from Tools.CI.ci_followup import validated_followup
 from Tools.CI.ci_merge_validation import MissingMergeEvidence, validated_merge
 from Tools.CI.ci_paths import (
+    MR_REVIEW_RUNNER,
     TLA_ROOTS,
     TLA_SPEC_NAME,
     documentation_path,
@@ -96,11 +97,6 @@ class Decision:
         return self.selection in {"documentation", "reused"}
 
     @property
-    def subway_mosaic_only(self):
-        # The installer uses this stricter test to skip publication.
-        return self.selection == "mosaic" and not self.tla_specs
-
-    @property
     def run_native(self):
         return self.selection in {"native", "full", "nightly", "review"}
 
@@ -120,12 +116,8 @@ class Decision:
         flags = {
             "run_lint": self.run_native or tools,
             "run_tools": tools,
-            # The Linux verifier also checks explicitly empty CircleCI assignments.
-            "run_web": True,
             "run_architecture": architecture or self.selection == "review",
-            "run_macos": self.run_native,
             "run_native": self.run_native,
-            "run_lint_rules": tools,
             "run_architecture_rules": architecture,
             "run_host_tests": ordinary,
             "run_boundary_tests": self.run_boundary_tests,
@@ -325,7 +317,7 @@ def raw_diff(root, revisions, *paths):
 def review_runner(root, head):
     # Check the pinned revision even when the working copy is sparse.
     runner = subprocess.check_output(
-        ["git", "ls-tree", head, "--", "MrReview/Tools/test.rb"],
+        ["git", "ls-tree", head, "--", MR_REVIEW_RUNNER],
         cwd=root,
         stderr=subprocess.PIPE,
         timeout=10,

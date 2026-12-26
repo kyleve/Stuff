@@ -1,12 +1,19 @@
 # 04 — Organize Apple products and specifications
 
-A developer looking for Where will find the app, extensions, RegionViewer and product-specific libraries under `Apple/Apps/Where`. They will still run `./test WhereCoreTests` from the root. They will need to change two commands in any private scripts. The new paths are `./Apple/Apps/Where/install` and `./Apple/Apps/Where/archive`. Remove the old directory after updating all repository callers.
-
 - Status: complete
 - Depends on: [03 · Developer tools](03-developer-tools.md)
 - Shared context: [Overview](README.md)
 
-## Deliverable
+## Summary
+
+Moving Apple products can silently drop tests, resources or signing checks when a caller still uses an old path.
+
+1. **Move products and libraries under `Apple/` and Where’s protocol models to `Specifications/Where/`.** Target identities and root test commands stay stable.
+2. **Use the new Where install and archive paths.** Private launchers get no forwarding commands.
+
+## What changes for private scripts
+
+A developer looking for Where will find the app, extensions, RegionViewer and product-specific libraries under `Apple/Apps/Where`. They will still run `./test WhereCoreTests` from the root. They will need to change two commands in any private scripts. The new paths are `./Apple/Apps/Where/install` and `./Apple/Apps/Where/archive`. Remove the old directory after updating all repository callers.
 
 Move related code, tests, resources and snapshot references together. Keep build identities, generated inputs, distribution, protocol behavior and selection intact. A test can disappear silently if its source glob no longer matches. A signing check can also succeed while overlooking an app whose path changed. Compare actual membership and exercise the negative cases before accepting each move.
 

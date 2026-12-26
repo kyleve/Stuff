@@ -122,9 +122,10 @@ def load_apps(path=REGISTRY):
         signed = (bundle, *(f"{bundle}/PlugIns/{name}.appex" for name in extensions))
         source = value.get("sourceDirectory")
         if source is not None and (
-            not isinstance(source, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", source)
+            not isinstance(source, str)
+            or not re.fullmatch(r"[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*", source)
         ):
-            raise ValueError("Source directory must be one repository-root directory")
+            raise ValueError("Source directory must be a safe repository-relative path")
         info = value["requiredInfo"]
         if not isinstance(info, dict) or not all(
             isinstance(k, str) and isinstance(v, str) for k, v in info.items()

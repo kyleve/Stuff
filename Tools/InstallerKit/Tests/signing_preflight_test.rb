@@ -1,10 +1,12 @@
 # frozen_string_literal: true
 
 require 'fileutils'
+require 'json'
 require 'minitest/autorun'
 require 'open3'
 require 'tmpdir'
 require_relative '../../repository'
+require_relative '../signing_preflight'
 
 class SigningPreflightTest < Minitest::Test
   ROOT = Repository.root(__FILE__)
@@ -26,6 +28,7 @@ class SigningPreflightTest < Minitest::Test
         targets = ARGV.each_cons(2).filter_map { |argument, value| value if argument == '-target' }
         puts JSON.generate(targets.map do |name|
           identifier = ENV['FIXTURE_BUNDLE_ID'] || "com.example.#{name}"
+          identifier = ENV.fetch('READER_ID', identifier) if name == 'MrReview'
           { target: name, buildSettings: {
             'WHERE_AUDIENCE' => ENV.fetch('FIXTURE_AUDIENCE'),
             'PRODUCT_BUNDLE_IDENTIFIER' => identifier
@@ -44,12 +47,50 @@ class SigningPreflightTest < Minitest::Test
     FileUtils.remove_entry(@directory)
   end
 
+  def test_nested_sources_must_be_real_directories
+    path = 'Apple/Apps/Example'
+    FileUtils.mkdir_p(File.join(@source, 'Apple'))
+    refute InstallerSigningPreflight.source_available?(@source, path)
+    FileUtils.mkdir_p(File.join(@source, path))
+    assert InstallerSigningPreflight.source_available?(@source, path)
+    File.symlink(File.join(@source, 'Apple'), File.join(@source, 'Linked'))
+    ['Linked/Apps/Example', '../other', 'Apple//Example', '/absolute'].each do |invalid|
+      assert_raises(ArgumentError) { InstallerSigningPreflight.source_available?(@source, invalid) }
+    end
+  end
+
   def test_probes_the_generated_project_and_workspace_without_signing
     stdout, stderr, status = preflight
 
     assert status.success?, stderr
     assert_match(/where: .*WhereShareExtension.*StuffApps\.xcworkspace \(Where Development\)/, stdout)
     refute_includes stdout, 'throw:'
+  end
+
+  def test_deployed_and_proposed_controllers_both_reject_invalid_reader_settings
+    legacy = File.join(@directory, 'legacy')
+    FileUtils.mkdir_p(File.join(legacy, '.github'))
+    FileUtils.ln_s(File.join(ROOT, 'Tools'), File.join(legacy, 'Tools'))
+    apps = JSON.parse(File.read(File.join(ROOT, '.github/installer-apps.json')))
+    reader = apps.find { |app| app['id'] == 'mrreview' }
+    registry = File.join(legacy, '.github/installer-apps.json')
+    reader['sourceDirectory'] = 'MrReview'
+    File.write(registry, JSON.generate(apps))
+
+    root = File.join(@source, 'Apple', 'Apps', 'MrReview')
+    FileUtils.mkdir_p(File.join(root, 'Tools'))
+    [ROOT, legacy].each do |controller|
+      stdout, stderr, status = preflight(controller: controller)
+      assert status.success?, stderr
+      refute_includes stdout, 'mrreview:'
+    end
+
+    FileUtils.mkdir_p(File.join(root, 'App'))
+    [ROOT, legacy].each do |controller|
+      _stdout, stderr, status = preflight({ 'READER_ID' => 'invalid' }, controller: controller)
+      refute status.success?
+      assert_includes stderr, 'mrreview/MrReview: expected an explicit bundle identifier'
+    end
   end
 
   def test_rejects_an_unresolved_project_or_archive_scheme
@@ -76,12 +117,12 @@ class SigningPreflightTest < Minitest::Test
 
   private
 
-  def preflight(overrides = {}, scheme: 'Where Development')
+  def preflight(overrides = {}, scheme: 'Where Development', controller: ROOT)
     environment = {
       'PATH' => "#{@directory}:#{ENV.fetch('PATH')}",
       'FIXTURE_SCHEME' => scheme,
       'FIXTURE_AUDIENCE' => 'development'
     }.merge(overrides)
-    Open3.capture3(environment, RbConfig.ruby, PREFLIGHT, ROOT, @source)
+    Open3.capture3(environment, RbConfig.ruby, PREFLIGHT, controller, @source)
   end
 end

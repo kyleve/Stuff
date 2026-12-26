@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from Tools.CI.ci_paths import MR_REVIEW_RUNNER
 from Tools.CI.web_selection import (
     playwright_projects as playwright_projects,
     workspaces as workspaces,
@@ -46,7 +47,7 @@ def _command(suite: str) -> str:
         "architecture:lint": "swift run bumper lint . --timings",
         "installer:deployed": "ruby Tools/InstallerKit/signing_preflight.rb installer-controller installer-source",
         "installer:proposed": "ruby Tools/InstallerKit/signing_preflight.rb installer-source installer-source",
-        "MrReviewHostTests": "ruby MrReview/Tools/test.rb",
+        "MrReviewHostTests": f"ruby {MR_REVIEW_RUNNER}",
         "MrReviewCatalyst": "tuist xcodebuild build -scheme MrReview (Mac Catalyst)",
     }[suite]
 
@@ -56,7 +57,7 @@ def _github(root, decision, steps):
 
     flags = decision.outputs()
     flags["run_review_tests"] = str(
-        decision.run_native and (root / "MrReview/Tools/test.rb").is_file()
+        decision.run_native and (root / MR_REVIEW_RUNNER).is_file()
     ).lower()
     for step, children in by_step(root, flags).items():
         for suite in children:
@@ -130,10 +131,7 @@ def assignments(root, report, trace, unsafe, *, audit):
         for path, data in trace.items()
     ):
         baseline = full("Inventory or policy", nightly=audit)
-    if (
-        baseline.selection == "review"
-        and not (root / "MrReview/Tools/test.rb").is_file()
-    ):
+    if baseline.selection == "review" and not (root / MR_REVIEW_RUNNER).is_file():
         baseline = full("Unavailable focused runner")
     if report["mode"] == "full" and not baseline.run_native:
         baseline = full("Widened selection")
@@ -233,7 +231,8 @@ def _tool_rows(rows, tools):
 
 def project_consumers(root, suites, trace, *, revision, full):
     """Validate the union before presenting the jobs that will actually run."""
-    from Tools.CI.ci_controls import web_controls
+    from Tools.CI.ci_controls import select_tool_setup, web_controls
+    from Tools.CI.ci_routing import group_names
     from Tools.CI.ci_observation import FLYOVER, PUBLICATION
     from Tools.CI.tool_consumers import projected_groups
     from Tools.CI.web_selection import web_comparison
@@ -282,6 +281,10 @@ def project_consumers(root, suites, trace, *, revision, full):
             for project in projects.get(site, ()):
                 required.add(f"npm:{site}:test:browser:{project}")
     errors.extend(assignment_errors(proposed, required, set(), {}))
+    if not full:
+        suites["controls"] = select_tool_setup(
+            root, suites["controls"], group_names(tools), revision=revision
+        )
     suites["controls"].extend(web_controls(web["worker"]))
     suites.update(
         web=web,

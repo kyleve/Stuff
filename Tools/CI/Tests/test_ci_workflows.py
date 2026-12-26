@@ -13,7 +13,7 @@ import subprocess
 import unittest
 
 from Tools.CI import ci_observation, web_evidence
-from Tools.CI.ci_changes import Decision
+from Tools.CI.ci_changes import Decision, path_inputs
 from Tools.CI.ci_decision import record_classification
 from Tools.repository import repository_root
 from Tools.CI.Tests.ci_test_support import GitRepository
@@ -550,6 +550,9 @@ fi
                 self.assertIn("!cancelled()", job["if"])
                 self.assertIn("needs.changes.result != 'success'", job["if"])
                 flag = self.validation_jobs["github_actions"]["workers"][job["name"]]
+                if key == "test-web":
+                    self.assertIn("github.event_name != 'schedule'", job["if"])
+                    flag = "run_native"
                 self.assertIn(f"needs.changes.outputs.{flag} != 'false'", job["if"])
                 self.assertIn(
                     "!contains(github.event.pull_request.title, 'NO-CI')", job["if"]
@@ -562,7 +565,7 @@ fi
         self.assertIn('--checkout "$GITHUB_SHA"', command["run"])
         outputs = classifier["outputs"]
         self.assertEqual(outputs["verified"], "${{ steps.verify.outcome }}")
-        for flag in outputs.keys() - {"verified"}:
+        for flag in outputs.keys() - {"verified", "upper_pr"}:
             self.assertEqual(
                 outputs[flag], "${{ steps.classify.outputs." + flag + " }}"
             )
@@ -578,17 +581,12 @@ fi
     def test_verified_groups_and_pipeline_are_recorded_only_after_success(self):
         jobs = self.github["jobs"]
         tools = jobs["test-tools"]
-        for language in ("python", "ruby"):
-            step = next(
-                s
-                for s in tools["steps"]
-                if s.get("name") == f"{language.title()} tool tests"
-            )
-            self.assertEqual(
-                step["run"], f"python3 -m Tools.CI.ci_observation tools {language}"
-            )
-            self.assertNotIn("if", step)
-            self.assertNotIn("continue-on-error", step)
+        step = next(
+            s for s in tools["steps"] if s.get("name") == "Python and Ruby tool tests"
+        )
+        self.assertEqual(step["run"], "python3 -m Tools.CI.ci_observation tools")
+        self.assertNotIn("if", step)
+        self.assertNotIn("continue-on-error", step)
         self.assertEqual(tools["steps"][-2]["name"], "Verify tool suites")
         web = jobs["test-web"]
         for job, name, field in (
@@ -674,6 +672,50 @@ fi
             },
         )
 
+    def test_stack_defers_test_jobs_until_the_pr_targets_main(self):
+        setup = self.setup["workflows"]["Select workflows"]["when"]
+        # The same full selection runs only lint above the bottom of the stack.
+        for base, trunk, run_tests in (
+            ("main", "", True),
+            ("main", "main", True),
+            ("foundation", "main", False),
+            ("reader", "main", False),
+        ):
+            with self.subTest(base=base, trunk=trunk):
+                github = self.worker_values(
+                    Decision("full", "").outputs(), base=base, trunk=trunk
+                )
+                circle = {
+                    "pipeline.event.name": "pull_request",
+                    "pipeline.event.github.pull_request.base.ref": base,
+                    "pipeline.event.context.stack.base.ref": trunk,
+                    "pipeline.event.github.pull_request.title matches /.*NO-CI.*/": False,
+                    "pipeline.parameters.manual_full_gate": "false",
+                    "pipeline.parameters.flyover_export": "false",
+                    "pipeline.parameters.installer_archive": "false",
+                    "pipeline.git.branch": "feature",
+                    "pipeline.config.ref": "refs/heads/feature",
+                }
+                self.assertEqual(self.condition(setup, circle), run_tests)
+                self.assertEqual(
+                    self.selected_workers(github),
+                    self.github_workers if run_tests else {"format"},
+                )
+
+    def test_stack_preserves_lint_selection_and_requires_both_bases(self):
+        docs = self.worker_values(
+            Decision("documentation", "").outputs(), base="foundation", trunk="main"
+        )
+        self.assertEqual(self.selected_workers(docs), set())
+        for base, trunk in (("", "main"), ("foundation", ""), ("feature", "release")):
+            values = self.worker_values(
+                Decision("full", "").outputs(), base=base, trunk=trunk
+            )
+            self.assertEqual(self.selected_workers(values), self.github_workers)
+        values = self.worker_values(Decision("full", "").outputs())
+        values["needs.changes.outputs.upper_pr"] = ""
+        self.assertEqual(self.selected_workers(values), self.github_workers)
+
     def test_web_gate_handles_manual_and_nightly_pipelines_and_empty_pr_scope(self):
         triggers = self.github.get("on", self.github.get("true"))
         self.assertTrue(
@@ -721,9 +763,9 @@ fi
         commands = [
             s["run"]
             for s in steps
-            if s.get("if") == "hashFiles('MrReview/Tools/test.rb') != ''"
+            if s.get("if") == "hashFiles('Apple/Apps/MrReview/Tools/test.rb') != ''"
         ]
-        self.assertIn("mise exec -- ruby MrReview/Tools/test.rb", commands)
+        self.assertIn("mise exec -- ruby Apple/Apps/MrReview/Tools/test.rb", commands)
         self.assertIn("-scheme MrReview", "\n".join(commands))
 
     def test_installer_preflight_uses_main_controller_and_exact_pr_source(self):
@@ -888,7 +930,7 @@ fi
         setup = next(
             step
             for step in classifier["steps"]
-            if step.get("uses") == "jdx/mise-action@v3"
+            if step.get("uses") == "jdx/mise-action@v5"
         )
         self.assertEqual(setup["with"]["install_args"], "ruby")
         classify_step = next(
@@ -936,16 +978,23 @@ fi
             raise AssertionError(expression)
         return eval(compile(tree, "<job condition>", "eval"), {"__builtins__": {}})
 
-    def worker_values(self, decision, *, result="success", verified="success"):
+    def worker_values(
+        self, decision, *, result="success", verified="success", base="main", trunk=""
+    ):
         values = {
             "contains(github.event.pull_request.title, 'NO-CI')": False,
             "cancelled()": False,
             "github.event_name": "pull_request",
+            "github.event.pull_request.base.ref": base,
+            "github.event.pull_request.stack.base.ref": trunk,
             "needs.changes.result": result,
             "needs.changes.outputs.verified": verified,
         }
-        # Substitute run_lint_rules before run_lint, and likewise for architecture.
         outputs = self.github["jobs"]["changes"]["outputs"]
+        values["needs.changes.outputs.upper_pr"] = str(
+            self.condition(outputs["upper_pr"], values)
+        ).lower()
+        # Substitute run_architecture_rules before the shorter run_architecture.
         for name in sorted(outputs, key=len, reverse=True):
             if name.startswith("run_"):
                 values[f"needs.changes.outputs.{name}"] = decision.get(name, "")
@@ -961,9 +1010,10 @@ fi
     def assert_worker_steps_match_evidence(self, workers, decision, values):
         jobs = {job["name"]: (key, job) for key, job in self.github["jobs"].items()}
         # GitRepository includes the Mr Review runner in every checkout.
-        values["hashFiles('MrReview/Tools/test.rb')"] = "present"
+        values["hashFiles('Apple/Apps/MrReview/Tools/test.rb')"] = "present"
         expected = {
             **decision,
+            "run_web": "true",
             "run_review_tests": str("test-macos" in workers).lower(),
             "run_review_architecture": str(decision["selection"] == "review").lower(),
         }
@@ -1043,6 +1093,39 @@ fi
         )
         return decision
 
+    def test_tool_installs_require_a_proven_skip(self):
+        steps = self.github["jobs"]["test-tools"]["steps"]
+        setup = next(step for step in steps if step.get("id") == "setup")
+        self.assertEqual(setup["run"], "python3 -m Tools.CI.ci_observation setup")
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary) / "setup"
+            subprocess.run(
+                ["bash", "-e", "-c", setup["run"]],
+                cwd=repository_root(__file__),
+                env={
+                    "PATH": os.environ["PATH"],
+                    "GITHUB_OUTPUT": str(output),
+                    "GITHUB_JOB": "test-tools",
+                    "GITHUB_REPOSITORY": "owner/repo",
+                    "GITHUB_SHA": "a" * 40,
+                    "GITHUB_RUN_ID": "17",
+                    "GITHUB_RUN_ATTEMPT": "1",
+                    "RUNNER_TEMP": temporary,
+                    "CI_TOOL_GROUPS": "Reports",
+                },
+                check=True,
+            )
+            self.assertEqual(
+                output.read_text().splitlines(), ["npm=false", "bundler=false"]
+            )
+        for name, key in (
+            ("Install site dependencies", "npm"),
+            ("Install locked Ruby dependencies", "bundler"),
+        ):
+            step = next(step for step in steps if step.get("name") == name)
+            self.assertLess(steps.index(setup), steps.index(step))
+            self.assertEqual(step["if"], f"steps.setup.outputs.{key} != 'false'")
+
     def test_report_edit_runs_reports_and_its_downstream_tests(self):
         with tempfile.TemporaryDirectory() as directory:
             repo = GitRepository(directory)
@@ -1081,7 +1164,7 @@ fi
                 "CI_TOOL_GROUPS": groups,
             }
             for step in job["steps"]:
-                if step.get("name") in {"Python tool tests", "Ruby tool tests"}:
+                if step.get("name") == "Python and Ruby tool tests":
                     result = subprocess.run(
                         ["bash", "-e", "-c", step["run"]],
                         cwd=repo.root,
@@ -1119,19 +1202,42 @@ fi
         model = "Specifications/Where/Lifecycle/Lifecycle.tla"
         production = "Apple/Apps/Where/WhereCore/Sources/Core.swift"
         test = "Apple/Apps/Where/WhereCore/Tests/Replica.swift"
-        reader = "MrReview/App/Sources/Scene.swift"
-        cases = (
-            ("pull_request", ["README.md"], web, ""),
-            ("pull_request", [model], web, "Lifecycle"),
-            ("pull_request", audit, tools, ""),
-            ("pull_request", [".circleci/Tests/test_worker.py"], tools, ""),
-            ("pull_request", [".agents/skills/demo/agents/openai.yaml"], tools, ""),
+        reader = "Apple/Apps/MrReview/App/Sources/Scene.swift"
+
+        def check_workers(decision, event, workers, specs):
+            self.assertEqual(decision["tla_specs"], specs)
+            values = self.worker_values(decision)
+            values["github.event_name"] = event
+            self.assertEqual(self.selected_workers(values), workers)
+            self.assert_worker_steps_match_evidence(workers, decision, values)
+
+        # Exercise path combinations directly against the workflow conditions.
+        # The pinned runs below cover Git, the shell steps and model verification.
+        for paths, workers, specs in (
+            ([model], web, "Lifecycle"),
+            ([".circleci/Tests/test_worker.py"], tools, ""),
+            ([".agents/skills/demo/agents/openai.yaml"], tools, ""),
             (
-                "pull_request",
                 ["Web/Flyover/src/app.ts", "Tools/Tests/test_flyover.py", model],
                 tools,
                 "Lifecycle",
             ),
+            ([".bumper/Sources/Rules.swift", production], all_workers, ""),
+            (["Tools/Tests/command_test.rb", model], tools, "Lifecycle"),
+            ([*audit, production], all_workers, ""),
+            ([production], all_workers, ""),
+            ([editor], web, ""),
+            ([editor, model], web, "Lifecycle"),
+            ([editor, production], all_workers, ""),
+        ):
+            with self.subTest(paths=paths):
+                check_workers(
+                    path_inputs(paths).outputs(), "pull_request", workers, specs
+                )
+
+        cases = (
+            ("pull_request", ["README.md"], web, ""),
+            ("pull_request", audit, tools, ""),
             (
                 "pull_request",
                 ["BumperBowling.swift", ".bumper/Tests/Rules.swift"],
@@ -1139,25 +1245,8 @@ fi
                 "",
             ),
             ("pull_request", [".circleci/snapshot-shards.json"], all_workers, ""),
-            (
-                "pull_request",
-                [".bumper/Sources/Rules.swift", production],
-                all_workers,
-                "",
-            ),
-            (
-                "pull_request",
-                ["Tools/Tests/command_test.rb", model],
-                tools,
-                "Lifecycle",
-            ),
-            ("pull_request", [*audit, production], all_workers, ""),
             ("pull_request", [test, model], all_workers, "Lifecycle"),
-            ("pull_request", [production], all_workers, ""),
-            ("pull_request", [editor], web, ""),
-            ("pull_request", [editor, model], web, "Lifecycle"),
             ("pull_request", [reader, model], review, "Lifecycle"),
-            ("pull_request", [editor, production], all_workers, ""),
             ("pull_request", [".github/workflows/ci.yml"], all_workers, ""),
             ("pull_request", [], all_workers, "Another Lifecycle"),
             ("workflow_dispatch", ["README.md"], all_workers, "Another Lifecycle"),
@@ -1174,15 +1263,16 @@ fi
             )
             checker.chmod(0o755)
             repo = GitRepository(root)
+            head = repo.base
             for index, (event, paths, workers, specs) in enumerate(cases):
                 with self.subTest(event=event, paths=paths):
-                    base = repo.git("rev-parse", "HEAD")
+                    base = head
                     for path in paths:
                         repo.write(path, f"change {index}")
                     head = repo.commit() if paths else base
                     output = Path(directory) / f"output-{index}"
                     decision = self.workflow_decision(repo, base, head, event, output)
-                    self.assertEqual(decision["tla_specs"], specs)
+                    check_workers(decision, event, workers, specs)
                     if event == "schedule":
                         self.assertEqual(decision["selection"], "nightly")
                         self.assertEqual(
@@ -1193,10 +1283,6 @@ fi
                             },
                             set(),
                         )
-                    values = self.worker_values(decision)
-                    values["github.event_name"] = event
-                    self.assertEqual(self.selected_workers(values), workers)
-                    self.assert_worker_steps_match_evidence(workers, decision, values)
 
     def test_nightly_credentials_only_reach_the_pinned_native_controller(self):
         jobs = self.github["jobs"]
@@ -1269,7 +1355,7 @@ fi
     def test_conditional_checks_only_narrow_after_verified_classification(self):
         jobs = self.github["jobs"]
         checks = {
-            ("format", "Test lint rules"): "run_lint_rules",
+            ("format", "Test lint rules"): "run_tools",
             ("test-tools", "RegionKit boundary converter tests"): "run_boundary_tests",
             ("test-macos", "Host-side regression tests"): "run_host_tests",
             (
@@ -1338,7 +1424,7 @@ fi
         # The launcher gets the pinned Java toolchain through mise.
         self.assertNotIn("TLA_JAVA", step["env"])
         self.assertIn(
-            "jdx/mise-action@v3",
+            "jdx/mise-action@v5",
             [
                 s.get("uses")
                 for s in classifier["steps"][: classifier["steps"].index(step)]
@@ -1920,6 +2006,89 @@ fi
                 )
                 self.assertEqual(output.strip(), "halted" if stale else "")
 
+    def test_distribution_plans_once_and_serializes_manual_and_event_runs(self):
+        parent = json.loads(
+            subprocess.check_output(
+                [
+                    "ruby",
+                    "-ryaml",
+                    "-rjson",
+                    "-e",
+                    "puts JSON.generate(YAML.load_file(ARGV[0]))",
+                    str(
+                        repository_root(__file__)
+                        / ".github/workflows/installer-distribution.yml"
+                    ),
+                ],
+                text=True,
+            )
+        )
+        lock = parent["concurrency"]
+        self.assertIn(
+            "github.event.pull_request.number || github.event.inputs.pull_request || 'main'",
+            lock["group"],
+        )
+        self.assertFalse(lock["cancel-in-progress"])
+        self.assertEqual(lock["queue"], "max")
+        jobs = parent["jobs"]
+        self.assertEqual(set(jobs), {"plan", "retire", "distribute"})
+        self.assertNotIn("plan", self.distribution["jobs"])
+        self.assertIn(
+            "github.event_name == 'push' && 'xcode-27' || 'ubuntu-latest'",
+            jobs["plan"]["runs-on"],
+        )
+        checkout = jobs["plan"]["steps"][0]["with"]
+        self.assertIn(
+            "github.event_name == 'push' && '0' || '1'", checkout["fetch-depth"]
+        )
+        self.assertEqual(parent["permissions"]["actions"], "read")
+        self.assertEqual(parent["permissions"]["contents"], "read")
+        self.assertNotIn("permissions", jobs["plan"])
+        for name, action in (("retire", "retire"), ("distribute", "publish")):
+            self.assertEqual(jobs[name]["needs"], "plan")
+            self.assertIn(f"needs.plan.outputs.action == '{action}'", jobs[name]["if"])
+        # Without an explicit status function GitHub silently requires success()
+        # and a blocked sibling prevents every otherwise valid archive.
+        gate = jobs["distribute"]["if"]
+        self.assertIn("!cancelled()", gate)
+        for action, status, blocked, cancelled, expected in (
+            ("publish", "success", "", False, True),
+            ("publish", "failure", "throw", False, True),
+            ("publish", "failure", "", False, False),
+            ("publish", "failure", "throw", True, False),
+            ("skip", "failure", "throw", False, False),
+            ("retire", "success", "", False, False),
+        ):
+            self.assertEqual(
+                self.condition(
+                    gate,
+                    {
+                        "needs.plan.outputs.action": action,
+                        "needs.plan.result": status,
+                        "needs.plan.outputs.blocked": blocked,
+                        "cancelled()": cancelled,
+                    },
+                ),
+                expected,
+            )
+        self.assertEqual(
+            jobs["plan"]["steps"][-1]["if"], "steps.plan.outputs.blocked != ''"
+        )
+        self.assertNotIn("strategy", jobs["retire"])
+        self.assertFalse(jobs["distribute"]["strategy"]["fail-fast"])
+        self.assertEqual(
+            jobs["distribute"]["strategy"]["matrix"]["app"],
+            "${{ fromJSON(needs.plan.outputs.apps) }}",
+        )
+        for key in ("sha", "channel"):
+            self.assertEqual(
+                jobs["distribute"]["with"][key], "${{ needs.plan.outputs." + key + " }}"
+            )
+        for job in (jobs["plan"], jobs["retire"], *self.distribution["jobs"].values()):
+            checkout = job["steps"][0]
+            self.assertEqual(checkout["with"]["ref"], "main")
+            self.assertFalse(checkout["with"]["persist-credentials"])
+
     def test_archive_handoff_routes_ready_skipped_and_failed_jobs(self):
         jobs = self.distribution["jobs"]
         archive = jobs["archive"]
@@ -1944,20 +2113,16 @@ fi
             needs = JSON.parse(ARGV.fetch(0), object_class: OpenStruct)
             puts JSON.generate([{jobs["publish"]["if"]}, {jobs["publication-failed"]["if"]}])
         """
-        for action, result, outcome, publish, expected in (
-            ("publish", "success", "archived", "success", [True, False]),
-            ("publish", "success", "archived", "failure", [True, True]),
-            ("publish", "success", "superseded", "skipped", [False, False]),
-            ("publish", "failure", "superseded", "skipped", [False, True]),
-            ("publish", "failure", "", "skipped", [False, True]),
-            ("publish", "success", "", "skipped", [False, True]),
-            ("retire", "skipped", "", "success", [True, False]),
+        for result, outcome, publish, expected in (
+            ("success", "archived", "success", [True, False]),
+            ("success", "archived", "failure", [True, True]),
+            ("success", "superseded", "skipped", [False, False]),
+            ("failure", "superseded", "skipped", [False, True]),
+            ("failure", "", "skipped", [False, True]),
+            ("success", "", "skipped", [False, True]),
         ):
-            with self.subTest(
-                action=action, result=result, outcome=outcome, publish=publish
-            ):
+            with self.subTest(result=result, outcome=outcome, publish=publish):
                 needs = {
-                    "plan": {"result": "success", "outputs": {"action": action}},
                     "archive": {"result": result, "outputs": {"outcome": outcome}},
                     "publish": {"result": publish},
                 }

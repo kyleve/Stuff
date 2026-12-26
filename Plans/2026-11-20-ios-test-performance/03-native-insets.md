@@ -1,8 +1,13 @@
 # 03. Capture the native safe-area test immediately
 
-A UIKit child should receive the safe-area insets requested for its parent. Once layout applies the insets, the test has everything it needs. It discards the captured image. Waiting for successive frames to look alike added about seven seconds to that check.
-
 Status: complete. [PR 552](https://github.com/kyleve/Stuff/pull/552) merged independently as `299b73b27` ([STU-339](https://linear.app/kve/issue/STU-339)). Independent review compared `62911f814` with `9dd17d9b5` and traced containment, inset adjustment, the readiness callback and teardown.
+
+## Summary
+
+A safe-area test spent about seven seconds waiting for pixels in an image it discarded.
+
+1. **Check the child’s insets as soon as layout applies them.** The test can skip waiting for stable pixels.
+2. **Keep checking for stable geometry over successive frames in the navigation bar test.**
 
 ## Why immediate capture is sufficient here
 

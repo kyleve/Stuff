@@ -11,6 +11,7 @@ import xml.etree.ElementTree as ET
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from Tools.CI.ci_paths import MR_REVIEW_ROOT
 from Tools.repository import PROJECT_MANIFESTS, repository_root
 from Tools.Testing.snapshot_shards import (
     DEFAULT_PLAN,
@@ -47,7 +48,7 @@ def snapshot_suites(root):
 def validate_scope(root):
     # A new dependency can make even a later, app-only PR affect another product.
     paths = subprocess.check_output(
-        ["git", "ls-files", "-z", "--", "MrReview/", "mr-review"], cwd=root
+        ["git", "ls-files", "-z", "--", MR_REVIEW_ROOT + "/", "mr-review"], cwd=root
     )
     graph = Graph.read(read_package(root), *read_projects(root))
     selection = graph.select([os.fsdecode(path) for path in paths.split(b"\0") if path])

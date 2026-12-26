@@ -21,8 +21,10 @@ The [directory contract](AGENTS.md) defines structure, ownership, and status.
 Ask the agent to use `$planning` and describe the desired outcome.
 For example: "Use $planning to plan the backup migration. Publish the plan for review."
 
-The skill starts with discovery of requirements and current behavior, then researches material unknowns.
-It asks focused questions and records evidence, assumptions, and decisions in the overview.
+The agent starts by discovering requirements and current behavior. For substantial work, an architecture reviewer examines the existing system while the approach is still open.
+If the next ordinary change would require another exception, the agent compares doing the work directly with removing the cause first. Independently verifiable prework can be a numbered plan with its own acceptance checks.
+
+The agent researches material unknowns, asks focused questions and records evidence, assumptions and shared decisions in the overview.
 Before marking plans ready, it reviews contradictions, missing requirements, scope additions, and agreement with repository constraints.
 Unresolved decisions remain visible with their impact and next action.
 The overview records the current operation, scope, planning stage, and next action before numbered plans exist.
@@ -44,6 +46,13 @@ Planning alone does not start implementation.
 Suppose a download replaces an offline guide. A reviewer wants to know whether a failed update can destroy the last good copy. Show both outcomes and put the review question beside the decision.
 
 ````markdown
+## Summary
+
+Travelers may lose their connection while updating an offline guide.
+
+1. **Keep reading during the download.** The saved guide stays available even if the download stops halfway.
+2. **Open the new guide only after it passes verification.** If the check fails, the previous copy remains available.
+
 ## Review focus
 
 - [Replacement](#replace-the-guide) Can the traveler still open the old guide after a failed check?
@@ -71,7 +80,8 @@ Later selected work uses the [outline template](../.agents/skills/planning/asset
 These outlines retain outcomes, known requirements, exclusions, dependencies, assumptions, questions, and a trigger for refinement.
 Outlines can sketch known boundaries. Unresolved details link to questions instead of speculative interfaces or implementation steps.
 
-After a deliverable completes, the agent uses its actual results to reconsider the next horizon.
+After a major phase and before completion, the agent looks again at the resulting system, including earlier deliveries. A simpler design may become apparent once the callers are in place.
+After each deliverable, the agent uses its actual results to reconsider the next horizon.
 It expands selected outlines in place, resolves relevant questions, and reviews them before implementation.
 Agreed requirements and exclusions remain in force as the design develops.
 GitHub comments can refine either detailed plans or outlines without changing their paths.

@@ -6,6 +6,15 @@ Dependencies: [01](01-guidance.md) and [02](02-installation.md)
 
 Scope: [US-04, R-04 and exclusions X-01–X-04](README.md#outcome-and-requirements)
 
+## Summary
+
+A documentation-only PR could break a skill’s links without triggering any checks.
+
+1. **Catch broken references locally and in CI.** Both checks work offline on a clean checkout.
+2. **Leave the checkout untouched.** The check reports problems without installing skills or rewriting files.
+
+## How the broken links escaped review
+
 Moving a reference can leave a link that works in one skill directory and fails in another. The first checker found seven such links in the Claude copies. A documentation-only PR could previously skip lint and merge those errors. Contributors needed the same check locally and in CI, including on a clean checkout with no installed skills.
 
 ## What the offline check can establish

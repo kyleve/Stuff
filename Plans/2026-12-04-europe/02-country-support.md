@@ -4,6 +4,16 @@
 - Depends on: [01 — Boundary evidence](01-boundary-evidence.md), with a viable Overture release and App Store distribution path
 - [Overview](README.md) · [Coverage](README.md#coverage) · [Requirements](README.md#requirements) · [Limits](README.md#limits)
 
+## Summary
+
+A single EU outline cannot tell travelers which supported countries they visited.
+
+1. **Track twelve European countries individually offline and preserve their days through backup and restore.**
+2. **Retire the EU choice without migrating old entries.** The owner confirmed there was no EU history to recover.
+3. **Check signed devices and public access to the boundary data before release.** Both checks remain open.
+
+## What a traveler can do offline
+
 A person can pick France and the UK, travel offline, correct a day and reopen the same history after restoring a backup. They can still find Ontario under Canada. A visit to an excluded neighbor stays outside the supported set. All three stories and X-01–03 apply.
 
 ## Execution decisions

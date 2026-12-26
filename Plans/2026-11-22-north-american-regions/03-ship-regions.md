@@ -4,6 +4,15 @@
 - Depends on [01. Country relationships](01-region-hierarchy.md) and [02. Reproducible boundaries](02-boundary-updater.md).
 - Covers [S-01 through S-03 and R-01 through R-05](README.md#requirements) within the [original scope](README.md#scope-boundaries).
 
+## Summary
+
+An older app could silently drop a day recorded with a newly introduced Canadian region ID.
+
+1. **Use all 13 Canadian provinces and territories across Where.** The trial’s separate Canada choice was retired before merge.
+2. **Protect history from incompatible readers.** The trial checked shared account versions and rejection of newer archives.
+
+## Why the first trial included Canada
+
 Saving a manual day in Nunavut had to work even if a traveler already used Where on another device. That device might understand the shape of a region ID while silently dropping an unfamiliar value. The first app trial therefore tested both the geography and the readers that would encounter new IDs.
 
 The trial ran on November 24. It allowed Canada alongside Ontario. [Plan 04](04-country-geometry.md) removed both national files and [plan 05](05-country-parents.md) retired Canada as a choice before [PR #563](https://github.com/kyleve/Stuff/pull/563) merged. The version checks remained necessary for all 13 new subdivision IDs.

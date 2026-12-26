@@ -1,8 +1,17 @@
 # 04. Seed demo lifecycle tests in early January
 
-A [test that checks whether demo logs leak into the real store](../../Where/WhereUI/Tests/DemoModeTests.swift) used to get slower as the year went on. The demo builds a history from January 1 through the model's current date. By November, even a test that only needed two isolated stores paid to generate nearly a year of travel.
-
 Status: complete. [PR 553](https://github.com/kyleve/Stuff/pull/553) merged as `3d33d33f6` ([STU-340](https://linear.app/kve/issue/STU-340)). The owner selected this change on November 20. Both sides of the comparison already included [plan 01's journal batch](01-demo-journal-batch.md).
+
+## Summary
+
+Demo lifecycle tests grew slower every month as they generated more of the current year.
+
+1. **Give eleven tests a fixed January 1 clock.** The demo can still advance to January 2 to include a missing day.
+2. **Keep a separate store for each test so a leak into real history remains detectable.**
+
+## How the date affected a log test
+
+A [test that checks whether demo logs leak into the real store](../../Where/WhereUI/Tests/DemoModeTests.swift) used to get slower as the year went on. The demo builds a history from January 1 through the model's current date. By November, even a test that only needed two isolated stores paid to generate nearly a year of travel.
 
 ## Why January 1 works
 

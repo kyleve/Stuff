@@ -42,27 +42,31 @@ PUSH_VALUES = {
 
 
 class CICircleCITests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        temporary = tempfile.TemporaryDirectory(prefix="CI continuation ü ")
+        cls.addClassCleanup(temporary.cleanup)
+        cls.seed = GitRepository(temporary.name)
+        cls.seed.write("README.md", "Revised docs\n")
+        cls.head = cls.seed.commit()
+
     def setUp(self):
         # Native fixtures have no merge ref or workspace catalog. They also
         # exercise continuation when web assignment evidence is unavailable.
         web = patch.object(ci_circleci, "web_assignment", side_effect=ValueError)
         web.start()
         self.addCleanup(web.stop)
-        temporary = tempfile.TemporaryDirectory(prefix="CI continuation ü ")
-        self.addCleanup(temporary.cleanup)
-        self.repo = GitRepository(temporary.name)
-        self.repo.write("README.md", "Revised docs\n")
-        head = self.repo.commit()
+        self.repo = self.seed.copy_for(self)
         self.environment = {
             "CI_PIPELINE_ID": PIPELINE_ID,
             "CIRCLE_WORKFLOW_ID": "6c4e414d-eff1-4249-af40-1344ebb18b79",
             "CIRCLE_WORKFLOW_JOB_ID": "9145782f-b226-4301-a77e-28382c993b2b",
             "CI_EVENT": "pull_request",
             "CI_BASE_SHA": self.repo.base,
-            "CI_HEAD_SHA": head,
+            "CI_HEAD_SHA": self.head,
             "CI_REPOSITORY": "example/Stuff",
             "CI_PR_NUMBER": "754",
-            "CI_CHECKOUT_SHA": head,
+            "CI_CHECKOUT_SHA": self.head,
             "CIRCLE_CONTINUATION_KEY": "synthetic-secret",
         }
 
@@ -284,10 +288,14 @@ class CICircleCITests(unittest.TestCase):
         self.assertEqual(self.diagnostic["reason"], "global_input")
 
     def test_mr_review_and_docs_select_one_mac_until_another_input_changes(self):
-        self.repo.write("MrReview/MrReviewUI/Sources/Reader.swift", "// reader\n")
+        self.repo.write(
+            "Apple/Apps/MrReview/MrReviewUI/Sources/Reader.swift", "// reader\n"
+        )
         head = self.repo.commit()
         self.repo.git("sparse-checkout", "set", "Tools", ".circleci")
-        self.assertFalse((self.repo.root / "MrReview/Tools/test.rb").exists())
+        self.assertFalse(
+            (self.repo.root / "Apple/Apps/MrReview/Tools/test.rb").exists()
+        )
         self.assertEqual(self.request(CI_HEAD_SHA=head)["parameters"], MR_REVIEW)
         self.assertEqual(
             self.request(CI_HEAD_SHA=head, CI_MANUAL_FULL_GATE="true")["parameters"],

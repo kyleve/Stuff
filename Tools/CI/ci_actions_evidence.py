@@ -22,10 +22,12 @@ def completed_step(steps, name, *, required=True, prefix=None):
     return matches[0]["name"] == name and succeeded(matches[0])
 
 
-def step_flags(outputs):
+def step_flags(outputs, *, unchanged_night=False):
     """Share derived conditions between the runner and completed attempt checks."""
     return {
         **outputs,
+        # The Linux verifier also checks explicitly empty CircleCI assignments.
+        "run_web": str(not unchanged_night).lower(),
         "run_review_architecture": str(outputs["selection"] == "review").lower(),
     }
 
@@ -41,11 +43,9 @@ def verified_pipeline(job):
 
 
 def matches_workers(by_name, jobs_config, decision, *, unchanged_night=False):
-    flags = step_flags(decision.outputs())
-    if unchanged_night:
-        if decision.selection != "reused":
-            return False
-        flags["run_web"] = "false"
+    if unchanged_night and decision.selection != "reused":
+        return False
+    flags = step_flags(decision.outputs(), unchanged_night=unchanged_night)
     flags["run_review_tests"] = str(decision.review_available).lower()
     for name, flag in jobs_config["workers"].items():
         expected = "success" if flags[flag] == "true" else "skipped"

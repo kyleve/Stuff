@@ -2,6 +2,15 @@
 
 Status: complete. No dependencies. This covers [R-01 and R-03](README.md#stories-requirements-and-exclusions).
 
+## Summary
+
+A small label change made the review report calculate channel differences across an entire screenshot.
+
+1. **Skip detailed calculations for identical rows.**
+2. **Report the same changed pixel count, largest channel difference and bounding rectangle.**
+
+## A one-pixel example
+
 Consider the 19 × 7 black image in the [regression tests](../../Shared/SnapshotKitTesting/Tests/SnapshotReferenceDiffTests.swift). Turn just the bottom right pixel white. The review should report one changed pixel out of 133, a maximum channel difference of 255 and a one-pixel rectangle at (18, 6). There is no need to calculate red, green and blue differences across the first six rows.
 
 ## How the report skips a row

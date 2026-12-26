@@ -5,6 +5,15 @@
 - Shared context: [Requirements, exclusions and delivery](README.md)
 - Issue: [STU-331](https://linear.app/kve/issue/STU-331/center-main-screen-content-with-inherited-width-policies)
 
+## Summary
+
+Merging the width changes could restore images that main had deliberately removed.
+
+1. **Keep all 65 upstream image deletions.** Production layout stays the same.
+2. **Check how the column behaves.** Tests still exercise inheritance, nesting, margins and scrolling.
+
+## What changed on main
+
 While the width change was in review, main removed many repeated images.
 Some of those files also showed our new columns. Accepting the branch's
 versions would quietly bring back cases the team had decided to drop.

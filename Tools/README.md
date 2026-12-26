@@ -177,13 +177,15 @@ The [Astro project](../Web/InstallerKit/README.md) owns routes, components, and 
 
 ## PR change counts
 
-Run `./pr-change-counts` for a Markdown table of changed files, added and deleted lines, and binary files. It compares the merge base of `origin/main` and `HEAD` with `HEAD` using committed trees. Use `./pr-change-counts --base <ref> --head <ref>` for a different base or head.
+Run `./pr-change-counts` for a Markdown table of changed files, added and deleted lines, net lines (added minus deleted), and binary files. It compares the merge base of `origin/main` and `HEAD` with `HEAD` using committed trees. Use `./pr-change-counts --base <ref> --head <ref>` for a different base or head.
 
 Rows sort by the sum of added and deleted lines, largest first. File count breaks ties. The total stays at the bottom.
 
-When **App code** or **Tests** spans multiple frameworks, indented rows break down that category using the same sort order. A single framework keeps one category row. Only the parent counts contribute to the total.
+**App code**, **Tests** and **Tooling** show indented rows when the category spans multiple groups and has more than 50 lines added and deleted combined. For example, 26 additions and 25 deletions qualify even though the net change is +1. Child rows use the same sort order. Only the parent counts contribute to the total.
 
-The framework name comes from the directory above `Sources`, `Tests` or `SnapshotTests` in the diff, so a deleted framework still has a name. Sites under `Web/` use the same label for source and tests. Flyover and InstallerKit retain **Flyover Web** and **InstallerKit Site** across historical moves. The editor uses **SubwayMosaic**. Files without a module name, such as `Workspace.swift`, appear under **Other** within the category.
+App code and tests use the module name from the directory above `Sources`, `Tests` or `SnapshotTests` in the diff, so a deleted module still has a name. Sites under `Web/` use the same label for source and tests. Flyover and InstallerKit retain **Flyover Web** and **InstallerKit Site** across historical moves. The editor uses **SubwayMosaic**. Files without a module name, such as `Workspace.swift`, appear under **Other** within the category.
+
+Tooling uses the group under `Tools/` (such as **CI** or **Reports**), the owning module for module-local tools, or the prototype name under `Prototypes/`. Standalone commands and scripts directly under `Tools/` use their names without file extensions. Dedicated directories such as `.circleci/` use the directory name.
 
 Each file appears in one category. Snapshot references under `__Snapshots__/` have separate added, removed, and changed rows. Renames within snapshot directories count as changed. Moves into or out of those directories count as additions or removals. Other renames use the destination category. Binary files, including Git LFS snapshot references, contribute file counts only.
 
@@ -207,9 +209,9 @@ A later documentation commit cannot hide an earlier code change in the PR.
 An empty diff, unavailable history, or classification error selects full CI and prints the reason.
 The existing `NO-CI` title marker remains available for prototypes.
 
-For a documentation-only PR, GitHub checks guidance during classification and verifies the [empty CircleCI web assignment](#web-checks-on-circleci). Both jobs run on Linux. No Mac is needed.
+For a documentation-only PR, GitHub checks guidance during classification. When the PR targets main directly, GitHub also verifies the [empty CircleCI web assignment](#web-checks-on-circleci). Both jobs run on Linux. No Mac is needed.
 The classifier checks out the full tree without LFS objects and installs only the pinned Ruby, with mise hooks disabled.
-If classification or guidance validation fails, the required jobs run. Required lint repeats the guidance check, so invalid guidance cannot pass through a skipped lint job.
+If classification or guidance validation fails, the required jobs run subject to the [stack rules](#stacked-pull-requests). Required lint repeats the guidance check, so invalid guidance cannot pass through a skipped lint job.
 The workflow retains its triggers and required job names.
 Workflow-level path filters can leave required checks pending, so selection uses job conditions.
 See [GitHub's conditional-job behavior](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions).
@@ -252,7 +254,7 @@ Linux classifies the event and independent jobs. Only a successfully classified 
 
 A change to [the snapshot shard plan](../.circleci/snapshot-shards.json) selects every snapshot bundle. It can move suites between workers without changing any unit test. The builder still validates the plan against the current inventory. Other changes in the same PR add their own bundles, and changes to the selection scripts still require full coverage.
 
-The builder's `comparison/selection.json` records the full inventory, proposed assignments, actual request, pinned revisions and build manifest digest. Inspect `requested` and `assignment` to tell what workers must run. Look at the matching GitHub attempt for host tests, independent jobs and named models. To reverse the [production rollout](../Plans/2026-12-21-shared-test-selection/03-verified-rollout.md#enable-one-class-at-a-time), set `POLICY` to `"test-only"` to keep filtering only test-owned edits. If a consumer was missed, restore `"compare"` for both classes and run both manual gates on the affected revision. Changing the policy alone only protects future runs.
+The builder's `comparison/selection.json` records the full inventory, proposed assignments, actual request, pinned revisions and build manifest digest. Inspect `requested` and `assignment` to tell what workers must run. Look at the matching GitHub attempt for host tests, independent jobs and named models. If a consumer was missed, set `POLICY = "compare"` in the [builder adapter](../.circleci/selection.py) to run the full inventory while recording the proposed selection. Run both manual gates on the affected revision. Changing the policy alone only protects future runs.
 
 Workers validate the build before using its assignment. The unit worker resolves logical bundles through the grouped manifest. It also checks snapshot inventory once, even if it has no unit tests. Required enumeration retains the snapshot scheme and its fixture. Snapshot workers hydrate and run only nonempty assignments. An empty worker writes an explicit zero-case report without passing an empty filter to `./test`.
 
@@ -260,7 +262,7 @@ After both worker jobs succeed, **Verify iOS coverage** runs [the verifier](../.
 
 [Manual gates](#manual-full-validation) and failed preflight use `full`. A failed preview keeps the full run. A mismatched checkout, broken inventory, invalid build artifact, incomplete result or stale worker handoff fails validation.
 
-For a filtered PR, check `comparison/coverage.json` against the assignment and compare the result with a manual full control at that exact SHA. The [offline comparison](../.circleci/compare_selection.py) accepts only PR samples that requested full execution under the checked-out policy. Inspect the manual control separately. Even an affected assignment that includes every bundle is ineligible as a full control.
+For a filtered PR, check `comparison/coverage.json` against the assignment and compare the result with a manual full control at that exact SHA. The [offline comparison](../.circleci/compare_selection.py) accepts only current-format PR samples that requested full execution under the checked-out policy. Inspect the manual control separately. Even an affected assignment that includes every bundle is ineligible as a full control.
 
 To review a full sample, confirm that the linked CircleCI workflow and final coverage check succeeded. Workers publish their comparisons before all checks finish. Save `comparison/units.json` and each node's `comparison/snapshots.json` separately, including an empty intake. The snapshot assignment is in `comparison/assignment.txt`. With the PR head checked out and the base commit available, supply the builder record, GitHub run, exact attempt and five worker files.
 
@@ -274,6 +276,12 @@ python3 .circleci/compare_selection.py "$sample/selection.json" "$sample/run.jso
 GitHub can build a prospective merge after main has advanced beyond the PR event base. In that case, read the exact checkout SHA from the classifier job's checkout log for this attempt. Fetch that commit with `git fetch --no-tags origin "$checkout"` and append `--github-checkout "$checkout"` to the comparison command. The first parent must contain the event base, the second must be the PR head, and the merge base and classification must still match. The diagnostic checks the reconstructed tree against both the commit and the job marker. Never substitute today's main tip.
 
 The report separates proposed, actual and omitted coverage and identifies any failures. It checks the GitHub merge tree and required steps. A missing report or failed check invalidates the sample. This diagnostic cannot grant a skip or replace a successful workflow.
+
+### Stacked pull requests
+
+[GitHub Actions](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/optimizing-ci-for-stacked-pull-requests) starts CI for each PR in a stack targeting main. On upper PRs **Classify changes** checks agent guidance and affected TLA+ models. **Lint & Formatting** runs when the diff calls for it. Tool tests, architecture checks and Mac builds wait until the PR targets main directly. CircleCI also waits, so GitHub skips **Web Checks & Tests** on upper PRs. These partial runs cannot supply evidence for reuse after merging.
+
+After each squash merge, check that the next PR targets main and has fresh results from both providers. Normal test selection applies at that point. For an early check of the combined changes, use [manual full validation](#manual-full-validation) on the stack tip. InstallerKit distribution runs separately.
 
 ### Manual full validation
 
@@ -298,7 +306,7 @@ The [input table](CI/ci_paths.py) pairs each path with the local checks and CI w
 
 Report modules and test files must be direct children with names made of letters, digits and underscores before the extension. Report names start with a letter. These shortcuts cover regular, non-executable files. An existing executable tool test can qualify only if its mode stays unchanged and its consumers are proven across the compared trees. The native graph rejects overlapping ownership when a new build input would bypass the Mac builder.
 
-[Tool selection](CI/tool_consumers.py) follows imports, scripts and fixture readers across both sides of a change. An edit to `Tools/Reports/ci_cost.py` runs Reports and every downstream test group. Missing groups or uncertain dependencies keep full discovery. **Tool Tests** still runs CircleCI helper tests and checks the snapshot plan. Look for **Verified tool groups** in Actions. Each language step verifies its assigned groups or records that none have cases in that language.
+[Tool selection](CI/tool_consumers.py) follows imports, scripts and fixture readers across both sides of a change. An edit to `Tools/Reports/ci_cost.py` runs Reports and every downstream test group. Missing groups or uncertain dependencies keep full discovery. The job traces consumers of the Astro launcher and `Gemfile` to decide which groups need npm or Bundler. Uncertain selection keeps both installs. **Tool Tests** still runs CircleCI helper tests and checks the snapshot plan. Look for **Verified tool groups** in Actions. Python and Ruby run concurrently in separate processes. Each runner verifies its assigned groups or records an explicit empty result. The job checks both sets of results, including named publication cases.
 
 Independent changes combine. For example, editing a Bumper rule and a Flyover page adds architecture and Flyover checks without requiring an iOS build. A Bumper rule and a native unit test select the architecture checks and the affected test bundle. Use `./test --dry-run` to preview local checks and [inspect the CI assignments](#testing) separately.
 
@@ -326,9 +334,9 @@ On mixed and full runs, GitHub's root lint commands cover editor lint when assig
 
 ### Mr Review changes
 
-This route is prepared for the reader. Until its host runner arrives, matching paths retain full CI and local full runs use the existing host suites.
+This route is prepared for the reader. Until its host runner at `Apple/Apps/MrReview/Tools/test.rb` arrives, matching paths retain full CI and local full runs use the existing host suites.
 
-If every change outside eligible documentation is under `MrReview/` or is the root `mr-review` launcher, both providers select Mr Review. This includes a code change accompanied by a named plan revision. Documentation alone still gets the cheaper path. Symlinks, submodules, cross-product moves and shared code or build inputs require full CI. A change to the selection logic itself runs full CI.
+If every change outside eligible documentation is under `Apple/Apps/MrReview/` or is the root `mr-review` launcher, both providers select Mr Review. This includes a code change accompanied by a named plan revision. Documentation alone still gets the cheaper path. Symlinks, submodules, cross-product moves and shared code or build inputs require full CI. A change to the selection logic itself runs full CI.
 
 - GitHub checks guidance, lint, attribution and architecture. It runs the Mac checks, builds Catalyst and verifies the web assignment. Tool Tests and unrelated host and rule tests skip. A failed classifier restores the full jobs.
 - CircleCI uses one Mac to build the focused unit and snapshot schemes. It hydrates the product’s image references, checks the dependency graph and verifies the executed bundles and snapshot suites. Other apps, installer fixtures and snapshot shards stay out of this job.

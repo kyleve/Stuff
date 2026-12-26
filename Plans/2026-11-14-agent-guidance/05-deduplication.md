@@ -6,6 +6,15 @@ Dependencies: [04](04-monthly-maintenance.md)
 
 Scope: [Q-07](README.md#shared-decisions-and-questions), preserving [R-01–R-05 and X-01–X-04](README.md#outcome-and-requirements). Review baseline `a650676ba`.
 
+## Summary
+
+Contributors could follow different versions of the same rule depending on which guide they opened.
+
+1. **Find each rule in one place.** Task tables point to the guide that owns the decision.
+2. **Keep specialized exceptions discoverable.** Reviewers can trace retained requirements to their owners.
+
+## How we chose what to remove
+
 After the first split, contributors could still encounter the same publication or testing advice in several places. Updating one copy risked leaving the others behind. The user approved an independent review's focused cleanup. Each deletion needed an identifiable owner for any obligation that still mattered.
 
 ## Retained owners

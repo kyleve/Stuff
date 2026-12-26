@@ -181,7 +181,7 @@ class NightlyTests(unittest.TestCase):
             all(
                 value == "false"
                 for key, value in decision.items()
-                if key.startswith("run_") and key != "run_web"
+                if key.startswith("run_")
             )
         )
         self.assertIn("actions/runs/18/attempts/2", self.message)

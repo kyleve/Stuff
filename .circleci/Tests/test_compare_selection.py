@@ -126,46 +126,25 @@ class ComparisonTests(unittest.TestCase):
         )
         self.assertEqual(result["coverage"]["snapshots-1"]["omitted"], 1)
 
-    def test_saved_v1_comparison_has_no_separate_full_inventory(self):
-        builder = json.loads(self.path.read_text())
-        builder.pop("full")
-        self.event["version"] = 1
-        self.event["policy"] = "compare"
-        builder["event"] = self.event
-        selection.save(self.path, builder)
-        for worker in self.workers:
-            worker["selection"] = selection.digest(self.path)
-        self.assertFalse(self.summary()["failures"])
-
-    def apply_policy(self, policy, *, tests_only=False):
+    def test_obsolete_records_cannot_supply_a_current_control(self):
         builder = selection.read_record(self.path)
-        self.event["policy"] = policy
-        builder["event"] = self.event
-        builder["report"]["tests_only"] = tests_only
-        selection.save(self.path, builder)
-        for worker in self.workers:
-            worker["selection"] = selection.digest(self.path)
+        for version in (1, 2):
+            with self.subTest(version=version):
+                builder["event"]["version"] = version
+                selection.save(self.path, builder)
+                with self.assertRaisesRegex(ValueError, "full comparison"):
+                    self.summary()
 
-    @patch.object(selection, "POLICY", "test-only")
-    def test_production_keeps_full_comparisons_during_test_only_rollout(self):
-        self.apply_policy("test-only")
-        self.assertFalse(self.summary()["failures"])
-
-    @patch.object(selection, "POLICY", "test-only")
+    @patch.object(selection, "POLICY", "production")
     def test_filtered_run_cannot_masquerade_as_full(self):
-        self.apply_policy("test-only", tests_only=True)
-        with self.assertRaisesRegex(ValueError, "full comparison"):
+        builder = selection.read_record(self.path)
+        builder["event"]["policy"] = "production"
+        selection.save(self.path, builder)
+        with self.assertRaisesRegex(ValueError, "full comparison under"):
             self.summary()
 
     @patch.object(selection, "POLICY", "production")
-    def test_filtered_production_change_cannot_supply_a_full_comparison(self):
-        self.apply_policy("production")
-        with self.assertRaisesRegex(ValueError, "full comparison"):
-            self.summary()
-
-    @patch.object(selection, "POLICY", "test-only")
     def test_current_record_must_match_checked_out_policy(self):
-        self.apply_policy("compare")
         with self.assertRaisesRegex(ValueError, "full comparison"):
             self.summary()
 

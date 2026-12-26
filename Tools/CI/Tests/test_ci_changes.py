@@ -1,4 +1,5 @@
 import contextlib
+from functools import cached_property
 import io
 import json
 import os
@@ -15,10 +16,15 @@ from Tools.Tests.model_fixture import write_model
 
 
 class CIChangesTests(unittest.TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpClass(cls):
         temporary = tempfile.TemporaryDirectory(prefix="CI changes ü ")
-        self.addCleanup(temporary.cleanup)
-        self.repo = GitRepository(temporary.name)
+        cls.addClassCleanup(temporary.cleanup)
+        cls.seed = GitRepository(temporary.name)
+
+    @cached_property
+    def repo(self):
+        return self.seed.copy_for(self)
 
     def decision(self, **overrides):
         arguments = {
@@ -35,7 +41,12 @@ class CIChangesTests(unittest.TestCase):
             "Tests/Project.swift",
             'unitTests(name: "ToolsSnapshotTests", sources: .paths(["//Tools/**"]))',
         )
-        for directory in ("Specifications", "Web/SubwayMosaic", "MrReview", "Tools"):
+        for directory in (
+            "Specifications",
+            "Web/SubwayMosaic",
+            "Apple/Apps/MrReview",
+            "Tools",
+        ):
             self.repo.write(
                 f"{directory}/.ciconfig",
                 '{"version":1,"alsoTests":["ToolsSnapshotTests"]}',
@@ -46,7 +57,7 @@ class CIChangesTests(unittest.TestCase):
         for path in (
             "Specifications/Where/Model/Current.cfg",
             "Web/SubwayMosaic/src/file.ts",
-            "MrReview/App/Scene.swift",
+            "Apple/Apps/MrReview/App/Scene.swift",
             "Tools/Tests/test_new.py",
         ):
             if not path.startswith("Specifications/"):
@@ -61,7 +72,7 @@ class CIChangesTests(unittest.TestCase):
                 if path.startswith("Specifications/"):
                     self.assertEqual(("Model",), result.tla_specs)
             base = head
-        self.repo.git("mv", "MrReview/App/Scene.swift", "README.markdown")
+        self.repo.git("mv", "Apple/Apps/MrReview/App/Scene.swift", "README.markdown")
         head = self.repo.commit()
         self.assertEqual(self.decision(base=base).reason_code, "declared_consumer")
         self.repo.git("sparse-checkout", "set", "Tools", ".circleci")
@@ -148,10 +159,7 @@ class CIChangesTests(unittest.TestCase):
             ("Web/Flyover/README.md", "documentation"),
         ):
             with self.subTest(path=path):
-                base = self.repo.git("rev-parse", "HEAD")
-                self.repo.write(path, "guide")
-                self.repo.commit()
-                self.assertEqual(self.decision(base=base).selection, expected)
+                self.assertEqual(ci_changes.path_inputs([path]).selection, expected)
 
     def test_reports_and_discovered_tests_keep_lint_and_tool_tests(self):
         for path in (
@@ -168,7 +176,7 @@ class CIChangesTests(unittest.TestCase):
         self.assertFalse(result.skip_validation or result.run_native)
         self.assertEqual(
             {key for key, value in result.outputs().items() if value == "true"},
-            {"run_lint", "run_lint_rules", "run_tools", "run_web"},
+            {"run_lint", "run_tools"},
         )
         self.assertEqual(self.decision(force=True).selection, "full")
 
@@ -182,7 +190,6 @@ class CIChangesTests(unittest.TestCase):
         self.repo.commit()
         decision = self.decision(base=base)
         self.assertTrue(decision.run_native)
-        self.assertFalse(decision.subway_mosaic_only)
 
     def test_tooling_scope_excludes_undiscovered_tests_fixtures_and_shared_inputs(self):
         for path in (
@@ -233,16 +240,13 @@ class CIChangesTests(unittest.TestCase):
             (".agents/skills/demo/agents/openai.yaml", "tools"),
         ):
             with self.subTest(path=path):
-                base = self.repo.git("rev-parse", "HEAD")
-                self.repo.write(path, "input")
-                head = self.repo.commit()
-                self.assertEqual(selection, self.decision(base=base).selection)
-                (self.repo.root / path).chmod(0o755)
-                executable = self.repo.commit()
-                self.assertEqual("native", self.decision(base=head).selection)
-                self.repo.git("rm", path)
-                self.repo.commit()
-                self.assertEqual("native", self.decision(base=executable).selection)
+                for record, expected in (
+                    (b":000000 100644 0000000 18f7bcd A", selection),
+                    (b":100644 100755 18f7bcd 18f7bcd M", "native"),
+                    (b":100755 000000 18f7bcd 0000000 D", "native"),
+                ):
+                    raw = record + b"\0" + os.fsencode(path) + b"\0"
+                    self.assertEqual(ci_changes.diff_inputs(raw).selection, expected)
 
     def test_tooling_rename_and_unsafe_modes_keep_native_coverage(self):
         self.repo.write("Tools/Reports/summary.py", "report")
@@ -278,12 +282,14 @@ class CIChangesTests(unittest.TestCase):
             self.repo.write(path, "change")
         self.repo.commit()
         result = self.decision()
-        self.assertTrue(result.subway_mosaic_only)
+        self.assertEqual(result.selection, "mosaic")
         self.assertFalse(result.skip_validation or result.run_native)
         self.assertFalse(result.run_boundary_tests or result.run_installer_preflight)
-        self.assertFalse(self.decision(force=True).subway_mosaic_only)
-        self.assertFalse(self.decision(event="workflow_dispatch").subway_mosaic_only)
-        self.assertFalse(self.decision(base="").subway_mosaic_only)
+        self.assertNotEqual(self.decision(force=True).selection, "mosaic")
+        self.assertNotEqual(
+            self.decision(event="workflow_dispatch").selection, "mosaic"
+        )
+        self.assertNotEqual(self.decision(base="").selection, "mosaic")
 
     def test_test_edits_and_specs_have_independent_owners(self):
         self.repo.write(
@@ -316,7 +322,7 @@ class CIChangesTests(unittest.TestCase):
         self.assertFalse(result.run_native or result.skip_validation)
         self.assertEqual(("Run",), result.tla_specs)
         for path, expected in (
-            ("MrReview/App/Scene.swift", "review"),
+            ("Apple/Apps/MrReview/App/Scene.swift", "review"),
             ("Web/SubwayMosaic/src/app.ts", "mosaic"),
             ("Apple/Apps/Where/WhereCore/Sources/Core.swift", "native"),
         ):
@@ -326,7 +332,6 @@ class CIChangesTests(unittest.TestCase):
                 result = self.decision()
                 self.assertEqual(result.selection, expected)
                 self.assertEqual(result.tla_specs, ("Run",))
-                self.assertFalse(result.subway_mosaic_only)
                 self.repo.git("rm", path)
                 self.repo.commit()
 
@@ -489,76 +494,68 @@ class CIChangesTests(unittest.TestCase):
         self.assertEqual(unsafe.stdout, "")
         self.assertIn("checked-out commit", self.command(head, status=1).stderr)
 
+    def assert_mixed_route(self, product, path, expected):
+        self.assertEqual(ci_changes.ownership_input(path), expected == "full")
+        if expected != "full":
+            self.assertEqual(
+                ci_changes.path_inputs([product, path]).selection, expected
+            )
+
     def test_mixed_mosaic_changes_and_cross_product_moves_keep_full_coverage(self):
-        self.repo.write("Web/SubwayMosaic/src/sign.ts", "sign")
-        self.repo.commit()
-        for path in (
-            "Web/SubwayMosaic/package.json",
-            "Web/SubwayMosaic/.npmrc",
-            "Web/SubwayMosaic/docs/screenshots/generate.py",
-            "Web/SubwayMosaic/docs/other.jpg",
-            "Web/SubwayMosaicOther/src/app.ts",
-            "package-lock.json",
-            "eslint.config.mjs",
-            "Web/Flyover/src/app.ts",
-            "MrReview/App/Sources/Scene.swift",
-            "Tools/CI/ci_changes.py",
+        editor = "Web/SubwayMosaic/src/sign.ts"
+        for path, expected in (
+            ("Web/SubwayMosaic/package.json", "full"),
+            ("Web/SubwayMosaic/.npmrc", "native"),
+            ("Web/SubwayMosaic/docs/screenshots/generate.py", "native"),
+            ("Web/SubwayMosaic/docs/other.jpg", "native"),
+            ("Web/SubwayMosaicOther/src/app.ts", "native"),
+            ("package-lock.json", "full"),
+            ("eslint.config.mjs", "native"),
+            ("Web/Flyover/src/app.ts", "web"),
+            ("Apple/Apps/MrReview/App/Sources/Scene.swift", "native"),
+            ("Tools/CI/ci_changes.py", "full"),
         ):
             with self.subTest(path=path):
-                self.repo.write(path, "shared")
-                self.repo.commit()
-                result = self.decision()
-                ownership = {
-                    "Web/SubwayMosaic/package.json",
-                    "package-lock.json",
-                    "Tools/CI/ci_changes.py",
-                }
-                self.assertEqual(
-                    result.selection,
-                    "full"
-                    if path in ownership
-                    else "web"
-                    if path == "Web/Flyover/src/app.ts"
-                    else "native",
-                )
-                self.repo.git(
-                    "restore",
-                    f"--source={self.repo.base}",
-                    "--staged",
-                    "--worktree",
-                    path,
-                )
-                self.repo.commit()
+                self.assert_mixed_route(editor, path, expected)
+        self.repo.write(editor, "sign")
         self.repo.git("mv", "app.py", "Web/SubwayMosaic/src/app.py")
         self.repo.commit()
-        self.assertFalse(self.decision().subway_mosaic_only)
+        self.assertNotEqual(self.decision().selection, "mosaic")
 
     def test_mosaic_requires_regular_non_executable_files_on_both_sides(self):
         path = "Web/SubwayMosaic/src/app.ts"
         self.repo.write(path, "script")
         (self.repo.root / path).chmod(0o755)
         base = self.repo.commit()
-        self.assertFalse(self.decision().subway_mosaic_only)
+        self.assertNotEqual(self.decision().selection, "mosaic")
         (self.repo.root / path).chmod(0o644)
         self.repo.commit()
-        self.assertFalse(self.decision(base=base).subway_mosaic_only)
+        self.assertNotEqual(self.decision(base=base).selection, "mosaic")
         (self.repo.root / "Web/SubwayMosaic/src/link").symlink_to("../../../app.py")
         self.repo.commit()
-        self.assertFalse(self.decision().subway_mosaic_only)
+        self.assertNotEqual(self.decision().selection, "mosaic")
 
     def test_missing_product_runner_keeps_full_validation(self):
-        self.repo.git("rm", "MrReview/Tools/test.rb")
+        self.repo.git("rm", "Apple/Apps/MrReview/Tools/test.rb")
         self.repo.commit()
         result = self.decision()
         self.assertEqual(result.selection, "full")
         self.assertTrue(result.run_boundary_tests and result.run_installer_preflight)
 
+    def test_old_runner_cannot_enable_focus_for_the_apple_app(self):
+        self.repo.git("rm", "Apple/Apps/MrReview/Tools/test.rb")
+        self.repo.write("MrReview/Tools/test.rb", "old runner")
+        base = self.repo.commit()
+        self.repo.write("Apple/Apps/MrReview/App/Resources/copy.md", "release notes")
+        self.repo.commit()
+        self.assertEqual(self.decision(base=base).selection, "full")
+
     def test_review_and_plan_edits_keep_product_checks(self):
         for path in (
-            "MrReview/App/Sources/Scene.swift",
-            "MrReview/Tools/Package.resolved",
-            "MrReview/MrReviewUI/SnapshotTests/__Snapshots__/example.png",
-            "MrReview/App/Resources/copy.md",
+            "Apple/Apps/MrReview/App/Sources/Scene.swift",
+            "Apple/Apps/MrReview/Tools/Package.resolved",
+            "Apple/Apps/MrReview/MrReviewUI/SnapshotTests/__Snapshots__/example.png",
+            "Apple/Apps/MrReview/App/Resources/copy.md",
             "Plans/review/review/versions/example/files/page.md.source",
             "README.md",
         ):
@@ -579,7 +576,7 @@ class CIChangesTests(unittest.TestCase):
                 self.assertEqual(self.decision(**overrides).selection, "full")
 
     def test_launcher_is_a_product_input_but_review_docs_still_skip(self):
-        self.repo.write("MrReview/README.md", "Guide")
+        self.repo.write("Apple/Apps/MrReview/README.md", "Guide")
         self.repo.commit()
         self.assertTrue(self.decision().skip_validation)
         self.assertNotEqual(self.decision().selection, "review")
@@ -589,54 +586,31 @@ class CIChangesTests(unittest.TestCase):
         self.assertEqual(self.decision().selection, "review")
 
     def test_shared_input_or_cross_product_rename_restores_full_coverage(self):
-        self.repo.write("MrReview/Tools/service.swift", "service")
-        self.repo.commit()
-        for path in (
-            "Package.swift",
-            "Tests/Project.swift",
-            "Shared/Core.swift",
-            "MrReviewOther/file",
-            "mr-review-extra",
-            "Tools/CI/ci_paths.py",
-            "Where/Resources/Example.md",
-            "package-lock.json",
+        reader = "Apple/Apps/MrReview/Tools/service.swift"
+        for path, expected in (
+            ("Package.swift", "full"),
+            ("Tests/Project.swift", "full"),
+            ("Shared/Core.swift", "native"),
+            ("Apple/Apps/MrReviewOther/file", "native"),
+            ("MrReview/App/Sources/Scene.swift", "native"),
+            ("mr-review-extra", "native"),
+            ("Tools/CI/ci_paths.py", "full"),
+            ("Where/Resources/Example.md", "native"),
+            ("package-lock.json", "full"),
         ):
             with self.subTest(path=path):
-                self.repo.write(path, "shared")
-                self.repo.commit()
-                result = self.decision()
-                ownership = {
-                    "Package.swift",
-                    "Tests/Project.swift",
-                    "Tools/CI/ci_paths.py",
-                    "package-lock.json",
-                }
-                self.assertEqual(
-                    result.selection,
-                    "full"
-                    if path in ownership
-                    else "web"
-                    if path == "Web/Flyover/src/app.ts"
-                    else "native",
-                )
-                self.repo.git(
-                    "restore",
-                    f"--source={self.repo.base}",
-                    "--staged",
-                    "--worktree",
-                    path,
-                )
-                self.repo.commit()
-        self.repo.git("mv", "app.py", "MrReview/old.py")
+                self.assert_mixed_route(reader, path, expected)
+        self.repo.write(reader, "service")
+        self.repo.git("mv", "app.py", "Apple/Apps/MrReview/old.py")
         self.repo.commit()
         self.assertNotEqual(self.decision().selection, "review")
 
     def test_review_symlink_or_executable_plan_cannot_narrow_coverage(self):
-        self.repo.write("MrReview/Tools/service.swift", "service")
-        (self.repo.root / "MrReview/link").symlink_to("../app.py")
+        self.repo.write("Apple/Apps/MrReview/Tools/service.swift", "service")
+        (self.repo.root / "Apple/Apps/MrReview/link").symlink_to("../../../app.py")
         self.repo.commit()
         self.assertNotEqual(self.decision().selection, "review")
-        self.repo.git("rm", "MrReview/link")
+        self.repo.git("rm", "Apple/Apps/MrReview/link")
         self.repo.write("Plans/example/run", "exit 0")
         (self.repo.root / "Plans/example/run").chmod(0o755)
         self.repo.commit()
@@ -700,10 +674,7 @@ class CIChangesTests(unittest.TestCase):
             ".mise.toml",
         ):
             with self.subTest(path=path):
-                base = self.repo.git("rev-parse", "HEAD")
-                self.repo.write(path, "changed\n")
-                self.repo.commit()
-                self.assertTrue(self.decision(base=base).run_installer_preflight)
+                self.assertTrue(ci_changes.path_inputs([path]).run_installer_preflight)
 
     def test_moving_the_old_project_out_of_its_path_selects_preflight(self):
         self.repo.write("Project.swift", "project definition\n")
@@ -722,10 +693,7 @@ class CIChangesTests(unittest.TestCase):
             "Tools/CI/ci_changes.py",
         ):
             with self.subTest(path=path):
-                before = self.repo.git("rev-parse", "HEAD")
-                self.repo.write(path, "changed\n")
-                self.repo.commit()
-                self.assertTrue(self.decision(base=before).run_boundary_tests)
+                self.assertTrue(ci_changes.path_inputs([path]).run_boundary_tests)
 
     def test_removing_a_boundary_input_from_its_directory_runs_the_suite(self):
         original = "Apple/Apps/Where/RegionKit/Tools/tracking_accuracy.py"
@@ -922,7 +890,6 @@ class CIChangesTests(unittest.TestCase):
         self.assertEqual(outputs.pop("selection"), "documentation")
         self.assertEqual(outputs.pop("tla_specs"), "")
         self.assertEqual(outputs.pop("tool_groups"), "all")
-        self.assertEqual(outputs.pop("run_web"), "true")
         self.assertEqual(set(outputs.values()), {"false"})
         self.assertIn("complete PR diff", result.stderr)
 

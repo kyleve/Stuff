@@ -7,7 +7,12 @@ import sys
 import tempfile
 import unittest
 
-from Tools.CI.tool_consumers import assignment_errors, comparison_lines, tool_comparison
+from Tools.CI.tool_consumers import (
+    assignment_errors,
+    comparison_lines,
+    tool_comparison,
+    tool_setup,
+)
 
 
 REPORT = "Tools/Reports/amount.py"
@@ -31,6 +36,38 @@ class ToolComparisonTests(unittest.TestCase):
         self.write(REPORT, "def cost(): return 42")
         self.write("Tools/Reports/Tests/test_amount.py", CASE)
         self.write("Tools/Other/Tests/test_amount.py", "raise AssertionError()")
+
+    def test_tool_setup_uses_the_requested_revision_and_checks_input_modes(self):
+        self.write("Tools/Web/astro_site.py", "def build(): pass")
+        self.write("Gemfile", "")
+        self.write(READER, "from Tools.Web.astro_site import build")
+        self.write("Tools/Reader/Tests/gems_test.rb", "File.join(ROOT, 'Gemfile')")
+        self.git("add", ".")
+        self.git(
+            "-c",
+            "user.name=Fixture",
+            "-c",
+            "user.email=fixture@example.org",
+            "commit",
+            "-qm",
+            "launcher",
+        )
+        head = self.git("rev-parse", "HEAD")
+        self.write(
+            "Tools/Reports/Tests/test_site.py", "from Tools.Web.astro_site import build"
+        )
+        self.assertEqual(
+            tool_setup(self.root, "Reports"), {"npm": True, "bundler": False}
+        )
+        self.assertEqual(
+            tool_setup(self.root, "Reports", revision=head),
+            {"npm": False, "bundler": False},
+        )
+        (self.root / "Gemfile").unlink()
+        (self.root / "Gemfile").symlink_to("Other")
+        self.assertEqual(
+            tool_setup(self.root, "Reports"), {"npm": True, "bundler": True}
+        )
 
     def git(self, *args):
         return subprocess.check_output(

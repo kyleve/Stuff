@@ -1,8 +1,10 @@
 """Temporary Git history for CI selection and continuation boundary tests."""
 
+from copy import copy
 from pathlib import Path
 import shutil
 import subprocess
+import tempfile
 
 from Tools.repository import repository_root
 
@@ -50,11 +52,20 @@ class GitRepository:
             self.root / "Tools/CI/ci-validation-jobs.json",
         )
         self.write(".circleci/continue.yml", "version: 2.1\n")
-        self.write("MrReview/Tools/test.rb", "# host suite\n")
+        self.write("Apple/Apps/MrReview/Tools/test.rb", "# host suite\n")
         self.write("README.md", "Original documentation\n")
         self.write("app.py", "original = True\n")
         self.base = self.commit()
         self.git("switch", "-c", "topic")
+
+    def copy_for(self, case):
+        """Give a test its own branches, index and working tree from a prepared history."""
+        temporary = tempfile.TemporaryDirectory(prefix="CI copy ü ")
+        case.addCleanup(temporary.cleanup)
+        repo = copy(self)
+        repo.root = Path(temporary.name)
+        shutil.copytree(self.root, repo.root, symlinks=True, dirs_exist_ok=True)
+        return repo
 
     def git(self, *args):
         return subprocess.check_output(
