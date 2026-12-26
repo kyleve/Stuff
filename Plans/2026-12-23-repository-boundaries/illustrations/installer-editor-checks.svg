@@ -1,14 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="536" height="371" viewBox="0 0 536 371" role="img" aria-labelledby="title desc">
-  <title id="title">Would a missing editor icon block Pages?</title>
-  <desc id="desc">Local comparison with the same installer fixture and a missing tile.svg. Today a check for an editor index accepts the site. Checking the icon link stops the proposed upload. The installer passes in both runs.</desc>
+  <title id="title">Does a missing icon stop the upload?</title>
+  <desc id="desc">Local comparison with the same installer fixture and a missing tile.svg. Before Phase 05.1 the editor index passed. After 05.1 the broken icon link stops the upload. The installer passes in both runs.</desc>
   <rect width="536" height="371" fill="#fff"/>
   <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" fill="#183249">
-    <text x="14" y="29" font-size="23" font-weight="bold">Would a missing editor icon block Pages?</text>
+    <text x="14" y="29" font-size="23" font-weight="bold">Does a missing icon stop the upload?</text>
     <text x="14" y="55" font-size="18" fill="#465f74">Same two-app fixture and missing tile.svg in both runs</text>
     <g text-anchor="middle">
       <g font-size="20" font-weight="bold">
-        <text x="136" y="93">Current checks</text>
-        <text x="400" y="93">Proposed checks</text>
+        <text x="136" y="93">Before 05.1</text>
+        <text x="400" y="93">After 05.1</text>
       </g>
       <g fill="#edf3f8" stroke="#aec2d2">
         <rect x="13" y="107" width="246" height="62" rx="8"/>
@@ -17,8 +17,8 @@
       <g font-size="19">
         <text x="136" y="132" font-weight="bold">InstallerKit passes</text>
         <text x="400" y="132" font-weight="bold">InstallerKit passes</text>
-        <text x="136" y="155">All 20 files present</text>
-        <text x="400" y="155">All 20 files present</text>
+        <text x="136" y="155">20 identical files</text>
+        <text x="400" y="155">20 identical files</text>
       </g>
       <g stroke="#aec2d2" fill="#f7f9fb">
         <rect x="13" y="180" width="246" height="67" rx="8"/>
@@ -34,7 +34,7 @@
       <rect x="13" y="275" width="246" height="48" rx="8" fill="#fef0df" stroke="#daa05c"/>
       <rect x="277" y="275" width="246" height="48" rx="8" fill="#e2f5ef" stroke="#75b9a0"/>
       <g font-size="19" font-weight="bold">
-        <text x="136" y="306" fill="#84390c">Would upload</text>
+        <text x="136" y="306" fill="#84390c">Reaches upload</text>
         <text x="400" y="306" fill="#00594b">Upload blocked</text>
       </g>
     </g>
