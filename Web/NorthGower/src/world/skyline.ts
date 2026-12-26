@@ -22,7 +22,7 @@ export async function skyline(response: Response) {
         const x = (i % count - centre) * stride, z = (Math.floor(i / count) - centre) * stride;
         woods.push({ x, z, height: peak & 31, coverage: (peak >> 5) / 7 });
     }
-    return { ground, woods };
+    return { ground, woods, heights: grid.subarray(0, cells) };
 }
 
 export type Skyline = Awaited<ReturnType<typeof skyline>>;

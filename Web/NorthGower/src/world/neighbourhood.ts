@@ -84,7 +84,8 @@ hydro.push(post, { x: -241.7, z: -234.2, heading: 1, height: 8.92, style: 'servi
 const hitches = trailers.map(t => ({
     ...offset(t, -t.yaw, 0, -t.depth / 2 - 0.39), yaw: t.yaw, width: 0.72, depth: 0.78, height: 0.9,
 }));
-const nearbyWalls = proximity([...trailers, ...hitches, storageSign, playShed, ...parkHuts],
+export const smallStructures = [...trailers, ...hitches, storageSign, playShed, ...parkHuts];
+const nearbyWalls = proximity(smallStructures,
     t => Math.hypot(t.depth, t.width) / 2 + 1);
 
 // The orbit camera and the car need clearance around small structures
@@ -111,16 +112,17 @@ export function blocked(p: Point) {
 }
 
 const grounds = [schoolEquipment, courts, diamonds];
-const nearbyPoles = proximity([
+export const poleSites = [
     ...lamps, ...hydro, ...highwaySigns, ...masts, keepRight, flagpole, plazaLamp, stationFlag,
     ...grounds.flatMap(site => site.hoops), ...courtLights, ...ballLights,
-], () => 1);
+];
+const nearbyPoles = proximity(poleSites, () => 1);
 // The slim tower east of the village is much taller than the treeline.
 export const radioTower = { x: 652, z: -135, width: 3.4, depth: 3.4, height: 85.7, yaw: 0 };
 
-const nearbyYard = proximity([
+export const yardObstacles = [
     ...grounds.flatMap(site => [...site.fencing, ...site.goals, ...site.climbers]),
     ...swings, ...bleachers, ...fieldBenches, ...boards,
     ...gardens.flatMap(site => site.walls), radioTower, parkSign, parishSign, aerial, pumpSign, ...rails, schoolSign, ...guardrails,
-],
-    h => Math.hypot(h.width, h.depth) / 2 + 1.2);
+];
+const nearbyYard = proximity(yardObstacles, h => Math.hypot(h.width, h.depth) / 2 + 1.2);

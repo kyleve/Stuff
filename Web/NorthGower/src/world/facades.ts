@@ -25,7 +25,10 @@ export function facades() {
     const pane = canvas(4, 4);
     pane.fillStyle = '#0c131b';
     pane.fillRect(0, 0, 4, 4);
-    return { window: windowGlass(), shop: canvasMap(pane) };
+    const window = windowGlass(), shop = canvasMap(pane);
+    window.name = 'window';
+    shop.name = 'shop';
+    return { window, shop };
 }
 
 type Surface = ReturnType<Faces['mesh']>;

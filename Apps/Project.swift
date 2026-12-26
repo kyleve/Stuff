@@ -347,11 +347,55 @@ let project = Project(
             settings: whereHostSettings(.share),
         ),
         .target(
+            name: "NorthGower",
+            destinations: [.iPhone, .iPad, .macCatalyst],
+            product: .app,
+            bundleId: "com.stuff.northgower",
+            deploymentTargets: deployment,
+            infoPlist: .extendingDefault(with: [
+                "CFBundleDisplayName": .string("North Gower"),
+                "LSApplicationCategoryType": .string("public.app-category.racing-games"),
+                "CFBundleShortVersionString": .string("1.0"),
+                "CFBundleVersion": .string("2"),
+                "UILaunchScreen": .dictionary([:]),
+                "UIApplicationSupportsIndirectInputEvents": .boolean(true),
+                "UISupportedInterfaceOrientations": .array([
+                    .string("UIInterfaceOrientationPortrait"),
+                    .string("UIInterfaceOrientationLandscapeLeft"),
+                    .string("UIInterfaceOrientationLandscapeRight"),
+                    .string("UIInterfaceOrientationPortraitUpsideDown"),
+                ]),
+            ]),
+            sources: .paths(["//Apple/Apps/NorthGower/Sources/**"]),
+            resources: [.glob(pattern: "//Apple/Apps/NorthGower/Resources/**")],
+            dependencies: [
+                .external(name: "BroadwayCore"),
+                .external(name: "BroadwayUI"),
+                .external(name: "CreditKit"),
+                .external(name: "SFSafeSymbols"),
+            ],
+            settings: .settings(base: [
+                "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIconNorthGower",
+                "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "",
+                "SWIFT_OBJC_BRIDGING_HEADER": "$(STUFF_ROOT)/Apple/Apps/NorthGower/Sources/Rendering/Scene.h",
+                "SWIFT_VERSION": "6.0",
+            ]),
+        ),
+        .target(
+            name: "NorthGowerTests",
+            destinations: destinations,
+            product: .unitTests,
+            bundleId: "com.stuff.northgower.tests",
+            deploymentTargets: deployment,
+            sources: .paths(["//Apple/Apps/NorthGower/Tests/**"]),
+            dependencies: [
+                .target(name: "NorthGower"),
+                .external(name: "TestHostSupport"),
+            ],
+            settings: .settings(base: ["SWIFT_VERSION": "6.0"]),
+        ),
+        .target(
             name: "RegionViewer",
-            // The first (and only) target to opt into Mac Catalyst: a thin
-            // standalone host for the WhereUI `RegionMapView` developer tool.
-            // The shared `destinations` constant stays iPhone/iPad-only for
-            // everything else.
             destinations: [.iPhone, .iPad, .macCatalyst],
             product: .app,
             bundleId: "com.stuff.regionviewer",
@@ -427,6 +471,12 @@ let project = Project(
         ),
     ],
     schemes: whereAudienceSchemes + individualTestSchemes(in: appProject) + [
+        .scheme(
+            name: "NorthGower",
+            shared: true,
+            buildAction: .buildAction(targets: ["NorthGower"]),
+            runAction: .runAction(executable: "NorthGower"),
+        ),
         .scheme(
             name: "RegionViewer",
             shared: true,

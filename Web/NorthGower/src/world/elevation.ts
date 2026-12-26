@@ -30,5 +30,5 @@ export async function terrain(response: Response) {
     // The bare earth can now continue beneath a bridge. The car, walkways
     // and camera share the top surface, including the road crown.
     const surface: Elevation = p => deckAt(p) ?? earth(p);
-    return { earth, surface };
+    return { earth, surface, grid };
 }

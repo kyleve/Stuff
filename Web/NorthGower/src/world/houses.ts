@@ -1,4 +1,4 @@
-import { Color } from 'three';
+import { Color, type WebGLProgramParametersWithUniforms } from 'three';
 import { cornerInn, gambrelCottage, innSign, pairedHips } from './andrewStreet.ts';
 import { archivesSigns, library, oldGarage, townHall } from './archives.ts';
 import type { Elevation } from './elevation.ts';
@@ -22,7 +22,7 @@ import { parkBoard, recreationCentre } from './recreationCentre.ts';
 import { chainLink } from './playground.ts';
 import { publicSchool, schoolMaterials, schoolyard } from './school.ts';
 import type { FacadeAtlas } from './facadeAtlas.ts';
-import { facades, glazing, wallLight } from './facades.ts';
+import { facades, wallLight } from './facades.ts';
 import { randomAt } from './random.ts';
 import { buildings, facade, yard, type Building } from './buildings.ts';
 import { lumberSigns, lumberYard } from './lumberYard.ts';
@@ -30,7 +30,6 @@ import { plazaSigns, shops } from './plaza.ts';
 import { profile } from './roofs.ts';
 import { roofline } from './roofline.ts';
 import { craigHouse } from './craigHouse.ts';
-import type { Lighting } from './daylight.ts';
 import { beggs, creekHouse, kelly } from './heritageHomes.ts';
 import { doubleGallery, hillHouse, whiteGable } from './villageHomes.ts';
 import { shopSign, storefront } from './storefront.ts';
@@ -290,7 +289,10 @@ function build(site: Building, baseY: number, batch: Batch, materials: HouseText
     box(door, -0.48, front + (porch ? 1.88 : 0.45), 1.86, 0.644, 0.84, soffit);
 }
 
-export function houses(textures: Textures, elevation: Elevation, sky: Lighting, atlas: FacadeAtlas, year: Seasons) {
+export function houses(
+    textures: Textures, elevation: Elevation, atlas: FacadeAtlas, year: Seasons,
+    glaze?: (shader: WebGLProgramParametersWithUniforms) => void,
+) {
     const materials = { ...textures, ...facades() };
     const light = wallLight(atlas, textures.radiance);
     const farmSurfaces = farmMaterials(materials);
@@ -361,14 +363,14 @@ export function houses(textures: Textures, elevation: Elevation, sky: Lighting, 
             };
         } else if (material.map === materials.shop || material.map === materials.window) {
             if (material.map === materials.shop) material.defines = { ...material.defines, SHOP_WINDOW: 1 };
-            material.onBeforeCompile = shader => glazing(shader, sky);
+            if (glaze) material.onBeforeCompile = glaze;
         } else if (material.map === materials.garage) {
             material.defines = { ...material.defines, GARAGE_DOOR: 1 };
             material.normalMap = materials.garageNormal;
             material.normalScale.setScalar(0.82);
             material.onBeforeCompile = shader => {
                 light.shade(shader);
-                glazing(shader, sky);
+                glaze?.(shader);
             };
         } else if (lit) {
             material.onBeforeCompile = light.shade;

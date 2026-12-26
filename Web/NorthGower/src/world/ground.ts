@@ -37,7 +37,7 @@ import pavement from './pavement.glsl?raw';
 
 // Crop colours stop at the house lots. The green channel follows actual
 // drainage lines, including the gaps where a driveway crosses a ditch.
-function farmland(span: number) {
+export function farmland(span: number) {
     const size = 2048;
     const ctx = canvas(size, size);
     const k = size / span;
@@ -81,7 +81,7 @@ function farmland(span: number) {
 // Draw the road network into two masks. R is paving, G is ambient occlusion,
 // B is the gravel shoulder. A high resolution patch follows the player so
 // kerbs stay sharp without allocating a street-level texture for 10 km².
-function landCover(size: number, span: number, pipes: PipeMouth[]) {
+export function landCover(size: number, span: number, pipes: PipeMouth[]) {
     const ctx = canvas(size, size);
     const texture = new CanvasTexture(ctx.canvas);
     texture.flipY = false;

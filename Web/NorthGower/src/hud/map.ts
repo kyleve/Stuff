@@ -2,14 +2,13 @@ import type { Car } from '../drive/car.ts';
 import type { Elevation } from '../world/elevation.ts';
 import { structures, yard } from '../world/buildings.ts';
 import { fields } from '../world/fields.ts';
-import { locationName, pins, creekStart } from '../world/locations.ts';
+import { locationName, pins, creekStart, starts } from '../world/locations.ts';
 import { parkSurfaces } from '../world/parkPaint.ts';
-import { parkingLots, plazaLot } from '../world/parking.ts';
+import { parkingLots } from '../world/parking.ts';
 import { waterways } from '../world/waterways.ts';
 import { distance, mix, nearestRoad, paving, turningCircles, type Point, type Pose } from '../world/roads.ts';
 import { destinations, laneStart } from '../world/starts.ts';
 import { northGower } from '../world/sun.ts';
-import { signalStart } from '../world/traffic.ts';
 import { walkways } from '../world/walkways.ts';
 
 function path(points: Point[]) {
@@ -229,7 +228,6 @@ export function streetMap(moveTo: (p: Pose) => void) {
     const note = document.querySelector('#map-note')!;
     const hint = note.textContent;
     const select = document.querySelector<HTMLSelectElement>('#destinations')!;
-    const starts = [...pins, signalStart, plazaLot, ...destinations];
     for (const { name } of starts) select.add(new Option(name, name));
     select.addEventListener('change', () => {
         const destination = starts.find(d => d.name === select.value);

@@ -9,7 +9,7 @@ import type { Textures } from './textures.ts';
 
 // Split a long row into short runs before indexing it. A field can
 // stretch well beyond the visible tiles on the far side of the road.
-function plantings() {
+export function plantings() {
     const runs = [];
     for (const field of fields) {
         const corn = field.crop === 'corn';

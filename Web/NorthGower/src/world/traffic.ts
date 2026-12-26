@@ -50,7 +50,7 @@ export const signalStart = {
 
 // A short fixed game cycle. Both streets see red while the intersection
 // clears. No phase can give conflicting movements a green light.
-const cycle = [
+export const signalCycle = [
     { until: 16, fourth: 'green', roger: 'red' },
     { until: 19, fourth: 'amber', roger: 'red' },
     { until: 21, fourth: 'red', roger: 'red' },
@@ -60,8 +60,8 @@ const cycle = [
 ] as const;
 
 export function signalPhase(seconds: number) {
-    const time = seconds % cycle[cycle.length - 1].until;
-    const phase = cycle.find(phase => time < phase.until)!;
+    const time = seconds % signalCycle[signalCycle.length - 1].until;
+    const phase = signalCycle.find(phase => time < phase.until)!;
     return { fourth: phase.fourth, roger: phase.roger, remaining: phase.until - time };
 }
 

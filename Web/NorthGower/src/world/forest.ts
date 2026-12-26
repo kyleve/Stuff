@@ -206,7 +206,7 @@ export function forest(textures: Textures, elevation: Elevation, year: Seasons) 
     const direction = new Vector3();
     let lastAspect = 0, bare = false;
     return {
-        group,
+        group, models, placements, canopy,
         follow(p: Point, camera: PerspectiveCamera, seconds: number) {
             const winter = year.uniforms.winter.value;
             breeze.value = seconds;

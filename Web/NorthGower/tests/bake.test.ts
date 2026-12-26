@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { test } from 'node:test';
+import { inflateRawSync } from 'node:zlib';
+import type { Archive, GeometryWriter } from '../src/bake/geometry.ts';
+import { segments } from '../src/world/roads.ts';
+import type { bake } from '../src/bake/native.ts';
+import { survey } from '../src/bake/survey.ts';
+import { front, rear } from '../src/car/dimensions.ts';
+
+const resources = {
+    'Catalog.ng': new URL('../../../Apple/Apps/NorthGower/Resources/Catalog.ng', import.meta.url),
+    'Terrain.ng': new URL('../../../Apple/Apps/NorthGower/Resources/Terrain.ng', import.meta.url),
+    'Village.ng': new URL('../../../Apple/Apps/NorthGower/Resources/Village.ng', import.meta.url),
+} satisfies Partial<Record<keyof Awaited<ReturnType<typeof bake>>, URL>>;
+const read = (file: keyof typeof resources) => readFile(resources[file]);
+
+type Slice = Awaited<ReturnType<Archive['append']>>;
+type Mesh = Awaited<ReturnType<GeometryWriter['write']>>;
+
+function unpack(file: Buffer, range: Slice) {
+    const bytes = inflateRawSync(file.subarray(range.offset, range.offset + range.length));
+    assert.equal(bytes.length, range.size);
+    return bytes;
+}
+
+async function loadCatalog() {
+    const file = await read('Catalog.ng');
+    const json = inflateRawSync(file.subarray(4));
+    assert.equal(json.byteLength, file.readUInt32LE());
+    return JSON.parse(json.toString()) as {
+        version: number;
+        survey: ReturnType<typeof survey>;
+        maps: { records: Slice };
+        surfaces: GeometryWriter['surfaces'];
+        car: { mesh: Mesh; shadow: Mesh; joints: { name: string; origin: number[] }[] };
+    };
+}
+
+void test('the bundled streets and lane starts agree with the playable survey', async () => {
+    const catalog = await loadCatalog();
+    assert.equal(catalog.version, 4);
+    // Chromium and Node can differ in the last digit of a trig result.
+    // Compare the single-precision coordinates Metal actually receives.
+    const round = (value: ReturnType<typeof survey>): unknown => JSON.parse(JSON.stringify(value,
+        (_, item: unknown) => typeof item === 'number' ? Math.fround(item) : item));
+    assert.deepEqual(round(catalog.survey), round(survey()), 'Rebuild the North Gower Apple assets.');
+    // Read the actual lane records used to shade the road, too. A stale
+    // Terrain.ng could otherwise pass after only updating Catalog.ng.
+    const records = unpack(await read('Terrain.ng'), catalog.maps.records);
+    for (const [i, { a, b }] of segments.entries()) {
+        const first = (i + 1) * 16;
+        assert.deepEqual([0, 4, 8, 12].map(offset => records.readFloatLE(first + offset)),
+            [a.x, a.z, b.x, b.z].map(Math.fround));
+    }
+});
+
+void test('the lightweight shadows follow every moving GT part', async () => {
+    const { car } = await loadCatalog();
+    const { shadow, mesh } = car;
+    const indices = (model: Mesh) => model.draws.reduce((count, d) => count + d.count, 0);
+    assert.deepEqual(new Set(shadow.draws.map(d => d.joint)), new Set(car.joints.map(j => j.name)));
+    assert.ok(indices(shadow) > 0 && indices(shadow) < indices(mesh) / 4);
+    const bytes = unpack(await read('Village.ng'), shadow.data);
+    assert.equal(bytes.length, shadow.vertexCount * 28 + indices(shadow) * 4);
+});
+
+void test('the packed tyre meshes and pivots use the GT axle positions', async () => {
+    const catalog = await loadCatalog();
+    const { mesh } = catalog.car;
+    const bytes = unpack(await read('Village.ng'), mesh.data);
+    for (const [name, axle] of [['Front', front], ['Rear', rear]] as const) {
+        for (const side of ['left', 'right']) {
+            const pivot = catalog.car.joints.find(p => p.name === name + ' ' + side);
+            assert.ok(pivot);
+            assert.equal(pivot.origin[2], axle.z);
+            assert.equal(pivot.origin[0], (side === 'left' ? -1 : 1) * axle.track / 2);
+            let low = Infinity, high = -Infinity;
+            for (const draw of mesh.draws) {
+                if (draw.joint !== pivot.name || catalog.surfaces[draw.surface].role !== 'tyre') continue;
+                for (let i = draw.first; i < draw.first + draw.count; i++) {
+                    const index = bytes.readUInt32LE(mesh.vertexCount * 28 + i * 4);
+                    const z = bytes.readFloatLE(index * 28 + 8);
+                    low = Math.min(low, z);
+                    high = Math.max(high, z);
+                }
+            }
+            assert.ok(Math.abs((high + low) / 2 - axle.z) < 0.0001, pivot.name);
+        }
+    }
+});

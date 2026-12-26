@@ -35,6 +35,8 @@ export function onStreet(p: Point, clearance: number) {
     return nearPavement(p, clearance) || alongCurb(p) || onApron(p, clearance);
 }
 
+export const drivingClearance = 0.35;
+
 export function onHardSurface(p: Point) {
-    return onStreet(p, 0.35) || deckAt(p) !== undefined || contains(p, turnApron) || inParkingLot(p) || onDriveway(p);
+    return onStreet(p, drivingClearance) || deckAt(p) !== undefined || contains(p, turnApron) || inParkingLot(p) || onDriveway(p);
 }

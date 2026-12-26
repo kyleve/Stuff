@@ -1,0 +1,101 @@
+import SwiftUI
+
+struct DrivingHUD: View {
+    @Environment(\.gameStyle) private var style
+    let session: DriveSession
+    let atlas: StreetAtlas
+    let size: CGSize
+
+    private var margin: CGFloat {
+        compact ? 10 : 28
+    }
+
+    private var compact: Bool {
+        size.width < 760 || size.height < 475
+    }
+
+    private var touch: Bool {
+        #if targetEnvironment(macCatalyst)
+            false
+        #else
+            true
+        #endif
+    }
+
+    private var diameter: CGFloat {
+        if !touch {
+            return min(202, max(116, size.height * 0.246))
+        }
+        return min(142, max(95, min(size.width * 0.305, size.height * 0.283)))
+    }
+
+    var body: some View {
+        VStack(spacing: compact ? 10 : 18) {
+            DriveToolbar(session: session, compact: compact)
+                .padding(.horizontal, margin)
+            Spacer(minLength: 0)
+            // On a short portrait screen the camera cutout can inset one
+            // side of the toolbar. Centre the lower controls on the road
+            // so the gauge stays clear of the car's right rear wheel.
+            VStack(spacing: compact ? 10 : 18) {
+                if session.showInstruments {
+                    Dashboard(
+                        session: session,
+                        atlas: atlas,
+                        diameter: diameter,
+                        vertical: touch || size.width < 800,
+                    )
+                }
+                if touch {
+                    Pedals(session: session, width: size.width - margin * 2)
+                }
+            }
+            .padding(.horizontal, margin)
+            .ignoresSafeArea(
+                .container,
+                edges: touch && size.height > size.width ? .horizontal : [],
+            )
+        }
+        .overlay(alignment: .bottom) {
+            if !touch, !compact, size.width > 1150, session.showInstruments,
+               session.instruments.kilometres < 0.007
+            {
+                DrivingHints()
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(.vertical, margin)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+private struct Dashboard: View {
+    let session: DriveSession
+    let atlas: StreetAtlas
+    let diameter: CGFloat
+    let vertical: Bool
+
+    var body: some View {
+        let instruments = session.instruments
+        HStack(alignment: .bottom) {
+            MapShortcut(
+                session: session,
+                atlas: atlas,
+                diameter: diameter * 0.85,
+                vertical: vertical,
+            )
+            Spacer(minLength: 6)
+            Tachometer(instruments: instruments, diameter: diameter)
+        }
+    }
+}
+
+#if DEBUG
+    #Preview {
+        DrivingHUD(
+            session: PreviewDrive.session(),
+            atlas: PreviewDrive.atlas,
+            size: CGSize(width: 390, height: 745),
+        ).gameRoot()
+    }
+#endif

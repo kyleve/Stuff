@@ -15,7 +15,7 @@ import fragmentShader from './water.glsl?raw';
 
 // The survey includes the water level at each point along each bank.
 // Reflector expects a plane facing local +Z, so use north as local +Y.
-function surface() {
+export function waterSurface() {
     const positions: number[] = [], indices: number[] = [];
     for (const { banks } of waterways) {
         const base = positions.length / 3;
@@ -36,7 +36,7 @@ function surface() {
 const nearby = proximity(shore, s => 106 + s.length / 2);
 
 export function streams(textures: Textures, camera: PerspectiveCamera, light: Lighting, year: Seasons) {
-    const group = new Reflector(surface(), {
+    const group = new Reflector(waterSurface(), {
         textureWidth: 768, textureHeight: 480, multisample: 0, color: 0x30443e,
         shader: {
             name: 'Creek',

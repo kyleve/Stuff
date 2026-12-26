@@ -2,16 +2,22 @@ import { highways, prince } from './highways.ts';
 import { crossSection } from './laneProfile.ts';
 import { barriers, distance, mix, nearestRoad, offset, segments, type Pose, type Road } from './roads.ts';
 
+// The decision to face back towards town belongs to the projected click.
+// A sampled through-lane start can be on the other side of the threshold.
+export const roadClosures = barriers.map(center => {
+    const { road, outward } = center.approaches[0];
+    const restart = { ...offset(center, outward, road.width / 4, 7), heading: outward };
+    return { road, center, radius: 10, restart };
+});
+
 // A junction can belong to several streets. Keep the original projection so a
 // click on one approach can't snap to a perpendicular lane on a second pass.
 export function laneStart(centre: Pose & { road: Road }): Pose {
-    // A click beyond the map projects to the road closure itself. Start inside
-    // the barrier facing back towards town so the car can leave immediately.
-    const end = barriers.find(wall => wall.approaches[0].road === centre.road && distance(wall, centre) < 10);
-    if (end) {
-        const { road, outward } = end.approaches[0];
-        return { ...offset(end, outward, road.width / 4, 7), heading: outward };
-    }
+    const end = roadClosures.find(c => c.road === centre.road && distance(c.center, centre) < c.radius);
+    return end ? { ...end.restart } : throughLaneStart(centre);
+}
+
+export function throughLaneStart(centre: Pose & { road: Road }): Pose {
     const { heading, road } = centre;
     // Leave the car on the chosen approach, clear of the cross street's centreline.
     const fromStart = distance(centre, road.points[0]);

@@ -1,0 +1,28 @@
+North Gower • 1971 Opel GT
+
+This driving game uses original scenery inspired by public surveys and street references. The traffic signals and some details of the buildings, vegetation and roads are illustrative. The game is unsuitable for navigation.
+
+Contains information licensed under the Open Government Licences of the City of Ottawa, Ontario and Canada. The City of Ottawa does not endorse this game. Elevation and laser survey from Natural Resources Canada. DRAPE 2024 imagery © King's Printer for Ontario, 2023.
+https://ottawa.ca/en/city-hall/get-know-your-city/open-data
+https://www.ontario.ca/page/open-government-licence-ontario
+https://open.canada.ca/en/open-government-licence-canada
+https://registry.opendata.aws/canelevation-pointcloud/
+https://data.ontario.ca/dataset/open-ontario-imagery/resource/84111458-d36a-4e0a-b10e-cb9bf18880c8
+
+Field outlines adapted from Fields of The World (CC BY 4.0). Geometry has been simplified for the game. Crop types are estimated with the Annual Crop Inventory of Agriculture and Agri-Food Canada.
+https://source.coop/ftw/global-data
+https://creativecommons.org/licenses/by/4.0/
+
+Street references © Grab and KartaView Contributors. Rps333 and matt-brousseau, 2017. CC BY-SA 4.0.
+https://kartaview.org/details/165327/1547
+https://kartaview.org/details/165335/34
+https://kartaview.org/details/331124/375
+https://kartaview.org/details/444241/419
+https://kartaview.org/details/487345/2039
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Sky and surface scans from Poly Haven (CC0).
+https://polyhaven.com/license
+Kloofendal 48d Partly Cloudy, Clean Asphalt, Asphalt 02 and 04, Gravel Stones, Gravel Concrete, Worn Rock Natural 01, Grass Ground, Red Brick 03, Castle Wall Slates, Roof Slates 02 and Trident Maple Bark. Vegetation cutouts generated with OpenAI. Engine and tyre effects generated with OpenAI Sound and edited to loop.
+
+The GT and village models were prepared with Three.js. Its licence follows.

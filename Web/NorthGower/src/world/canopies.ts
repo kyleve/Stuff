@@ -64,7 +64,7 @@ function stem(trunk: boolean) {
 }
 
 class Instances {
-    private locations: { placement: Matrix4; colour: Color }[] = [];
+    readonly locations: { placement: Matrix4; colour: Color }[] = [];
 
     add(location: Vector3, turn: Quaternion, size: Vector3, colour: Color) {
         const placement = new Matrix4().compose(location, turn, size);
@@ -260,8 +260,18 @@ export function localCanopies(elevation: Elevation, bark: MeshLambertMaterial, m
         return { ...block, cell, tips };
     });
 
+    function assemble(items: typeof fitted) {
+        const batch = branches();
+        for (const { tree, outline } of items) grow(batch, tree, elevation, outline);
+        return batch;
+    }
+
     return {
         group,
+        models: { trunk, limb, conifer, broad, bare, bark, maple: maple.material, fir: fir.material },
+        *blocks() {
+            for (const { x, z, items } of blocks) yield { x, z, items, batch: assemble(items) };
+        },
         covers(tree: Tree) { return owners.get(tree)?.visible ?? false; },
         follow(p: Point, winter: boolean) {
             for (const block of blocks) {
@@ -269,8 +279,7 @@ export function localCanopies(elevation: Elevation, bark: MeshLambertMaterial, m
                 const { cell } = block;
                 cell.visible = d < 168;
                 if (cell.visible && !cell.parent) {
-                    const batch = branches();
-                    for (const { tree, outline } of block.items) grow(batch, tree, elevation, outline);
+                    const batch = assemble(block.items);
                     batch.trunks.draw(cell, trunk, bark);
                     batch.limbs.draw(cell, limb, bark);
                     block.tips = batch.leaves.draw(cell, broad, maple.material, maple.depth);
