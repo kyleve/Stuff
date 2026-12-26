@@ -49,12 +49,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      MISE_ENABLE_TOOLS: node,ruff
+      MISE_ENABLE_TOOLS: node,ruff,python,uv
     steps:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5
         with:
-          install_args: node ruff
+          install_args: node ruff python uv
       - run: mise exec -- npm ci
       - name: Python, TypeScript and CSS lint
         run: mise exec -- npm run lint

@@ -1,0 +1,11 @@
+[importlinter]
+root_package = Tools
+include_external_packages = True
+
+[importlinter:contract:cycles]
+name = Python packages under Tools must not form cycles
+type = acyclic_siblings
+ancestors =
+    Tools
+    Tools.**
+depth = 0

@@ -187,7 +187,9 @@ December 25. [04.1](04.1-python-boundaries.md) supports the public checkout pack
 
 ## Refinement trigger and resume point
 
-The [original 04a review](README.md#verifying-one-signed-build) covered the receipt, file checks and retries. After [04.2](04.2-python-fixtures.md) lands on the stack, verify the actual support imports, protected paths, coverage and lint integration. Repeat startup and discovery against both controllers before marking ready. No implementation requested.
+The [original 04a review](README.md#verifying-one-signed-build) covered the receipt, file checks and retries. [04.2](04.2-python-fixtures.md#what-remains-for-signing) confirmed the remaining download-to-upload path and the isolated shared tests. The [request fixture](../../Tools/InstallerKit/Tests/Support/archive.py) still imports `ArchiveRequest` from `circleci_archive`. Move that import with the request type.
+
+Extend the [existing contract file](../../.importlinter) and [failure tests](../../Tools/Architecture/Tests/python_imports.py). The [coverage scan](../../Tools/Architecture/python_imports.py) counts checkout names only. The reader’s standard-library rule also needs Grimp’s external imports. Both controllers passed startup and discovery in 04.2. Next, review the [caller and package rules](#what-can-a-caller-import) against the proposed IPA layout before marking ready. No 04a implementation requested.
 
 ## Outcome
 

@@ -38,20 +38,13 @@ class FlyoverDistributionTests(unittest.TestCase):
         for status in ("failed", "canceled"):
             server = export_server()
             server.workflows[0]["status"] = status
-            client = CircleCI(
-                PROJECT,
-                "fixture-api-token",
-                server,
-                workflow="Flyover Export",
-                job="Export Flyover",
-                artifact="flyover/atlases.zip",
-            )
             sleep = Mock()
             with (
                 self.subTest(status=status),
                 patch.dict("os.environ", environment),
                 patch(
-                    "Tools.Flyover.flyover_distribution.CircleCI", return_value=client
+                    "Tools.Flyover.flyover_distribution.CircleCI",
+                    new=partial(CircleCI, transport=server),
                 ),
                 patch(
                     "Tools.Flyover.flyover_distribution.wait_for_archive",
@@ -268,14 +261,6 @@ class FlyoverDistributionTests(unittest.TestCase):
                             )
                     return server(request)
 
-                client = CircleCI(
-                    PROJECT,
-                    "token",
-                    transport,
-                    workflow="Flyover Export",
-                    job="Export Flyover",
-                    artifact="flyover/atlases.zip",
-                )
                 ticks = iter([0, 0, 15, 30])
 
                 def wait(client, pipeline):
@@ -300,7 +285,7 @@ class FlyoverDistributionTests(unittest.TestCase):
                     patch.dict("os.environ", environment),
                     patch(
                         "Tools.Flyover.flyover_distribution.CircleCI",
-                        return_value=client,
+                        new=partial(CircleCI, transport=transport),
                     ),
                     patch(
                         "Tools.Flyover.flyover_distribution.wait_for_archive",

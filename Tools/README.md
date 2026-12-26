@@ -28,6 +28,19 @@ The shared lint command checks formatting without changing files. Keep formattin
 CSS uses the standard Stylelint preset. The configuration preserves three Safari-prefixed properties without disabling the prefix rule.
 The standard duplicate-property rule permits different CSS syntaxes, but rejects repeated declarations with different values in the same syntax.
 
+### Python imports under Tools
+
+`mise exec -- npm run lint:python` runs Ruff and the [import check](Architecture/python_imports.py).
+The check covers Python sources and tests under `Tools/`. It uses [the test runner’s Git inventory](repository.py), including nonignored local additions.
+Stage intended removals and moves before running it. A tracked file missing from disk still belongs to the check.
+
+- **Files.** Grimp must find every source under its own module name. Use directories for package names. A file like `Owner.Tests.py` can masquerade as `Owner/Tests/`. A new `__init__.py` can also hide directories without their own marker. Keep the enclosing tools as namespace packages. A package can re-export a function from a private file, but that file must not import the package back.
+- **Packages.** [Import Linter](../.importlinter) checks sibling dependencies at every depth. Two packages can depend on each other through entirely different files. For example, the shared launchers import InstallerKit examples. InstallerKit tests must use the examples directly. Resolve a cycle by moving the misplaced responsibility to its owner.
+
+These checks see static imports in the checkout. An installed name like `installer_catalog` can look external. Keep the installed catalog tests and exercise subprocesses, dynamic imports and file handoffs with their consumers.
+The checker runs in a separate uv script environment. After changing its pins, run `mise exec -- uv lock --script Tools/Architecture/python_imports.py`, update the [development tool manifest](../.agents/development-tools.json) and regenerate credits with `./attribution`.
+The [failure tests](Architecture/Tests/python_imports.py) run through `npm run test:lint` so the ordinary tool suite can still run offline.
+
 ## Browser prototypes
 
 `./prototype` manages an existing Astro project, usually beside its plan in `Plans/`.

@@ -9,31 +9,15 @@ import subprocess
 import sys
 import unittest
 
-from Tools.repository import repository_root, test_group as test_group
+from Tools.repository import checkout_files, repository_root, test_group as test_group
 
 
 def discover(root, groups=(), *, language=None):
     """Find committed tests and local additions, including unstaged new groups."""
     if not (root / "Tools/Tests").is_dir():
         raise ValueError("Missing shared test root Tools/Tests")
-    # A glob alone silently loses tests missing from a sparse checkout.
-    paths = subprocess.check_output(
-        [
-            "git",
-            "ls-files",
-            "--cached",
-            "--others",
-            "--exclude-standard",
-            "-z",
-            "--",
-            "Tools",
-            "Apple",
-        ],
-        cwd=root,
-        text=True,
-    )
     files = {}
-    for path in sorted(paths.split("\0")):
+    for path in checkout_files(root, "Tools", "Apple"):
         group = test_group(path)
         if not group or (groups and group not in groups):
             continue
