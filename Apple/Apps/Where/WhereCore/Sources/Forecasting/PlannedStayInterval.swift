@@ -1,7 +1,7 @@
 import Foundation
 import RegionKit
 
-/// One plan clipped to a displayed year's future. The original stay remains editable by ID.
+/// One plan clipped to the displayed future dates. The original stay remains editable by ID.
 public struct PlannedStayInterval: Hashable, Sendable, Identifiable {
     public let stayID: PlannedStay.ID
     public let region: Region
@@ -22,8 +22,8 @@ public struct PlannedStayInterval: Hashable, Sendable, Identifiable {
 
     public var dayCount: DayBounds {
         DayBounds(
-            lower: certainRange.map { $0.lowerBound.days(through: $0.upperBound).count } ?? 0,
-            upper: start.days(through: end).count,
+            lower: certainRange.map { $0.lowerBound.dayCount(through: $0.upperBound) } ?? 0,
+            upper: start.dayCount(through: end),
         )
     }
 }

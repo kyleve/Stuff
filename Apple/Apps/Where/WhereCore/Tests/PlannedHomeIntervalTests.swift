@@ -2,6 +2,17 @@ import Testing
 @testable import WhereCore
 
 struct PlannedHomeIntervalTests {
+    @Test func homeSpansNewYearAndStopsAtTheDisplayBoundary() throws {
+        let today = PlanningTestSupport.day(12, 29)
+        let end = PlanningTestSupport.day(1, 2, year: 2027)
+        let intervals = PlanningSnapshot(stays: [], homeRegion: .california)
+            .homeIntervals(intersecting: today ... end, asOf: today)
+        try #require(intervals.count == 1)
+        #expect(intervals[0].start == today.adding(days: 1))
+        #expect(intervals[0].end == end)
+        #expect(intervals[0].dayCount == DayBounds(exact: 4))
+    }
+
     @Test func groupsHomeGapsAndSplitsAtUncertainTripEdges() throws {
         let today = PlanningTestSupport.day(12, 25)
         let stay = try PlanningTestSupport.stay(

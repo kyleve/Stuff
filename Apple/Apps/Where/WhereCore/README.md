@@ -128,6 +128,8 @@ one it belongs to rather than to a god-object:
   `update(_:)` checks the preview against the latest plans and writes all affected revisions
   in one transaction. A conflicting change requires reviewing the dates again.
   Completed plans remain available. `snapshot()` reads plans and the home choice from one store snapshot.
+  `PlanningSnapshot.stayIntervals` and `homeIntervals` accept a year or an inclusive day range.
+  Pass one range across New Year's Day to keep each stay and its date bounds together.
   Its overlap results distinguish an exact travel day between destinations from a definite
   or possible overlap. Both destinations still count the travel day.
   `setHomeRegion(_:)` assigns unplanned days to that region; nil selects historical estimates.
