@@ -217,12 +217,15 @@ struct CloudSyncReplica: Codable {
                 require(dependency)
             }
         }
-        if case .window = value {
-            let other: Field = field == .arrival(field.object) ? .departure(field.object) :
-                .arrival(field.object)
-            if let endpoint = winner(other) {
-                require(Requirement(field: other, commit: endpoint.commit))
-            }
+        switch value {
+            case .window:
+                let other: Field = field == .arrival(field.object) ? .departure(field.object) :
+                    .arrival(field.object)
+                if let endpoint = winner(other) {
+                    require(Requirement(field: other, commit: endpoint.commit))
+                }
+            case .region, .scalar, .opaque, .clear, .deleted:
+                break
         }
         return result
     }

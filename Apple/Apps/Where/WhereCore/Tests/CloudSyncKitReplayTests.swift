@@ -178,8 +178,8 @@ struct CloudSyncKitReplayTests {
         phone = try copy(phone)
         phone.consolidate()
         phone = try copy(phone)
-        #expect(separate.count == 4)
-        #expect(phone.pending.count == 2)
+        try #require(separate.count == 4)
+        try #require(phone.pending.count == 2)
         let start = try #require(phone.pending.first { $0.field == departure })
         let end = try #require(phone.pending.first { $0.field == destination })
         #expect(start.value == window(12))
@@ -245,7 +245,7 @@ struct CloudSyncKitReplayTests {
         }
     }
 
-    @Test func sixClockOrdersNeedTheLosingConcurrentCandidate() throws {
+    @Test func retainingConcurrentEditsSurvivesAllSixDeliveryOrdersAfterClockRollback() throws {
         var phone = try installed(1)
         var tablet = try installed(2)
         let spain = try #require(Region(rawValue: "es"))
@@ -301,34 +301,63 @@ struct CloudSyncKitReplayTests {
     }
 
     @Test func onlyCompleteLinkedMovesBecomeVisible() throws {
+        struct Delivery {
+            let edit: Edit
+            let expectedDay: Int
+        }
+
         var phone = try installed(1)
         let first = try phone.save(preview(from: 10, to: 12), at: 900)
         let second = try phone.save(preview(from: 12, to: 14), at: 1000)
-        #expect(first.map(\.field) == [departure, arrival])
-        #expect(second.map(\.field) == [departure, arrival])
+        try #require(first.map(\.field) == [departure, arrival])
+        try #require(second.map(\.field) == [departure, arrival])
         phone = try copy(phone)
         phone.consolidate()
         phone = try copy(phone)
-        #expect(phone.pending == second)
+        try #require(phone.pending == second)
         for i in [0, 1] {
             let j = 1 - i
-            let schedules = [
-                ([first[i], second[j], second[i], first[j]], [10, 10, 14, 14]),
-                ([first[i], second[i], second[j], first[j]], [10, 10, 14, 14]),
-                ([first[i], second[i], first[j], second[j]], [10, 10, 12, 14]),
-                ([first[i], first[j], second[i], second[j]], [10, 12, 12, 14]),
-                ([phone.pending[i], phone.pending[j]], [10, 14]),
+            let schedules: [[Delivery]] = [
+                [
+                    .init(edit: first[i], expectedDay: 10),
+                    .init(edit: second[j], expectedDay: 10),
+                    .init(edit: second[i], expectedDay: 14),
+                    .init(edit: first[j], expectedDay: 14),
+                ],
+                [
+                    .init(edit: first[i], expectedDay: 10),
+                    .init(edit: second[i], expectedDay: 10),
+                    .init(edit: second[j], expectedDay: 14),
+                    .init(edit: first[j], expectedDay: 14),
+                ],
+                [
+                    .init(edit: first[i], expectedDay: 10),
+                    .init(edit: second[i], expectedDay: 10),
+                    .init(edit: first[j], expectedDay: 12),
+                    .init(edit: second[j], expectedDay: 14),
+                ],
+                [
+                    .init(edit: first[i], expectedDay: 10),
+                    .init(edit: first[j], expectedDay: 12),
+                    .init(edit: second[i], expectedDay: 12),
+                    .init(edit: second[j], expectedDay: 14),
+                ],
+                [
+                    .init(edit: phone.pending[i], expectedDay: 10),
+                    .init(edit: phone.pending[j], expectedDay: 14),
+                ],
             ]
-            for (queue, expected) in schedules {
+            for schedule in schedules {
                 var tablet = try installed(2)
-                for (edit, day) in zip(queue, expected) {
-                    try deliver(edit, to: &tablet)
-                    #expect(pair(tablet) == both(day))
+                for step in schedule {
+                    try deliver(step.edit, to: &tablet)
+                    #expect(pair(tablet) == both(step.expectedDay))
                     tablet = try copy(tablet)
-                    #expect(pair(tablet) == both(day))
+                    #expect(pair(tablet) == both(step.expectedDay))
                 }
                 #expect(tablet.staged.isEmpty)
-                #expect(tablet.applications == (expected.contains(12) ? 3 : 2))
+                let showsFirstMove = schedule.contains { $0.expectedDay == 12 }
+                #expect(tablet.applications == (showsFirstMove ? 3 : 2))
                 let latest = try fresh(tablet)
                 #expect(pair(latest) == both(14))
                 #expect(pair(phone) == pair(latest))
@@ -362,12 +391,23 @@ struct CloudSyncKitReplayTests {
         var tablet = try installed(2)
         let a = try phone.save(preview(from: 10, to: 12), at: 1200)
         let b = try tablet.save(preview(from: 10, to: 14), at: 1200)
+        try #require(a.map(\.field) == [departure, arrival])
+        try #require(b.map(\.field) == [departure, arrival])
         let spain = try #require(Region(rawValue: "es"))
         let region = try phone.save([destination: .region(spain)], at: 1210)
         // Independent per-edit ranks deliberately favor opposite authors.
-        let ranked = [(4, a[0]), (1, a[1]), (2, b[0]), (3, b[1])]
+        struct RankedEdit {
+            let rank: Int
+            let edit: Edit
+        }
+        let ranked = [
+            RankedEdit(rank: 4, edit: a[0]),
+            RankedEdit(rank: 1, edit: a[1]),
+            RankedEdit(rank: 2, edit: b[0]),
+            RankedEdit(rank: 3, edit: b[1]),
+        ]
         let mixed = [departure, arrival].map { field in
-            ranked.filter { $0.1.field == field }.max { $0.0 < $1.0 }?.1.value
+            ranked.filter { $0.edit.field == field }.max { $0.rank < $1.rank }?.edit.value
         }
         #expect(mixed == [window(12), window(14)])
         let queues = orders(a + b)
@@ -493,23 +533,26 @@ struct CloudSyncKitReplayTests {
         try phone.save(preview(from: 10, to: 12), at: 900)
         phone = try copy(phone)
         let sent = phone.upload()
+        try #require(sent.edits.map(\.field) == [departure, arrival])
         var inbox = try copy(sent.edits)
+        try #require(inbox == sent.edits)
         let early = [inbox[0].value, tablet.winner(arrival)?.value]
         #expect(early == [window(12), window(10)])
 
-        // Broken control. The sender trusts the volatile inbox. Neither side can
-        // recover the operation when a restart drops that inbox.
+        // The phone still shows the move, but acknowledging the volatile inbox
+        // leaves no queued transfer when the tablet restarts before staging it.
         var lost = phone
         lost.acknowledge(sent)
         inbox.removeAll()
         lost = try copy(lost)
         tablet = try copy(tablet)
         #expect(lost.pending.isEmpty && inbox.isEmpty)
+        #expect(pair(lost) == both(12))
         #expect(tablet.staged.isEmpty)
         #expect(pair(tablet) == both(10))
 
         let retry = try copy(phone.upload())
-        #expect(retry.edits == sent.edits)
+        try #require(retry.edits == sent.edits)
         inbox = [sent.edits[0], retry.edits[0], sent.edits[1]]
         let before = tablet.applications
         try tablet.receive(inbox[0])
@@ -572,6 +615,7 @@ struct CloudSyncKitReplayTests {
         var tablet = try installed(2)
         try phone.save(preview(from: 10, to: 12), at: 900)
         let sent = try copy(phone.upload())
+        let originalDeparture = try #require(sent.edits.first { $0.field == departure })
         for edit in sent.edits {
             try deliver(edit, to: &tablet)
         }
@@ -614,20 +658,20 @@ struct CloudSyncKitReplayTests {
             other.acknowledge(sent)
             #expect(other.pending == pending)
             #expect(throws: CloudSyncReplica.Failure.wrongScope) {
-                try other.receive(sent.edits[0])
+                try other.receive(originalDeparture)
             }
             #expect(other.staged.isEmpty)
         }
         // A superseded edit no longer has a retained payload to compare. Reject
         // the entire replay, even an altered minimum, without reviving that ID.
-        var stale = sent.edits[0]
+        var stale = originalDeparture
         stale.minimum = 8
         stale.value = window(15)
         let admission = try tablet.receive(JSONEncoder().encode(stale))
         #expect(admission == .obsolete)
         #expect(tablet.required == 6)
         #expect(pair(tablet) == both(14))
-        var altered = latest[0]
+        var altered = try #require(latest.first { $0.field == departure })
         altered.value = window(15)
         #expect(throws: CloudSyncReplica.Failure.reusedIdentity) {
             try tablet.receive(altered)
@@ -759,6 +803,8 @@ struct CloudSyncKitReplayTests {
         let late = try phone.save([start: window(9)], at: 900)
         let early = try tablet.save([departure: window(8)], at: 1000)
         let unrelated = try phone.save([.region(2): .region(.ontario)], at: 1100)
+        try #require(late.map(\.field) == [start])
+        try #require(early.map(\.field) == [departure])
         for queue in orders(late + early) {
             var reader = CloudSyncReplica(writer: 3)
             for edit in seed + queue {
@@ -793,8 +839,8 @@ struct CloudSyncKitReplayTests {
         try #require(phone.staged == [early])
         try #require(tablet.staged == [late])
 
-        // Neither installation can apply 9–8. Replacing 9 with 5 makes both
-        // edits compatible under the phase 01 rules, without another download.
+        // The phone already has the tablet's departure. Its own correction
+        // must unblock that edit even if the phone receives nothing else.
         phone = try copy(phone)
         let correction = try #require(try phone.save([start: window(5)], at: 1100).first)
         try deliver(correction, to: &tablet)
@@ -893,6 +939,7 @@ struct CloudSyncKitReplayTests {
             for edit in queue {
                 try deliver(edit, to: &latest)
             }
+            latest = try copy(latest)
             #expect(latest.staged.isEmpty)
             #expect(latest.winner(start)?.value == window(2))
             #expect(latest.winner(departure)?.value == window(3))

@@ -47,7 +47,7 @@ In these December 26 replays, the replica has all the edits it asked for. It sta
 
 Both writers start at March 1–10. The phone saves **1–5** at 09:00 and **2–3** at 09:30 UTC. The tablet saves **4–10** at 10:00 and then **8–10** after its clock moves back to 08:00. The tablet’s 8 replaces its own 4. The phone’s 2 then wins by time against 8. Both current fields should come from the phone’s 09:30 save.
 
-| Same authored saves | [Third reader after delivery](../../Apple/Apps/Where/WhereCore/Tests/CloudSyncKitReplayTests.swift#L868-L910) |
+| Same authored saves | [Third reader after delivery](../../Apple/Apps/Where/WhereCore/Tests/CloudSyncKitReplayTests.swift#L914-L957) |
 | --- | --- |
 | Send only the three surviving field edits, in any of six orders | **2–3**, with no edits waiting |
 | Send departure 5, arrival 4, arrival 8, then the phone’s 2 and 3 | **4–5**, with three edits still waiting after restart |
@@ -67,15 +67,15 @@ The tablet deliberately opens a gap. The phone edits the outer dates together an
 | Phone at 12:00 | 8–9 and **11**–15 | 1–7 and 16–20 |
 | Both receive all edits | **8–9 and 11–15** | **1–7 and 16–20** |
 
-The phone wins every field by time. The [tablet stalled in all 24 orders](../../Apple/Apps/Where/WhereCore/Tests/CloudSyncKitReplayTests.swift#L912-L956) of the four phone edits. Applying the outer pair alone would give 8–7 and 16–15. Each later save brings in that pair and repairs only one stay. Four edits remain staged after restart with zero missing dependencies.
+The phone wins every field by time. The [tablet stalled in all 24 orders](../../Apple/Apps/Where/WhereCore/Tests/CloudSyncKitReplayTests.swift#L959-L1003) of the four phone edits. Applying the outer pair alone would give 8–7 and 16–15. Each later save brings in that pair and repairs only one stay. Four edits remain staged after restart with zero missing dependencies.
 
 **Consequence for [Q-06](README.md#q-06).** Keeping the complete authored commits makes it possible to inspect what each writer validated. It does not by itself tell the reader when to reconsider related saves. Replay these schedules against the proposed local and transport rules before adopting them. Check every visible result, original authorship and unrelated work, including after a checkpoint. The [single-writer model](../../Specifications/Where/CloudSyncKitCommitVisibility/README.md) excludes these races.
 
 ### A local correction must also retry waiting work
 
-In the [correction replay](../../Apple/Apps/Where/WhereCore/Tests/CloudSyncKitReplayTests.swift#L781-L810), two edits to March 1–10 would combine into 9–8. The phone has 9–10 with the tablet’s departure staged. It corrects arrival to 5. Before the fix, only a new incoming edit caused a retry. The phone stayed at 5–10 while the tablet reached 5–8. Restarting and retrying the same packet did not help.
+In the [correction replay](../../Apple/Apps/Where/WhereCore/Tests/CloudSyncKitReplayTests.swift#L827-L856), two edits to March 1–10 would combine into 9–8. The phone has 9–10 with the tablet’s departure staged. It corrects arrival to 5. Before the fix, only a new incoming edit caused a retry. The phone stayed at 5–10 while the tablet reached 5–8. Restarting and retrying the same packet did not help.
 
-The test replica now rechecks staged edits after a local change as well. Both readers reach **5–8** without another download. This result describes the December 19 selection rules. The [later rule for accepting displayed dates](02-local-contexts.md#when-a-hidden-arrival-can-return) requires separate checks of what the traveler saw.
+The test replica now rechecks staged edits after a local change as well. The phone reaches **5–8** without another download. The tablet reaches **5–8** when it receives the phone’s correction. This result describes the December 19 selection rules. The [later rule for accepting displayed dates](02-local-contexts.md#when-a-hidden-arrival-can-return) requires separate checks of what the traveler saw.
 
 ## Other observed outcomes
 
@@ -86,7 +86,8 @@ The test replica now rechecks staged edits after a local change as well. Both re
 | [Linked moves](01-replay.md#which-states-can-a-reader-see) | Either first member gave 10/10, 10/10, 14/14, 14/14 on the split schedule. Complete 12/12 could appear first. Changing region separately kept both the region and the paired move. |
 | Concurrent moves at noon | Independent edit ranks produced 12/14. A shared commit ID chose writer 2's 14/14 in all 24 orders on all three readers. No mixed pair appeared. An unrelated region survived. |
 | Window edits | The later 10–15 won intact over 11–14. No 11–15 window appeared. |
-| Crash or retry | The [three broken schedules](../../Specifications/Where/CloudSyncKitCommitVisibility/README.md#failure-schedules-for-swift-replay) exposed 12/10, a save lost after premature acknowledgement and two effects. The candidate applied a retry once. The delayed receipt left both newer edits pending. Only their receipt drained the queue. Other stores, accounts and generations could not retire them. |
+| Crash or retry | The [three broken schedules](../../Specifications/Where/CloudSyncKitCommitVisibility/README.md#failure-schedules-for-swift-replay) exposed 12/10, an empty queue with 12/12 on the phone and 10/10 on the tablet, and two effects. The candidate applied a retry once. |
+| Delayed receipt | Both newer edits stayed queued until their own receipt arrived. Receipts for other stores, accounts or generations could not retire them. |
 | Unknown badge | A v6 color patch sent only color. A newer reader recovered bytes `00 ff 7f 80 00` and the original revision. An undecodable v7 value blocked a v6 reader using only the envelope. Restart preserved the packet. |
 | Duplicate IDs | The receiver rejects changes to retained live, staged or incompatible revisions. It rejects every covered, obsolete replay before it can raise the minimum. Once a payload is discarded the replica cannot tell whether its obsolete copy was altered. |
 | Delete and recreate | Replaying the original delete and obsolete value left a tombstone on the old ID and a live replacement on the new ID. |
@@ -190,7 +191,7 @@ TEST_RUNNER_CLOUD_SYNC_BENCHMARK=1 ./test --only WhereCoreTests/CloudSyncKitRepl
 
 The new tests include two [negative results](#when-every-edit-has-arrived). Passing those tests means they reproduced the stalls. The local correction test failed before the change to reconsider pending groups. The other checks exercise all six orders of the consolidated Portugal and March 14 example, changed packets while a sibling is missing and receipts with only the account or generation changed.
 
-The [draft fixture](../../Apple/Apps/Where/WhereCore/Tests/CloudSyncKitReplayTests.swift#L414-L488) now supplies the original field revisions and the full draft. A destination edit preserved an imported departure. A new destination revision still saying France invalidated the draft without creating a save. This checks fields with one original candidate. [02](02-local-contexts.md#proposed-context-api) still needs real context lifetimes and conflict previews.
+The [draft fixture](../../Apple/Apps/Where/WhereCore/Tests/CloudSyncKitReplayTests.swift#L454-L528) now supplies the original field revisions and the full draft. A destination edit preserved an imported departure. A new destination revision still saying France invalidated the draft without creating a save. This checks fields with one original candidate. [02](02-local-contexts.md#proposed-context-api) still needs real context lifetimes and conflict previews.
 
 The [PlusCal model](../../Specifications/Where/CloudSyncKitCommitVisibility/README.md#results-from-december-19-2026) exhausted 1,464 and 108,350 distinct states for one and two moves respectively. All three deliberate faults and four reachability checks produced the expected traces. Both existing store cases matched.
 
