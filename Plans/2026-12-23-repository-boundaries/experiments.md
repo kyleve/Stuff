@@ -97,7 +97,7 @@ Use a read-only copy of [the December 23 feed](https://github.com/kyleve/Stuff/b
 | Installation manifests | 280 | 280 | 115 |
 | Retained PR 714 releases | 165 | 165 | 165 |
 
-Retirement removed 82 Where and 83 Mr Review installation paths. Only Where offered a main build. The late completion failed the current-PR check. Restoring the whole earlier website would restore stale manifests. Rebuild earlier templates against current data for [an installer rollback](05a-pages-deployment.md#what-if-a-release-fails-or-arrives-late).
+Retirement removed 82 Where and 83 Mr Review installation paths. Only Where offered a main build. The late completion failed the current-PR check. Restoring the whole earlier website would restore stale manifests. If a template change needs reverting, [refresh from the current catalog](05.2-offline-assembly.md#what-if-a-refresh-fails).
 
 ### Can one product change on its own?
 
@@ -139,7 +139,33 @@ Copying took 0.35 s and the viewer took 0.40 s. Checking the original site took 
 - **Same content, different packaging.** Write the same 2,257 public files with Python 3.12.16 `zipfile` three times per mode, alternating order. Storing took 0.52 s for 453.3 MB. Deflating took 6.47 s for 425.5 MB. Each passed a ZIP integrity check. Compression saved 27.9 MB at a cost of 5.95 s before transfer.
 - **Same packaging, different content.** Deflating just the capture yielded 425,035,478 bytes. The versioned site with the viewer used 425,456,395 bytes compressed and 452,609,382 bytes expanded. Reusing the site avoids rebuilding it but still moves roughly the same volume of data.
 
-One `gh release download` of the original 425,087,573-byte ZIP took 20.24 s here. It does not predict hosted transfer time. No candidate upload or Pages deployment ran. [05a](05a-pages-deployment.md#what-does-reuse-cost) will estimate those costs separately.
+One `gh release download` of the original 425,087,573-byte ZIP took 20.24 s here. It does not predict hosted transfer time. No candidate upload or Pages deployment ran. The next comparison uses completed deployments.
+
+### What did the Pages workflow spend time on?
+
+We inspected five successful [App Install Site runs](https://github.com/kyleve/Stuff/blob/9c3fd2700aecdfa4462c12795ef0c5d8a9446487/.github/workflows/installer-pages.yml#L34-L60) on main from December 25–26. These are selected **step durations in seconds**, calculated from GitHub’s start and finish times. Each run produced a single Pages artifact of about 429 MB.
+
+| Run | Install dependencies | Installer and editor | Prepare Flyover | Package and upload | Deploy |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [51976041107](https://github.com/kyleve/Stuff/actions/runs/51976041107) | 55 | 4 | 33 | 14 | 23 |
+| [51929757377](https://github.com/kyleve/Stuff/actions/runs/51929757377) | 65 | 4 | 32 | 15 | 6 |
+| [51882342560](https://github.com/kyleve/Stuff/actions/runs/51882342560) | 67 | 4 | 28 | 16 | 22 |
+| [51869862741](https://github.com/kyleve/Stuff/actions/runs/51869862741) | 45 | 3 | 27 | 13 | 27 |
+| [51866180742](https://github.com/kyleve/Stuff/actions/runs/51866180742) | 47 | 2 | 25 | 13 | 22 |
+| **Median** | **55** | **4** | **28** | **14** | **22** |
+
+[Flyover on main](https://github.com/kyleve/Stuff/blob/9c3fd2700aecdfa4462c12795ef0c5d8a9446487/Tools/Flyover/flyover_pages.py#L63-L125) downloaded an archive **with** its viewer, verified it, copied files and versioned images. The 28 seconds include all those operations. The [0.40-second viewer build](#what-does-flyover-reuse-save) was a separate local measurement. These runs give a baseline for [sharing setup](05.2-offline-assembly.md#who-queues-the-refresh). They do not time the proposed workflow or isolate network costs.
+
+### Can a newer run number contain older Pages?
+
+Yes. At [`91d132a91`](https://github.com/kyleve/Stuff/blob/91d132a9121574e59c9676a00b44fd33b6235f49/.github/workflows/installer-pages.yml#L77-L101), use [the retention test’s fake GitHub CLI](../../Tools/Flyover/Tests/test_flyover_retention.py) to run the actual Bash freshness check shared by deployment and cleanup.
+
+1. Run 10 built a site. In the simulation run 9 then reran in full with newer data, such as [a retirement](#what-survives-retirement). Its build and deploy attempts matched, so the guard accepted it.
+2. Retry just the deployment of run 10. The fake API’s highest run number was still 10. The guard returned `current=true` for its **older** artifact. With run 11 pending instead, it skipped run 10.
+
+The probe exercised the guard with synthetic responses. It never deployed or deleted anything. [05](05-flyover-and-pages.md#how-should-pages-retry) will require a fresh build for both deployment and cleanup.
+
+No existing model covers Pages. With one queue and one complete artifact, [focused checks](05-flyover-and-pages.md#acceptance-and-verification) can exercise a stale retry, a displaced request and an interrupted submission directly. Revisit modeling if we introduce concurrent publishers or store independent live versions.
 
 ## Can a workspace tool see a real cross-language dependency?
 

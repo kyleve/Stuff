@@ -16,7 +16,7 @@ A shorter test run only helps if it catches the failures a full run would find.
 
 After [03](03-installer-handoff.md), an installer template edit should reach the site, its generated pages and the WebKit bundle. Keep the full InstallerKit and Flyover tool suites running. Today they exercise the two site builders separately. The [deployment workflow](../../.github/workflows/installer-pages.yml) assembles the tree on main.
 
-Include [05.2’s offline assembly check](05.2-offline-assembly.md#which-sites-go-into-the-deployment) once available. Exercise [05a's publisher](05a-pages-deployment.md) with fake services, including interleaved updates and a failed retry. Neither check needs release authority. A new site registers with npm and its producer, without edits to a central source scanner.
+Include [05.2’s offline assembly check](05.2-offline-assembly.md#which-sites-go-into-the-deployment) once available. Exercise [the queued workflow](05.2-offline-assembly.md#who-queues-the-refresh) with fake services, including interleaved updates and a failed retry. Neither check needs release authority. A new site registers with npm and its producer, without edits to a central source scanner.
 
 For example, the [accent probe](experiments.md#can-a-workspace-tool-see-a-real-cross-language-dependency) changes a Flyover color. “Flyover alone” describes one prediction within the site units. The trial still runs every check.
 
@@ -39,9 +39,9 @@ Start with [03's two outputs](03-installer-handoff.md#one-catalog-two-outputs). 
 
 The same catalog source also runs before package installation. Follow its checkout imports through app registration, signing setup, archive preparation, planning, the feed writer and fixture factory. Keep the system Python command probes and retained tool suites in the comparison. Trace the reviewed public example into `InstallerKitTests` and the exact-byte check. The installed-package test alone misses those edges.
 
-If [04](04-tools-and-delivery.md) has landed, both commands depend on the shared policy even though neither imports the other. Change the label rule and require both callers' tests. An import removed inside a suite does not split that suite.
+After [04](04-tools-and-delivery.md#what-happens-when-a-pr-loses-its-label), `installer_distribution` and `installer_update_feed` both depend on the shared policy even though neither imports the other. Change the label rule and require both callers' tests. An import removed inside a suite does not split that suite.
 
-[05](05-flyover-and-pages.md) separates capture from the viewer. [05.1](05.1-installer-and-editor.md) separates the other two builders. [05.2](05.2-offline-assembly.md) checks the installer, editor and each included Flyover site together. Verify that the checks receive freshly built outputs from the tested revision. Reusing previously deployed products in production says nothing about whether a PR passed its tests. The deployment queue, private archives and successful deployment record are never evidence for a skip.
+[05](05-flyover-and-pages.md) separates capture from the viewer. [05.1](05.1-installer-and-editor.md) separates the other two builders. [05.2](05.2-offline-assembly.md) checks the installer, editor and each included Flyover site together. Verify that the checks receive freshly built outputs from the tested revision. Published capture inputs, a successful deployment and the queue’s handling of duplicate requests are never evidence for a test skip.
 
 ## Could we record only changed apps?
 
@@ -72,7 +72,7 @@ For example, the target branch adds a fifth InstallerKit test that expects Flyov
 | Installer CSS or artwork | Check the website, WebKit and both tool suites. Also check the combined tree once available. |
 | Catalog validation or an older retained release | Also exercise the public feed with Swift, the installed producer and exact manifests. Detect the [duplicate-commit case](experiments.md#what-can-a-green-website-miss) even with identical HTML. |
 | A shared helper uses syntax valid only on Python 3.12 | Catch the pre-install import failure on 3.9 even if the installed suite passes and no output changes. Run the affected tool suites without signing. |
-| Private storage adapter or Pages assembly | Exercise offline replacement, routes, stale retries and failure recovery as their owners land. Keep full coverage for uncertain callers. |
+| Pages workflow or offline assembly | Exercise path ownership, missing units, full refreshes and stale retries as their owners land. Keep full coverage for uncertain callers. |
 | Flyover accent, no other reader | Among site unit commands, predict Flyover alone only when unrelated consumers cannot read that file. Keep downstream assembly and shared checks. |
 | Same accent, target branch adds the installer reader | Reject the undeclared read before any skip or include both sites and catch the fifth test’s failure. |
 | Flyover’s real native wire fixture | Include Swift `FlyoverTests`, the Python validator suite and the Flyover site. The trial forced only the website failure. |

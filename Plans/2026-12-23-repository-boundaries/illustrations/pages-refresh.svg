@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="424" viewBox="0 0 560 424" role="img" aria-labelledby="title desc">
+  <title id="title">One queued Pages refresh</title>
+  <desc id="desc">Illustrative two-app refresh on Linux. The installer reads the published catalog. Station Type builds from source. Two independent Flyover sites combine current viewer code with captures from different commits. Every required site must pass for one full upload.</desc>
+  <rect width="560" height="424" fill="#fff"/>
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" fill="#172e43">
+    <text x="16" y="29" font-size="23" font-weight="bold">One queued Pages refresh</text>
+    <text x="16" y="54" font-size="17" fill="#445e73">Illustrative run · One Linux setup, two Flyover apps</text>
+    <g text-anchor="middle" font-size="18">
+      <text x="134" y="90" font-weight="bold">Inputs after waiting</text>
+      <text x="426" y="90" font-weight="bold">Independent builds</text>
+      <g transform="translate(0 103)">
+        <rect x="16" width="236" height="37" rx="7" fill="#edf3f8" stroke="#afc2d2"/>
+        <text x="134" y="25">Catalog + site source</text>
+        <path d="M260 18H297 M290 12L297 18L290 24" fill="none" stroke="#416383" stroke-width="2"/>
+        <rect x="308" width="236" height="37" rx="7" fill="#e3f5ed" stroke="#77b9a0"/>
+        <text x="426" y="25" fill="#005e51">InstallerKit</text>
+      </g>
+      <g transform="translate(0 148)">
+        <rect x="16" width="236" height="37" rx="7" fill="#edf3f8" stroke="#afc2d2"/>
+        <text x="134" y="25">Editor source</text>
+        <path d="M260 18H297 M290 12L297 18L290 24" fill="none" stroke="#416383" stroke-width="2"/>
+        <rect x="308" width="236" height="37" rx="7" fill="#e3f5ed" stroke="#77b9a0"/>
+        <text x="426" y="25" fill="#005e51">Station Type</text>
+      </g>
+      <g transform="translate(0 193)">
+        <rect x="16" width="236" height="37" rx="7" fill="#edf3f8" stroke="#afc2d2"/>
+        <text x="134" y="25">Where B + viewer code</text>
+        <path d="M260 18H297 M290 12L297 18L290 24" fill="none" stroke="#416383" stroke-width="2"/>
+        <rect x="308" width="236" height="37" rx="7" fill="#e3f5ed" stroke="#77b9a0"/>
+        <text x="426" y="25" fill="#005e51">Where Flyover site</text>
+      </g>
+      <g transform="translate(0 238)">
+        <rect x="16" width="236" height="37" rx="7" fill="#edf3f8" stroke="#afc2d2"/>
+        <text x="134" y="25">Mr Review A + viewer code</text>
+        <path d="M260 18H297 M290 12L297 18L290 24" fill="none" stroke="#416383" stroke-width="2"/>
+        <rect x="308" width="236" height="37" rx="7" fill="#e3f5ed" stroke="#77b9a0"/>
+        <text x="426" y="25" fill="#005e51">Mr Review Flyover site</text>
+      </g>
+      <rect x="16" y="294" width="528" height="54" rx="8" fill="#17394f"/>
+      <text x="280" y="327" fill="#fff" font-weight="bold">Assemble and check all required sites offline</text>
+      <path d="M143 348V366 M417 348V366" stroke="#416383" stroke-width="2"/>
+      <path d="M137 360L143 369L149 360Z M411 360L417 369L423 360Z" fill="#416383"/>
+      <rect x="16" y="371" width="254" height="42" rx="7" fill="#e3f5ed" stroke="#77b9a0"/>
+      <text x="143" y="398" fill="#005e51" font-weight="bold">Pass · Upload one tree</text>
+      <rect x="290" y="371" width="254" height="42" rx="7" fill="#fff1df" stroke="#dda772"/>
+      <text x="417" y="398" fill="#803916" font-weight="bold">Fail · Keep current site</text>
+    </g>
+  </g>
+</svg>
