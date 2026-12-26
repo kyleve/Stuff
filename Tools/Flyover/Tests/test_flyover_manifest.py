@@ -141,12 +141,15 @@ class FlyoverManifestTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as temporary:
             root = create_flyover_artifact(Path(temporary))
-            (root / "web-assets.json").write_text('["assets/missing.js"]')
-            with self.assertRaisesRegex(
-                flyover_manifest.FlyoverArtifactError,
-                "invalid or missing web asset",
-            ):
-                flyover_manifest.validate_artifact(root)
+            (root / "assets/.github").mkdir()
+            (root / "assets/.github/app.js").touch()
+            for asset in ("assets/missing.js", "assets/.github/app.js"):
+                (root / "web-assets.json").write_text(json.dumps([asset]))
+                with self.assertRaisesRegex(
+                    flyover_manifest.FlyoverArtifactError,
+                    "invalid or missing web asset",
+                ):
+                    flyover_manifest.validate_artifact(root)
 
     def test_rejects_incomplete_and_internally_inconsistent_manifests(self):
         scenarios = (

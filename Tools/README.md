@@ -94,22 +94,24 @@ owns experiment design, browser verification, and handoff evidence.
 
 ## Daily Flyover publication
 
-`.github/flyover-apps.json` owns hosted capture registration. `flyover_apps.py` validates it before capture.
-`flyover_ci.py` captures all registered apps serially. `flyover_bundle.py` validates the ZIP transport and captured identities.
-`flyover_distribution.py` requests CircleCI capture and publishes a complete bundle as an immutable prerelease asset.
-`flyover_pages.py` includes the latest bundle in the existing install-site deployment.
-`circleci_pipeline.py` owns shared CircleCI transport. Installer-specific IPA policy remains in `InstallerKit`.
-Pipeline and workflow discovery retry HTTP 404 responses within the existing polling deadline.
-The client closes discarded HTTP error responses before each retry.
-Other HTTP failures propagate immediately, including missing jobs or artifacts.
+The [export registry](../.github/flyover-apps.json) gives each app a stable ID, title and hosted test.
+[Daily Flyover Atlases](../.github/workflows/flyover-daily.yml) uses the existing `INSTALLER_CIRCLECI_PROJECT`, `INSTALLER_CIRCLECI_PIPELINE` and `INSTALLER_CIRCLECI_TOKEN` settings. The worker runs unsigned.
 
-The daily controller uses the existing `INSTALLER_CIRCLECI_PROJECT`, `INSTALLER_CIRCLECI_PIPELINE`, and `INSTALLER_CIRCLECI_TOKEN` configuration.
-The names remain compatible with the existing installation setup. Flyover does not use its signing context.
-Publication validates and versions every declared thumbnail size, including the optional `thumbnailVariants` records.
-See [Flyover publication](../Apple/Shared/Flyover/README.md#daily-web-publication) for URLs, scheduling, and recovery behavior.
-`flyover_retention.py` removes expired release bundles after successful Pages deployment.
-It keeps seven days of releases, the deployed bundle, and the newest published bundle.
-Cleanup failures fail the workflow without rolling back the deployed site. Git tags remain unchanged.
+| Stage | Responsibility |
+| --- | --- |
+| [Controller](Flyover/flyover_distribution.py) | Reserve the workflow’s main commit before requesting one Mac. Publish each valid result, request Pages once for any successes, then report missing or failed apps. |
+| [Worker](Flyover/flyover_ci.py) | Prepare the workspace once. Record apps serially in fresh directories. Retry only a failed hosted command, up to three attempts per app. Hand off a ZIP only after validation. |
+| [Transport](Flyover/flyover_bundle.py) | Check the app, clean commit, both default phone profiles and exactly the declared PNGs. Bound archive size and expansion. |
+| [Releases](Flyover/flyover_releases.py) | Verify tags, upload receipts and GitHub asset digests. Order published captures by publication time, then release ID. |
+| [Pages](Flyover/flyover_pages.py) | Fetch with read credentials. Build [one offline viewer](../Web/Flyover/README.md#build-one-published-viewer-offline) per available app. Generate the directory from those sites and check the complete tree against the 1 GB budget. |
+| [Retention](Flyover/flyover_retention.py) | After successful deployment, protect the last week and each app’s deployed and newest captures. Leave all tags, drafts and unrelated releases alone. |
+
+[CircleCI transport](circleci_pipeline.py) retries pipeline and workflow discovery on HTTP 404 within one polling deadline.
+It closes discarded responses and reports other errors immediately, including missing jobs or artifacts.
+The [capture instructions](../Apple/Shared/Flyover/README.md#daily-web-publication) cover scheduling, URLs and recovery.
+[Pages recovery](InstallerKit/README.md#retry-a-pages-deployment) applies even when the installer hasn’t changed.
+
+## Root commands and tools
 
 This directory contains importable implementations and direct tests for the
 repository's retained Python and Ruby developer tooling. Public commands stay

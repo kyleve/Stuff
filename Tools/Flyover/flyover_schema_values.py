@@ -171,7 +171,8 @@ def safe_image_path(value: str) -> PurePosixPath:
         or any(char in value for char in "\\%?#")
         or not value.isprintable()
         or relative.is_absolute()
-        or ".." in relative.parts
+        # Pages omits hidden content when uploading the site.
+        or any(part.startswith(".") for part in relative.parts)
         or relative.parts[:1] != ("images",)
         or relative.suffix.lower() != ".png"
     ):

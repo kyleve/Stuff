@@ -1,106 +1,73 @@
-"""Remove expired Flyover release bundles after a successful Pages deployment."""
-
-from __future__ import annotations
+"""Retain a week of captures plus each app's newest and live release. Keep every tag."""
 
 import argparse
 from datetime import datetime, timedelta, timezone
 import json
 import os
-import re
-import subprocess
 import sys
 
-from Tools.Flyover.flyover_pages import latest_release
+from Tools.Flyover.flyover_apps import load_apps
+from Tools.Flyover.flyover_releases import (
+    GitHub,
+    Release,
+    checked_selection,
+    latest_by_app,
+)
 
 
-def expired_releases(releases: list[dict], deployed: str, now: datetime) -> list[int]:
-    """Keep a week, the deployed bundle, and the newest published bundle.
-
-    Validate the complete inventory before returning any deletion targets.
-    Drafts and unrelated releases are outside this retention policy.
-    """
-    candidates = []
-    identifiers = set()
-    tags = set()
-    for release in releases:
-        if not re.fullmatch(
-            r"flyover-atlas-[1-9][0-9]*-[1-9][0-9]*", release.get("tag_name", "")
-        ) or release.get("draft", True):
-            continue
-        if type(release.get("id")) is not int or release["id"] <= 0:
-            raise ValueError("Invalid Flyover release ID")
-        if release["id"] in identifiers or release["tag_name"] in tags:
-            raise ValueError("Duplicate Flyover release identity")
-        identifiers.add(release["id"])
-        tags.add(release["tag_name"])
-        timestamp = release.get("published_at")
-        if not isinstance(timestamp, str):
-            raise ValueError("Flyover release needs a publication time")
-        published = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
-        if published.utcoffset() is None:
-            raise ValueError("Flyover publication time needs a time zone")
-        candidates.append((release, published))
-    latest = latest_release([release for release, _ in candidates])
-    if latest is None or deployed not in {
-        release["tag_name"] for release, _ in candidates
-    }:
-        raise ValueError("The deployed Flyover release is missing from the inventory")
-    protected = {deployed, latest["tag_name"]}
+def expired_releases(
+    releases: list[Release],
+    tags: dict[str, str],
+    deployed: dict,
+    app_ids: set[str],
+    now: datetime,
+) -> list[int]:
+    present = checked_selection(deployed, app_ids)
+    if not present:
+        raise ValueError("An empty deployment cannot authorize retention")
+    published = {r.capture.tag: r for r in releases if r.published is not None}
+    if not set(present.values()) <= published.keys():
+        raise ValueError("Missing deployed Flyover release")
+    protected = set(present.values())
+    protected.update(
+        release.capture.tag for release in latest_by_app(releases).values()
+    )
     cutoff = now - timedelta(days=7)
-    return [
-        release["id"]
-        for release, published in candidates
-        if release["tag_name"] not in protected and published < cutoff
-    ]
+    expired = []
+    for tag, release in published.items():
+        if tags.get(tag) != release.capture.commit:
+            raise ValueError("Missing or conflicting Flyover tag")
+        release.uploaded()
+        if tag not in protected and release.published < cutoff:
+            expired.append(release.identifier)
+    return expired
 
 
-def prune(repository: str, deployed: str, now: datetime) -> None:
-    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
-        raise ValueError("Invalid repository name")
-    pages = json.loads(
-        subprocess.check_output(
-            ["gh", "api", f"repos/{repository}/releases", "--paginate", "--slurp"],
-            text=True,
-        )
+def prune(github: GitHub, deployed: dict, now: datetime) -> None:
+    # Validate the complete deployment and release inventory before the first DELETE.
+    expired = expired_releases(
+        github.releases(),
+        github.tags(),
+        deployed,
+        {app.app_id for app in load_apps()},
+        now,
     )
-    targets = expired_releases(
-        [release for page in pages for release in page], deployed, now
-    )
-    for release_id in targets:
-        # Delete the exact inventoried release and its assets, not a mutable tag.
-        # Git tags remain as lightweight provenance records.
-        subprocess.run(
-            [
-                "gh",
-                "api",
-                "--method",
-                "DELETE",
-                f"repos/{repository}/releases/{release_id}",
-            ],
-            check=True,
-        )
-        print(f"Removed expired Flyover release {release_id}", flush=True)
-    print(f"Flyover retention: removed {len(targets)} expired releases")
+    for identifier in expired:
+        github.api(f"releases/{identifier}", "--method", "DELETE")
 
 
 def main(arguments=None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--deployed-release", required=True)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("--deployed", required=True)
     args = parser.parse_args(arguments)
     try:
         prune(
-            os.environ["GITHUB_REPOSITORY"],
-            args.deployed_release,
+            GitHub(os.environ["GITHUB_REPOSITORY"]),
+            json.loads(args.deployed),
             datetime.now(timezone.utc),
         )
-    except (
-        OSError,
-        ValueError,
-        KeyError,
-        TypeError,
-        subprocess.CalledProcessError,
-    ) as error:
-        print(f"Flyover retention failed: {error}", file=sys.stderr)
+    except Exception as error:
+        print(f"Flyover retention stopped ({type(error).__name__})", file=sys.stderr)
         return 1
     return 0
 

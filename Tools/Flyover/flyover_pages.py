@@ -1,128 +1,110 @@
-"""Compose the latest complete Flyover bundle into the shared Pages deployment."""
+"""Fetch trusted captures, render one local viewer, or include every site in Pages."""
 
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 from pathlib import Path
-import re
-import shutil
 import subprocess
-import tempfile
-import sys
 
 from Tools.repository import repository_root
-from Tools.Flyover.flyover_apps import load_apps
-from Tools.Flyover.flyover_bundle import MAX_BYTES, unpack_bundle
-from Tools.Flyover.flyover_manifest import validate_artifact
-from Tools.Flyover.flyover_directory import write_directory
-from Tools.Flyover.flyover_render import render, version_images
 
 
-def latest_release(releases: list[dict]) -> dict | None:
-    candidates = []
-    for release in releases:
-        match = re.fullmatch(
-            r"flyover-atlas-([1-9][0-9]*)-([1-9][0-9]*)", release.get("tag_name", "")
-        )
-        if match and not release.get("draft", True):
-            candidates.append((int(match[1]), int(match[2]), release))
-    return max(candidates, key=lambda item: item[:2])[2] if candidates else None
+def fetch(output: Path, github) -> None:
+    from Tools.Flyover.flyover_apps import load_apps
+    from Tools.Flyover.flyover_releases import latest_by_app
 
-
-def compose(output: Path, repository: str) -> str | None:
-    if not (output / "apps/index.html").is_file() or (output / "flyover").exists():
-        raise ValueError("Flyover requires a fresh, complete install-site output")
-    pages = json.loads(
-        subprocess.check_output(
-            ["gh", "api", f"repos/{repository}/releases", "--paginate", "--slurp"],
-            text=True,
-        )
-    )
-    release = latest_release([release for page in pages for release in page])
-    destination = output / "flyover"
-    with tempfile.TemporaryDirectory(prefix="flyover-pages-") as temporary:
-        root = Path(temporary)
-        extracted = root / "extracted"
-        extracted.mkdir()
-        published_apps = []
-        if release is not None:
-            assets = [
-                asset for asset in release["assets"] if asset["name"] == "atlases.zip"
-            ]
-            if (
-                len(assets) != 1
-                or not 0 < assets[0]["size"] <= MAX_BYTES
-                or not re.fullmatch(r"sha256:[0-9a-f]{64}", assets[0].get("digest", ""))
-            ):
-                raise ValueError(
-                    "The Flyover release needs one bounded, digest-verified atlas bundle"
-                )
-            subprocess.run(
-                [
-                    "gh",
-                    "release",
-                    "download",
-                    release["tag_name"],
-                    "--repo",
-                    repository,
-                    "--pattern",
-                    "atlases.zip",
-                    "--dir",
-                    str(root),
-                ],
-                check=True,
+    latest = latest_by_app(github.releases())
+    output.mkdir(parents=True)
+    selection = {}
+    for app in load_apps():
+        release = latest.get(app.app_id)
+        if release is None:
+            selection[app.app_id] = None
+            continue
+        capture = release.capture
+        github.check_tag(capture.tag, capture.commit)
+        directory = output / app.app_id
+        directory.mkdir()
+        asset = github.download(release, directory / "capture.zip")
+        (directory / "capture.json").write_text(
+            json.dumps(
+                {
+                    "tag": capture.tag,
+                    "title": app.title,
+                    "size": asset.size,
+                    "digest": asset.digest,
+                }
             )
-            archive = root / "atlases.zip"
-            if archive.stat().st_size != assets[0]["size"]:
-                raise ValueError("Flyover release size mismatch")
-            with archive.open("rb") as stream:
-                digest = hashlib.sha256()
-                while chunk := stream.read(1024 * 1024):
-                    digest.update(chunk)
-            if "sha256:" + digest.hexdigest() != assets[0]["digest"]:
-                raise ValueError("Flyover release digest mismatch")
-            receipt = unpack_bundle(archive, extracted, release["target_commitish"])
-            published_apps = receipt["apps"]
-        registered = {app.app_id for app in load_apps()}
-        destination.mkdir()
-        sites = {}
-        for app in published_apps:
-            if app["id"] in registered:
-                shutil.copytree(extracted / app["id"], destination / app["id"])
-                version_images(validate_artifact(destination / app["id"]))
-                validate_artifact(destination / app["id"])
-                sites[app["id"]] = app["title"]
-        write_directory(destination, sites)
-        if (
-            sum(path.stat().st_size for path in output.rglob("*") if path.is_file())
-            > 1_000_000_000
-        ):
-            raise ValueError("Combined Pages site exceeds the 1 GB publication budget")
-    return release["tag_name"] if release is not None else None
+        )
+        selection[app.app_id] = capture.tag
+    # The selection exists only after every lookup and download has succeeded.
+    (output / "captures.json").write_text(json.dumps(selection))
+
+
+def include(source: Path, output: Path, records: Path, *, viewer: str) -> dict:
+    """The combined workflow owns the directory and final size check."""
+    from Tools.Flyover.flyover_apps import load_apps
+    from Tools.Flyover.flyover_directory import write_directory
+    from Tools.Flyover.flyover_releases import checked_selection
+    from Tools.Flyover.flyover_render import render
+
+    if not (output / "apps/index.html").is_file():
+        raise ValueError("Expected an install site before combining Pages outputs")
+    titles = {app.app_id: app.title for app in load_apps()}
+    selection = json.loads((source / "captures.json").read_text())
+    present = checked_selection(selection, set(titles))
+    destination = output / "flyover"
+    destination.mkdir()
+    records.mkdir(parents=True)
+    included = {}
+    for app_id, tag in present.items():
+        record = render(app_id, source / app_id, destination / app_id, viewer=viewer)
+        if record["tag"] != tag or record["title"] != titles[app_id]:
+            raise ValueError("Rendered Flyover site differs from the selected release")
+        (records / f"{app_id}.json").write_text(json.dumps(record))
+        included[app_id] = titles[app_id]
+    write_directory(destination, included)
+    if (
+        sum(path.stat().st_size for path in output.rglob("*") if path.is_file())
+        > 1_000_000_000
+    ):
+        raise ValueError("Combined Pages site exceeds the 1 GB publication budget")
+    return selection
 
 
 def main(arguments=None) -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    arguments = sys.argv[1:] if arguments is None else arguments
-    if arguments[:1] == ["render"]:
-        parser.add_argument("--app", required=True)
-        parser.add_argument("--input", required=True, type=Path)
-        parser.add_argument("--output", required=True, type=Path)
-        args = parser.parse_args(arguments[1:])
-        viewer = subprocess.check_output(
-            ["git", "rev-parse", "HEAD"], cwd=repository_root(__file__), text=True
-        ).strip()
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("fetch").add_argument("--output", type=Path, required=True)
+    for name in ("render", "include"):
+        command = commands.add_parser(name)
+        command.add_argument("--input", type=Path, required=True)
+        command.add_argument("--output", type=Path, required=True)
+        if name == "render":
+            command.add_argument("--app", required=True)
+        else:
+            command.add_argument("--records", type=Path, required=True)
+    args = parser.parse_args(arguments)
+    if args.command == "fetch":
+        from Tools.Flyover.flyover_releases import GitHub
+
+        fetch(args.output, GitHub(os.environ["GITHUB_REPOSITORY"]))
+        return
+    viewer = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=repository_root(__file__), text=True
+    ).strip()
+    if args.command == "render":
+        from Tools.Flyover.flyover_render import render
+
         print(json.dumps(render(args.app, args.input, args.output, viewer=viewer)))
         return
-    parser.add_argument("--output", required=True, type=Path)
-    args = parser.parse_args(arguments)
-    tag = compose(args.output, os.environ["GITHUB_REPOSITORY"])
-    if tag is not None and "GITHUB_OUTPUT" in os.environ:
+    selection = include(args.input, args.output, args.records, viewer=viewer)
+    if "GITHUB_OUTPUT" in os.environ:
         with open(os.environ["GITHUB_OUTPUT"], "a") as stream:
-            stream.write(f"release={tag}\n")
+            print(f"captures={json.dumps(selection)}", file=stream)
+            print(f"has-captures={json.dumps(any(selection.values()))}", file=stream)
 
 
 if __name__ == "__main__":

@@ -14,7 +14,7 @@ from Tools.Flyover.flyover_publication import (
     resolve_destination,
     validate_destination,
 )
-from Tools.Flyover.flyover_cli import Interrupted
+from Tools.Flyover.flyover_export import Interrupted
 
 
 class FlyoverPublicationTests(unittest.TestCase):
@@ -223,7 +223,7 @@ class FlyoverPublicationTests(unittest.TestCase):
 import os, signal, sys
 from pathlib import Path
 from unittest.mock import patch
-from Tools.Flyover.flyover_cli import interruption_handling, Interrupted
+from Tools.Flyover.flyover_export import interruption_handling, Interrupted
 from Tools.Flyover.flyover_publication import AtlasPublication
 destination = Path(sys.argv[1])
 rename = os.rename
@@ -261,7 +261,7 @@ except Interrupted as error:
 import os, shutil, signal, sys
 from pathlib import Path
 from unittest.mock import patch
-from Tools.Flyover.flyover_cli import interruption_handling, Interrupted
+from Tools.Flyover.flyover_export import interruption_handling, Interrupted
 from Tools.Flyover.flyover_publication import AtlasPublication
 destination = Path(sys.argv[1])
 rename, rmtree = os.rename, shutil.rmtree

@@ -25,6 +25,7 @@ class FlyoverImagesTests(unittest.TestCase):
 
         for mutation, message in (
             ({"relativePath": "../small.png"}, "unsafe"),
+            ({"relativePath": "images/.github/small.png"}, "unsafe"),
             ({"relativePath": "images/large.png"}, "duplicate"),
             ({"pixelWidth": 0}, "positive"),
             ({"pixelHeight": True}, "integer"),

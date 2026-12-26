@@ -88,12 +88,13 @@ Keep generated Astro and Vite state isolated per invocation.
 - Skip shared cache restore and save for publication builds. Guard: `test_flyover_workflows.py`.
 - Report only error categories and HTTP status codes from credential-bearing CircleCI controllers. Never print arbitrary exception text, headers, or response data.
 - Bound CircleCI discovery retries with the polling deadline. Close discarded HTTP error responses before retrying. Keep job and artifact HTTP failures visible. Guard: `test_circleci_pipeline.py`.
-- Publish immutable release bundles only after validation. The existing Pages workflow owns the complete site, including `/flyover/`.
-- Run release retention only after successful Pages deployment. Keep seven days, the deployed bundle, and the newest published bundle. Never delete drafts or unrelated releases.
-- Reject unsafe ZIP entries, wrong capture identities, dirty captures, and oversized bundles before deployment. Retain the previous release on capture failure.
+- Reserve the main commit before starting a shared Mac. A lost reply can hide a successful start. Never replay it or rerun the worker directly. Guard: `test_flyover_distribution.py`.
+- Retry only a failed hosted command, in fresh staging for that app. Discard everything it wrote. Keep successful siblings independent. Guard: `test_flyover_ci.py`.
+- Verify each immutable capture against the requested app, clean revision and default profiles at every handoff. Reject unsafe ZIP paths and oversized inputs. Keep website files out of capture ZIPs.
+- Rebuild the complete Pages tree for each deployment attempt. After confirmed deployment only, protect seven days plus each app’s deployed and newest releases. Never delete tags, drafts or unrelated releases. Guards: `test_pages_deployment.py` and `test_flyover_retention.py`.
 - Keep filesystem access out of the pure schema, canvas, and image validators.
 - Validate, allowlist, and version every declared thumbnail size. Guards: `test_flyover_images.py`, `test_flyover_manifest.py`, `test_flyover_pages.py`.
-- Keep publication and recovery in `flyover_publication.py`, not the shell launcher or Astro adapter.
+- Keep local directory replacement and recovery in `flyover_publication.py`.
 - Use `flyover_artifact_access.py` for descriptor-based access to validated preview files.
 - Preserve the previous atlas until installation succeeds. Never overwrite a competing destination during recovery.
   Guards: `test_flyover_publication.py` and the public Flyover command tests.

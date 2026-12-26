@@ -1,230 +1,229 @@
-import io
+"""Exercise commit admission, the shared poller and the release state transitions."""
+
+from contextlib import redirect_stderr, redirect_stdout
 from functools import partial
-from http.client import BadStatusLine
+import io
+import json
 from pathlib import Path
+import shutil
 import tempfile
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 from urllib.error import HTTPError
 
-from Tools.Flyover.flyover_distribution import CaptureRequest, download, main, publish
-from Tools.circleci_pipeline import CircleCI, wait_for_archive
-from Tools.Flyover.Tests.Support.flyover_bundle_support import SHA
+from Tools.Flyover import flyover_distribution as daily
+from Tools.Flyover.flyover_bundle import Capture
+from Tools.Flyover.flyover_distribution import download
+from Tools.Flyover.Tests.Support.flyover_bundle_support import SHA, make_archive
+from Tools.Flyover.Tests.Support.flyover_release_fixtures import (
+    ReleaseStore,
+    WHERE,
+    REVIEW,
+)
 from Tools.Testing.circleci_distribution_fixtures import (
     PROJECT,
-    PIPELINE,
     DEFINITION,
     CircleCIServer,
     ARTIFACT_URL,
 )
 
-
-def export_server():
-    return CircleCIServer(
-        workflow="Flyover Export", job="Export Flyover", artifact="flyover/atlases.zip"
-    )
+RUN_TAG = "flyover-run-" + SHA
 
 
 class FlyoverDistributionTests(unittest.TestCase):
-    def test_command_reports_workflow_failure_without_waiting_or_publishing(self):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.github = ReleaseStore()
+        self.apps = [WHERE, REVIEW]
+        self.server = CircleCIServer(
+            workflow="Flyover Export", job="Export Flyover", artifact=""
+        )
+        self.server.artifacts = []
+        self.files = {}
+        for app in self.apps:
+            url = f"{ARTIFACT_URL}/{app.app_id}"
+            self.files[url] = make_archive(
+                self.root / app.app_id, Capture(app.app_id, SHA)
+            )
+            self.server.artifacts.append(
+                {"path": f"flyover/{app.app_id}/capture.zip", "url": url}
+            )
+        self.logs = io.StringIO()
+
+    def run_daily(self, *args, transport=None, run_sha=SHA):
         environment = {
             "CIRCLECI_PROJECT": PROJECT,
             "CIRCLECI_PIPELINE": DEFINITION,
             "GITHUB_REPOSITORY": "owner/repo",
-            "GITHUB_RUN_ID": "1",
+            "GITHUB_RUN_ID": "12",
             "GITHUB_RUN_ATTEMPT": "1",
+            "GITHUB_SHA": run_sha,
             "CIRCLECI_TOKEN": "fixture-api-token",
         }
-        for status in ("failed", "canceled"):
-            server = export_server()
-            server.workflows[0]["status"] = status
-            sleep = Mock()
-            with (
-                self.subTest(status=status),
-                patch.dict("os.environ", environment),
-                patch(
-                    "Tools.Flyover.flyover_distribution.CircleCI",
-                    new=partial(CircleCI, transport=server),
-                ),
-                patch(
-                    "Tools.Flyover.flyover_distribution.wait_for_archive",
-                    wraps=partial(
-                        wait_for_archive,
-                        clock=Mock(side_effect=[0, 0, 3601]),
-                        sleep=sleep,
-                    ),
-                ),
-                patch(
-                    "Tools.Flyover.flyover_distribution.download"
-                ) as download_archive,
-                patch("Tools.Flyover.flyover_distribution.subprocess.run") as run,
-                patch("sys.stdout", new_callable=io.StringIO) as stdout,
-                patch("sys.stderr", new_callable=io.StringIO) as stderr,
-            ):
-                self.assertEqual(main(["--sha", SHA]), 1)
-                self.assertEqual(
-                    stdout.getvalue(),
-                    f"Waiting for Flyover capture pipeline {PIPELINE}\n",
-                )
-                self.assertEqual(
-                    stderr.getvalue(),
-                    "flyover publication: ValueError; publication did not complete\n",
-                )
-                sleep.assert_not_called()
-                download_archive.assert_not_called()
-                run.assert_not_called()
-
-    def test_malformed_header_never_prints_token_or_traceback(self):
-        environment = {
-            "CIRCLECI_PROJECT": "gh/owner/repo",
-            "CIRCLECI_PIPELINE": "11111111-1111-1111-1111-111111111111",
-            "GITHUB_REPOSITORY": "owner/repo",
-            "GITHUB_RUN_ID": "1",
-            "GITHUB_RUN_ATTEMPT": "1",
-            "CIRCLECI_TOKEN": "FAKE_ONLY\nSECOND_LINE",
-        }
         with (
             patch.dict("os.environ", environment),
-            patch("sys.stderr", new_callable=io.StringIO) as output,
-            patch(
-                "http.client.HTTPSConnection.connect",
-                side_effect=AssertionError("network forbidden"),
-            ) as connect,
-        ):
-            self.assertEqual(main(["--sha", SHA]), 1)
-        connect.assert_not_called()
-        self.assertEqual(
-            output.getvalue(),
-            "flyover publication: ValueError; publication did not complete\n",
-        )
-
-    def test_error_messages_never_echo_exception_payloads(self):
-        environment = {
-            key: "test"
-            for key in (
-                "CIRCLECI_PROJECT",
-                "CIRCLECI_PIPELINE",
-                "GITHUB_REPOSITORY",
-                "GITHUB_RUN_ID",
-                "GITHUB_RUN_ATTEMPT",
-            )
-        }
-        for error in (
-            ValueError("Authorization: secret"),
-            BadStatusLine("secret"),
-            OSError("secret"),
-        ):
-            with (
-                self.subTest(error=type(error).__name__),
-                patch.dict("os.environ", environment),
-                patch("sys.stderr", new_callable=io.StringIO) as output,
-                patch("Tools.Flyover.flyover_distribution.publish", side_effect=error),
-            ):
-                self.assertEqual(main(["--sha", SHA]), 1)
-                self.assertNotIn("secret", output.getvalue())
-                self.assertIn(type(error).__name__, output.getvalue())
-
-    def test_controller_errors_do_not_log_signed_urls(self):
-        body = io.BytesIO()
-        environment = {
-            key: "test"
-            for key in (
-                "CIRCLECI_PROJECT",
-                "CIRCLECI_PIPELINE",
-                "GITHUB_REPOSITORY",
-                "GITHUB_RUN_ID",
-                "GITHUB_RUN_ATTEMPT",
-            )
-        }
-        with (
-            patch.dict("os.environ", environment),
-            patch("sys.stderr", new_callable=io.StringIO) as output,
-            patch(
-                "Tools.Flyover.flyover_distribution.publish",
-                side_effect=HTTPError("https://host/secret", 403, "secret", {}, body),
+            patch.object(daily, "GitHub", return_value=self.github),
+            patch.object(daily, "load_apps", return_value=self.apps),
+            patch.object(
+                daily,
+                "CapturePipeline",
+                partial(daily.CapturePipeline, transport=transport or self.server),
             ),
-        ):
-            self.assertEqual(main(["--sha", SHA]), 1)
-        self.assertIn("HTTP 403", output.getvalue())
-        self.assertNotIn("secret", output.getvalue())
-        self.assertTrue(body.closed)
-
-    def test_failed_upload_never_publishes_or_dispatches(self):
-        import subprocess
-
-        with (
-            patch.dict("os.environ", {"CIRCLECI_TOKEN": "token"}),
-            patch("Tools.Flyover.flyover_distribution.CircleCI"),
-            patch(
-                "Tools.Flyover.flyover_distribution.wait_for_archive",
-                return_value="url",
+            patch.object(
+                daily,
+                "download",
+                side_effect=lambda url, path, token: shutil.copyfile(
+                    self.files[url], path
+                ),
             ),
-            patch("Tools.Flyover.flyover_distribution.download"),
-            patch("Tools.Flyover.flyover_distribution.unpack_bundle"),
-            patch(
-                "Tools.Flyover.flyover_distribution.subprocess.run",
-                side_effect=subprocess.CalledProcessError(1, "gh"),
-            ) as run,
+            redirect_stderr(self.logs),
+            redirect_stdout(self.logs),
         ):
-            with self.assertRaises(subprocess.CalledProcessError):
-                publish("project", "definition", "owner/repo", SHA, "10", "1")
-            self.assertEqual(run.call_count, 1)
+            return daily.main(["--sha", SHA, *args])
 
-    def test_request_only_enables_unsigned_flyover_workflow(self):
+    def test_reservation_survives_a_lost_start_and_late_success(self):
+        def lose_reply(request):
+            self.server(request)
+            raise TimeoutError("signed-url fixture-api-token")
+
+        self.assertEqual(self.run_daily(transport=lose_reply), 1)
+        self.assertEqual(self.github.refs, {RUN_TAG: SHA})
+        self.assertEqual(self.run_daily(), 0)
+        self.assertEqual(len(self.server.requests), 1)
+        self.assertNotIn("signed-url", self.logs.getvalue())
+        self.assertNotIn("fixture-api-token", self.logs.getvalue())
+        self.assertEqual(self.github.pages, 0)
+
+    def test_only_a_proven_rejection_releases_the_reservation(self):
+        def reject(request):
+            raise HTTPError("signed-url", 403, "secret", {}, io.BytesIO())
+
+        self.assertEqual(self.run_daily(transport=reject), 1)
+        self.assertEqual(self.github.refs, {})
+        self.assertEqual(self.run_daily(), 0, self.logs.getvalue())
+        self.assertEqual(self.github.pages, 1)
         self.assertEqual(
-            CaptureRequest(SHA).parameters,
+            json.loads(self.server.requests[0].data)["parameters"],
             {"flyover_export": "true", "flyover_sha": SHA},
         )
-        with self.assertRaises(ValueError):
-            CaptureRequest("main")
+        self.assertEqual(len(self.github.rows), 2)
+        self.assertEqual(self.run_daily(), 0)
+        self.github.rows.clear()
+        # A retained app tag is sufficient evidence even after pruning the release.
+        del self.github.refs[RUN_TAG]
+        self.assertEqual(self.run_daily(), 0)
+        self.github.add(Capture("where", SHA), b"draft", published=None)
+        self.github.refs.clear()
+        self.assertEqual(self.run_daily(), 0)
+        self.assertEqual(sum(r.method == "POST" for r in self.server.requests), 1)
+        self.assertEqual(self.github.pages, 1)
 
-    def test_release_is_published_only_after_validation_and_upload(self):
-        events = []
-        client = Mock(token="token")
-        with (
-            patch.dict("os.environ", {"CIRCLECI_TOKEN": "token"}),
-            patch("Tools.Flyover.flyover_distribution.CircleCI", return_value=client),
-            patch(
-                "Tools.Flyover.flyover_distribution.wait_for_archive",
-                return_value="url",
-            ),
-            patch(
-                "Tools.Flyover.flyover_distribution.download",
-                side_effect=lambda *args: events.append("download"),
-            ),
-            patch(
-                "Tools.Flyover.flyover_distribution.unpack_bundle",
-                side_effect=lambda *args: events.append("validate"),
-            ),
-            patch(
-                "Tools.Flyover.flyover_distribution.subprocess.run",
-                side_effect=lambda argv, **kwargs: events.append(argv),
-            ),
-        ):
-            publish("project", "definition", "owner/repo", SHA, "10", "2")
-        self.assertEqual(events[:2], ["download", "validate"])
-        self.assertIn("--draft", events[2])
-        self.assertEqual(events[3][-1], "--draft=false")
-        self.assertEqual(events[4][1:4], ["workflow", "run", "installer-pages.yml"])
+    def test_conflicting_app_tag_blocks_dispatch_even_with_an_existing_reservation(
+        self,
+    ):
+        self.github.refs[Capture("where", SHA).tag] = "b" * 40
+        self.assertEqual(self.run_daily(), 1)
+        self.github.refs[RUN_TAG] = SHA
+        self.assertEqual(self.run_daily(), 1)
+        self.assertFalse(self.server.requests)
 
-    def test_failed_capture_validation_never_creates_a_release(self):
+    def test_stale_run_cannot_reserve_a_later_checkout(self):
+        self.assertEqual(self.run_daily(run_sha="b" * 40), 1)
+        self.assertFalse(self.github.refs)
+        self.assertFalse(self.server.requests)
+
+    def test_failed_pages_request_reports_the_published_apps_and_recovery(self):
+        with patch.object(self.github, "request_pages", side_effect=OSError("secret")):
+            self.assertEqual(self.run_daily(), 1)
+        self.assertTrue(all(row.published for row in self.github.releases()))
+        self.assertIn("Published where, mrreview", self.logs.getvalue())
+        self.assertIn("Start App Install Site on main", self.logs.getvalue())
+        self.assertNotIn("secret", self.logs.getvalue())
+
+    def test_failed_workflow_hands_off_nothing(self):
+        self.server.workflows[0]["status"] = "failed"
+        self.assertEqual(self.run_daily(), 1)
+        self.assertEqual(self.github.refs, {RUN_TAG: SHA})
+        self.assertEqual(self.github.rows, {})
+        self.assertEqual(self.github.pages, 0)
+
+    def test_bad_result_does_not_suppress_a_sibling_or_hide_daily_failure(self):
+        for problem in ("missing", "duplicate", "corrupt", "upload"):
+            with self.subTest(problem=problem):
+                self.github = ReleaseStore()
+                items = self.server.artifacts.copy()
+                if problem == "missing":
+                    items.pop()
+                elif problem == "duplicate":
+                    items.append(items[-1])
+                elif problem == "corrupt":
+                    items[-1] = dict(items[-1], url=items[0]["url"])
+
+                def upload(draft, path):
+                    if problem == "upload" and draft.capture.app_id == "mrreview":
+                        raise OSError("signed-url")
+                    ReleaseStore.upload(self.github, draft, path)
+
+                with (
+                    patch.object(self.server, "artifacts", items),
+                    patch.object(self.github, "upload", side_effect=upload),
+                ):
+                    self.assertEqual(self.run_daily(), 1)
+                self.assertEqual(self.github.pages, 1, self.logs.getvalue())
+                self.assertEqual(
+                    [r.capture.app_id for r in self.github.releases() if r.published],
+                    ["where"],
+                )
+                self.assertIn("mrreview", self.logs.getvalue())
+                self.assertNotIn("signed-url", self.logs.getvalue())
+                self.apps.reverse()
+
+    def test_retry_only_the_missing_upload_and_reconcile_both_lost_replies(self):
+        self.apps = [WHERE]
+        uploads = []
+
+        def upload(draft, archive):
+            uploads.append(archive.read_bytes())
+            if len(uploads) == 2:
+                ReleaseStore.upload(self.github, draft, archive)
+            raise TimeoutError()
+
+        def finish(draft):
+            ReleaseStore.publish(self.github, draft)
+            raise TimeoutError()
+
         with (
-            patch.dict("os.environ", {"CIRCLECI_TOKEN": "token"}),
-            patch("Tools.Flyover.flyover_distribution.CircleCI"),
-            patch(
-                "Tools.Flyover.flyover_distribution.wait_for_archive",
-                return_value="url",
-            ),
-            patch("Tools.Flyover.flyover_distribution.download"),
-            patch(
-                "Tools.Flyover.flyover_distribution.unpack_bundle",
-                side_effect=ValueError("invalid"),
-            ),
-            patch("Tools.Flyover.flyover_distribution.subprocess.run") as run,
+            patch.object(self.github, "upload", side_effect=upload),
+            patch.object(self.github, "publish", side_effect=finish) as publish,
         ):
-            with self.assertRaises(ValueError):
-                publish("project", "definition", "owner/repo", SHA, "10", "1")
-            run.assert_not_called()
+            self.assertEqual(self.run_daily(), 0, self.logs.getvalue())
+        self.assertEqual(len(uploads), 2)
+        self.assertEqual(uploads[0], uploads[1])
+        publish.assert_called_once()
+        self.assertEqual(self.github.pages, 1)
+
+    def test_manual_recovery_of_a_complete_draft_checks_origin_and_keeps_the_sibling(
+        self,
+    ):
+        with patch.object(self.github, "main", side_effect=[SHA, SHA, "b" * 40]):
+            self.assertEqual(self.run_daily(), 1)
+        self.assertEqual(self.github.pages, 1)
+        before = self.github.releases()
+        self.assertIsNotNone(before[0].published)
+        self.assertIsNone(before[1].published)
+        for override in ({"head_branch": "feature"}, {"head_sha": "b" * 40}):
+            with patch.dict(self.github.run, override):
+                self.assertEqual(self.run_daily("--recover", "mrreview"), 1)
+        self.assertEqual(
+            self.run_daily("--recover", "mrreview"), 0, self.logs.getvalue()
+        )
+        self.assertEqual(self.github.pages, 2)
+        self.assertEqual(before[0], self.github.releases()[0])
+        self.assertEqual(sum(r.method == "POST" for r in self.server.requests), 1)
+        self.assertEqual(self.run_daily("--recover", "mrreview"), 1)
+        self.assertEqual(self.github.pages, 2)
 
     def test_download_is_bounded_and_does_not_redirect_credentials(self):
         with (
@@ -242,89 +241,3 @@ class FlyoverDistributionTests(unittest.TestCase):
             request = opener.return_value.open.call_args.args[0]
             self.assertEqual(request.headers, {})
             self.assertEqual(request.get_header("Circle-token"), "token")
-
-    def test_command_recovers_from_discovery_404_and_times_out_without_publication(
-        self,
-    ):
-        for recovers in (True, False):
-            with self.subTest(recovers=recovers):
-                server = export_server()
-                lookups = 0
-
-                def transport(request):
-                    nonlocal lookups
-                    if request.full_url.endswith(f"pipeline/{PIPELINE}"):
-                        lookups += 1
-                        if lookups == 1 or not recovers:
-                            raise HTTPError(
-                                request.full_url, 404, "secret", {}, io.BytesIO()
-                            )
-                    return server(request)
-
-                ticks = iter([0, 0, 15, 30])
-
-                def wait(client, pipeline):
-                    return wait_for_archive(
-                        client,
-                        pipeline,
-                        timeout=30,
-                        clock=lambda: next(ticks),
-                        sleep=lambda _: None,
-                    )
-
-                environment = {
-                    "GITHUB_ACTIONS": "false",
-                    "CIRCLECI_PROJECT": PROJECT,
-                    "CIRCLECI_PIPELINE": DEFINITION,
-                    "CIRCLECI_TOKEN": "token",
-                    "GITHUB_REPOSITORY": "owner/repo",
-                    "GITHUB_RUN_ID": "10",
-                    "GITHUB_RUN_ATTEMPT": "1",
-                }
-                with (
-                    patch.dict("os.environ", environment),
-                    patch(
-                        "Tools.Flyover.flyover_distribution.CircleCI",
-                        new=partial(CircleCI, transport=transport),
-                    ),
-                    patch(
-                        "Tools.Flyover.flyover_distribution.wait_for_archive",
-                        side_effect=wait,
-                    ),
-                    patch("Tools.Flyover.flyover_distribution.download") as download,
-                    patch(
-                        "Tools.Flyover.flyover_distribution.unpack_bundle"
-                    ) as validate,
-                    patch("Tools.Flyover.flyover_distribution.subprocess.run") as run,
-                    patch("sys.stdout", new_callable=io.StringIO) as stdout,
-                    patch("sys.stderr", new_callable=io.StringIO) as stderr,
-                ):
-                    self.assertEqual(main(["--sha", SHA]), 0 if recovers else 1)
-                self.assertEqual(lookups, 2)
-                self.assertEqual(
-                    sum(request.method == "POST" for request in server.requests), 1
-                )
-                self.assertIn(PIPELINE, stdout.getvalue())
-                self.assertNotIn("secret", stderr.getvalue())
-                if recovers:
-                    self.assertEqual(stderr.getvalue(), "")
-                    self.assertEqual(download.call_args.args[0], ARTIFACT_URL)
-                    validate.assert_called_once()
-                    self.assertEqual(run.call_count, 3)
-                    self.assertEqual(
-                        run.call_args.args[0][1:4],
-                        ["workflow", "run", "installer-pages.yml"],
-                    )
-                else:
-                    self.assertTrue(stderr.getvalue().startswith("error: CircleCI"))
-                    self.assertIn("timed out after 30 seconds", stderr.getvalue())
-                    self.assertIn(
-                        "pipeline lookup returned HTTP 404", stderr.getvalue()
-                    )
-                    self.assertIn(
-                        f"https://app.circleci.com/pipeline/{PIPELINE}",
-                        stderr.getvalue(),
-                    )
-                    download.assert_not_called()
-                    validate.assert_not_called()
-                    run.assert_not_called()

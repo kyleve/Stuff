@@ -272,7 +272,8 @@ Rerun the failed publication job to retry the catalog write with the existing Gi
 To rebuild, rerun the GitHub archive job or the full controller. Do not rerun only the CircleCI workflow.
 The controller retains GitHub run and attempt numbers as the build identity.
 A controller timeout does not stop the CircleCI job. Inspect that pipeline before retrying.
-If the catalog write succeeds but deployment fails, rerun **App Install Site** on `main`.
+If the catalog write succeeds but deployment fails, start a **new App Install Site** workflow on `main`.
+A deploy-only retry cannot reuse a prior attempt’s catalog. Follow [Pages recovery](../../../Tools/InstallerKit/README.md#retry-a-pages-deployment) for interrupted submissions.
 The app sees the previous complete Pages deployment until the replacement succeeds.
 
 CI stamps the app ID, repository, channel, full commit, run ID, attempt, and feed URL into the signed app.
@@ -282,7 +283,7 @@ Local builds use the Development defaults in `Apps/Project.swift`: app ID, repos
 CI metadata overrides those defaults. A local rebuild clears the previous run and attempt.
 Local revisions can be clean, dirty, or unavailable. Incomplete CI stamps remain ineligible.
 
-Pages stores only the small site and metadata. IPAs stay in Releases and out of Git history.
+Pages also serves Station Type and Flyover screenshots. IPAs stay in Releases and out of Git history.
 See [Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) and
 [release limits](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases#storage-and-bandwidth-quotas).
 

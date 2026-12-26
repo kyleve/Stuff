@@ -11,7 +11,7 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**Execute [05 · Flyover](05-flyover-and-pages.md#execution-record).** December 26, 2026. The owner requested this phase after the [whole-site review](#reviewing-the-whole-site-refresh). [03](03-installer-handoff.md) and [03a](03a-flyover-trial.md) are complete. The clean capture, illustrative second app and isolated Linux render passed. Next, switch the worker, release controller and Pages together. Keep [05.1](05.1-installer-and-editor.md) and [05.2](05.2-offline-assembly.md) as outlines. No live publication.
+**Execute [05 · Flyover](05-flyover-and-pages.md#execution-record).** December 26, 2026. The owner requested this phase after the [whole-site review](#reviewing-the-whole-site-refresh). [03](03-installer-handoff.md) and [03a](03a-flyover-trial.md) are complete. The clean capture, illustrative second app and isolated Linux render passed. The worker, controller and Pages now use per-app ZIPs. Rehearse the resolved worker in another clean checkout and render its real ZIP from two viewer revisions before closing the phase. Keep [05.1](05.1-installer-and-editor.md) and [05.2](05.2-offline-assembly.md) as outlines. No live publication.
 
 ### Earlier checkpoints
 

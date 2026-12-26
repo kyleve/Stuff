@@ -277,6 +277,18 @@ Progress, superseded cleanup and retirement use the same writer. `installer_dist
 
 A failed Pages request leaves a successful save intact. A retry can request the site again without rewriting the catalog. For example, reporting failure for an already published run preserves that release and retries the request. An ineligible release stops without either operation.
 
+### Retry a Pages deployment
+
+Run **App Install Site → Run workflow** on `main`. The workflow rebuilds the full site from the current catalog, editor, viewer and published [Flyover captures](../../Apple/Shared/Flyover/README.md#daily-web-publication).
+It requires no signing or recording. A deploy-only or cleanup-only retry cannot reuse an earlier attempt’s artifact. That artifact could restore an install link retired by a newer build.
+
+If a deploy job was interrupted, check its Actions log and Pages before dispatching again.
+A version can refer to multiple attempts at the same commit. In `resolved_deploy_jobs`, supply the numeric **deploy job ID** from the Actions job URL only after confirming the submission finished.
+If you verified that the job failed before sending a request, use `unsent-<job ID>` instead. A missing Pages record alone cannot prove that.
+Separate multiple confirmed entries with commas. Leave the field empty for an ordinary build. If the outcome remains unknown or pending, wait and investigate. The [guard](../CI/pages_deployment.py) checks earlier jobs too.
+
+A failed build leaves the previous deployment live. If cleanup failed after deployment, the new site stays live. Start a fresh workflow to retry cleanup with a newly confirmed deployment.
+
 ### Signing and eligibility
 
 Signing reads target settings from `Apps/Stuff.xcodeproj` and archives through

@@ -1,43 +1,108 @@
+"""Exercise one shared Mac with the external build and test commands replaced."""
+
+from contextlib import redirect_stderr, redirect_stdout
+from datetime import datetime
+import io
+import os
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from Tools.Flyover.flyover_apps import FlyoverApp
+from Tools.Flyover.Tests.Support.flyover_release_fixtures import WHERE, REVIEW
 from Tools.Flyover.flyover_ci import build
 from Tools.Flyover.Tests.Support.flyover_bundle_support import SHA
+from Tools.Flyover.Tests.Support.flyover_test_support import (
+    write_capture,
+    write_manifest,
+)
 
 
 class FlyoverCITests(unittest.TestCase):
-    def test_checkout_mismatch_stops_before_capture(self):
-        with (
-            patch(
-                "Tools.Flyover.flyover_ci.subprocess.check_output", return_value="wrong"
-            ),
-            patch("Tools.Flyover.flyover_ci.subprocess.run") as run,
-        ):
-            with self.assertRaisesRegex(ValueError, "checkout differs"):
-                build(Path("/unused/atlases.zip"), SHA)
-            run.assert_not_called()
-
-    def test_all_registered_apps_capture_serially_before_packaging(self):
-        apps = (
-            FlyoverApp("one", "One", "One/Export/capture()"),
-            FlyoverApp("two", "Two", "Two/Export/capture()"),
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.output = Path(temporary.name) / "artifacts"
+        self.setup = self.stub("flyover_ci.run_capture_process")
+        self.stub("flyover_ci.load_apps", return_value=(WHERE, REVIEW))
+        self.stub(
+            "flyover_ci.build_environment",
+            return_value={
+                "FLYOVER_EXPORT_COMMIT": SHA,
+                "FLYOVER_EXPORT_DIRTY": "false",
+            },
         )
-        events = []
-        with (
-            tempfile.TemporaryDirectory() as temporary,
-            patch("Tools.Flyover.flyover_ci.subprocess.check_output", return_value=SHA),
-            patch("Tools.Flyover.flyover_ci.load_apps", return_value=apps),
-            patch(
-                "Tools.Flyover.flyover_ci.subprocess.run",
-                side_effect=lambda argv, **kwargs: events.append(argv[3]),
-            ),
-            patch(
-                "Tools.Flyover.flyover_ci.pack_bundle",
-                side_effect=lambda *args: events.append("pack"),
-            ),
-        ):
-            build(Path(temporary) / "atlases.zip", SHA)
-        self.assertEqual(events, ["one", "two", "pack"])
+        self.actions = {"where": [], "mrreview": []}
+        self.calls = []
+        self.times = []
+        self.stub("flyover_export.run_capture_process", side_effect=self.run_test)
+
+    def stub(self, name, **kwargs):
+        replacement = patch(f"Tools.Flyover.{name}", **kwargs)
+        self.addCleanup(replacement.stop)
+        return replacement.start()
+
+    def run_test(self, command, *, environment):
+        root = Path(environment["FLYOVER_EXPORT_DIRECTORY"])
+        self.assertTrue(root.is_absolute())
+        self.times.append(environment["FLYOVER_EXPORT_GENERATED_AT"])
+        self.assertFalse(list(root.iterdir()))
+        self.assertIn("--no-generate", command)
+        self.assertIn("--skip-architecture", command)
+        app = WHERE if WHERE.test_identifier in command else REVIEW
+        self.assertIn(app.test_identifier, command)
+        self.calls.append(app.app_id)
+        actions = self.actions[app.app_id]
+        action = actions.pop(0) if actions else "success"
+        if action not in ("failed", "empty"):
+            manifest = write_capture(root, app_id=app.app_id, commit=SHA)
+            if action == "invalid":
+                manifest["images"][0]["pointWidth"] = 10**350
+                write_manifest(root, manifest)
+        if action in ("failed", "failed-after-writing"):
+            raise subprocess.CalledProcessError(1, command)
+        if action == "packaging":
+            # Fail exclusive creation after a successful recording.
+            (root.parent / "capture.zip").write_bytes(b"partial")
+
+    def record(self, output, sha=SHA):
+        self.logs = io.StringIO()
+        with redirect_stdout(self.logs), redirect_stderr(self.logs):
+            build(output, sha)
+
+    def test_checkout_mismatch_stops_before_capture(self):
+        with self.assertRaisesRegex(ValueError, "checkout differs"):
+            self.record(self.output, "b" * 40)
+        self.setup.assert_not_called()
+        self.assertFalse(self.output.exists())
+
+    def test_only_a_failed_test_retries_in_fresh_staging(self):
+        self.actions["mrreview"] = ["failed", "failed-after-writing"]
+        self.stub("flyover_export.datetime").now.side_effect = [
+            datetime(2026, 12, 26, 12, minute) for minute in range(4)
+        ]
+        self.record(Path(os.path.relpath(self.output)))
+        self.assertEqual(self.times[-1], "2026-12-26T12:03:00Z")
+        self.setup.assert_called_once()
+        self.assertIn("--architecture-only", self.setup.call_args.args[0])
+        self.assertEqual(self.calls, ["where", "mrreview", "mrreview", "mrreview"])
+        self.assertEqual(len(list(self.output.glob("*/capture.zip"))), 2)
+
+    def test_failed_app_never_exposes_a_partial_archive_or_stops_a_sibling(self):
+        for actions in (["failed"] * 3, ["empty"], ["invalid"], ["packaging"]):
+            with self.subTest(actions=actions):
+                self.calls.clear()
+                self.actions["where"] = actions.copy()
+                output = self.output / actions[0]
+                self.record(output)
+                self.assertIn("Failed Flyover capture for where", self.logs.getvalue())
+                self.assertEqual(self.calls, ["where"] * len(actions) + ["mrreview"])
+                self.assertEqual(
+                    list(output.rglob("*.zip")), [output / "mrreview/capture.zip"]
+                )
+
+    def test_no_valid_captures_fails_the_worker(self):
+        self.actions = {"where": ["empty"], "mrreview": ["empty"]}
+        with self.assertRaisesRegex(ValueError, "No Flyover recording"):
+            self.record(self.output)

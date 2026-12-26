@@ -12,31 +12,28 @@ Its chrome resolves through Broadway's trait-aware `FlyoverStylesheet`.
 
 ## Daily web publication
 
-The daily workflow captures every app in [the export registry](../../../.github/flyover-apps.json).
-Where is the first adapter. Add an app ID, title, and hosted test identifier to register another adapter.
-Use `./flyover export --app where` for a local export. Each app defaults to `.build/flyover/<app>`.
+The [export registry](../../../.github/flyover-apps.json) maps an app ID and title to one hosted snapshot test.
+Where is the first adapter. Use `./flyover export --app where` to build a local viewer under `.build/flyover/where`.
+The [daily workflow](../../../.github/workflows/flyover-daily.yml) runs at 09:23 UTC or by manual dispatch on `main`.
 
-GitHub schedules the controller at 09:23 UTC. CircleCI captures the native views serially, without signing credentials.
-The default profiles are `phone-light` and `phone-dark`.
-GitHub retains each complete bundle as a prerelease asset. Failed captures do not replace the previous bundle.
-The existing Pages workflow combines that bundle with the install site. Atlas URLs use `/flyover/<app>/` beneath the Pages base URL.
-The `/flyover/` index lists published, registered apps.
+**Recording.** GitHub reserves the exact main commit with `flyover-run-<sha>` before starting one unsigned CircleCI Mac.
+The Mac generates the workspace once and records each app in turn, without Node, signing credentials, shared build caches or a GitHub write token.
+Each test has up to three attempts. A failed command discards its output, even if it appears complete.
+After a passing command the worker verifies the clean commit, app ID, `phone-light` and `phone-dark` profiles, screenshots and thumbnails.
+A failed validation or packaging step ends that app’s work.
 
-The controller reuses the existing CircleCI project, pipeline, and token configuration for app distribution.
-No signing context is attached to the Flyover job. The native worker receives no GitHub write credential.
-Publication builds skip shared tool and SwiftPM caches. Ordinary CI builds retain those caches.
-CircleCI controller errors report categories and HTTP status codes, not exception text that can contain credentials.
-The workflow becomes active after this configuration merges into `main`.
-Use **Daily Flyover Atlases → Run workflow** for the first publication or a retry.
-If main changes before CircleCI checks out the requested commit, the controller fails without publication. Start a new run.
+**Publishing.** Each successful app gets one immutable `capture.zip` on the prerelease `flyover-capture-<app>-<sha>`.
+It contains `manifest.json` and the declared PNGs. The [Pages build](../../../.github/workflows/installer-pages.yml) verifies the tag, digest and files, then builds the current viewer around the newest published capture for each registered app.
+The manifest still shows the recording’s commit and time. Content hashes in image filenames keep browser caches from mixing captures.
+The directory at `/flyover/` links to `/flyover/<app>/` beneath the Pages base URL. An app appears after its first publication.
+Legacy `flyover-atlas-*` archives are ignored. The first new deployment can show an empty directory.
 
-The transport validates app IDs, commit identity, clean-tree metadata, manifest assets, ZIP paths, and size limits.
-The Pages publisher also checks the release asset digest. A corrupt latest release fails deployment instead of silently dropping Flyover.
-Published screenshots and thumbnails use content-hashed filenames to prevent stale browser caches from mixing captures across builds.
-After a successful Pages deployment, cleanup removes Flyover releases published more than seven days ago.
-Cleanup always keeps the deployed bundle and the newest published bundle, even when they are older than seven days.
-Failed deployments do not trigger cleanup. Drafts and unrelated releases remain unchanged.
-Cleanup removes release assets permanently. Lightweight Git tags remain as provenance records.
+**Recovery.** A failed daily workflow can still publish healthy apps. For example, if Where succeeds and a second app exhausts its attempts, the controller requests Pages for Where and reports the other app’s failure. That app keeps its earlier capture.
+
+- For the first recording or a newer commit, run **Daily Flyover Atlases** on `main`. A repeated request for a reserved SHA starts no Mac. Never rerun CircleCI directly or delete a reservation after an uncertain start. A missing result waits for another commit.
+- If publication stopped with a complete draft and its commit is still main, start **Daily Flyover Atlases** on `main` with `recover_app` set to its ID. Recovery rechecks the original workflow attempt, tags, receipt and ZIP. It never records again or replaces an asset. If the proof is missing, leave the draft alone.
+- A broken newest capture or viewer stops the combined deployment. Fix the input or source and [start a fresh Pages build](../../../Tools/InstallerKit/README.md#retry-a-pages-deployment). No Mac is needed to use an existing release.
+- After a confirmed deployment, cleanup removes published captures older than seven days except each app’s deployed and newest releases. It keeps tags, drafts and unrelated releases. A cleanup failure leaves the deployment in place.
 
 ## Installation
 

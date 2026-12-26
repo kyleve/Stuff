@@ -608,8 +608,15 @@ class CIWorkflowTests(unittest.TestCase):
         worker = self.circle["jobs"]["export-flyover"]
         self.assertNotIn("context", worker)
         self.assertNotIn("parallelism", worker)
+        self.assertEqual(worker["environment"]["MISE_DISABLE_TOOLS"], "node")
+        setup = next(
+            step["prepare_builder"]
+            for step in worker["steps"]
+            if "prepare_builder" in step
+        )
+        self.assertFalse(setup["require_site_dependencies"])
         self.assert_circle_command(
-            "export-flyover", "python3 -m Tools.Flyover.flyover_ci"
+            "export-flyover", "python3 -m Tools.Flyover.flyover_ci", "--artifacts"
         )
         self.assertEqual(
             archive["archive-app"]["context"], "where-distribution-signing"

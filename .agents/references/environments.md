@@ -110,5 +110,7 @@ Its `installable` label is independent of the test workflows' `NO-CI` title mark
 
 The [daily Flyover workflow](../../.github/workflows/flyover-daily.yml) requests unsigned
 simulator captures on CircleCI. `.github/flyover-apps.json` registers each app's
-hosted test. The existing Pages publisher includes the latest validated bundle
-under `/flyover/`, alongside the install site.
+hosted test. One Mac records each app separately. The Pages build combines
+each app’s latest validated capture with the current viewer at `/flyover/<id>/`.
+[Start a fresh build](../../Tools/InstallerKit/README.md#retry-a-pages-deployment)
+to retry deployment without signing or recording.

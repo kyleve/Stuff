@@ -199,7 +199,7 @@ def validate_artifact(
         if (
             not isinstance(relative, str)
             or not relative.startswith("assets/")
-            or any(part in ("", ".", "..") for part in relative.split("/"))
+            or any(not part or part.startswith(".") for part in relative.split("/"))
             or "\\" in relative
             or "%" in relative
             or "?" in relative

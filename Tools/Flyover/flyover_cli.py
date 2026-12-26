@@ -1,13 +1,16 @@
 """Public Flyover command dispatch; policy lives in the imported owners."""
 
 import argparse
-from contextlib import contextmanager
 import os
-import signal
 import subprocess
 import sys
 
-from Tools.Flyover.flyover_export import ExportRequest, export_atlas
+from Tools.Flyover.flyover_export import (
+    ExportRequest,
+    Interrupted,
+    export_atlas,
+    interruption_handling,
+)
 from Tools.Flyover.flyover_apps import load_app
 from Tools.Flyover.flyover_schema_values import DEFAULT_PROFILES, PROFILES
 from Tools.Flyover.flyover_publication import resolve_destination
@@ -79,31 +82,6 @@ def parser() -> argparse.ArgumentParser:
         preview.add_argument("--port", type=port, default=0)
         preview.add_argument("--lan", action="store_true")
     return result
-
-
-class Interrupted(BaseException):
-    def __init__(self, number: int):
-        self.number = number
-        super().__init__(f"interrupted by signal {number}")
-
-
-@contextmanager
-def interruption_handling():
-    def interrupt(number, _frame):
-        # Let recovery finish even if the caller repeats Ctrl-C.
-        for item in (signal.SIGINT, signal.SIGTERM):
-            signal.signal(item, signal.SIG_IGN)
-        raise Interrupted(number)
-
-    previous = {
-        number: signal.signal(number, interrupt)
-        for number in (signal.SIGINT, signal.SIGTERM)
-    }
-    try:
-        yield
-    finally:
-        for number, handler in previous.items():
-            signal.signal(number, handler)
 
 
 def main(arguments=None) -> int:

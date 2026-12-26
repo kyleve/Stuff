@@ -38,7 +38,7 @@ set -euo pipefail
 
 DEVICE="iPhone 17"
 OS="27.2"
-SCOPE=default          # default | all | snapshots | everything | bundles | only
+SCOPE=default          # default | all | snapshots | everything | bundles | only | flyover
 BUNDLES=()
 ONLY=()
 ONLY_FILE=""

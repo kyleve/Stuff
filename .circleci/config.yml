@@ -387,19 +387,21 @@ jobs:
     environment:
       PYTHONDONTWRITEBYTECODE: "1"
       FLYOVER_SOURCE_SHA: << pipeline.parameters.flyover_sha >>
+      MISE_DISABLE_TOOLS: node
       SNAPSHOT_SETTLE_TIMEOUT_MULTIPLIER: "2"
     steps:
       - prepare_builder:
           test_workdir: .build/flyover-ci-tests
+          require_site_dependencies: false
           # Published artifacts must not execute tools cached by PR builds.
           use_caches: false
       - run_with_timeout:
           step_name: Capture registered Flyover apps
           seconds: 3600
-          command: python3 -m Tools.Flyover.flyover_ci --output .build/flyover-ci/atlases.zip
+          command: python3 -m Tools.Flyover.flyover_ci --artifacts .build/flyover-ci
       - store_artifacts:
-          path: .build/flyover-ci/atlases.zip
-          destination: flyover/atlases.zip
+          path: .build/flyover-ci
+          destination: flyover
       - collect_diagnostics:
           test_workdir: .build/flyover-ci-tests
           artifact_name: flyover

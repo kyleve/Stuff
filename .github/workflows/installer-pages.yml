@@ -4,13 +4,18 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      resolved_deploy_jobs:
+        description: "Verified interrupted deploy job IDs, comma separated. Use unsent-ID only if no request was sent."
+        type: string
+        default: ""
 
 permissions:
   contents: read
 
 # Fresh builds coalesce. A retry must leave newer publications in the queue.
 concurrency:
-  group: installer-pages
+  group: ${{ github.ref == 'refs/heads/main' && 'installer-pages' || 'installer-pages-non-main' }}
   cancel-in-progress: false
   queue: ${{ github.run_attempt > 1 && 'max' || 'single' }}
 
@@ -29,9 +34,12 @@ jobs:
     outputs:
       build-attempt: ${{ github.run_attempt }}
       artifact-name: ${{ env.PAGES_ARTIFACT }}
-      flyover-release: ${{ steps.flyover.outputs.release }}
+      build-sha: ${{ steps.checkout.outputs.commit }}
+      flyover-captures: ${{ steps.flyover.outputs.captures }}
+      has-captures: ${{ steps.flyover.outputs.has-captures }}
     steps:
       - uses: actions/checkout@v7
+        id: checkout
         with:
           ref: main
           persist-credentials: false
@@ -49,23 +57,33 @@ jobs:
           --repository "$GITHUB_REPOSITORY"
           --feed-url "$INSTALLER_FEED_URL"
           --output "$RUNNER_TEMP/installer-pages"
-      - name: Include the latest complete Flyover atlases
-        id: flyover
+      - name: Fetch each registered app's latest published capture
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 -m Tools.Flyover.flyover_pages --output "$RUNNER_TEMP/installer-pages"
+        run: python3 -m Tools.Flyover.flyover_pages fetch --output "$RUNNER_TEMP/flyover-input"
+      - name: Build each Flyover site and check the combined output
+        id: flyover
+        run: >-
+          python3 -m Tools.Flyover.flyover_pages include
+          --input "$RUNNER_TEMP/flyover-input"
+          --output "$RUNNER_TEMP/installer-pages"
+          --records "$RUNNER_TEMP/flyover-records"
       - uses: actions/upload-pages-artifact@v3
         with:
           name: ${{ env.PAGES_ARTIFACT }}
           path: ${{ runner.temp }}/installer-pages
 
-  # Pages discovers the uploaded artifact by name. A deployment retry reuses the completed build.
+  # Only a full workflow attempt may submit a site or authorize cleanup.
+  # The previous-submission check reads the workflow, job and deploy step
+  # names from Actions history. Coordinate renames with pages_deployment.py.
   deploy:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       actions: read
+      contents: read
+      deployments: read
       pages: write
       id-token: write
     outputs:
@@ -75,57 +93,47 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - &check-build
-        name: Check freshness of a reused Pages build
-        id: freshness
+        name: Require a build from this workflow attempt
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
           BUILD_ATTEMPT: ${{ needs.build.outputs.build-attempt }}
         run: |
           if [[ "$BUILD_ATTEMPT" != "$GITHUB_RUN_ATTEMPT" ]]; then
-            url="repos/$GITHUB_REPOSITORY/actions/workflows/installer-pages.yml/runs?branch=main&per_page=1"
-            latest=$(gh api "$url" | jq -er '
-              .workflow_runs | select(type == "array" and length == 1) | .[0]
-              | select(.head_branch == "main" and all(.id, .run_number; type == "number" and . > 0 and floor == .))
-              | [.run_number, .id] | @tsv')
-            read -r latest_number latest_id <<< "$latest"
-            if (( latest_number > GITHUB_RUN_NUMBER )) && [[ "$latest_id" != "$GITHUB_RUN_ID" ]]; then
-              echo "::notice::Skipping the reused Pages build. Newer main run $latest_id superseded it."
-              exit 0
-            fi
-            if [[ "$latest_number" != "$GITHUB_RUN_NUMBER" || "$latest_id" != "$GITHUB_RUN_ID" ]]; then
-              echo "::error::The latest reported main run does not establish whether this build is current."
-              exit 1
-            fi
+            echo "::error::Start App Install Site on main to rebuild the complete site. No signing or recording is needed."
+            exit 1
           fi
-          echo "current=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.build.outputs.build-sha }}
+          persist-credentials: false
+          sparse-checkout: Tools/CI
+      - name: Check the previous Pages submission
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESOLVED_PAGES_JOBS: ${{ inputs.resolved_deploy_jobs }}
+        run: python3 -m Tools.CI.pages_deployment
       - uses: actions/configure-pages@v5
-        if: steps.freshness.outputs.current == 'true'
       - name: Deploy install site
         id: deployment
-        if: steps.freshness.outputs.current == 'true'
         uses: actions/deploy-pages@v4
         with:
           artifact_name: ${{ needs.build.outputs.artifact-name }}
 
   retain-flyover:
     needs: [build, deploy]
-    if: needs.deploy.outputs.page-url != '' && needs.build.outputs.flyover-release != ''
+    if: needs.deploy.outputs.page-url != '' && needs.build.outputs.has-captures == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      actions: read
       contents: write
     steps:
       - *check-build
       - uses: actions/checkout@v7
-        if: steps.freshness.outputs.current == 'true'
         with:
-          ref: main
+          ref: ${{ needs.build.outputs.build-sha }}
           persist-credentials: false
-      - name: Retain one week and at least one Flyover bundle
-        if: steps.freshness.outputs.current == 'true'
+      - name: Retain one week plus each app's deployed and latest capture
         env:
           GH_TOKEN: ${{ github.token }}
-          DEPLOYED_RELEASE: ${{ needs.build.outputs.flyover-release }}
-        run: python3 -m Tools.Flyover.flyover_retention --deployed-release "$DEPLOYED_RELEASE"
+          DEPLOYED: ${{ needs.build.outputs.flyover-captures }}
+        run: python3 -m Tools.Flyover.flyover_retention --deployed "$DEPLOYED"
