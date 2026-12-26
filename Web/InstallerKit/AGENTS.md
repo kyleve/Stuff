@@ -14,7 +14,8 @@ and the [repository rules](../../AGENTS.md).
   Keep installation links tied to the validated HTTPS manifest URL.
 - Distinguish preparing, failed, unpublished, and retired channels. Progress links must use Python's validated workflow URL; only active published releases can render install actions.
 - Render app names and commit subjects as escaped text. Never pass catalog text to `set:html`.
-- Build through `../../Tools/InstallerKit/installer_update_site.py`. Publish its complete output as one Pages artifact.
+- Build the complete installer from one local catalog through [the installer builder](../../Tools/InstallerKit/installer_update_site.py).
+  Keep the editor and the combined upload in [Pages staging](../../Tools/Pages/stage.py) and [its workflow](../../.github/workflows/installer-pages.yml).
   Keep generated files isolated so previews and snapshot builds can run concurrently.
 - Use [the scenario factory](../../Tools/InstallerKit/Examples/installer_update_fixtures.py) for previews and tests.
   Prepare a fresh file for every workspace unit run. TypeScript reads `INSTALLER_UNIT_DATA` without launching Python.

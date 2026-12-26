@@ -58,9 +58,11 @@ Guards: `signing_workflow_test.rb`, `signing_state_test.rb`, and `test_signing_p
   Guards: `test_installer_update_feed.py` and `test_installer_update_site.py`.
 - Publish preparing status before archiving and failed status after unsuccessful archive/publication jobs. Keep status scoped to the run and attempt; stale status must not replace newer progress or an equal/newer published release. Status alone never enables installs. Preserve the previous successful build, and clear progress on retirement.
 - Validate the full retained history before producing the separate web and installation files.
-  Keep authenticated reads in the launcher. Use a fresh locked installation per batch with no wheel cache.
+  Keep authenticated reads in [the catalog client](github_catalog.py). Build offline from its private snapshot or a local catalog.
+  Use a fresh locked installation per batch with no wheel cache.
   Never pass the fetch token to tool setup, the producer or Astro. Guard both outputs in
   `test_installer_site_data.py`, `test_installer_update_site.py` and `test_installer_files.py`.
+  Check the combined handoff in [the Pages tests](../Pages/Tests/test_stage.py).
 - Show only main installs on the homepage. Put PR builds under their app's page.
   Load site artwork from registered paths in the trusted checkout and publish it with the site.
   Read build details from the signed IPA; keep missing historical details explicit.

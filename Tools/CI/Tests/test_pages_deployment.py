@@ -38,6 +38,17 @@ class PagesDeploymentTests(unittest.TestCase):
         )
         self.assertFalse(queue["cancel-in-progress"])
 
+    def test_only_catalog_and_capture_fetches_receive_a_token(self):
+        build = self.workflow["jobs"]["build"]
+        for source in (self.workflow, build):
+            self.assertNotIn("GH_TOKEN", source.get("env", {}))
+        authenticated = [
+            step["run"] for step in build["steps"] if "GH_TOKEN" in step.get("env", {})
+        ]
+        self.assertEqual(len(authenticated), 2)
+        self.assertIn("Tools.InstallerKit.github_catalog", authenticated[0])
+        self.assertIn("Tools.Flyover.flyover_pages fetch", authenticated[1])
+
     def test_deploy_and_cleanup_both_require_the_same_attempt_and_checkout(self):
         jobs = self.workflow["jobs"]
         self.assertEqual(
@@ -51,8 +62,13 @@ class PagesDeploymentTests(unittest.TestCase):
             jobs["build"]["outputs"]["build-sha"],
             "${{ steps.checkout.outputs.commit }}",
         )
-        upload = jobs["build"]["steps"][-1]
+        (upload,) = (
+            step
+            for step in jobs["build"]["steps"]
+            if step.get("uses", "").startswith("actions/upload-pages-artifact@")
+        )
         self.assertEqual(upload["with"]["name"], "${{ env.PAGES_ARTIFACT }}")
+        self.assertEqual(upload["with"]["path"], "${{ env.PAGES_WORK }}/site")
         self.assertEqual(
             jobs["build"]["outputs"]["artifact-name"], "${{ env.PAGES_ARTIFACT }}"
         )

@@ -46,7 +46,7 @@ class InstallerSitePreviewTests(unittest.TestCase):
             fake = root / "mise data/bin/mise"
             fake.parent.mkdir(parents=True)
             log = root / "preview.json"
-            python, uv = tool_paths(bootstrap=False)
+            python, uv = tool_paths()
             fake.write_text(
                 f"#!{sys.executable}\n"
                 + f"log = {str(log)!r}\ntools = {{'python': {python!r}, 'uv': {uv!r}}}\n"

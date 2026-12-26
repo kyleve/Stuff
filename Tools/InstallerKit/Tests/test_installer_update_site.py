@@ -1,9 +1,7 @@
 from contextlib import redirect_stderr, redirect_stdout
-import base64
 import hashlib
 import io
 import json
-import os
 from pathlib import Path
 import plistlib
 import signal
@@ -12,13 +10,12 @@ import sys
 import tempfile
 from types import MappingProxyType
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
 from Tools.InstallerKit.catalog_project import tool_paths
 from Tools.InstallerKit.installer_installation import asset_url, manifest_url
 from Tools.InstallerKit.installer_apps import load_app
 from Tools.InstallerKit.installer_site_data import display_registrations, prepared_sites
-from Tools.InstallerKit.github_catalog import GitHubUpdateFeed
 from Tools.InstallerKit.installer_update_site import (
     BUILD_ROOT,
     ASTRO_ROOT,
@@ -38,19 +35,25 @@ from Tools.InstallerKit.Examples.installer_update_fixtures import (
 )
 
 
-def run_site(output, *source):
+def run_site(output, source):
     return main(
-        [*source, "--repository", REPO, "--feed-url", FEED_URL, "--output", str(output)]
+        [
+            "build",
+            "--catalog",
+            str(source),
+            "--repository",
+            REPO,
+            "--feed-url",
+            FEED_URL,
+            "--output",
+            str(output),
+        ]
     )
 
 
 class InstallerUpdateSiteTests(unittest.TestCase):
-    def test_invalid_destination_stops_before_fetch_or_tool_setup(self):
-        with (
-            tempfile.TemporaryDirectory() as temporary,
-            patch("Tools.InstallerKit.installer_update_site.GitHubUpdateFeed") as feed,
-            patch("Tools.InstallerKit.installer_update_site.build_installer") as build,
-        ):
+    def test_invalid_destination_stops_before_catalog_read_or_tool_setup(self):
+        with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root / "file").touch()
             for parent in (root / "missing", root / "file"):
@@ -58,13 +61,35 @@ class InstallerUpdateSiteTests(unittest.TestCase):
                     self.subTest(parent=parent),
                     redirect_stderr(io.StringIO()) as stderr,
                 ):
-                    self.assertEqual(
-                        run_site(parent / "site", "--published-catalog"),
-                        1,
-                    )
+                    self.assertEqual(run_site(parent / "site", root / "not-read"), 1)
                     self.assertIn("output parent", stderr.getvalue())
-            feed.assert_not_called()
-            build.assert_not_called()
+
+    def test_retired_pages_invocations_cannot_produce_an_installer_only_artifact(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            output = root / "site"
+            for source in (
+                ["--published-catalog"],
+                ["--catalog", str(root / "old.json")],
+            ):
+                with (
+                    self.subTest(source=source),
+                    redirect_stderr(io.StringIO()) as error,
+                    self.assertRaises(SystemExit),
+                ):
+                    main(
+                        [
+                            *source,
+                            "--repository",
+                            REPO,
+                            "--feed-url",
+                            FEED_URL,
+                            "--output",
+                            str(output),
+                        ]
+                    )
+                self.assertIn("fresh App Install Site run on main", error.getvalue())
+                self.assertFalse(output.exists())
 
     def test_interrupted_lookup_does_not_start_an_install(self):
         interrupted = subprocess.CompletedProcess(
@@ -80,120 +105,11 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             ) as run,
             self.assertRaises(subprocess.CalledProcessError),
         ):
-            tool_paths(bootstrap=True)
+            tool_paths()
         run.assert_called_once()
         self.assertEqual(run.call_args.args[0][:2], ["mise", "which"])
 
-    def test_only_published_builds_bootstrap_missing_tools_and_stop_on_install_failure(
-        self,
-    ):
-        with (
-            tempfile.TemporaryDirectory() as temporary,
-            patch.dict(os.environ, GH_TOKEN="fixture-token"),
-            patch("Tools.InstallerKit.installer_update_site.GitHubUpdateFeed") as feed,
-            patch("Tools.InstallerKit.catalog_project.resolve_mise") as resolve,
-            patch("subprocess.Popen", wraps=subprocess.Popen) as processes,
-            patch("Tools.InstallerKit.installer_update_site.render_site") as render,
-        ):
-            root = Path(temporary)
-            source = root / "updates.json"
-            source.write_text(json.dumps(catalog()))
-            feed.return_value.load_for_deployment.return_value.catalog = catalog()
-            mise = root / "mise"
-            mise.write_text("#!/bin/sh\nexit 41\n")
-            mise.chmod(0o755)
-            resolve.return_value = str(mise)
-            for inputs, published in (
-                (["--catalog", str(source)], False),
-                (["--published-catalog"], True),
-            ):
-                # mise install sends its output to the command's stderr. It needs a real file descriptor.
-                with (
-                    self.subTest(inputs=inputs),
-                    tempfile.TemporaryFile(mode="w+") as log,
-                    redirect_stderr(log),
-                ):
-                    processes.reset_mock()
-                    self.assertEqual(run_site(root / "site", *inputs), 1)
-                    log.seek(0)
-                    self.assertIn(
-                        "exit status 41" if published else "Run mise install",
-                        log.read(),
-                    )
-                    commands = [call.args[0] for call in processes.call_args_list]
-                    self.assertEqual(commands[0][:2], [str(mise), "which"])
-                    if published:
-                        [install] = commands[1:]
-                        self.assertEqual(install[:2], [str(mise), "install"])
-                        self.assertCountEqual(install[2:], ["python", "uv"])
-                    else:
-                        self.assertEqual(len(commands), 1)
-                    for call in processes.call_args_list:
-                        self.assertNotIn("GH_TOKEN", call.kwargs["env"])
-                        self.assertEqual(call.kwargs["env"]["MISE_NO_HOOKS"], "1")
-                        online = call.args[0][1] == "install"
-                        self.assertEqual(
-                            call.kwargs["env"]["MISE_OFFLINE"], "0" if online else "1"
-                        )
-            render.assert_not_called()
-            self.assertFalse((root / "site").exists())
-
-    def test_published_catalog_command_builds_an_empty_site_before_first_publication(
-        self,
-    ):
-        transport = Mock(side_effect=[None, None, {"object": {"sha": "a" * 40}}])
-
-        def fetch(repository, token):
-            self.assertEqual(token, "fixture-token")
-            return GitHubUpdateFeed(repository, token, transport)
-
-        with tempfile.TemporaryDirectory() as temporary:
-            output = Path(temporary) / "site"
-            with (
-                patch(
-                    "Tools.InstallerKit.installer_update_site.GitHubUpdateFeed",
-                    side_effect=fetch,
-                ),
-                patch.dict(
-                    os.environ, GH_TOKEN="fixture-token", GITHUB_TOKEN="fixture-token"
-                ),
-                patch("subprocess.Popen", wraps=subprocess.Popen) as processes,
-                redirect_stdout(io.StringIO()) as stdout,
-                redirect_stderr(io.StringIO()) as stderr,
-            ):
-                status = run_site(output, "--published-catalog")
-            self.assertEqual(status, 0, stderr.getvalue())
-            self.assertEqual(stderr.getvalue(), "")
-            commands = [call.args[0] for call in processes.call_args_list]
-            (sync,) = [args for args in commands if args[1] == "sync"]
-            self.assertTrue(
-                {"--locked", "--no-editable", "--offline", "--no-cache"}.issubset(sync)
-            )
-            self.assertTrue(
-                any(args[1:4] == ["-I", "-m", "installer_catalog"] for args in commands)
-            )
-            for call in processes.call_args_list:
-                self.assertIsNotNone(call.kwargs.get("env"))
-                self.assertNotIn("fixture-token", str(call))
-            self.assertIn("Prepared", stdout.getvalue())
-            self.assertEqual(
-                json.loads((output / "updates.json").read_text()),
-                {"schemaVersion": 3, "apps": []},
-            )
-            self.assertIn(
-                "No builds are available yet", (output / "apps/index.html").read_text()
-            )
-            self.assertFalse((output / "manifests").exists())
-            self.assertFalse((output / "index.html").exists())
-            editor = output / "subway-tile"
-            html = (editor / "index.html").read_text()
-            self.assertIn('href="/Stuff/subway-tile/tile.svg"', html)
-            self.assertIn('src="/Stuff/subway-tile/_astro/', html)
-        self.assertTrue(
-            all(call.args[0].method == "GET" for call in transport.call_args_list)
-        )
-
-    def test_published_catalog_command_keeps_existing_builds_and_retired_history(self):
+    def test_retired_history_stays_visible_without_install_actions(self):
         value = multiple_apps()
         value["apps"][0]["channels"][1]["active"] = False
         value["apps"][1]["channels"].append(
@@ -208,92 +124,18 @@ class InstallerUpdateSiteTests(unittest.TestCase):
                 },
             }
         )
-        transport = Mock(
-            return_value={
-                "sha": "b" * 40,
-                "encoding": "base64",
-                "content": base64.b64encode(json.dumps(value).encode()).decode(),
-            }
-        )
-        feed = GitHubUpdateFeed(REPO, "fixture-token", transport)
-        with tempfile.TemporaryDirectory() as temporary:
-            output = Path(temporary) / "site"
-            with (
-                patch(
-                    "Tools.InstallerKit.installer_update_site.GitHubUpdateFeed",
-                    return_value=feed,
-                ),
-                redirect_stdout(io.StringIO()) as stdout,
-                redirect_stderr(io.StringIO()) as stderr,
-            ):
-                status = run_site(output, "--published-catalog")
-            self.assertEqual(status, 0, stderr.getvalue())
-            self.assertEqual(stderr.getvalue(), "")
-            self.assertIn("Prepared", stdout.getvalue())
-            self.assertEqual(json.loads((output / "updates.json").read_text()), value)
-            self.assertFalse((output / "manifests/where/pr-42").exists())
-            self.assertFalse((output / "manifests/example/pr-43").exists())
-            retired = (output / "apps/where/pr-42/index.html").read_text()
-            self.assertIn("Channel retired", retired)
-            self.assertNotIn("itms-services", retired)
-            self.assertIn(
-                "itms-services", (output / "apps/example/pr-42/index.html").read_text()
+        files = build_installer(value, REPO, FEED_URL)
+        self.assertEqual(json.loads(files["updates.json"]), value)
+        retired = files["apps/where/pr-42/index.html"]
+        self.assertIn(b"Channel retired", retired)
+        self.assertNotIn(b"itms-services", retired)
+        self.assertIn(b"itms-services", files["apps/example/pr-42/index.html"])
+        self.assertFalse(
+            any(
+                name.startswith(("manifests/where/pr-42/", "manifests/example/pr-43/"))
+                for name in files
             )
-            for path in (
-                "manifests/where/main/2-1.plist",
-                "manifests/example/pr-42/2-1.plist",
-            ):
-                self.assertTrue((output / path).is_file())
-
-    def test_incomplete_editor_stops_publication_before_exposing_the_installer(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            source = root / "updates.json"
-            source.write_text(json.dumps(catalog()))
-            with (
-                patch(
-                    "Tools.InstallerKit.installer_update_site.build_installer",
-                    return_value={"apps/index.html": b"installer"},
-                ),
-                patch("Tools.SubwayMosaic.site.build_astro", return_value=root),
-                redirect_stdout(io.StringIO()) as stdout,
-                redirect_stderr(io.StringIO()) as stderr,
-            ):
-                status = run_site(root / "site", "--catalog", str(source))
-            self.assertEqual(status, 1)
-            self.assertEqual(stdout.getvalue(), "")
-            self.assertIn("Station Type build did not produce", stderr.getvalue())
-            self.assertFalse((root / "site").exists())
-
-    def test_published_catalog_read_failure_stops_before_build_or_output(self):
-        for failure in (
-            ValueError("api.github.com: HTTP 403"),
-            OSError("connection lost"),
-            ValueError("Unsupported update catalog"),
-            ValueError("updates.json is missing"),
-        ):
-            with (
-                self.subTest(failure=str(failure)),
-                tempfile.TemporaryDirectory() as temporary,
-            ):
-                output = Path(temporary) / "site"
-                with (
-                    patch(
-                        "Tools.InstallerKit.installer_update_site.GitHubUpdateFeed"
-                    ) as feed,
-                    patch(
-                        "Tools.InstallerKit.installer_update_site.build_installer"
-                    ) as render,
-                    redirect_stdout(io.StringIO()) as stdout,
-                    redirect_stderr(io.StringIO()) as stderr,
-                ):
-                    feed.return_value.load_for_deployment.side_effect = failure
-                    status = run_site(output, "--published-catalog")
-                self.assertEqual(status, 1)
-                self.assertEqual(stdout.getvalue(), "")
-                self.assertEqual(stderr.getvalue(), f"error: {failure}\n")
-                self.assertFalse(output.exists())
-                render.assert_not_called()
+        )
 
     def test_untrusted_ipa_url_stops_the_site_command_before_output(self):
         value = catalog()
@@ -308,7 +150,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
                 redirect_stderr(io.StringIO()) as stderr,
                 redirect_stdout(io.StringIO()) as stdout,
             ):
-                self.assertEqual(run_site(output, "--catalog", str(path)), 1)
+                self.assertEqual(run_site(output, path), 1)
             self.assertIn("IPA URL", stderr.getvalue())
             self.assertTrue(stderr.getvalue().startswith("error:"))
             self.assertEqual(stdout.getvalue(), "")
@@ -344,6 +186,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             result = subprocess.run(
                 [
                     *command,
+                    "build",
                     "--catalog",
                     str(source),
                     "--repository",
@@ -362,6 +205,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             self.assertEqual(result.stderr, "")
             self.assertIn("Prepared", result.stdout)
             self.assertTrue((root / "site/apps/where/main/index.html").is_file())
+            self.assertFalse((root / "site/subway-tile").exists())
             self.assertEqual(len(list((root / "site/assets/where").glob("*.png"))), 2)
 
     def test_missing_artwork_and_older_build_details_have_explicit_fallbacks(self):
@@ -431,7 +275,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
                 redirect_stderr(io.StringIO()) as stderr,
             ):
                 self.assertEqual(
-                    run_site(root / "site", "--catalog", str(source)),
+                    run_site(root / "site", source),
                     1,
                 )
             self.assertEqual(stdout.getvalue(), "")
@@ -489,7 +333,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
                 redirect_stdout(io.StringIO()) as stdout,
                 redirect_stderr(io.StringIO()) as stderr,
             ):
-                status = run_site(output, "--catalog", str(source))
+                status = run_site(output, source)
             self.assertEqual(status, 1)
             self.assertEqual(stdout.getvalue(), "")
             self.assertIn("exit 23", stderr.getvalue())

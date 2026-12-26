@@ -191,14 +191,14 @@ New apps reuse publication and update logic. They do not need another site or a 
 [The Astro project](../../Web/InstallerKit/README.md) contains the Astro templates and local preview commands.
 From the root, run `mise install` and `mise exec -- npm ci`. The site needs the pinned Python, uv and Node. Signing and archive commands that start before mise import the shared definitions from the trusted checkout using system Python 3.9 or later.
 
-[The launcher](installer_site_data.py) gives [the installed producer](Catalog/src/installer_catalog/__main__.py) local catalogs, a repository and feed URL, public registration fields and a root for artwork. Only the published feed reader needs `GH_TOKEN`. A queued Pages job with only Node installed can bootstrap the missing pins. Local builds and fixtures expect the tools to be present.
+[The launcher](installer_site_data.py) gives [the installed producer](Catalog/src/installer_catalog/__main__.py) local catalogs, a repository and feed URL, public registration fields and a root for artwork. Install the tools before building. The [local build command](../../Web/InstallerKit/README.md#production-build) takes a catalog file and needs no credentials.
 
 A batch uses one temporary, offline, non-editable installation. Disable the wheel cache even in a fresh environment because a source-only edit can otherwise reuse a stale local build. The producer validates every retained release before writing either output.
 
 - **Installation** contains the public feed and exact manifests for each release of each active channel. Retired builds remain in the feed.
 - **Website** contains private `site.json` and only the referenced PNGs under `public/assets/`. Astro gets the latest visible builds and progress links. It never needs an IPA, a signing descriptor or the feed token.
 
-[Assembly](installer_files.py) checks the rendered links and manifest inventory, rejects overlapping paths and adds `.nojekyll`. The Pages command stages the entire site before exposing the new directory. Local previews, website tests and WebKit snapshots share [example catalogs](Examples/installer_update_fixtures.py). Previews and snapshots render the production templates. The [offline adapter](Examples/installer_update_site_snapshots.py) needs only rendered pages, CSS and artwork.
+[Assembly](installer_files.py) checks the rendered links and manifest inventory, rejects overlapping paths and adds `.nojekyll`. [Pages staging](../Pages/stage.py) joins the checked installer and [Station Type](../SubwayMosaic/site.py) in one new directory. Local previews, website tests and WebKit snapshots share [example catalogs](Examples/installer_update_fixtures.py). Previews and snapshots render the production templates. The [offline adapter](Examples/installer_update_site_snapshots.py) needs only rendered pages, CSS and artwork.
 WebKit retains every page state at phone baseline. Index, app, and channel layouts
 cover both appearances and tablet; selected status pages add dark or tablet checks.
 
@@ -221,15 +221,13 @@ Update the target's default feed setting when selecting a custom domain.
 The signed URL fixes an installed build's update location.
 
 [The catalog writer](catalog_writer.py) requests **App Install Site** on `main`.
-That workflow [reads the latest complete catalog](installer_update_site.py) from `installer-update-feed` and deploys all pages and manifests together.
-The first catalog save creates the branch. It can record a preparing build before any IPA is available.
-It has one deployment concurrency group for all apps.
-The deployment command uses `--published-catalog` with `GH_TOKEN` and `contents: read` permission.
-Use `--catalog <path>` for local Pages builds. Select a synthetic catalog for `dev` or `preview` with `--fixture`.
-Unreadable or invalid catalogs fail deployment and preserve the previous site.
-A missing `updates.json` on an existing publication branch also fails deployment.
-Only a missing file and branch followed by a successful read of `main` permit an empty first deployment.
-The [read-only command](github_catalog.py) saves the repository, catalog and original Git blob revision together in a [private snapshot](catalog_snapshot.py). First use is explicit. Never put that file under the public output directory or derive its revision from a re-encoded feed.
+The first catalog save creates the `installer-update-feed` branch. It can record a preparing build before any IPA is available.
+
+1. The [read-only command](github_catalog.py) fetches `updates.json` from that branch with `contents: read`. It writes the repository, catalog and original Git blob revision to one [private snapshot](catalog_snapshot.py). Re-encoding the public feed can change the bytes. Preserve the revision from the read.
+2. [Pages staging](../Pages/stage.py) checks the repository, builds the complete installer from the snapshot and builds Station Type at the URL relative to the feed. Neither builder needs a token.
+3. [App Install Site](../../.github/workflows/installer-pages.yml) adds the [Flyover sites](../Flyover/flyover_pages.py) and uploads only the public directory. All apps share one deployment queue. Only the catalog and Flyover fetch steps receive `GH_TOKEN`.
+
+An empty first deployment requires a missing file and branch followed by a successful read of `main`. A missing file on an existing branch, denied access or corrupt input stops the refresh. The previous site stays live. If an older run requests the retired combined command, [start a fresh run on main](#retry-a-pages-deployment).
 
 ## Publication contract
 

@@ -1,21 +1,18 @@
-"""Stage the app library, OTA manifests, catalog and Station Type for GitHub Pages."""
+"""Build the app library, OTA manifests and update feed from one local catalog."""
 
 import argparse
 import json
-import os
 from pathlib import Path
 from subprocess import CalledProcessError
 import sys
 import tempfile
 
-from Tools.InstallerKit.github_catalog import GitHubUpdateFeed
 from Tools.InstallerKit.installer_files import assemble
 from Tools.InstallerKit.installer_installation import site_url, validate_repository
 from Tools.InstallerKit.installer_site_data import prepared_sites
 from Tools.repository import INSTALLER_WORKSPACE, repository_root
-from Tools.SubwayMosaic.site import build_editor
 from Tools.Web.astro_site import build_astro, build_environment, stage_workspace
-from Tools.Web.site_files import join_files, read_tree, require_new_output, write_site
+from Tools.Web.site_files import read_tree, require_new_output, write_site
 
 
 SOURCE_ROOT = repository_root(__file__)
@@ -45,45 +42,37 @@ def render_site(web):
         return read_tree(build_astro(ASTRO_ROOT, workspace, environment))
 
 
-def build_installer(catalog, repository, feed_url, *, bootstrap=False):
-    with prepared_sites(
-        [catalog], repository, feed_url, install=True, bootstrap=bootstrap
-    ) as (site,):
+def build_installer(catalog, repository, feed_url):
+    with prepared_sites([catalog], repository, feed_url, install=True) as (site,):
         return assemble(render_site(site.web), read_tree(site.install), feed_url)
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
-    source = parser.add_mutually_exclusive_group(required=True)
-    source.add_argument("--catalog", type=Path, help="Read a local catalog")
-    source.add_argument(
-        "--published-catalog",
-        action="store_true",
-        help="Read the GitHub catalog, or use an empty catalog before the first publication",
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("command", choices=["build"])
+    parser.add_argument(
+        "--catalog", type=Path, required=True, help="Read a local catalog"
     )
     parser.add_argument("--repository", required=True)
     parser.add_argument("--feed-url", required=True)
     parser.add_argument("--output", type=Path, required=True)
+    # A queued workflow can check out newer code. Its old invocation promised
+    # both sites, so accepting it here could publish a tree without the editor.
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] not in ("build", "-h", "--help"):
+        parser.error(
+            "The combined command has retired. Use 'build --catalog' for the installer "
+            "or start a fresh App Install Site run on main for Pages."
+        )
     args = parser.parse_args(argv)
     try:
         require_new_output(args.output)
-        root = site_url(args.feed_url)
+        site_url(args.feed_url)
         validate_repository(args.repository)
-        if args.published_catalog:
-            feed = GitHubUpdateFeed(args.repository, os.environ.get("GH_TOKEN", ""))
-            catalog = feed.load_for_deployment().catalog
-        else:
-            catalog = json.loads(args.catalog.read_text())
-        installer = build_installer(
-            catalog, args.repository, args.feed_url, bootstrap=args.published_catalog
-        )
-        route = "subway-tile/"
-        editor = build_editor(root + route)
-        files = join_files(
-            installer, {route + name: content for name, content in editor.items()}
-        )
+        catalog = json.loads(args.catalog.read_bytes())
+        files = build_installer(catalog, args.repository, args.feed_url)
         write_site(files, args.output)
-        print(f"Prepared {len(files)} Pages files in {args.output}")
+        print(f"Prepared {len(files)} installer files in {args.output}")
     except (OSError, ValueError, KeyError, TypeError, CalledProcessError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1

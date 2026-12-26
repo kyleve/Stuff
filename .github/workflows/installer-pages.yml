@@ -48,30 +48,42 @@ jobs:
           install_args: node python uv
       - name: Install site dependencies
         run: mise exec node -- npm ci
-      - name: Prepare install pages, manifests, and catalog
+      - name: Create a private directory for this build
+        run: |
+          work=$(mktemp -d "$RUNNER_TEMP/pages-XXXXXXXX")
+          echo "PAGES_WORK=$work" >> "$GITHUB_ENV"
+      - name: Fetch the current installer catalog
         env:
           GH_TOKEN: ${{ github.token }}
         run: >-
-          python3 -m Tools.InstallerKit.installer_update_site
-          --published-catalog
+          python3 -m Tools.InstallerKit.github_catalog
+          --repository "$GITHUB_REPOSITORY"
+          --output "$PAGES_WORK/catalog.json"
+      - name: Build the installer and Station Type offline
+        run: >-
+          python3 -m Tools.Pages.stage
+          --snapshot "$PAGES_WORK/catalog.json"
           --repository "$GITHUB_REPOSITORY"
           --feed-url "$INSTALLER_FEED_URL"
-          --output "$RUNNER_TEMP/installer-pages"
+          --output "$PAGES_WORK/site"
       - name: Fetch each registered app's latest published capture
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 -m Tools.Flyover.flyover_pages fetch --output "$RUNNER_TEMP/flyover-input"
+        run: python3 -m Tools.Flyover.flyover_pages fetch --output "$PAGES_WORK/flyover-input"
       - name: Build each Flyover site and check the combined output
         id: flyover
         run: >-
           python3 -m Tools.Flyover.flyover_pages include
-          --input "$RUNNER_TEMP/flyover-input"
-          --output "$RUNNER_TEMP/installer-pages"
-          --records "$RUNNER_TEMP/flyover-records"
+          --input "$PAGES_WORK/flyover-input"
+          --output "$PAGES_WORK/site"
+          --records "$PAGES_WORK/flyover-records"
       - uses: actions/upload-pages-artifact@v3
         with:
           name: ${{ env.PAGES_ARTIFACT }}
-          path: ${{ runner.temp }}/installer-pages
+          path: ${{ env.PAGES_WORK }}/site
+      - name: Remove this build's private inputs and staging files
+        if: always() && env.PAGES_WORK != ''
+        run: rm -rf -- "${PAGES_WORK:?}"
 
   # Only a full workflow attempt may submit a site or authorize cleanup.
   # The previous-submission check reads the workflow, job and deploy step

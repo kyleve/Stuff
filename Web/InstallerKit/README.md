@@ -55,10 +55,10 @@ Dependency installation needs network access. Rendering and fixture previews wor
 
 ## Production build
 
-The existing Python command remains the publication entry point:
+From the repository root, give [the installer builder](../../Tools/InstallerKit/installer_update_site.py) one local catalog. The command needs no credentials or editor sources.
 
 ```bash
-python3 -m Tools.InstallerKit.installer_update_site \
+python3 -m Tools.InstallerKit.installer_update_site build \
   --catalog /path/to/updates.json \
   --repository kyleve/Stuff \
   --feed-url https://kyleve.github.io/Stuff/updates.json \
@@ -67,10 +67,11 @@ python3 -m Tools.InstallerKit.installer_update_site \
 
 The output directory must not exist. Its parent directory must exist.
 Input validation and the Astro build complete before the command exposes the output directory.
-The build includes `updates.json`, exact-build manifests, artwork, CSS, HTML and the [Station Type editor](../SubwayMosaic/README.md) under `subway-tile/`.
+The build includes `updates.json`, exact-build manifests, artwork, CSS, HTML and `.nojekyll`.
 The feed URL supplies the deployment base path. Custom domains can use `/`.
 The library lives at `apps/` relative to that base. The build leaves the site root without an index page.
-App, channel, manifest and catalog paths stay the same.
+You can also pass the same flags after `mise exec -- npm run build --workspace stuff-installer-site --`.
+Build the [Station Type editor](../SubwayMosaic/README.md#github-pages) separately using its own public URL.
 
 ## Structure and contracts
 
@@ -87,7 +88,7 @@ Pages are static: refresh after deployment to see changed status or a newly publ
 
 [The site launcher](../../Tools/InstallerKit/installer_site_data.py) supplies the catalog, public registration fields and artwork root to the installed producer. Astro reads only `site.json` and the referenced PNGs. The separate installation output contains `updates.json` and manifests for every retained release on an active channel.
 The development server overlays the fixture's installation files in a temporary public directory. Preview serves the checked InstallerKit files and exact manifests. Station Type and Flyover join during publication. WebKit captures use only the web output.
-`../../Tools/InstallerKit/installer_update_site.py` builds the installer and Station Type in separate Astro workspaces, then stages their output together. A failed build leaves the previous deployment in place. The Pages workflow adds Flyover before it uploads the site.
+[Pages staging](../../Tools/Pages/stage.py) takes a [private catalog snapshot](../../Tools/InstallerKit/README.md#website-development), builds both sites offline and mounts the editor under `subway-tile/`. The [workflow](../../.github/workflows/installer-pages.yml) adds Flyover before uploading the public directory once. A failed build leaves the previous deployment in place.
 `../../Tools/InstallerKit/installer_site_preview.py` supplies fixture data to the same templates.
 The root `.mise.toml` pins Python, uv and Node. The root `uv.lock` and `package-lock.json` lock the producer and site dependencies.
 Flyover shares this toolchain through `Tools/Web/astro_site.py`. The sites retain separate configurations, data, and outputs.

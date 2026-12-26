@@ -53,7 +53,6 @@ def prepared_sites(
     feed_url,
     *,
     install=False,
-    bootstrap=False,
     registry=REGISTRY,
 ):
     """Yield a fresh directory per input in order, only after the entire batch succeeds."""
@@ -83,7 +82,7 @@ def prepared_sites(
             args.extend(["--registrations", display])
         if install:
             args.extend(["--install", public])
-        with installed_python(bootstrap=bootstrap) as python:
+        with installed_python() as python:
             result = run(
                 [python, "-I", "-m", "installer_catalog", *args],
                 cwd=root,

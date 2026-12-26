@@ -59,6 +59,11 @@ class PythonImportTests(unittest.TestCase):
             self.write_installer_module(module)
         for path in SHARED_SUITES:
             self.write(path)
+        self.write("Tools/SubwayMosaic/site.py")
+        self.write(
+            "Tools/Pages/stage.py",
+            "import Tools.InstallerKit.installer_update_site\nimport Tools.SubwayMosaic.site\n",
+        )
         self.write("Tools/InstallerKit/ipa/__init__.py")
         self.write("Tools/InstallerKit/ipa/_reader.py")
 
@@ -189,25 +194,45 @@ class PythonImportTests(unittest.TestCase):
         for name in ("circleci_distribution", "archive_request", *SIGNING):
             self.assertIn(f"Tools.InstallerKit.{name}", report)
 
-    def test_site_can_read_the_catalog_without_loading_publication_commands(self):
+    def test_only_local_catalog_preparation_can_reach_the_site_build(self):
         self.write_installer_module("installer_update_site", "installer_site_data")
-        data = self.write_installer_module("installer_site_data", "github_catalog")
+        self.write_installer_module("catalog_snapshot")
+        data = self.write_installer_module("installer_site_data", "catalog_snapshot")
         self.lint()
         data.write_text(
             "def unused():\n"
+            "    import Tools.InstallerKit.github_catalog\n"
             "    import Tools.InstallerKit.installer_update_feed\n"
             "    import Tools.InstallerKit.installer_distribution\n"
         )
         report = self.lint(
-            failure="The installer site must not load the distribution or feed commands BROKEN"
+            failure="Pages builds must not load GitHub catalog or publication commands BROKEN"
         )
         for name in (
             "installer_update_site",
             "installer_site_data",
+            "github_catalog",
             "installer_update_feed",
             "installer_distribution",
         ):
             self.assertIn(f"Tools.InstallerKit.{name}", report)
+
+    def test_neither_builder_can_load_the_other_through_a_helper(self):
+        for source, target in (
+            ("InstallerKit.installer_update_site", "SubwayMosaic.site"),
+            ("SubwayMosaic.site", "InstallerKit.installer_update_site"),
+        ):
+            with self.subTest(source=source):
+                launcher = self.write(
+                    f"Tools/{source.replace('.', '/')}.py", "import Tools.Web.helper"
+                )
+                self.write("Tools/Web/helper.py", f"import Tools.{target}")
+                report = self.lint(
+                    failure="InstallerKit and Station Type must build independently BROKEN"
+                )
+                self.assertIn(f"Tools.{source}", report)
+                self.assertIn(f"Tools.{target}", report)
+                launcher.write_text("")
 
     def test_shared_suites_cannot_reach_installerkit_through_a_fixture(self):
         for path in SHARED_SUITES:

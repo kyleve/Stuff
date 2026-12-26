@@ -14,7 +14,7 @@ from Tools.Web.astro_site import build_environment, resolve_mise
 ROOT = repository_root(__file__)
 
 
-def tool_paths(*, bootstrap):
+def tool_paths():
     mise = resolve_mise()
     env = dict(build_environment(), MISE_ENABLE_TOOLS="python,uv")
 
@@ -23,31 +23,17 @@ def tool_paths(*, bootstrap):
             [mise, "which", name], cwd=ROOT, env=env, capture_output=True, text=True
         )
         if result.returncode < 0:
-            # Interrupted discovery is not evidence that a download is needed.
             result.check_returncode()
         if result.returncode:
             raise ValueError(f"Run mise install python uv. {result.stderr.strip()}")
         return result.stdout.strip()
 
-    try:
-        return locate("python"), locate("uv")
-    except ValueError:
-        if not bootstrap:
-            raise
-    # A queued Pages workflow may have installed only Node before checking out main.
-    subprocess.run(
-        [mise, "install", "python", "uv"],
-        cwd=ROOT,
-        env=dict(env, MISE_OFFLINE="0"),
-        check=True,
-        stdout=sys.stderr,
-    )
     return locate("python"), locate("uv")
 
 
 @contextmanager
-def installed_python(*, bootstrap=False):
-    python, uv = tool_paths(bootstrap=bootstrap)
+def installed_python():
+    python, uv = tool_paths()
     with tempfile.TemporaryDirectory(prefix="installer-catalog-") as temporary:
         project = Path(temporary).resolve() / "env"
         # uv can reuse a local wheel after only the package's source changed.

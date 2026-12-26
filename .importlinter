@@ -42,12 +42,21 @@ forbidden_modules =
     Tools.InstallerKit.github_catalog
     Tools.InstallerKit.git_history
 
-[importlinter:contract:installer-site]
-name = The installer site must not load the distribution or feed commands
+[importlinter:contract:sites]
+name = InstallerKit and Station Type must build independently
+type = independence
+modules =
+    Tools.InstallerKit
+    Tools.SubwayMosaic
+
+[importlinter:contract:offline-pages]
+name = Pages builds must not load GitHub catalog or publication commands
 type = forbidden
 source_modules =
     Tools.InstallerKit.installer_update_site
+    Tools.Pages.stage
 forbidden_modules =
+    Tools.InstallerKit.github_catalog
     Tools.InstallerKit.installer_distribution
     Tools.InstallerKit.installer_update_feed
 
