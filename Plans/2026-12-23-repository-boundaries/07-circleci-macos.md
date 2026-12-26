@@ -21,16 +21,16 @@ In a two-PR stack, the proposed placement preserves [the existing coverage](01-r
 | A, bottom | `main` | Full checks, including the CircleCI Mac and simulator jobs |
 | B, upper | A’s branch | Guidance and lint only. A CircleCI Mac can lint Xcode string catalogs without starting the simulator. |
 
-Once B targets main, it gets the same coverage as A. Preserve the explicit `NO-CI` exception.
+Once B targets main, it gets the same coverage as A. A PR title containing `NO-CI` opts out of all validation at either position.
 
 ## Proposed placement
 
 Move providers separately from test selection so we can attribute cost and coverage differences to the move.
 
-| Today | First destination to verify | Evidence before retiring the old job |
+| Today | Proposed destination | Evidence before retiring the old job |
 | --- | --- | --- |
 | GitHub `Lint & Formatting` | Put portable guidance and lint on Linux where output matches. Run Xcode-sensitive checks on a small CircleCI Mac, including upper PRs. | Same failures on bad catalogs, symbols, attribution and guidance. Check actual upper PR event delivery. |
-| GitHub `Repository tools`, which feeds the required `Tool Tests` status | Keep portable package tests, GIS, CircleCI Python tests and model checks on Linux when verified. Run SwiftSyntax, Ruby tests invoking Apple tools, simulator fixtures and other Mac-only checks on CircleCI. | Same discovered case IDs, outcomes and required environments. Start by moving the complete job if the split cannot be proved. |
+| GitHub `Repository tools`, which feeds the required `Tool Tests` status | Keep portable package tests, GIS, CircleCI Python tests and model checks on Linux when verified. Run SwiftSyntax, Ruby tests invoking Apple tools, simulator fixtures and other Mac-only checks on CircleCI. | Same discovered case IDs, outcomes and required environments. Keep the complete job on CircleCI Mac if the split loses coverage. |
 | GitHub `Bumper Bowling` | CircleCI Mac using the pinned Swift toolchain | Rule, configuration and mutation failures reach the required status. |
 | GitHub `Build & Test (macOS)` | CircleCI Mac with the host suites, optional Catalyst build and both unsigned preflights | Exercise current and proposed controllers against the exact PR source. Leave the signing context off. |
 | Existing iOS and browser workers | Keep on CircleCI | Stable snapshot images, grouped results, browser projects and coverage verification. |
@@ -41,7 +41,13 @@ Keep GitHub Linux for the current web lint, provider orchestration, trusted rele
 
 In [the first hosted tool job](https://github.com/kyleve/Stuff/actions/runs/51446377903/job/158976464018), npm took 60 seconds and Bundler took 47. Running the Python and Ruby suites took another 8 minutes 21 seconds. The GIS environment, CircleCI helper tests and snapshot plan ran separately in that job. The [model checks](https://github.com/kyleve/Stuff/actions/runs/51446377903/job/158976463975) ran in parallel on Linux in 2 minutes 59 seconds.
 
-Try the complete repository tools job first. Compare the same revision, suite identities, tool versions and installation steps. Measure cold and warm installs separately. A faster machine can change test time without improving setup. A saving on this job can leave the total wait unchanged if the simulator tests finish last. One run is a starting point for that comparison.
+Measure the complete repository tools job on CircleCI Mac as a baseline. Then try the Linux and Mac split. Compare the same revision, suite identities, tool versions and installation steps. Measure cold and warm installs separately. A faster machine can change test time without improving setup. A saving on this job can leave the total wait unchanged if the simulator tests finish last. One run is a starting point for that comparison.
+
+### How do we know the host checks came across?
+
+The [current Mac step](https://github.com/kyleve/Stuff/blob/92e99aa4d7765a2eba1707f8ace8677feaddef18/.github/workflows/ci.yml#L159-L167) names Periscope macros. It also checks CreditKit attribution and Where backup upgrades. [06a](06a-command-ownership.md#what-could-a-macro-decision-accidentally-skip) makes all three calls explicit. Compare the checks that ran on each side of the provider move. Force a failure in each and verify the required status fails. Check that a missing result cannot turn it green. Keep the Flyover command test on the web worker and the separate Mr Review host tests when present.
+
+Take baseline measurements now. Use [independent execution](README.md#what-can-a-selector-request) when moving checks between jobs. Keep any remaining coupled group intact until we can account for all its results.
 
 ### Which checks actually require a Mac?
 
@@ -57,4 +63,4 @@ Coordinate the provider trigger and branch protection change with the owner. Req
 
 Extend the [first hosted comparison](01-run-every-test.md#hosted-verification) with elapsed time, queueing, credits and macOS minutes per PR on the proposed providers. Verify how the [stack base](https://docs.github.com/en/pull-requests/reference/stacked-pull-requests) and immediate base reach each provider. Verify real trigger and check names [under Q-13](README.md#questions-and-resolutions) before changing a trigger or requirement. The first comparison needs only the validation baseline and inventory.
 
-[US-01, US-02 and R-01, R-03, R-06, R-12](README.md#requirements) apply. Respect [X-01–03](README.md#not-required-and-explicitly-avoided). The reset retains existing providers. No settings changed or migration started.
+[US-01, US-02 and R-01, R-03, R-06, R-12, R-15](README.md#requirements) apply. Respect [X-01–03](README.md#not-required-and-explicitly-avoided). The reset retains existing providers. No settings changed or migration started.

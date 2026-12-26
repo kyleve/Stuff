@@ -18,18 +18,24 @@ After [03](03-installer-handoff.md), an installer template edit should reach the
 
 Include [05.2’s offline assembly check](05.2-offline-assembly.md#which-sites-go-into-the-deployment) once available. Exercise [the queued workflow](05.2-offline-assembly.md#who-queues-the-refresh) with fake services, including interleaved updates and a failed retry. Neither check needs release authority. A new site registers with npm and its producer, without edits to a central source scanner.
 
-For example, the [accent probe](experiments.md#can-a-workspace-tool-see-a-real-cross-language-dependency) changes a Flyover color. “Flyover alone” describes one prediction within the site units. The trial still runs every check.
+### Could a Flyover color change break InstallerKit?
+
+In the [accent probe](experiments.md#can-a-workspace-tool-see-a-real-cross-language-dependency), a PR changes a Flyover color. The target branch adds a fifth InstallerKit site test that expects the old color. Each branch passes alone. On the merge all 15 Flyover tests pass, but the new InstallerKit test fails.
+
+Flyover is the control. The prediction we’re testing is whether InstallerKit needs to run too. Run every check in both cases.
 
 | Readers of the color | Predicted site units | Broad coverage retained | What runs in the trial |
 | --- | --- | --- | --- |
 | Only Flyover, with isolation verified | Flyover | Both tool suites, global guards and downstream assembly when available | Full validation |
-| An installer test on the target branch now reads it too | Both sites, or reject the undeclared read | Same coverage | Full validation, including the failing installer test |
+| An installer test on the target branch now reads it too | Flyover and InstallerKit, or reject the undeclared read | Same coverage | Full validation, including the failing installer test |
+
+Apply [the independent execution rule](README.md#what-can-a-selector-request). In [06a’s Mac example](06a-command-ownership.md#what-could-a-macro-decision-accidentally-skip), omitting the macro command today would also drop attribution and backup tests. Keep all three together until each can run separately. Even then, skipping macros requires evidence that they are unaffected. Keeping the other two in that job would still start the Mac.
 
 A shared test host or a snapshot shard is an execution choice. Keep model concerns and inexpensive global guards broad until a narrower decision would save meaningful work.
 
 ## Would a smaller run help?
 
-Start with recent installer edits and full-run results. For one template edit and one catalog change, trace the checks required by the actual commands. Ask which **whole jobs, Mac allocations and minutes on the slowest path** would disappear even with perfect predictions. For example, suppose a shard runs two bundles on one Mac. Dropping one bundle still starts that Mac. Dropping both could avoid the entire allocation if no other step needs it. Count the setup we can actually avoid and the time saved on the remaining job. Compare against a simple full-family command. If there is no worthwhile saving after setup and verification, record that result under [Q-14](README.md#questions-and-resolutions) and stop before building a predictor.
+The estimate can start before 06a or the provider migration. Use [hosted runs](01-run-every-test.md#hosted-verification) for the baseline. The [local command traces](README.md#what-did-the-command-traces-show) explain why profiling uses a different build arrangement. Start with recent installer edits and full-run results. For one template edit and one catalog change, trace the checks required by the actual commands. Ask which **whole jobs, Mac allocations and minutes on the slowest path** would disappear even with perfect predictions. For example, suppose a shard runs two bundles on one Mac. Dropping one bundle still starts that Mac. Dropping both could avoid the entire allocation if no other step needs it. Count the setup we can actually avoid and the time saved on the remaining job. Compare against a simple full-family command. If there is no worthwhile saving after setup and verification, record that result under [Q-14](README.md#questions-and-resolutions) and stop before building a predictor.
 
 When a proposed rule needs an exception, retrace the command first. A shared snapshot scheme can prepare an unrelated fixture. Separate the preparation where possible and prove the change with that fixture unavailable. A shared wire example is a real dependency. Keep all its readers. Until the proof exists, keep the full group.
 
@@ -65,7 +71,7 @@ A file can affect a check through compilation, a resource, generated data, comma
 
 Only if the estimate justifies a trial, predict obligations for the installer family and leave everything running. Use the other families below as controls for missed inputs. They gain no selection logic. Use the [controlled cases](experiments.md) and [#814's replay examples](https://github.com/kyleve/Stuff/blob/234062e862f356d2603dbcf98a566bffca14488d/Plans/2026-12-22-repository-ownership/README.md#what-exactly-should-the-replay-check). A green comparison alone is weak evidence. A forced failure shows whether the proposed checks would have caught it.
 
-For example, the target branch adds a fifth InstallerKit test that expects Flyover's old color. The PR changes only the color. Both branches pass on their own. The fifth test fails on the proposed merge, while all Flyover tests still pass. The table describes what a future scheduler must do in this and other probes.
+Use the [fifth InstallerKit test](#could-a-flyover-color-change-break-installerkit) and the other probes below to check the predictions.
 
 | Mutation | Required observation |
 | --- | --- |
@@ -86,4 +92,4 @@ Check the estimate [under Q-14](README.md#questions-and-resolutions) with paired
 
 Only after review of measured savings and correctness should a separate change enable one class of skips, with an immediate switch back to full execution. Keep full main validation and explicit manual full runs as controls. The later product and provider moves have no dependency on this experiment.
 
-[US-01–04 and R-01, R-05–07, R-09–12](README.md#requirements) apply. [X-01–03](README.md#not-required-and-explicitly-avoided) apply to the reset. No forecasting, selection or adoption started in production.
+[US-01–04 and R-01, R-05–07, R-09–12, R-15](README.md#requirements) apply. [X-01–03](README.md#not-required-and-explicitly-avoided) apply to the reset. No forecasting, selection or adoption started in production.

@@ -11,9 +11,11 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**[05.1 · InstallerKit and Station Type](05.1-installer-and-editor.md#outcome) is complete on [#820](https://github.com/kyleve/Stuff/pull/820).** December 26, 2026. The owner requested implementation after [plan review](#reviewing-the-installer-and-editor-plan). Each product now builds and checks its own files. The workflow still uploads one tree. The [delivery review](#reviewing-the-installer-and-editor-delivery) covers verification and limits. [05.2](05.2-offline-assembly.md#refinement-trigger-and-resume-point) remains an outline for the next discussion.
+**[06a · Command ownership](06a-command-ownership.md) is a reviewed outline in [#820](https://github.com/kyleve/Stuff/pull/820).** December 26, 2026. The owner requested a planning update between 06 and 07. [Review](#reviewing-command-ownership) covered the rule and its use in 07 and 08. Decide the scope of focused local requests during [06a refinement](06a-command-ownership.md#refinement-trigger-and-resume-point) under Q-42. No implementation was requested. [05.2](05.2-offline-assembly.md#refinement-trigger-and-resume-point) remains next for discussion.
 
 ### Earlier checkpoints
+
+[05.1 · InstallerKit and Station Type](05.1-installer-and-editor.md#outcome) is complete on [#820](https://github.com/kyleve/Stuff/pull/820). December 26, 2026. The owner requested implementation after [plan review](#reviewing-the-installer-and-editor-plan). Each product now builds and checks its own files. The workflow still uploads one tree. The [delivery review](#reviewing-the-installer-and-editor-delivery) covers verification and limits. [05.2](05.2-offline-assembly.md#refinement-trigger-and-resume-point) remained an outline.
 
 **[05 · Flyover](05-flyover-and-pages.md#outcome) is complete in [#820](https://github.com/kyleve/Stuff/pull/820).** December 26, 2026. The owner requested implementation after the [whole-site review](#reviewing-the-whole-site-refresh). A clean Mac recorded Where without web tools. Two Linux viewers reused that capture. A combined build kept all installer and editor files intact. [Execution and limits](05-flyover-and-pages.md#execution-record) cover the simulated release and the live checks still needed at rollout. No live publication.
 
@@ -69,7 +71,7 @@ December 25. The owner requested execution of [04a](04a-signing-and-publication.
 | ID | Required result | Story | Delivery |
 | --- | --- | --- | --- |
 | R-01 | Delete automatic test selection, reuse and skipped-work evidence. Validate every ordinary bottom PR and main push including documentation. Keep basic upper checks and the explicit PR opt-out. | US-01 | [01](01-run-every-test.md) |
-| R-02 | Plain `./test` checks every model and runs host, architecture, unit and snapshot tests. Retain explicit scopes and artifact execution. | US-01 | [01](01-run-every-test.md) |
+| R-02 | Plain `./test` checks every model and runs host, architecture, unit and snapshot tests. Retain explicit scopes and artifact execution. | US-01 | [01](01-run-every-test.md), preserved by [06a](06a-command-ownership.md) |
 | R-03 | Keep signed publication separate. Plan an archive for every eligible app on main. Keep the existing validation providers in this step. | US-02 | [01](01-run-every-test.md), preserved by [04](04-tools-and-delivery.md) and [04a](04a-signing-and-publication.md) |
 | R-04 | Inventory languages, products and responsibilities, including generators, checks, shared data, tools and publication. Compare real repositories and build tools. | US-02, US-03 | [02](02-boundary-trials.md) |
 | R-05 | Try local Python and Ruby packages and reproduce the missing stylesheet reader. Explain what simpler structure can prevent and where full coverage must remain. | US-03 | [02](02-boundary-trials.md) |
@@ -82,6 +84,7 @@ December 25. The owner requested execution of [04a](04a-signing-and-publication.
 | R-12 | When removing a dependency, run the real consumer without it. Break a required input or restore the forbidden dependency and show the failure. [Decide which checks to keep](#which-checks-should-survive-a-trial) before closing the phase. | US-01–04 | [Every step from 04 through 08](#execution-order-and-planning-horizon) |
 | R-13 | Keep binary publication and catalog changes independently testable. Choose release notes from accepted builds of the same app and channel. Progress and retirement need no binary. | US-02, US-03 | [04](04-tools-and-delivery.md), [04a](04a-signing-and-publication.md) |
 | R-14 | Make Python public interfaces and new dependencies easy to review. Compare isolated installs and forbidden imports. Remove the shared fixture cycle and check cycles under Tools before 04a. Keep pre-mise startup. Revisit equivalent Ruby guarantees with the next Ruby-heavy change. | US-02, US-03 | [04.1](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md), [04a](04a-signing-and-publication.md), [06](06-region-release.md) |
+| R-15 | Keep public commands thin. Let developers and CI run each independently selectable check through a private operation with an observable result. Keep full coverage and public entry points. Isolate results by checkout. | US-01–03 | [06a](06a-command-ownership.md), [07](07-circleci-macos.md) and [08](08-affected-checks.md) |
 
 ## Not required and explicitly avoided
 
@@ -103,6 +106,8 @@ Some dependencies survived 04. Adding a build stamp meant checking [the archive 
 
 After 05, dropping the [editor workspace](../../Web/SubwayMosaic/README.md) broke [the installer command](https://github.com/kyleve/Stuff/blob/23530e54b70ad0002c2c4d3b54b99e0491e08b1a/Tools/InstallerKit/installer_update_site.py). Dropping only its icon let the build succeed with a broken link. [05.1](05.1-installer-and-editor.md#what-would-a-broken-icon-do) gave Station Type its own builder and file checks. The products share a locked installation. Each builds without the other’s sources.
 
+A root command can hide dependencies too. The [Mac host step](../../.github/workflows/ci.yml) asks for a single macro suite. [The command traces](#what-did-the-command-traces-show) found two other checks that would disappear if we omitted that invocation. Moving the wrapper would leave that risk intact.
+
 ## Shared decisions
 
 **Consistent responsibilities across languages, with idiomatic structure within each language.** Give the shipping host a distinct `App/` directory alongside the product's modules. Keep a private test helper with its tests. Retain Swift's `Sources/` and the websites' `src/` and `tests/`. For an installable project use Python’s `src/<package>/` or Ruby’s `lib/`. The owner chose this sequence after comparing [the two layouts](#research-and-evidence) on December 23. A [checkout-only Python package](04.1-python-boundaries.md#what-should-the-reader-expose) can sit beside its callers.
@@ -116,6 +121,14 @@ Trace an ordinary command from setup to the result someone uses. Ask what inform
 - **Remove the unnecessary work at its source.** Use ordinary one-way imports within one tool. Pass verified files when producers can run independently. Require installation when it protects a real consumer. [03 and 03a](03a-flyover-trial.md#what-to-keep) justify keeping InstallerKit's installed package and using Flyover's existing modules.
 - **Prove the difference.** Deny the unwanted input from setup through the real command. Break an input it still needs or restore the unwanted read and require a visible failure. Keep the smallest useful regression check with the owner. A successful isolated helper says little about its caller.
 - **Keep the remaining dependencies visible.** Source imports and actual build inputs are distinct. A shared runner can schedule independent checks together. Permission to publish is a separate decision. Let the existing build or producer declare a real input. When readers cannot be bounded, run them together and explain why. Avoid a second list of paths for a selector.
+
+### What can a selector request?
+
+**Every independently selectable check should also be independently executable.**
+
+A check needs a way to run it and see its result without triggering unrelated work. One Mac can still run many checks and reuse a build. The selector should never have to know which extra checks a particular shell flag happens to start. Until they can run separately, keep them together.
+
+The owner asked for thin root wrappers on December 26. A public command such as `./test` can offer convenient defaults by invoking private commands. Keep each decision with its owner and share lower-level work such as resolving the simulator. Apply the same rule to other shell tools when they combine responsibilities. [06a](06a-command-ownership.md#what-belongs-in-a-root-command) starts with recording, host checks and diagnostics.
 
 ### Which checks should survive a trial?
 
@@ -195,6 +208,18 @@ The [earlier proposal](https://github.com/kyleve/Stuff/blob/88141d4a5a834e6e50d9
 | Separate website builds | [05.1 · Installer and editor](05.1-installer-and-editor.md#which-output-does-each-product-own) and [05.2 · Assembly](05.2-offline-assembly.md) | The installer builds when Station Type is broken. Flyover can build without an installer directory. The [current deployment](../../.github/workflows/installer-pages.yml) still requires all sites. |
 
 ## Research and evidence
+
+### What did the command traces show?
+
+December 26. We traced the root commands at [`92e99aa4d`](https://github.com/kyleve/Stuff/tree/92e99aa4d7765a2eba1707f8ace8677feaddef18) with [the repository’s command fixture](https://github.com/kyleve/Stuff/blob/92e99aa4d7765a2eba1707f8ace8677feaddef18/Tools/Testing/Tests/test_xcode_command_contracts.py). Real wrappers logged calls to stand-ins for Xcode, mise and other tools. These traces show what the commands request. They do not measure build time or prove a simulator result.
+
+- **Same arguments, different checks.** We read [the Mac host step](https://github.com/kyleve/Stuff/blob/92e99aa4d7765a2eba1707f8ace8677feaddef18/.github/workflows/ci.yml#L159-L164) from YAML. Locally the macro request also runs the Flyover command test. The CI setting leaves it to the web job. Both invoke the attribution and backup tests. In three separate CI simulations, failing attribution, backup or macros returned 38, 39 or 47 respectively. Each failure stopped the remaining work in that step.
+- **One more handoff inside Flyover.** These counts are top-level calls. The [command test](https://github.com/kyleve/Stuff/blob/92e99aa4d7765a2eba1707f8ace8677feaddef18/Apple/Shared/Flyover/Tools/Tests/flyover_test.sh#L8-L17) builds the actual web shell and uses [simulated capture](https://github.com/kyleve/Stuff/blob/92e99aa4d7765a2eba1707f8ace8677feaddef18/Apple/Shared/Flyover/Tools/Tests/flyover_test.sh#L31-L46). It also [runs the viewer units](https://github.com/kyleve/Stuff/blob/92e99aa4d7765a2eba1707f8ace8677feaddef18/Apple/Shared/Flyover/Tools/Tests/flyover_test.sh#L549-L553) locally. The [web worker](https://github.com/kyleve/Stuff/blob/92e99aa4d7765a2eba1707f8ace8677feaddef18/Tools/CI/web_worker.py#L161-L170) runs those units across workspaces first and sets `FLYOVER_UNITS_IN_WEB_JOB=true` to avoid repeating them. These are source observations. The replay stubbed the command test.
+- **Different scopes.** Plain `./test` requested models, architecture, host checks and both native schemes. A focused Where unit request also invoked attribution, the Flyover command test and the backup regression. A focused Mr Review request used its smaller scheme without those checks. For the same Where export method, `--only` chose the full snapshot scheme while `--flyover-record` chose the dedicated scheme. [05’s actual capture](05-flyover-and-pages.md#execution-record) demonstrates why the distinction matters.
+- **Same failed test, different results.** With simulated test exit 65, `./profile --tests-only --no-snapshots` returned 65. `./flaky --suite-runs 1 --iterations 2 --no-update` returned 0 and reported its observations. In a separate probe, two disposable checkouts with identical directory names shared a temporary home. The second [flaky run](https://github.com/kyleve/Stuff/blob/92e99aa4d7765a2eba1707f8ace8677feaddef18/flaky#L96-L112) cleared a marker in the first run’s results.
+- **A directory move can lose tests.** [Existing discovery](https://github.com/kyleve/Stuff/blob/92e99aa4d7765a2eba1707f8ace8677feaddef18/Tools/repository.py#L45-L65) assigned a hypothetical `Tools/Apple/Tests/test_flaky_results.py` to the Apple group. Neither `Apple/Tools/Tests/test_flaky_results.py` nor `Tools/Apple/Testing/Tests/test_flaky_results.py` was discovered. [Python import rules](https://github.com/kyleve/Stuff/blob/92e99aa4d7765a2eba1707f8ace8677feaddef18/.importlinter) start at `Tools`. Verify both the test inventory and the rules before choosing a layout.
+
+Repository evidence suffices for [06a](06a-command-ownership.md). Measure actual jobs in [08](08-affected-checks.md#would-a-smaller-run-help). [`./profile --ci-shape`](https://github.com/kyleve/Stuff/blob/92e99aa4d7765a2eba1707f8ace8677feaddef18/profile#L51-L61) uses two cold build directories. [CircleCI](https://github.com/kyleve/Stuff/blob/92e99aa4d7765a2eba1707f8ace8677feaddef18/.circleci/config.yml#L472-L514) shares one build across test workers.
 
 ### Does either site need the other?
 
@@ -368,7 +393,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 
 ## Execution order and planning horizon
 
-[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md#outcome) and [04a](04a-signing-and-publication.md#outcome) are also complete. [05](05-flyover-and-pages.md#outcome) and [05.1](05.1-installer-and-editor.md#outcome) are complete. Four later phases remain outlines. [05a](05a-pages-deployment.md) is superseded.
+[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md#outcome) and [04a](04a-signing-and-publication.md#outcome) are also complete. [05](05-flyover-and-pages.md#outcome) and [05.1](05.1-installer-and-editor.md#outcome) are complete. Five later phases remain outlines. The next discussion is [05.2](05.2-offline-assembly.md#refinement-trigger-and-resume-point). [05a](05a-pages-deployment.md) is superseded.
 
 | Proposed order | Stopping point |
 | --- | --- |
@@ -383,6 +408,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 | [05.1 · InstallerKit and Station Type](05.1-installer-and-editor.md#outcome) | Build the installer and editor independently. Regenerate the entire installer from one catalog. |
 | [05.2 · Offline assembly and Pages](05.2-offline-assembly.md) | Verify independent outputs offline. Use the existing queue to rebuild every required website and deploy one complete tree. |
 | [06 · RegionKit](06-region-release.md) | Keep offline generation reproducible and adoption explicit. Return to Ruby dependencies under [Q-27](#questions-and-resolutions). |
+| [06a · Command ownership](06a-command-ownership.md) | Delegate from thin wrappers. Run host checks separately and let tests, Flyover, profiling and flakiness analysis share Apple execution. |
 | [07 · Mac validation](07-circleci-macos.md) | Equivalent required checks on CircleCI before retiring GitHub Mac jobs. Independent of packaging. |
 | [08 · Affected checks](08-affected-checks.md) | First measure what could be saved. If worthwhile, compare predictions with forced results for one family. Keep all required checks running. |
 
@@ -390,7 +416,9 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 
 [05](05-flyover-and-pages.md) uses 03 and 03a. [05.1](05.1-installer-and-editor.md) used the same handoff. Its workflow switch depended on [04a’s installer contracts](04a-signing-and-publication.md#outcome) and [05’s Pages workflow](05-flyover-and-pages.md#outcome). [05.2](05.2-offline-assembly.md) combines the outputs of 05 and 05.1 to finish the Pages work. [05a](05a-pages-deployment.md) remains only as a record of the superseded proposal.
 
-RegionKit and Mac validation can proceed independently. The first comparison in 08 needs neither live deployments nor completion of 04–07. Include each new consumer once it exists.
+Schedule [06a](06a-command-ownership.md) after RegionKit and before the Mac migration so [07](07-circleci-macos.md) can move explicit checks. It builds on [01’s local contract](01-run-every-test.md) and [05’s recording path](05-flyover-and-pages.md), independently of RegionKit.
+
+The baseline in 07 can start before 06 or 06a. The first savings estimate in [08](08-affected-checks.md) needs neither live deployments nor completion of 04–07. Include each new consumer once it exists. Keep inseparable checks together in either comparison.
 
 ## Questions and resolutions
 
@@ -436,6 +464,8 @@ RegionKit and Mac validation can proceed independently. The first comparison in 
 | Q-38 | closed | Is copying Flyover assets more expensive than building the viewer? | R-10–11. The owner raised transfer costs on December 26. [Local copying and rendering](experiments.md#what-does-flyover-reuse-save) each took under half a second. The [hosted comparison](experiments.md#what-did-the-pages-workflow-spend-time-on) measured combined steps. It supports [one deployment](#why-publish-everything-together) without establishing a transfer speedup. No blocker for 05. |
 | Q-39 | closed | Should we switch Flyover to JPEG during 05? | R-06–07, R-10. Owner, December 26. [JPEG lost transparency](experiments.md#would-jpeg-shrink-flyover). Keep PNG for [05](05-flyover-and-pages.md#outcome). |
 | Q-40 | deferred | Is a smaller lossless capture worth adopting? | R-06–07, R-10, R-12. On December 26 the owner paused at 05 for review. If the owner reopens compression, start with the [existing measurements](experiments.md#would-jpeg-shrink-flyover). No work is scheduled. |
+| Q-41 | closed | How should root commands delegate before the Mac migration and selection work? | Owner, December 26. R-02, R-06–07, R-15. Add [06a](06a-command-ownership.md) after 06. Keep `./test` thin and operations private. Apply [independent execution](#what-can-a-selector-request) to other shell tools as well. [07](07-circleci-macos.md) and [08](08-affected-checks.md) can still measure the existing jobs. [Review](#reviewing-command-ownership) confirmed that coverage and providers stay in place. |
+| Q-42 | deferred | Should a focused bundle request include unrelated host checks? Owner, December 26. Decide during [06a refinement](06a-command-ownership.md#refinement-trigger-and-resume-point) after checking which callers rely on the current grouping. | R-02, R-15. Compare a named bundle alone with the [current shortcut](06a-command-ownership.md#what-could-a-macro-decision-accidentally-skip). Resolve before 06a is ready. Plain `./test` and full CI retain all checks either way. Earlier work can proceed. |
 
 ## Plan review
 
@@ -616,6 +646,14 @@ December 26. Reviewed [the implementation](https://github.com/kyleve/Stuff/compa
 
 The [paired run](05.1-installer-and-editor.md#what-would-a-broken-icon-do) justifies keeping validation with each product. The [single deployment](#why-publish-everything-together) remains a shared failure point. The last-minute catalog check and verification across all outputs remain in [05.2](05.2-offline-assembly.md). No production publish, signing or recording was part of this work.
 
+### Reviewing command ownership
+
+December 26. Reviewed the [06a outline](06a-command-ownership.md) and its use in [07](07-circleci-macos.md#how-do-we-know-the-host-checks-came-across) and [08](08-affected-checks.md#would-a-smaller-run-help) against [`92e99aa4d`](https://github.com/kyleve/Stuff/tree/92e99aa4d7765a2eba1707f8ace8677feaddef18). An independent architecture review identified both calls from Flyover into `./test` and the different failure rules for profiling and flakiness analysis.
+
+- **Readability.** An independent reader thought the local shortcut ran just the three checks in the Mac diagram. The reader rechecked the four local calls, the separate web job and the open decision about focused requests. The migration now starts with an intact job for comparison. The selection example explains how two passing branches can fail together.
+- **Technical review.** A separate reviewer caught a reference to only two of the three Mac checks in 08 and an ambiguous count in [the trace notes](#what-did-the-command-traces-show). We corrected both, identified the workflow test that pins the current call and rechecked the three outlines. [Q-42](#questions-and-resolutions) blocks readiness of 06a alone.
+- **Verification.** Six existing workflow, web worker and command tests passed locally. Checked the diagram in Chromium and WebKit at 360 and 536 pixels, the plan links and 26 dependencies across 17 numbered files. This was a planning review. No new runner, provider move or test reduction was exercised.
+
 ## Review and delivery
 
 Revision `6f1f72e0-a81f-455c-9fd7-27ae8f5392a9` began in [the reviewed plan](https://github.com/kyleve/Stuff/commit/fcc478d6ba4799ba765a4ef4c7d57801a4627b0d). [PR #819](https://github.com/kyleve/Stuff/pull/819) delivers 01 and 02. The [first verified head](https://github.com/kyleve/Stuff/tree/95005b342c42ccafa4a69abc844c18e290f707e8) contains the reset and proposal. The PR stays open as a base for further work. [STU-407](https://linear.app/kve/issue/STU-407) remains In Review because selective execution is still an open problem.
@@ -655,3 +693,5 @@ The owner requested [05](05-flyover-and-pages.md#outcome) under that revision on
 [Revision `95d4052d-d466-4a07-b7f2-9d88e2f20380`](https://github.com/kyleve/Stuff/commit/67c90809c86c60091f5c6aeb7050dad05c54086d) proposed an image compression trial in [#820](https://github.com/kyleve/Stuff/pull/820). The owner withdrew it before execution. The [Phase 05 delivery](05-flyover-and-pages.md#outcome) is unchanged.
 
 Revision `691c79dc-6356-470d-9977-45170aa76217` in [#820](https://github.com/kyleve/Stuff/pull/820) guided [05.1](05.1-installer-and-editor.md#outcome). The [reviewed plan](https://github.com/kyleve/Stuff/blob/23530e54b70ad0002c2c4d3b54b99e0491e08b1a/Plans/2026-12-23-repository-boundaries/05.1-installer-and-editor.md) and [trials](experiments.md#can-each-site-build-on-its-own) led to [separate InstallerKit and Station Type builds](https://github.com/kyleve/Stuff/tree/d0edea3ceffe09e67c60b88b2f3a02cd8fdae9f1) and one Pages upload.
+
+Revision `5f7c5e85-ac86-436d-befa-74d81d338f69` in [#820](https://github.com/kyleve/Stuff/pull/820) adds [06a · Command ownership](06a-command-ownership.md) and carries the [independent execution rule](#what-can-a-selector-request) into [07](07-circleci-macos.md) and [08](08-affected-checks.md). This revision changes the plan only. The [05.1 delivery](https://github.com/kyleve/Stuff/blob/92e99aa4d7765a2eba1707f8ace8677feaddef18/Plans/2026-12-23-repository-boundaries/05.1-installer-and-editor.md#outcome) remains the latest implementation.
