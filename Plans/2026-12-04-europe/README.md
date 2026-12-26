@@ -118,6 +118,8 @@ The owner clarified the product scope on December 4, 2026. The recommendation on
 
 ### Q-04
 
+#### Can Overture’s country boundaries meet Where’s tracking accuracy and App Store distribution requirements?
+
 **Closed for feasibility, December 4**. [Plan 01](01-boundary-evidence.md) established a distribution path and exact tracking conversion with Overture 2026-11-18.0. [Plan 02](02-country-support.md) owns full verification before shipping.
 
 - **Q-08 · closed**. The owner approved preserving the [measured overlaps](evidence/README.md) with existing caller priority. Keep a stable catalog order for production and reject unreviewed overlaps or gaps. A changed tracked set can change the winning country. This applies to R-01 and R-02.

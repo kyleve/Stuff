@@ -150,11 +150,15 @@ After ordinary setup on B, compare IDs, payloads and available authors, includin
 
 ### Two decisions still need examples
 
+#### How should Where reconcile conflicting offline overrides of the same day? What happens when separate arrival and departure edits make a stay invalid?
+
 **Q-11 · deferred.** If disconnected phones each override the entire same day differently, which version should appear? A note has its own rule, but a whole-day choice controls the report. Replay both overrides in the fuzzer and agree on the displayed result before phase 03 is ready. [03 · Manual days](03-manual-day-edits.md)
 
 **Q-12 · deferred.** What if an arrival change and a departure change each work alone but make an invalid trip together? The combined result must still be a valid stay. Replay this when refining phase 05 and decide which valid result to show before shipping. [05 · Planned stays](05-planned-stay-edits.md)
 
 ### Resolved questions
+
+#### How should Where use saved region choices during setup and preserve visits after deselection? How should edits, backup merges and deletes preserve that history?
 
 Q-01 through Q-10 are closed. The owner made the product decisions. Q-04 records what the November backlog review established.
 
