@@ -4,7 +4,7 @@
 
 The most useful result was a passing one. We produced the same 12 installer pages with an installed Python distribution, a directory of prepared data and an isolated copy of the Astro site. A missing icon stopped the producer. A missing input stopped the consumer. That gives [the first package change](03-installer-handoff.md) a concrete target.
 
-The experiments ran on Apple silicon on December 23. The original boundary trials used copies of [`04ee60039`](https://github.com/kyleve/Stuff/tree/04ee600398a170de52c5b326573f2a8fbb910a63). No publishing, signing, production packaging, reference edits or dependency updates. Trials used Python 3.12.16, uv and uv_build 0.14.0, Ruby 3.4.10, Bundler 2.6.9, Minitest 5.25.4, Node 24.22.0, npm 11.19.1 and Turbo 2.11.17. These are trial versions. The baseline used the root npm lock and hydrated artwork.
+The original experiments ran on Apple silicon on December 23. The [Pages comparisons](#pages-release-units) followed on December 26. The original boundary trials used copies of [`04ee60039`](https://github.com/kyleve/Stuff/tree/04ee600398a170de52c5b326573f2a8fbb910a63). No publishing, signing, production packaging, reference edits or dependency updates. Trials used Python 3.12.16, uv and uv_build 0.14.0, Ruby 3.4.10, Bundler 2.6.9, Minitest 5.25.4, Node 24.22.0, npm 11.19.1 and Turbo 2.11.17. These are trial versions. The baseline used the root npm lock and hydrated artwork.
 
 ## Can the installer site consume an artifact?
 
@@ -104,6 +104,42 @@ Retirement removed 82 Where and 83 Mr Review installation paths. Only Where offe
 Build the `full` installer fixture and Station Type with the production renderer. Run [Flyover composition](../../Tools/Flyover/flyover_pages.py) once with a [synthetic Where atlas](../../Tools/Flyover/Tests/Support/flyover_bundle_support.py) and fake release downloads. Separate the three trees, hash their files, and replace only the installer with the `retired` fixture in a clean destination. Make any second call to the other two builders fail.
 
 The tree went from 44 to 42 files. All 16 editor files and eight Flyover files matched byte-for-byte. The two Where PR 42 manifests disappeared and Example's same-numbered PR remained installable. The temporary assembler rejected a mismatched digest and a second `apps/index.html`. This verifies local replacement with previously built companions. The original Flyover command still required the installer tree on its first run.
+
+## Pages release units
+
+On December 26 we measured what changes together and what costs time at [`18dc51116`](https://github.com/kyleve/Stuff/tree/18dc5111681dfdc7def03eaecdffea0d260f0078). We used an Apple silicon Mac with the repository tools and npm dependencies installed. All writes were local.
+
+### Which files change with a Where build?
+
+Combine two [catalog fixtures](../../Tools/InstallerKit/Examples/installer_update_fixtures.py) for Where and Mr Review with registered artwork. Use [`prepared_sites`](../../Tools/InstallerKit/installer_site_data.py) with installation enabled, [`render_site`](../../Tools/InstallerKit/installer_update_site.py) and [`assemble`](../../Tools/InstallerKit/installer_files.py). Compare the files from full builds after each edit.
+
+| Edit to the fixture | Files before → after | What changed |
+| --- | --- | --- |
+| Add Where main run 2 | 21 → 22 | Update `apps/where/index.html`, `apps/where/main/index.html`, `apps/index.html` and `updates.json`. Add `manifests/where/main/2-1.plist`. |
+| Mark only Where’s `pr-42` channel inactive | 22 → 20 | Update the Where and channel pages and feed. Remove both PR manifests. |
+
+All nine Mr Review files matched byte for byte. Replacing just `apps/where/` failed the install checks both times. Replacing Where’s pages, artwork and manifests as a set along with the shared library and feed matched both full builds. Leaving retired manifests behind failed. This was a file comparison after rendering both apps. [Real PR retirement](#what-survives-retirement) applies across apps.
+
+One stale combination passed. Change Where’s active PR 42 run 3 status from `preparing` to `failed` with the same successful releases. Joining the new feed and manifests to the old HTML passed every link and install check. Both old pages still displayed “New build preparing” after the failure. A cache based on installation links would miss both.
+
+### How expensive is a full installer build?
+
+Time five calls to [`build_installer`](../../Tools/InstallerKit/installer_update_site.py) with the same [December 23 catalog](https://github.com/kyleve/Stuff/blob/6738e857a0c9aae3e5065cd872cfc8894c3a3e52/updates.json) already in memory, repository `kyleve/Stuff` and the production feed URL. Each call used a fresh catalog environment, registered artwork and Astro workspace. All 1,208 files matched across runs, including 921 HTML pages and 280 manifests for three apps.
+
+**Median 1.05 s** (1.02–1.08 s). This covers local catalog preparation, rendering and validation with the toolchain and npm dependencies installed. It excludes native builds, signing, network, other sites and deployment. [05.1](05.1-installer-and-editor.md#why-rebuild-the-whole-installer) keeps the full build.
+
+### What does Flyover reuse save?
+
+Use the [December 20 Where archive](https://github.com/kyleve/Stuff/releases/tag/flyover-atlas-50607442624-1) from [the capture comparison](README.md#what-does-a-flyover-archive-prove) on the same Mac. Verify the size, GitHub digest and source. In each of three fresh directories [unpack](../../Tools/Flyover/flyover_bundle.py) the old bundle, [copy just the capture and build a new Astro shell](../../Tools/Flyover/flyover_site.py), then [version the images](../../Tools/Flyover/flyover_pages.py). All 2,253 capture files matched their source hashes before versioning.
+
+![Median local times for a Where site. Copying and rendering each took under half a second. Writing a compressed ZIP took 6.47 seconds.](illustrations/flyover-costs.svg)
+
+Copying took 0.35 s and the viewer took 0.40 s. Checking the original site took 2.38 s inside the 3.41 s unpack step. Checking the new site took 2.43 s inside the 2.82 s versioning step. These are separate medians of existing operations, with validation timed inside its callers. The old format requires a local marker. Exclude it from both ZIP comparisons.
+
+- **Same content, different packaging.** Write the same 2,257 public files with Python 3.12.16 `zipfile` three times per mode, alternating order. Storing took 0.52 s for 453.3 MB. Deflating took 6.47 s for 425.5 MB. Each passed a ZIP integrity check. Compression saved 27.9 MB at a cost of 5.95 s before transfer.
+- **Same packaging, different content.** Deflating just the capture yielded 425,035,478 bytes. The versioned site with the viewer used 425,456,395 bytes compressed and 452,609,382 bytes expanded. Reusing the site avoids rebuilding it but still moves roughly the same volume of data.
+
+One `gh release download` of the original 425,087,573-byte ZIP took 20.24 s here. It does not predict hosted transfer time. No candidate upload or Pages deployment ran. [05a](05a-pages-deployment.md#what-does-reuse-cost) will estimate those costs separately.
 
 ## Can a workspace tool see a real cross-language dependency?
 
