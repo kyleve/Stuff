@@ -1,7 +1,9 @@
+import type { Vehicle } from '../car/vehicles.ts';
 import type { Conditions } from '../drive/conditions.ts';
 import type { signalPhase } from './traffic.ts';
 
 export interface ReflectedLight {
+    vehicle: Vehicle;
     conditions: Conditions;
     beams: boolean;
     brakes: boolean;
@@ -11,7 +13,7 @@ export interface ReflectedLight {
 // The driving clock can be paused while Local time advances or a sunset
 // restarts. Both reflection cameras need the actual light in their cache key.
 export function lightChange(last: ReflectedLight | undefined, state: ReflectedLight) {
-    if (!last) return 'scene';
+    if (!last || last.vehicle !== state.vehicle) return 'scene';
     const before = last.conditions;
     const current = state.conditions;
     const sun = current.sun;

@@ -54,10 +54,6 @@ struct Survey: Decodable {
         }
     }
 
-    struct Axle: Decodable {
-        let track, radius, z, halfWidth: Float
-    }
-
     enum Landmark: String, Decodable {
         case grocery = "P"
         case school = "S"
@@ -134,8 +130,7 @@ struct Survey: Decodable {
         let rings: [[SIMD2<Float>]]
     }
 
-    let front, rear: Axle
-    let wheelbase: Float
+    let vehicles: Fleet<VehicleSpec>
     let home: Pose
     let origin: Origin
     let bounds: Bounds

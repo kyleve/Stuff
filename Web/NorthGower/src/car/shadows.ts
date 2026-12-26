@@ -12,9 +12,9 @@ export function castShadows(group: Group, layer: number) {
         const ids = new Uint32Array(p.count);
         for (let i = 0; i < p.count; i++) {
             const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-            // The four-metre shell fits in 9 bits per axis.
-            const row = Math.round(x * perMetre) * 512 + Math.round(y * perMetre);
-            const key = row * 512 + Math.round(z * perMetre);
+            // Ten bits per axis keep even a full 75-foot car within one row.
+            const row = Math.round(x * perMetre) * 1024 + Math.round(y * perMetre);
+            const key = row * 1024 + Math.round(z * perMetre);
             let id = cells.get(key);
             if (id === undefined) {
                 id = vertices.length / 3;

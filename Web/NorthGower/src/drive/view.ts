@@ -1,4 +1,5 @@
-import { PerspectiveCamera } from 'three';
+import { Euler, PerspectiveCamera, Quaternion } from 'three';
+import { vehicles, type Vehicle } from '../car/vehicles.ts';
 import type { Elevation } from '../world/elevation.ts';
 import { creekStart } from '../world/locations.ts';
 import { nearWalls } from '../world/neighbourhood.ts';
@@ -9,7 +10,12 @@ import { clamp, distance, offset, type Pose } from '../world/roads.ts';
 import { home } from '../world/starts.ts';
 import type { Car, wheelPlane } from './car.ts';
 
-const cameras = ['Chase', 'Hood', 'Overhead'] as const;
+const cameras = ['Chase', 'Driver', 'Overhead'] as const;
+const profiles = {
+    opel: { kind: 'sportsCar', driver: 'Hood', chase: 2.77, reset: 2.53, drag: 0.014, low: 0.5, high: 5.8 },
+    r68: { kind: 'subway', driver: 'Cab', chase: 7.55, reset: 7.55, drag: 0.026, low: 0.81, high: 13 },
+} as const;
+const levelBody = new Quaternion();
 
 // Frame the landmark above the bonnet, with the taller hall clear of the location label.
 const entrances = [
@@ -29,6 +35,7 @@ function roomBehind(car: Pose, angle: number, radius: number) {
 
 export function drivingView(elevation: Elevation) {
     const camera = new PerspectiveCamera(43, 1, 0.085, 1850);
+    let profile: typeof profiles[Vehicle] = profiles.opel;
     let mode: typeof cameras[number] = 'Chase';
     const initial = { orbit: 0.7, height: 1.77 };
     let { orbit, height } = initial;
@@ -39,14 +46,28 @@ export function drivingView(elevation: Elevation) {
     let dragging = false;
     let introduced = false;
 
-    function reset(pose: Pose) {
-        const entrance = entrances.find(site => distance(pose, site.pose) < 1);
-        const besideCreek = distance(pose, creekStart.pose) < 1;
-        showcase = mode === 'Chase' && distance(home, pose) < 1 ? 1 : 0;
-        ({ orbit, height } = showcase ? { orbit: 1.285, height: 1.29 }
-            : besideCreek ? { orbit: 1.44, height: 5.48 }
-            : entrance ?? (distance(pose, crossing) < 50 ? { orbit: 0, height: 2.65 } : initial));
-        zoom = besideCreek ? 1.15 : 1;
+    function reset(pose: Car) {
+        profile = profiles[pose.vehicle];
+        const atHome = pose.x === home.x && pose.z === home.z && pose.heading === home.heading;
+        if (profile.kind === 'subway') {
+            showcase = mode === 'Chase' ? 1 : 0;
+            // Check the arc between portrait and landscape once on arrival.
+            // Where a wall cuts it short, start closer to the centreline
+            // so the cab stays in frame without steering the user's orbit.
+            const tight = [0.29, 0.4, 0.52].some(swing =>
+                roomBehind(pose, pose.heading + swing, 23) < 23 || roomBehind(pose, pose.heading + Math.PI + swing, 23) < 23);
+            orbit = atHome ? -0.64 : tight ? 0.08 : 0.52;
+            height = 3.92;
+            zoom = 1;
+        } else {
+            const entrance = entrances.find(site => distance(pose, site.pose) < 1);
+            const besideCreek = distance(pose, creekStart.pose) < 1;
+            showcase = mode === 'Chase' && atHome ? 1 : 0;
+            ({ orbit, height } = showcase ? { orbit: 1.285, height: 1.29 }
+                : besideCreek ? { orbit: 1.44, height: 5.48 }
+                : entrance ?? (distance(pose, crossing) < 50 ? { orbit: 0, height: 2.65 } : initial));
+            zoom = besideCreek ? 1.15 : 1;
+        }
         clearance = Infinity;
         introduced = dragging = false;
     }
@@ -57,12 +78,68 @@ export function drivingView(elevation: Elevation) {
         showcase = 0;
         zoom = 1;
         clearance = Infinity;
-        height = 2.53;
+        height = profile.reset;
         dragging = false;
-        return mode;
+        return mode === 'Driver' ? profile.driver : mode;
     }
 
-    function update(car: Car, dt: number, backwards: boolean, plane: ReturnType<typeof wheelPlane>) {
+    // A view from the operator's side of the end window. Looking back
+    // uses the other cab so the full passenger compartment stays behind us.
+    const orientation = new Euler();
+    function cab(car: Car, backwards: boolean, plane: ReturnType<typeof wheelPlane>, suspension: Quaternion) {
+        const side = backwards ? -1 : 1;
+        orientation.set(plane.pitch, -car.heading, plane.roll, 'YXZ');
+        // The desk moves with the body. Even a small amount of dive
+        // over the long wheelbase can push it through a fixed camera.
+        camera.quaternion.setFromEuler(orientation).multiply(suspension);
+        const { x, y, z } = vehicles[car.vehicle].eye;
+        camera.position.set(side * x, y, side * z).applyQuaternion(camera.quaternion);
+        camera.position.x += car.x;
+        camera.position.y += plane.y;
+        camera.position.z += car.z;
+        if (backwards) camera.rotateY(Math.PI);
+        camera.rotateX(-0.154);
+        camera.fov = 64 + Math.min(6, Math.abs(car.speed) * 0.28);
+    }
+
+    function train(car: Car, dt: number, look: number, portrait: number, plane: ReturnType<typeof wheelPlane>) {
+        const high = mode === 'Overhead';
+        const half = vehicles[car.vehicle].length / 2;
+        const swing = high ? 0 : orbit / (1 + 0.46 * (portrait - 1));
+        const angle = follow + swing + look;
+        camera.fov = (high ? 51 : 43) + Math.min(8, Math.abs(car.speed) * 0.34) + (portrait - 1) * 8;
+        const halfWidth = camera.aspect * Math.tan(camera.fov * Math.PI / 360);
+        const parked = (half + 4.93 + 2.19 / halfWidth) * zoom;
+        const chase = half + (high ? 4 : 11.92 * zoom + (portrait - 1) * 1.55);
+        // At full zoom the nearest cab still fits the short edge of
+        // the screen, including a narrow phone held in portrait.
+        const close = half + Math.max(3.96, 1.34 / halfWidth);
+        const radius = high ? chase : Math.max(close, chase + (parked - chase) * showcase);
+        const room = roomBehind(car, angle, radius);
+        clearance = Math.min(room, clearance + dt * 12);
+        const eye = offset(car, angle, 0, -clearance);
+        // A side street can put the camera directly above the coupler.
+        // Ease the target towards the centre as the view opens up.
+        const reach = Math.min(radius, half + 6.2);
+        const squeeze = high ? 0 : clamp((reach - clearance) / 6.2, 0, 1);
+        // On a narrow screen, zoom toward the near cab so the outer
+        // window and its rollsign stay in frame at a three-quarter angle.
+        const blend = Math.max(0, 1 - zoom) * (portrait - 1);
+        const fraction = half / radius + (1 - half / radius) * blend;
+        const aim = high ? 3.3 : -showcase * half * Math.cos(swing) * fraction * (1 - squeeze);
+        camera.fov += 24 * Math.sqrt(squeeze);
+        const target = offset(car, car.heading + look, 0, aim);
+        // Rise above the roof as a house forces the camera closer.
+        const lift = Math.sqrt(Math.max(0, reach ** 2 - clearance ** 2));
+        // The lift protects the sight line near walls. In the open a
+        // driver can drag down to platform height to inspect either cab.
+        const y = Math.max(high ? 25.5 : height + (portrait - 1) * 0.68, Math.min(3.65, height) + 1.32 * lift);
+        camera.position.set(eye.x, Math.max(plane.y + y, elevation(eye) + 0.59), eye.z);
+        camera.lookAt(target.x, plane.y + (high ? 0 : 1.89 - showcase * 0.41), target.z);
+        return clearance < room;
+    }
+
+    function update(car: Car, dt: number, backwards: boolean, plane: ReturnType<typeof wheelPlane>, suspension = levelBody) {
         let recovering = false;
         const speed = Math.abs(car.speed);
         const moving = speed > 0.2;
@@ -74,15 +151,19 @@ export function drivingView(elevation: Elevation) {
         if (moving && !dragging) {
             showcase *= 1 - spring;
             orbit -= Math.atan2(Math.sin(orbit), Math.cos(orbit)) * spring;
-            height += (2.77 - height) * spring;
+            height += (profile.chase - height) * spring;
             zoom += (1 - zoom) * spring;
         }
         const portrait = clamp(1.32 / camera.aspect, 1, 2.7);
         const look = backwards ? Math.PI : 0;
-        if (mode === 'Hood') {
-            const eye = offset(car, car.heading, -0.25, 0.37);
-            const goal = offset(car, car.heading + look, -0.25, 24);
-            camera.position.set(eye.x, plane.y + (backwards ? 1.35 : 1.072), eye.z);
+        if (profile.kind === 'subway') {
+            if (mode === 'Driver') cab(car, backwards, plane, suspension);
+            else recovering = train(car, dt, look, portrait, plane);
+        } else if (mode === 'Driver') {
+            const { x, y, z } = vehicles[car.vehicle].eye;
+            const eye = offset(car, car.heading, x, -z);
+            const goal = offset(car, car.heading + look, x, 24);
+            camera.position.set(eye.x, plane.y + (backwards ? 1.35 : y), eye.z);
             const grade = (elevation(goal) - plane.y) * 0.54 + (backwards ? -1 : 1) * plane.pitch * 11;
             camera.lookAt(goal.x, plane.y + grade - 1.37, goal.z);
             camera.rotateZ(plane.roll * (backwards ? -0.55 : 0.55));
@@ -121,6 +202,10 @@ export function drivingView(elevation: Elevation) {
         return recovering;
     }
 
+    function setZoom(value: number) {
+        if (mode === 'Chase') zoom = clamp(value, 0.59, 1.84);
+    }
+
     return {
         camera, update, reset, cycle,
         resize(aspect: number) {
@@ -133,10 +218,11 @@ export function drivingView(elevation: Elevation) {
         rotate(x: number, y: number) {
             if (!dragging) return;
             orbit += x * 0.007;
-            height = clamp(height + y * 0.014, 0.5, 5.8);
+            height = clamp(height + y * profile.drag, profile.low, profile.high);
         },
-        zoomBy(amount: number) {
-            if (mode === 'Chase') zoom = clamp(zoom + amount * 0.00078, 0.59, 1.84);
+        zoomBy(amount: number) { setZoom(zoom + amount * 0.00078); },
+        magnify(factor: number) {
+            if (factor > 0) setZoom(zoom / factor);
         },
     };
 }

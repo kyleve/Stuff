@@ -1,4 +1,4 @@
-import { front, rear, wheelbase } from '../car/dimensions.ts';
+import { vehicles, type Vehicle } from '../car/vehicles.ts';
 import { onHardSurface } from '../world/margins.ts';
 import type { Elevation } from '../world/elevation.ts';
 import { clamp, offset, type Point, type Pose } from '../world/roads.ts';
@@ -11,7 +11,8 @@ interface DrivingSurface {
 
 // Fit the rigid chassis to the four tyre contacts. The body can then
 // lean and dive on its suspension independently of the road grade.
-export function wheelPlane(car: Pose, elevation: Elevation) {
+export function wheelPlane(car: Pose & { vehicle: Vehicle }, elevation: Elevation) {
+    const { front, rear, wheelbase } = vehicles[car.vehicle];
     const contact = (right: number, forward: number) => elevation(offset(car, car.heading, right, forward));
     const fl = contact(-front.track / 2, -front.z), fr = contact(front.track / 2, -front.z);
     const rl = contact(-rear.track / 2, -rear.z), rr = contact(rear.track / 2, -rear.z);
@@ -30,9 +31,17 @@ export interface Controls {
     handbrake: boolean;
 }
 
-export function parked(pose: Pose) {
+export function fits(pose: Pose, vehicle: Vehicle, blocked: DrivingSurface['blocked']) {
+    const s = Math.sin(pose.heading), c = Math.cos(pose.heading);
+    for (const { right, forward } of vehicles[vehicle].probes) {
+        if (blocked({ x: pose.x + c * right + s * forward, z: pose.z + s * right - c * forward })) return false;
+    }
+    return true;
+}
+
+export function parked({ x, z, heading }: Pose, vehicle: Vehicle) {
     return {
-        ...pose, speed: 0, steer: 0, yawRate: 0, slip: 0, travel: 0, trip: 0,
+        x, z, heading, vehicle, speed: 0, steer: 0, yawRate: 0, slip: 0, travel: 0, trip: 0,
         acceleration: 0, brakes: false, reverseDelay: 0, offRoad: false, impact: 0,
     };
 }
@@ -50,6 +59,7 @@ function approach(value: number, target: number, amount: number) {
 }
 
 function drive(car: Car, input: Controls, dt: number, { blocked, elevation, grip = 1 }: DrivingSurface) {
+    const { handling, wheelbase } = vehicles[car.vehicle];
     car.offRoad = !onHardSurface(car);
     const v = car.speed;
     const braking = (input.brake && v > 0) || (input.throttle && v < 0);
@@ -64,36 +74,37 @@ function drive(car: Car, input: Controls, dt: number, { blocked, elevation, grip
     const gravity = 9.81 * clamp(Math.sin(pitch), -0.3, 0.3);
     let speed: number;
     if (car.brakes) {
-        speed = approach(v, 0, dt * ((input.handbrake ? 14.8 : 12.9) * grip + Math.sign(v) * gravity));
+        speed = approach(v, 0, dt * Math.max(0, (input.handbrake ? handling.emergency : handling.brake) * grip + Math.sign(v) * gravity));
     } else {
         // Letting go of the accelerator scrubs speed before a bend, even
         // when both thumbs are busy changing direction on the touch controls.
         const traction = Math.sqrt(grip);
         // On a steep, slippery bank reverse needs at least 1 m/s²
         // against gravity to overcome rolling resistance and crawl out.
-        const reverse = Math.max(4.5 * traction, 1 - gravity);
-        const force = input.throttle ? 7.3 * traction / (1 + v * 0.028) : input.brake && !car.reverseDelay ? -reverse : 0;
+        const reverse = Math.max(handling.reverse * traction, 1 - gravity);
+        const forward = Math.max(handling.thrust * traction / (1 + v * 0.028), gravity + 1);
+        const force = input.throttle ? forward : input.brake && !car.reverseDelay ? -reverse : 0;
         const resistance = 0.28 + v * v * 0.00095 + (car.offRoad ? Math.abs(v) * 0.66 : 0);
-        const lift = force ? 0 : 1.12 + Math.abs(v) * 0.086;
+        const lift = force ? 0 : handling.lift * (1 + Math.abs(v) * (0.086 / 1.12));
         const rolling = v + dt * (force - gravity);
-        speed = !force && rolling * v <= 0 ? 0 : approach(clamp(rolling, -9, 54), 0, (resistance + lift) * dt);
+        speed = !force && rolling * v <= 0 ? 0 : approach(clamp(rolling, -handling.maxReverse, handling.maxSpeed), 0, (resistance + lift) * dt);
     }
     // Bicycle model with a speed-dependent steering lock and a lateral grip limit.
-    const lock = 0.61 / (1 + speed * speed * 0.0115);
+    const lock = handling.lock / (1 + speed * speed * handling.steeringFalloff);
     const target = (Number(input.right) - Number(input.left)) * lock;
     // Ramp into a turn for small corrections, but centre promptly on release
     // or a change of direction so the car doesn't keep steering past the apex.
     const returning = target === 0 || car.steer * target < 0;
     car.steer = approach(car.steer, target, lock * dt * (returning ? 20 : 6.4));
-    const limit = grip * (input.handbrake ? 18 : car.offRoad ? 6.5 : 15) / Math.max(Math.abs(speed), 1);
-    const turn = clamp(speed * Math.tan(car.steer) / wheelbase, -limit, limit);
+    const limit = grip * (input.handbrake ? handling.lateral * 1.2 : car.offRoad ? 6.5 : handling.lateral) / Math.max(Math.abs(speed), 1);
+    const turn = clamp(speed * Math.tan(car.steer) * handling.steeringAxles / wheelbase, -limit, limit);
     car.yawRate += (turn - car.yawRate) * (1 - Math.exp(-(returning ? 50 : 24) * dt));
     const slip = input.handbrake ? 0.29 : 0.026 + (1 - grip) * 0.17;
     car.slip += (car.yawRate * slip - car.slip) * (1 - Math.exp(-12 * dt));
     const heading = car.heading + car.yawRate * dt;
     const next = offset(car, heading - car.slip, 0, speed * dt);
     car.impact = Math.max(0, car.impact - 2.5 * dt);
-    if (blocked(next) || blocked(offset(next, heading, 0, 1.25)) || blocked(offset(next, heading, 0, -1.25))) {
+    if (!fits({ ...next, heading }, car.vehicle, blocked)) {
         car.impact = Math.max(car.impact, Math.min(1, Math.abs(speed) / 9));
         car.speed = 0;
         car.acceleration = 0;

@@ -21,7 +21,7 @@ void test('slick pavement lengthens emergency stops and widens tight turns witho
         settings.setWeather(weather);
         const { grip } = settings.sample(0, 0);
         const surface = { elevation: () => 0, blocked: () => false, grip };
-        const stop = parked(home), turn = parked(home);
+        const stop = parked(home, 'opel'), turn = parked(home, 'opel');
         stop.speed = turn.speed = 20;
         for (let i = 0; i < 180; i++) {
             advance(stop, { ...idle, handbrake: true }, 1 / 60, surface);
@@ -43,7 +43,7 @@ void test('reverse can climb out of a steep ditch in winter rain', () => {
     settings.setWeather('rain');
     const { grip } = settings.sample(0, 0);
     const surface = { elevation: (p: { z: number }) => p.z * 0.4, blocked: () => false, grip };
-    const car = parked({ x: -377, z: 814, heading: 0 });
+    const car = parked({ x: -377, z: 814, heading: 0 }, 'opel');
     for (let i = 0; i < 180; i++) advance(car, { ...idle, brake: true }, 1 / 60, surface);
     assert.ok(car.z > 815 && car.speed < 0);
 });
@@ -79,7 +79,7 @@ void test('each named street is selectable and starts in a clear lane on that st
     names.delete('Turn Lane');
     assert.deepEqual(new Set(destinations.map(d => d.name)), names);
     for (const { name, pose } of destinations) {
-        const car = parked(pose);
+        const car = parked(pose, 'opel');
         assert.equal(nearestRoad(car).road.name, name);
         for (let i = 0; i < 10; i++) advance(car, { ...idle, throttle: true }, 0.1, level);
         assert.ok(car.trip > 1.7 && !car.offRoad, name);
@@ -89,7 +89,7 @@ void test('each named street is selectable and starts in a clear lane on that st
 void test('a map click west of Russvern keeps the selected Prince of Wales approach at their shared endpoint', () => {
     const selected = nearestRoad({ x: -337.75, z: -76 });
     assert.equal(selected.road.name, 'Prince of Wales Drive');
-    const car = parked(laneStart(selected));
+    const car = parked(laneStart(selected), 'opel');
     assert.equal(nearestRoad(car).road.name, selected.road.name);
     assert.equal(car.heading, selected.heading);
     assert.ok(Math.abs(car.heading) < 0.2);
@@ -145,7 +145,7 @@ void test('the farmyard is open beside the gambrel barn and the Church Street to
 });
 
 void test('the whole turning circle has road grip up to the surveyed edge', () => {
-    const paved = parked(home);
+    const paved = parked(home, 'opel');
     paved.speed = 6;
     advance(paved, idle, 1 / 120, level);
     assert.ok(turningCircles.length > 0);
@@ -157,14 +157,14 @@ void test('the whole turning circle has road grip up to the surveyed edge', () =
         for (let i = 0; i < 24; i++) {
             const angle = i * Math.PI / 12;
             const p = offset(circle, angle, 0, circle.radius - 1.6);
-            const car = parked({ ...p, heading: angle + Math.PI / 2 });
+            const car = parked({ ...p, heading: angle + Math.PI / 2 }, 'opel');
             car.speed = 6;
             advance(car, idle, 1 / 120, level);
             assert.equal(car.speed, paved.speed, circle.name);
             const outside = offset(circle, angle, 0, circle.radius + 1.5);
             // The approach and driveways continue beyond the turning circle.
             if (nearestRoad(outside).distance < 5 || onDriveway(outside)) continue;
-            const lawn = parked({ ...outside, heading: angle });
+            const lawn = parked({ ...outside, heading: angle }, 'opel');
             advance(lawn, idle, 1 / 120, level);
             assert.ok(lawn.offRoad, circle.name);
             grass++;
@@ -250,7 +250,7 @@ void test('every driveway has a clear paved route from the street to the garage'
                     if (distance(p, front) < 2.5) continue;
                     // A clear centreline alone can leave a lamp in front of one of the two doors.
                     for (const side of twin ? [-1.4, 0, 1.4] : [0]) {
-                        const car = parked({ ...offset(p, heading, side, 0), heading });
+                        const car = parked({ ...offset(p, heading, side, 0), heading }, 'opel');
                         car.speed = 3;
                         advance(car, idle, 1 / 60, level);
                         assert.ok(car.speed > 0 && !car.offRoad, 'Driveway near ' + JSON.stringify(p));
@@ -262,7 +262,7 @@ void test('every driveway has a clear paved route from the street to the garage'
 });
 
 void test('Prince of Wales pavement still has grip where the narrower Russvern centreline is closer', () => {
-    const car = parked({ x: -298.9, z: -67.8, heading: 0 });
+    const car = parked({ x: -298.9, z: -67.8, heading: 0 }, 'opel');
     assert.equal(nearestRoad(car).road.name, 'Russvern Drive');
     advance(car, idle, 1 / 60, level);
     assert.equal(car.offRoad, false);
@@ -271,7 +271,7 @@ void test('Prince of Wales pavement still has grip where the narrower Russvern c
 void test('selecting a closed end of the map places the car inside it facing town', () => {
     assert.ok(barriers.length > 0);
     for (const end of barriers) {
-        const car = parked(laneStart(nearestRoad(end)));
+        const car = parked(laneStart(nearestRoad(end)), 'opel');
         const start = distance(end, car);
         for (let i = 0; i < 10; i++) advance(car, { ...idle, throttle: true }, 0.1, level);
         assert.ok(distance(end, car) > start + 1.7, end.approaches[0].road.name);
@@ -280,7 +280,7 @@ void test('selecting a closed end of the map places the car inside it facing tow
 
 void test('turning around and driving into each real closure stops the GT before its centre passes the fence', () => {
     for (const end of barriers) {
-        const car = parked(laneStart(nearestRoad(end)));
+        const car = parked(laneStart(nearestRoad(end)), 'opel');
         car.heading += Math.PI;
         car.speed = 24;
         for (let i = 0; i < 2; i++) advance(car, idle, 0.1, level);
@@ -290,7 +290,7 @@ void test('turning around and driving into each real closure stops the GT before
 });
 
 void test('braking stops before reversing, while the handbrake holds', () => {
-    const car = parked(home);
+    const car = parked(home, 'opel');
     const tick = (input: Partial<Controls>) => advance(car, { ...idle, ...input }, 0.1, level);
     for (let i = 0; i < 15; i++) tick({ throttle: true });
     assert.ok(car.z < home.z && car.speed > 5);
@@ -308,7 +308,7 @@ void test('braking stops before reversing, while the handbrake holds', () => {
 
 void test('steering turns the other way in reverse and does not pivot a parked car', () => {
     for (const direction of [0, 1, -1]) {
-        const car = parked(home);
+        const car = parked(home, 'opel');
         car.speed = direction * 5;
         advance(car, { ...idle, right: true }, 0.1, level);
         assert.equal(Math.sign(car.heading - home.heading), direction);
@@ -318,7 +318,7 @@ void test('steering turns the other way in reverse and does not pivot a parked c
 const straight = destinations.find(d => d.name === 'Prince of Wales Drive')!.pose;
 
 void test('the GT gets to 100 km/h in about six seconds and stops within 32 m on pavement', () => {
-    const car = parked(straight);
+    const car = parked(straight, 'opel');
     for (let i = 0; i < 60; i++) advance(car, { ...idle, throttle: true }, 0.1, level);
     assert.ok(car.speed * 3.6 > 98 && car.speed * 3.6 < 102);
     const before = car.trip;
@@ -330,7 +330,7 @@ void test('the GT gets to 100 km/h in about six seconds and stops within 32 m on
 void test('a tap makes a small correction while a held turn mostly happens before release', () => {
     for (const side of ['left', 'right']) {
         for (const frames of [9, 36]) {
-            const car = parked(straight);
+            const car = parked(straight, 'opel');
             car.speed = 50 / 3.6;
             const degrees = () => (car.heading - straight.heading) * 180 / Math.PI * (side === 'left' ? -1 : 1);
             for (let i = 0; i < frames; i++) advance(car, { ...idle, [side]: true }, 1 / 120, level);
@@ -343,13 +343,13 @@ void test('a tap makes a small correction while a held turn mostly happens befor
 });
 
 void test('a long frame cannot move the nose through a barrier or replay suspended time', () => {
-    const car = parked({ x: 0, z: 0, heading: 0 });
+    const car = parked({ x: 0, z: 0, heading: 0 }, 'opel');
     car.speed = 44;
     advance(car, idle, 40, { ...level, blocked: p => Math.abs(p.z + 5) < 0.5 });
     assert.ok(car.z > -3.76 && car.z < -2.5);
     assert.equal(car.speed, 0);
     assert.ok(car.impact > 0);
-    const released = parked(home);
+    const released = parked(home, 'opel');
     released.speed = 40;
     advance(released, idle, 15, level);
     assert.ok(released.travel <= 6);

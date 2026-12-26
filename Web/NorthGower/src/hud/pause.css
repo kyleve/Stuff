@@ -265,6 +265,33 @@ small a:hover {
     font-size: 15px;
 }
 
+/* Keep the destination picker in reach while the longer keyboard
+   reference scrolls beside it on a short desktop. */
+@media (width >= 756px) and (pointer: fine) {
+    .map {
+        position: sticky;
+        top: 0;
+        max-height: calc(100dvh - 46px);
+    }
+
+    .options {
+        padding-block: 19px;
+        gap: 16px;
+    }
+
+    .actions button {
+        padding-block: 10px;
+    }
+
+    dl {
+        gap: 5px;
+    }
+
+    dd kbd {
+        padding-block: 2px;
+    }
+}
+
 @media (pointer: coarse) {
     dl {
         display: none;

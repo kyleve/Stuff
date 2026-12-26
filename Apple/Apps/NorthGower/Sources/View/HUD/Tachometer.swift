@@ -10,7 +10,11 @@ struct Tachometer: View {
         switch instruments.gear {
             case -1: String(localized: .gameGearReverse)
             case 0: String(localized: .gameGearNeutral)
-            default: instruments.gear.formatted()
+            default:
+                switch instruments.vehicle {
+                    case .opel: instruments.gear.formatted()
+                    case .r68: String(localized: .gameGearForward)
+                }
         }
     }
 
@@ -53,10 +57,21 @@ struct Tachometer: View {
             )
             return path
         }
-        let revs = Double(instruments.rpm) / 1000
+        let reading: Double
+        let labelStep, increment: Int
+        switch instruments.vehicle {
+            case .opel:
+                reading = Double(instruments.rpm) / 1000
+                labelStep = 5
+                increment = 1
+            case .r68:
+                reading = Double(instruments.speed) / 12.5
+                labelStep = 10
+                increment = 25
+        }
         context.stroke(arc(0, 6), with: .color(style.gauge.arc.opacity(0.41)), lineWidth: 0.017)
         context.stroke(arc(6, 8), with: .color(style.gauge.warning), lineWidth: 0.024)
-        context.stroke(arc(0, revs), with: .color(style.orange), lineWidth: 0.047)
+        context.stroke(arc(0, reading), with: .color(style.orange), lineWidth: 0.047)
         for notch in 0 ... 40 {
             let mark = Double(notch) / 5
             let bold = notch.isMultiple(of: 5)
@@ -65,21 +80,22 @@ struct Tachometer: View {
             tick.move(to: point(mark, bold ? 0.77 : 0.83))
             tick.addLine(to: point(mark, 0.895))
             context.stroke(tick, with: .color(color), lineWidth: bold ? 0.021 : 0.011)
-            if bold {
+            if notch.isMultiple(of: labelStep) {
                 var label = context
                 let anchor = point(mark, 0.665)
                 label.translateBy(x: anchor.x, y: anchor.y)
                 label.scaleBy(x: 0.01, y: 0.01)
-                let digit = Text(notch / 5, format: .number).font(.system(size: 12, weight: .bold))
+                let value = notch / labelStep * increment
+                let digit = Text(value, format: .number).font(.system(size: 12, weight: .bold))
                     .foregroundStyle(color)
                 label.draw(digit, at: .zero)
             }
         }
 
         var needle = Path()
-        needle.move(to: point(revs, 0.505))
-        needle.addLine(to: point(revs - 0.073, 0.995))
-        needle.addLine(to: point(revs + 0.073, 0.995))
+        needle.move(to: point(reading, 0.505))
+        needle.addLine(to: point(reading - 0.073, 0.995))
+        needle.addLine(to: point(reading + 0.073, 0.995))
         needle.closeSubpath()
         context.fill(needle, with: .color(style.orange))
     }

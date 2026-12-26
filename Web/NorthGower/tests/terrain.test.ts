@@ -141,7 +141,7 @@ void test('plough banks leave access to home, the school and the supermarket', (
 
 void test('the wide rear tyres leave separate tracks on the grade with no line across a map jump or thaw', () => {
     const tracks = tyreTracks(elevation);
-    const car = parked(home);
+    const car = parked(home, 'opel');
     tracks.follow(car, true);
     assert.ok(!tracks.mesh.visible);
     Object.assign(car, offset(car, car.heading, 0, 0.38));
@@ -155,7 +155,7 @@ void test('the wide rear tyres leave separate tracks on the grade with no line a
         assert.ok(distance(p, { x: pos.getX(i), z: pos.getZ(i) }) < 0.001);
         assert.ok(pos.getY(i) > elevation(p) && pos.getY(i) < elevation(p) + 0.03);
     }
-    const next = parked(creekStart.pose);
+    const next = parked(creekStart.pose, 'opel');
     tracks.follow(next, true);
     assert.equal(geometry.drawRange.count, 0);
     for (let i = 0; i < 800; i++) {
@@ -237,7 +237,7 @@ void test('both lanes have a continuous driving surface even where the ground su
         for (const side of [-1, 1]) {
             for (let d = 0; d < length; d++) {
                 const p = offset(mix(a, b, d / length), heading, side * road.width / 4);
-                const plane = wheelPlane({ ...p, heading }, elevation);
+                const plane = wheelPlane({ ...p, heading, vehicle: 'opel' }, elevation);
                 assert.ok(plane.y > 85 && plane.y < 106);
                 assert.ok(Math.abs(plane.pitch) < 0.09 && Math.abs(plane.roll) < 0.09,
                     road.name + ' near ' + JSON.stringify(p));
@@ -293,7 +293,7 @@ void test('both entrances join the gravel yard below Stratton without crossing t
         for (let s = 0; s < length; s += 0.25) {
             const point = mix(a, b, s / length);
             assert.ok(onHardSurface(point) && !blocked(point));
-            const car = wheelPlane({ ...point, heading: bearing(a, b) }, elevation);
+            const car = wheelPlane({ ...point, heading: bearing(a, b), vehicle: 'opel' }, elevation);
             assert.ok(Math.abs(car.roll) < 0.09 && Math.abs(car.pitch) < 0.13);
         }
     }
@@ -320,7 +320,7 @@ void test('both turn lanes at Danbury carry the tyres and a map reset lands in t
     for (const [start, end, right] of [[1090, 1175, 0.2], [1200, 1218, -6.4], [1070, 1252, 3.75]]) {
         for (let s = start; s <= end; s++) {
             const p = road.at(s, right);
-            const plane = wheelPlane(p, elevation);
+            const plane = wheelPlane({ ...p, vehicle: 'opel' }, elevation);
             assert.ok(Math.abs(plane.pitch) < 0.08 && Math.abs(plane.roll) < 0.08);
             assert.ok(!blocked(p));
             for (const edge of [-0.69, 0.69]) assert.ok(onStreet(road.at(s, right + edge), 0));
@@ -383,7 +383,7 @@ void test('the driveway through the open rail on Fourth Line meets the deck with
     const gate = offset(bridge, bridge.heading, -bridge.left, -13.2);
     const { kerb, front } = buildings.find(h => h.drive && distance(h.drive.kerb, gate) < 6)!.drive!;
     const heading = bearing(kerb, front);
-    const at = (s: number) => wheelPlane({ ...offset(kerb, heading, 0, s), heading }, elevation);
+    const at = (s: number) => wheelPlane({ ...offset(kerb, heading, 0, s), heading, vehicle: 'opel' }, elevation);
     let previous = at(0);
     for (let s = 0.02; s < distance(kerb, front) - 2; s += 0.02) {
         const plane = at(s);
@@ -403,7 +403,7 @@ void test('the merging lane over Taylor Creek stays paved and clear to the taper
                 const q = offset(p, heading, x);
                 assert.ok(nearPavement(q) && !blocked(q) && !onWalkway(q), JSON.stringify(q));
             }
-            const plane = wheelPlane({ ...p, heading }, elevation);
+            const plane = wheelPlane({ ...p, heading, vehicle: 'opel' }, elevation);
             assert.ok(Math.abs(plane.pitch) < 0.09 && Math.abs(plane.roll) < 0.09, JSON.stringify(p));
         }
     }
@@ -628,7 +628,7 @@ void test('driveway crossings bridge the ditches without tipping the car', () =>
                 for (let s = 0; s < length; s += 0.5) {
                     const p = mix(a, b, s / length);
                     if (distance(p, drive.front) < 2) continue;
-                    const plane = wheelPlane({ ...p, heading: bearing(a, b) }, elevation);
+                    const plane = wheelPlane({ ...p, heading: bearing(a, b), vehicle: 'opel' }, elevation);
                     assert.ok(Math.abs(plane.pitch) < 0.13 && Math.abs(plane.roll) < 0.09, JSON.stringify(p));
                 }
             }
@@ -654,7 +654,7 @@ void test('both entrances at the recreation centre and the ball lot take the GT 
         for (let i = 1; i < route.length; i++) {
             const a = route[i - 1], b = route[i], heading = bearing(a, b);
             for (let s = 0; s < distance(a, b); s += 0.5) {
-                const car = parked({ ...offset(a, heading, 0, s), heading });
+                const car = parked({ ...offset(a, heading, 0, s), heading }, 'opel');
                 advance(car, input, 1 / 60, surface);
                 assert.ok(!car.offRoad && car.speed > 0, JSON.stringify(car));
             }
@@ -695,7 +695,7 @@ void test('the north corner lot connects to both roads and lets the GT back out 
     ] as const) {
         assert.equal(nearestRoad(from).road.name, name);
         for (const [a, b] of [[from, to], [to, from]]) {
-            const car = parked({ ...a, heading: bearing(a, b) });
+            const car = parked({ ...a, heading: bearing(a, b) }, 'opel');
             for (let frame = 0; frame < 300 && car.trip < distance(a, b); frame++) {
                 advance(car, input, 1 / 60, surface);
                 assert.ok(!car.offRoad && !car.impact, name);
@@ -704,7 +704,7 @@ void test('the north corner lot connects to both roads and lets the GT back out 
             assert.equal(inParkingLot(car), b === to);
         }
     }
-    const car = parked({ ...storeLot.pose, heading: bearing(storeLot.pose, grocery.pad) });
+    const car = parked({ ...storeLot.pose, heading: bearing(storeLot.pose, grocery.pad) }, 'opel');
     for (let frame = 0; frame < 300 && !car.impact; frame++) advance(car, input, 1 / 60, surface);
     assert.ok(car.impact && car.speed === 0);
     const parkedDistance = distance(car, grocery.pad);
@@ -723,7 +723,7 @@ void test('the apron opposite Andrew connects both surfaces to Fourth Line besid
         assert.ok(onWalkway(kerb) && elevation(kerb) - ground(kerb) < 0.05);
         assert.ok(inParkingLot(space));
         const street = yard(site, x, 19.8);
-        const car = parked({ ...street, heading: bearing(street, space) });
+        const car = parked({ ...street, heading: bearing(street, space) }, 'opel');
         for (let i = 0; i < 300 && car.trip < distance(street, space); i++) {
             advance(car, input, 1 / 60, surface);
             assert.ok(!car.offRoad && !car.impact);
@@ -765,7 +765,7 @@ void test('the lumber yard wraps behind the entrance without blocking the lane b
     const exit = yard(site, 25, 33.6), yardEnd = yard(site, 25, -11);
     assert.equal(nearestRoad(exit).road.name, 'Roger Stevens Drive');
     assert.equal(locationName(yardEnd), 'Perkins Lumber');
-    const car = parked({ ...exit, heading: bearing(exit, yardEnd) });
+    const car = parked({ ...exit, heading: bearing(exit, yardEnd) }, 'opel');
     for (let i = 0; i < 360 && car.trip < distance(exit, yardEnd); i++) {
         advance(car, input, 1 / 60, surface);
         assert.ok(!car.offRoad && !car.impact);
@@ -808,7 +808,7 @@ void test('the library forecourt runs from Fourth Line Road to the recessed entr
     const road = yard(site, 2, 23.5), bay = yard(site, 2, 12.9);
     assert.equal(nearestRoad(road).road.name, 'Fourth Line Road');
     assert.equal(locationName(bay), 'North Gower Library');
-    const car = parked({ ...road, heading: bearing(road, bay) });
+    const car = parked({ ...road, heading: bearing(road, bay) }, 'opel');
     for (let frame = 0; frame < 180 && car.trip < distance(road, bay); frame++) {
         advance(car, input, 1 / 60, surface);
         assert.ok(!car.offRoad && !car.impact);
@@ -859,7 +859,7 @@ void test('the school loop reaches both Church Street entrances and keeps the gr
         const a = route[i - 1], b = route[i], heading = bearing(a, b);
         for (let d = 0; d < distance(a, b); d += 0.4) {
             const p = offset(a, heading, 0, d);
-            const plane = wheelPlane({ ...p, heading }, elevation);
+            const plane = wheelPlane({ ...p, heading, vehicle: 'opel' }, elevation);
             assert.ok(Math.abs(plane.pitch) < 0.1 && Math.abs(plane.roll) < 0.07);
             assert.ok(inParkingLot(p) || nearPavement(p));
             for (const reach of [-1.25, 0, 1.25]) assert.ok(!blocked(offset(p, heading, 0, reach)));
@@ -871,7 +871,7 @@ void test('reversing the heading swaps uphill and downhill without moving a park
     const input = { throttle: false, brake: false, left: false, right: false, handbrake: false };
     const slope = { blocked, elevation: ({ z }: { z: number }) => 90 - z * 0.065 };
     for (const heading of [0, Math.PI]) {
-        const car = parked({ ...home, heading });
+        const car = parked({ ...home, heading }, 'opel');
         const facing = heading === 0 ? 1 : -1;
         const plane = wheelPlane(car, slope.elevation);
         assert.ok(Math.abs(Math.tan(plane.pitch) - facing * 0.065) < 1e-6);
@@ -880,7 +880,7 @@ void test('reversing the heading swaps uphill and downhill without moving a park
         assert.equal(car.travel, 0);
         car.speed = 10;
         advance(car, input, 0.1, slope);
-        const level = parked({ ...home, heading });
+        const level = parked({ ...home, heading }, 'opel');
         level.speed = 10;
         advance(level, input, 0.1, { ...slope, elevation: () => 90 });
         assert.ok((level.speed - car.speed) * facing > 0.05);

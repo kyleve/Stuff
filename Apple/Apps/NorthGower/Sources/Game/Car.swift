@@ -12,15 +12,15 @@ struct DriverInput: Equatable {
 struct WheelPlane {
     let height, pitch, roll: Float
 
-    init(pose: Pose, map: DrivingMap) {
-        let front = map.survey.front
-        let rear = map.survey.rear
+    init(pose: Pose, spec: VehicleSpec, map: DrivingMap) {
+        let front = spec.front
+        let rear = spec.rear
         let fl = map.height(at: pose.offset(right: -front.track / 2, forward: -front.z))
         let fr = map.height(at: pose.offset(right: front.track / 2, forward: -front.z))
         let rl = map.height(at: pose.offset(right: -rear.track / 2, forward: -rear.z))
         let rr = map.height(at: pose.offset(right: rear.track / 2, forward: -rear.z))
         height = (fl + fr + rl + rr) / 4
-        pitch = atan((fl + fr - rl - rr) / (2 * map.survey.wheelbase))
+        pitch = atan((fl + fr - rl - rr) / (2 * spec.wheelbase))
         roll = atan((fr + rr - fl - rl) / (front.track + rear.track))
     }
 }
@@ -49,9 +49,11 @@ struct Transmission {
     }
 }
 
-/// The sport tune from the original game. Distances use metres, angles
+/// Distances use metres, angles
 /// use radians and signed speed and wheel travel are positive forward.
-struct Opel {
+struct Car {
+    let vehicle: Vehicle
+    let spec: VehicleSpec
     private(set) var pose: Pose
     private(set) var plane: WheelPlane
     private(set) var speed: Float = 0
@@ -66,9 +68,12 @@ struct Opel {
     private(set) var impact: Float = 0
     private var reverseDelay: Float = 0
 
-    init(parked pose: Pose, map: DrivingMap) {
+    init(_ vehicle: Vehicle, parked pose: Pose, map: DrivingMap, trip: Float = 0) {
+        self.vehicle = vehicle
+        spec = map.survey.vehicles[vehicle]
         self.pose = pose
-        plane = WheelPlane(pose: pose, map: map)
+        self.trip = trip
+        plane = WheelPlane(pose: pose, spec: spec, map: map)
     }
 
     var transmission: Transmission {
@@ -88,12 +93,12 @@ struct Opel {
     private mutating func step(_ input: DriverInput, dt: Float, map: DrivingMap, grip: Float) {
         offRoad = !map.isPaved(pose.position)
         let velocity = accelerate(input, dt: dt, pitch: plane.pitch, grip: grip)
-        turn(input, dt: dt, velocity: velocity, wheelbase: map.survey.wheelbase, grip: grip)
+        turn(input, dt: dt, velocity: velocity, grip: grip)
         let heading = pose.heading + yawRate * dt
         let position = pose.position + (heading - slip).offset(right: 0, forward: velocity * dt)
         let next = Pose(x: position.x, z: position.y, heading: heading)
         impact = max(0, impact - 2.5 * dt)
-        guard map.fits(next) else {
+        guard map.fits(next, vehicle: vehicle) else {
             impact = max(impact, min(1, abs(velocity) / 9))
             speed = 0
             acceleration = 0
@@ -101,7 +106,7 @@ struct Opel {
             return
         }
         if pose != next {
-            plane = WheelPlane(pose: next, map: map)
+            plane = WheelPlane(pose: next, spec: spec, map: map)
         }
         pose = next
         acceleration = (velocity - speed) / dt
@@ -116,10 +121,11 @@ struct Opel {
         pitch: Float,
         grip: Float,
     ) -> Float {
+        let handling = spec.handling
         let forward = input.throttle > 0
         let back = input.brake > 0
         brakes = input.handbrake || (back && (forward || speed > 0)) || (forward && speed < 0)
-        // Holding the brake stops the GT first. Only keeping the pedal
+        // Holding the brake stops the vehicle first. Only keeping the pedal
         // down beyond that short stop engages reverse.
         if speed > 0 {
             reverseDelay = 0.28
@@ -131,17 +137,20 @@ struct Opel {
 
         let gravity = 9.81 * sin(pitch).clamped(-0.3, 0.3)
         if brakes {
-            let force: Float = input.handbrake ? 14.8 : 12.9 * max(input.brake, input.throttle)
+            let force = input.handbrake ? handling.emergency : handling.brake * max(
+                input.brake,
+                input.throttle,
+            )
             let downhill = speed > 0 ? gravity : -gravity
             return approach(speed, target: 0, amount: dt * max(0, force * grip + downhill))
         }
 
         let traction = sqrt(grip)
         let force: Float = if forward {
-            7.3 * traction * input.throttle / (1 + speed * 0.028)
+            max(handling.thrust * traction / (1 + speed * 0.028), gravity + 1) * input.throttle
         } else if back, reverseDelay == 0 {
             // Full reverse can still back out of an icy ditch.
-            -max(4.5 * traction, 1 - gravity) * input.brake
+            -max(handling.reverse * traction, 1 - gravity) * input.brake
         } else {
             0
         }
@@ -150,26 +159,34 @@ struct Opel {
             return 0
         }
         let drag = 0.28 + speed * speed * 0.00095 + (offRoad ? abs(speed) * 0.66 : 0)
-        let lift = force == 0 ? 1.12 + abs(speed) * 0.086 : 0
-        return approach(rolling.clamped(-9, 54), target: 0, amount: (drag + lift) * dt)
+        let lift = force == 0 ? handling.lift * (1 + abs(speed) * (0.086 / 1.12)) : 0
+        return approach(
+            rolling.clamped(-handling.maxReverse, handling.maxSpeed),
+            target: 0,
+            amount: (drag + lift) * dt,
+        )
     }
 
     private mutating func turn(
         _ input: DriverInput,
         dt: Float,
         velocity: Float,
-        wheelbase: Float,
         grip: Float,
     ) {
         // Tight lock for a driveway, gentler inputs at highway speed.
         // Releasing or reversing a turn recentres faster than entering one.
-        let lock = 0.61 / (1 + velocity * velocity * 0.0115)
+        let handling = spec.handling
+        let lock = handling.lock / (1 + velocity * velocity * handling.steeringFalloff)
         let target = input.turn * lock
         let returning = target == 0 || steer * target < 0
         steer = approach(steer, target: target, amount: lock * dt * (returning ? 20 : 6.4))
-        let lateral = grip * (input.handbrake ? 18 : offRoad ? 6.5 : 15)
+        let lateral = grip *
+            (input.handbrake ? handling.lateral * 1.2 : offRoad ? 6.5 : handling.lateral)
         let limit = lateral / max(abs(velocity), 1)
-        let turn = (velocity * tan(steer) / wheelbase).clamped(-limit, limit)
+        let turn = (velocity * tan(steer) * handling.steeringAxles / spec.wheelbase).clamped(
+            -limit,
+            limit,
+        )
         yawRate += (turn - yawRate) * (1 - exp(-(returning ? 50 : 24) * dt))
         let drift = input.handbrake ? 0.29 : 0.026 + (1 - grip) * 0.17
         slip += (yawRate * drift - slip) * (1 - exp(-12 * dt))

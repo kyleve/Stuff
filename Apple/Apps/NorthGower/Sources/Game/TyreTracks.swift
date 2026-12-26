@@ -8,7 +8,7 @@ struct TyreTracks {
     private var metres: Float = 0
     private(set) var sections: [simd_float4x4] = []
 
-    mutating func follow(_ car: Opel, map: DrivingMap) {
+    mutating func follow(_ car: Car, map: DrivingMap) {
         let pose = car.pose
         guard let start = last else {
             last = pose
@@ -18,7 +18,7 @@ struct TyreTracks {
         guard length >= 0.28 else { return }
         // Half-metre spans follow steep banks even after a slow frame.
         let count = Int(ceil(length / 0.51))
-        var previous = section(start, map: map)
+        var previous = section(start, rear: car.spec.rear, map: map)
         for index in 1 ... count {
             let t = Float(index) / Float(count)
             let p = start.position + (pose.position - start.position) * t
@@ -28,7 +28,7 @@ struct TyreTracks {
                 heading: start.heading + (pose.heading - start.heading) * t,
             )
             metres += length / Float(count)
-            let next = section(current, map: map)
+            let next = section(current, rear: car.spec.rear, map: map)
             if sections.count < 1024 {
                 sections.append(previous)
                 sections.append(next)
@@ -44,8 +44,7 @@ struct TyreTracks {
 
     /// A raw terrain sample misses the raised deck on a bridge approach.
     /// Each column carries the actual tyre contact and its tread coordinate.
-    private func section(_ pose: Pose, map: DrivingMap) -> simd_float4x4 {
-        let rear = map.survey.rear
+    private func section(_ pose: Pose, rear: VehicleSpec.Axle, map: DrivingMap) -> simd_float4x4 {
         func edge(_ side: Float, _ offset: Float) -> SIMD4<Float> {
             let point = pose.offset(
                 right: side * rear.track / 2 + offset * rear.halfWidth,

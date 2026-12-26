@@ -39,6 +39,8 @@ typedef struct {
     NGMatrix creekMirror;
     NGMatrix inverseCar;
     NGMatrix car;
+    NGMatrix inverseBody;
+    NGMatrix body;
     NGVector eye;        // camera position, seconds
     NGVector sun;        // direction, slope of sky panorama
     NGVector light;      // direction, shadow texel size
@@ -49,7 +51,10 @@ typedef struct {
     NGVector sky;        // twilight, night, street lamps, cloud cover
     NGVector weather;    // wetness, mist, rain, snow
     NGVector season;     // spring, autumn, winter, paint row
-    NGVector focus;      // GT centre, half wheelbase
+    NGVector focus;      // vehicle centre, half wheelbase
+    NGVector hull;       // half-width, half-length, roof height, reserved
+    NGVector headlamp;   // local right lamp xyz, reserved
+    NGVector marker;     // local right rear light xyz, reserved
     NGVector tyres;      // front and rear half-track and tyre half-width
     NGVector motion;     // headlamps, tail lights, brake lights, signed spray velocity on pavement
     NGVector patch;      // local mask origin xz, ground mesh anchor xz
@@ -99,5 +104,8 @@ typedef struct {
 #define NG_WATER 14u
 #define NG_SNOW 15u
 #define NG_GRASS 16u
+#define NG_ILLUMINATED 17u
+#define NG_INTERIOR 18u
+#define NG_TAIL 19u
 
 #endif

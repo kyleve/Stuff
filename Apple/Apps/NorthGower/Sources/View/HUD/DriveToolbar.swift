@@ -2,25 +2,20 @@ import SFSafeSymbols
 import SwiftUI
 
 struct DriveToolbar: View {
-    @Environment(\.gameStyle) private var style
     let session: DriveSession
     let compact: Bool
 
     var body: some View {
         HStack(spacing: compact ? 5 : 10) {
-            ViewThatFits(in: .horizontal) {
-                OpelBadge(small: compact)
-                if !compact {
-                    OpelBadge(small: true)
-                }
-                OpelBadge(small: true, includesYear: false)
-                Color.clear.frame(width: 0, height: 0)
+            let vehicle = session.instruments.vehicle
+            VehicleButton(vehicle: vehicle, compact: compact) {
+                session.perform(.garage, date: .now)
             }
             Spacer(minLength: 0)
             ConditionsPill(session: session, compact: compact)
             ToolbarAction(
                 title: .controlCamera,
-                value: session.instruments.camera.name,
+                value: session.instruments.camera.name(for: vehicle),
                 icon: .camera,
             ) {
                 session.perform(.camera, date: .now)
@@ -35,6 +30,32 @@ struct DriveToolbar: View {
         }
         .buttonStyle(InstrumentStyle())
         .foregroundStyle(.white)
+    }
+}
+
+private struct VehicleButton: View {
+    @Environment(\.gameStyle) private var style
+    let vehicle: Vehicle
+    let compact: Bool
+    let choose: () -> Void
+
+    var body: some View {
+        Button(action: choose) {
+            ViewThatFits(in: .horizontal) {
+                if !compact {
+                    VehicleBadge(vehicle: vehicle, small: false)
+                }
+                VehicleBadge(vehicle: vehicle, small: true)
+                VehicleBadge(vehicle: vehicle, small: true, includesNumber: false)
+                Image(systemSymbol: vehicle.symbol)
+            }
+            .frame(minWidth: style.minimumTap, minHeight: style.minimumTap)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(.garageChange))
+        .accessibilityValue(Text(vehicle.accessibleName))
+        .help(Text(.garageChange))
     }
 }
 

@@ -1,0 +1,27 @@
+import type { Vehicle } from '../car/vehicles.ts';
+import { choices, fleet } from './fleet.ts';
+
+export function garage(canvas: HTMLCanvasElement, choose: (vehicle: Vehicle) => void) {
+    const badge = document.querySelector<HTMLElement>('#vehicle')!;
+    const symbol = document.querySelector<SVGElement>('#opel-badge')!;
+    const route = document.querySelector<HTMLElement>('#route')!;
+    const name = document.querySelector<HTMLElement>('#model')!;
+    const number = document.querySelector<HTMLElement>('#number')!;
+    const buttons = choices.map(id => {
+        const button = document.querySelector<HTMLButtonElement>('#select-' + id)!;
+        button.addEventListener('click', () => choose(id));
+        return { id, button };
+    });
+
+    return (vehicle: Vehicle) => {
+        const spec = fleet[vehicle];
+        for (const { id, button } of buttons) button.setAttribute('aria-pressed', String(id === vehicle));
+        badge.setAttribute('aria-label', 'Change vehicle, ' + spec.name);
+        symbol.toggleAttribute('hidden', vehicle !== 'opel');
+        route.hidden = vehicle !== 'r68';
+        name.textContent = spec.name;
+        number.textContent = spec.number;
+        canvas.setAttribute('aria-label', 'Drive the ' + spec.description);
+        document.title = 'North Gower · ' + spec.description;
+    };
+}

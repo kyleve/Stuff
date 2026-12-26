@@ -2,13 +2,13 @@ import simd
 
 enum CameraMode: CaseIterable {
     case chase
-    case hood
+    case driver
     case overhead
 
     var next: CameraMode {
         switch self {
-            case .chase: .hood
-            case .hood: .overhead
+            case .chase: .driver
+            case .driver: .overhead
             case .overhead: .chase
         }
     }
@@ -22,6 +22,7 @@ struct Viewpoint: Equatable {
 
 struct DrivingCamera {
     private(set) var mode = CameraMode.chase
+    private var vehicle: Vehicle
     private var orbit: Float = 0
     private var height: Float = 2.77
     private var zoom: Float = 1
@@ -31,18 +32,42 @@ struct DrivingCamera {
     private var previousAspect: Float?
     private(set) var dragging = false
 
-    init(pose: Pose, survey: Survey) {
-        follow = pose.heading
-        reset(pose: pose, survey: survey)
+    init(car: Car, map: DrivingMap) {
+        vehicle = car.vehicle
+        follow = car.pose.heading
+        reset(car: car, map: map)
     }
 
-    mutating func reset(pose: Pose, survey: Survey) {
+    mutating func reset(car: Car, map: DrivingMap) {
+        let survey = map.survey
+        vehicle = car.vehicle
+        let pose = car.pose
         follow = pose.heading
         zoom = 1
         clearance = nil
         dragging = false
         showcase = 0
-        if mode == .chase, simd_distance(pose.position, survey.home.position) < 1 {
+        let atHome = pose == survey.home
+        switch vehicle {
+            case .r68:
+                showcase = mode == .chase ? 1 : 0
+                // Check the arc between portrait and landscape once on arrival.
+                // Where a wall cuts it short, start closer to the centreline
+                // so the cab stays in frame without steering the user's orbit.
+                let tight = [Float(0.29), 0.4, 0.52].contains { swing in
+                    let angle = pose.heading + swing
+                    return roomBehind(pose: pose, angle: angle, radius: 23, map: map) < 23 ||
+                        roomBehind(pose: pose, angle: angle + .pi, radius: 23, map: map) < 23
+                }
+                orbit = atHome ? -0.64 : (tight ? 0.08 : 0.52)
+                height = 3.92
+            case .opel:
+                resetCarView(pose: pose, survey: survey, atHome: atHome)
+        }
+    }
+
+    private mutating func resetCarView(pose: Pose, survey: Survey, atHome: Bool) {
+        if mode == .chase, atHome {
             showcase = 1
             orbit = 1.285
             height = 1.29
@@ -71,7 +96,10 @@ struct DrivingCamera {
         mode = mode.next
         orbit = 0
         showcase = 0
-        height = 2.53
+        height = switch vehicle {
+            case .opel: 2.53
+            case .r68: 7.55
+        }
         zoom = 1
         clearance = nil
         dragging = false
@@ -81,7 +109,10 @@ struct DrivingCamera {
         guard mode == .chase else { return }
         dragging = true
         orbit += delta.x * 0.007
-        height = (height + delta.y * 0.014).clamped(0.5, 5.8)
+        switch vehicle {
+            case .opel: height = (height + delta.y * 0.014).clamped(0.5, 5.8)
+            case .r68: height = (height + delta.y * 0.026).clamped(0.81, 13)
+        }
     }
 
     mutating func magnify(by factor: Float) {
@@ -93,19 +124,24 @@ struct DrivingCamera {
         dragging = false
     }
 
-    mutating func follow(_ car: Opel, dt: Float) {
+    mutating func follow(_ car: Car, dt: Float) {
         let delta = car.pose.heading - follow
         follow += atan2(sin(delta), cos(delta)) * (1 - exp(-14 * dt))
         guard abs(car.speed) > 0.2, !dragging else { return }
         let spring = 1 - exp(-(6.6 - 3.4 * showcase) * dt)
         showcase *= 1 - spring
         orbit -= atan2(sin(orbit), cos(orbit)) * spring
-        height += (2.77 - height) * spring
+        let chase: Float = switch vehicle {
+            case .opel: 2.77
+            case .r68: 7.55
+        }
+        height += (chase - height) * spring
         zoom += (1 - zoom) * spring
     }
 
     mutating func view(
-        car: Opel,
+        car: Car,
+        suspension: Suspension,
         map: DrivingMap,
         aspect: Float,
         backwards: Bool,
@@ -115,21 +151,47 @@ struct DrivingCamera {
             clearance = nil
             previousAspect = aspect
         }
+        switch vehicle {
+            case .r68:
+                return subwayView(
+                    car: car,
+                    suspension: suspension,
+                    map: map,
+                    aspect: aspect,
+                    backwards: backwards,
+                    dt: dt,
+                )
+            case .opel:
+                return carView(car: car, map: map, aspect: aspect, backwards: backwards, dt: dt)
+        }
+    }
+
+    private mutating func carView(
+        car: Car,
+        map: DrivingMap,
+        aspect: Float,
+        backwards: Bool,
+        dt: Float,
+    ) -> Viewpoint {
         let look: Float = backwards ? .pi : 0
         let plane = car.plane
         let pose = car.pose
         let speed = abs(car.speed)
         let high: Bool
         switch mode {
-            case .hood:
-                let eye = pose.offset(right: -0.25, forward: 0.37)
-                let target = pose.position + (pose.heading + look).offset(right: -0.25, forward: 24)
+            case .driver:
+                let origin = car.spec.eye
+                let eye = pose.offset(right: origin.x, forward: -origin.z)
+                let target = pose.position + (pose.heading + look).offset(
+                    right: origin.x,
+                    forward: 24,
+                )
                 let grade = (map.height(at: target) - plane.height) * 0.54 + (
                     backwards ? -11 : 11
                 ) *
                     plane.pitch
                 return Viewpoint(
-                    eye: eye.atHeight(plane.height + (backwards ? 1.35 : 1.072)),
+                    eye: eye.atHeight(plane.height + (backwards ? 1.35 : origin.y)),
                     target: target.atHeight(plane.height + grade - 1.37),
                     roll: plane.roll * (backwards ? -0.55 : 0.55),
                     verticalDegrees: 63 + min(12, speed * 0.28),
@@ -170,6 +232,79 @@ struct DrivingCamera {
             target: target.atHeight(plane.height + (high ? 0 : aim + lookout)),
             roll: 0,
             verticalDegrees: degrees,
+        )
+    }
+
+    private mutating func subwayView(
+        car: Car,
+        suspension: Suspension,
+        map: DrivingMap,
+        aspect: Float,
+        backwards: Bool,
+        dt: Float,
+    ) -> Viewpoint {
+        let pose = car.pose
+        let look: Float = backwards ? .pi : 0
+        let speed = abs(car.speed)
+        let ground = car.plane.height
+        let high: Bool
+        switch mode {
+            case .driver:
+                // Look through the operator's window in the cab at either end.
+                let side: Float = backwards ? -1 : 1
+                let eye = car.spec.eye
+                // The desk moves with the body. Even a small amount of dive
+                // over the long wheelbase can push it through a fixed camera.
+                let cab = car.body(on: suspension)
+                let origin = cab * SIMD4<Float>(eye.x * side, eye.y, eye.z * side, 1)
+                let tilt: Float = 0.154
+                let direction = cab * SIMD4<Float>(0, -sin(tilt), -side * cos(tilt), 0)
+                let up = cab * SIMD4<Float>(0, cos(tilt), -side * sin(tilt), 0)
+                let window = SIMD3(origin.x, origin.y, origin.z)
+                return Viewpoint(
+                    eye: window,
+                    target: window + SIMD3(direction.x, direction.y, direction.z),
+                    roll: atan2(cab.columns.0.y * side, up.y),
+                    verticalDegrees: 64 + min(6, speed * 0.28),
+                )
+            case .overhead: high = true
+            case .chase: high = false
+        }
+        let half = car.spec.length / 2
+        let portrait = (1.32 / aspect).clamped(1, 2.7) - 1
+        let swing = high ? 0 : orbit / (1 + 0.46 * portrait)
+        let angle = follow + swing + look
+        let degrees = (high ? 51 : 43) + min(8, speed * 0.34) + portrait * 8
+        let halfWidth = aspect * tan(degrees * .pi / 360)
+        let parked = (half + 4.93 + 2.19 / halfWidth) * zoom
+        let chase = half + (high ? 4 : 11.92 * zoom + portrait * 1.55)
+        // At full zoom the nearest cab still fits the short edge of
+        // the screen, including a narrow phone held in portrait.
+        let close = half + max(3.96, 1.34 / halfWidth)
+        let radius = high ? chase : max(close, chase + (parked - chase) * showcase)
+        let room = roomBehind(pose: pose, angle: angle, radius: radius, map: map)
+        let space = min(room, (clearance ?? room) + dt * 12)
+        clearance = space
+        let eye = pose.position + angle.offset(right: 0, forward: -space)
+        // A side street can put the camera directly above the coupler.
+        // Ease the target towards the centre as the view opens up.
+        let reach = min(radius, half + 6.2)
+        let squeeze: Float = high ? 0 : ((reach - space) / 6.2).clamped(0, 1)
+        // On a narrow screen, zoom toward the near cab so the outer
+        // window and its rollsign stay in frame at a three-quarter angle.
+        let blend = max(0, 1 - zoom) * portrait
+        let fraction = half / radius + (1 - half / radius) * blend
+        let aim: Float = high ? 3.3 : -showcase * half * cos(swing) * fraction * (1 - squeeze)
+        let target = pose.position + (pose.heading + look).offset(right: 0, forward: aim)
+        let lift = sqrt(max(0, reach * reach - space * space))
+        // Keep the lift near walls, but allow a clear line of sight
+        // from platform height when the driver lowers the camera.
+        let y = max(high ? 25.5 : height + portrait * 0.68, min(3.65, height) + 1.32 * lift)
+        return Viewpoint(
+            eye: eye.atHeight(max(ground + y, map.height(at: eye) + 0.59)),
+            target: target.atHeight(ground + (high ? 0 : 1.89 - showcase * 0.41)),
+            roll: 0,
+            verticalDegrees: degrees + 24 * sqrt(squeeze),
         )
     }
 

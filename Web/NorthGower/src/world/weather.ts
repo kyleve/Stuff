@@ -1,8 +1,8 @@
 import {
-    InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, PlaneGeometry, ShaderMaterial, Vector2,
+    InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, PlaneGeometry, ShaderMaterial, Vector2, Vector3,
     type Group, type Texture,
 } from 'three';
-import { front, rear } from '../car/dimensions.ts';
+import { rearLighting, vehicles } from '../car/vehicles.ts';
 import type { Car } from '../drive/car.ts';
 import type { Conditions } from '../drive/conditions.ts';
 import { viewLayer } from './layers.ts';
@@ -22,7 +22,7 @@ export function weather(chassis: Group, patches: Texture) {
     geometry.setAttribute('seed', new InstancedBufferAttribute(seeds, 4));
     const air = {
         worldToCar: { value: new Matrix4() }, seconds: { value: 0 }, beams: { value: false },
-        roadOrigin: { value: chassis.position }, mist: { value: 0 }, hazeMap: { value: patches },
+        roadOrigin: { value: chassis.position }, headlamp: { value: new Vector3() }, mist: { value: 0 }, hazeMap: { value: patches },
     };
     const speed = { value: 0 };
     const fragmentShader = `
@@ -36,8 +36,8 @@ export function weather(chassis: Group, patches: Texture) {
     const wetness = { value: 0 }, tailLights = { value: false };
     const snowfall = { value: false };
     const uniforms = {
-        ...air, speed, wetness, snowfall, tailLights, frontWheel: { value: new Vector2(front.track / 2, front.z) },
-        rearWheel: { value: new Vector2(rear.track / 2, rear.z) },
+        ...air, speed, wetness, snowfall, tailLights, frontWheel: { value: new Vector2() },
+        rearWheel: { value: new Vector2() },
     };
     function particles(buffer: InstancedBufferGeometry, vertex: string) {
         const material = new ShaderMaterial({
@@ -58,9 +58,13 @@ export function weather(chassis: Group, patches: Texture) {
     const spray = particles(plume, sprayShader);
     chassis.add(spray);
 
-    function update(conditions: Conditions, seconds: number, car: Car, ready: boolean) {
+    function update(conditions: Conditions, seconds: number, car: Car, ready: boolean, body: Matrix4) {
+        const { head, front, rear } = vehicles[car.vehicle];
+        uniforms.frontWheel.value.set(front.track / 2, front.z);
+        uniforms.rearWheel.value.set(rear.track / 2, rear.z);
+        air.headlamp.value.set(head.x, head.y, head.z);
         wetness.value = conditions.wetness;
-        tailLights.value = conditions.headlights;
+        tailLights.value = conditions.headlights || rearLighting[car.vehicle].constant;
         spray.visible = wetness.value > 0 && Math.abs(car.speed) > 3 && !car.offRoad;
         snowfall.value = conditions.precipitation === 'snow';
         veil.visible = conditions.precipitation !== 'none';
@@ -68,8 +72,7 @@ export function weather(chassis: Group, patches: Texture) {
         air.seconds.value = seconds;
         air.beams.value = ready;
         speed.value = car.speed;
-        chassis.updateMatrix();
-        air.worldToCar.value.copy(chassis.matrix).invert();
+        air.worldToCar.value.copy(body).invert();
         return veil.visible ? 1 / 30 : Infinity;
     }
     return { veil, air, update };

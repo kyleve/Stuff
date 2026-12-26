@@ -158,6 +158,11 @@ private struct Forest {
     }
 }
 
+struct VehicleMesh {
+    let detail, shadow: Mesh
+    let joints: [SceneCatalog.Car.Pivot]
+}
+
 final class Scenery {
     private var village: Tiles
     private var ploughBanks: Tiles
@@ -168,8 +173,8 @@ final class Scenery {
     let textures: SceneTextures
     private(set) var landscape: Landscape
     let surfaces, snow: [Surface]
-    let car, carShadow, stationary: Mesh
-    let joints: [SceneCatalog.Car.Pivot]
+    let vehicles: Fleet<VehicleMesh>
+    let stationary: Mesh
     let lights: [SceneCatalog.Light]
     let sites, shapes: any MTLBuffer
     let sky, radiance, woodland: any MTLTexture
@@ -218,9 +223,9 @@ final class Scenery {
                 device: device,
             )
         }
-        car = try mesh(catalog.car.mesh)
-        carShadow = try mesh(catalog.car.shadow)
-        joints = catalog.car.joints
+        vehicles = try catalog.vehicles.map { car in
+            try VehicleMesh(detail: mesh(car.mesh), shadow: mesh(car.shadow), joints: car.joints)
+        }
         lights = catalog.lights
         stationary = try mesh(catalog.stationary)
         try update(device: device, around: map.survey.home.position, season: .summer)

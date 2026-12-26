@@ -2,6 +2,7 @@
 attribute vec4 seed;
 uniform float seconds, speed;
 uniform mat4 worldToCar;
+uniform vec3 headlamp;
 uniform bool beams, snowfall;
 varying vec2 drop;
 varying vec4 tint;
@@ -27,7 +28,7 @@ void main() {
     }
 
     // The streak follows projected motion, including the relative
-    // velocity of the GT. The depth buffer hides it behind solid objects.
+    // velocity of the vehicle. The depth buffer hides it behind solid objects.
     vec3 motion = mat3(viewMatrix) * (velocity + speed * transpose(mat3(worldToCar))[2]);
     vec2 along = motion.xy + motion.z * centre.xy / distance;
     vec2 across = normalize(vec2(along.y, -along.x) + vec2(0.0001));
@@ -40,8 +41,8 @@ void main() {
     }
     gl_Position = projectionMatrix * vec4(centre, 1.0);
     drop = position.xy;
-    float reach = max(-local.z - 2.0, 0.01);
-    float cone = length(vec2(abs(local.x) - 0.53, local.y - 0.61)) / reach;
+    float reach = max(headlamp.z - local.z, 0.01);
+    float cone = length(vec2(abs(local.x) - headlamp.x, local.y - headlamp.y)) / reach;
     float lit = beams ? (1.0 - smoothstep(0.06, 0.39, cone)) * smoothstep(0.0, 1.5, reach) : 0.0;
     tint = vec4(mix(vec3(0.49, 0.61, 0.72), vec3(1.42, 1.14, 0.85), lit),
                 (0.17 + 0.18 * seed.w + 0.24 * lit) * a);

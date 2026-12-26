@@ -228,7 +228,7 @@ test('a late audio acknowledgement cannot play through an interruption', async (
     });
     await page.goto('/');
     await waitForDrive(page);
-    const audio = page.getByRole('button', { name: 'Engine sound' });
+    const audio = page.getByRole('button', { name: 'Vehicle sound' });
     await audio.tap();
     await expect(audio).toBeDisabled();
     await page.evaluate(() => {
@@ -255,7 +255,7 @@ test('sound waits for the driver and can retry a missed sample without restartin
     });
     await page.goto('/');
     await waitForDrive(page);
-    const audio = page.getByRole('button', { name: 'Engine sound' });
+    const audio = page.getByRole('button', { name: 'Vehicle sound' });
     await expect(audio).toBeVisible();
     expect(requests).toBe(0);
     await audio.tap();
@@ -264,4 +264,103 @@ test('sound waits for the driver and can retry a missed sample without restartin
     await audio.tap();
     await expect(audio).toHaveAttribute('aria-pressed', 'true');
     expect(requests).toBe(2);
+});
+
+test('two fingers zoom into the R68 without rotating the car or zooming the page', async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.clock.setFixedTime(new Date('2026-05-21T15:15:00Z'));
+    await page.goto('/');
+    await waitForDrive(page);
+    await page.getByRole('button', { name: /Change vehicle/ }).tap();
+    await page.getByRole('button', { name: /R68/ }).tap();
+    await expect(page.getByRole('button', { name: /Change vehicle, R68/ })).toBeVisible();
+    const client = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...xs: number[]) =>
+        client.send('Input.dispatchTouchEvent', { type, touchPoints: xs.map((x, id) => ({ x, y: 185, id })) });
+    // Look straight at the end, then keep the first finger still while
+    // spreading the second one. The red 1 should grow in the right pane.
+    await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 323, y: 270, id: 0 }] });
+    await touch('touchMove', 414);
+    await touch('touchEnd');
+    const signArea = async () => {
+        const pixels = await viewPixels(page, [50, 20, 22, 43]);
+        let red = 0;
+        for (let i = 0; i < pixels.length; i += 4) {
+            if (pixels[i] > 158 && pixels[i] > pixels[i + 1] * 1.6 && pixels[i] > pixels[i + 2] * 1.35) red++;
+        }
+        return red;
+    };
+    const distant = await signArea();
+    expect(distant).toBeGreaterThan(3);
+    await touch('touchStart', 320, 430);
+    await touch('touchMove', 320, 570);
+    await touch('touchEnd');
+    await expect.poll(signArea).toBeGreaterThan(distant * 2);
+    expect(await page.evaluate(() => visualViewport?.scale)).toBe(1);
+    expect(errors).toEqual([]);
+});
+
+test('holding the round camera looks through the opposite cab until the finger lifts', async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.clock.setFixedTime(new Date('2026-06-21T14:00:00Z'));
+    await page.goto('/');
+    await waitForDrive(page);
+    await page.getByRole('button', { name: /Change vehicle/ }).tap();
+    await page.getByRole('button', { name: /R68/ }).tap();
+    await page.getByRole('button', { name: 'Change camera' }).tap();
+    await expect(page.locator('#toast')).toHaveText('Cab view');
+    const back = page.getByRole('button', { name: 'Look back' });
+    await expect(back).toBeInViewport({ ratio: 1 });
+    const hit = (await back.boundingBox())!;
+    expect(Math.min(hit.width, hit.height)).toBeGreaterThanOrEqual(44);
+    const sample = () => viewPixels(page, [20, 29, 60, 32]);
+    const forward = await sample();
+    const difference = async () => {
+        const current = await sample();
+        return current.reduce((sum, value, i) => sum + Math.abs(value - forward[i]), 0) / current.length;
+    };
+    const client = await page.context().newCDPSession(page);
+    await client.send('Input.dispatchTouchEvent', {
+        type: 'touchStart', touchPoints: [{ x: hit.x + hit.width / 2, y: hit.y + hit.height / 2 }],
+    });
+    await expect(back).toHaveClass(/held/);
+    await expect.poll(difference).toBeGreaterThan(12);
+    await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(back).not.toHaveClass(/held/);
+    await expect.poll(difference).toBeLessThan(6);
+    expect(errors).toEqual([]);
+});
+
+test('a touch driver can retry train audio after switching with sound enabled', async ({ page }) => {
+    let attempts = 0;
+    await page.route('**/sounds/airbrake.wav', route => {
+        attempts++;
+        return attempts === 1 ? route.abort() : route.continue();
+    });
+    await page.goto('/');
+    await waitForDrive(page);
+    const audio = page.getByRole('button', { name: 'Vehicle sound' });
+    await audio.tap();
+    await expect(audio).toHaveAttribute('aria-pressed', 'true');
+    expect(attempts).toBe(0);
+    const badge = page.getByRole('button', { name: /Change vehicle/ });
+    await badge.tap();
+    const chooser = page.getByRole('dialog', { name: 'Choose a vehicle' });
+    const train = chooser.getByRole('button', { name: /R68/ });
+    await expect(train).toBeInViewport({ ratio: 1 });
+    await train.tap();
+    await expect(page.locator('#toast')).toHaveText('Sound unavailable');
+    await expect(audio).toHaveAttribute('aria-pressed', 'false');
+    await audio.tap();
+    await expect(audio).toHaveAttribute('aria-pressed', 'true');
+    expect(attempts).toBe(2);
+    await badge.tap();
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(train).toBeInViewport({ ratio: 1 });
+    await expect(train).toHaveAttribute('aria-pressed', 'true');
+    await chooser.getByRole('button', { name: /Opel GT/ }).tap();
+    await expect(audio).toBeEnabled();
+    await expect(audio).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: 'Accelerate' })).toBeInViewport({ ratio: 1 });
 });

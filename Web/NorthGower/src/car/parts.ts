@@ -111,7 +111,8 @@ export function label(width: number, height: number, draw: (ctx: CanvasRendering
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
-    const ctx = canvas.getContext('2d')!;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Could not allocate a vehicle decal');
     draw(ctx);
     const map = new CanvasTexture(canvas);
     map.colorSpace = SRGBColorSpace;

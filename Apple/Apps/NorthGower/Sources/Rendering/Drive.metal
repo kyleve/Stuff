@@ -232,22 +232,30 @@ inline bool blocksDriver(constant NGFrame &f, float3 world) {
     return dot(gap, gap) < 5.76;
 }
 
-fragment half4 meshFragment(Pixel in [[stage_in]], constant NGFrame &f [[buffer(0)]],
+// The train's wider orbit can start inside a crown. On a single-sample
+// simulator, discarding these overlapping cutouts leaves black tiles in
+// the sky and on the road. A zero sample mask preserves both underneath.
+struct MeshPixel {
+    half4 color [[color(0)]];
+    uint coverage [[sample_mask]];
+};
+
+fragment MeshPixel meshFragment(Pixel in [[stage_in]], constant NGFrame &f [[buffer(0)]],
                             constant NGMaterial &m [[buffer(1)]], constant NGLamp *lamps [[buffer(2)]],
                             texture2d<float> diffuse [[texture(0)]], texture2d<float> bump [[texture(1)]],
                             texture2d<float> atlas [[texture(2)]], depth2d<float> inner [[texture(3)]],
                             depth2d<float> outer [[texture(4)]], texturecube<float> street [[texture(6)]],
                             texture2d<float> water [[texture(8)]], texture2d<float> noise [[texture(14)]]) {
-    if (f.pass.y > 0 && in.world.y < f.pass.x) discard_fragment();
+    if (f.pass.y > 0 && in.world.y < f.pass.x) return {half4(0), 0u};
     float4 texel = m.finish.w > 0 ? diffuse.sample(tileSampler, in.uv) : diffuse.sample(edgeSampler, in.uv);
-    if (texel.a < m.finish.z) discard_fragment();
+    if (texel.a < m.finish.z) return {half4(0), 0u};
     float3 albedo = m.color.rgb * float3(in.tint.rgb) * texel.rgb;
     float3 eye = normalize(f.eye.xyz - in.world);
     float3 n = normalize(in.normal);
-    if ((m.kind == NG_LENS || m.kind == NG_SIGN) && dot(n, eye) <= 0.0) discard_fragment();
-    if (m.kind == NG_LENS && texel.a < 0.34) discard_fragment();
+    if ((m.kind == NG_LENS || m.kind == NG_SIGN) && dot(n, eye) <= 0.0) return {half4(0), 0u};
+    if (m.kind == NG_LENS && texel.a < 0.34) return {half4(0), 0u};
     bool tree = m.kind == NG_MAPLE || m.kind == NG_SPRUCE;
-    if ((tree || m.kind == NG_TRUNK) && blocksDriver(f, in.world)) discard_fragment();
+    if ((tree || m.kind == NG_TRUNK) && blocksDriver(f, in.world)) return {half4(0), 0u};
     if (tree || m.kind == NG_GRASS) {
         if (m.kind == NG_MAPLE) {
             if (f.season.y > 0) {
@@ -278,6 +286,9 @@ fragment half4 meshFragment(Pixel in [[stage_in]], constant NGFrame &f [[buffer(
         color = paint(f, m, street, light, albedo, eye, n);
         if (m.kind == NG_BEAM) color += f.motion.x * float3(9.74, 8.39, 6.85);
         if (m.kind == NG_BRAKE) color += float3(1, 0.006, 0.001) * (0.18 + 1.28 * f.motion.y + 6.5 * f.motion.z);
+        if (m.kind == NG_TAIL) color += float3(1, 0.008, 0.002) * (0.82 + 2.3 * f.motion.z);
+        if (m.kind == NG_ILLUMINATED) color += 0.88 * albedo;
+        if (m.kind == NG_INTERIOR) color += 0.66 * albedo;
         if (m.kind == NG_DIAL) color += albedo * f.motion.y * 1.6;
         if (m.kind == NG_GLASS) {
             float edge = pow(1.0 - saturate(dot(n, eye)), 3.0);
@@ -293,7 +304,7 @@ fragment half4 meshFragment(Pixel in [[stage_in]], constant NGFrame &f [[buffer(
     } else if (tree) {
         color += albedo * light.direct * (0.16 + 0.35 * pow(saturate(dot(-eye, f.light.xyz)), 3.0));
     }
-    return half4(half3(air(f, in.world, color)), half(opacity));
+    return {half4(half3(air(f, in.world, color)), half(opacity)), ~0u};
 }
 
 struct Crown {

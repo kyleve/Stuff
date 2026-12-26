@@ -67,6 +67,40 @@ struct RendererTests {
         }
         #expect(bluePaint(in: body) > 1000)
 
+        // Centre the chase camera to see the window above the lamps.
+        // A single tail lamp is too small for this patch of illuminated red.
+        var subway = drive
+        subway.selectVehicle(.r68)
+        for (width, height) in [(844, 1836), (1836, 844)] {
+            let scene = try photograph(subway, renderer: renderer, width: width, height: height)
+            let missing = scene.count { $0.x < 10 && $0.y < 10 && $0.z < 10 }
+            #expect(missing < scene.count / 20, "Black tiles at \(width) × \(height)")
+        }
+        for _ in CameraMode.allCases {
+            subway.camera.cycle()
+        }
+        func signPixels(backwards: Bool) throws -> Int {
+            let view = try photograph(
+                subway,
+                renderer: renderer,
+                width: 480,
+                height: 288,
+                backwards: backwards,
+            )
+            return view[(480 * 171) ..< (480 * 205)].count {
+                $0.z > 165 && $0.x < 118 && $0.y < 106
+            }
+        }
+        for end in [false, true] {
+            #expect(try signPixels(backwards: end) > 30)
+        }
+        subway.select(.time(.night), date: date)
+        subway.toggleLights(date: date)
+        #expect(!subway.daylight.headlights)
+        for end in [false, true] {
+            #expect(try signPixels(backwards: end) > 30)
+        }
+
         renderer.invalidateAfterInterruption()
         let resumed = try photograph(drive, renderer: renderer, width: 480, height: 288)
         #expect(abs(brightness(resumed) - brightness(day)) < brightness(day) / 100)
@@ -139,6 +173,7 @@ struct RendererTests {
         renderer: Renderer,
         width: Int,
         height: Int,
+        backwards: Bool = false,
     ) throws -> [SIMD4<UInt8>] {
         var trip = drive
         let desc = MTLTextureDescriptor.texture2DDescriptor(
@@ -150,7 +185,11 @@ struct RendererTests {
         desc.storageMode = .shared
         desc.usage = .renderTarget
         let target = try #require(renderer.device.makeTexture(descriptor: desc))
-        let camera = trip.viewpoint(aspect: Float(width) / Float(height), backwards: false, dt: 0)
+        let camera = trip.viewpoint(
+            aspect: Float(width) / Float(height),
+            backwards: backwards,
+            dt: 0,
+        )
         let command = try renderer.encode(drive: trip, view: camera, into: target)
         command.commit()
         command.waitUntilCompleted()
@@ -201,9 +240,10 @@ struct RendererTests {
         frame.sun = [0, 1, 0, 0]
         let green = SignalPhase(until: 16, fourth: .green, roger: .red)
         let red = SignalPhase(until: 39, fourth: .red, roger: .green)
-        func capture(_ signal: SignalPhase) -> ReflectionCycle.Sweep? {
+        func capture(_ signal: SignalPhase, in vehicle: Vehicle = .opel) -> ReflectionCycle.Sweep? {
             cycle.advance(to: StreetReflection(
                 frame: frame,
+                vehicle: vehicle,
                 conditions: Conditions(),
                 signal: signal,
             ))
@@ -211,6 +251,9 @@ struct RendererTests {
         #expect(capture(green)?.faces == 0 ..< 6)
         #expect(!cycle.isCapturing)
         #expect(capture(green) == nil)
+        #expect(capture(green, in: .r68)?.faces == 0 ..< 6)
+        #expect(capture(green, in: .r68) == nil)
+        #expect(capture(green)?.faces == 0 ..< 6)
         frame.motion.x = 1
         for index in 0 ..< 6 {
             frame.focus.x = Float(index)
@@ -227,10 +270,12 @@ struct RendererTests {
         for face in 1 ..< 6 {
             frame.motion.z = face == 4 ? 1 : 0
             frame.inverseCar.columns.3.x = Float(face)
+            frame.inverseBody.columns.3.x = Float(face)
             let pass = try #require(capture(red))
             let view = pass.street.view(face: face, frame: frame)
             #expect(view.motion.z == 0)
             #expect(view.inverseCar.columns.3.x == 0)
+            #expect(view.inverseBody.columns.3.x == 0)
         }
         #expect(capture(red) == nil)
         frame.focus.x = 100

@@ -5,8 +5,7 @@ uniform highp usampler2D laneIndex;
 uniform sampler2D laneGeometry, daylight, yards;
 uniform vec2 localOrigin;
 uniform float localSpan, regionSpan;
-uniform vec4 chassis, wheels;
-uniform float axle;
+uniform vec4 chassis, wheels, footprint;
 uniform bool spring, autumn, winter;
 vec3 surfaceRelief;
 uniform float wetness, roadLevel, seconds;
@@ -29,10 +28,10 @@ struct Lane {
 float contact(vec2 p) {
     vec2 local = mat2(chassis.z, -chassis.w, chassis.w, chassis.z) * (p - chassis.xy);
     vec2 d = abs(local);
-    float gap = length(max(d - vec2(0.52, 1.56), vec2(0.0)));
+    float gap = length(max(d - footprint.xy, vec2(0.0)));
     float under = 0.86 * (1.0 - smoothstep(0.0, 0.77, gap));
     vec2 wheel = local.y < 0.0 ? wheels.xy : wheels.zw;
-    vec2 tyre = (d - vec2(wheel.x, axle)) * vec2(1.0 / (wheel.y + 0.091), 3.5);
+    vec2 tyre = (d - vec2(wheel.x, footprint.z)) * vec2(1.0 / (wheel.y + 0.091), 3.5);
     return 1.0 - max(1.0 - smoothstep(0.35, 1.65, length(tyre)), under);
 }
 

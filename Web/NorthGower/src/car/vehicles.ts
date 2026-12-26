@@ -1,0 +1,59 @@
+import { cabDepth, rail } from '../r68/dimensions.ts';
+import { front, rear, wheelbase } from './dimensions.ts';
+
+const lampDepth = (cabDepth(rail.markerX) + 0.064) * rail.scale;
+const truck = {
+    track: rail.gauge * rail.scale, radius: rail.radius * rail.scale, halfWidth: 0.068 * rail.scale,
+};
+
+// The map expands walls, trees and poles by about 0.8 m per probe.
+// Two overlapping rows keep the sides and both ends of the R68 covered
+// as the trucks turn. Bake these same local coordinates for Metal.
+function trainFootprint() {
+    const end = rail.length * rail.scale / 2 - 0.68;
+    const side = rail.width * rail.scale / 2 - 0.65;
+    const steps = Math.ceil(end);
+    return Array.from({ length: steps * 2 + 1 }, (_, i) => {
+        const forward = end * (i - steps) / steps;
+        return [{ right: side, forward }, { right: -side, forward }];
+    }).flat();
+}
+
+export const vehicles = {
+    opel: {
+        probes: [0, -1.25, 1.25].map(forward => ({ right: 0, forward })),
+        handling: {
+            thrust: 7.3, reverse: 4.5, brake: 12.9, emergency: 14.8, lift: 1.12, maxSpeed: 54, maxReverse: 9,
+            lock: 0.61, steeringFalloff: 0.0115, steeringAxles: 1, lateral: 15,
+        },
+        front, rear, wheelbase, length: 4.12, width: 1.66, height: 1.24,
+        eye: { x: -0.25, y: 1.072, z: -0.37 },
+        head: { x: 0.474, y: 0.634, z: -1.798 }, tail: { x: 0.546, y: 0.572, z: 1.929 },
+    },
+    r68: {
+        probes: trainFootprint(),
+        // A single car on road-going, counter-steering trucks. Enough
+        // low-speed lock to round the corner onto Russvern Drive.
+        handling: {
+            thrust: 3.1, reverse: 2.6, brake: 6.4, emergency: 8.3, lift: 0.32, maxSpeed: 24, maxReverse: 6,
+            lock: 0.697, steeringFalloff: 0.004, steeringAxles: 2, lateral: 7.5,
+        },
+        front: { ...truck, z: -rail.truck * rail.scale }, rear: { ...truck, z: rail.truck * rail.scale },
+        wheelbase: 2 * rail.truck * rail.scale,
+        length: rail.length * rail.scale, width: rail.width * rail.scale, height: rail.height * rail.scale,
+        // Keep the lower sill and wiper in view without letting the gauge
+        // pods obstruct the street on a phone in landscape.
+        eye: { x: 0.87 * rail.scale, y: 2.36 * rail.scale, z: -10.51 * rail.scale },
+        head: { x: rail.markerX * rail.scale, y: rail.lampY * rail.scale, z: -lampDepth },
+        tail: { x: rail.markerX * rail.scale, y: rail.markerY * rail.scale, z: lampDepth },
+    },
+};
+export type Vehicle = keyof typeof vehicles;
+
+// The red end markers on the subway stay on in daylight.
+export const rearLighting = {
+    opel: { plate: true, constant: false, spill: { down: 0.19, back: 0.51, power: 1 } },
+    // Keep the small marker's reflection inside its surround. The GT's
+    // wider pool of light would put a second red spot on the cab door.
+    r68: { plate: false, constant: true, spill: { down: 0, back: 0.115, power: 0.039 } },
+} satisfies Record<Vehicle, { plate: boolean; constant: boolean; spill: { down: number; back: number; power: number } }>;

@@ -3,7 +3,8 @@ import {
 } from 'three';
 import type { roadMirror } from './roadMirror.ts';
 import puddles from './puddles.glsl?raw';
-import { front, rear } from '../car/dimensions.ts';
+import { vehicles } from '../car/vehicles.ts';
+import type { Car } from '../drive/car.ts';
 import type { Elevation } from './elevation.ts';
 import type { Seasons } from './seasons.ts';
 import { fields as parcels } from './fields.ts';
@@ -18,7 +19,7 @@ import { reflectionLayer, viewLayer } from './layers.ts';
 import { trees } from './neighbourhood.ts';
 import { ditches, type PipeMouth } from './drainage.ts';
 import {
-    distance, offset, paving, turningCircles, type Point, type Pose,
+    distance, offset, paving, turningCircles, type Point,
 } from './roads.ts';
 import { canvas, type Textures } from './textures.ts';
 import { waterways } from './waterways.ts';
@@ -398,12 +399,13 @@ export function ground(
     const lanes = laneSurface(far.span);
     const terrain = terrainMesh(elevation, distant);
     const chassis = new Vector4();
-    const wheels = new Vector4(front.track / 2, front.halfWidth, rear.track / 2, rear.halfWidth);
+    const wheels = new Vector4();
+    const footprint = new Vector4();
     far.draw({ x: 0, z: 0 });
     const material = new MeshLambertMaterial();
     const shade: MeshLambertMaterial['onBeforeCompile'] = shader => {
         for (const [name, value] of Object.entries({
-            ...textures, ...lanes, fields, chassis, wheels, axle: rear.z,
+            ...textures, ...lanes, fields, chassis, wheels, footprint,
             localMap: near.texture, regionMap: far.texture,
             localOrigin: near.centre, localSpan: near.span, regionSpan: far.span,
         })) shader.uniforms[name] = { value };
@@ -447,7 +449,10 @@ export function ground(
     let last = origin;
     return {
         plane, decks: spans(deck, textures), turf: turf(textures, elevation, near, fields, far.span, year),
-        follow(p: Pose) {
+        follow(p: Car) {
+            const { front, rear, length, width } = vehicles[p.vehicle];
+            wheels.set(front.track / 2, front.halfWidth, rear.track / 2, rear.halfWidth);
+            footprint.set(width / 2 - 0.31, length / 2 - 0.5, rear.z, 0);
             chassis.set(p.x, p.z, Math.cos(p.heading), Math.sin(p.heading));
             if (distance(origin, p) >= 24) {
                 origin = { x: Math.round(p.x / 16) * 16, z: Math.round(p.z / 16) * 16 };

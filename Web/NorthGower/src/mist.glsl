@@ -1,5 +1,5 @@
 uniform mat4 worldToCar;
-uniform vec3 roadOrigin;
+uniform vec3 roadOrigin, headlamp;
 uniform sampler2D hazeMap;
 uniform float mist, seconds;
 uniform bool beams;
@@ -22,9 +22,9 @@ vec3 mistAlong(vec3 colour, vec3 ray, float distance) {
         float pockets = textureLod(hazeMap, (p.xz + wind) / 124.0, 3.0).g;
         float layer = 1.0 - smoothstep(0.0, 4.0, abs(p.y - roadOrigin.y - 1.45));
         air += t * smoothstep(0.184, 0.275, pockets) * layer;
-        if (beams && local.z < -2.0) {
-            float reach = -local.z - 2.0;
-            vec2 across = vec2(abs(local.x) - 0.51, local.y - 0.63 + reach * 0.023);
+        if (beams && local.z < headlamp.z) {
+            float reach = headlamp.z - local.z;
+            vec2 across = vec2(abs(local.x) - headlamp.x, local.y - headlamp.y + reach * 0.023);
             float width = 0.09 + reach * 0.29;
             float cone = 1.0 - smoothstep(0.33, 1.0, length(across) / width);
             beam += t * cone * (0.81 + 0.38 * pockets) / (1.0 + 0.043 * reach * reach);

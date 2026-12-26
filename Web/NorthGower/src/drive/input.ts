@@ -1,7 +1,8 @@
 import type { Controls } from './car.ts';
 import type { drivingView } from './view.ts';
 
-const bindings: Record<string, keyof Controls | 'backwards'> = {
+type Button = keyof Controls | 'backwards';
+const bindings: Record<string, Button> = {
     KeyW: 'throttle', ArrowUp: 'throttle',
     KeyS: 'brake', ArrowDown: 'brake',
     KeyA: 'left', ArrowLeft: 'left',
@@ -18,12 +19,12 @@ export function driverInput(
     signal: AbortSignal,
 ) {
     const keys = new Set<string>();
-    const presses = new Map<number, keyof Controls>();
-    let drag: PointerEvent | undefined;
+    const presses = new Map<number, Button>();
+    const fingers = new Map<number, PointerEvent>();
     function release() {
         keys.clear();
         presses.clear();
-        drag = undefined;
+        fingers.clear();
         view.drag(false);
         for (const button of document.querySelectorAll('.held')) button.classList.remove('held');
         wake();
@@ -32,7 +33,7 @@ export function driverInput(
         const key = event.code;
         if (event.altKey || event.metaKey || event.ctrlKey) return;
         // M and P are also the first letters of destinations in the native picker.
-        if (menu.open && (event.target instanceof HTMLSelectElement || (key !== 'KeyM' && key !== 'KeyP' && key !== 'KeyT'))) return;
+        if (menu.open && (event.target instanceof HTMLSelectElement || (key !== 'KeyM' && key !== 'KeyP' && key !== 'KeyT' && key !== 'KeyG'))) return;
         if (key === 'Space' && event.target instanceof HTMLButtonElement) return;
         if (!bindings[key] && !shortcuts[key]) return;
         event.preventDefault();
@@ -46,7 +47,7 @@ export function driverInput(
     }, { signal });
 
     // Keep each finger separate. Releasing the steering must not release the accelerator.
-    const pedals: (keyof Controls)[] = ['left', 'right', 'brake', 'throttle', 'handbrake'];
+    const pedals: Button[] = ['left', 'right', 'backwards', 'brake', 'throttle', 'handbrake'];
     for (const pedal of pedals) {
         const button = document.querySelector<HTMLButtonElement>('#' + pedal)!;
         // Cancel the browser's double-tap gesture separately from pointerdown.
@@ -59,35 +60,42 @@ export function driverInput(
             presses.set(event.pointerId, pedal);
             button.classList.add('held');
             wake();
-        });
+        }, { signal });
         button.addEventListener('lostpointercapture', event => {
             presses.delete(event.pointerId);
             if (![...presses.values()].includes(pedal)) button.classList.remove('held');
             wake();
-        });
+        }, { signal });
     }
+    // Only contacts that start on the view take part in a pinch. A
+    // finger still on a pedal can never resize the view or spin it.
     canvas.addEventListener('pointerdown', event => {
-        if (event.button !== 0 || drag) return;
+        if (event.button !== 0 || fingers.size >= 2 || menu.open) return;
         canvas.setPointerCapture(event.pointerId);
-        drag = event;
+        fingers.set(event.pointerId, event);
         view.drag(true);
-    });
+    }, { signal });
     canvas.addEventListener('pointermove', event => {
-        if (drag?.pointerId !== event.pointerId) return;
-        view.rotate(event.clientX - drag.clientX, event.clientY - drag.clientY);
-        drag = event;
+        const prior = fingers.get(event.pointerId);
+        if (!prior) return;
+        const other = [...fingers.values()].find(p => p.pointerId !== event.pointerId);
+        if (other) {
+            const span = (p: PointerEvent) => Math.max(1, Math.hypot(p.clientX - other.clientX, p.clientY - other.clientY));
+            view.magnify(span(event) / span(prior));
+        } else {
+            view.rotate(event.clientX - prior.clientX, event.clientY - prior.clientY);
+        }
+        fingers.set(event.pointerId, event);
         wake();
-    });
+    }, { signal });
     canvas.addEventListener('lostpointercapture', event => {
-        if (drag?.pointerId !== event.pointerId) return;
-        drag = undefined;
-        view.drag(false);
-    });
+        if (fingers.delete(event.pointerId) && fingers.size === 0) view.drag(false);
+    }, { signal });
     canvas.addEventListener('wheel', event => {
         event.preventDefault();
         view.zoomBy(event.deltaY * (event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 20 : 1));
         wake();
-    }, { passive: false });
+    }, { passive: false, signal });
 
     return {
         release,

@@ -107,15 +107,22 @@ function treeMaterial(texture: Texture, focus: { value: Vector3 }, breeze?: { va
         map: texture, vertexColors: true, side: DoubleSide, alphaTest: breeze ? 0.38 : 0, alphaToCoverage: !!breeze,
     });
     mat.onBeforeCompile = shader => {
-        // A low orbit can place a trunk between the lens and the car.
-        // Clear a corridor to the body, leaving the shadow pass alone.
+        // Only clear the sight line to the vehicle. The R68's high chase
+        // camera can see roadside trees well behind the train's midpoint.
         shader.uniforms.focus = focus;
-        shader.fragmentShader = 'uniform vec3 focus;\n' + shader.fragmentShader.replace('#include <clipping_planes_fragment>', `
-            #include <clipping_planes_fragment>
+        shader.fragmentShader = 'uniform vec3 focus;\n' + shader.fragmentShader.replace('#include <map_fragment>', `
+            #include <map_fragment>
             vec3 target = -(viewMatrix * vec4(focus, 1.0)).xyz;
             if (vViewPosition.z < target.z - 0.54) {
                 vec2 gap = vViewPosition.xy - target.xy * (vViewPosition.z / target.z);
-                if (cameraPosition.y - focus.y > 2.8 || dot(gap, gap) < 5.76) discard;
+                #ifdef USE_ALPHATEST
+                    // Inside a crown, a hard circle cuts leaves in half. Let the
+                    // unlit leaf pattern break up the edge as the camera moves.
+                    float edge = mix(2.5, 2.1, smoothstep(0.09, 0.29, diffuseColor.g));
+                    diffuseColor.a *= smoothstep(edge, edge + 0.2, length(gap));
+                #else
+                    if (dot(gap, gap) < 2.4 * 2.4) discard;
+                #endif
             }
         `);
         if (breeze) {

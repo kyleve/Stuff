@@ -131,11 +131,11 @@ final class RoadView: MTKView, MTKViewDelegate {
     private func updatePause(for screen: DriveSession.Screen) {
         // The map can replace the narrower conditions preview or rotate
         // with the phone. Present the frozen trip at the new aspect once.
-        switch screen {
-            case .starting, .driving, .conditions: isPaused = false
-            case .map, .credits:
-                displayed = nil
-                isPaused = presentedSize == drawableSize
+        if screen.freezesScene {
+            displayed = nil
+            isPaused = presentedSize == drawableSize
+        } else {
+            isPaused = false
         }
     }
 
@@ -231,7 +231,7 @@ final class RoadView: MTKView, MTKViewDelegate {
             lastSubmitted = command
             displayed = still
             presentedSize = CGSize(width: drawable.texture.width, height: drawable.texture.height)
-            if session.screen == .map || session.screen == .credits {
+            if session.screen.freezesScene {
                 updatePause(for: session.screen)
             }
         } catch {

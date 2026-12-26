@@ -2,7 +2,7 @@ import {
     BufferAttribute, BufferGeometry, DataTexture, DoubleSide, DynamicDrawUsage, LinearFilter,
     LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, RepeatWrapping,
 } from 'three';
-import { rear } from '../car/dimensions.ts';
+import { vehicles, type Vehicle } from '../car/vehicles.ts';
 import type { Car } from '../drive/car.ts';
 import type { Elevation } from './elevation.ts';
 import { viewLayer } from './layers.ts';
@@ -53,7 +53,8 @@ export function tyreTracks(elevation: Elevation) {
     let last: Pose | undefined;
     let driver: Car | undefined;
     let metres = 0;
-    function print(p: Pose, start: number) {
+    function print(p: Pose, start: number, vehicle: Vehicle) {
+        const { rear } = vehicles[vehicle];
         for (let i = 0; i < 4; i++) {
             const side = i < 2 ? -1 : 1;
             const outer = i % 2;
@@ -81,10 +82,10 @@ export function tyreTracks(elevation: Elevation) {
         const count = Math.ceil(length / 0.51);
         const from = last;
         for (let i = 1; i <= count; i++) {
-            print(last, index * 8);
+            print(last, index * 8, car.vehicle);
             metres += length / count;
             last = { ...mix(from, car, i / count), heading: from.heading + (heading - from.heading) * i / count };
-            print(last, index * 8 + 2);
+            print(last, index * 8 + 2, car.vehicle);
             geometry.drawRange.count = Math.max(geometry.drawRange.count, (index + 1) * 12);
             index = (index + 1) % capacity;
         }

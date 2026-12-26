@@ -1,3 +1,5 @@
+import { changeVehicle, startAt } from './drive/placement.ts';
+import { garage } from './hud/garage.ts';
 import { advance, parked } from './drive/car.ts';
 import { driveClock } from './drive/clock.ts';
 import { driveConditions } from './drive/conditions.ts';
@@ -31,7 +33,7 @@ function unavailable(reason: string) {
 
 async function drive() {
     await loading.stage('files');
-    let car = parked(home);
+    let car = parked(home, 'opel');
     const settings = driveConditions();
     const [scene] = await Promise.all([
         createScene(canvas, car, settings.sample(0, Date.now()), loading),
@@ -51,6 +53,32 @@ async function drive() {
     const hints = document.querySelector('#hints')!;
     const pauseLayout = document.querySelector<HTMLElement>('.pause-layout')!;
     const panel = document.querySelector<HTMLElement>('#conditions-panel')!;
+    const chooser = document.querySelector<HTMLElement>('#garage')!;
+    const sections = { map: pauseLayout, conditions: panel, garage: chooser };
+    type Menu = keyof typeof sections;
+    function showSection(section: Menu) {
+        for (const [key, element] of Object.entries(sections)) element.hidden = key !== section;
+    }
+    const showVehicle = garage(canvas, vehicle => {
+        const next = changeVehicle(car, vehicle);
+        if (next !== car) {
+            // A phone can run out of canvas memory while drawing decals.
+            // Keep the current drive intact until the entire model is ready.
+            try {
+                scene.prepareVehicle(vehicle);
+            } catch (error) {
+                console.error(error);
+                resume();
+                message('Could not load the vehicle. Try switching again.');
+                return;
+            }
+            car = next;
+            scene.view.reset(car);
+            showVehicle(vehicle);
+            if (engine.enabled) void setSound(true, true);
+        }
+        resume();
+    });
     let timeout = 0;
     const clock = driveClock(performance.now());
     let wakeTimer = 0;
@@ -127,23 +155,22 @@ async function drive() {
     function resume() {
         const preview = !panel.hidden;
         menu.close();
-        panel.hidden = true;
-        pauseLayout.hidden = false;
+        showSection('map');
         if (preview) scene.resize();
         canvas.focus({ preventScroll: true });
         clock.resume(performance.now());
         engine.pause(false);
         wake();
     }
-    function openMenu(preview: boolean) {
+    function openMenu(section: Menu) {
+        const preview = section === 'conditions';
         clock.pause(performance.now());
         dashboard.hidden = false;
         toast.hidden = true;
         window.clearTimeout(wakeTimer);
         const resizing = preview || !panel.hidden;
-        pauseLayout.hidden = preview;
-        panel.hidden = !preview;
-        menu.setAttribute('aria-labelledby', preview ? 'conditions-title' : 'map-title');
+        showSection(section);
+        menu.setAttribute('aria-labelledby', section + '-title');
         if (!menu.open) menu.showModal();
         menu.scrollTop = 0;
         input.release();
@@ -152,7 +179,9 @@ async function drive() {
             scene.resize();
             requestFrame();
         }
-        if (preview) {
+        if (!chooser.hidden) {
+            chooser.querySelector<HTMLButtonElement>('[aria-pressed="true"]')!.focus({ preventScroll: true });
+        } else if (preview) {
             panel.querySelector<HTMLInputElement>('input:checked')!.focus({ preventScroll: true });
         } else {
             document.querySelector<HTMLElement>('#resume')!.focus({ preventScroll: true });
@@ -160,20 +189,20 @@ async function drive() {
         }
     }
     function pause() {
-        if (!menu.open) openMenu(false);
+        if (!menu.open) openMenu('map');
     }
-    function toggleMenu() {
-        if (menu.open && panel.hidden) resume();
-        else openMenu(false);
+    function toggle(section: Menu) {
+        if (menu.open && !sections[section].hidden) resume();
+        else openMenu(section);
     }
-    function toggleConditions() {
-        if (menu.open && !panel.hidden) resume();
-        else openMenu(true);
-    }
+    function toggleMenu() { toggle('map'); }
+    function toggleConditions() { toggle('conditions'); }
+    function toggleGarage() { toggle('garage'); }
     function moveTo(pose: Pose) {
         input.release();
-        car = parked(pose);
-        scene.view.reset(pose);
+        car = startAt(pose, car.vehicle);
+        scene.view.reset(car);
+        engine.update(car, false);
         resume();
         message(locationName(car));
     }
@@ -189,19 +218,14 @@ async function drive() {
         if (!menu.open) message(state.headlights ? 'Headlights on' : 'Headlights off');
         wake();
     }
-    async function toggleSound() {
+    async function setSound(enabled: boolean, switching = false) {
         audio.disabled = true;
-        try {
-            const enabled = await engine.toggle();
-            if (signal.aborted) return;
-            audio.setAttribute('aria-pressed', String(enabled));
-            message(enabled ? 'Sound on' : 'Sound off');
-            wake();
-        } catch {
-            if (!signal.aborted) message('Sound unavailable');
-        } finally {
-            audio.disabled = false;
-        }
+        const state = await engine.select(enabled ? car.vehicle : undefined);
+        if (!state || signal.aborted) return;
+        audio.disabled = false;
+        audio.setAttribute('aria-pressed', String(state === 'on'));
+        if (!switching || state === 'unavailable') message('Sound ' + state);
+        wake();
     }
     async function expand() {
         try {
@@ -212,7 +236,7 @@ async function drive() {
         }
     }
     const input = driverInput(canvas, scene.view, menu, {
-        Escape: pause, KeyP: toggleMenu, KeyM: toggleMenu, KeyT: toggleConditions, KeyR: reset,
+        Escape: pause, KeyP: toggleMenu, KeyM: toggleMenu, KeyT: toggleConditions, KeyG: toggleGarage, KeyR: reset,
         KeyH: lamps, KeyC: camera, KeyF: () => { void expand(); },
         KeyV: () => { dashboard.hidden = !dashboard.hidden; },
     }, wake, signal);
@@ -222,7 +246,10 @@ async function drive() {
         fullscreen.setAttribute('aria-pressed', String(!!document.fullscreenElement));
     }, { signal });
     fullscreen.addEventListener('click', () => { void expand(); });
-    audio.addEventListener('click', () => { void toggleSound(); });
+    audio.addEventListener('click', () => { void setSound(!engine.enabled); });
+    document.querySelector('#vehicle')!.addEventListener('click', toggleGarage);
+    document.querySelector('#change-vehicle')!.addEventListener('click', toggleGarage);
+    document.querySelector('#close-garage')!.addEventListener('click', resume);
     document.querySelector('#conditions')!.addEventListener('click', toggleConditions);
     document.querySelector('#change-conditions')!.addEventListener('click', toggleConditions);
     document.querySelector('#close-conditions')!.addEventListener('click', resume);
@@ -243,7 +270,7 @@ async function drive() {
     });
     window.addEventListener('resize', () => {
         scene.resize();
-        if (menu.open && panel.hidden) map(car);
+        if (menu.open && !pauseLayout.hidden) map(car);
         wake();
     }, { signal });
     function interrupt() {

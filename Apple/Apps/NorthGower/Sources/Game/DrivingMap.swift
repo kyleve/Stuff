@@ -262,10 +262,45 @@ struct DrivingMap {
         return posts[point].contains { simd_distance_squared(point, $0.center) < $0.radiusSquared }
     }
 
-    func fits(_ pose: Pose) -> Bool {
-        !blocked(pose.position) &&
-            !blocked(pose.offset(right: 0, forward: 1.25)) &&
-            !blocked(pose.offset(right: 0, forward: -1.25))
+    func fits(_ pose: Pose, vehicle: Vehicle) -> Bool {
+        let right = pose.heading.offset(right: 1, forward: 0)
+        let forward = SIMD2(right.y, -right.x)
+        for probe in survey.vehicles[vehicle].probes {
+            if blocked(pose.position + right * probe.right + forward * probe.forward) {
+                return false
+            }
+        }
+        return true
+    }
+
+    /// A restart seven metres from a closure is clear for the GT but
+    /// still leaves the rear cab of the R68 on the far side of the fence.
+    func parkingPose(near pose: Pose, for vehicle: Vehicle) -> Pose {
+        func clearSpace(_ origin: Pose) -> Pose? {
+            if fits(origin, vehicle: vehicle) {
+                return origin
+            }
+            let length = survey.vehicles[vehicle].length
+            for distance in stride(from: Float(1), through: length, by: 1) {
+                for step in [distance, -distance] {
+                    let point = origin.offset(right: 0, forward: step)
+                    let candidate = Pose(x: point.x, z: point.y, heading: origin.heading)
+                    if fits(candidate, vehicle: vehicle) {
+                        return candidate
+                    }
+                }
+            }
+            return nil
+        }
+        if let nearby = clearSpace(pose) {
+            return nearby
+        }
+        if let street = roadStart(near: pose.position, within: .infinity),
+           let onRoad = clearSpace(street.pose)
+        {
+            return onRoad
+        }
+        return survey.home
     }
 
     private func lot(at point: SIMD2<Float>) -> Survey.Lot? {
@@ -315,7 +350,7 @@ struct DrivingMap {
 
     func roadStart(near point: SIMD2<Float>, within distance: Float) -> Survey.Start? {
         // Sampled every two metres from the lane that owns each turn pocket.
-        // Test the whole car before accepting a location near a median or rail.
+        // Drive checks clearance for the selected vehicle when parking.
         guard let street = nearestStreet(to: point),
               street.segment.distanceSquared(to: point) <= distance * distance,
               !street.starts.isEmpty else { return nil }
@@ -328,7 +363,6 @@ struct DrivingMap {
         }
         let index = min(Int(fraction * Float(street.starts.count)), street.starts.count - 1)
         let pose = barrier?.restart ?? street.starts[index]
-        guard fits(pose) else { return nil }
         return Survey.Start(name: street.name, pose: pose, pin: nil)
     }
 }
