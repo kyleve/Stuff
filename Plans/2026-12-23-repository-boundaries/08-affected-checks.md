@@ -8,8 +8,8 @@
 
 A shorter test run only helps if it catches the failures a full run would find.
 
-1. **Predict which checks an installer edit needs while every check still runs.** Compare the predictions with actual results and deliberately introduced failures.
-2. **Make predictions for whole native bundles, site workspaces and tool package suites.** Keep possible consumers together when their inputs are uncertain.
+1. **Test predictions for InstallerKit alone while every check still runs.** Compare them with actual results and deliberately introduced failures.
+2. **Predict work in whole native bundles, site workspaces and tool package suites.** Keep possible consumers together when their inputs are uncertain.
 3. **Measure the savings before allowing a skip.** Enabling any reduction requires a separate decision.
 
 ## Which checks could a template edit affect?

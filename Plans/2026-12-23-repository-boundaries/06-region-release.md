@@ -8,7 +8,7 @@
 
 Checking or rebuilding a region candidate should leave the installed geometry untouched.
 
-1. **Check a data change offline.** A Where developer should need only Ruby, Swift and the checked-in inputs.
+1. **Check a data change offline.** Pass `--check` to [the generator](../../Apple/Apps/Where/RegionKit/README.md#regenerating) with Ruby, Swift and the checked-in inputs.
 2. **Reproduce a candidate separately.** Use the pinned Python wheels and the original download cache.
 3. **Keep replacement explicit.** Only adoption or regeneration may replace installed geometry.
 
