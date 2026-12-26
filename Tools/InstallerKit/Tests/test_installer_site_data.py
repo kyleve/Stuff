@@ -16,22 +16,59 @@ from Tools.InstallerKit.Examples.installer_update_fixtures import (
 )
 
 
-def prepare(value):
-    with prepared_sites([value], REPO, FEED_URL, install=True) as (site,):
-        return json.loads((site.web / "site.json").read_bytes()), read_tree(
-            site.install
-        )
-
-
 class InstallerSiteDataTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        examples = site_scenarios()
+        names = ("full", "preparing", "failed", "rebuilding", "unpublished", "retired")
+        catalogs = [examples[name] for name in names]
+        with prepared_sites(catalogs, REPO, FEED_URL, install=True) as sites:
+            cls.outputs = {
+                name: (
+                    json.loads((site.web / "site.json").read_bytes()),
+                    read_tree(site.install),
+                )
+                for name, site in zip(names, sites)
+            }
+
+    def where_pr(self, scenario):
+        data, install = self.outputs[scenario]
+        where = next(app for app in data["apps"] if app["id"] == "where")
+        channel = next(
+            channel for channel in where["channels"] if channel["name"] == "pr-42"
+        )
+        return channel, install
+
     def test_public_feed_matches_the_reviewed_example_bundled_with_swift_tests(self):
         fixture = (
             repository_root(__file__)
             / "Apple/Shared/InstallerKit/Tests/Fixtures/installer-catalog-v3.json"
         )
-        _, install = prepare(site_scenarios()["full"])
+        _, install = self.outputs["full"]
         self.assertEqual(install["updates.json"], fixture.read_bytes())
 
+    def test_channels_without_an_install_offer_show_the_reason(self):
+        for state in ("preparing", "failed", "unpublished", "retired"):
+            with self.subTest(state=state):
+                channel, install = self.where_pr(state)
+                expected = {"name": "pr-42", "state": state}
+                if state in ("preparing", "failed"):
+                    expected["runURL"] = (
+                        f"https://github.com/{REPO}/actions/runs/3/attempts/1"
+                    )
+                self.assertEqual(channel, expected)
+                self.assertFalse(
+                    any(path.startswith("manifests/where/pr-42/") for path in install)
+                )
+
+    def test_rebuilding_keeps_the_previous_build_installable(self):
+        channel, install = self.where_pr("rebuilding")
+        self.assertEqual(channel["state"], "active")
+        self.assertEqual(channel["buildStatus"]["state"], "preparing")
+        self.assertIn("manifests/where/pr-42/2-1.plist", install)
+
+
+class InvalidBatchTests(unittest.TestCase):
     def test_a_duplicate_commit_in_an_older_release_prevents_both_outputs(self):
         value = site_scenarios()["full"]
         example = next(app for app in value["apps"] if app["id"] == "example")
@@ -75,50 +112,3 @@ class InstallerSiteDataTests(unittest.TestCase):
                     self.assertIn("Duplicate commit", result.stderr)
                     self.assertFalse((root / "install").exists())
                     self.assertFalse((root / "web").exists())
-
-    def test_preparing_and_failed_channels_link_the_exact_run_without_install_manifests(
-        self,
-    ):
-        for state in ("preparing", "failed"):
-            data, install = prepare(site_scenarios()[state])
-            channel = next(app for app in data["apps"] if app["id"] == "where")[
-                "channels"
-            ][1]
-            self.assertEqual(
-                channel,
-                {
-                    "name": "pr-42",
-                    "state": state,
-                    "runURL": f"https://github.com/{REPO}/actions/runs/3/attempts/1",
-                },
-            )
-            self.assertFalse(
-                any(path.startswith("manifests/where/pr-42/") for path in install)
-            )
-
-    def test_rebuilding_keeps_the_previous_build_installable_and_legacy_empty_is_not_retired(
-        self,
-    ):
-        data, install = prepare(site_scenarios()["rebuilding"])
-        channel = next(app for app in data["apps"] if app["id"] == "where")["channels"][
-            1
-        ]
-        self.assertEqual(channel["state"], "active")
-        self.assertEqual(channel["buildStatus"]["state"], "preparing")
-        self.assertIn("manifests/where/pr-42/2-1.plist", install)
-        unpublished, _ = prepare(site_scenarios()["unpublished"])
-        channel = next(app for app in unpublished["apps"] if app["id"] == "where")[
-            "channels"
-        ][1]
-        self.assertEqual(channel, {"name": "pr-42", "state": "unpublished"})
-
-    def test_retired_channel_carries_no_install_action_but_preserves_public_history(
-        self,
-    ):
-        value = catalog()
-        value["apps"][0]["channels"][1]["active"] = False
-        data, install = prepare(value)
-        retired = data["apps"][0]["channels"][1]
-        self.assertEqual(retired, {"name": "pr-42", "state": "retired"})
-        self.assertNotIn("manifests/where/pr-42/2-1.plist", install)
-        self.assertIn(b"pr-42", install["updates.json"])

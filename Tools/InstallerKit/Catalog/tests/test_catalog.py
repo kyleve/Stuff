@@ -71,14 +71,32 @@ class CatalogTests(unittest.TestCase):
             ):
                 validate_and_encode_feed(value, REPO, URL, {})
 
-    def test_manifest_for_another_app_is_rejected_even_on_the_same_channel_and_run(
-        self,
-    ):
-        value = catalog()
-        latest = value["apps"][0]["channels"][0]["releases"][0]
-        latest["manifestURL"] = manifest_url(URL, "other", "main", latest["id"])
-        with self.assertRaisesRegex(ValueError, "Manifest URL"):
-            validate_and_encode_feed(value, REPO, URL, {})
+    def test_release_metadata_must_identify_the_exact_build_before_rendering(self):
+        other_app = manifest_url(URL, "other", "main", {"run": 2, "attempt": 1})
+        for field, invalid, reason in (
+            ("manifestURL", other_app, "Manifest URL"),
+            ("manifestURL", release(1)["manifestURL"], "Manifest URL"),
+            ("manifestURL", "https://evil.example/manifest.plist", "Manifest URL"),
+            ("bundleVersion", "not-a-version", "CFBundleVersion"),
+            ("sha", "<script>", "Invalid build commit"),
+            (
+                "buildDetails",
+                {"version": "0.9.2", "minimumOSVersion": "27", "sizeBytes": -1},
+                "sizeBytes",
+            ),
+            (
+                "publishedAt",
+                '2026-10-18T00:00:00Z" onmouseover="bad',
+                "Publication date",
+            ),
+        ):
+            value = catalog()
+            value["apps"][0]["channels"][0]["releases"][0][field] = invalid
+            with (
+                self.subTest(field=field, invalid=invalid),
+                self.assertRaisesRegex(ValueError, reason),
+            ):
+                validate_and_encode_feed(value, REPO, URL, {})
 
     def test_commit_links_reject_invalid_identity_and_subject_before_rendering(self):
         for changes in ({"sha": "../../bad"}, {"subject": {"html": "bad"}}):
@@ -89,17 +107,6 @@ class CatalogTests(unittest.TestCase):
                 self.assertRaisesRegex(ValueError, "Invalid commit"),
             ):
                 validate_and_encode_feed(value, REPO, URL, {})
-
-    def test_exact_manifest_is_relative_to_the_feed_directory(self):
-        self.assertEqual(
-            manifest_url(
-                "https://example.org/nightly/updates.json",
-                "sample",
-                "pr-13",
-                {"run": 2, "attempt": 3},
-            ),
-            "https://example.org/nightly/manifests/sample/pr-13/2-3.plist",
-        )
 
     def test_older_and_retired_builds_must_still_decode_on_installed_clients(self):
         for changes in (

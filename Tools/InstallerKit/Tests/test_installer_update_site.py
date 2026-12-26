@@ -81,7 +81,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
         ):
             tool_paths(bootstrap=True)
         run.assert_called_once()
-        self.assertEqual(run.call_args.args[0], interrupted.args)
+        self.assertEqual(run.call_args.args[0][:2], ["mise", "which"])
 
     def test_only_published_builds_bootstrap_missing_tools_and_stop_on_install_failure(
         self,
@@ -102,9 +102,9 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             mise.write_text("#!/bin/sh\nexit 41\n")
             mise.chmod(0o755)
             resolve.return_value = str(mise)
-            for inputs, expected in (
-                (["--catalog", str(source)], []),
-                (["--published-catalog"], [[str(mise), "install", "python", "uv"]]),
+            for inputs, published in (
+                (["--catalog", str(source)], False),
+                (["--published-catalog"], True),
             ):
                 # mise install sends its output to the command's stderr. It needs a real file descriptor.
                 with (
@@ -116,12 +116,17 @@ class InstallerUpdateSiteTests(unittest.TestCase):
                     self.assertEqual(run_site(root / "site", *inputs), 1)
                     log.seek(0)
                     self.assertIn(
-                        "exit status 41" if expected else "Run mise install", log.read()
+                        "exit status 41" if published else "Run mise install",
+                        log.read(),
                     )
-                    self.assertEqual(
-                        [call.args[0] for call in processes.call_args_list],
-                        [[str(mise), "which", "python"], *expected],
-                    )
+                    commands = [call.args[0] for call in processes.call_args_list]
+                    self.assertEqual(commands[0][:2], [str(mise), "which"])
+                    if published:
+                        [install] = commands[1:]
+                        self.assertEqual(install[:2], [str(mise), "install"])
+                        self.assertCountEqual(install[2:], ["python", "uv"])
+                    else:
+                        self.assertEqual(len(commands), 1)
                     for call in processes.call_args_list:
                         self.assertNotIn("GH_TOKEN", call.kwargs["env"])
                         self.assertEqual(call.kwargs["env"]["MISE_NO_HOOKS"], "1")
@@ -235,6 +240,12 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             self.assertEqual(json.loads((output / "updates.json").read_text()), value)
             self.assertFalse((output / "manifests/where/pr-42").exists())
             self.assertFalse((output / "manifests/example/pr-43").exists())
+            retired = (output / "apps/where/pr-42/index.html").read_text()
+            self.assertIn("Channel retired", retired)
+            self.assertNotIn("itms-services", retired)
+            self.assertIn(
+                "itms-services", (output / "apps/example/pr-42/index.html").read_text()
+            )
             for path in (
                 "manifests/where/main/2-1.plist",
                 "manifests/example/pr-42/2-1.plist",
@@ -336,59 +347,24 @@ class InstallerUpdateSiteTests(unittest.TestCase):
                 asset_url(REPO, "where", "pr-42", {"run": run, "attempt": 1}),
             )
 
-    def test_retired_channel_keeps_history_and_page_but_has_no_install_manifest(self):
+    def test_untrusted_ipa_url_stops_the_site_command_before_output(self):
         value = catalog()
-        value["apps"][0]["channels"][1]["active"] = False
-        files = build_installer(value, REPO, FEED_URL)
-        self.assertEqual(json.loads(files["updates.json"]), value)
-        self.assertIn(b"Channel retired", files["apps/where/pr-42/index.html"])
-        self.assertNotIn(b"itms-services", files["apps/where/pr-42/index.html"])
-        self.assertFalse(
-            any(path.startswith("manifests/where/pr-42/") for path in files)
+        value["apps"][0]["channels"][0]["releases"][0]["ipaURL"] = (
+            "https://evil.example/Where.ipa"
         )
-        self.assertIn("manifests/where/main/2-1.plist", files)
-
-    def test_untrusted_destinations_and_invalid_metadata_fail_before_output(self):
-        bad_releases = (
-            {"ipaURL": "https://evil.example/Where.ipa"},
-            {"manifestURL": "https://evil.example/manifest.plist"},
-            {
-                "manifestURL": manifest_url(
-                    FEED_URL, "where", "main", {"run": 1, "attempt": 1}
-                )
-            },
-            {"bundleVersion": "not-a-version"},
-            {"sha": "<script>"},
-            {
-                "buildDetails": {
-                    "version": "0.9.2",
-                    "minimumOSVersion": "27",
-                    "sizeBytes": -1,
-                }
-            },
-            {"publishedAt": '2026-10-18T00:00:00Z" onmouseover="bad'},
-        )
-        for changes in bad_releases:
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "updates.json"
+            path.write_text(json.dumps(value))
+            output = Path(temporary) / "site"
             with (
-                self.subTest(changes=changes),
-                tempfile.TemporaryDirectory() as temporary,
+                redirect_stderr(io.StringIO()) as stderr,
+                redirect_stdout(io.StringIO()) as stdout,
             ):
-                value = catalog()
-                value["apps"][0]["channels"][0]["releases"][0].update(changes)
-                path = Path(temporary) / "updates.json"
-                path.write_text(json.dumps(value))
-                output = Path(temporary) / "site"
-                with (
-                    redirect_stderr(io.StringIO()) as stderr,
-                    redirect_stdout(io.StringIO()) as stdout,
-                ):
-                    self.assertEqual(
-                        run_site(output, "--catalog", str(path)),
-                        1,
-                    )
-                self.assertTrue(stderr.getvalue().startswith("error:"))
-                self.assertEqual(stdout.getvalue(), "")
-                self.assertFalse(output.exists())
+                self.assertEqual(run_site(output, "--catalog", str(path)), 1)
+            self.assertIn("IPA URL", stderr.getvalue())
+            self.assertTrue(stderr.getvalue().startswith("error:"))
+            self.assertEqual(stdout.getvalue(), "")
+            self.assertFalse(output.exists())
 
     def test_failed_file_write_leaves_no_partial_deployment_and_preserves_existing_site(
         self,
@@ -585,15 +561,6 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             )
             self.assertEqual(item["metadata"]["title"], app["name"])
             self.assertIn(f"installer-{app_id}-pr-42-2-1", item["assets"][0]["url"])
-
-    def test_retiring_one_app_does_not_retire_another_apps_same_channel(self):
-        value = multiple_apps()
-        value["apps"][0]["channels"][1]["active"] = False
-        files = build_installer(value, REPO, FEED_URL)
-        self.assertNotIn("manifests/where/pr-42/2-1.plist", files)
-        self.assertIn("manifests/example/pr-42/2-1.plist", files)
-        self.assertIn(b"Channel retired", files["apps/where/pr-42/index.html"])
-        self.assertIn(b"itms-services", files["apps/example/pr-42/index.html"])
 
     def test_app_without_main_has_navigation_but_no_pr_install_on_homepage(self):
         value = catalog()

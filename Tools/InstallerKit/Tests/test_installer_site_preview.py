@@ -91,43 +91,40 @@ sys.exit(17)
             self.assertFalse(Path(value["workspace"]).exists())
 
     def test_dev_and_preview_serve_the_same_feed_and_exact_active_manifests(self):
-        for fixture in ("full", "retired"):
-            served = {}
+        served = {}
 
-            def inspect(command, *, cwd, env):
-                self.assertNotIn("GH_TOKEN", env)
-                if "dev" in command:
-                    mode, root = "dev", Path(env["INSTALLER_SITE_PUBLIC"])
-                else:
-                    mode, root = "preview", Path(command[command.index("--outDir") + 1])
-                    self.assertTrue((root / "apps/index.html").is_file())
-                served[mode] = {
-                    name: data
-                    for name, data in read_tree(root).items()
-                    if name == "updates.json" or name.startswith("manifests/")
-                }
-                return subprocess.CompletedProcess(command, 0)
+        def inspect(command, *, cwd, env):
+            self.assertNotIn("GH_TOKEN", env)
+            if "dev" in command:
+                mode, root = "dev", Path(env["INSTALLER_SITE_PUBLIC"])
+            else:
+                mode, root = "preview", Path(command[command.index("--outDir") + 1])
+                self.assertTrue((root / "apps/index.html").is_file())
+            served[mode] = {
+                name: data
+                for name, data in read_tree(root).items()
+                if name == "updates.json" or name.startswith("manifests/")
+            }
+            return subprocess.CompletedProcess(command, 0)
 
-            with (
-                self.subTest(fixture=fixture),
-                patch.dict(os.environ, GH_TOKEN="test-token"),
-                patch(
-                    "Tools.InstallerKit.installer_site_preview.run", side_effect=inspect
-                ),
-                redirect_stdout(io.StringIO()),
-            ):
-                for mode in ("dev", "preview"):
-                    self.assertEqual(main([mode, "--fixture", fixture]), 0)
-                self.assertEqual(served["dev"], served["preview"])
-                self.assertEqual(
-                    json.loads(served["dev"]["updates.json"]), site_scenarios()[fixture]
-                )
-                for build in ("1-1", "2-1"):
-                    self.assertIn(f"manifests/where/main/{build}.plist", served["dev"])
-                    self.assertEqual(
-                        f"manifests/where/pr-42/{build}.plist" in served["dev"],
-                        fixture == "full",
-                    )
+        with (
+            patch.dict(os.environ, GH_TOKEN="test-token"),
+            patch("Tools.InstallerKit.installer_site_preview.run", side_effect=inspect),
+            redirect_stdout(io.StringIO()),
+        ):
+            for mode in ("dev", "preview"):
+                self.assertEqual(main([mode, "--fixture", "retired"]), 0)
+            self.assertEqual(served["dev"], served["preview"])
+            self.assertEqual(
+                json.loads(served["dev"]["updates.json"]), site_scenarios()["retired"]
+            )
+        # Both apps have PR 42. Only Where retired it.
+        manifests = {
+            f"manifests/{channel}/{build}.plist"
+            for channel in ("where/main", "example/main", "example/pr-42")
+            for build in ("1-1", "2-1")
+        }
+        self.assertEqual(set(served["dev"]), {"updates.json", *manifests})
 
     def test_production_preview_builds_before_serving_and_stops_on_build_failure(self):
         with (
