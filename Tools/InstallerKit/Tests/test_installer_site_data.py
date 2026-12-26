@@ -4,10 +4,11 @@ import subprocess
 import tempfile
 import unittest
 
-from Tools.InstallerKit.catalog_project import build_environment, installed_python
+from Tools.InstallerKit.catalog_project import installed_python
 from Tools.InstallerKit.installer_site_data import prepared_sites
 from Tools.repository import repository_root
-from Tools.InstallerKit.installer_files import read_tree
+from Tools.Web.astro_site import build_environment
+from Tools.Web.site_files import read_tree
 from Tools.InstallerKit.Examples.installer_update_fixtures import (
     catalog,
     site_scenarios,

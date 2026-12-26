@@ -11,7 +11,7 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**[05.1 · InstallerKit and Station Type](05.1-installer-and-editor.md) is ready for discussion.** December 26, 2026. The owner requested a reviewed plan before implementation. [The isolated builds](experiments.md#can-each-site-build-on-its-own) and [review](#reviewing-the-installer-and-editor-plan) are complete. Discuss [the switch](05.1-installer-and-editor.md#how-do-we-switch-without-dropping-the-editor) before starting. Execution awaits a separate request. [05.2](05.2-offline-assembly.md) remains an outline.
+**Executing [05.1 · InstallerKit and Station Type](05.1-installer-and-editor.md#progress-and-execution-record) on [#820](https://github.com/kyleve/Stuff/pull/820).** December 26, 2026. The owner requested implementation after [review](#reviewing-the-installer-and-editor-plan). The editor builds separately and the Mac web worker runs it. Next, retain the catalog revision. [05.2](05.2-offline-assembly.md) remains an outline.
 
 ### Earlier checkpoints
 
@@ -368,7 +368,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 
 ## Execution order and planning horizon
 
-[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md#outcome) and [04a](04a-signing-and-publication.md#outcome) are also complete. [05](05-flyover-and-pages.md#outcome) is complete. [05.1](05.1-installer-and-editor.md) is ready for discussion. Four later phases remain outlines. [05a](05a-pages-deployment.md) is superseded.
+[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md#outcome) and [04a](04a-signing-and-publication.md#outcome) are also complete. [05](05-flyover-and-pages.md#outcome) is complete. [05.1](05.1-installer-and-editor.md) is executing. Four later phases remain outlines. [05a](05a-pages-deployment.md) is superseded.
 
 | Proposed order | Stopping point |
 | --- | --- |

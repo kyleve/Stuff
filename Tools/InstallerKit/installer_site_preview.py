@@ -7,12 +7,7 @@ import sys
 import tempfile
 from urllib.parse import urlsplit
 
-from Tools.InstallerKit.installer_files import (
-    assemble,
-    join_files,
-    read_tree,
-    write_site,
-)
+from Tools.InstallerKit.installer_files import assemble
 from Tools.InstallerKit.installer_installation import site_url
 from Tools.InstallerKit.installer_site_data import prepared_sites
 from Tools.InstallerKit.installer_update_site import (
@@ -22,6 +17,7 @@ from Tools.InstallerKit.installer_update_site import (
     stage_input,
 )
 from Tools.Web.astro_site import astro_command
+from Tools.Web.site_files import join_files, read_tree, write_site
 
 from Tools.InstallerKit.Examples.installer_update_fixtures import (
     site_scenarios,

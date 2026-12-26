@@ -2,42 +2,16 @@
 
 import argparse
 from contextlib import contextmanager
-import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 
 from Tools.repository import repository_root
-from Tools.Web.astro_site import resolve_mise
+from Tools.Web.astro_site import build_environment, resolve_mise
 
 
 ROOT = repository_root(__file__)
-
-
-def build_environment():
-    """Only the tool locations and local scratch space cross the fetch boundary."""
-    keys = (
-        "HOME",
-        "PATH",
-        "TMPDIR",
-        "LANG",
-        "LC_ALL",
-        "MISE_DATA_DIR",
-        "MISE_CACHE_DIR",
-        "MISE_STATE_DIR",
-        "MISE_CONFIG_DIR",
-        "XDG_DATA_HOME",
-        "XDG_CACHE_HOME",
-        "XDG_STATE_HOME",
-        "XDG_CONFIG_HOME",
-    )
-    return {
-        **{key: os.environ[key] for key in keys if key in os.environ},
-        "MISE_NO_HOOKS": "1",
-        "MISE_AUTO_INSTALL": "0",
-        "MISE_OFFLINE": "1",
-    }
 
 
 def tool_paths(*, bootstrap):

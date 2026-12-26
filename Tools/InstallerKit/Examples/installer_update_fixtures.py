@@ -8,10 +8,10 @@ import subprocess
 import sys
 import tempfile
 
-from Tools.InstallerKit.catalog_project import build_environment
 from Tools.InstallerKit.installer_installation import asset_url, manifest_url
 from Tools.InstallerKit.installer_site_data import prepared_sites
 from Tools.repository import INSTALLER_WORKSPACE, repository_root
+from Tools.Web.astro_site import build_environment
 
 
 REPO = "fixture/Stuff"

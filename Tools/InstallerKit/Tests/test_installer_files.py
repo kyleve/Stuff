@@ -2,42 +2,14 @@
 
 from html import escape
 import json
-from pathlib import Path
-import tempfile
 import unittest
 
-from Tools.InstallerKit.installer_files import assemble, join_files, read_tree
+from Tools.InstallerKit.installer_files import assemble
 from Tools.InstallerKit.installer_installation import install_url
 from Tools.InstallerKit.Examples.installer_update_fixtures import FEED_URL
 
 
 class InstallerFilesTests(unittest.TestCase):
-    def test_unsafe_or_overlapping_names_cannot_replace_other_outputs(self):
-        for name in (
-            "",
-            "/app",
-            "a//b",
-            "a/../b",
-            "./a",
-            "a\\b",
-            "apps",
-            "apps/index.html",
-            "Apps/Index.html",
-            "apps/index.html/data",
-        ):
-            first = {"apps/index.html": b"html"}
-            second = {name: b"replacement"}
-            for groups in ((first, second), (second, first)):
-                with self.subTest(name=name), self.assertRaises(ValueError):
-                    join_files(*groups)
-
-    def test_output_symlinks_are_never_followed(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            (root / "linked").symlink_to(root)
-            with self.assertRaisesRegex(ValueError, "Linked output"):
-                read_tree(root)
-
     def test_rendered_links_have_to_resolve_inside_this_product(self):
         install = {"updates.json": b'{"schemaVersion":3,"apps":[]}'}
         for tag in (

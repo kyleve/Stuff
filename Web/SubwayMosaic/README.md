@@ -368,7 +368,7 @@ mise exec -- npm run test:browser --workspace stuff-subway-mosaic -- --project=d
 mise exec -- npm run test:browser --workspace stuff-subway-mosaic -- --project=renderings
 ```
 
-Git LFS stores the PNGs in `tests/browser/__Snapshots__`. GitHub Actions fetches these images when the rendering suite starts. Local tests stay offline. If your checkout contains pointers, run `git lfs pull --include="Web/SubwayMosaic/tests/browser/__Snapshots__/*.png" --exclude=""` from the repository root.
+Git LFS stores the PNGs in `tests/browser/__Snapshots__`. The CircleCI web worker fetches these images when the rendering suite starts. Local tests stay offline. If your checkout contains pointers, run `git lfs pull --include="Web/SubwayMosaic/tests/browser/__Snapshots__/*.png" --exclude=""` from the repository root.
 
 A missing reference fails the test. For a mismatch, compare the expected, actual and diff PNGs in `Web/SubwayMosaic/test-results/` or the CI artifact `subway-mosaic-browser-failures`. After an intentional visual change, update only the affected group on macOS with the repository’s Playwright Chromium. For example, to refresh the San Francisco street plates, run the following command, inspect the changed PNGs and rerun the comparisons without the update flag.
 
@@ -384,9 +384,19 @@ For tile lettering and borders, start in [mosaic](src/mosaic/). For modern signs
 
 ## GitHub Pages
 
-The [Pages workflow](../../.github/workflows/installer-pages.yml) publishes [Station Type](https://kyleve.github.io/Stuff/subway-tile/) alongside the [app library](https://kyleve.github.io/Stuff/apps/) and Flyover. The [site builder](../../Web/InstallerKit/README.md#production-build) sets `SUBWAY_TILE_URL` from the feed directory. Astro uses that URL for the asset path, canonical link and social previews. Local builds default to `/`. Editable links keep the current host and path, so a link copied from a local preview only works where that server is reachable.
+The [Pages workflow](../../.github/workflows/installer-pages.yml) publishes [Station Type](https://kyleve.github.io/Stuff/subway-tile/) alongside the [app library](https://kyleve.github.io/Stuff/apps/) and Flyover. The [editor builder](../../Tools/SubwayMosaic/site.py) takes the final public directory URL and checks the canonical link, sharing URLs and linked files. Astro uses the URL for its asset paths. Local prototypes default to `/`. Editable links keep the current host and path, so a link copied from a local preview only works where that server is reachable.
 
-To reproduce the Pages build, run `SUBWAY_TILE_URL=https://kyleve.github.io/Stuff/subway-tile/ ./prototype build Web/SubwayMosaic`. Serve the contents of `Web/SubwayMosaic/dist/` at that path over HTTP. Set `MOSAIC_URL` to the full editor URL, including the trailing slash, when running the browser tests against that server.
+To reproduce the production build from the repository root after installing the web dependencies, give the editor a new output directory. It needs no installer catalog or credentials.
+
+```sh
+tmp=$(mktemp -d)
+mkdir "$tmp/Stuff"
+python3 -B -m Tools.SubwayMosaic.site \
+  --site-url https://kyleve.github.io/Stuff/subway-tile/ \
+  --output "$tmp/Stuff/subway-tile"
+```
+
+Serve `$tmp` over HTTP and set `MOSAIC_URL` to the server’s full editor URL, including `/Stuff/subway-tile/`, when running the browser tests. The [Mac web worker](../../Tools/CI/web_worker.py) does this for every run.
 
 The static HTML includes Open Graph and large-image card metadata. Every link uses the same [1,200 × 630 preview](public/station-type.jpg), rendered with STATION TYPE in Early IRT, Lapis and 40% weathering. The preview never includes text someone typed in the editor.
 

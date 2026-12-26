@@ -18,18 +18,18 @@ from Tools.InstallerKit.catalog_project import tool_paths
 from Tools.InstallerKit.installer_installation import asset_url, manifest_url
 from Tools.InstallerKit.installer_apps import load_app
 from Tools.InstallerKit.installer_site_data import display_registrations, prepared_sites
-from Tools.InstallerKit.installer_files import read_tree, write_site
 from Tools.InstallerKit.github_catalog import GitHubUpdateFeed
 from Tools.InstallerKit.installer_update_site import (
     BUILD_ROOT,
-    build_astro,
+    ASTRO_ROOT,
     main,
-    render_mosaic,
     render_site,
     build_installer,
     stage_input,
 )
 from Tools.repository import repository_root
+from Tools.Web.astro_site import build_astro
+from Tools.Web.site_files import read_tree
 from Tools.InstallerKit.Examples.installer_update_fixtures import (
     catalog,
     multiple_apps,
@@ -189,14 +189,6 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             html = (editor / "index.html").read_text()
             self.assertIn('href="/Stuff/subway-tile/tile.svg"', html)
             self.assertIn('src="/Stuff/subway-tile/_astro/', html)
-            self.assert_editor_preview(
-                html, "https://fixture.github.io/Stuff/subway-tile/"
-            )
-            self.assertTrue(
-                (editor / "station-type.jpg").read_bytes().startswith(b"\xff\xd8\xff")
-            )
-            self.assertTrue((editor / "tile.svg").is_file())
-            self.assertTrue(list((editor / "_astro").glob("paint.worker-*.js")))
         self.assertTrue(
             all(call.args[0].method == "GET" for call in transport.call_args_list)
         )
@@ -253,25 +245,6 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             ):
                 self.assertTrue((output / path).is_file())
 
-    def test_editor_uses_the_feed_directory_on_a_custom_domain(self):
-        files = render_mosaic("https://installs.example/updates.json")
-        self.assertTrue(all(name.startswith("subway-tile/") for name in files))
-        html = files["subway-tile/index.html"].decode()
-        self.assertIn('href="/subway-tile/tile.svg"', html)
-        self.assertIn('src="/subway-tile/_astro/', html)
-        self.assert_editor_preview(html, "https://installs.example/subway-tile/")
-
-    def assert_editor_preview(self, html, url):
-        # Link unfurlers read the published head before the editor runs.
-        head = html.split("</head>", 1)[0]
-        self.assertIn(f'rel="canonical" href="{url}"', head)
-        self.assertIn(f'property="og:url" content="{url}"', head)
-        self.assertIn('property="og:title" content="Station Type', head)
-        self.assertRegex(head, r'property="og:description" content="[^"]+"')
-        self.assertIn(f'property="og:image" content="{url}station-type.jpg"', head)
-        self.assertIn('name="twitter:card" content="summary_large_image"', head)
-        self.assertIn(f'name="twitter:image" content="{url}station-type.jpg"', head)
-
     def test_incomplete_editor_stops_publication_before_exposing_the_installer(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -282,7 +255,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
                     "Tools.InstallerKit.installer_update_site.build_installer",
                     return_value={"apps/index.html": b"installer"},
                 ),
-                patch("Tools.InstallerKit.installer_update_site.run_build"),
+                patch("Tools.SubwayMosaic.site.build_astro", return_value=root),
                 redirect_stdout(io.StringIO()) as stdout,
                 redirect_stderr(io.StringIO()) as stderr,
             ):
@@ -340,23 +313,6 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             self.assertTrue(stderr.getvalue().startswith("error:"))
             self.assertEqual(stdout.getvalue(), "")
             self.assertFalse(output.exists())
-
-    def test_failed_file_write_leaves_no_partial_deployment_and_preserves_existing_site(
-        self,
-    ):
-        with tempfile.TemporaryDirectory() as temporary:
-            output = Path(temporary) / "site"
-            with (
-                patch.object(Path, "write_bytes", side_effect=OSError("disk full")),
-                self.assertRaises(OSError),
-            ):
-                write_site({"updates.json": b"{}"}, output)
-            self.assertEqual(list(Path(temporary).iterdir()), [])
-            output.mkdir()
-            (output / "index.html").write_text("existing")
-            with self.assertRaisesRegex(ValueError, "must not exist"):
-                write_site({"index.html": b"replacement"}, output)
-            self.assertEqual((output / "index.html").read_text(), "existing")
 
     def test_public_command_handles_paths_with_spaces_and_help_outside_the_repository(
         self,
@@ -527,7 +483,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             )
             with (
                 patch(
-                    "Tools.InstallerKit.installer_update_site.run",
+                    "Tools.Web.astro_site.run",
                     return_value=failure,
                 ),
                 redirect_stdout(io.StringIO()) as stdout,
@@ -569,7 +525,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
         ):
             workspace = Path(temporary)
             environment = stage_input(site.web, workspace)
-            build_astro(environment, workspace / "site")
+            build_astro(ASTRO_ROOT, workspace, environment)
             metadata = list(
                 Path(environment["INSTALLER_SITE_CACHE"]).rglob("_metadata.json")
             )

@@ -8,9 +8,10 @@ from subprocess import run
 import tempfile
 from typing import Optional
 
-from Tools.InstallerKit.catalog_project import build_environment, installed_python
+from Tools.InstallerKit.catalog_project import installed_python
 from Tools.InstallerKit.installer_apps import REGISTRY
 from Tools.repository import repository_root
+from Tools.Web.astro_site import build_environment
 
 
 SOURCE_ROOT = repository_root(__file__)

@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 import unittest
 from unittest import mock
+from urllib.request import urlopen
 
 from Tools.CI import web_worker
 
@@ -96,6 +97,23 @@ class WebWorkerTests(unittest.TestCase):
         self.assertIn(
             ("bash", "Apple/Shared/Flyover/Tools/Tests/flyover_test.sh"), commands
         )
+
+    def test_browser_failure_releases_the_fresh_production_site(self):
+        def build(*command):
+            nonlocal output
+            output = Path(command[command.index("--output") + 1])
+            subprocess.run(command, check=True, capture_output=True)
+
+        output = None
+        with self.assertRaisesRegex(RuntimeError, "browser failed"):
+            with web_worker.mosaic_site(build) as config:
+                self.assertFalse(output.is_symlink())
+                with urlopen(config["MOSAIC_URL"], timeout=5) as response:
+                    html = response.read()
+                self.assertEqual(html, (output / "index.html").read_bytes())
+                self.assertIn(b'href="/Stuff/subway-tile/tile.svg"', html)
+                raise RuntimeError("browser failed")
+        self.assertFalse(output.exists())
 
     def test_missing_all_skipped_repeated_or_failed_project_is_an_error(self):
         web_worker.verify_browsers(browser_report())

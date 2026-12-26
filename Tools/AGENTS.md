@@ -76,10 +76,10 @@ Before reuse or stop, require the Astro command, absolute project argument, and 
 Discover and HTTP-check current network addresses at handoff; cached startup URLs are not current evidence.
 Guards: [test_prototype.py](Web/Tests/test_prototype.py) and [test_prototype_command.py](Web/Tests/test_prototype_command.py).
 
-## Installer publication
+## Static sites
 
-Both websites share the root npm workspace and `astro_site.py` launcher.
-Keep each site's data validation and publication policy with its owning tool.
+The three Astro sites share the root npm workspace and [launcher](Web/astro_site.py).
+Keep each site's data and output checks with its builder. The caller chooses where to mount the result.
 Keep generated Astro and Vite state isolated per invocation.
 
 ## Flyover publication

@@ -87,23 +87,29 @@ def hydrate(root, command):
 
 
 @contextmanager
-def mosaic_site(root, command):
-    command(
-        "./prototype",
-        "build",
-        str(MOSAIC_WORKSPACE),
-        SUBWAY_TILE_URL="https://kyleve.github.io/Stuff/subway-tile/",
-    )
+def mosaic_site(command):
+    # Serve the same isolated build Pages will mount. A failed build must not
+    # leave the browsers testing a previous local prototype's dist directory.
+    route = "/Stuff/subway-tile/"
     with tempfile.TemporaryDirectory() as site:
-        base = Path(site) / "Stuff"
-        base.mkdir()
-        (base / "subway-tile").symlink_to(root / MOSAIC_WORKSPACE / "dist")
+        output = Path(site) / route.lstrip("/")
+        output.parent.mkdir()
+        command(
+            sys.executable,
+            "-B",
+            "-m",
+            "Tools.SubwayMosaic.site",
+            "--site-url",
+            f"https://kyleve.github.io{route}",
+            "--output",
+            str(output),
+        )
         handler = partial(SimpleHTTPRequestHandler, directory=site)
-        with ThreadingHTTPServer(("127.0.0.1", 4398), handler) as server:
+        with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
             try:
-                yield {"MOSAIC_URL": "http://127.0.0.1:4398/Stuff/subway-tile/"}
+                yield {"MOSAIC_URL": f"http://127.0.0.1:{server.server_port}{route}"}
             finally:
                 server.shutdown()
                 thread.join()
@@ -181,7 +187,7 @@ def execute(root, output):
     for name in browsers:
         label = name.replace("/", "-")
         report = output / f"{label}.json"
-        site = mosaic_site(root, command) if name == MOSAIC else nullcontext({})
+        site = mosaic_site(command) if name == MOSAIC else nullcontext({})
         with site as config:
             command(
                 *NPM,

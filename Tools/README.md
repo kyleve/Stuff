@@ -151,7 +151,7 @@ The pure `flyover_schema.py`, `flyover_canvas.py`, and `flyover_images.py` valid
 `flyover_schema_values.py` supplies their primitive checks.
 `flyover_artifact_access.py` opens validated files without following replacement links.
 `flyover_site.py` builds the viewer and runs Astro against an isolated copy.
-Both websites share the root npm workspace and `astro_site.py` launcher.
+Flyover, [Station Type](SubwayMosaic/site.py) and InstallerKit share the root npm workspace and [Astro launcher](Web/astro_site.py).
 
 Flyover publication uses two directory renames, not an atomic exchange.
 Before installation, a failure restores the previous atlas only if the destination is absent.
@@ -242,7 +242,7 @@ The unit worker runs every logical unit bundle and enumerates the compiled snaps
 
 ### Web checks on CircleCI
 
-The [web worker](CI/web_worker.py) installs Node, Python and uv through mise, installs npm dependencies once, hydrates Mosaic images, and checks and unit-tests all workspaces. Flyover’s unit suite includes its manifest loader. The worker also runs the shell command tests and each workspace’s `test:browser` script when available. Playwright uses Flyover’s test server and a production Mosaic build mounted under `/Stuff/subway-tile/`. Every configured project needs a passing case. Inspect JSON reports and traces under the `web` artifact.
+The [web worker](CI/web_worker.py) installs Node, Python and uv through mise, installs npm dependencies once, hydrates Mosaic images, and checks and unit-tests all workspaces. Flyover’s unit suite includes its manifest loader. The worker also runs the shell command tests and each workspace’s `test:browser` script when available. Playwright uses Flyover’s test server and a [fresh Station Type build](../Web/SubwayMosaic/README.md#github-pages) served from a temporary directory at `/Stuff/subway-tile/`. Every configured project needs a passing case. Inspect JSON reports and traces under the `web` artifact.
 
 On macOS with mise and Git LFS installed, run `python3 -m Tools.CI.web_worker` at the root to reproduce the job. It replaces `node_modules` with a clean install, binds local ports 4329 and 4398 and prints the results directory. Use [the site commands](#browser-prototypes) for a smaller local check.
 
