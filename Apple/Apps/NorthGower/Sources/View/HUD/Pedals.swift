@@ -8,12 +8,16 @@ struct Pedals: View {
     let width: CGFloat
 
     var body: some View {
-        let size = max(style.minimumTap, min(72, (width - 56) / 5))
-        HStack(spacing: min(12, max(5, (width - 5 * size) / 7))) {
+        // At the narrowest display zoom, six enlarged targets can exceed
+        // the safe width. Keep the standard minimum for every control.
+        let size = max(GameStyle.default.minimumTap, min(72, (width - 30) / 6))
+        let round = min(size, max(style.minimumTap, size * 0.82))
+        HStack(spacing: min(12, max(4, (width - 6 * size) / 7))) {
             HeldButton(.left, session: session, size: size)
             HeldButton(.right, session: session, size: size)
+            HeldButton(.lookBack, session: session, size: round)
             Spacer(minLength: 0)
-            HeldButton(.handbrake, session: session, size: size * 0.82)
+            HeldButton(.handbrake, session: session, size: round)
             HeldButton(.brake, session: session, size: size)
             HeldButton(.throttle, session: session, size: size)
         }
@@ -34,9 +38,8 @@ private struct HeldButton: View {
     }
 
     var body: some View {
-        let side = max(style.minimumTap, size)
-        PedalControl(session: session, control: control, size: side, style: style)
-            .frame(width: side, height: side)
+        PedalControl(session: session, control: control, size: size, style: style)
+            .frame(width: size, height: size)
             .shadow(color: .black.opacity(0.23), radius: 5, y: 2)
     }
 }
@@ -49,7 +52,7 @@ extension DrivingControl {
             case .handbrake: .exclamationmarkBrakesignal
             case .brake: .chevronDown2
             case .throttle: .chevronUp2
-            case .lookBack: .carRear
+            case .lookBack: .cameraRotateFill
         }
     }
 
@@ -113,8 +116,17 @@ final class HoldControl: UIControl {
     }
 
     func apply(_ style: GameStyle, size: CGFloat) {
-        let circle = pedal == .handbrake
-        layer.cornerRadius = size * (circle ? 0.5 : 0.32)
+        switch pedal {
+            case .lookBack, .handbrake:
+                layer.cornerRadius = size * 0.5
+                backgroundColor = UIColor(style.hud.glass)
+            case .left, .right, .brake:
+                layer.cornerRadius = size * 0.32
+                backgroundColor = UIColor(style.hud.glass)
+            case .throttle:
+                layer.cornerRadius = size * 0.32
+                backgroundColor = UIColor(style.orange)
+        }
         layer.borderWidth = 1
         layer.borderColor = UIColor(style.hud.border).cgColor
         symbol.image = UIImage(
@@ -122,7 +134,6 @@ final class HoldControl: UIControl {
             withConfiguration: UIImage.SymbolConfiguration(pointSize: size * 0.39, weight: .bold),
         )
         symbol.tintColor = .white
-        backgroundColor = UIColor(pedal == .throttle ? style.orange : style.hud.glass)
     }
 
     override func layoutSubviews() {

@@ -32,7 +32,7 @@ The [R68 model and references](../../../Web/NorthGower/README.md) use the propor
 
 ![Car 2924 on Michelangelo Court in daylight](Screenshots/r68.jpg)
 
-On iPhone, hold a steering arrow and a pedal together. The orange pedal accelerates. Hold the brake through a short stop to reverse. The circular button sets the handbrake. With VoiceOver, double-tap a pedal or steering button once to hold and again to release. Drag the view to orbit the car, then pinch to zoom. The camera follows the car when you pull away.
+On iPhone, hold a steering arrow and a pedal together. The orange pedal accelerates. Hold the brake through a short stop to reverse. Hold the round camera button to look back. The other round button sets the handbrake. With VoiceOver, double-tap a pedal or steering button once to hold and again to release. Drag the view to orbit the car, then pinch to zoom. The camera follows the car when you pull away.
 
 ![The iPhone controls as the Opel heads down Michelangelo Court](Screenshots/driving.jpg)
 
@@ -52,7 +52,7 @@ On Mac use the keyboard, then drag and scroll to adjust the chase camera. The in
 | M, P or Escape | Pause and open the map, or resume |
 | R | Return to the garage |
 
-The cab camera sits behind the right-hand windscreen. On a keyboard, hold **B** to look out through the cab at the other end.
+The cab camera sits behind the right-hand windscreen. Hold the round camera button or **B** to look through the cab at the other end.
 
 ![The operator’s view along Michelangelo Court](Screenshots/cab.jpg)
 

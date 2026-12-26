@@ -35,6 +35,28 @@ struct DriveSessionTests {
         #expect(resolution.pixels == full)
     }
 
+    @Test func holdingLookBackChangesCabsUntilReleaseOrPause() throws {
+        let session = try game()
+        session.firstFrame()
+        session.perform(.garage, date: date)
+        session.choose(.r68)
+        session.perform(.camera, date: date)
+        func view() -> Viewpoint {
+            session.frame(at: 0, date: date, aspect: 0.46)
+        }
+        let front = view()
+        session.hold(.lookBack, down: true)
+        let rear = view()
+        #expect(abs(front.eye.z - rear.eye.z) > 14)
+        session.hold(.lookBack, down: false)
+        #expect(view() == front)
+        session.hold(.lookBack, down: true)
+        session.perform(.garage, date: date)
+        session.choose(.r68)
+        #expect(!session.fingerDown(.lookBack))
+        #expect(view() == front)
+    }
+
     @Test func garageStopsTheDriveAndKeepsOnlyTheNewVehicleOnReset() throws {
         let session = try game()
         session.firstFrame()

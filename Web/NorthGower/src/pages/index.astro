@@ -14,7 +14,7 @@ const controls = [
     ['Conditions', 'T'],
     ['Change vehicle', 'G'],
     ['Hide instruments', 'V'],
-    ['Reset car', 'R'],
+    ['Return to start', 'R'],
     ['Map and pause', 'M', 'Esc'],
 ];
 ---
@@ -26,7 +26,7 @@ const controls = [
         <meta name="theme-color" content="#18191b" />
         <meta name="description" content="Drive a 1971 Opel GT or an R68 subway car through the streets of North Gower, Ontario, in this Three.js driving game." />
         <link rel="icon" type="image/svg+xml" href={import.meta.env.BASE_URL + 'gt.svg'} />
-        <title>North Gower · 1971 Opel GT</title>
+        <title>North Gower · Opel GT &amp; R68</title>
     </head>
     <body>
         <main>
@@ -46,7 +46,7 @@ const controls = [
                             <Icon name="dusk"/><span id="time"></span>
                         </button>
                         <button id="camera" aria-label="Change camera" title="Change camera (C)"><Icon name="view"/></button>
-                        <button id="audio" aria-label="Engine sound" title="Engine sound" aria-pressed="false">
+                        <button id="audio" aria-label="Vehicle sound" title="Vehicle sound" aria-pressed="false">
                             <Icon name="silent"/><Icon name="sound"/>
                         </button>
                         <button id="fullscreen" aria-label="Full screen" title="Full screen (F)" aria-pressed="false">
@@ -80,6 +80,7 @@ const controls = [
                 <div class="pedals">
                     <button id="left" aria-label="Steer left"><Icon name="left"/></button>
                     <button id="right" aria-label="Steer right"><Icon name="right"/></button>
+                    <button id="backwards" aria-label="Look back" title="Hold to look back"><Icon name="lookBack"/></button>
                     <button id="handbrake" aria-label="Handbrake"><Icon name="hold"/></button>
                     <button id="brake" aria-label="Brake or reverse"><Icon name="brake"/></button>
                     <button id="throttle" aria-label="Accelerate"><Icon name="gas"/></button>
@@ -140,7 +141,7 @@ const controls = [
                     </div>
                     <section id="help" aria-label="Driving controls">
                         <h3>Controls</h3>
-                        <p class="touch-help">Hold the arrows to steer. Hold the brake to reverse. Drag to look around the car.</p>
+                        <p class="touch-help">Hold the arrows to steer, the round camera to look back or the brake to reverse. Drag to look around.</p>
                         <dl>
                             {controls.map(([label, ...keys]) => (
                                 <div class="row"><dt>{label}</dt><dd>{keys.map(key => <kbd>{key}</kbd>)}</dd></div>

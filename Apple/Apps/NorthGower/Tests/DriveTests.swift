@@ -80,23 +80,27 @@ struct DriveTests {
         #expect(train.conditions == settings)
     }
 
-    @Test func bothCabsFitBesideTheWallsOnAndrewStreet() throws {
+    @Test func bothCabsFitOnAndrewStreetAndAfterTurningAroundAtHome() throws {
         let map = try sceneFiles().drivingMap()
         var train = Drive(map: map, date: Date(timeIntervalSince1970: 0))
         train.selectVehicle(.r68)
         let street = try #require(map.roadStart(near: [-447.56, 608.91], within: 24))
+        let reverse = try #require(map.roadStart(near: [-409.22, 576.8147], within: 24))
         let lane = Pose(x: -452.16, z: 612.76, heading: 0.873825)
-        for pose in [street.pose, lane] {
+        let turn = Pose(x: -0.33081, z: 13.02241, heading: -1.128573)
+        for pose in [street.pose, reverse.pose, lane, turn] {
             train.reset(to: pose)
             let spec = train.car.spec
             for aspect in [Float(390) / 844, Float(844) / 390] {
-                let view = train.viewpoint(aspect: aspect, backwards: false, dt: 0)
-                let projection = view.projection(aspect: aspect) * train.car.chassis
-                for side in [-spec.width / 2, spec.width / 2] {
-                    for end in [-spec.length / 2, spec.length / 2] {
-                        for y in [0, spec.height] {
-                            let p = projection * SIMD4(side, y, end, 1)
-                            #expect(max(abs(p.x), abs(p.y)) < p.w)
+                for backwards in [false, true] {
+                    let view = train.viewpoint(aspect: aspect, backwards: backwards, dt: 0)
+                    let projection = view.projection(aspect: aspect) * train.car.chassis
+                    for side in [-spec.width / 2, spec.width / 2] {
+                        for end in [-spec.length / 2, spec.length / 2] {
+                            for y in [0, spec.height] {
+                                let p = projection * SIMD4(side, y, end, 1)
+                                #expect(max(abs(p.x), abs(p.y)) < p.w)
+                            }
                         }
                     }
                 }

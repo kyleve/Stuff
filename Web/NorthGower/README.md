@@ -61,7 +61,7 @@ Try **Dusk**, **After rain** and **Autumn** at **Roger Stevens & Fourth Line**. 
 | F | Toggle full screen in supported browsers |
 | V | Hide or restore the instruments |
 
-On a touchscreen, hold a steering arrow and pedal together. Tap the map for the street selector and the speaker to hear the engine. Sound starts muted. The [effects](public/sounds/) were generated with OpenAI Sound and edited for continuous playback. The game loads sounds for the selected vehicle when you enable audio. The Opel blends idle, running and tyre sounds across four gears. The R68 has a compressor hum, speed-dependent traction whine and an air brake hiss.
+On a touchscreen, hold a steering arrow and pedal together. Hold the round camera button to look back or see out through the other cab. Tap the map for the street selector and the speaker to hear your vehicle. Sound starts muted. The [effects](public/sounds/) were generated with OpenAI Sound and edited for continuous playback. The game loads sounds for the selected vehicle when you enable audio. The Opel blends idle, running and tyre sounds across four gears. The R68 has a compressor hum, speed-dependent traction whine and an air brake hiss.
 
 ## Find a street
 

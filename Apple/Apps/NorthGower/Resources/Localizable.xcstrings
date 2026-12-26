@@ -480,7 +480,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Engine sound"
+            "value" : "Vehicle sound"
           }
         }
       }
@@ -788,7 +788,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The engine sounds couldn’t start. Try turning sound on again."
+            "value" : "Vehicle sound couldn’t start. Try turning sound on again."
           }
         }
       }

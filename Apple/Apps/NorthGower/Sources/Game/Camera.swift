@@ -47,7 +47,7 @@ struct DrivingCamera {
         clearance = nil
         dragging = false
         showcase = 0
-        let atHome = simd_distance(pose.position, survey.home.position) < 1
+        let atHome = pose == survey.home
         switch vehicle {
             case .r68:
                 showcase = mode == .chase ? 1 : 0
@@ -55,7 +55,9 @@ struct DrivingCamera {
                 // Where a wall cuts it short, start closer to the centreline
                 // so the cab stays in frame without steering the user's orbit.
                 let tight = [Float(0.29), 0.4, 0.52].contains { swing in
-                    roomBehind(pose: pose, angle: pose.heading + swing, radius: 23, map: map) < 23
+                    let angle = pose.heading + swing
+                    return roomBehind(pose: pose, angle: angle, radius: 23, map: map) < 23 ||
+                        roomBehind(pose: pose, angle: angle + .pi, radius: 23, map: map) < 23
                 }
                 orbit = atHome ? -0.64 : (tight ? 0.08 : 0.52)
                 height = 3.92
@@ -245,26 +247,29 @@ struct DrivingCamera {
         let look: Float = backwards ? .pi : 0
         let speed = abs(car.speed)
         let ground = car.plane.height
-        if mode == .driver {
-            // Look through the operator's window in the cab at either end.
-            let side: Float = backwards ? -1 : 1
-            let eye = car.spec.eye
-            // The desk moves with the body. Even a small amount of dive
-            // over the long wheelbase can push it through a fixed camera.
-            let cab = car.body(on: suspension)
-            let origin = cab * SIMD4<Float>(eye.x * side, eye.y, eye.z * side, 1)
-            let tilt: Float = 0.154
-            let direction = cab * SIMD4<Float>(0, -sin(tilt), -side * cos(tilt), 0)
-            let up = cab * SIMD4<Float>(0, cos(tilt), -side * sin(tilt), 0)
-            let window = SIMD3(origin.x, origin.y, origin.z)
-            return Viewpoint(
-                eye: window,
-                target: window + SIMD3(direction.x, direction.y, direction.z),
-                roll: atan2(cab.columns.0.y * side, up.y),
-                verticalDegrees: 64 + min(6, speed * 0.28),
-            )
+        let high: Bool
+        switch mode {
+            case .driver:
+                // Look through the operator's window in the cab at either end.
+                let side: Float = backwards ? -1 : 1
+                let eye = car.spec.eye
+                // The desk moves with the body. Even a small amount of dive
+                // over the long wheelbase can push it through a fixed camera.
+                let cab = car.body(on: suspension)
+                let origin = cab * SIMD4<Float>(eye.x * side, eye.y, eye.z * side, 1)
+                let tilt: Float = 0.154
+                let direction = cab * SIMD4<Float>(0, -sin(tilt), -side * cos(tilt), 0)
+                let up = cab * SIMD4<Float>(0, cos(tilt), -side * sin(tilt), 0)
+                let window = SIMD3(origin.x, origin.y, origin.z)
+                return Viewpoint(
+                    eye: window,
+                    target: window + SIMD3(direction.x, direction.y, direction.z),
+                    roll: atan2(cab.columns.0.y * side, up.y),
+                    verticalDegrees: 64 + min(6, speed * 0.28),
+                )
+            case .overhead: high = true
+            case .chase: high = false
         }
-        let high = mode == .overhead
         let half = car.spec.length / 2
         let portrait = (1.32 / aspect).clamped(1, 2.7) - 1
         let swing = high ? 0 : orbit / (1 + 0.46 * portrait)

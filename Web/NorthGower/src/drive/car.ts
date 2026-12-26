@@ -11,8 +11,8 @@ interface DrivingSurface {
 
 // Fit the rigid chassis to the four tyre contacts. The body can then
 // lean and dive on its suspension independently of the road grade.
-export function wheelPlane(car: Pose & { vehicle?: Vehicle }, elevation: Elevation) {
-    const { front, rear, wheelbase } = vehicles[car.vehicle ?? 'opel'];
+export function wheelPlane(car: Pose & { vehicle: Vehicle }, elevation: Elevation) {
+    const { front, rear, wheelbase } = vehicles[car.vehicle];
     const contact = (right: number, forward: number) => elevation(offset(car, car.heading, right, forward));
     const fl = contact(-front.track / 2, -front.z), fr = contact(front.track / 2, -front.z);
     const rl = contact(-rear.track / 2, -rear.z), rr = contact(rear.track / 2, -rear.z);
@@ -39,7 +39,7 @@ export function fits(pose: Pose, vehicle: Vehicle, blocked: DrivingSurface['bloc
     return true;
 }
 
-export function parked({ x, z, heading }: Pose, vehicle: Vehicle = 'opel') {
+export function parked({ x, z, heading }: Pose, vehicle: Vehicle) {
     return {
         x, z, heading, vehicle, speed: 0, steer: 0, yawRate: 0, slip: 0, travel: 0, trip: 0,
         acceleration: 0, brakes: false, reverseDelay: 0, offRoad: false, impact: 0,

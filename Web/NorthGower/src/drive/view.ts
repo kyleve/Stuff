@@ -12,8 +12,8 @@ import type { Car, wheelPlane } from './car.ts';
 
 const cameras = ['Chase', 'Driver', 'Overhead'] as const;
 const profiles = {
-    opel: { driver: 'Hood', chase: 2.77, reset: 2.53, drag: 0.014, low: 0.5, high: 5.8 },
-    r68: { driver: 'Cab', chase: 7.55, reset: 7.55, drag: 0.026, low: 0.81, high: 13 },
+    opel: { kind: 'sportsCar', driver: 'Hood', chase: 2.77, reset: 2.53, drag: 0.014, low: 0.5, high: 5.8 },
+    r68: { kind: 'subway', driver: 'Cab', chase: 7.55, reset: 7.55, drag: 0.026, low: 0.81, high: 13 },
 } as const;
 const levelBody = new Quaternion();
 
@@ -48,13 +48,14 @@ export function drivingView(elevation: Elevation) {
 
     function reset(pose: Car) {
         profile = profiles[pose.vehicle];
-        const atHome = distance(home, pose) < 1;
-        if (profile.driver === 'Cab') {
+        const atHome = pose.x === home.x && pose.z === home.z && pose.heading === home.heading;
+        if (profile.kind === 'subway') {
             showcase = mode === 'Chase' ? 1 : 0;
             // Check the arc between portrait and landscape once on arrival.
             // Where a wall cuts it short, start closer to the centreline
             // so the cab stays in frame without steering the user's orbit.
-            const tight = [0.29, 0.4, 0.52].some(swing => roomBehind(pose, pose.heading + swing, 23) < 23);
+            const tight = [0.29, 0.4, 0.52].some(swing =>
+                roomBehind(pose, pose.heading + swing, 23) < 23 || roomBehind(pose, pose.heading + Math.PI + swing, 23) < 23);
             orbit = atHome ? -0.64 : tight ? 0.08 : 0.52;
             height = 3.92;
             zoom = 1;
@@ -146,7 +147,7 @@ export function drivingView(elevation: Elevation) {
         }
         const portrait = clamp(1.32 / camera.aspect, 1, 2.7);
         const look = backwards ? Math.PI : 0;
-        if (profile.driver === 'Cab') {
+        if (profile.kind === 'subway') {
             if (mode === 'Driver') cab(car, backwards, plane, suspension);
             else recovering = train(car, dt, look, portrait, plane);
         } else if (mode === 'Driver') {

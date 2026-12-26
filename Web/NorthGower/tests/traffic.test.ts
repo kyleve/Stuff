@@ -90,7 +90,7 @@ void test('all five signal poles have foundations clear of the walks and driving
 
 void test('the parked profile fits after a resize and the camera follows the car on departure', () => {
     const level = () => 90;
-    const car = parked(home);
+    const car = parked(home, 'opel');
     const plane = wheelPlane(car, level);
     const view = drivingView(level);
     view.reset(car);
@@ -114,7 +114,7 @@ void test('the parked profile fits after a resize and the camera follows the car
 
 void test('returning home keeps the overhead camera clear of the side profile', () => {
     const level = () => 90;
-    const car = parked(home);
+    const car = parked(home, 'opel');
     const plane = wheelPlane(car, level);
     const view = drivingView(level);
     view.resize(1440 / 860);
@@ -129,7 +129,7 @@ void test('returning home keeps the overhead camera clear of the side profile', 
 
 void test('orbiting on Roger Stevens keeps the lens in front of the opposite wall', () => {
     const fromEast = approaches.find(a => !a.fourth && Math.sin(a.outward) > 0)!;
-    const car = parked({ ...offset(crossing, fromEast.outward, -2.2, 18.5), heading: fromEast.outward + Math.PI });
+    const car = parked({ ...offset(crossing, fromEast.outward, -2.2, 18.5), heading: fromEast.outward + Math.PI }, 'opel');
     const level = () => 90;
     const view = drivingView(level);
     view.resize(1440 / 860);
@@ -148,7 +148,7 @@ void test('the chase view stops in front of the park and school sheds even when 
     for (const hut of [...parkHuts, playShed]) {
         const heading = -hut.yaw;
         const start = 4.2;
-        const car = parked({ ...offset(hut, heading, 0, start), heading });
+        const car = parked({ ...offset(hut, heading, 0, start), heading }, 'opel');
         for (const z of [-1.2, 0, 1.2]) assert.ok(!blocked(offset(car, heading, 0, z)));
         const view = drivingView(level);
         view.resize(16 / 9);
@@ -161,7 +161,7 @@ void test('the chase view stops in front of the park and school sheds even when 
 });
 
 void test('the parked camera keeps requesting frames until it fully clears a garage on a narrow screen', () => {
-    const car = parked({ x: -249.55, z: -86.84, heading: -0.19 });
+    const car = parked({ x: -249.55, z: -86.84, heading: -0.19 }, 'opel');
     const level = () => 90;
     const plane = wheelPlane(car, level);
     const view = drivingView(level);

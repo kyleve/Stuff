@@ -33,7 +33,7 @@ function unavailable(reason: string) {
 
 async function drive() {
     await loading.stage('files');
-    let car = parked(home);
+    let car = parked(home, 'opel');
     const settings = driveConditions();
     const [scene] = await Promise.all([
         createScene(canvas, car, settings.sample(0, Date.now()), loading),

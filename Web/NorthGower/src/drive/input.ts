@@ -1,7 +1,8 @@
 import type { Controls } from './car.ts';
 import type { drivingView } from './view.ts';
 
-const bindings: Record<string, keyof Controls | 'backwards'> = {
+type Button = keyof Controls | 'backwards';
+const bindings: Record<string, Button> = {
     KeyW: 'throttle', ArrowUp: 'throttle',
     KeyS: 'brake', ArrowDown: 'brake',
     KeyA: 'left', ArrowLeft: 'left',
@@ -18,7 +19,7 @@ export function driverInput(
     signal: AbortSignal,
 ) {
     const keys = new Set<string>();
-    const presses = new Map<number, keyof Controls>();
+    const presses = new Map<number, Button>();
     let drag: PointerEvent | undefined;
     function release() {
         keys.clear();
@@ -46,7 +47,7 @@ export function driverInput(
     }, { signal });
 
     // Keep each finger separate. Releasing the steering must not release the accelerator.
-    const pedals: (keyof Controls)[] = ['left', 'right', 'brake', 'throttle', 'handbrake'];
+    const pedals: Button[] = ['left', 'right', 'backwards', 'brake', 'throttle', 'handbrake'];
     for (const pedal of pedals) {
         const button = document.querySelector<HTMLButtonElement>('#' + pedal)!;
         // Cancel the browser's double-tap gesture separately from pointerdown.

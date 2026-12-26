@@ -26,7 +26,7 @@ void test('the R68 keeps its full-size proportions and fits inside a lane', () =
 });
 
 void test('switching in motion parks in place, keeps the trip and clears the controls', () => {
-    const gt = parked(home);
+    const gt = parked(home, 'opel');
     for (let i = 0; i < 10; i++) advance(gt, { ...throttle, right: true }, 0.05, level);
     assert.ok(gt.speed > 1 && gt.steer > 0);
     assert.equal(changeVehicle(gt, 'opel'), gt);
@@ -35,7 +35,7 @@ void test('switching in motion parks in place, keeps the trip and clears the con
     for (let i = 0; i < 10; i++) advance(train, throttle, 0.1, level);
     assert.ok(train.speed > 1.7 && train.speed < gt.speed);
     const car = changeVehicle(train, 'opel');
-    assert.deepEqual(car, { ...parked(train), trip: train.trip });
+    assert.deepEqual(car, { ...parked(train, 'opel'), trip: train.trip });
 });
 
 void test('both ends and the gap between the trucks can hit an obstacle', () => {
@@ -89,18 +89,22 @@ function checkFrame(view: ReturnType<typeof drivingView>, train: ReturnType<type
     }
 }
 
-void test('the parked view keeps the full train in frame against a wall on Andrew Street', () => {
+void test('the parked view keeps the full train in frame near Andrew Street walls and after turning around at home', () => {
     const view = drivingView(level.elevation);
     for (const pose of [
         laneStart(nearestRoad({ x: -447.56, z: 608.91 })),
+        laneStart(nearestRoad({ x: -409.22, z: 576.8147 })),
         { x: -452.16, z: 612.76, heading: 0.873825 },
+        { x: -0.33081, z: 13.02241, heading: -1.128573 },
     ]) {
         const train = startAt(pose, 'r68');
         view.reset(train);
         for (const aspect of [390 / 844, 844 / 390]) {
             view.resize(aspect);
-            view.update(train, 0, false, wheelPlane(train, level.elevation));
-            checkFrame(view, train);
+            for (const backwards of [false, true]) {
+                view.update(train, 0, backwards, wheelPlane(train, level.elevation));
+                checkFrame(view, train);
+            }
         }
     }
 });

@@ -228,7 +228,7 @@ test('a late audio acknowledgement cannot play through an interruption', async (
     });
     await page.goto('/');
     await waitForDrive(page);
-    const audio = page.getByRole('button', { name: 'Engine sound' });
+    const audio = page.getByRole('button', { name: 'Vehicle sound' });
     await audio.tap();
     await expect(audio).toBeDisabled();
     await page.evaluate(() => {
@@ -255,7 +255,7 @@ test('sound waits for the driver and can retry a missed sample without restartin
     });
     await page.goto('/');
     await waitForDrive(page);
-    const audio = page.getByRole('button', { name: 'Engine sound' });
+    const audio = page.getByRole('button', { name: 'Vehicle sound' });
     await expect(audio).toBeVisible();
     expect(requests).toBe(0);
     await audio.tap();
@@ -266,6 +266,37 @@ test('sound waits for the driver and can retry a missed sample without restartin
     expect(requests).toBe(2);
 });
 
+test('holding the round camera looks through the opposite cab until the finger lifts', async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.clock.setFixedTime(new Date('2026-06-21T14:00:00Z'));
+    await page.goto('/');
+    await waitForDrive(page);
+    await page.getByRole('button', { name: /Change vehicle/ }).tap();
+    await page.getByRole('button', { name: /R68/ }).tap();
+    await page.getByRole('button', { name: 'Change camera' }).tap();
+    await expect(page.locator('#toast')).toHaveText('Cab view');
+    const back = page.getByRole('button', { name: 'Look back' });
+    await expect(back).toBeInViewport({ ratio: 1 });
+    const hit = (await back.boundingBox())!;
+    expect(Math.min(hit.width, hit.height)).toBeGreaterThanOrEqual(44);
+    const sample = () => viewPixels(page, [20, 29, 60, 32]);
+    const forward = await sample();
+    const difference = async () => {
+        const current = await sample();
+        return current.reduce((sum, value, i) => sum + Math.abs(value - forward[i]), 0) / current.length;
+    };
+    const client = await page.context().newCDPSession(page);
+    await client.send('Input.dispatchTouchEvent', {
+        type: 'touchStart', touchPoints: [{ x: hit.x + hit.width / 2, y: hit.y + hit.height / 2 }],
+    });
+    await expect(back).toHaveClass(/held/);
+    await expect.poll(difference).toBeGreaterThan(12);
+    await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(back).not.toHaveClass(/held/);
+    await expect.poll(difference).toBeLessThan(6);
+    expect(errors).toEqual([]);
+});
+
 test('a touch driver can retry train audio after switching with sound enabled', async ({ page }) => {
     let attempts = 0;
     await page.route('**/sounds/airbrake.wav', route => {
@@ -274,7 +305,7 @@ test('a touch driver can retry train audio after switching with sound enabled', 
     });
     await page.goto('/');
     await waitForDrive(page);
-    const audio = page.getByRole('button', { name: 'Engine sound' });
+    const audio = page.getByRole('button', { name: 'Vehicle sound' });
     await audio.tap();
     await expect(audio).toHaveAttribute('aria-pressed', 'true');
     expect(attempts).toBe(0);

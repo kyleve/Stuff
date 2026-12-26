@@ -623,7 +623,8 @@ kbd {
     }
 
     .pedals button {
-        width: clamp(51px, 15.4vw, 78px);
+        width: clamp(44px, 14.5vw, 78px);
+        min-width: 44px;
         height: clamp(63px, 18.5vw, 88px);
         border-radius: 22px;
         font-size: 23px;
@@ -638,6 +639,10 @@ kbd {
 
     #handbrake {
         margin-left: auto;
+    }
+
+    #backwards,
+    #handbrake {
         width: clamp(44px, 12vw, 60px);
         height: clamp(44px, 12vw, 60px);
         font-size: 17px;
@@ -668,6 +673,7 @@ kbd {
         border-radius: 18px;
     }
 
+    #backwards,
     #handbrake {
         width: 47px;
         height: 47px;
