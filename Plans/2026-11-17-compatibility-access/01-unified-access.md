@@ -1,10 +1,17 @@
 # 01 — Unified compatibility access
 
-If CloudKit cannot tell Where who is signed in, should the app open history locally? A person who signed out needs that option. A person whose account lookup failed briefly could still have a newer copy of the data in iCloud. Treating both cases alike would let the older app open history without the evidence it needs.
-
 - Status: complete
 - Depends on: none within this series. Builds on the [ownership review](../2026-11-17-compatibility-review/README.md).
 - [Overview](README.md) · US-01–US-03, R-01–R-05 and R-09, especially X-01, X-03 and X-05
+
+## Summary
+
+A failed iCloud lookup can look like sign-out even when the account holds newer history.
+
+1. **Allow local access after confirmed sign-out if the data is compatible.** An uncertain account lookup keeps history closed.
+2. **Remember the highest data version seen across account changes.** Signing out cannot clear a known incompatibility.
+3. **Recheck access before showing history or saving a share.**
+4. **Let only an eligible recording device advance the account’s data version.**
 
 ## Decide which account the evidence belongs to
 

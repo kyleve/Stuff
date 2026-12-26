@@ -4,6 +4,16 @@
 - **Depends on** [03 — Discussion](03-discussion.md)
 - **Shared context** [Review journey](README.md#what-a-review-feels-like)
 
+## Summary
+
+A reply can leave an issue open, and a quiet plan page can hide unresolved GitHub feedback.
+
+1. **Ask for an immediate explanation without authorizing edits.** The local worker can only read and reply.
+2. **Request edits in a separate batch.** Carry applicable guidance into the changes and acceptance checks.
+3. **Check local and GitHub discussions before claiming completion.** Only the owner resolves threads.
+
+## Which decisions still belong to the reviewer?
+
 A reply can explain a change without satisfying the reviewer. A quiet local page can also hide an outstanding GitHub conversation. The planning skill needs to say what it checked, what the owner still needs to decide and which work can safely continue.
 
 This delivers [R-06–08, the batch handoff for R-12 and R-19](README.md#requirements) for [US-02–04 and US-09](README.md#user-stories). Apply [Q-15](README.md#immediate-discussion-decision) alongside the [original decisions](README.md#questions-and-resolutions) and [X-01 through X-03](README.md#not-required-and-explicitly-avoided). The flow below is proposed. It changes how the existing skill reads and records feedback.

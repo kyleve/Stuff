@@ -16,7 +16,7 @@
 // This only touches *formatting*. Catalog content — which keys exist, their
 // values, comments, and extraction state — belongs to Xcode and the translators;
 // normalizing never adds, drops, or edits an entry. See the Localization section
-// in Where/AGENTS.md.
+// in Apple/Apps/Where/AGENTS.md.
 
 import Foundation
 
@@ -33,7 +33,7 @@ Options:
 Examples:
   ./xcstrings
   ./xcstrings --lint
-  ./xcstrings Where/WhereUI/Sources/Resources/Localizable.xcstrings
+  ./xcstrings Apple/Apps/Where/WhereUI/Sources/Resources/Localizable.xcstrings
 """
 
 // MARK: - Xcode's serializer

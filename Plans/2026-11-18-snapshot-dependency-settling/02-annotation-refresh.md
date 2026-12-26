@@ -2,6 +2,15 @@
 
 Status: complete. This follows the [dependency trial](01-dependency-trial.md) and finishes the compatibility checks for [R-02](README.md#scope-and-questions).
 
+## Summary
+
+The new accessibility labels and marker positions made approved images differ even where the app was unchanged.
+
+1. **Refresh all 99 annotations for AccessibilitySnapshot 0.13.1.** Six images grew taller as their legends wrapped.
+2. **Leave all 803 ordinary references byte-for-byte unchanged.**
+
+## Why the references changed
+
 An accessibility reference shows the screen with numbered regions and a legend describing what VoiceOver reads. Moving a number or wrapping a label changes the image even when the app is identical. After the user reviewed the 0.13 design and approved it, we needed to check that the new references still described the same controls.
 
 [PR 539](https://github.com/kyleve/Stuff/pull/539) merged the update as [`e19c63f77`](https://github.com/kyleve/Stuff/commit/e19c63f7709320bd5d2e677d56f1ab44496b216c). Relative to the maintenance trial, only the AccessibilitySnapshot pin and its development-tool credit changed among dependencies. SwiftPM and Xcode both resolved 0.13.1 alongside swift-snapshot-testing 1.19.7.

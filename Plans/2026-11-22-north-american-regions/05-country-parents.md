@@ -4,6 +4,15 @@
 - Depends on [04. Remove duplicate country outlines](04-country-geometry.md).
 - Delivers [R-01, R-02 and R-05](README.md#requirements) for S-01 and S-02 under [Q-05](README.md#questions-and-resolutions).
 
+## Summary
+
+A traveler needs to know that Montréal is in Canada without earning a second day for the country.
+
+1. **Keep Canada and the US as parents only.** Where never guesses a province for an old Canada selection.
+2. **Count an untracked visit as Other.** Elsewhere can still identify the subdivision from a saved coordinate.
+
+## A visit outside the tracked list
+
 A traveler tracks Ontario and visits Montréal. The tracked lookup returns Other. Given the saved coordinate, Elsewhere can still identify Quebec. A caller can then follow Quebec’s parent link to Canada. These are three different questions, and answering the last two never adds a primary day to Canada.
 
 On November 25 the owner confirmed that neither country needed to be a tracking choice. That removed the last reason to combine 13 polygons at runtime or decide when a province should outrank its country.

@@ -4,15 +4,17 @@
 - Depends on: [02 — Day inspection and attachments](02-day-inspection.md), which includes [01](01-tooltip-container.md)
 - [Overview and decisions](README.md#questions-and-resolutions) · Q-02–04, Q-06, Q-07
 
+## Summary
+
+Monthly totals hide when a visit began, ended or overlapped another trip.
+
+1. **Group uninterrupted stretches in a month card.** Travelers could also open saved items for individual dates.
+2. **Zoom from the card to the selected month.** Phase 04 removed the card and kept the zoom focus fixes.
+
+## Scope of the original month card
+
 > Historical record of `ce3e1a8f5` in [PR #656](https://github.com/kyleve/Stuff/pull/656).
 > [Plan 04](04-direct-month-zoom.md) replaces month inspection with direct zoom. The zoom focus fixes remain in effect.
-
-## Deliverable
-
-Tap October in the overview to inspect the month in place.
-Read uninterrupted stretches together.
-Find individual travel dates and open their saved items.
-Choose **Show month** to move to October in the full calendar.
 
 This delivers [R-05 and R-06](README.md#requirements) for US-02 and reuses R-01, R-02, R-04 and R-07 for US-01–04.
 [X-01–03](README.md#scope-boundaries) apply.

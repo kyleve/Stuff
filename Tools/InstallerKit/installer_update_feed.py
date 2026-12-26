@@ -131,6 +131,17 @@ def read_catalog(value):
     return value
 
 
+def retirement_channels(catalog, name, *, retry=False):
+    # Removed or disabled apps can still have a live PR page or pending status.
+    # On a workflow retry the write may have succeeded but dispatch failed.
+    for app in catalog["apps"]:
+        for channel in app["channels"]:
+            if channel["name"] == name and (
+                channel["active"] or "buildStatus" in channel or retry
+            ):
+                yield channel
+
+
 def apply_change(catalog, app, channel, release):
     """Merge one channel without replacing unrelated concurrent publications."""
     result = deepcopy(read_catalog(catalog))
@@ -152,6 +163,10 @@ def apply_change(catalog, app, channel, release):
     current_app["name"] = app.name
     current = channel_in(result, app.id, channel)
     if current is None:
+        if release is None:
+            # A retired channel must not create a new entry. Still reject ID reuse.
+            read_catalog(result)
+            return catalog
         current = {"name": channel, "active": False, "releases": []}
         current_app["channels"].append(current)
     status = current.get("buildStatus")
@@ -296,21 +311,54 @@ class GitHubUpdateFeed:
             self.request("GET", f"git/ref/heads/{BRANCH}")
 
     def save(self, app, channel, make_release, is_current):
-        self.ensure_branch()
-        for _ in range(5):
-            catalog, revision = self.load()
-            if not is_current():
-                return False
+        def update(catalog):
             current = channel_in(catalog, app.id, channel)
             previous = (
                 current["releases"][0] if current and current["releases"] else None
             )
             release = make_release(previous)
             updated = apply_change(catalog, app, channel, release)
+            retry = (
+                release.retry_deployment(current)
+                if isinstance(release, ClearPreparing)
+                else release is not None or current is not None
+            )
+            return updated, retry
+
+        self.ensure_branch()
+        return self._update(f"Update {app.id} channel {channel}", update, is_current)
+
+    def retire(self, number, fetch, *, retry=False):
+        from Tools.InstallerKit.installer_distribution import Retirement, is_current
+
+        if type(number) is not int or number < 1:
+            raise ValueError("Expected a PR number")
+        plan = Retirement(number)
+
+        def update(catalog):
+            updated = deepcopy(catalog)
+            deploy = False
+            for channel in retirement_channels(updated, plan.channel, retry=retry):
+                channel["active"] = False
+                channel.pop("buildStatus", None)
+                deploy = True
+            return updated, deploy
+
+        if self._update(
+            f"Retire {plan.channel}",
+            update,
+            lambda: is_current(plan, self.repository, fetch),
+        ):
+            self.deploy()
+
+    def _update(self, message, update, is_current):
+        for _ in range(5):
+            catalog, revision = self.load()
+            if not is_current():
+                return False
+            updated, deploy_unchanged = update(catalog)
             if updated == catalog:
-                return not isinstance(
-                    release, ClearPreparing
-                ) or release.retry_deployment(current)
+                return deploy_unchanged
             content = json.dumps(
                 updated, ensure_ascii=False, separators=(",", ":")
             ).encode()
@@ -320,7 +368,7 @@ class GitHubUpdateFeed:
                 )
             body = {
                 "branch": BRANCH,
-                "message": f"Update {app.id} channel {channel}",
+                "message": message,
                 "content": base64.b64encode(content).decode(),
             }
             if revision is not None:

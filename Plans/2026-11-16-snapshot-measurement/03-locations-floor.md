@@ -4,6 +4,15 @@
 - Depends on: None. The original outline listed [plan 02](02-synchronous-measurement.md) because its run needed to finish on the shared simulator first.
 - Shared scope: [US-01, requirements and exclusions](README.md#what-counted-as-an-improvement)
 
+## Summary
+
+Locations still waited a full second for stability even when the fixture had already prepared its artwork.
+
+1. **Lower the minimum to a quarter second for 37 prepared captures.** Repeated runs passed without retries.
+2. **Keep checking that pixels settle.** The other 17 captures retain their previous timing.
+
+## Which captures qualified for the trial
+
 Locations used a one-second minimum wait before accepting stable pixels. The suite spent 64.266 of its 78.297 capture seconds settling. After [PR #511](https://github.com/kyleve/Stuff/pull/511) began preparing artwork explicitly, we could test a shorter minimum for the 37 of 54 captures that used `LocationsView.artworkSnapshot`.
 
 ## What could still change after the first frame?

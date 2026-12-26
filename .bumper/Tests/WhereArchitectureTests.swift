@@ -1,7 +1,10 @@
 import BumperBowlingCore
 import Testing
 
-@Test(arguments: ["Where/RegionKit/Sources", "Where/RegionKit/Sources/Nested"])
+@Test(arguments: [
+    "Apple/Apps/Where/RegionKit/Sources",
+    "Apple/Apps/Where/RegionKit/Sources/Nested",
+])
 func `Where architecture rejects overlapping ownership`(duplicatePath: String) throws {
     let allowed = try bumper.evaluate(RepositoryInput(architecture: bumper.architecture, files: []))
     #expect(allowed.violations.isEmpty)
@@ -71,12 +74,12 @@ func `Where architecture accepts downward dependencies`() throws {
             architecture: bumper.architecture,
             files: [
                 SourceInput(
-                    path: "Where/WhereCore/Sources/Service.swift",
+                    path: "Apple/Apps/Where/WhereCore/Sources/Service.swift",
                     component: ComponentID(WhereComponent.whereCore.rawValue),
                     source: "import RegionKit\nstruct Service {}",
                 ),
                 SourceInput(
-                    path: "Where/WhereUI/Sources/Screen.swift",
+                    path: "Apple/Apps/Where/WhereUI/Sources/Screen.swift",
                     component: ComponentID(WhereComponent.whereUI.rawValue),
                     source: "import WhereCore\nimport SwiftUI\nstruct Screen {}",
                 ),
@@ -94,7 +97,7 @@ func `RegionKit cannot depend upward on WhereCore`() throws {
             architecture: bumper.architecture,
             files: [
                 SourceInput(
-                    path: "Where/RegionKit/Sources/Region.swift",
+                    path: "Apple/Apps/Where/RegionKit/Sources/Region.swift",
                     component: ComponentID(WhereComponent.regionKit.rawValue),
                     source: "import WhereCore\nstruct Region {}",
                 ),
@@ -105,7 +108,7 @@ func `RegionKit cannot depend upward on WhereCore`() throws {
     let violation = try #require(report.violations.first)
     #expect(report.violations.count == 1)
     #expect(violation.rule.id == .componentBoundary)
-    #expect(violation.path.rawValue == "Where/RegionKit/Sources/Region.swift")
+    #expect(violation.path.rawValue == "Apple/Apps/Where/RegionKit/Sources/Region.swift")
 }
 
 @Test
@@ -115,7 +118,7 @@ func `WhereUI cannot import persistence`() throws {
             architecture: bumper.architecture,
             files: [
                 SourceInput(
-                    path: "Where/WhereUI/Sources/Screen.swift",
+                    path: "Apple/Apps/Where/WhereUI/Sources/Screen.swift",
                     component: ComponentID(WhereComponent.whereUI.rawValue),
                     source: "import SwiftData\nstruct Screen {}",
                 ),
@@ -126,12 +129,12 @@ func `WhereUI cannot import persistence`() throws {
     let violation = try #require(report.violations.first)
     #expect(report.violations.count == 1)
     #expect(violation.rule.id == .forbiddenImport)
-    #expect(violation.path.rawValue == "Where/WhereUI/Sources/Screen.swift")
+    #expect(violation.path.rawValue == "Apple/Apps/Where/WhereUI/Sources/Screen.swift")
 }
 
 @Test
 func `Where share extension depends on shared presentation only`() throws {
-    let path: RelativeFilePath = "Where/WhereShareExtension/Sources/ShareEvidenceView.swift"
+    let path: RelativeFilePath = "Apple/Apps/Where/WhereShareExtension/Sources/ShareEvidenceView.swift"
     let report = try bumper.evaluate(
         RepositoryInput(
             architecture: bumper.architecture,
@@ -154,7 +157,7 @@ func `Where share extension depends on shared presentation only`() throws {
 
 @Test
 func `Where widgets depend on widget presentation only`() throws {
-    let path: RelativeFilePath = "Where/WhereWidgets/Sources/TodayWidget.swift"
+    let path: RelativeFilePath = "Apple/Apps/Where/WhereWidgets/Sources/TodayWidget.swift"
     let report = try bumper.evaluate(
         RepositoryInput(
             architecture: bumper.architecture,
@@ -182,12 +185,12 @@ func `Where adapters cannot link Broadway directly`() throws {
             architecture: bumper.architecture,
             files: [
                 SourceInput(
-                    path: "Where/WhereWidgets/Sources/Widget.swift",
+                    path: "Apple/Apps/Where/WhereWidgets/Sources/Widget.swift",
                     component: ComponentID(WhereComponent.widgets.rawValue),
                     source: "import BroadwayUI\nstruct Widget {}",
                 ),
                 SourceInput(
-                    path: "Where/WhereIntents/Sources/Intent.swift",
+                    path: "Apple/Apps/Where/WhereIntents/Sources/Intent.swift",
                     component: ComponentID(WhereComponent.whereIntents.rawValue),
                     source: "import BroadwayCore\nstruct Intent {}",
                 ),
@@ -211,7 +214,7 @@ func `InstallerKit rejects app and UI dependencies`() throws {
         let report = try bumper.evaluate(RepositoryInput(
             architecture: bumper.architecture,
             files: [SourceInput(
-                path: "Shared/InstallerKit/Sources/UpdateService.swift",
+                path: "Apple/Shared/InstallerKit/Sources/UpdateService.swift",
                 component: ComponentID(WhereComponent.installerKit.rawValue),
                 source: source,
             )],
@@ -226,7 +229,7 @@ func `InstallerKitUI can use the engine but rejects host dependencies`() throws 
         let report = try bumper.evaluate(RepositoryInput(
             architecture: bumper.architecture,
             files: [SourceInput(
-                path: "Shared/InstallerKitUI/Sources/AppUpdatesView.swift",
+                path: "Apple/Shared/InstallerKitUI/Sources/AppUpdatesView.swift",
                 component: ComponentID(WhereComponent.installerKitUI.rawValue),
                 source: source,
             )],
@@ -240,7 +243,7 @@ func `Where consumers can use InstallerKit`() throws {
     let report = try bumper.evaluate(RepositoryInput(
         architecture: bumper.architecture,
         files: [SourceInput(
-            path: "Where/WhereCore/Sources/About/BuildInfo.swift",
+            path: "Apple/Apps/Where/WhereCore/Sources/About/BuildInfo.swift",
             component: ComponentID(WhereComponent.whereCore.rawValue),
             source: "import InstallerKit",
         )],

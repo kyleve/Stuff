@@ -4,6 +4,15 @@
 - **Depends on** [04a — Read a PR](04a-pr-reader.md)
 - **Shared context** [Matched before and after](README.md#review-a-pull-request) and [owner decision](README.md#configuration-decision)
 
+## Summary
+
+Treating every changed line alike makes consequential edits harder to spot among generated changes.
+
+1. **Highlight critical edits, preview smaller changes and fold low-priority ones in place.** Reviewers can always restore context.
+2. **Explain which inherited rule applied.** Reusable rules travel with the repository and temporary overrides stay with one PR.
+
+## Four kinds of edits in one diff
+
 You are halfway through a diff. A dependency change deserves close inspection, the next edit needs an ordinary read, a manifest only needs a skim and a generated hash can wait. Keep them in place so the surrounding code still makes sense.
 
 [US-08, US-10 and US-12](README.md#user-stories) need [R-15, R-16, R-22 and R-25](README.md#requirements). Q-19 updates Q-12. Commit every reusable rule. Keep only temporary PR overrides local. Preserve the [scope boundaries](README.md#not-required-and-explicitly-avoided).

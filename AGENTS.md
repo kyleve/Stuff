@@ -1,5 +1,10 @@
 # Stuff — Repository contract
 
+**Optimize for the resulting system.** Treat every substantial change as an opportunity to improve the architecture it touches.
+Investigate structural causes of complexity before accommodating them. Prefer consistent conventions, clear ownership and designs that make ordinary future changes straightforward.
+Accept additional implementation effort when it meaningfully improves simplicity, maintainability or safety.
+Reassess the design as implementation reveals new information, and leave the affected system easier to understand, extend and verify.
+
 Read the descendant `AGENTS.md` files for affected paths, including source directories; they are not all loaded when starting at the root.
 Task-specific references below carry the owning instructions' authority.
 
@@ -10,14 +15,18 @@ Read exact tool versions from `.mise.toml`, lockfiles, and `.xcode-version`.
 
 ## Required task guidance
 
-Read the matching reference before implementation or review. Read only relevant sections of long references.
+Read the matching guidance before design, implementation or review. Read only relevant sections of long references.
 
 | Task | Required guidance |
 | --- | --- |
+| Durable plans and substantial ad hoc changes, such as work across owners, new shared abstractions or growing exceptions | [Architecture and prework](.agents/references/architecture.md) |
+| Design, change or review function inputs and results, dependencies, error handling or data formats in any language | [API design](.agents/references/api-design.md) |
+| Design or review coupled state, mutually exclusive outcomes or transitions in any language | [Modeling state](.agents/references/modeling-state.md) |
 | Any Swift source or test change | [Swift conventions](.agents/references/swift-conventions.md) |
 | Build tools, project generation, icons, audiences, metadata, attribution, or architecture enforcement | [Build system](.agents/references/build-system.md) |
 | Target graph, package links, snapshots, deployment, signing, or distribution | [Targets and distribution](.agents/references/targets.md) |
-| Run tests, choose coverage, debug a simulator, or review snapshot differences | [running-tests](.agents/skills/running-tests/SKILL.md) |
+| Design, write, or review tests and coverage | [Test design](.agents/references/test-design.md) |
+| Choose coverage, run checks, debug a simulator, or review snapshot differences | [running-tests](.agents/skills/running-tests/SKILL.md) |
 | Create, change, or review SwiftUI/UIKit UI, styling, accessibility, previews, or snapshots | [building-ui](.agents/skills/building-ui/SKILL.md) |
 | Add or change module documentation, repository rules, or plans | [Documentation contracts](.agents/references/repository-docs.md) |
 | Change agent instructions, skills, or their installation | [Guidance ownership](.agents/AGENTS.md) and [agent maintenance](.agents/references/agent-maintenance.md) |
@@ -64,13 +73,13 @@ For before-and-after comparisons, use the same example, framing, and scale. Mark
 
 - **Never commit on `main`.** Branch first (`git checkout -b <name>`). Keep
   every commit for one piece of work on that one branch.
-- **Run checks in proportion to risk.** Use the [testing policy](.agents/references/swift-conventions.md#testing) to choose coverage.
-  Load [`running-tests`](.agents/skills/running-tests/SKILL.md) to choose the applicable checks.
-  Never commit a known-red tree.
+- **Run checks in proportion to risk.** Never commit a known-red tree.
 - **Multi-step work lands one commit per step**, so history stays bisectable and
   can land piecewise — including pure-groundwork steps, which say so in the body.
 - **Commit and push verified work eagerly.** Finished feature work ends with a ready-for-review PR, including work without a formal plan.
   Honor explicit requests to keep work local or uncommitted.
+- When updating an open PR, you may rewrite its branch and any dependent open PR branches in the stack without separate approval.
+  For rewrites, pin each push lease to the remote commit you inspected. Reconcile any intervening changes before retrying.
 
 ### GitHub
 

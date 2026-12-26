@@ -1,0 +1,327 @@
+import { expect, test, type Page } from '@playwright/test';
+import { AxeBuilder } from '@axe-core/playwright';
+import { stations } from '../../src/mosaic/stations.ts';
+import { readDesign } from '../../src/mosaic/links.ts';
+import { webGLTimeout, prepareWebGL, requireWebGL } from './webgl.ts';
+import { interactionPreview, waitForPreview } from './preview.ts';
+
+async function ready(page: Page, timeout = test.info().tags.includes('@finish') ? webGLTimeout() : undefined) {
+    await waitForPreview(page, timeout);
+    await expect(page.locator('#copy-link')).toBeEnabled({ timeout });
+}
+
+async function panel(page: Page, title: string) {
+    await page.getByRole('tab', { name: title }).click();
+}
+
+test.beforeEach(async ({ page }, { tags }) => {
+    if (tags.includes('@png')) await requireWebGL(page, 3);
+    if (tags.includes('@finish')) {
+        test.slow();
+        await prepareWebGL(page, 4);
+    } else await interactionPreview(page);
+});
+
+test('customize a station and restore the artwork, signs and finish on a second screen', async ({ page }) => {
+    await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'clipboard', { value: undefined });
+    });
+    await page.goto('./');
+    await page.locator('#library-button').click();
+    const library = page.locator('#library');
+    await expect(library.locator('a')).toHaveCount(stations.filter(station => station.source).length);
+    await expect(library.locator('.station-choice')).toHaveCount(stations.length);
+    await expect(library.locator('canvas[data-loaded]').first()).toBeVisible();
+    await library.getByRole('button', { name: /Use 81 St/ }).click();
+    await ready(page);
+    await expect(page.locator('#sign')).toHaveAttribute('aria-label', /NATURAL HISTORY.*MUSEUM \(left\).*monarch/);
+    await panel(page, 'Wall');
+    await expect(page.getByRole('radio', { name: '81 St · Museum' })).toBeChecked();
+    await expect(page.locator('#wall-photo')).toHaveAttribute('href', /81_Street_wall/);
+    await page.getByRole('radio', { name: 'Canal St', exact: true }).check();
+    await panel(page, 'Design');
+    await page.locator('#name').fill('Sea & Sky');
+    await page.locator('#second').fill("Children's Museum");
+    await page.locator('#layout').selectOption('subtitle');
+    await panel(page, 'Directions');
+    await page.locator('#arrow-0').selectOption('both');
+    await page.locator('#direction-1').fill('Planetarium');
+    await panel(page, 'Artwork');
+    await page.getByLabel('Whale').check();
+    await panel(page, 'Materials');
+    await page.locator('input[data-color="letter"]').fill('#edcba9');
+    await page.locator('input[data-color="grout"]').fill('#234567');
+    await page.locator('#gloss').fill('77');
+    await page.locator('#light').fill('33');
+    await ready(page);
+    await page.locator('#copy-link').click();
+    const url = new URL(await page.locator('#manual-link').inputValue());
+    expect(url.pathname).toBe(new URL(page.url()).pathname);
+    expect(readDesign(url.hash)).toMatchObject({
+        text: 'SEA & SKY', line2: "CHILDREN'S MUSEUM", layout: 'subtitle', style: 'ind', motif: 'whale', background: 'canal',
+        directions: [{ text: 'MUSEUM', arrow: 'both' }, { text: 'PLANETARIUM', arrow: 'right' }],
+        colors: { letter: '#edcba9', field: '#221f4b' }, grout: '#234567', light: 0.33, gloss: 0.77,
+    });
+    const other = await page.context().newPage();
+    await interactionPreview(other);
+    await other.setViewportSize({ width: page.viewportSize()!.width > 700 ? 390 : 1280, height: 844 });
+    await other.goto(url.href);
+    await ready(other);
+    await expect(other.locator('#name')).toHaveValue('SEA & SKY');
+    await expect(other.locator('#sign')).toHaveAttribute('aria-label', /SEA & SKY.*PLANETARIUM.*whale/);
+    await panel(other, 'Wall');
+    await expect(other.getByRole('radio', { name: 'Canal St', exact: true })).toBeChecked();
+    await panel(other, 'Materials');
+    await expect(other.locator('#light')).toHaveValue('33');
+    await expect(other.locator('input[data-color="grout"]')).toHaveValue('#234567');
+    await other.locator('#reset').click();
+    await ready(other);
+    expect(new URL(other.url()).hash).toBe('');
+    await expect(other.locator('#sign')).toHaveAttribute('aria-label', '3D scene, PRINCE ST in the Dual Contracts style');
+    await other.locator('#library-button').click();
+    await other.locator('.station-choice').first().click();
+    await ready(other);
+    await expect(other.locator('#name')).toHaveValue(stations[0].design.text);
+    await other.close();
+});
+
+test('manual and balanced name layouts reject invalid text on either line or direction', async ({ page }) => {
+    await page.goto('./#v=1&style=broken');
+    await expect(page.locator('#notice')).toContainText('could not be read');
+    const errors: string[] = [];
+    page.on('pageerror', err => errors.push(err.message));
+    await page.locator('#name').fill('34TH STREET – PENN STATION');
+    await ready(page);
+    await expect(page.locator('#sign')).toHaveAttribute('aria-label', /PENN STATION/);
+    await page.locator('#name').fill('A VERY LONG NAME WITH AN EMOJI 🗽');
+    for (const button of ['balance', 'copy-link', 'export-button']) {
+        await expect(page.locator('#' + button)).toBeDisabled();
+    }
+    expect(errors).toEqual([]);
+    await page.locator('#name').fill('81ST ST.·MUSEUM OF NATURAL HISTORY.');
+    await ready(page);
+    await expect(page.locator('#sign')).toHaveAttribute('aria-label', /MUSEUM OF \/ NATURAL HISTORY/);
+    await page.locator('#balance').click();
+    await expect(page.locator('#second')).toHaveValue('NATURAL HISTORY.');
+    await page.locator('#second').fill('<');
+    await expect(page.locator('#copy-link')).toBeDisabled();
+    await expect(page.locator('#export-button')).toBeDisabled();
+    await page.locator('#remove-line').click();
+    await page.locator('#add-line').click();
+    await page.locator('#second').fill('Children’s Museum');
+    await page.locator('#balance').click();
+    await ready(page);
+    expect(errors).toEqual([]);
+    await page.locator('#name').fill('81ST ST.·MUSEUM OF');
+    await page.locator('#second').fill('Museum');
+    await panel(page, 'Directions');
+    await page.locator('#direction-0').fill('🗽');
+    await expect(page.locator('#validation')).toContainText('Destination 1');
+    await expect(page.locator('#export-button')).toBeDisabled();
+    await page.locator('#direction-0').clear();
+    await ready(page);
+    await expect(page.locator('#sign')).toHaveAttribute('aria-label', /MUSEUM OF \/ MUSEUM/);
+});
+
+test('copy link works from a selected example and after editing without changing the original', async ({ page }) => {
+    await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'clipboard', {
+            value: { writeText: (s: string) => { document.body.dataset.copy = s; } },
+        });
+    });
+    await page.goto('./');
+    await page.locator('#library-button').click();
+    const coneyIsland = page.getByRole('button', { name: 'Use Coney Island (concept)' });
+    await coneyIsland.click();
+    await ready(page);
+    await page.locator('#copy-link').click();
+    await expect(page.locator('#notice')).toContainText('copied');
+    const href = await page.locator('body').getAttribute('data-copy');
+    const original = stations.find(station => station.name === 'Coney Island (concept)')!.design;
+    expect(readDesign(new URL(href!).hash)).toEqual({ ...original, view: 'model' });
+    await page.locator('#second').fill('Boardwalk');
+    await ready(page);
+    await page.locator('#copy-link').click();
+    await expect(page.locator('body')).toHaveAttribute('data-copy', /BOARDWALK/);
+    await page.locator('#library-button').click();
+    await coneyIsland.click();
+    await expect(page.locator('#second')).toHaveValue('STILLWELL AV');
+});
+
+test('library and keyboard-operated design panels fit and expose accessible controls', async ({ page }) => {
+    await page.goto('./');
+    await ready(page);
+    await page.locator('#library-button').click();
+    const check = async () => {
+        const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+        expect(result.violations.map(v => [v.id, v.nodes.map(n => n.target)])).toEqual([]);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    };
+    await check();
+    await page.locator('.station-choice').first().click();
+    await ready(page);
+    await page.locator('#design-tab').focus();
+    for (const tab of ['design', 'walls', 'directions', 'art', 'materials']) {
+        await expect(page.locator('#' + tab)).toBeVisible();
+        await check();
+        await page.keyboard.press('ArrowRight');
+    }
+    await expect(page.locator('#design-tab')).toBeFocused();
+});
+
+test('history navigation dismisses an export for the previous wall', { tag: '@png' }, async ({ page }) => {
+    const suffix = '&style=dual&palette=0&wear=0.4';
+    await page.goto('./#v=1&name=UNION+SQ' + suffix);
+    await ready(page);
+    await page.evaluate(hash => { location.hash = hash; }, '#v=1&name=GRAND+CENTRAL' + suffix);
+    await expect(page.locator('#name')).toHaveValue('GRAND CENTRAL');
+    await page.locator('#export-button').click();
+    await expect(page.locator('#proof')).toBeVisible({ timeout: webGLTimeout() });
+    await page.goBack();
+    await expect(page.locator('#export')).toBeHidden();
+    await ready(page);
+    await expect(page.locator('#name')).toHaveValue('UNION SQ');
+});
+
+test('a tap while zoomed paints the actual foreground tile, with undo and a shareable color', { tag: '@finish' }, async ({ page }) => {
+    await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'clipboard', {
+            value: { writeText: (s: string) => { document.body.dataset.copy = s; } },
+        });
+    });
+    await page.goto('./');
+    await ready(page);
+    await panel(page, 'Materials');
+    await page.locator('#paint').check();
+    await page.locator('#brush').fill('#ff0077');
+    await page.locator('#zoom').click();
+    const sign = page.locator('#sign');
+    const sample = () => sign.evaluate((canvas: HTMLCanvasElement) => {
+        // A pointer lands on a CSS pixel. Inspect the pieces near it in the
+        // higher-resolution painting, including either side of a grout joint.
+        const region = canvas.getContext('2d')!.getImageData(canvas.width / 2 - 24, canvas.height / 2 - 24, 48, 48);
+        let pink = 0;
+        for (let i = 0; i < region.data.length; i += 4) {
+            if (region.data[i] > 170 && region.data[i + 1] < 75 && region.data[i + 2] > 50) pink++;
+        }
+        return pink;
+    });
+    const original = await sample();
+    const box = (await page.locator('#wall').boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await ready(page);
+    await expect(page.locator('#undo')).toBeEnabled();
+    expect(await sample()).toBeGreaterThan(original);
+    await page.locator('#copy-link').click();
+    const link = await page.locator('body').getAttribute('data-copy');
+    expect(readDesign(new URL(link!).hash)?.paint?.[0].color).toBe('#ff0077');
+    await page.locator('#undo').click();
+    await ready(page);
+    expect(await sample()).toEqual(original);
+    await page.goto(link!);
+    await ready(page);
+    expect(await sample()).toBeGreaterThan(original);
+    await page.locator('#name').fill('New cuts');
+    await panel(page, 'Materials');
+    await expect(page.locator('#clear-paint')).toBeDisabled();
+});
+
+test('the 72 St panel can become a named tablet and keep its frame in an editable link', { tag: '@mosaic' }, async ({ page }) => {
+    test.slow();
+    await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'clipboard', {
+            value: { writeText: (url: string) => { document.body.dataset.copy = url; } },
+        });
+    });
+    await page.goto('./');
+    await page.locator('#library-button').click();
+    await page.selectOption('#library-collection', { label: '72 St · Broadway' });
+    await expect(page.locator('.station-choice')).toHaveCount(4);
+    await page.getByRole('button', { name: /Use 72 St · Historic panel/ }).click();
+    await ready(page);
+    await expect(page.locator('#name')).toBeHidden();
+    await expect(page.locator('#tablet')).toHaveValue('panel');
+    await panel(page, 'Wall');
+    await expect(page.getByRole('radio', { name: '72 St · Broadway' })).toBeChecked();
+    await panel(page, 'Design');
+    await page.locator('#add-name').click();
+    await expect(page.locator('#tablet')).toHaveValue('broadway');
+    await page.fill('#name', 'West Side');
+    await page.selectOption('#tablet', 'panel');
+    await ready(page);
+    await page.locator('#copy-link').click();
+    await expect(page.locator('#notice')).toContainText('copied');
+    const panelUrl = await page.locator('body').getAttribute('data-copy');
+    expect(readDesign(new URL(panelUrl!).hash)?.text).toBe('72 ST');
+    await page.locator('#add-name').click();
+    await expect(page.locator('#name')).toHaveValue('West Side');
+    await ready(page);
+    await page.locator('#copy-link').click();
+    await expect(page.locator('#notice')).toContainText('copied');
+    const url = await page.locator('body').getAttribute('data-copy');
+    await page.selectOption('#tablet', 'bleecker');
+    await page.getByLabel('Dual Contracts', { exact: true }).check();
+    await expect(page.locator('#tablet')).toBeHidden();
+    await expect(page.locator('#tablet')).toHaveValue('');
+
+    expect(readDesign(new URL(url!).hash)?.view).toBe('model');
+    const other = await page.context().newPage();
+    await prepareWebGL(other, 2);
+    await other.goto(url!);
+    await ready(other, webGLTimeout());
+    await expect(other.locator('#tablet')).toHaveValue('broadway');
+    await expect(other.locator('#name')).toHaveValue('WEST SIDE');
+    await expect(other.locator('#sign-mode')).toBeHidden();
+    const sign = other.locator('#sign');
+    await expect(sign).toHaveAttribute('aria-label', /3D scene, WEST SIDE/);
+    await panel(other, 'Wall');
+    await expect(other.getByRole('radio', { name: '72 St · Broadway' })).toBeChecked();
+    await other.getByRole('radio', { name: 'Plain tile' }).check();
+    await ready(other, webGLTimeout());
+    await expect(other.locator('#wall-photo')).toBeHidden();
+    await expect(sign).toHaveAttribute('aria-description', 'Station wall, Plain tile');
+    await expect(sign).toHaveAttribute('aria-label', /3D scene, WEST SIDE/);
+    await other.close();
+});
+
+test('legacy 72 St links keep their wall through lettering and a named frame selects its matching wall', async ({ page }) => {
+    await page.goto('./#v=1&name=72+ST&style=irt&palette=1&wear=0.4&tablet=panel');
+    await ready(page);
+    await page.locator('#add-name').click();
+    await ready(page);
+    await expect(page.locator('#sign')).toHaveAttribute('aria-description', 'Station wall, 72 St · Broadway');
+    await page.selectOption('#tablet', 'bleecker');
+    await ready(page);
+    await panel(page, 'Wall');
+    await expect(page.getByRole('radio', { name: 'Bleecker St' })).toBeChecked();
+    await page.getByRole('radio', { name: 'Old City Hall' }).check();
+    await ready(page);
+    await expect(page.locator('#sign')).toHaveAttribute('aria-description', 'Station wall, Old City Hall');
+    await panel(page, 'Design');
+    await expect(page.locator('#tablet')).toHaveValue('bleecker');
+});
+
+test('find and apply a second wall at the same station without replacing the name', async ({ page, browserName }) => {
+    await page.goto('./');
+    await ready(page);
+    const name = await page.locator('#name').inputValue();
+    await panel(page, 'Wall');
+    const search = page.getByRole('searchbox', { name: 'Find a wall' });
+    await search.fill('nothing here');
+    await expect(page.locator('#wall-count')).toHaveText('No matching walls');
+    await search.fill('Steinway');
+    await expect(page.getByRole('radio', { name: '46 St · Steinway St' })).toBeVisible();
+    await search.fill('137th Street');
+    await expect(page.locator('#wall-count')).toHaveText('2 walls');
+    await search.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+    await expect(page.getByRole('radio', { name: '137 St', exact: true })).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Space');
+    await ready(page);
+    await expect(page.locator('#wall-photo')).toHaveAttribute('href', /137th_Street_City_College/);
+    await panel(page, 'Design');
+    await expect(page.locator('#name')).toHaveValue(name);
+    await panel(page, 'Wall');
+    await expect(search).toHaveValue('');
+    await expect(page.getByRole('radio', { name: '137 St · City College' })).toBeChecked();
+});

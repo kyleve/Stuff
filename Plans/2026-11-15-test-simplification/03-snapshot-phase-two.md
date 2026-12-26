@@ -4,6 +4,15 @@
 - Depends on: [02 — Snapshot phase one](02-snapshot-phase-one.md)
 - [Requirements and exclusions](README.md#outcome-and-requirements) cover R-04, R-05, X-01 and X-02.
 
+## Summary
+
+Repeating every phone variant on iPad made nine suites expensive to review.
+
+1. **Keep five phone variants and a light iPad example for each selected case.** A tablet-only accessibility failure can escape this combination.
+2. **Keep the flight review row visible on its own.** Its parent normally hides the points.
+
+## Which tablet failures can slip through?
+
 For eight screens, the same example appeared five ways on a phone and five ways on an iPad.
 The question was how often wider layout could interact with a change in appearance or accessibility.
 The review kept a light iPad image to catch layout changes and all five phone images to catch changes in light mode, dark mode, large text (AX5), increased contrast and accessibility annotations.

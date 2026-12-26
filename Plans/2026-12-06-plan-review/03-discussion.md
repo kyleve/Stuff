@@ -4,6 +4,16 @@
 - **Depends on** [02 — History](02-history.md)
 - **Shared context** [Mr Review sketch](README.md) and [sample Git diff](README.md#what-goes-into-git)
 
+## Summary
+
+Rewriting a passage can hide an unresolved question or make guidance appear to apply somewhere else.
+
+1. **Keep conversations tied to the original text or figure.** Losing the highlight leaves the question open.
+2. **Leave guidance with an explicit scope and source.** Promoting a message preserves its discussion.
+3. **Distinguish pending work from a confirmed save on the Mac.**
+
+## When the original paragraph disappears
+
 A reviewer selects a sentence, posts a question and closes the laptop. When they return, the agent may have replaced the entire paragraph. The question still belongs to the original words. Losing the highlight must never make the review look finished.
 
 This step gives [US-02–04 and US-09](README.md#user-stories) the conversation and owner controls in [R-05, R-06, R-08 and R-19](README.md#requirements). [04](04-review.md) connects them to immediate replies, requested batches and completion under [Q-15](README.md#immediate-discussion-decision). Preserve [X-01 through X-03](README.md#not-required-and-explicitly-avoided) and [Q-01 through Q-06](README.md#questions-and-resolutions).

@@ -2,7 +2,12 @@
 
 **Status** — `complete`. [PR #541](https://github.com/kyleve/Stuff/pull/541) merged as `dd612e9c4`. This was the only step for [US-01 and R-01 through R-03](README.md#scope-and-evidence). It used the [prototype results](README.md#why-tests-opt-in) and had no prerequisite code merge.
 
-Measuring a view can take long enough for its content to finish loading. When that happens, the renderer can draw the same view immediately after sizing it. But a stable height alone tells us very little about the pixels. An empty preview card can be exactly as tall as the loaded one.
+## Summary
+
+Remounting a measured view can repeat work, but a correctly sized view can still contain empty previews.
+
+1. **Reuse the measured view for eligible captures.** The compact Flyover canvas first waits for all three visible previews.
+2. **Keep standard capture available when reuse is unsafe.** The iPad Flyover list stays on that path.
 
 ## How a test chooses when to draw
 

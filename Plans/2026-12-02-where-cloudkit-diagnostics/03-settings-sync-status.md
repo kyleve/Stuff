@@ -2,6 +2,16 @@
 
 **Status** `blocked` on [device verification](#resume-point). The implementation merged in [#723](https://github.com/kyleve/Stuff/pull/723) on December 14, 2026.
 
+## Summary
+
+An available iCloud account can make a local-only database look as though it is syncing.
+
+1. **Check account access and Where’s actual storage mode separately in Settings.**
+2. **See the last upload and download observed on this device.** Neither confirms that a particular edit reached another phone.
+3. **Verify the merged page on signed devices before closing this phase.**
+
+## What the second phone can tell you
+
 After editing Friday on one phone, you might pick up the other and wonder when it last checked iCloud. Open **Settings → iCloud Sync Status** to see what this phone observed, even if you’ve never opened the developer tools or enabled diagnostic reporting.
 
 The searchable row sits directly below **Privacy & Diagnostics**, before **Explore Features**. Demo mode hides the row and its search results. On iPhone, selecting it pushes a page. On iPad, it opens in the Settings detail column.

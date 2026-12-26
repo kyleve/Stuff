@@ -10,7 +10,7 @@ Keep Settings > Explore Features useful for people who do not know every Where w
 ## Find coverage gaps
 
 1. Read the root and WhereUI `AGENTS.md` files.
-2. Read `Where/WhereUI/Sources/Settings/SettingsSearch.swift` and the galleries under `FeaturePreviews` beside it.
+2. Read `Apple/Apps/Where/WhereUI/Sources/Settings/SettingsSearch.swift` and the galleries under `FeaturePreviews` beside it.
 3. Compare the galleries with current release-facing screens, settings, widgets, App Intents, and the share extension.
 4. Use recent Git history to find changed behavior. Verify each claim against current source and tests.
 

@@ -1,0 +1,192 @@
+"""Path ownership shared by local affected tests and both CI providers."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
+import os
+from pathlib import PurePosixPath
+import re
+
+
+from Tools.repository import (
+    FLYOVER_WORKSPACE,
+    INSTALLER_WORKSPACE,
+    MOSAIC_WORKSPACE,
+    test_group,
+)
+
+
+DOCUMENTATION_SUFFIXES = {".md", ".markdown"}
+# Markdown here can be rendered content or a test/build input. Add new
+# consumers before allowing their documentation to skip validation.
+INPUT_DIRECTORIES = {"resources", "fixtures", "__snapshots__", "src", "public"}
+INSTALLER_SITE = INSTALLER_WORKSPACE.as_posix() + "/"
+MOSAIC_SITE = MOSAIC_WORKSPACE.as_posix() + "/"
+MR_REVIEW_ROOT = "Apple/Apps/MrReview"
+MR_REVIEW_RUNNER = MR_REVIEW_ROOT + "/Tools/test.rb"
+TLA_ROOT = "Specifications/Where/"
+# A comparison can include the same concern under both old and new names.
+TLA_ROOTS = (TLA_ROOT, "Where/Specifications/")
+# These names also cross the GitHub output and ./tla-check argument boundaries.
+TLA_SPEC_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_-]*")
+TLA_INPUT = re.compile(
+    "(?:" + "|".join(map(re.escape, TLA_ROOTS)) + rf")({TLA_SPEC_NAME.pattern})/"
+    r"(?:manifest\.json|[A-Za-z0-9_][A-Za-z0-9_.-]*\.(?:tla|cfg))"
+)
+
+
+def raw_changes(raw_diff: bytes) -> Iterator[tuple[str, tuple[bytes, bytes]]]:
+    """Decode git diff --raw -z --no-renames without losing either file mode."""
+    fields = raw_diff.split(b"\0")
+    if fields.pop() != b"" or len(fields) % 2:
+        raise ValueError("Incomplete Git diff")
+    for index in range(0, len(fields), 2):
+        metadata = fields[index].split()
+        if (
+            len(metadata) != 5
+            or not metadata[0].startswith(b":")
+            or metadata[4] not in (b"A", b"M", b"D", b"T")
+            or not fields[index + 1]
+        ):
+            raise ValueError("Unexpected Git diff record")
+        old, new = metadata[0][1:], metadata[1]
+        if (old == b"000000") != (metadata[4] == b"A") or (new == b"000000") != (
+            metadata[4] == b"D"
+        ):
+            raise ValueError("Inconsistent Git diff modes")
+        yield os.fsdecode(fields[index + 1]), (old, new)
+
+
+def regular_modes(modes: Iterable[bytes]) -> bool:
+    # A deletion or mode change can remove an executable, symlink or submodule.
+    return all(mode in (b"000000", b"100644") for mode in modes)
+
+
+def documentation_path(path: str) -> bool:
+    if path.startswith("Plans/"):
+        return True
+    file = PurePosixPath(path)
+    return (
+        file.suffix.lower() in DOCUMENTATION_SUFFIXES
+        and not any(part.lower() in INPUT_DIRECTORIES for part in file.parts[:-1])
+        and not path.startswith(INSTALLER_SITE)
+        and not independent_input(path)
+    )
+
+
+@dataclass(frozen=True)
+class IndependentInput:
+    """One owner outside the native graph. Patterns match a whole relative path."""
+
+    root: str
+    pattern: str
+    selection: str
+    checks: tuple[str, ...]
+    recursive: bool = False
+
+    def matches(self, path: str) -> bool:
+        if not self.pattern:
+            return path == self.root
+        if not path.startswith(self.root + "/"):
+            return False
+        relative = path[len(self.root) + 1 :]
+        return (self.recursive or "/" not in relative) and bool(
+            re.fullmatch(self.pattern, relative, re.ASCII)
+        )
+
+
+# Source and test trees are site-specific. Workspace manifests, lock files
+# and unfamiliar configuration can affect other consumers.
+SITE_FILES = r"(?:(?:src|public|tests)/.+|astro\.config\.mjs|playwright\.config\.ts|tsconfig\.json)"
+PYTHON_TEST = r"test_\w+\.py"
+RULE_CHECKS = ("architecture", "architecture rules")
+INDEPENDENT_INPUTS = (
+    IndependentInput(
+        "Tools/Reports", r"[a-zA-Z]\w*\.py", "tools", ("Python tool tests",)
+    ),
+    # CircleCI's comparison tests import the Actions evidence fixture from
+    # Tools/Tests. Run both discovery roots so a move cannot strand that import.
+    IndependentInput(
+        "Tools/Tests",
+        PYTHON_TEST,
+        "tools",
+        ("Python tool tests", "CircleCI helper tests"),
+    ),
+    IndependentInput("Tools/Tests", r"\w+_test\.rb", "tools", ("Ruby tool tests",)),
+    IndependentInput(
+        ".circleci/Tests", PYTHON_TEST, "tools", ("CircleCI helper tests",)
+    ),
+    IndependentInput(
+        ".agents/skills",
+        r"[\w-]+/agents/openai\.yaml",
+        "tools",
+        ("Ruby tool tests",),
+        recursive=True,
+    ),
+    IndependentInput("BumperBowling.swift", "", "architecture", RULE_CHECKS),
+    IndependentInput(".bumper/Sources", r"\w+\.swift", "architecture", RULE_CHECKS),
+    IndependentInput(".bumper/Tests", r"\w+\.swift", "architecture", RULE_CHECKS),
+    IndependentInput(
+        FLYOVER_WORKSPACE.as_posix(),
+        SITE_FILES,
+        "web",
+        ("flyover command",),
+        recursive=True,
+    ),
+    IndependentInput(
+        MOSAIC_WORKSPACE.as_posix(),
+        SITE_FILES + r"|(?:docs/screenshots/)?[^/]+\.jpg",
+        "mosaic",
+        ("subway mosaic",),
+        recursive=True,
+    ),
+)
+
+
+# Shortcuts are narrower than discovery. Only direct cases in a group, an
+# Apple family or a module of that family can stand in for Tools/Tests.
+# Use the same shapes to reject native globs covering future command tests.
+GROUP_TEST_ROOTS = (
+    "Tools/*/Tests",
+    "Apple/Apps/*/Tools/Tests/Commands",
+    "Apple/Apps/*/*/Tools/Tests/Commands",
+    "Apple/Shared/*/Tools/Tests/Commands",
+    "Apple/Shared/*/*/Tools/Tests/Commands",
+)
+
+
+def group_test_root(directory: str, *, include_parents: bool = False) -> bool:
+    parts = directory.split("/")
+
+    def matches(part, expected):
+        if expected != "*":
+            return part == expected
+        if part == "SnapshotTests" or (
+            parts[0] == "Apple" and part in {"Sources", "Resources", "Tests", "Tools"}
+        ):
+            return False
+        return re.fullmatch(r"[A-Za-z]\w*", part, re.ASCII) is not None
+
+    for pattern in GROUP_TEST_ROOTS:
+        root = pattern.split("/")
+        if len(parts) == len(root) or (include_parents and len(parts) < len(root)):
+            if all(matches(part, token) for part, token in zip(parts, root)):
+                return True
+    return False
+
+
+def independent_input(path: str) -> IndependentInput | None:
+    directory, _, name = path.rpartition("/")
+    if test_group(path) and group_test_root(directory):
+        path = f"Tools/Tests/{name}"
+    return next((rule for rule in INDEPENDENT_INPUTS if rule.matches(path)), None)
+
+
+def mr_review_path(path: str) -> bool:
+    return path == "mr-review" or path.startswith(MR_REVIEW_ROOT + "/")
+
+
+def where_tla_spec(path: str) -> str | None:
+    match = TLA_INPUT.fullmatch(path)
+    return match[1] if match else None

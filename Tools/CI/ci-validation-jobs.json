@@ -1,0 +1,73 @@
+{
+  "github_actions": {
+    "classifier": "Classify changes",
+    "selection_step": "Verify CI selection",
+    "tla_check_step": "Check affected TLA+ specifications",
+    "nightly_jobs": {
+      "nightly-native": "Nightly iOS validation",
+      "nightly-complete": "Nightly coverage"
+    },
+    "nightly_native_step": "Run full iOS validation on CircleCI",
+    "nightly_complete_step": "Full nightly coverage for",
+    "job_names": {
+      "format": "Lint & Formatting",
+      "test-tools": "Tool Tests",
+      "test-web": "Web Checks & Tests",
+      "architecture": "Bumper Bowling",
+      "test-macos": "Build & Test (macOS)"
+    },
+    "workers": {
+      "Lint & Formatting": "run_lint",
+      "Tool Tests": "run_tools",
+      "Web Checks & Tests": "run_web",
+      "Bumper Bowling": "run_architecture",
+      "Build & Test (macOS)": "run_native"
+    },
+    "steps": {
+      "Agent guidance check": {"job": "Lint & Formatting", "flag": "run_lint"},
+      "ShellCheck": {"job": "Lint & Formatting", "flag": "run_lint"},
+      "Python, TypeScript, and CSS lint": {"job": "Lint & Formatting", "flag": "run_lint"},
+      "Test lint rules": {"job": "Lint & Formatting", "flag": "run_tools"},
+      "SwiftFormat": {"job": "Lint & Formatting", "flag": "run_lint"},
+      "SF Symbol lint": {"job": "Lint & Formatting", "flag": "run_lint"},
+      "String Catalog lint": {"job": "Lint & Formatting", "flag": "run_lint"},
+      "Attribution report check": {"job": "Lint & Formatting", "flag": "run_lint"},
+      "Verify lint suites": {"job": "Lint & Formatting", "flag": "run_lint"},
+      "Select tool dependencies": {"job": "Tool Tests", "flag": "run_tools"},
+      "Python and Ruby tool tests": {"job": "Tool Tests", "flag": "run_tools"},
+      "CircleCI helper tests": {"job": "Tool Tests", "flag": "run_tools"},
+      "Snapshot shard plan": {"job": "Tool Tests", "flag": "run_tools"},
+      "RegionKit boundary converter tests": {"job": "Tool Tests", "flag": "run_boundary_tests"},
+      "Verify tool suites": {"job": "Tool Tests", "flag": "run_tools"},
+      "Verify CircleCI web assignment": {"job": "Web Checks & Tests", "flag": "run_web"},
+      "Preserve web verification": {"job": "Web Checks & Tests", "flag": "run_web"},
+      "Validate and enforce architecture": {"job": "Bumper Bowling", "flag": "run_architecture_rules"},
+      "Enforce architecture": {"job": "Bumper Bowling", "flag": "run_review_architecture"},
+      "Verify architecture suites": {"job": "Bumper Bowling", "flag": "run_architecture"},
+      "Compare native ownership": {"job": "Build & Test (macOS)", "flag": "run_native"},
+      "Verify host suites and ownership": {"job": "Build & Test (macOS)", "flag": "run_native"},
+      "Host-side regression tests": {"job": "Build & Test (macOS)", "flag": "run_host_tests"},
+      "Test Mr Review on the Mac": {"job": "Build & Test (macOS)", "flag": "run_review_tests"},
+      "Build the shared Mr Review app for Mac Catalyst": {"job": "Build & Test (macOS)", "flag": "run_review_tests"},
+      "Check out installer source": {"job": "Build & Test (macOS)", "flag": "run_installer_preflight"},
+      "Check out the deployed signing controller": {"job": "Build & Test (macOS)", "flag": "run_installer_preflight"},
+      "Generate the installer source project": {"job": "Build & Test (macOS)", "flag": "run_installer_preflight"},
+      "Verify the unsigned installer handoff": {"job": "Build & Test (macOS)", "flag": "run_installer_preflight"}
+    }
+  },
+  "circleci": {
+    "workflow": "iOS CI",
+    "skipped_job": "Validation skipped",
+    "mr_review_job": "Mr Review (iOS)",
+    "jobs": [
+      "Build iOS Tests",
+      "Build & Test (iOS)",
+      "Snapshot Tests (iOS)",
+      "Verify iOS coverage"
+    ]
+  },
+  "daily_where_audiences": {
+    "workflow": "Daily Where Audiences",
+    "job": "Build Where Audiences"
+  }
+}

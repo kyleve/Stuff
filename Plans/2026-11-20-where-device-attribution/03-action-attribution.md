@@ -5,6 +5,15 @@
 - [Series overview](README.md)
 - Merged in [#577](https://github.com/kyleve/Stuff/pull/577) as `f6c144165` on December 2, 2026
 
+## Summary
+
+The device that saves a trip or supplies a photo can differ from the one that later processes it.
+
+1. **Record which installation supplied each saved action.** Points derived later still carry the device that supplied the evidence.
+2. **Carry that attribution through backups.** A replaced or deleted record may leave no earlier author to recover.
+
+## Who entered the trip and who added the photo?
+
 Suppose the owner asks Siri on a tablet to enter last week's trip. Automatic recording is off and there is no current fix. Later they add a photo on their phone. The tablet made the manual entry. The phone added the photo, even if someone else took it years ago. If another installation derives a point from that evidence, the point still belongs to the installation that supplied the evidence.
 
 The earlier plans showed that a third device could restore a fix and a correction and look up both names. This step applies the same distinction to other saved actions. It covers [US-02 and US-03](README.md#user-stories), [R-04 through R-07](README.md#requirements) and the [existing limits on retention](README.md#scope-boundaries). The new roles are visible in Core and backups. Existing device labels continue to use the registry.

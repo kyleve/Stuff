@@ -1,0 +1,245 @@
+#sign-controls,
+#bay-controls {
+    padding-block: 22px;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+.sign-line,
+.sign-options,
+.sign-wear,
+.rail-stripes,
+.sign-check,
+.sign-placements {
+    display: flex;
+    align-items: center;
+}
+
+.sign-options {
+    gap: 12px 24px;
+    flex-wrap: wrap;
+}
+
+.sign-placements {
+    gap: 2px;
+    background: var(--soft);
+    padding: 3px;
+    border-radius: 5px;
+}
+
+.sign-placements label {
+    position: relative;
+    padding: 9px 16px;
+    border-radius: 3px;
+}
+
+.sign-placements input {
+    position: absolute;
+    margin: 0;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+}
+
+.sign-placements label:where(:hover) { background: white; }
+
+.sign-placements label:where(:has(:checked)) {
+    background: var(--ink);
+    color: white;
+}
+
+.sign-check {
+    gap: 8px;
+    min-height: 40px;
+    font-weight: 500;
+}
+
+.sign-check input {
+    width: 19px;
+    height: 19px;
+    margin: 0;
+}
+
+.sign-line {
+    align-items: flex-start;
+    gap: 12px 16px;
+}
+
+.sign-line > label {
+    flex: 1;
+    min-width: 0;
+}
+
+:is(#sign-controls, #bay-controls) :is(input[type='text'], select, textarea) {
+    display: block;
+    margin-top: 5px;
+    font: 400 17px/1.3 Helvetica, 'Helvetica Neue', Arial, sans-serif;
+    color: inherit;
+    width: 100%;
+    min-height: 44px;
+    border: 1px solid #aaa;
+    border-radius: 4px;
+    padding: 9px 10px;
+    background-color: white;
+    resize: vertical;
+}
+
+#station-fields .sign-line {
+    margin-top: 16px;
+}
+
+.sign-line .station-lettering {
+    flex-grow: 1.3;
+}
+
+#elevator-field {
+    display: block;
+    margin-top: 14px;
+    max-width: 45ch;
+}
+
+.sign-line .sign-routes {
+    flex: 0 0 184px;
+}
+
+.sign-routes span {
+    display: flex;
+    gap: 2px;
+    margin-top: 4px;
+}
+
+.sign-routes b {
+    display: grid;
+    place-items: center;
+    width: 21px;
+    height: 21px;
+    border-radius: 50%;
+    color: white;
+}
+
+.way-row + .way-row {
+    border-top: 1px solid var(--line);
+    padding-top: 15px;
+    margin-top: 16px;
+}
+
+.sign-line .way-arrow { flex: 0 0 150px; }
+.sign-line .way-type { flex: 0 0 114px; }
+
+.way-actions {
+    padding-top: 18px;
+}
+
+#way-add,
+.way-actions button {
+    padding-inline: 2px;
+    min-height: 36px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #174b80;
+}
+
+#way-add { margin-top: 8px; }
+
+#rail-fields .sign-options {
+    margin-top: 16px;
+}
+
+.rail-stripes {
+    gap: 4px;
+}
+
+.rail-stripes label { margin-right: 5px; }
+
+.rail-stripes button {
+    padding: 3px;
+    width: 38px;
+    border-radius: 50%;
+    min-height: 38px;
+}
+
+.rail-stripes button::after {
+    content: '';
+    background: var(--stripe);
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: inherit;
+}
+
+.rail-stripes [aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--ink); }
+
+#rail-band {
+    width: 38px;
+    height: 38px;
+    padding: 2px;
+    margin-left: 6px;
+    cursor: pointer;
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+}
+
+.sign-wear {
+    gap: 14px;
+    border-top: 1px solid var(--line);
+    padding-top: 14px;
+    margin-top: 16px;
+}
+
+#sign-wear,
+#street-wear,
+#bay-wear { flex: 0 1 240px; }
+
+.sign-wear label { flex-shrink: 0; }
+
+.sign-wear output {
+    font-size: 14px;
+    color: var(--quiet);
+    font-variant-numeric: tabular-nums;
+    font-weight: 400;
+}
+
+@media (width <= 950px) {
+    .way-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr minmax(184px, 1fr);
+    }
+
+    .way-message { grid-column: 1 / 3; }
+}
+
+@media (width <= 700px) {
+    .sign-line {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .way-row {
+        grid-template-columns: 1.2fr 1fr;
+    }
+
+    .sign-routes,
+    .way-message {
+        grid-column: 1 / -1;
+    }
+
+    .way-actions {
+        display: flex;
+        grid-column: 1 / -1;
+        justify-content: space-between;
+        padding: 0;
+    }
+
+    .sign-placements label {
+        padding-inline: clamp(8px, 3vw, 16px);
+    }
+
+    .rail-stripes {
+        gap: 2px;
+    }
+
+    #sign-wear { min-width: 0; }
+    .sign-wear output { min-width: 36px; }
+}

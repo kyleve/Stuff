@@ -4,6 +4,15 @@
 - **Depends on** [04 — Answer questions and review batches](04-review.md)
 - **Shared context** [PR review example](README.md#review-a-pull-request)
 
+## Summary
+
+A moving branch or a revised plan can obscure which proposal accompanied the code under review.
+
+1. **Read the full PR diff beside the plan revision it cites.** Code-only PRs and standalone plans still open independently.
+2. **Return to the same lines after inspecting the plan.** A newer head prompts a refresh without silently changing the comparison.
+
+## Following a dependency change back to its trial
+
 Open a PR and see what changed, what the author intended and what is still being discussed. In the dependency upgrade example, jump from the changed package version to the trial results and back to the same diff. If the author updates the plan tomorrow, you can still tell which proposal accompanied the code you read today.
 
 [US-07 and US-10](README.md#user-stories) need [R-13, R-14 and R-22](README.md#requirements). Use the [same review controls](README.md#read-just-the-focus-areas) for plan and PR focus. Preserve the earlier review rules and [exclusions](README.md#not-required-and-explicitly-avoided). Extend the local Mr Review reader. Keep it useful for an ordinary code-only PR and for a standalone proposal before a branch is published.

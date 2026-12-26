@@ -29,7 +29,7 @@ Trace each selected finding from the original decision to its outcome. What did 
 
 Would following the rule have helped? If it made a design harder to follow, narrow or remove it. Resolve conflicts at the owner. Repair discovery if a useful rule was hard to find. Prefer a compiler check or regression test when it can reliably distinguish the mistake from a valid alternative. A judgment call can be worth reporting without changing anything.
 
-Keep history in the report. Add or replace a [review example](../code-review/references/repository-checks.md) only when it shows a decision a future reviewer might still miss after existing checks pass. Respect explicit preferences. Route separate product work through [todo-triage](../todo-triage/SKILL.md).
+Keep history in the report. When a lesson changes how one reviewer investigates, update that [reviewer's brief](../code-review/SKILL.md#independent-review). Keep [repository examples](../code-review/references/repository-checks.md) shared and link to them from relevant briefs. Add or replace an example only when it shows a decision a future reviewer might still miss after existing checks pass. Respect explicit preferences. Route separate product work through [todo-triage](../todo-triage/SKILL.md).
 
 ## Report the result
 

@@ -4,6 +4,15 @@
 apply [R-01–R-03 and X-01–X-02](README.md#stories-and-requirements) before
 the other three plans proceeded.
 
+## Summary
+
+Separating the Other Builds button from App Updates could leave the browser unable to reopen after dismissal.
+
+1. **Give the complete button a name so its action and appearance stay together.**
+2. **Let the page present the browser on every visit, including from compatibility lockout.**
+
+## Why the second visit matters
+
 On the App Updates page, tap **Other Builds**, dismiss the browser, then
 open it again. Both visits should work, including when Where opens App
 Updates from its compatibility lockout. A reference image can show that

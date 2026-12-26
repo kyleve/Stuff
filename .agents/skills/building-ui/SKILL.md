@@ -39,7 +39,7 @@ count to inline child views and helpers that return `some View`.
 For a button, measure the whole control, including its action or intent, label,
 hit area, styling, disabled state, and accessibility modifiers. If a named
 view already represents that button, move it intact when its body reaches
-20 lines. [Region picker example](../../../Where/WhereUI/Sources/Regions/RegionPickerRegionRow.swift)
+20 lines. [Region picker example](../../../Apple/Apps/Where/WhereUI/Sources/Regions/RegionPickerRegionRow.swift)
 
 ## Required task references
 
@@ -54,4 +54,4 @@ Read only the references for the affected behavior, including review work.
 | UIKit bridges | [UIKit](references/uikit.md) |
 | Previews or image coverage | [Previews](references/previews.md) |
 
-Module instructions own product-specific theme and coverage rules. For Where, use the [shared presentation contracts](../../../Where/WhereUI/Sources/Shared/AGENTS.md).
+Module instructions own product-specific theme and coverage rules. For Where, use the [shared presentation contracts](../../../Apple/Apps/Where/WhereUI/Sources/Shared/AGENTS.md).

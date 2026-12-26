@@ -2,6 +2,15 @@
 
 **Status** `outline` · Independent of the onboarding phases · [US-04 · R-09](README.md#stories-and-requirements) · [STU-357](https://linear.app/kve/issue/STU-357)
 
+## Summary
+
+Logging a second region for Monday can replace the first region and a handwritten note.
+
+1. **Add regions without disturbing existing notes or overrides, including through Siri and backfill.**
+2. **Save only the fields a person edits.** Conflicting offline overrides of the whole day still need a decision.
+
+## When Siri adds a second region
+
 Phone A logs Ontario for Monday and adds a note about the trip. Later someone tells Siri on phone B to log New York for Monday. They should see both regions and still be able to read the original note. Siri’s automatic “Logged with Siri” text describes the new action. It should have no authority to replace a note someone wrote.
 
 Today the journal sends a whole `DayPresence` on each write. The store replaces an ordinary manual entry, including its note and audit. If two rows share a date, a later write keeps the first and deletes the others. There is already a useful precedent for combining regions. When backfilling a day with an explicit override, the store takes the union. The test `manualDayReplacesOnSecondCall` even expects ordinary replacement. Update that expectation when changing Add and keep the tests for GPS aggregation and explicit overrides. [Journal](../../Where/WhereCore/Sources/Journal/DayJournal.swift) · [Store](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift) · [Existing test](../../Where/WhereCore/Tests/WhereServicesTests.swift)

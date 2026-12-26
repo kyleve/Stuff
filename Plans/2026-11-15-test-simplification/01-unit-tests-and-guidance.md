@@ -4,6 +4,15 @@
 - Depends on: none
 - [Requirements and exclusions](README.md#outcome-and-requirements) cover R-01, R-02, R-05, X-01 and X-02.
 
+## Summary
+
+Some tests failed on harmless style edits while others passed even when the intended content was missing.
+
+1. **Keep assertions that catch distinct failures.** Remove checks that merely repeat values or prove a view mounted.
+2. **Apply the same standard to new tests.** The guidance explains how to judge an assertion by the behavior it protects.
+
+## Which failure would the test catch?
+
 A test called `showsTheLiveDataSourceList` could pass even if About stopped showing the list.
 It only asked whether RegionKit supplied any entries. Nearby tests could distinguish an absent attribution report from an empty section, two states that need different messages.
 The cleanup removed the list assertion and kept the [attribution checks](../../Where/WhereUI/Tests/AboutSettingsViewTests.swift).

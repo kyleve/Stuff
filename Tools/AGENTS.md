@@ -11,6 +11,7 @@ These rules also apply when changing a root command or installer that calls this
 - Keep public arguments, bootstrap, and process orchestration in the command wrapper.
   Keep parsing and policy in importable modules with direct tests.
   Preserve each command's failure policy when sharing parsers.
+- Follow [state modeling](../.agents/references/modeling-state.md) for Python and Ruby workflows and decisions with mutually exclusive outcomes. Validate incoming records at runtime. Type hints and field names alone cannot enforce the allowed combinations.
 - Keep imports free of command execution. Do not turn this private directory
   into a new command framework or distributable package.
 - Parse help and usage errors before requiring tools, devices, or network access.
@@ -27,7 +28,7 @@ These rules also apply when changing a root command or installer that calls this
 - Before deleting a checkout's simulator, require a registry claim for that checkout, device model, and OS.
   Match the claim's UDID, expected name, and runtime to `simctl` inventory.
   A matching name alone never authorizes deletion or transfer of a stale claim.
-  Guard: [simulator_registry_test.rb](Tests/simulator_registry_test.rb).
+  Guard: [simulator_registry_test.rb](Environments/Tests/simulator_registry_test.rb).
 - Remove DerivedData only when its regular `info.plist` identifies the owning checkout through `WorkspacePath`.
   Reject ownership paths with `..` components before resolving or normalizing them.
   Preserve shared caches, linked directories, and caches without usable ownership metadata.
@@ -35,7 +36,7 @@ These rules also apply when changing a root command or installer that calls this
   Treat only a missing-path error as checkout absence. Propagate permission and other inspection errors before removal.
   Recheck resolved ownership, directory identity, and checkout absence before removal.
   Run cleanup with stable checkout and cache paths. Validation and deletion do not coordinate concurrent path changes.
-  Guards: [test_worktree_cleanup.py](Tests/test_worktree_cleanup.py) and [test_worktree_command.py](Tests/test_worktree_command.py).
+  Guards: [test_worktree_cleanup.py](Environments/Tests/test_worktree_cleanup.py) and [test_worktree_command.py](Environments/Tests/test_worktree_command.py).
 - Keep dry runs free of the mutations they preview. Test the public command
   with fake processes and temporary destinations, not developer devices or installed apps.
 - Propagate simulator creation failures before recording ownership, including failures that write diagnostics to stdout.
@@ -46,7 +47,7 @@ These rules also apply when changing a root command or installer that calls this
 - Discover each snapshot source root from its owning target's literal source array, including multiline arrays with shared support files. Reject unsupported declarations without borrowing the next target's sources. Guard: `test_snapshot_shards.py`.
 - Keep measured timings in balance reports, not the persisted execution plan.
 - Preserve assignments unless intake, the improvement threshold, or an explicit shard-count change requires an update.
-  Guard: [test_snapshot_shards.py](Tests/test_snapshot_shards.py).
+  Guard: [test_snapshot_shards.py](Testing/Tests/test_snapshot_shards.py).
 
 ## CI selection
 
@@ -57,9 +58,14 @@ These rules also apply when changing a root command or installer that calls this
   Keep build and test inputs outside the top-level `Plans/` directory because all file extensions there qualify as documentation.
   Keep executable and symlink changes outside the documentation shortcut.
 - Preserve required check names when skipping work. Allocate CircleCI macOS runners only after selection.
-  Reuse validation on a non-forced main push only when the landed tree matches one merged PR and both providers completed its full checks. For documentation or Mr Review shortcuts, require matching evidence from both providers and reclassify the entire landed range under the same policy. If another product starts consuming Mr Review, expand coverage or disable that shortcut before relying on it. Run full validation when evidence is missing or ambiguous.
+  Reuse validation on a non-forced main push only when the landed tree matches one merged PR and both providers completed its required checks. For documentation or product shortcuts, require matching evidence from both providers and reclassify the entire landed range under the same policy. If another product starts consuming a scoped product, expand coverage or disable that shortcut before relying on it. Run full validation when evidence is missing or ambiguous.
   Manual full runs and publication workflows keep their own gates.
-  Guards: [test_ci_changes.py](Tests/test_ci_changes.py), [test_ci_circleci.py](Tests/test_ci_circleci.py), and [test_ci_workflows.py](Tests/test_ci_workflows.py).
+  Guards: [test_ci_changes.py](CI/Tests/test_ci_changes.py), [test_ci_circleci.py](CI/Tests/test_ci_circleci.py), and [test_ci_workflows.py](CI/Tests/test_ci_workflows.py).
+- Infer tool groups and web consumers across the original and changed trees. A deleted import can still affect its former consumer. Widen uncertain selections to all groups or all sites.
+  Verify each selected language and group, including named publication tests where assigned. A language with no cases needs an explicit empty result.
+  See [test_tool_consumers.py](CI/Tests/test_tool_consumers.py) and [test_ci_observation.py](CI/Tests/test_ci_observation.py).
+- Keep the web assignment independent of iOS selection. Run selected sites together on one CircleCI Mac. GitHub must recompute the assignment and match the setup, merge tree and job results for the same attempt. An empty assignment requires setup evidence and no web worker. Missing or contradictory evidence fails the required check.
+  See [test_web_selection.py](CI/Tests/test_web_selection.py), [test_web_evidence.py](CI/Tests/test_web_evidence.py) and [test_ci_web_verifier.py](CI/Tests/test_ci_web_verifier.py).
 - Validate guidance in Linux classification before the documentation shortcut and repeat it in required lint.
   A guidance failure must fail classification and reach required lint through its failure fallback.
 - Stop publication polling when a setup workflow fails before the requested publication workflow exists.
@@ -70,12 +76,12 @@ These rules also apply when changing a root command or installer that calls this
 - Validate every manifest entry before installation. Exclusions are relative paths within the selected upstream skill directory.
 - Install exactly one root `SKILL.md` with the manifest name. Reject symlinks and nested entry points after exclusions.
 - Repair invalid installations at the pinned revision. Stage and validate each candidate before replacing its directory and manifest through `FileTransaction`.
-  Guards: [agent_skill_installer_test.rb](Tests/agent_skill_installer_test.rb), [sync_agents_test.rb](Tests/sync_agents_test.rb), and [sync_agents_command_test.rb](Tests/sync_agents_command_test.rb).
+  Guards: [agent_skill_installer_test.rb](Agents/Tests/agent_skill_installer_test.rb), [sync_agents_test.rb](Agents/Tests/sync_agents_test.rb), and [sync_agents_command_test.rb](Agents/Tests/sync_agents_command_test.rb).
 - Keep Claude skills as relative links to canonical folders. Remove only marked generated instructions and replace only matching skill copies or recognized links.
-  Reject conflicting local content and linked parent directories before mutation. Guard: [agent_compatibility_test.rb](Tests/agent_compatibility_test.rb).
+  Reject conflicting local content and linked parent directories before mutation. Guard: [agent_compatibility_test.rb](Agents/Tests/agent_compatibility_test.rb).
 - Keep `--check` read-only and offline. Allow absent external installations and skill links, but reject legacy copies and incorrect links.
   Count UTF-8 bytes with directory override precedence. Check Markdown links from both canonical and Claude skill paths.
-  Guards: [agent_guidance_test.rb](Tests/agent_guidance_test.rb), [agent_markdown_test.rb](Tests/agent_markdown_test.rb), and [sync_agents_command_test.rb](Tests/sync_agents_command_test.rb).
+  Guards: [agent_guidance_test.rb](Agents/Tests/agent_guidance_test.rb), [agent_markdown_test.rb](Agents/Tests/agent_markdown_test.rb), and [sync_agents_command_test.rb](Agents/Tests/sync_agents_command_test.rb).
 
 ## Prototype servers
 
@@ -83,7 +89,7 @@ Use Astro's own background lifecycle and the shared `astro_site.py` launcher.
 Keep status read-only; distinguish missing or dead processes from inspection errors.
 Before reuse or stop, require the Astro command, absolute project argument, and working directory to agree.
 Discover and HTTP-check current network addresses at handoff; cached startup URLs are not current evidence.
-Guards: [test_prototype.py](Tests/test_prototype.py) and [test_prototype_command.py](Tests/test_prototype_command.py).
+Guards: [test_prototype.py](Web/Tests/test_prototype.py) and [test_prototype_command.py](Web/Tests/test_prototype_command.py).
 
 ## Installer publication
 
@@ -112,7 +118,7 @@ Shared installer tools have scoped rules in [`InstallerKit/AGENTS.md`](Installer
 ## Install-site snapshots
 
 - Generate the HTML fixtures through `installer_update_site.render_site` and the production
-  [Astro project](InstallerKit/Site/AGENTS.md). Local builds generate fresh fixtures. The iOS test builder may reuse verified output keyed by all renderer inputs, including registered artwork.
+  [Astro project](../Web/InstallerKit/AGENTS.md). Local builds generate fresh fixtures. The iOS test builder may reuse verified output keyed by all renderer inputs, including registered artwork.
   Keep fixture catalogs deterministic and offline.
   Inline the generated CSS and artwork in those fixtures without changing the rendered layout.
   Do not copy generated HTML into the test sources.
@@ -127,9 +133,9 @@ Shared installer tools have scoped rules in [`InstallerKit/AGENTS.md`](Installer
 - Use `xcode_results.test_duration` for profiler and JUnit execution totals.
   Sum argument and repetition durations instead of Xcode's parent averages or rounded display durations.
   Guards: `test_xcode_results.py`, `test_profile_results.py`, and `.circleci/Tests/test_xcresult_to_junit.py`.
-- For policy changes, exercise both the policy and its public command boundary.
+- For policy changes, [test the combinations directly](../.agents/references/test-design.md#where-do-the-cases-belong) and exercise the public command with representative success and failure cases.
   Assert exit status, stdout, stderr, and resulting filesystem or process operations.
-  Do not rely only on helper return values.
+  For example, [simulator commands](Environments/Tests/simulator_command_test.rb) use fake `xcrun` but real competing processes to check locking.
 - Inject failures at the affected write, rename, process, or parsing boundary.
   For ownership or concurrency changes, include stale state and competing processes.
 - Preserve the wrapper's supported interpreter and environment contract.

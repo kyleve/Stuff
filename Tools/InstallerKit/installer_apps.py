@@ -81,18 +81,31 @@ class InstallerApp:
         }
 
 
-def load_apps(path=REGISTRY):
-    """Load from the trusted controller checkout, never from the IPA or PR receipt."""
-    values = json.loads(path.read_text())
+def registered_presentations(values):
+    """Read site inputs even for revisions with an older signing schema."""
+    if not isinstance(values, list) or not values:
+        raise ValueError("Expected installer app registrations")
     ids = set()
     bundles = set()
-    apps = {}
+    sites = {}
     for value in values:
         validate_metadata(value)
         if value["id"] in ids or value["bundleIdentifier"] in bundles:
             raise ValueError("Duplicate installer app or bundle identifier")
         ids.add(value["id"])
         bundles.add(value["bundleIdentifier"])
+        sites[value["id"]] = presentation(
+            value.get("site", {"subtitle": "Development build"})
+        )
+    return sites
+
+
+def load_apps(path=REGISTRY):
+    """Load from the trusted controller checkout, never from the IPA or PR receipt."""
+    values = json.loads(path.read_text())
+    sites = registered_presentations(values)
+    apps = {}
+    for value in values:
         bundle = value["bundlePath"]
         if not re.fullmatch(r"Payload/[A-Za-z0-9_-]+\.app", bundle):
             raise ValueError("Invalid IPA app bundle path")
@@ -109,9 +122,10 @@ def load_apps(path=REGISTRY):
         signed = (bundle, *(f"{bundle}/PlugIns/{name}.appex" for name in extensions))
         source = value.get("sourceDirectory")
         if source is not None and (
-            not isinstance(source, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", source)
+            not isinstance(source, str)
+            or not re.fullmatch(r"[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*", source)
         ):
-            raise ValueError("Source directory must be one repository-root directory")
+            raise ValueError("Source directory must be a safe repository-relative path")
         info = value["requiredInfo"]
         if not isinstance(info, dict) or not all(
             isinstance(k, str) and isinstance(v, str) for k, v in info.items()
@@ -126,7 +140,7 @@ def load_apps(path=REGISTRY):
             bundle,
             signed,
             info,
-            presentation(value.get("site", {"subtitle": "Development build"})),
+            sites[value["id"]],
             source,
         )
     return apps

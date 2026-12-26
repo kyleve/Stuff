@@ -59,6 +59,7 @@
 ## Discovery
 
 [Describe the users, current problem, and success criteria established from the request and source inspection.]
+[If the current structure complicates the work, trace one example. What would prework simplify or eliminate? Link the decision and any evidence from early review.]
 [For open-ended product work, describe the main workflow and relevant interruptions or return visits. Link the answers or explicit delegation supporting material product choices; identify unresolved proposals.]
 [Record material constraints and link clarification answers from Questions and resolutions.]
 
@@ -69,7 +70,7 @@
 | [Unknown tied to a requirement or decision] | [Observed, inferred, or unresolved. Source path or URL and relevant revision/version.] | [Design decision, constraint, or remaining gap] |
 
 [If external research is unnecessary, state why and cite the repository evidence used.]
-[Record meaningful alternatives and the selected approach in Shared decisions.]
+[Link the resulting decision and the alternatives considered.]
 
 <!-- If a design sketch spans multiple plans, include it here and link to it from those plans. -->
 

@@ -5,6 +5,15 @@
 - Shared context: [Requirements, exclusions and delivery](README.md)
 - Issue: [STU-331](https://linear.app/kve/issue/STU-331/center-main-screen-content-with-inherited-width-policies)
 
+## Summary
+
+Applying the same scrolling wrapper to every page would give Settings two scroll views.
+
+1. **Give ordinary pages one scroller with a centered column.**
+2. **Keep forms and lists in control of scrolling.** Their indicators stay at the edge of the pane.
+
+## Why forms and ordinary pages need different roots
+
 A Settings form already scrolls and knows how to lay out sections. A license
 page just needs somewhere to scroll. Both should read comfortably on an
 iPad. Wrapping both in a narrower scroll view would give the form two

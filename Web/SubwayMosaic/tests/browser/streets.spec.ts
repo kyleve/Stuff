@@ -1,0 +1,165 @@
+import { readFile } from 'node:fs/promises';
+import { expect, test, type Page } from '@playwright/test';
+import { interactionPreview, waitForPreview } from './preview.ts';
+import { webGLTimeout, prepareWebGL } from './webgl.ts';
+
+test.beforeEach(async ({ page }, { tags }) => {
+    if (tags.includes('@finish')) {
+        test.slow();
+        await prepareWebGL(page, 7);
+    } else if (!tags.includes('@model')) await interactionPreview(page);
+});
+
+test('Streets and Transit keep unfinished drafts and share the full-window selector', async ({ page }) => {
+    await page.goto('./');
+    await page.locator('[data-agency=muni]').click();
+    await page.locator('#bay-name').fill('Civic Center');
+    await page.getByRole('button', { name: 'Streets', exact: true }).click();
+    await waitForPreview(page);
+    await expect(page.locator('#street-name')).toHaveValue('Scott');
+    await page.locator('#street-name').fill('');
+    await expect(page.locator('#export-button')).toBeDisabled();
+    await page.locator('#transit').click();
+    await expect(page.locator('#bay-name')).toHaveValue('Civic Center');
+    await page.locator('#streets').click();
+    await expect(page.locator('#street-name')).toHaveValue('');
+    await page.locator('#street-name').fill('Sutter');
+    await page.locator('#street-block').clear();
+    await expect(page.locator('#street-arrow')).toBeDisabled();
+    await page.locator('#reset').click();
+    await expect(page.locator('#street-name')).toHaveValue('Scott');
+    await page.locator('#reset').click();
+    await expect(page.locator('#street-name')).toHaveValue('Sutter');
+    await page.locator('#fullscreen').click();
+    await page.locator('#quick-family').selectOption('metro');
+    await expect(page.locator('#bay-name')).toHaveValue('Civic Center');
+    await page.locator('#quick-family').selectOption('street');
+    await expect(page.locator('#street-name')).toHaveValue('Sutter');
+    await expect(page.locator('#street-block')).toHaveValue('');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#streets')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('street library examples, editable links and vector exports use the same plates', async ({ page }) => {
+    await page.goto('./');
+    await page.locator('#streets').click();
+    await page.getByRole('button', { name: 'Street library', exact: true }).click();
+    await page.locator('#library-family').selectOption('sf');
+    await expect(page.locator('#library-title')).toHaveText('Street library');
+    await page.getByRole('button', { name: /^Use O’Farrell/ }).click();
+    await page.locator('#street-arrow').selectOption('left');
+    await page.evaluate(() => {
+        Object.defineProperty(navigator, 'clipboard', {
+            value: { writeText: (url: string) => { document.body.dataset.link = url; } },
+        });
+    });
+    await page.locator('#copy-link').click();
+    const link = (await page.locator('body').getAttribute('data-link'))!;
+    await page.goto('about:blank');
+    await page.goto(link);
+    await waitForPreview(page);
+    await expect(page.locator('#street-name')).toHaveValue('O’Farrell');
+    await expect(page.locator('#street-block')).toHaveValue('2000');
+    await expect(page.locator('#street-arrow')).toHaveValue('left');
+    await page.locator('#export-button').click();
+    await page.locator('input[value=svg]').check();
+    const pending = page.waitForEvent('download');
+    await page.locator('#download').click();
+    const svg = await readFile(await (await pending).path(), 'utf8');
+    expect(svg).toContain('<path');
+    expect(svg).not.toMatch(/<image|<text/);
+});
+
+async function failNextImage(page: Page) {
+    await page.evaluate(() => {
+        const prototype = HTMLImageElement.prototype;
+        const original = Object.getOwnPropertyDescriptor(prototype, 'decode')!;
+        prototype.decode = () => {
+            Object.defineProperty(prototype, 'decode', original);
+            return Promise.reject(new Error('Simulated decode failure'));
+        };
+    });
+}
+
+test('a failed street image can be retried with the next edit', async ({ page }) => {
+    await page.goto('./');
+    await waitForPreview(page);
+    await failNextImage(page);
+    await page.locator('#streets').click();
+    await expect(page.getByText('Could not render this design. Edit it to try again.')).toBeVisible();
+    await page.locator('#street-name').fill('Pine');
+    await expect(page.locator('#export-button')).toBeEnabled();
+});
+
+test('era changes keep the draft, isolate the blue plate, and restore the street lighting', { tag: '@finish' }, async ({ page }) => {
+    await page.goto('./');
+    await page.locator('#streets').click();
+    const light = page.locator('#sign-lighting');
+    const era = page.locator('#street-era');
+    await page.locator('#street-name').fill('Market');
+    await page.locator('#street-block').fill('1952');
+    await light.selectOption('sunset');
+    for (const value of ['highway', 'aluminum', 'modern', 'blue']) {
+        await era.selectOption(value);
+        await waitForPreview(page, webGLTimeout());
+        await expect(page.locator('#street-name')).toHaveValue('Market');
+        await expect(page.locator('#export-button')).toBeEnabled();
+    }
+    await expect(page.locator('#street-block')).toBeHidden();
+    await expect(page.locator('#sign')).not.toHaveAttribute('aria-label', /1952/);
+    await page.locator('#transit').click();
+    await page.locator('[data-agency=bart]').click();
+    await expect(light.locator('option[value=station]')).toHaveText('Station');
+    await page.locator('#streets').click();
+    await expect(light).toHaveValue('sunset');
+    await era.selectOption('embossed');
+    await expect(page.locator('#street-block')).toHaveValue('1952');
+    await waitForPreview(page, webGLTimeout());
+    const pixels = () => page.locator('#sign').evaluate((canvas: HTMLCanvasElement) => {
+        const sample = document.createElement('canvas');
+        sample.width = 120;
+        sample.height = 60;
+        sample.getContext('2d')!.drawImage(canvas, 0, 0, 120, 60);
+        return sample.toDataURL();
+    });
+    const golden = await pixels();
+    await page.locator('#street-wear').fill('92');
+    await waitForPreview(page, webGLTimeout());
+    expect(await pixels()).not.toBe(golden);
+    await page.locator('#flat-mode').check();
+    await expect(page.locator('#street-wear')).toBeHidden();
+    await expect(light).toBeHidden();
+    await page.getByRole('radio', { name: '3D', exact: true }).check();
+    await expect(page.locator('#street-wear')).toHaveValue('92');
+    await expect(light).toHaveValue('sunset');
+});
+
+test('Scott keeps the block through a 3D failure, retry and return to Flat', { tag: '@model' }, async ({ page }) => {
+    test.slow();
+    await prepareWebGL(page, 1);
+    await page.goto('./#v=4&city=sf&era=embossed&name=Scott&block=1400&arrow=right&view=flat');
+    await waitForPreview(page);
+    await expect(page.locator('#flat-mode')).toBeChecked();
+    await failNextImage(page);
+    await page.getByRole('radio', { name: '3D', exact: true }).check();
+    await waitForPreview(page);
+    const message = page.locator('#message');
+    await expect(message).toHaveText('Could not render this design. Edit it to try again.');
+    await expect(page.locator('#sign')).toBeHidden();
+    await expect(page.locator('#export-button')).toBeDisabled();
+    await expect(page.locator('#street-block')).toHaveValue('1400');
+    await page.locator('#sign-lighting').selectOption('sunset');
+    await waitForPreview(page, webGLTimeout());
+    await expect(message).toBeEmpty();
+    await expect(page.locator('#sign')).toBeVisible();
+    await expect(page.locator('#export-button')).toBeEnabled();
+    await expect(page.locator('#sign')).toHaveAttribute('aria-label', /3D scene.*Scott.*1400/);
+    await page.locator('#flat-mode').check();
+    await waitForPreview(page);
+    await page.locator('#export-button').click();
+    await expect(page.locator('#proof')).toBeVisible();
+    const alpha = await page.locator('#proof').evaluate((canvas: HTMLCanvasElement) =>
+        canvas.getContext('2d')!.getImageData(3, 3, 1, 1).data[3]);
+    expect(alpha).toBe(0);
+    await expect(page.locator('#frame-options')).toBeHidden();
+});

@@ -4,6 +4,15 @@
 - Depends on: None
 - [Overview and decisions](README.md) · [Next plan](02-country-support.md)
 
+## Summary
+
+Where needs European boundaries that can count offshore visits, draw recognizable coasts and support App Store distribution.
+
+1. **Confirm that the sampled Overture release warrants a full trial.** The team inventoried twelve countries and replayed conversions for four.
+2. **Leave app data unchanged.** The full release and distribution checks belong to phase 02.
+
+## Why the same country needs two boundaries
+
 A ferry off the French coast can count toward France even though the card draws the shoreline. Before changing any saved ID, establish whether one Overture release can support both uses across the [coverage list](README.md#coverage).
 
 This experiment addresses US-01, US-03 and R-01. It supplies evidence for R-02. All [exclusions](README.md#limits) apply. Keep production data, defaults, dependencies and compatibility versions unchanged.

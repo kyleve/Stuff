@@ -20,13 +20,13 @@ Enable expired-certificate renewal for local maintenance only; disable it explic
 CI signing uses an isolated runner with an empty profile directory and a dedicated read-only deploy key.
 Never include raw `security` output or arguments in failure messages. Guard: `SigningStateTest.test_security_failure_never_reports_arguments_or_output`.
 Keep temporary keychain/profile ownership in `signing_state.rb`, including partial-failure cleanup.
-Guards: `signing_workflow_test.rb`, `signing_state_test.rb`, and `test_signing_profiles.py` under `Tools/Tests`.
+Guards: `signing_workflow_test.rb`, `signing_state_test.rb`, and `test_signing_profiles.py` under `Tools/InstallerKit/Tests`.
 
 ## Publication
 
 - Load app identities from the trusted controller's `.github/installer-apps.json`.
   Derive the archive product from the matching trusted signing descriptor; pass the app ID through every CI handoff.
-  Keep workflow artifacts and concurrency groups scoped by app. Never infer the app from a PR title or IPA filename.
+  Keep artifacts scoped by app. Queue all apps for a PR or main together so retirement can update every app under the same lock. Never infer the app from a PR title or IPA filename.
   Namespace release tags, manifest paths, catalog mutations, and channel pages by app ID.
   An app ID cannot change its bundle identifier. Preserve other apps and channels on writes.
 - Run signed archives on the shared CircleCI macOS executor. Keep its config and control checkout on `main`.
@@ -60,5 +60,5 @@ Guards: `signing_workflow_test.rb`, `signing_state_test.rb`, and `test_signing_p
 
 ## Validation
 
-Tests remain under `Tools/Tests` and run through the shared retained-tool suite.
+Tests live under `Tools/InstallerKit/Tests` and run through the shared retained-tool suite.
 Use fake services and temporary files for publication tests.

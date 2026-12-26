@@ -1,8 +1,17 @@
 # 05. Share a library test host in full iOS runs
 
-Running twelve small libraries used to launch twelve test host processes. That gave each library a clean start, but the launches took longer than much of the work inside them. Sharing a host raised two questions. Could one suite leave behind state that broke another? And if CI reported a failure, could a developer still rerun just that test by its original name?
-
 Status: complete. [PR 554](https://github.com/kyleve/Stuff/pull/554) merged as `ddb0a8546` ([STU-342](https://linear.app/kve/issue/STU-342)). On November 21 the owner selected a paired CI trial after reviewing the prototype and the loss of process isolation. The implementation and review used `3d33d33f6` as their baseline, after [plans 01–04](README.md#what-merged) had merged.
+
+## Summary
+
+Launching twelve test hosts took longer than much of the library testing itself.
+
+1. **Share one host for twelve libraries in full runs.** The unit worker saved 58 seconds, but the full workflow cost more in the trial.
+2. **Report and rerun failures by their original module and full test name.**
+
+## What the CI comparison can tell us
+
+Running twelve small libraries used to launch twelve test host processes. That gave each library a clean start, but the launches took longer than much of the work inside them. Sharing a host raised two questions. Could one suite leave behind state that broke another? And if CI reported a failure, could a developer still rerun just that test by its original name?
 
 The unit worker saved **58.042 seconds** in its test phase and used **298 fewer credits**. The complete native workflow cost **279 more credits** in that pair. A separate inventory check ran only on the changed builder, so the comparison leaves the recurring workflow cost open.
 

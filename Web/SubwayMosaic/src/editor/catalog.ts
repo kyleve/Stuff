@@ -1,0 +1,217 @@
+import { streetEras, validateStreet } from '../streets/street.ts';
+import { backgroundFor, plaqueText } from '../mosaic/walls/catalog.ts';
+import { lostCollections } from '../mosaic/history.ts';
+import { openingStops } from '../mosaic/opening.ts';
+import { lettering, maxLength, styles } from '../mosaic/design.ts';
+import { balanceLines } from '../mosaic/lines.ts';
+import { systems, systemFor, allFamilies, bayStyle, examplesFor, familyKeys } from '../signs/agencies.ts';
+import { validateBay } from '../signs/bay/bay-links.ts';
+import { validateSign } from '../signs/sign-links.ts';
+import { families, placements, rowTypes, type Artwork } from '../signs/signs.ts';
+
+function platformSign(tablet: string | undefined) {
+    return tablet === 'pillar' || tablet === 'viaduct' || tablet === 'serifEnamel' || tablet === 'enamel'
+        || tablet === 'stencil' || tablet === 'painted';
+}
+
+function description(design: Artwork) {
+    if (!('kind' in design)) {
+        if (design.tablet === 'pillar') return 'Stacked enamel plate';
+        if (design.tablet === 'enamel' || design.tablet === 'serifEnamel') return 'Enamel plate';
+        if (design.tablet === 'stencil') return 'Stencil';
+        if (design.tablet === 'painted') return 'Painted pier';
+        if (design.tablet === 'inlaidArrow' || design.tablet === 'inlaidSerif') return 'Inlaid arrow';
+        return styles[design.style].title;
+    }
+    if (design.kind === 'street') return streetEras[design.era];
+    if (design.kind === 'bay') return bayStyle(design.style).title;
+    if (design.kind === 'station') return placements[design.placement];
+    if (design.kind === 'wayfinding') return [...new Set(design.rows.map(row => rowTypes[row.type]))].join(' · ');
+    return families[design.kind];
+}
+
+function wording(design: Artwork) {
+    if (!('kind' in design)) return [design.text, design.line2, plaqueText(backgroundFor(design)), ...(design.directions?.map(item => item.text) ?? [])];
+    switch (design.kind) {
+        case 'street': return [design.name, design.block, 'Streets SF'];
+        case 'bay': return [design.name, design.line, design.detail, design.option];
+        case 'wayfinding': return design.rows.flatMap(row => [row.text, row.routes, ...row.routes]);
+        case 'station': return [design.name, design.detail, design.routes, ...design.routes];
+        default: return [design.name, design.left, design.right];
+    }
+}
+
+export function searchTerms(text: string) {
+    return text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
+        .replace(/(\d+)(?:st|nd|rd|th)\b/g, '$1').replace(/\bstreet\b/g, 'st')
+        .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+const entries = familyKeys.flatMap(family => examplesFor(family).map(example => {
+    const { name, design } = example;
+    const system = systemFor(family);
+    const detail = description(design);
+    const terms = searchTerms([name, systems[system], allFamilies[family], detail, ...wording(design)].join(' '));
+    // Adding an example or rearranging the collection must not shift a saved favorite.
+    return { ...example, family, system, detail, terms, id: family + '/' + name };
+}));
+
+type Example = (typeof entries)[number];
+export type Entry = Example & { topics: string[] };
+
+export type Collection = {
+    name: string;
+    note: string;
+    includes: (entry: Example) => boolean;
+    sequence?: string[];
+    history?: boolean;
+};
+
+export const collections: Collection[] = [
+    {
+        name: 'Powell Street',
+        note: 'San Francisco · Compare Muni’s red boarding wall with BART’s platform stripe, lightbox and 1973 sign.',
+        includes: item => ['metro', 'stripe', 'lightbox'].includes(item.family) && item.name.startsWith('Powell'),
+    },
+    {
+        name: 'Montgomery Street',
+        note: 'San Francisco · The same station name appears on a blue Muni wall and a burgundy BART stripe.',
+        includes: item => ['metro', 'stripe', 'lightbox'].includes(item.family) && item.name.startsWith('Montgomery'),
+    },
+    {
+        name: '72 St · Broadway',
+        note: 'Upper West Side · 1 2 3 · The historic wall had no name tablet. The lettering is an adaptation.',
+        includes: item => /^72\b/.test(searchTerms(item.name)),
+    },
+    {
+        name: 'Bleecker Street',
+        note: 'NoHo · Compare the double line of the early tablet with the modern entrance sign.',
+        includes: item => item.name.startsWith('Bleecker St'),
+    },
+    {
+        name: 'Grand Central',
+        note: 'Midtown · From the street entrance to the transfer to the 7 train.',
+        includes: item => item.name.startsWith('Grand Central'),
+    },
+    {
+        name: 'Times Square',
+        note: 'Midtown · The station name in tile, on a column and on a modern platform board.',
+        includes: item => item.name.startsWith('Times Sq'),
+    },
+    {
+        name: '81 St · Natural History',
+        note: 'Upper West Side · Follow the museum name from street level to the tiled wall.',
+        includes: item => /^(81 St|Museum of Natural History|Museum transfer)/.test(item.name),
+    },
+    {
+        name: '137 St · Broadway',
+        note: 'Manhattanville · Compare the early shield and the City College relief.',
+        includes: item => item.name.startsWith('137 St'),
+    },
+    {
+        name: 'Columbus Circle',
+        note: 'Manhattan · Compare the single-line mosaic, two rows of raised ceramic letters and modern entrance sign.',
+        includes: item => item.name.includes('Columbus Circle'),
+    },
+    {
+        name: 'Prince Street',
+        note: 'SoHo · Compare the serif lettering in the mosaic with the street entrance.',
+        includes: item => item.name.startsWith('Prince St'),
+    },
+];
+
+export const series: Collection[] = [
+    {
+        name: 'Original 28',
+        note: '1904 IRT · City Hall to 145 St in route order. The designs interpret photos from different decades.',
+        sequence: openingStops,
+        includes: item => item.family === 'mosaic' && openingStops.includes(item.name),
+    },
+    ...lostCollections.map(({ name, note, names }) => ({
+        name, note, sequence: names, history: true,
+        includes: (entry: Example) => entry.family === 'mosaic' && names.includes(entry.name),
+    })),
+    {
+        name: 'Historic tilework',
+        note: 'New York · Explore the original 72 St panel, an editable adaptation and the raised ceramics of the early IRT.',
+        includes: ({ design }) => !('kind' in design) && (!!design.tablet || design.background === 'stockade')
+            && !platformSign(design.tablet),
+    },
+    {
+        name: 'Early IRT',
+        note: 'New York · Look closely at the borders framing the letters on these early subway tablets.',
+        includes: ({ design }) => !('kind' in design) && design.style === 'irt'
+            && !platformSign(design.tablet)
+            && design.tablet !== 'inlaidArrow' && design.tablet !== 'inlaidSerif',
+    },
+    {
+        name: 'Dual Contracts',
+        note: 'New York · Flared serifs and contrasting bands of small, individually cut tiles.',
+        includes: ({ design }) => !('kind' in design) && design.style === 'dual',
+    },
+    {
+        name: 'IND color bands',
+        note: 'New York · Compare the changing border colors around a grid of square tiles.',
+        includes: ({ design }) => !('kind' in design) && design.style === 'ind',
+    },
+    {
+        name: 'Four Muni displays',
+        note: 'San Francisco · From the Boeing rollsign to Breda LCD and color displays and the Siemens LED matrix.',
+        includes: item => item.family === 'lrv',
+    },
+    {
+        name: 'BART in the 1970s',
+        note: 'Bay Area · The original suspended signs used widely spaced capitals on a dark face.',
+        includes: ({ design }) => 'kind' in design && design.kind === 'bay' && design.style === 'bart-classic',
+    },
+    {
+        name: 'Commuter rail',
+        note: 'New York · Compare LIRR and Metro-North station names, line colors and direction boards.',
+        includes: item => item.family === 'lirr' || item.family === 'north',
+    },
+];
+
+export const catalog = entries.map(entry => {
+    const names = collections.filter(group => group.includes(entry)).map(group => group.name);
+    const topics = series.filter(group => group.includes(entry)).map(group => searchTerms(group.name));
+    const terms = entry.terms + ' ' + searchTerms(names.join(' '));
+    return { ...entry, terms, topics };
+});
+
+export function matches(entry: Entry, terms: string[]) {
+    // A theme can contain a number without naming that street. Allow
+    // "Original 28" to find the route and "28" to find the single stop.
+    const query = terms.join(' ');
+    const text = [entry.terms, ...entry.topics.filter(topic => query.includes(topic))].join(' ');
+    return terms.every(term => /^\d+$/.test(term)
+        ? text.split(' ').includes(term) : text.includes(term) || entry.topics.some(topic => topic.includes(term)));
+}
+
+// Only the primary label changes. Keep station-specific hardware, arrows,
+// route discs and finishes, and never truncate a name to force a fit.
+export function tryText(design: Artwork, text: string): Artwork | undefined {
+    const name = text.trim();
+    if (!name) return design;
+    if (!('kind' in design)) {
+        const input = lettering(name, maxLength * 2);
+        if (input.error) return;
+        const wrap = input.text.length > maxLength || (design.line2 && input.text.includes(' '));
+        const [first, second] = wrap ? balanceLines(input.text, design.style, design.ordinals) : [input.text, ''];
+        return {
+            ...design, tablet: design.tablet === 'panel' ? 'broadway' : design.tablet,
+            text: first, line2: second || undefined, layout: second ? design.layout ?? 'equal' : undefined,
+        };
+    }
+    if (design.kind === 'street') {
+        const sample = { ...design, name };
+        return validateStreet(sample) ? undefined : sample;
+    }
+    if (design.kind === 'bay') {
+        const sample = { ...design, name };
+        return validateBay(sample) ? undefined : sample;
+    }
+    const sample = design.kind === 'wayfinding'
+        ? { ...design, rows: design.rows.map((row, i) => i === 0 ? { ...row, text: name } : row) }
+        : { ...design, name };
+    return validateSign(sample) ? undefined : sample;
+}

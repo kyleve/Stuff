@@ -8,9 +8,14 @@
 - Depends on: [Relative links to prerequisite plan files, or None]
 - Shared context: [Overview](README.md)
 
-## Deliverable
+## Summary
 
-[Explain the problem this step solves, how it fits into the larger change and what someone will be able to observe when it works.]
+[In one sentence, explain the problem this phase solves and how it fits the larger goal.]
+
+1. **[What someone will be able to do or rely on.]** [Include the detail that matters most for judging this outcome.]
+2. **[Another outcome, if needed.]** [Link to the explanation below when useful.]
+
+<!-- For an experiment, summarize the decision and the evidence needed to make it. -->
 
 <!-- Show consequential choices with a useful diagram, matched comparison or measured example. Explain the result and limits in prose. Link local chart data under Review inputs. -->
 
@@ -34,7 +39,7 @@
 
 ## How it works
 
-[Walk through a representative case from the user's point of view. Show what happens when something goes wrong. For a small change, combine this with the deliverable.]
+[Walk through a representative case from the user's point of view. Show what happens when something goes wrong. For a small change, omit this section if the summary already covers the case.]
 
 ### [A question the reviewer needs to decide]
 
@@ -99,6 +104,7 @@
 ## Execution record
 
 [Not started. Append concise dated results, commands, revisions, deviations, and remaining validation limits.]
+[When reassessment changes the design or remaining work, link the decision and the checks that establish the revised result.]
 [If a revision invalidates evidence, label it stale and state which verification must repeat.]
 
 ## Resume point
@@ -108,4 +114,4 @@
 ## Outcome
 
 [Not started. At completion, describe the result and link any deferred backlog items.]
-[For an experiment, record the conclusion, supporting evidence, limitations, and resulting decision. Link affected questions and dependent plan revisions.]
+[For an experiment, record the conclusion, supporting evidence and limitations. Link the resulting decision, affected questions and dependent plan revisions.]

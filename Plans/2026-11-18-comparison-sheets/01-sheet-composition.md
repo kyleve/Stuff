@@ -2,6 +2,15 @@
 
 Status: complete. This experiment follows the [PR 530 baseline](../2026-11-18-snapshot-performance/README.md) and covers [R-01 through R-03 and X-01](README.md#scope-and-decisions). [PR 531](https://github.com/kyleve/Stuff/pull/531) contains the trial. [PR 535](https://github.com/kyleve/Stuff/pull/535) merged both changes.
 
+## Summary
+
+Arranging finished snapshots into a labeled sheet added another wait and an expensive PNG write.
+
+1. **Compose sheets faster without changing their layout.** All 57 replayed sheets matched pixel for pixel.
+2. **Catch a bad panel even if the full sheet passes.** The whole-sheet check still catches moved labels and spacing changes.
+
+## How a single panel can fail a sheet
+
 Imagine one bad panel on a page of eight. Across the whole page, the changed area may be small enough to pass. The test first checks each new panel against its own crop of the approved PNG. It carries any failure forward when it checks the finished sheet. That second check also catches changes in headings, spacing and panel positions.
 
 The [assertion](../../Shared/SnapshotKitTesting/Sources/AssertSnapshotReference.swift) still makes both checks. The diagram follows a sheet with an approved reference. We saved time drawing the grid and copying the PNG.

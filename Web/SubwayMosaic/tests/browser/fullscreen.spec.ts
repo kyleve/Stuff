@@ -1,0 +1,135 @@
+import { expect, test, type Page } from '@playwright/test';
+import { interactionPreview, waitForPreview } from './preview.ts';
+
+async function framed(page: Page) {
+    const sign = page.locator('#sign');
+    await waitForPreview(page);
+    await expect.poll(() => sign.evaluate((canvas: HTMLCanvasElement) => {
+        const { width, height } = canvas.getBoundingClientRect();
+        return Math.abs(canvas.width * height / (canvas.height * width) - 1);
+    })).toBeLessThan(0.01);
+    await expect(page.locator('#export-button')).toBeEnabled();
+}
+
+test.beforeEach(async ({ context }) => {
+    // In landscape the floating controls leave a shallow strip for the
+    // design. Keep the short side above the 128px minimum for exact crops.
+    await interactionPreview(context, { width: 1024 });
+});
+
+test('full screen fills the tab and preserves the draft without changing browser mode', async ({ page }) => {
+    await page.goto('./');
+    await framed(page);
+    // A browser can reject fullscreen requests. Catch the attempt even
+    // when a headless browser would leave the viewport unchanged.
+    const calls = await page.evaluateHandle(() => {
+        const events: string[] = [];
+        Object.defineProperty(document, 'fullscreenEnabled', { value: true });
+        Element.prototype.requestFullscreen = () => {
+            events.push('enter');
+            return Promise.resolve();
+        };
+        document.exitFullscreen = () => {
+            events.push('exit');
+            return Promise.resolve();
+        };
+        return events;
+    });
+    const button = page.getByRole('button', { name: 'Full screen', exact: true });
+    await button.click();
+    await expect(page.locator('#exit-fullscreen')).toBeVisible();
+    await framed(page);
+    const panel = page.locator('#editor-panel');
+    const initial = (await page.locator('#wall').boundingBox())!;
+    const dock = (await panel.boundingBox())!;
+    expect(initial.width).toBeCloseTo(page.viewportSize()!.width, 0);
+    expect(initial.y + initial.height).toBeLessThan(dock.y);
+    expect(dock.x).toBeGreaterThan(0);
+    expect(dock.y + dock.height).toBeLessThan(page.viewportSize()!.height);
+    await page.locator('#name').fill('FULTON ST');
+    await framed(page);
+    await page.locator('#materials-tab').click();
+    await page.locator('#paint').check();
+    await page.locator('#sign').click();
+    await expect(page.locator('#undo')).toBeEnabled();
+    await page.getByRole('button', { name: 'Hide controls' }).click();
+    await expect(panel).toBeHidden();
+    await expect(page.locator('#sign')).toHaveCSS('cursor', 'zoom-in');
+    await framed(page);
+    expect((await page.locator('#wall').boundingBox())!.height).toBeGreaterThan(initial.height);
+    await page.locator('#sign').click();
+    await expect(page.locator('#zoom')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#zoom').click();
+    await page.getByRole('button', { name: 'Show controls' }).click();
+    await framed(page);
+    await expect(page.locator('#paint')).toBeChecked();
+    await page.locator('#exit-fullscreen').click();
+    await framed(page);
+    expect(await calls.jsonValue()).toEqual([]);
+    await expect(button).toBeFocused();
+    await expect(page.locator('#name')).toHaveValue('FULTON ST');
+    await expect(page.locator('#undo')).toBeEnabled();
+});
+
+test('the focused field stays visible when the software keyboard reduces the viewport', async ({ page }) => {
+    await page.goto('./');
+    await framed(page);
+    await page.locator('#fullscreen').click();
+    await page.locator('#walls-tab').click();
+    const search = page.locator('#wall-search');
+    await search.focus();
+    // Desktop automation does not display a software keyboard. Reduce only
+    // the visual viewport to exercise the same resize path as a phone.
+    for (const height of [390, 180]) {
+        await page.evaluate(size => {
+            Object.defineProperty(window.visualViewport, 'height', { value: size, configurable: true });
+            window.visualViewport!.dispatchEvent(new Event('resize'));
+        }, height);
+        await expect.poll(() => search.evaluate((field, limit) => {
+            const bounds = field.getBoundingClientRect();
+            const panel = document.getElementById('fields')!.getBoundingClientRect();
+            return bounds.top >= panel.top && bounds.bottom <= panel.bottom && panel.bottom <= limit;
+        }, height)).toBe(true);
+        await expect(page.locator('#exit-fullscreen')).toBeInViewport();
+    }
+});
+
+test('the expanded editor keeps dialogs, invalid edits and other agencies usable', async ({ page }) => {
+    await page.goto('./');
+    await framed(page);
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.locator('#name').fill('');
+    await page.locator('#fullscreen').click();
+    await expect(page.locator('#sign')).toBeHidden();
+    await page.locator('#name').fill('14 ST');
+    await framed(page);
+    await page.locator('#library-button').click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    const type = page.locator('#quick-family');
+    await type.selectOption('metro');
+    await expect(page.locator('#bay-name')).toHaveValue('14 ST');
+    await page.locator('#bay-name').fill('Powell');
+    await type.selectOption('mosaic');
+    await expect(page.locator('#name')).toHaveValue('14 ST');
+    await type.selectOption('station');
+    const strip = await page.locator('.view-bar').boundingBox();
+    expect(strip!.x + strip!.width).toBeLessThan(320);
+    await page.locator('#flat-mode').check();
+    await framed(page);
+    await page.locator('#export-button').click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await type.selectOption('lrv');
+    await expect(page.locator('#vehicles')).toBeVisible();
+    await type.selectOption('bartArrivals');
+    await page.setViewportSize({ width: 844, height: 390 });
+    await framed(page);
+    await page.keyboard.press('Escape');
+    await framed(page);
+    await expect(page.locator('[data-family="bartArrivals"]')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('[data-agency=mta]').click();
+    await page.locator('[data-family=mosaic]').click();
+    await expect(page.locator('#name')).toHaveValue('14 ST');
+});

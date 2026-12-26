@@ -1,12 +1,21 @@
 # Compare settlement clocks and explicit readiness
 
-A snapshot of a scrolling screen has to answer two questions. How tall should the image be? Once the view has that much room, has it finished drawing what we want to test? In the original renderer each question could cost several draws and at least 250 ms. Across 935 captures, waiting for views to settle took more than seven minutes locally.
-
-We tried advancing the UI faster, checking size without drawing and skipping the final wait for components that already had their data. **Only the Calendar change shipped from these trials.** It removed 32 waits and saved about eight seconds in the focused suite.
-
 Status: complete
 
 This step covers [R-01 through R-03 and X-01](README.md) and depends on the [comparison sheet measurements](../2026-11-18-comparison-sheets/README.md). [PR 532](https://github.com/kyleve/Stuff/pull/532) records the trials. [PR 535](https://github.com/kyleve/Stuff/pull/535) merged the implementation.
+
+## Summary
+
+Waiting for layout and drawing took more than seven minutes across 935 local captures.
+
+1. **Skip the final wait for 32 Calendar captures in the trial.** The focused suite saved about eight seconds.
+2. **Keep the shared timing and sizing checks.** The broader trials did not establish that screens were ready earlier.
+
+## How much time the two waits cost
+
+A snapshot of a scrolling screen has to answer two questions. How tall should the image be? Once the view has that much room, has it finished drawing what we want to test? In the original renderer each question could cost several draws and at least 250 ms. Across 935 captures, waiting for views to settle took more than seven minutes locally.
+
+We tried advancing the UI faster, checking size without drawing and skipping the final wait for components that already had their data. **Only the Calendar change shipped from these trials.** It removed 32 waits and saved about eight seconds in the focused suite.
 
 ## What a pass proves
 

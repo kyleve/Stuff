@@ -1,0 +1,456 @@
+# Station Type
+
+Choose **Transit** to work with a station mosaic, platform sign or vehicle display. Choose **Streets** to make a street name plate. Switching sections keeps both drafts, including incomplete fields, until you reload the page. Copy an editable link to open the design again.
+
+Designs open in **3D**. Some earlier screenshots show a retired 2D selector. See [Preview and export](#preview-and-export-a-design) for **Flat** and WebGL requirements.
+
+## San Francisco street signs
+
+Choose **Streets** to start with Scott at O’Farrell. Enter the name as it should appear on the plate. Change the number or arrow, or clear the number to hide the small plate. **Street library** includes both faces of [the corner in 1952](https://opensfhistory.org/Display/wnp28.2826.jpg). From the expanded editor use the menu at the top to switch sections.
+
+![Scott in fog with a separate 1400 block plate in the street editor](docs/screenshots/scott-enamel.jpg)
+
+Change **Era** to compare the same name on five designs. The 1921 blue enamel plates include the street type, as in [Coso Ave](https://opensfhistory.org/Display/wnp27.1201.jpg). They omit the block number. Switching back restores it. The later choices show the 1946 raised design, 1950s Highway Gothic lettering, larger flat aluminum blanks from the 1970s and mixed-case signs from about 2012. You can enter a different name or choose a photographed example in **Street library**.
+
+![Eight street designs from Coso Avenue to Hickory, with links to their references](docs/screenshots/street-library.jpg)
+
+The raised design follows [Fog City Type’s field guide](https://www.fogcitytype.com/stories/sf-street-sign-field-guide) and the engineering sample of Parker and Euclid pictured there. It uses a 33 × 7 inch steel blank with 4 inch capitals and a separate 12 × 4½ inch block plate. Original vector outlines fit Scott’s wide capitals and O’Farrell’s narrower ones to the same blank. Later designs approximate Highway Gothic with local type. Octavia uses the photographed wording to illustrate the lettering change. An era identifies the design family. Individual installations can be much later.
+
+The 3D model uses the letter and border outlines to raise the steel face. Try **Golden hour** to light the lettering from the right. The stamp depth, wear, hardware and surrounding street are visual estimates. **Flat** removes these effects. SVG keeps the vector faces on transparent space. Choose PNG to save the street scene, or turn off **Include background and supports** for isolated plates.
+
+<img src="docs/screenshots/scott-golden.jpg" width="410" alt="Scott in 3D with warm light on the raised letters"> <img src="docs/screenshots/scott-flat.jpg" width="410" alt="The same sign in Flat mode with no hardware or lighting">
+
+## Transit
+
+Choose **MTA**, **Muni** or **BART** at the top. The header, controls, library and export sheet follow the agency. For a quick comparison, open Muni and BART before editing either. Both start at Powell, one station with two very different signs.
+
+<img src="docs/screenshots/muni.jpg" width="410" alt="Muni’s red Powell panel and boarding marker"> <img src="docs/screenshots/bart.jpg" width="410" alt="BART’s orange Powell stripe between black conduits">
+
+Each type keeps a draft while the page stays open. When you switch agencies, a valid name can carry over to an untouched template if it fits. Try typing a name on Muni’s Metro wall and opening BART. Edit the name again and switch back to see your original wording. The editor uses a platform board to bring a name into an untouched MTA station editor.
+
+## Edit a sign
+
+Use the strip below the preview to adjust lighting, copy an editable link or zoom in. The controls stay with the preview as you scroll down on a phone. Choose **Reset** beside the editing tabs to start over. **Undo reset** brings back the draft until you edit the design or open another one.
+
+<img src="docs/screenshots/editor-wide.jpg" width="614" alt="The preview strip below the Prince Street mosaic and the design controls"> <img src="docs/screenshots/editor-phone.jpg" width="178" alt="The same controls below the artwork on a narrow phone">
+
+## Edit in full screen
+
+Choose **Full screen** beside Zoom to fill the current tab. Your browser stays in its current window mode. The sign fits above a floating panel. Scroll inside the panel to reach more controls. **Hide controls** gives the preview more room while keeping the viewing tools handy. Use **Show controls** to edit again. Short landscape screens start with the panel folded.
+
+<img src="docs/screenshots/fullscreen.jpg" width="614" alt="The full-width Prince Street mosaic above a floating panel of design tools"> <img src="docs/screenshots/fullscreen-phone.jpg" width="178" alt="Prince Street in portrait with a scrollable editing panel at the bottom">
+
+The top menu switches agencies and sign types. **Station library** and **Export** still work here. Choose **Exit full screen** or press Escape to return. Switching views keeps your draft and has no effect on the size or framing of a download.
+
+![A BART arrivals board in 3D above its platform and destination fields](docs/screenshots/fullscreen-arrivals.jpg)
+
+## Change the lighting
+
+Use the sun menu below the preview. In **Flat** mode the artwork has no lighting effects and this menu disappears. Try **Station**, **Daylight**, **Golden hour**, **Night** or the neutral **Studio** light. Each draft keeps its own choice. Links made before this control was added open in Station light.
+
+![The same K Ingleside destination and crop in Station light, Daylight, Golden hour and Night. Daylight reflects the platform across the glass and Night leaves the illuminated letters bright.](docs/screenshots/lighting.jpg)
+
+Choose PNG to keep the lighting, reflections and glow. The SVG preview on signs shows the editable vector artwork. Both formats use the same letter positions, including the segmented Breda display.
+
+Try **Night** on 61 St · Woodside to see both lamps spill across the enamel plate. At Castro, the platform edge and rails reflect in the steel around the orange letters. On San Francisco street signs the older enamel catches narrow reflections, while the newer white backgrounds return more light toward the viewer. The [street sign field guide](https://www.fogcitytype.com/stories/sf-street-sign-field-guide) describes the transition to reflective sheeting. The strength of the reflections is illustrative.
+
+## Choose a starting point
+
+**Station library** opens on the current type. Search across all three agencies or choose a sign type. Open **Collections** and pick **Powell Street** to compare Muni and BART, or pick a theme such as **Early IRT**. Follow **Photo** to compare a design with its reference. Selecting an example replaces that type’s draft. Use **Copy link** first to keep it.
+
+Turn on **Try my text** and type a name to see it across the collection. The previews keep the original arrows and hardware. A design that cannot fit the lettering drops out of the list. Turn the control off to restore the originals. Stars save the original examples in **Favorites** on this browser. Closing the library leaves the editor alone.
+
+![Powell Street collection with a Muni boarding wall and BART platform, lightbox and suspended signs](docs/screenshots/library.jpg)
+
+## Browse the NYC archive
+
+Open **Station library → NYC archive**. Select a point or choose a row with the arrow keys. On a phone, switch between **Map** and **List**. **Fit** brings the filtered stops back into view. Select **Still to model** to find gaps, or **Closed** for the former platforms at Old City Hall, Worth St, 18 St, 91 St and South Ferry.
+
+![Station list, map of New York and designs at the original Broadway 72 St stop](docs/screenshots/archive.jpg)
+
+<img src="docs/screenshots/archive-phone.jpg" width="260" alt="Columbus Circle station search and its route circles on a phone">
+
+Try **Filters → Opened in… → 1904** and choose **Heins & LaFarge**. The year belongs to the platform, even when a photo shows later work. The designers describe [tilework traditions](https://www.nytransitmuseum.org/wp-content/uploads/2019/12/Miles-of-TilesPreandPost_COMBINED.pdf) and the [origins of standardized signage](https://www.nytransitmuseum.org/vignelli/). Individual replacement tablets and modern signs can have different makers.
+
+The station panel groups the designs at that stop. Follow **In this complex** for connecting platforms. **Compare photo** requests the reference from the original host. **Source** opens its page even if the host blocks the embedded image. **Edit** loads the illustrated design with the library’s rendering choice. A mosaic opens in 3D even if you had Flat selected. The archive leaves the ordinary library search intact.
+
+The [inventory](src/archive/inventory.ts) captures the [MTA station list](https://data.ny.gov/Transportation/MTA-Subway-Stations/39hk-dx4f) and the opening dates in the four borough lists cited there. The station count uses unique MTA station IDs with at least one design. The 472 active stations comprise 475 platform groups in 424 complexes. West 4 St, 145 St on the IND and Queensboro Plaza each have two stop codes under one station ID. Closed stops are separate. The [Census shoreline](src/archive/shore.ts) and [weekday subway feed](https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip) stay local. The lines connect stops schematically. Route filtering uses weekday daytime stops, so an express passing through a local station does not count.
+
+The [Transit Museum](https://www.nytransitmuseum.org/old-city-hall/) documents the first terminal. The former platform locations and years follow the station histories for [City Hall](https://en.wikipedia.org/wiki/City_Hall_station_(IRT_Lexington_Avenue_Line)), [Worth St](https://en.wikipedia.org/wiki/Worth_Street_station), [18 St](https://en.wikipedia.org/wiki/18th_Street_station_(IRT_Lexington_Avenue_Line)), [91 St](https://en.wikipedia.org/wiki/91st_Street_station_(IRT_Broadway–Seventh_Avenue_Line)) and [South Ferry](https://en.wikipedia.org/wiki/South_Ferry_loops). The outer loop reopened after Sandy. Its closing year is the end of that second period of passenger service.
+
+## Explore Lost New York
+
+In **Station library → Collections**, choose **Lost New York**. The gallery pairs each illustration with its history and photo link. **Try my text** keeps the setting and changes the inscription. The twenty designs include surviving signs that point to places under their earlier names.
+
+![The Lost New York collection with former station names, inlaid arrows and historic captions](docs/screenshots/lost.jpg)
+
+Choose the same collection in the archive’s **All stations** menu to see where the signs belong. For a smaller set, try one of the three groups below.
+
+- **Vanished names** includes eight designs. In the archive, choose **Vanished names** and search for **Mott Avenue** to compare the [old Bronx tablet](https://www.nycsubway.org/perl/show?7911) and the [New York Central arrow](https://forgotten-ny.com/2020/04/new-york-central-mott-haven/). Both belong to today’s 149 St–Hostos station. Without a collection filter, the search also finds Far Rockaway–Mott Av in Queens.
+- **Before Helvetica** includes seven period signs. Look for the raised TH and period in the [1949 view at 50 St](https://forgotten-ny.com/2016/06/50th-street-el-platform-1949/), the apostrophe on the [Bergen pillar](https://forgotten-ny.com/2014/07/bergen-street-cobble-hill-prospect-heights/) and the twin lamps at [61 St](https://forgotten-ny.com/2001/05/reliquaries-of-the-rails-more-subway-odds-and-ends-featuring-ancient-platform-lighting/).
+- **Closed platforms** brings together the four abandoned stops from the first line and the old South Ferry loop.
+
+![A search for the old name Mott Avenue paired with today’s 149 St–Hostos station](docs/screenshots/lost-archive.jpg)
+
+Open **Before Helvetica → 50 St · West End**. In **Station** light, the steelwork casts shadows across the bench. Choose **Golden hour** to see the light come from the other side or **Studio** to see the wood grain without direct sun.
+
+The [1949 enamel plate](https://forgotten-ny.com/wp-content/uploads/2016/06/50st.jpg) has broad serif letters. Select **Frame → Platform · Narrow enamel** for the condensed lettering on later pillar signs. The **Raise street suffixes** checkbox changes the ordinal independently.
+
+![The 50th Street enamel plate set into the wooden windscreen above a bench](docs/screenshots/period.jpg)
+
+These are editable interpretations of photographs. The three inlaid arrows point left as photographed, including [To Hudson Tubes](https://tribecacitizen.com/2018/01/10/nosy-neighbor-what-are-the-hudson-tubes/). The **Directions** tab adds separate strips. [Continental Avenue](https://forgotten-ny.com/2024/07/continental-avenue/) wraps two editable fields into five rows on the center pillar. On the [Lexington Avenue pier](https://www.nytransitmuseum.org/vignelli/), a stencil cuts the digits. Change **Wall → Plaque lettering** to replace LEX. on the small avenue plate. That plate stays with the wall when you export. The small lettering on the trains and overhead boards is part of the background. Wider frames repeat some of the scenery.
+
+Look for the brush curves on the two glazed blocks at [23 St](https://forgotten-ny.com/wp-content/gallery/subway-style-23rd-st-lexington/23b.jpg) and the worn edges around the [West 4 St number](https://forgotten-ny.com/2021/05/4th-street-sign/). The sign stays sharp against the more distant train. Choose **PNG** to keep the lighting and soft focus, or **SVG** for individual colored shapes.
+
+![Six 3D platform views in Station light showing the Woodside lamps, West 4 St number, Continental Avenue, painted 23, Bergen and the Lexington Avenue stairway](docs/screenshots/period-platforms.jpg)
+
+## Follow the original 28 stops
+
+In **Station library → Collections → Original 28**, follow the [1904 IRT](https://www.nytransitmuseum.org/subway-day/) from City Hall up the East Side, across 42nd Street and up Broadway to 145th Street. Each card keeps its stop number even when you filter the list. **Try my text** also works on this route.
+
+![Opening route in the library with the first nine stops from Old City Hall through 18 St](docs/screenshots/original-28.jpg)
+
+Choose **33 St**. In **Wall**, put up to four letters or numbers on the eagle’s shield. Clear **Plaque lettering** to get the station number back. In **Design**, **Raise street suffixes** puts the RD above the baseline with an underline. Changing the plaque keeps your brush strokes. Changing the lettering cuts new pieces.
+
+![Eagles flanking 33rd Street with the plaque lettering control below the wall](docs/screenshots/eagle.jpg)
+
+The route is from opening day. The editable illustrations use photographs from several decades. The [station survey](https://www.nycsubway.org/wiki/Architectural_Designs_for_New_York%27s_First_Subway_%28Framberger%29) helps identify colors in monochrome views. The [landmarks report](https://s-media.nyc.gov/agencies/lpc/lp/1096.pdf) describes the eagles, ships and seals. Some layouts adapt these details to fit a name. Columbus Circle pairs its ship with an editable shield. The [Grand Central shuttle](https://www.nycsubway.org/perl/show?88712) has an interpreted GC marker. At [125 St](https://commons.wikimedia.org/wiki/File:125TH_STREET_ELEVATED_TRAIN_PLATFORM_-_NARA_-_548254.jpg) the line goes outdoors, where the illustrated sign follows a later enamel board and railing.
+
+## Explore early New York tilework
+
+Choose **Collections** → **72 St · Broadway** for the 1, 2 and 3. Look for the decorative wall, an editable name, the column lettering and the stairs to the local and express tracks.
+
+![The four 72 Street designs with separate examples of the original ornament and the lettering adaptation](docs/screenshots/72-street.jpg)
+
+The [Landmarks Preservation Commission report](https://s-media.nyc.gov/agencies/lpc/lp/1096.pdf) describes blue, buff and cream ornament at this stop. The station name appeared on platform signs. Compare the [five central squares and floral ropes](https://commons.wikimedia.org/wiki/File:72nd_Street_IRT_Broadway_001.JPG) with the [smaller pendants along the wall](https://commons.wikimedia.org/wiki/File:72nd_Street_IRT_9263.JPG).
+
+![The unlettered Broadway panel in the editor, with the Add lettering button and Early IRT frame menu](docs/screenshots/broadway.jpg)
+
+**Add lettering** places your words between two copies of the historic panel. This arrangement is an illustration. For a different shape, choose **Early IRT** in **Design** and change **Frame**. The frame follows the width of one or two lines. Choosing a named frame loads its matching wall when available and keeps your custom colors. To get the station’s own palette, start from **Historic tilework** in the library.
+
+![The Historic tilework collection, including Bleecker Street, Old City Hall, Union Square, Wall Street and Astor Place](docs/screenshots/heritage.jpg)
+
+Compare the cobalt oval and scrolls at [Bleecker Street](https://commons.wikimedia.org/wiki/File:Bleecker_Street_IRT_001.JPG) with the amber frame at [Old City Hall](https://commons.wikimedia.org/wiki/File:City_Hall_Station_(32092)b.jpg). Open **Artwork** to add the [Astor Place beaver](https://commons.wikimedia.org/wiki/File:Astor_Place_IRT_004_crop.jpg) or the [Wall Street stockade](https://commons.wikimedia.org/wiki/File:Wall_Street_IRT_008b.JPG) below a name. These arrangements are illustrations based on station details. The lettering, frames and ornaments share their outlines across the editor and exports. SVG keeps editable colored shapes. PNG includes the light and shadows on the raised surfaces.
+
+## Make a Muni sign
+
+**Metro wall** opens on Market Street. Pick Powell red or Montgomery blue and clear the boarding label to remove its oval. Choose **Central Subway** to edit both names on the Chinatown – Rose Pak panel. **Column** wraps vertical lettering around a Castro-style steel post. **Streetcar** pairs two PCC rollsigns and **Cable car** puts a gold or maroon board above the windows.
+
+Zoom in on **Streetcar** to see the weave of the two blinds. The number 1051 is part of the illustrative car body and disappears when you export without a background. On **Cable car**, switch the board color to see the painted panel between its two brackets.
+
+<img src="docs/screenshots/pcc.jpg" width="410" alt="F Market and Castro on separate cloth rolls behind rounded glass"> <img src="docs/screenshots/cable.jpg" width="410" alt="Maroon Powell and Hyde roof board above wooden window frames">
+
+### Compare four light rail displays
+
+Open **Light rail**, then **Station library** and choose **N Judah**. Try the four previews below the sign. They keep the same destination and line. The line name and Siemens car number are separate, so you can switch back and keep both.
+
+![The four 3D front previews with the same illustrative N Judah to Ocean Beach trip](docs/screenshots/generations.jpg)
+
+Look for the two pairs of marker lights outside the Boeing blind. Both Breda displays sit just below the metal strip at the top of the windshield. On the Siemens, the red surround wraps around the car number and the LEDs together. To export just the display, clear **Include background and supports**.
+
+| Display | What to try |
+| --- | --- |
+| Boeing | Change Ocean Beach to Embarcadero Station to split the destination across two lines on the cloth blind. |
+| Breda LCD | Switch **Front** to **Inside** for a single line of segmented capitals below the hold-on notice. |
+| Breda color | Switch to **Side** to move the line name beside the route disc. |
+| Siemens LED | Edit the car number on the front, choose **Side** for the window display or **Test car** for the illuminated Muni emblem. Switch to **Night** to see the light spill from each dot. |
+
+<details>
+<summary>Compare the controls and the light rail examples</summary>
+
+![Muni light rail editor with the four vehicle buttons and separate destination, route and line name fields](docs/screenshots/cars.jpg)
+
+![Light rail library showing the front, interior, side and test car options](docs/screenshots/examples.jpg)
+
+</details>
+
+## Make a BART sign
+
+**Platform** offers a stripe above the tracks or a stacked station name at eye level. Try Montgomery in both. **Lightbox** switches between a backlit name with exit symbols and the suspended signs of the 1970s. In **Wayfinding**, set a platform number and airport symbol or pair two directions. Under **Train**, edit the destination and line color on the train. Open **Arrivals** to set the platform number and three lines of red LED text. The two tabs keep separate drafts.
+
+Platform, Lightbox and Wayfinding use original vector alphabets. Type **Powell** into both Lightbox designs to compare the rounded lowercase letters with the wider spacing of the 1970s capitals. Try **San José**, **Peña** or a longer destination. Names that run out of room shrink to clear the symbols.
+
+Edit the wording in the app or reopen a saved link. In an SVG, each outlined line keeps its wording in a title and its letters are editable paths. If a line contains characters outside the drawn alphabet, the browser sets that whole line in local type to preserve joined scripts. That line can look different on another device.
+
+<img src="docs/screenshots/fleet.jpg" width="410" alt="Amber Daly City display with a blue route square behind the windshield"> <img src="docs/screenshots/arrivals.jpg" width="410" alt="Red three-line Millbrae display suspended under the platform lights">
+
+<img src="docs/screenshots/mobile.jpg" width="285" alt="Muni’s destination editor on a phone"> <img src="docs/screenshots/direction.jpg" width="285" alt="BART’s Daly City and Millbrae sign with the SFO airplane and platform one on a phone">
+
+## Preview and export a design
+
+The editor and library open in **3D**. Under **MTA → Station**, **Wayfinding**, **LIRR**, **Metro-North** or **Streets**, choose **Flat** for print. Switch back to **3D** to restore lighting, wear and surroundings. Mosaics, Muni and BART have one view, so their toolbar starts with the lighting menu.
+
+![The Siemens car number and destination above the lighting menu and preview tools](docs/screenshots/models-train.jpg)
+
+**Copy link** keeps the editor, lettering and finish. Earlier 2D links open in 3D. Flat links still open in Flat. Choose **PNG** for the rendered scene or **SVG** for editable front artwork.
+
+3D previews and 3D PNGs require WebGL 2. Without it, the editor shows a message in the preview. You can still edit the design, copy a link, or export the artwork as **SVG**. For MTA signs and street signs, switch to **Flat** to preview the artwork and download a PNG. If a render fails, the next edit retries the selected view.
+
+<details>
+<summary>What the editor, library and export options look like without WebGL 2</summary>
+
+<img src="docs/screenshots/webgl.jpg" width="600" alt="WebGL 2 notice above the Copy link control, an unavailable library preview, and Export with SVG selected and PNG disabled">
+
+</details>
+
+<details>
+<summary>See the mosaic and wayfinding controls, the Muni library and phone previews</summary>
+
+<img src="docs/screenshots/models-mosaic.jpg" width="410" alt="Raised tiles with a monarch and direction strip on the 81 St mosaic"> <img src="docs/screenshots/models-subway.jpg" width="410" alt="A transfer and museum exit on one suspended MTA board with 3D and Flat controls">
+
+<img src="docs/screenshots/models-library.jpg" width="410" alt="Muni light rail examples using the 3D renderer"> <img src="docs/screenshots/models-phone.jpg" width="205" alt="Daly City in a BART train cab at night"> <img src="docs/screenshots/models-wallpaper.jpg" width="205" alt="LIRR name and direction boards framed for a phone wallpaper">
+
+</details>
+
+### Light the arrival board
+
+Open **BART → Arrivals**. The board faces you straight on. Try **Night**, then clear the second and third lines. The illuminated dots change the red glow on the hardware and ceiling above the display.
+
+<img src="docs/screenshots/scene-arrival.jpg" width="570" alt="A straight-on 3D arrival board with three editable lines for Millbrae and the platform number"> <img src="docs/screenshots/scene-phone.jpg" width="220" alt="The same LED scene on a phone at night">
+
+<details>
+<summary>See the BART library and phone wallpaper</summary>
+
+![Editable platform displays in the Arrivals library](docs/screenshots/scene-library.jpg)
+
+<img src="docs/screenshots/scene-phone-export.jpg" width="230" alt="The arrival board exported as a portrait phone wallpaper">
+
+</details>
+
+### View the lightbox straight on
+
+Open **BART → Lightbox → Backlit station name**. The camera faces the sign straight on. Type another station name or move the elevator to the right, then try **Night** to see the platform dim around the lit sign. Older 3D links open in this view with the same lettering, lighting, wear and exit symbols.
+
+![Powell station in the 3D editor with exit symbols, suspended lightbox and the station lighting menu](docs/screenshots/powell-scene.jpg)
+
+The editor loads [Three.js](public/three-LICENSE.txt) on demand for the first 3D render.
+
+**PNG** saves the rendered view. Uncheck **Include background and supports** to isolate the casing, or choose **Wallpaper** to show more of the platform. **SVG** opens the flat front view for editing.
+
+<img src="docs/screenshots/powell-export.jpg" width="555" alt="Powell in a landscape iPad wallpaper proof with one row of background margin"> <img src="docs/screenshots/powell-phone-preview.jpg" width="180" alt="Portrait phone proof with ceiling space for a clock above the suspended sign">
+
+## Make a New York subway sign
+
+Under **MTA**, try 81 St – Museum of Natural History in the mosaic library, then switch to **Station** to see the entrance sign for the same stop.
+
+**Station** offers three placements. Choose **Entrance** for a name, optional subheading and up to eight route circles. Check **Accessible** to add a wheelchair symbol and elevator directions. **Platform** hangs the name from brackets. **Column** mounts a near-square plate on a steel beam. Press Return to break the name across up to three lines.
+
+<img src="docs/screenshots/station.jpg" width="280" alt="Columbus Circle entrance on a phone with route circles and elevator directions"> <img src="docs/screenshots/station-flat.jpg" width="280" alt="The same entrance in Flat with the railing and glass removed">
+
+**Wayfinding** holds up to three rows. Choose one of eight arrow directions or no arrow. **Trains** puts the circles after the destination. **Transfer** puts them first. **Exit** adds a red block. **Text** omits the circles. Each destination can span two lines.
+
+Enter route letters and digits in order, with or without spaces. Unassigned characters use gray. **Surface wear** adds scratches and chips to the enamel.
+
+![Two editable wayfinding rows directing riders to the B and C and a museum exit](docs/screenshots/wayfinding.jpg)
+
+The two-row museum transfer is an imagined design. Try the 42 St downtown example to see how the A, C and E circles sit beside a two-line destination.
+
+### Print a sign
+
+In **Station** or **Wayfinding**, choose **Flat** below the preview. The sign keeps its layout, route colors, arrows, exit blocks and accessibility symbols. The background becomes solid black and the lettering white. Choose **3D** to restore the surroundings, lighting and wear.
+
+<img src="docs/screenshots/flat.jpg" width="410" alt="Museum wayfinding artwork in Flat with the two rows still editable"> <img src="docs/screenshots/flat-export.jpg" width="410" alt="Flat export showing the artwork cropped to the sign edges at 4,096 pixels">
+
+Open **Export** and choose **PNG** to keep the lettering exactly as shown. Pick a long edge for a tight crop. If **Exact dimensions** specifies a different shape, the sign stays centered and the extra space is transparent. Choose **SVG** to edit the text and symbols in a drawing app. The SVG uses fonts installed on the computer that opens it.
+
+## Make a commuter rail sign
+
+**LIRR** starts with upright lettering under a narrow blue stripe. **Metro-North** starts with slanted lettering and a deeper stripe. Edit the name, pick a stripe color or choose your own, and toggle the slant. Fill in one or both directions to add a smaller board. Clear both to remove it.
+
+Choose **Flat** to print the lettering and stripe on white boards. **PNG** and **SVG** crop to the outer edges and leave the gap between boards transparent. Clear both directions to export just the name. Switch back to **3D** to restore the station, lighting and wear.
+
+| LIRR · Earlier 2D preview | LIRR · Flat | Metro-North · Earlier 2D preview | Metro-North · Flat |
+| --- | --- | --- | --- |
+| <img src="docs/screenshots/lirr.jpg" width="200" alt="Mastic – Shirley and directions to New York and Points East on platform supports"> | <img src="docs/screenshots/lirr-flat.jpg" width="200" alt="The same two blue-striped boards in Flat"> | <img src="docs/screenshots/north.jpg" width="200" alt="New Rochelle on the platform with slanted lettering and a red stripe"> | <img src="docs/screenshots/north-flat.jpg" width="200" alt="The same New Rochelle name board in Flat"> |
+
+## Choose a station wall
+
+Open **MTA → Mosaic → Wall**. Search by station or plaque, then select a thumbnail to change the setting around your name. Try moving Prince St from its hanging diamonds to the green arch at Old City Hall, then select **Plain tile** to see the tablet on its own. The photo link above the choices opens a view of the selected station.
+
+![Prince Street with a hanging diamond frieze and filtered choices under Wall](docs/screenshots/walls.jpg)
+
+Each photo-based mosaic starts on its station wall. For **South Ferry (loop)** the [ship relief](https://commons.wikimedia.org/wiki/File:South_Ferry_ship_relief_2_vc.jpg) sits above the tablet. Change **Plaque lettering** to put your initials under both boats.
+
+![South Ferry with russet panels, a pair of sailing vessels and editable initials](docs/screenshots/south-ferry.jpg)
+
+In **Collections → Columbus Circle**, compare the green mosaic with the [two-line ceramic tablet](https://forgotten-ny.com/wp-content/gallery/original-28-2-columbus-tablets/columbusterracotta.jpg). The ends follow the historic casting. The green glaze interprets the written description in the [Landmarks report](https://s-media.nyc.gov/agencies/lpc/lp/1096.pdf). The two ships are a suggested setting. **137 St · Broadway** pairs the earlier shield with the later [City College relief](https://commons.wikimedia.org/wiki/File:137th_Street_City_College_Mosaic_Tile.jpg).
+
+![The two Columbus Circle tablets above the entrance and exit signs](docs/screenshots/columbus.jpg)
+
+On Eighth Avenue, 23 St has a conduit in place of a colored stripe. The 50 St scene combines the [tablet](https://commons.wikimedia.org/wiki/File:50th_St_IND_8th_Av_04.jpg) with [details elsewhere on the platform](https://commons.wikimedia.org/wiki/File:50th_St_IND_8th_Av_15.jpg).
+
+Your words, directions, artwork and painted pieces stay in place when you change walls. Under **Materials**, the **Wall** color overrides the base tile or brick color. **Restore palette and finish** brings back the station colors for the wall. An editable link remembers your choice. Older links keep their original tile or Broadway panel.
+
+The [wall catalog](src/mosaic/walls/catalog.ts) links each design to a photograph. The friezes and piers repeat with the crop. The arch and panels expand to accommodate the lettering. Compare the [carved Astor Place beavers](https://commons.wikimedia.org/wiki/File:Astor_Place_IRT_009.JPG), [patterned Prince St border](https://commons.wikimedia.org/wiki/File:NYC_Subway_-_Prince_Street_Station_-_Sign.jpg) and [IND color bands](https://www.nycsubway.org/wiki/IND_Station_Tile_Colors). Steinway St shares the violet band used for 46 St. The trilobite and ammonite are original illustrations inspired by the [fossil reliefs at 81 St](https://commons.wikimedia.org/wiki/File:81_Street_wall_vc.jpg).
+
+## Customize a mosaic
+
+The mosaic library spans the three subway eras and includes an imagined Coney Island wall. Compare the warm lettering on Astor Place, the two lines at Eastern Pkwy and the square IND grid at Steinway St. The frames interpret the period designs, and each photo shows the particular platform that inspired it. In the 81 St example, replace both lines with your own words. The IND lettering, museum arrow and monarch stay in place.
+
+Zoom in on the white tiles above the name. Under **Materials**, try **Station** light and move **Gloss** from zero to full. The fluorescent reflection bends across the glazed faces and breaks at the matte grout. Switch to **Studio** to see the raised edges in softer light. Both environments keep your colors and individually painted pieces.
+
+![The 81 St mosaic in 3D with Station lighting and the Gloss control in Materials](docs/screenshots/materials.jpg)
+
+![Two lines of cream IND lettering above a left-pointing Museum sign, with a monarch mosaic and the Artwork controls](docs/screenshots/editor.jpg)
+
+- **Design** changes the lettering, border, palette and weathering. Longer names wrap automatically. **Balance lines** measures the letters to choose a break. Use **Add a line** to place the break yourself, then choose **Equal lines** or **Subtitle**.
+- **Wall** changes the background around the mosaic. The station photo link is available for every choice except **Plain tile**.
+- **Directions** adds a separate sign for up to two destinations, each with its own arrows. Clear both names to remove the sign.
+- **Artwork** adds a beaver, stockade, monarch, whale, flower, bridge or initials taken from the station name.
+- **Materials** adjusts tile and grout colors, gloss and lighting. Turn on **Paint single tiles**, choose a brush color and tap a piece on the sign or artwork. **Undo** removes the last stroke. **Clear paint** removes all strokes.
+
+Paint last. Changing the text, line layout, style, frame, directions or artwork cuts a new set of tiles and clears individual strokes. Changing the palette, weathering, colors or lighting preserves them. Each design supports up to 96 strokes so the edits fit in a link.
+
+Use the magnifier to zoom, then drag to inspect the joints. With the zoom button focused, use the arrow keys to pan and Escape to zoom out.
+
+While an edit renders, the last finished mosaic stays in place. After 150 ms an **Updating mosaic…** indicator appears. It stays visible through consecutive edits until the newest design is ready. The indicator stays still when reduced motion is enabled.
+
+## Share or export
+
+**Copy link** puts an editable copy of the design in the URL fragment. Anyone with the link can read the text and open their own copy. Zoom and export settings stay local. If the browser blocks clipboard access, copy the selected address manually. Reloading opens the design in the address bar. **Reset** clears the fragment and restores the starting example for the active type. The other drafts stay in memory until you reload. Text from other placements stays in your local draft. For example, switching from Entrance to Column keeps the elevator directions out of the copied link. Flat links retain the lighting and wear settings.
+
+Mosaics use version 1 links and modern New York signs use version 2. Muni and BART use version 3. Streets use version 4. A link opens the corresponding section and sign style. An invalid link opens the original Prince St mosaic with a notice.
+
+**Export** previews the entire composition even when the editor is zoomed in. Use **Wall margin** or **Background margin** to adjust the surrounding tile from zero to six rows in half-row steps. The default is one row. A row measures one background tile’s height on all four sides.
+
+- **Mosaic** fits the frame around the artwork and the selected wall details. **Wall margin** adds extra courses beyond them. Uncheck **Include surrounding wall** for a transparent background with grout between the tiles. The upright white tiles within the 72 St panel and the inset white corners at Bleecker Street belong to the artwork, so they stay in the export.
+- **Sign** fits the boards. Use **Background margin** to show more or less of the station or vehicle. Uncheck **Include background and supports** to isolate the sign on transparency.
+- **Wallpaper** extends the setting to fill a fixed frame. Choose Phone (9:19.5), iPad (3:4), Laptop (16:10), Desktop (16:9) or Ultrawide (21:9). **Rotate** swaps the width and height. Portrait wallpapers leave the upper third clear for a clock. Landscape wallpapers center the design.
+
+![BART’s Powell lightbox and ceiling beams extended to fill an iPad wallpaper](docs/screenshots/wallpaper.jpg)
+
+![A landscape iPad wallpaper in the export sheet with two rows of background margin and Mastic – Shirley centered in a 4:3 frame](docs/screenshots/export.jpg)
+
+For a specific screen, choose **Custom** and **Exact dimensions** in PNG. Picking a screen preset again returns to long-edge sizing. With a fixed frame, the margin is a minimum. The wall extends along the other axis to fill the screen without stretching the sign. Tap the preview to enlarge it and tap again to return to the controls.
+
+<img src="docs/screenshots/preview.jpg" width="240" alt="Enlarged phone preview of the Museum wall, with tile above the sign for the clock">
+
+### File formats
+
+- **PNG** renders glaze, weathering, grout and light. Choose a long edge of 1,024, 2,048 or 4,096 pixels, enter a custom length or specify both dimensions. **Share PNG** opens the system share sheet on browsers that support file sharing.
+- **SVG** preserves the individual tile polygons in drawing order and simplifies the lighting for editing. Signs use editable text and vector shapes. The blue and raised enamel street lettering, Breda segments and emblems are drawn as paths. Other lettering uses local fonts, including Helvetica and Frutiger where available. SVG files omit font data. Save a PNG to preserve the exact lettering you see.
+
+## Run locally
+
+Use the repository's pinned tools and lockfile. From the repository root, run the following commands. Skip the first line if the workspace dependencies are already installed.
+
+```sh
+mise exec -- npm ci
+./prototype start Web/SubwayMosaic --port 4397
+./prototype status Web/SubwayMosaic
+```
+
+Open [Station Type](http://localhost:4397/). Add `--lan` to the start command to test from another device on the same network. Stop the existing server before changing its binding.
+
+```sh
+./prototype check Web/SubwayMosaic
+./prototype build Web/SubwayMosaic
+mise exec -- npm run lint
+mise exec -- npm run test:unit --workspace stuff-subway-mosaic
+mise exec -- npm run test:browser --workspace stuff-subway-mosaic
+./prototype stop Web/SubwayMosaic
+```
+
+Browser tests use the running server on port 4397, Chromium and WebKit. If the browsers are missing, run `mise exec -- npx playwright install --only-shell chromium webkit`.
+
+Interaction tests use a 522-pixel draft preview with the same layout, editing controls, paint worker and tile picking as the editor. They skip WebGL and use the vector proof to avoid lighting and surface effects. Use `@finish` with `prepareWebGL` for surface checks at the same size. Only tests of the unavailable state explicitly disable WebGL. The expanded editor needs a wider draft so landscape crops meet the minimum height. For mosaic sizing tests, `openExport(page, { draft: true })` renders the same crop without 3D lighting in the proof. Tests that check the finished pixels or proof reuse keep the full proof. PNG downloads always use the finished render.
+
+For tests that render 3D, call [prepareWebGL](tests/browser/webgl.ts) before loading the design and use `webGLTimeout()` when waiting for a render. On shared desktop CI workers this limits the editor canvas to 1,024 pixels and allows up to 60 seconds per render. Use `@tiled` for the boundary between captures or `@draft` to exercise the 3D controls and links with a cheap preview. Use `@png` in the editor, wall and sign suites for tests that need a real 3D export from a draft preview. Export sizes are independent of the preview.
+
+### Rendering snapshots
+
+The [renderings suite](tests/browser/renderings.spec.ts) opens real catalog links and captures the finished 928 × 320 canvas. Each worker reuses one editor page so the WebGL context and lighting environment stay warm across groups. Chromium paints 2D textures on the CPU and uses SwiftShader for WebGL. Keep these settings when recording references because they affect the edges of lettering and fine surface details.
+
+The snapshots cover mosaics, signs, vehicles and street plates in 3D, plus Flat examples. Night references include vehicles, station panels, Woodside’s lamps and two generations of San Francisco street signs. These catch changes in glow, reflections and readability that are hard to see under station lighting. A separate BART specimen shows both alphabets at equal cap height, including the numbers, accents and punctuation. The full browser command runs these once alongside the desktop and phone tests. To run either group on its own with the preview running, use one of the commands below.
+
+```sh
+mise exec -- npm run test:browser --workspace stuff-subway-mosaic -- --project=desktop --project=phone
+mise exec -- npm run test:browser --workspace stuff-subway-mosaic -- --project=renderings
+```
+
+Git LFS stores the PNGs in `tests/browser/__Snapshots__`. GitHub Actions fetches these images when the rendering suite starts. Local tests stay offline. If your checkout contains pointers, run `git lfs pull --include="Web/SubwayMosaic/tests/browser/__Snapshots__/*.png" --exclude=""` from the repository root.
+
+A missing reference fails the test. For a mismatch, compare the expected, actual and diff PNGs in `Web/SubwayMosaic/test-results/` or the CI artifact `subway-mosaic-browser-failures`. After an intentional visual change, update only the affected group on macOS with the repository’s Playwright Chromium. For example, to refresh the San Francisco street plates, run the following command, inspect the changed PNGs and rerun the comparisons without the update flag.
+
+```sh
+mise exec -- npm run test:browser --workspace stuff-subway-mosaic -- --project=renderings --grep "San Francisco street plates" --update-snapshots=all
+```
+
+### Where to make changes
+
+The [Astro page](src/pages/index.astro) loads the [editor](src/editor/), where the controls, styles and export dialog live. The [rendering code](src/rendering/) coordinates the paint worker, lighting and 3D capture.
+
+For tile lettering and borders, start in [mosaic](src/mosaic/). For modern signs, start in [signs](src/signs/). The [MTA](src/signs/mta/), [Muni](src/signs/muni/) and [BART](src/signs/bart/) folders contain agency-specific artwork. Muni and BART share [station and vehicle models](src/signs/bay/).
+
+## GitHub Pages
+
+The [Pages workflow](../../.github/workflows/installer-pages.yml) publishes [Station Type](https://kyleve.github.io/Stuff/subway-tile/) alongside the [app library](https://kyleve.github.io/Stuff/apps/) and Flyover. The [site builder](../../Web/InstallerKit/README.md#production-build) sets `SUBWAY_TILE_URL` from the feed directory. Astro uses that URL for the asset path, canonical link and social previews. Local builds default to `/`. Editable links keep the current host and path, so a link copied from a local preview only works where that server is reachable.
+
+To reproduce the Pages build, run `SUBWAY_TILE_URL=https://kyleve.github.io/Stuff/subway-tile/ ./prototype build Web/SubwayMosaic`. Serve the contents of `Web/SubwayMosaic/dist/` at that path over HTTP. Set `MOSAIC_URL` to the full editor URL, including the trailing slash, when running the browser tests against that server.
+
+The static HTML includes Open Graph and large-image card metadata. Every link uses the same [1,200 × 630 preview](public/station-type.jpg), rendered with STATION TYPE in Early IRT, Lapis and 40% weathering. The preview never includes text someone typed in the editor.
+
+## Design references
+
+The MTA editor’s black header, white rule, Helvetica and colored circles draw on the subway signs described in [Christopher Bonanos’s essay for Standards Manual](https://standardsmanual.com/products/nyctacompactedition). The circles spell NYC as a wordmark. The header stays outside the exported design.
+
+### San Francisco and the Bay Area
+
+The [Muni fleet archive](https://www.sfmta.com/blog/muni-light-rail-through-years) shows the tall route letter on the Boeing cars, two rows on a Breda K and the number above the Siemens display. [Photographs of car 1400](https://www.streetcarmike.com/muni_breda_1400-1449.html) show different displays on the same vehicle in 2007 and 2010. The controls distinguish them by appearance because the photos alone do not establish a fleetwide changeover date.
+
+For the Siemens front, compare [car 2006A on the N](https://www.sfmta.com/files/images/2025-04/171117_LRV4_Launch_191.jpg). The route badge sits apart from the amber destination. The 36-row grid approximates the photographed lettering. The model uses a letter mask to decide which lamps turn on. Amber light spreads across the glass from those lamps. The 3D model groups their light into six regions so the surrounding panel picks up the glow where the letters are.
+
+- Compare the ivory cab and recessed lights on [Boeing 1320](https://commons.wikimedia.org/wiki/File:MUNI_1320.JPG) with the silver pillars and flat roofline on [Breda 1479A](https://www.sfmta.com/files/images/2025-11/220624_Trans_March_12.jpg). The SVG artwork and the curved 3D shells share the same front drawing. The body stretches with longer destinations.
+- The side displays hang behind a passenger window. See the rounded gasket on [Breda 1400](https://www.streetcarmike.com/sf_may152010/full/sf_117_may152010.jpg) and the slimmer trim on [Siemens 2005](https://www.streetcarmike.com/2018feb/full/2018_feb12_sf_064.jpg).
+- The [Trans-Lite drawings and interior photos in Emily Sneddon’s essay](https://emilysneddon.com/fran-sans-essay) informed the segmented alphabet. The exterior approximates twelve small cells per row and adds cells for long names. Letters outside the drawn alphabet use system type. The interior and front LCDs share their segment paths with the SVG. Only the lit segments, color lettering, route disc and marker lamps feed the light map. The bezel, glazing and surrounding metal respond to light separately.
+- [SFMTA’s Siemens specification, page 11](https://www.sfmta.com/sites/default/files/agendaitems/2016/8-16-16%20Item%2012%20Contract%20Modification%20-%20LRV4%20procurement.pdf#page=11) calls for a color route field and amber destination LEDs. Compare the [special test car](https://www.sfmta.com/blog/100-and-counting-more-new-trains-join-sfmta-fleet). The Caltrain example combines a documented destination with the side display layout.
+- The [Powell](https://metrorouteatlas.net/blog/postcontent/img/20210521a-1.png) and [Montgomery](https://urbanrail.net/am/snfr/pix/sf-muni-montgomery.htm) boarding markers sit closer to the name here so both fit on a phone. Compare [Castro’s pylon](https://commons.wikimedia.org/wiki/File:Castro_Station_pylon.JPG) with [SFMTA’s station view](https://www.sfmta.com/projects/muni-metro-station-enhancements). The polished finish draws the reflection of the opposite platform in the steel. Brushed is an alternative finish.
+- Chinatown uses the [exposed conduit layout](https://lahueandassociates.com/wp-content/uploads/2023/03/IMG_9287_Chinatown-Int.jpg). The bilingual panel sits above a bundle of conduits in a gap in the perforated wall.
+- The [SFO–Millbrae shuttle photograph](https://commons.wikimedia.org/wiki/File:SFO%E2%80%93Millbrae_Shuttle_at_SFIA,_2025.jpg) shows the three red text rows, platform number and light reflected above a cabinet. The 3D canopy is illustrative.
+- The [Powell platform photograph](https://i.abcnewsfe.com/a/ac750661-432e-4b5a-9727-a0b21bf1ed28/powell-gty-er-240703_1720025545159_hpMain_16x9.jpg?w=1600) informed the hanging hardware, illuminated face and orange band in the 3D scene. The square wheelchair symbol gives an approximate scale for the diffuser. The name spans about 26% of its lit width. The camera, lighting and platform geometry are illustrative.
+- [BART’s 2013 signage standards, pages 41–45](https://www.bart.gov/sites/default/files/docs/Criteria%20-%20Architecture%20-%20Wayfinding%20and%20Signage.pdf#page=41) show the modern letterforms and spacing. Compare the platform number and the position of the SFO marker on [the left](https://www.bart.gov/news/articles/2024/news20240312) and [the right](https://s.hdnux.com/photos/01/21/22/54/21310260/4/rawImage.jpg). The drawn alphabets interpret the photographs, including estimates for characters that are hard to see.
+- [BART’s design account](https://www.bart.gov/news/articles/2010/news20101117) shows how the color band and stacked lettering work together. See the [Lake Merritt archive](https://www.bart.gov/50years/photos/10) for the early hanging signs and [BART’s train illustrations](https://www.bart.gov/about/projects/cars) for the destination matrix. The in-app reference links include galleries, technical documents and illustrations.
+
+- Compare the [Blue Line at Civic Center](https://commons.wikimedia.org/wiki/File:BART_Blue_Line_train_at_Civic_Center_UN_Plaza_January_2026.jpg) with the [Dublin–Pleasanton open house](https://commons.wikimedia.org/wiki/File:BART_D_car_on_display_at_Dublin-Pleasanton,_October_2016.jpg). The destination and route square sit behind the same pane on the right of the train. The [Richmond side display](https://commons.wikimedia.org/wiki/File:Destination_sign_on_new_BART_car,_March_2018.JPG) shows the pale LED centers and amber fringes up close.
+
+### Modern New York signs
+
+Try **72 St · Broadway** under **Station** for the column on the 1, 2 and 3. Under **Wayfinding**, **72 St · Local & Express** combines the upper and lower signs from the [same staircase](https://commons.wikimedia.org/wiki/File:72_Street_IRT_staircase_vc.jpg) into one editable board.
+
+The [sign library](src/signs/mta/sign-library.ts) links to the reference photographs. The editor draws the signs and hardware locally. The tiled backdrop is an illustration. The proportions are estimates from photographs and can vary between platforms and eras.
+
+- At [Columbus Circle](https://commons.wikimedia.org/wiki/File:59th_Street_Columbus_Circle_Station_Sign.jpg), the wheelchair symbol leads the elevator directions below the routes. At [62 Street](https://commons.wikimedia.org/wiki/File:62nd_Street_Station_Sign.jpg) it follows the name. The [42 St column](https://commons.wikimedia.org/wiki/File:42_Street_Eighth_column_and_ramp_vc.jpg) leaves space below the smaller two-line destination.
+- Compare the [downtown A C E](https://commons.wikimedia.org/wiki/File:Stairs_to_downtown_A_C_E_platform_at_42nd_Street_Port_Authority_Bus_Terminal.jpg) with the [Jay St elevator](https://commons.wikimedia.org/wiki/File:Jay_Street_MetroTech_td_22_-_IND.jpg). Route colors, the accessibility blue and Metro-North line colors come from [MTA Colors](https://data.ny.gov/Transportation/MTA-Colors/3uhz-sej2).
+- The [Mastic – Shirley](https://commons.wikimedia.org/wiki/File:Mastic-Shirley_LIRR_Station%3B_Station_sign.JPG) stripe takes about 11% of the name board’s height. The [New Rochelle](https://commons.wikimedia.org/wiki/File:New_Rochelle_Metro-North_Station_Sign.jpg) stripe takes about 17%. The [Katonah](https://commons.wikimedia.org/wiki/File:Katonah_Metro-North%3B_Station_signs_and_Platform_Staircase.jpg) example brings the separately mounted track directions below the station name.
+
+### Mosaics
+
+These are original interpretations. Individual stations varied even within the same era. The [Transit Museum’s history of station tilework](https://www.nytransitmuseum.org/wp-content/uploads/2019/12/Miles-of-TilesPreandPost_COMBINED.pdf#page=29) and its [history of the IND](https://www.nytransitmuseum.org/wp-content/uploads/2026/03/DEEP-DIVE-REVISED-IND-100-years-3-22-26.pdf#page=2) give context for the three periods.
+
+The [station library](src/mosaic/stations.ts) pairs each example with its reference. Compare the two lines and separate arrow at [81st Street](https://commons.wikimedia.org/wiki/File:81_Street_wall_vc.jpg) with the smaller second line at [Grand Av – Newtown](https://commons.wikimedia.org/wiki/File:IND_Queens_Boulevard_Grand_Avenue-Newton_Mosaic.jpg). The monarch is an original nod to the museum station’s [For Want of a Nail](https://www.mta.info/agency/arts-design/collection/for-want-of-a-nail). The editor draws every example from tile shapes so the lettering and artwork stay editable.
+
+- **Early IRT** combines the rounded, nearly even strokes of [Columbus Circle](https://commons.wikimedia.org/wiki/File:Columbus_Circle_Mosaic_Tile.jpg) and [Columbia University](https://commons.wikimedia.org/wiki/File:116th_Street_Columbia_University_Mosaic_Tile.jpg) with a vine, bell flowers and rosettes inspired by [33rd Street](https://commons.wikimedia.org/wiki/File:33rd_Street_IRT_003.JPG).
+- **Dual Contracts** takes the flared serifs, curved R, wedge separators and layered framing from [Prince Street](https://commons.wikimedia.org/wiki/File:Prince_Street_BMT_002.JPG). The background course follows each stroke before straight rows resume. [Paul Shaw’s account of Louise Fili’s reconstruction](https://www.printmag.com/featured/take-the-sva-train-louise-fili-s-homage-to-new-york-s-subway-signage/) illustrates why that extra course matters.
+- **IND** uses an aligned grid, broad sans-serif capitals and a single band of larger squares. Compare [23rd Street](https://commons.wikimedia.org/wiki/File:IND_Eighth_23rd_Street_Mosaic_Name_Tablet.jpg) with [46th Street](https://commons.wikimedia.org/wiki/File:IND_Queens_Boulevard_46th_Street_Mosaic.jpg). The [IND color table](https://www.nycsubway.org/wiki/IND_Station_Tile_Colors) informed the palette choices. Try `23rd St.` for the raised, underlined suffix.
+
+## Rendering and limits
+
+You can keep editing while the preview updates. When a rendering step finishes, the editor can skip the remaining work for an older design. Closing Export before the render returns skips PNG encoding. If a browser worker stops unexpectedly, the next edit starts a new one.
+
+Signs start with measured lettering and local vector shapes. The Breda front uses those same segment paths to draw the LCD cells, illuminated strokes and their reflection under glass. The 3D models keep material detail anchored to the artwork as you change the frame. Emissive panels keep their highlights when the ambient light falls.
+
+The front-facing models use the existing sign layouts. Three.js adds physical panels, glazing, mounting hardware and lighting. The Boeing and PCC blinds curve around their rollers. Light passes through the fabric behind each window, with a warmer lamp on the PCC. The chrome trim and reflected street stay separate from the backlight. BART and Siemens train displays share a glow layer drawn from the active LEDs. Six groups of lights illuminate the housing around the lettering. BART’s line color has a separate light so changing the destination leaves the square lit. The vehicles and station surroundings are illustrative. For example, the Richmond and Fremont examples use the suspended frame for lettering photographed on posts. The two California Street cable car examples show separate sections of [car 57’s roof board](https://commons.wikimedia.org/wiki/File:San_Francisco_Cable_Cars_55,_56,_and_57_-_San_Francisco,_CA.jpg). The photos in the library are references and the app draws the artwork locally.
+
+For a mosaic, the worker calculates a relief map from the visible tile edges and grout. That map displaces a mesh and supplies fine surface detail for reflections. An orthographic camera keeps the image aligned with the original tile indices for the paintbrush.
+
+The Powell lightbox and Chinatown panels use a translucent diffuser in WebGL 2. The modern BART enclosure shows faint variations along its fluorescent tubes. The earlier dark Powell sign catches the platform lights above it. At Chinatown the panel casts light on the recess and nearby pipes. The camera faces the plate directly so its edges stay parallel while the platform behind it retains depth.
+
+The 180 × 50 arrival board uses the same letter layout as its SVG. Three.js draws each lens and approximates the reflected red light with six point lights. Each follows the brightness and position of the lit cells in its part of the display. SVG downloads keep the editable front artwork.
+
+Large downloads use adjacent sections of the same projection in a buffer of at most 2,048 × 2,048 pixels. The final PNG keeps the full requested dimensions. The plate texture is 2,624 × 432 pixels, so fine lettering has a limit at high magnification.
+
+The browser worker lays out tile polygons in world coordinates. Each capital is 16 units tall. IND capitals use 15 courses in that space. The renderer paints visible tile IDs and measures the distance to their boundaries to shade bevels and grout. Seeded color variation and shared corner offsets keep neighboring cuts aligned when the material changes. The SVG uses the same polygons. Some background pieces extend underneath the lettering.
+
+Mosaic names fit two lines of up to 24 characters each. Each destination fits 16 characters. The app renders Latin A–Z, numerals, spaces and the marks `. , ' - & ! / ·`. Lowercase becomes uppercase, repeated spaces collapse and pasted curly apostrophes and long dashes become straight apostrophes and hyphens.
+
+Custom PNG lengths accept whole numbers from 128 to 8,192 pixels. Exact dimensions also require an aspect ratio between 1:4 and 12:1. The renderer limits each PNG to 16,777,216 pixels to bound memory use. All rendering and downloads run locally.

@@ -62,12 +62,13 @@ It streams progress while tests run:
 
 See `./test --help` for the rest, including `--timings` and `--review` for reading a snapshot run.
 
-GitHub Actions runs helper checks and host regression tests alongside the CircleCI iOS build.
-The CircleCI builder uses `--skip-host-tests` because the required macOS job runs the attribution, backup-upgrader, and macro tests.
-Normal local runs keep their default host checks.
+GitHub Actions runs the affected tool groups and the macOS host checks.
+CircleCI runs iOS tests and assigns the affected websites to one Mac when needed.
+GitHub's required **Web Checks & Tests** job [verifies the CircleCI results](Tools/README.md#web-checks-on-circleci), including an empty assignment.
+Local runs keep their default host checks.
 
-For a stacked branch, run the GitHub `CI` workflow manually.
-Run CircleCI with `manual_full_gate` on the same tip.
+For [full validation of a stacked branch](Tools/README.md#manual-full-validation), start CircleCI with `manual_full_gate=true` first.
+Within an hour, dispatch GitHub's **CI** workflow on the same commit and supply the CircleCI pipeline ID.
 
 CircleCI also compiles the `Where Beta` and `Where App Store` schemes on two
 build-only shards. These shards do not run tests or start a simulator.
@@ -181,10 +182,10 @@ TUIST_DEVELOPMENT_TEAM = "ABCDE12345"
 
 ## Remote installs through GitHub
 
-The [Where Dev distribution workflow](Where/DISTRIBUTION.md) maintains hosted install pages for `main` and PRs labeled `installable`.
+The [Where Dev distribution workflow](Apple/Apps/Where/DISTRIBUTION.md) maintains hosted install pages for `main` and PRs labeled `installable`.
 It archives optimized Where Development with ad hoc signing. GitHub Releases hosts the IPAs; Pages hosts installation and update metadata.
 Register the phones, configure signing secrets and GitHub Pages, then enable the workflow as described in the guide.
-For a local archive, use `./Where/archive --help`.
+For a local archive, use `./Apple/Apps/Where/archive --help`.
 
 ## Project structure
 
@@ -220,9 +221,11 @@ MODULE_AUDIT.md     Dated module inventory and themes — derived, carries no TO
 Tools/setup-linux.sh Linux cloud bootstrap, called by the Codex environment
 .agents/            Agent skills — repo-owned plus the external manifest
 AGENTS.md           Repository shape for AI agents
-Shared/             Shared modules (Broadway, Periscope, LifecycleKit, …) — one
-                    folder each, carrying its own README.md and AGENTS.md
-Where/              The Where app, its modules, and its tests — same shape
+Apple/Shared/       Shared Apple libraries, their tests and developer apps
+Apple/Apps/Where/   Where, its extensions, product libraries, tests and commands
+Specifications/Where/  TLA+ models and expected outcomes by concern
+Web/                Flyover, InstallerKit and Subway Mosaic workspaces
+Tools/              Command implementations and tests grouped by responsibility
 ```
 
 ## Work with agents
@@ -231,8 +234,8 @@ See [agent guidance](.agents/README.md) for ownership, maintenance, and official
 
 ## Acknowledgements
 
-The Where module bundles offline region polygons under [`Where/RegionKit/Sources/Resources/Regions/`](Where/RegionKit/Sources/Resources/Regions).
-Where tracks US regions with public-domain Census TIGER/Line boundaries and draws them with Census cartographic boundaries. For Canada it uses Statistics Canada’s 2026 digital and cartographic province and territory boundaries. Contains information licensed under the Open Government Licence – Canada. European boundaries are © OpenStreetMap contributors via Overture Maps Foundation. The [adapted European database and downloads](Where/RegionKit/Tools/source/europe/README.md) are licensed under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). [Census TIGER/Line](https://www2.census.gov/geo/tiger/TIGER2026/STATE/), [Census cartographic boundaries](https://www2.census.gov/geo/tiger/GENZ2025/shp/cb_2025_us_state_500k.zip), [Statistics Canada digital](https://geo.statcan.gc.ca/geo_wa/rest/services/2026/Digital_boundary_files/MapServer/0), [Statistics Canada cartographic](https://geo.statcan.gc.ca/geo_wa/rest/services/2026/Cartographic_boundary_files/MapServer/0), [Canadian licence](https://open.canada.ca/en/open-government-licence-canada), [RegionKit sources and updater](Where/RegionKit/README.md#regenerating)
+The Where module bundles offline region polygons under [`Apple/Apps/Where/RegionKit/Sources/Resources/Regions/`](Apple/Apps/Where/RegionKit/Sources/Resources/Regions).
+Where tracks US regions with public-domain Census TIGER/Line boundaries and draws them with Census cartographic boundaries. For Canada it uses Statistics Canada’s 2026 digital and cartographic province and territory boundaries. Contains information licensed under the Open Government Licence – Canada. European boundaries are © OpenStreetMap contributors via Overture Maps Foundation. The [adapted European database and downloads](Apple/Apps/Where/RegionKit/Tools/source/europe/README.md) are licensed under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). [Census TIGER/Line](https://www2.census.gov/geo/tiger/TIGER2026/STATE/), [Census cartographic boundaries](https://www2.census.gov/geo/tiger/GENZ2025/shp/cb_2025_us_state_500k.zip), [Statistics Canada digital](https://geo.statcan.gc.ca/geo_wa/rest/services/2026/Digital_boundary_files/MapServer/0), [Statistics Canada cartographic](https://geo.statcan.gc.ca/geo_wa/rest/services/2026/Cartographic_boundary_files/MapServer/0), [Canadian licence](https://open.canada.ca/en/open-government-licence-canada), [RegionKit sources and updater](Apple/Apps/Where/RegionKit/README.md#regenerating)
 
 ## License
 

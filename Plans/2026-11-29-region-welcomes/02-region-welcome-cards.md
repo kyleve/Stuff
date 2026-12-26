@@ -4,6 +4,15 @@
 - Depends on: None
 - Shared context: [Overview](README.md)
 
+## Summary
+
+A traveler can stop in an untracked region or simply pass through it, and a single GPS fix cannot distinguish those trips.
+
+1. **Show welcome cards for confirmed stops, including eligible places outside the tracked list.**
+2. **Choose all regions, tracked regions or no greetings on this device.** Changing that preference leaves the journal and tracked choices alone.
+
+## A week in an untracked province
+
 A traveler can spend a week in Ontario without wanting Where to count Ontario as a tracked region.
 The old foreground lookup could miss that entire trip.
 Simply expanding its map would introduce another problem.

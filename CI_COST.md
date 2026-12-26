@@ -1,6 +1,164 @@
-# CI timing and cost baseline
+# Weekly CI costs and runtime
+
+<!-- weekly-ci:start -->
+## Week ending 2026-12-20
+
+CircleCI validation averaged **$2.80 per PR check** and **$8.26 per active PR** across 177 checks on 60 PRs.
+
+### CircleCI PR validation
+
+| Week starting | PRs | Checks | Estimate | Mean per check | Change | Mean per PR | Change |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2026-12-14 | 60 | 177 | $495.64 | $2.80 | +73.1% | $8.26 | +77.6% |
+| 2026-12-07 | 24 | 69 | $111.62 | $1.62 | -44.9% | $4.65 | -42.5% |
+| 2026-11-30 | 37 | 102 | $299.44 | $2.94 | +12.1% | $8.09 | +16.3% |
+| 2026-11-23 | 38 | 101 | $264.54 | $2.62 | -37.4% | $6.96 | -33.1% |
+| 2026-11-16 | 39 | 97 | $406.13 | $4.19 | — | $10.41 | — |
+
+Highest PR costs this week (42.8% of PR spend)
+
+- [#714](https://github.com/kyleve/Stuff/pull/714) · $117.01 across 48 checks
+- [#754](https://github.com/kyleve/Stuff/pull/754) · $58.64 across 19 checks
+- [#656](https://github.com/kyleve/Stuff/pull/656) · $36.53 across 10 checks
+
+### PR economics
+
+| Week starting | Checks per PR | Median per PR | Median per check | P90 per check | Canceled | Failed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2026-12-14 | 2.95 | $4.94 | $2.50 | $5.58 | $83.83 (16.9%) | $70.03 (14.1%) |
+| 2026-12-07 | 2.88 | $4.60 | $0.67 | $4.97 | $5.66 (5.1%) | $9.51 (8.5%) |
+| 2026-11-30 | 2.76 | $4.83 | $4.50 | $4.85 | $35.42 (11.8%) | $28.86 (9.6%) |
+| 2026-11-23 | 2.66 | $4.63 | $3.84 | $4.76 | $40.65 (15.4%) | $18.19 (6.9%) |
+| 2026-11-16 | 2.49 | $6.96 | $4.87 | $7.31 | $53.66 (13.2%) | $43.21 (10.6%) |
+
+### Test selection and time to success
+
+| Week starting | Full | Affected | Skipped | Mr Review | Unknown | Passed | Median | P90 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2026-12-14 | 56.5% | 0.0% | 25.4% | 18.1% | 0.0% | 135 | 7.80 min | 14.37 min |
+| 2026-12-07 | 27.5% | 0.0% | 24.6% | 47.8% | 0.0% | 65 | 5.71 min | 13.57 min |
+| 2026-11-30 | 73.5% | 0.0% | 26.5% | 0.0% | 0.0% | 78 | 12.54 min | 13.74 min |
+| 2026-11-23 | 67.3% | 0.0% | 32.7% | 0.0% | 0.0% | 78 | 11.87 min | 13.25 min |
+| 2026-11-16 | 89.7% | 0.0% | 10.3% | 0.0% | 0.0% | 63 | 13.40 min | 16.26 min |
+
+#### Cost and elapsed time by selection
+
+| Selection | Checks this week | Total this week | Mean cost before | Mean cost now | Mean time before | Mean time now |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Full | 100 | $467.99 | $4.71 | $4.68 | 13.54 min | 12.63 min |
+| Affected | 0 | $0.00 | — | — | — | — |
+| Skipped | 45 | $0.06 | $0.0014 | $0.0013 | 0.34 min | 0.28 min |
+| Mr Review | 32 | $27.59 | $0.67 | $0.86 | 5.98 min | 7.48 min |
+| Unknown | 0 | $0.00 | — | — | — | — |
+
+No verified affected checks in these five weeks. Savings cannot be estimated yet.
+
+### All workflows
+
+CircleCI used **$717.29** in estimated compute (+233.6% from the previous week). The preceding four weeks averaged **$428.53** per week. GitHub Actions recorded **131.5 h** across completed attempts (+118.0%).
+
+### CircleCI compute
+
+| Week starting | Runs | Credits | Estimate | Weekly change | Mean per run | Mean change | Unsuccessful |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2026-12-14 | 817 | 1,195,485 | $717.29 | +233.6% | $0.88 | +36.8% | $169.31 |
+| 2026-12-07 | 335 | 358,308 | $214.98 | -50.4% | $0.64 | -41.0% | $23.76 |
+| 2026-11-30 | 398 | 722,048 | $433.23 | +25.2% | $1.09 | +26.5% | $70.54 |
+| 2026-11-23 | 402 | 576,503 | $345.90 | -52.0% | $0.86 | -51.6% | $58.84 |
+| 2026-11-16 | 405 | 1,200,013 | $720.01 | — | $1.78 | — | $131.94 |
+
+#### What changed in CircleCI
+
+| Workflow | Runs | Count change | Total | Change in total | Mean before | Mean now |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| <code>iOS CI</code> | 232 | +146 | $613.37 | +$454.62 | $1.85 | $2.64 |
+| <code>Installer Archive</code> | 163 | +95 | $81.09 | +$50.76 | $0.45 | $0.50 |
+| <code>Flyover Export</code> | 7 | -1 | $11.74 | −$6.80 | $2.32 | $1.68 |
+| <code>Daily Where Audiences</code> | 7 | +2 | $10.79 | +$3.55 | $1.45 | $1.54 |
+| <code>Select workflows</code> | 408 | +240 | $0.31 | +$0.18 | $0.0007 | $0.0008 |
+
+### GitHub Actions elapsed time
+
+| Week starting | Completed attempts | Total | Weekly change | Mean per attempt | Unfinished |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2026-12-14 | 2,120 | 131.5 h | +118.0% | 3.72 min | 0 |
+| 2026-12-07 | 1,025 | 60.3 h | +8.9% | 3.53 min | 0 |
+| 2026-11-30 | 944 | 55.4 h | -12.5% | 3.52 min | 1 |
+| 2026-11-23 | 1,034 | 63.4 h | +35.2% | 3.68 min | 0 |
+| 2026-11-16 | 1,045 | 46.9 h | — | 2.69 min | 0 |
+
+#### What changed in GitHub Actions
+
+| Workflow | Attempts | Count change | Total | Change in total | Mean before | Mean now |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| <code>CI</code> | 407 | +223 | 72.9 h | +37.1 h | 11.67 min | 10.75 min |
+| <code>App Install Site</code> | 1,287 | +681 | 39.3 h | +23.9 h | 1.53 min | 1.83 min |
+| <code>App Dev Distribution</code> | 419 | +192 | 17.5 h | +11.1 h | 1.69 min | 2.50 min |
+| <code>Daily Flyover Atlases</code> | 7 | -1 | 1.8 h | −0.9 h | 20.35 min | 15.58 min |
+<!-- weekly-ci:end -->
+
+### How to read the weekly audit
+
+The tables cover the last five complete Monday–Sunday weeks in UTC. Each change compares consecutive weeks. Workflow rows are ordered by the size of the change in spend or elapsed time. Compare the run count and the two means to distinguish higher traffic from more expensive runs. A dash means there is no comparable baseline.
+
+- **Mean per PR check** divides CircleCI validation spend by the number of PR-triggered pipelines that ran setup, iOS or web validation. A native skip can still incur web charges. Each check belongs to the week its pipeline started, while individual workflow totals use each workflow’s creation week. A Sunday pipeline whose retry starts on Monday can therefore appear in two different weeks in the two tables. Its cost includes retries, skips, failures and cancellations through the reporting cutoff. A push that starts another pipeline counts as another check.
+- **Mean per active PR** divides the same spend by the number of distinct PRs checked that week. A long-running PR can appear in multiple weeks. Both PR averages exclude manual runs, main pushes, schedules and publication.
+- **PR economics** shows the median weekly total per active PR and the distribution of check costs. P90 is the smallest observed value that covers at least 90% of observations. Canceled and failed spend includes only the charges for those workflow attempts, even when a retry passed. Failed includes errors and unauthorized attempts. Both percentages use all PR spend.
+- **Test selection** shows the share of all PR checks in each category. Full includes the earlier full-suite jobs. After rollout, the verifier’s coverage record identifies full and affected checks. Mr Review uses a dedicated product check. Skipped checks still run setup. Unknown includes missing evidence and retries with conflicting selections. [Selection evidence and controls](Tools/README.md#weekly-ci-cost-audit) explain when savings can be measured.
+- **Time to success** runs from CircleCI pipeline creation until setup, iOS and any required web workflow have all passed, including waits, retries and successful skip decisions. Only checks that passed contribute to the median and P90. Mean time by selection runs through the last workflow attempt and includes failed and canceled checks. Before and now compare the two latest complete weeks.
+- **Selection diagnostics** counts a confirmed fallback once per CircleCI check or GitHub PR attempt, even on failure. The rate divides by all such checks or completed attempts. Blocked policy violations count as fallbacks. A global input or a declared consumer can require full coverage without a fallback. A missing or stale decision leaves the cause unknown unless another decision confirms a fault. A builder following an explicit setup decision adds no second cause. A check can appear under several paths, so the associated totals overlap.
+- **Verified execution** counts only successful, unambiguous checks. Avoidance divides the total omitted work by the total inventory across those checks. The counts are unit bundles, snapshot suites or web suites on the tested revision. A verified empty assignment counts as zero executions. A preview, an older scope label or a skipped job without an inventory earns no avoidance.
+- **Web execution** shows how many checks ran each number of sites. Full means the assignment covered the entire inventory. Both browsers counts jobs that ran both sites’ browser suites and reports their median job duration. Excluded checks include weeks before web verification. Credits include all web attempts, even when proof is missing.
+- **Estimated savings** compares only clean, verified affected checks to the median of clean, full manual controls at the same revision, native environment, web tree and policy. Unmatched checks still count toward spend. Estimates can be negative.
+- **CircleCI** counts each workflow ID once across all branches, including setup, skips, retries and publication workflows. The estimate uses [the report’s historical rate](#machines-and-rates) of $0.0006 per compute credit. The unsuccessful column covers failed, canceled, errored and unauthorized workflows. These credits are included in the total. Storage, plan fees and GitHub charges are excluded. The mean is per workflow, so a shift toward inexpensive setup jobs can lower it even when iOS validation costs more.
+- **GitHub Actions** counts completed attempts, including retries and cancellations, in the original run’s creation week. Elapsed time is the interval from `run_started_at` to `updated_at`. It includes waiting and overlapping workflows. It cannot establish billed runner minutes or dollars. Unfinished attempts are excluded from the totals and means.
+
+The Tuesday audit refreshes this section with [the cost tool](Tools/README.md#weekly-ci-cost-audit). Git history retains earlier weeks.
+
+<details>
+<summary>Historical measurements, rates and provider comparisons</summary>
 
 All dates are UTC. Costs are in USD.
+
+## Test selection baseline on December 22, 2026
+
+**Full iOS validation cost $5.10–$5.42 on CircleCI** in four successful runs during the rollout. The [first full nightly](https://github.com/kyleve/Stuff/actions/runs/50999057993/attempts/1) cost **$5.15** for its native work. Savings from filtering ordinary PRs are still unknown.
+
+### What a full run costs
+
+All four runs verified 24 unit bundles (3,315 cases) and 85 snapshot suites (93 cases). The changes to CI itself required full coverage on #799 and #801. The nightly and manual checks explicitly requested it. Each row links the setup and native workflows for one pipeline.
+
+| Run and commit | Setup | Build | Units | Snapshots | Verify | Total credits | USD | Elapsed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [#799 · `517ef9226`](https://app.circleci.com/workflow/6ebed074-35e2-4325-91d5-daaa560dcc1a) | [1](https://app.circleci.com/workflow/7b65bfe6-8264-48bc-9fe4-7fcac7102e13) | 1,552 | 1,892 | 5,581 | 3 | 9,029 | $5.4174 | 14m 23s |
+| [#801 · `89bb45690`](https://app.circleci.com/workflow/70a3325f-2af1-4add-b1d9-3cdab62bc7c4) | [1](https://app.circleci.com/workflow/46aac17b-5c4d-4082-8f9d-e217148ae8af) | 1,356 | 1,864 | 5,280 | 2 | 8,503 | $5.1018 | 13m 44s |
+| [Nightly main · `0cc221a17`](https://app.circleci.com/workflow/2b688151-7012-4081-9229-a8ceae057088) | [1](https://app.circleci.com/workflow/470f7b65-690d-4065-a96b-4c0ea9f91873) | 1,339 | 1,842 | 5,401 | 3 | 8,586 | $5.1516 | 14m 22s |
+| [#804 manual · `9a3b46e87`](https://app.circleci.com/workflow/df9c4a62-eaec-4697-b03e-67da0fdade89) | [1](https://app.circleci.com/workflow/3ddd8650-15de-4925-bf5c-da8c08c9f38a) | 1,354 | 1,735 | 5,402 | 3 | 8,495 | $5.0970 | 13m 16s |
+
+CircleCI Insights reports compute credits across all workers, including the empty intake shard. Elapsed time runs from setup creation to native workflow completion. Dollar values use this report’s [historical rate](#machines-and-rates) of $0.0006 per credit. They exclude GitHub Actions, storage, distribution and plan fees.
+
+Snapshots accounted for **62.6%** of these credits. The [coverage verifier](https://app.circleci.com/workflow/df9c4a62-eaec-4697-b03e-67da0fdade89/job/29d0f787-6cb8-489a-8f57-a05a6639b7e3) used 2–3 credits and took 24–31 seconds per run. Narrowing a selection can still require both shared builds and all four snapshot workers. A lower suite count alone cannot predict the bill.
+
+The documentation follow-up to #801 (`ed84c7d02`) reused earlier validation. [Setup](https://app.circleci.com/workflow/0078a923-a1ce-429f-b8f2-e59658319bc4) and [Validation skipped](https://app.circleci.com/workflow/a23771be-4959-41bf-8751-c2c7642d1b64) together took **17 seconds and two credits** ($0.0012). CircleCI started no Mac. This measures reuse of a verified result. Filtering still requires a fresh build.
+
+### Weekly usage before filtering
+
+From December 15 through 21, the `iOS CI` workflow used **1,226,576 credits ($735.95)** across all branches. Failed and canceled runs accounted for **30.6%** of compute. Counting only successful runs would miss $225.10.
+
+| Outcome | Workflows | Compute credits | USD |
+| --- | ---: | ---: | ---: |
+| Successful | 188 | 851,417 | $510.8502 |
+| Canceled | 48 | 242,963 | $145.7778 |
+| Failed | 16 | 132,196 | $79.3176 |
+| **Total** | **252** | **1,226,576** | **$735.9456** |
+
+To reproduce the sample, page through [CircleCI Insights](https://circleci.com/docs/api/v2/) for `iOS CI` with `all-branches=true`. Count each workflow ID once by `created_at` from `2026-12-15T00:00:00Z` up to but excluding `2026-12-22T00:00:00Z` and sum `credits_used` by status. This includes skips, retries and runs that finished after midnight. It excludes the separate setup workflow. The week includes rollout work such as #799 and #801, so the two tables overlap.
+
+### What to compare after activation
+
+The [nightly check](Tools/README.md#nightly-full-validation-on-changed-main) runs in full unless recent scheduled history proves coverage for the current main revision. The first run took **21m 02s** end to end, including CircleCI and all 13 model concerns. Seven nights at that native cost would add **60,102 credits ($36.06)**. This illustration assumes seven due nights and no retries. The daily Where audience builds run separately.
+
+For [test-only and production filtering](Plans/2026-12-21-shared-test-selection/03-verified-rollout.md#enable-one-class-at-a-time), pair the first ordinary filtered run in each class with a full run at the same commit. Compare actual credits and elapsed time. Over seven days, account for PR volume and mix, retries, additional main runs and nightly checks. Report one-time control costs separately.
 
 ## Installer snapshot fixture cache
 
@@ -253,15 +411,15 @@ Its export used 2,944 compute credits and 147 storage credits:
 
 ## Run frequency and comparison limits
 
-Under the consolidated scenario, one full PR validation costs about **$7.21**
+Under the [November 6 consolidation proposal](#november-6-2026-provider-comparison), one full PR validation would cost about **$7.21**
 in compute. Three full validations cost about **$21.64**.
 Adding an approximately $8 merge gives about **$15.20** or **$29.60**, respectively.
 PR storage and optional `installable` publication add to those examples.
 Canceled runs consume the work completed before cancellation.
 
 Documentation-only PRs, including eligible changes under `Plans/`, skip expensive validation on both providers.
-At the November 6 baseline, main pushes repeated full validation. A merge can now reuse a full PR run on the same Git tree.
-If the provider APIs do not yet show the merge or its full PR run, the Linux selectors check again after 65 seconds before allocating test runners.
+At the November 6 baseline, main pushes repeated full validation. A merge can now reuse verified PR coverage when the landed tree, base and validation inputs match.
+If the provider APIs do not yet show the merge or its verified PR run, the Linux selectors check again after 65 seconds before allocating test runners.
 A documentation-only merge can reuse its lightweight PR checks when both providers passed them on the landed tree and the full main push also qualifies.
 Between PRs #469 and #544, 10 of 47 main changes met the earlier Markdown-only policy. Their full native workflows used 111,580 compute credits ($66.95 at the report's rate), before the latest snapshot savings. [Example main run](https://app.circleci.com/workflow/6c276bee-f086-49a1-9862-e20b625de925)
 The documented [CI selection contract](Tools/AGENTS.md#ci-selection) owns eligibility.
@@ -297,3 +455,5 @@ toolchain, and artifact handoff. Relevant capabilities include:
 The complete migrated validation is one successful sample, not a long-term median.
 Queue delay, cache misses, retries, additional apps, and provider-specific fixed
 fees can change both turnaround time and total cost.
+
+</details>

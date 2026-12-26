@@ -5,12 +5,19 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  schedule:
+    - cron: '17 7 * * *'
   # Pair with CircleCI manual_full_gate for a stacked branch tip.
   workflow_dispatch:
+    inputs:
+      circleci_pipeline:
+        description: CircleCI pipeline ID for manual_full_gate on this commit
+        required: true
+        type: string
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event_name == 'schedule' && 'nightly' || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
 
 permissions:
   contents: read
@@ -26,20 +33,34 @@ jobs:
     name: Classify changes
     if: ${{ github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 40
     permissions:
       contents: read
       actions: read
       pull-requests: read
       statuses: read
     outputs:
-      skip_validation: ${{ steps.classify.outputs.skip_validation }}
-      mr_review_only: ${{ steps.classify.outputs.mr_review_only }}
+      # GitHub matches every layer against the stack base. Defer test jobs only
+      # when the PR is known to target a branch above main. CircleCI also waits
+      # until the immediate base is main before creating a web assignment.
+      upper_pr: >-
+        ${{ github.event_name == 'pull_request' && github.event.pull_request.stack.base.ref == 'main' &&
+        github.event.pull_request.base.ref != '' && github.event.pull_request.base.ref != 'main' }}
+      verified: ${{ steps.verify.outcome }}
+      selection: ${{ steps.classify.outputs.selection }}
+      run_native: ${{ steps.classify.outputs.run_native }}
+      run_lint: ${{ steps.classify.outputs.run_lint }}
+      run_tools: ${{ steps.classify.outputs.run_tools }}
+      tool_groups: ${{ steps.classify.outputs.tool_groups }}
+      run_architecture: ${{ steps.classify.outputs.run_architecture }}
       run_boundary_tests: ${{ steps.classify.outputs.run_boundary_tests }}
       run_installer_preflight: ${{ steps.classify.outputs.run_installer_preflight }}
+      run_host_tests: ${{ steps.classify.outputs.run_host_tests }}
+      run_architecture_rules: ${{ steps.classify.outputs.run_architecture_rules }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
           lfs: false
@@ -47,27 +68,63 @@ jobs:
         id: classify
         env:
           CI_EVENT: ${{ github.event_name }}
+          CI_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          CI_PR_NUMBER: ${{ github.event.pull_request.number }}
+          CI_DECISION_PATH: ${{ runner.temp }}/classification.json
           CI_PUSH_FORCED: ${{ toJSON(github.event.forced) }}
           # A synchronize event also has a before SHA, pointing to the previous PR head.
           CI_BASE_SHA: ${{ github.event_name == 'push' && github.event.before || github.event.pull_request.base.sha }}
           CI_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          GH_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
+          GH_TOKEN: ${{ (github.event_name == 'schedule' || github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && github.token || '' }}
         run: |
           tree="$(git rev-parse 'HEAD^{tree}')"
           printf 'tree=%s\n' "$tree" >> "$GITHUB_OUTPUT"
-          python3 -m Tools.ci_changes \
+          if [[ "$CI_EVENT" == schedule ]]; then
+            exec python3 -m Tools.CI.ci_nightly >> "$GITHUB_OUTPUT"
+          fi
+          python3 -m Tools.CI.ci_changes \
             --event "$CI_EVENT" --base "$CI_BASE_SHA" --head "$CI_HEAD_SHA" \
+            --checkout "$GITHUB_SHA" --pr-number "$CI_PR_NUMBER" \
             --branch "$GITHUB_REF_NAME" --repository "$GITHUB_REPOSITORY" \
             --push-forced "$CI_PUSH_FORCED" >> "$GITHUB_OUTPUT"
-      # Merge validation requires a positive record of why two workers skipped.
-      - name: Validate Mr Review scope
-        if: steps.classify.outputs.mr_review_only == 'true'
-        run: |
-          test "${{ github.event_name }}" = pull_request
-          test "${{ steps.classify.outputs.skip_validation }}" = false
-      - uses: jdx/mise-action@v3
+      - name: Preserve classification diagnostics
+        if: ${{ always() }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: classification-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/classification.json
+          if-no-files-found: warn
+      - name: PR base ${{ github.event.pull_request.base.sha }}
+        if: github.event_name == 'pull_request'
+        run: git rev-parse --verify "${{ github.event.pull_request.base.sha }}^{commit}"
+      - name: PR checkout ${{ github.sha }}
+        if: github.event_name == 'pull_request'
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: jdx/mise-action@v5
         with:
           install_args: ruby
+      - name: Check affected TLA+ specifications ${{ steps.classify.outputs.tla_specs }}
+        id: tla
+        if: steps.classify.outputs.tla_specs != ''
+        timeout-minutes: 30
+        env:
+          TLA_SPECS: ${{ steps.classify.outputs.tla_specs }}
+          CI_OBSERVE_SUITES: 'true'
+        run: |
+          read -r -a specs <<< "$TLA_SPECS"
+          ./tla-check -- "${specs[@]}"
+          python3 -m Tools.CI.ci_observation models "${specs[@]}"
+      # Keep a positive record of the selection and its model checks for lint and reuse.
+      - name: Verify CI selection ${{ steps.classify.outputs.selection }}
+        id: verify
+        env:
+          CI_BASE_SHA: ${{ github.event_name == 'push' && github.event.before || github.event.pull_request.base.sha }}
+          CI_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          CI_DECISION: ${{ toJSON(steps.classify.outputs) }}
+          CI_MODEL_RESULT: ${{ steps.tla.outcome }}
+          CI_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: python3 -m Tools.CI.ci_changes --verify
       - name: >-
           ${{ github.event_name == 'pull_request' &&
           format('Check agent guidance for PR #{0} on tree {1}', github.event.number, steps.classify.outputs.tree)
@@ -76,13 +133,16 @@ jobs:
 
   format:
     needs: changes
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI')) && (needs.changes.result != 'success' || needs.changes.outputs.skip_validation != 'true') }}
+    if: >-
+      ${{ !cancelled() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI')) &&
+      (needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' ||
+      needs.changes.outputs.run_lint != 'false') }}
     name: Lint & Formatting
     runs-on: xcode-27
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: jdx/mise-action@v3
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
       - name: Agent guidance check
         run: mise exec ruby -- ./sync-agents --check
       - name: Install web lint dependencies
@@ -90,11 +150,14 @@ jobs:
       - name: ShellCheck
         run: ./shellcheck
       - name: Python, TypeScript, and CSS lint
+        env:
+          npm_config_script_shell: ${{ github.workspace }}/Tools/CI/ci_npm_shell.sh
         run: mise exec -- npm run lint
       - name: Test lint rules
-        if: needs.changes.result != 'success' || needs.changes.outputs.mr_review_only != 'true'
+        if: needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' || needs.changes.outputs.run_tools != 'false'
         run: mise exec -- npm run test:lint
-      - run: ./swiftformat --lint
+      - name: SwiftFormat
+        run: ./swiftformat --lint
       - name: SF Symbol lint
         run: ./sf-symbols --lint
       # Catalogs drift out of Xcode's serialization the moment one is written by
@@ -110,80 +173,122 @@ jobs:
       # catalog lint does.
       - name: Attribution report check
         run: ./attribution --check
+      - name: Verify lint suites
+        if: ${{ !cancelled() }}
+        env:
+          CI_SELECTION: ${{ toJSON(needs.changes) }}
+        run: python3 -m Tools.CI.ci_observation verify
+      # A classifier timeout can leave every output empty. Require positive evidence
+      # that all affected models ran or that none were needed.
+      - name: Require successful TLA+ checks
+        if: ${{ !cancelled() && needs.changes.outputs.verified != 'success' }}
+        run: |
+          echo "::error::Classify changes could not verify ownership and the required TLA+ checks."
+          exit 1
 
   test-tools:
     needs: changes
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI')) && (needs.changes.result != 'success' || (needs.changes.outputs.skip_validation != 'true' && needs.changes.outputs.mr_review_only != 'true')) }}
+    if: >-
+      ${{ !cancelled() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI')) &&
+      needs.changes.outputs.upper_pr != 'true' &&
+      (needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' ||
+      needs.changes.outputs.run_tools != 'false') }}
     name: Tool Tests
+    env:
+      CI_TOOL_GROUPS: ${{ needs.changes.result == 'success' && needs.changes.outputs.verified == 'success' && needs.changes.outputs.tool_groups || 'all' }}
     runs-on: xcode-27
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: jdx/mise-action@v3
-      # Site publication tests build Astro fixtures through the shared launcher.
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - name: Select tool dependencies
+        id: setup
+        run: python3 -m Tools.CI.ci_observation setup
       - name: Install site dependencies
+        if: steps.setup.outputs.npm != 'false'
         run: mise exec -- npm ci
       - name: Install locked Ruby dependencies
+        if: steps.setup.outputs.bundler != 'false'
         run: BUNDLE_PATH=vendor/bundle BUNDLE_FROZEN=true mise exec -- bundle install
-      - name: Retained tool tests
-        run: |
-          python3 -m unittest discover -s Tools/Tests -p 'test_*.py'
-          mise exec -- ruby -I Tools/Tests -e 'Dir["Tools/Tests/**/*_test.rb"].sort.each { |file| require File.expand_path(file) }'
+      - name: Python and Ruby tool tests
+        run: python3 -m Tools.CI.ci_observation tools
       - name: RegionKit boundary converter tests
-        if: ${{ needs.changes.result != 'success' || needs.changes.outputs.run_boundary_tests != 'false' }}
+        if: ${{ needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' || needs.changes.outputs.run_boundary_tests != 'false' }}
         run: |
           venv="$RUNNER_TEMP/regionkit-gis"
           mise exec python@3.12 -- python -m venv "$venv"
-          "$venv/bin/python" -m pip install --only-binary=:all: -r Where/RegionKit/Tools/requirements-boundaries.txt
-          mise exec -- "$venv/bin/python" -B -m unittest discover -s Where/RegionKit/Tools -p 'test_*.py'
-      - name: CircleCI helper tests and snapshot plan
-        run: |
-          python3 -m unittest discover -s .circleci/Tests -p 'test_*.py'
-          ./snapshot-shards check
+          "$venv/bin/python" -m pip install --only-binary=:all: -r Apple/Apps/Where/RegionKit/Tools/requirements-boundaries.txt
+          mise exec -- "$venv/bin/python" -B -m Tools.CI.ci_observation unittest discover -s Apple/Apps/Where/RegionKit/Tools -p 'test_*.py'
+      - name: CircleCI helper tests
+        run: python3 -m Tools.CI.ci_observation unittest discover -s .circleci/Tests -p 'test_*.py'
+      - name: Snapshot shard plan
+        run: python3 -m Tools.CI.ci_observation run snapshot-shards:check ./snapshot-shards check
+      - name: Verify tool suites
+        if: ${{ !cancelled() }}
+        env:
+          CI_SELECTION: ${{ toJSON(needs.changes) }}
+        run: python3 -m Tools.CI.ci_observation verify
+      - name: Verified tool groups ${{ env.CI_TOOL_GROUPS }}
+        run: test -n "$CI_TOOL_GROUPS"
 
   test-web:
-    needs: changes
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI')) && (needs.changes.result != 'success' || (needs.changes.outputs.skip_validation != 'true' && needs.changes.outputs.mr_review_only != 'true')) }}
+    needs: [changes, nightly-native]
+    if: >-
+      ${{ !cancelled() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI')) &&
+      needs.changes.outputs.upper_pr != 'true' &&
+      (needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' ||
+      github.event_name != 'schedule' || needs.changes.outputs.run_native != 'false') }}
     name: Web Checks & Tests
-    runs-on: xcode-27
-    timeout-minutes: 20
-    env:
-      MISE_ENABLE_TOOLS: node
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+      statuses: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: jdx/mise-action@v3
+      - uses: actions/checkout@v7
         with:
-          install_args: node
-      - name: Install site dependencies
-        run: mise exec -- npm ci
-      - name: Astro and TypeScript checks
-        run: mise exec -- npm run check --workspaces --if-present
-      - name: Web unit tests
-        run: mise exec -- npm run test:unit --workspaces --if-present
-      - name: Flyover browser regressions
-        run: |
-          mise exec -- npx playwright install --only-shell chromium webkit
-          mise exec -- npm run test:browser --workspace stuff-flyover-site -- --reporter=line
-      - name: Upload browser failure diagnostics
-        if: ${{ failure() }}
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify CircleCI web assignment
+        id: web
+        env:
+          CI_PR_NUMBER: ${{ github.event.pull_request.number }}
+          CI_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          CI_BASE_SHA: ${{ github.event_name == 'push' && github.event.before || github.event.pull_request.base.sha }}
+          CI_SELECTION: ${{ needs.changes.result == 'success' && needs.changes.outputs.verified == 'success' && needs.changes.outputs.selection || 'full' }}
+          CI_PIPELINE_ID: ${{ needs.nightly-native.outputs.pipeline_id || inputs.circleci_pipeline }}
+          CI_WEB_VERIFICATION: ${{ runner.temp }}/verification.json
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -m Tools.CI.ci_web_verifier
+      - name: Preserve web verification
         uses: actions/upload-artifact@v4
         with:
-          name: flyover-browser-failures
-          path: Shared/Flyover/Web/test-results
-          if-no-files-found: ignore
-          retention-days: 7
+          name: web-verification-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/verification.json
+          if-no-files-found: error
+      - name: Verified web pipeline ${{ steps.web.outputs.pipeline_id }}
+        env:
+          PIPELINE_ID: ${{ steps.web.outputs.pipeline_id }}
+        run: test -n "$PIPELINE_ID"
 
   architecture:
     needs: changes
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI')) && (needs.changes.result != 'success' || needs.changes.outputs.skip_validation != 'true') }}
+    if: >-
+      ${{ !cancelled() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI')) &&
+      needs.changes.outputs.upper_pr != 'true' &&
+      (needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' ||
+      needs.changes.outputs.run_architecture != 'false') }}
     name: Bumper Bowling
     runs-on: xcode-27
     env:
       BUMPER_CACHE_DIR: .build/bumper-cache
       BUMPER_RUNNER_BUILD_CONFIGURATION: debug
       BUMPER_EVALUATION_TIMEOUT_SECONDS: '120'
+      CI_OBSERVE_SUITES: 'true'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Restore Bumper build cache
         id: bumper-cache
         uses: actions/cache/restore@v4
@@ -191,7 +296,16 @@ jobs:
           path: .build
           key: ${{ runner.os }}-${{ runner.arch }}-bumper-${{ env.BUMPER_RUNNER_BUILD_CONFIGURATION }}-${{ hashFiles('Package.swift', 'Package.resolved', 'BumperBowling.swift', '.bumper/Sources/**/*.swift', '.bumper/Tests/**/*.swift') }}
       - name: Validate and enforce architecture
-        run: ./test --architecture-only ${{ needs.changes.result == 'success' && needs.changes.outputs.mr_review_only == 'true' && '--skip-rule-tests' || '' }}
+        if: needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' || needs.changes.outputs.run_architecture_rules != 'false'
+        run: ./test --architecture-only
+      - name: Enforce architecture
+        if: needs.changes.result == 'success' && needs.changes.outputs.verified == 'success' && needs.changes.outputs.run_architecture_rules == 'false'
+        run: ./test --architecture-only --skip-rule-tests
+      - name: Verify architecture suites
+        if: ${{ !cancelled() }}
+        env:
+          CI_SELECTION: ${{ toJSON(needs.changes) }}
+        run: python3 -m Tools.CI.ci_observation verify
       # Lint builds and populates the cached Bumper consumer runner. Save only
       # after the complete architecture pass so a cold run does not cache a
       # half-populated .build directory.
@@ -204,32 +318,56 @@ jobs:
 
   test-macos:
     needs: changes
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI')) && (needs.changes.result != 'success' || needs.changes.outputs.skip_validation != 'true') }}
+    if: >-
+      ${{ !cancelled() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI')) &&
+      needs.changes.outputs.upper_pr != 'true' &&
+      (needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' ||
+      needs.changes.outputs.run_native != 'false') }}
     name: Build & Test (macOS)
     # Host-side Swift tests require GitHub's pinned Xcode image.
     runs-on: xcode-27
     timeout-minutes: 20
     env:
-      RUN_INSTALLER_PREFLIGHT: ${{ needs.changes.result != 'success' || needs.changes.outputs.run_installer_preflight != 'false' }}
+      RUN_INSTALLER_PREFLIGHT: ${{ needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' || needs.changes.outputs.run_installer_preflight != 'false' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - uses: jdx/mise-action@v3
-      - name: Install site dependencies
-        run: mise exec -- npm ci
-      # This invocation includes Flyover, attribution, and backup-upgrader checks.
-      # Keep all host checks in this required job, alongside the iOS builder.
+      - uses: jdx/mise-action@v5
+      # Compare the actual prospective merge before the installer adds other
+      # checkouts. Hold a violation through the host checks, then require success.
+      - name: Compare native ownership
+        id: ownership
+        continue-on-error: true
+        env:
+          CI_SELECTION: ${{ toJSON(needs.changes) }}
+          CI_OWNERSHIP_DIR: ${{ runner.temp }}/ownership-${{ github.run_id }}-${{ github.run_attempt }}
+          CI_PR_NUMBER: ${{ github.event.pull_request.number }}
+          CI_BASE_SHA: ${{ github.event_name == 'push' && github.event.before || github.event.pull_request.base.sha }}
+          CI_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python3 -m Tools.CI.ci_actions_ownership
+      - name: Preserve ownership diagnostics
+        if: ${{ always() }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: ownership-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/ownership-${{ github.run_id }}-${{ github.run_attempt }}/preview.json
+            ${{ runner.temp }}/ownership-${{ github.run_id }}-${{ github.run_attempt }}/inventory.json
+          if-no-files-found: warn
       - name: Host-side regression tests
-        if: needs.changes.result != 'success' || needs.changes.outputs.mr_review_only != 'true'
+        if: needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' || needs.changes.outputs.run_host_tests != 'false'
         env:
           TEST_WORKDIR: ${{ github.workspace }}/test-output-host
+          CI_OBSERVE_SUITES: 'true'
         run: ./test --skip-architecture PeriscopeMacrosTests
       - name: Test Mr Review on the Mac
-        if: hashFiles('MrReview/Tools/test.rb') != ''
-        run: mise exec -- ruby MrReview/Tools/test.rb
+        if: hashFiles('Apple/Apps/MrReview/Tools/test.rb') != ''
+        run: mise exec -- ruby Apple/Apps/MrReview/Tools/test.rb
       - name: Build the shared Mr Review app for Mac Catalyst
-        if: hashFiles('MrReview/Tools/test.rb') != ''
+        if: hashFiles('Apple/Apps/MrReview/Tools/test.rb') != ''
         run: |
           ./ide --no-open
           mise exec -- tuist xcodebuild build -workspace StuffApps.xcworkspace -scheme MrReview \
@@ -237,14 +375,14 @@ jobs:
       # Distribution runs main's controller against the exact source SHA.
       - name: Check out installer source
         if: env.RUN_INSTALLER_PREFLIGHT == 'true'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           path: installer-source
           persist-credentials: false
       - name: Check out the deployed signing controller
         if: env.RUN_INSTALLER_PREFLIGHT == 'true'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
           path: installer-controller
@@ -259,8 +397,16 @@ jobs:
       - name: Verify the unsigned installer handoff
         if: env.RUN_INSTALLER_PREFLIGHT == 'true'
         run: |
-          mise exec -- ruby Tools/InstallerKit/signing_preflight.rb installer-controller installer-source
-          mise exec -- ruby Tools/InstallerKit/signing_preflight.rb installer-source installer-source
+          python3 -m Tools.CI.ci_observation run installer:deployed mise exec -- ruby Tools/InstallerKit/signing_preflight.rb installer-controller installer-source
+          python3 -m Tools.CI.ci_observation run installer:proposed mise exec -- ruby Tools/InstallerKit/signing_preflight.rb installer-source installer-source
+      - name: Verify host suites and ownership
+        if: ${{ !cancelled() }}
+        env:
+          CI_SELECTION: ${{ toJSON(needs.changes) }}
+          OWNERSHIP_RESULT: ${{ steps.ownership.outcome }}
+        run: |
+          python3 -m Tools.CI.ci_observation verify
+          test "$OWNERSHIP_RESULT" = success
       # Tests can crash the host process on CI without leaving any error in
       # Tuist's summarized log. On failure, capture crash reports + the .xcresult
       # bundle (which holds the per-test crash backtraces) and upload them.
@@ -283,3 +429,43 @@ jobs:
           path: diagnostics
           if-no-files-found: warn
           retention-days: 7
+
+  nightly-native:
+    name: Nightly iOS validation
+    outputs:
+      pipeline_id: ${{ steps.controller.outputs.pipeline_id }}
+    needs: changes
+    if: >-
+      ${{ !cancelled() && github.event_name == 'schedule' && github.ref == 'refs/heads/main' &&
+      github.event.repository.default_branch == 'main' &&
+      (needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' ||
+      needs.changes.outputs.run_native != 'false') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 130
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Run full iOS validation on CircleCI
+        id: controller
+        env:
+          CI_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          CIRCLECI_TOKEN: ${{ secrets.INSTALLER_CIRCLECI_TOKEN }}
+          CIRCLECI_PROJECT_SLUG: ${{ vars.INSTALLER_CIRCLECI_PROJECT }}
+          CIRCLECI_PIPELINE_DEFINITION_ID: ${{ vars.INSTALLER_CIRCLECI_PIPELINE }}
+        run: python3 -m Tools.CI.ci_nightly_native
+
+  nightly-complete:
+    name: Nightly coverage
+    needs: [changes, format, test-tools, test-web, architecture, test-macos, nightly-native]
+    if: >-
+      ${{ success() && !contains(needs.*.result, 'skipped') &&
+      github.event_name == 'schedule' && github.ref == 'refs/heads/main' &&
+      github.event.repository.default_branch == 'main' && needs.changes.outputs.verified == 'success' &&
+      needs.changes.outputs.run_native == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Full nightly coverage for ${{ github.sha }}
+        run: printf 'Full GitHub and CircleCI validation passed for %s.\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
