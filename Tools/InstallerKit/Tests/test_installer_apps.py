@@ -143,13 +143,33 @@ class InstallerAppsTests(unittest.TestCase):
             ["where", "throw"],
         )
         self.assertEqual(enabled_apps({"THROW_DISTRIBUTION_ENABLED": "false"}), [])
-        self.assertEqual(archive_product("throw"), "Throw")
+        self.assertEqual(archive_product("throw").name, "Throw")
         with tempfile.TemporaryDirectory() as temporary:
             signing = Path(temporary) / "signing.json"
             for product in ("Where", "../Throw", "Throw\n"):
                 signing.write_text(json.dumps({"throw": {"product": product}}))
                 with self.subTest(product=product), self.assertRaises(ValueError):
                     archive_product("throw", signing_path=signing)
+
+    def test_malformed_signing_environment_cannot_disable_the_entitlement_check(self):
+        from Tools.InstallerKit.installer_apps import archive_product
+
+        with tempfile.TemporaryDirectory() as temporary:
+            signing = Path(temporary) / "signing.json"
+            for invalid in (None, "", False):
+                with self.subTest(value=invalid):
+                    signing.write_text(
+                        json.dumps(
+                            {
+                                "where": {
+                                    "product": "Where",
+                                    "icloud_environment": invalid,
+                                }
+                            }
+                        )
+                    )
+                    with self.assertRaisesRegex(ValueError, "iCloud environment"):
+                        archive_product("where", signing_path=signing)
 
     def test_selection_command_outputs_multiple_apps_without_credentials(self):
         import subprocess

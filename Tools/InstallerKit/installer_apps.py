@@ -1,12 +1,14 @@
 """Trusted app registrations for shared installer publication."""
 
 import argparse
+from collections.abc import Mapping
 from dataclasses import dataclass
 import os
 import sys
 import json
 from pathlib import Path
 import re
+from types import MappingProxyType
 from typing import Optional
 
 from Tools.InstallerKit.Catalog.src.installer_catalog.registration import (
@@ -27,7 +29,7 @@ class InstallerApp:
     bundle_identifier: str
     bundle_path: str
     signed_bundles: tuple
-    required_info: dict
+    required_info: Mapping[str, str]
     presentation: AppPresentation
     source_directory: Optional[str] = None
 
@@ -79,7 +81,9 @@ def load_apps(path=REGISTRY):
             value["bundleIdentifier"],
             bundle,
             signed,
-            info,
+            # Catalog freshness checks can run between inspecting the run and product.
+            # Keep the trusted requirements fixed throughout the inspection.
+            MappingProxyType(info),
             sites[value["id"]].presentation,
             source,
         )
@@ -97,8 +101,15 @@ def load_app(app_id, path=REGISTRY):
 SIGNING_REGISTRY = REGISTRY.with_name("installer-signing-apps.json")
 
 
+@dataclass(frozen=True)
+class ArchiveProduct:
+    app: InstallerApp
+    name: str
+    icloud_environment: Optional[str]
+
+
 def archive_product(app_id, apps_path=REGISTRY, signing_path=SIGNING_REGISTRY):
-    """Resolve the exported filename from trusted signing configuration."""
+    """Match the export and any signed entitlement to the trusted registration."""
     app = load_app(app_id, apps_path)
     descriptor = json.loads(signing_path.read_text())[app_id]
     product = descriptor["product"]
@@ -106,7 +117,12 @@ def archive_product(app_id, apps_path=REGISTRY, signing_path=SIGNING_REGISTRY):
         raise ValueError("Invalid archive product name")
     if app.bundle_path != f"Payload/{product}.app":
         raise ValueError("Signing product does not match the registered IPA bundle")
-    return product
+    environment = descriptor.get("icloud_environment")
+    if "icloud_environment" in descriptor and (
+        not isinstance(environment, str) or not environment
+    ):
+        raise ValueError("Invalid signing iCloud environment")
+    return ArchiveProduct(app, product, environment)
 
 
 def enabled_apps(variables, apps_path=REGISTRY, signing_path=SIGNING_REGISTRY):

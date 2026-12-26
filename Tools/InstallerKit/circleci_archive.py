@@ -1,112 +1,28 @@
 """Validate a trusted controller's archive request before checking out build code."""
 
 import argparse
-from dataclasses import dataclass
-import json
 import os
 from pathlib import Path
-import plistlib
-import re
 import subprocess
 import sys
 from urllib.error import URLError
-from urllib.request import Request
 import zipfile
 
-from Tools.InstallerKit.github_api import API_VERSION, request_json
-from Tools.InstallerKit.installer_apps import (
-    SIGNING_REGISTRY,
-    load_app,
-    archive_product,
-)
+from Tools.InstallerKit.archive_request import ArchiveRequest
 from Tools.InstallerKit.distribution_checks import approved_state
-from Tools.InstallerKit.distribution_policy import Publication
-from Tools.InstallerKit.installer_distribution import validate_ipa
-from Tools.InstallerKit.installer_installation import build_id, manifest_url
+from Tools.InstallerKit.github_api import public_github_fetch
 from Tools.InstallerKit.signing_profiles import validate_icloud_environment
-
-
-@dataclass(frozen=True)
-class ArchiveRequest:
-    """GitHub run identity stays stable across the CircleCI artifact handoff."""
-
-    repository: str
-    app_id: str
-    sha: str
-    channel: str
-    run: str
-    attempt: str
-    feed_url: str
-
-    def __post_init__(self):
-        if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", self.repository) or any(
-            part in (".", "..") for part in self.repository.split("/")
-        ):
-            raise ValueError("Invalid GitHub repository")
-        if not re.fullmatch(r"[0-9a-f]{40}", self.sha):
-            raise ValueError("An exact source commit is required")
-        archive_product(self.app_id)
-        manifest_url(
-            self.feed_url, self.app_id, self.channel, build_id(self.run, self.attempt)
-        )
-
-    @property
-    def plan(self):
-        number = None if self.channel == "main" else int(self.channel[3:])
-        return Publication(self.sha, number)
-
-    @property
-    def parameters(self):
-        return {
-            "installer_archive": "true",
-            "installer_app": self.app_id,
-            "installer_sha": self.sha,
-            "installer_channel": self.channel,
-            "installer_run": self.run,
-            "installer_attempt": self.attempt,
-            "installer_feed_url": self.feed_url,
-        }
-
-    def validate_ipa(self, path):
-        app = load_app(self.app_id)
-        validate_ipa(path, self.plan, app)
-        with zipfile.ZipFile(path) as archive:
-            info = plistlib.loads(archive.read(f"{app.bundle_path}/Info.plist"))
-        expected = {
-            "InstallerRepositoryURL": f"https://github.com/{self.repository}",
-            "InstallerChannel": self.channel,
-            "InstallerRun": self.run,
-            "InstallerAttempt": self.attempt,
-            "InstallerFeedURL": self.feed_url,
-        }
-        for key, value in expected.items():
-            if info.get(key) != value:
-                raise ValueError(f"IPA {key} does not match the archive request")
 
 
 def stage(request, output):
     """Validate the selected product before exposing a stable transport filename."""
-    product = archive_product(request.app_id)
-    source = output / "export" / f"{product}.ipa"
+    product = request.product
+    source = output / "export" / f"{product.name}.ipa"
     request.validate_ipa(source)
-    descriptor = json.loads(SIGNING_REGISTRY.read_text())[request.app_id]
-    if "icloud_environment" in descriptor:
-        validate_icloud_environment(source, product, descriptor["icloud_environment"])
+    if product.icloud_environment is not None:
+        validate_icloud_environment(source, product.name, product.icloud_environment)
     # Exclusive creation keeps retries from replacing another archive's bytes.
     os.link(source, output / "app.ipa")
-
-
-def public_github_fetch(path):
-    # Public repository reads need no GitHub credential on the signing worker.
-    return request_json(
-        Request(
-            f"https://api.github.com/{path}",
-            headers={
-                "Accept": "application/vnd.github+json",
-                "X-GitHub-Api-Version": API_VERSION,
-            },
-        )
-    )
 
 
 def prepare(request, source, fetch=public_github_fetch, run=subprocess.run):
@@ -170,18 +86,13 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         request = ArchiveRequest(
-            *(
-                os.environ[name]
-                for name in (
-                    "INSTALLER_REPOSITORY",
-                    "INSTALLER_APP_ID",
-                    "INSTALLER_BUILD_SHA",
-                    "INSTALLER_CHANNEL",
-                    "INSTALLER_RUN",
-                    "INSTALLER_ATTEMPT",
-                    "INSTALLER_FEED_URL",
-                )
-            )
+            repository=os.environ["INSTALLER_REPOSITORY"],
+            app_id=os.environ["INSTALLER_APP_ID"],
+            sha=os.environ["INSTALLER_BUILD_SHA"],
+            channel=os.environ["INSTALLER_CHANNEL"],
+            run=os.environ["INSTALLER_RUN"],
+            attempt=os.environ["INSTALLER_ATTEMPT"],
+            feed_url=os.environ["INSTALLER_FEED_URL"],
         )
         if args.command == "prepare":
             if not prepare(request, args.path):

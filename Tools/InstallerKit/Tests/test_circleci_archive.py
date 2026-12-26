@@ -13,6 +13,8 @@ import zipfile
 from Tools.InstallerKit.circleci_archive import main, prepare, stage
 from Tools.InstallerKit.Tests.Support.archive import (
     archive_request,
+    invalid_archives,
+    mismatched_product,
     pull_request,
     write_archive,
 )
@@ -34,9 +36,13 @@ class CircleCIArchiveTests(unittest.TestCase):
     def prepare_pr(self, request, source, pr, run):
         responses = [{"private": False, "full_name": request.repository}, pr]
         with (
-            patch.dict("os.environ", archive_environment(request), clear=True),
+            patch.dict(
+                "os.environ",
+                {**archive_environment(request), "GH_TOKEN": "must-not-send"},
+                clear=True,
+            ),
             patch(
-                "Tools.InstallerKit.circleci_archive.request_json",
+                "Tools.InstallerKit.github_api.request_json",
                 side_effect=responses,
             ) as github,
             patch(
@@ -68,6 +74,19 @@ class CircleCIArchiveTests(unittest.TestCase):
         ):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 replace(archive_request(), **change)
+
+    def test_wrong_signing_product_stops_before_checkout(self):
+        env = archive_environment(archive_request())
+        with (
+            tempfile.TemporaryDirectory() as temporary,
+            mismatched_product(Path(temporary)),
+            patch.dict("os.environ", env, clear=True),
+            patch("Tools.InstallerKit.circleci_archive.prepare") as checkout,
+            redirect_stderr(io.StringIO()) as stderr,
+        ):
+            self.assertEqual(main(["prepare", temporary]), 1)
+            self.assertIn("Signing product does not match", stderr.getvalue())
+            checkout.assert_not_called()
 
     def test_checkout_uses_the_exact_current_commit_and_separate_arguments(self):
         request = archive_request()
@@ -201,24 +220,27 @@ class CircleCIArchiveTests(unittest.TestCase):
                 with self.assertRaises((ValueError, subprocess.CalledProcessError)):
                     prepare(archive_request(), Path(temporary) / "source", fetch, run)
 
-    def test_archive_must_match_every_requested_identity_field(self):
+    def test_validate_accepts_the_requested_archive(self):
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "Where.ipa"
             write_archive(path)
-            archive_request().validate_ipa(path)
-            for key in (
-                "InstallerAppID",
-                "InstallerGitSHA",
-                "InstallerRepositoryURL",
-                "InstallerChannel",
-                "InstallerRun",
-                "InstallerAttempt",
-                "InstallerFeedURL",
+            with patch.dict(
+                "os.environ", archive_environment(archive_request()), clear=True
             ):
-                with self.subTest(key=key):
-                    write_archive(path, {key: "wrong"})
-                    with self.assertRaisesRegex(ValueError, key):
-                        archive_request().validate_ipa(path)
+                self.assertEqual(main(["validate", str(path)]), 0)
+
+    def test_stage_rejects_wrong_stamps_and_missing_extension_before_host_inspection(
+        self,
+    ):
+        request = archive_request()
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary)
+            (output / "export").mkdir()
+            for fault in invalid_archives(output / "export/Where.ipa"):
+                with self.subTest(fault=fault):
+                    with self.assertRaisesRegex((ValueError, KeyError), fault):
+                        stage(request, output)
+                    self.assertFalse((output / "app.ipa").exists())
 
     def test_command_reports_missing_parameters_without_starting_processes(self):
         with (
@@ -314,28 +336,7 @@ class CircleCIArchiveTests(unittest.TestCase):
                     "_CodeSignature/CodeResources",
                 ):
                     archive.writestr(f"Payload/Throw.app/{name}", b"signed fixture")
-            environment = dict(
-                zip(
-                    (
-                        "INSTALLER_REPOSITORY",
-                        "INSTALLER_APP_ID",
-                        "INSTALLER_BUILD_SHA",
-                        "INSTALLER_CHANNEL",
-                        "INSTALLER_RUN",
-                        "INSTALLER_ATTEMPT",
-                        "INSTALLER_FEED_URL",
-                    ),
-                    (
-                        request.repository,
-                        request.app_id,
-                        request.sha,
-                        request.channel,
-                        request.run,
-                        request.attempt,
-                        request.feed_url,
-                    ),
-                )
-            )
+            environment = archive_environment(request)
             with (
                 patch.dict("os.environ", environment, clear=True),
                 redirect_stderr(io.StringIO()) as stderr,

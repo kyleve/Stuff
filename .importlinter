@@ -9,3 +9,43 @@ ancestors =
     Tools
     Tools.**
 depth = 0
+
+[importlinter:contract:ipa-interface]
+name = Callers must use the public IPA reader
+type = protected
+protected_modules =
+    Tools.InstallerKit.ipa.*
+allowed_importers =
+    Tools.InstallerKit.ipa
+
+[importlinter:contract:download]
+name = Download must not load the signing worker
+type = forbidden
+source_modules =
+    Tools.InstallerKit.circleci_distribution
+forbidden_modules =
+    Tools.InstallerKit.circleci_archive
+    Tools.InstallerKit.signing_profiles
+
+[importlinter:contract:publication]
+name = Archive and download must not load publication tools
+type = forbidden
+source_modules =
+    Tools.InstallerKit.circleci_archive
+    Tools.InstallerKit.circleci_distribution
+forbidden_modules =
+    Tools.InstallerKit.installer_distribution
+    Tools.InstallerKit.github_releases
+    Tools.InstallerKit.installer_update_feed
+    Tools.InstallerKit.catalog_writer
+    Tools.InstallerKit.github_catalog
+    Tools.InstallerKit.git_history
+
+[importlinter:contract:shared-pipeline-tests]
+name = Shared pipeline and Flyover tests must run without InstallerKit
+type = forbidden
+source_modules =
+    Tools.Tests.test_circleci_pipeline
+    Tools.Flyover.Tests.test_flyover_distribution
+forbidden_modules =
+    Tools.InstallerKit

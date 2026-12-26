@@ -1,6 +1,6 @@
 # Repository boundaries and test coverage
 
-**Run everything while we simplify the dependencies.** [04](04-tools-and-delivery.md) broke a cycle between Python files. [04.1](04.1-python-boundaries.md#where-was-the-cycle) found one between two whole packages. [04.2](04.2-python-fixtures.md) removed the two-way dependency and put both cycle checks in lint. [04a](04a-signing-and-publication.md) addresses a separate problem. A download command can still reach the GitHub uploader without forming a cycle.
+**Run everything while we simplify the dependencies.** [04](04-tools-and-delivery.md) broke a cycle between Python files. [04.1](04.1-python-boundaries.md#where-was-the-cycle) found one between two whole packages. [04.2](04.2-python-fixtures.md) removed the two-way dependency and put both cycle checks in lint. [04a](04a-signing-and-publication.md) removes a one-way dependency the cycle checks allowed. The download command used to import the GitHub uploader through the signing worker.
 
 Changing one Flyover color broke a [temporary installer reader on the target branch](https://github.com/kyleve/Stuff/blob/234062e862f356d2603dbcf98a566bffca14488d/Plans/2026-12-22-repository-ownership/15d-module-inputs.md#which-test-would-we-have-skipped). Changing a real Swift fixture broke a Flyover website test. [Turbo missed both](experiments.md#can-a-workspace-tool-see-a-real-cross-language-dependency) until we provided the missing inputs. A skipped test cannot tell us what it was about to read.
 
@@ -33,7 +33,7 @@ December 25. The owner requested the [04.1 trial](04.1-python-boundaries.md) bef
 
 December 25. The owner requested execution of [04.2](04.2-python-fixtures.md) on [#820](https://github.com/kyleve/Stuff/pull/820) at [`48989b50e`](https://github.com/kyleve/Stuff/tree/48989b50efeb07640088869669599a1ea8805953). The baseline checks reproduced [04.1](04.1-python-boundaries.md). The [fixture move](https://github.com/kyleve/Stuff/commit/455af4b578f8a7b70f0159ca87e974ba8f85d907) and [cycle checks](https://github.com/kyleve/Stuff/commit/2184425783c7ee0f5c3ec463e68e59010905af9f) are complete. [Hosted lint](https://github.com/kyleve/Stuff/actions/runs/51880858865/job/160399633440) confirmed all 161 Python files. [04a](04a-signing-and-publication.md#refinement-trigger-and-resume-point) was the next draft. No further implementation was requested at that point.
 
-December 25. At the owner’s request we prepared [04a](04a-signing-and-publication.md#refinement-trigger-and-resume-point) after 04.2. [Rehearsal](#rehearsing-the-04a-handoffs) and [review](#preparing-signed-builds-for-execution) are complete. The proposal is ready on [#820](https://github.com/kyleve/Stuff/pull/820). Implementation awaits a separate request.
+December 25. The owner requested execution of [04a](04a-signing-and-publication.md#refinement-trigger-and-resume-point) on [#820 at `f97daa20b`](https://github.com/kyleve/Stuff/tree/f97daa20bd26713cc2f089ac7c13dc7db81155d8). The archive and download commands now use the shared reader. [Step 2](04a-signing-and-publication.md#2-publish-one-checked-build) will move the publisher to it and verify the upload.
 
 ## User stories
 
@@ -239,7 +239,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 
 ## Execution order and planning horizon
 
-[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md) and [04.2](04.2-python-fixtures.md#outcome) are also complete. [04a](04a-signing-and-publication.md#refinement-trigger-and-resume-point) is ready for execution. Later phases remain outlines.
+[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md) and [04.2](04.2-python-fixtures.md#outcome) are also complete. [04a](04a-signing-and-publication.md#refinement-trigger-and-resume-point) is in progress. Later phases remain outlines.
 
 | Proposed order | Stopping point |
 | --- | --- |

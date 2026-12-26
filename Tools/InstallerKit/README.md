@@ -231,9 +231,20 @@ A missing `updates.json` on an existing publication branch also fails deployment
 
 ## Publication contract
 
+### Verifying an archive
+
+[The archive request](archive_request.py) resolves the trusted signing product before a trigger or checkout.
+[Staging](circleci_archive.py) and [download](circleci_distribution.py) pass that product’s registration and the expected run to [the IPA reader](ipa/__init__.py).
+Import `open_for_run` from `Tools.InstallerKit.ipa`. Entering its `with` block checks the app, source, repository, channel, run, archive attempt and feed URL.
+Inside the block, `check_product()` checks the bundle ID, clean source, registered settings and nonempty signing resources for the host and each declared extension. Both commands require both checks before exposing `app.ipa`.
+
+The presence of a profile and signing resources cannot establish the signed entitlements.
+On the Mac, [the signing worker](signing_profiles.py) separately inspects the host executable when the product requires an iCloud environment.
+Keep app-specific expectations for existing stamps in [`requiredInfo`](../../.github/installer-apps.json).
+
 ### From a signed build to an install offer
 
-1. [Distribution](installer_distribution.py) checks the IPA and rechecks the selected source before [publishing the asset](github_releases.py). Both the [CircleCI archive](circleci_archive.py) and distribution still use distribution’s IPA validator. After a verified upload, `finish --app … --receipt …` writes the app, channel, exact source, run, attempt, build details and URLs into a temporary file.
+1. [Distribution](installer_distribution.py) checks the IPA and rechecks the selected source before [publishing the asset](github_releases.py). After a verified upload, `finish --app … --receipt …` writes the app, channel, exact source, run, attempt, build details and URLs into a temporary file.
 2. [The feed command](installer_update_feed.py) reads that file with `--receipt`. [The writer](catalog_writer.py) loads the current catalog and [rechecks the source](distribution_checks.py). For a PR the same [approved observation](distribution_policy.py) supplies the title. Losing the label after upload can therefore leave a binary on GitHub without an install offer.
 3. [The catalog manager](catalog_manager.py) selects the last accepted release of this app on this channel, even after a failed replacement or retirement. [Git history](git_history.py) compares that release’s source with the new source. A failed 101 leaves 100 as the comparison base for 102. If 101 succeeded, 102 starts from 101.
 4. The manager calculates the next catalog in memory. [GitHub storage](github_catalog.py) saves a change against the revision read in step 2. A 409 or 422 on that write restarts from the latest catalog, including fresh approval, title and history. Losing a race to create the branch also restarts the attempt. The writer tries at most five times. The approval and save are separate requests.

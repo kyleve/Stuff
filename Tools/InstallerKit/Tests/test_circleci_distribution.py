@@ -1,4 +1,5 @@
 from contextlib import redirect_stderr, redirect_stdout
+from dataclasses import replace
 from functools import partial
 import io
 import json
@@ -22,7 +23,12 @@ from Tools.InstallerKit.circleci_distribution import (
     main,
     wait_for_archive,
 )
-from Tools.InstallerKit.Tests.Support.archive import archive_request, write_archive
+from Tools.InstallerKit.Tests.Support.archive import (
+    archive_request,
+    invalid_archives,
+    mismatched_product,
+    write_archive,
+)
 from Tools.repository import repository_root
 from Tools.Testing.circleci_distribution_fixtures import (
     ARTIFACT_URL,
@@ -31,6 +37,31 @@ from Tools.Testing.circleci_distribution_fixtures import (
     PROJECT,
     CircleCIServer,
 )
+
+
+def download_args(request, output):
+    return [
+        "--project",
+        PROJECT,
+        "--definition",
+        DEFINITION,
+        "--repository",
+        request.repository,
+        "--app",
+        request.app_id,
+        "--sha",
+        request.sha,
+        "--channel",
+        request.channel,
+        "--run",
+        request.run,
+        "--attempt",
+        request.attempt,
+        "--feed-url",
+        request.feed_url,
+        "--output",
+        str(output),
+    ]
 
 
 def archive_server():
@@ -110,26 +141,7 @@ class CircleCIDistributionTests(unittest.TestCase):
                     ):
                         result = main(
                             [
-                                "--project",
-                                PROJECT,
-                                "--definition",
-                                DEFINITION,
-                                "--repository",
-                                request.repository,
-                                "--app",
-                                request.app_id,
-                                "--sha",
-                                request.sha,
-                                "--channel",
-                                request.channel,
-                                "--run",
-                                request.run,
-                                "--attempt",
-                                request.attempt,
-                                "--feed-url",
-                                request.feed_url,
-                                "--output",
-                                str(output),
+                                *download_args(request, output),
                                 "--github-output",
                                 str(outputs),
                             ]
@@ -275,26 +287,7 @@ class CircleCIDistributionTests(unittest.TestCase):
                 outputs = Path(temporary) / "outputs"
                 code = main(
                     [
-                        "--project",
-                        PROJECT,
-                        "--definition",
-                        DEFINITION,
-                        "--repository",
-                        request.repository,
-                        "--app",
-                        request.app_id,
-                        "--sha",
-                        request.sha,
-                        "--channel",
-                        channel,
-                        "--run",
-                        request.run,
-                        "--attempt",
-                        request.attempt,
-                        "--feed-url",
-                        request.feed_url,
-                        "--output",
-                        str(ipa_path),
+                        *download_args(replace(request, channel=channel), ipa_path),
                         "--github-output",
                         str(outputs),
                     ]
@@ -368,6 +361,29 @@ class CircleCIDistributionTests(unittest.TestCase):
                 (root / "output/Where.ipa").read_bytes(), fixture.read_bytes()
             )
 
+    def test_download_rejects_wrong_stamps_and_missing_extension_without_exposing_an_ipa(
+        self,
+    ):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            fixture = root / "source.ipa"
+            output = root / "output" / "app.ipa"
+            for fault in invalid_archives(fixture):
+                with (
+                    self.subTest(fault=fault),
+                    patch(
+                        "Tools.InstallerKit.circleci_distribution.build_opener"
+                    ) as opener,
+                ):
+                    opener.return_value.open.return_value = io.BytesIO(
+                        fixture.read_bytes()
+                    )
+                    with self.assertRaisesRegex((KeyError, ValueError), fault):
+                        download_ipa(
+                            ARTIFACT_URL, output, archive_request(), "fixture-token"
+                        )
+                    self.assertEqual(list(output.parent.iterdir()), [])
+
     def test_bad_or_oversized_download_leaves_no_partial_archive(self):
         for contents in (b"not an IPA", b"x" * 21):
             with (
@@ -426,6 +442,35 @@ class CircleCIDistributionTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("--definition", result.stdout)
 
+    def test_wrong_signing_product_stops_before_trigger(self):
+        request = archive_request()
+        with (
+            tempfile.TemporaryDirectory() as temporary,
+            mismatched_product(Path(temporary)),
+            patch.dict("os.environ", {"CIRCLECI_TOKEN": "fixture-token"}, clear=True),
+            patch("Tools.InstallerKit.circleci_distribution.CircleCI.start") as start,
+            redirect_stderr(io.StringIO()) as stderr,
+        ):
+            output = Path(temporary) / "app.ipa"
+            self.assertEqual(main(download_args(request, output)), 1)
+            self.assertIn("ValueError", stderr.getvalue())
+            start.assert_not_called()
+            self.assertFalse(output.exists())
+
+    def test_download_never_overwrites_an_existing_destination(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary) / "app.ipa"
+            output.write_bytes(b"previous")
+            with patch(
+                "Tools.InstallerKit.circleci_distribution.build_opener"
+            ) as opener:
+                with self.assertRaisesRegex(ValueError, "destination must not exist"):
+                    download_ipa(
+                        ARTIFACT_URL, output, archive_request(), "fixture-token"
+                    )
+                opener.assert_not_called()
+            self.assertEqual(output.read_bytes(), b"previous")
+
     def test_command_rejects_missing_token_before_network_or_output(self):
         request = archive_request()
         with (
@@ -436,30 +481,7 @@ class CircleCIDistributionTests(unittest.TestCase):
         ):
             output = Path(temporary) / "Where.ipa"
             self.assertEqual(
-                main(
-                    [
-                        "--project",
-                        PROJECT,
-                        "--definition",
-                        DEFINITION,
-                        "--repository",
-                        request.repository,
-                        "--app",
-                        request.app_id,
-                        "--sha",
-                        request.sha,
-                        "--channel",
-                        request.channel,
-                        "--run",
-                        request.run,
-                        "--attempt",
-                        request.attempt,
-                        "--feed-url",
-                        request.feed_url,
-                        "--output",
-                        str(output),
-                    ]
-                ),
+                main(download_args(request, output)),
                 1,
             )
             self.assertIn(
@@ -497,30 +519,7 @@ class CircleCIDistributionTests(unittest.TestCase):
             ):
                 output = Path(temporary) / "Where.ipa"
                 self.assertEqual(
-                    main(
-                        [
-                            "--project",
-                            PROJECT,
-                            "--definition",
-                            DEFINITION,
-                            "--repository",
-                            request.repository,
-                            "--app",
-                            request.app_id,
-                            "--sha",
-                            request.sha,
-                            "--channel",
-                            request.channel,
-                            "--run",
-                            request.run,
-                            "--attempt",
-                            request.attempt,
-                            "--feed-url",
-                            request.feed_url,
-                            "--output",
-                            str(output),
-                        ]
-                    ),
+                    main(download_args(request, output)),
                     1,
                 )
                 self.assertEqual(
@@ -536,8 +535,6 @@ class CircleCIDistributionTests(unittest.TestCase):
                 self.assertFalse(output.exists())
 
     def test_second_app_uses_same_trusted_controller_with_its_own_identity(self):
-        from dataclasses import replace
-
         request = replace(archive_request(), app_id="throw")
         self.client.start(DEFINITION, request)
         payload = json.loads(self.server.requests[0].data)
@@ -568,30 +565,7 @@ class CircleCIDistributionTests(unittest.TestCase):
             ):
                 output = Path(temporary) / "Where.ipa"
                 self.assertEqual(
-                    main(
-                        [
-                            "--project",
-                            PROJECT,
-                            "--definition",
-                            DEFINITION,
-                            "--repository",
-                            request.repository,
-                            "--app",
-                            request.app_id,
-                            "--sha",
-                            request.sha,
-                            "--channel",
-                            request.channel,
-                            "--run",
-                            request.run,
-                            "--attempt",
-                            request.attempt,
-                            "--feed-url",
-                            request.feed_url,
-                            "--output",
-                            str(output),
-                        ]
-                    ),
+                    main(download_args(request, output)),
                     1,
                 )
                 self.assertNotIn("secret", stderr.getvalue())

@@ -62,21 +62,32 @@ unittest.main(module=None)
             "test_published_catalog_command_keeps_existing_builds_and_retired_history",
         )
 
-    def test_circleci_can_prepare_and_hand_off_an_archive_without_the_feed_command(
-        self,
-    ):
-        archive = "test_circleci_archive.CircleCIArchiveTests."
-        controller = "test_circleci_distribution.CircleCIDistributionTests."
+    def test_reader_needs_no_signing_or_release_clients(self):
         self.run_without(
-            ("installer_update_feed",),
-            archive
-            + "test_checkout_uses_the_exact_current_commit_and_separate_arguments",
-            archive
-            + "test_stale_unlabeled_forked_or_conflicted_requests_never_checkout_code",
-            controller
-            + "test_command_uses_default_transport_to_retry_discovery_until_its_deadline",
-            controller
-            + "test_only_a_confirmed_main_supersession_skips_the_signed_handoff",
+            (
+                "archive_request",
+                "circleci_archive",
+                "circleci_distribution",
+                "signing_profiles",
+                "github_api",
+                "github_releases",
+            ),
+            "test_ipa",
+        )
+
+    def test_archive_and_download_need_no_publication_tools(self):
+        publication = (
+            "installer_distribution",
+            "github_releases",
+            "installer_update_feed",
+            "catalog_writer",
+            "github_catalog",
+            "git_history",
+        )
+        self.run_without(publication, "test_circleci_archive")
+        self.run_without(
+            (*publication, "circleci_archive", "signing_profiles"),
+            "test_circleci_distribution",
         )
 
     def test_policy_needs_only_observed_values(self):

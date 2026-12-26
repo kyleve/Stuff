@@ -1,6 +1,6 @@
 # 04a · Verify and publish one signed build
 
-- Status: ready
+- Status: executing
 - Depends on: [04 · Release catalog](04-tools-and-delivery.md), [04.1 · Python boundary trial](04.1-python-boundaries.md), [04.2 · Python fixture ownership and cycles](04.2-python-fixtures.md)
 - Shared context: [Who owns an installer release?](README.md#who-owns-an-installer-release)
 
@@ -211,14 +211,23 @@ December 25. [04.1](04.1-python-boundaries.md) supports the checkout package und
 
 ## Progress and execution record
 
-- [ ] Isolate the reader and request. Enforce the import rules.
+- [x] Isolate the reader and request. Enforce the import rules.
 - [ ] Tie the published bytes to the checked build.
 - [ ] Verify the real release and receipt handoff, review and publish the implementation.
 
+### Archive and download
+
+December 25, 2026. The [deployed callers](#which-callers-must-keep-working) still matched. Both commands now resolve the signing product once and use [the reader](../../Tools/InstallerKit/ipa/__init__.py). The publisher still uses the original checks until step 2.
+
+- On system Python 3.9.6 and pinned 3.12.16 with `-B -S`, all 12 [startup probes](experiments.md#can-the-controller-still-start) and 93 focused tests passed. Both discovered 232 InstallerKit Python tests, up from 222. In a disposable checkout, renaming the private reader and changing the re-export preserved discovery and lint.
+- With publication imports blocked, the 15 archive and 21 download cases passed. Download also ran without signing code. All 17 shared pipeline and Flyover cases passed without InstallerKit. Restoring each of the six forbidden imports at each command, both signing imports at download and the shared fixture dependency produced 15 failures per interpreter. Removing them restored the passing controls.
+- Independent architecture review found that a caller could mutate required settings between checks. The [registration](../../Tools/InstallerKit/installer_apps.py) now freezes them. [The regression test](../../Tools/InstallerKit/Tests/test_ipa.py) tries to relax a requirement mid-inspection. Simplicity review removed a signing lookup from the IPA fixture and made both commands name their inputs. Correctness review confirmed the callers and isolation tests.
+- The [verification commands](#acceptance-and-verification) passed 232 Python and 26 Ruby InstallerKit tests, 11 installed catalog tests, 30 pipeline, Flyover and CI tests and 27 CircleCI tests. Lint covered 165 Python files and kept all five contracts. All 14 import tests and eight web lint tests passed. The unsigned preflights follow the publication work.
+
 ## Refinement trigger and resume point
 
-[Review](README.md#preparing-signed-builds-for-execution) after [04.2](04.2-python-fixtures.md#what-remains-for-signing) is complete. On a separate request to implement 04a, recheck the [deployed callers](#which-callers-must-keep-working), reproduce the [controls](README.md#rehearsing-the-04a-handoffs) and start [step 1](#1-separate-archive-preparation-from-file-inspection). Reopen Q-10 if a deployed caller needs to change.
+Execution began on December 25 from [the reviewed proposal](https://github.com/kyleve/Stuff/blob/f97daa20bd26713cc2f089ac7c13dc7db81155d8/Plans/2026-12-23-repository-boundaries/04a-signing-and-publication.md). Continue with [step 2](#2-publish-one-checked-build). Reopen Q-10 if a deployed caller needs to change.
 
 ## Outcome
 
-No implementation started.
+In progress.

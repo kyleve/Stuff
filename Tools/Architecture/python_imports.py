@@ -2,11 +2,12 @@
 # requires-python = ">=3.12,<3.13"
 # dependencies = ["import-linter==2.18", "grimp==3.21"]
 # ///
-"""Check coverage and module cycles before checking dependencies between packages."""
+"""Check Python source coverage, cycles and static dependencies under Tools."""
 
 from graphlib import CycleError, TopologicalSorter
 from pathlib import Path
 import subprocess
+import sys
 
 import grimp
 
@@ -66,10 +67,29 @@ def check_modules(root):
     )
 
 
+def check_ipa_imports():
+    # Keep external names out of the checkout inventory and cycle checks.
+    graph = grimp.build_graph("Tools", include_external_packages=True, cache_dir=None)
+    package = "Tools.InstallerKit.ipa"
+
+    def inside_reader(name):
+        return name == package or name.startswith(package + ".")
+
+    for module in sorted(name for name in graph.modules if inside_reader(name)):
+        for dependency in sorted(graph.find_modules_directly_imported_by(module)):
+            if inside_reader(dependency):
+                continue
+            if dependency.partition(".")[0] not in sys.stdlib_module_names:
+                raise ValueError(
+                    f"IPA reader requires only the standard library: {module} -> {dependency}"
+                )
+
+
 def main():
     root = repository_root(__file__)
     try:
         check_modules(root)
+        check_ipa_imports()
     except ValueError as error:
         raise SystemExit(str(error)) from error
     return subprocess.run(

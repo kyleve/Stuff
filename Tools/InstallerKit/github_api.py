@@ -31,17 +31,26 @@ def request_json(request, allow_missing=False):
         raise ValueError(f"{request.host}: HTTP {error.code}") from error
 
 
-def github_fetch(path: str):
-    token = os.environ.get("GH_TOKEN", "")
-    if not token:
-        raise ValueError("GH_TOKEN is required to check the current branch and label")
+def _fetch(path, headers):
     return request_json(
         Request(
             f"https://api.github.com/{path}",
             headers={
-                "Authorization": f"Bearer {token}",
                 "Accept": "application/vnd.github+json",
                 "X-GitHub-Api-Version": API_VERSION,
+                **headers,
             },
         )
     )
+
+
+def public_github_fetch(path: str):
+    """Never send credentials on the signing worker's public repository reads."""
+    return _fetch(path, {})
+
+
+def github_fetch(path: str):
+    token = os.environ.get("GH_TOKEN", "")
+    if not token:
+        raise ValueError("GH_TOKEN is required to check the current branch and label")
+    return _fetch(path, {"Authorization": f"Bearer {token}"})

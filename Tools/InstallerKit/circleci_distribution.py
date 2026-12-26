@@ -10,8 +10,9 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, build_opener
 import zipfile
 
-from Tools.InstallerKit.circleci_archive import ArchiveRequest, public_github_fetch
+from Tools.InstallerKit.archive_request import ArchiveRequest
 from Tools.InstallerKit.distribution_checks import approved_state
+from Tools.InstallerKit.github_api import public_github_fetch
 from Tools.circleci_pipeline import (
     ArchiveTimeout,
     ArtifactRedirects,
@@ -93,13 +94,13 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         request = ArchiveRequest(
-            args.repository,
-            args.app,
-            args.sha,
-            args.channel,
-            args.run,
-            args.attempt,
-            args.feed_url,
+            repository=args.repository,
+            app_id=args.app,
+            sha=args.sha,
+            channel=args.channel,
+            run=args.run,
+            attempt=args.attempt,
+            feed_url=args.feed_url,
         )
         if args.output.exists():
             raise ValueError("Archive destination must not exist")
