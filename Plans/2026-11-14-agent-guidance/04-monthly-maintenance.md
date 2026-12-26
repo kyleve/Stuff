@@ -6,6 +6,15 @@ Dependencies: [03](03-validation.md)
 
 Scope: [US-05 and R-05](README.md#outcome-and-requirements), preserving R-01–R-04 and X-01–X-04. The user selected the destination and publication policy in [Q-05 and Q-06](README.md#shared-decisions-and-questions).
 
+## Summary
+
+A byte limit cannot spot repeated instructions or tell when an edit lost an exception.
+
+1. **Review guidance on the first Monday of each month.** The local schedule depends on the computer and app being available.
+2. **Leave fixes open for review.** A clean audit makes no tracked changes.
+
+## Why review guidance before it reaches the limit?
+
 The checker can reject a chain that crosses its limit. It cannot tell whether two files repeat the same advice or a shorter version dropped a useful exception. At this point the largest chain had only 871 bytes to spare. The user wanted someone to review that growth periodically, while there was still room to make a considered edit.
 
 ## What the audit does

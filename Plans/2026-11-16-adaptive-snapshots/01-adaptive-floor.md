@@ -4,7 +4,11 @@
 - Depends on: None
 - Covers Q-01 and Q-03 under [R-01–R-04 and X-01–X-03](README.md#outcome-and-requirements).
 
-At 0.25 seconds, all 61 images passed their usual checks. But 13 showed more drift, and comparing the images took longer than we saved by capturing them early. We kept a minimum wait of 0.5 seconds.
+## Summary
+
+MainTabs can look stable before UIKit finishes adjusting the tab bar glass.
+
+1. **Cut the adaptive minimum from 1.5 seconds to half a second.** At a quarter second, 13 images drifted more and comparisons erased the saving.
 
 ## Why a loaded view still needs time
 

@@ -4,6 +4,15 @@
 - Depends on [01](01-region-hierarchy.md) for the manifest and catalog checks.
 - Covers [R-03 and R-04](README.md#requirements) for S-01 and S-03 within the [offline and coverage limits](README.md#scope-boundaries).
 
+## Summary
+
+A publisher can replace a boundary file under the same date, and the old updater could erase working data before detecting a problem.
+
+1. **Reproduce an offline catalog from pinned inputs and inspect what changed.**
+2. **Keep the installed catalog intact when a candidate fails validation.**
+
+## Why fetching and installation are separate
+
 A publisher can replace a download without changing its year. A maintainer needs to see which bytes changed, reproduce the previous result and reject a bad candidate without losing the installed catalog. The old Ruby generator removed live geometry before finishing its input checks. The replacement separates fetching, comparison and installation.
 
 The first candidate included both country outlines. [Plan 04](04-country-geometry.md) removed them. [Plan 06](06-tracking-and-display-boundaries.md) split each subdivision into two products and [plan 07](07-tracking-accuracy.md) added the final accuracy requirement. Use the [current commands and dependency pins](../../Where/RegionKit/README.md#regenerating) for a new release.

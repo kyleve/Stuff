@@ -4,9 +4,17 @@
 - Depends on: None. [01's return to full validation](01-run-every-test.md) and this investigation share a source baseline.
 - Shared context: [Overview](README.md)
 
-## Deliverable
+## Summary
 
-A reviewer can compare restructuring tools, adopting a build system and keeping broad test groups against the same hard case. In [#814](https://github.com/kyleve/Stuff/blob/234062e862f356d2603dbcf98a566bffca14488d/Plans/2026-12-22-repository-ownership/15d-module-inputs.md#which-test-would-we-have-skipped), a temporary InstallerKit test on the target branch read Flyover’s stylesheet. A color edit on the PR branch passed all 17 Flyover tests. The proposed selector skipped the only failing InstallerKit test on the merge. Any proposed replacement must explain what prevents the read or guarantees the test runs.
+The build graph misses files that tests and generators read directly.
+
+1. **Keep uncertain consumers running together.** A workspace scheduler missed both a stylesheet reader and a test of a shared Swift fixture.
+2. **Check packages in isolation.** Python and Ruby both installed successfully with a missing dependency. Running the installed consumers exposed it.
+3. **Try the InstallerKit handoff first.** A staged site reproduced all 12 fixture pages byte for byte without access to the checkout.
+
+## Which failure must a replacement catch?
+
+In [#814](https://github.com/kyleve/Stuff/blob/234062e862f356d2603dbcf98a566bffca14488d/Plans/2026-12-22-repository-ownership/15d-module-inputs.md#which-test-would-we-have-skipped), a temporary InstallerKit test on the target branch read Flyover’s stylesheet. A color edit on the PR branch passed all 17 Flyover tests. The proposed selector skipped the only failing InstallerKit test on the merge. Any proposed replacement must explain what prevents the read or guarantees the test runs.
 
 ## Results
 

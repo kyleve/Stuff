@@ -9,8 +9,10 @@
 Checking or rebuilding a region candidate should leave the installed geometry untouched.
 
 1. **Check a data change offline.** Keep the [current command](../../Apple/Apps/Where/RegionKit/Tools/generate-regions.rb) and validate with Ruby and Swift.
-2. **Reproduce a candidate separately.** Use the pinned Python wheels and original download cache. Only adoption can replace installed inputs with the candidate.
+2. **Reproduce a candidate separately.** Use the pinned Python wheels and the original download cache. Only adoption can replace installed inputs with the candidate.
 3. **Make the Ruby dependencies reviewable.** Revisit package interfaces and dependency checks when refining the generator and release tools.
+
+## Which commands can change installed geometry?
 
 | Operation | What it writes |
 | --- | --- |

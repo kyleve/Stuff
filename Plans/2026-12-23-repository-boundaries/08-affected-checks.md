@@ -4,11 +4,21 @@
 - Depends on: [01](01-run-every-test.md), [02](02-boundary-trials.md), [03](03-installer-handoff.md)
 - Shared context: [Overview](README.md)
 
-## Intended outcome
+## Summary
 
-Evaluate whether predicting checks for the installer family would pay off. Keep every required check running. For example, after [03](03-installer-handoff.md) we expect a template edit to reach the site, its generated pages and the WebKit bundle. Keep the full InstallerKit and Flyover tool suites running. Today they exercise the two site builders separately. The [deployment workflow](../../.github/workflows/installer-pages.yml) assembles the tree on main. Include [05's offline assembly check](05-flyover-and-pages.md#check-the-three-outputs-together) once available. Exercise [05a's publisher](05a-pages-deployment.md) with fake services, including interleaved updates and a failed retry. Neither check needs release authority. A new site registers with npm and its producer, without edits to a central source scanner. If an input can still be read from anywhere, keep its possible consumers running together.
+A shorter test run only helps if it catches the failures a full run would find.
 
-The agreed units are **whole native test bundles, whole site workspaces and tool package suites**. A shared test host or a snapshot shard is an execution choice. Keep model concerns and inexpensive global guards broad until a narrower decision would save meaningful work.
+1. **Measure what a smaller run could save first.** Stop if even perfect predictions would save too little time or Mac capacity.
+2. **Make predictions for whole native bundles, site workspaces and tool package suites.** Keep possible consumers together when their inputs are uncertain.
+3. **Test predictions while every check still runs.** Compare them with deliberately introduced failures. Enabling any reduction requires a separate decision.
+
+## Which checks could a template edit affect?
+
+After [03](03-installer-handoff.md), an installer template edit should reach the site, its generated pages and the WebKit bundle. Keep the full InstallerKit and Flyover tool suites running. Today they exercise the two site builders separately. The [deployment workflow](../../.github/workflows/installer-pages.yml) assembles the tree on main.
+
+Include [05's offline assembly check](05-flyover-and-pages.md#check-the-three-outputs-together) once available. Exercise [05a's publisher](05a-pages-deployment.md) with fake services, including interleaved updates and a failed retry. Neither check needs release authority. A new site registers with npm and its producer, without edits to a central source scanner.
+
+A shared test host or a snapshot shard is an execution choice. Keep model concerns and inexpensive global guards broad until a narrower decision would save meaningful work.
 
 ## Would a smaller run help?
 

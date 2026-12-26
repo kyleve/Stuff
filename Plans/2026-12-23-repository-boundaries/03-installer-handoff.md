@@ -4,9 +4,15 @@
 - Depends on: [01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md)
 - Shared context: [Overview](README.md)
 
-## Deliverable
+## Summary
 
-Change a website template and check the real pages in WebKit without signing an app. The ordinary npm check will use an installed Python package to prepare one file, then run the four TypeScript cases. A developer who already has that file can run the cases directly with Node alone. Change a catalog rule and check what installed apps would receive, including builds the website never displays.
+A working installer page could hide a catalog error that made the embedded updater reject every build.
+
+1. **Check both outputs from one catalog.** The website lists apps, and each embedded updater reads the public feed for its own builds. Both need valid installation links.
+2. **Run the four site tests with Node and a prepared example.** The ordinary npm command uses the installed Python package to regenerate it.
+3. **Check the real pages in WebKit without signing an app.** All 12 offline pages matched the original renderer byte for byte.
+
+## What can a page check miss?
 
 Before this change, [site preparation](https://github.com/kyleve/Stuff/blob/effb34f1eaaaebeb8376b087f0f5de57bf42112a/Tools/InstallerKit/installer_site_data.py) mixed display data with files required by installed apps. A duplicate commit in an older release left the displayed data unchanged but caused two versions of [the Swift reader](../../Apple/Shared/InstallerKit/Sources/UpdateCatalog.swift) to reject the entire catalog in [a controlled trial](experiments.md#what-can-a-green-website-miss). Checking the visible pages alone would have missed the failure.
 

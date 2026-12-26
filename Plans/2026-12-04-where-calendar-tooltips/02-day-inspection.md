@@ -4,12 +4,15 @@
 - Depends on: [01 — Broadway tooltip container](01-tooltip-container.md)
 - [Overview and decisions](README.md#questions-and-resolutions) · Q-01, Q-04–07
 
-## Deliverable
+## Summary
 
-In Your Year or a Locations calendar, tap a day to read it.
-Hold briefly and drag to compare days without moving the calendar.
-Lift to keep the card open. Tap **View attachments** to open that day's saved items.
-A plain swipe still scrolls.
+A crowded cell in Your Year or a Locations calendar leaves little room for flight details and saved items.
+
+1. **Tap to inspect a day or hold and drag to compare dates.** Lifting keeps the card open and a plain swipe still scrolls.
+2. **Open attachments for the selected date from its card.**
+
+## Where day inspection applies
+
 The original [month summary](03-month-ranges.md) also used these facts. [Plan 04](04-direct-month-zoom.md) keeps inspection in the full-size calendar.
 
 This delivers [R-01–04 and R-07](README.md#requirements) for US-01, US-03 and US-04, while preserving R-06.

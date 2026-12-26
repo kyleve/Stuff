@@ -2,6 +2,16 @@
 
 **Status** `outline` · [US-04 · R-10](README.md#stories-and-requirements) · [STU-349 · Unfamiliar regions](https://linear.app/kve/issue/STU-349) · [STU-358 · Manual-day collisions](https://linear.app/kve/issue/STU-358)
 
+## Summary
+
+Merging an older backup could undo a recent correction or remove a region this app cannot display.
+
+1. **Import compatible history once.** Repeating Merge should leave user records unchanged.
+2. **Preserve unfamiliar regions and newer decisions.** Flag days where the phone’s version wins.
+3. **Reserve Replace for deliberately starting a new history.**
+
+## An older backup and a newer correction
+
 Imagine merging last month’s backup into your phone. The archive says you spent Friday in Ontario. You have since corrected Friday to New York and removed Ontario from your primary list. You want the missing history in the archive, but you also want those later decisions to survive.
 
 With **Merge**, Where should import compatible changes and flag any day where it had to keep the phone’s version. Importing the same file again should leave user records alone. **Replace** deliberately starts a new generation of history from the archive. The [first rollout](../2026-11-29-where-sync-rollout/01-two-phone-trial.md) uses only Replace on a fresh local installation, so Merge can wait.

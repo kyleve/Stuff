@@ -4,9 +4,13 @@
 - Depends on: [03 · Installer handoff](03-installer-handoff.md), [03a · Flyover trial](03a-flyover-trial.md)
 - Shared context: [Overview](README.md)
 
-## Intended outcome
+## Summary
 
-A maintainer can change Flyover navigation and test the new viewer with an existing manifest, screenshots and thumbnails. They can leave the simulator off. An installer maintainer can produce a verified local archive while Station Type is broken. Building it leaves the live site unchanged. Check each product separately, then check a combined tree offline. [05a](05a-pages-deployment.md) owns independent publication.
+Today a broken Station Type build can block an installer update, and a Flyover export builds the viewer before capturing screenshots.
+
+1. **Build each website on its own.** InstallerKit, Station Type and Flyover should each produce a verified archive without the other two projects.
+2. **Test a new Flyover viewer with an existing capture.** Keep the simulator off. [Q-11](README.md#questions-and-resolutions) will determine which older captures must work.
+3. **Check the combined site offline.** Verify all three archives together without changing the live site. [05a](05a-pages-deployment.md) owns publication.
 
 ## Which output does each product own?
 

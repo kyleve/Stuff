@@ -6,6 +6,15 @@ Dependencies: none.
 
 Scope: [R-01, R-04 and X-01](README.md#requirements-and-scope).
 
+## Summary
+
+Six explicit Where configurations produced right-to-left images the team no longer wanted in the regular suite.
+
+1. **Remove the six cases and their matching references.** No shared default selected them.
+2. **Keep explicit right-to-left exports available in Flyover.**
+
+## Where the six cases came from
+
 A developer can ask Flyover to export a screen right to left. That option is useful even when the ordinary image suite has no right-to-left (RTL) references. The November 17 review traced every RTL image to an explicit configuration on a Where screen. No shared preset or default export selected one.
 
 That made the change small. Remove those configurations and their matching PNGs, document the defaults and leave the app and the explicit direction APIs alone. The unit tests still check that asking for RTL affects the configuration identifier and that a caller can request both directions.

@@ -8,7 +8,7 @@ import sys
 import tempfile
 import unittest
 
-from Tools.Reports.pr_change_counts import framework_name
+from Tools.Reports.pr_change_counts import framework_name, tool_name
 from Tools.repository import repository_root
 
 
@@ -74,6 +74,25 @@ class FrameworkNameTests(unittest.TestCase):
                     )
 
 
+class ToolNameTests(unittest.TestCase):
+    def test_labels_come_from_the_diff_path(self):
+        for path, label in (
+            ("Tools/Reports/pr_change_counts.py", "Reports"),
+            ("Tools/setup-linux.sh", "setup-linux"),
+            ("pr-change-counts", "pr-change-counts"),
+            ("Apple/Apps/Where/RegionKit/Tools/source/data.json", "RegionKit"),
+            (
+                "Apple/Shared/Periscope/Prototypes/Benchmark/Sources/Main.swift",
+                "Benchmark",
+            ),
+            (".circleci/selection.py", ".circleci"),
+            ("Tools/Bad|Name\nRow/file.py", "Other"),
+            ("bad|command", "Other"),
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(tool_name(os.fsencode(path)), label)
+
+
 class PRChangeCountsTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory(prefix="pr counts ü ")
@@ -85,6 +104,8 @@ class PRChangeCountsTests(unittest.TestCase):
             **os.environ,
             "GIT_CONFIG_GLOBAL": os.devnull,
             "GIT_CONFIG_NOSYSTEM": "1",
+            # A later fixture commit stages every file left by the previous run.
+            "PYTHONDONTWRITEBYTECODE": "1",
         }
         for name in (
             "pr-change-counts",
@@ -160,19 +181,17 @@ class PRChangeCountsTests(unittest.TestCase):
         head = self.commit()
 
         expected = (
-            "| Category | Files | Lines added | Lines deleted | Binary files |\n"
-            "| --- | ---: | ---: | ---: | ---: |\n"
-            "| Markdown | 2 | 1 | 3 | 0 |\n"
-            "| App code | 1 | 2 | 1 | 0 |\n"
-            "| Resources | 2 | 1 | 0 | 1 |\n"
-            "| Tests | 1 | 1 | 0 | 0 |\n"
-            "| Configuration | 1 | 1 | 0 | 0 |\n"
-            "| Tooling | 1 | 1 | 0 | 0 |\n"
-            "| Other | 1 | 1 | 0 | 0 |\n"
-            "| Snapshots added | 2 | 0 | 0 | 2 |\n"
-            "| Snapshots removed | 2 | 0 | 0 | 2 |\n"
-            "| Snapshots changed | 2 | 0 | 0 | 2 |\n"
-            "| **Total** | 15 | 8 | 4 | 7 |\n"
+            "| Markdown | 2 | 1 | 3 | -2 | 0 |\n"
+            "| App code | 1 | 2 | 1 | +1 | 0 |\n"
+            "| Resources | 2 | 1 | 0 | +1 | 1 |\n"
+            "| Tests | 1 | 1 | 0 | +1 | 0 |\n"
+            "| Configuration | 1 | 1 | 0 | +1 | 0 |\n"
+            "| Tooling | 1 | 1 | 0 | +1 | 0 |\n"
+            "| Other | 1 | 1 | 0 | +1 | 0 |\n"
+            "| Snapshots added | 2 | 0 | 0 | 0 | 2 |\n"
+            "| Snapshots removed | 2 | 0 | 0 | 0 | 2 |\n"
+            "| Snapshots changed | 2 | 0 | 0 | 0 | 2 |\n"
+            "| **Total** | 15 | 8 | 4 | +4 | 7 |\n"
         )
         self.git("switch", "-q", "main")
         self.assert_report(expected, "--base", "main", "--head", head)
@@ -186,9 +205,9 @@ class PRChangeCountsTests(unittest.TestCase):
     def test_framework_rows_partition_app_and_test_counts_independently(self):
         core = "Where/WhereCore"
         ui = "Where/WhereUI"
-        self.write(f"{core}/Sources/Deleted.swift", "old\ncode\n")
+        self.write(f"{core}/Sources/Deleted.swift", "old\n" * 46)
         self.write(f"{core}/Sources/Moved.swift", "unchanged\n")
-        self.write(f"{ui}/Tests/Deleted.swift", "old test\n")
+        self.write(f"{ui}/Tests/Deleted.swift", "old test\n" * 45)
         base = self.commit()
 
         self.write(f"{ui}/Sources/Screen.swift", "one\ntwo\nthree\n")
@@ -203,26 +222,56 @@ class PRChangeCountsTests(unittest.TestCase):
         self.git("switch", "-q", "--detach", base)
 
         self.assert_report(
-            "| Category | Files | Lines added | Lines deleted | Binary files |\n"
-            "| --- | ---: | ---: | ---: | ---: |\n"
-            "| Tests | 4 | 7 | 1 | 1 |\n"
-            "| &nbsp;&nbsp;&nbsp;&nbsp;WhereCore | 2 | 4 | 0 | 1 |\n"
-            "| &nbsp;&nbsp;&nbsp;&nbsp;WhereUI | 2 | 3 | 1 | 0 |\n"
-            "| App code | 4 | 5 | 2 | 0 |\n"
-            "| &nbsp;&nbsp;&nbsp;&nbsp;WhereUI | 2 | 3 | 0 | 0 |\n"
-            "| &nbsp;&nbsp;&nbsp;&nbsp;BroadwayCore | 1 | 2 | 0 | 0 |\n"
-            "| &nbsp;&nbsp;&nbsp;&nbsp;WhereCore | 1 | 0 | 2 | 0 |\n"
-            "| Snapshots added | 1 | 0 | 0 | 1 |\n"
-            "| **Total** | 9 | 12 | 3 | 2 |\n",
+            "| Tests | 4 | 7 | 45 | -38 | 1 |\n"
+            "| &nbsp;&nbsp;&nbsp;&nbsp;WhereUI | 2 | 3 | 45 | -42 | 0 |\n"
+            "| &nbsp;&nbsp;&nbsp;&nbsp;WhereCore | 2 | 4 | 0 | +4 | 1 |\n"
+            "| App code | 4 | 5 | 46 | -41 | 0 |\n"
+            "| &nbsp;&nbsp;&nbsp;&nbsp;WhereCore | 1 | 0 | 46 | -46 | 0 |\n"
+            "| &nbsp;&nbsp;&nbsp;&nbsp;WhereUI | 2 | 3 | 0 | +3 | 0 |\n"
+            "| &nbsp;&nbsp;&nbsp;&nbsp;BroadwayCore | 1 | 2 | 0 | +2 | 0 |\n"
+            "| Snapshots added | 1 | 0 | 0 | 0 | 1 |\n"
+            "| **Total** | 9 | 12 | 91 | -79 | 2 |\n",
             "--base",
             base,
             "--head",
             head,
         )
 
+    def test_only_multi_group_categories_above_fifty_changed_lines_expand(self):
+        self.write("Tools/CI/retired.py", "old\n" * 25)
+        base = self.commit()
+        self.git("rm", "Tools/CI/retired.py")
+        self.write("Tools/Reports/new.py", "new\n" * 25)
+        self.write("Core/Sources/Model.swift", "model\n" * 51)
+        self.write("Core/Tests/Model.swift", "model test\n" * 49)
+        self.write("UI/Tests/View.swift", "view test\n")
+        self.commit()
+
+        self.assert_report(
+            "| App code | 1 | 51 | 0 | +51 | 0 |\n"
+            "| Tests | 2 | 50 | 0 | +50 | 0 |\n"
+            "| Tooling | 2 | 25 | 25 | 0 | 0 |\n"
+            "| **Total** | 5 | 126 | 25 | +101 | 0 |\n",
+            "--base",
+            base,
+        )
+
+        self.write("Tools/Reports/extra.py", "extra\n")
+        self.commit()
+        self.assert_report(
+            "| Tooling | 3 | 26 | 25 | +1 | 0 |\n"
+            "| &nbsp;&nbsp;&nbsp;&nbsp;Reports | 2 | 26 | 0 | +26 | 0 |\n"
+            "| &nbsp;&nbsp;&nbsp;&nbsp;CI | 1 | 0 | 25 | -25 | 0 |\n"
+            "| App code | 1 | 51 | 0 | +51 | 0 |\n"
+            "| Tests | 2 | 50 | 0 | +50 | 0 |\n"
+            "| **Total** | 6 | 127 | 25 | +102 | 0 |\n",
+            "--base",
+            base,
+        )
+
     def test_unowned_paths_stay_in_the_table_without_injecting_markdown(self):
         base = self.commit()
-        self.write("Workspace.swift", "workspace\n")
+        self.write("Workspace.swift", "workspace\n" * 48)
         self.write("Shared/Bad|Name\nRow/Sources/File.swift", "unsafe label\n")
         self.write("Shared/_WhereUI_/Sources/File.swift", "literal underscores\n")
         self.write("Where/WhereUI/Sources/Screen.swift", "screen\n")
@@ -230,14 +279,12 @@ class PRChangeCountsTests(unittest.TestCase):
         self.commit()
 
         self.assert_report(
-            "| Category | Files | Lines added | Lines deleted | Binary files |\n"
-            "| --- | ---: | ---: | ---: | ---: |\n"
-            "| App code | 4 | 4 | 0 | 0 |\n"
-            "| &nbsp;&nbsp;&nbsp;&nbsp;Other | 2 | 2 | 0 | 0 |\n"
-            "| &nbsp;&nbsp;&nbsp;&nbsp;WhereUI | 1 | 1 | 0 | 0 |\n"
-            "| &nbsp;&nbsp;&nbsp;&nbsp;\\_WhereUI\\_ | 1 | 1 | 0 | 0 |\n"
-            "| Tests | 1 | 1 | 0 | 0 |\n"
-            "| **Total** | 5 | 5 | 0 | 0 |\n",
+            "| App code | 4 | 51 | 0 | +51 | 0 |\n"
+            "| &nbsp;&nbsp;&nbsp;&nbsp;Other | 2 | 49 | 0 | +49 | 0 |\n"
+            "| &nbsp;&nbsp;&nbsp;&nbsp;WhereUI | 1 | 1 | 0 | +1 | 0 |\n"
+            "| &nbsp;&nbsp;&nbsp;&nbsp;\\_WhereUI\\_ | 1 | 1 | 0 | +1 | 0 |\n"
+            "| Tests | 1 | 1 | 0 | +1 | 0 |\n"
+            "| **Total** | 5 | 52 | 0 | +52 | 0 |\n",
             "--base",
             base,
         )
@@ -262,12 +309,10 @@ class PRChangeCountsTests(unittest.TestCase):
         self.commit()
 
         self.assert_report(
-            "| Category | Files | Lines added | Lines deleted | Binary files |\n"
-            "| --- | ---: | ---: | ---: | ---: |\n"
-            "| Plan revision history | 4 | 3 | 1 | 0 |\n"
-            "| Plans | 4 | 2 | 1 | 1 |\n"
-            "| Markdown | 2 | 1 | 0 | 0 |\n"
-            "| **Total** | 10 | 6 | 2 | 1 |\n",
+            "| Plan revision history | 4 | 3 | 1 | +2 | 0 |\n"
+            "| Plans | 4 | 2 | 1 | +1 | 1 |\n"
+            "| Markdown | 2 | 1 | 0 | +1 | 0 |\n"
+            "| **Total** | 10 | 6 | 2 | +4 | 1 |\n",
             "--base",
             base,
         )
@@ -293,14 +338,12 @@ class PRChangeCountsTests(unittest.TestCase):
         self.commit()
 
         self.assert_report(
-            "| Category | Files | Lines added | Lines deleted | Binary files |\n"
-            "| --- | ---: | ---: | ---: | ---: |\n"
-            "| TLA+ | 8 | 8 | 1 | 0 |\n"
-            "| Plans | 1 | 1 | 0 | 0 |\n"
-            "| Markdown | 1 | 1 | 0 | 0 |\n"
-            "| Configuration | 1 | 1 | 0 | 0 |\n"
-            "| Other | 1 | 1 | 0 | 0 |\n"
-            "| **Total** | 12 | 12 | 1 | 0 |\n",
+            "| TLA+ | 8 | 8 | 1 | +7 | 0 |\n"
+            "| Plans | 1 | 1 | 0 | +1 | 0 |\n"
+            "| Markdown | 1 | 1 | 0 | +1 | 0 |\n"
+            "| Configuration | 1 | 1 | 0 | +1 | 0 |\n"
+            "| Other | 1 | 1 | 0 | +1 | 0 |\n"
+            "| **Total** | 12 | 12 | 1 | +11 | 0 |\n",
             "--base",
             base,
         )
@@ -308,9 +351,7 @@ class PRChangeCountsTests(unittest.TestCase):
     def test_empty_diff_and_invalid_revision(self):
         self.commit()
         self.assert_report(
-            "| Category | Files | Lines added | Lines deleted | Binary files |\n"
-            "| --- | ---: | ---: | ---: | ---: |\n"
-            "| **Total** | 0 | 0 | 0 | 0 |\n",
+            "| **Total** | 0 | 0 | 0 | 0 | 0 |\n",
             "--base",
             "HEAD",
         )
@@ -335,4 +376,8 @@ class PRChangeCountsTests(unittest.TestCase):
         result = self.run_command(*args)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stderr, "")
-        self.assertEqual(result.stdout, expected)
+        self.assertEqual(
+            result.stdout,
+            "| Category | Files | Lines added | Lines deleted | Net lines | Binary files |\n"
+            "| --- | ---: | ---: | ---: | ---: | ---: |\n" + expected,
+        )

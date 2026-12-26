@@ -4,6 +4,15 @@
 - Depends on no earlier plan.
 - Covers [S-01, S-02, R-01 and R-02](README.md#requirements) under [Q-01 and Q-02](README.md#questions-and-resolutions).
 
+## Summary
+
+Adding provinces raised the possibility of counting one GPS fix for both a subdivision and its country.
+
+1. **Find a region’s parent and children without loading geometry.** A country can organize choices without being selectable.
+2. **Credit a fix once.** Ontario took precedence over Canada in the trial, and phase 05 later retired country tracking.
+
+## The original Canada and Ontario case
+
 In Toronto, a traveler could once choose Canada. Adding Ontario raised two questions. How should a caller find Ontario’s parent? If both places are tracked, which one earns the day? The first question still matters. [Plan 05](05-country-parents.md) eventually removed the need to choose between a country and its child.
 
 ## Why a catalog entry can exist without being a tracking choice

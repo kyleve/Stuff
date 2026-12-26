@@ -3,6 +3,13 @@
 - Status: complete in [PR #664](https://github.com/kyleve/Stuff/pull/664)
 - Depends on [03](03-picker-outlines.md) and its frames. [STU-367](https://linear.app/kve/issue/STU-367) covers R-06 in the [overview](README.md).
 
+## Summary
+
+Even a tiny picker icon could require Where to load and simplify an entire coastline.
+
+1. **Bundle three smaller drawings per region alongside the full geometry.** A missing drawing falls back to the full display shape.
+2. **Keep tracking independent of artwork failures.** Full geometry still determines map hits and GPS attribution.
+
 ## Decision
 
 On December 5 the owner approved precomputing all three sizes in RegionKit. Even a small card needs a watermark. Leaving that size dynamic would still require the full display geometry. Keep paths and live visit dots in WhereUI. Ship only geographic data.

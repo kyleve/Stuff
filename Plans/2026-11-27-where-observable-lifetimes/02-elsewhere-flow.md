@@ -4,6 +4,15 @@
 - Dependencies: none
 - [US-02 and US-04](README.md#user-stories) · [R-03 and R-07](README.md#requirements) · [X-02 through X-04](README.md#exclusions)
 
+## Summary
+
+Moving Elsewhere data into its tab would make the Settings gallery resolve the same visits and place names again.
+
+1. **Keep one Elsewhere model per scene report.** The owner canceled the proposed move.
+2. **Show the tab only when visits qualify.** Hiding it leaves the shared data available to other screens.
+
+## Why the tab was the wrong owner
+
 Add a visit outside the tracked regions and the Elsewhere tab appears. Remove the last such visit and the app falls back to Locations if Elsewhere was selected. It seemed reasonable to create the model only while the tab existed.
 
 Review turned up another reader. The Locations example in the Places & Your Year gallery in Settings can show those same visits. Giving the tab its own model meant the gallery would need a second one. The owner chose to keep the visits and place names reusable across both screens. There was no measurement showing that delaying allocation justified resolving the same data twice.

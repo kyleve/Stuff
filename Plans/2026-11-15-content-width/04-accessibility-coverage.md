@@ -5,6 +5,15 @@
 - Shared context: [Requirements, exclusions and delivery](README.md)
 - Issue: [STU-331](https://linear.app/kve/issue/STU-331/center-main-screen-content-with-inherited-width-policies)
 
+## Summary
+
+Large-text snapshots alone cannot show which elements an iPad exposes to accessibility tools.
+
+1. **Restore the five iPad annotation checks.** Each screen runs against its original reference again.
+2. **Keep the other coverage reductions and the production layout intact.**
+
+## What a large-text image misses
+
 A large-text image shows where text wraps. An accessibility annotation
 shows which elements the system exposes and where they sit. An iPad can
 arrange those elements differently from a phone even when both show the

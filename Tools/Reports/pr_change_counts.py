@@ -185,6 +185,27 @@ def framework_name(path):
     return "Other"
 
 
+def tool_name(path):
+    path = PurePosixPath(os.fsdecode(path))
+    root = path.parts[0]
+    directories = path.parts[:-1]
+    if root in TOOL_DIRECTORIES:
+        return root
+    if root == "Tools" and len(directories) > 1:
+        name = directories[1]
+    elif "Tools" in directories and root != "Tools":
+        name = directories[directories.index("Tools") - 1]
+    elif "Prototypes" in directories:
+        name = path.parts[directories.index("Prototypes") + 1]
+    else:
+        name = path.stem
+    # Root commands can contain hyphens. Keep Markdown delimiters out of labels.
+    return name if name.replace("-", "_").isidentifier() else "Other"
+
+
+BREAKDOWNS = {"App code": framework_name, "Tests": framework_name, "Tooling": tool_name}
+
+
 @dataclass
 class Counts:
     files: int = 0
@@ -201,15 +222,24 @@ class Counts:
             self.deleted += int(deleted)
 
     def row(self, category):
-        return f"| {category} | {self.files:,} | {self.added:,} | {self.deleted:,} | {self.binary:,} |"
+        net = self.added - self.deleted
+        change = f"{net:+,}" if net else "0"
+        return (
+            f"| {category} | {self.files:,} | {self.added:,} | {self.deleted:,} "
+            f"| {change} | {self.binary:,} |"
+        )
+
+    @property
+    def changed_lines(self):
+        return self.added + self.deleted
 
     def sort_key(self):
-        return -(self.added + self.deleted), -self.files
+        return -self.changed_lines, -self.files
 
 
 def markdown_table(diff):
     counts = {category: Counts() for category in CATEGORIES}
-    frameworks = {category: defaultdict(Counts) for category in ("App code", "Tests")}
+    breakdowns = {category: defaultdict(Counts) for category in BREAKDOWNS}
     total = Counts()
     fields = diff.split(b"\0")
     if fields.pop():
@@ -237,22 +267,23 @@ def markdown_table(diff):
         ):
             added = deleted = b"-"
         counts[category].add(added, deleted)
-        if category in frameworks:
-            frameworks[category][framework_name(destination)].add(added, deleted)
+        if category in BREAKDOWNS:
+            name = BREAKDOWNS[category](destination)
+            breakdowns[category][name].add(added, deleted)
         total.add(added, deleted)
     if paths:
         raise ValueError("Incomplete Git diff")
 
     rows = [
-        "| Category | Files | Lines added | Lines deleted | Binary files |",
-        "| --- | ---: | ---: | ---: | ---: |",
+        "| Category | Files | Lines added | Lines deleted | Net lines | Binary files |",
+        "| --- | ---: | ---: | ---: | ---: | ---: |",
     ]
     for category in sorted(counts, key=lambda name: counts[name].sort_key()):
         if not counts[category].files:
             continue
         rows.append(counts[category].row(category))
-        children = frameworks.get(category, {})
-        if len(children) > 1:
+        children = breakdowns.get(category, {})
+        if counts[category].changed_lines > 50 and len(children) > 1:
             for name in sorted(children, key=lambda n: (children[n].sort_key(), n)):
                 label = name.replace("_", r"\_")
                 rows.append(children[name].row("&nbsp;" * 4 + label))

@@ -1,8 +1,13 @@
 # 02. Reduce layout work during Calendar zoom
 
-Tap November in the year overview. While Calendar measures the expanded month, an overlay keeps the original month visible. As soon as the destination was ready, SwiftUI used to mount that same source month again to animate it. Keeping the first copy alive saved about three seconds across the hosted Calendar suite.
-
 Status: complete. [PR 548](https://github.com/kyleve/Stuff/pull/548) merged as `9dd17d9b5` ([STU-338](https://linear.app/kve/issue/STU-338)). The [original experiment](https://github.com/kyleve/Stuff/blob/53c2bdf40/Plans/2026-11-20-ios-test-performance/02-calendar-zoom-layout.md) was reviewed against `798c61cc4` on November 20. It was independent of [demo batching](01-demo-journal-batch.md).
+
+## Summary
+
+Calendar mounted the same month twice during one zoom, adding layout work to every transition.
+
+1. **Keep the original month visible through measurement and animation.** The hosted suite saved about three seconds.
+2. **Preserve position through repeated zooms and window resizing.** The test still covers both motion settings.
 
 ## Why keep the slow test?
 

@@ -1,8 +1,13 @@
 # 01 — Reuse fixed report values
 
-Every call to `sampleReport()` used to walk forward from January 1, 2026, creating the same 285 days and counting them by region. A caller that wanted the dots on the Locations card also rebuilt the same California and New York coordinates. We could do both jobs once per process. The subtle part was deciding where to stop.
-
 Status: complete. No dependencies. This step covers [R-01, R-03 through R-05 and both exclusions](README.md#outcome-and-requirements).
+
+## Summary
+
+Every sample report rebuilt the same 285 days of travel and the same map points.
+
+1. **Reuse fixed days, regional counts and coordinates within a process.**
+2. **Resolve Elsewhere dates in the caller’s current time zone.** Each request gets a fresh calendar.
 
 ## Why the calendar stays local
 

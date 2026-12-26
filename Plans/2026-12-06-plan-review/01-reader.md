@@ -4,6 +4,15 @@
 - **Depends on** None
 - **Shared context** [Overview and reader sketch](README.md)
 
+## Summary
+
+Reviewers can lose the passage an agent wants them to inspect while moving between plan pages and diagrams.
+
+1. **Open existing plans and linked review questions in a read-only native reader.** Keep the reading position across layout changes.
+2. **Read permitted cached material while reconnecting to the Mac.** Private access away from the local network comes later.
+
+## Opening a decision from chat
+
 Start the service once on the Mac mini and browse the checkout’s plans. Open the agent’s link in Mr Review and inspect a highlighted decision beside its diagram. Resize the window, switch pages and return to the same passage. The same app should already work with a compact layout in the iOS simulator. Real off-LAN access comes in [05](05-tailscale.md).
 
 ## Contract

@@ -1,8 +1,17 @@
 # 02 — Try reusable demo seed inputs
 
-Two demo worlds can tell exactly the same travel story. Each still needs its own records. For example, a GPS fix has a new identity and belongs to the device that recorded it in that world. We considered keeping just the coordinates, times and manual history so each new world could replay the same trips.
-
 Status: complete. There was no implementation dependency on [plan 01](01-fixed-report-values.md). We used its two measurement runs to answer Q-03 under [R-02 through R-05 and both exclusions](README.md#outcome-and-requirements).
+
+## Summary
+
+Rebuilding the same travel script for each demo looked like a possible source of slow snapshots.
+
+1. **Keep generating fresh inputs for each world.** Eliminating script generation entirely would save at most about 0.02 seconds across 39 builds.
+2. **Preserve separate records and device identities without adding another way to seed the app.**
+
+## What a second world can share
+
+Two demo worlds can tell exactly the same travel story. Each still needs its own records. For example, a GPS fix has a new identity and belongs to the device that recorded it in that world. We considered keeping just the coordinates, times and manual history so each new world could replay the same trips.
 
 ## What could a prepared script skip?
 

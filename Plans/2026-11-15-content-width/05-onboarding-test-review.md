@@ -5,6 +5,15 @@
 - Shared context: [Requirements, exclusions and delivery](README.md)
 - Issue: [STU-331](https://linear.app/kve/issue/STU-331/center-main-screen-content-with-inherited-width-policies)
 
+## Summary
+
+The onboarding scroll test depended on the internal UIKit hierarchy of a SwiftUI pager.
+
+1. **Keep the introduction scrollable above the fixed footer.**
+2. **Remove the test that relied on UIKit’s internal view hierarchy.** Images alone cannot prove the last line is reachable in landscape.
+
+## What the landscape test measured
+
 In landscape at the largest accessibility text size (AX5), the last line
 of an onboarding page could sit behind the page indicator or fixed footer.
 [Step 02](02-screen-roots.md) let each intro page scroll vertically. A

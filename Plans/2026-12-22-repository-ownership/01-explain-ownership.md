@@ -1,14 +1,19 @@
 # 01 — Explain and audit ownership before narrowing CI
 
-A developer changes the installer website and sees an iOS snapshot bundle in the preview. They need to know that the site builds the HTML captured by the bundle. An unexplained “full” result sends them searching through workflows. Give them the cause, the consumer chain and the same answer in JSON.
-
 - Status: complete
 - Depends on: None. Start with the landed selector. [The pending path table in #807](https://github.com/kyleve/Stuff/pull/807) may change which routes are already safe to skip. Recheck its status before editing.
 - Shared context: [Overview](README.md)
 
-## Deliverable
+## Summary
 
-Extend the existing selector with an explanation for a path or diff, an ownership audit and a record of why coverage widened. Run the new decision alongside current policy. It can add obligations or require full validation. It cannot newly skip work in this phase.
+An unexpected full test run gives contributors little help finding which changed file triggered it.
+
+1. **Explain the path from a changed file to its consumers in text and JSON.**
+2. **Audit missing ownership before reducing coverage.** This phase can add checks but cannot introduce new skips.
+
+## Why a website change can select an iOS test
+
+A developer changes the installer website and sees an iOS snapshot bundle in the preview. They need to know that the site builds the HTML captured by the bundle. An unexplained “full” result sends them searching through workflows. Give them the cause, the consumer chain and the same answer in JSON.
 
 ## How it works
 

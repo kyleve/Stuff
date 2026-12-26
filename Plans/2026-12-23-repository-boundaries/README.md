@@ -11,7 +11,11 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-December 23, 2026. [#819](https://github.com/kyleve/Stuff/pull/819) at `6abeb1217` is the unmerged stack base. [01](01-run-every-test.md#hosted-verification) and [02](02-boundary-trials.md#progress-and-execution-record) are complete. This series follows [STU-407](https://linear.app/kve/issue/STU-407), [the earlier ownership plan](../2026-12-22-repository-ownership/README.md) and [#814](https://github.com/kyleve/Stuff/pull/814).
+December 25, 2026. The owner requested a refresh against [main at `3e223343a`](https://github.com/kyleve/Stuff/commit/3e223343afbcef56e9cabac7b5902b62820598c4). [The base plan](https://github.com/kyleve/Stuff/blob/6c6570f4ba558f0f1f5aa51774930dff7ff78d32/Plans/2026-12-23-repository-boundaries/README.md) describes the original eight phases. This page tracks the expanded series on [#820](https://github.com/kyleve/Stuff/pull/820). The next decision is still which Flyover captures to support in [05](05-flyover-and-pages.md#refinement-trigger-and-resume-point). No new phase has started.
+
+### Earlier checkpoints
+
+December 23, 2026. [#819](https://github.com/kyleve/Stuff/pull/819) at `6abeb1217` was the unmerged stack base. [01](01-run-every-test.md#hosted-verification) and [02](02-boundary-trials.md#progress-and-execution-record) are complete. This series follows [STU-407](https://linear.app/kve/issue/STU-407), [the earlier ownership plan](../2026-12-22-repository-ownership/README.md) and [#814](https://github.com/kyleve/Stuff/pull/814).
 
 After the [layout trial](#research-and-evidence), the owner requested a separate stack step above #819. [02a](02a-normalize-layout.md#resume-point) is complete in [#820](https://github.com/kyleve/Stuff/pull/820). Both PRs remain open.
 

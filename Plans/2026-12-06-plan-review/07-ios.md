@@ -4,6 +4,15 @@
 - **Depends on** [06 — Match builds and reset private state](06-api.md)
 - **Shared context** [Review from the Mac mini](README.md#review-from-the-mac-mini)
 
+## Summary
+
+Switching between a Mac and a phone can cost a reviewer their place in a diff or conversation.
+
+1. **Open chat links and continue the same review on iOS and Mac Catalyst.** Adapt controls to touch, keyboard and window size.
+2. **Keep Git operations, publication and agent work on the Mac that hosts the service.**
+
+## A review that moves between screens
+
 Start a review on the Mac with a keyboard and a wide window. Continue on the phone, enlarge a diagram and reply. Back at the desk, find the same conversation beside the same change. Finish the one native app introduced in 01 and exercised on a phone in 05. Adapt controls to each input method while retaining the same review and authorization rules.
 
 This delivers [US-06](README.md#user-stories) and [R-11, R-12 and R-18–22](README.md#requirements). Preserve the earlier features and [scope boundaries](README.md#not-required-and-explicitly-avoided). Git, publication, review decisions and agent work remain on the Mac hosting the API.

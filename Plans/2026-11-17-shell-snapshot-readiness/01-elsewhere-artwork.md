@@ -6,6 +6,15 @@ Dependencies: none
 
 Scope: [US-01, R-01–R-03 and X-01](README.md#outcome-and-constraints)
 
+## Summary
+
+Elsewhere snapshots waited for the cards to stop changing twice, once before their outlines had even loaded.
+
+1. **Measure only after the region list is known.** The number of cards determines the page height.
+2. **Load the outlines before the final stability check.** The renderer can skip the earlier wait for unfinished cards.
+
+## Why outlines can wait until after sizing
+
 Elsewhere needs its list of regions before the renderer can measure the page. A different list can change the number of cards and the height of the image. Once the list is known, loading the outline inside each card changes only what the card draws.
 
 That distinction let us remove a wait. The old fixture used `onReadyToSnapshot` for the outlines. That callback is useful when an action needs a settled screen. The renderer waits for stable pixels before the callback, then checks them again in case the action changed the image. The outlines only need the resolved regions and the cache the view reads.

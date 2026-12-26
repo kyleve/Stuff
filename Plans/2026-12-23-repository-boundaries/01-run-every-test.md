@@ -4,13 +4,21 @@
 - Depends on: None
 - Shared context: [Overview](README.md)
 
-## Deliverable
+## Summary
 
-Editing a README on a bottom PR should exercise the same checks as changing a shared library. A main push must get its own results even if the PR was green. Today a Linux setup, a Mac preview, separate web assignments and a prior-run lookup can all reduce the work. Remove those paths. Keep the independently useful proof that the build and workers actually ran the tests.
+The old selector could skip a failing test when it missed a dependency.
+
+1. **Run the full suite on every bottom PR and main push.** Upper PRs keep guidance and lint. A PR title containing `NO-CI` opts out.
+2. **Run all models and native tests with plain `./test`.** Explicit scopes still let developers run one bundle or suite.
+3. **Request an archive for every eligible app on main.** Signing and publication still have their own checks.
+
+## What does full validation cost?
 
 [Four historical runs](../../CI_COST.md#what-a-full-run-costs) cost $5.10–$5.42 each for native validation alone. This excludes websites, GitHub jobs, additional audience builds and signed archives. Expect higher spend while the base is active.
 
 ## How it works
+
+The reset removes the Linux selection step, Mac preview, separate web assignments and prior-run lookup. The build and workers still have to show which tests actually ran.
 
 | Event | GitHub Actions | CircleCI |
 | --- | --- | --- |

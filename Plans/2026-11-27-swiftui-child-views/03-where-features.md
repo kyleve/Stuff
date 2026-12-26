@@ -4,6 +4,15 @@
 The [shared packages](02-shared-modules.md) and [Where hosts](04-where-composition.md)
 could proceed independently. All apply the [same requirements and exclusions](README.md#stories-and-requirements).
 
+## Summary
+
+Where can recreate a row during a search while the user still has unsaved choices.
+
+1. **Keep each named control’s action, tap target and accessibility behavior together.**
+2. **Preserve drafts and selections when rows move.** Clearing a region search restores the choices and expanded country.
+
+## A selection that outlives a search
+
 Select a province, search for another one, then clear the search. The first
 selection and the country you expanded should still be there. SwiftUI can
 remove and recreate a row during that sequence. The [picker](../../Where/WhereUI/Sources/Regions/RegionPickerView.swift)

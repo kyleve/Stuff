@@ -4,6 +4,15 @@
 - Depends on: None. This step followed the measurements in [PR #516](https://github.com/kyleve/Stuff/pull/516).
 - Covers [US-01, R-01–R-04 and X-01](README.md#outcome-and-constraints).
 
+## Summary
+
+Rebuilding the same travel history for every layout made two snapshot suites slow.
+
+1. **Reuse demo data for 44 compatible images.** Each still has its own navigation and layout.
+2. **Start fresh for three narrow windows.** Reuse shifted the tab bar about 33 pixels in those cases.
+
+## What the first timing missed
+
 The 39 adaptive MainTabs images and eight Device Layout Lab images each built the same demo world. Reusing it across all 47 looked promising from the timings alone. Capture time for the two suites fell from 153.241 to 108.089 seconds, but three images failed their reference checks.
 
 ## Why three windows still start fresh

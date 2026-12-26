@@ -1,8 +1,17 @@
 # 01 — How the local runner finds affected tests
 
-A test bundle can compile a file outside its usual directory. For example, [Project.swift](../../Project.swift) lists `TestStore.swift` as an extra source for `WhereUISnapshotTests`. Looking only at the first source entry found the ordinary `WhereUITests` owner and missed the screenshots. The fix had to preserve every match, including dependencies several targets away.
-
 Status: complete. [#555](https://github.com/kyleve/Stuff/pull/555) shipped the local selector. A later study found the [artwork omission](#the-installer-artwork-exception). This first step had no dependency. It covers [US-01 and R-01 through R-03](README.md#user-stories-and-requirements) within the [shared exclusions](README.md#exclusions).
+
+## Summary
+
+The local test runner could miss a snapshot suite when another bundle also compiled the changed file.
+
+1. **Follow every matching source and resource to its test consumers.** Unknown paths trigger a full run, and an unreadable manifest stops selection.
+2. **Use `./test --everything` for installer artwork changes this selector can miss.**
+
+## How a shared source was missed
+
+A test bundle can compile a file outside its usual directory. For example, [Project.swift](../../Project.swift) lists `TestStore.swift` as an extra source for `WhereUISnapshotTests`. Looking only at the first source entry found the ordinary `WhereUITests` owner and missed the screenshots. The fix had to preserve every match, including dependencies several targets away.
 
 ## How a change reaches the runner
 

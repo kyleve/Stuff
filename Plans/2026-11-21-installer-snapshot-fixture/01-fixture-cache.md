@@ -1,8 +1,17 @@
 # 01. Build and measure the fixture cache
 
-Generating the same pages twice looked wasteful, but a cache adds work to every build. Even a miss has to look for an entry and upload a replacement. We agreed to keep reuse only if an ordinary hit saved builder time, delivered identical HTML and passed the existing WebKit comparisons.
-
 **Status: complete.** [PR #557](https://github.com/kyleve/Stuff/pull/557) met [R-01 through R-03 within X-01](README.md#what-the-trial-had-to-prove). This was the only step and had no prerequisite. The measurements below come from that trial.
+
+## Summary
+
+The test builder regenerated twelve offline installer pages even when the site inputs had not changed.
+
+1. **Reuse verified HTML on a cache hit.** The trial reproduced the original bytes and passed all 24 WebKit comparisons.
+2. **Rebuild missing or damaged entries.** A failed render leaves the previous files intact.
+
+## When a cache is worth keeping
+
+Generating the same pages twice looked wasteful, but a cache adds work to every build. Even a miss has to look for an entry and upload a replacement. We agreed to keep reuse only if an ordinary hit saved builder time, delivered identical HTML and passed the existing WebKit comparisons.
 
 ## Baseline
 
