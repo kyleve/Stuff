@@ -20,6 +20,7 @@ class SiteFilesTests(unittest.TestCase):
             "apps",
             "apps/index.html",
             "Apps/Index.html",
+            "Apps/another.html",
             "apps/index.html/data",
         ):
             first = {"apps/index.html": b"html"}
