@@ -11,7 +11,7 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**[05.2 · Offline assembly](05.2-offline-assembly.md) is executing in [#820](https://github.com/kyleve/Stuff/pull/820).** December 26, 2026. The owner requested implementation after [review](#reviewing-offline-assembly). [Local verification](05.2-offline-assembly.md#progress-and-execution-record) and [delivery review](#reviewing-the-offline-assembly-delivery) are complete. Publish the workflow switch and verify the remote revision. Later phases remain outlines.
+**[05.2 · Offline assembly](05.2-offline-assembly.md#outcome) is complete in [#820](https://github.com/kyleve/Stuff/pull/820).** December 26, 2026. The owner requested implementation after [review](#reviewing-offline-assembly). [Delivery review](#reviewing-the-offline-assembly-delivery) and [verification](05.2-offline-assembly.md#progress-and-execution-record) cover the finished workflow. No phase is executing. [06 · RegionKit](06-region-release.md#refinement-trigger-and-resume-point) is next for discussion. All five remaining phases still need refinement.
 
 ### Earlier checkpoints
 
@@ -469,7 +469,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 
 ## Execution order and planning horizon
 
-[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md#outcome) and [04a](04a-signing-and-publication.md#outcome) are also complete. [05](05-flyover-and-pages.md#outcome) and [05.1](05.1-installer-and-editor.md#outcome) are complete. [05.2](05.2-offline-assembly.md) is executing. Five later phases remain outlines. [05a](05a-pages-deployment.md) is superseded.
+[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md#outcome) and [04a](04a-signing-and-publication.md#outcome) are also complete. [05](05-flyover-and-pages.md#outcome), [05.1](05.1-installer-and-editor.md#outcome) and [05.2](05.2-offline-assembly.md#outcome) complete the Pages work. Five later phases remain outlines. [05a](05a-pages-deployment.md) is superseded.
 
 | Proposed order | Stopping point |
 | --- | --- |
@@ -806,4 +806,4 @@ Revision `5f7c5e85-ac86-436d-befa-74d81d338f69` in [#820](https://github.com/kyl
 
 Revision `837c91c1-21c6-4d70-b602-cb150da00972` in [#820](https://github.com/kyleve/Stuff/pull/820) splits [07’s design comparison](07-circleci-macos.md) from [07a’s migration](07a-ci-migration.md). It aligns [05.2](05.2-offline-assembly.md), [06a](06a-command-ownership.md) and [08](08-affected-checks.md) with [the CI principle](#how-should-we-group-ci-checks). [05.1](https://github.com/kyleve/Stuff/blob/b678c6018c1b9fcaebb3fd3eefecffda13d54447/Plans/2026-12-23-repository-boundaries/05.1-installer-and-editor.md#outcome) remains the latest implementation.
 
-Revision `869c20be-9331-4b9e-b562-b02cfefc482e` in [#820](https://github.com/kyleve/Stuff/pull/820) expands the [05.2 outline](https://github.com/kyleve/Stuff/blob/1abbfc7d3f67c820ac0d6ef81da572a919e878e3/Plans/2026-12-23-repository-boundaries/05.2-offline-assembly.md) for discussion. [The local trials](#can-pages-replace-one-site-without-running-a-builder) inform [offline assembly](05.2-offline-assembly.md) and the [catalog check](05.2-offline-assembly.md#which-catalog-did-we-build). The owner requested [implementation](05.2-offline-assembly.md#progress-and-execution-record) after reviewing [the proposal](https://github.com/kyleve/Stuff/commit/07fcde49c044f99ffa5f7ba2a37ef23d92e0577c).
+Revision `869c20be-9331-4b9e-b562-b02cfefc482e` in [#820](https://github.com/kyleve/Stuff/pull/820) expands the [05.2 outline](https://github.com/kyleve/Stuff/blob/1abbfc7d3f67c820ac0d6ef81da572a919e878e3/Plans/2026-12-23-repository-boundaries/05.2-offline-assembly.md) for discussion. [The local trials](#can-pages-replace-one-site-without-running-a-builder) inform [offline assembly](05.2-offline-assembly.md) and the [catalog check](05.2-offline-assembly.md#which-catalog-did-we-build). The owner requested implementation after reviewing [the proposal](https://github.com/kyleve/Stuff/commit/07fcde49c044f99ffa5f7ba2a37ef23d92e0577c). [The verified code](https://github.com/kyleve/Stuff/tree/67aec593634a3c376cfefdd899ef88336ae8a8b3) and [outcome](05.2-offline-assembly.md#outcome) are in the same PR.
