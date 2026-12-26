@@ -1,14 +1,14 @@
 # 04a · Verify and publish one signed build
 
 - Status: draft
-- Depends on: [04 · Release catalog](04-tools-and-delivery.md), [04.1 · Python boundary trial](04.1-python-boundaries.md)
+- Depends on: [04 · Release catalog](04-tools-and-delivery.md), [04.1 · Python boundary trial](04.1-python-boundaries.md), [04.2 · Python fixture ownership and cycles](04.2-python-fixtures.md)
 - Shared context: [Who owns an installer release?](README.md#who-owns-an-installer-release)
 
 ## Summary
 
 InstallerKit can check one signed app archive (IPA) and upload another, leaving the catalog with a receipt for the wrong build.
 
-1. **The receipt identifies the download.** The publisher checks and uploads the same bytes, even if the file at that path changes.
+1. **The receipt identifies the uploaded IPA.** The publisher checks and uploads the same bytes, even if the file at that path changes. We still trust the transfer from CircleCI.
 2. **Each job checks the build it receives.** Staging, download and publication share the rules. Only the Mac handles signing, and only the publisher writes a GitHub release.
 3. **A publication retry makes only the remaining release writes.** It verifies any existing release against the original archive. The catalog still decides whether to offer the build.
 
@@ -16,6 +16,7 @@ InstallerKit can check one signed app archive (IPA) and upload another, leaving 
 
 - [Which bytes reach GitHub?](#which-bytes-reach-github) Why can the digest match the upload while the receipt names the wrong build?
 - [Which checks belong together?](#which-checks-belong-together) Can the signer and publisher agree on the build without giving either the other's tools?
+- [What can a caller import?](#what-can-a-caller-import) Can a helper bypass validation or quietly introduce a dependency on release ordering?
 - [What if GitHub saved the change?](#what-if-github-saved-the-change) Which operation, if any, should repeat after a lost reply?
 
 ## Which bytes reach GitHub?
@@ -40,7 +41,7 @@ Give a small, standard-library IPA reader the archive, the trusted [app registra
 
 - Require a nonempty profile and `_CodeSignature/CodeResources` for the host and each registered extension.
 - The reader compares run and attempt as stamped strings. The commands validate the pair with [`build_id`](../../Tools/InstallerKit/installer_installation.py). Only the publisher needs `build_order` to compare against the catalog at this boundary. A retry of publication uses the [original archive attempt](../../.github/workflows/installer-distribute-app.yml).
-- Keep app-specific settings in [registration](../../.github/installer-apps.json). A new required Where setting should change the producer, registration and tests. It should need no new app branch in the reader.
+- Keep app-specific settings in [registration](../../.github/installer-apps.json). For an [already stamped setting](../../Apple/Apps/Where/App/Scripts/stamp-build-info.sh), change the registration and tests. Change the producer only for a new stamp. Neither needs an app branch in the reader.
 
 | Boundary | What else must happen there? |
 | --- | --- |
@@ -52,7 +53,13 @@ Presence of signing resources does not establish which executable was signed. Ke
 
 ### When does the publisher skip an older build?
 
-Suppose run 13 has already replaced run 12 in the catalog. A file stamped for the wrong run must still fail. If that run matches, a missing extension profile should not fail a job that will never offer this file. Moving every check ahead of the catalog read [changed that skip into an error](README.md#why-split-the-checks) in the first trial.
+Suppose the publisher expects run 12, attempt 1. Moving every check ahead of the catalog read [changed a skip into an error](README.md#why-split-the-checks) in the first trial.
+
+| Latest in the catalog | File for run 12, attempt 1 | Correct result |
+| --- | --- | --- |
+| Run 13 | Stamped for the wrong run | Fail before consulting the catalog |
+| Run 13 | Correct run, missing extension profile | Skip the obsolete build before checking the product |
+| Run 12, attempt 1 | Correct run and complete product | Continue verification. An existing upload may be recoverable. |
 
 Keep [the current order](https://github.com/kyleve/Stuff/blob/f2fd50ffb1ab5eae8c50dc9f64acc2c6d1654e81/Tools/InstallerKit/installer_distribution.py#L271-L303) for an IPA within the transport limit. The reader owns two checks on the same open archive and decoded plist.
 
@@ -60,6 +67,24 @@ Keep [the current order](https://github.com/kyleve/Stuff/blob/f2fd50ffb1ab5eae8c
 2. Check the product. Match the bundle ID, clean Git status and required settings. Check the signing resources.
 
 Staging and download always require both checks. Only the publisher consults the catalog between them. If the catalog has a strictly newer build for that app and channel, `finish` skips the rest (exit 0, no release write or receipt). Equal builds can need recovery. Every build that proceeds must also pass the version and size checks.
+
+### What can a caller import?
+
+Use [04.1’s proposed checkout package](04.1-python-boundaries.md#what-should-the-reader-expose) under `Tools/InstallerKit/ipa/`. Its `__init__.py` exports `open_for_run`. Callers use `from Tools.InstallerKit.ipa import open_for_run`. Keep implementation files private and tests in the existing InstallerKit suite. All three callers run from the checkout. No installation is needed before mise.
+
+Enter the inspection with the source, trusted app and expected run. An invalid run must fail on entry. Keep the open archive and plist inside the inspection. The caller can check the product without supplying the app or archive again. Return named version fields. Publication keeps them with the immutable bytes in one checked result, distinct from a skip or retirement.
+
+Extend [04.2’s lint check](04.2-python-fixtures.md#2-check-what-lint-actually-scans) with the following rules and matching failure tests. Document each rule and its limits with the existing checks.
+
+| Owner | Dependency to prevent |
+| --- | --- |
+| Commands, tests and other callers | Direct imports below `Tools.InstallerKit.ipa`. Re-export from the package itself. |
+| IPA implementation | Any static import outside the package and the standard library. Check direct imports from every file in the package using [04.1’s Grimp comparison](04.1-python-boundaries.md#which-checks-failed). |
+| Download | Direct or indirect imports of the signing command and profile tools |
+| Staging and download | Direct or indirect imports of distribution, upload, feed, catalog writing or Git history |
+| Shared pipeline and Flyover distribution tests | Direct or indirect imports of InstallerKit |
+
+The package rule protects the import path. It cannot stop every use of a private attribute or a file read. Keep the command tests below.
 
 ## Which callers must keep working?
 
@@ -75,17 +100,17 @@ The [trusted planner](../../.github/workflows/installer-distribution.yml) select
 
 Introduce the reader for staging and download. Keep the existing publisher and its tests working until step 2 removes their duplicate checks. Move the request and its CircleCI parameters to a private module used by both CircleCI commands. Keep the [product check](../../Tools/InstallerKit/installer_apps.py) before triggering a pipeline or checking out source. Share the unauthenticated read through [GitHub transport](../../Tools/InstallerKit/github_api.py) without falling back to the token-bearing fetch.
 
-Move the installer-specific helpers from [the CircleCI fixture](../../Tools/Tests/Fixtures/circleci_distribution_fixtures.py) into [InstallerKit test support](../../Tools/InstallerKit/Tests/Support/). Leave the fake service usable by Flyover and the shared pipeline tests. Update [archive tests](../../Tools/InstallerKit/Tests/test_circleci_archive.py) to intercept the public read at its new owner. Prove isolation at both commands before moving on.
+Use [04.2’s separated fixtures](04.2-python-fixtures.md#1-put-the-helpers-with-their-consumers). Update the installer-only request helper to import the new request owner. Update [archive tests](../../Tools/InstallerKit/Tests/test_circleci_archive.py) to intercept the public read at its new owner. Add the package and caller rules above, including checks against [the indirect import](04.1-python-boundaries.md#2-exercise-the-checkers). Prove isolation at both commands before moving on.
 
 ### 2. Publish one checked build
 
-Keep CLI dispatch in [distribution](../../Tools/InstallerKit/installer_distribution.py). Give its publication path the complete set of expected values. Remove the duplicate plist reads across `main` and `finish`. Use the reader and the bounded bytes above. Migrate the [release client](../../Tools/InstallerKit/github_releases.py) and its direct callers together. Adapt [app](../../Tools/InstallerKit/Tests/test_installer_apps.py) and [distribution tests](../../Tools/InstallerKit/Tests/test_installer_distribution.py) that supply partial stamps or expect a path.
+Keep CLI dispatch in [distribution](../../Tools/InstallerKit/installer_distribution.py). Give its publication path the complete set of expected values. Remove the duplicate plist reads across `main` and `finish`. Use the reader and the bounded bytes above. Migrate the [release client](../../Tools/InstallerKit/github_releases.py) and its direct callers together. The [split trial](04.1-python-boundaries.md#1-establish-the-controls) broke test discovery when it removed `validate_ipa`. In the same commit that removes it, migrate both imports and adapt [app](../../Tools/InstallerKit/Tests/test_installer_apps.py) and [distribution tests](../../Tools/InstallerKit/Tests/test_installer_distribution.py) that supply partial stamps or expect a path.
 
 Keep the [order above](#when-does-the-publisher-skip-an-older-build). Recheck the planned source and live permission before publication, including after any wait for mergeability. Keep PR and manual dispatch tied to the selected head. When creating a release, anchor the tag to trusted main. The IPA, source link and receipt identify the actual source.
 
 Only a verified published asset yields a publish receipt. Keep the action, app, channel, SHA, exact manifest and IPA URLs, bundle version, build details, run and attempt. Preserve the separate skip and retirement outcomes. [04’s writer](../../Tools/InstallerKit/catalog_writer.py) rechecks permission, supplies the PR title, computes history and requests Pages. No publisher writes to the catalog.
 
-[04’s command harness](../../Tools/InstallerKit/Tests/Support/isolated_command.py) substitutes the upload method and [asserts a file path](../../Tools/InstallerKit/Tests/test_distribution_boundaries.py). Update both in this step so the commit works with bytes. Keep the command boundary. Replace the upload stub with a simulated HTTP service. Use [the release fixture](../../Tools/Tests/Fixtures/github_releases_fixtures.py) with independent expected bytes, tag and URL. It expects Where at run 12, archive attempt 1. [04’s test](../../Tools/InstallerKit/Tests/test_distribution_boundaries.py) uses run 2, archive attempt 1. Use run 12 throughout this example. Do not derive the expected identity from the request under test.
+[04’s command harness](../../Tools/InstallerKit/Tests/Support/isolated_command.py) substitutes the upload method and [asserts a file path](../../Tools/InstallerKit/Tests/test_distribution_boundaries.py). Update both in this step so the commit works with bytes. Keep the command boundary. Replace the upload stub with a simulated HTTP service. Use [the release fixture](https://github.com/kyleve/Stuff/blob/48fb55610cd22a5109b6c9a4b59ce145c7cc6181/Tools/Tests/Fixtures/github_releases_fixtures.py) from its new home in InstallerKit test support with independent expected bytes, tag and URL. It expects Where at run 12, archive attempt 1. [04’s test](../../Tools/InstallerKit/Tests/test_distribution_boundaries.py) uses run 2, archive attempt 1. Use run 12 throughout this example. Do not derive the expected identity from the request under test.
 
 ### 3. Exercise recovery and the receipt handoff
 
@@ -119,6 +144,8 @@ Use temporary directories, synthetic IPAs and fake providers. Run the commands f
 
 | Requirement | What must the tests demonstrate? |
 | --- | --- |
+| R-06–07, R-12, R-14 | Rename a private reader file and update one re-export. No caller changes. Check a public import passes. Reject equivalent private imports from a caller, a new test and an unused function. Reject both catalog import names and a new external dependency. Accept a standard library import. Restore a path to the uploader through a helper and require both hops in the failure. |
+| R-09, R-12 | With a missing run field, fail before a catalog read. After the inspection ends, reject a product check. Require a new Where setting from registration alone and check correct, wrong and missing values at all three commands. Retain the Throw example. |
 | R-03, R-06, R-12 | In fresh `-B -S` interpreters, run prepare, validate, stage and the download command with the distribution command, feed command, uploader, catalog writer and Git history blocked. Download also runs without the signing command or profile tools. Block InstallerKit for the shared pipeline and Flyover distribution suites. Restore each removed import separately in a disposable copy and see the affected check fail. |
 | R-03, R-07 | Reject an invalid product before a trigger or checkout. Keep exact public checkout, main supersession and PR rejection distinct. A wrong job, ambiguous marker, oversized download or existing destination must never leave a new or overwritten IPA. Retain the default transport, redaction and redirect tests. |
 | R-03, R-09 | At each file boundary start with a valid Where IPA. Change each expected stamp separately and remove a required extension resource. Fail before exposing an output. Test the signed entitlement separately at staging and invalid versions at publication. Keep a second app independent of Where’s settings. |
@@ -133,6 +160,7 @@ python3 -B -m Tools.InstallerKit.catalog_project test
 python3 -B -m unittest Tools.Tests.test_circleci_pipeline Tools.Flyover.Tests.test_flyover_distribution Tools.CI.Tests.test_ci_workflows
 python3 -B -m Tools.Testing.run_unittests .circleci/Tests
 mise exec -- npm run lint
+mise exec -- npm run test:lint
 ```
 
 Check discovery of each new case. On macOS repeat the command probes under `/usr/bin/python3 -B -S`, including [startup before mise](experiments.md#can-the-controller-still-start). Run `./ide --no-open` and [both unsigned preflights](03-installer-handoff.md#acceptance-and-verification) on the proposed source with the deployed and proposed controllers. Record missing optional sources and validation limits.
@@ -143,21 +171,23 @@ Check discovery of each new case. On macOS repeat the command probes under `/usr
 
 ## Not required and explicitly avoided
 
-Review the diff against [X-01–03](README.md#not-required-and-explicitly-avoided). No live signing, credentials, release or deployment in verification. Keep the providers, queue, existing approvals, retention, public URLs and schemas. No migration of existing packages, new artifact store, selector, signing setup changes or Pages redesign. [04.1](04.1-python-boundaries.md) will inform how to expose the new reader.
+Review the diff against [X-01–03](README.md#not-required-and-explicitly-avoided). No live signing, credentials, release or deployment in verification. Keep the providers, queue, existing approvals, retention, public URLs and schemas. No migration of existing packages, new artifact store, selector, signing setup changes or Pages redesign. The existing installed catalog keeps its separate tests. No new wheel in this proposal.
 
 ## Decisions and revisions
 
 December 25, 2026. [Q-24](README.md#why-start-with-the-catalog) fixed the boundary at the publication receipt. [Q-25](README.md#what-if-the-ipa-changes-during-the-pr-check) adds an explicit check that the publisher uploads the inspected bytes. The protocol stays the same. No existing InstallerKit model covers it. Deterministic file replacement and lost replies exercise the orderings at issue. Reassess modeling before changing serialization or retry ownership.
 
+December 25. [04.1](04.1-python-boundaries.md) supports the public checkout package under [Q-29](README.md#questions-and-resolutions). [04.2](04.2-python-fixtures.md) now owns the fixture split and cycle check. Recheck import coverage on its delivered layout.
+
 ## Progress and execution record
 
-- [ ] Isolate the reader, request and fixtures.
+- [ ] Isolate the reader and request. Enforce the import rules.
 - [ ] Tie the published bytes to the checked build.
 - [ ] Verify the real release and receipt handoff, review and publish the implementation.
 
 ## Refinement trigger and resume point
 
-The [original 04a review](README.md#verifying-one-signed-build) covered the receipt, file checks and retry behavior. On December 25 the owner requested [04.1](04.1-python-boundaries.md) before execution. Reassess how to package and enforce the boundaries after that trial under [Q-26](README.md#questions-and-resolutions) and [R-14](README.md#requirements). Keep the existing behavior checks. No implementation requested.
+The [original 04a review](README.md#verifying-one-signed-build) covered the receipt, file checks and retries. After [04.2](04.2-python-fixtures.md) lands on the stack, verify the actual support imports, protected paths, coverage and lint integration. Repeat startup and discovery against both controllers before marking ready. No implementation requested.
 
 ## Outcome
 
