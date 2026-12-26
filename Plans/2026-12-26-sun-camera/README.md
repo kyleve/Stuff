@@ -102,7 +102,7 @@ Select one or more camera-rendered stills or the movie, edit the caption, choose
 ## Planning checkpoint
 
 - 2026-12-26 · [`3e223343a`](https://github.com/kyleve/Stuff/commit/3e223343afbcef56e9cabac7b5902b62820598c4) · initial planning only. [STU-413](https://linear.app/kve/issue/STU-413/build-daylight-for-private-sunrise-and-sunset-capture-and-approved) records the owner’s request and links to this series.
-- Ready for handoff after [both review passes](#plan-review). The owner’s [product decisions](#questions-and-resolutions) are integrated. Only 01 is ready. [Q-17](#q-17), [Q-18](#q-18) and [Q-19](#q-19) belong to outlines 02–05.
+- Published in [PR #831](https://github.com/kyleve/Stuff/pull/831) after [both review passes](#plan-review). The owner’s [product decisions](#questions-and-resolutions) are integrated. Only 01 is ready. [Q-17](#q-17), [Q-18](#q-18) and [Q-19](#q-19) belong to outlines 02–05.
 - Await a separate implementation request. Then check the [planning PR](#review-and-delivery) for feedback and start at [01’s resume point](01-capture.md#resume-point).
 
 ## Discovery and evidence
@@ -207,8 +207,10 @@ Checked local links, anchors, requirement mappings, dependencies and the [handof
 
 ## Review and delivery
 
-Initial proposal **Daylight on a dedicated iPhone** · `f92cb4d6-3a15-4d78-b813-17a9553aa5e0` · phases 01–05. Planning PR pending. Keep implementation in the same PR while open. Link back to it after merge and record the revision used for each delivery.
+[Planning PR #831](https://github.com/kyleve/Stuff/pull/831) introduces **Daylight on a dedicated iPhone** · `f92cb4d6-3a15-4d78-b813-17a9553aa5e0` · phases 01–05. Keep implementation in the same PR while open. Link back to it after merge and record the revision used for each delivery.
+
+At [`94749264c`](https://github.com/kyleve/Stuff/commit/94749264c14d773d93599c18a07c3fca7f5157de) the [reproducible handoff check](ArchiveHandoff/README.md#repeat-the-check) reproduced both failures, all three successful bounded searches and the recovery witness. `./sync-agents --check` and `git diff --check origin/main...HEAD` passed. `./test --dry-run --base origin/main --head HEAD` classified all 16 files as documentation and selected no iOS bundles. No native tests ran.
 
 ## Outcome
 
-The plan is ready for the local capture trial to be built. No app, server, installation, account login or public post was part of this planning work.
+The first implementation milestone is the [offline mounted trial](01-capture.md#the-mounted-trial). No app, server, installation, account login or public post was part of this planning work.
