@@ -1,4 +1,5 @@
 import base64
+from http.client import BadStatusLine
 import io
 import json
 import os
@@ -45,9 +46,12 @@ class GitHubCatalogTests(unittest.TestCase):
     ):
         transport = Mock(side_effect=[None, None, {"object": {"sha": SHA}}])
         feed = GitHubUpdateFeed(REPO, "fixture-token", transport)
-        self.assertEqual(
-            feed.load_for_deployment(), CatalogSnapshot(REPO, empty(), None)
-        )
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "snapshot.json"
+            feed.load_for_deployment().write(path)
+            self.assertEqual(
+                CatalogSnapshot.read(path, REPO), CatalogSnapshot(REPO, empty(), None)
+            )
         requests = [call.args[0] for call in transport.call_args_list]
         self.assertEqual(
             [request.method for request in requests], ["GET", "GET", "GET"]
@@ -130,6 +134,31 @@ class GitHubCatalogTests(unittest.TestCase):
                             for call in transport.call_args_list
                         )
                     )
+
+    def test_failed_reads_keep_headers_and_private_responses_out_of_diagnostics(self):
+        for token, failure in (
+            ("fixture-token\n", AssertionError("invalid token reached transport")),
+            (
+                "fixture-token",
+                ValueError("Invalid header value b'Bearer fixture-token'"),
+            ),
+            ("fixture-token", BadStatusLine("private response line")),
+        ):
+            with (
+                self.subTest(failure=type(failure).__name__),
+                tempfile.TemporaryDirectory() as temporary,
+                patch.dict(os.environ, GH_TOKEN=token),
+                patch("Tools.InstallerKit.github_api.build_opener") as opener,
+                redirect_stderr(io.StringIO()) as error,
+            ):
+                opener.return_value.open.side_effect = failure
+                output = Path(temporary) / "snapshot.json"
+                self.assertEqual(
+                    fetch_catalog(["--repository", REPO, "--output", str(output)]), 1
+                )
+                self.assertFalse(output.exists())
+                self.assertNotIn("fixture-token", error.getvalue())
+                self.assertNotIn("private response line", error.getvalue())
 
     def test_unverified_source_never_leaves_a_deployable_snapshot(self):
         contents = {

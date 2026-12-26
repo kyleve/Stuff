@@ -33,6 +33,8 @@ class GitHubUpdateFeed:
         if (
             not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository)
             or not token
+            or "\r" in token
+            or "\n" in token
         ):
             raise ValueError(
                 "GitHub repository and token are required for the update feed"

@@ -1,5 +1,6 @@
 """GitHub JSON transport. Never forward credentials through a redirect."""
 
+from http.client import HTTPException
 import json
 import os
 from urllib.error import HTTPError
@@ -23,16 +24,22 @@ def request_json(request, allow_missing=False):
             if response.status == 204:
                 return {}
             result = json.load(response)
-            if result is None:
-                # Only a real 404 below can establish that a resource is absent.
-                raise ValueError(f"{request.host}: unexpected JSON null")
-            return result
     except HTTPError as error:
         error.close()
         if allow_missing and error.code == 404:
             return None
         # Response bodies and headers can contain credentials or private data.
         raise ValueError(f"{request.host}: HTTP {error.code}") from error
+    except (HTTPException, OSError, ValueError) as error:
+        # Header validation can echo the bearer token. A malformed status line
+        # can also include private response data. Expose only the error category.
+        raise ValueError(
+            f"{request.host}: GitHub request failed ({type(error).__name__})"
+        ) from None
+    if result is None:
+        # Only a real 404 above can establish that a resource is absent.
+        raise ValueError(f"{request.host}: unexpected JSON null")
+    return result
 
 
 def _fetch(path, headers):

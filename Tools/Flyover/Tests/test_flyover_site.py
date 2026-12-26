@@ -91,12 +91,20 @@ class FlyoverSiteTests(unittest.TestCase):
     def test_failed_build_does_not_copy_partial_files(self):
         with tempfile.TemporaryDirectory() as temporary:
             output = Path(temporary)
-            with patch(
-                "Tools.Flyover.flyover_site.subprocess.run",
-                return_value=subprocess.CompletedProcess([], 17, "partial", "failed"),
+            with (
+                patch.dict(
+                    os.environ, GH_TOKEN="fixture-token", GITHUB_TOKEN="fixture-token"
+                ),
+                patch(
+                    "Tools.Web.astro_site.run",
+                    return_value=subprocess.CompletedProcess(
+                        [], 17, "partial", "failed"
+                    ),
+                ) as launch,
+                self.assertRaisesRegex(ValueError, "Astro build failed.*17"),
             ):
-                with self.assertRaisesRegex(ValueError, "Astro build failed.*17"):
-                    flyover_site.build_shell(output)
+                flyover_site.build_shell(output)
+            self.assertNotIn("fixture-token", str(launch.call_args))
             self.assertEqual(list(output.iterdir()), [])
 
     def test_private_copy_excludes_unlisted_files_and_survives_source_replacement(self):

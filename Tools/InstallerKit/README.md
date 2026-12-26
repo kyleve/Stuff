@@ -225,7 +225,7 @@ The first catalog save creates the `installer-update-feed` branch. It can record
 
 1. The [read-only command](github_catalog.py) fetches `updates.json` from that branch with `contents: read`. It writes the repository, catalog and original Git blob revision to one [private snapshot](catalog_snapshot.py). Re-encoding the public feed can change the bytes. Preserve the revision from the read.
 2. [Pages staging](../Pages/stage.py) checks the repository, builds the complete installer from the snapshot and builds Station Type at the URL relative to the feed. Neither builder needs a token.
-3. [App Install Site](../../.github/workflows/installer-pages.yml) adds the [Flyover sites](../Flyover/flyover_pages.py) and uploads only the public directory. All apps share one deployment queue. Only the catalog and Flyover fetch steps receive `GH_TOKEN`.
+3. [App Install Site](../../.github/workflows/installer-pages.yml) adds the [Flyover sites](../Flyover/flyover_pages.py) and uploads only the public directory. All apps share one deployment queue. In the build job, only the catalog and Flyover fetch steps receive `GH_TOKEN`.
 
 An empty first deployment requires a missing file and branch followed by a successful read of `main`. A missing file on an existing branch, denied access or corrupt input stops the refresh. The previous site stays live. If an older run requests the retired combined command, [start a fresh run on main](#retry-a-pages-deployment).
 

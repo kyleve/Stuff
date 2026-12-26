@@ -10,7 +10,12 @@ import subprocess
 import sys
 import tempfile
 
-from Tools.Web.astro_site import astro_command, stage_workspace
+from Tools.Web.astro_site import (
+    astro_command,
+    build_astro,
+    build_environment,
+    stage_workspace,
+)
 from Tools.Flyover.flyover_manifest import validate_artifact, validate_capture
 from Tools.Flyover.flyover_artifact_access import open_artifact_root, open_file_beneath
 from Tools.repository import FLYOVER_WORKSPACE, repository_root
@@ -20,10 +25,10 @@ SITE = ROOT / FLYOVER_WORKSPACE
 BUILD_ROOT = SITE / ".build"
 
 
-def environment(workspace, public):
+def prepare_workspace(workspace, public, env):
     stage_workspace(SITE, workspace)
     return {
-        **os.environ,
+        **env,
         "ASTRO_TELEMETRY_DISABLED": "1",
         "FLYOVER_SITE_CACHE": str(workspace / "cache"),
         "FLYOVER_SITE_PUBLIC": str(public),
@@ -37,18 +42,8 @@ def build_shell(output):
         workspace = Path(temporary)
         public = workspace / "public"
         public.mkdir()
-        target = workspace / "site"
-        result = subprocess.run(
-            astro_command(SITE, workspace, "build", "--outDir", str(target)),
-            cwd=SITE,
-            env=environment(workspace, public),
-            capture_output=True,
-            text=True,
-        )
-        if result.returncode:
-            raise ValueError(
-                f"Astro build failed (exit {result.returncode}):\n{result.stdout}{result.stderr}"
-            )
+        env = prepare_workspace(workspace, public, build_environment())
+        target = build_astro(SITE, workspace, env)
         actual = {
             str(path.relative_to(target))
             for path in target.rglob("*")
@@ -95,7 +90,7 @@ def serve(mode, directory, port, lan):
         public.mkdir()
         output = workspace / "site"
         copy_artifact(artifact, public if mode == "dev" else output)
-        env = environment(workspace, public)
+        env = prepare_workspace(workspace, public, os.environ)
         arguments = [
             mode,
             "--ignore-lock",
