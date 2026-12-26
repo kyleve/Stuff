@@ -111,7 +111,10 @@ export function drivingView(elevation: Elevation) {
         const halfWidth = camera.aspect * Math.tan(camera.fov * Math.PI / 360);
         const parked = (half + 4.93 + 2.19 / halfWidth) * zoom;
         const chase = half + (high ? 4 : 11.92 * zoom + (portrait - 1) * 1.55);
-        const radius = high ? chase : Math.max(half + 2.5, chase + (parked - chase) * showcase);
+        // At full zoom the nearest cab still fits the short edge of
+        // the screen, including a narrow phone held in portrait.
+        const close = half + Math.max(3.96, 1.34 / halfWidth);
+        const radius = high ? chase : Math.max(close, chase + (parked - chase) * showcase);
         const room = roomBehind(car, angle, radius);
         clearance = Math.min(room, clearance + dt * 12);
         const eye = offset(car, angle, 0, -clearance);
@@ -124,7 +127,9 @@ export function drivingView(elevation: Elevation) {
         const target = offset(car, car.heading + look, 0, aim);
         // Rise above the roof as a house forces the camera closer.
         const lift = Math.sqrt(Math.max(0, reach ** 2 - clearance ** 2));
-        const y = Math.max(high ? 25.5 : height + (portrait - 1) * 0.68, 3.65 + 1.32 * lift);
+        // The lift protects the sight line near walls. In the open a
+        // driver can drag down to platform height to inspect either cab.
+        const y = Math.max(high ? 25.5 : height + (portrait - 1) * 0.68, Math.min(3.65, height) + 1.32 * lift);
         camera.position.set(eye.x, Math.max(plane.y + y, elevation(eye) + 0.59), eye.z);
         camera.lookAt(target.x, plane.y + (high ? 0 : 1.89 - showcase * 0.41), target.z);
         return clearance < room;
@@ -193,6 +198,10 @@ export function drivingView(elevation: Elevation) {
         return recovering;
     }
 
+    function setZoom(value: number) {
+        if (mode === 'Chase') zoom = clamp(value, 0.59, 1.84);
+    }
+
     return {
         camera, update, reset, cycle,
         resize(aspect: number) {
@@ -207,8 +216,9 @@ export function drivingView(elevation: Elevation) {
             orbit += x * 0.007;
             height = clamp(height + y * profile.drag, profile.low, profile.high);
         },
-        zoomBy(amount: number) {
-            if (mode === 'Chase') zoom = clamp(zoom + amount * 0.00078, 0.59, 1.84);
+        zoomBy(amount: number) { setZoom(zoom + amount * 0.00078); },
+        magnify(factor: number) {
+            if (factor > 0) setZoom(zoom / factor);
         },
     };
 }

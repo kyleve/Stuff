@@ -32,7 +32,7 @@ The [R68 model and references](../../../Web/NorthGower/README.md) use the propor
 
 ![Car 2924 on Michelangelo Court in daylight](Screenshots/r68.jpg)
 
-On iPhone, hold a steering arrow and a pedal together. The orange pedal accelerates. Hold the brake through a short stop to reverse. Hold the round camera button to look back. The other round button sets the handbrake. With VoiceOver, double-tap a pedal or steering button once to hold and again to release. Drag the view to orbit the car, then pinch to zoom. The camera follows the car when you pull away.
+On iPhone, hold a steering arrow and a pedal together. The orange pedal accelerates. Hold the brake through a short stop to reverse. Hold the round camera button to look back. The other round button sets the handbrake. With VoiceOver, double-tap a pedal or steering button once to hold and again to release. Drag the view to orbit, then pinch to zoom. With the train parked, drag upwards to lower the view to platform height. The camera follows the vehicle when you pull away.
 
 ![The iPhone controls as the Opel heads down Michelangelo Court](Screenshots/driving.jpg)
 

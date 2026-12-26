@@ -20,11 +20,11 @@ export function driverInput(
 ) {
     const keys = new Set<string>();
     const presses = new Map<number, Button>();
-    let drag: PointerEvent | undefined;
+    const fingers = new Map<number, PointerEvent>();
     function release() {
         keys.clear();
         presses.clear();
-        drag = undefined;
+        fingers.clear();
         view.drag(false);
         for (const button of document.querySelectorAll('.held')) button.classList.remove('held');
         wake();
@@ -60,35 +60,42 @@ export function driverInput(
             presses.set(event.pointerId, pedal);
             button.classList.add('held');
             wake();
-        });
+        }, { signal });
         button.addEventListener('lostpointercapture', event => {
             presses.delete(event.pointerId);
             if (![...presses.values()].includes(pedal)) button.classList.remove('held');
             wake();
-        });
+        }, { signal });
     }
+    // Only contacts that start on the view take part in a pinch. A
+    // finger still on a pedal can never resize the view or spin it.
     canvas.addEventListener('pointerdown', event => {
-        if (event.button !== 0 || drag) return;
+        if (event.button !== 0 || fingers.size >= 2 || menu.open) return;
         canvas.setPointerCapture(event.pointerId);
-        drag = event;
+        fingers.set(event.pointerId, event);
         view.drag(true);
-    });
+    }, { signal });
     canvas.addEventListener('pointermove', event => {
-        if (drag?.pointerId !== event.pointerId) return;
-        view.rotate(event.clientX - drag.clientX, event.clientY - drag.clientY);
-        drag = event;
+        const prior = fingers.get(event.pointerId);
+        if (!prior) return;
+        const other = [...fingers.values()].find(p => p.pointerId !== event.pointerId);
+        if (other) {
+            const span = (p: PointerEvent) => Math.max(1, Math.hypot(p.clientX - other.clientX, p.clientY - other.clientY));
+            view.magnify(span(event) / span(prior));
+        } else {
+            view.rotate(event.clientX - prior.clientX, event.clientY - prior.clientY);
+        }
+        fingers.set(event.pointerId, event);
         wake();
-    });
+    }, { signal });
     canvas.addEventListener('lostpointercapture', event => {
-        if (drag?.pointerId !== event.pointerId) return;
-        drag = undefined;
-        view.drag(false);
-    });
+        if (fingers.delete(event.pointerId) && fingers.size === 0) view.drag(false);
+    }, { signal });
     canvas.addEventListener('wheel', event => {
         event.preventDefault();
         view.zoomBy(event.deltaY * (event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 20 : 1));
         wake();
-    }, { passive: false });
+    }, { passive: false, signal });
 
     return {
         release,

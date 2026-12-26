@@ -266,6 +266,41 @@ test('sound waits for the driver and can retry a missed sample without restartin
     expect(requests).toBe(2);
 });
 
+test('two fingers zoom into the R68 without rotating the car or zooming the page', async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.clock.setFixedTime(new Date('2026-05-21T15:15:00Z'));
+    await page.goto('/');
+    await waitForDrive(page);
+    await page.getByRole('button', { name: /Change vehicle/ }).tap();
+    await page.getByRole('button', { name: /R68/ }).tap();
+    await expect(page.getByRole('button', { name: /Change vehicle, R68/ })).toBeVisible();
+    const client = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...xs: number[]) =>
+        client.send('Input.dispatchTouchEvent', { type, touchPoints: xs.map((x, id) => ({ x, y: 185, id })) });
+    // Look straight at the end, then keep the first finger still while
+    // spreading the second one. The red 1 should grow in the right pane.
+    await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 323, y: 270, id: 0 }] });
+    await touch('touchMove', 414);
+    await touch('touchEnd');
+    const signArea = async () => {
+        const pixels = await viewPixels(page, [50, 20, 22, 43]);
+        let red = 0;
+        for (let i = 0; i < pixels.length; i += 4) {
+            if (pixels[i] > 158 && pixels[i] > pixels[i + 1] * 1.6 && pixels[i] > pixels[i + 2] * 1.35) red++;
+        }
+        return red;
+    };
+    const distant = await signArea();
+    expect(distant).toBeGreaterThan(3);
+    await touch('touchStart', 320, 430);
+    await touch('touchMove', 320, 570);
+    await touch('touchEnd');
+    await expect.poll(signArea).toBeGreaterThan(distant * 2);
+    expect(await page.evaluate(() => visualViewport?.scale)).toBe(1);
+    expect(errors).toEqual([]);
+});
+
 test('holding the round camera looks through the opposite cab until the finger lifts', async ({ page }) => {
     const errors = trackErrors(page);
     await page.clock.setFixedTime(new Date('2026-06-21T14:00:00Z'));

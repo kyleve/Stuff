@@ -108,6 +108,22 @@ struct DriveTests {
         }
     }
 
+    @Test func theDriverCanInspectBothCabsFromPlatformHeight() throws {
+        let map = try sceneFiles().drivingMap()
+        var drive = Drive(map: map, date: Date(timeIntervalSince1970: 0))
+        drive.selectVehicle(.r68)
+        drive.camera.rotate(delta: [91, -83])
+        drive.camera.release()
+        drive.camera.magnify(by: 2)
+        for backwards in [false, true] {
+            let view = drive.viewpoint(aspect: 1.5, backwards: backwards, dt: 0)
+            let height = view.eye.y - drive.car.plane.height
+            #expect((1.5 ... 2).contains(height))
+            let distance = simd_distance(SIMD2(view.eye.x, view.eye.z), drive.car.pose.position)
+            #expect(distance < 14)
+        }
+    }
+
     @Test func theCameraRidesWithTheDeskInBothCabs() throws {
         let files = try sceneFiles()
         let date = Date(timeIntervalSince1970: 0)

@@ -6,9 +6,11 @@ The [car](src/car/opel.ts) is a custom metallic blue Three.js model with an ivor
 
 The [R68](src/r68/r68.ts) is modelled on Westinghouse-Amrail car 2924, one of the [single units](https://www.nycsubway.org/wiki/R-68_%28Westinghouse-Amrail%29_--_R-68A_%28Kawasaki%29). The [NYCT drawing](https://images.cf.nycsubway.org/images/cars/sheet-r68.jpg) supplies the 75-foot length, 54-foot truck centres, 34-inch wheels and door spacing. The [end](https://images.cf.nycsubway.org/images/i57000/img_57616.jpg), [sides](https://images.cf.nycsubway.org/images/i86000/img_86190.jpg) and [interior](https://commons.wikimedia.org/wiki/File:R68_D_Train_Interior.jpg) guided the recessed end door, fluted steel and seating. The models and sign artwork are drawn from scratch.
 
-The game puts a full-width operating cab at both ends. The [head-on](https://commons.wikimedia.org/wiki/File:Franklin_Av_Fulton_td_(2026-02-08)_37a_-_BMT.jpg) and [three-quarter views](https://commons.wikimedia.org/wiki/File:NYCS_R68_Franklin_Shuttle.jpg) show the bowed face, rolled roof, hooked springs and three safety chains. The [front profile](src/r68/dimensions.ts) estimates the curvature from those views. The [side window of car 2923](https://commons.wikimedia.org/wiki/File:R68_Franklin_Shuttle_002.jpg) shows the route disc beside the two destinations, with the flag below the number plate.
+The game puts a full-width operating cab at both ends. The [head-on](https://commons.wikimedia.org/wiki/File:Franklin_Av_Fulton_td_(2026-02-08)_37a_-_BMT.jpg) and [three-quarter views](https://commons.wikimedia.org/wiki/File:NYCS_R68_Franklin_Shuttle.jpg) show the bowed face, rolled roof, hooked springs and three safety chains. The [front profile](src/r68/dimensions.ts) estimates the curvature from those views and a platform photograph at Prospect Park. The sides lean in above the waist, leaving the centre door upright behind the curved anti-climber plates. The [side window of car 2923](https://commons.wikimedia.org/wiki/File:R68_Franklin_Shuttle_002.jpg) shows the route disc beside the two destinations, with the flag below the number plate.
 
 For this fictional assignment, the B Division car carries the [1 line’s terminals](https://www.mta.info/maps/subway-line-maps/1-line) on its side rollsign and a red 1 in both end windows. It runs at 80% scale (18.29 m long and 2.44 m wide) to fit a lane. The two trucks steer in opposite directions so it can turn at road intersections. Choose **Cab** with **C**, then hold **B** to look out the other cab.
+
+![The end of car 2924 with the red 1, recessed door, chains and markers](docs/screenshots/cab-end.jpg)
 
 The game combines two kinds of light. [Two overlapping shadow maps](src/world/materials.md#moving-shadows) and a reflection camera follow the selected vehicle. The [ground](src/world/materials.md#ground-light-and-vegetation), [walls and roofs](src/world/materials.md#light-on-buildings) use ray-traced skylight and reflected light calculated ahead of time. Baked sunlight takes over as live shadows fade into the distance. The browser shades the result with WebGL 2. No dedicated ray tracing hardware is required.
 
@@ -61,7 +63,11 @@ Try **Dusk**, **After rain** and **Autumn** at **Roger Stevens & Fourth Line**. 
 | F | Toggle full screen in supported browsers |
 | V | Hide or restore the instruments |
 
-On a touchscreen, hold a steering arrow and pedal together. Hold the round camera button to look back or see out through the other cab. Tap the map for the street selector and the speaker to hear your vehicle. Sound starts muted. The [effects](public/sounds/) were generated with OpenAI Sound and edited for continuous playback. The game loads sounds for the selected vehicle when you enable audio. The Opel blends idle, running and tyre sounds across four gears. The R68 has a compressor hum, speed-dependent traction whine and an air brake hiss.
+On a touchscreen, hold a steering arrow and pedal together. Hold the round camera button to look back or see out through the other cab. Drag the scene to orbit, then pinch to zoom. With a mouse, drag and scroll. To see the R68 at platform height, drag up until the camera drops below the roof.
+
+![Holding the round camera button to look out the other cab on a phone](docs/screenshots/touch.jpg)
+
+Tap the map for the street selector and the speaker to hear your vehicle. Sound starts muted. The [effects](public/sounds/) were generated with OpenAI Sound and edited for continuous playback. The game loads sounds for the selected vehicle when you enable audio. The Opel blends idle, running and tyre sounds across four gears. The R68 has a compressor hum, speed-dependent traction whine and an air brake hiss.
 
 ## Find a street
 

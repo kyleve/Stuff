@@ -278,7 +278,10 @@ struct DrivingCamera {
         let halfWidth = aspect * tan(degrees * .pi / 360)
         let parked = (half + 4.93 + 2.19 / halfWidth) * zoom
         let chase = half + (high ? 4 : 11.92 * zoom + portrait * 1.55)
-        let radius = high ? chase : max(half + 2.5, chase + (parked - chase) * showcase)
+        // At full zoom the nearest cab still fits the short edge of
+        // the screen, including a narrow phone held in portrait.
+        let close = half + max(3.96, 1.34 / halfWidth)
+        let radius = high ? chase : max(close, chase + (parked - chase) * showcase)
         let room = roomBehind(pose: pose, angle: angle, radius: radius, map: map)
         let space = min(room, (clearance ?? room) + dt * 12)
         clearance = space
@@ -290,7 +293,9 @@ struct DrivingCamera {
         let aim: Float = high ? 3.3 : -showcase * half * half * cos(swing) / radius * (1 - squeeze)
         let target = pose.position + (pose.heading + look).offset(right: 0, forward: aim)
         let lift = sqrt(max(0, reach * reach - space * space))
-        let y = max(high ? 25.5 : height + portrait * 0.68, 3.65 + 1.32 * lift)
+        // Keep the lift near walls, but allow a clear line of sight
+        // from platform height when the driver lowers the camera.
+        let y = max(high ? 25.5 : height + portrait * 0.68, min(3.65, height) + 1.32 * lift)
         return Viewpoint(
             eye: eye.atHeight(max(ground + y, map.height(at: eye) + 0.59)),
             target: target.atHeight(ground + (high ? 0 : 1.89 - showcase * 0.41)),

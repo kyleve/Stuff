@@ -109,6 +109,24 @@ void test('the parked view keeps the full train in frame near Andrew Street wall
     }
 });
 
+void test('a driver can lower the camera and zoom in for a platform-height view of either cab', () => {
+    const train = parked(home, 'r68');
+    const plane = wheelPlane(train, level.elevation);
+    const view = drivingView(level.elevation);
+    view.reset(train);
+    view.resize(1.5);
+    view.drag(true);
+    view.rotate(91, -83);
+    view.drag(false);
+    view.magnify(2);
+    for (const backwards of [false, true]) {
+        view.update(train, 0, backwards, plane);
+        assert.ok(view.camera.position.y > 1.5 && view.camera.position.y < 2);
+        assert.ok(distance(train, view.camera.position) < 14);
+        checkFrame(view, train);
+    }
+});
+
 void test('the operator stays at the same height above the desk as the body pitches and rolls', () => {
     const train = parked(home, 'r68');
     const view = drivingView(level.elevation);
