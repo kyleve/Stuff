@@ -4,11 +4,17 @@
 - Depends on: [01](01-run-every-test.md), [02](02-boundary-trials.md)
 - Shared context: [Overview](README.md)
 
-## Intended outcome
+## Summary
 
-A PR to main has one unambiguous set of required checks, no untrusted access to signing credentials and no GitHub Mac dependency. An upper stack PR gets basic checks without starting any simulator. For example, it may need a CircleCI Mac to lint Xcode string catalogs while the full iOS workflow remains off. Keep this migration separate from test selection so cost and coverage differences can be attributed to the move.
+Some required checks still depend on GitHub’s Mac runners even though CircleCI already runs the iOS suite.
+
+1. **Run the remaining Mac checks on CircleCI.** Verify the same failures reach the required checks before retiring any GitHub job.
+2. **Keep the same coverage at each stack position.** Upper PRs still get guidance and lint without starting a simulator.
+3. **Keep signing credentials out of PR validation.** Both installer preflights must work without them.
 
 ## Proposed placement
+
+Move providers separately from test selection so we can attribute cost and coverage differences to the move. An upper PR may still need a CircleCI Mac to lint Xcode string catalogs.
 
 | Today | First destination to verify | Evidence before retiring the old job |
 | --- | --- | --- |

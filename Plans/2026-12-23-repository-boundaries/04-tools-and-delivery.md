@@ -4,9 +4,13 @@
 - Depends on: [03](03-installer-handoff.md)
 - Shared context: [Overview](README.md)
 
-## Intended outcome
+## Summary
 
-Today [distribution](../../Tools/InstallerKit/installer_distribution.py) calls the feed writer, which calls back into distribution to judge a release or retirement. A maintainer changing eligibility needs to reason about writes and retries just to follow the imports. Separate deciding what is eligible from publishing the result. For example, if a PR loses its installable label during an archive, the completed file must never reactivate a retired channel. A second tool can then reuse a tested layout and bootstrap without copying installer policy.
+The [distribution command](../../Tools/InstallerKit/installer_distribution.py) and the feed writer call each other to decide which builds to offer.
+
+1. **Give release and retirement decisions one owner.** A maintainer should be able to test eligibility without writing a catalog or contacting GitHub.
+2. **Keep retired builds out of the installer.** If a PR loses its installable label during an archive, finishing the build must never reactivate the channel.
+3. **Reuse tools without importing release policy.** Give a second command the same tested package setup when it needs a shared dependency.
 
 ## Known design and assumptions
 

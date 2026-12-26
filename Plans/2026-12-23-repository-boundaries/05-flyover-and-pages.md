@@ -4,9 +4,13 @@
 - Depends on: [03](03-installer-handoff.md)
 - Shared context: [Overview](README.md)
 
-## Intended outcome
+## Summary
 
-A person changing browser navigation can test the viewer with a known atlas containing a manifest, screenshots and thumbnails, without a new simulator capture. A person adding an app can export an atlas without changing the viewer, installer or web host. The website should never need a token for publishing a native capture.
+Flyover’s export command builds the viewer before it captures screenshots, and the installer builds an unrelated site.
+
+1. **Test the viewer with an existing atlas.** Its manifest, screenshots and thumbnails should be enough to exercise navigation.
+2. **Export a new app without changing the viewer.** Keep capture credentials out of the website.
+3. **Assemble Pages from three separate outputs.** Check links and reject path collisions before uploading the site.
 
 ## Known design and assumptions
 

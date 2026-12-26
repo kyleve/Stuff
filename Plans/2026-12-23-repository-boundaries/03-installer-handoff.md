@@ -4,9 +4,14 @@
 - Depends on: [01](01-run-every-test.md), [02](02-boundary-trials.md)
 - Shared context: [Overview](README.md)
 
-## Intended outcome
+## Summary
 
-A contributor can run the installer site's four TypeScript tests with Node and a prepared example file. A designer can change a page and know that Pages and the WebKit snapshots use the same renderer. Neither operation should need to import the code that can publish a release.
+The installer site tests currently import the Python code that writes the public catalog.
+
+1. **Run the site tests with Node and one example file.** An installed Python package would prepare the file when its inputs change.
+2. **Use the same renderer for Pages and WebKit snapshots.** Verify that all 12 offline pages still match without release credentials.
+
+## What would a clean checkout need?
 
 On a clean checkout an unprivileged preparation step would run the installed Python producer against synthetic catalogs and write `unit.json`. The Node command would only read that file. Keep it out of Git. A developer needs the preparation command once and after input changes, or the same prepared artifact from the build. The precise bootstrap command remains open. See [the tested flow](experiments.md#can-the-installer-site-consume-an-artifact).
 

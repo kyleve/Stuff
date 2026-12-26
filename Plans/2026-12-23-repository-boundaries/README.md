@@ -10,6 +10,10 @@ There is a reason to do this before buying a scheduler. Changing one Flyover col
 
 ## Planning checkpoint
 
+December 25, 2026. At the owner’s request, this base incorporates [main at `3e223343a`](https://github.com/kyleve/Stuff/commit/3e223343afbcef56e9cabac7b5902b62820598c4). The eight summaries describe the two completed phases and six proposals as they stood on [#819](https://github.com/kyleve/Stuff/pull/819). See [#820](https://github.com/kyleve/Stuff/pull/820) for subsequent decisions, deliveries and the next planning step.
+
+### Original scope of the base
+
 Updated December 23, 2026 against `04ee60039`. The owner requested the reset, research and disposable prototypes as the unmerged foundation of a new stack. This series follows [STU-407](https://linear.app/kve/issue/STU-407), [the earlier ownership plan](../2026-12-22-repository-ownership/README.md) and [#814](https://github.com/kyleve/Stuff/pull/814). [#818](https://github.com/kyleve/Stuff/pull/818) at `56df6b148` moves the shipping host into `App/` and groups tool code under `Sources/` beside `Tests/`. Evaluate those conventions independently. No authorization to land this change, implement the proposed reorganizations or switch selection on.
 
 [PR #819](https://github.com/kyleve/Stuff/pull/819) is the open stack base on `main`. [01](01-run-every-test.md#hosted-verification) and [02](02-boundary-trials.md#progress-and-execution-record) are complete. The owner chose [03](03-installer-handoff.md#refinement-trigger-and-resume-point) for the next planning horizon. Leave it as an outline until requested. Start by inventorying active callers under [Q-10](#questions-and-resolutions). No implementation of the outlines is authorized.

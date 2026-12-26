@@ -4,11 +4,19 @@
 - Depends on: [01](01-run-every-test.md), [02](02-boundary-trials.md), [03](03-installer-handoff.md)
 - Shared context: [Overview](README.md)
 
-## Intended outcome
+## Summary
+
+A shorter test run only helps if it catches the failures a full run would find.
+
+1. **Predict which checks an installer edit needs while every check still runs.** Compare the predictions with actual results and deliberately introduced failures.
+2. **Make predictions for whole native bundles, site workspaces and tool package suites.** Keep possible consumers together when their inputs are uncertain.
+3. **Measure the savings before allowing a skip.** Enabling any reduction requires a separate decision.
+
+## Which checks could a template edit affect?
 
 An installer template edit reaches the site, its generated pages and the WebKit bundle. Keep the full InstallerKit and Flyover tool suites running. Today they exercise the two site builders separately. The [deployment workflow](../../.github/workflows/installer-pages.yml) assembles the tree on main. Include a combined assembly check once [05](05-flyover-and-pages.md) provides it. It does not grant signing authority. A new site registers with npm and its producer, without edits to a central source scanner. If an input can still be read from anywhere, keep its possible consumers running together.
 
-The agreed units are **whole native test bundles, whole site workspaces and tool package suites**. A shared test host or a snapshot shard is an execution choice. Keep model concerns and inexpensive global guards broad until a narrower decision would save meaningful work.
+A shared test host or a snapshot shard is an execution choice. Keep model concerns and inexpensive global guards broad until a narrower decision would save meaningful work.
 
 ## What has to be true before a skip?
 
