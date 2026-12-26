@@ -25,6 +25,9 @@ extension Finish.Role {
             case .glass: NG_GLASS
             case .beam: NG_BEAM
             case .red: NG_BRAKE
+            case .tail: NG_TAIL
+            case .illuminated: NG_ILLUMINATED
+            case .interior: NG_INTERIOR
             case .gauges: NG_DIAL
             case .maple: NG_MAPLE
             case .spruce: NG_SPRUCE

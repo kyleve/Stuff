@@ -71,6 +71,7 @@ final class Renderer {
         )
         let aspect = Float(output.width) / Float(output.height)
         let lighting = Lighting(drive: drive, view: view, aspect: aspect, scenery: scenery)
+        let vehicle = scenery.vehicles[drive.car.vehicle]
         let scene = SceneEncoder(
             command: command,
             pipelines: pipelines,
@@ -78,7 +79,8 @@ final class Renderer {
             targets: targets,
             shadows: shadows,
             lighting: lighting,
-            transforms: drive.transforms(joints: scenery.joints),
+            vehicle: vehicle,
+            transforms: drive.transforms(joints: vehicle.joints),
             signal: drive.signal,
             tracks: drive.tracks.sections,
             device: queue.device,
@@ -98,6 +100,7 @@ final class Renderer {
 
         let probe = StreetReflection(
             frame: frame,
+            vehicle: drive.car.vehicle,
             conditions: drive.conditions,
             signal: scene.signal,
         )
@@ -192,7 +195,8 @@ struct ReflectionCycle {
     }
 
     mutating func advance(to street: StreetReflection) -> Sweep? {
-        guard let previous = capture, street.conditions == previous.conditions,
+        guard let previous = capture, street.vehicle == previous.vehicle,
+              street.conditions == previous.conditions,
               simd_distance(street.center, previous.center) < 15,
               simd_dot(street.sun, previous.sun) > cos(Float.pi / 30)
         else {
@@ -215,13 +219,15 @@ struct ReflectionCycle {
 }
 
 struct StreetReflection {
+    let vehicle: Vehicle
     let center: SIMD3<Float>
     let conditions: Conditions
     let sun, lights: SIMD3<Float>
     private let inverseCar: simd_float4x4
     let signal: SignalPhase
 
-    init(frame: NGFrame, conditions: Conditions, signal: SignalPhase) {
+    init(frame: NGFrame, vehicle: Vehicle, conditions: Conditions, signal: SignalPhase) {
+        self.vehicle = vehicle
         center = SIMD3(frame.focus.x, frame.focus.y + 1.3, frame.focus.z)
         sun = SIMD3(frame.sun.x, frame.sun.y, frame.sun.z)
         lights = SIMD3(frame.motion.x, frame.motion.y, frame.motion.z)

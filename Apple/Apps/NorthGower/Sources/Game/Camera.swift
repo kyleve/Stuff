@@ -22,6 +22,7 @@ struct Viewpoint: Equatable {
 
 struct DrivingCamera {
     private(set) var mode = CameraMode.chase
+    private var vehicle: Vehicle
     private var orbit: Float = 0
     private var height: Float = 2.77
     private var zoom: Float = 1
@@ -31,18 +32,28 @@ struct DrivingCamera {
     private var previousAspect: Float?
     private(set) var dragging = false
 
-    init(pose: Pose, survey: Survey) {
-        follow = pose.heading
-        reset(pose: pose, survey: survey)
+    init(car: Car, survey: Survey) {
+        vehicle = car.vehicle
+        follow = car.pose.heading
+        reset(car: car, survey: survey)
     }
 
-    mutating func reset(pose: Pose, survey: Survey) {
+    mutating func reset(car: Car, survey: Survey) {
+        vehicle = car.vehicle
+        let pose = car.pose
         follow = pose.heading
         zoom = 1
         clearance = nil
         dragging = false
         showcase = 0
-        if mode == .chase, simd_distance(pose.position, survey.home.position) < 1 {
+        let atHome = simd_distance(pose.position, survey.home.position) < 1
+        if vehicle == .r68 {
+            showcase = mode == .chase ? 1 : 0
+            orbit = atHome ? -0.64 : 0.52
+            height = 3.92
+            return
+        }
+        if mode == .chase, atHome {
             showcase = 1
             orbit = 1.285
             height = 1.29
@@ -71,7 +82,7 @@ struct DrivingCamera {
         mode = mode.next
         orbit = 0
         showcase = 0
-        height = 2.53
+        height = vehicle == .r68 ? 7.55 : 2.53
         zoom = 1
         clearance = nil
         dragging = false
@@ -81,7 +92,10 @@ struct DrivingCamera {
         guard mode == .chase else { return }
         dragging = true
         orbit += delta.x * 0.007
-        height = (height + delta.y * 0.014).clamped(0.5, 5.8)
+        switch vehicle {
+            case .opel: height = (height + delta.y * 0.014).clamped(0.5, 5.8)
+            case .r68: height = (height + delta.y * 0.026).clamped(0.81, 13)
+        }
     }
 
     mutating func magnify(by factor: Float) {
@@ -93,19 +107,19 @@ struct DrivingCamera {
         dragging = false
     }
 
-    mutating func follow(_ car: Opel, dt: Float) {
+    mutating func follow(_ car: Car, dt: Float) {
         let delta = car.pose.heading - follow
         follow += atan2(sin(delta), cos(delta)) * (1 - exp(-14 * dt))
         guard abs(car.speed) > 0.2, !dragging else { return }
         let spring = 1 - exp(-(6.6 - 3.4 * showcase) * dt)
         showcase *= 1 - spring
         orbit -= atan2(sin(orbit), cos(orbit)) * spring
-        height += (2.77 - height) * spring
+        height += ((vehicle == .r68 ? 7.55 : 2.77) - height) * spring
         zoom += (1 - zoom) * spring
     }
 
     mutating func view(
-        car: Opel,
+        car: Car,
         map: DrivingMap,
         aspect: Float,
         backwards: Bool,
@@ -114,6 +128,9 @@ struct DrivingCamera {
         if previousAspect != aspect {
             clearance = nil
             previousAspect = aspect
+        }
+        if vehicle == .r68 {
+            return subwayView(car: car, map: map, aspect: aspect, backwards: backwards, dt: dt)
         }
         let look: Float = backwards ? .pi : 0
         let plane = car.plane
@@ -168,6 +185,56 @@ struct DrivingCamera {
         return Viewpoint(
             eye: eye.atHeight(max(plane.height + y + rise, ground + 0.44)),
             target: target.atHeight(plane.height + (high ? 0 : aim + lookout)),
+            roll: 0,
+            verticalDegrees: degrees,
+        )
+    }
+
+    private mutating func subwayView(
+        car: Car,
+        map: DrivingMap,
+        aspect: Float,
+        backwards: Bool,
+        dt: Float,
+    ) -> Viewpoint {
+        let pose = car.pose
+        let look: Float = backwards ? .pi : 0
+        let speed = abs(car.speed)
+        let ground = car.plane.height
+        if mode == .hood {
+            // Look through the operator's window in the cab at either end.
+            let side: Float = backwards ? -1 : 1
+            let origin = car.chassis * SIMD4<Float>(0.689 * side, 2.12, -8.536 * side, 1)
+            let direction = car.chassis * SIMD4<Float>(0, -0.1064, -side, 0)
+            let window = SIMD3(origin.x, origin.y, origin.z)
+            return Viewpoint(
+                eye: window,
+                target: window + SIMD3(direction.x, direction.y, direction.z),
+                roll: car.plane.roll * side,
+                verticalDegrees: 68 + min(6, speed * 0.28),
+            )
+        }
+        let high = mode == .overhead
+        let half = car.spec.length / 2
+        let portrait = (1.32 / aspect).clamped(1, 2.7) - 1
+        let swing = high ? 0 : orbit / (1 + 0.46 * portrait)
+        let angle = follow + swing + look
+        let degrees = (high ? 51 : 43) + min(8, speed * 0.34) + portrait * 8
+        let halfWidth = aspect * tan(degrees * .pi / 360)
+        let parked = (half + 4.93 + 2.19 / halfWidth) * zoom
+        let chase = half + (high ? 4 : 11.92 * zoom + portrait * 1.55)
+        let radius = high ? chase : max(half + 2.5, chase + (parked - chase) * showcase)
+        let room = roomBehind(pose: pose, angle: angle, radius: radius, map: map)
+        let space = min(room, (clearance ?? room) + dt * 12)
+        clearance = space
+        let eye = pose.position + angle.offset(right: 0, forward: -space)
+        let aim = high ? 3.3 : -showcase * half * half * cos(swing) / radius
+        let target = pose.position + (pose.heading + look).offset(right: 0, forward: aim)
+        let lift = sqrt(max(0, (half + 4.8) * (half + 4.8) - space * space))
+        let y = max(high ? 25.5 : height + portrait * 0.68, 3.65 + lift)
+        return Viewpoint(
+            eye: eye.atHeight(max(ground + y, map.height(at: eye) + 0.59)),
+            target: target.atHeight(ground + (high ? 0 : 1.89 - showcase * 0.41)),
             roll: 0,
             verticalDegrees: degrees,
         )

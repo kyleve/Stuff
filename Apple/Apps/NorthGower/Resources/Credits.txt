@@ -1,4 +1,4 @@
-North Gower • 1971 Opel GT
+North Gower • 1971 Opel GT and R68 subway car 2924
 
 This driving game uses original scenery inspired by public surveys and street references. The traffic signals and some details of the buildings, vegetation and roads are illustrative. The game is unsuitable for navigation.
 
@@ -25,4 +25,10 @@ Sky and surface scans from Poly Haven (CC0).
 https://polyhaven.com/license
 Kloofendal 48d Partly Cloudy, Clean Asphalt, Asphalt 02 and 04, Gravel Stones, Gravel Concrete, Worn Rock Natural 01, Grass Ground, Red Brick 03, Castle Wall Slates, Roof Slates 02 and Trident Maple Bark. Vegetation cutouts generated with OpenAI. Engine and tyre effects generated with OpenAI Sound and edited to loop.
 
-The GT and village models were prepared with Three.js. Its licence follows.
+The R68 model draws on NYCT car dimensions and photographs of the Franklin Avenue Shuttle. Both ends have full driving cabs. The 1 assignment, road steering and 80% scale are fictional.
+https://www.nycsubway.org/wiki/R-68_%28Westinghouse-Amrail%29_--_R-68A_%28Kawasaki%29
+https://images.cf.nycsubway.org/images/cars/sheet-r68.jpg
+
+Vehicle effects generated with OpenAI Sound and edited for continuous playback.
+
+The vehicles and village models were prepared with Three.js. Its licence follows.

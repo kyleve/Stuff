@@ -41,7 +41,7 @@ inline float contact(float2 p, constant NGFrame &f) {
     float axle = f.focus.w;
     float2 local = (f.inverseCar * float4(p.x, f.focus.y, p.y, 1.0)).xz;
     float2 d = abs(local);
-    float gap = length(max(d - float2(0.52, 1.56), float2(0.0)));
+    float gap = length(max(d - (f.hull.xy - float2(0.31, 0.5)), float2(0.0)));
     float under = 0.86 * (1.0 - smoothstep(0.0, 0.77, gap));
     float2 wheel = local.y < 0.0 ? wheels.xy : wheels.zw;
     float2 tyre = (d - float2(wheel.x, axle)) * float2(1.0 / (wheel.y + 0.091), 3.5);

@@ -24,10 +24,12 @@ vertex Particle lampVertex(uint id [[vertex_id]], uint i [[instance_id]],
     if (i < 4) {
         bool front = i < 2;
         float side = (i % 2 == 0 ? -1 : 1);
-        float3 local = front ? float3(side * 0.474,0.634,-1.96) : float3(side * 0.505,0.55,2.056);
+        float3 local = front ? f.headlamp.xyz : f.marker.xyz;
+        local.x *= side;
+        local.z += front ? -0.15 : 0.03;
         float z = (f.inverseCar * float4(f.eye.xyz, 1)).z;
-        float brightness = front ? f.motion.x * smoothstep(1.9, 3.5, -z)
-            : (f.motion.y + f.motion.z) * smoothstep(2.0, 3.2, z);
+        float brightness = front ? f.motion.x * smoothstep(0.0, 1.6, local.z - z)
+            : (f.motion.y + f.motion.z) * smoothstep(0.0, 1.2, z - local.z);
         p = (f.car * float4(local, 1)).xyz;
         size = front ? 1.41 : 0.87;
         tint = front ? float4(1.0,0.78,0.47,brightness*0.32) : float4(1.0,0.027,0.014,brightness*0.096);
@@ -94,8 +96,10 @@ vertex Particle stormVertex(uint id [[vertex_id]], uint i [[instance_id]],
         height = rain ? 0.16 + 0.23 * seed : width;
         alpha = fade * (rain ? 0.24 : 0.83);
         float3 local = (f.inverseCar * float4(p,1)).xyz;
-        if (abs(local.x) < 0.72 && abs(local.z) < 1.82 && local.y < 1.3) alpha = 0;
-        float beam = f.motion.x * (1.0 - smoothstep(0.0, 4.2, length(local.xy) + 0.21 * local.z)) * step(local.z, -1.8);
+        if (all(abs(local.xz) < f.hull.xy - float2(0.1, 0.24)) && local.y < f.hull.z) alpha = 0;
+        float forward = f.headlamp.z - local.z;
+        float2 offset = float2(abs(local.x), local.y) - f.headlamp.xy;
+        float beam = f.motion.x * (1.0 - smoothstep(0.0, 4.2, length(offset) - 0.21 * forward)) * step(0.0, forward);
         color = mix(float3(0.86,0.925,1.05), float3(0.56,0.66,0.92), f.sky.y) + float3(1.0,0.79,0.56) * beam;
     }
     float3 down = rain && !spray ? float3(0.09,-1,0.025) : aboveCamera(f);

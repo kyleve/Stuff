@@ -11,6 +11,7 @@ enum DrivingControl: CaseIterable {
 
 enum DriverCommand {
     case map
+    case garage
     case conditions
     case reset
     case camera
@@ -32,6 +33,7 @@ private enum DrivingKey: Equatable {
             case .keyboardS, .keyboardDownArrow: self = .hold(.brake)
             case .keyboardSpacebar: self = .hold(.handbrake)
             case .keyboardB: self = .hold(.lookBack)
+            case .keyboardG: self = .command(.garage)
             case .keyboardC: self = .command(.camera)
             case .keyboardR: self = .command(.reset)
             case .keyboardH: self = .command(.lights)
@@ -47,9 +49,9 @@ private enum DrivingKey: Equatable {
         switch screen {
             case .starting: false
             case .driving: true
-            case .map, .conditions:
-                self == .command(.map) || self == .command(.conditions) || self ==
-                    .command(.dismiss)
+            case .map, .garage, .conditions:
+                self == .command(.map) || self == .command(.conditions) ||
+                    self == .command(.garage) || self == .command(.dismiss)
             case .credits: self == .command(.dismiss)
         }
     }

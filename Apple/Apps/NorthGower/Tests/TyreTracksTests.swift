@@ -11,7 +11,11 @@ struct TyreTracksTests {
         var tracks = TyreTracks()
         for distance in [Float(14), Float(19)] {
             let point = start.offset(right: 1.9, forward: distance)
-            let car = Opel(parked: Pose(x: point.x, z: point.y, heading: start.heading), map: map)
+            let car = Car(
+                .opel,
+                parked: Pose(x: point.x, z: point.y, heading: start.heading),
+                map: map,
+            )
             tracks.follow(car, map: map)
         }
         #expect(tracks.sections.count >= 18)

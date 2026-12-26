@@ -77,7 +77,7 @@ extension Viewpoint {
     }
 }
 
-extension Opel {
+extension Car {
     var chassis: simd_float4x4 {
         let base = simd_float4x4.translation(pose.position.atHeight(plane.height))
         let yaw = simd_float4x4.rotation(-pose.heading, axis: [0, 1, 0])
@@ -93,6 +93,19 @@ extension Drive {
         let pitch = simd_float4x4.rotation(suspension.pitch, axis: [1, 0, 0])
         let roll = simd_float4x4.rotation(suspension.roll, axis: [0, 0, 1])
         let body = chassis * pitch * roll
+        // The exporter has applied the scale and baked the vertices in
+        // chassis space. Each axle rotates about its own centre, then yaws
+        // with its truck. Derive both from the same pivot, in any file order.
+        func truck(_ end: Joint) -> simd_float4x4 {
+            guard let pivot = joints.first(where: { $0.name == end }) else {
+                preconditionFailure("Missing truck in a validated vehicle")
+            }
+            let turn = simd_float4x4.rotation(
+                end == .frontTruck ? -car.steer : car.steer,
+                axis: [0, 1, 0],
+            )
+            return chassis * .translation(pivot.origin) * turn * .translation(-pivot.origin)
+        }
         var transforms: [Joint: simd_float4x4] = [:]
         for joint in joints {
             let parent: simd_float4x4
@@ -104,10 +117,19 @@ extension Drive {
                 case .frontLeft, .frontRight:
                     parent = chassis
                     let yaw = simd_float4x4.rotation(-car.steer, axis: [0, 1, 0])
-                    turn = yaw * .rotation(-car.travel / map.survey.front.radius, axis: [1, 0, 0])
+                    turn = yaw * .rotation(-car.travel / car.spec.front.radius, axis: [1, 0, 0])
                 case .rearLeft, .rearRight:
                     parent = chassis
-                    turn = .rotation(-car.travel / map.survey.rear.radius, axis: [1, 0, 0])
+                    turn = .rotation(-car.travel / car.spec.rear.radius, axis: [1, 0, 0])
+                case .frontTruck, .rearTruck:
+                    transforms[joint.name] = truck(joint.name)
+                    continue
+                case .frontLeading, .frontTrailing:
+                    parent = truck(.frontTruck)
+                    turn = .rotation(-car.travel / car.spec.front.radius, axis: [1, 0, 0])
+                case .rearLeading, .rearTrailing:
+                    parent = truck(.rearTruck)
+                    turn = .rotation(-car.travel / car.spec.rear.radius, axis: [1, 0, 0])
                 case .leftLamp, .rightLamp:
                     parent = body
                     turn = .rotation(.pi * (suspension.opening - 1), axis: joint.axis)

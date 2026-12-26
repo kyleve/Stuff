@@ -10,6 +10,7 @@ struct SceneEncoder {
     let targets: FrameTargets
     let shadows: LightTargets
     let lighting: Lighting
+    let vehicle: VehicleMesh
     let transforms: [Joint: simd_float4x4]
     let signal: SignalPhase
     let tracks: [simd_float4x4]
@@ -135,7 +136,7 @@ struct SceneEncoder {
             )
         }
         if pass != .probe {
-            draw(scenery.car, encoder, pass: .glass)
+            draw(vehicle.detail, encoder, pass: .glass)
             encoder.setRenderPipelineState(pipelines.lamps)
             encoder.drawPrimitives(
                 type: .triangle,
@@ -175,7 +176,7 @@ struct SceneEncoder {
 
     private func objects(_ encoder: any MTLRenderCommandEncoder, frame: NGFrame, pass: Pass) {
         if pass != .probe {
-            draw(pass == .shadow ? scenery.carShadow : scenery.car, encoder, pass: pass)
+            draw(pass == .shadow ? vehicle.shadow : vehicle.detail, encoder, pass: pass)
         }
         let position = SIMD2(frame.focus.x, frame.focus.z)
         let range: Float = switch pass {

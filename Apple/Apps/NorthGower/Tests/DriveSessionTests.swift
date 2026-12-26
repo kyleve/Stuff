@@ -35,6 +35,48 @@ struct DriveSessionTests {
         #expect(resolution.pixels == full)
     }
 
+    @Test func garageStopsTheDriveAndKeepsOnlyTheNewVehicleOnReset() throws {
+        let session = try game()
+        session.firstFrame()
+        session.choose(.r68)
+        #expect(session.instruments.vehicle == .opel)
+        session.hold(.throttle, down: true)
+        session.press(.keyboardD, date: date)
+        func step(_ time: TimeInterval) {
+            _ = session.frame(at: time, date: date, aspect: 1.6)
+        }
+        step(0)
+        step(0.1)
+        let trip = session.drive.car.trip
+        #expect(trip > 0)
+        #expect(session.press(.keyboardG, date: date))
+        #expect(session.press(.keyboardG, date: date))
+        #expect(session.screen == .garage)
+        #expect(session.screen.freezesScene)
+        #expect(!session.fingerDown(.throttle))
+        #expect(!session.press(.keyboardW, date: date))
+        session.release(.keyboardG)
+        step(30)
+        session.choose(.r68)
+        #expect(session.screen == .driving)
+        #expect(session.instruments.vehicle == .r68)
+        #expect(session.instruments.speed == 0)
+        step(50)
+        #expect(abs(session.drive.seconds - 0.1) < 0.001)
+        step(50.1)
+        #expect(session.drive.car.trip == trip)
+        #expect(session.drive.car.steer == 0)
+        session.press(.keyboardR, date: date)
+        #expect(session.instruments.vehicle == .r68)
+        #expect(session.instruments.pose == session.survey.home)
+        #expect(session.drive.car.trip == 0)
+        session.perform(.map, date: date)
+        session.perform(.garage, date: date)
+        session.choose(.opel)
+        #expect(session.screen == .driving)
+        #expect(session.instruments.vehicle == .opel)
+    }
+
     @Test func simultaneousControlsKeepTheirOwnLifetime() {
         var input = DrivingControls()
         #expect(input.press(.keyboardW, on: .driving) == .handled)

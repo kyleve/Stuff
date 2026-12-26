@@ -13,10 +13,10 @@ struct DrivingMapTests {
         let map = try sceneFiles().drivingMap()
         let survey = map.survey
         #expect(map.location(at: survey.home.position) == "Michelangelo Court")
-        #expect(map.fits(survey.home))
+        #expect(map.fits(survey.home, vehicle: .opel))
         #expect(survey.starts.count >= 37)
         for start in survey.starts {
-            #expect(map.fits(start.pose), "\(start.name) overlaps an obstacle")
+            #expect(map.fits(start.pose, vehicle: .opel), "\(start.name) overlaps an obstacle")
             #expect(map.isPaved(start.pose.position), "\(start.name) starts off the pavement")
         }
 
@@ -39,10 +39,32 @@ struct DrivingMapTests {
                         return
                     }
                 }
-                let invalid = chord.starts.first { !map.fits($0) || !map.isPaved($0.position) }
+                let invalid = chord.starts
+                    .first { !map.fits($0, vehicle: .opel) || !map.isPaved($0.position) }
                 #expect(invalid == nil, "Invalid map start on \(road.name)")
             }
         }
+    }
+
+    @Test func bothEndsOfTheTrainClearSceneryAtEveryDestination() throws {
+        let map = try sceneFiles().drivingMap()
+        #expect(map.fits(map.survey.home, vehicle: .r68))
+        for start in map.survey.starts {
+            let pose = map.parkingPose(near: start.pose, for: .r68)
+            #expect(map.fits(pose, vehicle: .r68), "\(start.name) overlaps the train")
+            #expect(
+                simd_distance(pose.position, start.pose.position) < 20,
+                "\(start.name) is too far away",
+            )
+        }
+        // On a boundary street the GT clears the fence while the R68's
+        // end cab still reaches it. Move the train a few metres up the lane.
+        let blocked = try #require(map.survey.roads.lazy.flatMap(\.segments)
+            .flatMap(\.starts).first { !map.fits($0, vehicle: .r68) })
+        #expect(map.fits(blocked, vehicle: .opel))
+        let parked = map.parkingPose(near: blocked, for: .r68)
+        #expect(map.fits(parked, vehicle: .r68))
+        #expect(simd_distance(parked.position, blocked.position) <= 19)
     }
 
     @Test func obstaclesBlockTheCarAcrossSpatialCells() throws {
@@ -84,7 +106,7 @@ struct DrivingMapTests {
         for wall in map.barriers {
             var pose = wall.restart
             pose.heading += .pi
-            var car = Opel(parked: pose, map: map)
+            var car = Car(.opel, parked: pose, map: map)
             // Observe the impact itself. Holding the throttle for several
             // more steps lets the car creep forward into the remaining gap.
             for _ in 0 ..< 360 {
@@ -96,7 +118,7 @@ struct DrivingMapTests {
             #expect(car.impact > 0)
             #expect(car.speed == 0)
             #expect(car.trip > 4.5 && car.trip < 4.7)
-            #expect(map.fits(car.pose))
+            #expect(map.fits(car.pose, vehicle: .opel))
         }
     }
 
@@ -110,7 +132,7 @@ struct DrivingMapTests {
         #expect(map.isPaved([-263.11, -600.01]))
         for wall in map.barriers {
             let pose = try #require(map.roadStart(near: wall.center, within: 30)).pose
-            #expect(map.fits(pose))
+            #expect(map.fits(pose, vehicle: .opel))
             #expect(simd_dot(
                 pose.position - wall.center,
                 pose.heading.offset(right: 0, forward: 1),

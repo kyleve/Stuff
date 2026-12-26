@@ -67,6 +67,7 @@ private struct GameOverlay: View {
             case .starting: StartView(stage: .firstFrame)
             case .driving: DrivingHUD(session: session, atlas: guide.atlas, size: layout.size)
             case .map: PausePanel(session: session, atlas: guide.atlas, size: layout.size)
+            case .garage: GaragePanel(session: session, size: layout.size)
             case .conditions:
                 ConditionsPanel(
                     session: session,

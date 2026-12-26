@@ -79,7 +79,6 @@ struct Lighting {
         let time = drive.daylight
         let options = drive.conditions
         let car = drive.car
-        let survey = drive.map.survey
         let illumination = Illumination(daylight: time, conditions: options)
         let effects = options.weather.effects
         let center = car.pose.position.atHeight(car.plane.height)
@@ -125,16 +124,20 @@ struct Lighting {
             case .winter: [0, 0, 1]
         }
         result.season = SIMD4(flags, scenery.landscape.paintRow)
-        result.focus = SIMD4(center, survey.wheelbase / 2)
+        let spec = car.spec
+        result.focus = SIMD4(center, spec.wheelbase / 2)
+        result.hull = SIMD4(spec.width / 2, spec.length / 2, spec.height, 0)
+        result.headlamp = SIMD4(spec.head.x, spec.head.y, spec.head.z, 0)
+        result.marker = SIMD4(spec.tail.x, spec.tail.y, spec.tail.z, 0)
         result.tyres = SIMD4(
-            survey.front.track / 2,
-            survey.front.halfWidth,
-            survey.rear.track / 2,
-            survey.rear.halfWidth,
+            spec.front.track / 2,
+            spec.front.halfWidth,
+            spec.rear.track / 2,
+            spec.rear.halfWidth,
         )
         result.motion = SIMD4(
             drive.suspension.opening >= 1 ? 1 : 0,
-            time.headlights ? 1 : 0,
+            time.headlights || car.vehicle == .r68 ? 1 : 0,
             car.brakes ? 1 : 0,
             car.offRoad ? 0 : car.speed,
         )

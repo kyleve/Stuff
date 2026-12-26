@@ -21,6 +21,7 @@ private struct KeyReference: View {
         KeyRow(label: .controlSteer, keys: "W A S D   ↑ ← ↓ →")
         KeyRow(label: .controlReverse, keys: "S  ↓")
         KeyRow(label: .controlHandbrake, keys: String(localized: .controlSpace))
+        KeyRow(label: .garageChange, keys: "G")
         KeyRow(label: .controlCamera, keys: "C")
         KeyRow(label: .controlLookBack, keys: "B")
         KeyRow(label: .controlLights, keys: "H")

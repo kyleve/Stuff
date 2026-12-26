@@ -1,28 +1,34 @@
+import SFSafeSymbols
 import SwiftUI
 
-struct OpelBadge: View {
+struct VehicleBadge: View {
     @Environment(\.gameStyle) private var style
+    let vehicle: Vehicle
     let small: Bool
-    var includesYear = true
+    var includesNumber = true
 
     var body: some View {
         HStack(spacing: small ? 5 : 10) {
-            Blitz().frame(width: small ? 31 : 53, height: small ? 23 : 39)
-            Text(.gameModel).textCase(.uppercase)
+            switch vehicle {
+                case .opel: Blitz().frame(width: small ? 31 : 53, height: small ? 23 : 39)
+                case .r68: RouteBullet(size: small ? 23 : 36)
+            }
+            Text(vehicle.name).textCase(.uppercase)
                 .font(small ? style.hud.smallBadgeFont : style.hud.badgeFont)
-            if includesYear {
-                Text(.gameYear)
+            if includesNumber {
+                Text(vehicle.number)
                     .font(small ? style.hud.smallYearFont : style.hud.yearFont)
                     .padding(.horizontal, small ? 5 : 8)
                     .background(style.orange, in: NumberPlate())
                     .foregroundStyle(style.ink)
             }
+            Image(systemSymbol: .chevronDown)
+                .font(.system(size: small ? 12 : 16, weight: .bold))
         }
         .fixedSize()
         .foregroundStyle(.white)
         .shadow(color: .black.opacity(0.65), radius: 5, y: 2)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(.gameVehicle))
+        .accessibilityHidden(true)
     }
 }
 
@@ -64,5 +70,10 @@ private struct NumberPlate: Shape {
 }
 
 #if DEBUG
-    #Preview { VStack { OpelBadge(small: false); OpelBadge(small: true) }.gameRoot() }
+    #Preview {
+        VStack {
+            VehicleBadge(vehicle: .opel, small: false)
+            VehicleBadge(vehicle: .r68, small: true)
+        }.gameRoot()
+    }
 #endif

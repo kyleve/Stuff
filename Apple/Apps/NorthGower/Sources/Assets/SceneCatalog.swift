@@ -73,7 +73,7 @@ struct SceneCatalog: Decodable {
     let verges: Slice
     let version: Int
     let survey: Survey
-    let car: Car
+    let vehicles: Fleet<Car>
     let maps: Maps
     let models: [Geometry]
     let trees: [Tree]
@@ -88,7 +88,7 @@ struct SceneCatalog: Decodable {
     let textures: [Texture]
 }
 
-enum Joint: String, Decodable, CaseIterable {
+enum Joint: String, Decodable {
     case body = "Body"
     case frontLeft = "Front left"
     case frontRight = "Front right"
@@ -97,6 +97,40 @@ enum Joint: String, Decodable, CaseIterable {
     case leftLamp = "Left headlight"
     case rightLamp = "Right headlight"
     case steering = "Steering wheel"
+    case frontTruck = "Front truck"
+    case rearTruck = "Rear truck"
+    case frontLeading = "Front truck leading"
+    case frontTrailing = "Front truck trailing"
+    case rearLeading = "Rear truck leading"
+    case rearTrailing = "Rear truck trailing"
+}
+
+extension Vehicle {
+    var joints: Set<Joint> {
+        switch self {
+            case .opel:
+                [
+                    .body,
+                    .frontLeft,
+                    .frontRight,
+                    .rearLeft,
+                    .rearRight,
+                    .leftLamp,
+                    .rightLamp,
+                    .steering,
+                ]
+            case .r68:
+                [
+                    .body,
+                    .frontTruck,
+                    .rearTruck,
+                    .frontLeading,
+                    .frontTrailing,
+                    .rearLeading,
+                    .rearTrailing,
+                ]
+        }
+    }
 }
 
 struct Geometry: Decodable {
@@ -143,6 +177,9 @@ enum SignalLens: String, Decodable {
 struct Finish: Decodable {
     enum Role: String, Decodable {
         case solid
+        case illuminated
+        case interior
+        case tail
         case lens
         case detail
         case maple

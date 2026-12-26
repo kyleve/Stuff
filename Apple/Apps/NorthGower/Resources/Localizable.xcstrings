@@ -1,6 +1,17 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "camera.cab" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cab camera"
+          }
+        }
+      }
+    },
     "camera.chase" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -562,6 +573,17 @@
         }
       }
     },
+    "game.gear.forward" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "F"
+          }
+        }
+      }
+    },
     "game.gear.neutral" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -657,6 +679,105 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1971"
+          }
+        }
+      }
+    },
+    "garage.change" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change vehicle"
+          }
+        }
+      }
+    },
+    "garage.close" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close vehicle chooser"
+          }
+        }
+      }
+    },
+    "garage.model" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "R68"
+          }
+        }
+      }
+    },
+    "garage.number" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2924"
+          }
+        }
+      }
+    },
+    "garage.route" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1"
+          }
+        }
+      }
+    },
+    "garage.sports" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1971 · Sports car"
+          }
+        }
+      }
+    },
+    "garage.subway" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "R68 subway car, 1 line"
+          }
+        }
+      }
+    },
+    "garage.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a vehicle"
+          }
+        }
+      }
+    },
+    "garage.train" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NYC Subway · 2924"
           }
         }
       }
@@ -788,7 +909,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Preparing the Opel GT…"
+            "value" : "Preparing vehicles…"
           }
         }
       }

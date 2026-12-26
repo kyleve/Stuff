@@ -53,6 +53,11 @@ for (const { name } of catalog.textures) {
     await copyFile(resolve(root, 'public/textures', name + '.webp'), resolve(output, name + '.webp'));
 }
 await copyFile(resolve(root, 'src/hud/gt.webp'), resolve(output, 'Opel.webp'));
+for (const name of Object.keys(catalog.vehicles)) {
+    if (!/^[a-z0-9]+$/.test(name)) throw new Error('Invalid vehicle name');
+    const file = name + '-preview.webp';
+    await copyFile(resolve(root, 'src/hud', file), resolve(output, file));
+}
 for (const key of await readdir(resolve(root, 'public/sounds'))) {
     if (key.endsWith('.wav')) await copyFile(resolve(root, 'public/sounds', key), resolve(output, key));
 }

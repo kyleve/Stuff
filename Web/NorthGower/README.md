@@ -89,13 +89,13 @@ To share the build on your tailnet, check `tailscale serve status` for an unused
 
 ## Native assets
 
-The Apple app reads a local copy of the surveyed streets, terrain, original GT and village geometry. It can build offline without installing Node or starting a server. After changing the models or their source data, start this workspace with `./prototype start Web/NorthGower` and use the port from `./prototype status Web/NorthGower` in the following command.
+The Apple app reads a local copy of the surveyed streets, terrain, both vehicles and village geometry. It can build offline without installing Node or starting a server. After changing the models or their source data, start this workspace with `./prototype start Web/NorthGower` and use the port from `./prototype status Web/NorthGower` in the following command.
 
 ```sh
 mise exec -- ruby Web/NorthGower/export-apple.rb <port>
 ```
 
-The [exporter](export-apple.rb) runs the [game’s model builders](src/bake/native.ts) in Playwright Chromium. It stages every download and texture before replacing changed resources together. Commit the updated files under [NorthGower/Resources](../../Apple/Apps/NorthGower/Resources/) with the source change. The [survey test](tests/bake.test.ts) checks the saved curves, obstacles, starts and wheel pivots against the running game's inputs.
+The [exporter](export-apple.rb) runs the [game’s model builders](src/bake/native.ts) in Playwright Chromium. It also copies the vehicle previews and sound loops. It stages every download and texture before replacing changed resources together. Commit the updated files under [NorthGower/Resources](../../Apple/Apps/NorthGower/Resources/) with the source change. The [survey test](tests/bake.test.ts) checks the saved curves, obstacles, starts, handling, wheel and truck pivots against the running game's inputs.
 
 ## Validation
 

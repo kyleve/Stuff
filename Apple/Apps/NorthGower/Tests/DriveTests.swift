@@ -1,5 +1,6 @@
 import Foundation
 @testable import NorthGower
+import simd
 import Testing
 
 struct DriveTests {
@@ -40,6 +41,43 @@ struct DriveTests {
         }
         #expect(drive.car.transmission.gear == -1)
         #expect(drive.car.trip > drive.car.travel)
+    }
+
+    @Test func aSubwayCarHasItsOwnHandlingAndACabAtEachEnd() throws {
+        let map = try sceneFiles().drivingMap()
+        let date = Date(timeIntervalSince1970: 0)
+        var train = Drive(map: map, date: date)
+        train.select(.time(.dusk), date: date)
+        train.select(.weather(.wet), date: date)
+        train.camera.cycle()
+        let settings = train.conditions
+        var coupe = train
+        train.selectVehicle(.r68)
+        #expect(train.conditions == settings)
+        #expect(train.camera.mode == .hood)
+        let front = train.viewpoint(aspect: 1.6, backwards: false, dt: 0)
+        let rear = train.viewpoint(aspect: 1.6, backwards: true, dt: 0)
+        let length = train.car.spec.length
+        #expect(abs(length - 18.288) < 0.001)
+        #expect(simd_distance(front.eye, rear.eye) > 0.9 * length)
+        #expect(simd_dot(front.target - front.eye, rear.target - rear.eye) < -0.9)
+
+        let pullAway = DriverInput(turn: 0.25, throttle: 1)
+        for _ in 0 ..< 60 {
+            train.advance(1 / 60, input: pullAway, date: date)
+            coupe.advance(1 / 60, input: pullAway, date: date)
+        }
+        #expect(train.car.speed > 0)
+        #expect(train.car.speed < coupe.car.speed)
+        #expect(train.car.yawRate > 0)
+        #expect(train.car.yawRate < coupe.car.yawRate)
+        let trip = train.car.trip
+        train.selectVehicle(.opel)
+        #expect(train.car.trip == trip)
+        #expect(train.car.travel == 0)
+        #expect(train.car.speed == 0)
+        #expect(train.car.steer == 0)
+        #expect(train.conditions == settings)
     }
 
     @Test func localSkyAndManualHeadlampOverride() throws {

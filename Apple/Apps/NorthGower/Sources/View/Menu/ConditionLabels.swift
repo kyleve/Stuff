@@ -66,10 +66,10 @@ extension Season {
 }
 
 extension CameraMode {
-    var name: LocalizedStringResource {
+    func name(for vehicle: Vehicle) -> LocalizedStringResource {
         switch self {
             case .chase: .cameraChase
-            case .hood: .cameraHood
+            case .hood: vehicle == .r68 ? .cameraCab : .cameraHood
             case .overhead: .cameraOverhead
         }
     }

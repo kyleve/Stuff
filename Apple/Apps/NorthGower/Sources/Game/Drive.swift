@@ -16,11 +16,16 @@ struct Suspension {
         opening = headlights ? 1 : 0
     }
 
-    mutating func update(car: Opel, headlights: Bool, seconds: Float) {
-        let damping = 1 - exp(-7 * seconds)
-        pitch += (car.acceleration * 0.0024 - pitch) * damping
-        roll += (car.yawRate * car.speed * 0.0032 - roll) * damping
-        opening = (opening + (headlights ? 2.5 : -2.5) * seconds).clamped(0, 1)
+    mutating func update(car: Car, headlights: Bool, seconds: Float) {
+        let train = car.vehicle == .r68
+        let damping = 1 - exp(-(train ? 4 : 7) * seconds)
+        pitch += (car.acceleration * (train ? 0.0013 : 0.0024) - pitch) * damping
+        roll += (car.yawRate * car.speed * (train ? 0.0041 : 0.0032) - roll) * damping
+        if train {
+            preview(headlights: headlights)
+        } else {
+            opening = (opening + (headlights ? 2.5 : -2.5) * seconds).clamped(0, 1)
+        }
     }
 
     mutating func preview(headlights: Bool) {
@@ -32,7 +37,7 @@ struct Suspension {
 /// when previewing conditions or restoring a suspended game.
 struct Drive {
     let map: DrivingMap
-    private(set) var car: Opel
+    private(set) var car: Car
     private(set) var tracks = TyreTracks()
     private(set) var suspension: Suspension
     private(set) var conditions = Conditions()
@@ -43,8 +48,8 @@ struct Drive {
     init(map: DrivingMap, date: Date) {
         self.map = map
         let home = map.survey.home
-        car = Opel(parked: home, map: map)
-        camera = DrivingCamera(pose: home, survey: map.survey)
+        car = Car(.opel, parked: home, map: map)
+        camera = DrivingCamera(car: car, survey: map.survey)
         let sun = conditions.sun(date: date, origin: map.survey.origin, seconds: 0)
         daylight = Daylight(sun: sun, weather: conditions.weather)
         suspension = Suspension(headlights: daylight.headlights)
@@ -55,9 +60,19 @@ struct Drive {
     }
 
     mutating func reset(to pose: Pose) {
-        car = Opel(parked: pose, map: map)
+        park(car.vehicle, near: pose, trip: 0)
+    }
+
+    mutating func selectVehicle(_ vehicle: Vehicle) {
+        guard car.vehicle != vehicle else { return }
+        park(vehicle, near: car.pose, trip: car.trip)
+    }
+
+    private mutating func park(_ vehicle: Vehicle, near origin: Pose, trip: Float) {
+        let pose = map.parkingPose(near: origin, for: vehicle)
+        car = Car(vehicle, parked: pose, map: map, trip: trip)
         tracks = TyreTracks()
-        camera.reset(pose: pose, survey: map.survey)
+        camera.reset(car: car, survey: map.survey)
         suspension = Suspension(headlights: daylight.headlights)
     }
 

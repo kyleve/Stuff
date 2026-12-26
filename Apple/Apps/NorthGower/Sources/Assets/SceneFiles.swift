@@ -1,5 +1,6 @@
 import Compression
 import Foundation
+import simd
 
 enum SceneError: Error {
     case invalidCatalog
@@ -82,17 +83,15 @@ struct SceneFiles {
         let contents = try JSONDecoder().decode(SceneCatalog.self, from: json)
         let maps = contents.maps
         let survey = contents.survey
-        guard contents.version == 4, maps.span == 3584, maps.side == 128, maps.resolution == 520,
+        guard contents.version == 5, maps.span == 3584, maps.side == 128, maps.resolution == 520,
               maps.patches.count == (maps.span / maps.side) * (maps.span / maps.side),
               maps.columns > 0, maps.columns <= 16384,
               maps.records.size.isMultiple(of: 16 * maps.columns),
               contents.sites.size == contents.shapes.size, contents.sites.size.isMultiple(of: 16),
-              maps.rows.size.isMultiple(of: 24), survey.wheelbase > 0,
-              survey.front.radius > 0, survey.rear.radius > 0,
+              maps.rows.size.isMultiple(of: 24),
               survey.walkways.allSatisfy({ $0.corners.count == 4 }),
               let cycle = survey.signalCycle.last, cycle.until > 0,
-              Set(contents.car.joints.map(\.name)) == Set(Joint.allCases),
-              Set(contents.car.shadow.draws.compactMap(\.joint)) == Set(Joint.allCases),
+              Vehicle.allCases.allSatisfy({ contents.hasValidModel(for: $0) }),
               contents.models.count.isMultiple(of: 2),
               contents.trees.allSatisfy({ (0 ..< contents.models.count / 2).contains($0.seed) })
         else {
@@ -111,5 +110,22 @@ struct SceneFiles {
         try grid.withUnsafeMutableBytes { try terrain.read(catalog.maps.height, into: $0) }
         let elevation = Elevation(span: span, heights: grid, bridges: catalog.survey.bridges)
         return DrivingMap(survey: catalog.survey, elevation: elevation, trees: catalog.trees)
+    }
+}
+
+extension SceneCatalog {
+    fileprivate func hasValidModel(for vehicle: Vehicle) -> Bool {
+        let car = vehicles[vehicle]
+        let spec = survey.vehicles[vehicle]
+        let expected = vehicle.joints
+        guard spec.wheelbase > 0, spec.front.radius > 0, spec.rear.radius > 0,
+              spec.width > 0, spec.length > 0, spec.height > 0, !spec.probes.isEmpty,
+              car.joints.count == expected.count, Set(car.joints.map(\.name)) == expected,
+              car.joints.allSatisfy({ abs(simd_length($0.axis) - 1) < 0.001 })
+        else { return false }
+        return [car.mesh, car.shadow].allSatisfy { model in
+            model.draws.allSatisfy { $0.joint != nil } &&
+                Set(model.draws.compactMap(\.joint)) == expected
+        }
     }
 }

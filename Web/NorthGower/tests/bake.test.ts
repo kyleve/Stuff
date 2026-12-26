@@ -6,6 +6,7 @@ import type { Archive, GeometryWriter } from '../src/bake/geometry.ts';
 import { segments } from '../src/world/roads.ts';
 import type { bake } from '../src/bake/native.ts';
 import { survey } from '../src/bake/survey.ts';
+import { rail, vehicles, type Vehicle } from '../src/car/vehicles.ts';
 import { front, rear } from '../src/car/dimensions.ts';
 
 const resources = {
@@ -33,13 +34,13 @@ async function loadCatalog() {
         survey: ReturnType<typeof survey>;
         maps: { records: Slice };
         surfaces: GeometryWriter['surfaces'];
-        car: { mesh: Mesh; shadow: Mesh; joints: { name: string; origin: number[] }[] };
+        vehicles: Record<Vehicle, { mesh: Mesh; shadow: Mesh; joints: { name: string; origin: number[]; axis: number[] }[] }>;
     };
 }
 
 void test('the bundled streets and lane starts agree with the playable survey', async () => {
     const catalog = await loadCatalog();
-    assert.equal(catalog.version, 4);
+    assert.equal(catalog.version, 5);
     // Chromium and Node can differ in the last digit of a trig result.
     // Compare the single-precision coordinates Metal actually receives.
     const round = (value: ReturnType<typeof survey>): unknown => JSON.parse(JSON.stringify(value,
@@ -56,7 +57,7 @@ void test('the bundled streets and lane starts agree with the playable survey', 
 });
 
 void test('the lightweight shadows follow every moving GT part', async () => {
-    const { car } = await loadCatalog();
+    const car = (await loadCatalog()).vehicles.opel;
     const { shadow, mesh } = car;
     const indices = (model: Mesh) => model.draws.reduce((count, d) => count + d.count, 0);
     assert.deepEqual(new Set(shadow.draws.map(d => d.joint)), new Set(car.joints.map(j => j.name)));
@@ -67,11 +68,11 @@ void test('the lightweight shadows follow every moving GT part', async () => {
 
 void test('the packed tyre meshes and pivots use the GT axle positions', async () => {
     const catalog = await loadCatalog();
-    const { mesh } = catalog.car;
+    const { mesh } = catalog.vehicles.opel;
     const bytes = unpack(await read('Village.ng'), mesh.data);
     for (const [name, axle] of [['Front', front], ['Rear', rear]] as const) {
         for (const side of ['left', 'right']) {
-            const pivot = catalog.car.joints.find(p => p.name === name + ' ' + side);
+            const pivot = catalog.vehicles.opel.joints.find(p => p.name === name + ' ' + side);
             assert.ok(pivot);
             assert.equal(pivot.origin[2], axle.z);
             assert.equal(pivot.origin[0], (side === 'left' ? -1 : 1) * axle.track / 2);
@@ -88,4 +89,40 @@ void test('the packed tyre meshes and pivots use the GT axle positions', async (
             assert.ok(Math.abs((high + low) / 2 - axle.z) < 0.0001, pivot.name);
         }
     }
+});
+
+
+void test('the R68 keeps all four axles on the road through a full revolution', async () => {
+    const { vehicles: models, surfaces } = await loadCatalog();
+    const { mesh, joints, shadow } = models.r68;
+    const bytes = unpack(await read('Village.ng'), mesh.data);
+    const expected = new Set(['Body']);
+    for (const [truck, axle] of [['Front truck', vehicles.r68.front], ['Rear truck', vehicles.r68.rear]] as const) {
+        expected.add(truck);
+        assert.equal(joints.find(j => j.name === truck)?.origin[2], axle.z);
+        for (const [suffix, direction] of [[' leading', -1], [' trailing', 1]] as const) {
+            const name = truck + suffix;
+            expected.add(name);
+            const pivot = joints.find(j => j.name === name);
+            assert.ok(pivot);
+            const [, y, z] = pivot.origin;
+            assert.ok(Math.abs(z - axle.z - direction * rail.axle * rail.scale) < 0.0001);
+            assert.ok(Math.abs(y - axle.radius) < 0.0001);
+            // A shaft pointing down the car can appear correct when parked
+            // but sweeps below the road as the wheels rotate around X.
+            let radius = 0;
+            for (const draw of mesh.draws) {
+                if (draw.joint !== name) continue;
+                for (let i = draw.first; i < draw.first + draw.count; i++) {
+                    const vertex = bytes.readUInt32LE(mesh.vertexCount * 28 + i * 4) * 28;
+                    radius = Math.max(radius, Math.hypot(bytes.readFloatLE(vertex + 4) - y, bytes.readFloatLE(vertex + 8) - z));
+                }
+            }
+            assert.ok(Math.abs(radius - axle.radius) < 0.0001, name);
+        }
+    }
+    for (const model of [mesh, shadow]) assert.deepEqual(new Set(model.draws.map(d => d.joint)), expected);
+    for (const joint of joints) assert.ok(Math.abs(Math.hypot(...joint.axis) - 1) < 0.0001);
+    const lit = mesh.draws.map(d => surfaces[d.surface]).filter(s => s.role === 'illuminated' && s.map);
+    assert.equal(new Set(lit.map(s => s.map)).size, 2, 'end and side rollsigns');
 });

@@ -4,6 +4,7 @@ import SwiftUI
 
 struct GameStyle: BStylesheet {
     var panel = Panel()
+    var garage = Garage()
     var hud = HUD()
     var map = Map()
     var gauge = Gauge()
@@ -34,6 +35,17 @@ struct GameStyle: BStylesheet {
         if traits.accessibility.shouldDifferentiateWithoutColor {
             panel.markSelections = true
         }
+    }
+
+    struct Garage: Equatable {
+        var route = Color(red: 0.93, green: 0.18, blue: 0.15)
+        var spotlight = Color(red: 0.29, green: 0.34, blue: 0.4)
+        var model = Font.system(.title, weight: .black).width(.compressed).italic()
+        var detail = Font.subheadline.weight(.semibold)
+        var width: CGFloat = 774
+        var previewHeight: CGFloat = 154
+        var compactHeight: CGFloat = 94
+        var spacing: CGFloat = 16
     }
 
     struct Panel: Equatable {

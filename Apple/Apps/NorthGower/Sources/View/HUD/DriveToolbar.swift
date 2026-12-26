@@ -8,19 +8,30 @@ struct DriveToolbar: View {
 
     var body: some View {
         HStack(spacing: compact ? 5 : 10) {
-            ViewThatFits(in: .horizontal) {
-                OpelBadge(small: compact)
-                if !compact {
-                    OpelBadge(small: true)
+            let vehicle = session.instruments.vehicle
+            Button {
+                session.perform(.garage, date: .now)
+            } label: {
+                ViewThatFits(in: .horizontal) {
+                    VehicleBadge(vehicle: vehicle, small: compact)
+                    if !compact {
+                        VehicleBadge(vehicle: vehicle, small: true)
+                    }
+                    VehicleBadge(vehicle: vehicle, small: true, includesNumber: false)
+                    Image(systemSymbol: .carFill)
                 }
-                OpelBadge(small: true, includesYear: false)
-                Color.clear.frame(width: 0, height: 0)
+                .frame(minWidth: style.minimumTap, minHeight: style.minimumTap)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(.garageChange))
+            .accessibilityValue(Text(vehicle.accessibleName))
+            .help(Text(.garageChange))
             Spacer(minLength: 0)
             ConditionsPill(session: session, compact: compact)
             ToolbarAction(
                 title: .controlCamera,
-                value: session.instruments.camera.name,
+                value: session.instruments.camera.name(for: vehicle),
                 icon: .camera,
             ) {
                 session.perform(.camera, date: .now)

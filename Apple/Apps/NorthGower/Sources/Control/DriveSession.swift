@@ -12,8 +12,16 @@ final class DriveSession {
         case starting
         case driving
         case map
+        case garage
         case conditions
         case credits
+
+        var freezesScene: Bool {
+            switch self {
+                case .map, .garage, .credits: true
+                case .starting, .driving, .conditions: false
+            }
+        }
     }
 
     private(set) var screen = Screen.starting
@@ -79,6 +87,9 @@ final class DriveSession {
         screen = destination
         if destination == .driving {
             do {
+                if let motor, motor.vehicle != drive.car.vehicle {
+                    self.motor = try EngineSound(folder: folder, vehicle: drive.car.vehicle)
+                }
                 try motor?.play()
             } catch {
                 soundFailed(error)
@@ -89,6 +100,12 @@ final class DriveSession {
     func start(at pose: Pose) {
         guard screen != .starting else { return }
         drive.reset(to: pose)
+        resume()
+    }
+
+    func choose(_ vehicle: Vehicle) {
+        guard screen == .garage else { return }
+        drive.selectVehicle(vehicle)
         resume()
     }
 
@@ -106,8 +123,10 @@ final class DriveSession {
                 switch screen {
                     case .starting: break
                     case .driving, .credits: open(.map)
-                    case .map, .conditions: resume()
+                    case .map, .garage, .conditions: resume()
                 }
+            case .garage:
+                open(screen == .garage ? .driving : .garage)
             case .conditions:
                 open(screen == .conditions ? .driving : .conditions)
             case .reset:
@@ -174,7 +193,7 @@ final class DriveSession {
     }
 
     private func soundFailed(_ error: any Error) {
-        Logger.game.warning("Opel audio stopped. \(String(describing: error), privacy: .public)")
+        Logger.game.warning("Vehicle audio stopped. \(String(describing: error), privacy: .public)")
         interrupt()
         motor = nil
         audioError = error
@@ -187,7 +206,7 @@ final class DriveSession {
             return
         }
         do {
-            let player = try EngineSound(folder: folder)
+            let player = try EngineSound(folder: folder, vehicle: drive.car.vehicle)
             if screen == .driving {
                 try player.play()
             }
@@ -206,7 +225,7 @@ final class DriveSession {
 
     var frameRate: Int {
         switch screen {
-            case .map, .credits, .conditions: 15
+            case .map, .garage, .credits, .conditions: 15
             case .starting: 60
             case .driving:
                 drive.car.speed == 0 && controls.input == DriverInput() && !drive.camera
@@ -224,7 +243,7 @@ final class DriveSession {
         let input = controls.input
         let driving = screen == .driving
         switch screen {
-            case .map, .credits: break
+            case .map, .garage, .credits: break
             case .starting, .conditions:
                 drive.preview(at: date)
                 refresh()

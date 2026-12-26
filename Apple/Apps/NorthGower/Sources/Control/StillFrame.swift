@@ -14,6 +14,7 @@ struct StillFrame: Equatable {
     private let sky: Sky
     private let conditions: Conditions
     private let signal: SignalPhase
+    private let vehicle: Vehicle
     private let pose: Pose
     private let steer, travel: Float
     private let headlights, brakes: Bool
@@ -23,7 +24,7 @@ struct StillFrame: Equatable {
         let drive = session.drive
         let car = drive.car
         switch session.screen {
-            case .starting, .map, .credits: return nil
+            case .starting, .map, .garage, .credits: return nil
             case .conditions: break
             case .driving:
                 let body = drive.suspension
@@ -43,6 +44,7 @@ struct StillFrame: Equatable {
             sky = .preset(drive.daylight.sun.direction)
         }
         signal = drive.signal
+        vehicle = car.vehicle
         pose = car.pose
         steer = car.steer
         travel = car.travel

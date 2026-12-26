@@ -79,11 +79,11 @@ inline float3 artificialLight(constant NGFrame &f, constant NGLamp *lamps, float
     if (f.motion.x > 0.0 || f.motion.z > 0.0) {
         float3 p = (f.inverseCar * float4(world, 1)).xyz;
         float3 normal = (f.inverseCar * float4(n, 0)).xyz;
-        if (p.z < -1.75 && f.motion.x > 0.0) {
-            float forward = -p.z - 1.75;
+        if (p.z < f.headlamp.z && f.motion.x > 0.0) {
+            float forward = f.headlamp.z - p.z;
             float reach = 1.0 - smoothstep(27.0, 70.0, forward);
             for (int i = -1; i <= 1; i += 2) {
-                float3 ray = p - float3(0.474 * i, 0.582, -1.796);
+                float3 ray = p - float3(f.headlamp.x * i, f.headlamp.y, f.headlamp.z);
                 float2 cone = (ray.xy + float2(-0.025 * i, 0.045) * forward)
                             / (float2(0.31, 0.152) * forward + 0.21);
                 float intensity = reach * (1.0 - smoothstep(0.36, 1.22, length(cone)));
@@ -91,9 +91,9 @@ inline float3 artificialLight(constant NGFrame &f, constant NGLamp *lamps, float
                 light += float3(1.0, 0.869, 0.64) * intensity * grazing * mix(294.0, 148.0, f.season.z) / (12.0 + dot(ray, ray));
             }
         }
-        if (p.z > 1.7 && p.z < 6.4) {
-            float3 ray = float3(abs(p.x) - 0.5, p.y - 0.5, p.z - 1.96);
-            light += float3(0.29, 0.014, 0.003) * f.motion.z * smoothstep(1.75, 2.12, p.z)
+        if (p.z > f.marker.z - 0.25 && p.z < f.marker.z + 4.4) {
+            float3 ray = float3(abs(p.x), p.y, p.z) - f.marker.xyz;
+            light += float3(0.29, 0.014, 0.003) * f.motion.z * smoothstep(-0.28, 0.09, ray.z)
                     * saturate(-dot(normal, normalize(ray))) / (0.52 + dot(ray, ray));
         }
     }

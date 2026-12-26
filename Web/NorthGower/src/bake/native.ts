@@ -1,7 +1,8 @@
-import { Mesh, MeshLambertMaterial, type Object3D } from 'three';
+import { Mesh, MeshLambertMaterial, Vector3, type Material, type Object3D } from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { opel } from '../car/opel.ts';
-import { castShadows } from '../car/shadows.ts';
+import { buildVehicle } from '../car/model.ts';
+import type { Vehicle } from '../car/vehicles.ts';
+import type { Finishes } from '../r68/finish.ts';
 import { parked } from '../drive/car.ts';
 import { brush } from '../world/brush.ts';
 import { campers } from '../world/campers.ts';
@@ -30,27 +31,35 @@ import { GeometryWriter, parts } from './geometry.ts';
 import { survey } from './survey.ts';
 import { terrainMaps } from './terrain.ts';
 
-async function vehicle(writer: GeometryWriter) {
-    const car = opel();
-    castShadows(car.chassis, shadowLayer);
+// The app only needs roles that change how Metal shades the surface.
+// Colour, textures, metalness and roughness are already part of the mesh.
+const subwayFinish = {
+    steel: 'alloy', alloy: 'alloy', chrome: 'chrome', sill: 'alloy', glass: 'glass',
+    black: 'black', iron: 'detail', rubber: 'detail', oxide: 'detail', marker: 'detail',
+    tangerine: 'interior', yellow: 'interior', liner: 'interior', tube: 'illuminated',
+    rollsign: 'illuminated', destination: 'illuminated', red: 'tail', beam: 'beam',
+    number: 'detail', roundel: 'detail', flag: 'detail',
+} satisfies Record<keyof Finishes, string>;
+
+async function vehicle(writer: GeometryWriter, id: Vehicle) {
+    const car = buildVehicle(id);
     // Bake the open position. The steering wheel and lamp pivots all
     // rotate about local Z, including the inclination of their shafts.
-    car.update(parked(home), true, 0, true);
-    const wheels = ['Front left', 'Front right', 'Rear left', 'Rear right'];
+    car.update(parked(home, id), true, 0, true);
+    const roles = new Map<Material, string>(Object.entries(car.materials).map(([name, material]) =>
+        [material, id === 'r68' ? subwayFinish[name as keyof Finishes] : name]));
     const joints = new Map<string, { name: string; origin: number[]; axis: number[] }>();
     const meshes = parts(car.chassis);
     for (const part of meshes) {
         let pivot: Object3D | null = part.mesh;
         while (pivot && !pivot.name) pivot = pivot.parent;
-        if (!pivot || pivot === car.chassis) throw new Error('Missing moving part on the GT.');
+        if (!pivot || pivot === car.chassis) throw new Error('Missing moving part on ' + id);
         const m = pivot.matrixWorld.elements;
         part.joint = pivot.name;
-        joints.set(pivot.name, { name: pivot.name, origin: m.slice(12, 15), axis: m.slice(8, 11) });
-        part.role = Object.entries(car.materials).find(([, value]) => value === part.mesh.material)?.[0] ??
-            'detail';
-    }
-    for (const key of [...wheels, 'Left headlight', 'Right headlight', 'Steering wheel', 'Body']) {
-        if (!joints.has(key)) throw new Error('Missing GT pivot ' + key);
+        // Origins inherit the model scale. Rotation axes must remain unit vectors.
+        const axis = new Vector3().setFromMatrixColumn(pivot.matrixWorld, 2).normalize().toArray();
+        joints.set(pivot.name, { name: pivot.name, origin: m.slice(12, 15), axis });
+        part.role = roles.get(part.mesh.material) ?? 'detail';
     }
     // Both representations use the exact same pivots. The silhouette
     // omits details smaller than a shadow texel, including wheel bolts.
@@ -111,7 +120,7 @@ export async function bake() {
         fetch('/skyline.bin').then(skyline), fetch('/facades.bin').then(facadeAtlas),
     ]);
     const writer = new GeometryWriter(textures);
-    const { silhouettes, ...vehicleModel } = await vehicle(writer);
+    const { silhouettes, ...vehicleModel } = await vehicle(writer, 'opel');
     const pipes = culverts(surface).flat();
     const year = seasons();
     const street = streets(surface);
@@ -174,10 +183,15 @@ export async function bake() {
     const sites = await archive.append(woods.sites.buffer);
     const shapes = await archive.append(woods.shapes.buffer);
     const lights = fixtures.map(lamp => ({ position: lamp.position.toArray(), spill: lamp.spill.toArray(), porch: lamp.porch }));
+    // Append the train after the existing draws. Unrelated terrain and
+    // village slices keep their offsets when adding a vehicle.
+    const opel = { ...vehicleModel, shadow: await writer.write(silhouettes) };
+    const { silhouettes: trainShadow, ...train } = await vehicle(writer, 'r68');
+    const r68 = { ...train, shadow: await writer.write(trainShadow) };
     const decals = await writer.decals(archive);
-    const car = { ...vehicleModel, shadow: await writer.write(silhouettes) };
     const catalog = {
-        version: 4, survey: survey(), car, maps, models, canopies, trees, heights, sites, shapes, leaf, verges: roots, blocks, stationary, lights,
+        version: 5, survey: survey(), vehicles: { opel, r68 }, maps, models, canopies, trees,
+        heights, sites, shapes, leaf, verges: roots, blocks, stationary, lights,
         surfaces: writer.surfaces, banks: ploughBanks, snow: snow.surfaces, decals,
         textures: Object.entries(textures).map(([name, value]) => ({ name, srgb: value.colorSpace === 'srgb' })),
     };
