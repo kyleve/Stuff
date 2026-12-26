@@ -356,11 +356,15 @@ The dates below refer to the owner’s design discussions in December 2026 unles
 
 ### Q-01
 
+#### What should we call the library? How should Where declare its models and their ownership?
+
 **Closed · R-01–03, all phases.** On December 19 the owner renamed the library **CloudSyncKit** to make its iCloud focus clear. The December 18 design decisions still apply. Keep the first version specific to Where's needs, expose a context from the store and declare model and field behavior on ordinary Swift values. The owner raised nested editing and commit-level observation. The examples above and [02](02-local-contexts.md) propose how those could work. Reviewed for consistency on December 18. Exact APIs remain provisional.
 
 December 21 · the owner chose [persisted collection models](02-local-contexts.md#who-owns-a-stay). WhereCore creates an ordinary `Account` at setup and fetches it by a well-known ID. Dropped the proposed `@SyncRoot` because identity, ownership and setup already cover its responsibilities. Keep queries for derived views. The library needs no singleton or virtual collection type for Where.
 
 ### Q-02
+
+#### When two devices edit the same data, which changes should merge and when should a deletion win?
 
 **Closed · R-01–04, R-09.** The owner settled the defaults for ordinary edits, deletion and to-many relationships. [Replay the membership cases](03-transport.md#replay-a-list-on-two-devices) before relying on them in Where.
 
@@ -393,9 +397,13 @@ December 21 · the owner chose [last write wins per link](02-local-contexts.md#d
 
 ### Q-03
 
+#### Should CloudSyncKit use SwiftData’s automatic mirroring or control sync through CKSyncEngine?
+
 **Open · R-03–07, blocks production transport selection.** Deferred December 18 and discussed December 19. Investigate local-only SwiftData and Apple's CKSyncEngine first. This would reuse scheduling and retries while CloudSyncKit controls the durable queue and what readers see. [03](03-transport.md) owns the adoption tests and alternatives. Keep the local experiment independent of a live transport.
 
 ### Q-04
+
+#### When is it safe for a new or returning device to open an account’s data?
 
 **Open · R-04–07, R-09–10, blocks production and evidence removal.** What proves a fresh reader has a complete baseline? When can an old installation safely return after evidence has been retired? Review [#738's outstanding questions](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Plans/2026-12-18-where-offline-compatibility/README.md#q-04) in [03](03-transport.md) and [04](04-where.md). Account isolation and recovery must survive a switch without reinstating the legacy control zone as a launch dependency.
 
@@ -474,11 +482,15 @@ December 21 · the owner accepted [renewal while uploads wait](03-transport.md#w
 
 ### Q-05
 
+#### What should CloudSyncKit store for local reads, and what should it send to other devices?
+
 **Closed · R-01–05, all phases.** On December 19 the owner chose versioned objects and temporary pending commits. [01](experiment-results.md) measured an in-memory representation that could combine edits before sending. Its byte counts do not predict the cost of retaining each outer save.
 
 December 21 · the owner chose [immutable outer commits for synchronization](#what-survives-many-saves), replacing the mutable object as the proposed unit of transfer. Keep versioned objects for local reads and field-level merge. CloudSyncKit owns the queue, transfer, replay and checkpoint installation. The owner subsequently chose [how to package that tree](03-transport.md#send-one-outer-commit) in Q-06. [Q-03](#q-03) still governs the transport and [Q-06](#q-06) the evidence needed to apply a commit. [Review](#plan-review) covers the revised design.
 
 ### Q-06
+
+#### What must a save carry for another device to apply it in full? What must survive compaction?
 
 **Open · R-01–05, R-08, blocks the storage format in [02](02-local-contexts.md) and the delivery protocol in [03](03-transport.md).** Can a receiver apply a complete save when later commits overwrite only some of its fields?
 
@@ -557,11 +569,15 @@ December 21 · the owner suggested rough commit or insertion order and asked wha
 
 ### Q-07
 
+#### How can each commit identify the exact version of a large file to sync or restore?
+
 **Deferred · R-04, R-05, R-07.** How should CloudSyncKit store and sync large files? On December 21 the owner suggested SwiftData and Core Data as models for external storage. Where already marks [evidence bytes](../../Apple/Apps/Where/WhereCore/Sources/Persistence/SwiftDataStore.swift#L2704) with `@Attribute(.externalStorage)`. The stay examples can proceed without choosing a file representation.
 
 Revisit when [measuring attachment storage in 02](02-local-contexts.md#measure-local-costs), before choosing a representation. Use [one synthetic PDF](../../Apple/Shared/CloudSyncKit/ROADMAP.md#how-should-large-files-sync) to check that both the [first download in 03](03-transport.md#verify-the-first-download) and [restore in 04](04-where.md#start-one-history-from-one-verified-export) recover the original bytes.
 
 ### Q-08
+
+#### How can CloudSyncKit and its consumers test merges and delivery failures across simulated devices?
 
 **Closed · R-11, outlines 03 and 04.** December 21 · the owner requested a declarative multi-device integration harness for CloudSyncKit and its consumers, modeled on [Mr. Review’s `ReviewTestWorld.run`](https://github.com/kyleve/Stuff/blob/ea837fa68f857428102e0198d7bbe3ba17829980/MrReview/Tools/Tests/MrReviewServiceCoreTests/ReviewTestWorld.swift#L9-L45) in [#742](https://github.com/kyleve/Stuff/pull/742).
 
@@ -572,6 +588,8 @@ December 21 · the owner agreed to [share every supported failure control](03-tr
 The [phase 01 replicas](../../Apple/Apps/Where/WhereCore/Tests/CloudSyncReplica.swift#L5-L8) model individual installations. [Where’s earlier unmerged replay proposal in #626](https://github.com/kyleve/Stuff/blob/06736c4b2fcf832275eec9a9ff6691a57e6756eb/Plans/2026-11-29-where-sync-fuzzer/01-two-store-replay.md#why-keep-two-stores) applies incoming rows directly. Here the test needs to distinguish a write the service accepted from one it never received. [Q-03](#q-03) still needs real transport evidence.
 
 ### Q-09
+
+#### How should Where open a store and use contexts to read, observe and edit a trip?
 
 **Open · R-01–06, blocks the caller interface in [02](02-local-contexts.md#proposed-context-api) and [04](04-where.md#prove-one-workflow-before-moving-the-rest).** December 21 · the owner asked to review the public API using Where. [Transport selection](#q-03) can proceed independently.
 
@@ -585,11 +603,15 @@ December 26 · The revised sketch tries [deriving the list from declared ownersh
 
 ### Q-10
 
+#### What must a backup preserve so a restored stay keeps its authors and later edits merge the same way?
+
 **Open · R-07, blocks backup adoption in [04](04-where.md#can-a-backup-preserve-a-merged-stay).** December 26 · Branch review found that a [version 12 stay revision](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStayRecord.swift#L9-L51) can name only one author and time. A stay merged from Spain on the phone and March 12 on the tablet has two origins. Which evidence must travel with the backup, and which identities must change when Replace starts a new generation?
 
 Compare the next edit after Merge and Replace with a reference copy. Check authors, unresolved choices and separate tombstones without reusing old upload authority. This concerns backups created after adoption. The [one-time seed](04-where.md#start-one-history-from-one-verified-export) starts with legacy stays. This question leaves the completed experiments and current API discussion independent of the archive format.
 
 ### Q-11
+
+#### How can CloudSyncKit change its commit and manifest formats and still tell returning devices to update?
 
 **Open · R-03–06, R-09–10.** December 26 · The owner asked how to version CloudSyncKit’s internal storage. Suppose a much smaller encoding becomes available six months after launch. Where’s model and data rules are unchanged. What must the first release understand so one last event in the old format can tell a returning iPad to update?
 
