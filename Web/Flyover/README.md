@@ -14,12 +14,13 @@ mise exec -- npm ci
 ./flyover dev
 mise exec -- npm run check
 bash Apple/Shared/Flyover/Tools/Tests/flyover_test.sh
-python3 -m unittest discover -s Tools/Tests -p 'test_flyover*.py'
+python3 -B -m Tools.Testing.tool_tests --group Flyover
 mise exec -- npx playwright install chromium webkit
 mise exec -- npm run test:browser --workspace stuff-flyover-site
 ```
 
-The preview command serves the existing generated viewer. The dev command uses current source with the existing captures.
+The preview command serves an existing `./flyover export`, including the viewer built at export time.
+The dev command uses current viewer source. Give `--output` the directory from either `./flyover capture` or `./flyover export`.
 Each server owns a temporary copy. Restart the server after a new export.
 Both commands accept `--output`, `--port`, and `--lan`. The default bind address is loopback.
 

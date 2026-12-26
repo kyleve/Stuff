@@ -151,7 +151,9 @@ def safe_image_path(value: str) -> PurePosixPath:
     relative = PurePosixPath(value)
     if (
         not value
-        or "\\" in value
+        or relative.as_posix() != value
+        or any(char in value for char in "\\%?#")
+        or not value.isprintable()
         or relative.is_absolute()
         or ".." in relative.parts
         or relative.parts[:1] != ("images",)

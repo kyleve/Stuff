@@ -37,6 +37,25 @@ class FlyoverPublicationTests(unittest.TestCase):
         self.assertEqual(self.destination.stat().st_mode & 0o777, 0o755)
         self.assertEqual(list(self.root.iterdir()), [self.destination])
 
+    def test_capture_preserves_an_output_installed_after_the_last_check(self):
+        destination = self.root / "capture"
+
+        def competing_capture(*args, **kwargs):
+            validate_destination(*args, **kwargs)
+            destination.mkdir()
+            (destination / "winner").write_text("first")
+
+        with AtlasPublication(destination, replace=False) as publication:
+            with (
+                patch(
+                    "Tools.Flyover.flyover_publication.validate_destination",
+                    side_effect=competing_capture,
+                ),
+                self.assertRaises(OSError),
+            ):
+                publication.publish()
+        self.assertEqual((destination / "winner").read_text(), "first")
+
     def test_failed_install_restores_previous_directory(self):
         rename = os.rename
 

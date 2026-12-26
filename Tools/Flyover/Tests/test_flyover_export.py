@@ -6,7 +6,19 @@ import unittest
 from unittest.mock import patch
 
 from Tools.Flyover.flyover_export import ExportRequest, build_environment, export_atlas
-from Tools.Flyover.Tests.Support.flyover_test_support import create_flyover_artifact
+from Tools.Flyover.flyover_apps import FlyoverApp
+from Tools.Flyover.Tests.Support.flyover_test_support import (
+    create_flyover_artifact,
+    write_capture,
+    write_viewer,
+)
+
+APP = FlyoverApp(
+    "where",
+    "Where",
+    "WhereUISnapshotTests/WhereFlyoverWebExportTests/exportsRequestedAtlas()",
+)
+METADATA = {"FLYOVER_EXPORT_COMMIT": "abc123", "FLYOVER_EXPORT_DIRTY": "false"}
 
 
 class FlyoverExportTests(unittest.TestCase):
@@ -19,13 +31,13 @@ class FlyoverExportTests(unittest.TestCase):
             def run(arguments, *, environment=None):
                 if environment is None:
                     events.append("build")
-                    create_flyover_artifact(Path(arguments[1]))
+                    write_viewer(Path(arguments[1]))
                 else:
                     events.append("capture")
                     self.assertEqual(
                         arguments[1:],
                         [
-                            "--only",
+                            "--flyover-record",
                             "WhereUISnapshotTests/WhereFlyoverWebExportTests/exportsRequestedAtlas()",
                         ],
                     )
@@ -33,23 +45,30 @@ class FlyoverExportTests(unittest.TestCase):
                         environment["FLYOVER_EXPORT_PROFILES"], "phone-light"
                     )
                     self.assertFalse(destination.exists())
+                    write_capture(
+                        Path(environment["FLYOVER_EXPORT_DIRECTORY"]),
+                        profiles=("phone-light",),
+                    )
 
             with (
                 patch.dict(os.environ, {"FLYOVER_WEB_BUILD_RUNNER": "build"}),
                 patch(
-                    "Tools.Flyover.flyover_export.build_environment", return_value={}
+                    "Tools.Flyover.flyover_export.build_environment",
+                    return_value=METADATA,
                 ),
                 patch(
                     "Tools.Flyover.flyover_export.run_capture_process", side_effect=run
                 ),
             ):
-                export_atlas(ExportRequest(destination, ("phone-light",)), root)
-            self.assertEqual(events, ["build", "capture"])
+                export_atlas(
+                    ExportRequest(destination, ("phone-light",), APP), root, viewer=True
+                )
+            self.assertEqual(events, ["capture", "build"])
             self.assertTrue((destination / "manifest.json").is_file())
             self.assertEqual(list(root.iterdir()), [destination])
 
     def test_capture_and_validation_failures_preserve_previous_artifact(self):
-        for phase in ("capture", "validation"):
+        for phase in ("capture", "validation", "empty", "wrong-app", "wrong-profiles"):
             with self.subTest(phase=phase), tempfile.TemporaryDirectory() as temporary:
                 root = Path(temporary)
                 destination = create_flyover_artifact(root / "atlas")
@@ -57,20 +76,30 @@ class FlyoverExportTests(unittest.TestCase):
 
                 def run(arguments, *, environment=None):
                     if environment is None:
-                        create_flyover_artifact(Path(arguments[1]))
+                        self.fail(
+                            "a missing or invalid capture must stop before the viewer"
+                        )
                     elif phase == "capture":
                         raise subprocess.CalledProcessError(19, arguments)
-                    else:
+                    elif phase == "validation":
                         (
                             Path(environment["FLYOVER_EXPORT_DIRECTORY"])
                             / "manifest.json"
                         ).write_text("{}")
+                    elif phase.startswith("wrong-"):
+                        write_capture(
+                            Path(environment["FLYOVER_EXPORT_DIRECTORY"]),
+                            app_id="other" if phase == "wrong-app" else "where",
+                            profiles=("phone-dark",)
+                            if phase == "wrong-profiles"
+                            else ("phone-light",),
+                        )
 
                 with (
                     patch.dict(os.environ, {"FLYOVER_WEB_BUILD_RUNNER": "build"}),
                     patch(
                         "Tools.Flyover.flyover_export.build_environment",
-                        return_value={},
+                        return_value=METADATA,
                     ),
                     patch(
                         "Tools.Flyover.flyover_export.run_capture_process",
@@ -78,7 +107,11 @@ class FlyoverExportTests(unittest.TestCase):
                     ),
                 ):
                     with self.assertRaises((ValueError, subprocess.CalledProcessError)):
-                        export_atlas(ExportRequest(destination, ("phone-light",)), root)
+                        export_atlas(
+                            ExportRequest(destination, ("phone-light",), APP),
+                            root,
+                            viewer=True,
+                        )
                 self.assertEqual((destination / "retained").read_text(), "old")
                 self.assertEqual(list(root.iterdir()), [destination])
 

@@ -31,18 +31,69 @@ def write_manifest(root: Path, manifest: object) -> None:
     (root / "manifest.json").write_text(data)
 
 
-def create_flyover_artifact(root: Path) -> Path:
+def write_viewer(root: Path) -> None:
     (root / "assets").mkdir(parents=True)
-    image = root / "images/screen-0001/variant-0001/phone-light.png"
-    image.parent.mkdir(parents=True)
-    image.write_bytes(png_fixture())
-    (root / ".flyover-generated").write_text("schemaVersion=1\n")
     (root / "index.html").write_text("<!doctype html>")
     (root / "assets/app.js").write_text("")
     (root / "assets/styles.css").write_text("")
     (root / "web-assets.json").write_text(
         json.dumps(["assets/app.js", "assets/styles.css"])
     )
+
+
+def write_capture(
+    root: Path,
+    *,
+    app_id="where",
+    commit="abc123",
+    dirty=False,
+    profiles=("phone-light", "phone-dark"),
+) -> dict:
+    """Stand in for the hosted method, without writing any viewer or marker."""
+    manifest = flyover_manifest_fixture()
+    manifest["application"] = {"id": app_id, "title": app_id.title()}
+    manifest["build"].update(commit=commit, dirty=dirty)
+    profile = manifest["profiles"].pop()
+    image = manifest["images"].pop()
+    paths = manifest["screens"][0]["variants"][0]["imagesByProfile"] = {}
+    for name in profiles:
+        manifest["profiles"].append(
+            dict(
+                profile,
+                id=name,
+                colorScheme="dark" if name == "phone-dark" else "light",
+            )
+        )
+        base = f"images/screen-0001/variant-0001/{name}"
+        paths[name] = base + ".png"
+        thumbnail = base + "-thumb.png"
+        (root / base).parent.mkdir(parents=True, exist_ok=True)
+        (root / paths[name]).write_bytes(png_fixture(3, 3))
+        (root / thumbnail).write_bytes(png_fixture(2, 2))
+        manifest["images"].append(
+            dict(
+                image,
+                profileID=name,
+                relativePath=paths[name],
+                pointWidth=1,
+                pointHeight=1,
+                pixelWidth=3,
+                pixelHeight=3,
+                thumbnailRelativePath=thumbnail,
+                thumbnailPixelWidth=2,
+                thumbnailPixelHeight=2,
+            )
+        )
+    write_manifest(root, manifest)
+    return manifest
+
+
+def create_flyover_artifact(root: Path) -> Path:
+    write_viewer(root)
+    image = root / "images/screen-0001/variant-0001/phone-light.png"
+    image.parent.mkdir(parents=True)
+    image.write_bytes(png_fixture())
+    (root / ".flyover-generated").write_text("schemaVersion=1\n")
     write_manifest(root, flyover_manifest_fixture())
     return root
 

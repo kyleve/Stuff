@@ -59,7 +59,7 @@ The [Where adapter](../../Apple/Apps/Where/WhereUI/SnapshotTests/WhereFlyoverWeb
 
 Use a separate Linux environment with no native checkout mounted. Exclude InstallerKit code, capture commands, publication tools and credentials. Stage only these inputs in a fresh Git root and check for links back to excluded files.
 
-- [Flyover](../../Web/Flyover/README.md) source, configuration and tests, the [shared v1 example](../../Apple/Shared/Flyover/Tests/Fixtures/manifest-v1.json) and [loader tests](../../Apple/Shared/Flyover/Tools/Tests/load_atlas_test.js) at their original paths.
+- [Flyover](../../Web/Flyover/README.md) source, configuration and tests, the [shared v1 example](../../Apple/Shared/Flyover/Tests/Fixtures/manifest-v1.json) and [loader tests](https://github.com/kyleve/Stuff/blob/7b77d3afaa0dd5d79ba078e8c7a6369673c97206/Apple/Shared/Flyover/Tools/Tests/load_atlas_test.js) at their original paths.
 - Root `package.json`, `package-lock.json`, all workspace package manifests and `.mise.toml`. Follow [the web worker](../../Tools/CI/web_worker.py) with `MISE_NO_HOOKS=1` and `MISE_ENABLE_TOOLS=node,python`. Run `mise trust .mise.toml` and `mise install node python` to avoid depending on the agent setup hook.
 - [Repository lookup](../../Tools/repository.py), [Astro launcher](../../Tools/Web/astro_site.py), [site builder](../../Tools/Flyover/flyover_site.py), [file access](../../Tools/Flyover/flyover_artifact_access.py), the manifest, schema, value, canvas, image and PNG validators, and the verified capture with its separate inventory.
 

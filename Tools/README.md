@@ -133,7 +133,11 @@ Parameterized tests retain one test identity and sum their argument and repetiti
 These sums measure elapsed test work. Concurrent executions can overlap, so the sum is not the suite wall time.
 The progress report counts completed test functions, including named tests and tests with expected issues.
 Skipped functions and parameter arguments do not add separate completion counts.
-`flyover_cli.py` parses the public Flyover commands and reports exit status.
+`./flyover capture --app where --output <new-directory>` records the manifest and images without a web toolchain.
+`./flyover export` adds a browsable viewer to a fresh recording. [Local commands](../Apple/Shared/Flyover/README.md#static-web-export) share the same registry and profile options.
+The internal `./test --flyover-record` route accepts one registered method in a snapshot bundle.
+It builds just that bundle with the normal renderer settings and reference recording disabled.
+Normal tests ignore inherited export variables. The aggregate scheme still runs every snapshot bundle, including the hosted smoke case.
 `flyover_png.py` validates PNG dimensions, chunk checksums, scanline filters, and the complete compressed stream before publication.
 It accepts native non-interlaced grayscale and RGB captures, with optional alpha, at 8 or 16 bits per channel.
 Other encodings fail explicitly. Each image is limited to 128 MiB encoded and 512 MiB expanded.
@@ -236,7 +240,7 @@ The unit worker runs every logical unit bundle and enumerates the compiled snaps
 
 ### Web checks on CircleCI
 
-The [web worker](CI/web_worker.py) installs Node, Python and uv through mise, installs npm dependencies once, hydrates Mosaic images, and checks and unit-tests all workspaces. It also runs Flyover’s command and loader tests and the `test:browser` script of every workspace that defines one. Playwright uses Flyover’s test server and a production Mosaic build mounted under `/Stuff/subway-tile/`. Every configured project needs a passing case. Inspect JSON reports and traces under the `web` artifact.
+The [web worker](CI/web_worker.py) installs Node, Python and uv through mise, installs npm dependencies once, hydrates Mosaic images, and checks and unit-tests all workspaces. Flyover’s unit suite includes its manifest loader. The worker also runs the shell command tests and each workspace’s `test:browser` script when available. Playwright uses Flyover’s test server and a production Mosaic build mounted under `/Stuff/subway-tile/`. Every configured project needs a passing case. Inspect JSON reports and traces under the `web` artifact.
 
 On macOS with mise and Git LFS installed, run `python3 -m Tools.CI.web_worker` at the root to reproduce the job. It replaces `node_modules` with a clean install, binds local ports 4329 and 4398 and prints the results directory. Use [the site commands](#browser-prototypes) for a smaller local check.
 

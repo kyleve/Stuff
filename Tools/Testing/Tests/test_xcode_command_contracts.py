@@ -36,6 +36,7 @@ class XcodeCommandFixture:
         for command in ("test", "profile", "flaky"):
             self._copy(command)
         for module in (
+            "Flyover/flyover_apps.py",
             "Testing/flaky_results.py",
             "Testing/grouped_tests.py",
             "Testing/periscope_macro_package.py",
@@ -250,7 +251,7 @@ exit 0
             """#!/bin/bash
 printf 'xcodebuild %s\\n' "$*" >>"$TOOL_LOG"
 if [ "$1" = "test-without-building" ]; then
-  env | grep '^TEST_RUNNER_' >>"$TOOL_LOG"
+  env | grep -E '^(TEST_RUNNER_|FLYOVER_EXPORT_)' >>"$TOOL_LOG"
 fi
 if [ "$*" = "-version" ]; then
   printf 'Xcode %s\\nBuild version %s\\n' "${FAKE_XCODE_VERSION:?}" "${FAKE_XCODE_BUILD:?}"
@@ -834,7 +835,59 @@ class XcodeCommandContractTests(unittest.TestCase):
             1, fixture.command_log().count("test-without-building -xctestrun")
         )
 
-    def test_runner_forwards_snapshot_and_flyover_settings_without_resource_paths(self):
+    def test_flyover_record_builds_just_the_registered_snapshot_bundle(self):
+        fixture = self.fixture()
+        method = "MrReviewUISnapshotTests/Reader/export()"
+        registry = fixture.root / ".github/flyover-apps.json"
+        registry.parent.mkdir()
+        registry.write_text(
+            json.dumps(
+                [{"id": "mrreview", "title": "Mr Review", "testIdentifier": method}]
+            )
+        )
+        env = {
+            "FLYOVER_EXPORT_DIRECTORY": str(fixture.root / "Output ü"),
+            "FLYOVER_EXPORT_PROFILES": "phone-light",
+            "TEST_RUNNER_FLYOVER_EXPORT_BRANCH": "inherited",
+        }
+        args = ("test", "--skip-architecture", "--flyover-record", method)
+        for extra in (
+            ("--snapshots",),
+            ("--only", method),
+            ("--build-artifacts", "build"),
+            ("--record", "all"),
+        ):
+            with self.subTest(extra=extra):
+                self.assertNotEqual(0, fixture.run(*args, *extra, **env).returncode)
+        self.assertNotEqual(
+            0, fixture.run(*args, **{**env, "FLYOVER_EXPORT_PROFILES": ""}).returncode
+        )
+        self.assertNotEqual(
+            0,
+            fixture.run(
+                *args[:-1], method.replace("export", "other"), **env
+            ).returncode,
+        )
+        self.assertFalse(fixture.command_log())
+
+        result = fixture.run(*args, **env)
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        log = fixture.command_log()
+        self.assertIn("xcodebuild -version", log)
+        self.assertEqual(log.count("-scheme Flyover-MrReviewUISnapshotTests "), 2)
+        self.assertEqual(log.count("-only-testing:"), 1)
+        self.assertIn("-only-testing:" + method, log)
+        self.assertIn("TEST_RUNNER_SNAPSHOT_RECORD=never", log)
+        self.assertIn(
+            "TEST_RUNNER_FLYOVER_EXPORT_DIRECTORY=" + env["FLYOVER_EXPORT_DIRECTORY"],
+            log,
+        )
+        self.assertIn("TEST_RUNNER_FLYOVER_EXPORT_PROFILES=phone-light", log)
+        self.assertNotIn("inherited", log)
+        self.assertNotIn("flyover\n", log)
+        self.assertNotIn("ruby ", log)
+
+    def test_ordinary_snapshots_ignore_inherited_flyover_settings(self):
         fixture = self.fixture()
         export_directory = str(fixture.root / "Flyover output")
         result = fixture.run(
@@ -849,6 +902,7 @@ class XcodeCommandContractTests(unittest.TestCase):
             "--review",
             SNAPSHOT_SETTLE_TIMEOUT_MULTIPLIER="2",
             FLYOVER_EXPORT_DIRECTORY=export_directory,
+            TEST_RUNNER_FLYOVER_EXPORT_DIRECTORY=export_directory,
         )
 
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
@@ -858,12 +912,11 @@ class XcodeCommandContractTests(unittest.TestCase):
                 "TEST_RUNNER_SNAPSHOT_TIMING=1",
                 "TEST_RUNNER_SNAPSHOT_DIFF=1",
                 "TEST_RUNNER_SNAPSHOT_SETTLE_TIMEOUT_MULTIPLIER=2",
-                f"TEST_RUNNER_FLYOVER_EXPORT_DIRECTORY={export_directory}",
             ],
             [
                 line
                 for line in fixture.command_log().splitlines()
-                if line.startswith("TEST_RUNNER_")
+                if line.startswith(("TEST_RUNNER_", "FLYOVER_EXPORT_"))
             ],
         )
 

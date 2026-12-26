@@ -11,7 +11,7 @@ import sys
 import tempfile
 
 from Tools.Web.astro_site import astro_command, stage_workspace
-from Tools.Flyover.flyover_manifest import validate_artifact
+from Tools.Flyover.flyover_manifest import validate_artifact, validate_capture
 from Tools.Flyover.flyover_artifact_access import open_artifact_root, open_file_beneath
 from Tools.repository import FLYOVER_WORKSPACE, repository_root
 
@@ -31,7 +31,7 @@ def environment(workspace, public):
 
 
 def build_shell(output):
-    """Build before capture, then copy only the completed presentation into staging."""
+    """Build the viewer independently, then add its files to the staged capture."""
     BUILD_ROOT.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="build-", dir=BUILD_ROOT) as temporary:
         workspace = Path(temporary)
@@ -61,22 +61,19 @@ def build_shell(output):
         for relative in actual:
             destination = output / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(target / relative, destination)
-        (output / "web-assets.json").write_text(
-            json.dumps(sorted(actual - {"index.html"}))
-        )
+            with (
+                (target / relative).open("rb") as source,
+                destination.open("xb") as file,
+            ):
+                shutil.copyfileobj(source, file)
+        with (output / "web-assets.json").open("x") as inventory:
+            json.dump(sorted(actual - {"index.html"}), inventory)
 
 
-def copy_artifact(artifact, output, *, captures_only):
+def copy_artifact(artifact, output):
     """Copy the validated allowlist through no-follow descriptors into a private server root."""
     with open_artifact_root(artifact) as descriptor:
         for relative in sorted(artifact.allowed_paths):
-            if (
-                captures_only
-                and relative != "manifest.json"
-                and not relative.startswith("images/")
-            ):
-                continue
             destination = output / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
             with (
@@ -88,16 +85,16 @@ def copy_artifact(artifact, output, *, captures_only):
 
 def serve(mode, directory, port, lan):
     # Validate before allocating a workspace or starting Node. Never serve the source checkout.
-    artifact = validate_artifact(directory)
+    artifact = (
+        validate_capture(directory) if mode == "dev" else validate_artifact(directory)
+    )
     BUILD_ROOT.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=f"{mode}-", dir=BUILD_ROOT) as temporary:
         workspace = Path(temporary)
         public = workspace / "public"
         public.mkdir()
         output = workspace / "site"
-        copy_artifact(
-            artifact, public if mode == "dev" else output, captures_only=mode == "dev"
-        )
+        copy_artifact(artifact, public if mode == "dev" else output)
         env = environment(workspace, public)
         arguments = [
             mode,

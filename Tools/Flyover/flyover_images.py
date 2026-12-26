@@ -12,6 +12,20 @@ from Tools.Flyover.flyover_schema_values import (
 )
 
 
+def image_files(image: dict):
+    """The only image fields that readers may open or rewrite after schema validation."""
+    yield image, "relativePath", image["pixelWidth"], image["pixelHeight"]
+    if "thumbnailRelativePath" in image:
+        yield (
+            image,
+            "thumbnailRelativePath",
+            image["thumbnailPixelWidth"],
+            image["thumbnailPixelHeight"],
+        )
+    for variant in image.get("thumbnailVariants", []):
+        yield variant, "relativePath", variant["pixelWidth"], variant["pixelHeight"]
+
+
 def validate_images(
     value: object,
     profile_by_id: dict[str, dict[str, object]],

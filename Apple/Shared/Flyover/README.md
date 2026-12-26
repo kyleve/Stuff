@@ -213,7 +213,17 @@ The first profile is the initial web selection. An empty profile list becomes
 while profile traits still apply. Tablet and landscape profiles also apply an
 explicit interface idiom and size classes to adaptive content.
 
-Run Where's exporter from the repository root:
+**Record images without building a viewer** on a Mac with the pinned Xcode and simulator.
+Choose a new output path. The capture includes the v1 manifest, PNGs, thumbnails and a local marker.
+It can supply `dev` even if no viewer has ever been built.
+
+```sh
+./flyover capture --app where --output /tmp/where-images --profile phone-light
+```
+
+**Build a browsable site** with the shared web dependencies installed.
+Both commands record the selected app through its registered hosted test.
+Each `--profile` adds one capture profile. Omit the option for both default phone profiles.
 
 ```sh
 ./flyover export
@@ -221,7 +231,7 @@ Run Where's exporter from the repository root:
 ./flyover export --output /tmp/where-flyover --profile tablet-light
 ```
 
-The default output is `.build/flyover/where`, resolved from the caller's
+The default export directory is `.build/flyover/where`, resolved from the caller's
 directory. The command stages the complete site and replaces only an existing
 directory marked with `.flyover-generated`. A failed build or capture leaves the last
 successful atlas unchanged. Before replacement, the command validates all
@@ -331,10 +341,10 @@ Install the shared web dependencies from the repository root:
 
 ```sh
 mise exec -- npm ci
-./flyover dev --output /path/to/export
+./flyover dev --output /path/to/capture-or-export
 ```
 
-Astro updates the viewer after source changes. Captured images remain fixed until the next export.
+Astro updates the viewer after source changes. It copies only the validated manifest and images. Use `preview` to check the complete, previously built site instead.
 Restart dev or preview after a new export. Both commands support `--lan` and `--port`.
 The [web project guide](../../../Web/Flyover/README.md) describes the module boundaries and checks.
 The generated directory needs only a static HTTP host. It needs no Node runtime or backend.

@@ -56,5 +56,8 @@ let workspace = Workspace(
         ordinaryTestScheme(name: "Stuff-iOS-Tests", tests: ordinaryTests),
         ordinaryTestScheme(name: "Stuff-iOS-FullTests", tests: fullTests),
         snapshotTestScheme(name: "StuffSnapshotTests", tests: snapshotTests),
-    ],
+    ] + snapshotTests.map { test in
+        // Test filters narrow execution only. Recording must also skip unrelated build steps.
+        snapshotTestScheme(name: "Flyover-\(test.targetName)", tests: [test])
+    },
 )

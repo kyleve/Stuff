@@ -5,11 +5,17 @@ from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
+import signal
 import subprocess
 import time
 
-from Tools.Flyover.flyover_manifest import validate_artifact
-from Tools.Flyover.flyover_apps import load_app
+from Tools.Flyover.flyover_manifest import (
+    FlyoverArtifact,
+    validate_artifact,
+    validate_recording,
+    require_exact_files,
+)
+from Tools.Flyover.flyover_apps import FlyoverApp
 from Tools.Flyover.flyover_publication import AtlasPublication, validate_destination
 
 
@@ -17,12 +23,25 @@ from Tools.Flyover.flyover_publication import AtlasPublication, validate_destina
 class ExportRequest:
     destination: Path
     profiles: tuple[str, ...]
-    app_id: str = "where"
+    app: FlyoverApp
 
 
 def run_capture_process(arguments: list[str], *, environment=None) -> None:
     """Reap the capture runner before publication or recovery can proceed."""
-    subprocess.run(arguments, check=True, env=environment)
+    # ./test runs a pipeline. Stopping the shell alone can leave xcodebuild writing
+    # into staging while the caller discards it or retries the recording.
+    process = subprocess.Popen(arguments, env=environment, start_new_session=True)
+    try:
+        status = process.wait()
+        if status:
+            raise subprocess.CalledProcessError(status, arguments)
+    except BaseException:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        process.wait()
+        raise
 
 
 def build_environment(workspace: Path, destination: Path) -> dict[str, str]:
@@ -79,43 +98,54 @@ def build_environment(workspace: Path, destination: Path) -> dict[str, str]:
     }
 
 
-def export_atlas(request: ExportRequest, workspace: Path) -> None:
-    app = load_app(request.app_id)
-    validate_destination(request.destination)
+def record_capture(
+    request: ExportRequest, workspace: Path, metadata: dict[str, str]
+) -> FlyoverArtifact:
+    """Record into a fresh, private directory. A passing test alone can mean no output."""
+    run_capture_process(
+        [
+            os.environ.get("FLYOVER_CAPTURE_RUNNER", str(workspace / "test")),
+            "--flyover-record",
+            request.app.test_identifier,
+        ],
+        environment={
+            **os.environ,
+            **metadata,
+            "FLYOVER_EXPORT_DIRECTORY": str(request.destination),
+            "FLYOVER_EXPORT_PROFILES": ",".join(request.profiles),
+        },
+    )
+    return validate_recording(
+        request.destination,
+        app_id=request.app.app_id,
+        commit=metadata["FLYOVER_EXPORT_COMMIT"],
+        dirty=metadata["FLYOVER_EXPORT_DIRTY"] == "true",
+        profiles=request.profiles,
+    )
+
+
+def export_atlas(request: ExportRequest, workspace: Path, *, viewer: bool) -> None:
+    validate_destination(request.destination, replace=viewer)
     metadata = build_environment(workspace, request.destination)
     started = time.monotonic()
-    with AtlasPublication(request.destination) as publication:
+    with AtlasPublication(request.destination, replace=viewer) as publication:
         staging = publication.staging
-        builder = os.environ.get("FLYOVER_WEB_BUILD_RUNNER")
-        if builder:
-            run_capture_process([builder, str(staging)])
-        else:
-            from Tools.Flyover.flyover_site import build_shell
-
-            build_shell(staging)
         print(
-            f"==> Exporting {len(request.profiles)} profile(s) to {request.destination}",
+            f"==> Recording {len(request.profiles)} profile(s) to {request.destination}",
             flush=True,
         )
-        run_capture_process(
-            [
-                os.environ.get("FLYOVER_CAPTURE_RUNNER", str(workspace / "test")),
-                "--only",
-                app.test_identifier,
-            ],
-            environment={
-                **os.environ,
-                **metadata,
-                "FLYOVER_EXPORT_DIRECTORY": str(staging),
-                "FLYOVER_EXPORT_PROFILES": ",".join(request.profiles),
-            },
+        record_capture(
+            ExportRequest(staging, request.profiles, request.app), workspace, metadata
         )
-        validate_artifact(staging, require_marker=False)
-        if (
-            json.loads((staging / "manifest.json").read_text())["application"]["id"]
-            != app.app_id
-        ):
-            raise ValueError("Captured application does not match the selected app")
+        if viewer:
+            builder = os.environ.get("FLYOVER_WEB_BUILD_RUNNER")
+            if builder:
+                run_capture_process([builder, str(staging)])
+            else:
+                from Tools.Flyover.flyover_site import build_shell
+
+                build_shell(staging)
+            require_exact_files(validate_artifact(staging, require_marker=False))
         publication.publish()
     print_summary(request.destination, int(time.monotonic() - started))
 

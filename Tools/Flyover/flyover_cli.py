@@ -8,25 +8,12 @@ import subprocess
 import sys
 
 from Tools.Flyover.flyover_export import ExportRequest, export_atlas
-from Tools.Flyover.flyover_apps import load_app
+from Tools.Flyover.flyover_apps import DEFAULT_PROFILES, PROFILES, load_app
 from Tools.Flyover.flyover_publication import resolve_destination
 from Tools.repository import repository_root
 
 
 DEFAULT_OUTPUT = ".build/flyover/where"
-DEFAULT_PROFILES = ("phone-light", "phone-dark")
-PROFILES = (
-    *DEFAULT_PROFILES,
-    "tablet-light",
-    "phone-landscape",
-    "phone-small",
-    "phone-xxxl",
-    "phone-ax3",
-    "phone-contrast",
-    "phone-rtl",
-    "phone-bold",
-    "phone-voiceover",
-)
 
 
 class CommandParser(argparse.ArgumentParser):
@@ -50,29 +37,37 @@ def port(value: str) -> int:
 def parser() -> argparse.ArgumentParser:
     result = CommandParser(
         prog="./flyover",
-        description="Export or preview the Flyover catalog.",
-        epilog="./flyover export | ./flyover preview | ./flyover dev",
+        description="Record app screens, export a complete viewer or run a local preview.",
+        epilog="./flyover capture | ./flyover export | ./flyover preview | ./flyover dev",
         allow_abbrev=False,
     )
     commands = result.add_subparsers(dest="command", required=True)
-    export = commands.add_parser(
-        "export",
-        allow_abbrev=False,
-        formatter_class=argparse.RawTextHelpFormatter,
-        epilog="Profiles: " + ", ".join(PROFILES),
-    )
-    export.add_argument(
-        "--app", default="where", help="Registered app ID (default: %(default)s)"
-    )
-    export.add_argument(
-        "--output", help="Generated directory (default: .build/flyover/<app>)"
-    )
-    export.add_argument(
-        "--profile",
-        action="append",
-        type=profile,
-        help="Repeat to add profiles; the defaults are phone-light and phone-dark.",
-    )
+    for name in ("capture", "export"):
+        export = commands.add_parser(
+            name,
+            help="Record only the manifest and images."
+            if name == "capture"
+            else "Record and build a browsable website.",
+            allow_abbrev=False,
+            formatter_class=argparse.RawTextHelpFormatter,
+            epilog="Profiles: " + ", ".join(PROFILES),
+        )
+        export.add_argument(
+            "--app", default="where", help="Registered app ID (default: %(default)s)"
+        )
+        export.add_argument(
+            "--output",
+            required=name == "capture",
+            help="New capture directory"
+            if name == "capture"
+            else "Generated directory (default: .build/flyover/<app>)",
+        )
+        export.add_argument(
+            "--profile",
+            action="append",
+            type=profile,
+            help="Repeat to add profiles; the defaults are phone-light and phone-dark.",
+        )
     for name in ("preview", "dev"):
         preview = commands.add_parser(
             name,
@@ -118,23 +113,23 @@ def main(arguments=None) -> int:
         caller = os.environ.pop("FLYOVER_CALLER_DIRECTORY", None)
         if caller is not None:
             os.chdir(caller)
-        if options.command == "export":
-            load_app(options.app)
-            output = options.output or f".build/flyover/{options.app}"
-        else:
-            output = options.output
-        destination = resolve_destination(
-            output,
-            workspace,
-            action="replace" if options.command == "export" else "serve",
-        )
-        if options.command == "export":
+        if options.command in ("capture", "export"):
+            app = load_app(options.app)
+            output = (
+                options.output
+                if options.output is not None
+                else f".build/flyover/{app.app_id}"
+            )
+            destination = resolve_destination(output, workspace, action="write to")
             profiles = tuple(dict.fromkeys(options.profile or DEFAULT_PROFILES))
             with interruption_handling():
                 export_atlas(
-                    ExportRequest(destination, profiles, options.app), workspace
+                    ExportRequest(destination, profiles, app),
+                    workspace,
+                    viewer=options.command == "export",
                 )
             return 0
+        destination = resolve_destination(options.output, workspace, action="serve")
         # Retain the public preview process seam and Astro's own signal lifecycle.
         os.chdir(workspace)
         argv = [

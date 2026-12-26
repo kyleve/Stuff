@@ -13,7 +13,7 @@ import unittest
 from unittest.mock import patch
 
 from Tools.Flyover import flyover_site
-from Tools.Flyover.flyover_manifest import validate_artifact
+from Tools.Flyover.flyover_manifest import validate_artifact, validate_capture
 from Tools.Flyover.Tests.Support.flyover_test_support import create_flyover_artifact
 
 
@@ -108,7 +108,7 @@ class FlyoverSiteTests(unittest.TestCase):
             (source / "secret.txt").write_text("SECRET")
             artifact = validate_artifact(source)
             output = root / "copy"
-            flyover_site.copy_artifact(artifact, output, captures_only=False)
+            flyover_site.copy_artifact(artifact, output)
             self.assertEqual(
                 {
                     str(path.relative_to(output))
@@ -124,9 +124,12 @@ class FlyoverSiteTests(unittest.TestCase):
             (source / "manifest.json").write_bytes(
                 (output / "manifest.json").read_bytes()
             )
-            flyover_site.copy_artifact(artifact, dev, captures_only=True)
-            self.assertFalse((dev / "index.html").exists())
-            self.assertTrue((dev / "manifest.json").exists())
+            flyover_site.copy_artifact(validate_capture(source), dev)
+            self.assertEqual(
+                {p.relative_to(dev).as_posix() for p in dev.rglob("*") if p.is_file()},
+                {p for p in artifact.allowed_paths if p.startswith("images/")}
+                | {"manifest.json"},
+            )
 
     def test_public_preview_uses_isolated_roots_and_propagates_status(self):
         for mode, lan in [("preview", False), ("dev", True)]:
@@ -138,6 +141,8 @@ class FlyoverSiteTests(unittest.TestCase):
                 atlas = root / "atlas"
                 atlas.mkdir()
                 create_flyover_artifact(atlas)
+                if mode == "dev":
+                    (atlas / "web-assets.json").unlink()
                 fake = root / "mise data/bin/mise"
                 fake.parent.mkdir(parents=True)
                 fake.write_text(
