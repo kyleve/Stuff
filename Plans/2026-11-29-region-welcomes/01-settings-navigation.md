@@ -4,6 +4,15 @@
 - Depends on: None
 - Shared context: [Overview](README.md)
 
+## Summary
+
+A single Settings page mixed notification preferences with tools for finding and correcting data issues.
+
+1. **Find reminders, summaries and issue notifications in Alerts.**
+2. **Open Data resolution for GPS drift tolerance and issue scans.** It sits directly below Alerts.
+
+## Two reasons to open the old page
+
 A person looking for **Find issues now** used to open **Alerts & Data Resolution**.
 Someone who only wanted to turn off **Issue alerts** opened the same page.
 Adding another notification there would make the distinction even harder to see.

@@ -4,6 +4,15 @@
 - Depends on [plan 03](03-controlled-experiments.md).
 - Implements [R-04 and exclusions X-02 through X-04](README.md).
 
+## Summary
+
+Waiting for a fixed-height map to finish drawing delays measurement without improving the size estimate.
+
+1. **Measure five groups of fixtures immediately.** Only the verified providers opt in.
+2. **Keep the final wait for drawing.** Screens such as Settings still wait for layout before sizing.
+
+## Why a map can finish drawing later
+
 A flight review row has a map whose height is fixed. Waiting for the map to finish drawing tells the test nothing new about how tall to make the image. It still matters when saving the image. The change lets the sizing pass proceed immediately and keeps the final wait for the form and map.
 
 That distinction saved time in five groups of snapshots. It also explains why the change belongs next to each fixture. A blanket rule for views with ready data would have cut off [Settings](../../Where/WhereUI/Sources/Settings/SettingsView.swift) in every variant we tried.

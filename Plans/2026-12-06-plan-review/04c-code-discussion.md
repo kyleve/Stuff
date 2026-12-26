@@ -4,6 +4,15 @@
 - **Depends on** [04b — Diff rules](04b-diff-rules.md)
 - **Shared context** [PR review](README.md#review-a-pull-request)
 
+## Summary
+
+A question about old code can lose its context or reach the wrong audience when a review mixes plans and GitHub diffs.
+
+1. **Reopen discussions on the original side and lines, even after a rewrite.**
+2. **Keep private questions, plan threads and GitHub drafts distinct.** Only explicit submission sends a code comment to GitHub.
+
+## A question on a removed line
+
 A question on a removed line is still useful after the author rewrites the function. Write a reply, check which PR will receive it and submit it from Mr Review. Later, open it from the discussion list, reveal the original side even inside a folded range and return to your reading position. Show when the current code differs. A plan discussion stays a plan discussion when opened from a PR.
 
 [US-07 through US-09](README.md#user-stories) need [R-17 and R-20](README.md#requirements). Carry forward the [scope boundaries](README.md#not-required-and-explicitly-avoided). Keep GitHub, local review and any unsubmitted draft clearly labeled.

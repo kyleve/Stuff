@@ -4,6 +4,15 @@
 - Depends on [02 — Classify costs](https://github.com/kyleve/Stuff/blob/0c70aabfaffee08342c96deeec04d48b486fbe9a/Plans/2026-11-17-snapshot-settling-investigation/02-classify-costs.md), completed at `2fd1cdfaa`.
 - Answers Q-04 for [R-03, R-04 and exclusions X-02 through X-04](README.md).
 
+## Summary
+
+A screen with all its data loaded can still report the wrong height when measured immediately.
+
+1. **Identify five providers that match deliberately delayed captures.** Settings still waits because early sizing cropped the bottom.
+2. **Keep the shared renderer unchanged.** Neither trial showed enough benefit to change how all suites sample pixels.
+
+## How much content Settings lost
+
 Settings looked like a good candidate for immediate measurement. Its models were ready before the list appeared. Yet when we asked for its height immediately, 15 images lost 156 pixels (52 points) each. The largest accessibility text size, AX5, lost 219 pixels (73 points). A fixture can supply all its data while the hosted view is still working out how much space it needs.
 
 Five other providers passed the same test, including comparisons with images taken deliberately late. [Plan 04](04-validated-improvements.md) delivered those changes. We also tried making every sample cheaper to draw. Neither renderer change earned its place in the shared loop.

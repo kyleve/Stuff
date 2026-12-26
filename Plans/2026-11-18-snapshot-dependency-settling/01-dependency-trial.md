@@ -2,6 +2,15 @@
 
 Status: complete. This was the first step for [R-01, R-02 and X-01](README.md#scope-and-questions). The [annotation refresh](02-annotation-refresh.md) records the versions that ultimately merged.
 
+## Summary
+
+New snapshot packages might reduce test time without changing when a view is safe to capture.
+
+1. **Keep the existing waits.** The measured difference fell within the variation between control runs.
+2. **Fix misplaced accessibility markers on tall screens.** Day Relabel exposed the benefit that the timing sample missed.
+
+## Which part of a capture could get faster?
+
 A faster test can mean several things. The view might become ready sooner, the accessibility parser might spend less time labeling it, or the comparison might finish faster. Only the first would let us take the picture earlier. We checked which stage each package could affect, then timed the waits separately.
 
 ## Upstream and local ownership

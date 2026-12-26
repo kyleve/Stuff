@@ -1,12 +1,17 @@
 # 02 — Move the three npm workspaces under Web
 
-The sites are currently under a Swift library, a Python tool and the repository root. After the move a developer should find all three in `Web/`, run the same workspace scripts and see the same test consumers. A customer following an existing install link should see no change.
-
 - Status: complete
 - Depends on: [01 · Explain ownership](01-explain-ownership.md)
 - Shared context: [Overview](README.md)
 
-## Deliverable
+## Summary
+
+The three npm workspaces were scattered across a Swift library, a Python tool and the repository root.
+
+1. **Find all three npm workspaces under `Web/` and keep using the same scripts.**
+2. **Preserve install links, artifact names and test consumers.** Installer HTML still feeds native snapshots.
+
+## Migration order
 
 Move one site at a time with its callers, tests and documentation. Each commit must work from a clean checkout. Use the first move to verify the migration method before moving the site that feeds native snapshots.
 

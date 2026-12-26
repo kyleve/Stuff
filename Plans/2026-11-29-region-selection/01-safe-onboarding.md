@@ -2,6 +2,16 @@
 
 **Status** `blocked` on signed verification · **Depends on** [00 · Import and read](00-verify-setup-decision.md) · [STU-356](https://linear.app/kve/issue/STU-356)
 
+## Summary
+
+Finishing setup from a partially synced region list could overwrite choices made on the first phone.
+
+1. **Skip region editing when any saved row exists.** The new phone still makes its own recording choice.
+2. **Save first choices only while the same history is still empty.** If rows arrive, read again instead of replacing them.
+3. **Rehearse the flow on signed builds before joining personal history.**
+
+## Joining a history restored on another phone
+
 Phone A restored the backup and uploaded its history to iCloud. You open Where on a fresh phone B. If B finds even one saved region, go straight from theme selection to this phone’s recording choice. Leave the list alone. B can finish setup while more choices arrive without overwriting their order, colors or authors. [US-01 and US-03](README.md#stories-and-requirements)
 
 ## Where to make the decision

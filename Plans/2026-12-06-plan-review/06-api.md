@@ -4,6 +4,15 @@
 - **Depends on** [05 — Private device trial](05-tailscale.md)
 - **Shared context** [Review from the Mac mini](README.md#review-from-the-mac-mini)
 
+## Summary
+
+An older client could replay queued work against a Mac service that now interprets it differently.
+
+1. **Require the service, command line and apps to use the same build.** Explain which installation needs updating before processing work.
+2. **Reset private state only with explicit approval and a warning about lost drafts.** The checkout and GitHub stay untouched.
+
+## Rehearsing a coordinated update
+
 The Mac mini has a new build. Opening the old phone app should tell the owner exactly what to install. During private pre-release use we can update the service, CLI, desktop and phone together. Start checking builds in 01. Use this phase to rehearse a breaking update across the installed devices for [R-10, R-12, R-18, R-21, R-26 and R-28–30](README.md#requirements).
 
 ## Require the same build

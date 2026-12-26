@@ -4,7 +4,12 @@
 - Depends on: none. We measured [plan 01](01-shared-cache.md) first to separate the two effects.
 - This step covers [R-02 through R-05](README.md#outcome-and-requirements) and respects X-01 and X-02.
 
-The welcome card can lay out its title and buttons before its watermark arrives. The image still has to show the watermark. The old callback waited until the card looked stable, requested the paths and then waited for stability again. Even a cache hit paid for that second wait.
+## Summary
+
+A welcome card could look stable before its watermark arrived, costing the test a second wait.
+
+1. **Prepare decorative paths before checking the final pixels.** Five providers avoid waiting for the unfinished image.
+2. **Keep sizing and capture safeguards.** Anything that changes height must still be ready before measurement.
 
 ## Which work can move earlier?
 

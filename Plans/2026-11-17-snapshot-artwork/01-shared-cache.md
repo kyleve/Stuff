@@ -4,7 +4,12 @@
 - Depends on: none
 - This step covers [R-01, R-02, R-04 and R-05](README.md#outcome-and-requirements) and respects X-01 and X-02.
 
-Two themes drawing the same watermark need the same path. But if one view switches from New York to Ontario, clearing its watermark should leave the other view's artwork alone. We shared the cache of paths and left each fixture in charge of the models that decide what to display.
+## Summary
+
+Separate snapshot fixtures rebuilt identical region outlines for different themes.
+
+1. **Reuse immutable paths across captures.** A fixture and its views look up the same artwork.
+2. **Keep display state private to each fixture.** Changing one watermark leaves the others alone.
 
 ## How a view gets the same path as its fixture
 

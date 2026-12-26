@@ -11,6 +11,15 @@ to Where's top-level screens, launch, onboarding and system hosts. The
 [feature plan](03-where-features.md) covers the shared rendering inside
 widgets and galleries. The measurements here describe the migration.
 
+## Summary
+
+Changing a fold layout can remove the pane that presented an open review sheet.
+
+1. **Keep navigation, selection and sheets on screens that survive layout changes.**
+2. **Verify that “Log today here” saves the day and updates the card.** The code merged, but this check still needs a physical iPhone.
+
+## Which screen survives a fold?
+
 Open a flight review sheet in Locations and change the fold layout. The
 list and detail can rearrange underneath the sheet. If the sheet belongs
 to a pane that disappears, the review can disappear too. The migration

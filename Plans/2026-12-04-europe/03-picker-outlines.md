@@ -4,7 +4,12 @@
 - Depends on the implemented catalog and artwork cache in [02](02-country-support.md). Its device and distribution checks can proceed separately.
 - [STU-366](https://linear.app/kve/issue/STU-366) · [Overview and Q-11](README.md#questions-and-resolutions) · Parent [PR #655](https://github.com/kyleve/Stuff/pull/655)
 
-When someone opens Europe, twelve identical pins give them little help scanning the names. Show each mapped choice as a white silhouette on a rounded square in its region color. The same shape should follow a row from browse or search into the selection.
+## Summary
+
+Twelve identical pins made it hard to tell European countries apart while scanning a picker.
+
+1. **Show each mapped region’s silhouette and color in browse, search and selection.**
+2. **Keep names and accessibility behavior intact.** Other retains its compass.
 
 ## Scope and checks
 

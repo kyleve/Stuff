@@ -4,6 +4,15 @@
 - Depends on: None. [Plan 01](01-webkit-readiness.md) ran first because the two checks shared a simulator.
 - Shared scope: [US-01, requirements and exclusions](README.md#what-counted-as-an-improvement)
 
+## Summary
+
+Waiting for every pixel to settle before measuring height delayed captures whose layout was already fixed.
+
+1. **Measure three fixtures immediately.** The full calendar still waits because more rows can appear.
+2. **Wait for artwork before taking the final picture.** A region card can reach its final height while its map is missing.
+
+## How sizing differs from drawing
+
 The runner asks two different questions about a full-content snapshot. How tall must the image be to fit everything? Has the view finished drawing at that size? A map can arrive late and change the answer to the second question while leaving the first answer intact.
 
 On November 16 we traced what each candidate could still change after appearing. For Q-01, we allowed immediate measurement only when the fixture already supplied everything that determined height. A change in size, panel membership or rendered content would rule that fixture out.

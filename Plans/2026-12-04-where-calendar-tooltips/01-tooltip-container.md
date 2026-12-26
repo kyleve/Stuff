@@ -4,12 +4,14 @@
 - Depends on: None
 - [Overview and decisions](README.md#questions-and-resolutions) · Q-05–07
 
-## Deliverable
+## Summary
 
-A developer can put `.tooltipContainer()` around a view hierarchy and present interactive content from a descendant.
-A button in a clipped, scrolling child can display a larger card outside its bounds.
-When the control moves or the caller selects a nearby control in the same grid, the card slides into place and shows the current action.
-This is independently testable groundwork for both calendar scales.
+A scrolling child can clip an interactive tooltip that needs more room than its source control.
+
+1. **Display the card above the clipping boundary and keep it aligned as the source moves.**
+2. **Move to a new target without losing its action.** A late dismissal from the previous control cannot close the replacement.
+
+## Scope of the shared container
 
 This delivers [R-01, R-02 and the shared part of R-07](README.md#requirements) for US-01–04.
 [X-02](README.md#scope-boundaries) applies.

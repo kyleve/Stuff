@@ -4,6 +4,15 @@
 - **Depends on** [04d — Incremental review](04d-incremental-review.md)
 - **Shared context** [Inbox](README.md#start-at-the-inbox), [Q-21](README.md#inbox-decision) and [private access](05-tailscale.md)
 
+## Summary
+
+A reviewer following several plans and PRs can miss a reply or forget to request a batch of edits.
+
+1. **Start in an inbox that separates decisions, ongoing work and reviews to resume.** Each item opens its original context.
+2. **Keep pending sends and conflicts visible.** Resuming on another device must not interrupt an active window.
+
+## Coming back to several reviews
+
 You left a question about interrupted downloads, collected three edits for another plan and started reading a PR. The next morning the agent has replied, the edits still need you to request a batch and the PR has changed. Open Mr Review and see where you can help without reopening every conversation.
 
 The **Inbox is the v1 home screen** for plan and PR review. Deliver [US-14 and R-27](README.md#requirements) locally here. Carry the same home to the phone in 05–07. The grouping, storage and notification choices below are proposals. Preserve the [scope boundaries](README.md#not-required-and-explicitly-avoided).

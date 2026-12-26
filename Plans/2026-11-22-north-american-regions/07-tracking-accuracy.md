@@ -4,6 +4,15 @@
 - Depends on [06. Tracking and display boundaries](06-tracking-and-display-boundaries.md).
 - Completes [R-08](README.md#requirements) for S-01 and S-03 under the owner’s November 25 decision [Q-08](README.md#questions-and-resolutions).
 
+## Summary
+
+Simplifying a border can put a traveler in the wrong province between the points a spot check covers.
+
+1. **Keep every tracking boundary within 25 m of the publisher’s geometry.** The check runs in both directions and includes islands and holes.
+2. **Keep the previous release if verification fails.** Survey uncertainty and phone accuracy remain separate.
+
+## The bend between Ontario and Nunavut
+
 At a bend shared by Ontario and Nunavut, an initial simplification put the nearest edge 167.27 m from a Statistics Canada vertex. Restoring detail there reduced the distance to 4.25 m. A traveler near the bend can change provinces in the app if conversion cuts that corner. A few well-chosen sample points can expose the problem, but passing those samples cannot establish a limit along the whole border.
 
 The owner chose the same **25 m maximum conversion displacement** for Canada, the US and future publisher tracking sources. The bound applies in both directions along the complete boundary, including islands and holes. It says how closely the bundled file follows the publisher. Survey uncertainty and the phone’s reported accuracy still apply separately. Shoreline artwork and the original hand-drawn EU file have no such certificate.
