@@ -1,8 +1,4 @@
-"""Run a pinned web assignment on one CircleCI Mac.
-
-Record --started before checkout. Only the remaining part of the 30-minute
-budget is available to this process, including Node and browser installation.
-"""
+"""Run every site check, unit suite and browser project on a CircleCI Mac."""
 
 import argparse
 from contextlib import contextmanager, nullcontext
@@ -11,7 +7,6 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
-import shlex
 import signal
 import subprocess
 import sys
@@ -19,18 +14,13 @@ import tempfile
 import threading
 import time
 
-from Tools.CI import ci_observation as observation, web_evidence as evidence
-from Tools.CI.ci_suites import _command
-from Tools.CI.web_selection import web_comparison
 from Tools.repository import MOSAIC_WORKSPACE, repository_root
 
 
 MOSAIC = "stuff-subway-mosaic"
-FLYOVER = "stuff-flyover-site"
 SNAPSHOTS = f"{MOSAIC_WORKSPACE}/tests/browser/__Snapshots__/*.png"
 NPM = ("mise", "exec", "--", "npm")
 NPX = ("mise", "exec", "--", "npx")
-OBSERVE = (sys.executable, "-m", "Tools.CI.ci_observation")
 
 
 @contextmanager
@@ -71,54 +61,6 @@ def run(root, env, *args, **overrides):
             pass
         process.wait()
         raise
-
-
-def verify_checkout(root, setup, env):
-    evidence.validate_assignment(setup)
-    pr = setup["event"] == "pull_request"
-    if (
-        sys.platform != "darwin"
-        or setup["event"] != env.get("CI_EVENT")
-        or pr
-        and (
-            setup["base"] != env.get("CI_BASE_SHA")
-            or setup["revision"] != env.get("CI_HEAD_SHA")
-            or setup["pr"] != env.get("CI_PR_NUMBER")
-        )
-        or setup["event"] == "api"
-        and env.get("CI_MANUAL_FULL_GATE") != "true"
-    ):
-        raise ValueError("Different web host or event")
-    checkout = subprocess.check_output(
-        ["git", "rev-parse", "HEAD"], cwd=root, text=True, timeout=10
-    ).strip()
-    env["CI_WEB_TREE"] = evidence.checkout_tree(
-        root, checkout, setup["revision"], setup["base"] if pr else ""
-    )
-    if observation.identity(env) != evidence.worker_identity(
-        setup, env["CIRCLE_WORKFLOW_ID"], env["CIRCLE_WORKFLOW_JOB_ID"]
-    ):
-        raise ValueError("Different web attempt or checkout")
-    subprocess.run(
-        ["git", "diff", "--quiet", "--no-ext-diff", "HEAD", "--"],
-        cwd=root,
-        check=True,
-        timeout=10,
-    )
-
-    # Rediscover every site, script and project in the checkout. The verifier
-    # independently checks which sites ran and which suites ran elsewhere.
-    inventory = set(setup["inventory"])
-    actual = web_comparison(
-        root,
-        {},
-        {},
-        full=True,
-        publication=inventory.isdisjoint(observation.PUBLICATION),
-        lint="mosaic:eslint" not in inventory,
-    )
-    if actual["inventory"] != setup["inventory"]:
-        raise ValueError("Web inventory disagrees with checkout")
 
 
 def hydrate(root, command):
@@ -167,58 +109,74 @@ def mosaic_site(root, command):
                 thread.join()
 
 
-def execute(root, setup, env):
-    command = partial(run, root, env)
-    expected = set(setup["expected"])
-    browsers = {suite.split(":")[1] for suite in expected if ":test:browser:" in suite}
-    if browsers - {FLYOVER, MOSAIC}:
-        raise ValueError("Unconfigured browser workspace")
+def verify_browsers(report):
+    """A green Playwright exit can still include projects with no passing tests."""
+    projects = {project["name"] for project in report["config"]["projects"]}
+    passed = set()
+    seen = set()
 
+    def visit(group):
+        for spec in group.get("specs", []):
+            for test in spec["tests"]:
+                project = test["projectName"]
+                key = (project, spec["id"])
+                results = test["results"]
+                if (
+                    project not in projects
+                    or key in seen
+                    or len(results) != 1
+                    or results[0].get("retry", 0) != 0
+                    or results[0]["status"] not in ("passed", "skipped")
+                ):
+                    raise ValueError(
+                        f"Unexpected, repeated or failed browser case {key}"
+                    )
+                seen.add(key)
+                if results[0]["status"] == "passed":
+                    passed.add(project)
+        for child in group.get("suites", []):
+            visit(child)
+
+    visit(report)
+    if report.get("errors") or not projects or projects != passed:
+        raise ValueError(
+            f"Browser errors or missing passes for {sorted(projects - passed)}"
+        )
+
+
+def execute(root, output):
+    env = dict(os.environ, MISE_ENABLE_TOOLS="node", MISE_NO_HOOKS="1", CI="true")
+    command = partial(run, root, env)
     command("mise", "trust", ".mise.toml")
     command("mise", "install", "node")
     command(*NPM, "ci")
-    if MOSAIC in browsers:
-        hydrate(root, command)
-    if browsers:
-        command(*NPX, "playwright", "install", "--only-shell", "chromium", "webkit")
+    hydrate(root, command)
+    command(*NPX, "playwright", "install", "--only-shell", "chromium", "webkit")
+    command(*NPM, "run", "check", "--workspaces")
+    command(*NPM, "run", "test:unit", "--workspaces")
+    command(
+        "bash",
+        "Apple/Shared/Flyover/Tools/Tests/flyover_test.sh",
+        FLYOVER_UNITS_IN_WEB_JOB="true",
+    )
 
-    for suite in ("mosaic:eslint", "mosaic:stylelint"):
-        if suite in expected:
-            command(
-                *OBSERVE,
-                "run",
-                suite,
-                *NPX,
-                *shlex.split(_command(suite)),
-                "--max-warnings",
-                "0",
-            )
-    for name in setup["sites"]:
-        for script in ("check", "test:unit"):
-            if f"npm:{name}:{script}" in expected:
-                command(*NPM, "run", script, "--workspace", name)
-    if expected.intersection(observation.PUBLICATION):
-        command(
-            *OBSERVE,
-            "unittest",
-            *(suite.removeprefix("python:") for suite in observation.PUBLICATION),
+    workspaces = json.loads(
+        subprocess.check_output(
+            [*NPM, "pkg", "get", "name", "scripts.test:browser", "--workspaces"],
+            cwd=root,
+            env=env,
+            text=True,
         )
-    if "flyover:command" in expected:
-        command(
-            *OBSERVE,
-            "run",
-            "flyover:command",
-            *shlex.split(_command("flyover:command")),
-            CI_OBSERVE_SUITES="true",
-            FLYOVER_UNITS_IN_WEB_JOB=str(
-                f"npm:{FLYOVER}:test:unit" in expected
-            ).lower(),
-        )
-
-    output = Path(env["CI_WEB_OUTPUT"])
-    for name, label in ((FLYOVER, "flyover"), (MOSAIC, "mosaic")):
-        if name not in browsers:
-            continue
+    )
+    browsers = [
+        name
+        for name, metadata in workspaces.items()
+        if "scripts.test:browser" in metadata
+    ]
+    if not browsers:
+        raise ValueError("No browser workspaces")
+    for name in browsers:
+        label = name.replace("/", "-")
         report = output / f"{label}.json"
         site = mosaic_site(root, command) if name == MOSAIC else nullcontext({})
         with site as config:
@@ -235,73 +193,28 @@ def execute(root, setup, env):
                 PLAYWRIGHT_JSON_OUTPUT_FILE=str(report),
                 **config,
             )
-        for project in evidence.browser_cases(json.loads(report.read_text())):
-            observation.record(f"npm:{name}:test:browser:{project}", "success", env)
+        verify_browsers(json.loads(report.read_text()))
 
 
-def worker(root, args, environ):
-    env = dict(
-        environ,
-        MISE_ENABLE_TOOLS="node",
-        MISE_NO_HOOKS="1",
-        npm_config_script_shell=str(root / "Tools/CI/ci_npm_shell.sh"),
-        CI_WEB_ROOT=str(root),
-        CI_WEB_OUTPUT=str(args.output.resolve()),
-        CI="true",
-    )
-    if (
-        args.assignment.is_symlink()
-        or not args.assignment.is_file()
-        or args.assignment.stat().st_size > 1024 * 1024
-    ):
-        raise ValueError("Missing or oversized web assignment")
-    setup = json.loads(args.assignment.read_text())
-    if "CI_OWNERSHIP_RESULT" in env:
-        from Tools.CI.ci_circleci_policy import setup_result
-
-        # This job and iOS must receive the same setup identity. Derive it from
-        # the native handoff independently of the web assignment being checked.
-        env["CI_SETUP_JOB_ID"] = setup_result(env)["job"]
-    verify_checkout(root, setup, env)
-    execute(root, setup, env)
-    results = observation.results_path(env).read_text().splitlines()
-    return evidence.worker_record(
-        setup,
-        env["CIRCLE_WORKFLOW_ID"],
-        env["CIRCLE_WORKFLOW_JOB_ID"],
-        [json.loads(line) for line in results],
-    )
-
-
-def main(argv, env):
+def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--assignment", required=True, type=Path)
-    parser.add_argument("--started", required=True, type=int)
-    parser.add_argument("--output", required=True, type=Path)
-    args = parser.parse_args(argv)
-    # Never append to a previous attempt, even if the suite IDs look identical.
-    args.output.mkdir(parents=True)
-    try:
-        with wall_budget(args.started):
-            record = worker(repository_root(__file__), args, env)
-    except (Exception, KeyboardInterrupt) as exc:
-        record = dict(
-            version=1,
-            verified=False,
-            error=type(exc).__name__,
-            workflow_id=env.get("CIRCLE_WORKFLOW_ID"),
-            job_id=env.get("CIRCLE_WORKFLOW_JOB_ID"),
-        )
-        print(f"Web worker failed: {exc}", file=sys.stderr)
-        if isinstance(exc, subprocess.CalledProcessError):
-            returncode = exc.returncode
-        else:
-            returncode = 130 if isinstance(exc, KeyboardInterrupt) else 1
+    parser.add_argument("--started", type=int, default=int(time.time()))
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args()
+    if args.output:
+        output = args.output.resolve()
+        output.mkdir(parents=True)
     else:
-        returncode = 0
-    (args.output / "web.json").write_text(json.dumps(record) + "\n")
-    return returncode
+        output = Path(tempfile.mkdtemp(prefix="web-results-"))
+    print(f"Browser results in {output}", flush=True)
+    with wall_budget(args.started):
+        execute(repository_root(__file__), output)
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], os.environ))
+    try:
+        main()
+    except subprocess.CalledProcessError as error:
+        sys.exit(error.returncode)
+    except (TimeoutError, ValueError) as error:
+        sys.exit(f"error: {error}")

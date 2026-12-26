@@ -2,19 +2,16 @@ import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import astro from 'eslint-plugin-astro';
 
-const projects = ['Web/Flyover', 'Web/InstallerKit', 'Web/SubwayMosaic'];
 export default [
     { ignores: ['**/node_modules/**', '**/.astro/**', '**/.build/**', '**/dist/**', '**/test-results/**'] },
-    ...projects.flatMap(project => [
-        ...tseslint.configs.recommendedTypeChecked.map(config => ({
-            ...config,
-            files: [`${project}/**/*.ts`],
-        })),
-        {
-            files: [`${project}/**/*.ts`],
-            languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
-        },
-    ]),
+    ...tseslint.configs.recommendedTypeChecked.map(config => ({
+        ...config,
+        files: ['Web/*/**/*.ts'],
+    })),
+    {
+        files: ['Web/*/**/*.ts'],
+        languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
+    },
     ...astro.configs.recommended,
     {
         files: ['**/*.mjs'],

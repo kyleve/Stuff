@@ -6,7 +6,6 @@ import tempfile
 import unittest
 
 from Tools.TLA import tla_capture, tla_check, tla_trace
-from Tools.CI.Tests.ci_test_support import GitRepository
 from Tools.Tests.model_fixture import write_model
 
 
@@ -178,17 +177,42 @@ class ProtocolCaptureTests(unittest.TestCase):
             legacy = root / "Where/Specifications"
             legacy.parent.mkdir()
             spec.parent.rename(legacy)
-            repo = GitRepository(root)
+
+            def git(*args):
+                return subprocess.check_output(
+                    [
+                        "git",
+                        "-c",
+                        "user.name=Test",
+                        "-c",
+                        "user.email=test@example.invalid",
+                        "-c",
+                        "core.hooksPath=/dev/null",
+                        "-c",
+                        "commit.gpgsign=false",
+                        *args,
+                    ],
+                    cwd=root,
+                    text=True,
+                ).strip()
+
+            def commit():
+                git("add", "--all")
+                git("commit", "-qm", "Model fixture")
+                return git("rev-parse", "HEAD")
+
+            git("init", "-q")
+            base = commit()
             legacy.rename(spec.parent)
-            current = repo.commit()
+            current = commit()
             (spec / "Current.cfg").chmod(0o755)
-            executable = repo.commit()
+            executable = commit()
             (spec / "Current.cfg").chmod(0o644)
             (spec / "README.md").symlink_to("Current.cfg")
-            linked = repo.commit()
-            repo.git("sparse-checkout", "set", "Tools")
+            linked = commit()
+            git("sparse-checkout", "set", "Tools")
             for revision, folder in (
-                (repo.base, "Where/Specifications/Traffic"),
+                (base, "Where/Specifications/Traffic"),
                 (current, "Specifications/Where/Traffic"),
             ):
                 with self.subTest(revision=revision):
@@ -203,9 +227,7 @@ class ProtocolCaptureTests(unittest.TestCase):
                     )
                     self.assertIn("Traffic.tla", inputs)
             with self.assertRaisesRegex(ValueError, "pinned revision"):
-                tla_capture.review_folder(
-                    root, repo.base, "Specifications/Where/Traffic"
-                )
+                tla_capture.review_folder(root, base, "Specifications/Where/Traffic")
             for revision in (linked, executable):
                 with (
                     self.subTest(revision=revision),

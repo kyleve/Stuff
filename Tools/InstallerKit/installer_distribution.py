@@ -24,9 +24,7 @@ from Tools.InstallerKit.installer_installation import (
     site_url,
     validate_build_details,
     validate_bundle_version,
-    validate_channel,
 )
-from Tools.repository import repository_root
 
 
 LABEL = "installable"
@@ -318,72 +316,6 @@ def source_available(app, plan, repository, fetch):
     return True
 
 
-def affected_apps(apps, event, repository, sha):
-    """Filter only normal main pushes with a verified, current release."""
-    from Tools.InstallerKit.installer_update_feed import (
-        GitHubUpdateFeed,
-        app_in,
-        channel_in,
-    )
-
-    if not apps or event.get("forced") is not False or event.get("after") != sha:
-        return apps
-    try:
-        # Local PR setup and manual publication need no SwiftPM or CI tooling.
-        from Tools.InstallerKit.installer_dependencies import ArchiveDependencies
-
-        graph = ArchiveDependencies(repository_root(__file__), sha)
-        catalog, _ = GitHubUpdateFeed(repository, os.environ["GH_TOKEN"]).load()
-        feed_url = os.environ["INSTALLER_FEED_URL"]
-    except (
-        ImportError,
-        OSError,
-        ValueError,
-        KeyError,
-        TypeError,
-        AttributeError,
-        HTTPException,
-    ) as error:
-        print(
-            f"Cannot verify changes since the last release ({type(error).__name__}). Keeping the archive.",
-            file=sys.stderr,
-        )
-        return apps
-
-    selected = []
-    for app in apps:
-        published = app_in(catalog, app.id)
-        channel = channel_in(catalog, app.id, "main")
-        if (
-            channel
-            and published["bundleIdentifier"] == app.bundle_identifier
-            and channel.get("active") is True
-            and "buildStatus" not in channel
-        ):
-            try:
-                validate_channel(app.id, channel, repository, feed_url)
-                released = channel["releases"][0]["sha"]
-                if graph.unaffected(app.id, event.get("before"), released):
-                    print(
-                        f"Skipping {app.id}: no archive inputs changed since {released}.",
-                        file=sys.stderr,
-                    )
-                    continue
-            except (
-                KeyError,
-                IndexError,
-                TypeError,
-                ValueError,
-                AttributeError,
-            ) as error:
-                print(
-                    f"Cannot verify {app.id} release ({type(error).__name__}). Keeping the archive.",
-                    file=sys.stderr,
-                )
-        selected.append(app)
-    return selected
-
-
 def missed_retirement(repository, fetch, run, attempt):
     # Old catalogs contain empty placeholders even for never-installable PRs.
     # Only a failed retirement from this run can owe Pages a dispatch.
@@ -399,7 +331,7 @@ def missed_retirement(repository, fetch, run, attempt):
     return False
 
 
-def plan_distribution(args, event, plan, attempt):
+def plan_distribution(args, plan, attempt):
     from Tools.InstallerKit.installer_update_feed import (
         GitHubUpdateFeed,
         retirement_channels,
@@ -457,10 +389,7 @@ def plan_distribution(args, event, plan, attempt):
                     file=sys.stderr,
                 )
             else:
-                selected.append(app)
-        if args.event_name == "push":
-            selected = affected_apps(selected, event, args.repository, args.sha)
-        selected = [app.id for app in selected]
+                selected.append(app.id)
         if not selected:
             plan = None
     action = "publish" if selected else "retire" if plan else "skip"
@@ -520,7 +449,7 @@ def main(argv=None):
                     raise ValueError("Retirement requires an ineligible PR")
                 feed.retire(plan.pull_request, github_fetch, retry=attempt > 1)
                 return 0
-            output = plan_distribution(args, event, plan, attempt)
+            output = plan_distribution(args, plan, attempt)
             if args.output:
                 with args.output.open("a") as destination:
                     destination.write(output)

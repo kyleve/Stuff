@@ -1,4 +1,4 @@
-"""A complete model that selection can validate without running TLC."""
+"""A complete model for checking discovery and review without running TLC."""
 
 import json
 from pathlib import Path

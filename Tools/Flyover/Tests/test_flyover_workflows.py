@@ -7,7 +7,7 @@ from Tools.repository import repository_root
 
 class FlyoverWorkflowTests(unittest.TestCase):
     def test_credential_diagnostic_does_not_read_header_values(self):
-        text = (repository_root(__file__) / ".circleci/continue.yml").read_text()
+        text = (repository_root(__file__) / ".circleci/config.yml").read_text()
         diagnostic = text.split("  validate_build_environment:", 1)[1].split(
             "  validate_simulator_environment:", 1
         )[0]
@@ -18,7 +18,7 @@ class FlyoverWorkflowTests(unittest.TestCase):
         self.assertNotIn("sed -E", diagnostic)
 
     def test_publication_jobs_never_restore_or_save_shared_caches(self):
-        path = repository_root(__file__) / ".circleci/continue.yml"
+        path = repository_root(__file__) / ".circleci/config.yml"
         config = json.loads(
             subprocess.check_output(
                 [
@@ -61,20 +61,10 @@ class FlyoverWorkflowTests(unittest.TestCase):
 
         for job in ("export-flyover", "archive-app"):
             self.assertEqual(cache_steps(config["jobs"][job]["steps"], {}), [], job)
-        # Both builders cache tools and packages. Only the test builder also caches its fixture.
-        for job, pairs in (("build-where-audiences", 3), ("build-ios-tests", 4)):
+        for job in ("build-where-audiences", "build-ios-tests"):
             steps = cache_steps(config["jobs"][job]["steps"], {})
-            self.assertEqual(steps.count("restore_cache"), pairs, job)
-            self.assertEqual(steps.count("save_cache"), pairs, job)
-        fixture_mode = "TUIST_PREBUILT_INSTALLER_SITE_FIXTURE"
-        self.assertEqual(
-            {
-                name: job["environment"][fixture_mode]
-                for name, job in config["jobs"].items()
-                if fixture_mode in job.get("environment", {})
-            },
-            {"build-ios-tests": "1"},
-        )
+            self.assertEqual(steps.count("restore_cache"), 3, job)
+            self.assertEqual(steps.count("save_cache"), 3, job)
 
     def test_daily_controller_and_shared_pages_are_wired(self):
         root = repository_root(__file__)
@@ -89,13 +79,3 @@ class FlyoverWorkflowTests(unittest.TestCase):
             pages.index("Tools.Flyover.flyover_pages"),
             pages.index("actions/upload-pages-artifact"),
         )
-
-    def test_unsigned_worker_is_main_only_and_serial(self):
-        text = (repository_root(__file__) / ".circleci/continue.yml").read_text()
-        job = text.split("  export-flyover:", 1)[1].split("  archive-app:", 1)[0]
-        self.assertIn("Tools.Flyover.flyover_ci", job)
-        self.assertNotIn("context:", job)
-        self.assertNotIn("parallelism:", job)
-        workflow = text.split('  "Flyover Export":', 1)[1].split('  "iOS CI":', 1)[0]
-        self.assertIn('pipeline.config.ref == "refs/heads/main"', workflow)
-        self.assertIn('pipeline.event.name == "api"', workflow)

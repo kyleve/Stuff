@@ -598,14 +598,9 @@ if find "$TEMP" -maxdepth 1 -name '.flyover-staging.*' | grep -q .; then
     fail "a failed export left a staging directory"
 fi
 
-observer=()
-if [ "${CI_OBSERVE_SUITES:-}" = true ]; then
-    observer=(python3 -m Tools.CI.ci_observation run flyover:load-atlas)
-fi
-${observer[@]+"${observer[@]}"} mise exec node -- node --test "$ROOT/Apple/Shared/Flyover/Tools/Tests/load_atlas_test.js" \
+mise exec node -- node --test "$ROOT/Apple/Shared/Flyover/Tools/Tests/load_atlas_test.js" \
     || fail "the manifest loading regressions failed"
-# CI verifies the same units in the web job. Keep standalone and local
-# invocations complete even when a caller enables result observation.
+# The web job already ran the same units for all workspaces.
 if [ "${FLYOVER_UNITS_IN_WEB_JOB:-}" != true ]; then
     mise exec -- npm run test:unit --workspace stuff-flyover-site --prefix "$ROOT" \
         || fail "the viewer policy regressions failed"

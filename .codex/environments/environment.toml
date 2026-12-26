@@ -31,7 +31,7 @@ command = "./ide --no-open"
 platform = "darwin"
 
 [[actions]]
-name = "Test affected"
+name = "Test all native suites and models"
 icon = "test"
 command = "./test"
 platform = "darwin"

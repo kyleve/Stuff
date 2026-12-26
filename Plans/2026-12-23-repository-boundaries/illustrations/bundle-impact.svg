@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 944 499" width="944" height="499" role="img" aria-labelledby="title description">
+<title id="title">Logical unit bundles reached by changes to six local Swift modules</title>
+<desc id="description">Each row follows links in Tuist's evaluated graph. Teal shows logical bundles. Hatched extensions show how many more would run if every member of a reached shared target ran. Four bundles would become fifteen for a change to Flyover. The reset runs all twenty-four.</desc>
+<defs>
+  <pattern id="stripe" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+    <rect width="6" height="6" fill="#fdebc8"/>
+    <path d="M0 0V6" stroke="#cc8832" stroke-width="2.3"/>
+  </pattern>
+</defs>
+<rect x="0.5" y="0.5" width="943" height="498" fill="#f8faf9" stroke="#cbd6d6" rx="14"/>
+<g font-family="Arial, Helvetica, sans-serif" fill="#123141">
+<text x="32" y="46" font-size="27" font-weight="bold">Grouping 12 test bundles can hide a much smaller change</text>
+<text x="32" y="76" font-size="17" fill="#415768">Unit bundles reached through native target links, out of 24. The reset always runs all 24.</text>
+<rect x="32" y="100" width="26" height="15" fill="#08776f" rx="2"/>
+<text x="68" y="113" font-size="16">Logical bundles reached</text>
+<rect x="319" y="100" width="26" height="15" fill="url(#stripe)" rx="1" stroke="#bd812d"/>
+<text x="355" y="113" font-size="16">Extra bundles if the shared target runs as a whole</text>
+<path d="M32 136H912" stroke="#ccd7da"/>
+<g fill="#415768" font-size="15">
+<text x="32" y="165">Changed module</text>
+<text x="911" y="165" text-anchor="end">Total</text>
+<text x="215" y="165" text-anchor="middle">0</text>
+<path d="M215 178V434" stroke="#cfdbdf"/>
+<text x="319" y="165" text-anchor="middle">4</text>
+<path d="M319 178V434" stroke="#cfdbdf"/>
+<text x="423" y="165" text-anchor="middle">8</text>
+<path d="M423 178V434" stroke="#cfdbdf"/>
+<text x="527" y="165" text-anchor="middle">12</text>
+<path d="M527 178V434" stroke="#cfdbdf"/>
+<text x="631" y="165" text-anchor="middle">16</text>
+<path d="M631 178V434" stroke="#cfdbdf"/>
+<text x="735" y="165" text-anchor="middle">20</text>
+<path d="M735 178V434" stroke="#cfdbdf"/>
+<text x="839" y="165" text-anchor="middle">24</text>
+<path d="M839 178V434" stroke="#cfdbdf"/>
+</g>
+<text x="32" y="202" font-size="16" font-weight="bold">Flyover</text>
+<rect x="215" y="182" width="624" height="29" rx="3" fill="#e9eff1"/>
+<rect x="215" y="182" width="104" height="29" rx="2" fill="#08776f"/>
+<text x="309" y="202" text-anchor="end" font-size="16" font-weight="bold" fill="#fff">4</text>
+<rect x="319" y="182" width="286" height="29" fill="url(#stripe)"/>
+<rect x="558" y="186" width="41" height="21" fill="#fff4db" rx="3"/>
+<text x="579" y="202" text-anchor="middle" font-size="16" font-weight="bold" fill="#743b05">+11</text>
+<text x="910" y="202" text-anchor="end" font-size="18" font-weight="bold">15</text>
+<text x="32" y="245" font-size="16" font-weight="bold">RegionKit</text>
+<rect x="215" y="225" width="624" height="29" rx="3" fill="#e9eff1"/>
+<rect x="215" y="225" width="182" height="29" rx="2" fill="#08776f"/>
+<text x="387" y="245" text-anchor="end" font-size="16" font-weight="bold" fill="#fff">7</text>
+<rect x="397" y="225" width="286" height="29" fill="url(#stripe)"/>
+<rect x="636" y="229" width="41" height="21" fill="#fff4db" rx="3"/>
+<text x="657" y="245" text-anchor="middle" font-size="16" font-weight="bold" fill="#743b05">+11</text>
+<text x="910" y="245" text-anchor="end" font-size="18" font-weight="bold">18</text>
+<text x="32" y="288" font-size="16" font-weight="bold">InstallerKit</text>
+<rect x="215" y="268" width="624" height="29" rx="3" fill="#e9eff1"/>
+<rect x="215" y="268" width="208" height="29" rx="2" fill="#08776f"/>
+<text x="413" y="288" text-anchor="end" font-size="16" font-weight="bold" fill="#fff">8</text>
+<rect x="423" y="268" width="260" height="29" fill="url(#stripe)"/>
+<rect x="636" y="272" width="41" height="21" fill="#fff4db" rx="3"/>
+<text x="657" y="288" text-anchor="middle" font-size="16" font-weight="bold" fill="#743b05">+10</text>
+<text x="910" y="288" text-anchor="end" font-size="18" font-weight="bold">18</text>
+<text x="32" y="331" font-size="16" font-weight="bold">WhereUI</text>
+<rect x="215" y="311" width="624" height="29" rx="3" fill="#e9eff1"/>
+<rect x="215" y="311" width="78" height="29" rx="2" fill="#08776f"/>
+<text x="283" y="331" text-anchor="end" font-size="16" font-weight="bold" fill="#fff">3</text>
+<text x="910" y="331" text-anchor="end" font-size="18" font-weight="bold">3</text>
+<text x="32" y="374" font-size="16" font-weight="bold">WhereCrashReporting</text>
+<rect x="215" y="354" width="624" height="29" rx="3" fill="#e9eff1"/>
+<rect x="215" y="354" width="52" height="29" rx="2" fill="#08776f"/>
+<text x="257" y="374" text-anchor="end" font-size="16" font-weight="bold" fill="#fff">2</text>
+<rect x="267" y="354" width="286" height="29" fill="url(#stripe)"/>
+<rect x="506" y="358" width="41" height="21" fill="#fff4db" rx="3"/>
+<text x="527" y="374" text-anchor="middle" font-size="16" font-weight="bold" fill="#743b05">+11</text>
+<text x="910" y="374" text-anchor="end" font-size="18" font-weight="bold">13</text>
+<text x="32" y="417" font-size="16" font-weight="bold">TestHostSupport</text>
+<rect x="215" y="397" width="624" height="29" rx="3" fill="#e9eff1"/>
+<rect x="215" y="397" width="624" height="29" rx="2" fill="#08776f"/>
+<text x="829" y="417" text-anchor="end" font-size="16" font-weight="bold" fill="#fff">24</text>
+<text x="910" y="417" text-anchor="end" font-size="18" font-weight="bold">24</text>
+<path d="M32 449H912" stroke="#ccd7da"/>
+<text x="32" y="479" fill="#415768" font-size="15">Tuist 4.200.5  ·  iOS scheme comparison  ·  Snapshot bundles, script inputs and host tests excluded</text>
+</g>
+</svg>

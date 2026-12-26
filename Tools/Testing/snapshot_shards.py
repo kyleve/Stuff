@@ -20,12 +20,7 @@ if __name__ == "__main__" and not __package__:
             break
 
 from Tools.repository import TEST_PROJECT_MANIFEST, repository_root
-from Tools.Testing.test_selection import (
-    declarations,
-    git_changes,
-    owns_path,
-    target_sources,
-)
+from Tools.Testing.test_targets import declarations, target_sources
 
 
 ROOT = repository_root(__file__)
@@ -66,32 +61,6 @@ def snapshot_sources(repo):
     if not sources:
         raise ValueError(f"{TEST_PROJECT_MANIFEST} has no snapshot test targets")
     return sources
-
-
-def needs_enumeration(repo, base):
-    changed, _, fallback = git_changes(repo, base, "HEAD")
-    if fallback:
-        return True
-    inputs = [
-        "Apps/Project.swift",
-        TEST_PROJECT_MANIFEST.as_posix(),
-        "Workspace.swift",
-        "Tuist/Package.swift",
-        "Tuist/ProjectDescriptionHelpers",
-        "Tools/Testing/test_selection.py",
-        "Tools/Testing/snapshot_shards.py",
-        ".circleci/validate_snapshot_inventory.sh",
-    ]
-    # A shared helper can declare tests outside the snapshot suite roots.
-    # Check every Swift input compiled into a snapshot target, even deletions.
-    swift_inputs = inputs + [
-        pattern for paths in snapshot_sources(repo).values() for pattern in paths
-    ]
-    for path in changed:
-        patterns = swift_inputs if path.endswith(".swift") else inputs
-        if any(owns_path(pattern, path) for pattern in patterns):
-            return True
-    return False
 
 
 def snapshot_source_roots(repo):
@@ -499,12 +468,6 @@ def parse_args():
     check = subparsers.add_parser("check", help="validate the checked-in plan")
     check.add_argument("--repo", type=pathlib.Path, default=ROOT)
 
-    needed = subparsers.add_parser(
-        "needs-enumeration",
-        help="check whether changes through HEAD need Xcode enumeration",
-    )
-    needed.add_argument("--base", required=True)
-
     listing = subparsers.add_parser("list", help="print one shard")
     listing.add_argument("shard", type=int)
     listing.add_argument("--repo", type=pathlib.Path, default=ROOT)
@@ -554,8 +517,6 @@ def main():
                 f"Snapshot shard plan is valid: {len(inventory)} suites "
                 f"in {len(partition) - 1} planned shards plus intake ({counts})."
             )
-        elif args.command == "needs-enumeration":
-            print("yes" if needs_enumeration(ROOT, args.base) else "no")
         elif args.command == "list":
             _, partition = execution_partition(plan, args.repo.resolve())
             selected = selected_shard(partition, args.shard, args.total)

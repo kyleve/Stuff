@@ -22,15 +22,15 @@ Pick the **narrowest tier that covers the change**:
 
 | Tier | Command | When |
 |------|---------|------|
-| Affected | `./test` | Default — affected bundles and TLA+ models, including local edits against `origin/main` |
+| Default | `./test` | All TLA+ concerns followed by architecture, host, iOS unit and image tests |
+| One model | `./tla-check -- LaunchLifecycle` | Validate one protocol without a simulator |
 | One bundle | `./test WhereCoreTests` | You know exactly what you touched |
 | Selected suites | `./test --only Bundle/Suite` | Focused behavior or coverage changes; repeat `--only` for each affected suite |
 | Unit suite | `./test --all` | Shared behavior or integration risk spans the unit bundles |
 | Image suite | `./test --snapshots` | Shared renderer or appearance changes affect image coverage across modules |
 | Everything | `./test --everything` | All iOS unit and image bundles plus default host/architecture checks |
 
-Use `--base REF` for another diff base and `--only Bundle/Suite/testName()` for a focused selection.
-Preview with `./test --dry-run` before running a mixed change. Plain `./test` runs affected models automatically. Model-only changes need no simulator. The first model run downloads about 350 MB. Explicit test scopes leave models to `./tla-check`.
+Use `--only Bundle/Suite/testName()` to focus on a single test. Plain `./test` works without a diff base. Explicit scopes, including `--everything`, leave models to `./tla-check`. The first model run downloads about 350 MB.
 Reuse products with `--no-build` only when they include every change being validated.
 Use `--no-generate` only while project-generation inputs remain unchanged.
 
@@ -39,7 +39,7 @@ Use `--no-generate` only while project-generation inputs remain unchanged.
 Native runs include Bumper Bowling. `--architecture-only` selects it alone.
 `--skip-architecture` is for CI jobs whose dedicated Bumper job owns that check.
 
-Unit-capable scopes include the backup-upgrader regression. `--all` and `--everything` also include host-side `PeriscopeMacrosTests`; snapshot-only scopes include neither.
+Ordinary unit scopes include the backup-upgrader regression. Focused Mr Review runs and artifact commands omit it. `--all` and `--everything` also include host-side `PeriscopeMacrosTests`; snapshot-only scopes include neither.
 Use `--skip-host-tests` only when another invocation owns those checks. Artifact consumers and CircleCI delegates follow their CI configuration.
 
 Run `python3 -m Tools.Testing.tool_tests` for both tool languages, or add `--group Reports` for a group. Tool changes also need the applicable [direct/public-command checks](../../../Tools/README.md#testing); shell changes use `./shellcheck`.
@@ -47,7 +47,7 @@ Run `python3 -m Tools.Testing.tool_tests` for both tool languages, or add `--gro
 ## Snapshots
 
 Run image checks for view/appearance changes, rendered stylesheet tokens or strings, SnapshotKit/SnapshotKitTesting, or reference images.
-The affected scope already selects image bundles through the dependency graph.
+Use `--snapshots` for the full image suite or name individual snapshot bundles.
 Read [snapshot validation](references/snapshots.md) when selecting, reviewing, or recording image coverage.
 
 ## When tests fail

@@ -15,13 +15,12 @@ from Tools.Tests.Fixtures.circleci_distribution_fixtures import (
     PIPELINE,
     DEFINITION,
     CircleCIServer,
-    setup_workflow,
     ARTIFACT_URL,
 )
 
 
 class FlyoverDistributionTests(unittest.TestCase):
-    def test_command_reports_setup_failure_without_waiting_or_publishing(self):
+    def test_command_reports_workflow_failure_without_waiting_or_publishing(self):
         environment = {
             "CIRCLECI_PROJECT": PROJECT,
             "CIRCLECI_PIPELINE": DEFINITION,
@@ -32,8 +31,7 @@ class FlyoverDistributionTests(unittest.TestCase):
         }
         for status in ("failed", "canceled"):
             server = CircleCIServer()
-            server.pipeline["state"] = "setup"
-            server.workflows = [setup_workflow(status)]
+            server.workflows[0].update(name="Flyover Export", status=status)
             client = CircleCI(
                 PROJECT,
                 "fixture-api-token",

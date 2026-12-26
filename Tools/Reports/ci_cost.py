@@ -13,7 +13,7 @@ import subprocess
 import sys
 import tempfile
 
-from Tools.Reports import ci_cost_actions, ci_cost_circleci, ci_cost_trends
+from Tools.Reports import ci_cost_actions, ci_cost_circleci
 from Tools.repository import repository_root
 
 
@@ -91,9 +91,6 @@ def drivers(current, previous, unit, average, count_label):
     return rows
 
 
-SELECTIONS = ("Full", "Affected", "Skipped", "Mr Review", "Unknown")
-
-
 def _distribution(values, unit):
     if not values:
         return "— | —"
@@ -106,20 +103,6 @@ def _share(amount, total):
     return f"{amount / total:.1%}" if total else "—"
 
 
-def _means_by_selection(checks, name):
-    selected = [c for c in checks if c.selection == name]
-    total = sum(c.credits for c in selected)
-    count = len(selected)
-    if not count:
-        return count, total, "—", "—"
-    return (
-        count,
-        total,
-        dollars(total / count),
-        minutes(sum(c.elapsed for c in selected) / count),
-    )
-
-
 def _pr_details(start, weeks, groups):
     economics = [
         "### PR economics",
@@ -127,13 +110,12 @@ def _pr_details(start, weeks, groups):
         "| Week starting | Checks per PR | Median per PR | Median per check | P90 per check | Canceled | Failed |",
         "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
-    selection = [
-        "### Test selection and time to success",
+    timing = [
+        "### PR validation time",
         "",
-        "| Week starting | Full | Affected | Skipped | Mr Review | Unknown | Passed | Median | P90 |",
-        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        "| Week starting | Mean elapsed | Passed | Median to success | P90 to success |",
+        "| --- | ---: | ---: | ---: | ---: |",
     ]
-    savings = []
     for i in reversed(range(len(weeks))):
         monday, week, checks = start + i * WEEK, weeks[i], groups[i]
         rates = (
@@ -148,63 +130,12 @@ def _pr_details(start, weeks, groups):
             f"| {dollars(canceled)} ({_share(canceled, week.total)}) "
             f"| {dollars(failed)} ({_share(failed, week.total)}) |"
         )
-        counts = Counter(c.selection for c in checks)
-        shares = " | ".join(_share(counts[key], week.count) for key in SELECTIONS)
         passed = [c.success for c in checks if c.success is not None]
-        selection.append(
-            f"| {monday} | {shares} | {len(passed):,} | {_distribution(passed, minutes)} |"
+        mean = minutes(sum(c.elapsed for c in checks) / len(checks)) if checks else "—"
+        timing.append(
+            f"| {monday} | {mean} | {len(passed):,} | {_distribution(passed, minutes)} |"
         )
-        matched = [c for c in checks if c.control is not None]
-        if matched:
-            baseline = sum(c.control for c in matched)
-            actual = sum(c.credits for c in matched)
-            delta = baseline - actual
-            saved = ("−" if delta < 0 else "") + dollars(abs(delta))
-            savings.append(
-                f"| {monday} | {len(matched)} of {counts['Affected']} | {dollars(baseline)} "
-                f"| {dollars(actual)} | {saved} ({_share(delta, baseline)}) |"
-            )
-
-    selection += [
-        "",
-        "#### Cost and elapsed time by selection",
-        "",
-        "| Selection | Checks this week | Total this week | Mean cost before | Mean cost now | Mean time before | Mean time now |",
-        "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
-    ]
-    for name in SELECTIONS:
-        _, _, old_cost, old_time = _means_by_selection(groups[-2], name)
-        count, total, cost, elapsed = _means_by_selection(groups[-1], name)
-        selection.append(
-            f"| {name} | {count:,} | {dollars(total)} | {old_cost} | {cost} | {old_time} | {elapsed} |"
-        )
-
-    affected = [
-        entry for group in groups for entry in group if entry.selection == "Affected"
-    ]
-    if affected:
-        unmatched = sum(entry.control is None for entry in affected)
-        selection += [
-            "",
-            f"No comparable manual control for {unmatched:,} of {len(affected):,} affected checks.",
-        ]
-    if savings:
-        selection += [
-            "",
-            "#### Estimated savings for matched checks only",
-            "",
-            "| Week starting | Matched affected checks | Full baseline | Affected cost | Estimated savings |",
-            "| --- | ---: | ---: | ---: | ---: | ---: |",
-            *savings,
-        ]
-    else:
-        selection += [
-            "",
-            "Savings estimate unavailable. No affected check had a comparable successful full run on the same commit in these five weeks."
-            if affected
-            else "No verified affected checks in these five weeks. Savings cannot be estimated yet.",
-        ]
-    return [*economics, "", *selection]
+    return [*economics, "", *timing]
 
 
 def _pr_means(week):
@@ -269,7 +200,7 @@ def pr_summary(start, checks):
     return [*rows, "", *_pr_details(start, weeks, groups)]
 
 
-def render(end, circle, github, checks, observations=()):
+def render(end, circle, github, checks):
     start = end - 5 * WEEK
     checks = list(checks)
     circle_weeks = [Week() for _ in range(5)]
@@ -290,8 +221,6 @@ def render(end, circle, github, checks, observations=()):
         f"## Week ending {end - timedelta(days=1)}",
         "",
         *pr_summary(start, checks),
-        "",
-        *ci_cost_trends.rows(start, checks, observations, dollars, minutes),
         "",
         "### All workflows",
         "",
@@ -351,13 +280,9 @@ def collect(end):
     if not re.fullmatch(r"circleci/[\w-]+/[\w-]+", project):
         raise ValueError("Invalid INSTALLER_CIRCLECI_PROJECT")
     workflows = list(ci_cost_circleci.workflows(start, end, project))
-    observations = []
-    github = list(ci_cost_actions.workflows(start, end, observations))
-    proofs = [a.web for a in observations if a.web]
-    checks = list(
-        ci_cost_circleci.pr_checks(start, end, project, workflows, proofs=proofs)
-    )
-    return render(end, workflows, github, checks, observations)
+    github = list(ci_cost_actions.workflows(start, end))
+    checks = ci_cost_circleci.pr_checks(start, end, project, workflows)
+    return render(end, workflows, github, checks)
 
 
 def main():

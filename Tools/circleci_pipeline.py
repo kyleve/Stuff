@@ -61,7 +61,6 @@ class PendingArchive(Enum):
     NO_POLL = "No poll completed."
     PIPELINE_404 = "The pipeline lookup returned HTTP 404."
     WORKFLOWS_404 = "The workflow lookup returned HTTP 404."
-    SETUP_ONLY = "The API only listed setup workflows."
     MISSING = "The API did not list the requested workflow."
     RUNNING = "The API reported the workflow was running."
     ON_HOLD = "The API reported the workflow was on hold."
@@ -86,10 +85,12 @@ class ArchiveTimeout(ValueError):
         print(f"{prefix}{self}", file=sys.stderr)
 
 
-class Pipeline:
+class CircleCI:
     """Credentials go only to CircleCI services and never follow redirects."""
 
-    def __init__(self, project, token, transport=request_json, *, workflow):
+    def __init__(
+        self, project, token, transport=request_json, *, workflow, job, artifact
+    ):
         if (
             not re.fullmatch(
                 r"(?:circleci|gh|github)/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", project
@@ -99,6 +100,8 @@ class Pipeline:
         ):
             raise ValueError("CircleCI project slug and API token are required")
         self.workflow = workflow
+        self.job = job
+        self.artifact_path = artifact
         self.project = project
         self.token = token
         self.transport = transport
@@ -148,7 +151,7 @@ class Pipeline:
             )
         return uuid(response["id"])
 
-    def completed_workflow(self, pipeline, *, require_setup=False):
+    def completed_workflow(self, pipeline):
         """Return a successful workflow ID or the reason to keep polling."""
         try:
             state = self.request("GET", f"pipeline/{pipeline}")
@@ -160,8 +163,7 @@ class Pipeline:
             error.close()
             return PendingArchive.PIPELINE_404
         if (
-            (require_setup and state.get("id") != pipeline)
-            or state.get("project_slug") != self.project
+            state.get("project_slug") != self.project
             or state.get("errors")
             or state.get("state") == "errored"
         ):
@@ -169,33 +171,17 @@ class Pipeline:
                 "CircleCI pipeline failed configuration or project validation"
             )
         try:
-            pipeline_workflows = self.items(f"pipeline/{pipeline}/workflow")
             workflows = [
-                item for item in pipeline_workflows if item["name"] == self.workflow
+                item
+                for item in self.items(f"pipeline/{pipeline}/workflow")
+                if item["name"] == self.workflow
             ]
         except HTTPError as error:
             if error.code != 404:
                 raise
             error.close()
             return PendingArchive.WORKFLOWS_404
-        if not workflows or require_setup:
-            # Setup can fail before continuation creates the requested workflow.
-            for workflow in pipeline_workflows:
-                if workflow.get("tag") == "setup" and workflow["status"] in (
-                    "failed",
-                    "canceled",
-                    "error",
-                    "unauthorized",
-                    "not_run",
-                ):
-                    raise ValueError(
-                        f"CircleCI setup workflow ended with status {workflow['status']}"
-                    )
         if not workflows:
-            if pipeline_workflows and all(
-                item.get("tag") == "setup" for item in pipeline_workflows
-            ):
-                return PendingArchive.SETUP_ONLY
             return PendingArchive.MISSING
         if len(workflows) != 1 or workflows[0]["pipeline_id"] != pipeline:
             raise ValueError(
@@ -210,27 +196,7 @@ class Pipeline:
             raise ValueError(
                 f"CircleCI workflow ended with status {workflow['status']}"
             )
-        if require_setup:
-            setup = [item for item in pipeline_workflows if item.get("tag") == "setup"]
-            if (
-                len(setup) != 1
-                or setup[0]["pipeline_id"] != pipeline
-                or setup[0]["status"] != "success"
-                or uuid(setup[0]["id"]) == uuid(workflow["id"])
-            ):
-                raise ValueError("CircleCI setup did not succeed on this pipeline")
         return uuid(workflow["id"])
-
-
-class CircleCI(Pipeline):
-    """Select an artifact from a completed publication workflow."""
-
-    def __init__(
-        self, project, token, transport=request_json, *, workflow, job, artifact
-    ):
-        super().__init__(project, token, transport, workflow=workflow)
-        self.job = job
-        self.artifact_path = artifact
 
     def artifact(self, pipeline):
         """Return the archive location, a consumer marker, or the reason to keep polling."""
@@ -259,24 +225,15 @@ class CircleCI(Pipeline):
         return artifact_url(artifacts[0]["url"])
 
 
-def poll_result(lookup, pipeline, *, timeout, clock=time.monotonic, sleep=time.sleep):
+def wait_for_archive(
+    client, pipeline, *, timeout=3600, clock=time.monotonic, sleep=time.sleep
+):
     deadline = clock() + timeout
     pending = PendingArchive.NO_POLL
     while clock() < deadline:
-        result = lookup(pipeline)
+        result = client.artifact(pipeline)
         if not isinstance(result, PendingArchive):
             return result
         pending = result
         sleep(15)
-    return pending
-
-
-def wait_for_archive(
-    client, pipeline, *, timeout=3600, clock=time.monotonic, sleep=time.sleep
-):
-    result = poll_result(
-        client.artifact, pipeline, timeout=timeout, clock=clock, sleep=sleep
-    )
-    if isinstance(result, PendingArchive):
-        raise ArchiveTimeout(pipeline, timeout, result)
-    return result
+    raise ArchiveTimeout(pipeline, timeout, pending)
