@@ -1,0 +1,96 @@
+# North Gower
+
+This standalone Astro workspace models a 1971 Opel GT and the streets around Michelangelo Court in North Gower, Ontario. The [map notes](src/world/data/README.md) record the City of Ottawa data, coordinate conventions and approximations.
+
+The [car](src/car/opel.ts) is a custom metallic blue Three.js model with an ivory band following the wheel arches. The body leans under load, polished wheels turn on staggered tyres and both headlamps roll through 180 degrees. A red roll bar, exposed air cleaner and wood-rimmed steering wheel complete the custom build. [Opel GT 1900 dimensions](https://www.auto-motor-und-sport.de/test/opel-gt-1900/technische-daten/) guided the scale and 2.43 m wheelbase. The [model-year guide](https://opelgtsource.com/system/notes/files/000/000/007/original/07OpelGTModelIdentification.pdf) informed the badges and rear lamps. [Side and rear views](https://bringatrailer.com/listing/1971-opel-gt-13/), [open and closed headlamp views](https://bringatrailer.com/listing/1971-opel-gt-4/) and the [GT mechanism in the Opel service manual](https://opelgtforum.nl/downloads/service_manual.pdf#page=503) guided the shapes and movement. The game gives the car sportier handling than the original. It reaches 100 km/h in about six seconds, loses speed when you lift off the accelerator and straightens out quickly when you release a turn.
+
+The game combines two kinds of light. [Two overlapping shadow maps](src/world/materials.md#moving-shadows) and a reflection camera follow the GT. The [ground](src/world/materials.md#ground-light-and-vegetation), [walls and roofs](src/world/materials.md#light-on-buildings) use ray-traced skylight and reflected light calculated ahead of time. Baked sunlight takes over as live shadows fade into the distance. The browser shades the result with WebGL 2. No dedicated ray tracing hardware is required.
+
+## Play
+
+From the repository root, run `./prototype start Web/NorthGower` and open the URL it prints in a WebGL 2 browser. Use `./prototype status Web/NorthGower` to find an existing server and `./prototype stop Web/NorthGower` to stop it. The static build contains the [surface textures](src/world/materials.md) and fonts. It needs no map keys or third-party services.
+
+On large displays the game renders up to 2.6 million pixels. If driving stays below 40 frames per second, the [renderer](src/resolution.ts) can reduce the 3D view to 1.8 million pixels. The instruments keep their usual resolution. Stopping or opening the conditions preview restores full detail.
+
+The [loading screen](src/hud/loading.ts) counts scenery files as they finish loading. It then shows the game building the terrain and village, lighting the streets and rendering the first view. Those steps can take different amounts of time on each device. If loading fails, check your connection and WebGL 2 support, then tap **Try again**.
+
+![The Opel GT above a progress bar showing 58% while the scenery loads](docs/screenshots/loading.jpg)
+
+The game starts with a side view of the GT parked on Michelangelo Court. Drag to look around the car or press **H** to roll the lamps up or down. The camera swings behind the car as you accelerate. The high and low points of the drive around Michelangelo Court and Russvern Drive differ by about 3.6 m. The tyres and camera follow the terrain, and gravity affects acceleration on slopes. The number beside North Gower is the elevation in metres above sea level. Dashed green lines on the radar mark footpaths and sidewalks. The curb drops across driveways.
+
+![Blue and ivory GT on Michelangelo Court with a radar and street name at lower left, and speed and gear at lower right](docs/screenshots/drive.jpg)
+
+**Local time** follows the sun in North Gower, even when the driver is in another time zone. The clock uses Ottawa time and handles daylight saving. The [solar calculation](src/world/sun.ts) uses the map origin, the device clock and [NOAA’s solar equations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF). It runs offline without location access.
+
+Tap the sunset icon or press **T** to pause and preview conditions. Pick **Day**, **Dusk** or **Night** to hold the light steady. **Sunset drive** runs from late afternoon into night over three minutes of driving time. The sunset and signals pause together, while the local clock follows real time. Select Sunset drive again to replay it. Lights come on at twilight. **H** overrides the car’s lamps until the next change in visibility.
+
+**Rain** puts moving drops, tyre spray and a reflective film on the road. **After rain** keeps the puddles with better grip. **Fog** brings low banks of mist across the fields. Rain and fog switch on the headlights automatically. Allow more room to brake on wet stretches.
+
+Weather and season start at **Clear** and **Summer**. You can change either without changing the clock. **Spring** brings young crops, **Autumn** turns the maples and leaves cut stalks in the fields, and **Winter** freezes Stevens Creek. Plough banks follow the streets and the rear tyres leave tracks. The GT takes longer to stop on compacted snow.
+
+Choose **Snow** to switch to winter and start a shower. Pick **Clear** to stop the flakes and keep the snow cover. Selecting a warmer season during snowfall clears the weather.
+
+Try **Dusk**, **After rain** and **Autumn** at **Roger Stevens & Fourth Line**. Tap **Drive** and watch the reflections change with the traffic lights. Switch to [a snowy night](docs/screenshots/snow.jpg) at the same junction to see how the headlights pick out the edges of the ploughed road.
+
+![Conditions preview at Fourth Line with Dusk, After rain and Autumn selected](docs/screenshots/conditions.jpg)
+
+| Control | Action |
+| --- | --- |
+| W A S D or arrow keys | Accelerate, steer, brake and hold the brake for reverse |
+| Space | Handbrake |
+| C | Switch between chase, hood and overhead views |
+| Drag and scroll | Orbit and zoom in chase view |
+| B | Hold to look back |
+| H | Roll the headlights up or down |
+| T | Preview driving conditions |
+| M or Escape | Pause or resume |
+| R | Return to Michelangelo Court |
+| F | Toggle full screen in supported browsers |
+| V | Hide or restore the instruments |
+
+On a touchscreen, hold a steering arrow and pedal together. Tap the map for the street selector and the speaker to hear the engine. Sound starts muted. The idle, engine and tyre loops in [public/sounds](public/sounds/) were generated with OpenAI Sound, then edited for continuous playback. The game downloads them on the first tap. They approximate a four-cylinder car.
+
+## Find a street
+
+Press **M** or tap the radar to pause. The orange arrow shows the car’s heading. Click a road or choose a destination to move the car and start a new trip. The game keeps no driving history after a reload.
+
+**Street View** opens [Google Maps](https://developers.google.com/maps/documentation/urls/get-started#street-view-action) with the car’s position and heading. **Look Around** opens [Apple Maps](https://developer.apple.com/documentation/mapkit/unified-map-urls) at the same position. The nearest available panorama may be on a different street. The game works offline and shares these coordinates only if you open a link.
+
+![The pause menu shows the connected streets, creeks, fields, parking pins, the destination picker and the driving controls](docs/screenshots/map.jpg)
+
+- **Stevens Creek** is the teal wave on Roger Stevens Drive. Look along the creek, then accelerate to turn the camera back towards the road. Blue lines on the radar follow the water. The four Stevens Creek bridges and three Taylor Creek bridges carry the car above the banks.
+- **North Gower/Marlborough Public School** is the blue **S** on Church Street. Drive toward the covered entrance and follow the bend around the triangular lawn to the second exit.
+- **Alfred Taylor Recreation Centre** is the blue **R** on Community Way. Start facing the hall, turn left towards the rink or drive out to the street and follow it east to the ball diamonds.
+- **Mulligan’s parking lot** is the blue **P** above the intersection of Andrew Street and Fourth Line Road. The lot opens onto both streets.
+- **Roger Stevens & Fourth Line** puts the car on the north approach to the lights. Look for the red brick Thomas Craig House on the left and the white spire of North Gower United Church ahead on the right. The 42-second signal cycle pauses while the map is open.
+- **Michelangelo Court** returns to the start. Continue through the bend to Russvern Drive and follow it west to Prince of Wales Drive.
+
+## Private preview
+
+Build the static game and start its loopback server in one terminal. The server loads the finished build once, so local edits and rebuilds leave an ongoing drive alone. Restart the server to pick up a new build.
+
+```sh
+./prototype build Web/NorthGower
+NORTH_GOWER_PORT=4372 mise exec -- node Web/NorthGower/serve.mjs
+```
+
+To share the build on your tailnet, check `tailscale serve status` for an unused HTTPS port. For example, if 8443 is available, run `tailscale serve --bg --https=8443 http://127.0.0.1:4372` and open the printed URL with Tailscale connected. Stop just that route with `tailscale serve --https=8443 off`, then stop the loopback server with Control-C.
+
+## Validation
+
+From the repository root, use the pinned Node and root lockfile. Run `mise exec -- npm ci` after a lockfile change.
+
+```sh
+./prototype check Web/NorthGower
+./prototype build Web/NorthGower
+mise exec -- npm run test:unit --workspace stuff-north-gower
+mise exec -- npm run test:browser --workspace stuff-north-gower
+```
+
+The Node tests use the same surveyed streets, obstacles and vehicle simulation as the browser. They can run without a GPU. They check the North Gower sun, changes in road grip, winter access, tyre tracks, both traffic lanes, the route to each garage, the parking lot exits, the creek crossings and the timing of the signals.
+
+The browser suite uses the pinned Playwright Chromium shell and a fresh static build on loopback port 4373. It uses Metal on macOS and SwiftShader on other hosts. Install the shell once with `mise exec -- npx playwright install --only-shell chromium`. It covers the local clock from a different time zone, lighting and snow previews, wet driving without floating-point render targets, loading progress, a failed download, rotation during startup, keyboard input, two simultaneous touch contacts, interruption, graphics failure and recovery in the assembled game.
+
+In a browser, drive past the first bend, brake and reverse. Check the moving map, trip distance, speed, gear, headlights and camera changes. Pause while accelerating and release the key before resuming. Verify that the car coasts and that Reset returns it to the initial street. Check a narrow touch layout in portrait and landscape.
+
+For a repeatable performance comparison, set **Dusk**, **After rain** and **Summer**. Choose **Roger Stevens & Fourth Line**, leave the dashboard visible and accelerate straight through the junction from rest for 4.6 seconds. Repeat at **Stevens Creek** to exercise both reflections at once. Keep the viewport, device scale and CPU settings the same between builds. Compare frame intervals and the actual drawing buffer size after the preview closes. A fast desktop can reach the display's refresh limit on both builds.

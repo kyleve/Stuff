@@ -224,7 +224,7 @@ AGENTS.md           Repository shape for AI agents
 Apple/Shared/       Shared Apple libraries, their tests and developer apps
 Apple/Apps/Where/   Where, its extensions, product libraries, tests and commands
 Specifications/Where/  TLA+ models and expected outcomes by concern
-Web/                Flyover, InstallerKit and Subway Mosaic workspaces
+Web/                Flyover, InstallerKit, North Gower and Subway Mosaic workspaces
 Tools/              Command implementations and tests grouped by responsibility
 ```
 

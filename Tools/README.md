@@ -22,7 +22,7 @@ to check individual files.
 Run `mise install` and `mise exec -- npm ci` after a tool-pin change.
 Run `mise exec -- npm run lint` for Python, TypeScript, Astro, and CSS correctness checks.
 Run `mise exec -- npm run test:lint` to verify the lint rules against invalid fixtures.
-The checks cover repository Python and all three web projects. Type-aware ESLint also checks TypeScript tests.
+The checks cover repository Python and all projects under `Web/`. Type-aware ESLint also checks TypeScript tests.
 Ruff targets the supported Python 3.9 command environment. Run `mise exec -- npm run format:python` to format Python files.
 The shared lint command checks formatting without changing files. Keep formatting changes in separate commits.
 CSS uses the standard Stylelint preset. The configuration preserves three Safari-prefixed properties without disabling the prefix rule.
@@ -302,6 +302,7 @@ The [input table](CI/ci_paths.py) pairs each path with the local checks and CI w
 | `*_test.rb` in [Tests/](Tests/) or an adjacent `Tools/<group>/Tests/` and skill metadata at `.agents/skills/<name>/agents/openai.yaml` | Ruby tool tests | None |
 | `test_*.py` in [.circleci/Tests/](../.circleci/Tests/) | CircleCI helper tests | None |
 | `BumperBowling.swift` and Swift files in `.bumper/Sources` and `.bumper/Tests` | Configuration, rule tests and lint | Bumper Bowling |
+| [North Gower](../Web/NorthGower/) source, assets, tests, guide screenshots, static server and Astro, TypeScript or Playwright configuration | Astro check and game unit tests | North Gower on CircleCI, including keyboard and touch driving tests |
 | [Flyover Web](../Web/Flyover/) source, public assets, tests and Astro, TypeScript or Playwright configuration | Flyover command tests | Flyover on CircleCI, including browser and command regressions |
 
 Report modules and test files must be direct children with names made of letters, digits and underscores before the extension. Report names start with a letter. These shortcuts cover regular, non-executable files. An existing executable tool test can qualify only if its mode stays unchanged and its consumers are proven across the compared trees. The native graph rejects overlapping ownership when a new build input would bypass the Mac builder.
@@ -318,7 +319,7 @@ GitHub checks affected concerns on Linux for changes to `.tla`, `.cfg` and `mani
 
 CircleCI setup and GitHub's Linux **Web Checks & Tests** job independently [select sites](CI/ci_routing.py) from the same Git inputs. For PRs the worker runs on the prospective merge. [Site selection](CI/web_selection.py) follows workspace files, scripts, fixtures and generated HTML inputs. An unrelated Swift edit needs no web Mac. A shared Flyover fixture can select Flyover, and [installer fixtures](Tests/Fixtures/) can select both the installer site and native snapshots. Changes to the root npm lockfile or uncertain ownership select all sites.
 
-**Web CI** runs the [web worker](CI/web_worker.py) on one `m4pro.medium` Mac with a 30-minute budget starting before checkout. The worker installs dependencies once, runs the selected workspaces’ `check` and `test:unit` scripts, and installs browsers only when needed. If both browser suites are selected, Flyover runs first and Subway Mosaic follows on the same Mac. Each site's configured Playwright projects must report results. Configure the worker for any new browser workload.
+**Web CI** runs the [web worker](CI/web_worker.py) on one `m4pro.medium` Mac with a 30-minute budget starting before checkout. The worker installs dependencies once, runs the selected workspaces’ `check` and `test:unit` scripts, and installs browsers only when needed. It runs the selected `test:browser` scripts in package name order on the same Mac. Each site's configured Playwright projects must report results. Playwright starts each site's test server unless it needs special preparation, such as Subway Mosaic's rendered references and publication path.
 
 The [GitHub verifier](CI/ci_web_verifier.py) matches the event, checkout tree, pipeline and job IDs to CircleCI's `comparison/web-assignment.json` and the worker's `comparison/web.json`. If no site is selected, it requires an explicit empty assignment and no **Web CI** workflow. In either case it checks that **iOS CI** belongs to the same pipeline. The separate native checks establish iOS success. Missing, stale or conflicting evidence fails the web check. Look for **Verified web pipeline** in Actions and `verification.json` in the `web-verification-<attempt>` artifact.
 

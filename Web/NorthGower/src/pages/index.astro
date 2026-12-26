@@ -1,0 +1,165 @@
+---
+import Conditions from '../hud/Conditions.astro';
+import Icon from '../hud/Icon.astro';
+import '../hud/dashboard.css';
+import '../hud/pause.css';
+const controls = [
+    ['Drive and steer', 'W A S D', '↑ ↓ ← →'],
+    ['Brake, then reverse', 'S', '↓'],
+    ['Handbrake', 'Space'],
+    ['Camera', 'C'],
+    ['Look back', 'B'],
+    ['Headlights', 'H'],
+    ['Conditions', 'T'],
+    ['Hide instruments', 'V'],
+    ['Reset car', 'R'],
+    ['Map and pause', 'M', 'Esc'],
+];
+---
+<!doctype html>
+<html lang="en-CA">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <meta name="theme-color" content="#18191b" />
+        <meta name="description" content="Drive a 1971 Opel GT through the streets of North Gower, Ontario, in this Three.js driving game." />
+        <link rel="icon" type="image/svg+xml" href={import.meta.env.BASE_URL + 'gt.svg'} />
+        <title>1971 Opel GT · North Gower</title>
+    </head>
+    <body>
+        <main>
+            <canvas id="view" tabindex="0" aria-label="Drive the 1971 Opel GT" aria-describedby="help"></canvas>
+            <div id="dashboard" hidden>
+                <header>
+                    <h1>
+                        <svg viewBox="0 0 66 48" class="badge" aria-hidden="true">
+                            <circle cx="33" cy="24" r="20" stroke="currentColor" stroke-width="4.3" fill="none"/>
+                            <path d="M1 18.5h35l-3.3 3.8L65 29.5H30l3.3-3.8Z" fill="currentColor"/>
+                        </svg>
+                        Opel GT <span>1971</span>
+                    </h1>
+                    <div class="toolbar">
+                        <button id="conditions" aria-label="Driving conditions" title="Driving conditions (T)">
+                            <Icon name="dusk"/><span id="time"></span>
+                        </button>
+                        <button id="camera" aria-label="Change camera" title="Change camera (C)"><Icon name="view"/></button>
+                        <button id="audio" aria-label="Engine sound" title="Engine sound" aria-pressed="false">
+                            <Icon name="silent"/><Icon name="sound"/>
+                        </button>
+                        <button id="fullscreen" aria-label="Full screen" title="Full screen (F)" aria-pressed="false">
+                            <Icon name="expand"/><Icon name="shrink"/>
+                        </button>
+                        <button id="pause" aria-label="Pause and show map" title="Pause and show map (Esc)">
+                            <Icon name="pause"/>
+                        </button>
+                    </div>
+                </header>
+                <button id="location" title="Open map (M)" aria-label="Open map">
+                    <canvas width="420" height="420" id="radar" aria-hidden="true"></canvas>
+                    <span class="where">
+                        <span class="district"><Icon name="pin"/> North Gower, ON <span id="elevation" title="Elevation above sea level"></span></span>
+                        <span id="street">Michelangelo Court</span>
+                    </span>
+                </button>
+                <div id="instruments" aria-label="Instruments">
+                    <canvas width="512" height="512" id="dial" aria-hidden="true"></canvas>
+                    <span id="speed">0</span>
+                    <span class="unit">km/h</span>
+                    <span id="gear" aria-label="Gear">N</span>
+                    <span id="beams" hidden><Icon name="lights"/></span>
+                </div>
+                <div id="hints" aria-hidden="true">
+                    <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Drive</span>
+                    <span><kbd>Space</kbd> Handbrake</span>
+                    <span><kbd>R</kbd> Reset</span>
+                </div>
+                <div class="pedals">
+                    <button id="left" aria-label="Steer left"><Icon name="left"/></button>
+                    <button id="right" aria-label="Steer right"><Icon name="right"/></button>
+                    <button id="handbrake" aria-label="Handbrake"><Icon name="hold"/></button>
+                    <button id="brake" aria-label="Brake or reverse"><Icon name="brake"/></button>
+                    <button id="throttle" aria-label="Accelerate"><Icon name="gas"/></button>
+                </div>
+                <output id="toast" hidden></output>
+            </div>
+            <section id="loading" aria-labelledby="load-title">
+                <div class="start-screen">
+                    <div class="profile" aria-hidden="true"></div>
+                    <div class="load-heading">
+                        <h2 id="load-title">North Gower</h2>
+                        <span id="percent" aria-hidden="true">0%</span>
+                    </div>
+                    <progress aria-label="Loading North Gower" max="100" value="0"></progress>
+                    <p id="status" role="status">Starting the game</p>
+                    <noscript>Enable JavaScript to drive the Opel GT.</noscript>
+                    <button id="retry" hidden>Try again</button>
+                </div>
+            </section>
+        </main>
+        <dialog id="menu" aria-labelledby="map-title">
+            <div class="pause-layout">
+                <section class="map">
+                    <div class="map-heading">
+                        <div>
+                            <span class="eyebrow">Ontario, Canada</span>
+                            <h2 id="map-title">North Gower</h2>
+                        </div>
+                        <div class="trip-details">
+                            <span id="trip">0.00 km</span>
+                            <a class="panorama" id="street-view" target="_blank" rel="noopener noreferrer"
+                                aria-label="See this spot in Google Street View (new tab)"
+                                title="See this spot in Google Street View (new tab)">Street View <Icon name="external"/></a>
+                            <a class="panorama" id="look-around" target="_blank" rel="noopener noreferrer"
+                                aria-label="See this spot in Apple Look Around (new tab)"
+                                title="See this spot in Apple Look Around (new tab)">Look Around <Icon name="external"/></a>
+                        </div>
+                    </div>
+                    <canvas id="map" aria-label="North Gower street map"></canvas>
+                    <div class="street-picker">
+                        <Icon name="pin"/>
+                        <select id="destinations" aria-label="Choose a destination">
+                            <option id="map-note" value="" disabled selected>Choose a destination</option>
+                        </select>
+                    </div>
+                </section>
+                <section class="options">
+                    <div class="row">
+                        <h2>Paused</h2>
+                        <button id="close" aria-label="Close menu"><Icon name="close"/></button>
+                    </div>
+                    <div class="actions">
+                        <button id="resume" autofocus><Icon name="play"/>Resume drive</button>
+                        <button id="reset"><Icon name="reset"/>Return to start</button>
+                        <button id="change-conditions"><Icon name="dusk"/>Driving conditions</button>
+                        <button id="headlights" aria-pressed="false"><Icon name="lights"/>Headlights <span id="lamp-state">Off</span></button>
+                    </div>
+                    <section id="help" aria-label="Driving controls">
+                        <h3>Controls</h3>
+                        <p class="touch-help">Hold the arrows to steer. Hold the brake to reverse. Drag to look around the car.</p>
+                        <dl>
+                            {controls.map(([label, ...keys]) => (
+                                <div class="row"><dt>{label}</dt><dd>{keys.map(key => <kbd>{key}</kbd>)}</dd></div>
+                            ))}
+                            <div class="row"><dt>Orbit and zoom</dt><dd>Drag and scroll</dd></div>
+                        </dl>
+                    </section>
+                    <small>
+                        Contains information licensed under the Open Government Licences of the{' '}
+                        <a href="https://ottawa.ca/en/city-hall/get-know-your-city/open-data" target="_blank" rel="noopener">City of Ottawa</a>,{' '}
+                        <a href="https://www.ontario.ca/page/open-government-licence-ontario" target="_blank" rel="noopener">Ontario</a>{' '}
+                        and <a href="https://open.canada.ca/en/open-government-licence-canada" target="_blank" rel="noopener">Canada</a>.
+                        Elevation from Natural Resources Canada.
+                        Fields adapted from <a href="https://source.coop/ftw/global-data" target="_blank" rel="noopener">Fields of The World</a>{' '}
+                        (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>) and Agriculture and Agri-Food Canada.
+                        Street references © Grab and <a href="https://kartaview.org/terms" target="_blank" rel="noopener noreferrer">KartaView Contributors</a>{' '}
+                        (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>).
+                    </small>
+                </section>
+            </div>
+            <Conditions/>
+        </dialog>
+        <script>
+            import '../game.ts';
+        </script>
+    </body>
+</html>

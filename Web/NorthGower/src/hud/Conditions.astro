@@ -1,0 +1,58 @@
+---
+import { seasons, times, weatherTypes, type Season, type Time, type Weather } from '../drive/conditions.ts';
+import Icon from './Icon.astro';
+import './conditions.css';
+
+const options = Object.keys(times) as Time[];
+const year = Object.keys(seasons) as Season[];
+const weather = Object.keys(weatherTypes) as Weather[];
+---
+<section id="conditions-panel" hidden>
+    <div class="row">
+        <div>
+            <span class="eyebrow">North Gower, ON</span>
+            <h2 id="conditions-title">Conditions</h2>
+        </div>
+        <button id="close-conditions" aria-label="Close conditions"><Icon name="close"/></button>
+    </div>
+    <fieldset>
+        <legend>Time of day</legend>
+        <div class="choices times">
+            {options.map(time =>
+                <label>
+                    <input type="radio" name="time" value={time} checked={time === 'local'} />
+                    <Icon name={time}/>
+                    <span>{times[time]}</span>
+                    {time === 'local' && <span id="local-time"></span>}
+                    {time === 'sunset' && <span class="duration">3 min</span>}
+                </label>
+            )}
+        </div>
+    </fieldset>
+    <fieldset>
+        <legend>Weather</legend>
+        <div class="choices weather">
+            {weather.map(key =>
+                <label>
+                    <input type="radio" name="weather" value={key} checked={key === 'clear'} />
+                    <Icon name={key}/>
+                    <span>{weatherTypes[key]}</span>
+                </label>
+            )}
+        </div>
+    </fieldset>
+    <fieldset>
+        <legend>Season</legend>
+        <div class="choices seasons">
+            {year.map(key =>
+                <label>
+                    <input type="radio" name="season" value={key} checked={key === 'summer'} />
+                    <span>{seasons[key]}</span>
+                </label>
+            )}
+        </div>
+    </fieldset>
+    <div class="actions">
+        <button id="drive"><Icon name="play"/>Drive</button>
+    </div>
+</section>

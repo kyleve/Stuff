@@ -90,6 +90,7 @@ RUN_ATTRIBUTION=true
 RUN_BACKUP=true
 RUN_MR_REVIEW=false
 RUN_SUBWAY_MOSAIC=false
+RUN_NORTH_GOWER=false
 RUN_PYTHON_TOOLS=false
 RUN_CIRCLECI_TESTS=false
 RUN_RUBY_TOOLS=false
@@ -107,7 +108,7 @@ The first model run downloads about 350 MB of tools. Model-only changes need
 no simulator. Explicit scopes and artifact commands leave models to ./tla-check.
 Normal invocations validate and enforce the Bumper Bowling rules.
 Mr Review-only changes skip unrelated host and rule tests.
-Subway Mosaic-only changes run the editor's Astro check and unit tests.
+North Gower or Subway Mosaic edits run the site's Astro check and unit tests.
 Standalone report and tool-test changes run the relevant Python or Ruby suite.
 Use --dry-run to see which independent checks and host tests will run.
 
@@ -378,6 +379,7 @@ if [ "$SCOPE" = changed ] && [ "$ARCHITECTURE_ONLY" = false ]; then
             'check:flyover command') RUN_FLYOVER=true ;;
             check:attribution) RUN_ATTRIBUTION=true ;;
             'check:backup upgrader') RUN_BACKUP=true ;;
+            'check:north gower') RUN_NORTH_GOWER=true ;;
             'check:subway mosaic') RUN_SUBWAY_MOSAIC=true ;;
             'check:Python tool tests') RUN_PYTHON_TOOLS=true ;;
             'check:CircleCI helper tests') RUN_CIRCLECI_TESTS=true ;;
@@ -447,6 +449,11 @@ if [ "$RUN_HOST_TESTS" = true ]; then
     if [ "$RUN_RUBY_TOOLS" = true ]; then
         echo "==> Testing Ruby tools"
         python3 -m Tools.Testing.tool_tests --language ruby
+    fi
+    if [ "$RUN_NORTH_GOWER" = true ]; then
+        echo "==> Checking and testing North Gower"
+        ./prototype check Web/NorthGower
+        mise exec -- npm run test:unit --workspace stuff-north-gower
     fi
     if [ "$RUN_SUBWAY_MOSAIC" = true ]; then
         echo "==> Checking and testing Subway Mosaic"

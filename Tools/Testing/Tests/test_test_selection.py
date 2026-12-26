@@ -159,6 +159,19 @@ class SelectionPolicyTests(unittest.TestCase):
             self.assertEqual([], report["skipped"])
             self.assertEqual(["MacrosTests", "MrReviewHostTests"], report["host_tests"])
 
+    def test_driving_checks_preserve_other_sites_and_native_selection(self):
+        game = "Web/NorthGower/public/elevation.bin"
+        both = self.graph.select([game, "Web/SubwayMosaic/src/sign.ts"])
+        self.assertEqual(["north gower", "subway mosaic"], both["independent_checks"])
+        self.assertEqual([], both["selected"])
+        native = "Shared/Core/Sources/Core.swift"
+        mixed = self.graph.select([game, native])
+        self.assertIn("north gower", mixed["independent_checks"])
+        self.assertEqual(self.graph.select([native])["selected"], mixed["selected"])
+        manifest = self.graph.select(["Web/NorthGower/package.json"])
+        self.assertEqual("full", manifest["mode"])
+        self.assertIn("north gower", manifest["independent_checks"])
+
     def test_mosaic_checks_are_additive_and_unknown_inputs_still_widen(self):
         editor = "Web/SubwayMosaic/src/sign.ts"
         for path in ("package-lock.json", "Shared/Core/Sources/Core.swift"):
@@ -630,6 +643,26 @@ class SelectionCommandTests(SelectionCommandFixture):
         result = self.fixture.run("test", "--base", "base")
         self.assertNotEqual(0, result.returncode)
         self.assertIn("broken report", result.stderr)
+
+    def test_game_changes_run_the_previewed_site_checks_without_a_simulator(self):
+        self.write("Web/NorthGower/src/game.ts", "drive")
+        report = self.preview()
+        self.assertEqual(["north gower"], report["independent_checks"])
+        self.assertEqual([], report["selected"])
+        self.assertEqual([], self.preview("--skip-host-tests")["independent_checks"])
+        result = self.fixture.run("test", "--base", "base")
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn("Checking and testing North Gower", result.stdout)
+        self.assertEqual("", result.stderr)
+        commands = self.fixture.command_log()
+        self.assertIn("prototype check Web/NorthGower", commands)
+        self.assertIn(
+            "mise exec -- npm run test:unit --workspace stuff-north-gower", commands
+        )
+        for unrelated in ("SubwayMosaic", "bumper", "xcodebuild", "xcrun", "ruby"):
+            self.assertNotIn(unrelated, commands)
+        result = self.fixture.run("test", "--base", "base", MISE_STATUS="47")
+        self.assertEqual(47, result.returncode)
 
     def test_mosaic_changes_run_only_the_previewed_web_checks(self):
         self.write("Web/SubwayMosaic/src/sign.ts", "sign")

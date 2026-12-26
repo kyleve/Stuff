@@ -1,0 +1,142 @@
+import { PerspectiveCamera } from 'three';
+import type { Elevation } from '../world/elevation.ts';
+import { creekStart } from '../world/locations.ts';
+import { nearWalls } from '../world/neighbourhood.ts';
+import { hallLot } from '../world/recreationSite.ts';
+import { schoolLot } from '../world/schoolSite.ts';
+import { crossing } from '../world/traffic.ts';
+import { clamp, distance, offset, type Pose } from '../world/roads.ts';
+import { home } from '../world/starts.ts';
+import type { Car, wheelPlane } from './car.ts';
+
+const cameras = ['Chase', 'Hood', 'Overhead'] as const;
+
+// Frame the landmark above the bonnet, with the taller hall clear of the location label.
+const entrances = [
+    { pose: schoolLot.pose, orbit: 0.18, height: 2.42 },
+    { pose: hallLot.pose, orbit: -0.14, height: 1.92 },
+];
+
+// Test the whole sight line, including an orbit that ends beyond a
+// garage. The clearance covers the edge of the lens and projecting trim.
+function roomBehind(car: Pose, angle: number, radius: number) {
+    for (let d = 0.4; d < radius + 0.4; d += 0.4) {
+        const p = offset(car, angle, 0, -Math.min(d, radius));
+        if (nearWalls(p, 0.79)) return Math.max(0.2, d - 0.4);
+    }
+    return radius;
+}
+
+export function drivingView(elevation: Elevation) {
+    const camera = new PerspectiveCamera(43, 1, 0.085, 1850);
+    let mode: typeof cameras[number] = 'Chase';
+    const initial = { orbit: 0.7, height: 1.77 };
+    let { orbit, height } = initial;
+    let zoom = 1;
+    let showcase = 0;
+    let follow = 0;
+    let clearance = Infinity;
+    let dragging = false;
+    let introduced = false;
+
+    function reset(pose: Pose) {
+        const entrance = entrances.find(site => distance(pose, site.pose) < 1);
+        const besideCreek = distance(pose, creekStart.pose) < 1;
+        showcase = mode === 'Chase' && distance(home, pose) < 1 ? 1 : 0;
+        ({ orbit, height } = showcase ? { orbit: 1.285, height: 1.29 }
+            : besideCreek ? { orbit: 1.44, height: 5.48 }
+            : entrance ?? (distance(pose, crossing) < 50 ? { orbit: 0, height: 2.65 } : initial));
+        zoom = besideCreek ? 1.15 : 1;
+        clearance = Infinity;
+        introduced = dragging = false;
+    }
+
+    function cycle() {
+        mode = cameras[(cameras.indexOf(mode) + 1) % cameras.length];
+        orbit = 0;
+        showcase = 0;
+        zoom = 1;
+        clearance = Infinity;
+        height = 2.53;
+        dragging = false;
+        return mode;
+    }
+
+    function update(car: Car, dt: number, backwards: boolean, plane: ReturnType<typeof wheelPlane>) {
+        let recovering = false;
+        const speed = Math.abs(car.speed);
+        const moving = speed > 0.2;
+        if (!introduced) follow = car.heading;
+        if (moving) introduced = true;
+        const spring = 1 - Math.exp(-(6.6 - 3.4 * showcase) * dt);
+        const delta = car.heading - follow;
+        follow += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-14 * dt));
+        if (moving && !dragging) {
+            showcase *= 1 - spring;
+            orbit -= Math.atan2(Math.sin(orbit), Math.cos(orbit)) * spring;
+            height += (2.77 - height) * spring;
+            zoom += (1 - zoom) * spring;
+        }
+        const portrait = clamp(1.32 / camera.aspect, 1, 2.7);
+        const look = backwards ? Math.PI : 0;
+        if (mode === 'Hood') {
+            const eye = offset(car, car.heading, -0.25, 0.37);
+            const goal = offset(car, car.heading + look, -0.25, 24);
+            camera.position.set(eye.x, plane.y + (backwards ? 1.35 : 1.072), eye.z);
+            const grade = (elevation(goal) - plane.y) * 0.54 + (backwards ? -1 : 1) * plane.pitch * 11;
+            camera.lookAt(goal.x, plane.y + grade - 1.37, goal.z);
+            camera.rotateZ(plane.roll * (backwards ? -0.55 : 0.55));
+            camera.fov = 63 + Math.min(12, speed * 0.28);
+        } else {
+            const high = mode === 'Overhead';
+            const swing = high ? 0 : orbit;
+            // At the start the long axis of the car crosses the screen.
+            // Fit it to the horizontal field of view, also after a rotation.
+            camera.fov = (high ? 49 : 43) + Math.min(10, speed * 0.34) + (portrait - 1) * 7.6;
+            const halfWidth = camera.aspect * Math.tan(camera.fov * Math.PI / 360);
+            const parked = Math.max(4.45, (2.48 + 0.45 * camera.aspect) / halfWidth);
+            const chase = (high ? 8.2 : 6.16 * zoom + speed * 0.019) * (1 + (portrait - 1) * 0.318);
+            const radius = chase + (parked * zoom - chase) * showcase;
+            const angle = follow + swing + look;
+            // Pull in immediately at a wall and ease back on exit. Rise
+            // above the car as the horizontal room runs out.
+            const room = roomBehind(car, angle, radius);
+            clearance = Math.min(room, clearance + dt * 8);
+            recovering = clearance < room;
+            const eye = offset(car, angle, 0, -clearance);
+            const target = offset(car, car.heading + look, 0, high ? 3.2 : 0.85 * clamp(speed / 4, 0, 1));
+            const lift = Math.sqrt(Math.max(0, Math.min(5.8, radius) ** 2 - clearance ** 2));
+            const y = high ? 9.8 : Math.max(height + (portrait - 1) * 0.55, 1.1 + lift);
+            const road = elevation(eye);
+            const rise = high ? 0 : clamp(road - plane.y, -0.48, 0.48) * 0.58;
+            camera.position.set(eye.x, Math.max(plane.y + y + rise, road + 0.44), eye.z);
+            // Raise the horizon gradually on approach so the overhead
+            // signals remain visible when waiting at a stop line.
+            const signal = clamp((48 - distance(car, crossing)) / 28, 0, 1);
+            const aim = high ? 0 : Math.min(1.18, 0.56 + y * 0.49) - (portrait - 1) * 0.095 + 0.43 * signal - 0.247 * showcase;
+            const lookout = high ? 0 : clamp((height - 3) * 0.43, 0, 1.1);
+            camera.lookAt(target.x, plane.y + aim + lookout, target.z);
+        }
+        camera.updateProjectionMatrix();
+        return recovering;
+    }
+
+    return {
+        camera, update, reset, cycle,
+        resize(aspect: number) {
+            // On rotation the parked clock can wake with dt = 0. Fit the
+            // new frame immediately, still checking walls on the new ray.
+            if (aspect !== camera.aspect) clearance = Infinity;
+            camera.aspect = aspect;
+        },
+        drag(active: boolean) { dragging = active && mode === 'Chase'; },
+        rotate(x: number, y: number) {
+            if (!dragging) return;
+            orbit += x * 0.007;
+            height = clamp(height + y * 0.014, 0.5, 5.8);
+        },
+        zoomBy(amount: number) {
+            if (mode === 'Chase') zoom = clamp(zoom + amount * 0.00078, 0.59, 1.84);
+        },
+    };
+}

@@ -1,0 +1,162 @@
+import { PCFShadowMap, Scene, WebGLRenderer } from 'three';
+import { cameraOutput } from './cameraOutput.ts';
+import { opel } from './car/opel.ts';
+import { castShadows } from './car/shadows.ts';
+import { wheelPlane, type Car } from './drive/car.ts';
+import type { Conditions } from './drive/conditions.ts';
+import { drivingView } from './drive/view.ts';
+import { drivingResolution } from './resolution.ts';
+import { brush } from './world/brush.ts';
+import { campers } from './world/campers.ts';
+import { crops } from './world/crops.ts';
+import { daylight } from './world/daylight.ts';
+import { culverts } from './world/drainage.ts';
+import { terrain } from './world/elevation.ts';
+import { facadeAtlas } from './world/facadeAtlas.ts';
+import { forest } from './world/forest.ts';
+import { ground } from './world/ground.ts';
+import { houses } from './world/houses.ts';
+import { lamps } from './world/lamps.ts';
+import { shadowLayer, viewLayer } from './world/layers.ts';
+import { roadMirror } from './world/roadMirror.ts';
+import { seasons } from './world/seasons.ts';
+import { sidewalks } from './world/sidewalks.ts';
+import { signals } from './world/signals.ts';
+import { skyline } from './world/skyline.ts';
+import { woodland } from './world/woodland.ts';
+import { snowbanks } from './world/snowbanks.ts';
+import { streets } from './world/streets.ts';
+import { tyreTracks } from './world/tracks.ts';
+import { loadTextures } from './world/textures.ts';
+import { verges } from './world/verges.ts';
+import { weather } from './world/weather.ts';
+import { streams } from './world/water.ts';
+import { drivingHeight } from './world/walkways.ts';
+
+interface DriveFrame {
+    dt: number;
+    seconds: number;
+    backwards: boolean;
+    preview: boolean;
+    conditions: Conditions;
+}
+
+export async function createScene(
+    canvas: HTMLCanvasElement,
+    start: Car,
+    initial: Conditions,
+    { track, stage }: {
+        track: <T>(request: Promise<T>) => Promise<T>;
+        stage: (name: 'terrain' | 'village' | 'lighting') => Promise<void>;
+    },
+) {
+    const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = PCFShadowMap;
+    const scene = new Scene();
+    scene.matrixWorldAutoUpdate = false;
+    const model = opel();
+    castShadows(model.chassis, shadowLayer);
+    const [textures, { surface: base, earth }, distant, panels] = await Promise.all([
+        loadTextures(track),
+        track(fetch(import.meta.env.BASE_URL + 'elevation.bin').then(terrain)),
+        track(fetch(import.meta.env.BASE_URL + 'skyline.bin').then(skyline)),
+        track(fetch(import.meta.env.BASE_URL + 'facades.bin').then(facadeAtlas)),
+    ]);
+    await stage('terrain');
+    const elevation = drivingHeight(base);
+    const view = drivingView(elevation);
+    view.camera.layers.enable(viewLayer);
+    const pipes = culverts(base).flat();
+    const light = daylight(scene, textures.sky, elevation, renderer);
+    const mirror = roadMirror(renderer, scene, view.camera, light.reflection.type, textures.lawnNormal);
+    const year = seasons();
+    const land = ground(textures, earth, pipes, distant.ground, mirror, year);
+    await stage('village');
+    const intersection = signals(base);
+    const atmosphere = weather(model.chassis, textures.patches);
+    const output = cameraOutput(renderer, scene, view.camera, light, atmosphere.air);
+    scene.add(woodland(distant, earth, textures.woodland, light, year));
+    const water = streams(textures, view.camera, light, year);
+    const street = streets(base);
+    const homes = houses(textures, base, light, panels, year);
+    const lighting = lamps(model.chassis, view.camera, street.fixtures, homes.fixtures);
+    for (const material of model.reflective) light.reflection.finish(material);
+    const edge = verges(textures, base, pipes);
+    const fields = crops(textures, base, year.uniforms);
+    const banks = snowbanks(base, textures.rockNormal);
+    const tracks = tyreTracks(elevation);
+    const surroundings = [
+        land.turf, sidewalks(textures, base, year), street, homes, forest(textures, base, year),
+        campers(base), fields, banks, brush(textures, base, year), ...Object.values(edge),
+    ];
+    scene.add(model.chassis, lighting.group, land.plane, land.decks, water.group, intersection.group,
+        atmosphere.veil, tracks.mesh, ...surroundings.map(s => s.group));
+
+    const resolution = drivingResolution();
+    function resize() {
+        // A different viewport needs a new timing sample. It can fit
+        // within the smaller budget even at the device's native scale.
+        resolution.reset();
+        sizeFrame();
+    }
+    function sizeFrame() {
+        const width = canvas.clientWidth, height = canvas.clientHeight;
+        const ratio = Math.min(devicePixelRatio, 2, Math.sqrt(resolution.pixels / (width * height)));
+        const w = Math.round(width * ratio), h = Math.round(height * ratio);
+        if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, false);
+        view.resize(width / height);
+        output.resize();
+    }
+    function prepare(car: Car, { dt, backwards, seconds, conditions, preview }: DriveFrame) {
+        const driving = !preview && car.speed !== 0;
+        if (resolution.update(dt, driving)) sizeFrame();
+        year.update(conditions.season);
+        land.turf.group.visible = edge.shoulders.group.visible = !year.uniforms.winter.value;
+        edge.leaves.group.visible = conditions.season === 'summer' || conditions.season === 'autumn';
+        edge.autumn.group.visible = year.uniforms.autumn.value;
+        banks.group.visible = year.uniforms.winter.value;
+        tracks.follow(car, year.uniforms.winter.value);
+        fields.group.visible = !year.uniforms.winter.value;
+        light.update(conditions);
+        mirror.update(conditions, seconds);
+        const plane = wheelPlane(car, elevation);
+        const cameraMoving = view.update(car, dt, backwards, plane);
+        const phase = intersection.update(car, seconds, conditions.lamps);
+        land.follow(car);
+        for (const item of surroundings) if (item.group.visible) item.follow(car, view.camera, seconds);
+        model.chassis.position.set(car.x, plane.y, car.z);
+        model.chassis.rotation.set(plane.pitch, -car.heading, plane.roll, 'YXZ');
+        const ready = model.update(car, conditions.headlights, dt, preview);
+        lighting.update(car, conditions, ready);
+        const nextWeather = atmosphere.update(conditions, seconds, car, ready);
+        const illumination = { conditions, beams: ready, brakes: car.brakes, phase };
+        const reflections = { seconds, light: illumination, driving };
+        const creekHeldSince = water.follow(car, reflections);
+        // The paint, puddles, creek and driver all see the same poses.
+        // Update the scene graph once before any of those cameras draw.
+        scene.updateMatrixWorld();
+        // Keep the car out of its own reflection when the local probe refreshes.
+        model.chassis.visible = false;
+        const capturing = light.capture(car, illumination);
+        model.chassis.visible = true;
+        const next = Math.min(phase?.remaining ?? Infinity, conditions.nextSky ?? Infinity, nextWeather);
+        return { next, cameraMoving, capturing, reflections, creekHeldSince };
+    }
+
+    // The first frame can reuse the nearby meshes and all six reflection
+    // faces. Build them separately so the loader can paint between passes.
+    await stage('lighting');
+    view.reset(start);
+    view.resize(canvas.clientWidth / canvas.clientHeight);
+    prepare(start, { dt: 0, seconds: 0, backwards: false, conditions: initial, preview: true });
+    return {
+        view, resize, elevation,
+        render(car: Car, state: DriveFrame) {
+            const frame = prepare(car, state);
+            mirror.capture(elevation(car) - 0.008, frame.reflections, frame.creekHeldSince);
+            const nextMist = output.draw();
+            return { next: Math.min(nextMist, frame.next), cameraMoving: frame.cameraMoving, capturing: frame.capturing };
+        },
+    };
+}
