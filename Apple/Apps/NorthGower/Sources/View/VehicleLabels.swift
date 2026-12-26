@@ -1,4 +1,5 @@
 import Foundation
+import SFSafeSymbols
 
 extension Vehicle {
     var name: LocalizedStringResource {
@@ -12,6 +13,13 @@ extension Vehicle {
         switch self {
             case .opel: .gameVehicle
             case .r68: .garageSubway
+        }
+    }
+
+    var symbol: SFSymbol {
+        switch self {
+            case .opel: .carFill
+            case .r68: .tramFill
         }
     }
 

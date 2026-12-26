@@ -2,7 +2,7 @@ import {
     InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, PlaneGeometry, ShaderMaterial, Vector2, Vector3,
     type Group, type Texture,
 } from 'three';
-import { vehicles } from '../car/vehicles.ts';
+import { rearLighting, vehicles } from '../car/vehicles.ts';
 import type { Car } from '../drive/car.ts';
 import type { Conditions } from '../drive/conditions.ts';
 import { viewLayer } from './layers.ts';
@@ -64,7 +64,7 @@ export function weather(chassis: Group, patches: Texture) {
         uniforms.rearWheel.value.set(rear.track / 2, rear.z);
         air.headlamp.value.set(head.x, head.y, head.z);
         wetness.value = conditions.wetness;
-        tailLights.value = conditions.headlights || car.vehicle === 'r68';
+        tailLights.value = conditions.headlights || rearLighting[car.vehicle].constant;
         spray.visible = wetness.value > 0 && Math.abs(car.speed) > 3 && !car.offRoad;
         snowfall.value = conditions.precipitation === 'snow';
         veil.visible = conditions.precipitation !== 'none';

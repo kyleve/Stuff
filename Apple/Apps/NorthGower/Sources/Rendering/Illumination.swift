@@ -135,9 +135,13 @@ struct Lighting {
             spec.rear.track / 2,
             spec.rear.halfWidth,
         )
+        let markers = switch car.vehicle {
+            case .opel: time.headlights
+            case .r68: true
+        }
         result.motion = SIMD4(
             drive.suspension.opening >= 1 ? 1 : 0,
-            time.headlights || car.vehicle == .r68 ? 1 : 0,
+            markers ? 1 : 0,
             car.brakes ? 1 : 0,
             car.offRoad ? 0 : car.speed,
         )

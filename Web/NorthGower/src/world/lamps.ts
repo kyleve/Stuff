@@ -2,7 +2,7 @@ import {
     AdditiveBlending, Group, Mesh, MeshBasicMaterial, PointLight, SphereGeometry, SpotLight,
     Sprite, SpriteMaterial, Vector3, type Camera,
 } from 'three';
-import { vehicles } from '../car/vehicles.ts';
+import { rearLighting, vehicles } from '../car/vehicles.ts';
 import type { Car } from '../drive/car.ts';
 import type { Conditions } from '../drive/conditions.ts';
 import type { Fixture } from './streetLights.ts';
@@ -69,8 +69,9 @@ export function lamps(chassis: Group, camera: Camera, streets: Set<Fixture>, hom
         vehicle.quaternion.copy(chassis.quaternion);
         vehicle.worldToLocal(eye.copy(camera.position));
         const { head: beam, tail: marker } = vehicles[car.vehicle];
-        const tailLights = headlights || car.vehicle === 'r68';
-        plate.intensity = headlights && car.vehicle === 'opel' ? 0.035 : 0;
+        const rear = rearLighting[car.vehicle];
+        const tailLights = headlights || rear.constant;
+        plate.intensity = headlights && rear.plate ? 0.035 : 0;
         for (const { side, head, tail, front, rear } of beams) {
             front.position.set(beam.x * side, beam.y, beam.z);
             rear.position.set(marker.x * side, marker.y, marker.z);

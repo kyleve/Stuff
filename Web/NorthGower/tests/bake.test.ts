@@ -34,6 +34,7 @@ async function loadCatalog() {
         version: number;
         survey: ReturnType<typeof survey>;
         maps: { records: Slice };
+        decals: Awaited<ReturnType<GeometryWriter['decals']>>;
         surfaces: GeometryWriter['surfaces'];
         vehicles: Record<Vehicle, { mesh: Mesh; shadow: Mesh; joints: { name: string; origin: number[]; axis: number[] }[] }>;
     };
@@ -42,6 +43,7 @@ async function loadCatalog() {
 void test('the bundled streets and lane starts agree with the playable survey', async () => {
     const catalog = await loadCatalog();
     assert.equal(catalog.version, 5);
+    assert.deepEqual(Object.keys(catalog.vehicles).sort(), Object.keys(vehicles).sort());
     // Chromium and Node can differ in the last digit of a trig result.
     // Compare the single-precision coordinates Metal actually receives.
     const round = (value: ReturnType<typeof survey>): unknown => JSON.parse(JSON.stringify(value,
@@ -93,7 +95,7 @@ void test('the packed tyre meshes and pivots use the GT axle positions', async (
 });
 
 void test('the R68 keeps all four axles on the road through a full revolution', async () => {
-    const { vehicles: models, surfaces } = await loadCatalog();
+    const { vehicles: models } = await loadCatalog();
     const { mesh, joints, shadow } = models.r68;
     const bytes = unpack(await read('Village.ng'), mesh.data);
     const expected = new Set(['Body']);
@@ -123,8 +125,41 @@ void test('the R68 keeps all four axles on the road through a full revolution', 
     }
     for (const model of [mesh, shadow]) assert.deepEqual(new Set(model.draws.map(d => d.joint)), expected);
     for (const joint of joints) assert.ok(Math.abs(Math.hypot(...joint.axis) - 1) < 0.0001);
-    const lit = mesh.draws.map(d => surfaces[d.surface]).filter(s => s.role === 'illuminated' && s.map);
-    assert.equal(new Set(lit.map(s => s.map)).size, 2, 'end and side rollsigns');
+});
+
+void test('both cabs carry the red rollsign with a white 1 inside the window', async () => {
+    const { vehicles: models, surfaces, decals } = await loadCatalog();
+    const { mesh } = models.r68;
+    const lit = mesh.draws.filter(d => surfaces[d.surface].role === 'illuminated');
+    const signs = decals.filter(decal => lit.some(d => surfaces[d.surface].map === decal.name));
+    assert.equal(signs.length, 2, 'end and side rollsigns');
+    const face = signs.find(d => d.height > d.width);
+    assert.ok(face);
+    const { width, height } = face;
+    const image = unpack(await read('Terrain.ng'), face.data);
+    function pixel(u: number, v: number) {
+        const start = 4 * (Math.floor(v * height) * width + Math.floor(u * width));
+        const [r, g, b] = image.subarray(start, start + 3);
+        if (Math.min(r, g, b) > 220) return 'white';
+        if (r > 200 && Math.max(g, b) < 90) return 'red';
+    }
+    // The short flag on the upper left distinguishes a 1 from a stripe.
+    assert.equal(pixel(0.4, 0.39), 'white');
+    assert.equal(pixel(0.4, 0.54), 'red');
+    assert.equal(pixel(0.5, 0.54), 'white');
+    assert.equal(pixel(0.68, 0.54), 'red');
+    const bytes = unpack(await read('Village.ng'), mesh.data);
+    const ends = new Set<number>();
+    for (const draw of lit) {
+        if (surfaces[draw.surface].map !== face.name) continue;
+        for (let i = draw.first; i < draw.first + draw.count; i++) {
+            const vertex = bytes.readUInt32LE(mesh.vertexCount * 28 + i * 4) * 28;
+            const x = bytes.readFloatLE(vertex), y = bytes.readFloatLE(vertex + 4), z = bytes.readFloatLE(vertex + 8);
+            assert.ok(x * Math.sign(z) > 0 && y > 1.5 && Math.abs(z) > 8.4);
+            ends.add(Math.sign(z));
+        }
+    }
+    assert.deepEqual(ends, new Set([-1, 1]));
 });
 
 void test('both R68 cabs bow toward the centre and turn smoothly into the roof', async () => {
@@ -132,12 +167,19 @@ void test('both R68 cabs bow toward the centre and turn smoothly into the roof',
     const bytes = unpack(await read('Village.ng'), mesh.data);
     for (const end of [-1, 1]) {
         const roof: { x: number; y: number; z: number }[] = [];
+        let seat = false, desk = false;
         for (let i = 0; i < mesh.vertexCount * 28; i += 28) {
             const y = bytes.readFloatLE(i + 4) / rail.scale;
             const z = end * bytes.readFloatLE(i + 8) / rail.scale;
-            if (y < rail.eave - 0.001 || z < 10.6) continue;
-            roof.push({ x: bytes.readFloatLE(i) / rail.scale, y, z });
+            const x = end * bytes.readFloatLE(i) / rail.scale;
+            // Each operator sits to the right facing out of their end.
+            if (x > -1.3 && x < -0.5 && y > 1.64 && y < 2.35) {
+                if (z > 9.72 && z < 10.24) seat = true;
+                if (z > 10.32 && z < 10.82) desk = true;
+            }
+            if (y >= rail.eave - 0.001 && z >= 10.6) roof.push({ x, y, z });
         }
+        assert.ok(seat && desk, 'operator controls at end ' + end);
         const centre = roof.filter(p => Math.abs(p.x) < 0.01);
         const edge = roof.filter(p => Math.abs(p.x) > 1.26);
         const nose = Math.max(...centre.map(p => p.z));

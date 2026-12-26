@@ -41,13 +41,18 @@ const subwayFinish = {
     number: 'detail', roundel: 'detail', flag: 'detail',
 } satisfies Record<keyof Finishes, string>;
 
+const materialRole = {
+    opel: (name: string) => name,
+    r68: (name: string) => subwayFinish[name as keyof Finishes],
+} satisfies Record<Vehicle, (name: string) => string>;
+
 async function vehicle(writer: GeometryWriter, id: Vehicle) {
     const car = buildVehicle(id);
     // Bake the open position. The steering wheel and lamp pivots all
     // rotate about local Z, including the inclination of their shafts.
     car.update(parked(home, id), true, 0, true);
     const roles = new Map<Material, string>(Object.entries(car.materials).map(([name, material]) =>
-        [material, id === 'r68' ? subwayFinish[name as keyof Finishes] : name]));
+        [material, materialRole[id](name)]));
     const joints = new Map<string, { name: string; origin: number[]; axis: number[] }>();
     const meshes = parts(car.chassis);
     for (const part of meshes) {
@@ -189,8 +194,9 @@ export async function bake() {
     const { silhouettes: trainShadow, ...train } = await vehicle(writer, 'r68');
     const r68 = { ...train, shadow: await writer.write(trainShadow) };
     const decals = await writer.decals(archive);
+    const vehicles = { opel, r68 } satisfies Record<Vehicle, typeof opel>;
     const catalog = {
-        version: 5, survey: survey(), vehicles: { opel, r68 }, maps, models, canopies, trees,
+        version: 5, survey: survey(), vehicles, maps, models, canopies, trees,
         heights, sites, shapes, leaf, verges: roots, blocks, stationary, lights,
         surfaces: writer.surfaces, banks: ploughBanks, snow: snow.surfaces, decals,
         textures: Object.entries(textures).map(([name, value]) => ({ name, srgb: value.colorSpace === 'srgb' })),

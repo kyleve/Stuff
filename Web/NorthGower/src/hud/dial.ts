@@ -1,4 +1,5 @@
 import { transmission, type Car } from '../drive/car.ts';
+import { fleet } from './fleet.ts';
 
 function gauge(ctx: CanvasRenderingContext2D, reading: number, train: boolean) {
     const mid = ctx.canvas.width / 2;
@@ -48,7 +49,7 @@ export function instruments() {
     let lastReading = -1;
     let lastTrain = false;
     return (car: Car) => {
-        const train = car.vehicle === 'r68';
+        const train = fleet[car.vehicle].gauge === 'speed';
         const state = transmission(car.speed);
         const digits = String(Math.round(Math.abs(car.speed) * 3.6));
         const label = state.gear === 0 ? 'N' : state.gear === -1 ? 'R' : train ? 'F' : String(state.gear);

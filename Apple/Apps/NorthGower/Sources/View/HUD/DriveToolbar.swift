@@ -2,31 +2,15 @@ import SFSafeSymbols
 import SwiftUI
 
 struct DriveToolbar: View {
-    @Environment(\.gameStyle) private var style
     let session: DriveSession
     let compact: Bool
 
     var body: some View {
         HStack(spacing: compact ? 5 : 10) {
             let vehicle = session.instruments.vehicle
-            Button {
+            VehicleButton(vehicle: vehicle, compact: compact) {
                 session.perform(.garage, date: .now)
-            } label: {
-                ViewThatFits(in: .horizontal) {
-                    VehicleBadge(vehicle: vehicle, small: compact)
-                    if !compact {
-                        VehicleBadge(vehicle: vehicle, small: true)
-                    }
-                    VehicleBadge(vehicle: vehicle, small: true, includesNumber: false)
-                    Image(systemSymbol: .carFill)
-                }
-                .frame(minWidth: style.minimumTap, minHeight: style.minimumTap)
-                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text(.garageChange))
-            .accessibilityValue(Text(vehicle.accessibleName))
-            .help(Text(.garageChange))
             Spacer(minLength: 0)
             ConditionsPill(session: session, compact: compact)
             ToolbarAction(
@@ -46,6 +30,32 @@ struct DriveToolbar: View {
         }
         .buttonStyle(InstrumentStyle())
         .foregroundStyle(.white)
+    }
+}
+
+private struct VehicleButton: View {
+    @Environment(\.gameStyle) private var style
+    let vehicle: Vehicle
+    let compact: Bool
+    let choose: () -> Void
+
+    var body: some View {
+        Button(action: choose) {
+            ViewThatFits(in: .horizontal) {
+                if !compact {
+                    VehicleBadge(vehicle: vehicle, small: false)
+                }
+                VehicleBadge(vehicle: vehicle, small: true)
+                VehicleBadge(vehicle: vehicle, small: true, includesNumber: false)
+                Image(systemSymbol: vehicle.symbol)
+            }
+            .frame(minWidth: style.minimumTap, minHeight: style.minimumTap)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(.garageChange))
+        .accessibilityValue(Text(vehicle.accessibleName))
+        .help(Text(.garageChange))
     }
 }
 

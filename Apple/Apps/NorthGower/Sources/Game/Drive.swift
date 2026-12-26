@@ -17,15 +17,22 @@ struct Suspension {
     }
 
     mutating func update(car: Car, headlights: Bool, seconds: Float) {
-        let train = car.vehicle == .r68
-        let damping = 1 - exp(-(train ? 4 : 7) * seconds)
-        pitch += (car.acceleration * (train ? 0.0013 : 0.0024) - pitch) * damping
-        roll += (car.yawRate * car.speed * (train ? 0.0041 : 0.0032) - roll) * damping
-        if train {
-            preview(headlights: headlights)
-        } else {
-            opening = (opening + (headlights ? 2.5 : -2.5) * seconds).clamped(0, 1)
+        let rate, pitchResponse, rollResponse: Float
+        switch car.vehicle {
+            case .opel:
+                rate = 7
+                pitchResponse = 0.0024
+                rollResponse = 0.0032
+                opening = (opening + (headlights ? 2.5 : -2.5) * seconds).clamped(0, 1)
+            case .r68:
+                rate = 4
+                pitchResponse = 0.0013
+                rollResponse = 0.0041
+                preview(headlights: headlights)
         }
+        let damping = 1 - exp(-rate * seconds)
+        pitch += (car.acceleration * pitchResponse - pitch) * damping
+        roll += (car.yawRate * car.speed * rollResponse - roll) * damping
     }
 
     mutating func preview(headlights: Bool) {

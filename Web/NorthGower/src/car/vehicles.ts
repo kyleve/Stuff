@@ -49,3 +49,9 @@ export const vehicles = {
     },
 };
 export type Vehicle = keyof typeof vehicles;
+
+// The red end markers on the subway stay on in daylight.
+export const rearLighting = {
+    opel: { plate: true, constant: false },
+    r68: { plate: false, constant: true },
+} satisfies Record<Vehicle, { plate: boolean; constant: boolean }>;
