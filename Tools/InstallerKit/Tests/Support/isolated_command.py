@@ -1,6 +1,5 @@
 """Run an InstallerKit command as __main__ with only its side of the handoff."""
 
-import base64
 import json
 import os
 from pathlib import Path
@@ -13,7 +12,15 @@ from Tools.repository import repository_root
 
 
 def invoke(
-    command, *arguments, catalog=None, pr=None, head=None, error=None, replace_ipa=None
+    command,
+    *arguments,
+    catalog=None,
+    pr=None,
+    head=None,
+    error=None,
+    replace_ipa=None,
+    releases=None,
+    workflow_attempt=1,
 ):
     """Run a command in a fresh pre-mise interpreter. Observe only its external effects."""
     with tempfile.TemporaryDirectory() as temporary:
@@ -30,10 +37,15 @@ def invoke(
                 *arguments,
             ],
             cwd=repository_root(__file__),
-            env={"PATH": os.environ["PATH"], "GH_TOKEN": "fixture"},
+            env={
+                "PATH": os.environ["PATH"],
+                "GH_TOKEN": "fixture",
+                "GITHUB_RUN_ATTEMPT": str(workflow_attempt),
+            },
             input=json.dumps(
                 {
                     "catalog": catalog,
+                    "releases": releases or {},
                     "pr": pr,
                     "head": head,
                     "replace_ipa": [str(path) for path in replace_ipa]
@@ -91,7 +103,6 @@ def main():
     fixture = json.load(sys.stdin)
     server = FeedServer(fixture["catalog"] or empty())
     reads = []
-    uploads = []
     releases = None
 
     def request_json(request, **options):
@@ -109,8 +120,6 @@ def main():
         if path == "" or path.startswith("/releases"):
             if releases is None:
                 raise AssertionError("The writer cannot access releases")
-            if request.host == "uploads.github.com":
-                uploads.append(base64.b64encode(request.data).decode("ascii"))
             return releases(request, **options)
         if method == "GET":
             reads.append("catalog")
@@ -122,20 +131,19 @@ def main():
             ReleaseServer,
         )
 
-        releases = ReleaseServer()
+        releases = ReleaseServer(**fixture["releases"])
 
     try:
         runpy.run_module(f"Tools.InstallerKit.{command}", run_name="__main__")
     finally:
         result = {
             "reads": reads,
-            "uploads": uploads,
+            "release_writes": releases.writes if releases else [],
             "writes": server.writes,
             "dispatches": server.dispatches,
         }
         if releases and releases.requests:
-            result["release"] = releases.release
-            result["assets"] = releases.assets
+            result["stored"] = releases.snapshot()
         effects.write_text(json.dumps(result))
 
 

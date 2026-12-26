@@ -109,7 +109,7 @@ class ArchiveProduct:
 
 
 def archive_product(app_id, apps_path=REGISTRY, signing_path=SIGNING_REGISTRY):
-    """Match the export and any signed entitlement to the trusted registration."""
+    """Resolve the registered export name and expected iCloud environment."""
     app = load_app(app_id, apps_path)
     descriptor = json.loads(signing_path.read_text())[app_id]
     product = descriptor["product"]

@@ -1,4 +1,4 @@
-"""Inspect real Where archives without signing configuration or service clients."""
+"""Inspect synthetic Where IPAs without signing configuration or service clients."""
 
 import io
 import unittest

@@ -33,7 +33,7 @@ December 25. The owner requested the [04.1 trial](04.1-python-boundaries.md) bef
 
 December 25. The owner requested execution of [04.2](04.2-python-fixtures.md) on [#820](https://github.com/kyleve/Stuff/pull/820) at [`48989b50e`](https://github.com/kyleve/Stuff/tree/48989b50efeb07640088869669599a1ea8805953). The baseline checks reproduced [04.1](04.1-python-boundaries.md). The [fixture move](https://github.com/kyleve/Stuff/commit/455af4b578f8a7b70f0159ca87e974ba8f85d907) and [cycle checks](https://github.com/kyleve/Stuff/commit/2184425783c7ee0f5c3ec463e68e59010905af9f) are complete. [Hosted lint](https://github.com/kyleve/Stuff/actions/runs/51880858865/job/160399633440) confirmed all 161 Python files. [04a](04a-signing-and-publication.md#refinement-trigger-and-resume-point) was the next draft. No further implementation was requested at that point.
 
-December 25. The owner requested execution of [04a](04a-signing-and-publication.md#refinement-trigger-and-resume-point) on [#820 at `f97daa20b`](https://github.com/kyleve/Stuff/tree/f97daa20bd26713cc2f089ac7c13dc7db81155d8). All three commands now use the shared reader. [Step 2](04a-signing-and-publication.md#one-checked-build) tied the upload to the inspected bytes. [Step 3](04a-signing-and-publication.md#3-exercise-recovery-and-the-receipt-handoff) will exercise lost replies in fresh jobs.
+December 25. The owner requested execution of [04a](04a-signing-and-publication.md#refinement-trigger-and-resume-point) on [#820 at `f97daa20b`](https://github.com/kyleve/Stuff/tree/f97daa20bd26713cc2f089ac7c13dc7db81155d8). [The three steps](04a-signing-and-publication.md#progress-and-execution-record) passed local verification, including recovery from lost replies and both unsigned preflights. Verify publication on #820, then record the implementation revision and close 04a. Later phases remain outlines.
 
 ## User stories
 
@@ -133,7 +133,7 @@ These are responsibilities. Several can share an ordinary module or run in the s
 
 Use the existing **publication receipt** as the boundary. It records which binary reached GitHub. It cannot decide what users can install. A retirement needs no receipt from a new build. A replacement whose upload succeeded can still fail its final PR check.
 
-[04](04-tools-and-delivery.md#review-and-verification) proved the receiving side first. In a replay, the writer accepted the receipt while the label was present. It skipped the same receipt after the label disappeared. [04a](04a-signing-and-publication.md) can change how the binary reaches GitHub and verify its output against this consumer.
+[04](04-tools-and-delivery.md#review-and-verification) proved the receiving side first. In a replay, the writer accepted the receipt while the label was present. It skipped the same receipt after the label disappeared. [04a](04a-signing-and-publication.md#recovery-and-handoff-results) exercised that same consumer with receipts recovered after three different interruptions.
 
 The [earlier proposal](https://github.com/kyleve/Stuff/blob/88141d4a5a834e6e50d9c7adeeb475c6f36ec0b3/Plans/2026-12-23-repository-boundaries/04-tools-and-delivery.md) would have removed seven imports but left catalog edits and retries together in a storage module. Changing both sides at once would also put the signing checks in play while the catalog rules move. Keep the import tests as regression checks and leave the signing changes for a separate review.
 
@@ -202,7 +202,7 @@ December 25, 2026. In a disposable copy of [#820 after 04.2](https://github.com/
 
 **Can another job finish?** After [three lost replies](04a-signing-and-publication.md#what-if-github-saved-the-change), fresh processes needed two, one and zero release writes respectively. All three recovered the same receipt as a clean publication. Revoking permission prevented further writes. The eligible receipt reached the real writer and produced the expected public feed and plist. Removing the label before the writer ran prevented both the catalog save and the site request.
 
-These tests used synthetic archives, simulated services and an unsigned local trial. They establish feasibility. [Implementation checks](04a-signing-and-publication.md#acceptance-and-verification), including the unsigned native preflights, remain due.
+These tests used synthetic archives, simulated services and an unsigned local trial. They established feasibility. [Implementation checks](04a-signing-and-publication.md#final-verification) now include the unsigned native preflights.
 
 ### What determines the release notes?
 
@@ -290,7 +290,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 | Q-26 | closed | How visible are the public interface and a new dependency? Which violations can a tool catch? | Owner, December 25. R-06–07, R-12, R-14. Judge reviewability independently of enforcement. [04.1](04.1-python-boundaries.md#what-does-installation-add) found stable exports in both packages. [Import rules](04.1-python-boundaries.md#which-checks-failed) caught cycles and indirect imports. Retain command tests. |
 | Q-27 | deferred | How do we get the same package, cycle and dependency checks for Ruby? | Owner, December 25. R-14. Revisit with the next Ruby-heavy change, expected in [06](06-region-release.md#refinement-trigger-and-resume-point). Use the [existing gem trial](experiments.md#ruby) and the RegionKit cycle as controls. No effect on 04a. |
 | Q-28 | closed | Where should we remove the cycle between InstallerKit and shared tests? | Owner, December 25. R-06, R-12, R-14. Plan [04.2](04.2-python-fixtures.md) as a short prerequisite to 04a. Move the fixtures and reject Python module and package cycles across Tools. |
-| Q-29 | closed | Does the IPA reader need an installable distribution now? | Owner requested a recommendation, December 25. R-07, R-14. Prefer a [checkout package](04a-signing-and-publication.md#what-can-a-caller-import) for these three callers. [Reconsider](04.1-python-boundaries.md#what-should-the-reader-expose) for an independently installed caller or a third-party dependency. No rollout authorized. |
+| Q-29 | closed | Does the IPA reader need an installable distribution now? | Owner requested a recommendation, December 25. R-07, R-14. Prefer a [checkout package](04a-signing-and-publication.md#what-can-a-caller-import) for these three callers. [Reconsider](04.1-python-boundaries.md#what-should-the-reader-expose) for an independently installed caller or a third-party dependency. The owner authorized this reader in 04a. Broader adoption remains a separate decision. |
 
 ## Plan review
 

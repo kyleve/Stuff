@@ -255,10 +255,7 @@ class InstallerDistributionTests(unittest.TestCase):
         for source in (SHA, "b" * 40):
             with self.subTest(source=source), tempfile.TemporaryDirectory() as tmp:
                 build = checked_build(Path(tmp) / "app.ipa", Publication(source, None))
-                server = ReleaseServer()
-                server.published_asset_changes = {
-                    "browser_download_url": "https://github.com/fixture/Stuff/releases/download/installer-where-main-2-1/app.ipa"
-                }
+                server = ReleaseServer(tag="installer-where-main-2-1")
                 result = finish_publication(
                     build,
                     lambda _: {"object": {"sha": source}},
@@ -439,7 +436,7 @@ class InstallerDistributionTests(unittest.TestCase):
         for result, ids in ((one_app, {"where"}), (all_apps, {"where", "example"})):
             self.assertEqual(result["reads"], ["catalog", "pr"])
             self.assertEqual(result["dispatches"], 1)
-            self.assertEqual(result["uploads"], [])
+            self.assertEqual(result["release_writes"], [])
             [saved] = result["writes"]
             expected = deepcopy(catalog)
             for app in expected["apps"]:

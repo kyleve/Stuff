@@ -198,7 +198,15 @@ class CircleCIDistributionTests(unittest.TestCase):
                 "definition_id": DEFINITION,
                 "config": {"branch": "main"},
                 "checkout": {"branch": "main"},
-                "parameters": request.parameters,
+                "parameters": {
+                    "installer_archive": "true",
+                    "installer_app": "where",
+                    "installer_sha": "a" * 40,
+                    "installer_channel": "pr-42",
+                    "installer_run": "12",
+                    "installer_attempt": "2",
+                    "installer_feed_url": "https://fixture.github.io/Stuff/updates.json",
+                },
             },
         )
         self.assertEqual(call.get_header("Circle-token"), "fixture-api-token")
@@ -209,6 +217,30 @@ class CircleCIDistributionTests(unittest.TestCase):
         self.assertTrue(
             all(call.host == "circleci.com" for call in self.server.requests)
         )
+
+    def test_another_successful_job_cannot_supply_the_archive(self):
+        self.server.jobs[0]["name"] = "Unrelated job"
+        with (
+            tempfile.TemporaryDirectory() as temporary,
+            patch.dict("os.environ", {"CIRCLECI_TOKEN": "fixture-token"}),
+            patch(
+                "Tools.InstallerKit.circleci_distribution.CircleCI",
+                return_value=self.client,
+            ),
+            patch("Tools.InstallerKit.circleci_distribution.download_ipa") as download,
+            redirect_stderr(io.StringIO()),
+            redirect_stdout(io.StringIO()),
+        ):
+            destination = Path(temporary) / "app.ipa"
+            self.assertEqual(main(download_args(archive_request(), destination)), 1)
+            self.assertFalse(
+                any(
+                    call.full_url.endswith("/artifacts")
+                    for call in self.server.requests
+                )
+            )
+            download.assert_not_called()
+            self.assertFalse(destination.exists())
 
     def test_failed_cancelled_and_unauthorized_workflows_never_fetch_artifacts(self):
         for status in ("failed", "canceled", "unauthorized", "error", "not_run"):
@@ -385,27 +417,34 @@ class CircleCIDistributionTests(unittest.TestCase):
                     self.assertEqual(list(output.parent.iterdir()), [])
 
     def test_bad_or_oversized_download_leaves_no_partial_archive(self):
-        for contents in (b"not an IPA", b"x" * 21):
-            with (
-                self.subTest(contents=contents),
-                tempfile.TemporaryDirectory() as temporary,
-            ):
-                destination = Path(temporary) / "Where.ipa"
-                with (
-                    patch(
-                        "Tools.InstallerKit.circleci_distribution.build_opener"
-                    ) as opener,
-                    patch("Tools.InstallerKit.circleci_distribution.MAX_IPA_BYTES", 20),
+        stream = io.BytesIO()
+        write_archive(stream)
+        contents = stream.getvalue()
+        with (
+            tempfile.TemporaryDirectory() as temporary,
+            patch("Tools.InstallerKit.circleci_distribution.build_opener") as opener,
+        ):
+            destination = Path(temporary) / "Where.ipa"
+
+            def download(payload, limit):
+                opener.return_value.open.return_value = io.BytesIO(payload)
+                with patch(
+                    "Tools.InstallerKit.circleci_distribution.MAX_IPA_BYTES", limit
                 ):
-                    opener.return_value.open.return_value = io.BytesIO(contents)
-                    with self.assertRaises((ValueError, zipfile.BadZipFile)):
-                        download_ipa(
-                            ARTIFACT_URL,
-                            destination,
-                            archive_request(),
-                            "fixture-token",
-                        )
-                self.assertEqual(list(Path(temporary).iterdir()), [])
+                    download_ipa(
+                        ARTIFACT_URL, destination, archive_request(), "fixture-token"
+                    )
+
+            with self.assertRaises(zipfile.BadZipFile):
+                download(b"not an IPA", len(contents))
+            self.assertEqual(list(Path(temporary).iterdir()), [])
+
+            with self.assertRaisesRegex(ValueError, "exceeds the release asset limit"):
+                download(contents, len(contents) - 1)
+            self.assertEqual(list(Path(temporary).iterdir()), [])
+
+            download(contents, len(contents))
+            self.assertEqual(destination.read_bytes(), contents)
 
     def test_artifact_urls_and_redirects_reject_http_and_unrelated_hosts(self):
         for url in (

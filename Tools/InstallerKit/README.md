@@ -250,6 +250,22 @@ The checked build rechecks [live permission](distribution_checks.py) before send
 
 The client hashes and uploads the retained bytes. Replacing the file during a network call cannot substitute another build. This costs one IPA in memory during the checks, even when the publisher skips. Each job checks the file it receives. The transfer still relies on CircleCI and the controller. The signer supplies no independent digest.
 
+### Recovering a release
+
+[The per-app workflow](../../.github/workflows/installer-distribute-app.yml) passes the original **archive attempt** to `finish`. Tags have the form `installer-<app-id>-<channel>-<run>-<attempt>`. If only publication retries on workflow attempt 2, a Where archive for PR 42 from run 12, attempt 1 still uses `installer-where-pr-42-12-1` and `manifests/where/pr-42/12-1.plist`. The app’s bundle version comes from the IPA.
+
+If GitHub saved a change but the reply was lost, retry publication with the original IPA. [The client](github_releases.py) checks the tag, release body including its digest, and prerelease flag. A verified asset is a single complete `app.ipa` with the expected size, SHA-256 digest and URL.
+
+| What GitHub already saved | What the retry writes to the release |
+| --- | --- |
+| Matching draft without an asset | Upload the IPA and publish the draft |
+| Matching draft with a verified asset | Publish the draft |
+| Matching published release with a verified asset | Nothing. Recheck the asset and return its URL. |
+
+Only a draft can have a temporary `untagged-…` download URL in the same repository. On publication, verify the release identity again, fetch the asset list and require the same asset ID and canonical tag URL. A new job has no earlier asset ID and must verify the published release and file again.
+
+On an ambiguous listing, mismatched build or incomplete upload, stop and inspect the release. Never replace an asset. If the original IPA is unavailable, request a new eligible archive. [The offline handoff tests](Tests/test_distribution_boundaries.py) exercise each retry in a fresh interpreter and pass the unchanged receipt to the writer.
+
 ### From a signed build to an install offer
 
 1. After verifying the published release and its asset, [`installer_distribution finish --app … --receipt …`](installer_distribution.py) writes the app, channel, selected source, run, archive attempt, bundle version, build details and URLs to a temporary file.
@@ -311,13 +327,6 @@ An inactive channel without releases or progress shows **No build yet**, rather 
 Status pages link to the exact workflow attempt. Refresh after its Pages deployment to see the new state.
 If the status job or Pages deployment cannot finish, the previously deployed page remains visible.
 Existing native clients ignore this optional metadata and continue to use `active` and retained releases.
-
-Release tags use `installer-<app-id>-<channel>-<run>-<attempt>` and contain one `app.ipa` asset.
-The publisher verifies the uploaded asset's URL, size, and SHA-256 digest before publishing its draft.
-Draft assets can use a temporary `untagged-…` URL under the same repository.
-After publication, the publisher verifies the same asset's identity, size, digest, and final tag URL before returning its install URL.
-Retries reuse matching assets. Published bytes are never replaced.
-Tags anchor to trusted `main`. The release notes and signed stamp identify the actual source commit.
 
 ### Retained releases
 

@@ -27,7 +27,7 @@ WORKFLOW = "Installer Archive"
 JOB = "Archive App"
 ARTIFACT = "installer/app.ipa"
 SUPERSEDED_MAIN = "installer/superseded-main"
-MAX_IPA_BYTES = 2_000_000_000  # GitHub Release asset limit; reject oversized handoffs.
+MAX_IPA_BYTES = 2_000_000_000  # Inclusive download cap, below the release limit.
 
 
 def download_ipa(url, destination, request, token):

@@ -1,6 +1,7 @@
 """Run the real distribution operations with unwanted dependencies unavailable."""
 
 import base64
+from copy import deepcopy
 import hashlib
 import json
 from pathlib import Path
@@ -148,6 +149,13 @@ with patch("builtins.open", deny), patch("io.open", deny), patch("time.sleep", d
             )
 
 
+# App version, workflow run and archive attempt are independent identities.
+BUNDLE_VERSION = "427"
+CREATE = "POST /releases"
+UPLOAD = "POST /releases/123/assets?name=app.ipa"
+PUBLISH = "PATCH /releases/123"
+
+
 class CommandHandoffTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
@@ -180,6 +188,17 @@ class CommandHandoffTests(unittest.TestCase):
         ]
         self.site_args = ["--repository", REPO, "--feed-url", FEED_URL]
 
+    def assert_only_reads(self, effects, *expected):
+        self.assertEqual(
+            effects,
+            {
+                "reads": list(expected),
+                "release_writes": [],
+                "writes": [],
+                "dispatches": 0,
+            },
+        )
+
     def test_skipped_plan_and_absent_receipt_need_neither_the_other_command_nor_github(
         self,
     ):
@@ -193,9 +212,7 @@ class CommandHandoffTests(unittest.TestCase):
         )
         self.assertIn("unchanged", output)
         for result in (plan, feed):
-            self.assertEqual(
-                result, {"reads": [], "uploads": [], "writes": [], "dispatches": 0}
-            )
+            self.assert_only_reads(result)
 
     def test_progress_and_superseded_cleanup_need_no_distribution_or_release_service(
         self,
@@ -234,13 +251,17 @@ class CommandHandoffTests(unittest.TestCase):
             self.assertEqual(result["reads"], ["catalog", "main"])
             self.assertEqual(result["dispatches"], 1)
 
-    def finish(self, ipa, **options):
+    def finish(self, ipa, *, pr=None, receipt=None, **options):
         return invoke(
             "installer_distribution",
             "finish",
             "--app",
             "where",
             *self.event_args,
+            "--source-sha",
+            SHA,
+            "--output",
+            ipa.with_name("summary.md"),
             "--ipa",
             ipa,
             "--run",
@@ -248,11 +269,11 @@ class CommandHandoffTests(unittest.TestCase):
             "--attempt",
             "1",
             "--receipt",
-            self.receipt,
+            self.receipt if receipt is None else receipt,
             "--feed-url",
             FEED_URL,
             head="b" * 40,
-            pr=self.pr,
+            pr=self.pr if pr is None else pr,
             **options,
         )
 
@@ -261,17 +282,14 @@ class CommandHandoffTests(unittest.TestCase):
         catalog = where_catalog(13)
         write_ipa(ipa, publication_stamps(run="99"))
         _, wrong = self.finish(ipa, catalog=catalog, error="IPA InstallerRun")
-        self.assertEqual(
-            wrong, {"reads": [], "uploads": [], "writes": [], "dispatches": 0}
-        )
+        self.assert_only_reads(wrong)
         self.assertFalse(self.receipt.exists())
 
         write_ipa(ipa, publication_stamps(), omit=WIDGET_PROFILE)
         output, older = self.finish(ipa, catalog=catalog)
         self.assertIn("newer published build", output)
-        self.assertEqual(
-            older, {"reads": ["catalog"], "uploads": [], "writes": [], "dispatches": 0}
-        )
+        self.assert_only_reads(older, "catalog")
+        self.assertFalse(ipa.with_name("summary.md").exists())
         self.assertFalse(self.receipt.exists())
 
     def test_lost_approval_or_a_moved_head_prevents_release_and_receipt(self):
@@ -279,18 +297,9 @@ class CommandHandoffTests(unittest.TestCase):
         write_ipa(ipa, publication_stamps())
         for pr in (dict(self.pr, labels=[]), pull_request(sha="d" * 40)):
             with self.subTest(pr=pr):
-                self.pr = pr
-                output, effects = self.finish(ipa)
+                output, effects = self.finish(ipa, pr=pr)
                 self.assertIn("Skipped:", output)
-                self.assertEqual(
-                    effects,
-                    {
-                        "reads": ["catalog", "pr"],
-                        "uploads": [],
-                        "writes": [],
-                        "dispatches": 0,
-                    },
-                )
+                self.assert_only_reads(effects, "catalog", "pr")
                 self.assertFalse(self.receipt.exists())
 
     def test_a_same_size_replacement_during_the_pr_check_cannot_change_the_upload(self):
@@ -303,30 +312,34 @@ class CommandHandoffTests(unittest.TestCase):
         self.assertNotEqual(expected, replacement)
         _, effects = self.finish(ipa, replace_ipa=(other, ipa))
         self.assertEqual(ipa.read_bytes(), replacement)
-        [uploaded] = effects["uploads"]
-        self.assertEqual(base64.b64decode(uploaded), expected)
+        stored = effects["stored"]
+        self.assertEqual(base64.b64decode(stored["ipa"]), expected)
         digest = hashlib.sha256(expected).hexdigest()
-        self.assertEqual(effects["assets"][0]["digest"], "sha256:" + digest)
-        self.assertIn(digest, effects["release"]["body"])
-        self.assertIn("/commit/" + SHA, effects["release"]["body"])
+        self.assertEqual(stored["assets"][0]["digest"], "sha256:" + digest)
+        self.assertIn(digest, stored["release"]["body"])
+        self.assertIn("/commit/" + SHA, stored["release"]["body"])
         receipt = json.loads(self.receipt.read_text())
         self.assertEqual(receipt["sha"], SHA)
         self.assertEqual(receipt["buildDetails"]["sizeBytes"], len(expected))
 
     def test_finish_hands_the_exact_receipt_to_a_writer_without_upload_access(self):
         ipa = self.root / "app.ipa"
-        write_ipa(ipa, publication_stamps())
+        write_ipa(ipa, {**publication_stamps(), "CFBundleVersion": BUNDLE_VERSION})
         expected = ipa.read_bytes()
         _, finish = self.finish(ipa)
+        summary = ipa.with_name("summary.md").read_text()
+        self.assertIn("https://fixture.github.io/Stuff/apps/where/pr-42/", summary)
+        self.assertIn(SHA, summary)
         self.assertEqual(finish["reads"], ["catalog", "pr", "main"])
         self.assertEqual(finish["writes"], [])
         self.assertEqual(finish["dispatches"], 0)
-        self.assertEqual(finish["release"]["target_commitish"], "b" * 40)
-        self.assertEqual(finish["release"]["tag_name"], "installer-where-pr-42-12-1")
-        self.assertIs(finish["release"]["draft"], False)
-        [uploaded] = finish["uploads"]
-        self.assertEqual(base64.b64decode(uploaded), expected)
-        [asset] = finish["assets"]
+        self.assertEqual(finish["release_writes"], [CREATE, UPLOAD, PUBLISH])
+        stored = finish["stored"]
+        self.assertEqual(stored["release"]["target_commitish"], "b" * 40)
+        self.assertEqual(stored["release"]["tag_name"], "installer-where-pr-42-12-1")
+        self.assertIs(stored["release"]["draft"], False)
+        self.assertEqual(base64.b64decode(stored["ipa"]), expected)
+        [asset] = stored["assets"]
         self.assertEqual(
             asset["digest"], "sha256:" + hashlib.sha256(expected).hexdigest()
         )
@@ -344,16 +357,25 @@ class CommandHandoffTests(unittest.TestCase):
         self.assertEqual(build["buildDetails"]["sizeBytes"], len(expected))
         self.assertFalse({"pullRequestTitle", "baseSHA", "commits"} & build.keys())
 
+        self.check_writer(self.receipt)
+
         args = ["--receipt", self.receipt, *self.site_args]
+        del build["run"]
+        self.receipt.write_text(json.dumps(build))
+        _, invalid = invoke("installer_update_feed", *args, pr=self.pr, error="'run'")
+        self.assert_only_reads(invalid)
+
+    def check_writer(self, receipt):
+        content = receipt.read_bytes()
+        build = json.loads(content)
+        self.assertEqual(build["bundleVersion"], BUNDLE_VERSION)
+        args = ["--receipt", receipt, *self.site_args]
         _, stale = invoke("installer_update_feed", *args, pr=dict(self.pr, labels=[]))
-        self.assertEqual(
-            stale,
-            {"reads": ["catalog", "pr"], "uploads": [], "writes": [], "dispatches": 0},
-        )
+        self.assert_only_reads(stale, "catalog", "pr")
         _, fresh = invoke(
             "installer_update_feed", *args, pr=pull_request("Current title")
         )
-        self.assertEqual(self.receipt.read_bytes(), content)
+        self.assertEqual(receipt.read_bytes(), content)
         self.assertEqual(fresh["reads"], ["catalog", "pr"])
         self.assertEqual(fresh["dispatches"], 1)
         [catalog] = fresh["writes"]
@@ -377,11 +399,118 @@ class CommandHandoffTests(unittest.TestCase):
         self.assertEqual(
             item["assets"], [{"kind": "software-package", "url": build["ipaURL"]}]
         )
-        self.assertEqual(item["metadata"]["bundle-version"], build["bundleVersion"])
+        self.assertEqual(item["metadata"]["bundle-version"], BUNDLE_VERSION)
 
-        del build["run"]
-        self.receipt.write_text(json.dumps(build))
-        _, invalid = invoke("installer_update_feed", *args, pr=self.pr, error="'run'")
-        self.assertEqual(
-            invalid, {"reads": [], "uploads": [], "writes": [], "dispatches": 0}
+    def new_job(self, original, **options):
+        # Each job gets a new directory and interpreter, even on the same runner.
+        directory = Path(tempfile.mkdtemp(dir=self.root))
+        ipa = directory / "app.ipa"
+        ipa.write_bytes(original)
+        receipt = directory / "receipt.json"
+        _, effects = self.finish(ipa, receipt=receipt, **options)
+        self.assertEqual(effects["writes"], [])
+        self.assertEqual(effects["dispatches"], 0)
+        return effects, receipt
+
+    def test_recovery_repeats_only_unfinished_writes_and_hands_off_the_same_receipt(
+        self,
+    ):
+        ipa = self.root / "original.ipa"
+        write_ipa(ipa, {**publication_stamps(), "CFBundleVersion": BUNDLE_VERSION})
+        original = ipa.read_bytes()
+        clean, clean_receipt = self.new_job(original)
+        write_ipa(ipa, {**publication_stamps(), "CFBundleVersion": "428"})
+        replacement = ipa.read_bytes()
+        self.assertEqual(len(replacement), len(original))
+        for lost, saved, remaining in (
+            (CREATE, [CREATE], [UPLOAD, PUBLISH]),
+            (UPLOAD, [CREATE, UPLOAD], [PUBLISH]),
+            (PUBLISH, [CREATE, UPLOAD, PUBLISH], []),
+        ):
+            with self.subTest(lost=lost):
+                failed, missing = self.new_job(
+                    original,
+                    releases={"lose_reply": lost},
+                    error="<urlopen error lost release reply>",
+                )
+                self.assertFalse(missing.exists())
+                self.assertEqual(failed["release_writes"], saved)
+                remote = failed["stored"]
+                self.assertIs(remote["release"]["draft"], lost != PUBLISH)
+                self.assertEqual(len(remote["assets"]), 0 if lost == CREATE else 1)
+
+                denied, missing = self.new_job(
+                    original,
+                    releases={"stored": remote},
+                    workflow_attempt=2,
+                    pr=dict(self.pr, labels=[]),
+                )
+                self.assertFalse(missing.exists())
+                self.assert_only_reads(denied, "catalog", "pr")
+
+                refused, missing = self.new_job(
+                    replacement,
+                    releases={"stored": remote},
+                    workflow_attempt=2,
+                    error="Existing release does not match this build",
+                )
+                self.assertFalse(missing.exists())
+                self.assertEqual(refused["release_writes"], [])
+                self.assertEqual(refused["stored"], remote)
+
+                recovered, receipt = self.new_job(
+                    original, releases={"stored": remote}, workflow_attempt=2
+                )
+                self.assertEqual(recovered["reads"], ["catalog", "pr"])
+                self.assertEqual(recovered["release_writes"], remaining)
+                self.assertEqual(recovered["stored"], clean["stored"])
+                self.assertEqual(receipt.read_bytes(), clean_receipt.read_bytes())
+                self.check_writer(receipt)
+
+    def test_equal_catalog_build_can_recover_but_damaged_assets_never_get_a_receipt(
+        self,
+    ):
+        ipa = self.root / "original.ipa"
+        write_ipa(ipa, publication_stamps())
+        original = ipa.read_bytes()
+        clean, first = self.new_job(original)
+        retry, recovered = self.new_job(
+            original,
+            catalog=where_catalog(12),
+            releases={"stored": clean["stored"]},
+            workflow_attempt=2,
         )
+        self.assertEqual(retry["release_writes"], [])
+        self.assertEqual(recovered.read_bytes(), first.read_bytes())
+
+        for draft in (True, False):
+            for change in (
+                {"digest": "sha256:wrong"},
+                {"size": len(original) + 1},
+                {"state": "starter"},
+                {"browser_download_url": "https://other.example/app.ipa"},
+            ):
+                with self.subTest(draft=draft, change=change):
+                    damaged = deepcopy(clean["stored"])
+                    damaged["release"]["draft"] = draft
+                    damaged["assets"][0].update(change)
+                    refused, absent = self.new_job(
+                        original,
+                        releases={"stored": damaged},
+                        workflow_attempt=2,
+                        error="Release IPA verification failed",
+                    )
+                    self.assertFalse(absent.exists())
+                    self.assertEqual(refused["release_writes"], [])
+                    self.assertEqual(refused["stored"], damaged)
+
+    def test_changed_asset_id_at_publication_never_yields_a_receipt(self):
+        ipa = self.root / "app.ipa"
+        write_ipa(ipa, publication_stamps())
+        _, effects = self.finish(
+            ipa,
+            releases={"published_asset_changes": {"id": 789}},
+            error="Published release IPA identity changed",
+        )
+        self.assertEqual(effects["release_writes"], [CREATE, UPLOAD, PUBLISH])
+        self.assertFalse(self.receipt.exists())

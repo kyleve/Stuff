@@ -1,6 +1,7 @@
 from copy import deepcopy
 import json
 import unittest
+from urllib.error import URLError
 
 from Tools.InstallerKit.github_releases import GitHubReleases
 from Tools.InstallerKit.Tests.Support.github_releases_fixtures import (
@@ -60,6 +61,40 @@ class GitHubReleasesTests(unittest.TestCase):
                 self.ipa = contents
                 self.publish()
         self.assertEqual(self.server.requests, [])
+
+    def test_a_malformed_listing_cannot_authorize_repeating_a_saved_write(self):
+        drafts = "/releases?per_page=100&page=1"
+        uploads = "/releases/123/assets?per_page=100"
+        # The transport represents a 204 as {}. Even a list is ambiguous if
+        # we cannot tell which tag an existing draft belongs to.
+        for lost, listing, reply in (
+            ("POST /releases", drafts, {}),
+            ("POST /releases", drafts, [{"tag_name": None}]),
+            ("POST /releases", drafts, [{}]),
+            ("POST /releases/123/assets?name=app.ipa", uploads, {}),
+        ):
+            with self.subTest(listing=listing, reply=reply):
+                server = ReleaseServer(lose_reply=lost)
+                self.publisher = GitHubReleases(
+                    "fixture/Stuff", "fixture-token", server
+                )
+                with self.assertRaises(URLError):
+                    self.publish()
+
+                def malformed(request, **options):
+                    response = server(request, **options)
+                    if request.full_url.endswith(listing):
+                        return reply
+                    return response
+
+                server.requests.clear()
+                server.lose_reply = None
+                self.publisher = GitHubReleases(
+                    "fixture/Stuff", "fixture-token", malformed
+                )
+                with self.assertRaisesRegex(ValueError, "listing"):
+                    self.publish()
+                self.assertEqual(server.writes, [])
 
     def test_private_repository_fails_before_mutation(self):
         self.server.private = True

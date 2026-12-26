@@ -71,6 +71,15 @@ class GitHubReleases:
             allow_missing=allow_missing,
         )
 
+    def _listing(self, path):
+        # Only an actual list can establish that a previous write is missing.
+        items = self.request("GET", path)
+        if not isinstance(items, list) or any(
+            not isinstance(item, dict) for item in items
+        ):
+            raise ValueError("Invalid GitHub release or asset listing")
+        return items
+
     def find(self, tag):
         release = self.request("GET", f"/releases/tags/{tag}", allow_missing=True)
         if release is not None:
@@ -79,8 +88,14 @@ class GitHubReleases:
         # an interrupted upload without creating duplicate releases.
         page = 1
         while True:
-            releases = self.request("GET", f"/releases?per_page=100&page={page}")
-            matches = [release for release in releases if release["tag_name"] == tag]
+            releases = self._listing(f"/releases?per_page=100&page={page}")
+            matches = []
+            for release in releases:
+                listed_tag = release.get("tag_name")
+                if not isinstance(listed_tag, str):
+                    raise ValueError("Invalid tag in GitHub release listing")
+                if listed_tag == tag:
+                    matches.append(release)
             if len(matches) > 1:
                 raise ValueError("Multiple releases use this build tag")
             if matches:
@@ -138,7 +153,7 @@ class GitHubReleases:
                 },
             )
         release_id = _verified_release_id(release, tag, body)
-        assets = self.request("GET", f"/releases/{release_id}/assets?per_page=100")
+        assets = self._listing(f"/releases/{release_id}/assets?per_page=100")
         if len(assets) > 1 or (assets and assets[0].get("name") != "app.ipa"):
             raise ValueError("Unexpected assets in the build release")
         if assets:
@@ -163,7 +178,7 @@ class GitHubReleases:
                 raise ValueError("Published release identity changed")
             # GitHub assigns drafts an untagged URL. Read the asset again after
             # publication before advertising the canonical installation URL.
-            assets = self.request("GET", f"/releases/{release_id}/assets?per_page=100")
+            assets = self._listing(f"/releases/{release_id}/assets?per_page=100")
             if len(assets) != 1 or assets[0].get("id") != asset_id:
                 raise ValueError("Published release IPA identity changed")
             self._verify_asset(assets[0], size, digest, expected_url, draft=False)
