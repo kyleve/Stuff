@@ -137,7 +137,7 @@ On 2026-12-25 the user confirmed sync for all three tables, including GPS, and r
 
 ## Review and delivery
 
-[Planning PR #827](https://github.com/kyleve/Stuff/pull/827) · Phases 01, 02 and 03 · [Named revision `6f11857d34d3f08227b9cc142269eb72a936980c`](https://github.com/kyleve/Stuff/tree/6f11857d34d3f08227b9cc142269eb72a936980c/Plans/2026-12-25-where-derived-presence). Implementation has not started. Continue on that PR while it is open.
+[Planning PR #827](https://github.com/kyleve/Stuff/pull/827) proposes [revision `d70cf2a2f89fc2726f944f9afefe2d37b0105d9f`](https://github.com/kyleve/Stuff/tree/d70cf2a2f89fc2726f944f9afefe2d37b0105d9f/Plans/2026-12-25-where-derived-presence) for phases 01, 02 and 03. It adds [phase summaries](#phase-summaries) to the [original proposal](https://github.com/kyleve/Stuff/tree/6f11857d34d3f08227b9cc142269eb72a936980c/Plans/2026-12-25-where-derived-presence). Implementation has not started. Continue on that PR while it is open.
 
 ## Outcome
 
