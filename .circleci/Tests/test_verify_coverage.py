@@ -126,39 +126,46 @@ class VerificationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "groupedSuiteOwners"):
             self.verify()
 
-    def test_failed_duplicate_missing_extra_and_all_skipped_groups_are_rejected(self):
-        for worker, name in (("units", "FooTests"), ("snapshots-0", "FooTests/Views")):
-            for error in (
-                "failure",
-                "error",
-                "skipped",
-                "duplicate",
-                "missing",
-                "extra",
-            ):
-                with (
-                    self.subTest(worker=worker, error=error),
-                    self.assertRaises(ValueError),
-                ):
-                    report = ET.Element("testsuites")
-                    case = ET.SubElement(
-                        report, "testcase", file="FooTests/Views", id="first"
-                    )
-                    if error == "duplicate":
-                        report.append(case)
-                    elif error == "missing":
-                        report.remove(case)
-                    elif error == "extra":
-                        ET.SubElement(
-                            report, "testcase", file="ExtraTests/Views", id="first"
-                        )
-                    else:
-                        ET.SubElement(case, error)
-                    coverage.check_cases(report, worker, {name})
+
+class CaseCoverageTests(unittest.TestCase):
+    def test_failed_duplicate_and_unexpected_tests_invalidate_a_passing_bundle(self):
+        for error in ("failure", "error", "duplicate", "extra"):
+            with self.subTest(error=error):
+                report = ET.Element("testsuites")
+                ET.SubElement(report, "testcase", file="FooTests/Views", id="first")
+                case = ET.SubElement(
+                    report, "testcase", file="FooTests/Views", id="second"
+                )
+                if error == "duplicate":
+                    report.append(case)
+                elif error == "extra":
+                    case.set("file", "ExtraTests/Views")
+                else:
+                    ET.SubElement(case, error)
+                with self.assertRaises(ValueError):
+                    coverage.check_cases(report, "units", {"FooTests"})
+
+    def test_units_need_a_pass_per_bundle_but_snapshots_need_one_per_suite(self):
+        report = ET.Element("testsuites")
+        skipped = ET.SubElement(report, "testcase", file="FooTests/Views", id="first")
+        ET.SubElement(skipped, "skipped")
+        with self.assertRaisesRegex(ValueError, "FooTests"):
+            coverage.check_cases(report, "units", {"FooTests"})
+
+        ET.SubElement(report, "testcase", file="FooTests/Models", id="first")
+        self.assertEqual(coverage.check_cases(report, "units", {"FooTests"}), 2)
+        suites = {"FooTests/Views", "FooTests/Models"}
+        with self.assertRaisesRegex(ValueError, "FooTests/Views"):
+            coverage.check_cases(report, "snapshots-0", suites)
+        ET.SubElement(report, "testcase", file="FooTests/Views", id="second")
+        self.assertEqual(coverage.check_cases(report, "snapshots-0", suites), 3)
 
     def test_only_empty_intake_can_omit_junit(self):
-        with self.assertRaises(ValueError):
-            coverage.stage(self.build, "units", None, "unit-job")
+        with (
+            tempfile.TemporaryDirectory() as build,
+            self.assertRaisesRegex(ValueError, "require a JUnit"),
+        ):
+            coverage.stage(Path(build), "units", None, "unit-job")
         empty = ET.Element("testsuites")
         self.assertEqual(coverage.check_cases(empty, "snapshots-3", set()), 0)
         with self.assertRaisesRegex(ValueError, "missing"):

@@ -68,18 +68,14 @@ class ToolDiscoveryTests(unittest.TestCase):
     def test_separate_python_suites_need_a_successful_case(self):
         directory = self.root / "other"
         directory.mkdir()
-        for case, expected in (
+        for source, expected in (
             ("", False),
-            ("self.skipTest('unavailable')", False),
-            ("self.fail('broken')", False),
-            ("pass", True),
+            (PYTHON.replace("print(__name__)", "self.skipTest('unavailable')"), False),
+            (PYTHON + "\n    def test_failure(self): self.fail('broken')\n", False),
+            (PYTHON, True),
         ):
-            with self.subTest(case=case):
-                if case:
-                    self.write(
-                        "other/test_separate.py",
-                        PYTHON.replace("print(__name__)", case),
-                    )
+            with self.subTest(source=source):
+                self.write("other/test_separate.py", source)
                 result = subprocess.run(
                     [
                         sys.executable,
