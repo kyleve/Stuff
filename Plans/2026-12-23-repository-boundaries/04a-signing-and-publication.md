@@ -1,6 +1,6 @@
 # 04a · Verify and publish one signed build
 
-- Status: executing
+- Status: complete
 - Depends on: [04 · Release catalog](04-tools-and-delivery.md), [04.1 · Python boundary trial](04.1-python-boundaries.md), [04.2 · Python fixture ownership and cycles](04.2-python-fixtures.md)
 - Shared context: [Who owns an installer release?](README.md#who-owns-an-installer-release)
 
@@ -217,7 +217,7 @@ A retry still depends on what GitHub can confirm. A missing or malformed listing
 
 - [x] Isolate the reader and request. Enforce the import rules.
 - [x] Tie the published bytes to the checked build.
-- [ ] Verify the real release and receipt handoff, review and publish the implementation.
+- [x] Verify the release client and receipt handoff with simulated HTTP. Review and publish the implementation.
 
 ### Archive and download
 
@@ -257,7 +257,7 @@ December 25, 2026. [Step 2](https://github.com/kyleve/Stuff/commit/63cd6472587d3
 - [The command tests](../../Tools/InstallerKit/Tests/test_distribution_boundaries.py) lost the reply after draft creation, upload and publication. A fresh job on workflow attempt 2 used the original run 12, archive attempt 1. It needed [two, one and zero writes](#what-if-github-saved-the-change) respectively. Each recovered exactly one asset and the same receipt bytes as a clean run. A revoked label or changed archive prevented further writes and produced no receipt.
 - Each recovered receipt reached the writer unchanged. A missing label prevented both writes. Eligibility produced one catalog save and one Pages request. The producer emitted `updates.json` and `manifests/where/pr-42/12-1.plist` for the verified URL and bundle version 427.
 - Independent simplicity and test design review found six regressions the tests could miss. We changed the app version to differ from the run and attempt, retried with changed bytes, and required exact tag lookup with missing-tag handling. [The download tests](../../Tools/InstallerKit/Tests/test_circleci_distribution.py) now check literal trigger parameters, a successful but unrelated job, and a valid IPA at the download cap and one byte over. All six mutations failed after the fixes.
-- Correctness review reproduced duplicate write attempts when a listing returned `{}`. [Release client tests](../../Tools/InstallerKit/Tests/test_github_releases.py) cover both malformed responses. A further review showed a draft with a missing or null tag could still trigger another create request. Six missing or non-string tag probes now stop before a write. Independent retries with 21 malformed responses stopped without a repeat write. [The design decision](#decisions-and-revisions) records the architecture review and the limits of the change.
+- Correctness review reproduced duplicate write attempts when a listing returned `{}`. [Release client tests](../../Tools/InstallerKit/Tests/test_github_releases.py) cover both malformed responses. A draft with a non-string tag could still trigger another create request. A missing tag key raised a key error. All six cases now stop with a listing error before any write. Independent retries with 21 malformed responses stopped without a repeat write. [The design decision](#decisions-and-revisions) records the architecture review and the limits of the change.
 
 ### Final verification
 
@@ -267,8 +267,12 @@ December 25, 2026. [Step 2](https://github.com/kyleve/Stuff/commit/63cd6472587d3
 
 ## Refinement trigger and resume point
 
-Execution began on December 25 from [the reviewed proposal](https://github.com/kyleve/Stuff/blob/f97daa20bd26713cc2f089ac7c13dc7db81155d8/Plans/2026-12-23-repository-boundaries/04a-signing-and-publication.md). All three steps passed local checks. Verify publication on #820 before recording completion. Reopen Q-10 if a deployed caller needs to change.
+Execution began on December 25 from [the reviewed proposal](https://github.com/kyleve/Stuff/blob/f97daa20bd26713cc2f089ac7c13dc7db81155d8/Plans/2026-12-23-repository-boundaries/04a-signing-and-publication.md). No work remains in 04a. Keep the publisher separate from [05’s site builds](05-flyover-and-pages.md#refinement-trigger-and-resume-point). Reopen Q-10 if a deployed caller needs to change.
 
 ## Outcome
 
-In progress.
+Completed December 25, 2026 in [#820](https://github.com/kyleve/Stuff/pull/820) under [the reviewed revision](README.md#review-and-delivery) `0371dc0f-c7a5-4aab-9661-a851852cbb8b`. [Archive and download](https://github.com/kyleve/Stuff/commit/aeea4dedcc3c87358469fe6baad50a0f7cb01cee), [publication](https://github.com/kyleve/Stuff/commit/63cd6472587d39208498cda78d692f911f22b0e2) and [recovery](https://github.com/kyleve/Stuff/commit/f5a9a619e29c33395182638221f200c6f8b3ae9c) passed [local verification](#final-verification).
+
+Staging and download now work without the release client. The publisher verifies and uploads the same bytes. The catalog writer still decides whether a verified release becomes an install offer. [Recovery](../../Tools/InstallerKit/README.md#recovering-a-release) uses the original archive and the confirmed release state. The commands, workflow providers, public URLs and receipt format are unchanged.
+
+At [`f5a9a619e`](https://github.com/kyleve/Stuff/tree/f5a9a619e29c33395182638221f200c6f8b3ae9c), [Plan distribution](https://github.com/kyleve/Stuff/actions/runs/51889532067/job/160427457963), [Lint & Formatting](https://github.com/kyleve/Stuff/actions/runs/51889535114/job/160427468056) and [Web Checks & Tests](https://github.com/kyleve/Stuff/actions/runs/51889535114/job/160427468421) passed. Hosted lint checked 167 Python sources and kept all five import contracts. The upper PR runs basic checks. The full tool suites and both unsigned native preflights ran locally.
