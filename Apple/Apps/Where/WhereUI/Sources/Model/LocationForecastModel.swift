@@ -125,23 +125,8 @@ final class LocationForecastModel {
         }
     }
 
-    func plannedPresence(on day: CalendarDay) -> PlanningDayPresence {
-        planning.plannedPresence(on: day, asOf: today)
-    }
-
     func plannedIntervals(intersecting year: Int) -> [PlannedStayInterval] {
         planning.stayIntervals(intersecting: year, asOf: today)
-    }
-
-    func homeIntervals(intersecting year: Int) -> [PlannedHomeInterval] {
-        planning.homeIntervals(intersecting: year, asOf: today)
-    }
-
-    func plannedRegionSummaries(in month: CalendarMonth) -> [PlanningRegionSummary] {
-        guard let first = month.days.first, let last = month.days.last else { return [] }
-        let start = CalendarDay(from: first.date, in: calendar)
-        let end = CalendarDay(from: last.date, in: calendar)
-        return planning.regionSummaries(in: start ... end, asOf: today)
     }
 
     func create(stay: PlannedStay) async throws {

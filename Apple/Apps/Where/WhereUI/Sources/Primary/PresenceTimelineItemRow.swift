@@ -37,7 +37,7 @@ struct PresenceTimelineItemRow: View {
                 let row = PlannedPresenceJourneyRow(
                     item: plan,
                     calendar: calendar,
-                    daysInYear: report.daysInSelectedYear,
+                    selectedYear: report.selectedYear,
                     isFirst: isFirst,
                     isLast: isLast,
                     cardPosition: item.continues(previous, calendar: calendar)
@@ -49,6 +49,14 @@ struct PresenceTimelineItemRow: View {
                 } else {
                     row
                 }
+            case let .gap(dates):
+                TimelineGapRow(
+                    dates: dates,
+                    calendar: calendar,
+                    selectedYear: report.selectedYear,
+                    isFirst: isFirst,
+                    isLast: isLast,
+                )
             case .estimate:
                 LocationForecastPanel(
                     forecasts: forecasts,

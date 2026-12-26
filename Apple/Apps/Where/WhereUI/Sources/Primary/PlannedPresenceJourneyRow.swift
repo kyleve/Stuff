@@ -7,7 +7,7 @@ import WherePresentation
 struct PlannedPresenceJourneyRow: View {
     let item: PlanningTimelineItem
     let calendar: Calendar
-    let daysInYear: Int
+    let selectedYear: Int
     let isFirst: Bool
     let isLast: Bool
     let cardPosition: PresenceJourneyCardPosition
@@ -21,11 +21,9 @@ struct PlannedPresenceJourneyRow: View {
         let row = timeline.row
         let planned = timeline.planned
         let style = regionStyles.style(for: item.region)
-        let start = item.start.startOfDay(in: calendar)
-        let end = item.end.startOfDay(in: calendar)
-        let dateRange = DateRangeFormatting.abbreviated(
-            start: start,
-            end: end,
+        let dateRange = DateRangeFormatting.timeline(
+            item.start ... item.end,
+            selectedYear: selectedYear,
             calendar: calendar,
         )
         HStack(spacing: rail.toCardSpacing) {
@@ -37,7 +35,7 @@ struct PlannedPresenceJourneyRow: View {
                 dateRange: dateRange,
                 dayCount: item.dayCount,
                 detailLabel: WhereFormat.planningMembership(item.membership),
-                daysInYear: daysInYear,
+                daysInYear: calendar.dayCount(ofYear: selectedYear),
                 position: cardPosition,
                 tint: style.tint,
             )
@@ -80,13 +78,13 @@ struct PlannedPresenceJourneyRow: View {
         let report = PreviewSupport.plannedStayYearReportModel()
         if let item = PlanningTimelineItem.items(
             planning: report.forecasts.planning,
-            year: PreviewSupport.year,
+            in: CalendarDay.yearRange(PreviewSupport.year),
             today: report.forecasts.today,
         ).first {
             PlannedPresenceJourneyRow(
                 item: item,
                 calendar: report.calendar,
-                daysInYear: 365,
+                selectedYear: report.selectedYear,
                 isFirst: true,
                 isLast: true,
                 cardPosition: .standalone,

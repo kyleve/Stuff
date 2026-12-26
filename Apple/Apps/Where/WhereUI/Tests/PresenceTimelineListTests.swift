@@ -8,6 +8,59 @@ import WhereCore
 
 @MainActor
 struct PresenceTimelineListTests {
+    @Test func gapsCoverOnlyUnassignedDaysThroughTheLastPossibleDeparture() throws {
+        let today = CalendarDay(year: 2026, month: 12, day: 26)
+        let first = try PlannedStay(
+            id: .init(rawValue: UUID()),
+            region: .newYork,
+            arrival: .init(exact: today.adding(days: 3)),
+            departure: .init(earliest: today.adding(days: 7), latest: today.adding(days: 10)),
+        )
+        let nested = PreviewSupport.plannedStay(
+            region: .california,
+            from: today.adding(days: 4),
+            through: today.adding(days: 5),
+        )
+        let last = PreviewSupport.plannedStay(
+            region: .ontario,
+            from: today.adding(days: 12),
+            through: today.adding(days: 12),
+            id: UUID(),
+        )
+        let projection = YearPlanning(
+            planning: PlanningSnapshot(stays: [last, nested, first], homeRegion: nil),
+            year: today.year,
+            today: today,
+        )
+        let planned = PlanningTimelineItem.items(
+            planning: projection.planning,
+            in: projection.range,
+            today: today,
+        )
+        let rows = PresenceTimelineRows.Item.ordered(
+            recorded: [],
+            planned: planned,
+            planningStart: today.adding(days: 1),
+            estimateDay: nil,
+            calendar: PlanningModelTestSupport.calendar,
+        )
+        let singleDay = today.adding(days: 11)
+        #expect(rows.map(\.id) == [
+            .gap(today.adding(days: 1) ... today.adding(days: 2)),
+            .planned(.stay(first.id)),
+            .planned(.stay(nested.id)),
+            .gap(singleDay ... singleDay),
+            .planned(.stay(last.id)),
+        ])
+        #expect(planned.first?.dayCount == DayBounds(lower: 5, upper: 8))
+        #expect(planned.last?.end == last.departure.latest)
+        #expect(DateRangeFormatting.timeline(
+            singleDay ... singleDay,
+            selectedYear: today.year,
+            calendar: PlanningModelTestSupport.calendar,
+        ).contains("2027"))
+    }
+
     @Test(arguments: [false, true])
     func estimateFollowsOnlyTheCurrentCardAndItsJoinedPlan(joins: Bool) throws {
         let today = PlanningModelTestSupport.today
@@ -32,21 +85,23 @@ struct PresenceTimelineListTests {
         )
         let planned = PlanningTimelineItem.items(
             planning: .init(stays: [later, plan], homeRegion: nil),
-            year: today.year,
+            in: CalendarDay.yearRange(today.year),
             today: today,
         )
         let items = PresenceTimelineRows.Item.ordered(
             recorded: [.stay(current)],
             planned: planned,
+            planningStart: today.adding(days: 1),
             estimateDay: today,
             calendar: calendar,
         )
         let currentRow = PresenceTimelineList.RowID.recorded(current.id)
         let firstPlan = PresenceTimelineList.RowID.planned(.stay(plan.id))
         let laterPlan = PresenceTimelineList.RowID.planned(.stay(later.id))
+        let gap = PresenceTimelineList.RowID.gap(today.adding(days: 6) ... today.adding(days: 11))
         #expect(items.map(\.id) == (joins
-                ? [currentRow, firstPlan, .estimate, laterPlan]
-                : [currentRow, .estimate, firstPlan, laterPlan]))
+                ? [currentRow, firstPlan, .estimate, gap, laterPlan]
+                : [currentRow, .estimate, firstPlan, gap, laterPlan]))
     }
 
     @Test func aRemountedTimelineRestoresItsBrowsedRowWithoutSelectionState() async throws {

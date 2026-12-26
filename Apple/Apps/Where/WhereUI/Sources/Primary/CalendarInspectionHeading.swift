@@ -6,6 +6,7 @@ import WhereCore
 struct CalendarInspectionHeading: View {
     let day: CalendarDay
     let calendar: Calendar
+    let showsYear: Bool
     let previous: (() -> Void)?
     let next: (() -> Void)?
     let close: () -> Void
@@ -18,12 +19,17 @@ struct CalendarInspectionHeading: View {
             Text(WhereFormat.calendarInspectionDay(
                 day,
                 calendar: calendar,
+                showsYear: showsYear,
                 abbreviated: stylesheet.calendar.inspection.abbreviatesDate,
             ))
             .font(.headline)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityLabel(WhereFormat.calendarInspectionDay(day, calendar: calendar))
+            .accessibilityLabel(WhereFormat.calendarInspectionDay(
+                day,
+                calendar: calendar,
+                showsYear: showsYear,
+            ))
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("calendar.tooltip.heading")
             .accessibilityFocused($focused)
@@ -67,6 +73,7 @@ private struct CalendarInspectionCloseButton: View {
         CalendarInspectionHeading(
             day: CalendarDay(year: 2026, month: 10, day: 14),
             calendar: PreviewSupport.loadedYearReportModel().calendar,
+            showsYear: false,
             previous: {},
             next: {},
             close: {},

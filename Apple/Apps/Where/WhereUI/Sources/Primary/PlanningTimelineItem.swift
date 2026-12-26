@@ -65,9 +65,13 @@ enum PlanningTimelineItem: Hashable, Identifiable {
         }
     }
 
-    static func items(planning: PlanningSnapshot, year: Int, today: CalendarDay) -> [Self] {
-        let stays = planning.stayIntervals(intersecting: year, asOf: today).map(Self.stay)
-        let homes = planning.homeIntervals(intersecting: year, asOf: today).map(Self.home)
+    static func items(
+        planning: PlanningSnapshot,
+        in range: ClosedRange<CalendarDay>,
+        today: CalendarDay,
+    ) -> [Self] {
+        let stays = planning.stayIntervals(intersecting: range, asOf: today).map(Self.stay)
+        let homes = planning.homeIntervals(intersecting: range, asOf: today).map(Self.home)
         return (stays + homes).sorted {
             if $0.start != $1.start {
                 return $0.start < $1.start

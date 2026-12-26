@@ -115,6 +115,7 @@ struct CalendarContentView: View {
     var body: some View {
         Group {
             if let yearReport = report.report {
+                let load = model.loadID(for: yearReport, focusedRegion: focusedRegion)
                 Group {
                     switch monthsLoad {
                         case let .success(months):
@@ -162,9 +163,9 @@ struct CalendarContentView: View {
                             AppIconLoadingView(caption: String(localized: .primaryLoading))
                     }
                 }
-                .task(id: model.loadID(for: yearReport, focusedRegion: focusedRegion)) {
+                .task(id: load) {
                     zoom.cancel()
-                    let result = model.months(from: yearReport, focusedRegion: focusedRegion)
+                    let result = model.months(for: load)
                     guard !Task.isCancelled else { return }
                     monthsLoad = result
                 }
@@ -430,6 +431,18 @@ private struct CalendarPlanningButton: View {
                         )
                     }
                 }
+                // A single month can't show whether the empty February stays between trips.
+                calendar.snapshot(
+                    name: "NewYearDetail",
+                    configurations: [SnapshotConfiguration(device: .iPhoneFullContent)],
+                ) { presentation in
+                    NavigationStack {
+                        CalendarContentView(
+                            report: PreviewSupport.newYearItinerary(),
+                            presentationState: presentation,
+                        )
+                    }
+                }
             }
             whereSnapshot(
                 name: "HistoryColumn",
@@ -585,6 +598,19 @@ private struct CalendarPlanningButton: View {
                 NavigationStack {
                     CalendarContentView(
                         report: PreviewSupport.loadedYearReportModel(),
+                        presentationState: presentation,
+                        initialMode: .overview,
+                    )
+                }
+            }
+            calendar.snapshot(
+                name: "YearOverviewNewYear",
+                configurations: [SnapshotConfiguration(device: .iPhoneFullContent)],
+                mode: .overview,
+            ) { presentation in
+                NavigationStack {
+                    CalendarContentView(
+                        report: PreviewSupport.newYearItinerary(),
                         presentationState: presentation,
                         initialMode: .overview,
                     )

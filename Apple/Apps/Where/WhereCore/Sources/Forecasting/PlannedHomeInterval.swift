@@ -15,7 +15,7 @@ public struct PlannedHomeInterval: Hashable, Sendable, Identifiable {
     }
 
     public var dayCount: DayBounds {
-        let count = start.days(through: end).count
+        let count = start.dayCount(through: end)
         return DayBounds(lower: certainty == .certain ? count : 0, upper: count)
     }
 }

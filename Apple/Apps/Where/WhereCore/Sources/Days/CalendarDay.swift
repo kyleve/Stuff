@@ -86,7 +86,7 @@ public struct CalendarDay: Hashable, Sendable, Codable, Comparable, CustomString
     }
 
     /// Count inclusive days without allocating a date for every day in a long stay.
-    func dayCount(through end: CalendarDay) -> Int {
+    public func dayCount(through end: CalendarDay) -> Int {
         guard self <= end else { return 0 }
         let calendar = Self.arithmeticCalendar
         let distance = calendar.dateComponents(

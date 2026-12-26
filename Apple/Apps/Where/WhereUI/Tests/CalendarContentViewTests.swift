@@ -154,6 +154,38 @@ struct CalendarContentViewTests {
         }
     }
 
+    @Test(arguments: [1, 2])
+    func nextYearMonthsZoomAndDisappearWhenEstimatesAreHidden(month: Int) async throws {
+        let report = PreviewSupport.newYearItinerary()
+        let presentation = CalendarPresentationState(mode: .overview)
+        let target = CalendarDay(year: report.selectedYear + 1, month: month, day: 1)
+        let label = WhereFormat.calendarMonthAndYear(
+            target.startOfDay(in: report.calendar),
+            calendar: report.calendar,
+        )
+        let host = UIHostingController(rootView: NavigationStack {
+            CalendarContentView(report: report, presentationState: presentation)
+        }
+        .whereTooltipContainer()
+        .whereBroadwayRoot())
+        try await show(host) { host in
+            try await waitForCalendar("\(label) in the overview") {
+                presentation.isAvailable(.month(target))
+                    && isVisible(label, in: host.view, expanded: false)
+            }
+            try activate(#require(element(label, in: host.view)))
+            try await waitForCalendar("\(label) in detail") {
+                isEnabled("Show Year", in: host.view)
+                    && isVisible(label, in: host.view, expanded: true)
+            }
+            try await report.setEstimatedTimeAndPlanningEnabled(false)
+            try await waitForCalendar("return to the current month") {
+                !presentation.isAvailable(.month(target))
+                    && isVisible("July", in: host.view, expanded: true)
+            }
+        }
+    }
+
     @Test(arguments: [false, true], [CGFloat(402), 1210])
     func zoomReturnsToTheSelectedMonthAndEstimate(
         reduceMotion: Bool,

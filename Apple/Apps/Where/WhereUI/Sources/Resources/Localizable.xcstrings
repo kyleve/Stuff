@@ -12715,6 +12715,18 @@
         }
       }
     },
+    "timeline.gap.accessibility" : {
+      "comment" : "A stretch of the timeline with no estimated region. The arguments are the date range and localized day count.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No estimate, %1$@, %2$@"
+          }
+        }
+      }
+    },
     "timeline.plannedRow.accessibility" : {
       "extractionState" : "manual",
       "localizations" : {
