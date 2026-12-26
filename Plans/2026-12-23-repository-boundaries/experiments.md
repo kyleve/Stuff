@@ -109,6 +109,49 @@ The tree went from 44 to 42 files. All 16 editor files and eight Flyover files m
 
 On December 26 we measured what changes together and what costs time at [`18dc51116`](https://github.com/kyleve/Stuff/tree/18dc5111681dfdc7def03eaecdffea0d260f0078). We used an Apple silicon Mac with the repository tools and npm dependencies installed. All writes were local.
 
+### Can each site build on its own?
+
+Yes. The shared lockfile worked with either site absent. [05.1](05.1-installer-and-editor.md) can split the callers without splitting the toolchain.
+
+On December 26, 2026 we copied [`d188a0fdf`](https://github.com/kyleve/Stuff/tree/d188a0fdf130ba11305562b56b48c64091d12f23) into three fresh directories on a Mac. Keep the root [pins](../../.mise.toml), [npm manifest](../../package.json) and lockfile, a Git marker, `Tools/repository.py` and [Astro launcher](../../Tools/Web/astro_site.py). Use both sites for the control. Give each isolated build just its workspace and supporting files before running `mise exec node -- npm ci --offline --no-audit --no-fund`. We used cached dependencies, no previous outputs and no Flyover source.
+
+- **InstallerKit.** Include `Tools/InstallerKit`, `pyproject.toml`, `uv.lock`, [registration](../../.github/installer-apps.json) and the referenced artwork. For each [scenario](../../Tools/InstallerKit/Examples/installer_update_fixtures.py) compare the relative paths and file digests from `build_installer` with [the combined command](https://github.com/kyleve/Stuff/blob/d188a0fdf130ba11305562b56b48c64091d12f23/Tools/InstallerKit/installer_update_site.py#L73-L137) using `--catalog`. Exclude only `subway-tile/`. All **144 files** matched across nine builds. These included 53 HTML files, 50 manifests, 14 PNGs, nine stylesheets, nine feeds and nine `.nojekyll` markers. The 12 [offline pages](../../Tools/InstallerKit/Examples/installer_update_site_snapshots.py) matched the [original digest](#can-the-installer-site-consume-an-artifact) in both copies. We checked the inputs to WebKit. We did not capture native screens.
+- **Station Type.** Copy the current editor render function and its environment, Astro and tree helpers into a temporary module. Replace only the feed lookup with an explicit editor URL. No InstallerKit, registration, catalog or Python package installation. At `https://fixture.github.io/Stuff/subway-tile/` all **16 files** matched the combined build. [CI’s prototype command](../../Tools/CI/web_worker.py) with the same URL also produced identical files. Using the production builder in CI removes a second way to build the same files and tests its validation.
+- **Navigation.** Serve the rendered directory directly on loopback, first under `/Stuff/subway-tile/` and then with a new build for `/projects/demo/subway-tile/`. Set `MOSAIC_URL` to each served URL. From the root run `mise exec -- npm run test:browser --workspace stuff-subway-mosaic -- --project=desktop --project=phone --workers=2` with the filter below. All 16 cases passed with no skips. Server logs showed the painting worker and lazy scene under each prefix. We checked canonical and preview links and direct assets at both bases and `/subway-tile/`. The root case had no browser run.
+
+```sh
+--grep 'the icon and painting worker|copy link works from a selected example|a legacy MTA sign opens|the strip reflected in the white wall tiles'
+```
+
+**Static dependencies.** In the [import tests’ miniature checkout](../../Tools/Architecture/Tests/python_imports.py), let a Pages module import both sites and each site use the shared Astro launcher. Add one import at a time inside an unused helper. The existing rules allowed the installer to reach the catalog client or editor, and the editor to reach installer data. Extending [the site rule](../../.importlinter) to prohibit those paths caught each. Removing all three still allowed Pages to call both builders.
+
+### What would reach the upload step?
+
+Remove `Web/SubwayMosaic/public/tile.svg` before running the combined command with `full`. The index still linked to the icon. The command returned success with 20 installer files and 15 of the usual 16 editor files. With the entire editor workspace absent, the combined command failed before writing output. The underlying installer function still produced all 20 files.
+
+For [the diagram](05.1-installer-and-editor.md#what-would-a-broken-icon-do), use `{"where":null}` as the capture selection. Run [`flyover_pages include`](../../Tools/Flyover/flyover_pages.py) with each result. It accepted the broken site and even accepted the installer alone. The second input simulates a stale caller receiving a narrower result after the split.
+
+In a temporary check we kept [the installer’s own checks](../../Tools/InstallerKit/installer_files.py), resolved the editor’s stylesheet, script, icon and sharing image locally and checked the canonical and sharing URLs. We joined both results only on success and substituted a local flag for upload.
+
+| Input | Installer | Editor | Reached simulated upload |
+| --- | --- | --- | --- |
+| Complete fixture | Pass | Pass | Yes, identical tree including the empty Flyover index |
+| Missing editor or icon | Pass | Fail | No |
+| Editor built for another base | Pass | Fail | No |
+| Missing `manifests/where/pr-42/1-1.plist` | Fail | Pass | No |
+
+The installer’s anchor check rejected a valid OpenSFHistory photograph. Keep those rules with InstallerKit. This rehearsal never ran Actions or the upload, deployment or cleanup services.
+
+### Can a site refresh retire both apps?
+
+Combine `catalog()` and `catalog("mrreview", "Mr Review", "com.stuff.mrreview")` from [the fixture factory](../../Tools/InstallerKit/Examples/installer_update_fixtures.py). Mark the next PR attempt preparing for Where and failed for Mr Review. Call [`plan` and `retire`](../../Tools/InstallerKit/installer_distribution.py) for a closed PR 42 using [the fake feed](../../Tools/InstallerKit/Tests/Support/catalog_fixtures.py). Lose the first dispatch reply after saving. Report the prior retirement job failed, then run both commands for attempt 2.
+
+The two attempts made **one catalog write and two dispatch requests**. Rendering the saved catalog reduced the installer from 22 to 18 files. The four PR manifests, both apps’ PR actions and both progress states disappeared. The four main manifests were byte-identical. The feed retained all eight releases. The [`retired` fixture](../../Tools/InstallerKit/Examples/installer_update_fixtures.py) alone retires only Where.
+
+Join those 18 files with the editor and add the empty Flyover index using [`include`](../../Tools/Flyover/flyover_pages.py). All 35 files were present. Both PR pages showed “Channel retired” with no install action. No PR manifests remained. The 4,838-byte feed matched the saved catalog. In the separate `full` case the 6,678-byte feed matched [the Swift fixture](../../Apple/Shared/InstallerKit/Tests/Fixtures/installer-catalog-v3.json) before and after joining.
+
+[Today’s reader](../../Tools/InstallerKit/github_catalog.py) also accepted a valid catalog paired with an empty or malformed revision in synthetic Contents responses. Passing a null revision made it check for an absent branch. With a fake HTTP opener, [`request_json`](../../Tools/InstallerKit/github_api.py) returned `None` for both a 200 with JSON `null` and an allowed 404. A missing file and an invalid success need distinct outcomes before [05.2 compares revisions](05.2-offline-assembly.md#who-queues-the-refresh).
+
 ### Which files change with a Where build?
 
 Combine two [catalog fixtures](../../Tools/InstallerKit/Examples/installer_update_fixtures.py) for Where and Mr Review with registered artwork. Use [`prepared_sites`](../../Tools/InstallerKit/installer_site_data.py) with installation enabled, [`render_site`](../../Tools/InstallerKit/installer_update_site.py) and [`assemble`](../../Tools/InstallerKit/installer_files.py). Compare the files from full builds after each edit.
