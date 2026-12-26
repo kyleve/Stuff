@@ -1,10 +1,42 @@
 # Stuff Tools
 
+## Adding a tool
+
+Use `Tools/<Group>/Sources/` with `Tests/` beside it. When products have different readers, use one more level, `Tools/<Group>/<Module>/{Sources,Tests}`. Both forms can coexist. For example, a registry and a renderer can share one test group. A renderer edit runs the whole group without making consumers of the registry depend on the renderer.
+Keep tests private to their module, including among siblings.
+Put private helpers in `Tests/Support/` and test data in `Tests/Fixtures/`. To share a helper, extract it from the test case into a focused module under [Tools/Tests/Support](Tests/Support). Shared test data lives in `Tools/Tests/Fixtures/`. A preview or other product command that uses the same fixture needs a public input with its product, such as [InstallerKit’s catalogs](InstallerKit/Website/Fixtures).
+Use qualified Python imports such as `from Tools.Reports.Sources import ci_cost` or literal Ruby `require_relative` paths.
+For checkout files a test reads or copies, use a sibling `<module>.inputs.txt` with one repository-relative path per line. Use [`inputs(__file__)` or `copy_inputs(__file__, root)`](Tests/Support/checkout.py) in Python. [Where's install test](../Apple/Apps/Where/Tools/Tests/Commands/where_install_command_test.rb) shows the Ruby equivalent. Leave synthetic files out of the list.
+
+Use a command's own import or build definition when it already describes an input. For a runtime file outside the module, a sibling `emit.inputs.txt` names inputs to `emit.py`. Include the extension in the list name for a shell or Ruby command, as in [the export check](../Apple/Shared/Flyover/Tools/Tests/flyover_test.sh.inputs.txt). Keep each file beside its reader. A [workspace root](Flyover/Tests/test_flyover_site.inputs.txt) such as `Web/Flyover` names the site's build, including production dependencies. This entry describes what the test builds. Leave it out of file-copy lists. The [independent preview](#comparing-affected-suites) understands these build and command inputs.
+
+[GitRepository](Tests/Support/git_repository.py) provides branches, an index and a working copy. CI tests that invoke policy in their own checkout can use [ci_repository](CI/Tests/Support/ci_repository.py) to include those commands.
+Run `python3 -m Tools.Testing.tool_tests --group <Group>` and check the affected readers with `./test --explain PATH --json`.
+Keep public commands thin and use the existing repository locators to find resources.
+The [public command contract](PublicCommands/Tests/public_command_contract_test.rb) checks help and usage errors before setup from outside the checkout. Run it with `python3 -m Tools.Testing.tool_tests --group PublicCommands`. A change under `worktree` can select this group alongside Environments without requiring the unrelated Shared checks.
+
+RegionKit's offline rebuild uses the shared Ruby file transaction helper. [FileTransaction’s declaration](Shared/FileTransaction/Sources/.ciconfig) keeps that check with the generator dependency. Changes to the separate Python boundary converter still use the GIS environment.
+
+### Comparing affected suites
+
+Use `./test --explain PATH --json` for the current schedule. To see which suites a change requires from the [dependency graph](CI/Requirements/Sources/ci_targets.py), run the [comparison](CI/Tests/Support/compare_affected.py) on a Mac with the prepared toolchain and `mise exec -- npm ci`. Neither command launches tests or changes CI.
+
+```sh
+mise exec -- python3 -B -m Tools.CI.Tests.Support.compare_affected --candidate-only install --json
+mise exec -- python3 -B -m Tools.CI.Tests.Support.compare_affected --base origin/main --json
+```
+
+Use `--candidate-only` to bypass the live selector. Omit it to compare both answers. Multiple paths form one hypothetical edit at HEAD. Omitting both paths and `--base` evaluates each tracked path separately. With `--base` the comparison includes staged and untracked edits, both sides of a move and a prospective merge when the branches diverge. Omit `--json` for counts and short notes about historical readers.
+
+Read the [report fields and limitations](CI/Requirements/README.md) before comparing positive requirements with scheduled work. A violation or unavailable live comparison returns a nonzero exit status.
+
+To exercise the boundary separately, run `python3 -B -m Tools.Tests.Support.isolated Reports NEW_DIRECTORY`. This exports the index without other groups' private tests. Run the group's tests inside that new directory with a clean import path. Pass `Group/Module` to also exclude sibling tests. Keep repository-layout tests in the full checkout.
+
 ## Standalone reports
 
-[Reports/](Reports/) contains Python modules that read repository or provider data for people. The weekly CI audit and PR change counts live here. Keep their entry points stable with `python3 -m Tools.ci_cost` and `./pr-change-counts`. Keep tests beside each group under its own `Tests/` directory.
+[Reports/Sources/](Reports/Sources/) contains Python modules that read repository or provider data for people. The weekly CI audit and PR change counts live here. Keep their entry points stable with `python3 -m Tools.ci_cost` and `./pr-change-counts`. Keep tests beside each group under its own `Tests/` directory.
 
-Keep shared libraries and code used by builds, validation, publication or generated fixtures outside this directory. For example, the audit reads CircleCI data, but the shared CircleCI transport also serves publication and stays in `Tools/`.
+Keep shared libraries and code used by builds, validation, publication or generated fixtures outside this directory. For example, the audit reads CircleCI data, but the shared CircleCI transport also serves publication and stays in [Shared/CircleCI](Shared/CircleCI/README.md).
 
 ## Swift layout
 
@@ -14,7 +46,7 @@ the model factory is a closure literal, write it as the first trailing closure
 and label the view closure `content:`. A named factory stays inside parentheses.
 
 The macOS Tool Tests job checks those additional conventions with Xcode's SwiftSyntax. Run
-`python3 -m Tools.Architecture.swift_layout_lint` to check tracked Swift files or pass paths
+`python3 -m Tools.Architecture.Sources.swift_layout_lint` to check tracked Swift files or pass paths
 to check individual files.
 
 ## Python and web lint
@@ -81,7 +113,7 @@ owns experiment design, browser verification, and handoff evidence.
 `flyover_ci.py` captures all registered apps serially. `flyover_bundle.py` validates the ZIP transport and captured identities.
 `flyover_distribution.py` requests CircleCI capture and publishes a complete bundle as an immutable prerelease asset.
 `flyover_pages.py` includes the latest bundle in the existing install-site deployment.
-`circleci_pipeline.py` owns shared CircleCI transport. Installer-specific IPA policy remains in `InstallerKit`.
+`Shared/CircleCI/Sources/circleci_pipeline.py` owns shared CircleCI transport. Installer-specific IPA policy remains in `InstallerKit`.
 Pipeline and workflow discovery retry HTTP 404 responses within the existing polling deadline.
 The client closes discarded HTTP error responses before each retry.
 Other HTTP failures propagate immediately, including missing jobs or artifacts.
@@ -146,6 +178,7 @@ with rollback to the icon catalogs. The icon and physical-device selection
 policies are likewise tested with temporary catalogs and captured command
 output rather than tracked assets or devices.
 
+`./icons --catalog <id>` lists asset catalogs with app icon sets and Icon Composer packages in the registered target’s resources. Where’s picker edits require a single asset catalog.
 On macOS, `./icons --add` makes 840 × 840 PNGs for Where’s in-app icon picker
 from the 1024 × 1024 system icon artwork. Run `./icons --refresh-previews`
 to regenerate the tracked picker images from the app catalog.
@@ -158,9 +191,11 @@ owns the shared test host and the bundles that run inside it.
 `Tuist/Package.resolved` pins that graph. The root `Package.resolved` also includes
 the host-only architecture tooling. Update the shared dependency pins together.
 
-`InstallerKit/signing_profiles.py` validates registered apps' ad hoc profiles and generates export settings.
+`InstallerKit/Signing/Sources/signing_profiles.py` validates registered apps' ad hoc profiles and generates export settings.
 `repository.repository_root` (Python) and `Repository.root` in `repository.rb` (Ruby) find a tool's checkout through its nearest `.git` directory or worktree file.
 Use it for checkout-relative resources instead of fixed parent-directory counts.
+`./install --app <id> --dry-run` previews the registered scheme, device, build product and launch identity. Omit `--dry-run` to build and install. Where’s launcher also supports its Beta and Release audiences and CloudKit validation.
+Use `./signing archive --app <id>` for an archive.
 `./signing` calls the shared Fastlane workflow for local maintenance and read-only archives.
 `./signing setup --app <id>` checks merged registrations, refreshes profiles, and enables the app's distribution variable.
 Add `--pr <number>` to prepare a temporary PR checkout and request publication after setup.
@@ -169,8 +204,7 @@ Use `--dry-run` to check registration and PR eligibility without changing signin
 `Apple/Apps/Where/archive` is its Where-specific convenience wrapper.
 `Gemfile.lock` pins Fastlane and its transitive dependencies, isolated in ignored `vendor/bundle/`. Run `./ide --install --no-open` to install them.
 [`InstallerKit/`](InstallerKit/README.md) owns shared app registration, publication, build stamping, and install-site generation.
-Its private Python modules use qualified imports under `Tools.InstallerKit`.
-Run their commands from the repository root with `python3 -m Tools.InstallerKit.<module>`.
+Run its private Python commands from the repository root, for example `python3 -m Tools.InstallerKit.Registry.Sources.installer_apps --help`.
 Tests use the same module imports without changing Python's search path.
 The [Astro project](../Web/InstallerKit/README.md) owns routes, components, and styles.
 [Where's distribution guide](../Apple/Apps/Where/DISTRIBUTION.md) owns its signing setup and device validation.
@@ -193,13 +227,13 @@ For files under the top-level `Plans/` directory, **Plan revision history** coun
 
 ## Documentation-only CI
 
-[`ci_changes.py`](CI/ci_changes.py) selects validation for GitHub Actions and CircleCI.
+[`ci_changes.py`](CI/Sources/ci_changes.py) selects validation for GitHub Actions and CircleCI.
 It compares the complete PR from its merge base to the event's head commit.
 Every file under the repository's top-level `Plans/` directory can qualify, including diagrams and supporting data.
 Elsewhere, only `.md` and `.markdown` files qualify, including mixed-case extensions and nested paths.
 In both cases, the file must be a regular, non-executable file.
 Outside `Plans/`, the classifier excludes Markdown in directories that contain build inputs, rendered content, or fixtures.
-`INPUT_DIRECTORIES` in the [shared path rules](CI/ci_paths.py) owns those exclusions.
+`INPUT_DIRECTORIES` in [repository.py](repository.py) owns those exclusions.
 
 The Git diff includes additions, edits, deletions, and both paths of a rename.
 It has no API file-count limit.
@@ -207,17 +241,19 @@ A later documentation commit cannot hide an earlier code change in the PR.
 An empty diff, unavailable history, or classification error selects full CI and prints the reason.
 The existing `NO-CI` title marker remains available for prototypes.
 
-For a documentation-only PR, GitHub checks guidance during classification. When the PR targets main directly, GitHub also verifies the [empty CircleCI web assignment](#web-checks-on-circleci). Both jobs run on Linux. No Mac is needed.
+For a documentation-only PR, GitHub checks guidance during classification. When the PR targets main directly, GitHub also verifies the [CircleCI web assignment](#web-checks-on-circleci). Both jobs run on Linux. An empty assignment needs no Mac.
+An actual Markdown import selects the site that reads it, even inside the same workspace.
+InstallerKit also generates native snapshots. Its root agent instructions can skip the renderer and its fixture cache only when the [reader graph](CI/Sources/tool_consumers.py) finds no consumer in any compared tree. The same check applies when another site supplies the Markdown.
 The classifier checks out the full tree without LFS objects and installs only the pinned Ruby, with mise hooks disabled.
 If classification or guidance validation fails, the required jobs run subject to the [stack rules](#stacked-pull-requests). Required lint repeats the guidance check, so invalid guidance cannot pass through a skipped lint job.
 The workflow retains its triggers and required job names.
 Workflow-level path filters can leave required checks pending, so selection uses job conditions.
 See [GitHub's conditional-job behavior](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions).
 
-Tool Tests runs the offline RegionKit boundary fixtures when a PR changes `Apple/Apps/Where/RegionKit/Tools/`, the CI workflow, the classifier, or the mise configuration. Manual and fallback full runs also exercise the fixtures.
+Tool Tests treats RegionKit conversion and reproduction separately. The Python 3.12 GIS fixtures verify the converter against pinned wheels. The [normalized input folder](../Apple/Apps/Where/RegionKit/Tools/Boundaries/Inputs/.ciconfig) requires the offline Ruby check, which compiles the artwork exporter and compares every shipped byte with a clean rebuild. Selection reads the [exporter's Swift input list](../Apple/Apps/Where/RegionKit/Tools/Artwork/sources.json) in each compared tree. A compiler input or shipped resource keeps its native consumers. The shared TinyWKB encoder, European source data, a missing release rule and full, manual or nightly runs require both checks.
 
 CircleCI starts with [`.circleci/config.yml`](../.circleci/config.yml) on Linux.
-[`ci_circleci.py`](CI/ci_circleci.py) passes the decision to [`.circleci/continue.yml`](../.circleci/continue.yml) through the continuation API.
+[`ci_circleci.py`](CI/Sources/ci_circleci.py) passes the decision to [`.circleci/continue.yml`](../.circleci/continue.yml) through the continuation API.
 Documentation-only PRs, verified documentation updates, [standalone tooling changes](#standalone-tooling-changes), Where specification-only PRs, Subway Mosaic PRs and verified merges complete the existing `iOS CI` workflow with a small Linux job.
 Mr Review keeps its focused path when the reader is available. For ordinary native PRs the existing macOS builder can narrow execution for tests, production code or a mix of both.
 Installer and Flyover publication retain their event gates, parameters, and signing boundaries.
@@ -230,13 +266,13 @@ See [CircleCI's dynamic configuration requirements](https://circleci.com/docs/gu
 
 ### Documentation updates after a successful PR run
 
-When a mixed PR gains a documentation commit, [both selectors](CI/ci_followup.py) still classify the complete PR. They can skip repeated work if GitHub Actions and CircleCI already passed for the same PR, base, earlier head, job selection and named TLA+ models. The branch diff and the diff between the two prospective merge trees must both contain only eligible documentation. A rename on main can make those diffs disagree.
+When a mixed PR gains a documentation commit, [both selectors](CI/Sources/ci_followup.py) still classify the complete PR. They can skip repeated work if GitHub Actions and CircleCI already passed for the same PR, base, earlier head, job selection and named TLA+ models. The branch diff and the diff between the two prospective merge trees must both contain only eligible documentation. A rename on main can make those diffs disagree.
 
 For a series of documentation commits, the selectors look back up to 32 first-parent ancestors and check at most three previous PR runs, newest first. They can look past a previous update only when both providers confirm that it reused work. After three consecutive skips the next update repeats the work. A failed, cancelled or incomplete attempt stops the search. A changed merge base, a different GitHub checkout tree or unavailable evidence also keeps the complete PR selection. GitHub still checks guidance on the new tree.
 
 ### Checking ownership and execution
 
-The [job catalog](CI/ci-validation-jobs.json) names the required GitHub checks and native CircleCI jobs. [Suite observation](CI/ci_observation.py) records the results of nested commands. GitHub checks them against the required assignments on the same checkout, job and attempt. A successful wrapper cannot excuse a missing child. Reuse requires the corresponding verification steps. Keep a suite's command and the way it reports success together when changing a wrapper.
+The [job catalog](CI/ci-validation-jobs.json) names the required GitHub checks and native CircleCI jobs. [Suite observation](CI/Sources/ci_observation.py) records the results of nested commands. GitHub checks them against the required assignments on the same checkout, job and attempt. A successful wrapper cannot excuse a missing child. Reuse requires the corresponding verification steps. Keep a suite's command and the way it reports success together when changing a wrapper.
 
 Only CircleCI runs hosted iOS builds, simulator tests, snapshots and captures. The shared builder and workers check the provider, checkout, Xcode and simulator runtime. A GitHub Mac may inspect the native graph, run host tests, build for Catalyst and check signing metadata. GitHub’s nightly controller requests the full CircleCI gate. Retry missing iOS work on CircleCI.
 
@@ -291,44 +327,54 @@ For a stacked branch or a full comparison, run both providers on the same commit
 
 ### Standalone tooling changes
 
-The [input table](CI/ci_paths.py) pairs each path with the local checks and CI workers that consume it. For these changes GitHub runs **Lint & Formatting**, **Tool Tests** and the Linux web verifier. CircleCI records **Validation skipped** for iOS and independently selects sites. Eligible documentation and named TLA+ models can accompany any row. GitHub still checks the models.
+The [path rules](CI/Sources/ci_paths.py) identify independent inputs. The [reader graph](CI/Sources/tool_consumers.py) adds consumers from both revisions. [Suite assignments](CI/Sources/ci_suites.py) combine that work before projecting it onto CI jobs. For these changes GitHub runs **Lint & Formatting**, **Tool Tests** and the Linux web verifier. CircleCI records **Validation skipped** for iOS and independently selects sites. Eligible documentation and named TLA+ models can accompany any row. GitHub still checks the models.
 
 | Input | Local `./test` | Additional CI work |
 | --- | --- | --- |
-| Python modules in [Reports/](Reports/) | Python tool tests | None |
-| `test_*.py` in [Tests/](Tests/) or an adjacent `Tools/<group>/Tests/` | Python tool tests and CircleCI helper tests that share their fixtures | None |
+| Python modules in [Reports/Sources/](Reports/Sources/) | Python tool tests | None |
+| `test_*.py` in [Tests/](Tests/) or an adjacent `Tools/<group>/Tests/` | Selected groups, including downstream Ruby tests and any required helper checks | None |
 | `*_test.rb` in [Tests/](Tests/) or an adjacent `Tools/<group>/Tests/` and skill metadata at `.agents/skills/<name>/agents/openai.yaml` | Ruby tool tests | None |
 | `test_*.py` in [.circleci/Tests/](../.circleci/Tests/) | CircleCI helper tests | None |
 | `BumperBowling.swift` and Swift files in `.bumper/Sources` and `.bumper/Tests` | Configuration, rule tests and lint | Bumper Bowling |
-| [Flyover Web](../Web/Flyover/) source, public assets, tests and Astro, TypeScript or Playwright configuration | Flyover command tests | Flyover on CircleCI, including browser and command regressions |
+| [Flyover Web](../Web/Flyover/) source, public assets, tests and Astro, TypeScript or Playwright configuration | Astro, site units and Flyover command tests | Flyover on CircleCI, including browser and command regressions |
 
 Report modules and test files must be direct children with names made of letters, digits and underscores before the extension. Report names start with a letter. These shortcuts cover regular, non-executable files. An existing executable tool test can qualify only if its mode stays unchanged and its consumers are proven across the compared trees. The native graph rejects overlapping ownership when a new build input would bypass the Mac builder.
 
-[Tool selection](CI/tool_consumers.py) follows imports, scripts and fixture readers across both sides of a change. An edit to `Tools/Reports/ci_cost.py` runs Reports and every downstream test group. Missing groups or uncertain dependencies keep full discovery. The job traces consumers of the Astro launcher and `Gemfile` to decide which groups need npm or Bundler. Uncertain selection keeps both installs. **Tool Tests** still runs CircleCI helper tests and checks the snapshot plan. Look for **Verified tool groups** in Actions. Python and Ruby run concurrently in separate processes. Each runner verifies its assigned groups or records an explicit empty result. The job checks both sets of results, including named publication cases.
+[Tool selection](CI/Sources/tool_consumers.py) follows imports, scripts and fixture readers across both sides of a change. An edit to `Tools/Reports/Sources/ci_cost.py` runs Reports and every downstream test group. Missing groups or uncertain dependencies keep full discovery. The job traces consumers of the Astro launcher and `Gemfile` to decide which groups need npm or Bundler. Uncertain selection keeps both installs. Testing also selects CircleCI helper tests and the snapshot shard checker. Web selects the lint rule tests. CI, Shared, additional readers and unknown groups keep all three checks. A verified empty selection still requires empty results for Python and Ruby. Look for **Verified tool groups** in Actions. Python and Ruby run concurrently in separate processes. Each runner verifies its assigned groups or records an explicit empty result. The job checks both sets of results, including every discovered Pages case when assigned.
 
 Independent changes combine. For example, editing a Bumper rule and a Flyover page adds architecture and Flyover checks without requiring an iOS build. A Bumper rule and a native unit test select the architecture checks and the affected test bundle. Use `./test --dry-run` to preview local checks and [inspect the CI assignments](#testing) separately.
 
 ### Independent model checks
 
+[TLA selection](TLA/Manifest/Sources/tla_selection.py) validates concern names and input paths against the pinned tree. Comparisons across the move from `Where/Specifications/` retain both layouts. Editing a helper module checks the whole concern, including its expected failures.
+
 GitHub checks affected concerns on Linux for changes to `.tla`, `.cfg` and `manifest.json` directly under `Specifications/Where/<Concern>/`. This applies alongside other changes, including production code. Model-only PRs need no native workers. The classifier checks the event tree and rechecks the prospective merge before passing names to `./tla-check`. The shared checker and unavailable comparisons require the safe inventory. A completely deleted concern widens coverage while surviving concerns still run. Unsafe or incomplete inputs fail validation. Required lint fails if the classifier cannot confirm the model obligation.
 
 ### Web checks on CircleCI
 
-CircleCI setup and GitHub's Linux **Web Checks & Tests** job independently [select sites](CI/ci_routing.py) from the same Git inputs. For PRs the worker runs on the prospective merge. [Site selection](CI/web_selection.py) follows workspace files, scripts, fixtures and generated HTML inputs. An unrelated Swift edit needs no web Mac. A shared Flyover fixture can select Flyover, and [installer fixtures](Tests/Fixtures/) can select both the installer site and native snapshots. Changes to the root npm lockfile or uncertain ownership select all sites.
+Register each site with a literal `Web/<Name>` in the root npm workspaces and regenerate the shared lock. Define `check` and `test:unit` in its package. A browser site supplies `test:browser` and ordered `browserProjects` records with `name` and `browserName`. Playwright uses those records for its project names and engines. The worker verifies the same inventory against the report. Site-specific setup stays with its owner.
 
-**Web CI** runs the [web worker](CI/web_worker.py) on one `m4pro.medium` Mac with a 30-minute budget starting before checkout. The worker installs dependencies once, runs the selected workspaces’ `check` and `test:unit` scripts, and installs browsers only when needed. If both browser suites are selected, Flyover runs first and Subway Mosaic follows on the same Mac. Each site's configured Playwright projects must report results. Configure the worker for any new browser workload.
+For an edit to an existing `tests/*.test.ts` file, the selector verifies the unit script, regular file mode and absence of other readers in every compared tree before allowing an empty tool assignment. A tool that scans the test directory also counts as a reader. Flyover retains its tool group. A missing assignment still runs all groups. Only proven private InstallerKit tests stay outside the generated HTML cache.
 
-The [GitHub verifier](CI/ci_web_verifier.py) matches the event, checkout tree, pipeline and job IDs to CircleCI's `comparison/web-assignment.json` and the worker's `comparison/web.json`. If no site is selected, it requires an explicit empty assignment and no **Web CI** workflow. In either case it checks that **iOS CI** belongs to the same pipeline. The separate native checks establish iOS success. Missing, stale or conflicting evidence fails the web check. Look for **Verified web pipeline** in Actions and `verification.json` in the `web-verification-<attempt>` artifact.
+If InstallerKit imports a stylesheet from another workspace, a change to that stylesheet selects both sites and `ToolsSnapshotTests`. The [fixture cache](../.circleci/installer_snapshot_fixture.py) uses the [same rule](CI/Sources/ci_paths.py) to include the stylesheet. With uncertain readers, selection widens and the cache includes all tracked web inputs. A dependency reaching only an InstallerKit test can also retain snapshots because the graph tracks the consuming workspace.
 
-When Flyover is selected, the web worker runs the shell regression, atlas loader and units once. The GitHub Mac host job leaves those checks to CircleCI. Local host runs still include them. The [daily publication](#daily-flyover-publication) captures new app content independently.
+For a PR, selection considers the merge base, PR head, base branch tip and prospective merge. This catches an import added only on the base branch. The web job tests the prospective merge. The iOS builder still renders and caches the PR head.
+
+CircleCI setup and GitHub's Linux **Web Checks & Tests** job independently [select sites](CI/Sources/ci_routing.py) from the same Git inputs. For PRs the worker runs on the prospective merge. [Site selection](CI/Sources/web_selection.py) follows workspace files, scripts, fixtures and generated HTML inputs. An unrelated Swift edit needs no web Mac. A shared Flyover fixture can select Flyover, and [installer fixtures](InstallerKit/Website/Fixtures/) can select both the installer site and native snapshots. Changes to the root npm lockfile or uncertain ownership select all sites.
+
+**Web CI** runs the [web worker](CI/Sources/web_worker.py) on one `m4pro.medium` Mac with a 30-minute budget starting before checkout. The worker installs dependencies once, runs the selected workspaces’ `check` and `test:unit` scripts, and installs browsers only when needed. If both browser suites are selected, Flyover runs first and Subway Mosaic follows on the same Mac. Each site's configured Playwright projects must report results. Configure the worker for any new browser workload.
+
+The [GitHub verifier](CI/Sources/ci_web_verifier.py) matches the event, checkout tree, pipeline and job IDs to CircleCI's `comparison/web-assignment.json` and the worker's `comparison/web.json`. If no site is selected, it requires an explicit empty assignment and no **Web CI** workflow. In either case it checks that **iOS CI** belongs to the same pipeline. The separate native checks establish iOS success. Missing, stale or conflicting evidence fails the web check. Look for **Verified web pipeline** in Actions and `verification.json` in the `web-verification-<attempt>` artifact.
+
+When Flyover is selected, the web worker runs the shell regression once and the viewer units once, including the two atlas loader cases. The GitHub Mac host job leaves those checks to CircleCI. Local host runs still include them. The [daily publication](#daily-flyover-publication) captures new app content independently.
 
 ### Subway Mosaic changes
 
-When the only changes outside eligible documentation are regular, non-executable editor files, GitHub checks guidance and verifies the CircleCI web run. The [path rules](CI/ci_paths.py) cover the editor's source, public assets, tests, configuration and example images.
+When only the editor consumes the changed files, GitHub checks guidance and verifies the CircleCI web run. If a tool starts reading one of those files, the selector also schedules Tool Tests and lint. The [path rules](CI/Sources/ci_paths.py) cover the editor's source, public assets, tests, configuration and example images.
 
-The focused web job uses the shared npm install, lints the editor, checks Astro and runs the editor's unit tests. It also runs the two publication tests that verify the Pages and custom-domain paths. Chromium and WebKit exercise the production build at `/Stuff/subway-tile/`. Mixed PRs touching the editor and changes to shared web dependencies or the build launcher also run these browser tests. Unrelated native PRs skip them.
+The focused web job uses the shared npm install, lints the editor, checks Astro and runs the editor's unit tests. The [Pages group](Pages/README.md) checks the combined build, including the first publication and custom domains. Chromium and WebKit exercise the production build at `/Stuff/subway-tile/`. Mixed PRs touching the editor and changes to shared web dependencies or the build launcher also run these browser tests. Unrelated native PRs skip them.
 
-On mixed and full runs, GitHub's root lint commands cover editor lint when assigned. If **Tool Tests** includes InstallerKit, it verifies the named publication cases. The CircleCI web worker runs any of these checks that GitHub does not cover.
+On mixed and full runs, GitHub's root lint commands cover editor lint when assigned. Each workspace registered for Pages requires the same integration suite. If **Tool Tests** includes Pages, it verifies the suite. Otherwise the CircleCI web worker runs the group once using the shared npm install. InstallerKit alone cannot satisfy this obligation.
 
 ### Mr Review changes
 
@@ -337,14 +383,16 @@ This route is prepared for the reader. Until its host runner at `Apple/Apps/MrRe
 If every change outside eligible documentation is under `Apple/Apps/MrReview/` or is the root `mr-review` launcher, both providers select Mr Review. This includes a code change accompanied by a named plan revision. Documentation alone still gets the cheaper path. Symlinks, submodules, cross-product moves and shared code or build inputs require full CI. A change to the selection logic itself runs full CI.
 
 - GitHub checks guidance, lint, attribution and architecture. It runs the Mac checks, builds Catalyst and verifies the web assignment. Tool Tests and unrelated host and rule tests skip. A failed classifier restores the full jobs.
-- CircleCI uses one Mac to build the focused unit and snapshot schemes. It hydrates the product’s image references, checks the dependency graph and verifies the executed bundles and snapshot suites. Other apps, installer fixtures and snapshot shards stay out of this job.
+- CircleCI uses one Mac to build the focused unit and snapshot schemes. Literal target source paths identify the bundles. The generated schemes must list those exact tests. It hydrates the product’s image references, checks the dependency graph and verifies the executed bundles and snapshot suites. Other apps, installer fixtures and snapshot shards stay out of this job.
 - Manual full gates still exercise the whole repository. Use them when a change needs wider integration coverage.
+
+For a native edit outside the reader, the GitHub Mac checks the prospective merge. It can skip the reader’s package, renderer and Catalyst work together only when all inputs are accounted for and none reaches the reader. Shared dependencies, package metadata, missing graph evidence and full runs retain both steps. Reuse requires the successful skip marker or both checks on the same attempt.
 
 ### Reusing PR validation on main
 
 On a non-forced push to main, the selectors look up the merged PR for the exact pushed commit. The final PR head and the landed checkout must have the same Git tree. This also works for squash merges, which create a different commit SHA.
 
-[`ci-validation-jobs.json`](CI/ci-validation-jobs.json) lists the GitHub checks and native CircleCI jobs. [Web evidence](CI/web_evidence.py) identifies the separate CircleCI web workflow and worker. Keep these names in sync with the workflow declarations.
+[`ci-validation-jobs.json`](CI/ci-validation-jobs.json) lists the GitHub checks and native CircleCI jobs. [Web evidence](CI/Sources/web_evidence.py) identifies the separate CircleCI web workflow and worker. Keep these names in sync with the workflow declarations.
 
 - GitHub Actions records the PR number and checked-out tree during its guidance check. The selector verifies that marker, the tool groups when assigned, the web pipeline ID and the configured jobs in one successful PR workflow attempt.
 - CircleCI uses the PR head for native validation and the prospective merge tree for web validation. The selector matches the web results or empty assignment to the same pipeline as the native check. Full and affected native runs require the exact builder, unit and snapshot jobs and **Verify iOS coverage**. The job IDs and dependencies must form one successful native workflow. A failed retry or a run predating the verifier cannot prove coverage.
@@ -368,7 +416,7 @@ python3 -m unittest Tools.Flyover.Tests.test_flyover_workflows
 
 The **Weekly CI cost audit** runs Tuesday at 07:00 New York time. [CircleCI Insights](https://circleci.com/docs/api/v2/index.html#operation/getProjectWorkflowMetrics) can lag by a day. Run `python3 -m Tools.ci_cost` from the root with authenticated `gh` and `circleci` CLIs to preview the last five complete UTC weeks. Run `python3 -m Tools.Testing.tool_tests --group Reports` for offline checks.
 
-[The collector](Reports/ci_cost.py) joins [CircleCI PR events](https://circleci.com/docs/api/v3/#post-apiv3runssearch) to Insights by workflow ID using `INSTALLER_CIRCLECI_PROJECT`. Setup, native and web retries contribute to the same pipeline. It reads individual diagnostics and [verified native results](../.circleci/verify_coverage.py) from the jobs that produced them. Web avoidance requires the matching setup, worker when assigned, and GitHub verification. GitHub runtime stays separate. See [report definitions](../CI_COST.md#how-to-read-the-weekly-audit) for denominators, missing evidence and matched manual controls.
+[The collector](Reports/Sources/ci_cost.py) joins [CircleCI PR events](https://circleci.com/docs/api/v3/#post-apiv3runssearch) to Insights by workflow ID using `INSTALLER_CIRCLECI_PROJECT`. Setup, native and web retries contribute to the same pipeline. It reads individual diagnostics and [verified native results](../.circleci/verify_coverage.py) from the jobs that produced them. Web avoidance requires the matching setup, worker when assigned, and GitHub verification. GitHub runtime stays separate. See [report definitions](../CI_COST.md#how-to-read-the-weekly-audit) for denominators, missing evidence and matched manual controls.
 
 #### Weekly procedure
 
@@ -379,9 +427,9 @@ The **Weekly CI cost audit** runs Tuesday at 07:00 New York time. [CircleCI Insi
 
 ### Nightly full validation on changed main
 
-[GitHub CI](../.github/workflows/ci.yml) schedules validation at 07:17 UTC. A separate concurrency group keeps a push to main from cancelling it. The [nightly decision](CI/ci_nightly.py) checks the scheduled SHA against recent scheduled attempts. A previously successful night must show all expected GitHub jobs and steps, including the exact model set, the native controller, the verified web pipeline and a matching **Nightly coverage** marker. An unchanged night checks guidance and skips the workers and web verifier. The lookup covers at most 15 runs, so a long idle period can trigger another full run. A failed night, incomplete evidence or unavailable history runs full again.
+[GitHub CI](../.github/workflows/ci.yml) schedules validation at 07:17 UTC. A separate concurrency group keeps a push to main from cancelling it. The [nightly decision](CI/Sources/ci_nightly.py) checks the scheduled SHA against recent scheduled attempts. A previously successful night must show all expected GitHub jobs and steps, including the exact model set, the native controller, the verified web pipeline and a matching **Nightly coverage** marker. An unchanged night checks guidance and skips the workers and web verifier. The lookup covers at most 15 runs, so a long idle period can trigger another full run. A failed night, incomplete evidence or unavailable history runs full again.
 
-On a due night the workflow runs the full GitHub checks, including conditional suites and all TLA+ concerns. **Nightly iOS validation** is the only scheduled CI job that receives the CircleCI credential. Its [controller](CI/ci_nightly_native.py) requests `manual_full_gate=true` once and waits up to two hours for setup, the iOS workflow and the exact worker set to succeed. It passes that pipeline ID to **Web Checks & Tests** to verify all sites on the same run. CircleCI resolves main at trigger time. Both checkout and configuration must match GitHub's scheduled SHA. A moving branch can therefore fail the night. The next schedule checks the latest main tip.
+On a due night the workflow runs the full GitHub checks, including conditional suites and all TLA+ concerns. **Nightly iOS validation** is the only scheduled CI job that receives the CircleCI credential. Its [controller](CI/Sources/ci_nightly_native.py) requests `manual_full_gate=true` once and waits up to two hours for setup, the iOS workflow and the exact worker set to succeed. It passes that pipeline ID to **Web Checks & Tests** to verify all sites on the same run. CircleCI resolves main at trigger time. Both checkout and configuration must match GitHub's scheduled SHA. A moving branch can therefore fail the night. The next schedule checks the latest main tip.
 
 Look for **Full nightly coverage for** followed by the SHA in the **Nightly coverage** job. The controller logs the native workflow link. If an assignment is missed, restore full coverage for the affected checks and run [both manual gates](#manual-full-validation) on one revision. Manual runs cannot establish a successful night. Nightly results cannot establish PR coverage.
 
@@ -454,8 +502,10 @@ owns sample selection and publication.
 
 ## Agent guidance tools
 
-`./sync-agents --check` checks guidance without writing, fetching, installing, or staging files.
-It rejects combinations with mutating options. Run ordinary `./sync-agents` to migrate legacy copies and create Claude skill links.
+`./check-agents` checks guidance without writing, fetching, installing, or staging files. It replaces `./sync-agents --check`.
+Run `./sync-agents` to migrate legacy copies and create Claude skill links.
+Keep validation in its own command. Project generation installs skills through `./sync-agents --install`.
+If that command loads the validator, the dependency graph treats instruction files as inputs to every caller of project generation, including Flyover capture.
 
 The checker reads tracked and untracked, nonignored repository files through Git.
 It validates every repository `AGENTS.md` and `AGENTS.override.md` chain, including hidden directories.
@@ -502,6 +552,7 @@ Valid existing installations are left alone by `--install`; `--update` explicitl
 
 `./test` selects affected logical bundles from the complete merge-base diff against `origin/main`, plus staged, unstaged, and untracked files.
 The selection follows package products, target dependencies, test hosts, shared source files, resources, and generated installer-site inputs. Both icon appearances in the [app registry](../.github/installer-apps.json) also feed ToolsSnapshotTests. A registry change selects the full suite.
+For each selected site, local `./test` runs Astro and unit checks once. When a second edit expands the web assignment to all sites, those checks expand with it. Browser projects stay on CircleCI. Use `--skip-host-tests` to omit local host checks.
 Unknown inputs and unavailable Git history select all bundles and host macro tests.
 Unsupported manifest expressions stop with an error; use `./test --everything` while adding parser support.
 
@@ -524,12 +575,18 @@ A mismatch between the requested revision and local manifests forces full select
 
 `--explain` takes one normalized path from the repository root. It can describe a file that has not been created yet. For example, changing the installer’s site data affects the site tests and the HTML used by `ToolsSnapshotTests`. Look in `explanation.paths` for the dependency chain. The version 1 explanation inside the version 2 preview predicts the hosted assignments. The top-level fields describe local execution.
 
+A local diff checks the common ancestor, target tip, head, prospective merge when needed, index and working copy. A dependency found only in the index can add a test. Only the working copy determines which dependencies to install locally. A short note identifies a staged or historical reader. If the checkout changes during selection, the command repeats the comparison with full coverage. A second change stops the run.
+
+`explanation.origins.versions` lists the observed roles and known commit and tree IDs. `origins.links` gives the input, reader, source, kind and supporting roles for each link. For example, `roles: ["index"]` means only the staged copy supplied that evidence. A link with no roles is a precautionary inference. A `mixed` chain combines evidence from different versions. Older previews can omit `origins`.
+
 `--audit-ownership` reads the tracked inventory once and reuses one graph. Its version 1 JSON includes paths, global inputs, gaps, redundant declarations, repeated suites, job assignments and elapsed milliseconds. The separate `controls` list describes setup, verification and conditional work, including publication gates that a validation run alone cannot trigger. Both ownership queries support only `--json` as an additional option. They exit 0 with warnings for gaps, 1 for a detected violation and 2 for usage or input errors. A diff preview exposes violations in `explanation.violation` so CI can request full validation and retain the failure.
 
 Read `explanation.effective` for the predicted CI suites, jobs and commands. The `proposed` field now shows the same assignments. Only [verified execution](#checking-ownership-and-execution) establishes coverage.
 
-- `explanation.tools.required` lists groups reached through imports, scripts and fixture readers. `groups` can be broader when an edge or Git mode is uncertain. Compare `assigned` and `unassigned` to check the language steps. To run the group for `Tools/Reports/ci_cost_selection.py`, use `python3 -m Tools.Testing.tool_tests --group Reports`. Repeat `--group` for additional consumers.
+- `explanation.tools.required` lists groups reached through imports, scripts and fixture readers. `groups` can be broader when an edge or Git mode is uncertain. Compare `assigned` and `unassigned` to check the language steps. To run the group for `Tools/Reports/Sources/ci_cost_selection.py`, use `python3 -m Tools.Testing.tool_tests --group Reports`. Repeat `--group` for additional consumers.
 - `explanation.web.sites` lists the affected workspaces. `assigned` belongs to the [CircleCI web worker](#web-checks-on-circleci), `elsewhere` to other steps and `omitted` to the unused part of the web inventory. With `worker: null`, GitHub still verifies the empty assignment.
+
+A version 2 `.ciconfig` can add generators, discovered tool groups and registered npm sites through `alsoSuites`. The [Flyover fixture](../Apple/Shared/Flyover/Tests/Fixtures/.ciconfig) adds `group:Flyover` and `site:stuff-flyover-site`. Tuist already owns the Swift test resource. For example, [the parent of RegionKit’s normalized release](../Apple/Apps/Where/RegionKit/Tools/Boundaries/Inputs/.ciconfig) adds `region:offline`. The declaration survives release replacement. Only registered suites are accepted. Declarations from either side of a change add obligations and cannot prove that other checks are safe to omit.
 
 Prefer the SwiftPM and Tuist manifests, npm workspaces, model manifests and test discovery. When a directory has an additional iOS test consumer that inference misses, add a regular non-executable `.ciconfig` there. For example, `{"version":1,"alsoTests":["ToolsSnapshotTests"]}` adds that registered bundle to the directory and its descendants. Ancestors contribute cumulatively. A declaration cannot remove work or choose a runner. Declarations inside top-level `Plans/` are inert. Invalid declarations and proven omissions block. Uncertain changes retain full coverage and report the reason.
 
@@ -537,7 +594,7 @@ Selection limits test execution. Builds still compile the chosen schemes. Once t
 
 `./test --all` and `./test --everything` share one test host across twelve library modules. Named bundles, affected tests, and `--only ModuleTests/Suite/test()` keep their original module names. The same identifiers work with `--test-artifacts` from a full build. The full artifact manifest records suite ownership so CircleCI results and failure reruns identify each test by its original module.
 
-For [Subway Mosaic changes](#subway-mosaic-changes), local affected selection runs the editor’s Astro check and unit tests. Editor-only changes need no simulator. Mixed changes retain the editor checks alongside native validation. CI also verifies publication and runs both browsers.
+For affected sites, including [Subway Mosaic](#subway-mosaic-changes), plain `./test` runs each site check and unit suite once. It also runs the Pages group for registered sites, whichever worker owns that check in CI. CI adds the assigned browser projects. An affected tool runs its selected Python and Ruby groups together. Install pinned tools with `mise install` and site dependencies with `mise exec -- npm ci` before running site checks locally. Editor-only changes need no simulator. Mixed changes retain the editor checks alongside native validation. CI verifies both browser runs.
 
 Plain `./test` runs [TLA+ models](../Specifications/Where/README.md) alongside the tests selected for the other files. A change to LaunchLifecycle alone runs `./tla-check -- LaunchLifecycle` without a simulator. The first run downloads about 350 MB. A change to the shared checker or missing Git history selects the full model catalog. A pinned preview reads the models at that revision, even when they no longer exist locally.
 

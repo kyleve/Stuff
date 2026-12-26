@@ -3,9 +3,9 @@ import unittest
 from Tools.repository import repository_root
 import json
 
-from Tools.Flyover.flyover_schema import validate_manifest
-from Tools.Flyover.flyover_schema_values import FlyoverArtifactError
-from Tools.Flyover.Tests.flyover_test_support import flyover_manifest_fixture
+from Tools.Flyover.Sources.flyover_schema import validate_manifest
+from Tools.Flyover.Sources.flyover_schema_values import FlyoverArtifactError
+from Tools.Tests.Support.flyover_test_support import flyover_manifest_fixture
 
 
 class FlyoverSchemaTests(unittest.TestCase):

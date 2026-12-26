@@ -4,9 +4,9 @@ import unittest
 from contextlib import redirect_stderr
 from unittest.mock import patch
 
-from Tools.CI.ci_changes import _docs_only, classify_changes
-from Tools.CI.Tests.ci_test_support import GitRepository
-from Tools.Tests.model_fixture import write_model
+from Tools.CI.Sources.ci_changes import _docs_only, classify_changes
+from Tools.CI.Tests.Support.ci_repository import ci_repository
+from Tools.Tests.Support.model_fixture import write_model
 
 
 class DocumentationFollowupTests(unittest.TestCase):
@@ -14,7 +14,7 @@ class DocumentationFollowupTests(unittest.TestCase):
     def setUpClass(cls):
         temporary = tempfile.TemporaryDirectory()
         cls.addClassCleanup(temporary.cleanup)
-        cls.seed = GitRepository(temporary.name)
+        cls.seed = ci_repository(temporary.name)
 
     def setUp(self):
         self.repo = self.seed.copy_for(self)
@@ -48,7 +48,7 @@ class DocumentationFollowupTests(unittest.TestCase):
         self.get.return_value = self.pr
 
     def mock(self, name):
-        context = patch(f"Tools.CI.ci_followup.{name}")
+        context = patch(f"Tools.CI.Sources.ci_followup.{name}")
         self.addCleanup(context.stop)
         return context.start()
 
@@ -105,6 +105,17 @@ class DocumentationFollowupTests(unittest.TestCase):
         before = self.change("guide.md", "First")
         after = self.change("guide.md", "Edited")
         self.assertFalse(_docs_only(self.repo.root, before, after))
+
+    def test_inherited_generator_cannot_reuse_earlier_documentation_checks(self):
+        before = self.change(
+            "Docs/.ciconfig", '{"version":2,"alsoSuites":["region:gis"]}'
+        )
+        head = self.change("Docs/sub/Guide.md")
+        self.assertFalse(_docs_only(self.repo.root, before, head))
+        changed = self.change(
+            "Docs/.ciconfig", '{"version":2,"alsoSuites":["region:offline"]}'
+        )
+        self.assertFalse(_docs_only(self.repo.root, head, changed))
 
     def test_inherited_consumer_prevents_reuse_of_mixed_pr(self):
         self.declared_base()
@@ -244,7 +255,7 @@ class DocumentationFollowupTests(unittest.TestCase):
         self.assertTrue(self.classify(force=True).all_models)
 
     def test_report_refresh_can_reuse_tools_but_a_test_edit_cannot(self):
-        tested = self.change("Tools/Reports/ci_cost.py", "# report")
+        tested = self.change("Tools/Reports/Sources/ci_cost.py", "# report")
         self.change("CI_COST.md")
         self.assertEqual(self.classify().selection, "reused")
         self.assertEqual(self.matches.call_args.args[-1].selection, "tools")

@@ -1,7 +1,7 @@
 import unittest
 
 
-from Tools.Testing.snapshot_reports import difference_report, timing_report
+from Tools.Testing.Sources.snapshot_reports import difference_report, timing_report
 
 
 class SnapshotReportsTests(unittest.TestCase):

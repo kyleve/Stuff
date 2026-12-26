@@ -13,15 +13,21 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
-import test_artifacts
-from Tools.CI.ci_paths import TLA_SPEC_NAME
-from Tools.Testing.grouped_tests import GroupedTestSuites
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from Tools.Testing.Sources import test_artifacts
+from Tools.TLA.Manifest.Sources.tla_selection import TLA_SPEC_NAME
+from Tools.Testing.Sources.grouped_tests import GroupedTestSuites
 from Tools.repository import repository_root
-from Tools.Testing.snapshot_shards import execution_partition, load_plan
-from Tools.Testing.test_selection import declarations, read_projects
-from Tools.CI.ci_circleci_policy import pull_request_fields, record, setup_result
-from Tools.CI.ci_suites import native_omissions
-from Tools.CI.ci_controls import RUNTIME
+from Tools.Testing.Sources.snapshot_shards import execution_partition, load_plan
+from Tools.Testing.NativeGraph.Sources.native_graph import declarations, read_projects
+from Tools.CI.Sources.ci_circleci_policy import (
+    pull_request_fields,
+    record,
+    setup_result,
+)
+from Tools.CI.Sources.ci_suites import native_omissions
+from Tools.CI.Sources.ci_controls import RUNTIME
 
 ROOT = repository_root(__file__)
 BUILD = ROOT / "ci-test-build"

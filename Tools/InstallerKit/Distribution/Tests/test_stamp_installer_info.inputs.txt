@@ -1,0 +1,2 @@
+Tools/InstallerKit/Distribution/Sources/stamp-installer-info.sh
+Apple/Apps/Where/App/Scripts/stamp-build-info.sh

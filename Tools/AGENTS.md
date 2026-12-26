@@ -24,7 +24,7 @@ These rules also apply when changing a root command or installer that calls this
 - Keep backups until every replacement commits. On apply failure, restore changed paths.
   If rollback fails, retain recovery material and report both errors.
   After commit, report cleanup failures without attempting rollback.
-  Guard: [file_transaction_test.rb](Tests/file_transaction_test.rb).
+  Guard: [file_transaction_test.rb](Shared/FileTransaction/Tests/file_transaction_test.rb).
 - Before deleting a checkout's simulator, require a registry claim for that checkout, device model, and OS.
   Match the claim's UDID, expected name, and runtime to `simctl` inventory.
   A matching name alone never authorizes deletion or transfer of a stale claim.
@@ -51,6 +51,8 @@ These rules also apply when changing a root command or installer that calls this
 
 ## CI selection
 
+- **Design a well-structured monorepo with a small test selector.** Before adding a special case, ask what the owning module could expose through its layout, build targets, shared resources or declared inputs.
+  Prefer a boundary that the build or test also uses. Check that the next similar module can use it without another selector change. Keep coverage broad where the boundary is uncertain.
 - Keep both CI providers on `ci_changes.py` and share path ownership with local tests through `ci_paths.py`.
   Compare the complete PR from its merge base to the event's head SHA, including both sides of renames.
   Empty diffs, unavailable history, and classification failures must select full CI.
@@ -62,14 +64,16 @@ These rules also apply when changing a root command or installer that calls this
   Manual full runs and publication workflows keep their own gates.
   Guards: [test_ci_changes.py](CI/Tests/test_ci_changes.py), [test_ci_circleci.py](CI/Tests/test_ci_circleci.py), and [test_ci_workflows.py](CI/Tests/test_ci_workflows.py).
 - Infer tool groups and web consumers across the original and changed trees. A deleted import can still affect its former consumer. Widen uncertain selections to all groups or all sites.
-  Verify each selected language and group, including named publication tests where assigned. A language with no cases needs an explicit empty result.
+  Verify each selected language and group, including the Pages group where assigned. A language with no cases needs an explicit empty result.
+  Derive helper, shard and lint-rule checks from the verified groups and direct readers. Keep fixed command arguments shared with the preview. A wrapper's success cannot replace a missing child result.
+  Use `.ciconfig` only to add consumers. A declared suite never authorizes a skip. Keep compiler inputs in the same list the compiler reads.
   See [test_tool_consumers.py](CI/Tests/test_tool_consumers.py) and [test_ci_observation.py](CI/Tests/test_ci_observation.py).
 - Keep the web assignment independent of iOS selection. Run selected sites together on one CircleCI Mac. GitHub must recompute the assignment and match the setup, merge tree and job results for the same attempt. An empty assignment requires setup evidence and no web worker. Missing or contradictory evidence fails the required check.
   See [test_web_selection.py](CI/Tests/test_web_selection.py), [test_web_evidence.py](CI/Tests/test_web_evidence.py) and [test_ci_web_verifier.py](CI/Tests/test_ci_web_verifier.py).
 - Validate guidance in Linux classification before the documentation shortcut and repeat it in required lint.
   A guidance failure must fail classification and reach required lint through its failure fallback.
 - Stop publication polling when a setup workflow fails before the requested publication workflow exists.
-  Guards: [test_circleci_pipeline.py](Tests/test_circleci_pipeline.py) and the installer and Flyover controller command tests.
+  Guards: [test_circleci_pipeline.py](Shared/CircleCI/Tests/test_circleci_pipeline.py) and the installer and Flyover controller command tests.
 
 ## Agent skills
 
@@ -79,7 +83,7 @@ These rules also apply when changing a root command or installer that calls this
   Guards: [agent_skill_installer_test.rb](Agents/Tests/agent_skill_installer_test.rb), [sync_agents_test.rb](Agents/Tests/sync_agents_test.rb), and [sync_agents_command_test.rb](Agents/Tests/sync_agents_command_test.rb).
 - Keep Claude skills as relative links to canonical folders. Remove only marked generated instructions and replace only matching skill copies or recognized links.
   Reject conflicting local content and linked parent directories before mutation. Guard: [agent_compatibility_test.rb](Agents/Tests/agent_compatibility_test.rb).
-- Keep `--check` read-only and offline. Allow absent external installations and skill links, but reject legacy copies and incorrect links.
+- Keep `./check-agents` read-only, offline and separate from developer setup. Allow absent external installations and skill links, but reject legacy copies and incorrect links.
   Count UTF-8 bytes with directory override precedence. Check Markdown links from both canonical and Claude skill paths.
   Guards: [agent_guidance_test.rb](Agents/Tests/agent_guidance_test.rb), [agent_markdown_test.rb](Agents/Tests/agent_markdown_test.rb), and [sync_agents_command_test.rb](Agents/Tests/sync_agents_command_test.rb).
 

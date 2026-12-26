@@ -4,8 +4,7 @@ require "minitest/autorun"
 require "open3"
 require "rbconfig"
 require_relative "../../../../../../../Tools/repository"
-require_relative "../../generate-regions"
-require_relative "../../region_release"
+require_relative "../../Sources/region_release"
 
 class RegionReleaseTest < Minitest::Test
   def setup
@@ -13,17 +12,23 @@ class RegionReleaseTest < Minitest::Test
     @root = File.join(@work, "Apple/Apps/Where/RegionKit")
     @tools = File.join(@root, "Tools")
     @candidate = File.join(@work, "candidate")
-    @source = File.join(@tools, "source")
+    @inputs = File.join(@tools, "Boundaries/Inputs")
+    @declaration = File.join(@inputs, ".ciconfig")
     @resources = File.join(@root, "Sources/Resources")
-    FileUtils.mkdir_p([@source, @candidate, @resources, File.join(@work, "Tools")])
-    FileUtils.cp(File.join(Repository.root(__FILE__), "Tools/file_transaction.rb"), File.join(@work, "Tools"))
-    %w[generate-regions.rb region_release.rb tiny_wkb.rb region_artwork.rb ExportArtwork.swift europe.json aliases.json].each do |file|
-      FileUtils.cp(File.join(__dir__, "../..", file), @tools)
+    FileUtils.mkdir_p([@inputs, @candidate, @resources])
+    File.readlines(__FILE__.sub(/\.rb\z/, ".inputs.txt"), chomp: true).each do |relative|
+      target = File.join(@work, relative)
+      FileUtils.mkdir_p(File.dirname(target))
+      FileUtils.cp(File.join(Repository.root(__FILE__), relative), target)
     end
-    RegionArtwork::SOURCES.each do |name|
-      FileUtils.cp(File.join(__dir__, "../../../Sources", "#{name}.swift"), File.join(@root, "Sources"))
+    %w[generate-regions.rb Sources Artwork source/europe europe.json aliases.json Boundaries/Sources/convert_boundaries.py].each do |path|
+      target = File.join(@tools, path)
+      FileUtils.mkdir_p(File.dirname(target))
+      FileUtils.cp_r(File.join(__dir__, "../..", path), target)
     end
-    FileUtils.cp_r(File.join(SOURCE, "europe"), @source)
+    RegionArtwork::SOURCES.each do |file|
+      FileUtils.cp(File.join(__dir__, "../../../Sources", file), File.join(@root, "Sources"))
+    end
     File.write(File.join(@resources, "Localizable.xcstrings"), "unrelated")
     make_candidate
   end
@@ -32,11 +37,21 @@ class RegionReleaseTest < Minitest::Test
     FileUtils.remove_entry(@work)
   end
 
+  def test_artwork_exporter_compiles_a_newly_declared_source
+    inputs = File.join(@tools, "Artwork/sources.json")
+    File.write(inputs, JSON.generate(RegionArtwork::SOURCES + ["AdditionalGeometry.swift"]))
+    File.write(File.join(@root, "Sources/AdditionalGeometry.swift"), '#error("Additional geometry compiled")')
+    _, error, status = invoke("--adopt", @candidate)
+    refute status.success?
+    assert_includes error, "Additional geometry compiled"
+    refute_path_exists File.join(@root, ".region-adoption")
+  end
+
   def test_changed_european_input_cannot_replace_installed_resources
     cli("--adopt", @candidate)
     installed = File.join(@resources, "Regions/fr/tracking.twkb")
     previous = File.binread(installed)
-    File.write(File.join(@source, "europe/fr.tracking.twkb"), "changed")
+    File.write(File.join(@tools, "source/europe/fr.tracking.twkb"), "changed")
     _, error, status = invoke("--adopt", @candidate)
     refute status.success?
     assert_includes error, "Changed European input"
@@ -63,7 +78,10 @@ class RegionReleaseTest < Minitest::Test
     directory = File.join(@resources, "Regions")
     FileUtils.mkdir_p(directory)
     %w[canada.twkb united-states.twkb us-CA.twkb].each { |name| File.write(File.join(directory, name), "old resource") }
+    declaration = File.binread(@declaration)
+    assert_includes JSON.parse(declaration).fetch("alsoSuites"), "region:offline"
     cli("--adopt", @candidate)
+    assert_equal declaration, File.binread(@declaration)
     ids = US_TRACKING_CODES.map { |code| "us-#{code}" } + RegionRelease::PROVINCES.map { |code| "ca-#{code}" } + RegionGenerator::EUROPE_IDS
     assert_equal ids.sort, Dir.children(directory).sort
     assert_equal %w[display tracking.twkb], Dir.children(File.join(directory, "us-CA")).sort
@@ -168,10 +186,17 @@ class RegionReleaseTest < Minitest::Test
     end
     _pid, status = Process.wait2(child)
     assert status.signaled?
-    assert File.exist?(File.join(@root, ".region-adoption/inventory.json"))
+    inventory = File.join(@root, ".region-adoption/inventory.json")
+    pending = File.binread(inventory)
+    declaration = File.binread(@declaration)
+    _, error, status = invoke("--check")
+    refute status.success?
+    assert_includes error, "Interrupted adoption"
+    assert_equal pending, File.binread(inventory)
     FileUtils.remove_entry(@candidate)
     cli
     cli("--check")
+    assert_equal declaration, File.binread(@declaration)
     refute File.exist?(File.join(@root, ".region-adoption"))
     assert_equal "unrelated", File.read(File.join(@resources, "Localizable.xcstrings"))
   end
@@ -187,7 +212,7 @@ class RegionReleaseTest < Minitest::Test
     end
     capture_io { editing_release.new(root: @root).run(["--adopt", @candidate]) }
     assert_equal "{}", File.read(candidate_report)
-    assert_equal original, File.binread(File.join(@source, "release", "report.json"))
+    assert_equal original, File.binread(File.join(@inputs, "release", "report.json"))
     cli("--check")
   end
 
@@ -199,7 +224,8 @@ class RegionReleaseTest < Minitest::Test
       require "fileutils"
       args = ARGV.dup
       args.shift if args.first == "-B"
-      abort "wrong converter" unless File.basename(args.shift) == "convert_boundaries.py"
+      converter = args.shift
+      abort "wrong converter" unless converter.end_with?("/Boundaries/Sources/convert_boundaries.py") && File.file?(converter)
       mode = args.shift
       stage = args.last
       source = ENV.fetch("REGION_FIXTURE_SOURCE")
@@ -234,7 +260,7 @@ class RegionReleaseTest < Minitest::Test
     assert_equal 388, inventory.fetch("logicalReferences")
     assert_equal inventory.fetch("artworkBytes") + inventory.fetch("bytesByRole").values.sum - sizes.values_at("at", "ch", "lu").sum { |roles| roles.fetch("display") }, inventory.fetch("uniqueBytes")
     cli("--adopt", fresh)
-    installed_lock = File.binread(File.join(@source, "release", "sources.lock.json"))
+    installed_lock = File.binread(File.join(@inputs, "release", "sources.lock.json"))
     replay = File.join(@work, "replay")
     replay_args = ["--replay", File.join(fresh, "sources.lock.json"), "--cache", cache]
     _out, error, status = invoke(*replay_args, "--output", replay, env: env.merge("REGION_FIXTURE_OFFLINE" => "1"))
@@ -259,7 +285,7 @@ class RegionReleaseTest < Minitest::Test
     refute status.success?
     assert_includes error, "fixture download failed"
     refute_path_exists failed
-    assert_equal installed_lock, File.binread(File.join(@source, "release", "sources.lock.json"))
+    assert_equal installed_lock, File.binread(File.join(@inputs, "release", "sources.lock.json"))
     cli("--check")
   end
 
@@ -272,7 +298,7 @@ class RegionReleaseTest < Minitest::Test
     File.write(report_path, JSON.generate(report))
     pin_release_files(lock)
     File.write(lock_path, JSON.generate(lock))
-    capture_io { RegionGenerator.new(source: @source, resources: File.join(@candidate, "resources")).run(release: @candidate) }
+    capture_io { RegionGenerator.new(tools: @tools, resources: File.join(@candidate, "resources")).run(release: @candidate) }
     cli("--adopt", @candidate)
     assert_equal 60, lock.fetch("inputs").size
     pin = lock.fetch("inputs").find { |row| row.fetch("key") == "statcanCartographic-62-topology" }
@@ -348,7 +374,7 @@ class RegionReleaseTest < Minitest::Test
     lock = JSON.parse(File.read(lock_path))
     lock.fetch("normalized").fetch("tracking")["sha256"] = Digest::SHA256.file(normalized).hexdigest
     File.write(lock_path, JSON.generate(lock))
-    capture_io { RegionGenerator.new(source: @source, resources: File.join(@candidate, "resources")).run(release: @candidate) }
+    capture_io { RegionGenerator.new(tools: @tools, resources: File.join(@candidate, "resources")).run(release: @candidate) }
     failing = Class.new(RegionRelease::InstallTransaction) do
       def after_apply(index)
         raise Errno::ENOSPC if index == 1
@@ -408,7 +434,7 @@ class RegionReleaseTest < Minitest::Test
     File.write(File.join(@candidate, "report.json"), JSON.generate(report))
     pin_release_files(lock)
     File.write(File.join(@candidate, "sources.lock.json"), JSON.generate(lock))
-    gen = RegionGenerator.new(source: @source, resources: File.join(@candidate, "resources"))
+    gen = RegionGenerator.new(tools: @tools, resources: File.join(@candidate, "resources"))
     capture_io { gen.run(release: @candidate) }
   end
 

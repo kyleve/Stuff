@@ -18,7 +18,7 @@ Claude project skills use `.claude/skills/<name>/`. Each folder is a relative sy
 Skill content exists once. Keep the links untracked and edit canonical files.
 
 - `./sync-agents` — remove marked generated instructions and replace matching skill copies with links. Maintain links for installed skills.
-- `./sync-agents --check` — validate instructions, skills, local links, and compatibility paths without changing files or fetching dependencies.
+- `./check-agents` — validate instructions, skills, local links, and compatibility paths without changing files or fetching dependencies.
 - `./sync-agents --install` — fetch missing or invalid external skills at their pinned revisions, then maintain the links.
 - `./sync-agents --add <url> [name]` — add an external skill from GitHub.
 - `./sync-agents --update` — re-fetch all external skills at their latest commits.

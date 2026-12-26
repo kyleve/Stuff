@@ -14,9 +14,9 @@
     "format:python": "mise exec -- ruff format .",
     "format:python:check": "mise exec -- ruff format --check .",
     "lint:python": "mise exec -- ruff check .",
-    "lint:web": "eslint Web/Flyover Web/InstallerKit Web/SubwayMosaic Tools/Web/Tests/*.test.mjs *.config.mjs --max-warnings 0",
+    "lint:web": "node Tools/Web/Sources/lint.mjs eslint",
     "test:lint": "node --test Tools/Web/Tests/lint_rules.test.mjs",
-    "lint:css": "stylelint 'Web/Flyover/src/**/*.css' 'Web/InstallerKit/src/**/*.css' 'Web/SubwayMosaic/src/**/*.css' --max-warnings 0"
+    "lint:css": "node Tools/Web/Sources/lint.mjs stylelint"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.10",
@@ -25,13 +25,17 @@
     "@playwright/test": "1.64.1",
     "@types/node": "24.19.2",
     "astro": "7.4.0",
+    "astro-eslint-parser": "3.2.0",
     "eslint": "10.13.0",
     "eslint-plugin-astro": "3.2.1",
     "mermaid": "12.4.1",
+    "postcss": "8.5.30",
+    "postcss-value-parser": "4.2.0",
     "shiki": "4.5.0",
     "stylelint": "17.16.0",
     "stylelint-config-standard": "40.0.0",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.72.1"
+    "typescript-eslint": "8.72.1",
+    "vite": "8.3.4"
   }
 }

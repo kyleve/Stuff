@@ -3,7 +3,7 @@
 require "json"
 require "minitest/autorun"
 
-require File.expand_path("../device_selection", __dir__)
+require_relative "../Sources/device_selection"
 
 class DeviceSelectionTest < Minitest::Test
   def test_selects_an_exact_name_udid_or_identifier

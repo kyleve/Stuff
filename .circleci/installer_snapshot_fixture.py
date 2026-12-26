@@ -6,38 +6,37 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import platform
 import subprocess
 import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from Tools.InstallerKit.installer_apps import load_apps
-from Tools.repository import INSTALLER_WORKSPACE, TEST_PROJECT_MANIFEST, repository_root
+from Tools.InstallerKit.Registry.Sources.installer_inputs import (
+    FIXTURE_ENVIRONMENT,
+    fixture_digest,
+    installer_web_input,
+    registered_artwork,
+)
+from Tools.CI.Sources.tool_consumers import tool_comparison
+from Tools.repository import (
+    ASTRO_LAUNCHERS,
+    repository_root,
+    tool_location,
+)
 
 
 ROOT = repository_root(__file__)
 INPUT_PATHS = (
     "Tools/InstallerKit",
-    ":(exclude)Tools/InstallerKit/Tests",
-    INSTALLER_WORKSPACE.as_posix(),
+    "Web",
     "Tools/Tests/Fixtures",
-    "Tools/Web/astro_site.py",
+    *ASTRO_LAUNCHERS,
     "Tools/repository.py",
-    "Tools/circleci_pipeline.py",
-    ".circleci/installer_snapshot_fixture.py",
-    ".circleci/continue.yml",
-    ".github/installer-apps.json",
-    ".mise.toml",
-    ".npmrc",
-    ".python-version",
-    ".xcode-version",
-    ".xcode-build-version",
+    "Tools/Shared/CircleCI/Sources/circleci_pipeline.py",
+    "Tools/Shared/Sources/circleci_pipeline.py",
+    *FIXTURE_ENVIRONMENT,
     ":(glob)**/package.json",
-    "package-lock.json",
-    "npm-shrinkwrap.json",
-    TEST_PROJECT_MANIFEST.as_posix(),
 )
 FIXTURE = "InstallerSiteSnapshots.json"
 
@@ -49,27 +48,39 @@ def input_digest(root):
         ["git", "ls-files", "-z", "--cached", "--", *INPUT_PATHS],
         cwd=root,
     )
-    paths = {Path(os.fsdecode(name)) for name in names.split(b"\0") if name}
-    for app in load_apps(root / ".github/installer-apps.json").values():
-        for artwork in (app.presentation.icon, app.presentation.dark_icon):
-            if artwork:
-                paths.add(Path(artwork))
-
-    runtime = (
-        sys.implementation.name,
-        platform.python_version(),
-        sys.platform,
-        platform.release(),
-        platform.machine(),
+    tracked = set()
+    for name in filter(None, names.split(b"\0")):
+        path = os.fsdecode(name)
+        # The preview and renderer share Website/Fixtures. Only private tests
+        # can be omitted, including those beside a nested module's sources.
+        location = tool_location(path)
+        if (
+            location
+            and location.group == "InstallerKit"
+            and location.section == "Tests"
+        ):
+            continue
+        tracked.add(path)
+    # Another workspace can supply rendered bytes. Keep the existing global
+    # manifest inputs even if their workspace contributes no source files.
+    web = {
+        name
+        for name in tracked
+        if name.startswith("Web/") and not name.endswith("/package.json")
+    }
+    scopes = tool_comparison(root, web, ":index")["scopes"]
+    tracked.difference_update(
+        name for name in web if not installer_web_input(name, scopes)
     )
-    digest = hashlib.sha256(json.dumps(runtime).encode())
-    for relative in sorted(paths):
+    tracked.update(registered_artwork(root))
+
+    def read(relative):
         path = root / relative
         if root not in path.resolve().parents:
             raise ValueError(f"Fixture input escapes the repository: {relative}")
-        digest.update(os.fsencode(relative) + b"\0")
-        digest.update(hashlib.sha256(path.read_bytes()).digest())
-    return digest.hexdigest()
+        return path.read_bytes()
+
+    return fixture_digest(tracked, read)
 
 
 def receipt_for(fixture, key):

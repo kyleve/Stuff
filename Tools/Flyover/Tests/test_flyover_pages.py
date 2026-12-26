@@ -6,10 +6,15 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from Tools.Flyover.flyover_bundle import pack_bundle
-from Tools.Flyover.flyover_pages import compose, latest_release, main, version_images
-from Tools.Flyover.Tests.flyover_bundle_support import SHA, create_bundle
-from Tools.Flyover.Tests.flyover_test_support import png_fixture
+from Tools.Flyover.Sources.flyover_bundle import pack_bundle
+from Tools.Flyover.Sources.flyover_pages import (
+    compose,
+    latest_release,
+    main,
+    version_images,
+)
+from Tools.Tests.Support.flyover_bundle_support import SHA, create_bundle
+from Tools.Tests.Support.flyover_test_support import png_fixture
 
 
 class FlyoverPagesTests(unittest.TestCase):
@@ -25,7 +30,7 @@ class FlyoverPagesTests(unittest.TestCase):
                         "GITHUB_OUTPUT": str(Path(temporary) / "outputs"),
                     },
                 ),
-                patch("Tools.Flyover.flyover_pages.compose") as compose_mock,
+                patch("Tools.Flyover.Sources.flyover_pages.compose") as compose_mock,
             ):
                 destination = Path(temporary) / "outputs"
                 destination.write_text("existing=value\n")
@@ -123,7 +128,7 @@ class FlyoverPagesTests(unittest.TestCase):
             (root / "apps").mkdir()
             (root / "apps/index.html").write_text("installer")
             with patch(
-                "Tools.Flyover.flyover_pages.subprocess.check_output",
+                "Tools.Flyover.Sources.flyover_pages.subprocess.check_output",
                 return_value="[[]]",
             ):
                 self.assertIsNone(compose(root, "owner/repo"))
@@ -166,11 +171,11 @@ class FlyoverPagesTests(unittest.TestCase):
 
                 with (
                     patch(
-                        "Tools.Flyover.flyover_pages.subprocess.check_output",
+                        "Tools.Flyover.Sources.flyover_pages.subprocess.check_output",
                         return_value=json.dumps([[release]]),
                     ),
                     patch(
-                        "Tools.Flyover.flyover_pages.subprocess.run",
+                        "Tools.Flyover.Sources.flyover_pages.subprocess.run",
                         side_effect=download,
                     ),
                 ):

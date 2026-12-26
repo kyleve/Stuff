@@ -2,12 +2,11 @@
 
 from pathlib import Path
 import os
-import shutil
 import subprocess
 import tempfile
 import unittest
 
-from Tools.repository import repository_root
+from Tools.Tests.Support.checkout import copy_inputs
 
 
 class IdeCommandTests(unittest.TestCase):
@@ -18,12 +17,11 @@ class IdeCommandTests(unittest.TestCase):
         self.checkout = root / "Stuff with spaces"
         self.bin = root / "bin"
         self.brew_bin = root / "brew bin"
-        self.checkout.mkdir()
         self.bin.mkdir()
         self.brew_bin.mkdir()
         (self.bin / "cat").symlink_to("/bin/cat")
         (self.bin / "dirname").symlink_to("/usr/bin/dirname")
-        shutil.copy2(repository_root(__file__) / "ide", self.checkout)
+        copy_inputs(__file__, self.checkout)
         self.log = root / "commands.log"
         self.env = {
             "HOME": str(root),

@@ -54,10 +54,30 @@
     "ref": "c2c43a99f4d50676456c137ff88359579f78bf5c",
     "version": "7.4.0"
   },
+  "Vite": {
+    "repo": "vitejs/vite",
+    "ref": "b6c20f6a8126d8561891e5fb9368e8fc9da37538",
+    "version": "8.3.4"
+  },
   "Astro Check": {
     "repo": "withastro/astro",
     "ref": "112d3ea14cf997218239fd8a436707e56a3815fb",
     "version": "0.9.10"
+  },
+  "Astro ESLint Parser": {
+    "repo": "ota-meshi/astro-eslint-parser",
+    "ref": "5d69536152b31571c241fed26b7c6a8cb2cc8fcd",
+    "version": "3.2.0"
+  },
+  "PostCSS": {
+    "repo": "postcss/postcss",
+    "ref": "f1aca7ec68ab0cfb96cc9e69520a87f641c5a9e4",
+    "version": "8.5.30"
+  },
+  "PostCSS Value Parser": {
+    "repo": "TrySound/postcss-value-parser",
+    "ref": "d4a582692533fc87cbab348136e1dbea365d5a94",
+    "version": "4.2.0"
   },
   "Fastlane": {
     "repo": "fastlane/fastlane",

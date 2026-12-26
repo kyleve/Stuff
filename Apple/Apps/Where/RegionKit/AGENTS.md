@@ -18,7 +18,9 @@ This file complements the root [`AGENTS.md`](../../../../AGENTS.md) and the feat
 - Library target in [`Package.swift`](../../../../Package.swift)
   (`Apple/Apps/Where/RegionKit/Sources`). The generated catalog manifest + per-region
   polygons and the region-name string catalog ship in `Sources/Resources/`. The
-  (non-bundled) source geometry lives in `Tools/source/`.
+  private normalized inputs live in `Tools/Boundaries/Inputs/release/`. Keep
+  declarations in its parent because adoption replaces the complete release.
+  Preserve the public European downloads at `Tools/source/europe/`.
 - The app and both extensions use the native `RegionKit.framework` from
   [`Tuist/Package.swift`](../../../../Tuist/Package.swift). Keep geometry in that framework.
   `WherePackagingTests` verifies the packaged layout through the Where host.
@@ -39,7 +41,7 @@ This file complements the root [`AGENTS.md`](../../../../AGENTS.md) and the feat
 - **A GPS observation credits one region.** Preserve caller order when
   publishers' boundaries overlap. Resolve confidence against the same
   tracked set, including an earlier region whose edge can change the match.
-- **Generate boundaries and artwork together.** The Ruby release command compiles the Foundation geometry sources listed in `Tools/region_artwork.rb`. Keep the shared simplifier independent of the installed catalog. The exporter reads the staged display files. The app uses the same math for interactive map detail and artwork recovery.
+- **Generate boundaries and artwork together.** The Ruby release command compiles the Foundation geometry sources listed in `Tools/Artwork/sources.json`. Keep the shared simplifier independent of the installed catalog. The exporter reads the staged display files. The app uses the same math for interactive map detail and artwork recovery.
 - **Geometry access is per-region, on demand.** `RegionAttributor(for:)` loads
   only the selected geometries. Core's injected `ElsewhereResolver` may lazily
   parse the full loggable catalog on its actor for historical enrichment

@@ -1,11 +1,9 @@
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'astro/config';
 
-// The Python boundary validates input before Astro reads it. Type checks need no catalog.
-const input = process.env.INSTALLER_SITE_DATA;
-const site = input ? JSON.parse(readFileSync(input, 'utf8')) : undefined;
+import { input as site } from './src/site-input.mjs';
+
 const cacheDirectory = process.env.INSTALLER_SITE_CACHE ?? './node_modules/.astro';
 
 export default defineConfig({

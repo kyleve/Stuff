@@ -50,7 +50,7 @@ jobs:
           SOURCE_SHA: ${{ inputs.sha }}
           INSTALLER_CHANNEL: ${{ inputs.channel }}
         run: >-
-          python3 -m Tools.InstallerKit.installer_update_feed
+          python3 -m Tools.InstallerKit.Distribution.Sources.installer_update_feed
           --status preparing --app "$INSTALLER_APP_ID" --channel "$INSTALLER_CHANNEL" --sha "$SOURCE_SHA"
           --run "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT"
           --repository "$GITHUB_REPOSITORY" --feed-url "$INSTALLER_FEED_URL"
@@ -64,7 +64,7 @@ jobs:
           SOURCE_SHA: ${{ inputs.sha }}
           INSTALLER_CHANNEL: ${{ inputs.channel }}
         run: >-
-          python3 -m Tools.InstallerKit.circleci_distribution
+          python3 -m Tools.InstallerKit.Distribution.Sources.circleci_distribution
           --project "$CIRCLECI_PROJECT" --definition "$CIRCLECI_PIPELINE"
           --repository "$GITHUB_REPOSITORY" --app "$INSTALLER_APP_ID"
           --sha "$SOURCE_SHA" --channel "$INSTALLER_CHANNEL"
@@ -77,7 +77,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SOURCE_SHA: ${{ inputs.sha }}
         run: >-
-          python3 -m Tools.InstallerKit.installer_update_feed
+          python3 -m Tools.InstallerKit.Distribution.Sources.installer_update_feed
           --clear-superseded --app "$INSTALLER_APP_ID" --channel main --sha "$SOURCE_SHA"
           --run "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT"
           --repository "$GITHUB_REPOSITORY" --feed-url "$INSTALLER_FEED_URL"
@@ -118,7 +118,7 @@ jobs:
           ARCHIVE_ATTEMPT: ${{ needs.archive.outputs.attempt }}
           SOURCE_SHA: ${{ inputs.sha }}
         run: >-
-          python3 -m Tools.InstallerKit.installer_distribution finish --app "$INSTALLER_APP_ID"
+          python3 -m Tools.InstallerKit.Distribution.Sources.installer_distribution finish --app "$INSTALLER_APP_ID"
           --event "$GITHUB_EVENT_PATH" --event-name "$GITHUB_EVENT_NAME"
           --repository "$GITHUB_REPOSITORY" --ref "$GITHUB_REF" --sha "$GITHUB_SHA"
           --source-sha "$SOURCE_SHA"
@@ -130,7 +130,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: >-
-          python3 -m Tools.InstallerKit.installer_update_feed
+          python3 -m Tools.InstallerKit.Distribution.Sources.installer_update_feed
           --receipt "$RUNNER_TEMP/installer-publication.json"
           --repository "$GITHUB_REPOSITORY"
           --feed-url "$INSTALLER_FEED_URL"
@@ -160,7 +160,7 @@ jobs:
           INSTALLER_CHANNEL: ${{ inputs.channel }}
           BUILD_ATTEMPT: ${{ needs.archive.outputs.attempt || github.run_attempt }}
         run: >-
-          python3 -m Tools.InstallerKit.installer_update_feed
+          python3 -m Tools.InstallerKit.Distribution.Sources.installer_update_feed
           --status failed --app "$INSTALLER_APP_ID" --channel "$INSTALLER_CHANNEL" --sha "$SOURCE_SHA"
           --run "$GITHUB_RUN_ID" --attempt "$BUILD_ATTEMPT"
           --repository "$GITHUB_REPOSITORY" --feed-url "$INSTALLER_FEED_URL"

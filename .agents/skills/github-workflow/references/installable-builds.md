@@ -2,17 +2,19 @@
 
 ## Ad hoc installable builds
 
-Use the exact label `installable` when the user requests a downloadable iOS PR build:
+When the user requests a downloadable iOS PR build, use the exact `installable:<id>` label for the requested app.
+For example, for a Where build use the following command.
 
 ```bash
-gh pr edit <number> --add-label installable
+gh pr edit <number> --add-label installable:where
 ```
 
-The label keeps the latest successful branch build available after later pushes.
-It applies to every enabled app distribution workflow in this repository.
-It authorizes signing the PR's code, so do not add it to every PR automatically.
+Check the [registered IDs](../../../../.github/installer-apps.json) on trusted `main`.
+Multiple scoped labels combine. Reserve `installable` for an explicit request for every enabled app present on that PR.
+If a scoped label is missing, never substitute the broad label. Preserve existing requests.
+Each label authorizes signing PR code, including later pushes. Only add one when asked for a build.
 Only same-repository PRs qualify. Conflicts fail the installable build before signing.
-Closing the PR or removing the label retires its app channels after Pages deploys.
+Removing the last request for an app retires its channel after Pages deploys. Closing the PR retires every channel.
 Historical release assets remain available.
 
 Read [the installer guide](../../../../Tools/InstallerKit/README.md) for app registration and shared hosting.

@@ -43,7 +43,7 @@ In the Where app that load is wrapped by `WhereCore.AppAttribution`, which knows
 
 ## Generating a report
 
-An app declares its sources in an `attribution-sources.json`.
+An app declares its sources in an `attribution-sources.json`. Place it beside the target, with an output under the same directory. `./attribution --list` includes tracked and new, non-ignored configurations outside Plans.
 The generator turns that into a manifest:
 
 ```bash
@@ -53,7 +53,7 @@ ruby Apple/Shared/CreditKit/Tools/generate-attribution.rb <config.json>   # just
 
 ```json
 {
-  "output": "Apple/Apps/Where/Where/Resources/attribution.json",
+  "output": "Apple/Apps/Where/App/Resources/attribution.json",
   "sources": [
     { "type": "swiftPackageManager", "manifest": "Package.swift",
       "resolved": "Package.resolved", "shippedFrom": ["WhereUI"] },

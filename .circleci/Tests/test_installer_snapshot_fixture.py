@@ -8,8 +8,9 @@ import sys
 import tempfile
 import unittest
 
+from Tools.Tests.Support.checkout import copy_inputs
 
-ROOT = Path(__file__).resolve().parents[2]
+
 SCRIPT = Path(".circleci/installer_snapshot_fixture.py")
 INSTALLER_CSS = "Web/InstallerKit/src/styles/site.css"
 
@@ -25,20 +26,29 @@ class InstallerSnapshotFixtureCacheTests(unittest.TestCase):
             cwd=self.root,
             check=True,
         )
-        for path in (
-            SCRIPT,
-            Path("Tools/repository.py"),
-            Path("Tools/InstallerKit/installer_apps.py"),
-        ):
-            destination = self.root / path
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(ROOT / path, destination)
-        registry = json.loads((ROOT / ".github/installer-apps.json").read_text())[:1]
+        copy_inputs(__file__, self.root)
+        registry_path = self.root / ".github/installer-apps.json"
+        registry = json.loads(registry_path.read_text())[:1]
         registry[0]["site"].update(icon="art/main.png", darkIcon="art/dark.png")
-        self.write(".github/installer-apps.json", json.dumps(registry))
+        registry_path.write_text(json.dumps(registry))
+        self.write(
+            "Tools/InstallerKit/Website/Fixtures/installer_update_fixtures.py",
+            "# shared catalogs",
+        )
         self.write("art/main.png", "light")
         self.write("art/dark.png", "dark")
-        self.write("Tools/Web/astro_site.py", "# renderer")
+        self.write("Tools/Web/Astro/Sources/astro_site.py", "# renderer")
+        self.write(
+            "Tools/InstallerKit/Website/Sources/installer_site_data.py", "# renderer"
+        )
+        self.write(
+            "Tools/Testing/NativeGraph/Sources/native_graph.py", "declarations = {}"
+        )
+        self.write("package.json", '{"workspaces":["Web/InstallerKit"]}')
+        self.write(
+            "Web/InstallerKit/package.json",
+            '{"name":"installer","scripts":{"check":"astro check","test:unit":"node --test tests/*.test.ts"}}',
+        )
         self.write("Tests/Project.swift", "// installer fixture script")
         self.write(".gitignore", ".build/\nnode_modules/\n")
         self.write(
@@ -92,16 +102,20 @@ if os.environ.get('FAIL_GENERATOR'):
         before = self.command("key").stdout.strip()
         self.assertRegex(before, r"^[0-9a-f]{64}$")
         self.write("Unrelated.swift", "unrelated")
-        case = self.write("Tools/InstallerKit/Tests/test_site.py", "# tests only")
+        case = self.write("Tools/InstallerKit/Tests/test_site.py", "assert True")
         subprocess.run(["git", "add", case], cwd=self.root, check=True)
         self.write(
             "Web/InstallerKit/.build/render/package.json", "ignored Astro output"
         )
         self.assertEqual(self.command("key").stdout.strip(), before)
+        case.write_text("assert False")
+        self.assertEqual(self.command("key").stdout.strip(), before)
         for name in (
+            "Tools/InstallerKit/Website/Fixtures/installer_update_fixtures.py",
             "art/main.png",
             "art/dark.png",
-            "Tools/Web/astro_site.py",
+            "Tools/Web/Astro/Sources/astro_site.py",
+            "Tools/InstallerKit/Website/Sources/installer_site_data.py",
             "Tests/Project.swift",
         ):
             with self.subTest(name=name):
@@ -112,6 +126,60 @@ if os.environ.get('FAIL_GENERATOR'):
         manifest = self.write("NewApp/Web/package.json", "{}")
         subprocess.run(["git", "add", manifest], cwd=self.root, check=True)
         self.assertNotEqual(self.command("key").stdout.strip(), before)
+
+    def test_nested_private_case_reuses_html_but_missing_renderer_cannot(self):
+        self.assertIn("fixture miss", self.command("prepare").stdout)
+        original = self.output.read_bytes(), self.receipt.read_bytes()
+        case = self.write(
+            "Tools/InstallerKit/Website/Tests/test_site.py", "assert True"
+        )
+        subprocess.run(["git", "add", case], cwd=self.root, check=True)
+        self.assertIn("fixture hit", self.command("prepare", FORBID_INSTALL="1").stdout)
+        case.write_text("assert False")
+        self.assertIn("fixture hit", self.command("prepare", FORBID_INSTALL="1").stdout)
+        (
+            self.root / "Tools/InstallerKit/Website/Sources/installer_site_data.py"
+        ).unlink()
+        missing = self.command("prepare", check=False, FORBID_INSTALL="1")
+        self.assertNotEqual(missing.returncode, 0)
+        self.assertIn("installer_site_data.py", missing.stderr)
+        self.assertEqual(
+            (self.output.read_bytes(), self.receipt.read_bytes()), original
+        )
+
+    def test_guidance_affects_the_key_only_when_read_by_the_renderer(self):
+        original = self.command("key").stdout
+        guide = self.write("Web/InstallerKit/AGENTS.md", "guide")
+        subprocess.run(["git", "add", guide], cwd=self.root, check=True)
+        self.assertEqual(self.command("key").stdout, original)
+
+        reader = self.write(
+            "Web/InstallerKit/src/guide.ts", "import '../AGENTS.md?raw'"
+        )
+        subprocess.run(["git", "add", reader], cwd=self.root, check=True)
+        imported = self.command("key").stdout
+        self.write("Web/InstallerKit/AGENTS.md", "updated")
+        self.assertNotEqual(self.command("key").stdout, imported)
+
+    def test_imported_and_uncertain_web_inputs_invalidate_the_fixture(self):
+        def stage(path, text):
+            subprocess.run(
+                ["git", "add", self.write(path, text)], cwd=self.root, check=True
+            )
+
+        theme = "Web/Fourth/src/theme.css"
+        stage(theme, "body { color: red }")
+        for importer in (
+            "",
+            '@import "../../Fourth/src/theme.css";',
+            "@import var(--theme);",
+        ):
+            with self.subTest(importer=importer):
+                stage("Web/InstallerKit/src/site.css", importer)
+                stage(theme, "body { color: red }")
+                before = self.command("key").stdout
+                stage(theme, "body { color: blue }")
+                self.assertEqual(self.command("key").stdout != before, bool(importer))
 
     def test_only_installer_styles_regenerate_the_cached_html(self):
         editor_css = "Web/SubwayMosaic/src/editor/studio.css"
@@ -151,6 +219,12 @@ if os.environ.get('FAIL_GENERATOR'):
             json.loads(self.output.read_text())[0]["html"],
         )
 
+        case = self.write("Web/InstallerKit/tests/site-data.test.ts", "test edit")
+        subprocess.run(["git", "add", case], cwd=self.root, check=True)
+        first = self.output.read_bytes()
+        self.assertEqual(self.command("key").stdout.strip(), original)
+        self.assertIn("fixture hit", self.command("prepare").stdout)
+        self.assertEqual(self.output.read_bytes(), first)
         self.write(INSTALLER_CSS, "body { color: blue; }")
         commit("Change installer style")
         updated = self.command("key").stdout.strip()
@@ -170,8 +244,35 @@ if os.environ.get('FAIL_GENERATOR'):
         self.assertEqual(self.output.read_bytes(), rendered)
         self.assertEqual(self.receipt.read_bytes(), receipt)
 
+    def test_astro_raw_import_makes_a_test_part_of_the_html(self):
+        case = self.write("Web/InstallerKit/tests/data.test.ts", "before")
+        page = self.write(
+            "Web/InstallerKit/src/index.astro",
+            "---\nimport text from '../tests/data.test.ts?raw';\n---\n<pre>{text}</pre>",
+        )
+        subprocess.run(["git", "add", page, case], cwd=self.root, check=True)
+        original = self.command("key").stdout
+        case.write_text("after")
+        self.assertNotEqual(self.command("key").stdout, original)
+
+    def test_fixture_rebuilds_when_the_renderer_reads_a_test(self):
+        case = self.write("Web/InstallerKit/tests/title.test.ts", "before")
+        generator = (
+            self.root / "Tools/Tests/Fixtures/installer_update_site_snapshots.py"
+        )
+        generator.write_text(
+            generator.read_text().replace(
+                "art/main.png", case.relative_to(self.root).as_posix()
+            )
+        )
+        subprocess.run(["git", "add", generator, case], cwd=self.root, check=True)
+        self.assertIn("fixture miss", self.command("prepare").stdout)
+        case.write_text("after")
+        self.assertIn("fixture miss", self.command("prepare").stdout)
+        self.assertEqual(json.loads(self.output.read_text())[0]["html"], "after")
+
     def test_hit_across_checkouts_with_different_untracked_bytecode(self):
-        bytecode = Path("Tools/InstallerKit/__pycache__/render.pyc")
+        bytecode = Path("Tools/InstallerKit/Website/Sources/__pycache__/render.pyc")
         key = self.command("key").stdout
         self.write(bytecode, "first checkout")
         self.assertIn("fixture miss", self.command("prepare").stdout)

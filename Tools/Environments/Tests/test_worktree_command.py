@@ -2,16 +2,12 @@
 
 from pathlib import Path
 import plistlib
-import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 
-from Tools.repository import repository_root
-
-
-REPOSITORY = repository_root(__file__)
+from Tools.Tests.Support.checkout import copy_inputs
 
 
 class WorktreeCommandTests(unittest.TestCase):
@@ -23,16 +19,10 @@ class WorktreeCommandTests(unittest.TestCase):
         self.outside = self.root / "outside"
         self.bin = self.root / "bin"
         self.derived_data = self.outside / "custom DerivedData"
-        for directory in (self.checkout / "Tools", self.bin, self.derived_data):
+        for directory in (self.checkout, self.bin, self.derived_data):
             directory.mkdir(parents=True)
         (self.checkout / ".git").write_text("gitdir: unused-by-cleanup\n")
-        for source in (
-            "worktree",
-            "Tools/Environments/worktree_cleanup.py",
-            "Tools/repository.py",
-        ):
-            (self.checkout / source).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(REPOSITORY / source, self.checkout / source)
+        copy_inputs(__file__, self.checkout)
         (self.bin / "python3").symlink_to(sys.executable)
         self.simulator_log = self.root / "simulator.log"
         simulator = self.checkout / "simulator"
@@ -140,7 +130,8 @@ class WorktreeCommandTests(unittest.TestCase):
                 result = self.run_command(mode)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(
-                    result.stdout, f"-B -m Tools.Environments.worktree_cleanup {mode}\n"
+                    result.stdout,
+                    f"-B -m Tools.Environments.Sources.worktree_cleanup {mode}\n",
                 )
                 self.assertEqual(result.stderr, "")
                 if mode == "--cleanup":

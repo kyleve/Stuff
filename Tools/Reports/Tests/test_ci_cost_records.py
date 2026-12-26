@@ -12,7 +12,7 @@ from urllib.error import HTTPError
 import warnings
 from zipfile import ZipFile, ZipInfo
 
-from Tools.Reports import ci_cost_records as records
+from Tools.Reports.Sources import ci_cost_records as records
 
 
 JOB = "cda1fcab-2034-480a-a4af-602af1e2b18d"
@@ -117,6 +117,29 @@ class ArtifactTests(unittest.TestCase):
             fetch.side_effect = HTTPError(ITEM["url"], 503, "offline", {}, BytesIO())
             with self.assertRaisesRegex(OSError, "HTTP 503"):
                 records.circle_records(JOB, ("builder-decision.json",))
+
+    def test_site_decisions_remain_readable_across_the_worker_change(self):
+        for reason in ("sites", "web", "mosaic"):
+            for provider, stage, scope in (
+                ("github", "classification", reason),
+                ("circleci", "setup", "skip"),
+                ("circleci", "continuation", "skip"),
+            ):
+                with self.subTest(stage=stage, reason=reason):
+                    identity = dict(provider=provider, checkout="a" * 40, attempt=JOB)
+                    record = dict(
+                        identity,
+                        version=1,
+                        policy_revision=identity["checkout"],
+                        stage=stage,
+                        requested_scope=scope,
+                        reason=reason,
+                        examples=[],
+                    )
+                    self.assertEqual(
+                        records.decision(record, identity, {stage}, "example"),
+                        records.Decision(stage, scope, reason, (), "example"),
+                    )
 
     def test_mismatched_scope_unknown_reason_or_unsafe_paths_are_not_attributed(self):
         identity = dict(provider="circleci", checkout="a" * 40, attempt=JOB)

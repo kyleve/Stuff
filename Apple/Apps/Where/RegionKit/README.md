@@ -174,8 +174,8 @@ antimeridian. A missing or unreadable drawing falls back to the original display
 geometry for that request.
 
 The [release command](Tools/generate-regions.rb) stages the original files,
-then compiles a small [Swift exporter](Tools/ExportArtwork.swift) from the
-same geometry sources used by the app. The exporter reads the staged files
+then compiles a small [Swift exporter](Tools/Artwork/Sources/ExportArtwork.swift) from the
+same [geometry sources](Tools/Artwork/sources.json) used by the app. The exporter reads the staged files
 directly, so a fresh checkout needs no installed bundle. Ruby encodes the
 result with the existing TWKB writer. The catalog, boundaries and drawings
 are checked and installed together. RegionKit tests independently read the
@@ -190,7 +190,13 @@ the release, catalog and linked country directories while signed out.
 From the repository root, run the Ruby command after changing boundaries,
 frames or simplification. The offline generator and its `--check` mode need
 Ruby and `swiftc` on PATH. No simulator or package resolution is needed.
-The source lock, conversion report and compressed normalized features live in [the release directory](Tools/source/release).
+The [Python converter](Tools/Boundaries/Sources/convert_boundaries.py) prepares
+a North American release. Its source lock, report and normalized features live
+in [the release directory](Tools/Boundaries/Inputs/release). The
+[Ruby release command](Tools/Sources/region_release.rb) reads those files and
+the public European database to reproduce the bundle. Offline verification
+checks the pinned inputs and installed bytes. Run the GIS tests separately
+for changes to conversion.
 
 ```sh
 tool=Apple/Apps/Where/RegionKit/Tools/generate-regions.rb
@@ -198,11 +204,11 @@ ruby "$tool" --check
 ruby "$tool"
 ```
 
-Refreshing and replaying raw releases also use Python 3.12 and the [pinned GIS dependencies](Tools/requirements-boundaries.txt). Use the Python patch and native library versions recorded in the release lock to reproduce an existing release. Install the pinned binary wheels into an isolated environment. Keep your content-addressed cache outside the checkout and retain it to replay publisher bytes that may later change.
+Refreshing and replaying raw releases also use Python 3.12 and the [pinned GIS dependencies](Tools/Boundaries/requirements-boundaries.txt). Use the Python patch and native library versions recorded in the release lock to reproduce an existing release. Install the pinned binary wheels into an isolated environment. Keep your content-addressed cache outside the checkout and retain it to replay publisher bytes that may later change.
 
 ```sh
 python3.12 -m venv /tmp/regionkit-gis
-/tmp/regionkit-gis/bin/pip install --only-binary=:all: -r Apple/Apps/Where/RegionKit/Tools/requirements-boundaries.txt
+/tmp/regionkit-gis/bin/pip install --only-binary=:all: -r Apple/Apps/Where/RegionKit/Tools/Boundaries/requirements-boundaries.txt
 export REGIONKIT_PYTHON=/tmp/regionkit-gis/bin/python
 cache="$HOME/.cache/regionkit-boundaries"
 ruby "$tool" --refresh --us-year 2026 --us-display-year 2025 --ca-year 2026 --cache "$cache" --output /tmp/regions-candidate
@@ -261,10 +267,12 @@ covered here. internal types (`GeoJSON`, `GeoPolygon`, `RegionPolygons`) are
 reached via `@testable import RegionKit`.
 
 The binary reader and writer are exercised with a shared, hand-checked delta stream and malformed inputs. The source-format tests verify membership, shape completeness and projection. The release CLI tests cover offline rebuild, drift and interrupted adoption.
+The GIS runner installs the pinned wheels into a fresh temporary environment
+and verifies that every discovered converter test completed successfully.
 
 ```sh
 ruby Apple/Apps/Where/RegionKit/Tools/Tests/Commands/generate_regions_test.rb
 ruby Apple/Apps/Where/RegionKit/Tools/Tests/Commands/region_release_test.rb
-"$REGIONKIT_PYTHON" -B -m unittest discover -s Apple/Apps/Where/RegionKit/Tools -p 'test_*.py'
+mise exec python@3.12 -- python -B Apple/Apps/Where/RegionKit/Tools/Boundaries/Sources/run_tests.py
 ./test RegionKitTests
 ```

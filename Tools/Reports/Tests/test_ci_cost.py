@@ -11,8 +11,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from Tools.Reports import ci_cost as cost
-from Tools.Reports.ci_cost_circleci import Check
+from Tools import ci_cost as command
+from Tools.Reports.Sources import ci_cost as cost
+from Tools.Reports.Sources.ci_cost_circleci import Check
 from Tools.repository import repository_root
 
 
@@ -177,6 +178,7 @@ class CommandTests(unittest.TestCase):
         return status, stdout.getvalue(), stderr.getvalue()
 
     def test_help_without_network_or_repository(self):
+        self.assertIs(command.main, cost.main)
         env = {
             "PYTHONPATH": str(repository_root(__file__)),
             "PATH": os.devnull,
@@ -261,8 +263,8 @@ class TrendTests(unittest.TestCase):
         )
 
     def test_counts_each_retry_once_and_escapes_fallback_examples(self):
-        from Tools.Reports.ci_cost_records import Decision
-        from Tools.Reports.ci_cost_actions import Attempt
+        from Tools.Reports.Sources.ci_cost_records import Decision
+        from Tools.Reports.Sources.ci_cost_actions import Attempt
 
         failure = Decision(
             "setup",
@@ -310,9 +312,9 @@ class TrendTests(unittest.TestCase):
         )
 
     def test_avoidance_is_weighted_by_inventory_with_verified_empty_assignments(self):
-        from Tools.Reports.ci_cost_records import Decision
-        from Tools.Reports.ci_cost_selection import Native
-        from Tools.Reports.ci_cost_web import Web
+        from Tools.Reports.Sources.ci_cost_records import Decision
+        from Tools.Reports.Sources.ci_cost_selection import Native
+        from Tools.Reports.Sources.ci_cost_web import Web
 
         def coverage(full, count):
             return Native(

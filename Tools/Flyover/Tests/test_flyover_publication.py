@@ -9,12 +9,12 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from Tools.Flyover.flyover_publication import (
+from Tools.Flyover.Sources.flyover_publication import (
     AtlasPublication,
     resolve_destination,
     validate_destination,
 )
-from Tools.Flyover.flyover_cli import Interrupted
+from Tools.Flyover.Sources.flyover_cli import Interrupted
 
 
 class FlyoverPublicationTests(unittest.TestCase):
@@ -47,7 +47,8 @@ class FlyoverPublicationTests(unittest.TestCase):
 
         with self.assertRaisesRegex(OSError, "install failed"):
             with patch(
-                "Tools.Flyover.flyover_publication.os.rename", side_effect=fail_install
+                "Tools.Flyover.Sources.flyover_publication.os.rename",
+                side_effect=fail_install,
             ):
                 with AtlasPublication(self.destination) as publication:
                     publication.publish()
@@ -57,7 +58,7 @@ class FlyoverPublicationTests(unittest.TestCase):
     def test_failed_backup_move_preserves_destination_and_cleans_staging(self):
         with self.assertRaisesRegex(OSError, "backup move failed"):
             with patch(
-                "Tools.Flyover.flyover_publication.os.rename",
+                "Tools.Flyover.Sources.flyover_publication.os.rename",
                 side_effect=OSError("backup move failed"),
             ):
                 with AtlasPublication(self.destination) as publication:
@@ -68,7 +69,7 @@ class FlyoverPublicationTests(unittest.TestCase):
     def test_staging_cleanup_failure_preserves_original_error_and_staging(self):
         with self.assertRaisesRegex(OSError, "capture failed; staging cleanup failed"):
             with patch(
-                "Tools.Flyover.flyover_publication.shutil.rmtree",
+                "Tools.Flyover.Sources.flyover_publication.shutil.rmtree",
                 side_effect=OSError("permission denied"),
             ):
                 with AtlasPublication(self.destination) as publication:
@@ -88,7 +89,7 @@ class FlyoverPublicationTests(unittest.TestCase):
             OSError, "rename failed; backup recovery or cleanup failed"
         ):
             with patch(
-                "Tools.Flyover.flyover_publication.os.rename",
+                "Tools.Flyover.Sources.flyover_publication.os.rename",
                 side_effect=fail_install_and_restore,
             ):
                 with AtlasPublication(self.destination) as publication:
@@ -101,11 +102,11 @@ class FlyoverPublicationTests(unittest.TestCase):
         with self.assertRaisesRegex(OSError, "capture failed; staging cleanup failed"):
             with (
                 patch(
-                    "Tools.Flyover.flyover_publication.signal.pthread_sigmask",
+                    "Tools.Flyover.Sources.flyover_publication.signal.pthread_sigmask",
                     side_effect=[set(), Interrupted(signal.SIGTERM)],
                 ),
                 patch(
-                    "Tools.Flyover.flyover_publication.shutil.rmtree",
+                    "Tools.Flyover.Sources.flyover_publication.shutil.rmtree",
                     side_effect=OSError("permission denied"),
                 ),
             ):
@@ -116,7 +117,7 @@ class FlyoverPublicationTests(unittest.TestCase):
     def test_cleanup_failure_after_commit_keeps_new_atlas(self):
         with self.assertRaisesRegex(OSError, "cleanup failed"):
             with patch(
-                "Tools.Flyover.flyover_publication.shutil.rmtree",
+                "Tools.Flyover.Sources.flyover_publication.shutil.rmtree",
                 side_effect=OSError("cleanup failed"),
             ):
                 with AtlasPublication(self.destination) as publication:
@@ -139,7 +140,8 @@ class FlyoverPublicationTests(unittest.TestCase):
 
         with self.assertRaisesRegex(OSError, "recovery material retained"):
             with patch(
-                "Tools.Flyover.flyover_publication.os.rename", side_effect=compete
+                "Tools.Flyover.Sources.flyover_publication.os.rename",
+                side_effect=compete,
             ):
                 with AtlasPublication(self.destination) as publication:
                     publication.publish()
@@ -156,7 +158,7 @@ class FlyoverPublicationTests(unittest.TestCase):
 
         with self.assertRaises(Interrupted):
             with patch(
-                "Tools.Flyover.flyover_publication.os.rename",
+                "Tools.Flyover.Sources.flyover_publication.os.rename",
                 side_effect=interrupt_after_install,
             ):
                 with AtlasPublication(self.destination) as publication:
@@ -204,8 +206,8 @@ class FlyoverPublicationTests(unittest.TestCase):
 import os, signal, sys
 from pathlib import Path
 from unittest.mock import patch
-from Tools.Flyover.flyover_cli import interruption_handling, Interrupted
-from Tools.Flyover.flyover_publication import AtlasPublication
+from Tools.Flyover.Sources.flyover_cli import interruption_handling, Interrupted
+from Tools.Flyover.Sources.flyover_publication import AtlasPublication
 destination = Path(sys.argv[1])
 rename = os.rename
 def interrupt(source, target):
@@ -213,7 +215,7 @@ def interrupt(source, target):
     if Path(source) == destination:
         os.kill(os.getpid(), int(sys.argv[2]))
 try:
-    with interruption_handling(), patch('Tools.Flyover.flyover_publication.os.rename', side_effect=interrupt):
+    with interruption_handling(), patch('Tools.Flyover.Sources.flyover_publication.os.rename', side_effect=interrupt):
         with AtlasPublication(destination) as publication:
             publication.publish()
 except Interrupted as error:
@@ -242,8 +244,8 @@ except Interrupted as error:
 import os, shutil, signal, sys
 from pathlib import Path
 from unittest.mock import patch
-from Tools.Flyover.flyover_cli import interruption_handling, Interrupted
-from Tools.Flyover.flyover_publication import AtlasPublication
+from Tools.Flyover.Sources.flyover_cli import interruption_handling, Interrupted
+from Tools.Flyover.Sources.flyover_publication import AtlasPublication
 destination = Path(sys.argv[1])
 rename, rmtree = os.rename, shutil.rmtree
 def fail_install(source, target):
@@ -255,8 +257,8 @@ def interrupt_cleanup(path):
     return rmtree(path)
 try:
     with interruption_handling():
-        with patch('Tools.Flyover.flyover_publication.os.rename', side_effect=fail_install), \
-             patch('Tools.Flyover.flyover_publication.shutil.rmtree', side_effect=interrupt_cleanup):
+        with patch('Tools.Flyover.Sources.flyover_publication.os.rename', side_effect=fail_install), \
+             patch('Tools.Flyover.Sources.flyover_publication.shutil.rmtree', side_effect=interrupt_cleanup):
             with AtlasPublication(destination) as publication:
                 publication.publish()
 except Interrupted as error:

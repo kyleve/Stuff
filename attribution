@@ -21,10 +21,14 @@ cd "$(dirname "$0")"
 
 GENERATOR="Apple/Shared/CreditKit/Tools/generate-attribution.rb"
 
-# One entry per app or plug-in that ships a report.
-CONFIGS=(
-    "Apple/Apps/Where/Where/attribution-sources.json"
-)
+list_configs() {
+    python3 -c 'from pathlib import Path
+from Tools.Testing.NativeGraph.Sources.native_graph import attribution_configs
+for path in attribution_configs(Path.cwd()):
+    if "\n" in path:
+        raise SystemExit("attribution: newline in configuration path")
+    print(path)'
+}
 
 usage() {
     cat <<'USAGE'
@@ -49,7 +53,7 @@ case "${1-}" in
         exit 0
         ;;
     --list)
-        printf '%s\n' "${CONFIGS[@]}"
+        list_configs
         exit 0
         ;;
 esac
@@ -69,7 +73,15 @@ fi
 if [ "$#" -gt 0 ]; then
     targets=("$@")
 else
-    targets=("${CONFIGS[@]}")
+    configs="$(list_configs)"
+    if [ -z "$configs" ]; then
+        echo "attribution: no attribution-sources.json files found" >&2
+        exit 1
+    fi
+    targets=()
+    while IFS= read -r config; do
+        targets+=("$config")
+    done <<< "$configs"
 fi
 
 # The pinned Ruby via mise when available, since the repo pins one; the system

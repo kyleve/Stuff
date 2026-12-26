@@ -168,7 +168,7 @@ commands:
           name: Check Swift imports, layout and implicit project dependencies
           command: |
             python3 -m unittest Tools.Architecture.Tests.test_direct_imports
-            python3 -m Tools.Architecture.swift_layout_lint
+            python3 -m Tools.Architecture.Sources.swift_layout_lint
             mise exec -- tuist inspect dependencies --only implicit
 
   install_mise:
@@ -451,7 +451,7 @@ jobs:
             fi
             brew install mise
             export PATH="$(brew --prefix mise)/bin:$PATH"
-            exec python3 -m Tools.CI.web_worker --started "$started" \
+            exec python3 -m Tools.CI.Sources.web_worker --started "$started" \
               --assignment "$TMPDIR/web-assignment.json" --output ci-web-results
       - store_artifacts:
           path: ci-web-results/web.json
@@ -471,8 +471,8 @@ jobs:
             git init -q
             git remote add origin "<< pipeline.git.repo_url >>"
             git fetch --no-tags --filter=blob:none --depth=1 origin "$CI_CHECKOUT_SHA"
-            git checkout FETCH_HEAD -- Tools/CI/ci_circleci_policy.py Tools/CI/ci_decision.py
-            python3 -m Tools.CI.ci_circleci_policy skip
+            git checkout FETCH_HEAD -- Tools/CI/Sources/ci_circleci_policy.py Tools/CI/Sources/ci_decision.py
+            python3 -m Tools.CI.Sources.ci_circleci_policy skip
 
   export-flyover:
     executor: m4-pro-medium
@@ -488,7 +488,7 @@ jobs:
       - run_with_timeout:
           step_name: Capture registered Flyover apps
           seconds: 3600
-          command: python3 -m Tools.Flyover.flyover_ci --output .build/flyover-ci/atlases.zip
+          command: python3 -m Tools.Flyover.Sources.flyover_ci --output .build/flyover-ci/atlases.zip
       - store_artifacts:
           path: .build/flyover-ci/atlases.zip
           destination: flyover/atlases.zip
@@ -519,7 +519,7 @@ jobs:
           command: |
             umask 077
             mkdir -p "$RUNNER_TEMP/eligibility"
-            python3 -m Tools.InstallerKit.circleci_archive prepare "$RUNNER_TEMP/source" --superseded-marker "$RUNNER_TEMP/eligibility/superseded-main"
+            python3 -m Tools.InstallerKit.Distribution.Sources.circleci_archive prepare "$RUNNER_TEMP/source" --superseded-marker "$RUNNER_TEMP/eligibility/superseded-main"
             if [[ ! -f "$RUNNER_TEMP/eligibility/superseded-main" ]]; then
               cmp .xcode-version "$RUNNER_TEMP/source/.xcode-version"
             fi
@@ -550,7 +550,7 @@ jobs:
             ./signing archive --app "$INSTALLER_APP_ID" --source "$RUNNER_TEMP/source" --output "$RUNNER_TEMP/output"
       - run:
           name: Validate the signed archive against the request
-          command: python3 -m Tools.InstallerKit.circleci_archive stage "$RUNNER_TEMP/output"
+          command: python3 -m Tools.InstallerKit.Distribution.Sources.circleci_archive stage "$RUNNER_TEMP/output"
       - run:
           name: Remove temporary signing material
           when: always
@@ -570,7 +570,7 @@ jobs:
           require_site_dependencies: false
       - run:
           name: Verify the focused validation decision
-          command: python3 -m Tools.CI.ci_circleci_policy mr_review
+          command: python3 -m Tools.CI.Sources.ci_circleci_policy mr_review
       - check_swift_inputs
       - run:
           name: Hydrate Mr Review snapshot references
@@ -578,7 +578,7 @@ jobs:
       - run_with_timeout:
           seconds: 2700
           command: >-
-            ./test MrReviewCoreTests MrReviewUITests MrReviewTests MrReviewUISnapshotTests
+            python3 .circleci/mr_review_tests.py run --
             --shared --os 27.2 --record never --review
             --no-generate --skip-architecture --skip-host-tests
       - export_test_results:

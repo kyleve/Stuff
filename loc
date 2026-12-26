@@ -17,6 +17,7 @@ CLOCS=(--quiet)
 
 ROOT_SCRIPTS=(
     attribution
+    check-agents
     codex-watchdog
     flaky
     flyover

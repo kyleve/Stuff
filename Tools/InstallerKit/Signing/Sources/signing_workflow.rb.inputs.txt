@@ -1,0 +1,1 @@
+Tools/InstallerKit/Registry/Sources/installer_apps.py

@@ -182,7 +182,7 @@ TUIST_DEVELOPMENT_TEAM = "ABCDE12345"
 
 ## Remote installs through GitHub
 
-The [Where Dev distribution workflow](Apple/Apps/Where/DISTRIBUTION.md) maintains hosted install pages for `main` and PRs labeled `installable`.
+The [Where Dev distribution workflow](Apple/Apps/Where/DISTRIBUTION.md) maintains hosted install pages for `main` and PRs labeled `installable:where` (Where only) or `installable` (all enabled apps).
 It archives optimized Where Development with ad hoc signing. GitHub Releases hosts the IPAs; Pages hosts installation and update metadata.
 Register the phones, configure signing secrets and GitHub Pages, then enable the workflow as described in the guide.
 For a local archive, use `./Apple/Apps/Where/archive --help`.

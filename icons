@@ -14,7 +14,6 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 
-APP_CATALOG="Apple/Apps/Where/Where/Resources/AppIcon.xcassets"
 PREVIEW_CATALOG="Apple/Apps/Where/WhereUI/Sources/Resources/AppIconPreviews.xcassets"
 MANIFEST="Apple/Apps/Where/WhereUI/Sources/Resources/AppIcons.json"
 PROJECT_MANIFEST="Apps/Project.swift"
@@ -26,7 +25,10 @@ Usage:
   ./icons --remove <name|id> [--dry-run]
   ./icons --refresh-previews [--dry-run]
   ./icons --list
+  ./icons --catalog <app-id>
   ./icons --help
+
+--catalog prints a registered app’s icon catalogs or Icon Composer packages. Other commands manage Where.
 
 Adds or removes a selectable app icon, keeping the app asset catalog, the
 WhereUI preview catalog, and AppIcons.json in sync. Mutations are staged and
@@ -60,6 +62,11 @@ After any change, run `./ide --no-open` to regenerate the project so the new
 assets are compiled in.
 USAGE
 }
+
+if [ "${1:-}" = --catalog ]; then
+    if [ "$#" -ne 2 ]; then echo "error: --catalog requires one app id" >&2; exit 1; fi
+    exec python3 -m Tools.Icons.Sources.app_catalog "$2"
+fi
 
 MODE=""
 LIGHT=""
@@ -109,8 +116,9 @@ if [ "$DRY_RUN" = true ] && [ "$MODE" = list ]; then
     exit 1
 fi
 
+APP_CATALOG="$(python3 -m Tools.Icons.Sources.app_catalog where picker)"
 ROOT="$PWD" MODE="$MODE" DRY_RUN="$DRY_RUN" \
     APP_CATALOG="$APP_CATALOG" PREVIEW_CATALOG="$PREVIEW_CATALOG" MANIFEST="$MANIFEST" \
     PROJECT_MANIFEST="$PROJECT_MANIFEST" \
     LIGHT="$LIGHT" NAME="$NAME" ID="$ID" DARK="$DARK" TINTED="$TINTED" TARGET="$TARGET" \
-    mise exec -- ruby Tools/Icons/icon_catalog.rb
+    mise exec -- ruby Tools/Icons/Sources/icon_catalog.rb

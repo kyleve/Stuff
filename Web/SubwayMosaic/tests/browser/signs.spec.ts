@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { buffer } from 'node:stream/consumers';
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import type { Family } from '../../src/signs/signs.ts';
@@ -20,7 +20,7 @@ async function download(page: Page) {
     await expect(page.locator('#proof')).toBeVisible({ timeout: webGLTimeout() });
     const pending = page.waitForEvent('download');
     await page.locator('#download').click();
-    return readFile(await (await pending).path());
+    return buffer(await (await pending).createReadStream());
 }
 
 async function copyLink(page: Page) {

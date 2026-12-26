@@ -5,8 +5,8 @@
 Use the Python 3.12 environment in the RegionKit README. For optional acquisition only, install PyArrow (tested with 26.0.1) in a disposable environment. From this directory, choose unused output directories and run
 
 ```sh
-python europe.py --fetch --cache "$HOME/.cache/regionkit-boundaries/europe" --output /tmp/first
-python europe.py --cache "$HOME/.cache/regionkit-boundaries/europe" --output /tmp/replay
+python Boundaries/Sources/europe.py --fetch --cache "$HOME/.cache/regionkit-boundaries/europe" --output /tmp/first
+python Boundaries/Sources/europe.py --cache "$HOME/.cache/regionkit-boundaries/europe" --output /tmp/replay
 diff -qr /tmp/first /tmp/replay
 diff -qr -x README.md source/europe /tmp/replay
 ```

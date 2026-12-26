@@ -1,0 +1,11 @@
+[
+  "Coordinate.swift",
+  "GeoPolygon.swift",
+  "LongitudeSpan.swift",
+  "Region.swift",
+  "RegionOutline.swift",
+  "RegionArtwork.swift",
+  "RegionArtworkProjection.swift",
+  "RegionGeometrySimplifier.swift",
+  "TinyWKB.swift"
+]

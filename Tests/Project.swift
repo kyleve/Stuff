@@ -6,13 +6,13 @@ private let installerSiteFixtureScript: String = if Environment.prebuiltInstalle
 {
     """
     cp "$STUFF_ROOT/.build/installer-site-fixture/InstallerSiteSnapshots.json" \\
-        "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/InstallerSiteSnapshots.json"
+        "$SCRIPT_OUTPUT_FILE_0"
     """
 } else {
     """
     cd "$STUFF_ROOT"
     PYTHONDONTWRITEBYTECODE=1 python3 -m Tools.Tests.Fixtures.installer_update_site_snapshots \\
-        --output "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/InstallerSiteSnapshots.json"
+        --output "$SCRIPT_OUTPUT_FILE_0"
     """
 }
 
@@ -318,6 +318,10 @@ let project = Project(
             scripts: [.post(
                 script: installerSiteFixtureScript,
                 name: "Prepare install-site snapshot fixtures",
+                inputPaths: ["//Tools/Tests/Fixtures/installer_update_site_snapshots.py"],
+                outputPaths: [
+                    "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/InstallerSiteSnapshots.json",
+                ],
                 basedOnDependencyAnalysis: false,
             )],
         ),

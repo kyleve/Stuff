@@ -2,23 +2,22 @@
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 
-from Tools.CI import ci_observation
-from Tools.CI.ci_changes import Decision
-from Tools.CI.Tests.ci_test_support import GitRepository
-from Tools.repository import repository_root
+from Tools.CI.Sources import ci_observation
+from Tools.CI.Sources.ci_changes import Decision
+from Tools.Tests.Support.checkout import copy_inputs
+from Tools.CI.Tests.Support.ci_repository import ci_repository
 
 
 class ToolObservationTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory(prefix="tool proof ü ")
         self.addCleanup(temp.cleanup)
-        self.repo = GitRepository(temp.name)
+        self.repo = ci_repository(temp.name)
         self.repo.write("Tools/Tests/README.md", "Shared tests")
         self.repo.write(
             "Tools/Reports/Tests/test_report.py",
@@ -30,8 +29,7 @@ class ToolObservationTests(unittest.TestCase):
             'require "minitest/autorun"\nclass Example < Minitest::Test\n'
             '  def test_case; puts "ran Ruby"; assert true; end\nend\n',
         )
-        module = "Tools/Testing/tool_tests.rb"
-        shutil.copyfile(repository_root(__file__) / module, self.repo.root / module)
+        copy_inputs(__file__, self.repo.root)
         self.env = {
             "PATH": os.environ["PATH"],
             "GITHUB_SHA": self.repo.commit(),
@@ -45,7 +43,7 @@ class ToolObservationTests(unittest.TestCase):
 
     def command(self, *args, error=None, **env):
         result = subprocess.run(
-            [sys.executable, "-m", "Tools.CI.ci_observation", *args],
+            [sys.executable, "-m", "Tools.CI.Sources.ci_observation", *args],
             cwd=self.repo.root,
             env={**self.env, **env},
             capture_output=True,
@@ -58,8 +56,8 @@ class ToolObservationTests(unittest.TestCase):
             self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         return result.stdout
 
-    def verify(self, groups, **kwargs):
-        flags = Decision("tools", "").outputs()
+    def verify(self, groups, *, decision=None, **kwargs):
+        flags = (decision or Decision("tools", "")).outputs()
         flags.update(verified="success", tool_groups=groups)
         selection = json.dumps({"result": "success", "outputs": flags})
         self.command("verify", CI_SELECTION=selection, **kwargs)
@@ -68,10 +66,48 @@ class ToolObservationTests(unittest.TestCase):
         for name in ("python:.circleci/Tests", "snapshot-shards:check"):
             ci_observation.record(name, "success", self.env)
 
+    def test_each_selected_region_command_must_finish_once_and_succeed(self):
+        from Tools.CI.Sources.ci_paths import REGION_COMMANDS
+
+        self.repo.write(
+            "mise",
+            '#!/bin/sh\necho "$@"\nif [ -n "$FAIL" ]; then echo drift >&2; exit 1; fi\n',
+        )
+        (self.repo.root / "mise").chmod(0o755)
+        self.env["PATH"] = str(self.repo.root) + os.pathsep + self.env["PATH"]
+        self.command("tools", CI_TOOL_GROUPS=":empty")
+        gis = Decision("tools", "", run_boundary_tests=True)
+        both = Decision("tools", "", run_boundary_tests=True, run_region_check=True)
+        self.verify(":empty", decision=gis, error="unverified: region:gis")
+        output = self.command("run", "region:gis")
+        self.assertEqual(
+            "mise " + output.strip(), " ".join(REGION_COMMANDS["region:gis"])
+        )
+        self.verify(":empty", decision=gis)
+        self.verify(":empty", decision=both, error="unverified: region:offline")
+        output = self.command("run", "region:offline")
+        self.assertEqual(
+            "mise " + output.strip(), " ".join(REGION_COMMANDS["region:offline"])
+        )
+        self.verify(":empty", decision=both)
+        self.verify(
+            ":empty", decision=gis, error="unexpected invocation: region:offline"
+        )
+        self.command("run", "region:offline", FAIL="1", error="drift")
+        self.verify(":empty", decision=both, error="failure: region:offline")
+
+    def test_proven_empty_requires_receipts_for_both_languages(self):
+        groups = ":empty"
+        self.verify(groups, error="unverified: python:empty")
+        self.command("tools", "python", CI_TOOL_GROUPS=groups)
+        self.verify(groups, error="unverified: ruby:empty")
+        self.command("tools", "ruby", CI_TOOL_GROUPS=groups)
+        self.verify(groups)
+        self.verify("Reports", error="unverified: python:group:Reports")
+
     def test_reports_only_needs_a_python_result_and_explicit_empty_ruby_step(self):
         groups = "Reports"
         self.assertIn("summary", self.command("tools", "python", CI_TOOL_GROUPS=groups))
-        self.other_steps()
         self.verify(groups, error="unverified: ruby:empty")
         result = self.command("tools", "ruby", CI_TOOL_GROUPS=groups)
         self.assertIn("No ruby tests", result)
@@ -81,16 +117,62 @@ class ToolObservationTests(unittest.TestCase):
         self.command("tools", "python", CI_TOOL_GROUPS=groups)
         self.verify(groups, error="unexpected invocation: python:group:Reports")
 
-    def test_missing_selection_runs_all_groups_and_requires_named_publication_cases(
-        self,
-    ):
+    def test_input_checks_follow_the_verified_assignment_and_require_child_proof(self):
+        def run(groups, **flags):
+            outputs = Decision("tools", "", tool_groups=groups).outputs()
+            outputs.update({"verified": "success", **flags})
+            self.command(
+                "checks",
+                CI_SELECTION=json.dumps({"result": "success", "outputs": outputs}),
+            )
+
+        run("Reports")
+        run(":empty")
+        self.assertFalse(self.results.exists())
         self.repo.write(
-            "Tools/InstallerKit/Tests/test_installer_update_site.py",
-            "import unittest\nclass InstallerUpdateSiteTests(unittest.TestCase):\n"
-            + "".join(
-                f"    def {suite.split('.')[-1]}(self): pass\n"
-                for suite in ci_observation.PUBLICATION
-            ),
+            ".circleci/Tests/test_helpers.py",
+            "import unittest\nclass Tests(unittest.TestCase):\n    def test_one(self): pass",
+        )
+        self.repo.write(
+            "Tools/Testing/Tests/test_extra.py",
+            "import unittest\nclass Tests(unittest.TestCase):\n    def test_one(self): pass",
+        )
+        self.repo.write("snapshot-shards", '#!/bin/sh\ntest "$1" = check\n')
+        (self.repo.root / "snapshot-shards").chmod(0o755)
+        self.env["GITHUB_SHA"] = self.repo.commit()
+        run("Reports", verified="failure")
+        self.assertCountEqual(
+            [
+                json.loads(line)["suite"]
+                for line in self.results.read_text().splitlines()
+            ],
+            ["python:.circleci/Tests", "snapshot-shards:check"],
+        )
+        self.results.unlink()
+        run("Testing")
+        self.command("tools", CI_TOOL_GROUPS="Testing")
+        self.verify("Testing")
+        self.results.write_text(
+            "".join(
+                line
+                for line in self.results.read_text().splitlines(True)
+                if "snapshot-shards:check" not in line
+            )
+        )
+        self.verify("Testing", error="unverified: snapshot-shards:check")
+
+    def test_lint_guard_needs_web_or_broad_coverage(self):
+        for selection in ("Web", "Reports Web", "CI", "Shared", "all", "", None):
+            self.assertIn(
+                "npm:stuff-web-tooling:test:lint", ci_observation.tool_checks(selection)
+            )
+        self.assertFalse(ci_observation.tool_checks("Other Reports"))
+
+    def test_full_run_requires_the_discovered_pages_group(self):
+        self.repo.write(
+            "Tools/Pages/Tests/test_publish.py",
+            "import unittest\nclass PageTests(unittest.TestCase):\n"
+            "    def test_empty(self): pass\n    def test_added(self): pass\n",
         )
         self.env["GITHUB_SHA"] = self.repo.commit()
         output = self.command("tools")
@@ -98,13 +180,16 @@ class ToolObservationTests(unittest.TestCase):
         self.assertIn("ran Ruby", output)
         self.other_steps()
         self.verify("all")
-        self.verify("InstallerKit Other Reports")
+        self.verify(
+            "Pages Other Reports",
+            error="unexpected invocation: snapshot-shards:check",
+        )
         rows = self.results.read_text().splitlines()
         missing = ci_observation.PUBLICATION[0]
         self.results.write_text("\n".join(line for line in rows if missing not in line))
         self.verify("all", error=f"unverified: {missing}")
 
-    def test_full_run_still_checks_publication_after_installer_group_disappears(self):
+    def test_full_run_still_checks_publication_after_pages_group_disappears(self):
         self.command("tools", "python")
         self.command("tools", "ruby")
         self.other_steps()
@@ -130,7 +215,6 @@ class ToolObservationTests(unittest.TestCase):
             "tools", CI_TOOL_GROUPS=groups, error="ruby tool tests did not complete"
         )
         self.assertIn("python:group:Reports", self.results.read_text())
-        self.other_steps()
         self.verify(groups, error="failure: ruby:group:Other")
 
     def test_missing_duplicated_and_failing_groups_cannot_verify(self):

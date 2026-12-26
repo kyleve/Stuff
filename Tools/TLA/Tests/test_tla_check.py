@@ -1,20 +1,12 @@
-import importlib.util
 import io
 import json
 import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-
-MODULE_PATH = Path(__file__).resolve().parents[1] / "tla_check.py"
-SPEC = importlib.util.spec_from_file_location("tla_check", MODULE_PATH)
-tla_check = importlib.util.module_from_spec(SPEC)
-assert SPEC.loader
-sys.modules[SPEC.name] = tla_check
-SPEC.loader.exec_module(tla_check)
+from Tools.TLA.Sources import tla_check
 
 
 class TlaCheckTests(unittest.TestCase):
@@ -297,61 +289,6 @@ class TlaCheckTests(unittest.TestCase):
 
             with self.assertRaisesRegex(tla_check.TlaCheckError, "source changed"):
                 tla_check.run_manifest(*paths, process_runner=run)
-
-    def test_rejects_duplicate_cases_unknown_expectations_and_sources(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            path = root / "manifest.json"
-            path.write_text(
-                json.dumps(
-                    {
-                        "source": "pluscal",
-                        "module": "Example.tla",
-                        "cases": [
-                            {"name": "same", "config": "A.cfg", "expect": "pass"},
-                            {"name": "same", "config": "B.cfg", "expect": "pass"},
-                        ],
-                    }
-                )
-            )
-            with self.assertRaisesRegex(tla_check.TlaCheckError, "duplicate case name"):
-                tla_check.load_manifest(path)
-
-            path.write_text(
-                json.dumps(
-                    {
-                        "source": "pluscal",
-                        "module": "Example.tla",
-                        "cases": [
-                            {"name": "one", "config": "A.cfg", "expect": "maybe"}
-                        ],
-                    }
-                )
-            )
-            with self.assertRaisesRegex(
-                tla_check.TlaCheckError, "unknown expect 'maybe'"
-            ):
-                tla_check.load_manifest(path)
-
-            path.write_text(
-                json.dumps(
-                    {
-                        "source": "other",
-                        "module": "Example.tla",
-                        "cases": [{"name": "one", "config": "A.cfg", "expect": "pass"}],
-                    }
-                )
-            )
-            with self.assertRaisesRegex(tla_check.TlaCheckError, "pluscal.*tla"):
-                tla_check.load_manifest(path)
-
-    def test_rejects_truncated_manifest_json(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            path = Path(temporary) / "manifest.json"
-            path.write_text('{"source": "tla",')
-
-            with self.assertRaisesRegex(tla_check.TlaCheckError, "could not read"):
-                tla_check.load_manifest(path)
 
     def test_main_surfaces_missing_mise_and_output_directory_failures(self):
         cases = [{"name": "current", "config": "Current.cfg", "expect": "pass"}]

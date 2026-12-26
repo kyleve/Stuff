@@ -8,9 +8,9 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import patch
 
-from Tools.CI.ci_changes import classify_changes, classify_diff, main
-from Tools.CI.Tests.ci_test_support import GitRepository
-from Tools.Tests.model_fixture import write_model
+from Tools.CI.Sources.ci_changes import classify_changes, classify_diff, main
+from Tools.CI.Tests.Support.ci_repository import ci_repository
+from Tools.Tests.Support.model_fixture import write_model
 
 
 class MergedValidationTests(unittest.TestCase):
@@ -19,7 +19,7 @@ class MergedValidationTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         cls.addClassCleanup(temporary.cleanup)
         write_model(Path(temporary.name), "Baseline")
-        cls.seed = GitRepository(temporary.name)
+        cls.seed = ci_repository(temporary.name)
         cls.old_main = cls.seed.base
         cls.seed.git("switch", "main")
         cls.seed.write("app.py", "feature = True\n")
@@ -32,7 +32,7 @@ class MergedValidationTests(unittest.TestCase):
         self.repository = "example/Stuff"
         self.associate_pr(*self.docs)
         self.http = self.enter_patch(
-            "Tools.CI.ci_merge_validation.build_opener"
+            "Tools.CI.Sources.ci_merge_validation.build_opener"
         ).return_value.open
         self.http.side_effect = lambda req, timeout: io.BytesIO(
             json.dumps(
@@ -44,7 +44,7 @@ class MergedValidationTests(unittest.TestCase):
             ).encode()
         )
         self.actions = self.enter_patch(
-            "Tools.CI.ci_merge_validation.validated_actions_run"
+            "Tools.CI.Sources.ci_merge_validation.validated_actions_run"
         )
         self.actions.return_value = (
             "https://github.com/example/Stuff/actions/runs/123",
@@ -61,10 +61,10 @@ class MergedValidationTests(unittest.TestCase):
             },
         )
         self.native = self.enter_patch(
-            "Tools.CI.ci_merge_validation.validated_native_run"
+            "Tools.CI.Sources.ci_merge_validation.validated_native_run"
         )
         self.native.return_value = "https://app.circleci.com/workflow/example"
-        self.sleep = self.enter_patch("Tools.CI.ci_merge_validation.sleep")
+        self.sleep = self.enter_patch("Tools.CI.Sources.ci_merge_validation.sleep")
 
     def enter_patch(self, path):
         context = patch(path)
@@ -204,7 +204,7 @@ class MergedValidationTests(unittest.TestCase):
         }
 
     def test_tool_push_requires_both_tool_checks_and_the_native_skip(self):
-        self.squash("report", "Tools/Reports/ci_cost.py", "# report")
+        self.squash("report", "Tools/Reports/Sources/ci_cost.py", "# report")
         self.require_proof("tools")
         self.assertEqual(self.classify().selection, "reused")
         self.assertTrue(self.native.call_args.kwargs["skip_native"])
@@ -218,12 +218,12 @@ class MergedValidationTests(unittest.TestCase):
         self.squash(
             "mosaic", "Web/SubwayMosaic/src/sign.ts", "export const size = 72\n"
         )
-        self.require_proof("mosaic")
-        self.assert_merge_command("Subway Mosaic push")
+        self.require_proof("sites")
+        self.assert_merge_command("web push")
         self.responses["activity?ref=refs/heads/main&per_page=1"] = [
             {**self.main_update(), "timestamp": "2026-11-19T23:59:59Z"}
         ]
-        self.assert_merge_command("Subway Mosaic push", base="")
+        self.assert_merge_command("web push", base="")
         self.assertTrue(self.native.call_args.kwargs["skip_native"])
         self.assertFalse(self.native.call_args.kwargs["mr_review_only"])
         self.native.reset_mock()
@@ -344,7 +344,7 @@ class MergedValidationTests(unittest.TestCase):
     def assert_requires_landed_specs(self, specs):
         # All four provider responses describe the same two immutable commits.
         # Keep classification real, but only read each pinned range once.
-        with patch("Tools.CI.ci_changes.classify_diff", cache(classify_diff)):
+        with patch("Tools.CI.Sources.ci_changes.classify_diff", cache(classify_diff)):
             self.check_provider_coverage(specs)
 
     def check_provider_coverage(self, specs):
@@ -370,7 +370,9 @@ class MergedValidationTests(unittest.TestCase):
     def assert_merge_command(self, reason, *, base=None):
         stdout, stderr = io.StringIO(), io.StringIO()
         with (
-            patch("Tools.CI.ci_changes.repository_root", return_value=self.root),
+            patch(
+                "Tools.CI.Sources.ci_changes.repository_root", return_value=self.root
+            ),
             redirect_stdout(stdout),
             redirect_stderr(stderr),
         ):
@@ -464,6 +466,20 @@ class MergedValidationTests(unittest.TestCase):
         self.assertEqual(paths, [self.pulls_path, f"git/commits/{self.head}"] * 2)
         self.assertEqual(self.actions.call_count, 2)
         self.assertEqual(self.native.call_count, 2)
+        first, retry = (call.kwargs["inventory"] for call in self.native.call_args_list)
+        # The classifier and the provider check must agree within each attempt.
+        # Even identical contents get a new verification after the delay.
+        self.assertIsNot(first.versions[self.landed], retry.versions[self.landed])
+        self.assertEqual(retry.versions[self.landed].identity, self.tree)
+
+    def test_retry_cannot_reuse_a_previous_checkout(self):
+        self.native.side_effect = [None, self.native.return_value]
+        self.sleep.side_effect = lambda seconds: self.repo.git(
+            "checkout", "--detach", self.head
+        )
+        self.assertFalse(self.classify().skip_validation)
+        self.sleep.assert_called_once_with(65)
+        self.native.assert_called_once()
 
     def test_retry_rejects_a_newly_disqualifying_tree(self):
         self.native.side_effect = [None, self.native.return_value]

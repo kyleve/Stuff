@@ -11,9 +11,10 @@ require "rbconfig"
 require "timeout"
 require "tmpdir"
 
-require File.expand_path("../simulator_registry", __dir__)
+require_relative "../Sources/simulator_registry"
 
 class SimulatorCommandTest < Minitest::Test
+  COMMAND = File.read(__FILE__.sub(/\.rb\z/, ".inputs.txt")).strip.freeze
   RUNTIME = "com.apple.CoreSimulator.SimRuntime.iOS-27-2"
 
   def test_delete_targets_only_the_exact_registered_runtime_device
@@ -304,7 +305,7 @@ class SimulatorCommandTest < Minitest::Test
       Timeout.timeout(15) do
         Open3.capture3(
           @environment,
-          File.join(repository, "simulator"),
+          File.join(repository, COMMAND),
           "--device",
           "iPhone 17",
           "--os",

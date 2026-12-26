@@ -6,9 +6,9 @@ import subprocess
 import tempfile
 import unittest
 
-from Tools.CI.ci_changes import Decision, full
-from Tools.CI.ci_controls import RUNTIME, controls, select_tool_setup
-from Tools.CI.ci_suites import assignments
+from Tools.CI.Sources.ci_changes import Decision, full
+from Tools.CI.Sources.ci_controls import RUNTIME, controls, select_tool_setup
+from Tools.CI.Sources.ci_suites import assignments
 from Tools.repository import repository_root
 
 
@@ -18,6 +18,62 @@ CIRCLE = JOBS["circleci"]
 
 
 class ControlTests(unittest.TestCase):
+    def test_skip_needs_a_complete_graph_and_unrelated_changes(self):
+        from Tools.CI.Sources.ci_actions_ownership import allow_review_skip
+        from Tools.CI.Sources.ci_paths import MR_REVIEW_RUNNER
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            runner = root / MR_REVIEW_RUNNER
+            runner.parent.mkdir(parents=True)
+            runner.touch()
+            output = root / "outputs"
+            path = "Apple/Apps/Fourth/App/Sources/View.swift"
+            entry = dict(
+                kind="owned", products={"Fourth": []}, chains={"ReaderTests": []}
+            )
+            info = dict(
+                paths={path: entry}, products=["MrReview", "Fourth"], warnings=[]
+            )
+            report = dict(
+                mode="affected",
+                selected=["ReaderTests"],
+                host_tests=[],
+                changed_paths=[path],
+                explanation=info,
+            )
+            for selection, change in [
+                ("native", {}),
+                ("native", dict(mode="full")),
+                ("native", dict(host_tests=["MrReviewHostTests"])),
+                ("native", dict(changed_paths=[path, "Unknown"])),
+                ("native", dict(explanation=dict(info, products=[]))),
+                (
+                    "native",
+                    dict(
+                        explanation=dict(
+                            info, paths={path: dict(entry, products={"MrReview": []})}
+                        )
+                    ),
+                ),
+                ("full", {}),
+                ("nightly", {}),
+                ("review", {}),
+            ]:
+                output.write_text("")
+                changes = dict(
+                    result="success",
+                    outputs=dict(selection=selection, verified="success"),
+                )
+                env = dict(CI_SELECTION=json.dumps(changes), GITHUB_OUTPUT=str(output))
+                allow_review_skip(root, env, dict(report, **change))
+                expected = (
+                    "review_unaffected=true\n"
+                    if selection == "native" and not change
+                    else ""
+                )
+                self.assertEqual(output.read_text(), expected)
+
     def test_dependency_setup_matches_consumers_and_preserves_lint(self):
         rows = controls(ROOT, JOBS, Decision("tools", ""))
         for groups, npm, bundler in (
@@ -58,7 +114,9 @@ class ControlTests(unittest.TestCase):
             snapshot_bundles=[],
         )
         trace = {"README.md": dict(kind="documentation", chains={}, checks=[])}
-        result = assignments(ROOT, report, trace, set(), audit=False)
+        result = assignments(
+            ROOT, report, trace, set(), audit=False, graph=None, review_available=False
+        )
         self.assertEqual(result["effective"], [])
         rows = result["controls"]
         self.assertEqual({row["environment"] for row in rows}, {"Linux"})
@@ -72,11 +130,11 @@ class ControlTests(unittest.TestCase):
             },
         )
         self.assertIn(
-            "mise exec ruby -- ./sync-agents --check", [row["command"] for row in rows]
+            "mise exec ruby -- ./check-agents", [row["command"] for row in rows]
         )
         self.assertEqual(rows[-1]["role"], "skip")
         self.assertEqual(
-            rows[-1]["command"], "python3 -m Tools.CI.ci_circleci_policy skip"
+            rows[-1]["command"], "python3 -m Tools.CI.Sources.ci_circleci_policy skip"
         )
 
     def test_native_and_focused_routes_cover_every_swift_input_check(self):
@@ -117,7 +175,7 @@ class ControlTests(unittest.TestCase):
                 self.assertFalse(any(row["role"] == "publication" for row in rows))
                 if route == "review":
                     self.assertIn(
-                        "python3 -m Tools.CI.ci_circleci_policy mr_review",
+                        "python3 -m Tools.CI.Sources.ci_circleci_policy mr_review",
                         [row["command"] for row in rows],
                     )
                     self.assertFalse({row["job"] for row in rows} & set(CIRCLE["jobs"]))

@@ -12,12 +12,21 @@ mise exec -- npm ci
 ./flyover export
 ./flyover preview --lan
 ./flyover dev
-mise exec -- npm run check
+mise exec -- npm run check --workspace Web/Flyover
+mise exec -- npm run test:unit --workspace Web/Flyover
 bash Apple/Shared/Flyover/Tools/Tests/flyover_test.sh
-python3 -m unittest discover -s Tools/Tests -p 'test_flyover*.py'
+python3 -m Tools.Testing.tool_tests --group Flyover --group Web
 mise exec -- npx playwright install chromium webkit
 mise exec -- npm run test:browser --workspace stuff-flyover-site
 ```
+
+The unit suite discovers `tests/*.test.ts`, including [manifest loading and error handling](tests/load-atlas.test.ts).
+The standalone shell regression also runs this suite. When a caller already runs the units, it sets `FLYOVER_UNITS_IN_WEB_JOB=true` to avoid running them twice.
+
+The [workspace manifest](package.json) lists the browser projects and engines in execution order.
+[Playwright](playwright.config.ts) pairs each project with its desktop, portrait or landscape layout.
+CI reads the same list and checks the results for every selected project.
+The [browser harness](tests/browser/server.mjs) builds the real shell once and serves the temporary output through Vite on loopback. The test supplies a synthetic manifest and captures.
 
 The preview command serves the existing generated viewer. The dev command uses current source with the existing captures.
 Each server owns a temporary copy. Restart the server after a new export.
@@ -29,12 +38,12 @@ Direct `file://` viewing is unsupported. Viewers need no Node installation.
 ## Ownership
 
 The root npm workspace supplies the locked Astro, TypeScript, and Node type dependencies for all three websites.
-`Tools/Web/astro_site.py` resolves the pinned Node runtime and isolates generated Astro state.
-`Tools/Flyover/flyover_site.py` builds the shell and starts Astro dev or preview.
-`Tools/Flyover/flyover_manifest.py` validates captures and the generated `web-assets.json` inventory.
-The root `flyover` launcher delegates to `Tools/Flyover/flyover_cli.py`.
-`Tools/Flyover/flyover_export.py` composes capture and validation. `Tools/Flyover/flyover_publication.py` owns staging, rollback, and publication.
-`Tools/Flyover/flyover_artifact_access.py` supplies secure file access independently of the server.
+`Tools/Web/Astro/Sources/astro_site.py` resolves the pinned Node runtime and isolates generated Astro state.
+`Tools/Flyover/Sources/flyover_site.py` builds the shell and starts Astro dev or preview.
+`Tools/Flyover/Sources/flyover_manifest.py` validates captures and the generated `web-assets.json` inventory.
+The root `flyover` launcher delegates to `Tools/Flyover/Sources/flyover_cli.py`.
+`Tools/Flyover/Sources/flyover_export.py` composes capture and validation. `Tools/Flyover/Sources/flyover_publication.py` owns staging, rollback, and publication.
+`Tools/Flyover/Sources/flyover_artifact_access.py` supplies secure file access independently of the server.
 
 `src/layouts/` and `src/pages/` own the document and loading state.
 `src/scripts/load-atlas.ts` owns loading and visible errors.

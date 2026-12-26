@@ -6,8 +6,8 @@ import unittest
 from unittest.mock import patch
 import zlib
 
-from Tools.Flyover.flyover_png import validate_png
-from Tools.Flyover.Tests.flyover_test_support import png_fixture
+from Tools.Flyover.Sources.flyover_png import validate_png
+from Tools.Tests.Support.flyover_test_support import png_fixture
 
 
 def chunk(kind, data):
@@ -84,7 +84,7 @@ class FlyoverPNGTests(unittest.TestCase):
             path.write_bytes(png_fixture(3, 3))
             for limit in ("MAX_FILE_BYTES", "MAX_DECODED_BYTES"):
                 with (
-                    patch("Tools.Flyover.flyover_png." + limit, 1),
+                    patch("Tools.Flyover.Sources.flyover_png." + limit, 1),
                     self.assertRaises(ValueError),
                 ):
                     validate_png(path, 3, 3)

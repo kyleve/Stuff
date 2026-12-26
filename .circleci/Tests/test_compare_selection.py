@@ -11,7 +11,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import compare_selection as compare
 import selection
 from verify_coverage import assignments
-from Tools.CI.Tests import test_ci_actions_evidence
+from Tools.CI.Sources.ci_changes import Decision
+from Tools.Tests.Support.actions_evidence import ActionsEvidence
 
 
 class ComparisonTests(unittest.TestCase):
@@ -21,9 +22,8 @@ class ComparisonTests(unittest.TestCase):
         policy.start()
         self.addCleanup(policy.stop)
         # Use the actual workflow fixture, including required and skipped steps.
-        actions = test_ci_actions_evidence.ActionsEvidenceTests()
-        actions.setUp()
-        self.run = actions.run
+        actions = ActionsEvidence(Decision("native", ""))
+        self.actions_run = actions.run
         self.jobs = {
             "jobs": list(actions.jobs.values()),
             "total_count": len(actions.jobs),
@@ -108,7 +108,7 @@ class ComparisonTests(unittest.TestCase):
             )
 
     def summary(self):
-        return compare.summarize(self.path, self.run, self.jobs, self.workers)
+        return compare.summarize(self.path, self.actions_run, self.jobs, self.workers)
 
     def test_complete_attempt_and_full_assignment(self):
         result = self.summary()
@@ -199,12 +199,18 @@ class ComparisonTests(unittest.TestCase):
             tree,
         ]
         result = compare.summarize(
-            self.path, self.run, self.jobs, self.workers, checkout
+            self.path, self.actions_run, self.jobs, self.workers, checkout
         )
         self.assertFalse(result["failures"])
         self.assertEqual(result["github_checkout"], checkout)
+        inventory = compare.classify_diff.call_args_list[0].kwargs["inventory"]
         compare.classify_diff.assert_called_with(
-            selection.ROOT, base, head, pull_request=True, checkout=checkout
+            selection.ROOT,
+            base,
+            head,
+            pull_request=True,
+            checkout=checkout,
+            inventory=inventory,
         )
         selection.git.assert_any_call(
             "merge-tree", "--write-tree", "--no-messages", base, head

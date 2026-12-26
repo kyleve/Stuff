@@ -6,9 +6,9 @@ InstallerKitUI supplies the reusable native update page.
 Each app selects its signing configuration, audience gate, branding, and Settings navigation.
 The shared `./signing` command owns Match maintenance and Fastlane archives.
 Local maintenance renews expired certificates and regenerates profiles. Archives only download existing assets.
-Register the scheme, configuration, targets, and profile override keys in `.github/installer-signing-apps.json` in the trusted checkout.
-Bundle identifiers come from generated Xcode settings, not the descriptor.
-Where Dev sets `icloud_environment` to `Development` in that signing registration.
+The trusted controller reads identity, publication and signing policy from [one registration per app](../../.github/installer-apps.json).
+Before Match runs, the signing workflow reads each target’s generated bundle identifier and verifies that the host matches the registration.
+Where Dev sets `signing.icloud_environment` to `Development` in that registration.
 Ad hoc distribution can otherwise select Production even when building the Debug scheme.
 The archive command supplies `iCloudContainerEnvironment` to Xcode at export.
 Before CircleCI stages the IPA for upload, it checks the host executable’s signed iCloud environment.
@@ -25,8 +25,16 @@ Build pages add the minimum iOS version, source commit, workflow run, bundle ID,
 
 The same Pages deployment includes [Station Type](../../Web/SubwayMosaic/README.md) under `/subway-tile/` and [Flyover atlases](../../Apple/Shared/Flyover/README.md#daily-web-publication) under `/flyover/`.
 All paths are relative to the feed's directory. The update catalog and manifests stay at `updates.json` and `manifests/` so installed builds keep their existing update URLs.
-The publishers share `Tools/circleci_pipeline.py` for pipeline polling and artifact selection.
+The publishers share `Tools/Shared/CircleCI/Sources/circleci_pipeline.py` for pipeline polling and artifact selection.
 InstallerKit retains its signed-IPA validation and publication policy. Flyover uses a separate unsigned capture workflow.
+
+## Tool modules
+
+[Registry](Registry/README.md) supplies the registrations and presentation inputs.
+[Signing](Signing/README.md) validates targets and profiles.
+[Distribution](Distribution/README.md) coordinates setup, archives and publication.
+[Catalog](Catalog/README.md) supplies offline release validation and installation URLs to both Distribution and [Website](Website/README.md).
+The website renderer accepts catalog data without loading a publisher.
 
 ## CI cleanup failures
 
@@ -46,19 +54,36 @@ The in-app update page is optional and can be added separately.
    If an identifier or capability is missing, configure it in Xcode or [Apple Developer](https://developer.apple.com/help/account/identifiers/register-an-app-id/).
    A local install alone does not prove that every explicit identifier exists; development signing can use a wildcard App ID.
    Add the app to [`.github/installer-apps.json`](../../.github/installer-apps.json).
-   Use a stable lowercase app ID and a unique Development bundle identifier.
-   Declare its IPA app path, signed extension bundle names, and required Info.plist values.
-   The verifier derives each extension path from the app path and always verifies the app signature.
-   The trusted controller uses this registration to validate the exported IPA.
-   Register its scheme, configuration, product, targets, and profile override keys in `.github/installer-signing-apps.json`.
-   The product must match the registered app bundle name.
-   For apps that exist only on a PR branch, set `sourceDirectory` to a repository-relative directory such as `Apple/Apps/MrReview/App`. A missing component means the app is absent. Links and traversal are invalid.
-   The controller skips publication when that directory is absent from the selected commit. Retirement still runs.
+   Use a stable lowercase ID, a unique Development bundle identifier and an explicit profile override for each signed target.
+   A conventional app needs only the following fields.
+
+   ```json
+   {
+     "id": "example",
+     "name": "Example Dev",
+     "bundleIdentifier": "com.stuff.example.development",
+     "signing": {
+       "host": {
+         "name": "Example",
+         "environment_key": "TUIST_EXAMPLE_ADHOC_APP_PROFILE"
+       }
+     }
+   }
+   ```
+
+   The host target supplies the product, default scheme and source directory.
+   This example uses `Apple/Apps/Example/App`, scheme `Example` and configuration `Debug`. It exports `Example.ipa` containing `Payload/Example.app`.
+   Each additional target in `signing.extensions` uses the same fields as `signing.host` and must produce `PlugIns/<name>.appex` in that app.
+   Where’s entry shows how to override `signing.scheme`, require Xcode settings with `signing.required_settings` and verify the IPA’s Info.plist with `requiredInfo`.
+   Override `signing.configuration` or `sourceDirectory` only when the defaults differ.
+   The directory must be repository-relative, without links or traversal.
+   Missing hosts block publication unless `optionalSource` is `true` for a branch-only app.
+   In that case the controller skips absent hosts while still handling retirement. A server directory alone cannot make a reader available.
    For artwork, set `site.subtitle` and `site.icon`; optionally add `site.darkIcon`.
    Use repository-relative PNG paths that already exist on trusted `main`.
    Apps without artwork use their first letter. Missing registered artwork fails the site build.
 2. **Integrate the app target.** Add ad hoc profile overrides for each signed target in `Apps/Project.swift`.
-   Call `bash "$STUFF_ROOT/Tools/InstallerKit/stamp-installer-info.sh"` in a post-build phase before signing.
+   Call `bash "$STUFF_ROOT/Tools/InstallerKit/Distribution/Sources/stamp-installer-info.sh"` in a post-build phase before signing.
    Disable dependency analysis and user-script sandboxing for that phase.
    Configure these build settings:
 
@@ -77,18 +102,19 @@ The in-app update page is optional and can be added separately.
    Keep local binaries out of the public catalog. Return to Local through Xcode or the app's Mac installer.
    The stamp reads the commit and clean status from Git. Missing values become `unknown`.
    `InstalledBuild` also reads the actual `CFBundleIdentifier` from the signed bundle.
-3. **Merge the configuration.** Merge both registrations and the shared controller into `main`.
-   The app source can remain on its PR branch if the registration declares `sourceDirectory`.
+3. **Merge the configuration.** Merge the complete registration into `main`.
+   The app source can remain on its PR branch if the registration declares `"optionalSource": true`.
    The source selected for signing must contain the target integration from phase 2.
+   Create the repository label `installable:<id>` using the exact registered ID, for example `gh label create installable:mrreview --color 0969DA --description "Request a signed Mr Review build for this PR"`.
 4. **Prepare signing and enable distribution.** Run `./signing setup --app <id>` as described below.
    This refreshes signing profiles, then sets the app's GitHub enable variable.
-5. **Publish and verify.** Add `installable` to a same-repository PR, or run **App Dev Distribution** for `main`.
+5. **Publish and verify.** Add `installable:<id>` to a same-repository PR, or run **App Dev Distribution** for `main`.
    Setup with `--pr <number>` also requests PR publication.
-   The label publishes every enabled app present on that branch.
+   Use the broad `installable` label only to request all enabled apps present on that branch.
    Verify each app's install page, signed identity, and installation on a registered physical device.
 
 No app-specific workflow or CircleCI job is required.
-The shared workflow derives the IPA filename from the trusted signing descriptor.
+The shared workflow derives the IPA filename from the registered host.
 It validates the signed app identity before uploading a transport artifact named `app.ipa`.
 Each app has a separate GitHub artifact. All apps for one PR or main share a workflow queue.
 
@@ -126,8 +152,10 @@ PR setup requires an open, conflict-free PR from the controller's repository.
 It checks the registered source directory, prepares a temporary checkout at the exact head, and installs its pinned tools.
 This executes the selected PR's tool configuration and build scripts locally.
 The command removes the temporary checkout on success or failure. Your existing checkouts remain unchanged.
-After signing and enablement succeed, it adds `installable` or requests another build when that label already exists.
-It never removes the label. Publication includes every enabled app present on the PR, not only the selected app.
+If the app needs a new label, setup checks for the exact repository label before changing signing state.
+After signing and enablement succeed, it adds only `installable:mrreview` in this example.
+If the PR already requests the app through either label, setup dispatches another build for the current requests.
+Setup preserves other labels and stops if a previously observed request for the app disappears.
 The command requests publication and returns. Check **App Dev Distribution** and **App Install Site** before installing.
 The PR dispatch input must exist on `main` before this command can rebuild an already labeled PR.
 
@@ -141,7 +169,9 @@ For an existing source checkout, use:
 Omit both `--source` and `--pr` to use the current controller checkout.
 Without `--pr`, setup prepares profiles and enables distribution; it does not request publication.
 Do not combine `--source` and `--pr`.
-Setup checks that both app registrations match `main` before it refreshes signing.
+Setup compares the complete local registration with the one on `main` before it refreshes signing.
+Refresh older checkouts from `main` before setup, including branches that still have separate signing and publication files.
+A branch with the old Where host path must also pick up the move to `Apple/Apps/Where/App` before requesting an installable build.
 It delegates profile preparation to `./signing refresh`, using the controller's locked Fastlane dependencies.
 It checks `main` again after refresh, then sets `<APP_ID>_DISTRIBUTION_ENABLED=true` in the controller's GitHub repository.
 The variable uses uppercase app IDs with hyphens replaced by underscores.
@@ -173,8 +203,11 @@ Custom presentations can render `state` and use the validated `installURL` direc
 **App Dev Distribution** uses the shared `installer-distribution.yml` entry point.
 One read-only job on trusted `main` checks eligibility and the available source directories before calling `installer-distribute-app.yml` on `main` for each selected app.
 Missing optional source directories skip that app. An invalid source or failed lookup fails planning for that app, while the other verified builds proceed.
-An ordinary PR without a channel stops there. When a PR closes or loses its label, one job deactivates all of its active channels and clears pending or failed status, including for disabled apps. It retains the release histories and requests one Pages deployment. Rerun that job to retry a missed dispatch.
+An ordinary PR without a request or existing channel stops there.
+One job retires withdrawn channels together, including pending or failed status for disabled apps.
+It retains the release histories and requests one Pages deployment. Rerun that job to retry a missed dispatch.
 On a normal push to `main`, the planner reads the SwiftPM and Tuist graph on a Mac at the trusted push revision. It starts with the signed app and every signed extension, then follows their shared libraries and resources.
+For direct Tuist imports outside the root graph, the planner checks the trusted manifest and lockfile. A matching remote package can end the traversal only when no additional local package could supply the product.
 A build can skip only when the push and the full diff since the app's latest verified release both leave those inputs untouched. A web-only push still builds the app if it superseded an unpublished native edit.
 Uncertain ownership, changes to build or signing inputs, forced pushes, missing history and pending, failed or unverifiable releases keep the archive.
 Manual dispatches and labeled PRs keep their normal behavior. Pages publishes the website independently.
@@ -182,7 +215,7 @@ Manual dispatches and labeled PRs keep their normal behavior. Pages publishes th
 The CircleCI API token stays on the GitHub controller. Signing secrets stay in the restricted CircleCI context.
 The installer uses the shared CircleCI transport, which preserves HTTP errors for discovery retries.
 Pipeline and workflow discovery retry HTTP 404 responses within the polling deadline.
-The selected source supplies build code, but never the signing descriptor, Fastfile, Gemfile, or controller.
+The selected source supplies build code. The trusted checkout supplies the app registration, Fastfile, Gemfile and controller.
 
 [Where's setup guide](../../Apple/Apps/Where/DISTRIBUTION.md) lists its signing secrets and device checks.
 New apps reuse publication and update logic. They do not need another site or a copy of the Swift engine.
@@ -191,7 +224,10 @@ New apps reuse publication and update logic. They do not need another site or a 
 
 [The Astro project](../../Web/InstallerKit/README.md) contains the Astro templates and local preview commands.
 Python owns catalog validation and install manifests. Astro renders the pages from validated input.
-Local previews and WebKit snapshots share deterministic catalogs and the production templates.
+Use the [installer workspace build](../../Web/InstallerKit/README.md#production-build) for the app library, feed, manifests and assets.
+The [Pages command](../Pages/README.md) accepts the same local inputs when you also need Station Type and other registered sites.
+The [catalog builders](Website/Fixtures/installer_update_fixtures.py) supply Pages tests and nine scenarios for local previews, web tests and WebKit snapshots.
+The snapshot cache tracks these fixtures and excludes private tests in each module.
 WebKit retains every page state at phone baseline. Index, app, and channel layouts
 cover both appearances and tablet; selected status pages add dark or tablet checks.
 
@@ -218,8 +254,9 @@ A concurrent writer reloads the catalog before merging its own app and channel.
 It then dispatches **App Install Site** on `main`.
 That workflow reads the latest complete catalog and deploys all pages and manifests together.
 It has one deployment concurrency group for all apps.
-The deployment command uses `--published-catalog` with `GH_TOKEN` and `contents: read` permission.
-Local builds and previews can still use `--catalog <path>`.
+The workflow calls [Pages](../Pages/README.md) with `--published-catalog`, `GH_TOKEN` and `contents: read` permission.
+Only the deployment command reads the published feed. Local builds use `--catalog <path>` and previews use fixture data.
+If a retry uses an older workflow that passes `--published-catalog` to the installer, start a fresh **App Install Site** run on `main`. That retry fails before fetching the catalog to prevent an incomplete deployment.
 Unreadable or invalid catalogs fail deployment and preserve the previous site.
 A missing `updates.json` on an existing publication branch also fails deployment.
 
@@ -237,8 +274,19 @@ also checks the proposed controller against that generated source so a signing
 change can be validated before deployment. This preflight uses Xcode's
 build-settings and scheme queries without importing profiles or signing an IPA.
 
-The `installable` label opts a same-repository PR into builds for every enabled app present at its head commit.
-It authorizes signing that branch's code, including later commits. Fork PRs are excluded.
+### Requesting builds by app
+
+Use `installable:where`, `installable:mrreview` or `installable:throw` on a same-repository PR.
+Each exact label requests the corresponding app at the PR head and on subsequent pushes.
+Multiple labels combine. The existing `installable` label requests every enabled app present, even alongside scoped labels.
+To narrow a broad request, add the labels you want to keep before removing `installable`.
+Fork PRs are excluded.
+
+A new archive requires both an enabled registration and the app source.
+An existing page stays available while the app is requested, even when its next build is disabled or its source is missing.
+Removing the last request for one app retires only its page. Closing the PR retires all of its pages.
+The controller checks the current labels again before signing, publication and each catalog write attempt.
+A single run can retire one app and publish another.
 The controller runs from `main` through `pull_request_target`, including when a PR has merge conflicts.
 CircleCI archives the selected commit, while GitHub publishes the returned IPA.
 The handoff verifies the successful pipeline, job, artifact path, and signed build identity.
@@ -247,7 +295,7 @@ GitHub confirms the new head, skips the IPA upload and publication, and clears p
 A retry can redeploy the cleared catalog if the previous attempt saved it but failed to dispatch Pages. A replacement build keeps its own progress.
 A missing IPA without that marker, an ineligible PR archive, or a failed build still fails the archive job.
 The label trusts branch build code with the signing identity. A temporary keychain does not isolate secrets from that code.
-Conflicts fail the installable build before signing. Removing the label or closing the PR still retires its channels.
+Merge conflicts stop signing. Withdrawal and closure still retire affected channels.
 
 To rebuild an already labeled PR, run:
 
@@ -255,7 +303,7 @@ To rebuild an already labeled PR, run:
 gh workflow run installer-distribution.yml --ref main -f pull_request=295
 ```
 
-Manual PR requests use the live head and retain the same eligibility checks and per-PR queue as event-driven runs.
+Manual PR requests use the live head, check the same labels and retire withdrawn pages in the same per-PR queue as event-driven runs.
 Planning selects the source commit once. Publication validates the IPA against that commit.
 If the PR advances or loses eligibility, publication skips the build.
 Leave `pull_request` empty to publish `main`.

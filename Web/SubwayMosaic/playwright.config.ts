@@ -1,7 +1,8 @@
 import { defineConfig } from '@playwright/test';
+import pkg from './package.json' with { type: 'json' };
 
 const renderings = '**/renderings.spec.ts';
-const desktop = { browserName: 'chromium' as const, viewport: { width: 1366, height: 850 } };
+const desktop = { width: 1366, height: 850 };
 
 export default defineConfig({
     testDir: './tests/browser',
@@ -11,22 +12,26 @@ export default defineConfig({
     },
     updateSnapshots: 'none',
     snapshotPathTemplate: '{testDir}/__Snapshots__/{arg}{ext}',
-    projects: [
-        { name: 'desktop', testIgnore: renderings, use: desktop },
-        // The snapshot file runs on one worker. Queue it before the phone
-        // suite so the second CI worker can keep running WebKit tests.
-        {
-            name: 'renderings', testMatch: renderings,
-            // SwiftShader renders the 3D scene. Painting the many small
-            // strokes in its 2D textures is faster on the CPU directly.
+    projects: pkg.browserProjects.map(({ name, browserName }) => {
+        const engine = browserName as 'chromium' | 'webkit';
+        if (name === 'renderings') {
+            // Queue the single-worker snapshots before phone tests so the second worker stays busy.
+            return {
+                name, testMatch: renderings,
+                use: {
+                    browserName: engine, viewport: desktop,
+                    // SwiftShader draws the 3D scene. CPU painting is faster for the many small texture strokes.
+                    launchOptions: { args: ['--use-angle=swiftshader', '--disable-accelerated-2d-canvas'] },
+                },
+            };
+        }
+        return {
+            name, testIgnore: renderings,
             use: {
-                ...desktop,
-                launchOptions: { args: ['--use-angle=swiftshader', '--disable-accelerated-2d-canvas'] },
+                browserName: engine,
+                viewport: name === 'phone' ? { width: 390, height: 844 } : desktop,
+                hasTouch: name === 'phone',
             },
-        },
-        {
-            name: 'phone', testIgnore: renderings,
-            use: { browserName: 'webkit', viewport: { width: 390, height: 844 }, hasTouch: true },
-        },
-    ],
+        };
+    }),
 });

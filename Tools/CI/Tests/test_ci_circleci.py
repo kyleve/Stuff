@@ -8,14 +8,14 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import ANY, patch
 from urllib.error import HTTPError
 
-from Tools.CI import ci_circleci, ci_circleci_policy, web_evidence
+from Tools.CI.Sources import ci_circleci, ci_circleci_policy, web_evidence
 from Tools.repository import repository_root
-from Tools.CI.ci_changes import Decision
-from Tools.CI.Tests.ci_test_support import GitRepository
-from Tools.Tests.model_fixture import write_model
+from Tools.CI.Sources.ci_changes import Decision
+from Tools.CI.Tests.Support.ci_repository import ci_repository
+from Tools.Tests.Support.model_fixture import write_model
 
 
 PIPELINE_ID = "207b800f-996b-4496-a121-3a17d71f6e9e"
@@ -46,7 +46,7 @@ class CICircleCITests(unittest.TestCase):
     def setUpClass(cls):
         temporary = tempfile.TemporaryDirectory(prefix="CI continuation ü ")
         cls.addClassCleanup(temporary.cleanup)
-        cls.seed = GitRepository(temporary.name)
+        cls.seed = ci_repository(temporary.name)
         cls.seed.write("README.md", "Revised docs\n")
         cls.head = cls.seed.commit()
 
@@ -74,21 +74,23 @@ class CICircleCITests(unittest.TestCase):
         self.request()
         self.repo.git("sparse-checkout", "set", "Tools", ".circleci")
         subprocess.run(
-            [sys.executable, "-E", "-s", "-c", "import Tools.CI.ci_circleci"],
+            [sys.executable, "-E", "-s", "-c", "import Tools.CI.Sources.ci_circleci"],
             cwd=self.repo.root,
             check=True,
         )
         with tempfile.TemporaryDirectory() as directory:
-            tools = Path(directory) / "Tools/CI"
+            tools = Path(directory) / "Tools/CI/Sources"
             tools.mkdir(parents=True)
             for name in ("ci_circleci_policy.py", "ci_decision.py"):
-                shutil.copyfile(self.repo.root / "Tools/CI" / name, tools / name)
+                shutil.copyfile(
+                    self.repo.root / "Tools/CI/Sources" / name, tools / name
+                )
             command = [
                 sys.executable,
                 "-E",
                 "-s",
                 "-m",
-                "Tools.CI.ci_circleci_policy",
+                "Tools.CI.Sources.ci_circleci_policy",
                 "skip",
             ]
             env = {**self.continuation, "CIRCLECI": "true"}
@@ -240,7 +242,7 @@ class CICircleCITests(unittest.TestCase):
         self.assertEqual(payload["continuation-key"], "synthetic-secret")
 
     def test_reports_and_tool_tests_skip_macs_until_a_shared_input_changes(self):
-        self.repo.write("Tools/Reports/ci_cost.py", "# report")
+        self.repo.write("Tools/Reports/Sources/ci_cost.py", "# report")
         self.repo.write("Tools/Reports/Tests/test_ci_cost.py", "# test")
         head = self.repo.commit()
         self.repo.git("sparse-checkout", "set", "Tools", ".circleci")
@@ -249,7 +251,9 @@ class CICircleCITests(unittest.TestCase):
             self.request(CI_HEAD_SHA=head, CI_MANUAL_FULL_GATE="true")["parameters"],
             FULL,
         )
-        self.repo.write("Tools/Tests/Fixtures/installer_update_fixtures.py", "# HTML")
+        self.repo.write(
+            "Tools/InstallerKit/Website/Fixtures/installer_update_fixtures.py", "# HTML"
+        )
         self.assertEqual(
             self.request(CI_HEAD_SHA=self.repo.commit())["parameters"], CANDIDATE
         )
@@ -428,6 +432,7 @@ class CICircleCITests(unittest.TestCase):
             repository="kyleve/Stuff",
             pr_number="754",
             force=False,
+            inventory=ANY,
         )
         self.assertEqual(payload["parameters"], SKIP)
 
@@ -557,7 +562,7 @@ class CircleWebSetupTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory(prefix="Web merge ü ")
         self.addCleanup(temp.cleanup)
-        self.repo = GitRepository(temp.name)
+        self.repo = ci_repository(temp.name)
         self.repo.git("remote", "add", "origin", str(self.repo.root))
         self.source = repository_root(__file__)
         self.repo.write(
@@ -672,6 +677,74 @@ class CircleWebSetupTests(unittest.TestCase):
         self.assertEqual(plan["base"], self.base)
         self.assertEqual(plan["pr"], "754")
 
+    def test_diverged_setup_reads_each_tree_once_across_classification_and_routing(
+        self,
+    ):
+        from Tools import repository
+        from Tools.CI.Sources import tool_consumers
+
+        self.repo.git("sparse-checkout", "disable")
+        # A full fallback must not look like a successful two-site assignment.
+        self.repo.write(
+            "package.json",
+            '{"workspaces":["Web/Flyover","Web/InstallerKit","Web/Other"]}',
+        )
+        self.repo.write(
+            "Web/Other/package.json",
+            '{"name":"other","scripts":{"check":"check","test:unit":"test"}}',
+        )
+        style = "Web/Flyover/src/theme.css"
+        self.repo.write(style, "body { color: red }")
+        common = self.repo.commit()
+        self.repo.write(
+            "Web/InstallerKit/src/site.css", '@import "../../Flyover/src/theme.css";'
+        )
+        self.base = self.repo.commit()
+        self.repo.git("checkout", "-q", "--detach", common)
+        self.repo.write(style, "body { color: blue }")
+        self.head = self.repo.commit()
+        self.tree = self.repo.git("merge-tree", "--write-tree", self.base, self.head)
+        # Classification computes a tree. Setup fetches a merge commit with
+        # the same contents and must authenticate its parents before reuse.
+        self.merge = self.repo.git(
+            "commit-tree", self.tree, "-p", self.base, "-p", self.head, "-m", "merge"
+        )
+        self.repo.git("update-ref", "refs/pull/754/merge", self.merge)
+        self.repo.git("sparse-checkout", "set", "Tools", ".circleci")
+        self.env.update(
+            CI_BASE_SHA=self.base, CI_HEAD_SHA=self.head, CI_CHECKOUT_SHA=self.head
+        )
+
+        with (
+            patch.object(
+                repository, "git_entries", wraps=repository.git_entries
+            ) as entries,
+            patch.object(
+                repository, "git_blobs", wraps=repository.git_blobs
+            ) as batches,
+            patch.object(
+                repository, "web_workspaces", wraps=repository.web_workspaces
+            ) as packages,
+            patch.object(
+                tool_consumers, "_Consumers", wraps=tool_consumers._Consumers
+            ) as graphs,
+        ):
+            params, plan = self.continued()
+        self.assertEqual(params["validation_scope"], "candidate")
+        self.assertEqual(plan["sites"], ["stuff-flyover-site", "stuff-installer-site"])
+        self.assertCountEqual(
+            [call.args[1] for call in entries.call_args_list],
+            [
+                self.repo.git("rev-parse", revision + "^{tree}")
+                for revision in (common, self.base, self.head, self.merge)
+            ],
+        )
+        blobs = [oid for call in batches.call_args_list for oid in call.args[1]]
+        self.assertTrue(blobs)
+        self.assertEqual(len(blobs), len(set(blobs)))
+        self.assertEqual(packages.call_count, 4)
+        self.assertEqual(graphs.call_count, 1)
+
     def test_reuse_requires_an_explicit_empty_web_assignment(self):
         params, plan = self.continued(Decision("reused", "verified"))
         self.assertEqual(params["validation_scope"], "skip")
@@ -705,7 +778,15 @@ class CircleWebSetupTests(unittest.TestCase):
                 result = subprocess.run(
                     ["/bin/bash", "-eu", "-c", checkout],
                     cwd=root,
-                    env=dict(self.env, OFFLINE_REPO=str(self.repo.root)),
+                    # The worker creates another temporary clone. Keep Git
+                    # maintenance from running past its teardown.
+                    env=dict(
+                        self.env,
+                        OFFLINE_REPO=str(self.repo.root),
+                        GIT_CONFIG_COUNT="1",
+                        GIT_CONFIG_KEY_0="maintenance.auto",
+                        GIT_CONFIG_VALUE_0="false",
+                    ),
                     capture_output=True,
                     text=True,
                     timeout=20,
@@ -736,7 +817,7 @@ class CircleWebSetupTests(unittest.TestCase):
             patch.object(ci_circleci.time, "sleep"),
             self.assertRaisesRegex(ValueError, "Wrong PR parents"),
         ):
-            ci_circleci.web_assignment(self.repo.root, self.env, "web")
+            ci_circleci.web_assignment(self.repo.root, self.env, "tools")
 
     def test_publication_and_daily_jobs_have_no_web_validation(self):
         for event in ("api", "schedule"):

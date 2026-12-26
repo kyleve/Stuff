@@ -3,7 +3,6 @@
 import json
 import os
 from pathlib import Path
-import shutil
 import socket
 import subprocess
 import sys
@@ -11,9 +10,7 @@ import tempfile
 import time
 import unittest
 
-from Tools.repository import repository_root
-
-REPOSITORY = repository_root(__file__)
+from Tools.Tests.Support.checkout import copy_inputs
 
 
 class PrototypeCommandTests(unittest.TestCase):
@@ -25,17 +22,10 @@ class PrototypeCommandTests(unittest.TestCase):
         self.outside = self.root / "outside"
         self.project = self.outside / "Example ü"
         self.bin = self.root / "bin"
-        for directory in (self.checkout / "Tools", self.bin, self.project):
+        for directory in (self.checkout, self.bin, self.project):
             directory.mkdir(parents=True)
         (self.checkout / ".git").touch()
-        for source in (
-            "prototype",
-            "Tools/Web/prototype.py",
-            "Tools/Web/astro_site.py",
-            "Tools/repository.py",
-        ):
-            (self.checkout / source).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(REPOSITORY / source, self.checkout / source)
+        copy_inputs(__file__, self.checkout)
         (self.project / "astro.config.mjs").touch()
         (self.bin / "python3").symlink_to(sys.executable)
         self.trace = self.root / "trace.json"

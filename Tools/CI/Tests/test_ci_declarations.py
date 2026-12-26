@@ -7,8 +7,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from Tools.CI.ci_declarations import InvalidDeclaration, load_declarations
-from Tools.CI.Tests.ci_test_support import GitRepository
+from Tools.CI.Sources.ci_declarations import InvalidDeclaration, load_declarations
+from Tools.Tests.Support.git_repository import GitRepository
 
 
 BUNDLES = {"ToolsSnapshotTests", "WhereCoreTests", "WhereTests"}
@@ -42,7 +42,59 @@ class DeclarationTests(unittest.TestCase):
             self.assertEqual(
                 list(loaded.for_path("Docs ü/File")), [".ciconfig", "Docs ü/.ciconfig"]
             )
-            self.assertEqual(run.call_count, 4)
+        listings = [c.args[0][-1] for c in run.call_args_list if "ls-tree" in c.args[0]]
+        self.assertCountEqual(
+            listings,
+            [self.repo.git("rev-parse", sha + "^{tree}") for sha in (old, new)],
+        )
+        batches = [
+            c.kwargs["input"].splitlines()
+            for c in run.call_args_list
+            if "cat-file" in c.args[0]
+        ]
+        self.assertCountEqual([len(batch) for batch in batches], [2, 1])
+        self.assertEqual(len(set().union(*batches)), 3)
+
+    def test_mixed_declarations_keep_separate_provenance_across_revisions(self):
+        self.repo.write(".ciconfig", '{"version":2,"alsoSuites":["region:gis"]}')
+        self.repo.write("A/.ciconfig", declaration("WhereTests"))
+        self.repo.write(
+            "A/B/.ciconfig", '{"version":2,"alsoSuites":["region:offline"]}'
+        )
+        old = self.repo.commit()
+        self.repo.write(
+            "A/B/.ciconfig",
+            '{"version":2,"alsoSuites":["region:gis"],"alsoTests":["WhereCoreTests"]}',
+        )
+        new = self.repo.commit()
+        self.repo.git("sparse-checkout", "set", "Tools")
+        loaded = load_declarations(self.root, old, new, bundles=BUNDLES)
+        self.assertEqual(
+            loaded.suites_for_path("A/B/file"),
+            {
+                ".ciconfig": {"region:gis"},
+                "A/B/.ciconfig": {"region:gis", "region:offline"},
+            },
+        )
+        self.assertEqual(
+            loaded.for_path("A/B/file"),
+            {"A/.ciconfig": {"WhereTests"}, "A/B/.ciconfig": {"WhereCoreTests"}},
+        )
+        self.assertEqual(loaded.suites("A/B/file"), {"region:gis", "region:offline"})
+        self.assertEqual(loaded.suites("A/Beta/file"), {"region:gis"})
+        self.assertFalse(loaded.suites("Plans/file"))
+        self.assertEqual(loaded.origins[(".ciconfig", "region:gis")], {old, new})
+        self.assertEqual(loaded.origins[("A/B/.ciconfig", "region:offline")], {old})
+        self.assertEqual(loaded.origins[("A/B/.ciconfig", "WhereCoreTests")], {new})
+
+    def test_suite_only_additions_survive_deletion_without_native_manifests(self):
+        self.repo.write("A/.ciconfig", '{"version":2,"alsoSuites":["region:offline"]}')
+        self.repo.git("add", "A")
+        (self.root / "A/.ciconfig").unlink()
+        self.repo.write("A/B/.ciconfig", '{"version":2,"alsoSuites":["region:gis"]}')
+        loaded = load_declarations(self.root, ":index", ":worktree")
+        self.assertEqual(loaded.suites("A/B/file"), {"region:gis", "region:offline"})
+        self.assertEqual(loaded.entries, {})
 
     def test_read_staged_unstaged_deleted_and_untracked_declarations(self):
         self.repo.write("A/.ciconfig", declaration("WhereCoreTests"))
@@ -69,6 +121,16 @@ class DeclarationTests(unittest.TestCase):
             b'{"version":1,"alsoTests":["WhereTests"],"version":1}',
             b'{"version":true,"alsoTests":["WhereTests"]}',
             b'{"version":2,"alsoTests":["WhereTests"]}',
+            b'{"version":1,"alsoTests":["WhereTests"],"alsoSuites":["region:gis"]}',
+            b'{"version":2.0,"alsoSuites":["region:gis"]}',
+            b'{"version":2,"alsoSuites":[]}',
+            b'{"version":2,"alsoSuites":[{}]}',
+            b'{"version":2,"alsoSuites":"region:gis"}',
+            b'{"version":2,"alsoSuites":["region:gis","region:missing"]}',
+            b'{"version":2,"alsoSuites":["region:gis"],"alsoSuites":["region:offline"]}',
+            b'{"version":2,"alsoSuites":["region:gis"],"alsoTests":[]}',
+            b'{"version":2,"alsoSuites":["region:gis"],"alsoTests":["MissingTests"]}',
+            b'{"version":2,"alsoSuites":["region:gis"],"skip":true}',
             b'{"version":1,"alsoTests":[]}',
             b'{"version":1,"alsoTests":[1]}',
             b'{"version":1,"alsoTests":["WhereTests"],"skip":true}',
@@ -110,6 +172,6 @@ class DeclarationTests(unittest.TestCase):
         self.repo.write("Docs/.ciconfig", declaration("WhereTests"))
         head = self.repo.commit()
         with self.assertRaisesRegex(ValueError, "historical declaration"):
-            load_declarations(self.root, base, head, bundles=BUNDLES)
+            load_declarations(self.root, base, head, bundles=BUNDLES, historical=base)
         with self.assertRaises(InvalidDeclaration):
             load_declarations(self.root, head, base, bundles=BUNDLES)

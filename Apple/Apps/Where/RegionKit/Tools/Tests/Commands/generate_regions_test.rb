@@ -6,14 +6,14 @@ require "json"
 require "minitest/autorun"
 require "tmpdir"
 
-require_relative "../../generate-regions"
+require_relative "../../Sources/region_generator"
 
 class GenerateRegionsTest < Minitest::Test
   REPOSITORY = Repository.root(__FILE__)
 
   def test_rejects_missing_normalized_sources_before_writing_resources
     Dir.mktmpdir do |root|
-      generator = RegionGenerator.new(source: root, resources: File.join(root, "resources"))
+      generator = RegionGenerator.new(tools: root, resources: File.join(root, "resources"))
       assert_raises(Errno::ENOENT) { generator.run }
       refute_path_exists File.join(root, "resources")
     end

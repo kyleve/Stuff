@@ -2,6 +2,7 @@
 
 Astro renders the shared app library, app pages, and build details.
 Python prepares validated data, trusted artwork, install manifests, and the update catalog.
+Astro configuration and page rendering read the same generated JSON through [site-input.mjs](src/site-input.mjs).
 `src/site-data.ts` validates the private presentation data before Astro renders it. Invalid fields stop the build with a field path.
 Python remains responsible for catalog identities, installation URLs, and publication policy.
 The Pages workflow deploys all files together. GitHub Releases stores the signed IPAs.
@@ -10,6 +11,9 @@ The Pages workflow deploys all files together. GitHub Releases stores the signed
 
 Run `mise exec -- npm run test:unit --workspace stuff-installer-site` for the presentation-data contract tests.
 These tests consume Python's retained preview scenarios and reject malformed nested values.
+The [workspace manifest](package.json) supplies the standard type and unit checks.
+The production HTML also feeds `ToolsSnapshotTests`. Run `./test ToolsSnapshotTests --review`
+after changing the renderer, its styles or its production inputs.
 
 From the repository root, install the pinned tools and site dependencies:
 
@@ -35,7 +39,7 @@ mise exec -- npm run dev --prefix Web/InstallerKit -- --fixture retired --port 4
 ```
 
 Available fixtures are `full`, `retired`, `empty`, `unavailable-history`, `missing-details`, `preparing`, `failed`, `rebuilding`, and `unpublished`.
-These catalogs also supply the WebKit snapshots.
+The [same catalogs](../../Tools/InstallerKit/Website/Fixtures/installer_update_fixtures.py) also supply the WebKit snapshots.
 
 Build and serve the production output locally:
 
@@ -49,10 +53,10 @@ Dependency installation needs network access. Rendering and fixture previews wor
 
 ## Production build
 
-The existing Python command remains the publication entry point:
+From the repository root, build the installer from a local catalog into a new directory.
 
 ```bash
-python3 -m Tools.InstallerKit.installer_update_site \
+mise exec -- npm run build --workspace stuff-installer-site -- \
   --catalog /path/to/updates.json \
   --repository kyleve/Stuff \
   --feed-url https://kyleve.github.io/Stuff/updates.json \
@@ -61,7 +65,8 @@ python3 -m Tools.InstallerKit.installer_update_site \
 
 The output directory must not exist. Its parent directory must exist.
 Input validation and the Astro build complete before the command exposes the output directory.
-The build includes `updates.json`, exact-build manifests, artwork, CSS, HTML and the [Station Type editor](../SubwayMosaic/README.md) under `subway-tile/`.
+The output contains only installer HTML, CSS, artwork, exact-build manifests and `updates.json`.
+The workspace previously built Station Type as well. Callers that need `subway-tile/` now use [Pages assembly](../../Tools/Pages/README.md) with the same four arguments.
 The feed URL supplies the deployment base path. Custom domains can use `/`.
 The library lives at `apps/` relative to that base. The build leaves the site root without an index page.
 App, channel, manifest and catalog paths stay the same.
@@ -79,11 +84,12 @@ A preparing first build has no install action. During a rebuild, the previous su
 Inactive channels with no published history or progress show **No build yet**. Previously published retired channels keep their retirement page.
 Pages are static: refresh after deployment to see changed status or a newly published build.
 
-`../../Tools/InstallerKit/installer_site_data.py` validates identities and releases, then prepares assets and manifests.
-`../../Tools/InstallerKit/installer_update_site.py` builds the installer and Station Type in separate Astro workspaces, then stages their output together. A failed build leaves the previous deployment in place. The Pages workflow adds Flyover before it uploads the site.
-`../../Tools/InstallerKit/installer_site_preview.py` supplies fixture data to the same templates.
+`../../Tools/InstallerKit/Website/Sources/installer_site_data.py` validates identities and releases, then prepares assets and manifests.
+`../../Tools/InstallerKit/Website/Sources/installer_update_site.py` renders the installer for the workspace build, Pages assembly and snapshots.
+The [workflow](../../.github/workflows/installer-pages.yml) assembles the registered sites, adds Flyover from published releases and uploads the complete deployment only after every contribution succeeds.
+`../../Tools/InstallerKit/Website/Sources/installer_site_preview.py` supplies fixture data to the same templates.
 The build uses the Node version in the root `.mise.toml` and dependencies in the root `package-lock.json`.
-Flyover shares this toolchain through `Tools/Web/astro_site.py`. The sites retain separate configurations, data, and outputs.
+Flyover shares this toolchain through `Tools/Web/Astro/Sources/astro_site.py`. The sites retain separate configurations, data, and outputs.
 The launcher first finds mise through `PATH`, then checks its data directory, the standalone installer location, and Homebrew locations.
 Data directory discovery honors `MISE_DATA_DIR`, then `XDG_DATA_HOME`, with `~/.local/share/mise` as the default.
 This also supports Xcode and snapshot commands with a minimal `PATH`.
@@ -94,7 +100,7 @@ From the repository root:
 
 ```bash
 mise exec -- npm run check --workspaces --if-present
-python3 -m unittest discover -s Tools/Tests -p 'test_installer*.py'
+python3 -m Tools.Testing.tool_tests --group InstallerKit --group Pages
 ./test ToolsSnapshotTests --review
 ```
 

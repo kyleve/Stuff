@@ -7,9 +7,9 @@ import tempfile
 import unittest
 from uuid import uuid4
 
-from Tools.CI import web_evidence as web
-from Tools.CI.ci_native_evidence import CIRCLECI_BOT_ID
-from Tools.CI.web_selection import web_comparison
+from Tools.CI.Sources import web_evidence as web
+from Tools.CI.Sources.ci_native_evidence import CIRCLECI_BOT_ID
+from Tools.CI.Sources.web_selection import web_comparison
 from Tools.repository import repository_root
 
 
@@ -103,8 +103,26 @@ class WebProofTests(unittest.TestCase):
         self.inputs["workflows"]["items"].reverse()
         self.assertEqual(web.verify_attempt(**self.inputs), record)
 
+    def test_historical_export_is_readable_but_cannot_prove_current_work(self):
+        legacy = dict(self.setup, version=1)
+        legacy.pop("integrations")
+        for key in ("inventory", "expected"):
+            legacy[key] = sorted(
+                (set(legacy[key]) - {"python:group:Pages"})
+                | {"flyover:load-atlas", *web.LEGACY_PUBLICATION}
+            )
+        web.validate_assignment(legacy)
+        with self.assertRaisesRegex(ValueError, "Stale web assignment version"):
+            web.verify_attempt(**{**self.inputs, "expected": legacy, "setup": legacy})
+        for changes in (
+            {"integrations": []},
+            {"integrations": ["flyover:command"] * 2},
+        ):
+            with self.assertRaises(ValueError):
+                web.validate_assignment(dict(self.setup, **changes))
+
     def test_empty_requires_matching_explicit_empty_setup_and_no_worker(self):
-        empty = dict(self.setup, sites=[], expected=[])
+        empty = dict(self.setup, sites=[], integrations=[], expected=[])
         inputs = dict(
             self.inputs,
             expected=empty,

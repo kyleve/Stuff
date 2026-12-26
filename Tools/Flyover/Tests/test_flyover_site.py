@@ -12,9 +12,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from Tools.Flyover import flyover_site
-from Tools.Flyover.flyover_manifest import validate_artifact
-from Tools.Flyover.Tests.flyover_test_support import create_flyover_artifact
+from Tools.Flyover.Sources import flyover_site
+from Tools.Flyover.Sources.flyover_manifest import validate_artifact
+from Tools.Tests.Support.flyover_test_support import create_flyover_artifact
 
 
 class FlyoverSiteTests(unittest.TestCase):
@@ -51,10 +51,10 @@ class FlyoverSiteTests(unittest.TestCase):
 
                 with (
                     patch(
-                        "Tools.Flyover.flyover_site.subprocess.Popen",
+                        "Tools.Flyover.Sources.flyover_site.subprocess.Popen",
                         side_effect=launch,
                     ),
-                    patch("Tools.Flyover.flyover_site.os.killpg") as stop,
+                    patch("Tools.Flyover.Sources.flyover_site.os.killpg") as stop,
                     redirect_stdout(io.StringIO()),
                 ):
                     self.assertEqual(
@@ -92,7 +92,7 @@ class FlyoverSiteTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             output = Path(temporary)
             with patch(
-                "Tools.Flyover.flyover_site.subprocess.run",
+                "Tools.Flyover.Sources.flyover_site.subprocess.run",
                 return_value=subprocess.CompletedProcess([], 17, "partial", "failed"),
             ):
                 with self.assertRaisesRegex(ValueError, "Astro build failed.*17"):
@@ -190,7 +190,7 @@ sys.exit(17)
 
     def test_invalid_input_does_not_start_astro(self):
         with (
-            patch("Tools.Flyover.flyover_site.subprocess.Popen") as launch,
+            patch("Tools.Flyover.Sources.flyover_site.subprocess.Popen") as launch,
             redirect_stderr(io.StringIO()),
         ):
             self.assertEqual(

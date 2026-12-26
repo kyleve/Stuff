@@ -1,14 +1,11 @@
 """Public command parsing and trusted dependency selection, without Apple access."""
 
 from pathlib import Path
-import shutil
 import subprocess
 import tempfile
 import unittest
 
-from Tools.repository import repository_root
-
-ROOT = repository_root(Path(__file__))
+from Tools.Tests.Support.checkout import copy_inputs
 
 
 class WhereArchiveTests(unittest.TestCase):
@@ -16,16 +13,7 @@ class WhereArchiveTests(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name) / "checkout with spaces ü"
-        for name in (
-            "signing",
-            "Apple/Apps/Where/archive",
-            "Tools/InstallerKit/signing_command.rb",
-            ".github/installer-signing-apps.json",
-            "Tools/repository.rb",
-        ):
-            destination = self.root / name
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(ROOT / name, destination)
+        copy_inputs(__file__, self.root)
         (self.root / ".git").mkdir()
         (self.root / "ide").touch()
         self.bin = self.root / "bin"

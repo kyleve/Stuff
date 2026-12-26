@@ -10,8 +10,8 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from uuid import uuid4
 
-from Tools.CI import ci_web_verifier as verifier, web_evidence as web
-from Tools.CI.ci_native_evidence import CIRCLECI_BOT_ID
+from Tools.CI.Sources import ci_web_verifier as verifier, web_evidence as web
+from Tools.CI.Sources.ci_native_evidence import CIRCLECI_BOT_ID
 
 
 class WebVerifierTests(unittest.TestCase):
@@ -85,10 +85,11 @@ class WebVerifierTests(unittest.TestCase):
             creator={"id": CIRCLECI_BOT_ID},
         )
         self.statuses = [dict(status, state="success"), dict(status, state="pending")]
-        site = "stuff-flyover-site"
+        site = "example"
         suite = f"npm:{site}:check"
         self.preview = dict(
-            version=1,
+            version=web.VERSION,
+            integrations=[],
             inventory=[suite],
             sites=[] if empty else [site],
             assigned=[] if empty else [suite],

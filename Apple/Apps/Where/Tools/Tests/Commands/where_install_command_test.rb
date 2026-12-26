@@ -58,6 +58,22 @@ class WhereInstallCommandTest < Minitest::Test
     end
   end
 
+  def test_fourth_app_uses_its_registered_scheme_and_launch_identity
+    with_fixture do |fixture|
+      fixture.write_devices(fixture.device(identifier: "phone", udid: "udid", name: "Phone"))
+      stdout, stderr, status = fixture.common("--app", "sample", "--dry-run")
+      assert status.success?, stderr
+      assert_includes stdout, "Would build Sample (Debug, optimized)"
+      assert_includes stdout, "Debug-iphoneos/Sample.app"
+      assert_includes stdout, "Would launch com.stuff.sample"
+      ["--cloudkit", "--app", "--configuration"].each do |flag|
+        _out, _err, status = fixture.common("--app", "sample", flag, "Beta")
+        refute status.success?
+      end
+      refute_includes fixture.log, "device install"
+    end
+  end
+
   def test_unsupported_configuration_fails_before_dependencies_run
     with_fixture do |fixture|
       _stdout, stderr, status = fixture.run("--configuration", "AdHoc", "--dry-run", "--yes")
@@ -184,10 +200,21 @@ class WhereInstallCommandTest < Minitest::Test
       @home = root / "home"
       @temporary = root / "tmp"
       binary = root / "bin"
-      FileUtils.mkdir_p([@home, @temporary, binary, @checkout / "Apple/Apps/Where", @checkout / "Tools/Environments"])
-      %w[Apple/Apps/Where/install Tools/Environments/device_selection.rb].each do |path|
+      FileUtils.mkdir_p([@home, @temporary, binary])
+      %w[.git .github Apple/Apps/Where/App Apple/Apps/Sample/App].each do |path|
+        FileUtils.mkdir_p(@checkout / path)
+      end
+      File.readlines(__FILE__.sub(/\.rb\z/, ".inputs.txt"), chomp: true).each do |path|
+        FileUtils.mkdir_p((@checkout / path).dirname)
         FileUtils.cp(File.join(@repository, path), @checkout / path, preserve: true)
       end
+      registry = @checkout / ".github/installer-apps.json"
+      apps = JSON.parse(registry.read)
+      apps << {
+        id: "sample", name: "Sample", bundleIdentifier: "com.stuff.sample",
+        signing: { host: { name: "Sample", environment_key: "TUIST_SAMPLE_PROFILE" } },
+      }
+      registry.write(JSON.generate(apps))
       ide = @checkout / "ide"
       ide.write(<<~SH)
         #!/bin/sh
@@ -232,6 +259,10 @@ class WhereInstallCommandTest < Minitest::Test
           "state" => { "name" => name },
         },
       }
+    end
+
+    def common(*arguments)
+      Open3.capture3(@environment, (@checkout / "install").to_s, *arguments, chdir: @checkout)
     end
 
     def run(*arguments)

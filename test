@@ -89,10 +89,10 @@ RUN_FLYOVER=true
 RUN_ATTRIBUTION=true
 RUN_BACKUP=true
 RUN_MR_REVIEW=false
-RUN_SUBWAY_MOSAIC=false
-RUN_PYTHON_TOOLS=false
-RUN_CIRCLECI_TESTS=false
-RUN_RUBY_TOOLS=false
+SITES=()
+TOOL_GROUPS=()
+RUN_TOOLS=false
+LOCAL_CHECKS=()
 ARCHITECTURE_ONLY=false
 HAS_TEST_ARGUMENTS=false
 HOST_MACROS=false
@@ -107,9 +107,10 @@ The first model run downloads about 350 MB of tools. Model-only changes need
 no simulator. Explicit scopes and artifact commands leave models to ./tla-check.
 Normal invocations validate and enforce the Bumper Bowling rules.
 Mr Review-only changes skip unrelated host and rule tests.
-Subway Mosaic-only changes run the editor's Astro check and unit tests.
-Standalone report and tool-test changes run the relevant Python or Ruby suite.
-Use --dry-run to see which independent checks and host tests will run.
+Affected tool groups run their Python and Ruby tests together. Each selected
+site runs its Astro check and unit tests. RegionKit GIS tests use Python 3.12
+and install pinned wheels into a temporary environment.
+Use --dry-run to preview the selected checks and their prerequisites.
 
 Scope:
   (no arguments)    Tests and models affected by the diff against origin/main,
@@ -133,11 +134,14 @@ Scope:
 
 Independent checks:
   --architecture-only  Run only the Bumper configuration, rule tests, and lint
-  --skip-architecture  Skip Bumper checks because another CI job owns them
+  --skip-architecture  Skip Bumper checks
   --skip-rule-tests    Skip Bumper's rule tests, keeping configuration and lint
   --skip-host-tests    Skip host checks including macros and Mr Review packages
-                       because another CI job owns them. Models still run
-                       in the default affected scope
+                       Models still run in the default affected scope
+
+  Leave these checks enabled for ordinary tests, including --only.
+  CI can assign them to another job. Local and daily Flyover exports
+  skip both sets of checks to run just the registered capture.
 
 Running:
   --no-build        Reuse the last build (test-without-building)
@@ -178,13 +182,15 @@ Examples:
 USAGE
 }
 
+# Use -B for selection. A lazy import can otherwise create bytecode in
+# the checkout and trip the same stability guard as a newly added reader.
 # Ownership queries are read-only. Their parser deliberately accepts no
 # execution or revision options, regardless of argument order.
 for argument in "$@"; do
     case "$argument" in
         --explain|--audit-ownership)
             cd "$(dirname "$0")"
-            exec python3 -m Tools.Testing.test_runner ownership "$@"
+            exec python3 -B -m Tools.Testing.Sources.test_runner ownership "$@"
             ;;
     esac
 done
@@ -340,7 +346,7 @@ selection_arguments=(--base "$BASE_REF")
 if [ "$DRY_RUN" = true ]; then
     report_format=text
     [ "$JSON_REPORT" = true ] && report_format=json
-    exec python3 -m Tools.Testing.test_runner selection "${selection_arguments[@]}" --format "$report_format"
+    exec python3 -B -m Tools.Testing.Sources.test_runner selection "${selection_arguments[@]}" --format "$report_format"
 fi
 
 # Xcode applies test filters after building the entire scheme. Use smaller
@@ -348,13 +354,11 @@ fi
 # producers and consumers must keep their shared aggregate scheme names.
 mr_review_selection() {
     [ -z "$BUILD_ARTIFACTS" ] && [ -z "$TEST_ARTIFACTS" ] || return 1
-    local identifier
-    for identifier in ${BUNDLES[@]+"${BUNDLES[@]}"} ${ONLY[@]+"${ONLY[@]}"}; do
-        case "${identifier%%/*}" in
-            MrReviewCoreTests|MrReviewUITests|MrReviewTests|MrReviewUISnapshotTests) ;;
-            *) return 1 ;;
-        esac
-    done
+    if [ "${#BUNDLES[@]}" -eq 0 ] && [ "${#ONLY[@]}" -eq 0 ]; then
+        [ "$RUN_MR_REVIEW" = true ]
+        return
+    fi
+    python3 -m Tools.Testing.Sources.focused ${BUNDLES[@]+"${BUNDLES[@]}"} ${ONLY[@]+"${ONLY[@]}"}
 }
 
 skip_default_checks() {
@@ -367,22 +371,21 @@ skip_default_checks() {
 # Resolve affected work once, before running any independent checks. Only
 # logical iOS bundle names may reach the simulator selection below.
 if [ "$SCOPE" = changed ] && [ "$ARCHITECTURE_ONLY" = false ]; then
-    selection="$(python3 -m Tools.Testing.test_runner selection "${selection_arguments[@]}" --format execution)"
+    selection="$(python3 -B -m Tools.Testing.Sources.test_runner selection "${selection_arguments[@]}" --format execution)"
     skip_default_checks
     RUN_ARCHITECTURE=false
     while IFS= read -r item; do
         case "$item" in
             '') ;;
+            group:*) TOOL_GROUPS+=(--group "${item#group:}") ;;
             check:architecture) RUN_ARCHITECTURE=true ;;
             'check:architecture rules') RUN_RULE_TESTS=true ;;
             'check:flyover command') RUN_FLYOVER=true ;;
             check:attribution) RUN_ATTRIBUTION=true ;;
             'check:backup upgrader') RUN_BACKUP=true ;;
-            'check:subway mosaic') RUN_SUBWAY_MOSAIC=true ;;
-            'check:Python tool tests') RUN_PYTHON_TOOLS=true ;;
-            'check:CircleCI helper tests') RUN_CIRCLECI_TESTS=true ;;
-            'check:Ruby tool tests') RUN_RUBY_TOOLS=true ;;
-            check:*) echo "error: unknown independent check: $item" >&2; exit 1 ;;
+            'check:site '*) SITES+=("${item#check:site }") ;;
+            'check:tool groups') RUN_TOOLS=true ;;
+            check:*) LOCAL_CHECKS+=("${item#check:}") ;;
             tla:*) TLA_SPECS+=("${item#tla:}") ;;
             --everything) SCOPE=everything ;;
             MrReviewHostTests) RUN_MR_REVIEW=true ;;
@@ -408,7 +411,7 @@ run_observed_suite() {
     local suite="$1"
     shift
     if [ "${CI_OBSERVE_SUITES:-}" = true ]; then
-        python3 -m Tools.CI.ci_observation run "$suite" "$@"
+        python3 -m Tools.CI.Sources.ci_observation run "$suite" "$@"
     else
         "$@"
     fi
@@ -436,31 +439,33 @@ if [ "$ARCHITECTURE_ONLY" = true ]; then
 fi
 
 if [ "$RUN_HOST_TESTS" = true ]; then
-    if [ "$RUN_CIRCLECI_TESTS" = true ]; then
-        echo "==> Testing CircleCI helpers"
-        python3 -m unittest discover -s .circleci/Tests -p 'test_*.py'
+    for check in ${LOCAL_CHECKS[@]+"${LOCAL_CHECKS[@]}"}; do
+        python3 -m Tools.Testing.Sources.test_runner local-check "$check"
+    done
+    if [ "$RUN_TOOLS" = true ]; then
+        python3 -m Tools.Testing.tool_tests ${TOOL_GROUPS[@]+"${TOOL_GROUPS[@]}"}
     fi
-    if [ "$RUN_PYTHON_TOOLS" = true ]; then
-        echo "==> Testing Python tools"
-        python3 -m Tools.Testing.tool_tests --language python
-    fi
-    if [ "$RUN_RUBY_TOOLS" = true ]; then
-        echo "==> Testing Ruby tools"
-        python3 -m Tools.Testing.tool_tests --language ruby
-    fi
-    if [ "$RUN_SUBWAY_MOSAIC" = true ]; then
-        echo "==> Checking and testing Subway Mosaic"
-        ./prototype check Web/SubwayMosaic
-        mise exec -- npm run test:unit --workspace stuff-subway-mosaic
-    fi
-    # The CircleCI web worker runs the Flyover shell and loader for its
+    flyover_units_run=false
+    for site in ${SITES[@]+"${SITES[@]}"}; do
+        echo "==> Checking and testing $site"
+        if [ -f "$site/astro.config.mjs" ]; then
+            ./prototype check "$site"
+        else
+            mise exec -- npm run check --workspace "$site"
+        fi
+        mise exec -- npm run test:unit --workspace "$site"
+        if [ "$site" = Web/Flyover ]; then flyover_units_run=true; fi
+    done
+    # The CircleCI web worker runs the Flyover shell and viewer units for its
     # selected site. Local host checks still exercise the real command.
     if [ "${CI_OBSERVE_SUITES:-}" = true ] && [ "${GITHUB_JOB:-}" = test-macos ]; then
         RUN_FLYOVER=false
     fi
     if [ "$RUN_FLYOVER" = true ] && [ -f Apple/Shared/Flyover/Tools/Tests/flyover_test.sh ]; then
         echo "==> Testing flyover command"
-        run_observed_suite flyover:command bash Apple/Shared/Flyover/Tools/Tests/flyover_test.sh
+        # The standalone shell regression includes site units unless a caller ran them.
+        FLYOVER_UNITS_IN_WEB_JOB="$flyover_units_run" \
+            run_observed_suite flyover:command bash Apple/Shared/Flyover/Tools/Tests/flyover_test.sh
     fi
     if [ "$RUN_ATTRIBUTION" = true ]; then
         echo "==> Testing attribution generator"
@@ -492,18 +497,18 @@ mkdir -p "$WORKDIR" && chmod 700 "$WORKDIR"
 rule() { printf '%s\n' "============================================================"; }
 
 phase_started() {
-    python3 -m Tools.Testing.test_runner phase-started
+    python3 -m Tools.Testing.Sources.test_runner phase-started
 }
 
 emit_phase_timing() {
-    python3 -m Tools.Testing.test_runner phase-timing "$1" "$2" "${3:-}" "${4:-0}"
+    python3 -m Tools.Testing.Sources.test_runner phase-timing "$1" "$2" "${3:-}" "${4:-0}"
 }
 
 # The image bundles, read from the manifest rather than listed here: a bundle can
 # only run from a scheme that contains it. Snapshot schemes carry the
 # SNAPSHOT_EXPECTED_* / TZ pins the comparisons rely on.
 snapshot_bundles() {
-    python3 -m Tools.Testing.test_runner snapshot-bundles
+    python3 -m Tools.Testing.Sources.test_runner snapshot-bundles
 }
 
 # The backup upgrader is a host-side unit regression, not an image test. Keep it
@@ -670,7 +675,7 @@ if [ "$HOST_MACROS" = true ]; then
     # SwiftPM can use prebuilt SwiftSyntax when it builds and runs the suite itself.
     set +e
     {
-        macro_package="$(python3 -m Tools.Testing.periscope_macro_package)" &&
+        macro_package="$(python3 -m Tools.Testing.Sources.periscope_macro_package)" &&
             mise exec -- swift test --package-path "$macro_package" \
                 --scratch-path .build/periscope-macro-tests --force-resolved-versions
     } 2>&1 | tee "$macro_log"
@@ -685,7 +690,7 @@ if [ "$HOST_MACROS" = true ]; then
     fi
     LOGS+=("$macro_log")
     if [ "${CI_OBSERVE_SUITES:-}" = true ]; then
-        python3 -m Tools.CI.ci_observation result PeriscopeMacrosTests "$macro_status"
+        python3 -m Tools.CI.Sources.ci_observation result PeriscopeMacrosTests "$macro_status"
     fi
     [ "$macro_status" -ne 0 ] && overall_status="$macro_status"
 fi
@@ -735,7 +740,7 @@ fi
 
 if [ "${#UNIT_IDENTIFIERS[@]}" -gt 0 ]; then
     if [ "$unit_scheme" = "$FULL_UNIT_SCHEME" ]; then
-        grouped_selection="$(printf '%s\n' "${UNIT_IDENTIFIERS[@]}" | python3 -m Tools.Testing.test_runner grouped-filters \
+        grouped_selection="$(printf '%s\n' "${UNIT_IDENTIFIERS[@]}" | python3 -m Tools.Testing.Sources.test_runner grouped-filters \
             ${grouped_manifest_args[@]+"${grouped_manifest_args[@]}"})"
         while IFS= read -r identifier; do
             UNIT_FILTERS+=("-only-testing:$identifier")
@@ -887,7 +892,7 @@ for scheme in "${SCHEMES[@]}"; do
         ${filters[@]+"${filters[@]}"} \
         2>&1 \
         | tee "$log" \
-        | python3 -u -m Tools.Testing.test_runner progress "${progress_args[@]}"
+        | python3 -u -m Tools.Testing.Sources.test_runner progress "${progress_args[@]}"
     # [0] is xcodebuild; [1] is tee and [2] the progress filter. Prefer the
     # authoritative test status, then surface a logging/reporting failure when
     # Xcode itself succeeded. No pipeline stage may turn a broken run green.
@@ -931,7 +936,7 @@ if [ "$overall_status" -ne 0 ]; then
         [ -d "$result" ] || continue
         xcrun xcresulttool get test-results tests --path "$result" \
             >"$WORKDIR/failures.json" 2>/dev/null || true
-        python3 -m Tools.Testing.test_runner failures \
+        python3 -m Tools.Testing.Sources.test_runner failures \
             --result "$result" --tests-json "$WORKDIR/failures.json" \
             ${grouped_manifest_args[@]+"${grouped_manifest_args[@]}"}
     done
@@ -947,7 +952,7 @@ if [ "$TIMINGS" = true ]; then
         grep -o 'SNAPSHOT_TIMING {.*}' "$log" 2>/dev/null \
             | sed 's/^SNAPSHOT_TIMING //' >>"$WORKDIR/timings.jsonl" || true
     done
-    python3 -m Tools.Testing.snapshot_reports timings "$WORKDIR/timings.jsonl"
+    python3 -m Tools.Testing.Sources.snapshot_reports timings "$WORKDIR/timings.jsonl"
 fi
 
 if [ "$REVIEW" = true ]; then
@@ -962,7 +967,7 @@ if [ "$REVIEW" = true ]; then
     done
     difference_args=()
     [ -n "$RECORD" ] && [ "$RECORD" != never ] && difference_args+=(--recording)
-    python3 -m Tools.Testing.snapshot_reports differences \
+    python3 -m Tools.Testing.Sources.snapshot_reports differences \
         "$WORKDIR/diffs.jsonl" ${difference_args[@]+"${difference_args[@]}"}
 fi
 

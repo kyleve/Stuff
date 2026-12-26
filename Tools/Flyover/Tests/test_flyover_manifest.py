@@ -3,12 +3,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from Tools.Flyover.Tests.flyover_test_support import (
+from Tools.Tests.Support.flyover_test_support import (
     create_flyover_artifact,
     png_fixture,
     write_manifest,
 )
-from Tools.Flyover import flyover_manifest
+from Tools.Flyover.Sources import flyover_manifest
 
 
 class FlyoverManifestTests(unittest.TestCase):

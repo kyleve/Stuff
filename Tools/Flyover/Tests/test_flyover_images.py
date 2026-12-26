@@ -1,8 +1,8 @@
 import unittest
 
-from Tools.Flyover.flyover_images import validate_images
-from Tools.Flyover.flyover_schema_values import FlyoverArtifactError
-from Tools.Flyover.Tests.flyover_test_support import flyover_manifest_fixture
+from Tools.Flyover.Sources.flyover_images import validate_images
+from Tools.Flyover.Sources.flyover_schema_values import FlyoverArtifactError
+from Tools.Tests.Support.flyover_test_support import flyover_manifest_fixture
 
 
 class FlyoverImagesTests(unittest.TestCase):
@@ -21,7 +21,7 @@ class FlyoverImagesTests(unittest.TestCase):
             validate_images(manifest["images"], profiles, screens, variants)
 
     def test_optional_thumbnail_variants_require_safe_ordered_matching_sizes(self):
-        from Tools.Flyover.flyover_schema import validate_manifest
+        from Tools.Flyover.Sources.flyover_schema import validate_manifest
 
         for mutation, message in (
             ({"relativePath": "../small.png"}, "unsafe"),
@@ -54,7 +54,7 @@ class FlyoverImagesTests(unittest.TestCase):
     def test_thumbnail_variants_reject_duplicates_descending_sizes_and_missing_base(
         self,
     ):
-        from Tools.Flyover.flyover_schema import validate_manifest
+        from Tools.Flyover.Sources.flyover_schema import validate_manifest
 
         for mode in ("duplicate", "descending", "missing"):
             with self.subTest(mode=mode):

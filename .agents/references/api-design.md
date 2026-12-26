@@ -9,9 +9,9 @@ Separate observations, decisions and effects. That can be as simple as reading i
 
 | Need | Approach | Example |
 | --- | --- | --- |
-| Decide from known facts | Pass the values directly. | [`documentation_path`](../../Tools/CI/ci_paths.py) needs only the path, even if the caller starts reading paths from a pinned revision. |
+| Decide from known facts | Pass the values directly. | [`documentation_path`](../../Tools/CI/Sources/ci_paths.py) takes the path and any inferred scope. The caller chooses which Git revisions to read. |
 | Perform a straightforward operation | Call the system directly. | [`Repository.root`](../../Tools/repository.rb) checks the filesystem. [Temporary directories](../../Tools/Tests/repository_test.rb) exercise real files and symlinks. |
-| Vary behavior between callers or control timing and failures | Inject the specific operation. | [CircleCI polling](../../Tools/circleci_pipeline.py) takes a lookup function, a clock and a sleep function. A single lookup result would hide changes between polls. |
+| Vary behavior between callers or control timing and failures | Inject the specific operation. | [CircleCI polling](../../Tools/Shared/CircleCI/Sources/circleci_pipeline.py) takes a lookup function, a clock and a sleep function. A single lookup result would hide changes between polls. |
 
 ## Who chooses the dependencies?
 
@@ -23,7 +23,7 @@ Test factories can assemble these dependencies. Keep required safeguards such as
 
 ## What must the caller distinguish?
 
-Carry the strongest existing domain type through APIs and helpers. Unwrap it only at system, storage or wire boundaries. Name roles that are easy to swap. In [installer distribution](../../Tools/InstallerKit/Tests/test_installer_distribution.py), both the controller SHA and the PR head SHA can be valid. Publishing a PR build requires its head SHA.
+Carry the strongest existing domain type through APIs and helpers. Unwrap it only at system, storage or wire boundaries. Name roles that are easy to swap. In [installer distribution](../../Tools/InstallerKit/Distribution/Tests/test_installer_distribution.py), both the controller SHA and the PR head SHA can be valid. Publishing a PR build requires its head SHA.
 
 Use a named value when callers would otherwise have to remember which fields belong together. Create identity with the entity. If an external identity is missing, keep that absence explicit.
 
@@ -33,7 +33,7 @@ Keep snapshots independent of later mutations. Freezing an outer record can stil
 
 ## Who can recover?
 
-Preserve the original failure until a caller has enough context to choose a recovery. Represent [distinct outcomes](modeling-state.md) when they permit different next steps. In [Ruby file transactions](../../Tools/file_transaction.rb), a failed rollback needs recovery, while a backup cleanup failure means the new files are already committed.
+Preserve the original failure until a caller has enough context to choose a recovery. Represent [distinct outcomes](modeling-state.md) when they permit different next steps. In [Ruby file transactions](../../Tools/Shared/FileTransaction/Sources/file_transaction.rb), a failed rollback needs recovery, while a backup cleanup failure means the new files are already committed.
 
 Expose failure or an explicit degraded result. Format user-facing diagnostics at the command or UI boundary and follow local redaction rules. Preserving an exception internally does not make its text safe to print.
 

@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { buffer } from 'node:stream/consumers';
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { examplesFor } from '../../src/signs/agencies.ts';
@@ -21,7 +21,7 @@ async function choose(page: Page, id: string) {
 async function download(page: Page) {
     const pending = page.waitForEvent('download');
     await page.locator('#download').click();
-    return readFile(await (await pending).path());
+    return buffer(await (await pending).createReadStream());
 }
 
 test.beforeEach(async ({ page, context }, { tags }) => {

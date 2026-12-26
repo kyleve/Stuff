@@ -1,11 +1,10 @@
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import astro from 'eslint-plugin-astro';
-
-const projects = ['Web/Flyover', 'Web/InstallerKit', 'Web/SubwayMosaic'];
+import pkg from './package.json' with { type: 'json' };
 export default [
     { ignores: ['**/node_modules/**', '**/.astro/**', '**/.build/**', '**/dist/**', '**/test-results/**'] },
-    ...projects.flatMap(project => [
+    ...pkg.workspaces.flatMap(project => [
         ...tseslint.configs.recommendedTypeChecked.map(config => ({
             ...config,
             files: [`${project}/**/*.ts`],

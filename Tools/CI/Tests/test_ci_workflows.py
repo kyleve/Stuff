@@ -10,25 +10,26 @@ import re
 from pathlib import Path
 import tempfile
 import subprocess
+import sys
 import unittest
 
-from Tools.CI import ci_observation, web_evidence
-from Tools.CI.ci_changes import Decision, path_inputs
-from Tools.CI.ci_decision import record_classification
-from Tools.repository import repository_root
-from Tools.CI.Tests.ci_test_support import GitRepository
-from Tools.Tests.model_fixture import write_model
+from Tools.CI.Sources import ci_observation, web_evidence
+from Tools.CI.Sources.ci_changes import Decision, path_inputs
+from Tools.CI.Sources.ci_decision import record_classification
+from Tools.repository import repository_root, test_group
+from Tools.Tests.Support.checkout import inputs
+from Tools.CI.Tests.Support.ci_repository import ci_repository
+from Tools.Tests.Support.model_fixture import write_model
+from Tools.Tests.Support.xcode_command import XcodeCommandFixture
 
 
 class CIWorkflowTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        root = repository_root(__file__)
-        cls.validation_jobs = json.loads(
-            (root / "Tools/CI/ci-validation-jobs.json").read_text()
-        )
-        cls.web_lock = json.loads((root / "package-lock.json").read_text())
-        cls.github, cls.setup, cls.continued, cls.distribution = json.loads(
+        jobs, lock, *workflows = inputs(__file__)
+        cls.validation_jobs = json.loads(jobs.read_text())
+        cls.web_lock = json.loads(lock.read_text())
+        cls.github, cls.setup, cls.continued, cls.distribution, cls.parent = json.loads(
             subprocess.check_output(
                 [
                     "ruby",
@@ -36,10 +37,7 @@ class CIWorkflowTests(unittest.TestCase):
                     "-rjson",
                     "-e",
                     "puts JSON.generate(ARGV.map { |path| YAML.load_file(path) })",
-                    str(root / ".github/workflows/ci.yml"),
-                    str(root / ".circleci/config.yml"),
-                    str(root / ".circleci/continue.yml"),
-                    str(root / ".github/workflows/installer-distribute-app.yml"),
+                    *workflows,
                 ],
                 text=True,
             )
@@ -96,7 +94,7 @@ class CIWorkflowTests(unittest.TestCase):
             gates = [
                 step
                 for step in job["steps"]
-                if "Tools.CI.ci_observation verify" in step.get("run", "")
+                if "Tools.CI.Sources.ci_observation verify" in step.get("run", "")
             ]
             self.assertEqual(len(gates), 1)
             gate = gates[0]
@@ -143,8 +141,6 @@ class CIWorkflowTests(unittest.TestCase):
         )
 
     def test_host_success_cannot_hide_a_missing_failed_or_stale_child(self):
-        from Tools.Testing.Tests.test_xcode_command_contracts import XcodeCommandFixture
-
         with tempfile.TemporaryDirectory(prefix="observed wrapper ü ") as directory:
             fixture = XcodeCommandFixture(directory)
             outputs = Decision("native", "").outputs() | {"verified": "success"}
@@ -316,7 +312,7 @@ class CIWorkflowTests(unittest.TestCase):
 
     def test_read_error_during_mac_consumer_check_requires_inventory(self):
         from unittest.mock import patch
-        from Tools.CI import ci_actions_ownership as ownership
+        from Tools.CI.Sources import ci_actions_ownership as ownership
 
         with (
             patch.object(ownership.subprocess, "run") as command,
@@ -332,7 +328,7 @@ class CIWorkflowTests(unittest.TestCase):
 
     def test_mac_rejects_a_missing_site_or_tool_consumer(self):
         from unittest.mock import patch
-        from Tools.CI.ci_actions_ownership import missing_consumers
+        from Tools.CI.Sources.ci_actions_ownership import missing_consumers
 
         env = dict(
             CI_BASE_SHA="base",
@@ -346,7 +342,9 @@ class CIWorkflowTests(unittest.TestCase):
             tools={"required": ["Reports", "Testing"]},
             web={"chains": {"artifact": {"reader": ["artifact"]}}},
         )
-        with patch("Tools.CI.ci_routing.web_plan", return_value={"sites": []}) as plan:
+        with patch(
+            "Tools.CI.Sources.ci_routing.web_plan", return_value={"sites": []}
+        ) as plan:
             self.assertEqual(
                 missing_consumers(None, env, info),
                 ["Missing tool group: Testing", "Missing web workspace: reader"],
@@ -367,11 +365,12 @@ class CIWorkflowTests(unittest.TestCase):
             if step.get("id") == "ownership"
         )
         with tempfile.TemporaryDirectory() as directory:
-            repo = GitRepository(directory)
+            repo = ci_repository(directory)
             repo.write(
-                "Tools/CI/ci_actions_ownership.py",
+                "Tools/CI/Sources/ci_actions_ownership.py",
                 (
-                    repository_root(__file__) / "Tools/CI/ci_actions_ownership.py"
+                    repository_root(__file__)
+                    / "Tools/CI/Sources/ci_actions_ownership.py"
                 ).read_text(),
             )
             repo.write(
@@ -382,6 +381,9 @@ if [[ "$1" = --dry-run ]]; then
     case "$RESULT" in
       unavailable-objects*)
         echo '{"mode":"full","explanation":{"version":1,"violation":false,"warnings":["Suite comparison unavailable (CalledProcessError)"],"reason":"unavailable"}}'
+        exit 0 ;;
+      unavailable-conflict)
+        echo '{"mode":"full","explanation":{"version":1,"violation":false,"warnings":[],"reason":"full","effective":[],"proposed":[{"suite":"ToolsSnapshotTests"}]}}'
         exit 0 ;;
       unavailable*) exit 2 ;;
       omission|empty)
@@ -464,6 +466,7 @@ fi
                 ("omission", "full", 1, "unsafe_omission", "inventory"),
                 ("unavailable", "native", 0, missing, "inventory"),
                 ("unavailable-objects", "native", 0, missing, "inventory"),
+                ("unavailable-conflict", "native", 0, missing, "inventory"),
                 ("unavailable-objects-invalid", "native", 1, missing, "invalid_policy"),
                 ("unavailable-invalid", "native", 1, missing, "invalid_policy"),
                 ("unavailable-both", "native", 1, missing, missing),
@@ -561,7 +564,7 @@ fi
         self.assertEqual(classifier["runs-on"], "ubuntu-latest")
         self.assertEqual(classifier["steps"][0]["with"]["fetch-depth"], 0)
         command = classifier["steps"][1]
-        self.assertIn("Tools.CI.ci_changes", command["run"])
+        self.assertIn("Tools.CI.Sources.ci_changes", command["run"])
         self.assertIn('--checkout "$GITHUB_SHA"', command["run"])
         outputs = classifier["outputs"]
         self.assertEqual(outputs["verified"], "${{ steps.verify.outcome }}")
@@ -584,7 +587,9 @@ fi
         step = next(
             s for s in tools["steps"] if s.get("name") == "Python and Ruby tool tests"
         )
-        self.assertEqual(step["run"], "python3 -m Tools.CI.ci_observation tools")
+        self.assertEqual(
+            step["run"], "python3 -m Tools.CI.Sources.ci_observation tools"
+        )
         self.assertNotIn("if", step)
         self.assertNotIn("continue-on-error", step)
         self.assertEqual(tools["steps"][-2]["name"], "Verify tool suites")
@@ -653,7 +658,7 @@ fi
         )
         self.assertEqual(gate["name"], "Verify CircleCI web assignment")
         self.assertEqual(gate["id"], "web")
-        self.assertEqual(gate["run"], "python3 -m Tools.CI.ci_web_verifier")
+        self.assertEqual(gate["run"], "python3 -m Tools.CI.Sources.ci_web_verifier")
         for step in (gate, upload):
             self.assertNotIn("if", step)
             self.assertNotIn("continue-on-error", step)
@@ -745,25 +750,32 @@ fi
                 values["inputs.circleci_pipeline"] = manual
                 self.assertEqual(self.condition(pipeline, values), nightly or manual)
 
-    def test_boundary_fixtures_run_in_tool_tests_unless_classified_as_unrelated(self):
+    def test_region_checks_run_independently_in_tool_tests(self):
         jobs = self.github["jobs"]
-        step = next(
-            step
-            for step in jobs["test-tools"]["steps"]
-            if "unittest discover -s Apple/Apps/Where/RegionKit/Tools "
-            in step.get("run", "")
-        )
-        self.assertIn(
-            "Apple/Apps/Where/RegionKit/Tools/requirements-boundaries.txt", step["run"]
-        )
-        self.assertIn("needs.changes.outputs.run_boundary_tests", step["if"])
+        steps = {step.get("name"): step for step in jobs["test-tools"]["steps"]}
+        for gis, offline in itertools.product(("true", "false"), repeat=2):
+            values = self.worker_values(
+                {"run_boundary_tests": gis, "run_region_check": offline}
+            )
+            for name, suite, flag in (
+                ("RegionKit boundary converter tests", "region:gis", gis),
+                ("RegionKit offline reproduction", "region:offline", offline),
+            ):
+                step = steps[name]
+                self.assertEqual(
+                    step["run"],
+                    f"python3 -m Tools.CI.Sources.ci_observation run {suite}",
+                )
+                self.assertNotIn("continue-on-error", step)
+                self.assertEqual(self.condition(step["if"], values), flag == "true")
 
     def test_mac_jobs_require_the_review_runner(self):
         steps = self.github["jobs"]["test-macos"]["steps"]
         commands = [
             s["run"]
             for s in steps
-            if s.get("if") == "hashFiles('Apple/Apps/MrReview/Tools/test.rb') != ''"
+            if s.get("if")
+            == "hashFiles('Apple/Apps/MrReview/Tools/test.rb') != '' && steps.review-skip.outcome != 'success'"
         ]
         self.assertIn("mise exec -- ruby Apple/Apps/MrReview/Tools/test.rb", commands)
         self.assertIn("-scheme MrReview", "\n".join(commands))
@@ -789,11 +801,19 @@ fi
         self.assertEqual(generate["working-directory"], source["with"]["path"])
         self.assertIn("./ide --no-open", generate["run"])
         verify = steps["Verify the unsigned installer handoff"]
-        self.assertIn(
-            "signing_preflight.rb installer-controller installer-source", verify["run"]
+        observe = "python3 -m Tools.CI.Sources.ci_observation run"
+        validator = (
+            "mise exec -- ruby Tools/InstallerKit/Signing/Sources/signing_preflight.rb"
         )
-        self.assertIn(
-            "signing_preflight.rb installer-source installer-source", verify["run"]
+        deployed = controller["with"]["path"]
+        proposed = source["with"]["path"]
+        self.assertNotEqual(deployed, proposed)
+        self.assertEqual(
+            verify["run"].splitlines(),
+            [
+                f"{observe} installer:deployed {validator} {deployed} {proposed}",
+                f"{observe} installer:proposed {validator} {proposed} {proposed}",
+            ],
         )
         for step in (source, controller, generate, verify):
             self.assertEqual(step["if"], "env.RUN_INSTALLER_PREFLIGHT == 'true'")
@@ -851,7 +871,7 @@ fi
         self.assertEqual(checkout["if"], "github.event_name == 'pull_request'")
         self.assertNotIn("continue-on-error", checkout)
         with tempfile.TemporaryDirectory() as directory:
-            repo = GitRepository(directory)
+            repo = ci_repository(directory)
             for sha, status in ((repo.base, 0), ("0" * 40, 1)):
                 result = subprocess.run(
                     ["bash", "-e", "-c", checkout["run"]],
@@ -890,7 +910,9 @@ fi
         job = self.setup["jobs"]["select-workflows"]
         self.assertIn("docker", job)
         self.assertNotIn("context", job)
-        self.assertIn("Tools.CI.ci_circleci", job["steps"][-3]["run"]["command"])
+        self.assertIn(
+            "Tools.CI.Sources.ci_circleci", job["steps"][-3]["run"]["command"]
+        )
         self.assertEqual(
             job["steps"][-2]["store_artifacts"],
             {
@@ -947,7 +969,7 @@ fi
             (jobs["format"], "Agent guidance check"),
         ):
             check = next(step for step in job["steps"] if step.get("name") == name)
-            self.assertEqual(check["run"], "mise exec ruby -- ./sync-agents --check")
+            self.assertEqual(check["run"], "mise exec ruby -- ./check-agents")
             self.assertNotIn("if", check)
             self.assertNotIn("continue-on-error", check)
             self.assertNotIn("continue-on-error", job)
@@ -1011,6 +1033,7 @@ fi
         jobs = {job["name"]: (key, job) for key, job in self.github["jobs"].items()}
         # GitRepository includes the Mr Review runner in every checkout.
         values["hashFiles('Apple/Apps/MrReview/Tools/test.rb')"] = "present"
+        values["steps.review-skip.outcome"] = "skipped"
         expected = {
             **decision,
             "run_web": "true",
@@ -1036,7 +1059,11 @@ fi
                 ["bash", "-e", "-c", steps[name]["run"]],
                 cwd=repo.root,
                 env={
-                    "PATH": os.environ["PATH"],
+                    # A Python shim can reselect the system Ruby outside the
+                    # original checkout, losing the workflow's pinned Prism.
+                    "PATH": os.pathsep.join(
+                        [str(Path(sys.executable).parent), os.environ["PATH"]]
+                    ),
                     "PYTHONDONTWRITEBYTECODE": "1",
                     "GITHUB_EVENT_NAME": event,
                     "GITHUB_REF": "refs/heads/main",
@@ -1094,9 +1121,21 @@ fi
         return decision
 
     def test_tool_installs_require_a_proven_skip(self):
-        steps = self.github["jobs"]["test-tools"]["steps"]
+        from Tools.CI.Sources.ci_controls import controls
+
+        job = self.github["jobs"]["test-tools"]
+        steps = job["steps"]
+        predicted = {
+            row["step"]: row["command"]
+            for row in controls(
+                repository_root(__file__), self.validation_jobs, Decision("tools", "")
+            )
+            if row["job"] == job["name"] and row["role"] == "installation"
+        }
         setup = next(step for step in steps if step.get("id") == "setup")
-        self.assertEqual(setup["run"], "python3 -m Tools.CI.ci_observation setup")
+        self.assertEqual(
+            setup["run"], "python3 -m Tools.CI.Sources.ci_observation setup"
+        )
         with tempfile.TemporaryDirectory() as temporary:
             output = Path(temporary) / "setup"
             subprocess.run(
@@ -1124,18 +1163,20 @@ fi
         ):
             step = next(step for step in steps if step.get("name") == name)
             self.assertLess(steps.index(setup), steps.index(step))
+            self.assertEqual(step["run"], predicted.pop(name))
             self.assertEqual(step["if"], f"steps.setup.outputs.{key} != 'false'")
+        self.assertFalse(predicted)
 
     def test_report_edit_runs_reports_and_its_downstream_tests(self):
         with tempfile.TemporaryDirectory() as directory:
-            repo = GitRepository(directory)
-            module = "Tools/Reports/summary.py"
+            repo = ci_repository(directory)
+            module = "Tools/Reports/Sources/summary.py"
             repo.write(module, "total = 1\n")
             repo.write("Tools/Tests/README.md", "Shared fixtures")
             for group in ("Reports", "Dashboard"):
                 repo.write(
                     f"Tools/{group}/Tests/test_summary.py",
-                    "import unittest\nfrom Tools.Reports.summary import total\n"
+                    "import unittest\nfrom Tools.Reports.Sources.summary import total\n"
                     "class Summary(unittest.TestCase):\n"
                     "    def test_total(self): self.assertEqual(total, 2)\n",
                 )
@@ -1189,10 +1230,10 @@ fi
         audit = [
             "CI_COST.md",
             "Tools/README.md",
-            "Tools/Reports/ci_cost.py",
-            "Tools/Reports/ci_cost_actions.py",
-            "Tools/Reports/ci_cost_circleci.py",
-            "Tools/Reports/ci_cost_selection.py",
+            "Tools/Reports/Sources/ci_cost.py",
+            "Tools/Reports/Sources/ci_cost_actions.py",
+            "Tools/Reports/Sources/ci_cost_circleci.py",
+            "Tools/Reports/Sources/ci_cost_selection.py",
             "Tools/Reports/Tests/test_ci_cost.py",
             "Tools/Reports/Tests/test_ci_cost_actions.py",
             "Tools/Reports/Tests/test_ci_cost_circleci.py",
@@ -1259,10 +1300,10 @@ fi
             checker = root / "tla-check"
             checker.write_text(
                 '#!/bin/bash\nprintf "%s\\n" "$@"\nshift\n'
-                'for spec in "$@"; do python3 -m Tools.CI.ci_observation result "tla:$spec" 0; done\n'
+                'for spec in "$@"; do python3 -m Tools.CI.Sources.ci_observation result "tla:$spec" 0; done\n'
             )
             checker.chmod(0o755)
-            repo = GitRepository(root)
+            repo = ci_repository(root)
             head = repo.base
             for index, (event, paths, workers, specs) in enumerate(cases):
                 with self.subTest(event=event, paths=paths):
@@ -1299,7 +1340,9 @@ fi
             jobs["changes"]["steps"][0]["with"]["ref"], "${{ github.sha }}"
         )
         self.assertEqual(controller["name"], config["nightly_native_step"])
-        self.assertEqual(controller["run"], "python3 -m Tools.CI.ci_nightly_native")
+        self.assertEqual(
+            controller["run"], "python3 -m Tools.CI.Sources.ci_nightly_native"
+        )
         self.assertEqual(
             controller["env"],
             {
@@ -1357,6 +1400,7 @@ fi
         checks = {
             ("format", "Test lint rules"): "run_tools",
             ("test-tools", "RegionKit boundary converter tests"): "run_boundary_tests",
+            ("test-tools", "RegionKit offline reproduction"): "run_region_check",
             ("test-macos", "Host-side regression tests"): "run_host_tests",
             (
                 "architecture",
@@ -1483,38 +1527,67 @@ fi
         self.assertNotEqual(result.returncode, 0)
 
     def test_full_ci_discovers_the_review_coverage_guards(self):
-        steps = self.github["jobs"]["test-tools"]["steps"]
-        self.assertTrue(
-            any(
-                "unittest discover -s .circleci/Tests" in step.get("run", "")
-                for step in steps
+        for job in ("test-tools", "format"):
+            checks = [
+                step
+                for step in self.github["jobs"][job]["steps"]
+                if step.get("run")
+                == "python3 -m Tools.CI.Sources.ci_observation checks"
+            ]
+            self.assertEqual(len(checks), 1)
+            self.assertEqual(
+                checks[0]["env"]["CI_SELECTION"], "${{ toJSON(needs.changes) }}"
             )
+        self.assertEqual(
+            set(ci_observation.tool_checks("all")),
+            {
+                "python:.circleci/Tests",
+                "snapshot-shards:check",
+                "npm:stuff-web-tooling:test:lint",
+            },
         )
 
     def test_named_tool_tests_still_resolve_in_skipped_workers(self):
-        # Discovery follows a rename, but jobs that invoke a particular module
-        # or method by name would break on their next run.
-        targets = re.findall(
-            r"\bTools\.(?:\w+\.)?Tests\.test_\w+(?:\.\w+)*",
-            json.dumps([self.github, self.continued]),
-        )
+        # A full checkout is needed to verify named workflow targets. Let the
+        # runner discover those cases without importing another group's tests here.
+        targets = {
+            match[0]: test_group(match[1].replace(".", "/") + ".py")
+            for match in re.finditer(
+                r"\b(Tools\.(?:\w+\.)?Tests\.test_\w+)(?:\.\w+)*",
+                json.dumps([self.github, self.continued]),
+            )
+        }
         self.assertTrue(targets)
-        targets.extend(
-            suite.removeprefix("python:") for suite in ci_observation.PUBLICATION
+        command = [
+            sys.executable,
+            "-m",
+            "Tools.Testing.tool_tests",
+            "--list",
+            "--language",
+            "python",
+        ]
+        for group in sorted(set(targets.values())):
+            command.extend(["--group", group])
+        output = subprocess.check_output(
+            command, cwd=repository_root(__file__), text=True
         )
+        names = [json.loads(line)["id"] for line in output.splitlines()]
         for target in targets:
             with self.subTest(target=target):
-                loader = unittest.TestLoader()
-                suite = loader.loadTestsFromName(target)
-                self.assertEqual(loader.errors, [])
-                self.assertGreater(suite.countTestCases(), 0)
+                self.assertTrue(
+                    any(
+                        name == target or name.startswith(target + ".")
+                        for name in names
+                    ),
+                    f"No test found for workflow target {target}",
+                )
 
     def test_focused_ios_jobs_keep_swift_checks_from_tool_tests_and_builder(self):
         checks = self.continued["commands"]["check_swift_inputs"]["steps"]
         command = "\n".join(step["run"]["command"] for step in checks)
         for check in (
             "python3 -m unittest Tools.Architecture.Tests.test_direct_imports",
-            "python3 -m Tools.Architecture.swift_layout_lint",
+            "python3 -m Tools.Architecture.Sources.swift_layout_lint",
             "tuist inspect dependencies --only implicit",
         ):
             self.assertIn(check, command)
@@ -1522,21 +1595,16 @@ fi
             self.assertIn("check_swift_inputs", self.continued["jobs"][job]["steps"])
 
     def test_review_job_runs_all_and_only_product_bundles(self):
-        names = {
-            "MrReviewCoreTests",
-            "MrReviewUITests",
-            "MrReviewTests",
-            "MrReviewUISnapshotTests",
-        }
         steps = self.continued["jobs"]["mr-review-ios"]["steps"]
         command = next(
             step["run_with_timeout"]["command"]
             for step in steps
             if "run_with_timeout" in step
         )
-        self.assertEqual(command.split()[0], "./test")
-        self.assertTrue(names)
-        self.assertEqual(set(command.split(" --", 1)[0].split()[1:]), names)
+        self.assertTrue(
+            command.startswith("python3 .circleci/mr_review_tests.py run -- ")
+        )
+        self.assertNotIn("Tests", command)
         self.assertIn("--record never", command)
         self.assertIn("--skip-host-tests", command)
         for check in ("mr_review_tests.py hydrate", "mr_review_tests.py verify"):
@@ -1843,7 +1911,8 @@ fi
             steps = self.continued["jobs"][key]["steps"]
             self.assertEqual(steps[0], "pin_validation_event")
             self.assertIn(
-                f"python3 -m Tools.CI.ci_circleci_policy {scope}", json.dumps(steps)
+                f"python3 -m Tools.CI.Sources.ci_circleci_policy {scope}",
+                json.dumps(steps),
             )
         self.assertNotIn("checkout_without_lfs", job["steps"])
 
@@ -1888,7 +1957,7 @@ fi
         pin, execute, proof, diagnostics = job["steps"]
         self.assertEqual(pin, "pin_validation_event")
         command = execute["run_with_timeout"]["command"]
-        self.assertEqual(command.count("python3 -m Tools.CI.web_worker"), 1)
+        self.assertEqual(command.count("python3 -m Tools.CI.Sources.web_worker"), 1)
         self.assertIn(
             '--assignment "$TMPDIR/web-assignment.json" --output ci-web-results',
             command,
@@ -1944,7 +2013,7 @@ fi
         command = gate["steps"][0]["run"]["command"]
         shell = """
             proof_status="$1"
-            python3() { [[ "$*" == "-m Tools.CI.ci_daily_audiences" ]] || exit 99; return "$proof_status"; }
+            python3() { [[ "$*" == "-m Tools.CI.Sources.ci_daily_audiences" ]] || exit 99; return "$proof_status"; }
             circleci-agent() { [[ "$*" == "step halt" ]] || exit 99; echo halted; }
         """
         for proof_status, expected in ((0, "halted"), (1, ""), (2, "")):
@@ -2007,22 +2076,7 @@ fi
                 self.assertEqual(output.strip(), "halted" if stale else "")
 
     def test_distribution_plans_once_and_serializes_manual_and_event_runs(self):
-        parent = json.loads(
-            subprocess.check_output(
-                [
-                    "ruby",
-                    "-ryaml",
-                    "-rjson",
-                    "-e",
-                    "puts JSON.generate(YAML.load_file(ARGV[0]))",
-                    str(
-                        repository_root(__file__)
-                        / ".github/workflows/installer-distribution.yml"
-                    ),
-                ],
-                text=True,
-            )
-        )
+        parent = self.parent
         lock = parent["concurrency"]
         self.assertIn(
             "github.event.pull_request.number || github.event.inputs.pull_request || 'main'",
@@ -2044,9 +2098,30 @@ fi
         self.assertEqual(parent["permissions"]["actions"], "read")
         self.assertEqual(parent["permissions"]["contents"], "read")
         self.assertNotIn("permissions", jobs["plan"])
-        for name, action in (("retire", "retire"), ("distribute", "publish")):
+        for name in ("retire", "distribute"):
             self.assertEqual(jobs[name]["needs"], "plan")
-            self.assertIn(f"needs.plan.outputs.action == '{action}'", jobs[name]["if"])
+        self.assertEqual(
+            jobs["plan"]["outputs"]["retire"], "${{ steps.plan.outputs.retire }}"
+        )
+        # A sibling may still be publishing or have a merge conflict. Cleanup
+        # must run independently of both the matrix and the planner result.
+        retire = jobs["retire"]["if"]
+        self.assertIn("!cancelled()", retire)
+        for value, cancelled, expected in (
+            ("true", False, True),
+            ("true", True, False),
+            ("", False, False),
+        ):
+            self.assertEqual(
+                self.condition(
+                    retire,
+                    {
+                        "needs.plan.outputs.retire": value,
+                        "cancelled()": cancelled,
+                    },
+                ),
+                expected,
+            )
         # Without an explicit status function GitHub silently requires success()
         # and a blocked sibling prevents every otherwise valid archive.
         gate = jobs["distribute"]["if"]

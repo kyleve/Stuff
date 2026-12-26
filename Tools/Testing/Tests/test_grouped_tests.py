@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 
-from Tools.Testing.grouped_tests import GroupedTestSuites
+from Tools.Testing.Sources.grouped_tests import GroupedTestSuites
 
 
 class GroupedTestSuiteTests(unittest.TestCase):

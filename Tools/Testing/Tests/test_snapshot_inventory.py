@@ -2,17 +2,14 @@
 
 import json
 import os
-import shutil
 import subprocess
 import tempfile
 import unittest
 
-from Tools.repository import repository_root
+from Tools.Tests.Support.checkout import copy_inputs
+from Tools.Tests.Support.git_repository import GitRepository
 
-from Tools.CI.Tests.ci_test_support import GitRepository
 
-
-ROOT = repository_root(__file__)
 GATE = ".circleci/validate_snapshot_inventory.sh"
 SOURCE = "Module/SnapshotTests/Nested/ExampleTests.swift"
 SHARED = "Module/Tests/Support/Shared Fixture.swift"
@@ -27,14 +24,7 @@ class SnapshotInventoryTests(unittest.TestCase):
         self.repo = GitRepository(temporary.name)
         self.workdir = self.repo.root / "test-output-ios"
         self.workdir.mkdir()
-        for name in (
-            GATE,
-            "snapshot-shards",
-            "Tools/Testing/snapshot_shards.py",
-            "Tools/Testing/test_selection.py",
-            "Tools/CI/ci_paths.py",
-        ):
-            shutil.copy(ROOT / name, self.repo.root / name)
+        copy_inputs(__file__, self.repo.root)
         self.repo.write(".gitignore", "test-output-ios/\n__pycache__/\n")
         self.repo.write(
             "Tests/Project.swift",
@@ -68,7 +58,9 @@ class SnapshotInventoryTests(unittest.TestCase):
         self.repo.git("update-ref", "refs/remotes/origin/main", self.repo.commit())
 
     def change(self, path):
-        with (self.repo.root / path).open("a") as output:
+        target = self.repo.root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with target.open("a") as output:
             output.write("\n")
         self.repo.commit()
 
@@ -174,8 +166,12 @@ class SnapshotInventoryTests(unittest.TestCase):
     def test_changed_gate_project_and_snapshot_sources_enumerate_the_whole_scheme(self):
         for path in (
             GATE,
-            "Tools/Testing/test_selection.py",
-            "Tools/Testing/snapshot_shards.py",
+            "Tools/repository.py",
+            "Tools/Testing/Sources/native_graph.py",
+            "Tools/Testing/NativeGraph/Sources/native_graph.py",
+            "Tools/Testing/Sources/test_selection.py",
+            "Tools/Testing/Selection/Sources/test_selection.py",
+            "Tools/Testing/Sources/snapshot_shards.py",
             "Tests/Project.swift",
             "Workspace.swift",
             "Tuist/ProjectDescriptionHelpers/TestSuites.swift",

@@ -54,6 +54,7 @@ jobs:
       tool_groups: ${{ steps.classify.outputs.tool_groups }}
       run_architecture: ${{ steps.classify.outputs.run_architecture }}
       run_boundary_tests: ${{ steps.classify.outputs.run_boundary_tests }}
+      run_region_check: ${{ steps.classify.outputs.run_region_check }}
       run_installer_preflight: ${{ steps.classify.outputs.run_installer_preflight }}
       run_host_tests: ${{ steps.classify.outputs.run_host_tests }}
       run_architecture_rules: ${{ steps.classify.outputs.run_architecture_rules }}
@@ -80,9 +81,9 @@ jobs:
           tree="$(git rev-parse 'HEAD^{tree}')"
           printf 'tree=%s\n' "$tree" >> "$GITHUB_OUTPUT"
           if [[ "$CI_EVENT" == schedule ]]; then
-            exec python3 -m Tools.CI.ci_nightly >> "$GITHUB_OUTPUT"
+            exec python3 -m Tools.CI.Sources.ci_nightly >> "$GITHUB_OUTPUT"
           fi
-          python3 -m Tools.CI.ci_changes \
+          python3 -m Tools.CI.Sources.ci_changes \
             --event "$CI_EVENT" --base "$CI_BASE_SHA" --head "$CI_HEAD_SHA" \
             --checkout "$GITHUB_SHA" --pr-number "$CI_PR_NUMBER" \
             --branch "$GITHUB_REF_NAME" --repository "$GITHUB_REPOSITORY" \
@@ -114,7 +115,7 @@ jobs:
         run: |
           read -r -a specs <<< "$TLA_SPECS"
           ./tla-check -- "${specs[@]}"
-          python3 -m Tools.CI.ci_observation models "${specs[@]}"
+          python3 -m Tools.CI.Sources.ci_observation models "${specs[@]}"
       # Keep a positive record of the selection and its model checks for lint and reuse.
       - name: Verify CI selection ${{ steps.classify.outputs.selection }}
         id: verify
@@ -124,12 +125,12 @@ jobs:
           CI_DECISION: ${{ toJSON(steps.classify.outputs) }}
           CI_MODEL_RESULT: ${{ steps.tla.outcome }}
           CI_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        run: python3 -m Tools.CI.ci_changes --verify
+        run: python3 -m Tools.CI.Sources.ci_changes --verify
       - name: >-
           ${{ github.event_name == 'pull_request' &&
           format('Check agent guidance for PR #{0} on tree {1}', github.event.number, steps.classify.outputs.tree)
           || 'Agent guidance check' }}
-        run: mise exec ruby -- ./sync-agents --check
+        run: mise exec ruby -- ./check-agents
 
   format:
     needs: changes
@@ -144,18 +145,20 @@ jobs:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5
       - name: Agent guidance check
-        run: mise exec ruby -- ./sync-agents --check
+        run: mise exec ruby -- ./check-agents
       - name: Install web lint dependencies
         run: mise exec -- npm ci
       - name: ShellCheck
         run: ./shellcheck
       - name: Python, TypeScript, and CSS lint
         env:
-          npm_config_script_shell: ${{ github.workspace }}/Tools/CI/ci_npm_shell.sh
+          npm_config_script_shell: ${{ github.workspace }}/Tools/CI/Sources/ci_npm_shell.sh
         run: mise exec -- npm run lint
       - name: Test lint rules
         if: needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' || needs.changes.outputs.run_tools != 'false'
-        run: mise exec -- npm run test:lint
+        env:
+          CI_SELECTION: ${{ toJSON(needs.changes) }}
+        run: python3 -m Tools.CI.Sources.ci_observation checks
       - name: SwiftFormat
         run: ./swiftformat --lint
       - name: SF Symbol lint
@@ -177,7 +180,7 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           CI_SELECTION: ${{ toJSON(needs.changes) }}
-        run: python3 -m Tools.CI.ci_observation verify
+        run: python3 -m Tools.CI.Sources.ci_observation verify
       # A classifier timeout can leave every output empty. Require positive evidence
       # that all affected models ran or that none were needed.
       - name: Require successful TLA+ checks
@@ -203,7 +206,7 @@ jobs:
       - uses: jdx/mise-action@v5
       - name: Select tool dependencies
         id: setup
-        run: python3 -m Tools.CI.ci_observation setup
+        run: python3 -m Tools.CI.Sources.ci_observation setup
       - name: Install site dependencies
         if: steps.setup.outputs.npm != 'false'
         run: mise exec -- npm ci
@@ -211,23 +214,22 @@ jobs:
         if: steps.setup.outputs.bundler != 'false'
         run: BUNDLE_PATH=vendor/bundle BUNDLE_FROZEN=true mise exec -- bundle install
       - name: Python and Ruby tool tests
-        run: python3 -m Tools.CI.ci_observation tools
+        run: python3 -m Tools.CI.Sources.ci_observation tools
       - name: RegionKit boundary converter tests
         if: ${{ needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' || needs.changes.outputs.run_boundary_tests != 'false' }}
-        run: |
-          venv="$RUNNER_TEMP/regionkit-gis"
-          mise exec python@3.12 -- python -m venv "$venv"
-          "$venv/bin/python" -m pip install --only-binary=:all: -r Apple/Apps/Where/RegionKit/Tools/requirements-boundaries.txt
-          mise exec -- "$venv/bin/python" -B -m Tools.CI.ci_observation unittest discover -s Apple/Apps/Where/RegionKit/Tools -p 'test_*.py'
-      - name: CircleCI helper tests
-        run: python3 -m Tools.CI.ci_observation unittest discover -s .circleci/Tests -p 'test_*.py'
-      - name: Snapshot shard plan
-        run: python3 -m Tools.CI.ci_observation run snapshot-shards:check ./snapshot-shards check
+        run: python3 -m Tools.CI.Sources.ci_observation run region:gis
+      - name: RegionKit offline reproduction
+        if: ${{ needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' || needs.changes.outputs.run_region_check != 'false' }}
+        run: python3 -m Tools.CI.Sources.ci_observation run region:offline
+      - name: Check tool inputs
+        env:
+          CI_SELECTION: ${{ toJSON(needs.changes) }}
+        run: python3 -m Tools.CI.Sources.ci_observation checks
       - name: Verify tool suites
         if: ${{ !cancelled() }}
         env:
           CI_SELECTION: ${{ toJSON(needs.changes) }}
-        run: python3 -m Tools.CI.ci_observation verify
+        run: python3 -m Tools.CI.Sources.ci_observation verify
       - name: Verified tool groups ${{ env.CI_TOOL_GROUPS }}
         run: test -n "$CI_TOOL_GROUPS"
 
@@ -261,7 +263,7 @@ jobs:
           CI_PIPELINE_ID: ${{ needs.nightly-native.outputs.pipeline_id || inputs.circleci_pipeline }}
           CI_WEB_VERIFICATION: ${{ runner.temp }}/verification.json
           GH_TOKEN: ${{ github.token }}
-        run: python3 -m Tools.CI.ci_web_verifier
+        run: python3 -m Tools.CI.Sources.ci_web_verifier
       - name: Preserve web verification
         uses: actions/upload-artifact@v4
         with:
@@ -305,7 +307,7 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           CI_SELECTION: ${{ toJSON(needs.changes) }}
-        run: python3 -m Tools.CI.ci_observation verify
+        run: python3 -m Tools.CI.Sources.ci_observation verify
       # Lint builds and populates the cached Bumper consumer runner. Save only
       # after the complete architecture pass so a cold run does not cache a
       # half-populated .build directory.
@@ -346,7 +348,7 @@ jobs:
           CI_PR_NUMBER: ${{ github.event.pull_request.number }}
           CI_BASE_SHA: ${{ github.event_name == 'push' && github.event.before || github.event.pull_request.base.sha }}
           CI_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: python3 -m Tools.CI.ci_actions_ownership
+        run: python3 -m Tools.CI.Sources.ci_actions_ownership
       - name: Preserve ownership diagnostics
         if: ${{ always() }}
         continue-on-error: true
@@ -363,11 +365,15 @@ jobs:
           TEST_WORKDIR: ${{ github.workspace }}/test-output-host
           CI_OBSERVE_SUITES: 'true'
         run: ./test --skip-architecture PeriscopeMacrosTests
+      - name: Verified unaffected Mr Review inputs
+        if: steps.ownership.outcome == 'success' && steps.ownership.outputs.review_unaffected == 'true'
+        id: review-skip
+        run: echo 'No changed input reaches Mr Review.'
       - name: Test Mr Review on the Mac
-        if: hashFiles('Apple/Apps/MrReview/Tools/test.rb') != ''
+        if: hashFiles('Apple/Apps/MrReview/Tools/test.rb') != '' && steps.review-skip.outcome != 'success'
         run: mise exec -- ruby Apple/Apps/MrReview/Tools/test.rb
       - name: Build the shared Mr Review app for Mac Catalyst
-        if: hashFiles('Apple/Apps/MrReview/Tools/test.rb') != ''
+        if: hashFiles('Apple/Apps/MrReview/Tools/test.rb') != '' && steps.review-skip.outcome != 'success'
         run: |
           ./ide --no-open
           mise exec -- tuist xcodebuild build -workspace StuffApps.xcworkspace -scheme MrReview \
@@ -397,15 +403,15 @@ jobs:
       - name: Verify the unsigned installer handoff
         if: env.RUN_INSTALLER_PREFLIGHT == 'true'
         run: |
-          python3 -m Tools.CI.ci_observation run installer:deployed mise exec -- ruby Tools/InstallerKit/signing_preflight.rb installer-controller installer-source
-          python3 -m Tools.CI.ci_observation run installer:proposed mise exec -- ruby Tools/InstallerKit/signing_preflight.rb installer-source installer-source
+          python3 -m Tools.CI.Sources.ci_observation run installer:deployed mise exec -- ruby Tools/InstallerKit/Signing/Sources/signing_preflight.rb installer-controller installer-source
+          python3 -m Tools.CI.Sources.ci_observation run installer:proposed mise exec -- ruby Tools/InstallerKit/Signing/Sources/signing_preflight.rb installer-source installer-source
       - name: Verify host suites and ownership
         if: ${{ !cancelled() }}
         env:
           CI_SELECTION: ${{ toJSON(needs.changes) }}
           OWNERSHIP_RESULT: ${{ steps.ownership.outcome }}
         run: |
-          python3 -m Tools.CI.ci_observation verify
+          python3 -m Tools.CI.Sources.ci_observation verify
           test "$OWNERSHIP_RESULT" = success
       # Tests can crash the host process on CI without leaving any error in
       # Tuist's summarized log. On failure, capture crash reports + the .xcresult
@@ -454,7 +460,7 @@ jobs:
           CIRCLECI_TOKEN: ${{ secrets.INSTALLER_CIRCLECI_TOKEN }}
           CIRCLECI_PROJECT_SLUG: ${{ vars.INSTALLER_CIRCLECI_PROJECT }}
           CIRCLECI_PIPELINE_DEFINITION_ID: ${{ vars.INSTALLER_CIRCLECI_PIPELINE }}
-        run: python3 -m Tools.CI.ci_nightly_native
+        run: python3 -m Tools.CI.Sources.ci_nightly_native
 
   nightly-complete:
     name: Nightly coverage

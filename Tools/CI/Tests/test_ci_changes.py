@@ -10,9 +10,11 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from Tools.CI import ci_changes, ci_paths
-from Tools.CI.Tests.ci_test_support import GitRepository
-from Tools.Tests.model_fixture import write_model
+from Tools import repository
+from Tools.CI.Sources import ci_changes, ci_paths
+from Tools.Tests.Support.checkout import copy_inputs
+from Tools.CI.Tests.Support.ci_repository import ci_repository
+from Tools.Tests.Support.model_fixture import write_model
 
 
 class CIChangesTests(unittest.TestCase):
@@ -20,7 +22,7 @@ class CIChangesTests(unittest.TestCase):
     def setUpClass(cls):
         temporary = tempfile.TemporaryDirectory(prefix="CI changes ü ")
         cls.addClassCleanup(temporary.cleanup)
-        cls.seed = GitRepository(temporary.name)
+        cls.seed = ci_repository(temporary.name)
 
     @cached_property
     def repo(self):
@@ -101,10 +103,27 @@ class CIChangesTests(unittest.TestCase):
         self.assertIn("MissingTests", command.stderr)
         self.assertIn("Docs/.ciconfig", command.stderr)
 
+    def test_inventory_code_forces_full_but_a_plan_needs_no_source_scan(self):
+        self.repo.write("Tools/.ciconfig", '{"version":2,"alsoSuites":["region:gis"]}')
+        base = self.repo.commit()
+        self.repo.write("Plans/README.md", "plan only")
+        self.repo.commit()
+        with patch.object(
+            repository, "git_blobs", wraps=repository.git_blobs
+        ) as batches:
+            self.assertEqual(self.decision(base=base).selection, "documentation")
+        self.assertEqual(
+            [oid for call in batches.call_args_list for oid in call.args[1]],
+            [self.repo.git("rev-parse", "HEAD:Tools/.ciconfig").encode()],
+        )
+        self.repo.write("Tools/CI/Sources/ci_inventory.py", "# changed policy")
+        self.repo.commit()
+        self.assertEqual(self.decision(base=base).reason_code, "global_input")
+
     def test_worktree_policy_divergence_cannot_take_the_documentation_shortcut(self):
         self.repo.write("README.md", "guide")
         head = self.repo.commit()
-        self.repo.write("Tools/CI/ci_paths.py", "# divergent")
+        self.repo.write("Tools/CI/Sources/ci_paths.py", "# divergent")
         self.assertEqual(self.decision(checkout=head).reason_code, "checkout_mismatch")
         self.repo.write(".ciconfig", "bad")
         self.assertTrue(self.decision(checkout=head).violation)
@@ -154,8 +173,8 @@ class CIChangesTests(unittest.TestCase):
     def test_markdown_with_a_site_consumer_does_not_bypass_its_checks(self):
         for path, expected in (
             ("Web/InstallerKit/Guide.md", "native"),
-            ("Web/SubwayMosaic/tests/Guide.md", "mosaic"),
-            ("Web/Flyover/tests/Guide.md", "web"),
+            ("Web/SubwayMosaic/tests/Guide.md", "sites"),
+            ("Web/Flyover/tests/Guide.md", "tools"),
             ("Web/Flyover/README.md", "documentation"),
         ):
             with self.subTest(path=path):
@@ -163,7 +182,7 @@ class CIChangesTests(unittest.TestCase):
 
     def test_reports_and_discovered_tests_keep_lint_and_tool_tests(self):
         for path in (
-            "Tools/Reports/new_report.py",
+            "Tools/Reports/Sources/new_report.py",
             "Tools/Tests/test_new_report.py",
             "Tools/Tests/new_command_test.rb",
             "Tools/README.md",
@@ -180,6 +199,25 @@ class CIChangesTests(unittest.TestCase):
         )
         self.assertEqual(self.decision(force=True).selection, "full")
 
+    def test_moving_a_private_case_keeps_its_existing_tool_route(self):
+        old = "Tools/Example/Tests/test_render.py"
+        moved = "Tools/Example/Renderer/Tests/test_render.py"
+        self.repo.write(old, "import unittest")
+        before = self.repo.commit()
+        (self.repo.root / moved).parent.mkdir(parents=True)
+        self.repo.git("mv", old, moved)
+        self.repo.commit()
+        decision = self.decision(base=before)
+        self.assertEqual(decision.selection, "tools")
+        self.assertTrue(decision.run_tools)
+        self.assertFalse(decision.run_native or decision.run_installer_preflight)
+        for other in (
+            "Tools/Example/Renderer/Tests/Support/test_same.py",
+            "Tools/Example/Renderer/Tests/Fixtures/test_input.py",
+            "Tools/Example/Renderer/Tests/unknown.json",
+        ):
+            self.assertTrue(ci_changes.path_inputs([other]).run_native)
+
     def test_moving_installer_content_to_an_independent_site_keeps_both_sides(self):
         old = "Web/InstallerKit/src/theme.css"
         self.repo.write(old, "body {}")
@@ -194,7 +232,7 @@ class CIChangesTests(unittest.TestCase):
     def test_tooling_scope_excludes_undiscovered_tests_fixtures_and_shared_inputs(self):
         for path in (
             "Apple/Shared/CreditKit/Tools/Tests/generate_attribution_test.rb",
-            "Apple/Apps/Where/RegionKit/Tools/Tests/test_convert_boundaries.py",
+            "Apple/Apps/Where/RegionKit/Tools/Boundaries/Tests/test_convert_boundaries.py",
             "Apple/Apps/Where/Tools/Tests/Commands/Fixtures/test_page.py",
             "Apple/Apps/Where/Sources/Tools/Tests/Commands/test_page.py",
             "Apple/Apps/Where/Tools/Tests/Commands/nested/test_page.py",
@@ -209,8 +247,8 @@ class CIChangesTests(unittest.TestCase):
             "Tools/Reports/unknown.sh",
             "Tools/ReportsExtra/analysis.py",
             "Tools/Web/Tests/lint_rules.test.mjs",
-            "Tools/CI/ci_changes.py",
-            "Tools/InstallerKit/installer_update_site.py",
+            "Tools/CI/Sources/ci_changes.py",
+            "Tools/InstallerKit/Website/Sources/installer_update_site.py",
             ".circleci/Tests/Helpers/test_input.py",
             ".circleci/selection.py",
             ".agents/skills/example/other/openai.yaml",
@@ -232,9 +270,9 @@ class CIChangesTests(unittest.TestCase):
             ("Apple/Shared/CreditKit/Tools/Tests/Commands/graph_test.rb", "tools"),
             ("Apple/Apps/Example/Tools/Tests/Commands/test_archive.py", "tools"),
             ("Apple/Apps/Example/Kit/Tools/Tests/Commands/region_test.rb", "tools"),
-            ("Web/Flyover/src/pages/index.astro", "web"),
-            ("Web/Flyover/playwright.config.ts", "web"),
-            ("Web/Flyover/tests/browser/quality.spec.ts", "web"),
+            ("Web/Flyover/src/pages/index.astro", "tools"),
+            ("Web/Flyover/playwright.config.ts", "tools"),
+            ("Web/Flyover/tests/browser/quality.spec.ts", "tools"),
             (".bumper/Sources/Rules.swift", "architecture"),
             (".circleci/Tests/test_worker.py", "tools"),
             (".agents/skills/demo/agents/openai.yaml", "tools"),
@@ -249,20 +287,37 @@ class CIChangesTests(unittest.TestCase):
                     self.assertEqual(ci_changes.diff_inputs(raw).selection, expected)
 
     def test_tooling_rename_and_unsafe_modes_keep_native_coverage(self):
-        self.repo.write("Tools/Reports/summary.py", "report")
-        self.repo.git("mv", "app.py", "Tools/Reports/moved.py")
+        self.repo.write("Tools/Reports/Sources/summary.py", "report")
+        self.repo.git("mv", "app.py", "Tools/Reports/Sources/moved.py")
         base = self.repo.commit()
         self.assertEqual(self.decision().selection, "native")
-        (self.repo.root / "Tools/Reports/summary.py").chmod(0o755)
+        (self.repo.root / "Tools/Reports/Sources/summary.py").chmod(0o755)
         executable = self.repo.commit()
         self.assertEqual(self.decision(base=base).selection, "native")
-        self.repo.git("rm", "Tools/Reports/summary.py")
+        self.repo.git("rm", "Tools/Reports/Sources/summary.py")
         deleted = self.repo.commit()
         self.assertEqual(self.decision(base=executable).selection, "native")
         (self.repo.root / "Tools/Tests").mkdir(exist_ok=True)
         (self.repo.root / "Tools/Tests/test_link.py").symlink_to("../ci_paths.py")
         self.repo.commit()
         self.assertEqual(self.decision(base=deleted).selection, "native")
+
+    def test_site_only_route_retains_non_site_readers(self):
+        site = "Web/SubwayMosaic/src/sign.ts"
+        self.repo.write(site, "original")
+        for reader in (
+            "Tools/Reports/Tests/test_weekly.py",
+            ".circleci/Tests/test_data.py",
+        ):
+            self.repo.write(reader, f'open("{site}").read()')
+        base = self.repo.commit()
+        self.repo.write(site, "revised")
+        self.repo.commit()
+        decision = self.decision(base=base)
+        self.assertEqual(decision.selection, "tools")
+        self.assertTrue(decision.run_tools)
+        self.assertEqual(decision.tool_groups, "all")
+        self.assertFalse(decision.run_native)
 
     def test_subway_mosaic_with_docs_selects_the_web_job(self):
         self.repo.write("Web/SubwayMosaic/README.md", "Guide")
@@ -282,14 +337,12 @@ class CIChangesTests(unittest.TestCase):
             self.repo.write(path, "change")
         self.repo.commit()
         result = self.decision()
-        self.assertEqual(result.selection, "mosaic")
+        self.assertEqual(result.selection, "sites")
         self.assertFalse(result.skip_validation or result.run_native)
         self.assertFalse(result.run_boundary_tests or result.run_installer_preflight)
-        self.assertNotEqual(self.decision(force=True).selection, "mosaic")
-        self.assertNotEqual(
-            self.decision(event="workflow_dispatch").selection, "mosaic"
-        )
-        self.assertNotEqual(self.decision(base="").selection, "mosaic")
+        self.assertNotEqual(self.decision(force=True).selection, "sites")
+        self.assertNotEqual(self.decision(event="workflow_dispatch").selection, "sites")
+        self.assertNotEqual(self.decision(base="").selection, "sites")
 
     def test_test_edits_and_specs_have_independent_owners(self):
         self.repo.write(
@@ -323,7 +376,7 @@ class CIChangesTests(unittest.TestCase):
         self.assertEqual(("Run",), result.tla_specs)
         for path, expected in (
             ("Apple/Apps/MrReview/App/Scene.swift", "review"),
-            ("Web/SubwayMosaic/src/app.ts", "mosaic"),
+            ("Web/SubwayMosaic/src/app.ts", "sites"),
             ("Apple/Apps/Where/WhereCore/Sources/Core.swift", "native"),
         ):
             with self.subTest(path=path):
@@ -511,29 +564,29 @@ class CIChangesTests(unittest.TestCase):
             ("Web/SubwayMosaicOther/src/app.ts", "native"),
             ("package-lock.json", "full"),
             ("eslint.config.mjs", "native"),
-            ("Web/Flyover/src/app.ts", "web"),
+            ("Web/Flyover/src/app.ts", "tools"),
             ("Apple/Apps/MrReview/App/Sources/Scene.swift", "native"),
-            ("Tools/CI/ci_changes.py", "full"),
+            ("Tools/CI/Sources/ci_changes.py", "full"),
         ):
             with self.subTest(path=path):
                 self.assert_mixed_route(editor, path, expected)
         self.repo.write(editor, "sign")
         self.repo.git("mv", "app.py", "Web/SubwayMosaic/src/app.py")
         self.repo.commit()
-        self.assertNotEqual(self.decision().selection, "mosaic")
+        self.assertNotEqual(self.decision().selection, "sites")
 
     def test_mosaic_requires_regular_non_executable_files_on_both_sides(self):
         path = "Web/SubwayMosaic/src/app.ts"
         self.repo.write(path, "script")
         (self.repo.root / path).chmod(0o755)
         base = self.repo.commit()
-        self.assertNotEqual(self.decision().selection, "mosaic")
+        self.assertNotEqual(self.decision().selection, "sites")
         (self.repo.root / path).chmod(0o644)
         self.repo.commit()
-        self.assertNotEqual(self.decision(base=base).selection, "mosaic")
+        self.assertNotEqual(self.decision(base=base).selection, "sites")
         (self.repo.root / "Web/SubwayMosaic/src/link").symlink_to("../../../app.py")
         self.repo.commit()
-        self.assertNotEqual(self.decision().selection, "mosaic")
+        self.assertNotEqual(self.decision().selection, "sites")
 
     def test_missing_product_runner_keeps_full_validation(self):
         self.repo.git("rm", "Apple/Apps/MrReview/Tools/test.rb")
@@ -594,7 +647,9 @@ class CIChangesTests(unittest.TestCase):
             ("Apple/Apps/MrReviewOther/file", "native"),
             ("MrReview/App/Sources/Scene.swift", "native"),
             ("mr-review-extra", "native"),
-            ("Tools/CI/ci_paths.py", "full"),
+            (".circleci/mr_review_tests.py", "full"),
+            ("Tools/Testing/Sources/mr_review_tests.py", "full"),
+            ("Tools/CI/Sources/ci_paths.py", "full"),
             ("Where/Resources/Example.md", "native"),
             ("package-lock.json", "full"),
         ):
@@ -667,6 +722,11 @@ class CIChangesTests(unittest.TestCase):
             "Tuist/ProjectDescriptionHelpers/TestSuites.swift",
             "Tuist/Package.resolved",
             "Tools/repository.rb",
+            "Tools/InstallerKit/Sources/signing_workflow.rb",
+            "Tools/InstallerKit/Signing/Sources/signing_preflight.rb",
+            "Tools/InstallerKit/Signing/Sources/signing_profiles.py",
+            "Tools/InstallerKit/Distribution/Sources/signing_command.rb",
+            "Tools/InstallerKit/Registry/Sources/installer_apps.py",
             "Tools/InstallerKit/signing_workflow.rb",
             ".github/installer-apps.json",
             ".github/workflows/installer-distribute-app.yml",
@@ -676,6 +736,30 @@ class CIChangesTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertTrue(ci_changes.path_inputs([path]).run_installer_preflight)
 
+    def test_tools_shortcut_cannot_disable_the_unsigned_host_job(self):
+        path = "Tools/InstallerKit/Sources/signing_preflight.rb"
+        for paths in ([path], [path, "Tools/Reports/Tests/test_report.py"]):
+            decision = ci_changes.path_inputs(paths, scopes={path: "tool groups"})
+            self.assertTrue(decision.run_native and decision.run_installer_preflight)
+            self.assertTrue(ci_changes.consistent_outputs(decision.outputs()))
+
+    def test_signing_move_and_followup_both_require_a_runnable_preflight(self):
+        old = "Tools/InstallerKit/Sources/signing_preflight.rb"
+        moved = "Tools/InstallerKit/Signing/Sources/signing_preflight.rb"
+        self.repo.write(old, "# validate")
+        base = self.repo.commit()
+        (self.repo.root / moved).parent.mkdir(parents=True, exist_ok=True)
+        self.repo.git("mv", old, moved)
+        for edit in (None, moved, "Tools/Reports/Tests/test_report.py"):
+            if edit:
+                self.repo.write(edit, "# followup")
+            self.repo.commit()
+            result = self.decision(base=base)
+            self.assertTrue(result.run_native and result.run_installer_preflight)
+            self.assertTrue(ci_changes.consistent_outputs(result.outputs()))
+            if not edit:
+                base = self.repo.git("rev-parse", "HEAD")
+
     def test_moving_the_old_project_out_of_its_path_selects_preflight(self):
         self.repo.write("Project.swift", "project definition\n")
         base = self.repo.commit()
@@ -683,20 +767,121 @@ class CIChangesTests(unittest.TestCase):
         self.repo.commit()
         self.assertTrue(self.decision(base=base).run_installer_preflight)
 
+    def assert_policy_input(self, path):
+        with self.subTest(path=path):
+            base = self.repo.git("rev-parse", "HEAD")
+            self.repo.write(path, "# changed policy")
+            self.repo.commit()
+            decision = self.decision(base=base)
+            self.assertEqual(decision.selection, "full")
+            self.assertEqual(decision.reason_code, "global_input")
+            self.assertTrue(decision.run_native and decision.run_tools)
+
+    def test_workspace_import_parser_changes_need_full_coverage(self):
+        for suffix in ("mjs", "py", "inputs.txt"):
+            self.assert_policy_input(
+                f"Tools/Web/Imports/Sources/workspace_imports.{suffix}"
+            )
+
+    def test_moved_policy_inputs_keep_full_validation_in_both_layouts(self):
+        for root, module, file in (
+            ("InstallerKit", "Registry", "installer_apps.py"),
+            ("InstallerKit", "Registry", "installer_inputs.py"),
+            ("Testing", "NativeGraph", "native_graph.py"),
+            ("Testing", "Selection", "test_selection.py"),
+            ("Testing", "ToolRunner", "tool_tests.py"),
+            ("Testing", "ToolRunner", "tool_tests.rb"),
+            ("Pages", "SiteRegistry", "sites.py"),
+        ):
+            for directory in ("", module + "/"):
+                self.assert_policy_input(f"Tools/{root}/{directory}Sources/{file}")
+
+    def test_the_shared_file_transaction_also_runs_offline_region_generation(self):
+        copy_inputs(__file__, self.repo.root)
+        path = "Tools/Shared/FileTransaction/Sources/file_transaction.rb"
+        self.repo.write(path, "# original")
+        base = self.repo.commit()
+        self.repo.write(path, "# changed")
+        self.repo.commit()
+        decision = self.decision(base=base)
+        self.assertTrue(decision.run_region_check)
+        self.assertFalse(decision.run_boundary_tests)
+
+    def test_region_work_is_additive_and_verified_against_the_pinned_diff(self):
+        tools = ci_paths.REGION_TOOLS
+        converter = tools + "Boundaries/Tests/test_europe.py"
+        report = tools + "Boundaries/Inputs/release/report.json"
+        self.repo.write(tools + "Tests/Commands/region_test.rb", "")
+        self.repo.write("Tools/Other/Tests/test_other.py", "")
+        self.repo.write(
+            tools + "Boundaries/Inputs/.ciconfig",
+            '{"version":2,"alsoSuites":["region:offline"]}',
+        )
+        self.repo.write(report, "{}")
+        self.repo.write(converter, "# original")
+        base = self.repo.commit()
+        self.repo.write(converter, "# edit")
+        split = self.repo.commit()
+        gis = self.decision(base=base)
+        self.assertTrue(gis.run_boundary_tests)
+        self.assertFalse(gis.run_native or gis.run_region_check)
+        self.assertEqual(gis.tool_groups, ":empty")
+        self.repo.write(report, '{"changed":true}')
+        head = self.repo.commit()
+        release = self.decision(base=split)
+        self.assertTrue(release.run_region_check)
+        self.assertFalse(release.run_native or release.run_boundary_tests)
+        self.assertEqual(release.tool_groups, "RegionKit")
+        both = self.decision(base=base)
+        self.assertTrue(both.run_region_check and both.run_boundary_tests)
+        self.assertEqual(both.tool_groups, "RegionKit")
+        env = dict(
+            GITHUB_EVENT_NAME="pull_request",
+            CI_BASE_SHA=base,
+            CI_HEAD_SHA=head,
+            GITHUB_SHA=head,
+        )
+        self.assertTrue(
+            ci_changes._verified_assignment(self.repo.root, both.outputs(), env)
+        )
+        self.assertFalse(
+            ci_changes._verified_assignment(self.repo.root, release.outputs(), env)
+        )
+
+    def test_generator_declaration_retains_models_on_a_route_without_tools(self):
+        models = ci_changes.path_inputs(["Specifications/Where/Sync/Sync.tla"])
+        combined = ci_changes.with_regions(models, {"region:offline"})
+        self.assertEqual(combined.selection, "full")
+        self.assertEqual(combined.tla_specs, ("Sync",))
+        self.assertTrue(combined.run_region_check)
+
+    def test_shared_geometry_and_europe_inputs_require_both_generators(self):
+        for relative in (
+            "Sources/tiny_wkb.rb",
+            "europe.json",
+            "source/europe/fr.tracking.twkb",
+        ):
+            with self.subTest(relative=relative):
+                decision = ci_changes.path_inputs([ci_paths.REGION_TOOLS + relative])
+                self.assertTrue(decision.run_region_check)
+                self.assertTrue(decision.run_boundary_tests)
+
     def test_boundary_inputs_select_the_fixture_suite(self):
         for path in (
-            "Apple/Apps/Where/RegionKit/Tools/convert_boundaries.py",
-            "Apple/Apps/Where/RegionKit/Tools/Tests/test_tracking_accuracy.py",
-            "Apple/Apps/Where/RegionKit/Tools/requirements-boundaries.txt",
+            "Apple/Apps/Where/RegionKit/Tools/Boundaries/Sources/convert_boundaries.py",
+            "Apple/Apps/Where/RegionKit/Tools/Boundaries/Tests/test_tracking_accuracy.py",
+            "Apple/Apps/Where/RegionKit/Tools/Boundaries/requirements-boundaries.txt",
             ".github/workflows/ci.yml",
             ".mise.toml",
-            "Tools/CI/ci_changes.py",
+            "Tools/CI/Sources/ci_changes.py",
         ):
             with self.subTest(path=path):
                 self.assertTrue(ci_changes.path_inputs([path]).run_boundary_tests)
 
     def test_removing_a_boundary_input_from_its_directory_runs_the_suite(self):
-        original = "Apple/Apps/Where/RegionKit/Tools/tracking_accuracy.py"
+        original = (
+            "Apple/Apps/Where/RegionKit/Tools/Boundaries/Sources/tracking_accuracy.py"
+        )
         self.repo.write(original, "fixture = True\n")
         base = self.repo.commit()
         self.repo.git("mv", original, "moved.py")
@@ -840,11 +1025,11 @@ class CIChangesTests(unittest.TestCase):
             b":100755 000000 1e4afbd 0000000 D\0old\xff\nname.md\0"
             b":000000 100644 0000000 18f7bcd A\0new\xff\nname.md\0"
         )
-        old, new = ci_paths.raw_changes(records)
+        old, new = repository.raw_changes(records)
         self.assertEqual(os.fsencode(old[0]), b"old\xff\nname.md")
         self.assertEqual(old[1], (b"100755", b"000000"))
-        self.assertFalse(ci_paths.regular_modes(old[1]))
-        self.assertTrue(ci_paths.regular_modes(new[1]))
+        self.assertFalse(repository.regular_modes(old[1]))
+        self.assertTrue(repository.regular_modes(new[1]))
         self.assertFalse(ci_changes.diff_inputs(records).skip_validation)
 
     def test_malformed_diff_cannot_approve_a_skip(self):
@@ -864,7 +1049,7 @@ class CIChangesTests(unittest.TestCase):
             [
                 sys.executable,
                 "-m",
-                "Tools.CI.ci_changes",
+                "Tools.CI.Sources.ci_changes",
                 "--event",
                 "pull_request",
                 "--base",
@@ -909,10 +1094,14 @@ class CIChangesTests(unittest.TestCase):
                 ),
                 patch.dict(
                     os.environ,
+                    CI_BASE_SHA=self.repo.base,
+                    CI_HEAD_SHA=self.repo.base,
+                    GITHUB_SHA=self.repo.base,
                     CI_DECISION=json.dumps(outputs),
                     CI_MODEL_RESULT=result,
                     GITHUB_EVENT_NAME="pull_request",
                 ),
+                patch.object(ci_changes, "classify_diff", return_value=decision),
                 contextlib.redirect_stdout(stdout),
                 contextlib.redirect_stderr(stderr),
             ):
@@ -924,9 +1113,8 @@ class CIChangesTests(unittest.TestCase):
         for decision in (
             ci_changes.full(""),
             ci_changes.Decision("native", "", ("A", "B")),
-            ci_changes.Decision("mosaic", ""),
+            ci_changes.Decision("sites", ""),
             ci_changes.Decision("tools", ""),
-            ci_changes.Decision("web", ""),
             ci_changes.Decision("architecture", ""),
             ci_changes.Decision("tools", "", ("Run",)),
             ci_changes.Decision("independent", "", ("Run",)),

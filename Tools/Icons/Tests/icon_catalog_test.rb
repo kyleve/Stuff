@@ -4,7 +4,7 @@ require "json"
 require "minitest/autorun"
 require "tmpdir"
 
-require File.expand_path("../icon_catalog", __dir__)
+require_relative "../Sources/icon_catalog"
 
 class IconCatalogTest < Minitest::Test
   def test_add_dry_run_validates_every_output_without_mutating

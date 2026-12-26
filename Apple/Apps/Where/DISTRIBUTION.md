@@ -8,7 +8,7 @@ The [distribution workflow](../../../.github/workflows/installer-distribution.ym
 | Channel | Trigger | Availability |
 | --- | --- | --- |
 | `main` | Push to `main`, or a manual run on `main` | Latest successful build |
-| `pr-<number>` | Add `installable` to a PR in this repository | Latest successful build while the PR is open and labeled |
+| `pr-<number>` | Add `installable:where` for Where only or `installable` for all enabled apps | Latest successful build while the PR is open and labeled |
 
 Open [the install site](https://kyleve.github.io/Stuff/apps/) in Safari on a registered iPhone or iPad.
 The homepage lists main builds for all registered apps.
@@ -18,7 +18,7 @@ The workflow summary links directly to the channel page after publication.
 The page becomes available after **App Install Site** completes.
 Bookmark `/apps/where/main/` for routine installs.
 
-Removing `installable` or closing the PR retires its page and removes its manifests from the next Pages deployment.
+Removing the last label requesting Where or closing the PR retires its page and removes its manifests from the next Pages deployment.
 The retired page remains at the same URL and links to available builds.
 Historical release assets remain publicly downloadable. Retirement does not revoke a downloaded app or an old cached manifest.
 
@@ -124,11 +124,11 @@ The provisioning profile inside the IPA includes those device identifiers.
    Run **App Install Site** manually on `main` to publish the catalog before signing is ready.
    The default feed URL is `https://kyleve.github.io/Stuff/updates.json`.
    If Pages uses a custom domain, set `INSTALLER_FEED_URL` to its HTTPS catalog URL before building.
-9. Create the repository label `installable` if it does not exist.
+9. Ensure the repository labels `installable:where` and `installable` exist.
    Merge the integration into `main`, then set `WHERE_DISTRIBUTION_ENABLED` to `true`.
    Run **App Dev Distribution** manually on `main` to publish the first build.
    Open its install link on a registered phone and verify launch, widgets, and sharing.
-   Add `installable` to an open PR, then push again to verify that its page updates.
+   Add `installable:where` to an open PR, then push again to verify that its page updates.
 
 To add a device, run this command locally, then publish a new build:
 
@@ -146,14 +146,14 @@ See Apple's [ad hoc profile guide](https://developer.apple.com/help/account/prov
 ## Build and publication behavior
 
 PR events use a `pull_request_target` controller from `main`.
-The **Check installable build** job fails for labeled PRs with conflicts, before the archive job receives signing secrets.
+The **Plan distribution** job fails for labeled PRs with conflicts, before the archive job receives signing secrets.
 Resolve the conflicts and push again to retry.
 If GitHub is still checking for conflicts, the controller retries for up to 30 seconds.
 If the result stays unknown, the job fails and requests a rerun.
 
 The workflow builds the PR's head commit, including PRs stacked on other branches.
 Fork PRs do not receive signing secrets or distribution pages.
-The `installable` label authorizes a signed build of that PR's code and later commits.
+Both `installable:where` and `installable` authorize signing that PR’s code and later commits.
 The archive uses CircleCI's `m4-pro-medium` executor, shared with the other macOS jobs.
 It checks the pinned Xcode build before running branch code.
 

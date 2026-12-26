@@ -11,11 +11,12 @@ import selection
 from verify_coverage import worker_coverage
 
 sys.path.insert(0, str(selection.ROOT))
-from Tools.CI.ci_actions_evidence import validated_actions_run
-from Tools.CI.ci_changes import classify_diff
+from Tools.CI.Sources.ci_actions_evidence import validated_actions_run
+from Tools.CI.Sources.ci_changes import classify_diff
+from Tools.CI.Sources.ci_inventory import Inventory
 
 
-def merge_tree(event, decision, checkout):
+def merge_tree(event, decision, checkout, *, inventory=None):
     base, head = event["base"], event["head"]
     if checkout is not None:
         # The event base is immutable, but GitHub may have built a newer
@@ -30,7 +31,12 @@ def merge_tree(event, decision, checkout):
             selection.git("merge-base", event["base"], base) != event["base"]
             or selection.git("merge-base", base, head) != event["merge_base"]
             or classify_diff(
-                selection.ROOT, base, head, pull_request=True, checkout=checkout
+                selection.ROOT,
+                base,
+                head,
+                pull_request=True,
+                checkout=checkout,
+                inventory=inventory,
             )
             != decision
         ):
@@ -48,8 +54,13 @@ def actions(event, models, run, response, checkout):
     config = json.loads(
         (selection.ROOT / "Tools/CI/ci-validation-jobs.json").read_text()
     )["github_actions"]
+    inventory = Inventory(selection.ROOT)
     decision = classify_diff(
-        selection.ROOT, event["base"], event["head"], pull_request=True
+        selection.ROOT,
+        event["base"],
+        event["head"],
+        pull_request=True,
+        inventory=inventory,
     )
     if (
         run["repository"]["full_name"] != event["repository"]
@@ -61,7 +72,7 @@ def actions(event, models, run, response, checkout):
     def saved(path):
         return response if "/jobs?" in path else {"workflow_runs": [run]}
 
-    tree = merge_tree(event, decision, checkout)
+    tree = merge_tree(event, decision, checkout, inventory=inventory)
     attempt = validated_actions_run(
         saved,
         int(event["pr"]),

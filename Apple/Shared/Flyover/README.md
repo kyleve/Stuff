@@ -16,6 +16,10 @@ The daily workflow captures every app in [the export registry](../../../.github/
 Where is the first adapter. Add an app ID, title, and hosted test identifier to register another adapter.
 Use `./flyover export --app where` for a local export. Each app defaults to `.build/flyover/<app>`.
 
+Local and daily exports build the snapshot scheme and run only the registered capture.
+Ordinary validation still runs the command regression, viewer tests, attribution and architecture checks.
+Custom runners set through `FLYOVER_CAPTURE_RUNNER` receive just `--only` and the registered test identifier.
+
 GitHub schedules the controller at 09:23 UTC. CircleCI captures the native views serially, without signing credentials.
 The default profiles are `phone-light` and `phone-dark`.
 GitHub retains each complete bundle as a prerelease asset. Failed captures do not replace the previous bundle.
@@ -233,8 +237,8 @@ committed, cleanup restores the previous atlas. The exit status is 130 or 143.
 
 ### Preview the export
 
-The shell launcher delegates to `Tools/Flyover/flyover_cli.py`.
-`Tools/Flyover/flyover_export.py` composes hosted capture and validation. `Tools/Flyover/flyover_publication.py` owns the directory replacement and recovery lifecycle.
+The shell launcher delegates to `Tools/Flyover/Sources/flyover_cli.py`.
+`Tools/Flyover/Sources/flyover_export.py` composes hosted capture and validation. `Tools/Flyover/Sources/flyover_publication.py` owns the directory replacement and recovery lifecycle.
 The [tooling guide](../../../Tools/README.md) describes validation boundaries and recovery limits.
 
 Serve the default export on this computer:
