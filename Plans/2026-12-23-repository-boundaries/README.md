@@ -1,6 +1,6 @@
 # Repository boundaries and test coverage
 
-**Run everything while we simplify the dependencies.** [04](04-tools-and-delivery.md#review-and-verification) gave the installer catalog one owner. [04a](04a-signing-and-publication.md) now asks how to ensure the file uploaded for an app is the one the publisher checked. The [offline replay](#what-if-the-ipa-changes-during-the-pr-check) exposed a mismatch. 04a is ready for review. Its implementation awaits a separate request.
+**Run everything while we simplify the dependencies.** [04](04-tools-and-delivery.md) removed the Python import cycle. Fetching an IPA from CircleCI still loads the GitHub uploader. [04.1](04.1-python-boundaries.md) asks which package and import checks would catch that dependency before we implement [04a](04a-signing-and-publication.md).
 
 Changing one Flyover color broke a [temporary installer reader on the target branch](https://github.com/kyleve/Stuff/blob/234062e862f356d2603dbcf98a566bffca14488d/Plans/2026-12-22-repository-ownership/15d-module-inputs.md#which-test-would-we-have-skipped). Changing a real Swift fixture broke a Flyover website test. [Turbo missed both](experiments.md#can-a-workspace-tool-see-a-real-cross-language-dependency) until we provided the missing inputs. A skipped test cannot tell us what it was about to read.
 
@@ -27,7 +27,9 @@ December 25. The owner asked to reconsider [04 and 04a](#why-start-with-the-cata
 
 December 25. The owner authorized [04 only](04-tools-and-delivery.md#progress-and-execution-record) under [the reviewed plan](https://github.com/kyleve/Stuff/commit/d8e56953f7b2b3ec195ae0a2a1eab7af7e59c735). The [verified implementation](https://github.com/kyleve/Stuff/commit/b7fa565cf8e9b563823e9d26036cd0013294b6ed) is on [#820](https://github.com/kyleve/Stuff/pull/820) above the unchanged #819. Both PRs remain open.
 
-December 25. The owner asked to finalize [04a](04a-signing-and-publication.md) after [04’s receipt test](04-tools-and-delivery.md#review-and-verification) passed. [Offline trials](#what-if-the-ipa-changes-during-the-pr-check) and [review](#verifying-one-signed-build) closed Q-25. The proposal is ready on [#820](https://github.com/kyleve/Stuff/pull/820). On an implementation request, start at [04a’s resume point](04a-signing-and-publication.md#refinement-trigger-and-resume-point).
+December 25. The owner asked to finalize [04a](04a-signing-and-publication.md) after [04’s receipt test](04-tools-and-delivery.md#review-and-verification) passed. [Offline trials](#what-if-the-ipa-changes-during-the-pr-check) and [review](#verifying-one-signed-build) closed Q-25. That proposal was ready on [#820](https://github.com/kyleve/Stuff/pull/820). The [next experiment](04.1-python-boundaries.md) now precedes that implementation.
+
+December 25. The owner asked to run a Python package and dependency linting experiment before 04a. Judge whether a change is easy to review independently of automated coverage. Revisit equivalent Ruby guarantees with the next Ruby-heavy change. [04.1](04.1-python-boundaries.md) is ready to run on [#820](https://github.com/kyleve/Stuff/pull/820). After the trial, revisit [04a](04a-signing-and-publication.md) under Q-26. No production rollout or 04a execution requested.
 
 ## User stories
 
@@ -53,8 +55,9 @@ December 25. The owner asked to finalize [04a](04a-signing-and-publication.md) a
 | R-09 | Keep the native updater scoped to its host and the web library open to all registered apps. Validate retained history, publish the feed, exact manifests and rendered pages together, and preserve existing URLs. | US-02, US-03 | [03](03-installer-handoff.md), [04](04-tools-and-delivery.md), [04a](04a-signing-and-publication.md), [05](05-flyover-and-pages.md), [05a](05a-pages-deployment.md), [08](08-affected-checks.md) |
 | R-10 | Build and check three independent products. Verify a complete Pages tree offline. In production reuse the verified deployed versions of unchanged products. | US-04 | [05](05-flyover-and-pages.md), [05a](05a-pages-deployment.md), [08](08-affected-checks.md) |
 | R-11 | Keep candidates and rollback copies private. Queue the complete publication step. Preserve unrelated releases, detect late work and recover interrupted deployments. | US-04 | [05a](05a-pages-deployment.md), [08](08-affected-checks.md) |
-| R-12 | For each dependency we remove, run the real consumer without it. Show that breaking a required input or restoring a forbidden dependency still fails. | US-01–04 | [04 through 08, including 04a and 05a](#execution-order-and-planning-horizon) |
+| R-12 | For each dependency we remove, run the real consumer without it. Show that breaking a required input or restoring a forbidden dependency still fails. | US-01–04 | [04 through 08, including 04.1, 04a and 05a](#execution-order-and-planning-horizon) |
 | R-13 | Keep binary publication and catalog changes independently testable. Choose release notes from accepted builds of the same app and channel. Progress and retirement need no binary. | US-02, US-03 | [04](04-tools-and-delivery.md), [04a](04a-signing-and-publication.md) |
+| R-14 | Make Python public interfaces and new dependencies easy to review. Compare isolated installs, cycle checks and forbidden imports before 04a. Keep pre-mise startup. Revisit equivalent Ruby guarantees with the next Ruby-heavy change. | US-02, US-03 | [04.1](04.1-python-boundaries.md), [04a](04a-signing-and-publication.md), [06](06-region-release.md) |
 
 ## Not required and explicitly avoided
 
@@ -132,7 +135,7 @@ The [earlier proposal](https://github.com/kyleve/Stuff/blob/88141d4a5a834e6e50d9
 
 ### What remains for InstallerKit?
 
-[03](03-installer-handoff.md) separated the website inputs from the installation files. The [comparison](03a-flyover-trial.md#what-to-keep) settled the package question. The table tracks completed work and the remaining handoffs.
+[03](03-installer-handoff.md) separated the website inputs from the installation files. The [comparison](03a-flyover-trial.md#what-to-keep) supported a separate installer catalog package and ordinary Python modules for the Flyover viewer. The IPA reader has a different set of callers. The table tracks completed work and the remaining handoffs.
 
 | Follow-up | Where it belongs | How to tell it helped |
 | --- | --- | --- |
@@ -208,7 +211,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 
 ## Execution order and planning horizon
 
-[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04a](04a-signing-and-publication.md#refinement-trigger-and-resume-point) is ready. Later phases remain outlines.
+[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md) is ready to run. Revisit [04a](04a-signing-and-publication.md#refinement-trigger-and-resume-point) after its results. Later phases remain outlines.
 
 | Proposed order | Stopping point |
 | --- | --- |
@@ -216,14 +219,15 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 | [03 · Installer handoff](03-installer-handoff.md) | One installed Python project, separate install and web outputs, and an unchanged WebKit fixture contract. |
 | [03a · Flyover trial](03a-flyover-trial.md) | Test capture and viewer independence in both directions. Compare the tooling needed with 03 and discard the prototype. |
 | [04 · Release catalog](04-tools-and-delivery.md) | Handle a receipt, progress, cleanup and retirement through one writer. Verify the resulting catalog and site request. |
+| [04.1 · Python package and linting trial](04.1-python-boundaries.md) | Test one installer reader in the checkout and as an installed project. Compare rules on deliberate violations and replay the real commands. |
 | [04a · Signed builds](04a-signing-and-publication.md) | Verify and publish one signed build through the existing receipt. Exercise 04’s real consumer. |
 | [05 · Website products](05-flyover-and-pages.md) | Separate capture from the viewer. Build three verified products and check their combined tree offline. |
 | [05a · Queued Pages publication](05a-pages-deployment.md) | Use private release assets and a scoped GitHub App. Serialize read, assembly, deployment and recording of the live versions. |
-| [06 · RegionKit](06-region-release.md) | Keep offline generation reproducible and adoption explicit. Independent of the web work. |
+| [06 · RegionKit](06-region-release.md) | Keep offline generation reproducible and adoption explicit. Return to Ruby dependencies under [Q-27](#questions-and-resolutions). |
 | [07 · Mac validation](07-circleci-macos.md) | Equivalent required checks on CircleCI before retiring GitHub Mac jobs. Independent of packaging. |
 | [08 · Affected checks](08-affected-checks.md) | First measure what could be saved. If worthwhile, compare predictions with forced results for one family. Keep all required checks running. |
 
-[04](04-tools-and-delivery.md) needs 03. Only [04a](04a-signing-and-publication.md) depends on 04. [05](05-flyover-and-pages.md) needs 03 and 03a. Only 05a waits for 05. RegionKit and Mac validation can proceed independently. The first comparison in 08 needs neither live deployments nor completion of 04–07. Include each new consumer once it exists.
+[04](04-tools-and-delivery.md) needs 03. [04.1](04.1-python-boundaries.md) tests what [04a](04a-signing-and-publication.md) needs beyond 04. Its number keeps the reviewed 04a name and links stable. [05](05-flyover-and-pages.md) needs 03 and 03a. Only 05a waits for 05. RegionKit and Mac validation can proceed independently. The first comparison in 08 needs neither live deployments nor completion of 04–07. Include each new consumer once it exists.
 
 ## Questions and resolutions
 
@@ -254,6 +258,8 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 | Q-23 | closed | Owner, December 25. Investigate removing dependencies before adding special cases. Apply the [rule](#does-this-dependency-need-to-exist) to the remaining work. | R-03, R-06–07, R-09–12. The first review detailed [04](04-tools-and-delivery.md) and left the binary producer for [04a](04a-signing-and-publication.md). [Reviewed](#removing-unnecessary-dependencies) for planning only. |
 | Q-24 | closed | Owner, December 25. Organize InstallerKit around [who owns each decision](#who-owns-an-installer-release) and reconsider 04 and 04a before implementation. | R-03, R-06–07, R-09, R-12–13. [Receipt trials and review](#reviewing-the-receipt) support the catalog first in 04 and the binary producer in 04a. No blocker for 04. |
 | Q-25 | closed | Can a verified release still contain different bytes from the IPA whose stamp the publisher checked? | R-03, R-09, R-12–13. A [file replacement trial](#what-if-the-ipa-changes-during-the-pr-check) reproduced this on December 25. [04a](04a-signing-and-publication.md#which-bytes-reach-github) calls for one immutable copy. [Replayed retries](#can-a-retry-recover) confirmed the same checks apply. |
+| Q-26 | open | How visible are the public interface and each new dependency? Which violations can a tool also catch? | Owner, December 25. Investigate Python first in 04.1. Clear interfaces and dependencies count as benefits even with partial enforcement. R-06–07, R-12, R-14. Blocks the updated 04a design. |
+| Q-27 | deferred | How do we get the same package, cycle and dependency checks for Ruby? | Owner, December 25. R-14. Revisit with the next Ruby-heavy change, expected in [06](06-region-release.md#refinement-trigger-and-resume-point). Use the [existing gem trial](experiments.md#ruby) and the RegionKit cycle as controls. No effect on 04a. |
 
 ## Plan review
 
@@ -317,6 +323,14 @@ December 25. Reviewed [04a](04a-signing-and-publication.md) for execution agains
 - A separate technical reviewer reproduced the file swap, lost replies and the [39 ordering cases](#why-split-the-checks). We corrected four skips in the trial, moved the upload test change into the client step and kept duplicate recovery with the existing writer test. The reviewer rechecked the caller comparison and acceptance criteria. The new Where setting example needs no app branch in the verifier.
 - Checked the [comparison](illustrations/ipa-publication.svg) at 360 and 530 px, links, IDs, phase order, lint and 12 startup commands. On the unchanged source, 106 focused tests passed on each Python. InstallerKit passed 222 Python and 26 Ruby tests, its installed catalog passed 11, and CircleCI configuration passed 27. These suites overlap. The trials used fake services and synthetic files. No production change or live delivery was verified.
 
+### Reviewing the Python experiment
+
+December 25. Reviewed [04.1](04.1-python-boundaries.md), its effect on [04a](04a-signing-and-publication.md) and the [Ruby follow-up](06-region-release.md#refinement-trigger-and-resume-point) against [`48fb55610`](https://github.com/kyleve/Stuff/tree/48fb55610cd22a5109b6c9a4b59ce145c7cc6181). Checked the series order and scope. No feedback on #819 or #820 at that head as of December 26, 00:31 UTC.
+
+- Independent architecture review traced how product lookup, signing profiles and the shared fixture reach different callers. Preserved the product check and added controls for both real test consumers.
+- An independent reader initially understood “download” to mean installing an app. Named the GitHub job, explained the older build skip and gave the same catalog import in three environments. The reader rechecked the explanation. We also included a forwarding file to keep the rename comparison fair.
+- A separate technical reviewer reproduced the original import failures. Added a real local Git index for test discovery, separate directions for the cycle control, both import spellings, and an explicit Ruby revisit. The reviewer rechecked the scope, callers and dependencies. This review establishes readiness to run the experiment.
+
 ## Review and delivery
 
 Revision `6f1f72e0-a81f-455c-9fd7-27ae8f5392a9` began in [the reviewed plan](https://github.com/kyleve/Stuff/commit/fcc478d6ba4799ba765a4ef4c7d57801a4627b0d). [PR #819](https://github.com/kyleve/Stuff/pull/819) delivers 01 and 02. The [first verified head](https://github.com/kyleve/Stuff/tree/95005b342c42ccafa4a69abc844c18e290f707e8) contains the reset and proposal. The PR stays open as a base for further work. [STU-407](https://linear.app/kve/issue/STU-407) remains In Review because selective execution is still an open problem.
@@ -332,3 +346,5 @@ Revision `edee73b7-868d-4773-8c77-1058ad6f0133` in [#820](https://github.com/kyl
 Revision `eae07cfa-0c71-406a-8ca8-e2f4b21b1bc5` in [#820](https://github.com/kyleve/Stuff/pull/820) revises [04](04-tools-and-delivery.md) and the [04a outline](04a-signing-and-publication.md) around [the publication receipt](#why-start-with-the-catalog). The same PR delivers [04](04-tools-and-delivery.md#final-checks). The other phases retain their earlier revisions.
 
 Revision `be55ddc0-bb8c-4cea-a819-1428e0db6e04` in [#820](https://github.com/kyleve/Stuff/pull/820) refines [04a](04a-signing-and-publication.md) after [04’s delivery](04-tools-and-delivery.md#final-checks). [The earlier outline](https://github.com/kyleve/Stuff/blob/f2fd50ffb1ab5eae8c50dc9f64acc2c6d1654e81/Plans/2026-12-23-repository-boundaries/04a-signing-and-publication.md) records the original scope. Implementation awaits a separate request.
+
+Revision `6b93486d-24ea-497d-87b0-1033f336ee18` in [#820](https://github.com/kyleve/Stuff/pull/820) inserts [04.1](04.1-python-boundaries.md) before [04a](04a-signing-and-publication.md). The [previous proposal](https://github.com/kyleve/Stuff/blob/48fb55610cd22a5109b6c9a4b59ce145c7cc6181/Plans/2026-12-23-repository-boundaries/04a-signing-and-publication.md) remains the reference for publication behavior. This revision covers the experiment and its effect on the design. Implementation of 04a awaits a separate request.

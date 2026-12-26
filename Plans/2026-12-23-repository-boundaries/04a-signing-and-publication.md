@@ -1,7 +1,7 @@
 # 04a · Verify and publish one signed build
 
-- Status: ready
-- Depends on: [04 · Release catalog](04-tools-and-delivery.md)
+- Status: draft
+- Depends on: [04 · Release catalog](04-tools-and-delivery.md), [04.1 · Python boundary trial](04.1-python-boundaries.md)
 - Shared context: [Who owns an installer release?](README.md#who-owns-an-installer-release)
 
 ## Summary
@@ -39,7 +39,7 @@ The current [archive request](https://github.com/kyleve/Stuff/blob/f2fd50ffb1ab5
 Give a small, standard-library IPA reader the archive, the trusted [app registration](../../Tools/InstallerKit/installer_apps.py), the planned source and channel, repository, feed URL, run and archive attempt. It reads the host plist once per identity check. Return the version fields for publication. The reader needs no checkout, signing registry, credentials or service calls.
 
 - Require a nonempty profile and `_CodeSignature/CodeResources` for the host and each registered extension.
-- Compare run and attempt as stamped strings. Validate the pair with [`build_id`](../../Tools/InstallerKit/installer_installation.py) and compare it with `build_order`. A retry of publication uses the [original archive attempt](../../.github/workflows/installer-distribute-app.yml).
+- The reader compares run and attempt as stamped strings. The commands validate the pair with [`build_id`](../../Tools/InstallerKit/installer_installation.py). Only the publisher needs `build_order` to compare against the catalog at this boundary. A retry of publication uses the [original archive attempt](../../.github/workflows/installer-distribute-app.yml).
 - Keep app-specific settings in [registration](../../.github/installer-apps.json). A new required Where setting should change the producer, registration and tests. It should need no new app branch in the reader.
 
 | Boundary | What else must happen there? |
@@ -139,11 +139,11 @@ Check discovery of each new case. On macOS repeat the command probes under `/usr
 
 ## User stories and requirements
 
-[US-02 and US-03](README.md#user-stories) need independent owners and tests for a signed build and its catalog entry. [R-03, R-06–07, R-09 and R-12–13](README.md#requirements) map to the checks above.
+[US-02 and US-03](README.md#user-stories) need independent owners and tests for a signed build and its catalog entry. [R-03, R-06–07, R-09 and R-12–14](README.md#requirements) map to the checks above.
 
 ## Not required and explicitly avoided
 
-Review the diff against [X-01–03](README.md#not-required-and-explicitly-avoided). No live signing, credentials, release or deployment in verification. Keep the providers, queue, existing approvals, retention, public URLs and schemas. No package migration, new artifact store, selector, signing setup changes or Pages redesign.
+Review the diff against [X-01–03](README.md#not-required-and-explicitly-avoided). No live signing, credentials, release or deployment in verification. Keep the providers, queue, existing approvals, retention, public URLs and schemas. No migration of existing packages, new artifact store, selector, signing setup changes or Pages redesign. [04.1](04.1-python-boundaries.md) will inform how to expose the new reader.
 
 ## Decisions and revisions
 
@@ -157,7 +157,7 @@ December 25, 2026. [Q-24](README.md#why-start-with-the-catalog) fixed the bounda
 
 ## Refinement trigger and resume point
 
-04 is complete. [Planning review](README.md#verifying-one-signed-build) found no remaining blocker. Implementation awaits a separate request. Start by checking the deployed callers again and running the existing tests before [step 1](#1-separate-archive-preparation-from-file-inspection).
+The [original 04a review](README.md#verifying-one-signed-build) covered the receipt, file checks and retry behavior. On December 25 the owner requested [04.1](04.1-python-boundaries.md) before execution. Reassess how to package and enforce the boundaries after that trial under [Q-26](README.md#questions-and-resolutions) and [R-14](README.md#requirements). Keep the existing behavior checks. No implementation requested.
 
 ## Outcome
 
