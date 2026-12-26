@@ -42,8 +42,21 @@ class PublicationTests(unittest.TestCase):
             load_catalog=load_catalog,
         )
 
-    def test_which_checks_can_a_newer_release_supersede(self):
-        # One change per archive. Columns correspond to accepted runs 13, 12, 11.
+    def test_wrong_or_missing_run_fields_fail_before_reading_the_catalog(self):
+        for field, value in [*RUN_MISMATCHES.items(), ("InstallerAttempt", None)]:
+            with self.subTest(field=field, value=value):
+                stamps = publication_stamps()
+                if value is None:
+                    del stamps[field]
+                else:
+                    stamps[field] = value
+                write_ipa(self.ipa, stamps)
+                with self.assertRaisesRegex(ValueError, field):
+                    self.check(
+                        lambda: self.fail("Read catalog before verifying the run")
+                    )
+
+    def test_only_a_newer_release_can_supersede_product_checks(self):
         wrong_products = {
             **PRODUCT_MISMATCHES,
             "CFBundleVersion": "1-beta",
@@ -51,49 +64,24 @@ class PublicationTests(unittest.TestCase):
             "MinimumOSVersion": "bad",
         }
         cases = [
-            *(
-                (key, value, None, ("wrong run",) * 3)
-                for key, value in RUN_MISMATCHES.items()
-            ),
-            *(
-                (key, value, None, ("skip", "reject", "reject"))
-                for key, value in wrong_products.items()
-            ),
-            (None, None, WIDGET_PROFILE, ("skip", "reject", "reject")),
-            (None, None, None, ("skip", "accept", "accept")),
+            ({key: value}, None, ValueError) for key, value in wrong_products.items()
         ]
-        for key, value, omitted, expected in cases:
-            stamps = publication_stamps()
-            if key:
-                stamps[key] = value
-            write_ipa(self.ipa, stamps, omit=omitted)
-            for accepted, outcome in zip((13, 12, 11), expected):
-                with self.subTest(change=key or omitted or "valid", accepted=accepted):
+        cases.extend([({}, WIDGET_PROFILE, KeyError), ({}, None, None)])
+        for changes, omitted, failure in cases:
+            write_ipa(self.ipa, {**publication_stamps(), **changes}, omit=omitted)
+            for accepted in (13, 12, 11):
+                with self.subTest(changes=changes, omitted=omitted, accepted=accepted):
                     load = Mock(return_value=where_catalog(accepted))
-                    if outcome == "wrong run":
-                        with self.assertRaisesRegex(ValueError, key):
-                            self.check(load)
-                        load.assert_not_called()
-                        continue
-                    if outcome == "reject":
-                        with self.assertRaises(KeyError if omitted else ValueError):
-                            self.check(load)
-                    elif outcome == "skip":
+                    if accepted == 13:
                         self.assertIsNone(self.check(load))
+                    elif failure:
+                        with self.assertRaises(failure):
+                            self.check(load)
                     else:
-                        self.assertEqual(
-                            self.check(load).contents, self.ipa.read_bytes()
-                        )
+                        checked = self.check(load)
+                        self.assertIsNotNone(checked)
+                        self.assertEqual(checked.contents, self.ipa.read_bytes())
                     load.assert_called_once_with()
-
-    def test_missing_attempt_fails_before_the_catalog_check(self):
-        stamps = publication_stamps()
-        del stamps["InstallerAttempt"]
-        write_ipa(self.ipa, stamps)
-        load = Mock(return_value=where_catalog(13))
-        with self.assertRaisesRegex(ValueError, "InstallerAttempt"):
-            self.check(load)
-        load.assert_not_called()
 
     def test_later_attempt_of_the_same_run_supersedes_the_archive(self):
         write_ipa(self.ipa, publication_stamps())

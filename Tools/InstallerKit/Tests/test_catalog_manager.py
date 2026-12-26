@@ -127,17 +127,24 @@ class CatalogManagerTests(unittest.TestCase):
             published["apps"][0]["channels"][0]["buildStatus"], preparing.metadata()
         )
 
-    def test_publication_preserves_other_channels_and_bounds_history(self):
+    def test_publication_keeps_the_latest_100_builds_and_preserves_other_channels(self):
         catalog = apply_change(empty(), APP, "main", release(1, channel="main"))
-        for run in range(1, 105):
-            catalog = apply_change(catalog, APP, "pr-42", release(run))
+        catalog["apps"][0]["channels"].append(
+            {
+                "name": "pr-42",
+                "active": True,
+                "releases": [release_record(run) for run in range(100, 0, -1)],
+            }
+        )
+
+        published = apply_change(catalog, APP, "pr-42", release(101))
         self.assertEqual(
-            catalog["apps"][0]["channels"][0]["releases"],
+            channel_in(published, "where", "main")["releases"],
             [release_record(1, channel="main")],
         )
-        self.assertEqual(len(catalog["apps"][0]["channels"][1]["releases"]), 100)
         self.assertEqual(
-            catalog["apps"][0]["channels"][1]["releases"][0], release_record(104)
+            channel_in(published, "where", "pr-42")["releases"],
+            [release_record(run) for run in range(101, 1, -1)],
         )
 
     def test_older_reruns_cannot_replace_newer_builds_and_retirement_keeps_history(

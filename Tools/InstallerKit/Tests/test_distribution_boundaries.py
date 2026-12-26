@@ -261,7 +261,7 @@ class CommandHandoffTests(unittest.TestCase):
         self.assertEqual(receipt["sha"], SHA)
         self.assertEqual(receipt["buildDetails"]["sizeBytes"], len(expected))
 
-    def test_finish_hands_the_exact_receipt_to_a_writer_without_upload_access(self):
+    def test_finish_records_the_uploaded_build_in_a_complete_receipt(self):
         ipa = self.root / "app.ipa"
         write_ipa(ipa, {**publication_stamps(), "CFBundleVersion": BUNDLE_VERSION})
         expected = ipa.read_bytes()
@@ -283,8 +283,7 @@ class CommandHandoffTests(unittest.TestCase):
             asset["digest"], "sha256:" + hashlib.sha256(expected).hexdigest()
         )
 
-        content = self.receipt.read_bytes()
-        build = json.loads(content)
+        build = json.loads(self.receipt.read_bytes())
         self.assertEqual(
             (build["run"], build["attempt"], build["sha"]), ("12", "1", SHA)
         )
@@ -293,10 +292,9 @@ class CommandHandoffTests(unittest.TestCase):
             "https://github.com/fixture/Stuff/releases/download/installer-where-pr-42-12-1/app.ipa",
         )
         self.assertEqual(build["ipaURL"], asset["browser_download_url"])
+        self.assertEqual(build["bundleVersion"], BUNDLE_VERSION)
         self.assertEqual(build["buildDetails"]["sizeBytes"], len(expected))
         self.assertFalse({"pullRequestTitle", "baseSHA", "commits"} & build.keys())
-
-        self.check_writer(self.receipt)
 
         args = ["--receipt", self.receipt, *self.site_args]
         del build["run"]
@@ -307,7 +305,6 @@ class CommandHandoffTests(unittest.TestCase):
     def check_writer(self, receipt):
         content = receipt.read_bytes()
         build = json.loads(content)
-        self.assertEqual(build["bundleVersion"], BUNDLE_VERSION)
         args = ["--receipt", receipt, *self.site_args]
         _, stale = invoke("installer_update_feed", *args, pr=dict(self.pr, labels=[]))
         self.assert_only_reads(stale, "catalog", "pr")
@@ -404,7 +401,10 @@ class CommandHandoffTests(unittest.TestCase):
                 self.assertEqual(recovered["release_writes"], remaining)
                 self.assertEqual(recovered["stored"], clean["stored"])
                 self.assertEqual(receipt.read_bytes(), clean_receipt.read_bytes())
-                self.check_writer(receipt)
+                # Every interruption yields identical bytes. Exercise the writer
+                # once with a receipt recovered after GitHub saved the upload.
+                if lost == UPLOAD:
+                    self.check_writer(receipt)
 
     def test_equal_catalog_build_can_recover_but_damaged_assets_never_get_a_receipt(
         self,
