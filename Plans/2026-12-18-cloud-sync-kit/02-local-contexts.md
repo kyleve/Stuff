@@ -2,7 +2,22 @@
 
 **Status** `outline` · **Depends on** [01 · Versioned objects](01-replay.md), [01a · Compaction](01a-compaction.md) and [01b · Equivalence](01b-equivalence.md) for refresh and retention checks · [Overview](README.md) · [STU-391](https://linear.app/kve/issue/STU-391)
 
-A traveler opens a stay editor, changes a date in a sheet, accepts the sheet and then cancels the editor. The calendar should never show that change. If the traveler instead saves the editor, every affected stay should appear together and survive a restart, even while iCloud is unreachable.
+## Summary
+
+A sheet can change two stays while the parent editor holds an earlier destination edit, and a background sync can change what the traveler is about to confirm.
+
+1. **Undo a sheet without losing earlier work.** A sheet saves one validated child commit into the parent. Only the outer save makes the trip durable and visible to the calendar.
+2. **Keep independent edits and linked decisions together.** WhereCore declares which fields can merge, which must move together and how to handle an invalid result. CloudSyncKit checks those rules at every commit.
+3. **Give readers one consistent answer.** A pending conflict can leave an older result visible with a warning. If there is no safe result, report it as unavailable. Other trips can still change.
+4. **Keep work safe across interruptions.** Save current values and pending transfers together. Recheck access through the write and reject a draft whose account or history has been retired.
+
+The API is [under review](README.md#q-09). The local experiment used in-memory copies. Opening a real file, revoking access and recovering pending commits still need verification.
+
+## Review focus
+
+- [The same draft, two rollback results](#what-the-commit-tree-preserves) Who changed the destination? Undo must keep the parent’s earlier work.
+- [Choosing the current context](#which-context-does-a-model-method-use) Can a callback from a closed preview write into the parent? It may still hold the old task-local value.
+- [Registering the schema](#describe-the-sync-model) How would an omitted child be detected before opening a store? A missed type could make a valid account look incomplete.
 
 ## One save, two stays
 
@@ -21,7 +36,7 @@ The last three rows are alternatives. A sheet reads its parent's draft plus its 
 
 ## What the commit tree preserves
 
-In this illustrative example, both editors show the same stay after the sheet closes. The green box groups the edits that roll back with the sheet. It shows the result of the nested [move action](#declaring-a-linked-move) as two dates. Both roll back together. On the left the parent chose Spain before opening the sheet, so Spain survives. On the right the sheet chose Spain, so undo removes it too.
+Compare two runs of the same editor after the traveler accepts the sheet. Both now show Spain and March 12. The green box groups the changes that Undo removes together, including both dates in the nested [move action](#declaring-a-linked-move). On the left the parent chose Spain before opening the sheet, so Spain survives. On the right the sheet chose Spain, so Undo removes it too.
 
 ![Both drafts show Spain and March 12. Rolling back the sheet restores both dates to March 10, leaving Spain when the editor changed the region and France when the sheet changed it.](illustrations/commit-tree.svg)
 
@@ -39,7 +54,17 @@ After the outer save, keep its tree intact even when a later edit replaces one f
 
 The trip through March 10 is still on disk. [Where hides it](04-where.md#use-the-existing-launch-gate) until the tablet can safely open that history. Consumers own the lock screen and Retry action. CloudSyncKit reports the decision and enforces it even if the consumer misses an update.
 
-[WhereDatabase.swift](WhereDatabase.swift) shows the proposed startup API. Construct a `SyncStore` once with its schema, configuration, upgrade policy and new-history policy. Construction checks registration. The optional discard callback is in place before recovery. The first `try await store.open()` starts preparation. Concurrent callers share that work. Each successful call returns the root context bound to the current admitted copy.
+In [WhereDatabase.swift](WhereDatabase.swift), Where’s process gate first verifies which account may prepare a store. This permission covers a single session. It lets CloudSyncKit check for an upgrade while the app still hides the trip. It cannot open an editor.
+
+Construct a `SyncStore` for that account and session with the schema, configuration, upgrade policy and new-history policy. Construction checks registration. Install the optional [discard callback](#notify-the-app-about-discarded-saves) before recovery starts. It can report unpublished saves lost on confirmed expiry. A temporary outage leaves the queue intact.
+
+The first `try await store.open()` starts preparation. Concurrent callers share that work. Each successful call returns the root context for the current verified copy. Cancel one waiter during migration. Only that call should end. The other must receive the verified root or the actual opening error. Retiring the store ends both waits and invalidates any late result.
+
+Pass a revocable permission for this exact preparation into the store. The same account can return after a switch, so its ID cannot identify the session. Check permission when dispatching a request, installing a copy and committing a write. Delay both `open()` and `respond(to:with:)` across A → B → A. If revocation wins, no new request or installation can proceed. If a request already reached the service, [verify its outcome in the new session](03-transport.md#authorize-a-data-version-upgrade) before relying on it.
+
+Where can then grant access to that root. The **grant** identifies the account and session. The **opening** identifies this particular store instance. The **generation** identifies the history in that store, which Reset or Replace can change. Switching from A to B and back may recover the same generation of A. That never revives the original grant or opening.
+
+Check the original grant and current root after each wait and before using a result. Treat `store.access` as a notification. A queued `.ready` from an old opening must never authorize a read. [Where’s launch example](04-where.md#use-the-existing-launch-gate) follows a region lookup through a change of account.
 
 The launch gate can observe `store.access` independently. Deliver the current decision and subsequent changes without a gap. This excerpt leaves out account and compatibility failures, which still take precedence.
 
@@ -126,6 +151,17 @@ Suppose two offline devices each add a stay. Both additions must survive without
 
 Each owner controls creation of its children. Changes go through a context. The example uses `Members<PlannedStay>` so callers can fetch stays in a snapshot without loading the account’s GPS history. [Q-09](README.md#q-09) asks whether this makes the read boundary clear.
 
+Compare the same API on a device with years of GPS history. Use a single snapshot for the two indexed queries in `GPSRecording.rawInput`. Select the day’s samples by time, then corrections by sample ID. A correction written tomorrow can still change today’s report.
+
+```swift
+let input = try await root.read { snapshot in
+    let account = try snapshot.fetch(Account.self, id: .primary)
+    return try account.gpsRecording.rawInput(in: march10, from: snapshot)
+}
+```
+
+These are raw inputs. [LocationHistoryReader](../../Apple/Apps/Where/WhereCore/Sources/Devices/LocationHistoryReader.swift#L29-L68) still applies device cutoffs, attribution and correction precedence. Read the corresponding removal and region policies in that same snapshot. Exercise a correction delivered before its sample, a sample exactly at midnight on March 11 and a correction arriving between the two queries. The next snapshot should reveal the change without loading every year.
+
 | Declaration | Behavior to check |
 | --- | --- |
 | Required owned child | Create it with its parent. Derive its identity from the parent ID and stable relationship ID. Each device has its own settings. Renaming the Swift property cannot change that identity. |
@@ -135,7 +171,7 @@ Each owner controls creation of its children. Changes go through a context. The 
 
 Try storing the owner ID on each member. Query membership through the context. Observers must still see the new members. Test [explicit deletion of an owner](#what-did-the-traveler-delete) separately.
 
-In the [GPS example](WhereModel.swift), `@Owned(.appendOnly)` allows inserts and reads through the same `Members` API. A sample and a [correction](../../Apple/Apps/Where/WhereCore/Sources/DataResolution/SampleAttributionRevision.swift) have separate identities. Retry an identical insertion and require no change. Reject a different value under the same ID, even via a direct draft or import. Resetting a correction adds a new revision. Where computes the effective attribution when the sample and corrections are available. This rule concerns ordinary edits within a history. It does not prescribe physical retention or override account erasure.
+In the [GPS example](WhereModel.swift), `@Owned(.appendOnly)` allows inserts and reads through the same `Members` API. A sample and a [correction](../../Apple/Apps/Where/WhereCore/Sources/DataResolution/SampleAttributionRevision.swift) have separate identities. Retry an identical insertion and require no change. Reject a different value under the same ID, even via a direct draft or import. Resetting a correction adds a new revision. Where computes the effective attribution when the sample and corrections are available. This rule concerns ordinary edits within a history. Physical retention and account erasure have separate rules. [Converting older GPS data](04-where.md#what-if-two-samples-have-one-id) must preserve ambiguous samples or stop before publication.
 
 ## Which changes compete?
 
@@ -175,26 +211,25 @@ Start each example without France. The phone adds France to favorites at 08:00 U
 
 The store owns infrastructure and exposes a root context. Keep reading, observation and editing on contexts. Root reads see committed values. Offer short transactions for actions and child contexts for longer work. A child can observe its own drafts. Existing [WhereStore](../../Apple/Apps/Where/WhereCore/Sources/Persistence/WhereStore.swift#L62-L68) nested `perform` calls share one transaction and cannot provide this independently cancelable sheet.
 
-Illustrative Swift at the WhereCore boundary once access is ready. Omitted details include error presentation, cancellation and registration. The proposal leaves domain values immutable. An editor can expose ordinary mutable draft fields.
+Illustrative use through [WhereCore’s proposed coordinator](WhereModel.swift). These calls occur on different UI events. The editing flow retains `editor` between them. Closing the sheet leaves the earlier destination draft in that editor.
 
 ```swift
-let root = try await store.open()
-let editor = root.edit()
-var trip = try await editor.draft(PlannedStay.self, id: stayID)
-trip.region = spain
-try editor.update(trip)
+let editor = services.plannedStays.editTrip(stayID: stayID)
+try await editor.changeDestination(to: spain)
+var move = try await editor.moveSharedDay(to: march12, replacing: nil, confirm: showMove)
 
-let sheet = editor.edit()
-try await sheet.apply(confirmedMove, checking: preview)  // One action commit in the sheet
-let move = try await sheet.save()     // One commit in the editor
-
-if undoMove, let move {
-    try await editor.rollbackLast(expecting: move)
+// If the traveler taps Undo before saving the trip:
+if let move {
+    try await editor.undo(move)
 }
-try await editor.save()               // Publish the remaining tree
+try await editor.save()  // Spain, with both original March 10 endpoints
 ```
 
-In [WhereModel.swift](WhereModel.swift), `sheet.preview` captures the proposed values and their basis without keeping a storage transaction open while the traveler decides. `apply(_:checking:)` rechecks the proposal against the view immediately before the action at each enclosing save. Check the participants’ revisions too. A [new conflict](04-where.md#prove-one-workflow-before-moving-the-rest) can leave the displayed dates unchanged. Undoing the action removes its check. A receiver validates the authored move and merged result without rerunning the preview.
+To keep the move, save without Undo. Canceling the parent closes the editor and discards all its pending work. Declining the sheet confirmation only closes that sheet. A rejection or cancellation before acceptance leaves no child commit. If an outer save needs a new preview, keep the editor and the traveler’s inputs for the next attempt while access remains valid.
+
+The [Swift example](WhereModel.swift) proposes a `Preview<MoveSharedDay>` containing the exact action, its display values and its basis. The traveler confirms that proposal. `sheet.apply(proposal)` never takes a second date or a separately constructed action. No storage transaction spans the prompt.
+
+At application and each enclosing save, recheck the proposed change against the view just before the action. That includes the participants’ revisions and the choice of neighbor. A [new conflict](04-where.md#prove-one-workflow-before-moving-the-rest) can leave the displayed dates unchanged. Undoing the action removes its check. A receiver validates the authored move and merged result without rerunning the preview.
 
 A nonempty sheet returns the commit it added to the editor. A no-op returns `nil`. The proposed `expecting:` argument checks the identity of the latest pending commit. A delayed retry must never undo a different commit. Accepting or undoing the sheet changes the editor’s observable state in one step. Neither operation changes root readers or queues an upload. An editor-wide rollback discards its own work and accepted children together. Rolling back pending work cannot retract a published commit.
 
@@ -206,17 +241,57 @@ If another writer extends the stay, refresh untouched fields and their baselines
 
 When disconnected writers have already saved, apply the [declared merge policies](#which-dates-should-survive). They cannot waive the preview checks for an open editor.
 
-### Which context does a model method use?
+### How can the editor retry an accepted move?
 
-In [WhereModel.swift](WhereModel.swift) the coordinator chooses the sheet. CloudSyncKit binds a read-only view while the preview runs. The model can read `SyncContext.current` without taking a context argument. Return the values and their revision evidence before asking the traveler to decide.
+Suppose the editor has Spain and an accepted move to March 12. The next stay now ends on March 21 instead of 20 because another device extended it. The outer save rejects the stale confirmation and identifies its pending sheet commit. Calling the ordinary move again on 12 / 12 would find no change. The [current neighbor rule](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift#L24-L36) needs the original 10 / 10.
+
+Try [reopening only the newest pending child](WhereModel.swift) for review. The sheet starts on the refreshed parent just before that child. It sees Spain, 10 / 10 and the new end date. The current editor still holds the first proposal while the sheet is open.
 
 ```swift
-let preview = try await sheet.preview {
-    try await plan.previewMove(for: stayID, movingTo: newDeparture)
+// Alternative to Undo. Save identified the retained move, and the traveler chose Review.
+if let stale = move, let replacement = try await editor.moveSharedDay(
+    to: march12, replacing: stale, confirm: showMove
+) {
+    move = replacement
+    try await editor.save()
 }
 ```
 
-When the traveler confirms, `sheet.apply` binds the private action child. A nested action gets its own child. A short write such as `try await root.transaction { try await plan.add(stay) }` uses the same convention. Reading the binding has no save side effect. Keep explicit handles for editing, saving, undo and observation. Validators and merge policies have only their declared inputs.
+Here `move` is the retained, mutable sheet token. On confirmation recheck its identity, the participants and the new preview. Atomically replace the child with one newly validated commit. Canceling the review or losing the race leaves the editor intact. A stale Undo cannot remove the replacement. If there is no unique neighbor, offer to undo the old move and keep Spain. If newer children exist, follow [newest-first undo](#rolling-back-a-child) before revisiting this one.
+
+This is a [Q-09 proposal](README.md#q-09). The library has to retain the original decision scope while recomputing a preview. For a [single stay extended to March 12](04-where.md#prove-one-workflow-before-moving-the-rest), show the effect of an unseen March 10 arrival instead of silently treating it as already settled. That case needs no linked move.
+
+### Which context does a model method use?
+
+In both sketches the editor chooses the sheet, the preview reads its draft, and only an accepted proposal writes. The model method needs a temporary read capability. [Q-09](README.md#q-09) asks whether that capability should appear in its signature.
+
+```swift
+// Pass the read-only view explicitly.
+let proposal = try await sheet.preview { view in
+    let account = try await view.fetch(Account.self, id: .primary)
+    return try await account.plannedStays.previewMove(for: id, movingTo: day, in: view)
+}
+```
+
+```swift
+// Bind the same view for this operation, as in WhereModel.swift.
+let proposal = try await sheet.preview {
+    let account = try await SyncContext.current.fetch(Account.self, id: .primary)
+    return try await account.plannedStays.previewMove(for: id, movingTo: day)
+}
+```
+
+Passing the view makes it clear what the helper reads. A scoped binding avoids passing it through each helper. Both need the same lifetime check. If a delayed task resumes after the preview ends, even before the traveler closes the sheet, its read authority has expired.
+
+| Step | Binding and effect |
+| --- | --- |
+| Preview March 12 | Read the sheet, including Spain from the parent. Reject writes. |
+| Wait for confirmation | No preview binding. The calendar still shows March 10. |
+| Confirm and call `sheet.apply(proposal)` | Bind a private child. Apply both dates or neither. |
+| Accept the sheet | Give the editor one pending commit. A late callback cannot use either closed scope. |
+| Save the parent | Validate the draft and publish one complete result. |
+
+A nested action gets its own child. A short transaction uses the same convention. Keep explicit handles for editing, saving, undo and observation. Validators and merge policies receive only their declared inputs.
 
 Try a task-local binding to a short-lived identifier, following the [existing store’s scoped transaction IDs](../../Apple/Apps/Where/WhereCore/Sources/Persistence/SwiftDataStore.swift#L721-L731). Keep the mutable state isolated. Check the operation, admitted copy and permitted access at the point of use. Expire the binding when the operation returns, throws or is cancelled. Restore the enclosing binding on exit. A missing or expired binding must fail without falling back to a parent or root.
 
@@ -254,15 +329,15 @@ The traveler can move a shared day or change just one stay. Matching dates alone
 
 An action can also span separate branches. For example, [Reset to GPS](../../Apple/Apps/Where/WhereCore/Sources/Journal/DayJournal.swift#L271-L287) clears a manual override and resets the relevant sample corrections together. No extra persisted parent is needed to group that work.
 
-The same action can run in a short transaction. Here `preview` is the proposal the traveler confirmed before starting that transaction.
+The same action can run in a short transaction. In this example `proposal` came from a preview on the root. Recheck it inside the transaction. A sheet proposal cannot be applied to a different draft.
 
 ```swift
 try await root.transaction { context in
-    try await context.apply(confirmedMove, checking: preview)
+    try await context.apply(proposal)
 }
 ```
 
-Require explicit `SyncAction` conformance. The protocol requires `func apply() async throws`. The `@SyncAction` macro describes the participating models and the `@LinkedFields` declarations identify the protected endpoints. The coordinator calls `sheet.apply(move, checking: preview)`. Calling `move.apply()` directly has no matching action child, so `SyncContext.current(for: self)` must fail before either edit. Require a diagnostic for an incomplete declaration when registering the model.
+Require explicit `SyncAction` conformance. The protocol requires `func apply() async throws`. The `@SyncAction` macro describes the participating models and the `@LinkedFields` declarations identify the protected endpoints. Calling `proposal.value.apply()` directly has no matching action child, so `SyncContext.current(for: self)` must fail before either edit. Require a diagnostic for an incomplete declaration when registering the model.
 
 Run the action in a child context. It may set the first departure to March 12 while the second arrival is still March 10. Validate the complete change before accepting one nonempty child commit. A thrown error or failed check leaves the caller’s draft unchanged. Neither caller registers rules. Recheck the preview at save time. A missing rule must never turn a confirmed move into two independent edits.
 
@@ -279,9 +354,10 @@ The [ownership tree](#who-owns-a-stay) says which objects live together. The [co
 @LinkedFields(\.first.departure, \.second.arrival)
 struct MoveSharedDay: SyncAction {
     let plan: PlannedStays
-    let first: PlannedStay
     let second: PlannedStay
-    let day: CalendarDay
+    let edit: PlannedStayEdit
+    var first: PlannedStay { edit.original }
+    // Initializer, mutation and validation omitted.
 }
 ```
 
@@ -373,7 +449,26 @@ For the linked stays, record the proposed release against the specific move it e
 
 ## Describe the sync model
 
-[WhereDatabase.schema](WhereDatabase.swift) lists the persisted types, actions and migration steps for the current model. Run the same registration through the bundle check in CI and at store construction. Match by stable ID. Reject duplicates, missing owned models or relationship targets, missing actions, missing migration steps for supported transitions and disagreement with the model bundle. For example, omit `Device.Settings` and fail before creating a local copy. Validators and merge policies come from their declarations. Callers never register them individually.
+The [first registration example](https://github.com/kyleve/Stuff/blob/a2a356da21440dbeff1bbe13567560da0bcb3fac/Plans/2026-12-18-cloud-sync-kit/WhereDatabase.swift#L11-L38) listed every stored type. The [revised sketch](WhereDatabase.swift) starts from `Account.self` and follows the declared ownership tree. This would register types even when a collection is empty or an optional child is absent. It would never follow arbitrary references, create an Account or give it special lookup behavior.
+
+Compare these alternatives for the same sample schema. Actions and migrations stay explicit in both.
+
+```swift
+// Enumerate each stored type at the database boundary.
+let models = [
+    Account.self, PlannedStays.self, PlannedStay.self, SyncedSettings.self,
+    Devices.self, Device.self, Device.Settings.self, GPSRecording.self,
+    LocationSample.self, SampleAttributionRevision.self,
+    Regions.self, RegionSettings.self, RegionSettings.Appearance.self,
+] as [any SyncedModel.Type]
+
+// Or generate the same set from the owned relationships.
+let modelsFromOwnership = ModelRegistration.ownedTree(from: Account.self)
+```
+
+An explicit list gives a single place to audit. It also makes a developer name `Device.Settings` a second time after declaring it on `Device`. Starting from the ownership tree removes that step but needs useful diagnostics for missing declarations. The choice stays open in [Q-09](README.md#q-09).
+
+Generate the same descriptor for both examples. Compare it with the frozen bundle in CI and at construction before opening a file. Reject duplicate IDs, missing owned types, unresolved references, missing actions and missing migration steps. Omit `Device.Settings` from the list, then break its ownership declaration separately. Check the diagnostic for each. If a generator misses both the declaration and descriptor, the independent [historical fixture](03-transport.md#replay-past-models) still needs to catch the loss. Validators and merge policies come from their declarations.
 
 The initial proposal has no predecessors. The [illustrative visit conversion](#migrate-ordinary-domain-objects) belongs in the destination schema with `DayVisit` and `migrations: [ConvertSameDayStays.self]`. Registering a transition describes what the store can do. It grants no authority to advance the shared version.
 
@@ -522,6 +617,8 @@ The traveler moves the shared day between two stays from March 10 to March 12. T
 | Second, March 10–20 | Arrival becomes March 12 | Departure March 20 at revision 42 |
 
 WhereCore declares the fields a validator needs and identifies the two stays in the confirmed move. CloudSyncKit takes the required values from the same view it validated. Include each unchanged input’s actual value, object and field identity, original revision, author and time. The caller supplies no separate list of reads. Reading an unrelated stay while editing adds nothing. If a field was legitimately absent, preserve that absence and the applicable model version. A read fallback creates no field revision.
+
+For `MoveSharedDay`, the owner also checks membership of the two named participants. Carry their membership evidence for that plan. Looking at the other stays to find a unique neighbor is part of the local confirmation check. That lookup does not make the whole collection an input to the imported action.
 
 The receiver can check the authored pairs from the commit alone. Carrying March 1 does not create a new arrival edit, settle a conflict by itself or give March 1 a later timestamp. If the tablet independently moved arrival to March 5, [the two stays can now read 5–12 and 12–20](03-transport.md#verify-the-original-dates).
 
@@ -727,24 +824,31 @@ Test both delivery orders, duplicate attempts, restart, and a new reader with on
 
 ## Observe a result across types
 
+A verified download can contain an [unresolved conflict](#when-nobody-responds). The first read and each update must distinguish an empty plan from one that cannot be shown. The proposed `QueryResult` carries the same availability in both paths.
+
 ```swift
-let summaries = root.observe { snapshot in
-    let account = try snapshot.fetch(Account.self, id: .primary)
-    let stays = try snapshot.fetch(account.plannedStays.stays)
-    let home = account.syncedSettings.forecastHome
-    return PlanningSnapshot(stays: stays, homeRegion: home)
+enum QueryResult<Value> {
+    case current(Value)
+    case pending(previous: Value, reason: PendingReason)
+    case unavailable(PendingReason)
 }
 ```
 
-See [WhereModel.swift](WhereModel.swift) for the coordinator’s display order. Deliver an initial result and subsequent relevant snapshots without missing an intervening update during subscription. Capture all reads for one result at the same local revision. Include inserts and removals that change query membership. Recomputing after every commit is sufficient initially. A slow observer may skip superseded snapshots if it catches up to a complete one. Preserve separate local and external origins for [Where's reconciliation](../../Apple/Apps/Where/WhereCore/README.md#persistence--writes).
+An authorized previous result can appear as pending. Without one, use `.unavailable`. A storage failure still throws the original error. A revoked grant invalidates all three results. A caller such as onboarding that needs a current answer can use `requireCurrent()` to reject both incomplete cases.
+
+[WhereModel.swift](WhereModel.swift) uses one query for `root.read` and `root.observe`. Both read the stays and Home in a single snapshot. Subscription provides its own first result. A separate read followed by subscription can miss a commit between them.
+
+Include inserts and removals that change query membership. Recompute on a commit or a durable change in availability, including a new or cleared issue. An availability change can require a refresh even when no value changed. Keep it distinct from a successful save and preserve separate local and external write origins for [Where’s reconciliation](../../Apple/Apps/Where/WhereCore/README.md#persistence--writes).
+
+A slow observer may skip superseded snapshots if it catches up to a complete one. In a [mounted calendar](04-where.md#prove-one-workflow-before-moving-the-rest), hold a pending result long enough to check that the warning appears and clears even if the dates stay the same.
 
 After the first sync, use typed references and declared requirements where Where needs them. A missing required member or dependency keeps a commit staged. Report what is pending, retain the last safe result when permitted and allow unrelated complete work. If a query has no safe result, report it as unavailable. Genuinely incompatible active data still triggers the existing lockout. An optional profile can arrive later without suppressing a valid GPS sample. Missing, explicitly cleared and deleted are distinct states.
 
-Illustrative delivery of the same linked move to two compatible devices. The returning tablet has a complete copy with both dates set to March 10. The new phone is downloading the account for the first time.
+Illustrative delivery of the same linked move to two compatible devices. The returning tablet has a complete copy with both dates set to March 10. The new phone is downloading the account for the first time. In this example the receiver can already identify which stays are affected from verified evidence. Unidentified bytes alone cannot establish that a particular trip is pending.
 
 | Received so far | Returning tablet | New phone |
 | --- | --- | --- |
-| Only the first change | 10 / 10, update pending | Waiting for history |
+| Move identified, one required part missing | 10 / 10, update pending | Waiting for history |
 | Restart, still missing the second | 10 / 10, update pending | Waiting for history |
 | Both changes and dependencies verified, older GPS history still downloading on the phone | **12 / 12** | Waiting for history |
 | [Full history verified and installed](03-transport.md#verify-the-first-download) on the phone | **12 / 12** | **12 / 12** |
@@ -812,55 +916,27 @@ Let the consumer register an optional callback on the [store](#check-access-befo
 
 **Proposed delivery.** Prepare the summary before retiring the queue. After installation, check that the replacement session still has access and dispatch outside the transaction. Drop a delayed callback on a switch, even if the original account returns. A crash before installation must produce no callback. If the process exits after installation, the consumer can miss the callback. Keep no durable notification queue or copies of the edits for this purpose.
 
+## Decisions and revisions
+
+- December 20–21 · The [shared decisions](README.md#shared-decisions) on nested commits, validation and evidence set the behavior. The disk layout, macros and Swift spelling are still candidates.
+- December 26 · [Q-09](README.md#q-09) compares explicit registration with ownership traversal and explicit reads with scoped access. The revised example ties each move to one preview so the caller cannot change its date after confirmation. A retained editor keeps the parent draft through a declined sheet.
+
 ## Refinement and resume point
 
-December 21 · [review the first read](WhereDatabase.swift) and the [scoped context](#which-context-does-a-model-method-use) with the editor. Keep [Q-09](README.md#q-09) open for the rest of the API review.
+**Next design review.** Walk [the proposed editor](WhereModel.swift) from the first read through a delayed confirmation and cancellation. Compare [the two registration paths](#describe-the-sync-model) and decide what a caller must pass to a model method. No library work has started.
 
-December 21 · [review the caller interface](README.md#q-09) for ownership, validation and nested saves in [WhereModel.swift](WhereModel.swift).
+**Before implementation.** Resolve the API choices that affect the first editor and identify what must survive a save under [Q-06](README.md#q-06). The three completed experiments supply test cases. None demonstrates durability. Bound the first comparison to an isolated file, one planning query and the two stays.
 
-December 21 · [restart during check-in](#check-access-before-editing) with a reconciled save still queued.
+| Story and requirements | Evidence for refinement |
+| --- | --- |
+| US-01 · R-02, R-05 | Repeat the [positive replay](experiment-results.md#why-a-valid-save-can-get-stuck) and [both stalls](experiment-results.md#when-every-edit-has-arrived). Measure local cost as the number of neighbors and concurrent writers grows. |
+| US-02 · R-03, R-08 | Validate, undo, cancel and retry in nested contexts. Race a subscription with a commit. Reopen the file with an [unanswered issue](#when-nobody-responds) and no active UI. |
+| US-03 · R-04–06 | Interrupt check-in, account cleanup and [replacement](#replace-an-expired-copy). Compare pending edits, exact retry bytes, authority and recording preference after restart. |
+| US-04 · R-01, R-09–10 | Require diagnostics for missing policies. Rehearse an interrupted [migration](#migrate-ordinary-domain-objects) and compare incremental validation with a full pass. |
 
-December 21 · test the [discard callback](#notify-the-app-about-discarded-saves) with a nested save, a restart and a session change.
+Repeat [#738's competing save](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift#L126-L164) on disk. A v6 writer prepares to delete a row. A second writer saves a v7 change to it after the v6 writer's final check but before its delete commits. Reopen the file. Verify the raw v7 payload and requirement survive together, a v6 reader cannot use incompatible data, and retrying cannot reapply the delete. A pre-save check alone failed this test in #738.
 
-December 21 · [restart during checkpoint refresh](#replace-an-expired-copy) with an eligible unpublished edit and an incomplete import.
-
-December 21 · [retry the persisted manifest and parts](#save-current-values-and-pending-work-together) after changing encoders. Measure the extra space while publication is uncertain.
-
-December 21 · preserve [the saved tree](#save-current-values-and-pending-work-together) independently of later edits to the indexed objects. Its serialized form can span several records.
-
-December 21 · compare [incremental and full validation](#what-can-a-retry-reuse) for a GPS batch with and without a stay edit.
-
-December 21 · compare [forced replacement](#replace-an-expired-copy) with [signing out and back in](04-where.md#should-recording-preferences-sync) after an offline recording change.
-
-December 21 · if the roadmap’s local fields enter scope, [check a mixed save through replacement](#replace-an-expired-copy).
-
-December 21 · [interrupt account cleanup](#discarding-an-accounts-local-copy) and deliver stale saves after returning to the original account.
-
-December 21 · [measure publication history](#measure-local-costs) through restart and replacement. A later independent GPS sample must leave an unpublished stay queued.
-
-December 21 · exercise a [migration context](#migrate-ordinary-domain-objects) on disk with an exact same-day stay. Interrupt the replacement and verify rollback, stable identity and validation before visibility. Check that conversion alone queues no upload. Verify that an interrupted preparation leaves the prior state and pending work intact. Compare [both failure policies](#how-a-migration-handles-failure) with the same complete input. Verify [repair eligibility](#when-a-quarantined-value-can-return) after an unrelated edit, a rename and a clear.
-
-December 21 · compare [the two list results](#which-changes-compete) locally and after replay. Check [the two 08:30 additions](#does-france-stay-a-favorite) against the same removal. Only one builds on it.
-
-December 21 · check [commit, object and field revisions](#what-each-revision-tells-us) against the two sheets and the stale preview. Measure the shared vector and any extra evidence before choosing an encoding.
-
-December 21 · check [independent child identities](#who-owns-a-stay) and [one action inside a sheet](#declaring-a-linked-move). Verify the undo boundary and use the [edited revision](#when-a-later-edit-can-leave-a-gap) to distinguish a concurrent split from a later deliberate edit.
-
-December 21 · inspect [both roles of a date](#what-travels-with-an-edit) in the queued commit. Verify that the declarations capture the required values without tracking arbitrary reads.
-
-December 21 · verify the [durable queue and indexed values](#save-current-values-and-pending-work-together) through two offline saves. The in-memory replay predates immutable commit transfer.
-
-December 21 · check the [large import](#one-stay-still-uses-the-import) across restart and retirement. [01b](01b-equivalence.md#what-the-comparison-showed) did not model trees.
-
-December 21 · compare [accepting the displayed dates](#when-a-hidden-arrival-can-return) with explicit resolution and a save outside the date group on disk. Inspect the queued edits and the scope of each decision. The earlier replay did not test these rules. [01b](01b-equivalence.md#what-the-comparison-showed) covers one date group with fixed inputs. Check the stored bytes, editor and restart behavior separately.
-
-Test [an unanswered issue](#when-nobody-responds) without a UI or an active observer. Omit the fallback in a declaration and require a compiler diagnostic. Restore it and check that reobserving after a restart produces one issue for the same unresolved inputs.
-
-December 20 · outline only. Exercise [both undo sequences](#rolling-back-a-child) and [all three March 9–8 requests](#when-to-validate). Try the direct invalid edit in a sheet, a transaction and an outer save. Correct it and retry. Confirm that no failed attempt reaches the next context. Include [an invalid edit masked by a valid later departure](03-transport.md#compare-the-same-outcomes) in the import tests.
-
-Verify the [Q-02](README.md#q-02) date and deletion decisions on disk. Establish how to recover both validated date pairs from compacted records and measure the extra cost. Repeat [the four-date recovery](experiment-results.md#why-a-valid-save-can-get-stuck) on disk. Verify that a snapshot preserves concurrent candidates and the revisions of fields used for validation. Compare with the [in-memory baseline](experiment-results.md#revision-cost) and measure how requirements grow as neighbors change.
-
-Identify the smallest Where editor and query that exercise the contract. Verify sibling writes through commit, a delayed child, the canceled parent, subscription races, retries and reopening a temporary file. Repeat [#738's competing save](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift#L126-L164) on disk. A v6 writer prepares to delete a row. A second writer saves a v7 change to it after the v6 writer's final check but before its delete commits. Reopen the file. Verify the raw v7 payload and requirement survive together, a v6 reader cannot use incompatible data, and retrying cannot reapply the delete. A pre-save check alone failed this test in #738.
+Revisit [Q-07](README.md#q-07) at the attachment measurement. [Q-03](README.md#q-03) and [Q-04](README.md#q-04) still gate real transport and admission. They need no live account to compare local candidates.
 
 When adding the library, follow the [target contract](../../.agents/references/targets.md#targets) and [module documentation rules](../../.agents/references/repository-docs.md). Keep declarations in `Apple/Shared/CloudSyncKit`, register the library in `Package.swift` and ordinary tests in `Tests/Project.swift` and `TestSuites.swift`. Decide the macro implementation and physical store after measuring. No app rollout here.
 

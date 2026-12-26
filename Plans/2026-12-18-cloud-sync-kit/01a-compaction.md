@@ -2,13 +2,24 @@
 
 **Status** `complete` · **Depends on** [01 · Versioned objects](01-replay.md) · [Overview](README.md) · [STU-391](https://linear.app/kve/issue/STU-391)
 
-**Scope of this result.** This experiment required every pending edit to survive a refresh. The owner later allowed a device to [discard unpublished edits](README.md#when-a-device-must-start-fresh) if it must start fresh because the service can no longer merge from its last synced state. Even recent edits can be lost. This model has no such expiry decision. [03](03-transport.md#test-a-forced-resync) owns the new check.
+## Summary
 
-A phone starts compacting its database after a commit count or age threshold. Either can start an attempt. Neither proves that it is safe to delete anything.
+A phone replacing shared history can lose a tablet’s correction if the tablet publishes while the phone is copying.
 
-A tablet publishes a correction while the phone is still copying. If the phone replaces the history it sees at the end with the copy it made at the start, the correction disappears. A backup made before the tablet wrote would miss it too.
+1. **Any device can prepare a checkpoint.** In the bounded model the service had to check the shared revision at publication. A check just before sending was too early.
+2. **Cleanup needs proof of acceptance.** The model kept the old inputs until publication was confirmed and preserved uncertain uploads across interruption and retry.
+3. **This check assumes the device can still catch up.** If the service has retired the device’s starting history, a later decision permits discarding even a recent unpublished save. This experiment cannot justify that loss or authorize deletion in a real store.
 
-**Question.** Can any compatible device attempt compaction while every required effect of published work stays recoverable and unpublished offline work survives a forced refresh? The owner requested bounded PlusCal reasoning on December 20. The [earlier model](../../Specifications/Where/CloudSyncKitCommitVisibility/README.md) tests one writer and partial receipt. It has no competing checkpoint publishers or deletion.
+## Which refresh did we check?
+
+A count or age threshold can trigger an attempt to replace shared history. Neither tells the phone whether its snapshot is still current. Even a backup taken when the phone started would miss the tablet’s later correction.
+
+| Same unpublished correction on the phone | What happens to it | Evidence |
+| --- | --- | --- |
+| The phone is behind, but its edits are still eligible | Keep it queued through the refresh until covered by shared history. | Checked here |
+| The service confirms the phone’s starting history has expired | [Forced resync](README.md#when-a-device-must-start-fresh) can discard it, even if recent. | Later decision to test in [03](03-transport.md#test-a-forced-resync) |
+
+The owner requested bounded PlusCal reasoning on December 20. The [earlier model](../../Specifications/Where/CloudSyncKitCommitVisibility/README.md) tests one writer and partial receipt. It has no competing checkpoint publishers or deletion.
 
 ## Candidate to challenge
 
@@ -31,13 +42,15 @@ A crash before the request reaches the server poses a second risk. The old head 
 
 This illustrates the [Preflight counterexample](../../Specifications/Where/CloudSyncKitCompaction/README.md#failure-traces-to-replay). A is the original history and B is a new tablet edit. Even a full check at submission is too early. Checking only whether the checkpoint ID changed also fails because the newer history can still use the same checkpoint.
 
-**Decision for the next experiment.** Let devices compete to prepare a replacement. Require a conditional publication by every writer. Only a confirmed winner may initiate cleanup of its covered inputs. Keep uncertain candidates intact. No device needed to be the sole compactor. The publication authority still had to compare and replace the head atomically. How to prevent starvation or reclaim abandoned uploads is still open.
+## Decisions and revisions
+
+December 20 · The [race above](#what-the-race-showed) supports competing proposals with a conditional write by every publisher. Only a confirmed winner may initiate cleanup of its covered inputs. Keep uncertain candidates intact. The model assumes the service can atomically compare and replace the head. How to prevent starvation or reclaim abandoned uploads remains open in [Q-06](README.md#q-06).
 
 Keep the old recoverable data through verification and confirmed publication. The model assumes that durable storage preserves what it accepted. Before a destructive trial, independently test restoration and recovery of newer commits. No lifetime for a second backup follows from this result.
 
 ## Verification and limits
 
-- Use the repository [protocol tooling](../../Specifications/Where/README.md) and [verification skill](../../.agents/skills/tla-verify-protocol/SKILL.md). Add a source-only PlusCal concern under `Specifications/Where/CloudSyncKitCompaction` with an opt-in manifest, configurations and mapping. No app, Swift test or live account changes.
+- Use the repository [protocol tooling](../../Specifications/Where/README.md) and [verification skill](../../.agents/skills/tla-verify-protocol/SKILL.md). Add a source-only PlusCal concern under `Specifications/Where/CloudSyncKitCompaction` with a manifest, configurations and mapping. No app, Swift test or live account changes.
 - Start after a retention trigger with one durable published commit. Vary one and two compaction attempts and one and two independently pending uploads. Separate preparation from publication and cleanup. Include interruption or lost replies, delayed writes, retry and competing proposals. Treat a commit's data and necessary decision evidence as separate, finite obligations. Use an independent record of accepted commits to check recoverability.
 - Challenge the same safety properties with premature deletion, partial replacement, stale publication, ambiguous cleanup and a refresh that drops pending work. Require a named violation and inspect each trace. Check each offline ID independently. It must remain in the durable queue or be covered in full by the current head. Use negated assertions to witness competition, successful resubmission after refresh, recovery and actual deletion. Check types and deadlock. Allow indefinite network delay without assuming eventual success.
 - Run `./tla-check --list` and `./tla-check CloudSyncKitCompaction CloudSyncKitCommitVisibility`. Check the translated model and logs, then `git diff --check` and plan references. Retain the source, cases, bounds, tools, results and proposed regression schedules. Keep generated files under ignored build storage.

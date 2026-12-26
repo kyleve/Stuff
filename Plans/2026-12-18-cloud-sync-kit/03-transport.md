@@ -1,17 +1,48 @@
 # 03. Can CloudKit deliver complete results after missed saves?
 
-**Status** `outline` · **Depends on** [01 · Versioned objects](01-replay.md), [01a · Compaction](01a-compaction.md) and [01b · Equivalence](01b-equivalence.md) · [Overview](README.md) · [STU-391](https://linear.app/kve/issue/STU-391)
+**Status** `outline` · **Depends on** [01 · Versioned objects](01-replay.md), [01a · Compaction](01a-compaction.md), [01b · Equivalence](01b-equivalence.md) · **Integrated replay also requires** [02 · Local contexts](02-local-contexts.md) · [Overview](README.md) · [STU-391](https://linear.app/kve/issue/STU-391)
 
-A phone saves a correction underground. A failed iCloud lookup must leave it queued. If the traveler [signs out or switches accounts](#when-the-icloud-account-changes) before it reaches iCloud, Where discards the local correction. No other account can receive it.
+## Summary
 
-A separate problem arises on first sync. A new tablet needs to know the minimum data version required to interpret the account. Compare two possible histories with the same first download.
+A phone may save offline or lose an upload reply, while a new tablet needs to know whether it has every change required for a reliable first read.
 
-| What the tablet has received | Actual requirement | Can a v6 reader open it? |
+1. **Keep each save intact through delivery.** Verify a manifest and every listed part before applying one outer commit. A lost reply leaves the original save queued until publication can be confirmed.
+2. **Open only a complete, compatible history.** Verify the account, the current data version and all changes through a required catch-up check. Bound any extra passes so ongoing recording cannot keep moving the target.
+3. **Recover without crossing accounts.** Ordinary interruptions keep eligible edits. Confirmed account departure discards the local copy. Verified expiry can also cost a recent unpublished change.
+4. **Test the same sync path on isolated devices.** A simulated service must let both library and consumer tests reproduce delivery failures. [Real transport evidence](#what-the-local-experiment-cannot-settle) is still needed before choosing a backend.
+
+## Review focus
+
+- [All saves present, dates still stuck](#can-a-complete-set-of-commits-still-stall) Can the reader recognize a valid combination without another edit? Complete delivery alone failed in two replays.
+- [A version change at batch 40](#what-can-change-without-a-new-batch) Can a stale writer still publish? A number alone cannot identify a compatible history.
+- [A lost request or a lost reply](#lose-a-request-or-its-reply) Can the same retry recover both cases? One has already changed shared state.
+- [A replacement during download](#when-a-download-outlives-its-commit) What proves the missing save is covered? A timeout alone could hide an incomplete trip.
+
+## Can a tablet open after batch 40?
+
+A batch is one publication of one or more saved commits. In this illustration the shared record for the history points to batch 40. The destination change and a larger import traveled in one batch. Each save still has its own manifest, listing one part for the change and two for the import.
+
+```mermaid
+flowchart TD
+    H["History head"] --> B["Latest batch · 40"]
+    B --> A["Save A · destination"]
+    B --> S["Save B · import"]
+    A --> MA["Manifest A"]
+    S --> MB["Manifest B"]
+    MA --> A1["Part A1"]
+    MB --> B1["Part B1"]
+    MB --> B2["Part B2"]
+```
+
+The tablet has downloaded every batch through 40. All the records it can see make sense to a v6 reader. Another device can activate a v7 counting rule without adding a batch. The same rows could now give the wrong totals.
+
+| Identical local batches | What the tablet can verify | Result for v6 |
 | --- | --- | --- |
-| A v6 publication | v6 is the only requirement | Yes, once completeness and ownership are verified |
-| The same v6 publication | v7 was also published but has yet to reach the tablet | No |
+| Through 40 | The current requirement is v6 | Open once ownership, completeness and the other checks pass. |
+| Through 40 | v7 was activated at 40 | Require an update. |
+| Through 40 | The current requirement is unknown | Keep first launch locked and offer Retry. |
 
-The visible records alone cannot distinguish these histories. A successful download can still leave a reader without enough evidence to proceed.
+This illustrative comparison is for a first download. A [returning phone](#when-can-a-device-edit-offline) can have recent authorization for offline use. A failed lookup alone cannot remove a correction it saved underground.
 
 ## One publication point per history
 
@@ -93,7 +124,9 @@ Extend the [initial publication model](#publish-the-initial-history-once) with b
 
 A v7 tablet can verify the shared v6 requirement while its user context stays closed. An automatic app update alone grants the tablet no authority to change the shared version. A new counting rule can change an existing report even when nobody edits a field. After [validating the shared history](#validate-the-history-before-publishing), publish the new minimum and [identify the transition](#one-upgrade-independent-local-migrations) for the whole account before relying on that rule. A compatible schema change needs no upgrade.
 
-Before sending, including on retry, recheck account identity, authority over this history, support for the target version and [WhereCore’s upgrade policy](02-local-contexts.md#who-authorizes-an-upgrade). A removed device cannot use either path. Test binding a confirmation to the account, history, generation and exact change from 6 to 7. Delay it across an account switch, replacement or removal. Reject the stale request. A confirmation for 7 cannot authorize 8. Automatic eligibility must never count as the user’s explicit choice.
+An eligible recorder on an established copy can upgrade automatically unless this installation chose Wait. An authorized traveler can also [confirm the upgrade](04-where.md#when-can-a-tablet-upgrade-an-existing-history) on a compatible device, even with recording off. A removed device cannot use either path.
+
+Before sending, including on retry, recheck account identity, authority over this history, support for the target version and [WhereCore’s upgrade policy](02-local-contexts.md#who-authorizes-an-upgrade). Bind confirmation to the account, history, generation and exact change from 6 to 7. Delay it across an account switch, replacement or removal. Reject the stale request. A confirmation for 7 cannot authorize 8. Automatic eligibility must never count as the user’s explicit choice.
 
 Switch from account A to B and back to A while the confirmation is onscreen. Even if the history and versions still match, reject the old response. Use the same [session invalidation rule](../../Apple/Apps/Where/WhereCore/README.md#L39) as store access. If A’s request was already accepted but its reply was lost, verify the published result in the new session without reusing the old confirmation.
 
@@ -305,6 +338,8 @@ Start with **local-only SwiftData and [CKSyncEngine](https://developer.apple.com
 ## Simulate sync across devices
 
 **Start with two independent edits.** A consumer should be able to [test a merge](04-where.md#test-a-merge-from-where) by saving on two devices, bringing them back online and checking the expected result on each. A normal merge test needs no knowledge of CloudKit records. [Q-08](README.md#q-08) also covers tests that deliberately interrupt sync.
+
+**What can run independently?** Start with protocol traces, simulated requests and isolated transport probes. Once [02](02-local-contexts.md) supplies the real local save and merge paths, use a small standalone consumer fixture here. It can exercise the public test API without importing Where. [04](04-where.md#test-a-merge-from-where) owns the first run through Where’s services.
 
 **Both suites need to exercise the production sync implementation.** Try one test support module, `CloudSyncKitTesting`, with a shared world for CloudSyncKit and its consumers. Each run creates isolated devices and one simulated CloudKit service, then cleans up the stores and pending tasks on success or failure. Each device runs CloudSyncKit’s actual save, queue, import, validation and merge paths against its own store.
 
@@ -724,7 +759,9 @@ Extend [CompatibilityLockout](../../Specifications/Where/CompatibilityLockout/RE
 
 For a returning installation, require a check-in when the time since `lastSuccessfulSyncAt` exceeds the configured retention interval. Check at launch and on resume. Enforce the same limit through commit. Keep the usual account, compatibility and recording checks. Only the service can confirm that the starting state has expired.
 
-**A verified check-in can finish with uploads pending.** For the current account, generation, history and local copy, obtain a fresh [target revision](#one-publication-point-per-history). Verify and apply everything through that target. Recheck that this session still owns the copy and its starting state remains supported. Reconcile local saves against [publication evidence](#which-commits-were-published) and verify that any remaining saves can still publish from their original starting state. A verified result of **no changes** counts too.
+**A verified check-in can finish with uploads pending.** For the current account, generation, history and local copy, obtain a fresh [target revision](#one-publication-point-per-history). Verify every required commit through that target. Apply the valid results and retain any [fully verified unresolved conflicts](02-local-contexts.md#when-nobody-responds) durably with their fallback. Recheck that this session still owns the copy and its starting state remains supported. Reconcile local saves against [publication evidence](#which-commits-were-published) and verify that any remaining saves can still publish from their original starting state. A verified result of **no changes** counts too.
+
+Compare the same check-in across restart with all other conditions satisfied. A missing part keeps the prior timestamp. A complete move whose dates still conflict can renew access once the evidence and fallback are durable. Keep the affected forecast pending or unavailable. The traveler should still be able to correct the conflict and save unrelated visits.
 
 Reuse the [durable handoff](#hand-off-to-ordinary-sync). Record `lastSuccessfulSyncAt` with the reconciled state and resume position. Keep eligible unpublished saves and [their exact bytes](02-local-contexts.md#save-current-values-and-pending-work-together) queued for normal retry. Derive pending upload status from that queue. A check-in cannot acknowledge unpublished saves or extend their eligibility. Recheck support at publication.
 
@@ -769,7 +806,9 @@ Mix both outcomes in one forced resync. The service published the stay extension
 
 Also challenge [01’s assumption that a writer never reuses a sequence](experiment-results.md#when-a-lost-edit-matters). Restore local counter 4 after the original tablet already issued save 5. Complete a verified replacement before allowing a new save. Its identity must differ from the old 5, even if 5 never published. Replay the expired upload in the second case and the delayed receipt in the third. Neither can acknowledge, overwrite or establish coverage of the new save. Try a fresh writer identity when a restored copy cannot establish the next safe sequence.
 
-The [01a model](../../Specifications/Where/CloudSyncKitCompaction/README.md#proposed-correspondence) treats every refresh as recoverable. Its verification is stale for these paths. Extend the PlusCal model before relying on expiry. Separate evidence of expiry, an upload already in flight, downloaded data and local replacement. Test a restart during replacement. Keep `PublishedSurvives` unconditional and check installed coverage separately. Require each pending edit to remain queued or covered unless the device [confirmed sign-out or a switch](#when-the-icloud-account-changes) for that copy or installed a verified replacement for that edit's copy after confirmed expiry or under the [development exception](#test-a-development-replacement). After expiry, reject late attempts from the expired copy.
+The [01a model](../../Specifications/Where/CloudSyncKitCompaction/README.md#proposed-correspondence) treats every refresh as recoverable. Its verification is stale for these paths. Extend the PlusCal model before relying on expiry. Separate evidence of expiry, an upload already in flight, downloaded data and local replacement. Test a restart during replacement. Within a continuing generation, keep `PublishedSurvives` unconditional and check installed coverage separately. Require each pending edit to remain queued or covered unless the device [confirmed sign-out or a switch](#when-the-icloud-account-changes) for that copy or installed a verified replacement for that edit's copy after confirmed expiry or under the [development exception](#test-a-development-replacement). After expiry, reject late attempts from the expired copy.
+
+Test [generation retirement](04-where.md#can-a-backup-preserve-a-merged-stay) separately. Delay an upload and its reply across a confirmed Replace. Neither can enter the new generation, remove a new pending edit or renew access. A retired outbox cannot be replayed as a new import.
 
 Run `./tla-check CloudSyncKitCompaction CloudSyncKitCommitVisibility`. Require witnesses for all three orders. Keep `ForgetQueue` as a failing ordinary refresh. Require failures for accepting an expired upload and installing an outdated download. Carry the traces into adapter tests. If the transport cannot reject stale uploads, leave [Q-04](README.md#q-04) open and keep the old recovery path.
 
@@ -788,56 +827,25 @@ Simulate a compatible unknown field and an incompatible day-count rule. The latt
 - **On first sync.** A fresh tablet seeing only v6 cannot distinguish a complete account from a delayed v7 publication. Demonstrate a trustworthy initial read, a monotonic account requirement independent of device names and check-ins, and eligibility to advance it. Keep each payload inseparable from its minimum. Preserve unknown compatible changes on older clients.
 - **On reconnect.** Show that older edits and deletes cannot destroy unseen incompatible data. Delayed required dependencies need recovery or an explicit unavailable result. Empty history and an incomplete download must remain distinguishable.
 
+## Decisions and revisions
+
+- December 19 · [Q-03](README.md#q-03) identifies the local SwiftData and CKSyncEngine candidate. The publication, receipt and checkpoint checks above are acceptance conditions for that candidate. Its feasibility remains open.
+- December 21 · The owner chose [one manifest for every outer commit](#verify-the-published-manifest). Even a one-part save follows the same verification path. The [test world](#simulate-sync-across-devices) must allow both consumers and the library to interrupt that path.
+- December 26 · [Two additional schedules](#can-a-complete-set-of-commits-still-stall) exposed a limit of the original replica. Compare them with the proposed transfer rules before relying on a complete download to produce a usable trip.
+
 ## Refinement and resume point
 
-December 21 · verify [renewal with a pending upload](#when-can-a-device-edit-offline) using the ordinary check-in and retry paths.
+**Next design review.** Bound the comparison around the smallest [one-stay failure](experiment-results.md#one-stay-and-a-clock-rollback), then the two-stay case. Define which observations would reject the candidate. Start with the ordinary merge path in the [injected world](#inject-the-connection-into-each-device). No adapter or live trial exists.
 
-December 21 · keep [checkpoint grouping internal](#how-to-group-checkpoint-data). Compare publication order with monthly grouping and restore the same history under two byte targets.
+| Story and requirements | Evidence for refinement |
+| --- | --- |
+| US-01–02 · R-02–03, R-08 | Compare separate and batched delivery, hidden arrivals and linked moves. Reopen from a checkpoint alone. Inspect authors and decisions as well as dates. |
+| US-01, US-03 · R-04–06 | Check missing publications, concurrent creation, renewal with a pending upload, a lost receipt, [replacement during download](#when-a-download-outlives-its-commit) and a confirmed account change. |
+| US-03 · R-07, R-09–10 | Publish one verified baseline. Race an upgrade with recording. Replay the same edit on each side of the upgrade and a repair after a deliberate clear. |
+| US-04 · R-11 | Test lost requests and lost replies separately. Exercise the public controls in a standalone consumer. Check requests and queues in the library suite. |
 
-December 21 · [share unchanged checkpoint parts](#reuse-unchanged-checkpoint-parts). Verify a fresh restore after retiring the prior manifest and challenge cleanup racing a later publication.
+Before choosing a backend, review [#738’s automated and live cases](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Plans/2026-12-18-where-offline-compatibility/02-protocol-evidence.md#automated-findings) and [its compatibility models](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Where/Specifications/README.md#compatibility-verification). Check handoff, checkpoints and publication with independent evidence. Extend the [bounded publication model](#what-can-change-without-a-new-batch) for the selected design. Challenge cleanup of shared parts before any destructive trial.
 
-December 21 · verify [which pending saves were discarded](#test-a-forced-resync) when only one of two uploads reached publication.
-
-December 21 · exercise [retirement during a download](#when-a-download-outlives-its-commit) with a paused tablet. Measure how often [retention triggers](README.md#how-often-would-compaction-run) lead to cleanup and how often a reader needs the replacement.
-
-December 21 · [verify every manifest](#verify-the-published-manifest) against its published entry. Include retries, mixed representations, and [retirement during a download](#retire-a-whole-commit-tree).
-
-December 21 · exercise [the shared controls](#what-consumers-can-control) through ordinary merge tests and interrupted delivery. Keep request inspection inside the library’s tests.
-
-December 21 · [inject dependencies per device](#inject-the-connection-into-each-device). The [consumer decision](#what-consumers-can-control) keeps request details private. Check the [checkpoint race](#a-race-the-library-must-catch) against the live adapter before adoption.
-
-December 21 · use [the test world](#simulate-sync-across-devices) to compare simulated and live results while evaluating [the transport](README.md#q-03).
-
-December 21 · use [one document per outer commit](#send-one-outer-commit). Verify that one-part and multipart deliveries recover the same tree on retry and that a checkpoint preserves its observable effects after retirement.
-
-December 21 · [check upgrade retries](#when-recording-keeps-changing-the-history) under sustained writes, through budget exhaustion and a later quiet interval.
-
-December 21 · [verify installation identity after account cleanup](#when-the-icloud-account-changes) and the owner-only recording preference before enabling automatic resumption.
-
-December 21 · [separate confirmed account changes from identity failures](#when-the-icloud-account-changes). Test lost replies, transfers already in flight and fresh admission after returning to A.
-
-December 21 · [verify P17](#which-commits-were-published) with a lost reply, an independent later save and a missing batch. Check that expiry blocks delayed writes without erasing earlier publications.
-
-December 21 · compare [quarantine and an explicit clear](#quarantine-through-a-checkpoint) through a checkpoint and subsequent repair. Deliver the clear on both sides of repair.
-
-December 21 · verify [the upgrade race](#validate-the-history-before-publishing) against the shared head, including a checkpoint change at the same batch number and a lost reply.
-
-December 21 · compare [one stay on either side of an upgrade](#the-same-edit-on-either-side-of-an-upgrade), including a lost receipt, a concurrent edit and a retry after retirement. Compare [independent local conversions](#one-upgrade-independent-local-migrations) with a fresh reader using the next checkpoint. Use standalone fixtures until the context API is available.
-
-December 21 · verify the [shared vector and both sheets](#send-one-outer-commit) under split delivery, retries and retirement. Distinguish common history from the exact revisions each edit used.
-
-December 21 · verify [action commits](#send-one-outer-commit) across restart and [owner deletion](#validation-across-versions) against a delayed child. The earlier experiments predate these rules.
-
-December 21 · [check the original dates](#verify-the-original-dates) for one and multiple parts. Phase 01 exercised the four-date case in memory. Its result does not verify the new transfer format.
-
-December 21 · the original proposal gave small saves a separate path. [Every synced outer commit now requires a manifest](#verify-the-published-manifest). Keep the transport choice under [Q-03](README.md#q-03) open.
-
-December 21 · test [whole-tree retirement](#retire-a-whole-commit-tree) separately from combining uploads. Establish how to verify complete membership when a receiver has only part of a save.
-
-December 21 · compare [the March 9 cases](#two-deliveries-of-march-9) across consolidation and checkpoint replacement. [01a](01a-compaction.md#verification-and-limits) assumes the required evidence is known. It cannot establish which alternatives a group must retain. [01b](01b-equivalence.md#what-the-comparison-showed) distinguishes several unsafe summaries for one stay. Repeat those cases before testing linked saves and partial delivery.
-
-December 19 · outline only. No adapter or trial yet. Try [the clock orders](experiment-results.md#when-a-lost-edit-matters) and [the four-date schedule](experiment-results.md#why-a-valid-save-can-get-stuck) using only records that a new installation can actually fetch. Check whether a writer can discard a losing concurrent edit or a required endpoint before another device receives it. A successful local replay presupposes that evidence. Review [#738's automated and live cases](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Plans/2026-12-18-where-offline-compatibility/02-protocol-evidence.md#automated-findings) before designing new experiments. Recheck the assumptions in [its compatibility models](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Where/Specifications/README.md#compatibility-verification), especially handoff, checkpoints, publication evidence and local inspection.
-
-After 01, bound the comparison and define rejection criteria before implementation. When live work resumes, use Development Simulator trials before arranging signed physical checks. The existing pause on live work stands. If no viable design protects the same history, return the smallest failing sequence and leave [Q-04](README.md#q-04) unresolved.
+[Q-04](README.md#q-04) and [Q-06](README.md#q-06) block adoption. [Q-07](README.md#q-07) blocks choosing an attachment representation. Keep the smallest failing schedule if any comparison fails. Live work remains paused. If authorized later, start on a Development simulator before signed device trials.
 
 [US-01–04 · R-02–11](README.md#requirements) · [X-01–04](README.md#exclusions)

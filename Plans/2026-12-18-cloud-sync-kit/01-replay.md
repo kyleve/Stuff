@@ -7,7 +7,7 @@
 A tablet can receive the two halves of a trip change separately, and choosing the newest whole stay can erase an independent edit.
 
 1. **Field revisions preserved independent edits.** The phone’s Spain and the tablet’s March 12 both survived. Choosing a whole stay lost Spain.
-2. **The grouping rule can stall even with every edit present.** References to the opposite endpoints’ revisions repaired [one four-date example](experiment-results.md#why-a-valid-save-can-get-stuck). [Two further examples](experiment-results.md#when-every-edit-has-arrived) rule out relying on this algorithm for delivery.
+2. **All edits can arrive and still leave a trip stuck.** Two corrections were valid together, but the reader tried them separately. Each attempt reversed the dates.
 3. **Remembering concurrent edits matters.** After a clock rollback, keeping only the winner gave the wrong destination in four of six orders. Keeping the alternatives recovered Portugal in all six.
 4. **Size grew slowly for one repeatedly edited stay.** The settled JSON grew from 1,393 to 1,413 bytes between one and 100,000 saves. The [measurement](experiment-results.md#revision-cost) excludes a real database and the later proposal to transfer whole commits.
 
@@ -28,6 +28,17 @@ Illustrative March dates. Each pair shows the first stay's departure and the sec
 Both revisions naming the 14th identify the same save and list both required endpoints. Each supersedes its own earlier revision for the 12th. This lets the reader skip the 12th even if the missing arrival never comes.
 
 Also deliver both halves of the first move before the second. Publishing 12 / 12 in between is valid. For a fresh reader with no safe pair, withhold results until the fixture supplies a verified baseline. A production baseline is a separate [open question](README.md#q-04).
+
+Keeping references to the other dates used for validation fixed [one four-date example](experiment-results.md#why-a-valid-save-can-get-stuck). It failed in a [simpler replay](experiment-results.md#one-stay-and-a-clock-rollback). Here each pair is one stay’s **arrival–departure**. Both runs use the same four saves. The phone’s final range should win.
+
+| How the changes arrive | After delivery and restart |
+| --- | --- |
+| Combine overwritten edits first | **March 2–3** in all six orders |
+| Send the edits separately in the failing order | **March 4–5** with three edits still waiting |
+
+The tablet saved arrival 4 at 10:00, later than the phone’s 09:30 save of 2–3. The tablet then replaced 4 with 8 after its clock went back to 08:00. That leaves the phone’s 2 ahead of 8.
+
+From 4–5, applying the tablet’s replacement alone would give 8–5. Applying the phone’s pair alone keeps the 10:00 arrival and gives 4–3. Both reverse the dates. The reader needed to consider the corrections together.
 
 ## Build the local experiment
 
@@ -98,6 +109,8 @@ Use a second suite, [CloudSyncKitRevisionCostTests](../../Apple/Apps/Where/Where
 | 10,000 offline edits to one stay, then to 10,000 distinct stays | Pending count and bytes before combining, after combining, after retry and after draining |
 | One synthetic object with 3 then 1,000 scalar fields | Single-field edit cost versus width |
 | One field, 10,000 edits from 1, 2 then 8 simulated writers | Revision evidence and merge cost as the number of writers grows |
+
+**What ran.** [The benchmark](../../Apple/Apps/Where/WhereCore/Tests/CloudSyncKitRevisionCostTests.swift#L44-L61) used the stay for repeated edits and a single scalar per object for the distinct-ID and offline runs. This isolates object count but leaves the cost of many complete stays open. Repeat with realistic stays [when comparing local stores](02-local-contexts.md#measure-local-costs).
 
 Use a fixed test encoding such as sorted-key JSON. Count current payload, revision and group evidence, tombstones, pending bytes and bookkeeping separately without double counting. Report encoded upload bytes and versions retained after draining. Keep the oracle outside the measurement. Show whether settled storage or lookup work grows with obsolete edits at fixed object, field and writer counts. Investigate any growth before recommending this design.
 

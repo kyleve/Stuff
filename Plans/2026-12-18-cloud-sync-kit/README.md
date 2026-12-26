@@ -1,32 +1,59 @@
 # CloudSyncKit for Where
 
-**Review the proposed Swift API** · [Open the database](WhereDatabase.swift) and [follow a shared-day move from the model to Save and Undo](WhereModel.swift). Both examples live outside the build.
-
 A traveler changes the destination of a stay on their iPhone. Their offline iPad still shows the old destination when they extend the trip. Both saves succeed. Today, choosing either complete stay can discard a deliberate edit.
 
 WhereCore declares what changes mean and reads current values through a context. In the proposed design **CloudSyncKit** queues each [immutable outer commit](03-transport.md#send-one-outer-commit), exchanges it with other devices and merges the edits into indexed local values. [Verified checkpoints](#when-can-a-commit-tree-retire) can replace covered history. The app checks [access at startup](#before-the-first-edit) before offering an editor, even offline.
 
-**[Phase 01 results](experiment-results.md)** · Independent field edits survived. Keeping just the winning revision gave the wrong answer in four of six clock orders. A linked move also needed the dates used to validate it. The [conflict policies](#q-02) and [nested commit rules](#q-06) came later. Their implementation and real delivery remain unverified.
+**Under review** · [Open the database](WhereDatabase.swift), then [move a shared day and undo it](WhereModel.swift). Both are Swift sketches outside the build. [Q-09](#q-09) is the next design decision.
 
-**[Compaction check](01a-compaction.md#what-the-race-showed)** · Checking just before sending a replacement can lose a later save. The bounded candidate kept every required fact reachable by checking the revision at publication and keeping uncertain uploads. It predates [forced resync after expiry](#when-a-device-must-start-fresh). No production compaction or data removal is authorized.
+**What the experiments found** · The first [replay](experiment-results.md) kept independent edits, but [two complete deliveries](experiment-results.md#when-every-edit-has-arrived) still left valid changes waiting. The [handoff check](01a-compaction.md#what-the-race-showed) showed how a checkpoint can erase a later save. The [equivalence check](01b-equivalence.md#what-the-comparison-showed) found that even a losing edit can carry a decision worth preserving. Neither bounded model settles the new replay failures.
 
-**[What the checkpoint must remember](01b-equivalence.md#what-the-comparison-showed)** · The tablet's departure lost to a later edit. Its decision to keep March 1 still mattered. In one modeled stay, preserving those decisions separately let a fresh reader distinguish a retry from a new edit with the same date.
+## Review focus
+
+- [Registering the model](02-local-contexts.md#describe-the-sync-model) Should a database list every type or follow declared ownership from `Account`? An empty collection still needs a registered child type.
+- [Moving the shared day](02-local-contexts.md#which-context-does-a-model-method-use) Can the caller tell which draft it edits after the traveler confirms? A late callback must never write into a different editor.
+- [Opening Where](04-where.md#use-the-existing-launch-gate) What happens if the account changes during setup? Using an earlier permission with a newer store could open the wrong history.
+- [Receiving every edit](experiment-results.md#when-every-edit-has-arrived) What would let the receiver reconsider two dependent corrections together? Retrying the same complete delivery can still leave the wrong dates visible.
+
+## Planning checkpoint
+
+**December 26, 2026 · Design review** · [STU-391](https://linear.app/kve/issue/STU-391) · [#754](https://github.com/kyleve/Stuff/pull/754). The owner asked to review this branch against the updated guidance on main. The [earlier checkpoint](https://github.com/kyleve/Stuff/blob/7e8f8584e3896feea251d6518f6c8a83bcf4c0b3/Plans/2026-12-18-cloud-sync-kit/README.md#planning-checkpoint) records the original request, authorized experiments and decisions through the first API review.
+
+Rechecked the Swift experiment and all three bounded models. Revised all six phases and traced the Swift examples from launch through a save. See [Plan review](#plan-review) for evidence and limits. Next, review [Q-09](#q-09) with the owner. Keep later phases in design. No library implementation, personal export, live sync or rollout is authorized here.
+
+## Execution order and planning horizon
+
+| Phase | Outcome | Status and next use |
+| --- | --- | --- |
+| [01](01-replay.md) | Replay offline edits and measure revision costs | Complete. Keep the [failed deliveries](experiment-results.md#when-every-edit-has-arrived) as controls. |
+| [01a](01a-compaction.md) | Check handoff between history and a checkpoint | Complete. Replay [ten failure traces](../../Specifications/Where/CloudSyncKitCompaction/README.md#failure-traces-to-replay) against publication. |
+| [01b](01b-equivalence.md) | Compare full and compacted histories | Complete. Carry [eight failures and seven witnesses](../../Specifications/Where/CloudSyncKitEquivalence/README.md#traces-and-results) into storage checks. |
+| [02](02-local-contexts.md) | Edit and observe local values | Outline. Review ownership, context lifetime and preview validation in [Q-09](#q-09). |
+| [03](03-transport.md) | Test SwiftData locally with CKSyncEngine | Outline. Reproduce stalled delivery in the [test world](03-transport.md#simulate-sync-across-devices). |
+| [04](04-where.md) | Adopt CloudSyncKit in Where | Outline. Require local and transport evidence before the [first rehearsal](04-where.md#start-one-history-from-one-verified-export). |
+
+The current horizon is the **caller experience in 02 and 04**. The results of 01, 01a and 01b inform both 02 and 03. The two outlines can be refined independently. Transport probes can start separately, but replay through the actual save and merge paths in 03 needs those parts of 02. Adoption in 04 depends on both. Each numbered page owns its next checks.
 
 ## What remains to settle
 
-| Decision | Evidence still needed |
+| Decision | What is still missing |
 | --- | --- |
-| [Q-09 · Public API](#q-09) | Walk through [registration and startup](WhereDatabase.swift) and [the editor](WhereModel.swift). Can an interrupted migration or a late task expose the wrong context? |
-| [Q-06 · What a commit must retain](#q-06) | Verify [commit manifests](03-transport.md#verify-the-published-manifest) and [shared checkpoint parts](03-transport.md#reuse-unchanged-checkpoint-parts) through cleanup. Preserve [the revision behind an edit](02-local-contexts.md#when-a-later-edit-can-leave-a-gap) and the [unchanged values carried with a save](02-local-contexts.md#what-travels-with-an-edit) across retries, split delivery and retirement. |
-| [Q-04 · When a device can open history](#q-04) | Verify the [first download](03-transport.md#verify-the-first-download), [migrations of pending edits](03-transport.md#the-same-edit-on-either-side-of-an-upgrade), expiry and account changes across interrupted syncs and mixed app versions. |
-| [Q-03 · Which transport to use](#q-03) | Establish whether the [local store and CloudKit candidate](03-transport.md#which-work-belongs-to-the-library) deliver those guarantees before adoption. |
-| [Q-07 · Object storage for large files](#q-07) | Deferred until we model attachments. How should a commit identify the exact file version it references? |
+| [Q-09 · Public API](#q-09) | Review registration, opening and the caller’s control over a draft before implementing the interface. |
+| [Q-06 · Complete delivery](#q-06) | Reconcile the [two stalls](03-transport.md#can-a-complete-set-of-commits-still-stall) and preserve decisions through checkpoint cleanup. |
+| [Q-04 · Access](#q-04) | Verify the first download, pending migrations, expiry and account changes across interrupted syncs. |
+| [Q-03 · Transport](#q-03) | Demonstrate those guarantees on the [candidate backend](03-transport.md#which-work-belongs-to-the-library) before adoption. |
+| [Q-07 · Large files](#q-07) | Deferred until attachment measurement. Identify the exact file version a commit needs. |
+| [Q-10 · Backups](#q-10) | Decide which evidence [a merged stay needs on restore](04-where.md#can-a-backup-preserve-a-merged-stay) before changing the archive. |
 
 Start [consumer tests](#q-08) with [one merge in both orders](04-where.md#test-a-merge-from-where). Check each reader against the expected trip. Two devices can agree after losing an edit. A [later Where export](04-where.md#what-a-later-export-can-tell-us) can supply realistic starting data for the same comparison. The design work needs no personal data.
 
 For the [first transition](04-where.md#start-one-history-from-one-verified-export), reconcile the phones and verify one final export. Use it once to start a fresh history. Every other phone downloads that history. An offline edit on a different phone must be accounted for before taking the snapshot.
 
-## What should survive a save?
+## Shared decisions
+
+The owner chose [versioned local values and immutable outer commits](#q-05). The following examples explain what Where should show. [Open questions](#what-remains-to-settle) identify the guarantees that still need evidence.
+
+### What should survive a save?
 
 Illustrative replay with the same starting stay, exact dates and two independent edits. The region and departure are the only fields shown.
 
@@ -40,7 +67,7 @@ Illustrative replay with the same starting stay, exact dates and two independent
 
 For ordinary mutable objects [one authored version wins](02-local-contexts.md#which-changes-compete). To-many relationships merge their additions and removals independently. **WhereCore opts `PlannedStay` into field merging** because either whole stay would lose a deliberate edit. Compare the final draft with what the person saw. Replay the intended edits in either order, including on a fresh installation. Both devices must show Spain through March 12 with each edit’s original author.
 
-## What survives many saves?
+### What survives many saves?
 
 **Read current objects locally. Sync each outer commit as a unit.** When a traveler saves a destination change and a linked date move in one editor, CloudSyncKit updates the local values and queues one [immutable commit tree](02-local-contexts.md#what-the-commit-tree-preserves) in the same transaction. The receiving device validates and applies the surviving changes together.
 
@@ -71,7 +98,7 @@ Try one local store with three kinds of data.
 
 This revises the December 19 plan to transfer mutable objects. The [original proposal](https://github.com/kyleve/Stuff/blob/2de4d09d7ada59c5f65f6f866818ac213f4397a4/Plans/2026-12-18-mr-sync/README.md) paired immutable commits with a separate rebuilt view. Test keeping indexed objects and commits in one local store in [02](02-local-contexts.md#save-current-values-and-pending-work-together). CloudSyncKit handles replay. Where has no general requirement to browse past edits or retain every commit permanently.
 
-### When can a commit tree retire?
+#### When can a commit tree retire?
 
 Suppose a traveler imports 10,000 stays in one outer save. Over time, later saves replace the original values of 9,999 stays. The last stay still uses its original dates. Keeping those dates forever need not mean keeping the entire import forever.
 
@@ -85,7 +112,7 @@ Remember [which outer commits were published](03-transport.md#which-commits-were
 
 A tablet can [recover a partial download](03-transport.md#when-a-download-outlives-its-commit) from the checkpoint that replaced the missing data. The phone can retire a covered tree without tracking who is downloading it. Eligible unpublished edits survive this refresh.
 
-### How often would compaction run?
+#### How often would compaction run?
 
 There is no production schedule yet. The [proposed triggers](#q-06) are the age of retained history and the number of distinct published outer commits still retained across the store. Either can prompt an attempt. A bundled import counts once. Retries, child commits and individual parts add nothing. Keep the lifetime record of published IDs separate from this count so retiring a tree can bring the count down.
 
@@ -93,7 +120,7 @@ For illustration, start with empty history and compare 50,000 commits with 180 d
 
 Later attempts depend on how much history each pass can retire. Dropping from 50,000 retained trees to 49,999 would leave room for just one more save. Try retiring eligible trees in batches. Measure the resulting intervals and the cost of replacement downloads before choosing a schedule or a target. The [bounded model](01a-compaction.md#verification-and-limits) starts after a trigger and checks safety.
 
-## When a device must start fresh
+### When a device must start fresh
 
 When the service can no longer merge from a device's last synced state, that device must start fresh. CloudSyncKit can discard its pending changes intended for sync when installing a verified current copy for the same account and history. These edits could have been saved while the device was still allowed to write. The [local field proposal](../../Apple/Shared/CloudSyncKit/ROADMAP.md#what-survives-a-forced-resync) preserves saved preferences on matching objects.
 
@@ -111,13 +138,13 @@ A newer checkpoint, a timeout or the device's clock cannot establish expiry. [Q-
 
 **Development exception.** Returning from an unshipped build can leave Where Dev with a [local model it cannot open](04-where.md#replacing-an-experimental-development-build). Even a recent copy can be replaced from the same verified cloud history, losing its unpublished edits. The owner handles any cleanup of incompatible Development test data manually. Local recovery never erases cloud data.
 
-## Leaving an iCloud account
+### Leaving an iCloud account
 
 **Confirmed sign-out or switching accounts discards that account’s local copy, including unpublished edits.** Signing back in starts with a fresh download. A trip saved only on this phone can disappear. A trip already published to iCloud returns even if the phone missed the reply. [Keep the queue](03-transport.md#when-the-icloud-account-changes) when the phone simply cannot verify identity.
 
 [Where stops recording and withdraws access](04-where.md#switching-icloud-accounts) before cleanup. An old editor stays invalid even if the same traveler signs back in. When the same installation signs back in to the same account, [resume automatic recording](04-where.md#should-recording-preferences-sync) from its verified On preference after fresh admission if it still has Always permission and remains eligible. A new installation must confirm its own choice.
 
-## When a new device can open Where
+### When a new device can open Where
 
 A traveler replaces a phone. The trips arrive first. Ontario and the other phone's recent recording activity are still downloading. The calendar might look convincing, yet Where could ask the traveler to choose regions again and suggest enabling recording on a second phone.
 
@@ -133,13 +160,13 @@ Once all the initially known commits are complete, [check again](03-transport.md
 
 If both devices finish that check before either saves a region, they can make [independent initial selections](04-where.md#when-two-devices-choose-regions). The phone picks Ontario and the tablet picks Québec. After sync, both display both regions.
 
-## Upgrading an existing history
+### Upgrading an existing history
 
 A phone records on v6 and a tablet installs v7. The tablet must never silently raise the shared minimum just because the app updated. [WhereCore’s policy](04-where.md#when-can-a-tablet-upgrade-an-existing-history) permits automatic upgrades only on eligible recording devices. Any authorized device that supports the upgrade can also ask the traveler to confirm, even if no device records. Warn that older devices will require an update and may stop recording in the meantime.
 
 If the traveler [waits for another device](04-where.md#waiting-for-another-device), the tablet stays locked. Even a read-only report could give the wrong day count. The phone can keep recording under v6. Even if the tablet [becomes eligible to record](04-where.md#when-the-tablet-becomes-eligible-to-record), it keeps waiting across restarts. The traveler can confirm the upgrade later or let another device do it. Compatible changes such as adding a stay color keep the same data version and skip this choice.
 
-## Migrating a stay across versions
+### Migrating a stay across versions
 
 Suppose a new Where model represents a same-day stay as a day visit. A phone saves March 10 in Ontario while offline. The traveler should see the same visit whether the save reaches iCloud [just before or just after the upgrade](03-transport.md#the-same-edit-on-either-side-of-an-upgrade).
 
@@ -151,7 +178,7 @@ WhereCore declares each transition using [ordinary domain objects in a migration
 
 If a phone keeps uploading GPS samples, [retry with backoff](03-transport.md#when-recording-keeps-changing-the-history) and [reuse unaffected validation work](02-local-contexts.md#what-can-a-retry-reuse). Bound each round of attempts. The upgrade may have to wait if another write wins every time. Other devices can keep publishing.
 
-## Before the first edit
+### Before the first edit
 
 A traveler opens a tablet and wants to extend the trip to March 12. The last edit might have been a year ago even though the tablet synced this morning. Or the traveler might have edited the trip yesterday without syncing for months.
 
@@ -161,226 +188,19 @@ If the time since that sync exceeds the configured retention interval, [Where sh
 
 **Accepted risk.** The phone could push the database past its commit limit just after the tablet synced. The tablet can still edit offline. If compaction has made its starting state unusable, a forced resync can discard that new unpublished edit. CloudSyncKit promises no minimum time during which a device can still merge.
 
-## Review focus
-
-- [Opening the store](02-local-contexts.md#check-access-before-editing) What happens to two callers waiting for a migration when the tablet needs an upgrade decision? Setup must wait for the verified copy.
-- [The current context](02-local-contexts.md#which-context-does-a-model-method-use) Which context does the preview see, and what prevents a late callback from editing the parent after the sheet closes?
-
-- [Where’s model and editor](#what-crosses-the-boundary) Which two dates are protected, which four windows are checked and what does Undo leave in the editor? A mistaken declaration could split a confirmed move.
-
-- [Late GPS samples](03-transport.md#how-to-group-checkpoint-data) Why might adding one sample from each of three months replace just one part? Can a reader restore the same trips when another device chooses a different part size?
-- [Two checkpoints sharing GPS history](03-transport.md#reuse-unchanged-checkpoint-parts) Can a new tablet restore B after cleanup removes A’s manifest? Which parts must survive a lost publication reply?
-- [Discarded saves](03-transport.md#test-a-forced-resync) How can the callback exclude a published stay edit when its receipt is missing and the calendar has returned to March 10?
-- [Two of three parts](03-transport.md#when-a-download-outlives-its-commit) How does a returning tablet distinguish a delayed part from a retired commit without losing a local edit?
-- [One part has arrived](03-transport.md#check-one-part-and-several-parts) If it contains the entire save, what keeps the calendar unchanged until the published manifest arrives?
-- [Two devices agree on the wrong trip](04-where.md#test-a-merge-from-where) Would the test catch a change from field merging to whole-object selection?
-- [A new checkpoint at 40](03-transport.md#a-race-the-library-must-catch) Would the test catch a tablet that omitted the expected head revision from its write?
-- [A phone waiting for confirmation](03-transport.md#simulate-sync-across-devices) How could a test assertion hide a missed update on the tablet?
-- [Sign-out during an upload](03-transport.md#when-the-icloud-account-changes) Which trip returns on A, and why can B never receive it?
-- [Turning recording off offline](04-where.md#should-recording-preferences-sync) Why can signing back in resume recording while a forced resync without sign-out keeps it off?
-- [A missing stay before a GPS sample](03-transport.md#which-commits-were-published) How does the phone distinguish a gap in publication from an incomplete download after a lost reply?
-- [Clearing a nickname](04-where.md#what-does-clearing-a-nickname-save) Where shows “iPhone” both before and after a clear. How does the repair distinguish a deliberate reset from an untouched fallback after compaction?
-- [A busy recording phone](03-transport.md#when-recording-keeps-changing-the-history) What can the tablet reuse if a batch of GPS samples also changes the stay it just converted?
-- [An upgrade racing a save](03-transport.md#validate-the-history-before-publishing) What prevents the tablet from activating v7 after validating batch 40 when the phone’s new stay in 41 cannot migrate?
-- [One upgrade, two checkpoints](03-transport.md#one-upgrade-independent-local-migrations) Both checkpoints cover batch 40. How does a new phone tell whether it still needs to convert the March 10 stay?
-- [A queued stay crossing an upgrade](03-transport.md#the-same-edit-on-either-side-of-an-upgrade) Can a lost upload receipt produce two March 10 visits when the phone runs the migration?
-- [Restoring location permission](04-where.md#when-the-tablet-becomes-eligible-to-record) Can a background launch upgrade the account and interrupt the phone after the traveler chose Wait on the tablet?
-- [Waiting for an upgrade](03-transport.md#verify-the-upgrade-before-reopening) The tablet synced this morning. What stops a v6 receipt from opening a v7 report with the wrong day count after an offline restart?
-- [One atomic first commit](03-transport.md#publish-the-first-account-tree) If the phone stops during creation, how does the tablet distinguish an unpublished draft from a published tree that is still downloading?
-- [Starting data version](03-transport.md#which-data-version-starts-a-history) If a v6 phone and a v7 tablet race to create the history, why can a lost reply never change the winning requirement?
-- [Upgrade an existing history](04-where.md#when-can-a-tablet-upgrade-an-existing-history) How can a tablet upgrade when no device records, without silently interrupting an older phone when one does?
-- [First region selections](04-where.md#when-two-devices-choose-regions) Why can Ontario invalidate a draft but never erase a separately committed Québec selection?
-- [Establish an empty history](03-transport.md#establish-an-empty-history) What stops a delayed setup request from creating an empty history while another phone imports the traveler’s trips?
-- [One publication point per history](03-transport.md#one-publication-point-per-history) Can a tablet tell whether its save succeeded after losing the reply and finding a newer checkpoint? Retrying blindly could publish the same edit twice.
-- [One action for both dates](02-local-contexts.md#when-to-use-one-action) Why should entering arrival first give the same committed edit even though the draft briefly has reversed dates?
-- [One save, two shared days](02-local-contexts.md#one-save-two-shared-days) Why can the traveler leave a gap before the middle stay while an offline change after it still needs resolution?
-- [Which fields does the action link?](02-local-contexts.md#which-fields-does-the-action-link) How could correcting a note accidentally split two stays if the library guessed from the fields written?
-- [Two additions at 08:30](02-local-contexts.md#does-france-stay-a-favorite) Why can just one of them restore France after a 09:00 removal?
-- [One list, two offline edits](02-local-contexts.md#which-changes-compete) Why can the title revert to Trips while France stays off the list?
-- [The tablet loses March 13](02-local-contexts.md#what-if-the-tablet-loses-the-date) Why can the same March 14 arrival leave a gap in only one history? Should the same principle apply to [replacing GPS](02-local-contexts.md#what-does-the-decision-apply-to)?
-- [Two sheets, one version vector](02-local-contexts.md#what-each-revision-tells-us) How can the reader tell the second sheet used the first sheet’s March 1 arrival when both traveled in the same save?
-- [Who owns a stay?](02-local-contexts.md#who-owns-a-stay) How can two phones add stays without racing to rewrite the same account or collection?
-- [The same March 12 / 13 dates](02-local-contexts.md#when-a-later-edit-can-leave-a-gap) Why can the second stay change independently in only one of the two histories?
-- [Four dates, two edits](02-local-contexts.md#what-travels-with-an-edit) Why can the reader check a move against March 1 while keeping the tablet’s independent March 5 arrival?
-- [One save in several pieces](03-transport.md#send-one-outer-commit) What prevents a duplicated part or an unpublished save from moving the calendar?
-- [One untouched stay](#when-can-a-commit-tree-retire) How can the last stay keep its original author after the entire import tree retires?
-- [The same extension after compaction](01b-equivalence.md#compare-the-same-future) Can both phones show 1–8 now yet disagree about who supplied the arrival after the next save?
-- [Extending a stay](02-local-contexts.md#when-a-hidden-arrival-can-return) Why does saving March 12 on the tablet settle the known conflict while changing the destination leaves it open?
-- [Two deliveries of March 9](03-transport.md#two-deliveries-of-march-9) Why does the same phone edit change one saved range but leave the other intact?
-- [One verified export](04-where.md#start-one-history-from-one-verified-export) How do we keep a pending March 12 edit on another phone from being left behind when the export is taken?
-- [Adding a synced field](02-local-contexts.md#adding-a-synced-field) What makes a display color safe for older readers to ignore when a day-count exclusion changes the answer they show?
-- [Three changes to a stay](04-where.md#when-to-freeze-the-model) Why does reverting a color field leave two entries in model history without requiring a data upgrade?
-- [Ontario arrives during setup](03-transport.md#when-to-stop-catching-up) Why must Where wait for the region in 41 when the GPS sample in 42 can arrive after opening?
-- [A replacement phone](04-where.md#use-the-existing-launch-gate) Why wait for old GPS samples even if both stays and the region choices have arrived?
-- [Returning with a pending upload](04-where.md#returning-to-an-existing-copy) Why can the tablet open with its March 12 edit queued but stay locked if it lacks part of the phone’s edit?
-- [Three returns from offline use](#when-a-device-must-start-fresh) When may March 12 disappear, and why can't the tablet decide from its missing receipt?
-- [A lost checkpoint reply](01a-compaction.md#candidate-to-challenge) What keeps a retry from deleting data that a newer publication still needs?
-- [Three actions with identical dates](02-local-contexts.md#when-the-traveler-keeps-the-displayed-dates) Which one should change the tablet's calendar, and whose revisions should survive?
-- [An unanswered conflict](02-local-contexts.md#when-nobody-responds) Can a traveler keep recording visits for months and resolve a linked trip later without losing either change?
-- [Three requests involving March 9–8](02-local-contexts.md#when-to-validate) Why does rejecting a proposed combination during a merge sometimes leave the failure policy unused?
-- [One undo step or two](02-local-contexts.md#rolling-back-a-child) How can two editors showing March 1–8 have different results on the first undo without changing the calendar?
-- [What did the traveler delete?](02-local-contexts.md#what-did-the-traveler-delete) Can the reader distinguish an explicit deletion from a change to membership, even after a retry?
-- [Two date conflicts](02-local-contexts.md#which-dates-should-survive) Can a clean reader recover the pair that the later author validated while keeping an independent region change?
-- [A valid trip that stalls](experiment-results.md#why-a-valid-save-can-get-stuck) Can each reader discover every date it needs to validate a move after an intermediate date disappears?
-- [Clock rollback](experiment-results.md#when-a-lost-edit-matters) Which competing values can be discarded safely before the next writer reconnects?
-- [Three saves, one upload](#what-survives-many-saves) Could combining edits accidentally advance the timestamp of the departure edit and erase the tablet's change?
-- [Two linked moves](01-replay.md#which-states-can-a-reader-see) Can the calendar reach the latest complete pair without waiting for superseded records?
-- [Revision cost](experiment-results.md#revision-cost) How much of the per-object overhead will remain once a real store replaces JSON?
-- [CloudKit delivery](03-transport.md#what-must-the-receiver-know) What evidence keeps the receiving device from displaying half a move?
-
-## Planning checkpoint
-
-December 18, 2026 · [STU-391](https://linear.app/kve/issue/STU-391) · source [55705daee](https://github.com/kyleve/Stuff/tree/55705daeef3f99daa0ee53739a52822175c750e4). The owner requested a plan and separate roadmap and limited the first version to Where. Planning only. No library, app change, iCloud trial or release requested.
-
-December 19 · revised [#754](https://github.com/kyleve/Stuff/pull/754) at the owner's request after the transport and storage discussion. Reviewed the [local experiment](01-replay.md), three outlines and roadmap. The owner chose [CloudSyncKit](#q-01) as the module name. The revised plan review covered 01 for execution. [Domain conflicts](#q-02), [transport](#q-03), [first sync](#q-04) and [complete delivery](#q-06) still need evidence before adoption.
-
-December 19 · the owner requested execution of **01 only**. The primary agent integrated the [local experiment](01-replay.md#progress-and-resume-point), the reviewers' model and cost fixtures, and the [results](experiment-results.md) on `plan/mr-sync` in the current Stuff worktree. [#754](https://github.com/kyleve/Stuff/pull/754) carries the plan and experiment. The experiment left [two unresolved conflicts](experiment-results.md#two-unresolved-outcomes) and [delivery evidence](#q-06) for discussion. No later phase, production change or live trial was requested.
-
-December 20 · the owner agreed to first-class merge policies and composition under [Q-02](#q-02). Updated the design, outlines and roadmap for #754. [02](02-local-contexts.md#what-must-hold-across-retries) and [03](03-transport.md#compare-the-same-outcomes) still need to establish that new readers and later edits can recover the intended result. Phase 01 is complete. No further execution requested.
-
-December 20 · integrated the owner's distinction between explicit deletion and conditional removal into [Q-02](#q-02), the outlines and the roadmap on #754. This left [what evidence must survive compaction](#q-06) for discussion. The completed experiment is unchanged. Further execution awaits a request.
-
-December 20 · the owner chose first-class nested commits under [Q-06](#q-06). Updated outlines 02–04 and the roadmap on #754. This left dependent edits, physical storage and compaction open.
-
-December 20 · the owner requires validation on every commit and wants to defer automatic dependency tracking. Updated [Q-06](#q-06), outlines 02–04 and the roadmap on #754. This left the response to a failed rollback open.
-
-December 20 · the owner requires an explicit failure policy for every validator. Updated [Q-06](#q-06) and outlines 02–04 on #754. The choice of recovery interaction remains open.
-
-December 20 · the owner chose to derive resolution issues from the underlying changes. Updated [Q-06](#q-06) and outlines 02–04 on #754. This left the meaning of choosing the displayed dates open.
-
-December 20 · the owner confirmed that [keeping the displayed dates](02-local-contexts.md#when-the-traveler-keeps-the-displayed-dates) is a deliberate resolution. Updated [Q-06](#q-06) and outlines 02–04 on #754. The [delivery checks](03-transport.md#recover-without-syncing-an-issue) remain proposed.
-
-December 20 · the owner requested TLA+ and PlusCal reasoning about who can compact history and how to avoid data loss. Reviewed [01a](01a-compaction.md), a bounded [Q-06](#q-06) follow-up to the completed experiment on #754. The primary agent owns modeling and reporting in this worktree on `plan/mr-sync`. Checked the [bounded candidate and controls](01a-compaction.md#progress-and-resume-point). Reviewed the traces and added transport checks. Published the model on #754. Next establish whether the proposed publication and recovery boundaries can be implemented in [03](03-transport.md#check-checkpoint-publication). No production work, live sync trial or deletion requested.
-
-December 20 · the owner permits discarding unpublished edits on [forced resync after expiry](#when-a-device-must-start-fresh). Revised and reviewed [Q-06](#q-06), the adoption outlines and roadmap on #754. [03](03-transport.md#test-a-forced-resync) owns the next model check. Further execution awaits a request. No production change or deletion requested.
-
-December 20 · the owner requested a startup hook and chose a lock screen with Retry. Reviewed [Q-04](#q-04), [Q-06](#q-06) and outlines 02–04 on #754 against the existing offline policy and Where's launch gate. This left the effect of count-triggered compaction on offline access open.
-
-December 20 · the owner chose [time since the last successful sync](#before-the-first-edit) and accepted early expiry after count-triggered compaction. Reviewed Q-04, Q-06 and outlines 02–04 on #754. [03](03-transport.md#when-can-a-device-edit-offline) owns verification of sync completion and both reconnect outcomes. No further execution requested.
-
-December 20 · the owner chose [newest-first undo](#q-06) for pending commits. Reviewed outlines 02–04 and the roadmap on #754. [02](02-local-contexts.md#rolling-back-a-child) owns the undo checks. Evidence for complete delivery and compaction remains open. No implementation requested.
-
-December 20 · the owner chose [a complete first sync](#when-a-new-device-can-open-where) before opening Where. Reviewed [Q-04](#q-04) and outlines 02–04 on #754. Proof of completeness remains open in 03. No implementation requested.
-
-December 20 · the owner agreed to [catch up after the initial download](#q-04) and suggested bounded extra passes when that takes a while. Reviewed outlines 02–04 on #754. [03](03-transport.md#when-to-stop-catching-up) owns the comparison and proof of handoff. No implementation requested.
-
-December 20 · the owner proposed a versioned model bundle checked by CI and favored freezing changes on merge to `main`. Reviewed [Q-04](#q-04) and outlines 02–04 on #754. That raised the question of [pre-merge distribution](04-where.md#when-to-freeze-the-model). No tooling or release changes requested.
-
-December 20 · the owner chose [a fresh download for unsupported development copies](#q-04). Reviewed outlines 02–04 on #754. That left handling incompatible experimental writes open.
-
-December 20 · the owner confirmed [manual cleanup for Development](04-where.md#replacing-an-experimental-development-build). Reviewed Q-04 and outline 04 on #754. No per-PR isolation work remains. No implementation or data removal requested.
-
-December 20 · the owner requested continued design work before any more implementation. The owner chose [explicit field compatibility](02-local-contexts.md#adding-a-synced-field) and [one verified export](04-where.md#start-one-history-from-one-verified-export) to start the first history. Reviewed 02–04 on #754. [Remaining evidence](#what-remains-to-settle) includes mixed-version behavior, commit coverage and transport checks. No export, live trial or implementation is requested now.
-
-December 21 · the earlier [reconsideration proposal](https://github.com/kyleve/Stuff/blob/bbafb6d26df69cfcc04c949d454521fd8178c4df/Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#when-a-hidden-arrival-can-return) prompted the owner to revisit the surprise of a departure change moving arrival. The owner chose to [accept the displayed range on a date edit](#q-02). Revised 02–04 on #754. Next compare which evidence survives [checkpoint replacement](03-transport.md#two-deliveries-of-march-9) under [Q-06](#q-06). Design only. Further execution awaits a request.
-
-December 21 · the owner requested [01b](01b-equivalence.md), a bounded PlusCal comparison of compacted and full histories. The primary agent published the [verified model](https://github.com/kyleve/Stuff/tree/33d1b5c96eb1ef6e5b5ba820380f321f4f25e182/Where/Specifications/CloudSyncKitEquivalence) at `33d1b5c96` on `plan/mr-sync` for [#754](https://github.com/kyleve/Stuff/pull/754). All 17 cases matched the reviewed plan at `9a30bc979`. 01b is complete. See the [result and next discussion](01b-equivalence.md#progress-and-resume-point). No library, production or live sync work authorized.
-
-December 21 · the owner chose [whole-tree retention](#when-can-a-commit-tree-retire) after 01b. Revised outlines 02 and 03 and the [roadmap](../../Apple/Shared/CloudSyncKit/ROADMAP.md#what-can-we-safely-forget) on [#754](https://github.com/kyleve/Stuff/pull/754). Next discuss how a receiver checks [complete delivery](#q-06). Design only.
-
-December 21 · the owner chose the immutable outer commit as the [unit of synchronization](#q-05). Revised outlines 02–04 and the roadmap on [#754](https://github.com/kyleve/Stuff/pull/754). Continue [Q-06](#q-06) with validation inputs. Design only. No further implementation or live sync requested.
-
-December 21 · the owner chose [inline validation inputs](#q-06). Revised outlines 02–04 on [#754](https://github.com/kyleve/Stuff/pull/754). Continue design discussion around validation across multiple objects. No new implementation or live sync requested.
-
-December 21 · the owner wants the [declaration](02-local-contexts.md#declaring-a-linked-move) to include the required behavior and validation. Revised outlines 02 and 03 on [#754](https://github.com/kyleve/Stuff/pull/754). Paused on the API design.
-
-December 21 · recorded [Q-07](#q-07) for later at the owner’s request. The [declaration API](#q-06) remains open.
-
-December 21 · the owner chose [ordinary account lookup and persisted ownership](#q-01) and [validated actions](#q-06). Revised outlines 02–04 and the roadmap on [#754](https://github.com/kyleve/Stuff/pull/754). The exact Swift API and how a later choice supersedes a linked action remained open at that point. Design only.
-
-December 21 · the owner chose [automatic supersession based on the edited revision](#q-06). Updated outlines 02–04 on [#754](https://github.com/kyleve/Stuff/pull/754). The next check is whether retries and compaction preserve that distinction.
-
-December 21 · the owner agreed to [three levels of revision and a shared vector](#q-06) for the design in 02–04. Next consider which decisions must survive a losing edit. Design only. No further experiment or implementation requested.
-
-December 21 · the owner provisionally accepted [12 / 14 for the linked move](#q-06) and questioned generalizing that decision. Updated outlines 02–04 on [#754](https://github.com/kyleve/Stuff/pull/754). Next discuss how declarations describe what a decision applies to. Design only.
-
-December 21 · the owner chose [whole-object selection, opt-in field merging and independent to-many membership](#q-02). Updated outlines 02–04 and the roadmap on [#754](https://github.com/kyleve/Stuff/pull/754). [Version the effective rules](#q-04). Next discuss concurrent changes to one link. Design only.
-
-December 21 · the owner chose [last write wins for concurrent edits to the same membership](#q-02). Updated outlines 02 and 03 on [#754](https://github.com/kyleve/Stuff/pull/754). Continue the [Q-06 design discussion](#q-06) before implementation.
-
-December 21 · the owner chose [explicit declarations for linked fields](#q-06). Updated outlines 02–04 on [#754](https://github.com/kyleve/Stuff/pull/754). The result when a linked edit loses remains provisional. Continue design discussion before implementation.
-
-December 21 · the owner confirmed [one save with two independent links](#q-06). Updated outlines 02–04 on [#754](https://github.com/kyleve/Stuff/pull/754). The next decision settles the action structure. Design only.
-
-December 21 · the owner chose [one action with two declared links](#q-06) for the three-stay edit. Updated outlines 02–04 on [#754](https://github.com/kyleve/Stuff/pull/754). Verify both input orders and both delivery orders when the experiments resume. Design only.
-
-December 21 · the owner accepted [one publication point per history](#q-04) for the expected four or five devices. Updated outlines 03 and 04 on [#754](https://github.com/kyleve/Stuff/pull/754). Next discuss how to distinguish a verified empty history from an incomplete first sync. Design only.
-
-December 21 · the owner accepted [a one-time online requirement for creating a synced history](#q-04). Updated outlines 02–04 on [#754](https://github.com/kyleve/Stuff/pull/754). Next discuss concurrent setup choices after both devices verify the same empty history. Design only.
-
-December 21 · the owner chose [one initial Account tree and both saved region choices](#q-04). Updated outlines 02–04 on [#754](https://github.com/kyleve/Stuff/pull/754). Next discuss whether a device with recording off can finish interrupted initialization. Design only.
-
-December 21 · the owner approved [initialization by any authorized, compatible device](#q-04). Updated outlines 02–04 on [#754](https://github.com/kyleve/Stuff/pull/754). Next discuss how to choose the initial minimum data version for a fresh history. Design only.
-
-December 21 · the owner chose [the creator’s declared data version](#q-04) for new histories. Updated outlines 02–04 on [#754](https://github.com/kyleve/Stuff/pull/754). Next discuss upgrade authority when an app update interrupts initialization. Design only.
-
-December 21 · the owner confirmed [atomic initialization](#q-04). Updated outlines 02–04 on [#754](https://github.com/kyleve/Stuff/pull/754). Next discuss authority to upgrade an existing history when no device records. Design only.
-
-December 21 · the owner approved [automatic and explicitly confirmed upgrade paths](#q-04). Updated outlines 02–04 on [#754](https://github.com/kyleve/Stuff/pull/754). Next discuss what a newer app can do while the shared history stays on the older version. Design only.
-
-December 21 · the owner chose to [keep the newer device locked while waiting](#q-04). Updated outlines 02–04 on [#754](https://github.com/kyleve/Stuff/pull/754). Next discuss whether choosing Wait still applies if the same device becomes eligible to upgrade automatically. Design only.
-
-December 21 · the owner confirmed that [Wait survives a change in recorder eligibility](#q-04). Updated outlines 02–04 on [#754](https://github.com/kyleve/Stuff/pull/754). Next discuss how to handle edits queued under older rules when the app updates. Design only.
-
-December 21 · the owner approved [migrations on ordinary domain objects](#q-04). Updated outlines 02–04 on [#754](https://github.com/kyleve/Stuff/pull/754). Next discuss whether each device derives the conversion or one device publishes a shared result. Design only.
-
-December 21 · the owner chose [independent local migrations](#q-04). Updated outlines 02–04 on [#754](https://github.com/kyleve/Stuff/pull/754). Next discuss whether the initiating device must validate the migration before activating the upgrade. Design only.
-
-December 21 · the owner confirmed [validation before activation](#q-04). Updated outlines 02–04 on [#754](https://github.com/kyleve/Stuff/pull/754). Next discuss whether a model may explicitly quarantine a failed input and still produce a complete valid result. Design only.
-
-December 21 · the owner chose [a failure policy per migration](#q-04). Updated outlines 02–04 on [#754](https://github.com/kyleve/Stuff/pull/754). Next discuss when to retry a quarantined conversion and how a later edit affects recovery. Design only.
-
-December 21 · the owner chose [repair through a later migration](#q-04) with intervening edits preserved. Updated outlines 02–04 on [#754](https://github.com/kyleve/Stuff/pull/754). The [nickname example](04-where.md#what-does-clearing-a-nickname-save) uses Where’s current fallback convention. Next examine coverage for delayed saves across upgrades. Design only.
-
-December 21 · recorded [publication evidence after expiry](#q-04) in outlines 02 and 03 on [#754](https://github.com/kyleve/Stuff/pull/754). Next discuss [account switches](03-transport.md#what-the-local-experiment-cannot-settle) and a return to the original account. Design only.
-
-December 21 · recorded [confirmed departure](#q-04) across outlines 02–04 on [#754](https://github.com/kyleve/Stuff/pull/754). Next decide whether to [sync recording preferences](04-where.md#should-recording-preferences-sync) and what returning to an account requires. Design only.
-
-December 21 · recorded the owner's interest in [local fields](../../Apple/Shared/CloudSyncKit/ROADMAP.md#local-fields-on-a-synced-model) and the [recording tradeoff](04-where.md#should-recording-preferences-sync) on [#754](https://github.com/kyleve/Stuff/pull/754). Keep the general declaration on the roadmap. Next settle recording on return to the same account. Design only.
-
-December 21 · recorded [local field retention](#q-04) in 02 and the roadmap on [#754](https://github.com/kyleve/Stuff/pull/754). The declaration remains a future option. [Recording on sign-in](04-where.md#should-recording-preferences-sync) is still open. Design only.
-
-December 21 · recorded [automatic recording on return](#q-04) in outlines 02–04 on [#754](https://github.com/kyleve/Stuff/pull/754). Next discuss [progress during continuous writes](03-transport.md#what-can-change-without-a-new-batch), especially an upgrade competing with GPS uploads. Design only.
-
-December 21 · recorded the [upgrade retry decision](#q-04) in outlines 02–04 on [#754](https://github.com/kyleve/Stuff/pull/754). Next revisit [Q-06](#q-06) and how a reader verifies that every part of a [split commit](03-transport.md#send-one-outer-commit) arrived. Design only.
-
-December 21 · recorded [commit documents](#q-06) in outlines 02 and 03 on [#754](https://github.com/kyleve/Stuff/pull/754). Pause here to hear the owner’s testing ideas before refining the plan further. Then return to [Q-06](#q-06) and how a receiver verifies a split save. Design only.
-
-December 21 · opened [Q-08](#q-08) in outlines 03 and 04 on [#754](https://github.com/kyleve/Stuff/pull/754). Discuss the API for multi-device integration tests next, using Mr. Review as a reference. Return to [Q-06](#q-06) after that discussion. No implementation requested.
-
-December 21 · recorded [dependency injection and internal sync tests](#q-08) in outlines 03 and 04 on [#754](https://github.com/kyleve/Stuff/pull/754). Next discuss which controls belong in the shared API and which helpers can stay in CloudSyncKit’s tests. Return to [Q-06](#q-06) after the testing discussion. Design only.
-
-December 21 · recorded the [consumer testing decision](#q-08) in outlines 03 and 04 on [#754](https://github.com/kyleve/Stuff/pull/754). Start with merge behavior. The example API remains illustrative. Resume [Q-06](#q-06) with verification of a split commit. Design only.
-
-December 21 · recorded [one manifest for every synced save](#q-06) and exact retries in outlines 02–04 on [#754](https://github.com/kyleve/Stuff/pull/754). Next consider how a returning reader recovers when a checkpoint retires a commit during download. Design only.
-
-December 21 · recorded [automatic recovery after retirement](#q-06) on [#754](https://github.com/kyleve/Stuff/pull/754) in outlines 02 and 03. The owner asked about frequency. Keep [the schedule and cleanup target](#how-often-would-compaction-run) open pending workload evidence. Design only.
-
-December 21 · the owner favors the simplest safe recovery for this edge case. Updated [03](03-transport.md#when-a-download-outlives-its-commit) on [#754](https://github.com/kyleve/Stuff/pull/754) to allow a full checkpoint download during ordinary refresh. Next in [Q-06](#q-06), discuss what CloudSyncKit should report to Where if [confirmed expiry](#when-a-device-must-start-fresh) causes a saved edit to be discarded. Design only.
-
-December 21 · added the [optional callback for discarded saves](#q-06) to outlines 02–04 on [#754](https://github.com/kyleve/Stuff/pull/754). The summary and delivery details are proposals. Next discuss how a checkpoint could reuse [manifest and part verification](03-transport.md#verify-the-published-manifest). Design only.
-
-December 21 · recorded [independent checkpoint manifests with shared parts](#q-06) in outline 03 on [#754](https://github.com/kyleve/Stuff/pull/754). The cleanup rule needs new model checks. Next discuss how to group data so a small change can leave most parts untouched. Design only.
-
-December 21 · the owner prefers [internal checkpoint grouping](03-transport.md#how-to-group-checkpoint-data) if practical. Recorded the comparison in outline 03 on [#754](https://github.com/kyleve/Stuff/pull/754). The example is illustrative. Keep the choice open pending measurements. Design only.
-
-December 21 · confirmed [internal partitioning for v1](#q-06) in outline 03 on [#754](https://github.com/kyleve/Stuff/pull/754). Q-06 still needs verification. Next discuss what completes a [returning device’s check-in](03-transport.md#when-can-a-device-edit-offline) under Q-04 when a local upload is pending. Design only.
-
-December 21 · recorded [renewal with an eligible upload pending](#q-04) in outlines 02–04 on [#754](https://github.com/kyleve/Stuff/pull/754). Check whether ordinary refresh can prove continued eligibility without added coordination. Design only.
-
-December 21 · the owner requested a [Swift proposal](WhereModel.swift) on [#754](https://github.com/kyleve/Stuff/pull/754) for inline review. Discuss [Q-09](#q-09) before implementing the public API. Outlines 02 and 04 remain design work. Further execution awaits a request.
-
-December 21 · integrated the first five [public API comments](#q-09) on [#754](https://github.com/kyleve/Stuff/pull/754) into the [model](WhereModel.swift), [database](WhereDatabase.swift) and outlines 02 and 04. Review is still in progress. No implementation requested.
-
 ## What crosses the boundary?
 
-WhereCore owns the meaning of a trip, the rules for valid dates and what someone confirmed in a preview. It declares stable identities, field policies, validators and which relationships matter for a result. WhereCore also supplies [the upgrade policy](02-local-contexts.md#who-authorizes-an-upgrade). CloudSyncKit tracks changes, removes duplicates, checks compatibility and runs the rules at each commit. It also owns storage, transfer and observation. The app still chooses the account, store and recording authority through its existing services. Views continue to use [WhereServices](../../Apple/Apps/Where/WhereCore/Sources/WhereServices.swift).
+WhereCore owns the meaning of a trip, its validation rules and what the traveler confirmed. It declares stable identities, field policies and which relationships affect a result. It also supplies [the upgrade policy](02-local-contexts.md#who-authorizes-an-upgrade).
 
-[WhereModel.swift](WhereModel.swift) follows the destination change and a shared-day move through one editor. Start at `Account` for ownership, `PlannedStay` for the merge rules or `PlannedStayCoordinator.editTrip` for the calls a coordinator makes. The example keeps the [existing immutable stay](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStay.swift) and assumes its nested types and throwing initializer are in scope. The proposed macros and collection types are [open for review](#q-09).
+CloudSyncKit tracks changes, removes duplicates, checks compatibility and runs the rules at each commit. It owns storage, transfer and observation. The app chooses the account, store and recording authority through its existing services. Views continue to use [WhereServices](../../Apple/Apps/Where/WhereCore/Sources/WhereServices.swift).
+
+In [WhereModel.swift](WhereModel.swift), start at `Account` for ownership or `PlannedStay` for merge rules. `PlannedStayCoordinator.editTrip` creates a `TripEditor` that holds the destination draft while a sheet proposes a shared-day move. The example reuses the [existing immutable stay](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStay.swift), its nested types and its throwing initializer.
 
 The three stay fields form an illustrative first version. Every synced field declares [what an older client can safely do](02-local-contexts.md#adding-a-synced-field). A later change to the meaning of an existing field can still raise the required version.
 
-Here `Dates` holds two complete windows, each of which moves as one value. A static function can check the proposed pair before a `PlannedStay` exists. The proposed macro registers that function for every save. Each validator must name a [failure policy](02-local-contexts.md#when-a-failure-policy-runs). Even simple rejection is explicit. [During a conflict](02-local-contexts.md#which-dates-should-survive), `.mergeIfValid` can ask CloudSyncKit to run the same check on the two field choices. Only a valid [complete result](02-local-contexts.md#when-to-validate) can enter the receiving context.
+Here `Dates` holds two complete windows, each of which moves as one value. A static function can check the proposed pair before a `PlannedStay` exists. The proposed macro registers that function for every save. Each validator must name a [failure policy](02-local-contexts.md#when-a-failure-policy-runs). Even simple rejection is explicit.
+
+[During a conflict](02-local-contexts.md#which-dates-should-survive), `.mergeIfValid` can ask CloudSyncKit to run the same check on the two field choices. Only a valid [complete result](02-local-contexts.md#when-to-validate) can enter the receiving context.
 
 The same declaration tells CloudSyncKit [which values to carry](02-local-contexts.md#what-travels-with-an-edit). If the traveler edits departure, the commit includes the arrival window used to check it, with its original revision. WhereCore supplies the rule and identifies any linked stays. CloudSyncKit collects those inputs automatically.
 
@@ -416,41 +236,102 @@ WhereCore declares each type’s behavior. Ordinary edits use the whole object. 
 
 These examples constrain the design. The first experiment uses stays and synthetic records. It does not migrate any of these features. Additional generality belongs in the [CloudSyncKit roadmap](../../Apple/Shared/CloudSyncKit/ROADMAP.md).
 
-## Execution order and planning horizon
-
-| Order | Proposed deliverable | When to refine |
-| --- | --- | --- |
-| 01 | [Test versioned objects, grouped saves and revision costs](01-replay.md) | [Measured locally](experiment-results.md). Read the limits before choosing an API. |
-| 01a | [Check checkpoint handoff with PlusCal](01a-compaction.md) | Carry [the ten counterexamples](../../Specifications/Where/CloudSyncKitCompaction/README.md#failure-traces-to-replay) into the transport checks. |
-| 01b | [Compare full and compacted histories](01b-equivalence.md) | Replay [the eight failures and seven witnesses](../../Specifications/Where/CloudSyncKitEquivalence/README.md#traces-and-results) against storage and transport. |
-| 02 | [Build the local context and observation contract](02-local-contexts.md) | With [undo order](02-local-contexts.md#rolling-back-a-child) settled, verify inputs for the [Q-02 policies](#q-02) and refine the editor checks. |
-| 03 | [Test SwiftData locally with CKSyncEngine](03-transport.md) | Design the [test world](03-transport.md#simulate-sync-across-devices). Check delivery of the [four-date case](experiment-results.md#why-a-valid-save-can-get-stuck), identity and recovery. |
-| 04 | [Adopt CloudSyncKit in Where](04-where.md) | After 02 and 03 establish a viable local and remote path, exercise the [consumer test API](04-where.md#test-a-merge-from-where). |
-
-[01a](01a-compaction.md) checks the handoff. [01b](01b-equivalence.md) checks the proposed checkpoint contents. 02 and 03 remain outlines. They can be refined independently of each other. If a smaller case fails, keep the trace and revisit the design before expanding the API.
-
 ## User stories
 
-- **US-01** A traveler edits the same trip on two offline devices and keeps both independent changes when both can still sync incrementally.
+- **US-01** A traveler changes the destination on a phone and extends the stay on an offline tablet. They keep both independent changes when both devices can still sync incrementally.
 - **US-02** Someone editing linked stays can dismiss a sheet, undo pending commits newest first while preserving earlier work, or cancel the whole editor. Other screens see only complete saves. An unresolved trip cannot stop independent work.
-- **US-03** A traveler connects once to create a synced history and can finish on a tablet with recording off. Two devices choosing different regions during setup keep both. A replacement phone waits for [the full history](#when-a-new-device-can-open-where) before suggesting setup choices. A returning traveler can edit offline after a recent successful sync on a compatible build. They can defer a shared upgrade and keep recording on the older phone while the newer tablet waits. [Before editing resumes](#before-the-first-edit), a device overdue for sync must check in. Unpublished edits can be lost on confirmed expiry, even after a recent sync. [Signing out or switching accounts](#leaving-an-icloud-account) discards the old local copy. Published changes survive and accounts stay isolated. The same installation can [resume recording on return](04-where.md#should-recording-preferences-sync). A new installation must ask.
+- **US-03** A traveler sets up a history online, adds regions on two devices and can finish on a tablet with recording off. They can defer a shared upgrade while the older phone keeps recording. A replacement phone waits for a complete history before offering setup. Returning devices follow the [offline access](#before-the-first-edit) and [account rules](#leaving-an-icloud-account).
 - **US-04** A Where developer can declare a rule once for saves, rollback and imports. Before merging, they can see what changed in the sync model and how it affects older devices. They can describe how an upgrade handles both existing records and queued saves using the same domain types as their app. In their own tests they can check the trip each device shows after merging edits and reproduce sync failures.
 
 ## Requirements
 
-| ID | Behavior | Story | Plans |
+| ID | Outcome | Stories | Evidence and delivery |
 | --- | --- | --- | --- |
-| R-01 | Preserve typed identity, Swift values and declarative model policies behind a context API. Distinguish [ownership from references](02-local-contexts.md#who-owns-a-stay). Bind required behavior and validation to model, owner and action declarations. Compose standard and custom merge rules for objects, fields and groups. Let them reuse validators declared on the type. Require an explicit failure policy for each validator at compile time. | US-04 | [02](02-local-contexts.md), [04](04-where.md) |
-| R-02 | Save net edits and explicit decisions. Default to the [latest whole object](02-local-contexts.md#which-changes-compete) for ordinary edits. Merge to-many membership independently. For [concurrent changes to one link](02-local-contexts.md#does-france-stay-a-favorite), the latest edit wins. Let models opt into field and group merging. A [stay date edit](02-local-contexts.md#when-a-hidden-arrival-can-return) accepts the displayed range for known conflicts. Unseen edits still compete. Explicit deletion beats concurrent edits to the same ID. Preserve revisions, authors and times through selection, consolidation and retries. | US-01 | [01](01-replay.md), [01a](01a-compaction.md), [01b](01b-equivalence.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
-| R-03 | Run each [action](02-local-contexts.md#declaring-a-linked-move) in a child context. Validate authored changes and the complete result at each commit boundary. Declare linked fields explicitly on the action. One action can declare [independent links](02-local-contexts.md#one-save-two-shared-days) and validate the whole mutation. Each nested action must itself be valid when committed. Use the [edited revision](02-local-contexts.md#when-a-later-edit-can-leave-a-gap) to determine which action rules still apply. Include unchanged [validation inputs](02-local-contexts.md#what-travels-with-an-edit) with their original revisions. Serialize each [synced outer commit](03-transport.md#send-one-outer-commit) as one immutable document. Verify its [published manifest and all listed parts](03-transport.md#verify-the-published-manifest), even for one part. Keep its tree intact until [verified retirement](#when-can-a-commit-tree-retire). Validate and undo the newest pending commit and its subtree atomically. Publish the surviving outer commit atomically across types, including after partial delivery. Readers can skip displaying superseded states. | US-02 | [01](01-replay.md), [01a](01a-compaction.md), [01b](01b-equivalence.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
-| R-04 | Any authorized, compatible device can [create the history online](03-transport.md#establish-an-empty-history) without recording permission. Publish the ID, minimum data version and complete Account tree as [one atomic first commit](03-transport.md#publish-the-first-account-tree). Preserve [concurrent region additions](04-where.md#when-two-devices-choose-regions). Use [one shared publication point per history](03-transport.md#one-publication-point-per-history). Verify and install the full history through the [catch-up check](03-transport.md#when-to-stop-catching-up) before first use, including setup decisions. Bound any extra wait and resume sync without gaps. Preserve unknown compatible data. Prevent incompatible policy execution, unsafe reads, partial reports and destructive older writes, including through delete, reconnect and recovery. | US-03 | [01](01-replay.md), [01a](01a-compaction.md), [01b](01b-equivalence.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
-| R-05 | Keep edits durable and queries fast. Measure revision cost. Recover values and pending work across restart, index repair and ordinary retries. Retain [exact transfer bytes](02-local-contexts.md#save-current-values-and-pending-work-together) through confirmation. If a commit [retires during download](03-transport.md#when-a-download-outlives-its-commit), recover automatically from a verified covering checkpoint. CloudSyncKit [groups checkpoint data internally](03-transport.md#how-to-group-checkpoint-data), lists every part in the [manifest](03-transport.md#reuse-unchanged-checkpoint-parts) and protects reused parts during cleanup. Remember [every published outer commit ID](03-transport.md#which-commits-were-published) throughout the history. Discard the old account’s copy on [confirmed sign-out or switch](#leaving-an-icloud-account). Otherwise allow loss of pending uploads only on verified replacement after [confirmed expiry](#when-a-device-must-start-fresh) or under the [development exception](04-where.md#replacing-an-experimental-development-build). Offer an [optional callback](02-local-contexts.md#notify-the-app-about-discarded-saves) summarizing unpublished saves discarded on expiry. | US-01, US-03, US-04 | [01](01-replay.md), [01a](01a-compaction.md), [01b](01b-equivalence.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
-| R-06 | Use time since the last successful sync for the [offline access check](02-local-contexts.md#check-access-before-editing). A [completed check-in](03-transport.md#when-can-a-device-edit-offline) can renew access while eligible uploads wait. Report access at startup and when it changes. Enforce permission through commit. Revoke the old session on evidence of a switch. After confirmed departure, verify a fresh download and [resume recording](04-where.md#should-recording-preferences-sync) only for a verified On from the same account and installation, with permission and eligibility intact. A forced resync without departure keeps the installation’s choice. New installations require confirmation. Isolate accounts, generations, recording authority, extension grants and pending work through transfer, retirement and restart. | US-03 | [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
-| R-07 | Reconcile pending work before seeding one fresh history from a verified export. Other devices join by downloading. Demonstrate preservation across devices, upgrades, backups and recovery before production adoption. | US-03 | [03](03-transport.md#publish-the-initial-history-once), [04](04-where.md#start-one-history-from-one-verified-export) |
-| R-08 | Derive observable resolution issues from retained evidence. Apply the required fallback immediately. Preserve unresolved work, continue independent commits and recheck corrections against current evidence. Sync an explicit choice even when displayed values stay the same. | US-02, US-04 | [01a](01a-compaction.md), [01b](01b-equivalence.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
-| R-09 | Require an explicit compatibility choice for every new synced field. Version the effective merge granularity and relationship rules. Check each merge against the previous sync model. Freeze changed models and test mixed versions against independent historical fixtures. Keep the minimum data version separate. [Start a fresh synced history](03-transport.md#which-data-version-starts-a-history) at the creator’s current declared data version. Apply [WhereCore’s upgrade policy](#upgrading-an-existing-history) to an existing history. Honor an explicit Wait on that installation for the pending upgrade, even after recorder eligibility changes. Require clients below the shared minimum to update. [Keep a newer client locked](04-where.md#waiting-for-another-device) until it verifies the data version it requires and passes the usual access checks. | US-03, US-04 | [02](02-local-contexts.md#adding-a-synced-field), [03](03-transport.md#replay-past-models), [04](04-where.md#when-to-freeze-the-model) |
-| R-10 | Declare and sync versioned transitions. Activate an incompatible change only against the exact shared revision successfully migrated and validated by the initiating device. [Bound retries](03-transport.md#when-recording-keeps-changing-the-history) and reuse prior work only when equivalent to full validation. Install only after verified acceptance. Each device runs any required automatic or custom steps deterministically on ordinary domain objects in a private context. Converting accepted data creates no new edit. Protect pending work under R-05. Include migrated state and coverage in later checkpoints. Validate and apply each complete change atomically. Declare rejection or quarantine per migration. Quarantine requires a valid fallback and recoverable input through compaction. Only a later declared migration can repair quarantine. Preserve later decisions, including explicit clears. Require explicit destructive steps. Compare the same edit before and after an upgrade, including retries and original authorship. | US-01, US-03, US-04 | [02](02-local-contexts.md#migrate-ordinary-domain-objects), [03](03-transport.md#validate-the-history-before-publishing), [04](04-where.md#check-migrations-before-merge) |
-| R-11 | Give CloudSyncKit’s own integration tests and consumer test suites a declarative way to simulate CloudKit sync between isolated devices. Inject dependencies so the ordinary save and sync code runs without detecting tests. Let consumers check merged domain values and trigger every supported failure without a live account. Keep private request and queue inspection in CloudSyncKit’s tests. | US-04 | [03](03-transport.md#simulate-sync-across-devices), [04](04-where.md#test-a-merge-from-where) |
+| [R-01](#declare-the-model-r-01) | Declare the model | US-04 | [02](02-local-contexts.md), [04](04-where.md) |
+| [R-02](#merge-intentional-changes-r-02) | Merge intentional changes | US-01 | [01](01-replay.md), [01a](01a-compaction.md), [01b](01b-equivalence.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
+| [R-03](#commit-and-undo-atomically-r-03) | Commit and undo atomically | US-02 | [01](01-replay.md), [01a](01a-compaction.md), [01b](01b-equivalence.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
+| [R-04](#open-a-complete-history-r-04) | Open a complete history | US-03 | [01](01-replay.md), [01a](01a-compaction.md), [01b](01b-equivalence.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
+| [R-05](#preserve-eligible-work-r-05) | Preserve eligible work | US-01, US-03, US-04 | [01](01-replay.md), [01a](01a-compaction.md), [01b](01b-equivalence.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
+| [R-06](#enforce-access-and-consent-r-06) | Enforce access and consent | US-03 | [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
+| [R-07](#transfer-existing-data-r-07) | Transfer existing data | US-03 | [03](03-transport.md#publish-the-initial-history-once), [04](04-where.md#start-one-history-from-one-verified-export) |
+| [R-08](#keep-conflicts-local-to-affected-work-r-08) | Keep conflicts local to affected work | US-02, US-04 | [01a](01a-compaction.md), [01b](01b-equivalence.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
+| [R-09](#version-the-rules-r-09) | Version the rules | US-03, US-04 | [02](02-local-contexts.md#adding-a-synced-field), [03](03-transport.md#replay-past-models), [04](04-where.md#when-to-freeze-the-model) |
+| [R-10](#migrate-safely-r-10) | Migrate safely | US-01, US-03, US-04 | [02](02-local-contexts.md#migrate-ordinary-domain-objects), [03](03-transport.md#validate-the-history-before-publishing), [04](04-where.md#check-migrations-before-merge) |
+| [R-11](#test-on-simulated-devices-r-11) | Test on simulated devices | US-04 | [03](03-transport.md#simulate-sync-across-devices), [04](04-where.md#test-a-merge-from-where) |
+
+### Declare the model (R-01)
+
+Preserve typed identity, Swift value semantics and a context API. Distinguish [ownership from references](02-local-contexts.md#who-owns-a-stay). Declare behavior and validation on models, owners and actions.
+
+Compose standard and custom merge rules for objects, fields and groups. Let them reuse validators declared on the type. Require an explicit failure policy for each validator at compile time.
+
+### Merge intentional changes (R-02)
+
+Save net edits and explicit decisions. Default to the [latest whole object](02-local-contexts.md#which-changes-compete). Merge to-many membership independently, with the [latest change to each link](02-local-contexts.md#does-france-stay-a-favorite) winning. Allow opt-in field and group merging.
+
+A [stay date edit](02-local-contexts.md#when-a-hidden-arrival-can-return) accepts the displayed range for known conflicts. Unseen edits still compete. Explicit deletion beats concurrent edits to the same ID. Preserve revisions, authors and times through selection, consolidation and retries.
+
+### Commit and undo atomically (R-03)
+
+Run each [action](02-local-contexts.md#declaring-a-linked-move) in a child context. Declare linked fields explicitly. One action can declare [independent links](02-local-contexts.md#one-save-two-shared-days) and validate the whole mutation. Validate authored changes and the complete result at every commit, including nested actions. Validate and undo the newest pending commit with its subtree atomically.
+
+Use the [edited revision](02-local-contexts.md#when-a-later-edit-can-leave-a-gap) to determine which action rules still apply. Include unchanged [validation inputs](02-local-contexts.md#what-travels-with-an-edit) with their original revisions.
+
+Serialize each [synced outer commit](03-transport.md#send-one-outer-commit) as one immutable document. Verify its [manifest and all listed parts](03-transport.md#verify-the-published-manifest), even for one part. Keep its tree intact until [verified retirement](#when-can-a-commit-tree-retire). Expose the surviving result atomically across types, including after partial delivery. Readers can skip superseded states.
+
+### Open a complete history (R-04)
+
+Any authorized, compatible device can [create the history online](03-transport.md#establish-an-empty-history) without recording permission. Publish its ID, minimum data version and complete Account tree in [one atomic first commit](03-transport.md#publish-the-first-account-tree). Preserve [concurrent region additions](04-where.md#when-two-devices-choose-regions).
+
+Use [one publication point per history](03-transport.md#one-publication-point-per-history). Verify and install the full history through the [catch-up check](03-transport.md#when-to-stop-catching-up) before first use, including setup decisions. Bound any extra wait and resume sync without gaps.
+
+Preserve unknown compatible data. Prevent incompatible policies, unsafe reads, partial reports and destructive older writes, including through deletion, reconnect and recovery.
+
+### Preserve eligible work (R-05)
+
+Keep edits durable and queries fast. Measure revision cost. Recover values and pending work across restart, index repair and ordinary retries. Retain [exact transfer bytes](02-local-contexts.md#save-current-values-and-pending-work-together) through confirmation.
+
+If a commit [retires during download](03-transport.md#when-a-download-outlives-its-commit), recover automatically from a verified covering checkpoint. CloudSyncKit [groups checkpoint data internally](03-transport.md#how-to-group-checkpoint-data), lists every part in the [manifest](03-transport.md#reuse-unchanged-checkpoint-parts) and protects reused parts during cleanup. Remember [every published outer commit ID](03-transport.md#which-commits-were-published) throughout the history.
+
+Within a continuing generation, discard the previous account’s copy on [confirmed departure](#leaving-an-icloud-account). Otherwise allow loss of pending uploads only on verified replacement after [confirmed expiry](#when-a-device-must-start-fresh) or under the [development exception](04-where.md#replacing-an-experimental-development-build). Offer an [optional callback](02-local-contexts.md#notify-the-app-about-discarded-saves) summarizing unpublished saves discarded on expiry.
+
+An authorized Reset or [backup Replace](../../Apple/Apps/Where/WhereCore/Sources/Backup/AGENTS.md) retires the old generation. Keep the existing retirement rules, including Replace discarding the old local outbox. Never resubmit an old edit to the replacement generation.
+
+### Enforce access and consent (R-06)
+
+Base [offline access](02-local-contexts.md#check-access-before-editing) on time since the last successful sync. A [completed check-in](03-transport.md#when-can-a-device-edit-offline) can renew access while eligible uploads wait. Report access at startup and when it changes. Enforce permission through commit and revoke a session on evidence of a switch.
+
+After confirmed departure, verify a fresh download. [Resume recording](04-where.md#should-recording-preferences-sync) only for a verified On from the same account and installation with permission and eligibility intact. A forced resync without departure keeps the installation’s choice. New installations require confirmation.
+
+Isolate accounts, generations, recording authority, extension grants and pending work through transfer, retirement and restart.
+
+### Transfer existing data (R-07)
+
+Reconcile pending work before seeding one fresh history from a verified export. Other devices join by downloading. Demonstrate preservation across devices, upgrades, backups and recovery before production adoption. Compare restored state and subsequent edits under [Merge and Replace](#q-10).
+
+### Keep conflicts local to affected work (R-08)
+
+Derive observable resolution issues from retained evidence. Apply the required fallback immediately. Preserve unresolved work, continue independent commits and recheck corrections against current evidence. Sync an explicit choice even when displayed values stay the same.
+
+### Version the rules (R-09)
+
+Require an explicit compatibility choice for every new synced field. Version the effective merge granularity and relationship rules. Check each merge against the previous sync model. Freeze changed models and test mixed versions against independent historical fixtures.
+
+Keep the minimum data version separate. [Start a fresh synced history](03-transport.md#which-data-version-starts-a-history) at the creator’s current declared data version. Apply [WhereCore’s upgrade policy](#upgrading-an-existing-history) to an existing history. Honor an explicit Wait on that installation for the pending upgrade, even after recorder eligibility changes.
+
+Require clients below the shared minimum to update. [Keep a newer client locked](04-where.md#waiting-for-another-device) until it verifies the data version it requires and passes the usual access checks.
+
+### Migrate safely (R-10)
+
+Declare and sync versioned transitions. Activate an incompatible change only against the exact shared revision successfully migrated and validated by the initiating device. [Bound retries](03-transport.md#when-recording-keeps-changing-the-history). Reuse prior work only when equivalent to full validation. Install only after verified acceptance.
+
+Each device runs automatic or custom steps deterministically on ordinary domain objects in a private context. Converting accepted data creates no new edit. Protect pending work under [R-05](#preserve-eligible-work-r-05). Include migrated state and coverage in later checkpoints. Validate and apply each complete change atomically.
+
+Declare rejection or quarantine per migration. Quarantine requires a valid fallback and recoverable input through compaction. Only a later declared migration can repair quarantine. Preserve intervening decisions, including explicit clears. Require explicit destructive steps. Compare the same edit before and after an upgrade, including retries and original authorship.
+
+### Test on simulated devices (R-11)
+
+Give CloudSyncKit’s own integration tests and consumer test suites a declarative way to simulate CloudKit sync between isolated devices. Inject dependencies so the ordinary save and sync code runs without detecting tests. Let consumers check merged domain values and trigger every supported failure without a live account. Keep private request and queue inspection in CloudSyncKit’s tests.
 
 ## Exclusions
 
@@ -470,6 +351,8 @@ These examples constrain the design. The first experiment uses stays and synthet
 
 ## Questions and resolutions
 
+The dates below refer to the owner’s design discussions in December 2026 unless a test, source or review is named. The [shared decisions](#shared-decisions) describe the current behavior. The histories record earlier choices, including ones the owner changed.
+
 ### Q-01
 
 **Closed · R-01–03, all phases.** On December 19 the owner renamed the library **CloudSyncKit** to make its iCloud focus clear. The December 18 design decisions still apply. Keep the first version specific to Where's needs, expose a context from the store and declare model and field behavior on ordinary Swift values. The owner raised nested editing and commit-level observation. The examples above and [02](02-local-contexts.md) propose how those could work. Reviewed for consistency on December 18. Exact APIs remain provisional.
@@ -479,6 +362,9 @@ December 21 · the owner chose [persisted collection models](02-local-contexts.m
 ### Q-02
 
 **Closed · R-01–04, R-09.** The owner settled the defaults for ordinary edits, deletion and to-many relationships. [Replay the membership cases](03-transport.md#replay-a-list-on-two-devices) before relying on them in Where.
+
+<details>
+<summary>December 19–21 · How the defaults and date decisions changed</summary>
 
 December 19 · the owner initially chose last write wins per field or indivisible value. The December 21 decision below changes the default unit. For disconnected edits use the later original UTC edit, its author and a stable tie-break, as in the [shared-edit decisions](../2026-11-29-region-selection/README.md#decisions-and-review). Use a [shared tie-break](01-replay.md#when-two-moves-tie) so equal-time moves cannot split a pair. There is no general conflict picker. Preserve Where's existing preview checks when another edit is already visible before Save. Backup Merge has its own rules.
 
@@ -502,6 +388,8 @@ December 21 · the owner chose [last write wins per link](02-local-contexts.md#d
 
 [Review](#plan-review) confirmed the design scope. The [compatibility gate](03-transport.md#compare-the-same-outcomes) still applies before resolving a delete. [Q-04](#q-04) covers retention and [Q-06](#q-06) covers complete delivery. Settle whole-day overrides under [the manual-day plan](../2026-11-29-region-selection/03-manual-day-edits.md) before adopting that model.
 
+</details>
+
 ### Q-03
 
 **Open · R-03–07, blocks production transport selection.** Deferred December 18 and discussed December 19. Investigate local-only SwiftData and Apple's CKSyncEngine first. This would reuse scheduling and retries while CloudSyncKit controls the durable queue and what readers see. [03](03-transport.md) owns the adoption tests and alternatives. Keep the local experiment independent of a live transport.
@@ -509,6 +397,9 @@ December 21 · the owner chose [last write wins per link](02-local-contexts.md#d
 ### Q-04
 
 **Open · R-04–07, R-09–10, blocks production and evidence removal.** What proves a fresh reader has a complete baseline? When can an old installation safely return after evidence has been retired? Review [#738's outstanding questions](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Plans/2026-12-18-where-offline-compatibility/README.md#q-04) in [03](03-transport.md) and [04](04-where.md). Account isolation and recovery must survive a switch without reinstating the legacy control zone as a launch dependency.
+
+<details>
+<summary>December 20–21 · First sync, upgrades, expiry and account decisions</summary>
 
 December 20 · [forced resync](#when-a-device-must-start-fresh) now permits a narrower recovery guarantee for unpublished edits. In [03](03-transport.md#test-a-forced-resync), establish how to verify expiry and the replacement for the same history and reject late uploads from the expired copy. Until then, ordinary refresh rules apply.
 
@@ -578,6 +469,8 @@ December 21 · the owner chose [optimistic retries with incremental validation](
 
 December 21 · the owner accepted [renewal while uploads wait](03-transport.md#when-can-a-device-edit-offline) if it stays simple. Use one timestamp for the verified, reconciled copy and derive pending uploads from the existing queue. [Check restart](02-local-contexts.md#check-access-before-editing) and [compare a delayed upload with an incomplete download](04-where.md#returning-to-an-existing-copy). Verify what happens if an older save loses eligibility after the check-in while the newer copy remains supported.
 
+</details>
+
 ### Q-05
 
 **Closed · R-01–05, all phases.** On December 19 the owner chose versioned objects and temporary pending commits. [01](experiment-results.md) measured an in-memory representation that could combine edits before sending. Its byte counts do not predict the cost of retaining each outer save.
@@ -586,7 +479,16 @@ December 21 · the owner chose [immutable outer commits for synchronization](#wh
 
 ### Q-06
 
-**Open · R-01–05, R-08, blocks adopting a storage format and delivery protocol in 02 and 03.** Can a recipient verify a save and its dependencies when later commits change some of the same fields? December 19 · [01](experiment-results.md#why-a-valid-save-can-get-stuck) reached the latest linked pair, but membership alone stalled when dates depended on other fields. Carrying forward the surviving requirements and the opposite endpoints used during validation let all four dates apply together.
+**Open · R-01–05, R-08, blocks the storage format in [02](02-local-contexts.md) and the delivery protocol in [03](03-transport.md).** Can a receiver apply a complete save when later commits overwrite only some of its fields?
+
+December 19 · In [one failed case](experiment-results.md#why-a-valid-save-can-get-stuck), keeping references to the required edits and opposite date revisions let a receiver apply all four dates together. The experiment did not send unchanged values with every save.
+
+December 26 · [Two further cases](experiment-results.md#when-every-edit-has-arrived) stalled despite complete delivery. Use both to test [immutable commits](03-transport.md#can-a-complete-set-of-commits-still-stall) with the original validation values. The local correction fix covers a different failure.
+
+**Still open.** Verify [all parts of a retained commit](03-transport.md#send-one-outer-commit) and [the original inputs](03-transport.md#verify-the-original-dates) under reordering and retry. [After compaction](03-transport.md#retire-a-whole-commit-tree), verify [shared parts survive cleanup](03-transport.md#reuse-unchanged-checkpoint-parts) and check that a reader can still distinguish the two histories and recover surviving effects without fetching discarded parts. [Q-04](#q-04) governs the full history through a revision.
+
+<details>
+<summary>December 20–21 · Nested commits, validation, resolution and retention</summary>
 
 December 20 · a [later edit](02-local-contexts.md#what-must-hold-across-retries) must distinguish a retry from an unseen change, even when a selected field keeps an earlier revision. Check the cost of longer chains and [what CloudKit actually delivers](03-transport.md#what-must-the-receiver-know). A server accepting a batch cannot establish the receiving UI's state.
 
@@ -650,7 +552,7 @@ December 21 · the owner chose [one complete manifest per checkpoint](03-transpo
 
 December 21 · the owner suggested rough commit or insertion order and asked what a developer hint would buy. Try [stable groups within each model](03-transport.md#how-to-group-checkpoint-data) in publication order, preserving earlier placement. The owner then agreed that CloudSyncKit owns placement in v1. Omit public partition hints. The packing algorithm can change without changing WhereCore declarations. Measure late arrivals and edits to records often changed together.
 
-**Still open.** Verify [all parts of a retained commit](03-transport.md#send-one-outer-commit) and [the original inputs](03-transport.md#verify-the-original-dates) under reordering and retry. [After compaction](03-transport.md#retire-a-whole-commit-tree), verify [shared parts survive cleanup](03-transport.md#reuse-unchanged-checkpoint-parts) and check that a reader can still distinguish the two histories and recover surviving effects without fetching discarded parts. [Q-04](#q-04) governs the full history through a revision.
+</details>
 
 ### Q-07
 
@@ -666,306 +568,115 @@ December 21 · the owner endorsed the consumer example and required [dependency 
 
 December 21 · the owner agreed to [share every supported failure control](03-transport.md#what-consumers-can-control) and keep inspection of private implementation details in the library suite. Consumers primarily need to [test merges through their own models](04-where.md#test-a-merge-from-where). The same world should support ordinary edits and deliberately interrupted delivery. The exact Swift API and packaging remain illustrative.
 
-The [phase 01 replicas](../../Apple/Apps/Where/WhereCore/Tests/CloudSyncReplica.swift#L5-L8) model individual installations. [Where’s separate replay proposal in #626](https://github.com/kyleve/Stuff/blob/06736c4b2fcf832275eec9a9ff6691a57e6756eb/Plans/2026-11-29-where-sync-fuzzer/01-two-store-replay.md#why-keep-two-stores) applies incoming rows directly. Here the test needs to distinguish a write the service accepted from one it never received. [Q-03](#q-03) still needs real transport evidence.
+The [phase 01 replicas](../../Apple/Apps/Where/WhereCore/Tests/CloudSyncReplica.swift#L5-L8) model individual installations. [Where’s earlier unmerged replay proposal in #626](https://github.com/kyleve/Stuff/blob/06736c4b2fcf832275eec9a9ff6691a57e6756eb/Plans/2026-11-29-where-sync-fuzzer/01-two-store-replay.md#why-keep-two-stores) applies incoming rows directly. Here the test needs to distinguish a write the service accepted from one it never received. [Q-03](#q-03) still needs real transport evidence.
 
 ### Q-09
 
-**Open · R-01–06, outlines [02](02-local-contexts.md#proposed-context-api) and [04](04-where.md#prove-one-workflow-before-moving-the-rest).** December 21 · the owner asked to review the public API as a Where model. The [Swift proposal](WhereModel.swift) uses typed collections and a context to read their contents. Does `snapshot.fetch(account.plannedStays.stays)` make it clear when reads happen and which edits the caller sees? Try the same shape with a large GPS history.
+**Open · R-01–06, blocks the caller interface in [02](02-local-contexts.md#proposed-context-api) and [04](04-where.md#prove-one-workflow-before-moving-the-rest).** December 21 · the owner asked to review the public API using Where. [Transport selection](#q-03) can proceed independently.
 
-The draft puts the preview check in WhereCore and the rules for the resulting dates on the declarations. Can the sheet and a short transaction share that check without letting a changed neighbor slip through? Settle the caller interface before implementing it. [Transport selection](#q-03) can proceed independently.
+Try [opening the database](WhereDatabase.swift) and following a [shared-day move](WhereModel.swift). Does the caller know which snapshot a collection reads, who owns a draft across a prompt and when the editor has to ask again? Check the same read interface with a large GPS history.
 
-December 21 · in the first review the owner asked for [action conformance](https://github.com/kyleve/Stuff/pull/754#discussion_r5011017882), suggested a [task-local context](https://github.com/kyleve/Stuff/pull/754#discussion_r5011024940) and asked to [put the functions on a type](https://github.com/kyleve/Stuff/pull/754#discussion_r5011030820). The revised [example](WhereModel.swift) puts reads, observation and editing on `PlannedStayCoordinator`. It requires `SyncAction` and tries a [binding scoped to each operation](02-local-contexts.md#which-context-does-a-model-method-use). Is the sheet still obvious to someone reading the helper on its own?
+December 21 · in the first review the owner asked for [action conformance](https://github.com/kyleve/Stuff/pull/754#discussion_r5011017882), suggested a [task-local context](https://github.com/kyleve/Stuff/pull/754#discussion_r5011024940) and asked to [put the functions on a type](https://github.com/kyleve/Stuff/pull/754#discussion_r5011030820). The first revision put reads, observation and editing on `PlannedStayCoordinator`. It required `SyncAction` and tried a [binding scoped to each operation](02-local-contexts.md#which-context-does-a-model-method-use).
 
-The [question about `Facts`](https://github.com/kyleve/Stuff/pull/754#discussion_r5011039517) exposed a second collection name with no explanation. Try `Members` with an explicit [append-only policy](02-local-contexts.md#who-owns-a-stay). The [database review](https://github.com/kyleve/Stuff/pull/754#discussion_r5011092788) asked how to register models, open a store and wait for migrations. [WhereDatabase.swift](WhereDatabase.swift) proposes explicit registration and one [awaited open](02-local-contexts.md#check-access-before-editing). Should every owned type be listed when the declarations already identify its owner?
+The [question about `Facts`](https://github.com/kyleve/Stuff/pull/754#discussion_r5011039517) exposed an unexplained second collection name. Try `Members` with an [append-only policy](02-local-contexts.md#who-owns-a-stay). The [database review](https://github.com/kyleve/Stuff/pull/754#discussion_r5011092788) asked how to register models, open a store and wait for migrations. The [first proposal](https://github.com/kyleve/Stuff/blob/a2a356da21440dbeff1bbe13567560da0bcb3fac/Plans/2026-12-18-cloud-sync-kit/WhereDatabase.swift) listed every model and awaited one open.
+
+December 26 · The revised sketch tries [deriving the list from declared ownership](02-local-contexts.md#describe-the-sync-model). A `TripEditor` holds the draft explicitly. [Scoped lookups](02-local-contexts.md#which-context-does-a-model-method-use) bind model helpers only during an operation. The sheet applies the same typed proposal the traveler confirmed. [Reviewing a stale move](02-local-contexts.md#how-can-the-editor-retry-an-accepted-move) could replace the newest pending child once the traveler confirms again. The public interface remains open.
+
+### Q-10
+
+**Open · R-07, blocks backup adoption in [04](04-where.md#can-a-backup-preserve-a-merged-stay).** December 26 · Branch review found that a [version 12 stay revision](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStayRecord.swift#L9-L51) can name only one author and time. A stay merged from Spain on the phone and March 12 on the tablet has two origins. Which evidence must travel with the backup, and which identities must change when Replace starts a new generation?
+
+Compare the next edit after Merge and Replace with a reference copy. Check authors, unresolved choices and separate tombstones without reusing old upload authority. This concerns backups created after adoption. The [one-time seed](04-where.md#start-one-history-from-one-verified-export) starts with legacy stays. This question leaves the completed experiments and current API discussion independent of the archive format.
 
 ## Plan review
 
-December 18, 2026 · source `55705daee`, open #738 at `3a34c6525`. Reviewed the overview, four phases and roadmap together, with executable detail in 01.
-
-- An independent reader asked which readers were compared and what a missing member meant after restart. Clarified the three installations, the unknown-field example, partial delivery and rollback. The reader rechecked the revised pages.
-- Independent technical review identified a clock-order counterexample and a missing durability check. Added the three-edit schedule and required recoverable evidence for every acknowledged ID. Clarified restart inputs, first-read completeness and the real sibling-write test. Rechecked the links between those cases and the requirements.
-- Only 01 was ready in the original proposal. Its review predates the December 19 change. The Swift snippets illustrate an API. No implementation, model check, performance measurement or live sync trial ran for this proposal.
-
-December 19, 2026 · same source revisions. The change to versioned objects required a fresh review of all six pages. The prior log review cannot establish readiness for this approach.
-
-- An independent reader initially took one departure as proof for both endpoints. The linked example now explains each endpoint's evidence, the pending arrival and the skipped move. Clarified which conflicts remain open and how first sync differs from an account switch. The reader rechecked those passages and the additional phase 01 examples.
-- An independent technical reviewer found that an unrelated tablet edit could hide a lost departure and that per-field tie-breaks could split a linked move. Added a run without the tablet edit, a non-exact date window and a proposed check of a shared commit tie-break across all 24 delivery orders. Both reviewers rechecked the affected examples. The unresolved production choices do not prevent the local experiment.
-- These are proposed tests. No Swift or model execution, benchmarks or CloudKit trials ran during the revision.
-
-December 20, 2026 · source `6074199b5` on #754. Reviewed the policy revision across the overview, outlines 02–04 and roadmap.
-
-- An independent reader asked why the tablet's later edit could select an older arrival. Clarified the date windows, the pair each writer validated and the provenance of March 1. Rechecked the examples independently and clarified when the editor had seen both changes.
-- An independent technical reviewer found two cases the original comparison missed. Added a [later extension and linked move](02-local-contexts.md#what-must-hold-across-retries), including an explicitly excluded neighbor. Rechecked both schedules and the clean-reader requirement. The phase 01 model covers one writer and fixed outer endpoints. It supplies no verification for these new cases.
-- Documentation only. Checked references, tables and phase dependencies. The Swift sketches illustrate the design. No library implementation, simulation, model run or live trial for this revision.
-
-December 20, 2026 · source `6aa7a9ebf` on #754. Reviewed the deletion decision across the same five pages.
-
-- An independent reader flagged ambiguity about membership and replacement identities. Named France and Ontario separately and rechecked the replacement and accommodation examples.
-- Independent technical review distinguished a committed tombstone from the failed storage operation in #738. Checked the revised cases against that test, the phase 01 replay and the manual-entry and region plans. The outcomes describe requirements. No runtime behavior changed or was verified by this revision.
-
-December 20, 2026 · source `b4b00fb98` on #754. Reviewed the nested commit revision across the overview, outlines and roadmap.
-
-- An independent reader identified two ambiguities. Added the March 11 arrival that depends on the sheet's move and compared one composite save with two independent saves on the receiving tablet. Rechecked the examples and the illustration at 904 and 360 pixels.
-- An independent technical reviewer found that matching visible dates alone could let a flat implementation pass. Added and rechecked [reversion, retry and ordering cases](02-local-contexts.md#save-current-values-and-pending-work-together) and [commit identity checks after import](03-transport.md#what-must-the-receiver-know). These are proposed checks. The existing model and measurements cover flat commits only.
-
-December 20, 2026 · source `ce7b73308` on #754. Reviewed commit validation across the overview, outlines 02–04 and roadmap.
-
-- An independent reader mistook the evidence a save requires for a log of every read. Named the unchanged dates in [the two stays](03-transport.md#what-must-the-receiver-know) and clarified the two delivery orders. Rechecked that March 9–8 is only a proposal.
-- Independent technical review found that a valid later departure could [mask an invalid edit](03-transport.md#compare-the-same-outcomes) and that [rolling back one sheet](02-local-contexts.md#rolling-back-a-child) could leave its dates eligible for a later conflict. Added and rechecked both cases. Phase 01 predates these rules. This documentation revision includes no implementation or new runtime evidence.
-
-December 20, 2026 · source `5eb7494e3` on #754. Reviewed the failure policy decision in the overview and outlines 02–04.
-
-- An independent reader found that the import example could imply blocking a successful fallback. Separated and rechecked [the three outcomes](03-transport.md#compare-the-same-outcomes).
-- Independent technical review found that a shared handler could mask which validator failed. Added [distinct policies for dates and the linked move](02-local-contexts.md#which-rule-still-fails-after-merging). Rechecked the confirmed and excluded cases. These checks and the proposed compiler diagnostic remain unimplemented.
-
-December 20, 2026 · source `00303cb42` on #754. Reviewed derived resolution issues across the overview and outlines 02–04.
-
-- An independent reader mistook a successful date fallback for an unresolved conflict. Separated the two scenarios in [Where adoption](04-where.md#prove-one-workflow-before-moving-the-rest) and checked each outcome.
-- Independent technical review found that a stale response could pass a check for an open issue. Added and rechecked [changed evidence with unchanged dates](03-transport.md#recover-without-syncing-an-issue). Clarified when observers need durable evidence. These are proposed checks. Phase 01 supplies no verification of this design.
-
-December 20, 2026 · source `ff6ad2265` on #754. Reviewed explicit resolutions across the overview and outlines 02–04.
-
-- An independent reader identified an ambiguous restart point. Repeated the starting dates on both devices for the [unchanged choice](03-transport.md#recover-without-syncing-an-issue).
-- Independent technical review found that delivering an unseen extension last could hide a lost candidate. Rechecked the proposed orders with the extension arriving before the competing edit and after the decision. The completed experiment did not test explicit resolutions.
-
-December 20, 2026 · source `96b6f0652` on #754. Reviewed 01a for the bounded experiment only.
-
-- An independent reader asked which data survives and what to do about an uncertain upload. Added the unchanged dates and distinguished a retention trigger from permission to delete.
-- An independent technical reviewer identified a restart before publication reaches the server. Added both that failure and the lost reply after publication. Rechecked the two schedules and the separate obligation for unpublished edits. The current plan permits model checking only. The adoption outlines remain open.
-
-December 20, 2026 · experiment design `7bd5e04b7` on #754. Reviewed the compaction results and the follow-up checks in 02 and 03.
-
-- An independent reader asked what a checkpoint should be checked against. Clarified why the captured head must describe the required data independently of a local download. Reviewed the race illustration at 904 and 360 pixels.
-- Independent technical review added a check at submission alone, an incomplete local source and a witness that refresh occurs after actual retirement. Checked the generated actions and traces again. A separate results review confirmed the counts and clarified that competing devices still require an atomic publication authority. The bounded result establishes no CloudKit or backup guarantee.
-
-December 20, 2026 · source `13fc3c74f` on #754. Reviewed the forced resync decision across 01a, 02–04 and the roadmap.
-
-- An independent reader wondered whether the edit's age determines expiry. Clarified that the device's starting state expires and introduced the March 10–12 example before the transport checks.
-- Independent technical review caught a download that could miss an accepted edit even when the server retained it. Added a separate local coverage check and restored explicit recovery of current values in R-05. Rechecked the three orders against the decision and inspected the earlier traces. Expiry remains unmodeled.
-
-December 20, 2026 · source `ac6757c27` on #754. Reviewed the startup hook and Where's response across 02–04.
-
-- An independent reader asked whether stored history remains visible while locked. Clarified what stays on disk and what each Retry outcome permits.
-- Independent technical review identified an older file paired with newer evidence and a mounted calendar on warm resume. Added both checks and rechecked the existing gate, presentation and retirement boundaries. The proposed Swift and model changes remain unverified.
-
-December 20, 2026 · source `e58239ccc` on #754. Reviewed time since the last successful sync in 02–04.
-
-- An independent reader needed the reason a recent sync can still lead to replacement. Added the competing device's commit limit to the context example.
-- Independent technical review identified a replayed callback that could extend access without a new sync. Added that case and rechecked the distinction between the local deadline and confirmed expiry. No runtime or model checks ran for this revision.
-
-December 20, 2026 · source `dc94bdba2` on #754. Reviewed newest-first undo across 02–04 and the roadmap.
-
-- An independent reader flagged ambiguity between typing directly in the parent and accepting a second child. Separated the two cases and checked the dates after each undo.
-- Independent technical review identified typing during a suspended undo. Added a check for newer draft changes even when the latest commit ID is unchanged. Rechecked the transport case with the removed child last. The completed experiments did not model pending undo.
-
-December 20, 2026 · source `93067a9db` on #754. Reviewed complete first sync in 02–04.
-
-- An independent reader asked why setup waits for an old GPS sample. Added the missing Ontario day in the first report and compared a new phone with a returning tablet.
-- Independent technical review found that an existing account can also require recorder consent before admission. Added both cases, checked the order of verification and consent, and clarified how a region change during download reaches setup. Proving that order against a transport and modeling the download remain open. No runtime or model checks ran for this revision.
-
-December 20, 2026 · source `04b61cc4c` on #754. Reviewed first sync catch-up across 02–04.
-
-- An independent reader understood the target as the latest save at launch. Defined it at the second check and compared opening immediately after that pass with waiting for another pass.
-- Independent technical review identified a delayed reply that still describes a valid older history. Added a freshness check and distinguished skipping a sample from retaining it for replay. Rechecked the four outcomes and links. Measurements and model checks remain future work.
-
-December 20, 2026 · source `43a46121c` on #754. Reviewed model history in 02–04.
-
-- An independent reader asked what `Current.json` contains. Clarified the pointer and when fixtures freeze. Compared a reverted merge with a closed PR that had already shipped a build.
-- Independent technical review found that reverting an exclusion could silently change totals even with the bytes preserved. Added that case and a local install followed by a download. Kept 03 independent of 02 by integrating the bundle in 04. Rechecked the example, dependencies and links. No generator, CI or runtime changes.
-
-December 20, 2026 · source `85b2ccd33` on #754. Reviewed development recovery in 02–04.
-
-- An independent reader thought development replacement required expiry. Clarified why a recently synced copy can qualify and when uncertain uploads still block replacement.
-- Independent technical review found a late upload accepted during replacement and a field ID reused across abandoned PRs. Added both cases and rechecked the distinction between published and local data. No runtime or model checks ran.
-
-December 20, 2026 · source `bd49be560` on #754. Reviewed manual Development cleanup in 04. An independent reader found a stale question about pre-merge models. Updated Q-04 and the checkpoint. Independent technical review confirmed the scope still agrees with 02–03 and shipped safeguards. No runtime or model checks ran.
-
-December 20, 2026 · source `0a0bd78b9` on #754. Reviewed field compatibility, the March 9 comparison and the first transition across 02–04.
-
-- An independent reader distinguished schema revision 004 from data version 7 after clarification. Added a March 14 save after the March 12 export and compared reports at the same revision.
-- Independent technical review led to holding the incoming March 9 edit constant, retrying a stale date patch after a color clear and rejecting an older export even if it reaches the service first. Rechecked the two histories, backup snapshot boundaries and approval checks. No code, model runs or personal data were involved.
-
-December 21, 2026 · source `6f737a003` on #754. Reviewed hidden edits and the stay preview across 02–04.
-
-- An independent reader found that comparing the displayed draft could turn the restored arrival into a new edit. Separated deliberate changes from the preview and rechecked [Save and Cancel](04-where.md#prove-one-workflow-before-moving-the-rest).
-- Independent technical review identified a possible move of the previous stay and a wrong companion date that could pass a check of the final dates. Added and rechecked the neighbor, stale preview and [original arrival revision](03-transport.md#two-deliveries-of-march-9) cases against the existing preview and replay. The earlier models do not exercise this policy. No Swift or model checks ran.
-
-December 21, 2026 · source `bbafb6d26` on #754. Reviewed acceptance of displayed stay dates across 02–04.
-
-- An independent reader asked how a successful fallback could prompt for a decision. Clarified the separate context test, labeled the two arrival edits and rechecked the [retry comparison](03-transport.md#two-deliveries-of-march-9).
-- Technical review identified a possible unintended move of the previous stay after a [preview refresh](04-where.md#prove-one-workflow-before-moving-the-rest). Checked the refreshed arrival's author and the neighbor against the existing preview logic. Isolated the losing departure case from explicit resolution so those decisions cannot mask each other. These are proposed checks. No Swift or model tests ran.
-
-December 21, 2026 · source `ed711dc5c` on #754. Reviewed [01b](01b-equivalence.md) for execution. An independent reader prompted a direct comparison of two writers extending the same stay. Independent technical review caught that sharing an already authored save could hide a missing alternative. Required each reader to recover its own preview inputs and rechecked the revised comparison. Only the bounded experiment is ready.
-
-December 21, 2026 · independent model review against `9a30bc979` identified a shared helper that could give both readers the same incorrect decision. Added literal expectations for the original arrival, decision authorship, time, selected revisions and reviewed IDs. A separate control drops one hidden arrival and fails only the preview comparison. Reran all cases. The [evidence](../../Specifications/Where/CloudSyncKitEquivalence/README.md#traces-and-results) covers the proposed date example with complete inputs.
-
-December 21, 2026 · source `736de1d5c` on #754. Reviewed [whole-tree retention](#when-can-a-commit-tree-retire) in 02, 03 and the roadmap. An independent reader asked how one unchanged stay can survive retirement and which Spain edits to compare. Linked the large import, compared the two single-save histories and rechecked both passages. Independent technical review caught that a newer field could appear to excuse a missing child. Clarified that readers may skip displaying an earlier state while still needing to recover the retained tree. Checked catch-up, retries and acknowledgement. [03](03-transport.md#retire-a-whole-commit-tree) now records why the earlier visibility check is insufficient and which cases to model next. No implementation or new model checks.
-
-December 21, 2026 · source `a0b944852` on #754. Reviewed [commit transfer](03-transport.md#send-one-outer-commit) in 02–04 and the roadmap. An independent reader mistook two queued saves for competing moves. Kept the retry beside Spain and Italy and compared the same calendar under both encodings. Independent technical review caught that requiring every old part after retirement would defeat the large import example. Rechecked [Q-06](#q-06) against retained trees and checkpoint recovery. The earlier models and byte counts do not verify this proposal. No new implementation or trial.
-
-December 21, 2026 · source `b34caf355` on #754. Reviewed [validation inputs](02-local-contexts.md#what-travels-with-an-edit) across 02–04. An independent reader flagged an ambiguous table reference and a missing March 5 outcome. Named the invalid merge and rechecked the linked dates in both calendars. Independent technical review caught a decision that still relied on fetching its selected values. Updated the [explicit choice](03-transport.md#recover-without-syncing-an-issue) and checked incomplete delivery separately from a missing declaration input and a pending scope check. Design only.
-
-December 21, 2026 · source `997139cd9` on #754. The short transaction wrote two dates without carrying the confirmed choice. Revised it to use the [same declaration](02-local-contexts.md#declaring-a-linked-move) as the sheet. An independent reader also flagged the source link and a confusing switch between test cases. Linked to the confirmed participants and separated the expected outcomes for an excluded neighbor and a linked move. Checked both paths by inspection. The API remains open.
-
-December 21, 2026 · source `7cf4fbdcd` on #754. Reviewed [ownership](02-local-contexts.md#who-owns-a-stay) and [actions](02-local-contexts.md#declaring-a-linked-move) across 02–04 and the roadmap. An independent reader flagged the apparent shared array and ambiguous sheet undo. Clarified independent storage and traced the action inside the sheet. Independent technical review identified the need to create owners in the [initial import](04-where.md#start-one-history-from-one-verified-export) and force the split in both date histories. Rechecked the export fields and specified a later arrival edit for both [checkpoint comparisons](03-transport.md#retire-a-whole-commit-tree). These are proposed checks. No experiment ran for this revision.
-
-December 21, 2026 · source `67fcb30d8` on #754. Reviewed [action validation](02-local-contexts.md#when-a-later-edit-can-leave-a-gap) across 02–04. An independent reader flagged ambiguity between an unsaved draft and a retry. Separated those cases and rechecked them. Independent technical review caught that [Where initially selects both stays](04-where.md#prove-one-workflow-before-moving-the-rest). Checked the editor and clarified which endpoint the traveler leaves unchanged. The proposed checkpoint comparison remains unverified.
-
-December 21, 2026 · source `e0b0babc8` on #754. Reviewed [the revision levels](02-local-contexts.md#what-each-revision-tells-us) across 02–04. An independent reader flagged the switch between undoing and keeping sheet B. Separated the examples and gave both sheets a concrete vector. Independent technical review identified possible reuse of a [restored writer’s counter](03-transport.md#test-a-forced-resync) and a checkpoint test that could pass on duplicate handling alone. Added both cases, rechecked the fallback and kept the Mac eligible to sync. Checked links and phase dependencies. The proposed representation and storage cost remain unverified.
-
-December 21, 2026 · source `a2f08b116` on #754. Reviewed [the losing date](02-local-contexts.md#what-if-the-tablet-loses-the-date) across 02–04. An independent reader needed the overview to see which choices remained open. Clarified the provisional result beside the comparison and the declaration question beside the manual day. Checked the example against Where’s reporting rules. Independent technical review found no material issues in the revised cases. The linked replay and checkpoint checks remain proposals.
-
-December 21, 2026 · source `f5802edfe` on #754. Reviewed [whole objects and membership](02-local-contexts.md#which-changes-compete) across 02–04 and the roadmap. An independent reader flagged ambiguous ownership and reselection. Specified references, separated retries from observed removals and concurrent additions, and rechecked both list outcomes. Independent technical review caught a possible lost manual note and a timestamp-only rule that could pass the original checks. Rechecked the revised manual-day example and [clock rollback](03-transport.md#replay-a-list-on-two-devices). Checked links and phase dependencies. The new cases remain untested.
-
-December 21, 2026 · source `8fb36d05f` on #754. Reviewed [concurrent membership changes](02-local-contexts.md#does-france-stay-a-favorite) in 02 and 03. An independent reader flagged a possible confusion between a retry and a new selection. Separated the runs. Independent technical review found that the original cases could pass after losing an addition during compaction. Added a [checkpoint after both additions](03-transport.md#replay-a-list-on-two-devices). Both reviewers rechecked the example. Verified links and dependencies. The new replays and bounded comparison remain design work.
-
-December 21, 2026 · source `3d6e8d2fa` on #754. Reviewed [explicit links](02-local-contexts.md#which-fields-does-the-action-link) across 02–04. An independent reader flagged which edit releases the move and which histories to replay. Named the arrival and separated starting dates from delivery order. Independent technical review identified two ambiguous checks. Rechecked the [March 12 to 13 release](03-transport.md#retire-a-whole-commit-tree) and made the [compatibility fixture](04-where.md#when-to-freeze-the-model) change the note’s membership in the link. Checked the editor’s neighbor choices, links and dependencies. The declarations and replays remain unimplemented.
-
-December 21, 2026 · source `9d6377ba5` on #754. Reviewed [one save with two links](02-local-contexts.md#one-save-two-shared-days) in 02–04. An independent reader needed the Mac’s starting date to judge the split. Compared both starting dates and rechecked the examples. Independent technical review confirmed the valid child order and stale preview check. Clarified consecutive travel days and when the Mac can detect the conflict. Rechecked [the upgrade case](04-where.md#when-to-freeze-the-model), phase dependencies and links. The editor tests establish preview behavior only. The sync and checkpoint cases remain proposals.
-
-December 21, 2026 · source `cbf5b8dc4` on #754. Reviewed [one reschedule action](02-local-contexts.md#when-to-use-one-action) across 02–04. An independent reader needed the starting stays for partial delivery and a clearer return to the successful save after the stale preview case. Added both and rechecked the two orders. Independent technical review found no remaining issues against Where’s draft validation, preview and commit rules. Checked links and phase dependencies. The action sketch and transfer cases remain untested.
-
-December 21, 2026 · source `3e5cf19c3` on #754. Reviewed [one publication point per history](03-transport.md#one-publication-point-per-history) across 03 and 04. An independent reader flagged ambiguity about when the missing changes were published. Clarified the [required and later samples](04-where.md#use-the-existing-launch-gate) and rechecked delivery and restart. Independent technical review identified a v7 activation without a new batch. Added that race and compared losing the reply when either writer won 42 before compaction. Checked links and phase dependencies. Freshness, recovery and contention remain unverified.
-
-December 21, 2026 · source `68d034df2` on #754. Reviewed [online creation](03-transport.md#establish-an-empty-history) across 02–04. An independent reader asked whether creation could substitute for first sync. Named both checks in 02. Independent technical review identified loss of the head after creation. Added and checked recovery for a queued edit and a new phone, and both orders of the import race. Linked the open region choice to [Q-04](#q-04). Checked links and phase dependencies. No implementation or model runs.
-
-December 21, 2026 · source `0451a8002` on #754. Reviewed [Account initialization](03-transport.md#publish-the-first-account-tree) and [initial region picks](04-where.md#when-two-devices-choose-regions) across 02–04. An independent reader flagged ambiguous lookup timing and draft visibility. Clarified admission and compared Ontario before and after Québec commits. Independent technical review identified a possible dependency on recorder consent. Separated proposed recovery from required behavior and rechecked the existing consent exception, first-save test and picker limit. Checked links and phase dependencies. The recovery protocol and concurrent saves remain untested.
-
-December 21, 2026 · source `d164261ec` on #754. Reviewed [initialization without recording](04-where.md#can-a-device-initialize-without-recording) across 02–04. An independent reader questioned what compatible means before the first tree. Compared v6 and v7 requirements without choosing the starting version. Independent technical review caught ambiguity in the consent exception and a missing first-run case. Added a tablet with both choices unset. Rechecked the existing viewer and new installation against Where’s eligibility and launch checks. Verified links and dependencies. No runtime or model verification of the new cases.
-
-December 21, 2026 · source `74b6b3444` on #754. Reviewed [the starting minimum](03-transport.md#which-data-version-starts-a-history) across 02–04. An independent reader flagged an assumption about upgrade authority. Clarified that a newer device must wait if it cannot initialize under the accepted rules. Independent technical review found a potential deadlock after a mid-setup update and a missing import case. Added the [open recovery decision](#q-04) and checked both race outcomes and the approved import against the version and launch rules. Checked links and dependencies. The new cases remain untested.
-
-December 21, 2026 · source `7e8beb4c6` on #754. Reviewed [atomic initialization](03-transport.md#publish-the-first-account-tree) across 02–04. An independent reader flagged confusion about which children start empty. Labeled the populated tree and rechecked a delayed Regions child. Independent technical review identified the update after sending a v6 request with an unknown outcome. Added the dropped request and both orders of the delayed request against a new v7 proposal. Checked the import, first download, links and phase dependencies. Atomic publication remains unverified.
-
-December 21, 2026 · source `fbbc3c944` on #754. Reviewed [upgrade authorization](04-where.md#when-can-a-tablet-upgrade-an-existing-history) across 02–04. An independent reader flagged prompt timing. Clarified first sync and the open question after cancellation. Independent technical review found missing cases for denied location permission and an account that returns. Rechecked both against Where’s eligibility and session rules. Checked links and dependencies. The [existing model](../../Specifications/Where/CompatibilityPublication/README.md#assumptions-properties-and-bounds) assumes fixed eligibility. Both upgrade paths still need verification.
-
-December 21, 2026 · source `7c7a6fb9c` on #754. Reviewed [waiting for an upgrade](04-where.md#waiting-for-another-device) across 02–04. An independent reader found “viewer” ambiguous. Named the tablet and illustrated how totals could differ. Independent technical review caught an ambiguous update instruction after concurrent creation. Rechecked both winners, [receipt matching](../../Apple/Apps/Where/WhereCore/Sources/Compatibility/DataCompatibilityReceipt.swift#L73-L76) and pending edits. Checked links and dependencies. The proposed reopening cases still need verification.
-
-December 21, 2026 · source `3a762e60a` on #754. Reviewed [Wait after a permission change](04-where.md#when-the-tablet-becomes-eligible-to-record) across 02–04. An independent reader asked whether GPS had to be running. Clarified [how Where checks eligibility](02-local-contexts.md#who-authorizes-an-upgrade) while locked. Independent technical review found no material issues. Checked the choice across restart, account switches and retry by inspection, plus links and dependencies. The proposed [publication checks](03-transport.md#authorize-a-data-version-upgrade) still need a model with changing eligibility.
-
-December 21, 2026 · source `ff39693fa` on #754. Reviewed [model migrations](#migrating-a-stay-across-versions) across 02–04. An independent reader flagged ambiguity between schema revisions and data versions. Named both model snapshots and made the CI example self-contained. Independent technical review identified [two edits that only together create a visit](03-transport.md#the-same-edit-on-either-side-of-an-upgrade) and [date windows](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStay.swift#L82-L91) that touch without fixing both endpoints. Added both cases and checked the requirements, links and dependencies. Existing experiments do not verify migration behavior.
-
-December 21, 2026 · source `b706cc249` on #754. Reviewed [independent local migration](03-transport.md#one-upgrade-independent-local-migrations) across 02–04. An independent reader flagged ambiguous wording about uploads. Clarified how the queue handles a lost receipt. Independent technical review found that an old edit could target a stay already converted into a visit. Added the March 11 extension against both checkpoints at 40. Checked links and dependencies. The proposed migration and checkpoint checks remain unverified.
-
-December 21, 2026 · source `286e8ba09` on #754. Reviewed [validation before publication](03-transport.md#validate-the-history-before-publishing) across 02–04. An independent reader flagged ambiguous failure timing. Paired a failed conversion before publication with a failed installation after acceptance. Independent technical review identified a missing check for installation while locked. Added a lost reply and delayed verification through restart. Checked links and dependencies. The existing publication model does not verify this sequence.
-
-December 21, 2026 · source `8dc845a2c` on #754. Reviewed [migration failure policies](02-local-contexts.md#how-a-migration-handles-failure) across 02–04. An independent reader requested a concrete fallback and a later rename. Checked Where’s hardware name fallback and handling of unchanged nicknames. Independent technical review found that redelivery could hide loss at compaction. The [repair check](03-transport.md#quarantine-through-a-checkpoint) now starts from the checkpoint alone and delays duplicates. Checked links and dependencies. Existing models do not verify quarantine or repair.
-
-December 21, 2026 · source `e2206d700` on #754. Reviewed [repair after an edit](02-local-contexts.md#when-a-quarantined-value-can-return) across 02–04. Checked Where’s normalization tests and the two checks that skip unchanged nicknames. Independent reader review clarified the untouched and cleared histories. Independent technical review distinguished a new competing revision from a timestamp change. Added [clock rollback and delayed delivery](03-transport.md#quarantine-through-a-checkpoint) to the proposed comparison. Checked links and dependencies. Recovery remains unverified.
-
-December 21, 2026 · source `841c9e64b` on #754. Reviewed [published commit IDs](03-transport.md#which-commits-were-published) in 02 and 03. Independent reader review distinguished local save numbers from shared batches and clarified the storage comparison. Independent technical review caught an ambiguous upgrade order and a retry that service deduplication could hide. Rechecked who verifies batches 40 and 41 and added a separate check for sending a retry. The earlier model cannot establish these guarantees. Design only.
-
-December 21, 2026 · source `9141570c3` on #754. Reviewed [leaving an account](#leaving-an-icloud-account) across 02–04 against session withdrawal, the location queue, recording eligibility before opening and backup rules. Independent reader review clarified which local choice is cleared and compared two identical downloads after different recording choices. Independent technical review found that clearing Wait could permit an automatic upgrade. Rechecked the [proposed rejoin exception](04-where.md#switching-icloud-accounts) against the policy table, background launch and Retry. Technical review also caught a separate import completion marker. Checked its recovery path and added a crash before switching to B. Recording policy and adapter behavior remain unverified. Design only.
-
-December 21, 2026 · source `bb94a4780` on #754. Reviewed [local fields](../../Apple/Shared/CloudSyncKit/ROADMAP.md#local-fields-on-a-synced-model) and the open question in 04. An independent reader distinguished changing a calendar view from publishing a color. Checked region appearance, stable calendar keys and preference reset with an independent source check. Clarified the two starting views and kept the example independent of tracked membership. The declaration is illustrative. No implementation or runtime verification.
-
-December 21, 2026 · source `e9f0261b1` on #754. Reviewed [local field retention](../../Apple/Shared/CloudSyncKit/ROADMAP.md#what-survives-a-forced-resync) in 02 and the roadmap. Independent source review confirmed calendar identity is separate from tracking membership. Clarified what the replacement can discard. Traced one mixed save, a recreated stay and sign-out against the existing identity rules. Design only.
-
-December 21, 2026 · source `c3636e20f` on #754. Reviewed [resuming recording](04-where.md#should-recording-preferences-sync) in 02–04 against the installation context, pre-open eligibility, registration, removal and backup behavior. An independent reader asked whether replacement republishes Off. Clarified that it creates no save. Independent technical review caught the missing inverse case. Rechecked both local choices through replacement and restart and scoped the published choice in R-06 to a return after confirmed departure. No model, device or runtime checks for this design.
-
-December 21, 2026 · source `e7abdbdff` on #754. Reviewed [upgrade retries](03-transport.md#when-recording-keeps-changing-the-history) in 02–04 against the current verification loop and publication model. Independent reader review clarified the separate checkpoint race at 40. Independent technical review identified batch 41 retiring during backoff. Rechecked the fallback to a verified checkpoint and the conditions for a later successful attempt. No new protocol checks or measurements. The existing model does not cover exhaustion.
-
-December 21, 2026 · source `62214a89a` on #754. Reviewed [commit documents](03-transport.md#send-one-outer-commit) in 02 and 03. An independent reader flagged that two distinct saves can still depend on each other. Clarified retries. Independent technical review traced staged parts, publication, conversion and retirement. Both layouts must identify the published representation when the original and converted versions share an ID. How to verify that remains open. Design only.
-
-December 21, 2026 · source `3ac1b886f` on #754. Reviewed [Q-08](#q-08) against Mr. Review #742 and the observation and publication rules. An independent reader asked what triggers a fetch and what each expected date means. Clarified reconnect and notifications. Independent technical review identified two ways a broken implementation could pass. Check each committed pair before observers can skip a snapshot, and withhold acceptance evidence to catch a premature queue removal. The API is illustrative. No test harness or runtime checks yet.
-
-December 21, 2026 · source `e999022dc` on #754. Reviewed [injected dependencies](03-transport.md#inject-the-connection-into-each-device) against the device, connection and scheduler in Mr. Review #742. An independent reader asked how Where targets a part without a record name. Clarified the commit and part selection. Technical review checked the checkpoint race and found that a quiet connection can hide queued work. Explained how the world tracks work through publication and captures snapshots before observers skip them. Design only.
-
-December 21, 2026 · source `27d4d0bd5` on #754. Reviewed [consumer merge tests](04-where.md#test-a-merge-from-where) against the field and date policies in 02. An independent reader asked when the sync helper returns. Clarified that both devices must process both saves. Independent technical review found two older examples that asked Where to inspect private queues. Moved those checks into 03 and kept the visible dates and pending status in 04. The Swift example is illustrative. No runtime verification.
-
-December 21, 2026 · source `fd6071ba4` on #754. Reviewed [one manifest per synced outer commit](03-transport.md#verify-the-published-manifest) in 02–04. An independent reader asked whether children have separate manifests. Clarified that the entire nested tree shares one. Independent technical review checked exact retries across encoder changes, conversion after verified absence, checkpoint coverage and the calendar while a manifest is missing. These scenarios still need model and runtime verification.
-
-December 21, 2026 · source `c98693e5d` on #754. Reviewed [recovery during download](03-transport.md#when-a-download-outlives-its-commit) in 02 and 03 against ordinary refresh and expiry. Reader review clarified that the count concerns retained trees even though published IDs survive. Technical review confirmed that cleanup requires verified coverage and that eligible edits survive. Checked the illustrative counts. Neither the schedule nor the rate of this race has been measured. Design only.
-
-December 21, 2026 · source `f36948b6a` on #754. Reviewed [ordinary refresh](03-transport.md#when-a-download-outlives-its-commit) against the restart and expiry cases in 02 and 03. Clarified that the tablet can download the full checkpoint. Rechecked that only verified coverage allows cleanup and a delayed part cannot trigger expiry. No change to the safety rules or runtime evidence.
-
-December 21, 2026 · source `f79ce85f2` on #754. Reviewed the [discard callback](02-local-contexts.md#notify-the-app-about-discarded-saves) in 02–04. Independent review highlighted why visible dates cannot establish loss. Added the mixed queue case and checked it with the published date changed back. A second review found no material issues with access or delivery. Rechecked aggregation for two discarded saves. The payload and best-effort delivery remain proposals. No runtime evidence.
-
-December 21, 2026 · source `bb114499e` on #754. Reviewed [checkpoint reuse](03-transport.md#reuse-unchanged-checkpoint-parts) in 03. An independent reader followed B without A and identified which parts survive. Technical review found two cleanup races. A later checkpoint could restore a dropped identity or inherit a part from a publisher that lost its reply. Rechecked the fresh identity rule and added the second case to the proposed PlusCal and adapter checks. The existing model assumes private copies. Design only.
-
-December 21, 2026 · source `66292e50f` on #754. Reviewed [checkpoint placement](03-transport.md#how-to-group-checkpoint-data) against full first sync, local reads and Where’s GPS correction tests. Independent review checked the example and suggested a trip whose stays change together. Clarified the reconnect and kept part positions in the manifest. Recomputed the three replacements versus one for the same twelve samples. This is an illustration, with no measured performance result or new public API.
-
-December 21, 2026 · source `c01b45aa3` on #754. Reviewed the [checkpoint placement decision](03-transport.md#how-to-group-checkpoint-data) against manifest verification and WhereCore’s model declarations. Separated ownership from the candidate layout. Added a comparison across different part sizes. The packing costs and shared cleanup remain unverified.
-
-December 21, 2026 · source `8f2dd97a2` on #754. Reviewed [offline renewal](03-transport.md#when-can-a-device-edit-offline) in 02–04 against first sync, expiry and pending uploads. Independent review flagged the distinction between a verified copy and an older queued edit. Added the 40 and 41 case and rechecked the stay example with the tablet’s upload held. Proving eligibility on the ordinary path remains open. Design only.
-
-December 21, 2026 · source `6ea127048` on #754. Compared [the proposed API](WhereModel.swift) with WhereCore’s stay, editor, recording and region types and the behavior in 02 and 04. Independent review caught a broader edit losing an arrival, a preview with unchanged visible dates going stale and an observer dropping its result. Narrowed the example to one shared day, bound the preview to its participants and returned the observation. Kept the recording interval local and made saved appearances complete. Swift parsing and formatting check the example’s syntax and style. The macros, type checking and runtime behavior remain unverified.
-
-December 21, 2026 · [#754](https://github.com/kyleve/Stuff/pull/754) head `85dab78bd`, feedback read December 22 at 03:13 UTC. Matched all five threads to [Q-09](#q-09). Reviewed both Swift examples against the launch gate, service assembly, scoped transactions and correction identities. Independent review caught an unreachable join-only choice and service assembly before setup. Made the creation policy explicit and passed the admitted root through WhereServices. Swift parsing, formatting and plan checks cover only the proposals. Registration diagnostics, migration waits, revocation and task isolation still require executable evidence.
+**December 26, 2026 · [#754](https://github.com/kyleve/Stuff/pull/754)** · Reviewed all six phases, the examples and the branch diff against main `3e223343a` from `7e8f8584e` through [the revised tests](https://github.com/kyleve/Stuff/commit/a3d25e57f7fe4f26f7ac2ef92ae83b4d23cdf3b0) and this revision. Rechecked the five [API threads](#q-09) at `71ed862de` at 15:49 UTC. All had replies. [Previous reviews](https://github.com/kyleve/Stuff/blob/7e8f8584e3896feea251d6518f6c8a83bcf4c0b3/Plans/2026-12-18-cloud-sync-kit/README.md#plan-review) retain the earlier evidence.
+
+- **Readability.** Independent readers had to infer how two valid changes could stall, when the store grants access and how to retry an accepted move. Added outcome summaries, a [batch diagram](03-transport.md#can-a-tablet-open-after-batch-40) and worked comparisons. On rereading, reviewers could explain the difference between a stale editor and a retired session. Checked all four figures at narrow and wide sizes.
+- **Technical review.** Independent architecture, lifecycle and Swift reviewers traced a new stay color through a linked move and cold launch. Rechecks covered lazy opening, permission through installation, late results, replacing the newest pending child and [refreshing availability](04-where.md#prove-one-workflow-before-moving-the-rest). [Q-09](#q-09) remains a proposal. [Q-10](#q-10) records a backup risk before adoption.
+- **Evidence.** Independent correctness, test design and simplicity reviews checked the models and fixtures. A local correction now [retries staged work](https://github.com/kyleve/Stuff/commit/71ed862de5696105515b336df9bc8ac997c7c35f). Each delivery has an expected result. [Two complete deliveries still stall](experiment-results.md#when-every-edit-has-arrived), leaving [Q-06](#q-06) open.
+- **Limits.** The selected WhereCore run recorded 1,049 passes and three opt-in skips. The [23 focused tests](experiment-results.md#reproducing-the-result) included the benchmark. All 44 bounded cases matched expectations. Their scope excludes the new failures. The sketches passed syntax and formatting checks only. No real store migration, device transfer or live CloudKit run took place.
 
 ## Review and delivery
 
-[Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. The December 20 design revisions before compaction apply to outlines 02–04. The compaction revision covers 01a and updates outlines 02 and 03. Subsequent design decisions in 02–04 postdate 01a's checks. The equivalence revision covers 01b and adds the resulting checks to outlines 02 and 03. The whole-tree decision revises those two outlines. The commit transfer and validation input revisions cover outlines 02–04. The declaration revision covers outlines 02 and 03. Ownership, validation lifetime and shared revision history apply to outlines 02–04. The merge granularity decision covers outlines 02–04 and the roadmap. The decision about concurrent edits to one membership updates outlines 02 and 03. The explicit field declarations, two independent links and single reschedule action cover outlines 02–04. The shared publication point covers outlines 03 and 04. Online creation, the shared Account tree with independent region choices, initialization without recording, the starting data version, atomic initialization, upgrade authorization, waiting for an upgrade, honoring Wait after a permission change, model migrations, independent local conversion, validation before activation, migration failure policies and quarantine recovery cover outlines 02–04.
+[Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries [STU-391](https://linear.app/kve/issue/STU-391). Revision `6d3efced-9c1c-4325-96f0-017eb22ac442` covers this review of 01, 01a, 01b and outlines 02–04. The completed experiments retain their original scope and earlier evidence.
+
+<details>
+<summary>Earlier revisions and their reviewed sources</summary>
+
+Each revision links to the proposal at the time. The [earlier delivery record](https://github.com/kyleve/Stuff/blob/7e8f8584e3896feea251d6518f6c8a83bcf4c0b3/Plans/2026-12-18-cloud-sync-kit/README.md#review-and-delivery) maps the decisions to their original phases.
 
 | Decision | Named revision |
 | --- | --- |
-| Initial proposal | `296d6ae5-0ce7-4718-bbfe-19eb8b9a94c3` |
-| December 19 storage design | `b2d66a41-a0be-467d-b64a-c32b55220c82` |
-| [Merge policies](https://github.com/kyleve/Stuff/blob/6aa7a9ebf31cc78d3ff5c0250b46db99c67dd7d1/Plans/2026-12-18-cloud-sync-kit/README.md#q-02) | `93a999ee-1198-4eb4-a726-facb4a3f05d3` |
-| [Explicit deletion](https://github.com/kyleve/Stuff/blob/b4b00fb98e38615ad79317f533d829be82e350c9/Plans/2026-12-18-cloud-sync-kit/README.md#q-02) | `c17c10cd-3a8b-461b-8a3d-bd34eda31092` |
-| [Nested commits](https://github.com/kyleve/Stuff/blob/ce7b7330803fb15c95718ebb964be1a1153df367/Plans/2026-12-18-cloud-sync-kit/README.md#q-06) | `6f8aa01e-740f-4c0c-a91e-15546b4e9238` |
-| [Commit validation](https://github.com/kyleve/Stuff/blob/5eb7494e353a473e31d15362b79ce215cf551daf/Plans/2026-12-18-cloud-sync-kit/README.md#q-06) | `8cff4d04-d47c-4731-b722-145f7c8cace5` |
-| [Failure policies](https://github.com/kyleve/Stuff/blob/00303cb42b39f5d8c724b6dbae26f2b51aa96aa1/Plans/2026-12-18-cloud-sync-kit/README.md#q-06) | `92c66156-619e-46aa-9b82-ca1186b3c55e` |
-| [Derived resolution issues](https://github.com/kyleve/Stuff/blob/ff6ad2265c492584bef3339d72600d964d7e4328/Plans/2026-12-18-cloud-sync-kit/README.md#q-06) | `8d747bc4-6939-48d4-b3ea-75a17beb3caa` |
-| [Explicit resolutions](#q-06) | `4a1cd5c1-7eb8-442a-8203-fae116787c56` |
-| [Compaction](01a-compaction.md) | `da1ed199-aaef-4a86-9065-d55db10edca3` |
-| [Forced resync](#when-a-device-must-start-fresh) | `c4189c75-0254-4d8f-87f3-8cd63417d5b3` |
-| [Startup access](#before-the-first-edit) | `d85fa25b-f90e-4299-ac82-6666e52cd180` |
-| [Last successful sync](03-transport.md#when-can-a-device-edit-offline) | `f8b4fa9d-04ed-4b44-baa2-a22efa2fa2cd` |
-| [Newest-first undo](02-local-contexts.md#rolling-back-a-child) | `088b3ee0-379d-4336-94c1-96cf300ca463` |
-| [Complete first sync](03-transport.md#verify-the-first-download) | `fbbf78a1-ba0d-4425-af25-25bd17846c97` |
-| [Catching up before launch](03-transport.md#when-to-stop-catching-up) | `abe938fb-9e88-4704-843d-25586d3a5d6b` |
-| [Model history on main](04-where.md#when-to-freeze-the-model) | `8814e01d-98f7-4071-bf3b-47f5b07f1d41` |
-| [Development copy replacement](04-where.md#replacing-an-experimental-development-build) | `e1e8d994-1f64-4e1e-afe4-7abbedd33666` |
-| [Manual Development cleanup](04-where.md#replacing-an-experimental-development-build) | `e2ba91b4-95bf-4332-be1d-4997f67d9188` |
-| [Field compatibility](02-local-contexts.md#adding-a-synced-field) and [first transition](04-where.md#start-one-history-from-one-verified-export) | `4f8e9b3f-b1ea-420c-ba82-3284f4940da6` |
-| [Reconsidering hidden edits](https://github.com/kyleve/Stuff/blob/bbafb6d26df69cfcc04c949d454521fd8178c4df/Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#when-a-hidden-arrival-can-return) | `7eb7eaab-fd6b-4afa-9062-7bc7df89e67f` |
-| [Accepting displayed stay dates](02-local-contexts.md#when-a-hidden-arrival-can-return) | `24dd0827-64b4-4e47-9a48-2b909cabcfc3` |
-| [Compaction equivalence](01b-equivalence.md) | `c128a8e9-ac8f-4584-814a-5a8ce288d1ff` |
-| [Whole-tree retention](#when-can-a-commit-tree-retire) | `74f40f09-3149-4a6a-989f-e96d439df36a` |
-| [Outer commits as the unit of sync](#q-05) | `d398be69-c21e-4f4d-a724-9a8a4fa00380` |
-| [Validation inputs in the commit](02-local-contexts.md#what-travels-with-an-edit) | `c51fb207-a089-4854-b30b-f8d9ae67ebc3` |
-| [Declarative validation and behavior](02-local-contexts.md#declaring-a-linked-move) | `e7a33173-399b-4cc0-8938-979a5a851248` |
-| [Ownership and validated actions](02-local-contexts.md#who-owns-a-stay) | `9bfea964-0f34-4513-8aa8-576d5b8ab824` |
-| [When an action’s rule stops applying](02-local-contexts.md#when-a-later-edit-can-leave-a-gap) | `b0ccdb86-c8bb-4512-b4ae-0d1bceaa1798` |
-| [Revision levels and shared history](02-local-contexts.md#what-each-revision-tells-us) | `3c0d798f-417c-452f-8c6a-958091baa70a` |
-| [When the tablet loses the date](02-local-contexts.md#what-if-the-tablet-loses-the-date) | `9c73ae43-b5f6-4c34-9125-9cbb36704e4e` |
-| [Merge granularity and to-many membership](02-local-contexts.md#which-changes-compete) | `a79dcc5f-a2ef-4202-be6c-df1ac42931ca` |
-| [Concurrent changes to one membership](02-local-contexts.md#does-france-stay-a-favorite) | `24c17357-fadb-47ac-b687-683a88d1b52b` |
-| [Explicitly linked fields](02-local-contexts.md#which-fields-does-the-action-link) | `1cb082ab-3af9-49a3-8814-d35fbd3fab4e` |
-| [One save with two independent links](02-local-contexts.md#one-save-two-shared-days) | `aef44cdc-c03c-4f9e-87ac-670380d42e19` |
-| [One action for the complete reschedule](02-local-contexts.md#when-to-use-one-action) | `b95258b9-f898-421d-ada9-baaae26604f9` |
-| [One publication point per history](03-transport.md#one-publication-point-per-history) | `8560f63e-f461-41bf-be55-c8ff76052f11` |
-| [Online creation of a synced history](03-transport.md#establish-an-empty-history) | `0aa9fbe3-b9c1-4e36-aa53-363935af3788` |
-| [One Account tree and independent region choices](04-where.md#when-two-devices-choose-regions) | `dd1a8ad9-03ab-4022-abb7-3cbd5a3fa4d1` |
-| [Initialization without recording](04-where.md#can-a-device-initialize-without-recording) | `99a594d2-3bdc-4176-ac4d-3945c7f94bde` |
-| [Starting data version](03-transport.md#which-data-version-starts-a-history) | `b62630d3-751e-4249-b10a-ec1c2fb9e9c9` |
-| [Atomic initialization](03-transport.md#publish-the-first-account-tree) | `c8aaadf4-6ca7-4618-824d-8747dcf022b0` |
-| [Upgrade authorization](04-where.md#when-can-a-tablet-upgrade-an-existing-history) | `e05fcc78-e389-4e45-bf3b-40028eb000eb` |
-| [Waiting for an upgrade](04-where.md#waiting-for-another-device) | `0b6042ef-b4d2-4689-a9cd-2751bd7b3c2a` |
-| [Wait after a permission change](04-where.md#when-the-tablet-becomes-eligible-to-record) | `1d268b6c-661d-49da-9a81-4e3d6e1f5b47` |
-| [Migrations on domain objects](02-local-contexts.md#migrate-ordinary-domain-objects) | `511661a4-2658-4898-8248-afd73d7eb381` |
-| [Independent local migrations](03-transport.md#one-upgrade-independent-local-migrations) | `b2a3654a-ae55-4c2f-aa2c-a2a0f8efd7b4` |
-| [Validation before activation](03-transport.md#validate-the-history-before-publishing) | `297cadaa-4b65-44f8-8dfd-f7cf3acc3037` |
-| [Migration failure policies](02-local-contexts.md#how-a-migration-handles-failure) | `466e86b8-23ff-440a-9c9d-56a7d7c874af` |
-| [Quarantine recovery](02-local-contexts.md#when-a-quarantined-value-can-return) | `dc03ba25-611e-4d46-b2f7-81ddcc4b62e2` |
-| [Published commit IDs in 02 and 03](03-transport.md#which-commits-were-published) | `4d45a1c6-e7f0-4201-b63d-e47f8728b499` |
-| [Account departure in 02–04](03-transport.md#when-the-icloud-account-changes) | `3e956024-2875-4802-86a4-4f8dd3cabd36` |
-| [Local fields and the recording question in 04](../../Apple/Shared/CloudSyncKit/ROADMAP.md#local-fields-on-a-synced-model) | `d7398046-e5a4-4db6-b3f1-49de17a0ec46` |
-| [Local field retention in 02](../../Apple/Shared/CloudSyncKit/ROADMAP.md#what-survives-a-forced-resync) | `db5fea91-9abf-4faa-bd5d-28c921cfe0bd` |
-| [Recording on return in 02–04](04-where.md#should-recording-preferences-sync) | `747a0de4-633c-46aa-a22c-7f503983861b` |
-| [Upgrade retries in 02–04](03-transport.md#when-recording-keeps-changing-the-history) | `4d66348b-7533-46b6-a1d3-55856bcb286a` |
-| [Commit documents in 02 and 03](03-transport.md#send-one-outer-commit) | `d2c730ad-7158-4aba-8f51-d02e4293cf7c` |
-| [Multi-device integration tests in 03 and 04](#q-08) | `59d0a9bf-4b41-4e87-afff-a1b647e1a19c` |
-| [Injected dependencies in 03 and 04](03-transport.md#inject-the-connection-into-each-device) | `3468178f-55f1-4809-b54b-93207ff63d12` |
-| [Consumer merge tests in 03 and 04](04-where.md#test-a-merge-from-where) | `52501649-a743-4360-afd3-6b99d86cb533` |
-| [Manifests and exact retries in 02–04](03-transport.md#verify-the-published-manifest) | `d15ad3d9-8e4f-4b8a-8644-86972e45b1e6` |
-| [Checkpoint recovery during delivery in 02 and 03](03-transport.md#when-a-download-outlives-its-commit) | `f748bd19-0b2a-41d2-bf86-33f29d2ce176` |
-| [Ordinary refresh for interrupted downloads in 03](03-transport.md#when-a-download-outlives-its-commit) | `113f3550-89da-418c-bccd-e277aacd7779` |
-| [Discarded save notifications in 02–04](02-local-contexts.md#notify-the-app-about-discarded-saves) | `375d0e71-01e2-4e93-bf7a-7fc8623ab619` |
-| [Complete checkpoint manifests and shared parts in 03](03-transport.md#reuse-unchanged-checkpoint-parts) | `4b7b4028-80b4-4c05-a7ef-fddc64819938` |
-| [Internal checkpoint grouping proposal in 03](03-transport.md#how-to-group-checkpoint-data) | `e0b908f2-4d1a-4483-9d8a-bfa8218fdc87` |
-| [CloudSyncKit owns checkpoint placement in 03](03-transport.md#how-to-group-checkpoint-data) | `2dad0f06-d910-4be4-9d2c-54afc2b1db45` |
-| [Offline access with pending uploads in 02–04](03-transport.md#when-can-a-device-edit-offline) | `5a7ab9c1-a190-4bd9-be62-b9892ade4e76` |
-| [Where model and editor proposal in 02 and 04](WhereModel.swift) | `fa22dd01-f53e-4366-99fb-a31c264bd568` |
-| [First API review and database proposal in 02 and 04](WhereDatabase.swift) | `48c093be-6a3f-4409-95d3-72fb49a09032` |
+| Initial proposal | [`296d6ae5-0ce7-4718-bbfe-19eb8b9a94c3`](https://github.com/kyleve/Stuff/blob/2de4d09d7ada59c5f65f6f866818ac213f4397a4/Plans/2026-12-18-mr-sync/README.md) |
+| December 19 storage design | [`b2d66a41-a0be-467d-b64a-c32b55220c82`](https://github.com/kyleve/Stuff/blob/6074199b505bfa45a3c59708e78a190efc5f3967/Plans/2026-12-18-cloud-sync-kit/README.md#review-and-delivery) |
+| [Merge policies](https://github.com/kyleve/Stuff/blob/6aa7a9ebf31cc78d3ff5c0250b46db99c67dd7d1/Plans/2026-12-18-cloud-sync-kit/README.md#q-02) | [`93a999ee-1198-4eb4-a726-facb4a3f05d3`](https://github.com/kyleve/Stuff/blob/6aa7a9ebf31cc78d3ff5c0250b46db99c67dd7d1/Plans/2026-12-18-cloud-sync-kit/README.md#review-and-delivery) |
+| [Explicit deletion](https://github.com/kyleve/Stuff/blob/b4b00fb98e38615ad79317f533d829be82e350c9/Plans/2026-12-18-cloud-sync-kit/README.md#q-02) | [`c17c10cd-3a8b-461b-8a3d-bd34eda31092`](https://github.com/kyleve/Stuff/blob/b4b00fb98e38615ad79317f533d829be82e350c9/Plans/2026-12-18-cloud-sync-kit/README.md#q-02) |
+| [Nested commits](https://github.com/kyleve/Stuff/blob/ce7b7330803fb15c95718ebb964be1a1153df367/Plans/2026-12-18-cloud-sync-kit/README.md#q-06) | [`6f8aa01e-740f-4c0c-a91e-15546b4e9238`](https://github.com/kyleve/Stuff/blob/ce7b7330803fb15c95718ebb964be1a1153df367/Plans/2026-12-18-cloud-sync-kit/README.md#q-06) |
+| [Commit validation](https://github.com/kyleve/Stuff/blob/5eb7494e353a473e31d15362b79ce215cf551daf/Plans/2026-12-18-cloud-sync-kit/README.md#q-06) | [`8cff4d04-d47c-4731-b722-145f7c8cace5`](https://github.com/kyleve/Stuff/blob/5eb7494e353a473e31d15362b79ce215cf551daf/Plans/2026-12-18-cloud-sync-kit/README.md#q-06) |
+| [Failure policies](https://github.com/kyleve/Stuff/blob/00303cb42b39f5d8c724b6dbae26f2b51aa96aa1/Plans/2026-12-18-cloud-sync-kit/README.md#q-06) | [`92c66156-619e-46aa-9b82-ca1186b3c55e`](https://github.com/kyleve/Stuff/blob/00303cb42b39f5d8c724b6dbae26f2b51aa96aa1/Plans/2026-12-18-cloud-sync-kit/README.md#q-06) |
+| [Derived resolution issues](https://github.com/kyleve/Stuff/blob/ff6ad2265c492584bef3339d72600d964d7e4328/Plans/2026-12-18-cloud-sync-kit/README.md#q-06) | [`8d747bc4-6939-48d4-b3ea-75a17beb3caa`](https://github.com/kyleve/Stuff/blob/ff6ad2265c492584bef3339d72600d964d7e4328/Plans/2026-12-18-cloud-sync-kit/README.md#q-06) |
+| [Explicit resolutions](#q-06) | [`4a1cd5c1-7eb8-442a-8203-fae116787c56`](https://github.com/kyleve/Stuff/blob/96b6f06529263aa5c2e6d12536aa5dd800877d5a/Plans/2026-12-18-cloud-sync-kit/README.md#q-06) |
+| [Compaction](01a-compaction.md) | [`da1ed199-aaef-4a86-9065-d55db10edca3`](https://github.com/kyleve/Stuff/blob/13fc3c74f4a3afa8653ecd7e26dc86660817677e/Plans/2026-12-18-cloud-sync-kit/01a-compaction.md) |
+| [Forced resync](#when-a-device-must-start-fresh) | [`c4189c75-0254-4d8f-87f3-8cd63417d5b3`](https://github.com/kyleve/Stuff/blob/ac6757c2763e622141b2fab5c503e3ecf22bb6c7/Plans/2026-12-18-cloud-sync-kit/README.md#when-a-device-must-start-fresh) |
+| [Startup access](#before-the-first-edit) | [`d85fa25b-f90e-4299-ac82-6666e52cd180`](https://github.com/kyleve/Stuff/blob/e58239cccab523c27ef3c96c0736370b002f0b6d/Plans/2026-12-18-cloud-sync-kit/README.md#before-the-first-edit) |
+| [Last successful sync](03-transport.md#when-can-a-device-edit-offline) | [`f8b4fa9d-04ed-4b44-baa2-a22efa2fa2cd`](https://github.com/kyleve/Stuff/blob/dc94bdba224e740deb50e05b9ea8ba30b3048558/Plans/2026-12-18-cloud-sync-kit/README.md#before-the-first-edit) |
+| [Newest-first undo](02-local-contexts.md#rolling-back-a-child) | [`088b3ee0-379d-4336-94c1-96cf300ca463`](https://github.com/kyleve/Stuff/blob/93067a9dbc707dad231302a1eea5c468b5160359/Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#rolling-back-a-child) |
+| [Complete first sync](03-transport.md#verify-the-first-download) | [`fbbf78a1-ba0d-4425-af25-25bd17846c97`](https://github.com/kyleve/Stuff/blob/04b61cc4c842935c26bfaac6b57090e6600b4a96/Plans/2026-12-18-cloud-sync-kit/03-transport.md#verify-the-first-download) |
+| [Catching up before launch](03-transport.md#when-to-stop-catching-up) | [`abe938fb-9e88-4704-843d-25586d3a5d6b`](https://github.com/kyleve/Stuff/blob/43a46121cbaf807f7c04e0e61460e2242006a3ed/Plans/2026-12-18-cloud-sync-kit/03-transport.md#when-to-stop-catching-up) |
+| [Model history on main](04-where.md#when-to-freeze-the-model) | [`8814e01d-98f7-4071-bf3b-47f5b07f1d41`](https://github.com/kyleve/Stuff/blob/85b2ccd334c7da8bc348220bcf3d0abc0c19cfa7/Plans/2026-12-18-cloud-sync-kit/04-where.md#when-to-freeze-the-model) |
+| [Development copy replacement](04-where.md#replacing-an-experimental-development-build) | [`e1e8d994-1f64-4e1e-afe4-7abbedd33666`](https://github.com/kyleve/Stuff/blob/bd49be5606c2aab957c3ed78ae22b67aa317a919/Plans/2026-12-18-cloud-sync-kit/04-where.md#replacing-an-experimental-development-build) |
+| [Manual Development cleanup](04-where.md#replacing-an-experimental-development-build) | [`e2ba91b4-95bf-4332-be1d-4997f67d9188`](https://github.com/kyleve/Stuff/blob/0a0bd78b9872311fd3cbf27cf5303e54e1e75732/Plans/2026-12-18-cloud-sync-kit/04-where.md#replacing-an-experimental-development-build) |
+| [Field compatibility](02-local-contexts.md#adding-a-synced-field) and [first transition](04-where.md#start-one-history-from-one-verified-export) | [`4f8e9b3f-b1ea-420c-ba82-3284f4940da6`](https://github.com/kyleve/Stuff/blob/6f737a0031bcb4cf8acbecb97ae34739d1461305/Plans/2026-12-18-cloud-sync-kit/README.md#review-and-delivery) |
+| [Reconsidering hidden edits](https://github.com/kyleve/Stuff/blob/bbafb6d26df69cfcc04c949d454521fd8178c4df/Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#when-a-hidden-arrival-can-return) | [`7eb7eaab-fd6b-4afa-9062-7bc7df89e67f`](https://github.com/kyleve/Stuff/blob/bbafb6d26df69cfcc04c949d454521fd8178c4df/Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#when-a-hidden-arrival-can-return) |
+| [Accepting displayed stay dates](02-local-contexts.md#when-a-hidden-arrival-can-return) | [`24dd0827-64b4-4e47-9a48-2b909cabcfc3`](https://github.com/kyleve/Stuff/blob/ed711dc5c14c1734c6d249300f9c0a8da360083e/Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#when-a-hidden-arrival-can-return) |
+| [Compaction equivalence](01b-equivalence.md) | [`c128a8e9-ac8f-4584-814a-5a8ce288d1ff`](https://github.com/kyleve/Stuff/blob/736de1d5c5e2efb196390b92a0435c917904f5b1/Plans/2026-12-18-cloud-sync-kit/01b-equivalence.md#what-the-comparison-showed) |
+| [Whole-tree retention](#when-can-a-commit-tree-retire) | [`74f40f09-3149-4a6a-989f-e96d439df36a`](https://github.com/kyleve/Stuff/blob/a0b944852f9f83e436f790a409ffa667d93c052e/Plans/2026-12-18-cloud-sync-kit/README.md#when-can-a-commit-tree-retire) |
+| [Outer commits as the unit of sync](#q-05) | [`d398be69-c21e-4f4d-a724-9a8a4fa00380`](https://github.com/kyleve/Stuff/blob/b34caf3552c86a14ca56128b4140e7c768fd35a8/Plans/2026-12-18-cloud-sync-kit/README.md#q-05) |
+| [Validation inputs in the commit](02-local-contexts.md#what-travels-with-an-edit) | [`c51fb207-a089-4854-b30b-f8d9ae67ebc3`](https://github.com/kyleve/Stuff/blob/997139cd955bfc0a6d25a642f41b4aa0d94bb5f2/Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#what-travels-with-an-edit) |
+| [Declarative validation and behavior](02-local-contexts.md#declaring-a-linked-move) | [`e7a33173-399b-4cc0-8938-979a5a851248`](https://github.com/kyleve/Stuff/blob/7cf4fbdcd190de98e8f946248377809ff8eddeeb/Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#declaring-a-linked-move) |
+| [Ownership and validated actions](02-local-contexts.md#who-owns-a-stay) | [`9bfea964-0f34-4513-8aa8-576d5b8ab824`](https://github.com/kyleve/Stuff/blob/67fcb30d8662183268417d40c46b53d7a1a43fdb/Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#who-owns-a-stay) |
+| [When an action’s rule stops applying](02-local-contexts.md#when-a-later-edit-can-leave-a-gap) | [`b0ccdb86-c8bb-4512-b4ae-0d1bceaa1798`](https://github.com/kyleve/Stuff/blob/e0b0babc8e6b0648a0907a2a8a217bb32371ce83/Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#when-a-later-edit-can-leave-a-gap) |
+| [Revision levels and shared history](02-local-contexts.md#what-each-revision-tells-us) | [`3c0d798f-417c-452f-8c6a-958091baa70a`](https://github.com/kyleve/Stuff/blob/a2f08b116ac06618120e4bde8ea5f72af052e5e8/Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#what-each-revision-tells-us) |
+| [When the tablet loses the date](02-local-contexts.md#what-if-the-tablet-loses-the-date) | [`9c73ae43-b5f6-4c34-9125-9cbb36704e4e`](https://github.com/kyleve/Stuff/blob/f5802edfe1244f70596bfa6a82010e34b242813d/Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#what-if-the-tablet-loses-the-date) |
+| [Merge granularity and to-many membership](02-local-contexts.md#which-changes-compete) | [`a79dcc5f-a2ef-4202-be6c-df1ac42931ca`](https://github.com/kyleve/Stuff/blob/8fb36d05fe7ba5e5eeb574362bda4c3b6e2c049d/Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#which-changes-compete) |
+| [Concurrent changes to one membership](02-local-contexts.md#does-france-stay-a-favorite) | [`24c17357-fadb-47ac-b687-683a88d1b52b`](https://github.com/kyleve/Stuff/blob/3d6e8d2fa57aff9be0293d4f1586cb08bec5d6cf/Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#does-france-stay-a-favorite) |
+| [Explicitly linked fields](02-local-contexts.md#which-fields-does-the-action-link) | [`1cb082ab-3af9-49a3-8814-d35fbd3fab4e`](https://github.com/kyleve/Stuff/blob/9d6377ba5a972bbdd0eb89345099a8925c135690/Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#which-fields-does-the-action-link) |
+| [One save with two independent links](02-local-contexts.md#one-save-two-shared-days) | [`aef44cdc-c03c-4f9e-87ac-670380d42e19`](https://github.com/kyleve/Stuff/blob/cbf5b8dc42c223a8d73b833d874eacf33072fbff/Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#one-save-two-shared-days) |
+| [One action for the complete reschedule](02-local-contexts.md#when-to-use-one-action) | [`b95258b9-f898-421d-ada9-baaae26604f9`](https://github.com/kyleve/Stuff/blob/3e5cf19c3619eb56b91438fa5d8bb9cd54a3e273/Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#when-to-use-one-action) |
+| [One publication point per history](03-transport.md#one-publication-point-per-history) | [`8560f63e-f461-41bf-be55-c8ff76052f11`](https://github.com/kyleve/Stuff/blob/68d034df2df7eed44d16d82a46d72ab21cdc9305/Plans/2026-12-18-cloud-sync-kit/03-transport.md#one-publication-point-per-history) |
+| [Online creation of a synced history](03-transport.md#establish-an-empty-history) | [`0aa9fbe3-b9c1-4e36-aa53-363935af3788`](https://github.com/kyleve/Stuff/blob/0451a80020da90914003dc1e7161532c4444662e/Plans/2026-12-18-cloud-sync-kit/03-transport.md#establish-an-empty-history) |
+| [One Account tree and independent region choices](04-where.md#when-two-devices-choose-regions) | [`dd1a8ad9-03ab-4022-abb7-3cbd5a3fa4d1`](https://github.com/kyleve/Stuff/blob/d164261ec6290071fdb2c601c5d86913b9bd3d43/Plans/2026-12-18-cloud-sync-kit/03-transport.md#publish-the-first-account-tree) |
+| [Initialization without recording](04-where.md#can-a-device-initialize-without-recording) | [`99a594d2-3bdc-4176-ac4d-3945c7f94bde`](https://github.com/kyleve/Stuff/blob/74b6b3444df9a834f9238f73bcf1dc10db7a11e8/Plans/2026-12-18-cloud-sync-kit/04-where.md#can-a-device-initialize-without-recording) |
+| [Starting data version](03-transport.md#which-data-version-starts-a-history) | [`b62630d3-751e-4249-b10a-ec1c2fb9e9c9`](https://github.com/kyleve/Stuff/blob/7e8beb4c6c891e4557d9647fb0d824847babff78/Plans/2026-12-18-cloud-sync-kit/03-transport.md#which-data-version-starts-a-history) |
+| [Atomic initialization](03-transport.md#publish-the-first-account-tree) | [`c8aaadf4-6ca7-4618-824d-8747dcf022b0`](https://github.com/kyleve/Stuff/blob/fbbc3c944535ac08ea10c0615e11e7f624dad048/Plans/2026-12-18-cloud-sync-kit/03-transport.md#publish-the-first-account-tree) |
+| [Upgrade authorization](04-where.md#when-can-a-tablet-upgrade-an-existing-history) | [`e05fcc78-e389-4e45-bf3b-40028eb000eb`](https://github.com/kyleve/Stuff/blob/7c7a6fb9c79df9e92d57fb18e5ead4c4c1efd51b/Plans/2026-12-18-cloud-sync-kit/04-where.md#when-can-a-tablet-upgrade-an-existing-history) |
+| [Waiting for an upgrade](04-where.md#waiting-for-another-device) | [`0b6042ef-b4d2-4689-a9cd-2751bd7b3c2a`](https://github.com/kyleve/Stuff/blob/3a762e60ac087343d1862e8b6bfc2de9920838eb/Plans/2026-12-18-cloud-sync-kit/04-where.md#waiting-for-another-device) |
+| [Wait after a permission change](04-where.md#when-the-tablet-becomes-eligible-to-record) | [`1d268b6c-661d-49da-9a81-4e3d6e1f5b47`](https://github.com/kyleve/Stuff/blob/ff39693faa2766f49e108dda7dbf44956b9304f2/Plans/2026-12-18-cloud-sync-kit/04-where.md#when-the-tablet-becomes-eligible-to-record) |
+| [Migrations on domain objects](02-local-contexts.md#migrate-ordinary-domain-objects) | [`511661a4-2658-4898-8248-afd73d7eb381`](https://github.com/kyleve/Stuff/blob/b706cc2499840dbaa66137317c474dc73539a8f6/Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#migrate-ordinary-domain-objects) |
+| [Independent local migrations](03-transport.md#one-upgrade-independent-local-migrations) | [`b2a3654a-ae55-4c2f-aa2c-a2a0f8efd7b4`](https://github.com/kyleve/Stuff/blob/286e8ba096935a45b5437e1340ab511063ea6c53/Plans/2026-12-18-cloud-sync-kit/03-transport.md#one-upgrade-independent-local-migrations) |
+| [Validation before activation](03-transport.md#validate-the-history-before-publishing) | [`297cadaa-4b65-44f8-8dfd-f7cf3acc3037`](https://github.com/kyleve/Stuff/blob/8dc845a2c821514a3ec9c336c052ed408c983f78/Plans/2026-12-18-cloud-sync-kit/03-transport.md#validate-the-history-before-publishing) |
+| [Migration failure policies](02-local-contexts.md#how-a-migration-handles-failure) | [`466e86b8-23ff-440a-9c9d-56a7d7c874af`](https://github.com/kyleve/Stuff/blob/e2206d7008b60b5a21f33ed3aa5fd1583b1df111/Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#how-a-migration-handles-failure) |
+| [Quarantine recovery](02-local-contexts.md#when-a-quarantined-value-can-return) | [`dc03ba25-611e-4d46-b2f7-81ddcc4b62e2`](https://github.com/kyleve/Stuff/blob/841c9e64be293ea940b5b00b3772c1f72aff9d6e/Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#when-a-quarantined-value-can-return) |
+| [Published commit IDs in 02 and 03](03-transport.md#which-commits-were-published) | [`4d45a1c6-e7f0-4201-b63d-e47f8728b499`](https://github.com/kyleve/Stuff/blob/9141570c35428d00e61475a8bad37b43e2ae2ee5/Plans/2026-12-18-cloud-sync-kit/03-transport.md#which-commits-were-published) |
+| [Account departure in 02–04](03-transport.md#when-the-icloud-account-changes) | [`3e956024-2875-4802-86a4-4f8dd3cabd36`](https://github.com/kyleve/Stuff/blob/bb94a47807f807d6d5056cc45fa75d8f1a8498a7/Plans/2026-12-18-cloud-sync-kit/03-transport.md#when-the-icloud-account-changes) |
+| [Local fields and the recording question in 04](../../Apple/Shared/CloudSyncKit/ROADMAP.md#local-fields-on-a-synced-model) | [`d7398046-e5a4-4db6-b3f1-49de17a0ec46`](https://github.com/kyleve/Stuff/blob/e9f0261b1d02b2319f2d24a852361846f0170272/Shared/CloudSyncKit/ROADMAP.md#local-fields-on-a-synced-model) |
+| [Local field retention in 02](../../Apple/Shared/CloudSyncKit/ROADMAP.md#what-survives-a-forced-resync) | [`db5fea91-9abf-4faa-bd5d-28c921cfe0bd`](https://github.com/kyleve/Stuff/blob/c3636e20f2c1de3c4e2dd36d70b9b55c311b4b8e/Shared/CloudSyncKit/ROADMAP.md#what-survives-a-forced-resync) |
+| [Recording on return in 02–04](04-where.md#should-recording-preferences-sync) | [`747a0de4-633c-46aa-a22c-7f503983861b`](https://github.com/kyleve/Stuff/blob/e7abdbdfffdb02d32098323942a3b804d7e355ef/Plans/2026-12-18-cloud-sync-kit/04-where.md#should-recording-preferences-sync) |
+| [Upgrade retries in 02–04](03-transport.md#when-recording-keeps-changing-the-history) | [`4d66348b-7533-46b6-a1d3-55856bcb286a`](https://github.com/kyleve/Stuff/blob/62214a89a87f555ebc0edd79eee20b7871972a6f/Plans/2026-12-18-cloud-sync-kit/03-transport.md#when-recording-keeps-changing-the-history) |
+| [Commit documents in 02 and 03](03-transport.md#send-one-outer-commit) | [`d2c730ad-7158-4aba-8f51-d02e4293cf7c`](https://github.com/kyleve/Stuff/blob/3ac1b886ffa719ba69108349a45c84534613bd08/Plans/2026-12-18-cloud-sync-kit/03-transport.md#send-one-outer-commit) |
+| [Multi-device integration tests in 03 and 04](#q-08) | [`59d0a9bf-4b41-4e87-afff-a1b647e1a19c`](https://github.com/kyleve/Stuff/blob/e999022dc313c41a60fd45d16488530d10221668/Plans/2026-12-18-cloud-sync-kit/README.md#q-08) |
+| [Injected dependencies in 03 and 04](03-transport.md#inject-the-connection-into-each-device) | [`3468178f-55f1-4809-b54b-93207ff63d12`](https://github.com/kyleve/Stuff/blob/27d4d0bd5bb0cb96b2e1663b641ffd05f0154510/Plans/2026-12-18-cloud-sync-kit/03-transport.md#inject-the-connection-into-each-device) |
+| [Consumer merge tests in 03 and 04](04-where.md#test-a-merge-from-where) | [`52501649-a743-4360-afd3-6b99d86cb533`](https://github.com/kyleve/Stuff/blob/fd6071ba488281b6be75e2f44a2466153abbcbb4/Plans/2026-12-18-cloud-sync-kit/04-where.md#test-a-merge-from-where) |
+| [Manifests and exact retries in 02–04](03-transport.md#verify-the-published-manifest) | [`d15ad3d9-8e4f-4b8a-8644-86972e45b1e6`](https://github.com/kyleve/Stuff/blob/c98693e5da266551948e3455c067f0bbca4da190/Plans/2026-12-18-cloud-sync-kit/03-transport.md#verify-the-published-manifest) |
+| [Checkpoint recovery during delivery in 02 and 03](03-transport.md#when-a-download-outlives-its-commit) | [`f748bd19-0b2a-41d2-bf86-33f29d2ce176`](https://github.com/kyleve/Stuff/blob/f36948b6ac6771b9913510a394d31707748b7997/Plans/2026-12-18-cloud-sync-kit/03-transport.md#when-a-download-outlives-its-commit) |
+| [Ordinary refresh for interrupted downloads in 03](03-transport.md#when-a-download-outlives-its-commit) | [`113f3550-89da-418c-bccd-e277aacd7779`](https://github.com/kyleve/Stuff/blob/f79ce85f28273b382772e4e1e059ec5f43c335a7/Plans/2026-12-18-cloud-sync-kit/03-transport.md#when-a-download-outlives-its-commit) |
+| [Discarded save notifications in 02–04](02-local-contexts.md#notify-the-app-about-discarded-saves) | [`375d0e71-01e2-4e93-bf7a-7fc8623ab619`](https://github.com/kyleve/Stuff/blob/bb114499e53f1dbb704fe8e3d9072b59ed0557f2/Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#notify-the-app-about-discarded-saves) |
+| [Complete checkpoint manifests and shared parts in 03](03-transport.md#reuse-unchanged-checkpoint-parts) | [`4b7b4028-80b4-4c05-a7ef-fddc64819938`](https://github.com/kyleve/Stuff/blob/66292e50f786d9cfd45231f5128396841062194d/Plans/2026-12-18-cloud-sync-kit/03-transport.md#reuse-unchanged-checkpoint-parts) |
+| [Internal checkpoint grouping proposal in 03](03-transport.md#how-to-group-checkpoint-data) | [`e0b908f2-4d1a-4483-9d8a-bfa8218fdc87`](https://github.com/kyleve/Stuff/blob/c01b45aa3cee04f1b0ff247823bfafea33d151f0/Plans/2026-12-18-cloud-sync-kit/03-transport.md#how-to-group-checkpoint-data) |
+| [CloudSyncKit owns checkpoint placement in 03](03-transport.md#how-to-group-checkpoint-data) | [`2dad0f06-d910-4be4-9d2c-54afc2b1db45`](https://github.com/kyleve/Stuff/blob/8f2dd97a2f2006050888eaff136f2dc6fbf53813/Plans/2026-12-18-cloud-sync-kit/03-transport.md#how-to-group-checkpoint-data) |
+| [Offline access with pending uploads in 02–04](03-transport.md#when-can-a-device-edit-offline) | [`5a7ab9c1-a190-4bd9-be62-b9892ade4e76`](https://github.com/kyleve/Stuff/blob/6ea12704804db865bbdd64c94a096991aa4f8239/Plans/2026-12-18-cloud-sync-kit/03-transport.md#when-can-a-device-edit-offline) |
+| [Where model and editor proposal in 02 and 04](WhereModel.swift) | [`fa22dd01-f53e-4366-99fb-a31c264bd568`](https://github.com/kyleve/Stuff/blob/85dab78bd72a03162bb876b187f232a564079580/Plans/2026-12-18-cloud-sync-kit/WhereModel.swift) |
+| [First API review and database proposal in 02 and 04](WhereDatabase.swift) | [`48c093be-6a3f-4409-95d3-72fb49a09032`](https://github.com/kyleve/Stuff/blob/a2a356da21440dbeff1bbe13567560da0bcb3fac/Plans/2026-12-18-cloud-sync-kit/README.md#q-09) |
+
+</details>

@@ -9,33 +9,21 @@ import Foundation
 // MARK: - WhereCore declares the schema once
 
 enum WhereDatabase {
-    /// Register each stored type once. Required owned children and append-only
-    /// observations count. An ID, DateWindow or PlanningSnapshot is just a value.
-    /// Assume LocationSample and SampleAttributionRevision also declare @SyncedModel
-    /// and explicit field compatibility. Their definitions are omitted here.
-    /// The bundle supplies stable IDs, schema revision and minimum data version.
+    /// Try deriving the model list from Account's @Owned edges. Account remains an
+    /// ordinary model. This registers types and never creates or fetches an instance.
+    /// Compare with the explicit list in 02. No app-wide type discovery is needed.
     static let schema = SyncSchema(
         bundle: .whereModel,
-        models: [
-            Account.self,
-            PlannedStays.self,
-            PlannedStay.self,
-            SyncedSettings.self,
-            Devices.self,
-            Device.self,
-            Device.Settings.self,
-            GPSRecording.self,
-            LocationSample.self,
-            SampleAttributionRevision.self,
-            Regions.self,
-            RegionSettings.self,
-            RegionSettings.Appearance.self,
-        ],
+        models: .ownedTree(from: Account.self),
         actions: [MoveSharedDay.self],
-        // The first model has no predecessors. The hypothetical v7 model in 02
-        // would register [ConvertSameDayStays.self] alongside its new DayVisit type.
+        // The first model has no predecessors. The hypothetical v7 in 02 adds
+        // an owned DayVisit and registers ConvertSameDayStays.self here.
         migrations: [],
     )
+
+    // The bundle fixes stable IDs, schema revision and minimum data version.
+    // LocationSample and SampleAttributionRevision also declare @SyncedModel.
+    // Their declarations and the rest of the production model are omitted.
 
     /// The first device to create a history supplies a complete tree. This closure
     /// only runs during a private proposal. A missing download cannot trigger it.
@@ -50,27 +38,54 @@ enum WhereDatabase {
         )
         try initial.insert(account)
     }
+
+    /// Onboarding needs proof of a saved selection, even when this client
+    /// cannot display one of the region IDs. A failed or partial read must throw.
+    /// WhereCore adapts the opening and generation to Where's existing typed IDs.
+    static func onboardingRegions(in root: RootContext) async throws -> OnboardingRegionState {
+        let result = try await root.read { snapshot in
+            let account = try snapshot.fetch(Account.self, id: .primary)
+            return try OnboardingRegionState(
+                storeID: snapshot.whereOpeningID,
+                generationID: snapshot.whereGenerationID,
+                hasSavedRegions: snapshot.hasMembers(account.regions.primary),
+            )
+        }
+        return try result.requireCurrent()
+    }
 }
 
-// MARK: - WhereUI opens one store through its existing launch gate
+// MARK: - WhereUI opens a real store on demand
 
-/// Excerpt from WhereBootstrap. Constructing the handle checks registration.
-/// Opening starts the work. Monitoring access never starts a second open.
+/// WhereBootstrap would create this session lazily for real discovery, recovery
+/// or scope resolution. Keep its own initializer side-effect free so demo and
+/// parked launches never create a history. The process gate owns compatibility.
+/// Its new preparation step checks the account and epoch. It cannot grant access
+/// or advance the version. The current recorder-only check would block Upgrade Now.
+/// Use .joinOnly on devices waiting for a verified import.
 @MainActor
-final class WhereBootstrap {
+final class WhereHistorySession {
     private let store: SyncStore
+    private let compatibility: DataCompatibilityCoordinator
+    private let preparation: DataCompatibilityPreparation
 
-    /// Pass WhereDatabase.createAccount for ordinary setup, or .joinOnly for
-    /// phones waiting for an approved import. The host supplies the connection.
     init(
-        directory: URL,
-        connection: any SyncConnection,
+        compatibility: DataCompatibilityCoordinator,
+        configuration: (DataCompatibilityDomain) throws -> SyncStore.Configuration,
         upgradePolicy: UpgradePolicy,
         ifMissing: NewHistoryPolicy,
-        onDiscard: (@Sendable (DiscardSummary) -> Void)? = nil,
+        onDiscard: (@Sendable (DiscardSummary) -> Void)?,
     ) throws {
+        // The host chooses the directory and connection for this exact domain.
+        // For a cloud account, use .init(directory: url, synchronization: .cloud(connection)).
+        let preparation = try compatibility.requirePreparation()
+        self.compatibility = compatibility
+        self.preparation = preparation
         store = try SyncStore(
-            configuration: .init(directory: directory, synchronization: .cloud(connection)),
+            configuration: configuration(preparation.domain),
+            // A revocable capability for this particular session. The store checks
+            // it at request dispatch and inside local installation and every write.
+            authority: preparation.storeAuthority,
             schema: WhereDatabase.schema,
             upgradePolicy: upgradePolicy,
             onDiscard: onDiscard,
@@ -78,40 +93,80 @@ final class WhereBootstrap {
         )
     }
 
-    /// Run in the launch gate's lifetime task. Keep listening after the first open.
-    /// On withdrawal, close the UI and stop recording. Old contexts stay invalid.
-    func monitorAccess(_ update: (StoreAccess) -> Void) async {
+    /// Run in the gate's lifetime task. The gate compares the source with its
+    /// current session before updating progress. A notification grants no access.
+    func monitorAccess(_ update: (WhereHistorySession, StoreAccess) -> Void) async throws {
         for await access in store.access {
-            update(access)
+            try checkPreparation()
+            update(self, access)
         }
     }
 
-    /// Call at launch and again on Retry. Concurrent callers share preparation.
-    /// open() awaits verification, required catch-up, migration and local installation.
-    /// A blocked open throws a typed reason so the gate can offer Retry, an upgrade
-    /// choice or update instructions. No root is available on those paths.
-    func prepareStore() async throws(StoreOpenError) -> RootContext {
-        try await store.open()
+    private func checkPreparation() throws {
+        try Task.checkCancellation()
+        try compatibility.requirePreparation(preparation)
     }
 
-    /// The gate can read setup data before recording consent. Retain this same
-    /// root for service assembly after the traveler finishes setup.
-    func selectedRegions(in root: RootContext) async throws -> [RegionSettings] {
-        try await root.read { snapshot in
-            let account = try snapshot.fetch(Account.self, id: .primary)
-            return try snapshot.fetch(account.regions.primary)
+    /// The gate retains this opening through discovery and service assembly.
+    /// A replacement, including a return to the same account, needs a new one.
+    struct Opening {
+        fileprivate let admission: DataCompatibilityAdmission
+        fileprivate let root: RootContext
+    }
+
+    /// Call when a real opening is needed and on Retry. Concurrent callers share the work.
+    /// open() waits for verification, catch-up, migration and local installation.
+    /// A typed StoreOpenError ends the attempt if the gate needs to ask a question.
+    func prepareStore() async throws -> Opening {
+        try checkPreparation()
+        do {
+            let root = try await store.open()
+            try checkPreparation()
+            try store.requireCurrent(root)
+            let admission = try compatibility.admit(root, for: preparation)
+            return Opening(admission: admission, root: root)
+        } catch {
+            // An old upgrade prompt can finish after a switch, just like a read.
+            try checkPreparation()
+            throw error
         }
     }
 
-    /// WhereServices injects this root into PlannedStayCoordinator and its peers.
-    /// Other app dependencies and the gate's check for a superseded launch are omitted.
-    func makeServices(afterSetup root: RootContext) async throws -> WhereServices {
-        try await WhereServices.make(root: root)
+    private func check(_ opening: Opening) throws {
+        try checkPreparation()
+        try compatibility.requireAccess(opening.admission)
+        try store.requireCurrent(opening.root)
     }
 
-    /// Pass .waitForAnotherDevice or .upgradeNow with the exact request shown.
-    /// Either way, the gate must obtain an admitted root before reading history.
+    /// WhereModel keeps the returned state with this opening's admission.
+    /// WhereCore rechecks saved membership inside the first selection write.
+    func discoverOnboardingRegions(_ opening: Opening) async throws -> OnboardingRegionState {
+        try check(opening)
+        let state = try await WhereDatabase.onboardingRegions(in: opening.root)
+        try check(opening)
+        return state
+    }
+
+    /// Finish and interrupted-import recovery need services before setup completes.
+    /// Resolve the scope once over this opening. Session handoff and GPS wait for
+    /// the gate. Assembly can outlast its grant, so retire a late result here.
+    func makeServices(for opening: Opening) async throws -> WhereServices {
+        try check(opening)
+        let services = try await WhereServices.make(root: opening.root)
+        do {
+            try check(opening)
+            return services
+        } catch {
+            await services.shutdown()
+            throw error
+        }
+    }
+
+    /// Respond to the exact request shown, then call prepareStore() again.
+    /// Waiting cannot supply an opening until the upgraded copy is verified.
     func respond(to request: UpgradeRequest, with choice: UpgradeChoice) async throws {
+        try checkPreparation()
         try await store.respond(to: request, with: choice)
+        try checkPreparation()
     }
 }

@@ -2,15 +2,53 @@
 
 **Status** `outline` · **Depends on** [02 · Local contexts](02-local-contexts.md) and [03 · Transport](03-transport.md) · [Overview](README.md) · [STU-391](https://linear.app/kve/issue/STU-391)
 
-A traveler who upgrades should still recognize every trip, day entered by hand, corrected GPS point and attachment. A device returning months later must neither revive a deletion nor apply work to somebody else's history. A new reader should display the same totals as the original installation.
+## Summary
+
+A new phone can offer setup too early or undercount a trip if the traveler’s saved regions and GPS samples arrive at different times.
+
+1. **Wait for the full history before setup.** Keep the same authorized store from the first lookup through service assembly. An interrupted check offers Retry before editing or recording can start.
+2. **Preserve trips across devices and app versions.** Compare a linked move, an independent destination edit and a later correction with the calendar, forecast and restored records. Require an update when an older client could change the meaning of a day.
+3. **Start one history from a verified export.** Reconcile the original phones first. Only one device seeds the new history. Every other device downloads it.
+4. **Keep consent tied to the right installation.** A new installation needs confirmation. A returning installation can resume only after [checking the account, preference and permission](#should-recording-preferences-sync).
+
+Adoption depends on local and transport evidence. The first rehearsal would use isolated data. Nothing in this outline changes an existing installation or authorizes release.
+
+## Review focus
+
+- [A delayed Ontario sample](#use-the-existing-launch-gate) Can the first forecast omit March 10 or a late setup result open the wrong account?
+- [A preview that still looks current](#prove-one-workflow-before-moving-the-rest) Which change should require confirmation again? Saving stale evidence can settle a conflict the traveler never saw.
+- [A changed model on main](#when-to-freeze-the-model) Can a compatible older writer keep the color of both stays when a shared day moves? A valid date edit could erase another user’s choice.
 
 ## Use the existing launch gate
 
-[WhereDatabase.swift](WhereDatabase.swift) follows the proposed path from registration through `store.open()` to the first read for setup. Keep the [bootstrap](../../Apple/Apps/Where/WhereUI/Sources/Launch/WhereLaunch.swift#L363-L385) responsible for opening one store. After setup pass the same admitted root to [WhereServices](../../Apple/Apps/Where/WhereCore/Sources/WhereServices.swift#L359), which supplies it to [the planning coordinator](WhereModel.swift). The coordinator uses the same query for a single read and observation. If access changes, the old context loses authority and the gate discards late results.
+Today [WhereBootstrap](../../Apple/Apps/Where/WhereUI/Sources/Launch/WhereLaunch.swift#L424-L455) opens one store, checks that each onboarding read still belongs to it and retains it for service assembly. Keep that ownership. The **grant** identifies one account session, the **opening** identifies one store instance and the **generation** identifies the history inside it.
 
-Try two callers opening together during a migration. Pause after conversion but before installation. Neither can fetch a stay. Interrupt the conversion and confirm both receive a failure. Retry on the same handle, verify the converted copy and require the first forecast to include the migrated trip. Repeat with a tablet that must choose whether to upgrade. Show the choice immediately when required. Waiting for another device cannot strand a caller inside `open()`.
+The current [compatibility check](../../Apple/Apps/Where/WhereCore/Sources/Compatibility/DataCompatibilityCoordinator.swift#L243-L280) can block a v7 tablet on v6 before it can ask to upgrade, or advance the version for a recorder. Running that check unchanged would bypass [Wait or explicit confirmation](#when-can-a-tablet-upgrade-an-existing-history). Keep it in place during experiments. For adoption, the proposed launch sequence replaces that publication path.
 
-On a replacement phone, keep [the first download](03-transport.md#verify-the-first-download) behind the gate. Show progress while syncing and a lock screen with Retry if the download cannot finish. Allow the sync work needed to recover. Withhold history, data-dependent setup choices, editing and recording across foreground and background launches. This rule applies to synced histories only.
+1. Keep [bootstrap creation](../../Apple/Apps/Where/WhereUI/Sources/Model/WhereModel.swift#L405-L435) side-effect free. Run the process lockout check first. Preserve [demo selection and headless parking](../../Apple/Apps/Where/WhereUI/Sources/Launch/WhereLaunchSteps.swift#L37-L64). [Entering the demo](../../Apple/Apps/Where/WhereUI/Tests/DemoModeTests.swift#L126-L147) must never create a real history.
+2. When real discovery, recovery or scope resolution first needs the store, create one `WhereHistorySession`. The gate grants permission to prepare for this account and session. It grants no access to history and cannot advance the version.
+3. In [WhereDatabase.swift](WhereDatabase.swift), `store.open()` checks the history privately under that permission. It may return an upgrade request while access stays closed. Only CloudSyncKit publishes a validated transition under WhereCore’s policy.
+4. After local installation, Where checks the original session and current root before granting access. The launch gate now asks WhereCore for the Account’s saved selections. Use that same root to assemble [WhereServices](../../Apple/Apps/Where/WhereCore/Sources/WhereServices.swift#L359) when the launch flow needs a scope.
+5. [Finish](../../Apple/Apps/Where/WhereUI/Sources/Onboarding/OnboardingFlowModel.swift#L268-L329) needs those services to import or save regions and register the device. [Interrupted import recovery](../../Apple/Apps/Where/WhereUI/Sources/Onboarding/OnboardingImportRecoveryModel.swift#L51-L75) may need them sooner, before offering Restore. Keep session handoff, intents and recording behind the gate through recovery and setup.
+
+Keep the [current setup decision](../../Apple/Apps/Where/WhereUI/Sources/Model/OnboardingRegionDecision.swift) bound to its access grant, store opening and generation. WhereCore checks **saved membership** in one snapshot. A region this build cannot display still counts as saved. Display defaults do not. An incomplete read throws before setup can interpret it as an empty list. Recheck inside the [first selection write](../../Apple/Apps/Where/WhereCore/Sources/Persistence/WhereStore.swift#L393-L421) if the picker was open during an import. Rehearse Finish with a late Ontario selection and restart during an onboarding restore. Require one current scope, no duplicate import and no early recording. If Replace starts a new generation, discard the earlier setup decision and verify the replacement before handoff.
+
+Pause the lookup, switch from account A to B and back to A, then deliver the old result and a delayed `.ready`. Try the same interruption after the lookup while services are being assembled. Reject the old opening even if both copies use `Account.ID.primary` and the same generation. Shut down late services. The [process gate](../../Apple/Apps/Where/WhereUI/Sources/Launch/AGENTS.md) must mask history and stop recording before it waits for teardown. For each access notification the gate must first check that its source is still the current history session. Only an admitted opening can reveal history.
+
+Compare two first launches of the same phone. Ontario and a March 10 sample are in the required download. The traveler has yet to confirm recording on this installation.
+
+| Moment | Uninterrupted | Verification interrupted |
+| --- | --- | --- |
+| Ontario is missing | `open()` waits. Show progress. | `open()` throws. Show the lock screen with Retry. |
+| The phone can verify again | Wait for the March 10 sample. | Retry calls `open()` on the same handle. The same sample is still required. |
+| All required history is verified and installed | Read the Account and skip region selection. | Read the Account and skip region selection. |
+| Setup finishes | Include March 10 in the first report. | Include March 10 in the first report. |
+
+Today [onboarding registration](../../Apple/Apps/Where/WhereCore/Sources/Devices/DeviceRecordingController.swift#L133-L145) can [start GPS](../../Apple/Apps/Where/WhereCore/Sources/Devices/DeviceRecordingController.swift#L505-L520). For adoption, separate persisting the confirmed choice from starting the ingestor. Let [ReconcileTrackingStep](../../Apple/Apps/Where/WhereUI/Sources/Launch/WhereLaunchSteps.swift#L147-L159) act only after setup and import recovery, with current authorization and consent. Cancel immediately after registration with Always permission. The choice should survive a retry without starting GPS in the abandoned scope.
+
+Keep history and data-dependent choices behind this gate in foreground and headless launches. Local-only histories skip the network requirement.
+
+Try two callers opening together. Pause after conversion but before installation. Neither can fetch a stay. Interrupt the conversion and require the original failure for both. If the traveler must choose an upgrade, end both calls with the same typed request. Present the choice outside `open()`. After the decision or a recoverable failure, open again. Choosing Wait keeps the tablet locked.
 
 Today [onboarding discovery](../../Apple/Apps/Where/WhereUI/Sources/Launch/WhereLaunch.swift#L425-L445) waits for an import when mirroring is enabled. Test a successful import that contains trips but omits Ontario and another phone's recent recording activity. Never flash the [region picker](../../Apple/Apps/Where/WhereUI/Sources/Onboarding/OnboardingFlowModel.swift#L124-L145) or [recommend recording](../../Apple/Apps/Where/WhereCore/Sources/Devices/RecordingOnboardingRecommendation.swift#L15-L30) based on that partial result.
 
@@ -159,6 +197,20 @@ Extend the [existing stale-opening tests](../../Apple/Apps/Where/WhereUI/Tests/W
 Read [WhereModel.swift](WhereModel.swift) alongside today’s [preview](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift) and [coordinator](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStayCoordinator.swift). In the proposed editor, change France to Spain, then move the shared day from March 10 to 12. Undo the sheet and save. The forecast should show Spain and both original March 10 endpoints.
 
 Propose starting with planned stays in an isolated copy. Keep the existing [WhereStore boundary](../../Apple/Apps/Where/WhereCore/Sources/Persistence/WhereStore.swift), [forecast rules](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/AGENTS.md) and preview checks while comparing the existing result and CloudSyncKit's current values. Require unchanged trips to match. Keep one authoritative writer. Do not dual-write personal history as an experiment.
+
+**Try adding a display color to a stay.** Today both the [editor](../../Apple/Apps/Where/WhereUI/Sources/Forecasting/PlannedStayEditorModel.swift#L224-L244) and [neighbor preview](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift#L37-L69) construct whole stays. A new field with a default can disappear when either path forgets to copy it. In the proposed API, change just the requested endpoints on the original values and reuse the model’s validators after construction and archive decoding. The original revision and any opaque fields remain CloudSyncKit’s responsibility.
+
+Give the stays different colors. Preview the move, accept it and replay through an older compatible writer. Verify both colors and their revisions after Save, Undo and restart. Repeat with a newly ambiguous neighbor, a change to the [same-looking preview](#prove-one-workflow-before-moving-the-rest) and a change to an unrelated third stay. Only changes affecting the proposal should interrupt confirmation. Decline the move and save Spain separately. The earlier destination must survive.
+
+**Retry the accepted sheet.** On another device extend the neighbor’s departure to March 21 before the parent saves. Follow [the same confirmed move](02-local-contexts.md#how-can-the-editor-retry-an-accepted-move) through a rejected Save, canceled review and fresh confirmation. Preserve Spain. Require one pending move to March 12 with the new departure visible, one durable save and no extra undo step. An unrelated stay cannot force a new prompt.
+
+**Check a first read as well as an observation.** [YearReportModel](../../Apple/Apps/Where/WhereUI/Sources/Model/YearReportModel.swift#L515-L562) already asks [LocationForecastModel](../../Apple/Apps/Where/WhereUI/Sources/Model/LocationForecastModel.swift#L81-L102) to refresh on committed changes. The [current stream](../../Apple/Apps/Where/WhereCore/Sources/WhereServices.swift#L466-L474) only signals committed changes. A newly pending trip can still show the same dates, so the screen could keep presenting them as current.
+
+Keep one production refresh path. During the comparison, have the WhereCore adapter also invalidate that path on [durable changes in availability](02-local-contexts.md#observe-a-result-across-types). Do not announce a successful edit, trigger remote reconciliation or queue an upload for a change in availability alone. Test the proposed subscription separately. If it replaces the current path, retire the redundant listener in the same change.
+
+Mount the calendar on March 10 / 10. Deliver enough verified information to identify the affected stays, hold a required part and require **10 / 10, pending**. In a second run leave a complete conflicting move unresolved, then settle it in favor of the existing dates. Require **10 / 10, current** again, even if the values never changed. Exercise both transitions without another save or a manual refresh.
+
+On a new installation with a fully downloaded but disputed move, [planning can be unavailable](02-local-contexts.md#observe-a-result-across-types). Never calculate an empty itinerary from it. Repeat with an authorized previous result and mark it pending. Extend the [forecast failure tests](../../Apple/Apps/Where/WhereUI/Tests/LocationForecastModelTests.swift#L83-L106) to check an actual error, a valid empty plan, a late read after revocation and a correction that restores a current forecast.
 
 In the [independent edit example](README.md#what-should-survive-a-save), the phone changes France to Spain while the offline tablet extends the trip from March 10 to March 12. Choosing the tablet’s whole stay loses Spain. WhereCore must [opt `PlannedStay` into field merging](README.md#what-crosses-the-boundary) to preserve both Spain and March 12. Compare original authors and revision evidence after [retries and batched transfers](03-transport.md#send-one-outer-commit) as well as the dates on screen.
 
@@ -309,6 +361,20 @@ Never import the same archive on each phone or merge an old queue into the new h
 
 Keep this transition distinct from routine backup Merge and Replace. The [existing backup workflow](../../Apple/Apps/Where/WhereCore/README.md#L372-L395) and the [archive contract](../../Apple/Apps/Where/WhereCore/Sources/Backup/AGENTS.md) remain in force. The owner has selected a design for rehearsal, with no live transition scheduled.
 
+### What if two samples have one ID?
+
+A [version 12 import](../../Apple/Apps/Where/WhereCore/Sources/Backup/BackupService.swift#L364-L373) can contain two samples with the same ID and recording origin but different coordinates. Where [blocks correction for that identity](../../Apple/Apps/Where/WhereCore/Sources/DataResolution/SampleCorrectionAssessment.swift#L46-L52). Losing one observation would make a disputed sample look safe to edit.
+
+Include that pair in the synthetic conversion. Preserve both observations under the shared identity and retain the block, or refuse conversion before publication with the original intact. Do not assign a fresh ID to hide the conflict. Also try an identical retry and two different IDs to check the [append-only rule](02-local-contexts.md#who-owns-a-stay). Settle the representation before importing any history with conflicting duplicates.
+
+### Can a backup preserve a merged stay?
+
+The first import starts with legacy whole stays. After adoption a new backup must also handle a destination and departure with different authors. The [version 12 archive](../../Apple/Apps/Where/WhereCore/Sources/Backup/BackupArchive.swift#L34-L60) stores [whole-stay revisions](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStayRecord.swift#L9-L51). Each has one author and timestamp. One row for Spain through March 12 loses one author. Two old rows restore under the whole-stay comparator and can lose Spain.
+
+Before changing the archive, resolve [Q-10](README.md#q-10) with the same trip. Export a merged stay with a known pending conflict and a separate tombstone. Restore into isolated histories using Merge and Replace. Compare field origins, deletion behavior and the next date edit with a reference copy. Also check that Replace rotates the generation and keeps the installation’s recording consent. Neither restore may revive retired upload authority. Hold an upload across Replace, then deliver it and its receipt. The old queue must be gone. Require the new history to retain its own pending work and every existing removal tombstone.
+
+WhereCore owns this backup contract. Choose how to represent the needed evidence before the first production write in a new shape. A format change requires a new archive version, the [external transform](../../Apple/Apps/Where/Tools/upgrade-backup.rb) and historical fixtures. A sync schema revision alone cannot upgrade a backup.
+
 ### What a later export can tell us
 
 Where [exports one snapshot](../../Apple/Apps/Where/WhereCore/Sources/Backup/BackupCoordinator.swift#L155-L174). A [version 12 backup](../../Apple/Apps/Where/WhereCore/Sources/Backup/BackupArchive.swift#L5-L62) can tell us how many samples, corrections, stays and attachments a real installation holds. It cannot tell us which field someone meant to change on another device, when a delayed save arrived or which alternatives an editor had seen.
@@ -415,34 +481,17 @@ Keep the [two-phone trial](../2026-11-29-where-sync-rollout/01-two-phone-trial.m
 
 Require an independently verified restore, a trustworthy first read, a way to prevent obsolete writes and recovery after interruption. Rehearse with disposable data on supported builds. Compare stored facts, authors and derived results on two devices and a clean reader. For example, if the replacement writes a correction whose region the prior build would discard, restoring that binary could destroy the correction. Establish the last safe rollback point and rehearse recovery with a compatible reader beyond that point. Keep the old authority in force pending an approved transition.
 
+## Decisions and revisions
+
+- December 20 · The owner chose [one verified export](#start-one-history-from-one-verified-export) because the participating phones can be reconciled together. Importing on every phone would risk two baselines.
+- December 26 · The [branch review](README.md#plan-review) traced the existing launch and editor paths. Retain the opening through setup, preserve untouched fields during a move and check the first forecast separately from ongoing observation. The call sites are proposals under [Q-09](README.md#q-09).
+
 ## Refinement and resume point
 
-December 21 · [review opening and registration](WhereDatabase.swift) with the existing launch gate. Check a blocked upgrade, Retry and withdrawal during the first read.
+**Next design review.** Walk the [delayed Ontario lookup](#use-the-existing-launch-gate) and [sheet cancellation](#prove-one-workflow-before-moving-the-rest) through the two Swift sketches. No integration has started.
 
-December 21 · [review the Swift proposal](README.md#q-09) against the shared-day preview and undo cases [above](#prove-one-workflow-before-moving-the-rest).
+**Before adoption.** Refine after [02](02-local-contexts.md#refinement-and-resume-point) and [03](03-transport.md#refinement-and-resume-point) demonstrate a viable path. Require answers for [transport](README.md#q-03), [first access and recovery](README.md#q-04), [complete commits](README.md#q-06), [attachments](README.md#q-07) and [portable backups](README.md#q-10). Start with [two independent edits](#test-a-merge-from-where), then interrupt a [linked move](#test-a-linked-move-from-where). Before rehearsing a transition, review the [checks for older versions](#when-to-freeze-the-model), [returning devices](#should-recording-preferences-sync) and [release evidence](#release-evidence).
 
-December 21 · [open with an eligible upload pending](#returning-to-an-existing-copy) and compare with an incomplete download.
-
-December 21 · check [the March 12 extension](#prove-one-workflow-before-moving-the-rest) with and without a discard listener.
-
-December 21 · [withhold the manifest](#prove-one-workflow-before-moving-the-rest) even for a one-part move. Require both stays to remain unchanged until verification.
-
-December 21 · start with [independent edits and date validation](#test-a-merge-from-where) in the consumer suite. Add the interrupted delivery case separately.
-
-December 21 · verify that the [Where fixture](#test-a-linked-move-from-where) can use ordinary service construction with the world’s injected dependencies.
-
-December 21 · use [one linked move](#test-a-linked-move-from-where) to verify that a consumer can interrupt delivery without knowing private request details.
-
-December 21 · [exercise a busy upgrade](#when-an-upgrade-keeps-losing-the-race) with uninterrupted recording on v6 while publication is pending.
-
-December 21 · [test automatic recording on return](#should-recording-preferences-sync) against a new installation, a switch to B and a forced resync without signing out. Identity matching and the timing of GPS access remain unverified.
-
-December 21 · [account cleanup](#switching-icloud-accounts) is settled in principle. Resolve [recording preferences](#should-recording-preferences-sync) before changing consent or onboarding.
-
-December 21 · exercise [migration checks](#check-migrations-before-merge) on independent copies of frozen synthetic inputs after 02 and 03 establish conversion and replay. Check [both failure policies](#when-one-record-cannot-migrate) and verify that failed validation prevents activation. Test [clear and rename intent](#what-does-clearing-a-nickname-save) through both Settings and WhereCore. No change to Where’s actual stay rules is proposed.
-
-December 21 · after 02 and 03, verify that the [stay workflow](#prove-one-workflow-before-moving-the-rest) gives the same result for one part and several parts under the same manifest rules. Keep transfer and replay inside CloudSyncKit.
-
-December 20 · the owner chose [one verified export](#start-one-history-from-one-verified-export) for the first transition. No integration started. After local and transport evidence, resolve [first-read safety](README.md#q-04) and [commit coverage](README.md#q-06) and review the rehearsal with the owner. Extend existing tests and [architecture enforcement](../../.agents/references/build-system.md#architecture-lint) for the actual dependency. Require `./test --architecture-only`, affected suites and device evidence for the selected paths. Review new dependencies for attribution. This plan does not authorize a release.
+Extend existing tests and [architecture enforcement](../../.agents/references/build-system.md#architecture-lint) for the actual dependency. Require `./test --architecture-only`, affected suites and device evidence for the selected paths. Review new dependencies for attribution. No release, personal export or live trial is authorized.
 
 [US-01–04 · R-01–11](README.md#requirements) · [X-01–04](README.md#exclusions)

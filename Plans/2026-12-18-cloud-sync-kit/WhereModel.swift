@@ -5,8 +5,10 @@
 // and services stay in scope. Storage, revision metadata and transport stay private.
 //
 // See WhereDatabase.swift for model registration and opening the store.
-// Follow one edit from PlannedStay through MoveSharedDay to PlannedStayCoordinator.
+// Follow one edit from PlannedStay through MoveSharedDay to TripEditor.
 // March 1–10 and 10–20 become March 1–12 and 12–20 in a single Save.
+// PlannedStay stays immutable. Each edit or changing closure receives a writable
+// Draft<PlannedStay>. The generated helpers validate the resulting value on commit.
 
 import CloudSyncKit
 import Foundation
@@ -39,14 +41,22 @@ struct PlannedStays {
         try await SyncContext.current.insert(stay, into: stays)
     }
 
-    /// This rule belongs to the collection. Only these two membership checks
-    /// matter here. Other trips may overlap or change independently.
-    @Validation(for: MoveSharedDay.self, members: \.stays, onFailure: .reject)
-    static func validateMove(_ move: MoveSharedDay, in members: MemberIDs<PlannedStay>) throws {
-        guard move.first.id != move.second.id,
-              members.contains(move.first.id),
-              members.contains(move.second.id)
-        else { throw MoveError.invalidParticipants }
+    /// Register just the two membership checks needed to validate this action.
+    /// Other trips can overlap or change independently.
+    @Validation(
+        for: MoveSharedDay.self,
+        members: \.stays,
+        participants: \.first,
+        \.second,
+        onFailure: .reject,
+    )
+    static func validateMove(
+        _ first: Membership<PlannedStay>,
+        _ second: Membership<PlannedStay>,
+    ) throws {
+        guard first.id != second.id, first.isMember, second.isMember else {
+            throw MoveError.invalidParticipants
+        }
     }
 }
 
@@ -62,6 +72,13 @@ struct PlannedStay: Identifiable, Hashable, Codable, Sendable {
     @Synced(.latestEdit, compatibility: .requiresVersion(1)) let region: Region
     @Synced(.latestEdit, compatibility: .requiresVersion(1)) let arrival: DateWindow
     @Synced(.latestEdit, compatibility: .requiresVersion(1)) let departure: DateWindow
+
+    /// The existing throwing initializer and the archive reader call validate().
+    /// Share these rules with the sync declarations after synthesized decoding.
+    func validate() throws {
+        try Self.validateRegion(region)
+        try Self.validateDates(Dates(arrival: arrival, departure: departure))
+    }
 
     @Validation(\.region, onFailure: .reject)
     static func validateRegion(_ region: Region) throws {
@@ -106,17 +123,31 @@ enum MoveError: Error {
 @LinkedFields(\.first.departure, \.second.arrival)
 struct MoveSharedDay: SyncAction {
     let plan: PlannedStays
-    let first: PlannedStay
     let second: PlannedStay
-    let day: CalendarDay
+    let edit: PlannedStayEdit
 
-    /// CloudSyncKit provides a private child context. Both changes must be in place
-    /// before it checks both stays, their membership and the shared day.
+    var first: PlannedStay {
+        edit.original
+    }
+
+    /// Only the confirmed proposal supplies the new date. Capture the original
+    /// neighbor as well. edit.next is already the proposed, changed value.
+    fileprivate init(plan: PlannedStays, edit: PlannedStayEdit, among stays: [PlannedStay]) throws {
+        guard edit.movesNext, let next = edit.next,
+              let neighbor = stays.first(where: { $0.id == next.id })
+        else { throw MoveError.invalidParticipants }
+        self.plan = plan
+        second = neighbor
+        self.edit = edit
+    }
+
+    /// CloudSyncKit supplies a private child for this exact action. A direct
+    /// call outside it must fail before changing either participant.
     func apply() async throws {
-        // Require the child opened for this action, even if called inside another edit.
         let context = try SyncContext.current(for: self)
-        try await context.edit(first) { $0.departure = .init(exact: day) }
-        try await context.edit(second) { $0.arrival = .init(exact: day) }
+        let departure = edit.updated.departure
+        try await context.edit(first) { $0.departure = departure }
+        try await context.edit(second) { $0.arrival = departure }
     }
 
     /// Check the resulting endpoints. An import runs the rules without replaying
@@ -136,52 +167,40 @@ struct MoveSharedDay: SyncAction {
 
 // MARK: - WhereCore calls the API
 
-/// Keep just the values the sheet needs while the traveler decides. The context
-/// wraps them in a Preview with the revision evidence for this decision.
-struct SharedDayPreview: Equatable {
-    let edit: PlannedStayEdit
-    let originalNeighbor: PlannedStay
-}
-
 extension PlannedStays {
-    /// Only the departure changes on this path. Use RescheduleStay for
-    /// simultaneous changes to both ends and a single-stay edit for an excluded neighbor.
+    /// This proposal moves only the departure and the next stay's arrival.
+    /// Rescheduling both ends and excluding a neighbor are different actions.
     func previewMove(
         for id: PlannedStay.ID,
         movingTo day: CalendarDay,
-    ) async throws -> SharedDayPreview {
+    ) async throws -> MoveSharedDay {
         let current = try await SyncContext.current.fetch(stays)
         guard let first = current.first(where: { $0.id == id }) else {
             throw PlannedStayCoordinator.PlanningError.stayNotFound
         }
-        let updated = try PlannedStay(
-            id: id,
-            region: first.region,
-            arrival: first.arrival,
-            departure: .init(exact: day),
-        )
-        // Where already finds a unique, exact neighbor and checks its other endpoint.
+        // Proposed value-copy helper. Preserve every other field on each stay.
+        // PlannedStayEdit would use the same helper for the unique, exact neighbor.
+        let updated = try first.changing { $0.departure = .init(exact: day) }
         let edit = try PlannedStayEdit(replacing: first, with: updated, in: current)
-        // Even a deselected next value contains the proposed arrival. Keep
-        // the original participant from this same snapshot for the action.
-        guard edit.movesNext, let next = edit.next,
-              let neighbor = current.first(where: { $0.id == next.id })
-        else { throw MoveError.invalidParticipants }
-        return SharedDayPreview(edit: edit, originalNeighbor: neighbor)
+        return try MoveSharedDay(plan: self, edit: edit, among: current)
     }
 }
 
-/// Excerpt from the proposed PlannedStayCoordinator. WhereServices injects the
-/// admitted root once. A caller reads with try await services.plannedStays.snapshot().
+/// Proposed WhereCore coordinator. WhereServices injects the admitted root once.
+/// One read and subscription events report the same availability for each result.
 struct PlannedStayCoordinator {
-    let root: RootContext
+    private let root: RootContext
 
-    func snapshot() async throws -> PlanningSnapshot {
+    init(root: RootContext) {
+        self.root = root
+    }
+
+    func snapshot() async throws -> QueryResult<PlanningSnapshot> {
         try await root.read(Self.planningSnapshot)
     }
 
-    /// A new member can change this result without changing its owner's revision.
-    /// Each update includes availability and origin.
+    /// Each event carries a QueryResult and its origin. A new stay can
+    /// change this result without changing its owner's revision.
     func observePlanning() -> Observation<PlanningSnapshot> {
         root.observe(Self.planningSnapshot)
     }
@@ -197,48 +216,71 @@ struct PlannedStayCoordinator {
         return PlanningSnapshot(stays: stays, homeRegion: account.syncedSettings.forecastHome)
     }
 
-    /// One successful path through WhereCore after store access is ready. In the app
-    /// the editor lives across UI events and stays open when a save needs a fresh preview.
-    func editTrip(
-        stayID: PlannedStay.ID,
-        destination: Region,
-        newDeparture: CalendarDay,
-        confirmBoth: (PlannedStayEdit) async -> Bool,
-        undoMove: Bool,
-    ) async throws {
-        let editor = root.edit()
-        var trip = try await editor.draft(PlannedStay.self, id: stayID)
-        trip.region = destination
+    @MainActor
+    func editTrip(stayID: PlannedStay.ID) -> TripEditor {
+        TripEditor(stayID: stayID, editor: root.edit())
+    }
+}
+
+/// Where's editing flow retains this handle across prompts and failed saves.
+/// The UI supplies intent. The context owns the draft and the undo stack.
+@MainActor
+final class TripEditor {
+    private let stayID: PlannedStay.ID
+    private let editor: EditContext
+
+    fileprivate init(stayID: PlannedStay.ID, editor: EditContext) {
+        self.stayID = stayID
+        self.editor = editor
+    }
+
+    func changeDestination(to region: Region) async throws {
+        var trip: Draft<PlannedStay> = try await editor.draft(PlannedStay.self, id: stayID)
+        trip.region = region
         try editor.update(trip)
+    }
 
-        let sheet = editor.edit()
-        let account = try await sheet.fetch(Account.self, id: .primary)
-        let plan = account.plannedStays
-        // Bind a read-only view just for this call. No current sheet during the UI prompt.
-        let preview = try await sheet.preview {
-            try await plan.previewMove(for: stayID, movingTo: newDeparture)
+    /// The sheet only contains this move. Declining leaves the parent's
+    /// destination draft untouched. Retain the day and returned commit in the UI.
+    /// For a stale accepted move, preview against the refreshed draft just before
+    /// that child. A successful sheet save replaces only that still-newest child.
+    func moveSharedDay(
+        to day: CalendarDay,
+        replacing pending: Commit?,
+        confirm: (PlannedStayEdit) async -> Bool,
+    ) async throws -> Commit? {
+        let sheet: EditContext = if let pending {
+            try editor.edit(replacingLast: pending)
+        } else {
+            editor.edit()
         }
-        guard await confirmBoth(preview.value.edit) else { return }
-
-        let move = MoveSharedDay(
-            plan: plan,
-            first: preview.value.edit.original,
-            second: preview.value.originalNeighbor,
-            day: newDeparture,
-        )
-
-        // Through the outer Save, recheck the preview against the state just before
-        // the action. A new neighbor can change the preview. A new conflict can change
-        // a participant's revision even when the preview still looks identical.
-        try await sheet.apply(move, checking: preview)
-        let accepted = try await sheet.save()
-
-        // Undo both dates together and keep the parent's destination. A delayed Undo
-        // cannot pop a different child. An unchanged save returns no commit.
-        if undoMove, let accepted {
-            try await editor.rollbackLast(expecting: accepted)
+        defer { sheet.close() } // Discard only work that never reached the parent.
+        let id = stayID
+        let proposal = try await sheet.preview {
+            let account = try await SyncContext.current.fetch(Account.self, id: .primary)
+            return try await account.plannedStays.previewMove(for: id, movingTo: day)
         }
-        try await editor.save() // First durable publication. No change means no upload.
+        // No context binding during the prompt. The preview holds the action
+        // and the evidence needed to recheck it at each enclosing save.
+        guard await confirm(proposal.value.edit) else { return nil }
+        try Task.checkCancellation()
+        try await sheet.apply(proposal)
+        return try await sheet.save()
+    }
+
+    /// Undo both dates together. A late Undo cannot remove a different child.
+    func undo(_ move: Commit) async throws {
+        try await editor.rollbackLast(expecting: move)
+    }
+
+    /// The first durable write. If a stale preview identifies the accepted move,
+    /// offer to review it again. Saving the refreshed sheet still needs this call.
+    func save() async throws {
+        try await editor.save()
+    }
+
+    func cancel() {
+        editor.close()
     }
 }
 
@@ -279,6 +321,27 @@ struct GPSRecording {
 
     @Owned(.appendOnly, compatibility: .requiresVersion(1))
     let corrections: Members<SampleAttributionRevision>
+
+    struct RawInput {
+        let samples: [LocationSample]
+        let corrections: [SampleAttributionRevision]
+    }
+
+    /// Proposed indexed reads for LocationHistoryReader. A correction written today
+    /// can change a sample from last year. Restrict by sample ID after the time query.
+    func rawInput(in interval: DateInterval, from snapshot: ReadSnapshot) throws -> RawInput {
+        let observations = try snapshot.fetch(
+            samples,
+            where: \.timestamp,
+            in: interval.start ..< interval.end,
+        )
+        let revisions = try snapshot.fetch(
+            corrections,
+            where: \.sampleID,
+            in: Set(observations.map(\.id)),
+        )
+        return RawInput(samples: observations, corrections: revisions)
+    }
 
     /// A correction may arrive before its sample. Its own ID identifies the edit.
     /// sampleID identifies the observation. nil restores GPS and an empty set excludes it.
