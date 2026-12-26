@@ -11,9 +11,9 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**Next decision.** The [Flyover proposal](05-flyover-and-pages.md#when-can-we-start-circleci) reserves one capture per commit before launching CircleCI. An interrupted first attempt can leave the index empty until we can recover a complete draft or capture a later commit.
+**Agreed retry policy.** Reserve a main commit once. Allow up to three capture attempts inside that CircleCI job. A failed upload must reuse the completed archive.
 
-December 26, 2026. The owner requested research and refinement of [05](05-flyover-and-pages.md), then discussion before implementation. [Q-11 and Q-30–33](#questions-and-resolutions) cover the archive, transition, sequencing and repeat captures. The [research](#what-does-a-flyover-archive-prove) and [plan reviews](#planning-the-flyover-handoff) are complete. [05](05-flyover-and-pages.md#review-focus) is ready for discussion. Wait for an explicit request before implementing it.
+December 26, 2026. The owner requested [research](#what-does-a-flyover-archive-prove) and discussion before implementation. After the [first review](#planning-the-flyover-handoff), the owner accepted retries inside one job. The [reviewed update](#retrying-a-failed-capture) integrates [Q-34](#questions-and-resolutions) into [05](05-flyover-and-pages.md). Implementation awaits an explicit request.
 
 ### Earlier checkpoints
 
@@ -200,12 +200,14 @@ We compared all 2,259 paths and file hashes across the three ZIPs, then decoded 
 
 [GitHub concurrency](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency) serializes the daily controllers. It cannot stop work that [CircleCI](../../Tools/circleci_pipeline.py) already accepted. We compared two points at which [05](05-flyover-and-pages.md#when-can-we-start-circleci) could create a commit tag. In both designs a controller skips an existing tag.
 
-| When the tag appears | Two attempts | Four attempts |
+| When the tag appears | Two GitHub runs | Four GitHub runs |
 | --- | --- | --- |
 | At publication | Two workers succeed | Same counterexample |
 | Before the start request | 122 distinct states, no violation | 284 distinct states, no violation |
 
 With a late tag, the first controller lost contact. The retry saw no tag, started a second worker and both succeeded. With an early tag a request rejected before worker start could retry and succeed. A failed or still-running worker stayed reserved. A pruned release left its tag intact. [The implementation checks](05-flyover-and-pages.md#acceptance-and-verification) must cover those sequences.
+
+The trial models one terminal result per worker. [Q-34’s sequential attempts](05-flyover-and-pages.md#what-can-retry) happen inside that worker. The model does not check the attempt limit, staging cleanup or upload recovery. Test each of those behaviors in the component that owns it.
 
 The safety claim is verified only for these bounds and assumptions. Each accepted start creates one worker, [tag creation](https://docs.github.com/en/rest/git/refs#create-a-reference) is exclusive, only a confirmed rejection before a worker starts can clear the reservation, and nothing else rewrites tags or reruns a worker. An uncertain start can leave the commit reserved. The model establishes no automatic recovery, provider behavior or live deployment guarantee.
 
@@ -214,7 +216,7 @@ The safety claim is verified only for these bounds and assumptions. Each accepte
 
 Recreate `CaptureAdmission` in a disposable copy under `Specifications/Where/CaptureAdmission/` and run `./tla-check CaptureAdmission`. Keep this trial outside normal test discovery. The [pinned runner](../../tla-check) checked the JAR and used PlusCal 1.11, tla2tools 1.7.4 and Temurin 21.0.8+9.
 
-Model one commit and two or four serialized GitHub attempts. Start with no tag, no publication and no jobs. Give each attempt separate check, reserve, start, observe, clear-on-rejected-start and publish actions. Allow interruption before starting, loss of contact after starting, and loss before publication. Let CircleCI complete any running job with success or failure independently of its controller. A separate retention action can remove one published release while preserving the tag.
+Model one commit and two or four serialized GitHub runs. Start with no tag, no publication and no jobs. Give each run separate check, reserve, start, observe, clear-on-rejected-start and publish actions. Allow interruption before starting, loss of contact after starting, and loss before publication. Let CircleCI complete any running job with success or failure independently of its controller. A separate retention action can remove one published release while preserving the tag.
 
 | Case | Generated / distinct states | Depth | Result |
 | --- | --- | --- | --- |
@@ -313,7 +315,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 
 ## Execution order and planning horizon
 
-[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md#outcome) and [04a](04a-signing-and-publication.md#outcome) are also complete. [05](05-flyover-and-pages.md) is ready for discussion before implementation. Six later phases remain outlines.
+[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md#outcome) and [04a](04a-signing-and-publication.md#outcome) are also complete. [05](05-flyover-and-pages.md) is ready and awaits an implementation request. Six later phases remain outlines.
 
 | Proposed order | Stopping point |
 | --- | --- |
@@ -324,7 +326,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 | [04.1 · Python package and linting trial](04.1-python-boundaries.md) | Compare the same reader in a checkout and an isolated installation. Challenge import rules with real and deliberately broken paths. |
 | [04.2 · Python fixtures and cycles](04.2-python-fixtures.md) | Move private helpers to their owners, keep both entry points and check module and package cycles throughout Tools. |
 | [04a · Signed builds](04a-signing-and-publication.md) | Verify and publish one signed build through the existing receipt. Exercise 04’s real consumer. |
-| [05 · Flyover](05-flyover-and-pages.md) | Capture once per main SHA. Reuse verified data with a new viewer. Keep local export complete. |
+| [05 · Flyover](05-flyover-and-pages.md) | Reserve one job per main SHA. Reuse verified data with a new viewer. Keep local export complete. |
 | [05.1 · InstallerKit and Station Type](05.1-installer-and-editor.md) | Build the app library and editor independently with their own inputs and checks. |
 | [05.2 · Offline assembly](05.2-offline-assembly.md) | Check three complete local products together before uploading a site. |
 | [05a · Queued Pages publication](05a-pages-deployment.md) | Use private release assets and a scoped GitHub App. Serialize read, assembly, deployment and recording of the live versions. |
@@ -375,6 +377,7 @@ RegionKit and Mac validation can proceed independently. The first comparison in 
 | Q-31 | closed | What should visitors see before the first fresh capture? | Owner delegated the simplest transition, December 26. R-10. Reuse the [empty Flyover index](05-flyover-and-pages.md#what-happens-on-the-first-day) on confirmed absence. Fail on lookup or validation errors. No archive migration or deletion. |
 | Q-32 | closed | How much of the website work should be detailed now? | Owner, December 26. R-06–07, R-09–12. Discuss [05](05-flyover-and-pages.md) before implementation. Keep [05.1](05.1-installer-and-editor.md) and [05.2](05.2-offline-assembly.md) as follow-up outlines before [05a](05a-pages-deployment.md). |
 | Q-33 | closed | Should a daily run repeat a successful capture at the same commit? | Owner, December 26. R-06, R-10, R-12. [One success per main SHA](05-flyover-and-pages.md#when-can-we-start-circleci). Fix the [date leak](#does-the-same-commit-show-the-same-screen) alongside it. Keep local exports repeatable. |
+| Q-34 | closed | How can we retry a failed capture without launching another worker? | Owner, December 26. R-10, R-12. Allow [up to three attempts inside the reserved job](05-flyover-and-pages.md#what-can-retry). Stop after the first verified batch or an uncertain result. Retain the previous release and deployment if the job fails. |
 
 ## Plan review
 
@@ -494,6 +497,14 @@ December 26. An independent architecture review traced capture through mise setu
 - **Technical review.** A separate reviewer caught stale drafts, uncertain worker completion and a smoke check that would pass without exercising export settings. We added the ordinary suite, kept the old commands working until the paired switch and reran the [retry model](#can-a-retry-start-the-same-capture-twice) with the stricter rule. The reviewer checked the revised proposal, counts and traces. Q-11 and Q-30 through Q-33 are integrated.
 - **Scope.** Verified all 16 phases, dependencies and local links, including the two new outlines. The diagram rendered at 360 and 536 pixels. The existing 98 Flyover Python tests, 15 viewer units and two loader cases passed. This review exercised no new native capture, hosted publication or deletion.
 
+### Retrying a failed capture
+
+December 26. Reviewed the [retry policy](05-flyover-and-pages.md#what-can-retry) against [`4017f1b5b`](https://github.com/kyleve/Stuff/commit/4017f1b5bb0cceb2f828f094a3569ea809ccaa41). The owner accepted the first-day behavior and asked for a few attempts before giving up on a commit.
+
+- **Readability.** An independent reader asked what counts as an attempt and what happens if the command fails after writing all the images. The reader rechecked the whole-batch example, the uncertain result and the distinction between a lost upload and a lost reply.
+- **Technical review.** A separate reviewer found that logging can fail after rendering and cleanup can hide the files. The reviewer rechecked the requirement to confirm early failure before cleanup, the shared time limit and the checks that protect the previous release and deployment.
+- **Scope.** Checked the plan links and dependency order. All 32 existing tests covering Flyover CI, distribution, retention, workflows and CircleCI polling passed. The [earlier model](#can-a-retry-start-the-same-capture-twice) covers worker starts. The new retry cases await implementation. No live capture or publication.
+
 ## Review and delivery
 
 Revision `6f1f72e0-a81f-455c-9fd7-27ae8f5392a9` began in [the reviewed plan](https://github.com/kyleve/Stuff/commit/fcc478d6ba4799ba765a4ef4c7d57801a4627b0d). [PR #819](https://github.com/kyleve/Stuff/pull/819) delivers 01 and 02. The [first verified head](https://github.com/kyleve/Stuff/tree/95005b342c42ccafa4a69abc844c18e290f707e8) contains the reset and proposal. The PR stays open as a base for further work. [STU-407](https://linear.app/kve/issue/STU-407) remains In Review because selective execution is still an open problem.
@@ -519,3 +530,5 @@ Revision `0371dc0f-c7a5-4aab-9661-a851852cbb8b` in [#820](https://github.com/kyl
 The owner then requested execution of 04a on the same PR. [Archive and download](https://github.com/kyleve/Stuff/commit/aeea4dedcc3c87358469fe6baad50a0f7cb01cee), [publication](https://github.com/kyleve/Stuff/commit/63cd6472587d39208498cda78d692f911f22b0e2) and [recovery](https://github.com/kyleve/Stuff/commit/f5a9a619e29c33395182638221f200c6f8b3ae9c) delivered [04a](04a-signing-and-publication.md#outcome). The [dependency comparison](04a-signing-and-publication.md#which-imports-disappeared) records the result for all four commands.
 
 Revision `5fdec510-534f-43d5-a314-e43ea974b0da` in [#820](https://github.com/kyleve/Stuff/pull/820) refines [05](05-flyover-and-pages.md) and splits [the earlier outline](https://github.com/kyleve/Stuff/blob/65b094ccbd4584da374af77b0b098e19d95f73c0/Plans/2026-12-23-repository-boundaries/05-flyover-and-pages.md) into Flyover, [the other builders](05.1-installer-and-editor.md) and [offline assembly](05.2-offline-assembly.md). [05a](05a-pages-deployment.md) and [08](08-affected-checks.md) follow that split. Planning only.
+
+Revision `6fc0d820-291c-40b5-9185-4d7d82aa89ed` in [#820](https://github.com/kyleve/Stuff/pull/820) records [the retry policy](05-flyover-and-pages.md#what-can-retry) agreed after discussion of [the first 05 proposal](https://github.com/kyleve/Stuff/blob/4017f1b5bb0cceb2f828f094a3569ea809ccaa41/Plans/2026-12-23-repository-boundaries/05-flyover-and-pages.md). No execution requested.

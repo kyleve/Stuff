@@ -8,7 +8,7 @@
 
 Today a website error can stop Where from taking screenshots, and every daily run captures the same screens again even when main has not moved.
 
-1. **Capture at most once successfully per main commit.** Key the daily archive by the full commit. Fix the date in Where’s “Add evidence” example so it stops following the day of the run.
+1. **Keep one successful daily capture per main commit.** One CircleCI job can attempt the whole batch up to three times, stopping at the first verified success. Use the commit as the archive key. Fix the date in Where’s “Add evidence” example.
 2. **Put only capture data in the daily download.** The unsigned Mac worker should need neither a website build nor an installer fixture. Local `./flyover export` still produces a complete, browsable site.
 3. **Build the current viewer with a verified capture on Linux.** Keep the existing URLs. The Flyover index can temporarily be empty while waiting for the first new archive.
 
@@ -22,8 +22,8 @@ Suppose we fix keyboard navigation at commit B. Yesterday’s capture at A alrea
 
 ## Review focus
 
-- [When can we start CircleCI?](#when-can-we-start-circleci) Would we ever start twice after a timeout? A worker can keep running after GitHub stops waiting.
-- [What happens on the first day?](#what-happens-on-the-first-day) Can the Flyover index stay empty until recovery if the first run stalls? It avoids converting old releases and lets other products keep shipping.
+- [What can retry?](#what-can-retry) Can an upload failure ever start the simulator again? The worker may already have produced a complete archive.
+- [What happens on the first day?](#what-happens-on-the-first-day) Can we distinguish the initial absence of a capture from a broken release? A failed lookup must never replace a working site with an empty index.
 - [What crosses the boundary?](#what-crosses-the-boundary) Can another app supply only its own capture adapter? If the viewer needs to know how Where constructs a screen, we have kept the wrong dependency.
 
 ## What crosses the boundary?
@@ -50,7 +50,7 @@ Keep [the daily and manual main workflow](../../.github/workflows/flyover-daily.
 
 Use the commit’s **one Git tag** to reserve the work and publish the result. Verify that A is still main. Only a confirmed [creation of the tag](https://docs.github.com/en/rest/git/refs#create-a-reference) at A permits that controller to submit one start request. Never force the tag, replay a start after a lost reply or rerun the Mac job directly.
 
-Count a successful `flyover_ci` command that produced a complete batch as the one success. CircleCI can still fail later while storing the ZIP or collecting diagnostics. [The pipeline client](../../Tools/circleci_pipeline.py) also reports mismatched projects and ambiguous workflows as errors. None of those errors proves that the capture failed.
+The tag reserves the **job**. A complete verified batch counts as the **capture**. [CircleCI](../../.circleci/config.yml) can still fail later while storing the ZIP or collecting diagnostics. A failed job alone tells GitHub too little to repeat capture.
 
 | What the controller knows | Action |
 | --- | --- |
@@ -61,6 +61,20 @@ Count a successful `flyover_ci` command that produced a complete batch as the on
 | A tag exists without a release | Stop. A confirmed [retention](../../Tools/Flyover/flyover_retention.py) deletion means success and permanently rules out another capture. An interrupted reservation needs [inspection](#recovery). |
 
 This rule covers the automatic and manual daily controller. Local exports, test fixtures and smoke checks must remain repeatable. Keep CircleCI unsigned, without shared caches or publication credentials. Preserve bounded polling, redacted errors, immutable releases and the previous successful capture on failure.
+
+## What can retry?
+
+Suppose the simulator crashes twice, then the third attempt succeeds. An upload timeout now calls for checking which bytes arrived. The simulator’s work is finished.
+
+[`./test`](../../test) can fail while reporting a successful render. [Cleanup](../../Tools/Flyover/flyover_publication.py) can then remove the files. Have the shared native runner report a confirmed early failure **before cleanup** and carry that result through the command boundary. Neither a nonzero exit nor a missing destination proves capture stopped early. If the command writes all images and then fails, stop without publishing or trying again.
+
+| Failure | Who retries and what they reuse |
+| --- | --- |
+| Confirmed native failure before producing the requested output | [`flyover_ci`](../../Tools/Flyover/flyover_ci.py) can try the batch again inside the same job. Reap the previous process, discard partial files and start in fresh staging. **Three attempts total**, including the first. |
+| Wrong checkout, invalid input or output, worker cancellation or uncertain completion | Stop. Keep the reservation. A timeout never permits a second worker. |
+| Transfer failed after capture | Retry only the transfer of the same ZIP while it is available. For a lost GitHub upload reply, inspect the same draft first. Accept matching bytes, retry a confirmed missing upload and stop on conflict or uncertainty. |
+
+Keep one [capture timeout](../../.circleci/config.yml) across the attempts. The controller’s existing [one-hour wait](../../Tools/circleci_pipeline.py) starts earlier and includes queueing and setup. Neither clock restarts. GitHub can stop waiting while the Mac is still working. Keep the tag in that case. After three failed attempts, fail visibly and wait for a later commit. A failed capture leaves the last good archive and site available.
 
 ## What happens on the first day?
 
@@ -104,7 +118,7 @@ Today [`flyover_pages`](../../Tools/Flyover/flyover_pages.py) downloads a comple
 
 ### 4. Switch daily capture and Pages together
 
-1. In [CircleCI](../../.circleci/config.yml), set `require_site_dependencies: false` on `export-flyover` and exclude Node from the job’s mise installation and activation from the start (`MISE_DISABLE_TOOLS=node`). Keep `use_caches: false` and `./ide --no-open`. Change [`flyover_ci`](../../Tools/Flyover/flyover_ci.py) to run `capture` serially for every registered app. Require the requested main SHA before work. Change the stored and requested artifact path to `flyover/captures.zip` together.
+1. In [CircleCI](../../.circleci/config.yml), set `require_site_dependencies: false` on `export-flyover` and exclude Node from the job’s mise installation and activation from the start (`MISE_DISABLE_TOOLS=node`). Keep `use_caches: false` and `./ide --no-open`. Check the requested SHA before [the retry loop](#what-can-retry). Run `capture` serially for each app. Retry the whole batch only on the runner’s explicit early failure. Validation, packaging and publication errors cannot trigger a retry of capture. Change the stored and requested artifact path to `flyover/captures.zip` together.
 2. Share one definition of capture tags and published inventory across the controller, fetch and retention. Implement [admission](#when-can-we-start-circleci) in the controller. Verify the exact worker output before creating the draft prerelease with [`--verify-tag`](https://cli.github.com/manual/gh_release_create) and `--latest=false`. Include the source run, pipeline ID, verified size and digest in the draft record. Compare the actual upload with that record. Recheck the ref and main before publication. Request Pages only after success. Reject a wrong checkout or stale worker protocol.
 3. In [the Pages workflow](../../.github/workflows/installer-pages.yml), give only the Flyover `fetch --output "$tmp/input"` step read credentials for capture lookup. Pass the result to the unprivileged renderer. Preserve the release output used by retention. Check installer presence, required editor output and total size at the combined workflow boundary until 05.2. Remove the old package operations and combined CLI in this commit. Obsolete workflow arguments must fail before upload.
 4. Preserve deployment retry checks. After confirmed deployment, protect the deployed and newest captures and seven days of releases. Ignore drafts and unrelated or legacy tags. Never prune on failed, skipped or empty first deployment. Update command help, [tooling docs](../../Tools/README.md), [Flyover](../../Apple/Shared/Flyover/README.md) and its [publication rules](../../Tools/AGENTS.md#flyover-publication). Replace stale `Tools/Tests` discovery in [the viewer guide](../../Web/Flyover/README.md) with the Flyover group command below.
@@ -112,7 +126,7 @@ Today [`flyover_pages`](../../Tools/Flyover/flyover_pages.py) downloads a comple
 ## Recovery
 
 - **Local failure.** Reap child processes. Preserve the [two-rename recovery rules](../../Tools/README.md). Before installation restore the backup only if the destination is absent. Keep a newly installed output on cleanup failure. Report any retained backup. Preserve protected-root alias checks and reject symlinks in markers, content and replacement reads.
-- **Known failure.** Require proof that no worker started on this attempt. A local failure before submission or a definitive rejection qualifies. A failed worker stays reserved. Recheck the exact ref and absence of any release, including [drafts](https://docs.github.com/en/rest/releases/releases#list-releases), while holding the daily group. If any proof is unavailable, leave the tag in place.
+- **Clearing the tag.** Require proof that no worker started on this request. A local failure before submission or a definitive rejection qualifies. A failed worker stays reserved. Recheck the exact ref and absence of any release, including [drafts](https://docs.github.com/en/rest/releases/releases#list-releases), while holding the daily group. If any proof is unavailable, leave the tag in place.
 - **Lost controller.** Never clear another run’s tag. Allow a manual retry in the daily workflow to finish a complete draft only while A is still main. Verify the original run, exact tag and asset against the recorded worker digest, then repeat the batch checks. With no trustworthy result, leave the tag and wait for another commit. No Mac rerun or separate recovery service.
 - **Superseded capture.** Check current main again before making a draft public. If B replaced A, leave A’s tag and draft alone. Publishing the old draft late could make it appear newer than B and eventually let retention remove B.
 - **Pages failure.** Keep the previous deployment. Retry Pages against verified inputs. A damaged published archive requires investigation or a fresh commit. Do not replace a published asset, delete historical releases for the transition or silently deploy an older viewer.
@@ -125,6 +139,8 @@ Use temporary directories, fake providers and clean checkouts. Keep live publica
 | --- | --- |
 | R-02, R-06–07 | Use clean sparse checkouts so deleting tracked web files cannot mark A dirty. Deny Node, npm, viewer sources, old generated files and the installer web fixture **from setup**. Run the two Mac commands below in separate fresh workspaces. Require actual capture files, correct profiles and fixed evidence dates. Reintroduce the aggregate scheme or web setup and observe the failure. Check the worker setup in the resolved CircleCI configuration and rehearse it locally. Distinguish that from a hosted run. |
 | R-06–07, R-12 | Try a second app in a disposable registration with its own test adapter. Add no app-specific dispatch or viewer branch. Reject an unknown method, no output, missing app or profile, wrong commit, dirty batch and extra shell. Confirm both hosted methods run ordinarily, with no external output even with stale export variables. The smoke case alone never reads these settings. |
+| R-10, R-12 | Stage two failed captures and a third success in one worker. Expect one verified ZIP with no leftovers. Check first-try success, cancellation and the shared timeout. Exercise the real command boundary with the same nonzero `./test` status for a confirmed early failure and a reporting failure after all images exist. Only the former may retry. Neither may publish the failed attempt. |
+| R-10, R-12 | Start with a good release and site on fake providers. Exhaust three attempts. Require no fourth attempt, no Pages request and no change to either output. Drop an upload before storage, then in a separate run lose its reply after storage. Only the first case may send the same ZIP again. Neither may restart capture. |
 | R-10, R-12 | With fake GitHub and CircleCI, repeat a successful daily request, lose the start reply, complete late, lose the publish reply and retry after retention. Observe at most one successful capture per SHA. Retry after a local failure before submission and after proven rejection. A failed worker or storage failure after success must leave the tag reserved. After a lost upload reply, retry a complete, verified draft on current main and publish once without starting a worker. Publish B and attempt to finish an older A. B stays newest. A conflicting tag, bad digest or incomplete draft cannot deploy. |
 | R-06, R-10 | Pass the Mac ZIP through `fetch` with a fake release service. On Linux, render that input from two clean, visibly different viewer revisions into fresh roots. Serve each actual tree at `/Stuff/flyover/where/` as in [03a](03a-flyover-trial.md#2-change-only-the-viewer). The [regular browser server](../../Web/Flyover/tests/browser/server.mjs) substitutes synthetic data. Verify identical input hashes, changed viewer behavior, both themes, thumbnails, full images and deep links. Verify all image references after versioning. Add and retire a registration at B. |
 | R-09–10, R-12 | Try only legacy releases, a draft, two nonempty disjoint registrations, API failure and a corrupt newest capture. Check the first-day and failure paths separately. Drop a thumbnail with and without its declaration. Substitute a valid same-size PNG after fixing the expected digest. Test an unsafe ZIP, schema 999, a missing linked script and an oversized site. No damaged output reaches the upload step. |
@@ -162,8 +178,8 @@ mise exec -- npm run test:browser --workspace stuff-flyover-site
 
 [US-01–04 and R-01–02, R-06–07, R-09–10, R-12](README.md#requirements) and [X-01–03](README.md#not-required-and-explicitly-avoided) apply. Preserve full validation and [separate signing](04a-signing-and-publication.md). No selector, new package manager, legacy archive reader, byte-for-byte reproducibility guarantee or independent deployment in 05.
 
-December 26. [Q-11 and Q-30–33](README.md#questions-and-resolutions) record the owner’s scope and the proposed transition. The date fix is limited to Where’s fixture. Other small pixel variations are measured separately. No global clock changes.
+December 26. [Q-11 and Q-30–34](README.md#questions-and-resolutions) record the owner’s scope and transition. After discussion, the owner approved bounded attempts inside one worker. The single launch rule stays in force. The date fix is limited to Where’s fixture. Other small pixel variations are measured separately. No global clock changes.
 
 ## Refinement trigger and resume point
 
-Planning and [review](README.md#planning-the-flyover-handoff) complete. Discuss the [review focus](#review-focus) with the owner before starting. If authorized, begin with the fixture and clean Mac capture. Stop to revisit the design if a second app needs product-specific viewer code, a capture still builds another website, or a retry could duplicate a successful worker. No implementation or live cutover has started.
+Discussion and [retry review](README.md#retrying-a-failed-capture) are complete. When the owner requests implementation, begin with the fixture and clean Mac capture. Stop to revisit the design if a second app needs product-specific viewer code, a capture still builds another website, or a retry could duplicate a successful worker. No implementation or live cutover has started.
