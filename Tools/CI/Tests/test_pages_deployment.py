@@ -1,31 +1,16 @@
 """The Pages queue serializes submissions, including interrupted and retried jobs."""
 
-import json
 import subprocess
 import unittest
 
 from Tools.CI.pages_deployment import check_previous
-from Tools.repository import repository_root
+from Tools.Testing.workflows import load_workflows
 
 
 class PagesDeploymentTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.workflow = json.loads(
-            subprocess.check_output(
-                [
-                    "ruby",
-                    "-ryaml",
-                    "-rjson",
-                    "-e",
-                    "puts JSON.generate(YAML.safe_load(File.read(ARGV.fetch(0)), aliases: true))",
-                    str(
-                        repository_root(__file__)
-                        / ".github/workflows/installer-pages.yml"
-                    ),
-                ]
-            )
-        )
+        (cls.workflow,) = load_workflows(".github/workflows/installer-pages.yml")
 
     def test_only_main_can_replace_a_pending_refresh(self):
         queue = self.workflow["concurrency"]

@@ -11,6 +11,7 @@ import subprocess
 import unittest
 
 from Tools.repository import repository_root
+from Tools.Testing.workflows import load_workflows
 
 
 def command_lines(script):
@@ -29,20 +30,10 @@ class CIWorkflowTests(unittest.TestCase):
         root = repository_root(__file__)
         cls.root = root
         cls.web_lock = json.loads((root / "package-lock.json").read_text())
-        cls.github, cls.circle, cls.distribution = json.loads(
-            subprocess.check_output(
-                [
-                    "ruby",
-                    "-ryaml",
-                    "-rjson",
-                    "-e",
-                    "puts JSON.generate(ARGV.map { |path| YAML.safe_load(File.read(path), aliases: true) })",
-                    str(root / ".github/workflows/ci.yml"),
-                    str(root / ".circleci/config.yml"),
-                    str(root / ".github/workflows/installer-distribute-app.yml"),
-                ],
-                text=True,
-            )
+        cls.github, cls.circle, cls.distribution = load_workflows(
+            ".github/workflows/ci.yml",
+            ".circleci/config.yml",
+            ".github/workflows/installer-distribute-app.yml",
         )
 
     @staticmethod

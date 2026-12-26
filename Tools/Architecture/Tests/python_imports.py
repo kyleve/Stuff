@@ -199,6 +199,8 @@ class PythonImportTests(unittest.TestCase):
         self.write_installer_module("catalog_snapshot")
         data = self.write_installer_module("installer_site_data", "catalog_snapshot")
         self.lint()
+        self.write("Tools/Pages/stage.py", "import Tools.Pages.input")
+        self.write("Tools/Pages/input.py", "import Tools.InstallerKit.github_catalog")
         data.write_text(
             "def unused():\n"
             "    import Tools.InstallerKit.github_catalog\n"
@@ -208,6 +210,7 @@ class PythonImportTests(unittest.TestCase):
         report = self.lint(
             failure="Pages builds must not load GitHub catalog or publication commands BROKEN"
         )
+        self.assertIn("Tools.Pages.stage", report)
         for name in (
             "installer_update_site",
             "installer_site_data",

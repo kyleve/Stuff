@@ -49,17 +49,18 @@ def build_installer(catalog, repository, feed_url):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("command", choices=["build"])
-    parser.add_argument(
-        "--catalog", type=Path, required=True, help="Read a local catalog"
+    commands = parser.add_subparsers(dest="command", required=True)
+    build = commands.add_parser(
+        "build", help="Build from a local --catalog file", allow_abbrev=False
     )
-    parser.add_argument("--repository", required=True)
-    parser.add_argument("--feed-url", required=True)
-    parser.add_argument("--output", type=Path, required=True)
+    build.add_argument("--catalog", type=Path, required=True)
+    build.add_argument("--repository", required=True)
+    build.add_argument("--feed-url", required=True)
+    build.add_argument("--output", type=Path, required=True)
     # A queued workflow can check out newer code. Its old invocation promised
     # both sites, so accepting it here could publish a tree without the editor.
     argv = sys.argv[1:] if argv is None else argv
-    if argv and argv[0] not in ("build", "-h", "--help"):
+    if argv and argv[0].startswith("--") and argv[0] != "--help":
         parser.error(
             "The combined command has retired. Use 'build --catalog' for the installer "
             "or start a fresh App Install Site run on main for Pages."

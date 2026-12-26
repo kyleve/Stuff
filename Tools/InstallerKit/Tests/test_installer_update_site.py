@@ -173,7 +173,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="site fixture ü ") as temporary:
             root = Path(temporary)
             help_result = subprocess.run(
-                [*command, "--help"],
+                [*command, "build", "--help"],
                 cwd=root,
                 env=environment,
                 capture_output=True,
