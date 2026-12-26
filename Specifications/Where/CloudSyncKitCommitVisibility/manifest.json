@@ -1,0 +1,58 @@
+{
+  "source": "pluscal",
+  "module": "CloudSyncKitCommitVisibility.tla",
+  "cases": [
+    {
+      "name": "immediate",
+      "config": "Immediate.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant CompletePairs is violated."
+    },
+    {
+      "name": "early-ack",
+      "config": "EarlyAck.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant AcknowledgementsSurvive is violated."
+    },
+    {
+      "name": "duplicate",
+      "config": "Duplicate.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoDuplicateEffect is violated."
+    },
+    {
+      "name": "skip-after-partial-restart",
+      "config": "SkipAfterPartialRestart.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoSkipAfterPartialRestart is violated."
+    },
+    {
+      "name": "settled-retry",
+      "config": "SettledRetry.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoSettledRetry is violated."
+    },
+    {
+      "name": "intermediate",
+      "config": "Intermediate.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoIntermediatePublication is violated."
+    },
+    {
+      "name": "mixed-staging",
+      "config": "MixedStaging.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoMixedStaging is violated."
+    },
+    {
+      "name": "one-move",
+      "config": "OneMove.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "two-moves",
+      "config": "TwoMoves.cfg",
+      "expect": "pass"
+    }
+  ]
+}

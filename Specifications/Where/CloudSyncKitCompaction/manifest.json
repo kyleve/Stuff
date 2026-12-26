@@ -1,0 +1,112 @@
+{
+  "source": "pluscal",
+  "module": "CloudSyncKitCompaction.tla",
+  "cases": [
+    {
+      "name": "early-delete",
+      "config": "EarlyDelete.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant PublishedSurvives is violated."
+    },
+    {
+      "name": "rows-only",
+      "config": "RowsOnly.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant PublishedSurvives is violated."
+    },
+    {
+      "name": "base-only",
+      "config": "BaseOnly.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant PublishedSurvives is violated."
+    },
+    {
+      "name": "stale-writer",
+      "config": "StaleWriter.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant PublishedSurvives is violated."
+    },
+    {
+      "name": "forget-queue",
+      "config": "ForgetQueue.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant OfflineWorkSurvives is violated."
+    },
+    {
+      "name": "collect-in-flight",
+      "config": "CollectInFlight.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant PublishedSurvives is violated."
+    },
+    {
+      "name": "collect-after-reply",
+      "config": "CollectAfterReply.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant PublishedSurvives is violated."
+    },
+    {
+      "name": "sweep",
+      "config": "Sweep.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant PublishedSurvives is violated."
+    },
+    {
+      "name": "contest",
+      "config": "Contest.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoContest is violated."
+    },
+    {
+      "name": "return",
+      "config": "Return.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoReturn is violated."
+    },
+    {
+      "name": "second-cut",
+      "config": "SecondCut.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoSecondCut is violated."
+    },
+    {
+      "name": "late-request",
+      "config": "LateRequest.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoLateRequest is violated."
+    },
+    {
+      "name": "lost-reply",
+      "config": "LostReply.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoLostReply is violated."
+    },
+    {
+      "name": "preflight",
+      "config": "Preflight.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant PublishedSurvives is violated."
+    },
+    {
+      "name": "self-check",
+      "config": "SelfCheck.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant PublishedSurvives is violated."
+    },
+    {
+      "name": "incomplete",
+      "config": "Incomplete.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoIncomplete is violated."
+    },
+    {
+      "name": "single",
+      "config": "Single.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "race",
+      "config": "Race.cfg",
+      "expect": "pass"
+    }
+  ]
+}

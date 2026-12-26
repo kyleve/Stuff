@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="904" height="512" viewBox="0 0 904 512" role="img" aria-labelledby="title desc">
+  <title id="title">Stored bytes for one scalar field after acknowledgement</title>
+  <desc id="desc">One writer produces 445 to 469 bytes as edits accumulate. At 10,000 edits, eight independent writers need 2,126 bytes to retain all concurrent candidates.</desc>
+  <rect width="904" height="512" rx="12" fill="#f6f9fc"/>
+  <g font-family="system-ui, -apple-system, Helvetica, Arial, sans-serif">
+  <text x="32" y="44" font-size="28" font-weight="700" fill="#153046" >What grows when one field changes?</text>
+  <text x="33" y="74" font-size="17" font-weight="400" fill="#486179" >Settled replica size in bytes   /   Same scalar field and scale in both runs</text>
+  <text x="33" y="118" font-size="19" font-weight="650" fill="#153046" >One writer, increasing number of edits</text>
+  <text x="162" y="153" font-size="17" font-weight="500" fill="#38536b" text-anchor="end">1 save</text>
+  <rect x="185" y="138" width="122.4" height="18" rx="3" fill="#197b74"/>
+  <text x="318.4" y="153" font-size="17" font-weight="650" fill="#153046" >445</text>
+  <text x="162" y="188" font-size="17" font-weight="500" fill="#38536b" text-anchor="end">100 saves</text>
+  <rect x="185" y="173" width="125.7" height="18" rx="3" fill="#197b74"/>
+  <text x="321.7" y="188" font-size="17" font-weight="650" fill="#153046" >457</text>
+  <text x="162" y="223" font-size="17" font-weight="500" fill="#38536b" text-anchor="end">10,000 saves</text>
+  <rect x="185" y="208" width="127.9" height="18" rx="3" fill="#197b74"/>
+  <text x="323.9" y="223" font-size="17" font-weight="650" fill="#153046" >465</text>
+  <text x="162" y="258" font-size="17" font-weight="500" fill="#38536b" text-anchor="end">100,000 saves</text>
+  <rect x="185" y="243" width="129.0" height="18" rx="3" fill="#197b74"/>
+  <text x="325" y="258" font-size="17" font-weight="650" fill="#153046" >469</text>
+  <path d="M32 282H872" stroke="#cfdae4"/>
+  <text x="33" y="317" font-size="19" font-weight="650" fill="#153046" >10,000 edits in total, increasing number of disconnected writers</text>
+  <text x="162" y="352" font-size="17" font-weight="500" fill="#38536b" text-anchor="end">1 writer</text>
+  <rect x="185" y="337" width="126.8" height="18" rx="3" fill="#345d9a"/>
+  <text x="322.8" y="352" font-size="17" font-weight="650" fill="#153046" >461</text>
+  <text x="162" y="387" font-size="17" font-weight="500" fill="#38536b" text-anchor="end">2 writers</text>
+  <rect x="185" y="372" width="192.0" height="18" rx="3" fill="#345d9a"/>
+  <text x="388" y="387" font-size="17" font-weight="650" fill="#153046" >698</text>
+  <text x="162" y="422" font-size="17" font-weight="500" fill="#38536b" text-anchor="end">8 writers</text>
+  <rect x="185" y="407" width="584.7" height="18" rx="3" fill="#345d9a"/>
+  <text x="780.7" y="422" font-size="17" font-weight="650" fill="#153046" >2,126</text>
+  <path d="M32 446H872" stroke="#cfdae4"/>
+  <text x="33" y="475" font-size="15" font-weight="500" fill="#486179" >CloudSyncKitRevisionCostTests   /   iOS 27.2 simulator   /   December 19, 2026</text>
+  <text x="33" y="496" font-size="15" font-weight="400" fill="#486179" >Sorted-key JSON, including metadata. All pending uploads have been acknowledged.</text>
+  </g>
+</svg>
