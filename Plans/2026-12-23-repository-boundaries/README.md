@@ -11,9 +11,11 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**[06a · Command ownership](06a-command-ownership.md) is a reviewed outline in [#820](https://github.com/kyleve/Stuff/pull/820).** December 26, 2026. The owner requested a planning update between 06 and 07. [Review](#reviewing-command-ownership) covered the rule and its use in 07 and 08. Decide the scope of focused local requests during [06a refinement](06a-command-ownership.md#refinement-trigger-and-resume-point) under Q-42. No implementation was requested. [05.2](05.2-offline-assembly.md#refinement-trigger-and-resume-point) remains next for discussion.
+**[07 · CI design](07-circleci-macos.md) and [07a · Migration](07a-ci-migration.md) are reviewed outlines in [#820](https://github.com/kyleve/Stuff/pull/820).** December 26, 2026. The owner endorsed [the grouping principle](#how-should-we-group-ci-checks). [Review](#reviewing-the-ci-split) covered both outlines and their impact on 05.2, 06a and 08. The job layout and provider checks remain open under [Q-44 and Q-13](#questions-and-resolutions). No CI or settings change. Discuss [05.2 · Offline assembly](05.2-offline-assembly.md#refinement-trigger-and-resume-point) next. Execution awaits a new request.
 
 ### Earlier checkpoints
+
+**[06a · Command ownership](06a-command-ownership.md) is a reviewed outline in [#820](https://github.com/kyleve/Stuff/pull/820).** December 26, 2026. The owner requested a planning update between 06 and 07. [Review](#reviewing-command-ownership) covered the rule and its use in 07 and 08. Decide the scope of focused local requests during [06a refinement](06a-command-ownership.md#refinement-trigger-and-resume-point) under Q-42. No implementation was requested. [05.2](05.2-offline-assembly.md#refinement-trigger-and-resume-point) remained next for discussion.
 
 [05.1 · InstallerKit and Station Type](05.1-installer-and-editor.md#outcome) is complete on [#820](https://github.com/kyleve/Stuff/pull/820). December 26, 2026. The owner requested implementation after [plan review](#reviewing-the-installer-and-editor-plan). Each product now builds and checks its own files. The workflow still uploads one tree. The [delivery review](#reviewing-the-installer-and-editor-delivery) covers verification and limits. [05.2](05.2-offline-assembly.md#refinement-trigger-and-resume-point) remained an outline.
 
@@ -84,7 +86,8 @@ December 25. The owner requested execution of [04a](04a-signing-and-publication.
 | R-12 | When removing a dependency, run the real consumer without it. Break a required input or restore the forbidden dependency and show the failure. [Decide which checks to keep](#which-checks-should-survive-a-trial) before closing the phase. | US-01–04 | [Every step from 04 through 08](#execution-order-and-planning-horizon) |
 | R-13 | Keep binary publication and catalog changes independently testable. Choose release notes from accepted builds of the same app and channel. Progress and retirement need no binary. | US-02, US-03 | [04](04-tools-and-delivery.md), [04a](04a-signing-and-publication.md) |
 | R-14 | Make Python public interfaces and new dependencies easy to review. Compare isolated installs and forbidden imports. Remove the shared fixture cycle and check cycles under Tools before 04a. Keep pre-mise startup. Revisit equivalent Ruby guarantees with the next Ruby-heavy change. | US-02, US-03 | [04.1](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md), [04a](04a-signing-and-publication.md), [06](06-region-release.md) |
-| R-15 | Keep public commands thin. Let developers and CI run each independently selectable check through a private operation with an observable result. Keep full coverage and public entry points. Isolate results by checkout. | US-01–03 | [06a](06a-command-ownership.md), [07](07-circleci-macos.md) and [08](08-affected-checks.md) |
+| R-15 | Keep public commands thin. Let developers and CI run each independently selectable check through a private operation with an observable result. Keep full coverage and public entry points. Isolate results by checkout. | US-01–03 | [06a](06a-command-ownership.md), [07](07-circleci-macos.md), [07a](07a-ci-migration.md) and [08](08-affected-checks.md) |
+| R-16 | Compare full CI layouts on the same work. Preserve results, permissions and cost reporting across PRs and main. Move remaining Mac validation to CircleCI and isolate its effect from test selection. | US-01–04 | [05.2](05.2-offline-assembly.md), [06a](06a-command-ownership.md), [07](07-circleci-macos.md), [07a](07a-ci-migration.md), [08](08-affected-checks.md) |
 
 ## Not required and explicitly avoided
 
@@ -129,6 +132,16 @@ Trace an ordinary command from setup to the result someone uses. Ask what inform
 A check needs a way to run it and see its result without triggering unrelated work. One Mac can still run many checks and reuse a build. The selector should never have to know which extra checks a particular shell flag happens to start. Until they can run separately, keep them together.
 
 The owner asked for thin root wrappers on December 26. A public command such as `./test` can offer convenient defaults by invoking private commands. Keep each decision with its owner and share lower-level work such as resolving the simulator. Apply the same rule to other shell tools when they combine responsibilities. [06a](06a-command-ownership.md#what-belongs-in-a-root-command) starts with recording, host checks and diagnostics.
+
+### How should we group CI checks?
+
+**Design checks around what needs to be verified. Group them into jobs around how efficiently and safely they can execute together.**
+
+A check answers a question such as “Does the link from Flyover to the app library work?” A job runs one or more checks. It can use several machines, as the snapshot job does. One required result can depend on several jobs. For example, `Tool Tests` requires successful results from both repository tools and models.
+
+On December 26 the owner endorsed comparing full CI layouts in [07](07-circleci-macos.md) before [07a](07a-ci-migration.md) implements the chosen one. The [previous outline](https://github.com/kyleve/Stuff/blob/b678c6018c1b9fcaebb3fd3eefecffda13d54447/Plans/2026-12-23-repository-boundaries/07-circleci-macos.md) started with destinations for today’s jobs. Mac validation belongs on CircleCI. Which checks should share jobs remains open. Preserve the [event policy](01-run-every-test.md#how-it-works), coverage and separation of release authority throughout.
+
+[05.2](05.2-offline-assembly.md#how-can-ci-check-the-whole-site) provides a standalone check of the combined tree. [06a](06a-command-ownership.md#what-belongs-in-a-root-command) separates commands. Neither decision requires a new machine or a new required status. [08](08-affected-checks.md#would-a-smaller-run-help) measures what skipping work could save beyond a better full run.
 
 ### Which checks should survive a trial?
 
@@ -208,6 +221,27 @@ The [earlier proposal](https://github.com/kyleve/Stuff/blob/88141d4a5a834e6e50d9
 | Separate website builds | [05.1 · Installer and editor](05.1-installer-and-editor.md#which-output-does-each-product-own) and [05.2 · Assembly](05.2-offline-assembly.md) | The installer builds when Station Type is broken. Flyover can build without an installer directory. The [current deployment](../../.github/workflows/installer-pages.yml) still requires all sites. |
 
 ## Research and evidence
+
+### What do the four web installs buy?
+
+December 26. At [`b678c6018`](https://github.com/kyleve/Stuff/tree/b678c6018c1b9fcaebb3fd3eefecffda13d54447), the [seven Actions jobs](https://github.com/kyleve/Stuff/blob/b678c6018c1b9fcaebb3fd3eefecffda13d54447/.github/workflows/ci.yml#L22-L215) use four Mac and three Linux runners. The [five CircleCI job definitions](https://github.com/kyleve/Stuff/blob/b678c6018c1b9fcaebb3fd3eefecffda13d54447/.circleci/config.yml#L636-L661) use seven Mac workers and one Linux worker. These are configured allocations for one successful full validation, excluding retries, schedules and publication. They do not all run at once. An ordinary upper PR has only the two GitHub lint jobs in validation. The separate trusted planner can still run.
+
+- **GitHub.** The [lint job](https://github.com/kyleve/Stuff/blob/b678c6018c1b9fcaebb3fd3eefecffda13d54447/.github/workflows/ci.yml#L46-L63) installs the npm tools for [ESLint and Stylelint](https://github.com/kyleve/Stuff/blob/b678c6018c1b9fcaebb3fd3eefecffda13d54447/package.json#L10-L19). [Repository tools](https://github.com/kyleve/Stuff/blob/b678c6018c1b9fcaebb3fd3eefecffda13d54447/.github/workflows/ci.yml#L79-L94) installs the same lockfile separately. Running [the Pages workflow test](https://github.com/kyleve/Stuff/blob/b678c6018c1b9fcaebb3fd3eefecffda13d54447/Tools/Pages/Tests/test_stage.py#L33-L108) with a fake catalog response and recording its subprocess calls showed two real Astro builds, InstallerKit and Station Type.
+- **CircleCI.** The [web worker](https://github.com/kyleve/Stuff/blob/b678c6018c1b9fcaebb3fd3eefecffda13d54447/Tools/CI/web_worker.py#L152-L170) installs the workspaces for site checks and tests. The [iOS builder](https://github.com/kyleve/Stuff/blob/b678c6018c1b9fcaebb3fd3eefecffda13d54447/.circleci/config.yml#L472-L483) also [installs them](https://github.com/kyleve/Stuff/blob/b678c6018c1b9fcaebb3fd3eefecffda13d54447/.circleci/config.yml#L168-L206). We ran [the native fixture command](https://github.com/kyleve/Stuff/blob/b678c6018c1b9fcaebb3fd3eefecffda13d54447/Tests/Project.swift#L4-L8) locally. It generated 12 distinct offline pages for [`ToolsSnapshotTests`](https://github.com/kyleve/Stuff/blob/b678c6018c1b9fcaebb3fd3eefecffda13d54447/Tests/Project.swift#L305-L314). No simulator was used.
+- **Other setup.** The [first hosted tool job](https://github.com/kyleve/Stuff/actions/runs/51446377903/job/158976464018) spent 60 seconds on npm, 47 on Bundler and 8m 21s running Python and Ruby suites. [Models](https://github.com/kyleve/Stuff/actions/runs/51446377903/job/158976463975) took 2m 59s in parallel. [01’s hosted comparison](01-run-every-test.md#hosted-verification) includes web and native work on CircleCI. The [earlier native measurements](../../CI_COST.md#what-a-full-run-costs) exclude web. Neither establishes savings from regrouping jobs.
+
+**A fourth site.** In a separate local probe, [`join_files`](https://github.com/kyleve/Stuff/blob/b678c6018c1b9fcaebb3fd3eefecffda13d54447/Tools/Web/site_files.py#L24-L45) combined four synthetic index files. Changing only the link in `docs/index.html` from `/Stuff/apps/` to `/Stuff/appz/` still produced four entries, even though the second destination was missing. A conflicting `Apps/index.html` was rejected. This checked the current path collision logic. [05.2](05.2-offline-assembly.md#how-can-ci-check-the-whole-site) will need to check the link itself.
+
+### What did the workflow rename hide?
+
+We used [the existing cost test fixture](https://github.com/kyleve/Stuff/blob/b678c6018c1b9fcaebb3fd3eefecffda13d54447/Tools/Reports/Tests/test_ci_cost_circleci.py#L128-L183) with simulated provider responses. In both trials `iOS CI` passed at 30 seconds for 100 credits. A second workflow failed at 40 seconds and passed on retry at 50 seconds. Each attempt cost 10 credits. Only its name changed between trials.
+
+| Name in the replay | Reported PR credits | Credits for failures | Reported seconds to green |
+| --- | ---: | ---: | ---: |
+| `Web CI`, a recognized historical name | 120 | 10 | 50 |
+| `Site checks trial`, an invented name | 100 | 0 | 30 |
+
+[The PR collector](https://github.com/kyleve/Stuff/blob/b678c6018c1b9fcaebb3fd3eefecffda13d54447/Tools/Reports/ci_cost_circleci.py#L176-L211) excludes unknown workflows when attributing costs to PRs. Renaming the only workflow in a third trial dropped the entire PR check. These numbers describe the experiment, not a live billing error. [07a](07a-ci-migration.md#would-the-weekly-report-notice-a-lost-job) must account for this when changing workflow names or membership.
 
 ### What did the command traces show?
 
@@ -393,7 +427,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 
 ## Execution order and planning horizon
 
-[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md#outcome) and [04a](04a-signing-and-publication.md#outcome) are also complete. [05](05-flyover-and-pages.md#outcome) and [05.1](05.1-installer-and-editor.md#outcome) are complete. Five later phases remain outlines. The next discussion is [05.2](05.2-offline-assembly.md#refinement-trigger-and-resume-point). [05a](05a-pages-deployment.md) is superseded.
+[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md#outcome) and [04a](04a-signing-and-publication.md#outcome) are also complete. [05](05-flyover-and-pages.md#outcome) and [05.1](05.1-installer-and-editor.md#outcome) are complete. Six later phases remain outlines. The next discussion is [05.2](05.2-offline-assembly.md#refinement-trigger-and-resume-point). [05a](05a-pages-deployment.md) is superseded.
 
 | Proposed order | Stopping point |
 | --- | --- |
@@ -409,16 +443,17 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 | [05.2 · Offline assembly and Pages](05.2-offline-assembly.md) | Verify independent outputs offline. Use the existing queue to rebuild every required website and deploy one complete tree. |
 | [06 · RegionKit](06-region-release.md) | Keep offline generation reproducible and adoption explicit. Return to Ruby dependencies under [Q-27](#questions-and-resolutions). |
 | [06a · Command ownership](06a-command-ownership.md) | Delegate from thin wrappers. Run host checks separately and let tests, Flyover, profiling and flakiness analysis share Apple execution. |
-| [07 · Mac validation](07-circleci-macos.md) | Equivalent required checks on CircleCI before retiring GitHub Mac jobs. Independent of packaging. |
+| [07 · Design CI](07-circleci-macos.md) | Compare full validation layouts and recommend which checks should share jobs, machines and setup. |
+| [07a · Migrate CI](07a-ci-migration.md) | Implement the agreed layout. Verify coverage and reporting on CircleCI before retiring the old Mac checks. |
 | [08 · Affected checks](08-affected-checks.md) | First measure what could be saved. If worthwhile, compare predictions with forced results for one family. Keep all required checks running. |
 
 [04](04-tools-and-delivery.md) needs 03. [04.1](04.1-python-boundaries.md) builds on 04. Its findings guide [04.2](04.2-python-fixtures.md), which supplies the fixture layout and lint checks for [04a](04a-signing-and-publication.md). The inserted numbers keep 04a’s reviewed filename and links stable.
 
 [05](05-flyover-and-pages.md) uses 03 and 03a. [05.1](05.1-installer-and-editor.md) used the same handoff. Its workflow switch depended on [04a’s installer contracts](04a-signing-and-publication.md#outcome) and [05’s Pages workflow](05-flyover-and-pages.md#outcome). [05.2](05.2-offline-assembly.md) combines the outputs of 05 and 05.1 to finish the Pages work. [05a](05a-pages-deployment.md) remains only as a record of the superseded proposal.
 
-Schedule [06a](06a-command-ownership.md) after RegionKit and before the Mac migration so [07](07-circleci-macos.md) can move explicit checks. It builds on [01’s local contract](01-run-every-test.md) and [05’s recording path](05-flyover-and-pages.md), independently of RegionKit.
+Schedule [06a](06a-command-ownership.md) after RegionKit. It uses [01’s local contract](01-run-every-test.md) and [05’s recording path](05-flyover-and-pages.md), independently of RegionKit. [07](07-circleci-macos.md) evaluates how to group the checks. [07a](07a-ci-migration.md) uses that decision and the independent calls from 05.2 and 06a to prove the migration.
 
-The baseline in 07 can start before 06 or 06a. The first savings estimate in [08](08-affected-checks.md) needs neither live deployments nor completion of 04–07. Include each new consumer once it exists. Keep inseparable checks together in either comparison.
+The baseline in 07 can start with 01 and 02. The first savings estimate in [08](08-affected-checks.md) needs neither live deployments nor completion of 04–07a. Include each new consumer once it exists. Keep inseparable checks together. Refresh the estimate against the full run after 07a so that a cheaper layout never counts as a saving from skipping tests.
 
 ## Questions and resolutions
 
@@ -436,8 +471,8 @@ The baseline in 07 can start before 06 or 06a. The first savings estimate in [08
 | Q-10 | closed | Previously deferred. The December 23 [caller trace](03-installer-handoff.md#which-callers-must-keep-working) identified pre-mise and main-checkout callers. Preserve all deployed commands through 03. Rechecked [archive and publication callers](04a-signing-and-publication.md#which-callers-must-keep-working) on main and the stack on December 25. | R-03, R-07. [Trial](experiments.md#can-the-controller-still-start). Reopen before removing an interface in [04](04-tools-and-delivery.md) or [04a](04a-signing-and-publication.md). |
 | Q-11 | closed | What older atlas and viewer combinations must be served? | R-06, R-10. After 03a proved one pairing, we planned a replay of retained releases. On December 26 the owner waived support for pre-change Flyover archives. Start with [the new capture family](05-flyover-and-pages.md#what-happens-on-the-first-day). The later [whole-site decision](#why-publish-everything-together) removed the proposed website rollback copies. |
 | Q-12 | deferred | Can a smaller generator remove a language crossing and still reproduce the release? | R-06. Compare offline output and recovery in [06](06-region-release.md) before replacing code. |
-| Q-13 | deferred | Which trigger and required check names work across real stack events? | R-06. [#820’s upper checks](02a-normalize-layout.md#hosted-verification) give one observation. Verify all triggers and provider identities before the settings change in [07](07-circleci-macos.md). |
-| Q-14 | deferred | How much time and spend can a safe installer-only decision actually save? | R-06, R-07. Collect paired runs in [08](08-affected-checks.md) before enabling any skip. |
+| Q-13 | deferred | Which trigger and required check names work across real stack events? | R-06. [#820’s upper checks](02a-normalize-layout.md#hosted-verification) give one observation. [07](07-circleci-macos.md) maps the required results. If a new trigger is needed, coordinate setup separately with the owner. [07a](07a-ci-migration.md#how-do-we-switch-required-checks) must confirm event delivery, provider identities and reporting before switching protections. Missing evidence blocks cutover. |
+| Q-14 | deferred | How much time and spend can a safe installer-only decision actually save? | R-06, R-07. Estimate early. Repeat the comparison in [08](08-affected-checks.md#refinement-trigger-and-resume-point) on the verified full layout from 07a before considering any skip. |
 | Q-15 | closed | Owner, December 23. After the trial, extend Q-01 to implement the focused layout from Q-05 above #819. | R-08. [02a](02a-normalize-layout.md) covers the host and private helpers. [03](03-installer-handoff.md) still owns packaging. |
 | Q-16 | closed | Owner, December 23. Keep the per-app updater and the cross-app website. | R-09. [Ownership](#who-owns-an-installer-release), [03](03-installer-handoff.md) and [04](04-tools-and-delivery.md). |
 | Q-17 | closed | Should a working website go live when another build is broken? | R-10–11. The owner chose independent releases on December 23. On December 26 the owner accepted one [whole-site deployment](#why-publish-everything-together). Keep the builders independent. A missing required output blocks the refresh. |
@@ -466,6 +501,8 @@ The baseline in 07 can start before 06 or 06a. The first savings estimate in [08
 | Q-40 | deferred | Is a smaller lossless capture worth adopting? | R-06–07, R-10, R-12. On December 26 the owner paused at 05 for review. If the owner reopens compression, start with the [existing measurements](experiments.md#would-jpeg-shrink-flyover). No work is scheduled. |
 | Q-41 | closed | How should root commands delegate before the Mac migration and selection work? | Owner, December 26. R-02, R-06–07, R-15. Add [06a](06a-command-ownership.md) after 06. Keep `./test` thin and operations private. Apply [independent execution](#what-can-a-selector-request) to other shell tools as well. [07](07-circleci-macos.md) and [08](08-affected-checks.md) can still measure the existing jobs. [Review](#reviewing-command-ownership) confirmed that coverage and providers stay in place. |
 | Q-42 | deferred | Should a focused bundle request include unrelated host checks? Owner, December 26. Decide during [06a refinement](06a-command-ownership.md#refinement-trigger-and-resume-point) after checking which callers rely on the current grouping. | R-02, R-15. Compare a named bundle alone with the [current shortcut](06a-command-ownership.md#what-could-a-macro-decision-accidentally-skip). Resolve before 06a is ready. Plain `./test` and full CI retain all checks either way. Earlier work can proceed. |
+| Q-43 | closed | Should we reconsider job boundaries before moving Mac validation? Owner, December 26. Compare full layouts first. Keep [the guiding principle](#how-should-we-group-ci-checks). | R-01, R-06, R-15–16. [07](07-circleci-macos.md) owns the comparison. [07a](07a-ci-migration.md) owns the move. [Review](#reviewing-the-ci-split) confirmed the scope. No workflow or setting changes in this revision. |
+| Q-44 | deferred | Which grouping should we adopt? The four installs serve different checks and can overlap. A count alone cannot settle the choice. | R-16. [07](07-circleci-macos.md#refinement-trigger-and-resume-point) compares a direct move with regrouping. Review its evidence with the owner before 07a is ready. No earlier work depends on that decision. |
 
 ## Plan review
 
@@ -654,6 +691,14 @@ December 26. Reviewed the [06a outline](06a-command-ownership.md) and its use in
 - **Technical review.** A separate reviewer caught a reference to only two of the three Mac checks in 08 and an ambiguous count in [the trace notes](#what-did-the-command-traces-show). We corrected both, identified the workflow test that pins the current call and rechecked the three outlines. [Q-42](#questions-and-resolutions) blocks readiness of 06a alone.
 - **Verification.** Six existing workflow, web worker and command tests passed locally. Checked the diagram in Chromium and WebKit at 360 and 536 pixels, the plan links and 26 dependencies across 17 numbered files. This was a planning review. No new runner, provider move or test reduction was exercised.
 
+### Reviewing the CI split
+
+December 26. Reviewed [07](07-circleci-macos.md) and [07a](07a-ci-migration.md) against [`b678c6018`](https://github.com/kyleve/Stuff/tree/b678c6018c1b9fcaebb3fd3eefecffda13d54447), with the related changes in 05.2, 06a and 08. Independent architecture input connected job placement to both native coverage verification and [weekly cost reporting](#what-did-the-workflow-rename-hide).
+
+- **Readability.** A separate reader initially took “direct move” to mean moving page generation. The revised comparison fixes the destination for Mac validation and varies the grouping. The reader rechecked the two-PR example, the fixture handoff and the separation of parallel verification from the authorized switch.
+- **Technical review.** A second reviewer reproduced the cost replay and found that the current `Tool Tests` join cannot read the result of a moved job. The outlines now require both results, exclude PR caches from release jobs and separate trigger setup from cutover. The [fixture comparison](07-circleci-macos.md#why-does-an-ios-build-install-npm-dependencies) must rule out duplicate rendering. The reviewer rechecked these changes.
+- **Checks and limits.** Passed 28 workflow, web worker and reporting tests, 28 CircleCI helper tests and the [Pages integration test](#what-do-the-four-web-installs-buy). Verified the current 85-suite snapshot plan, both revised illustrations at phone and desktop widths in Chromium and WebKit, agent guidance, local links and 29 dependencies across 18 plans. We exercised existing code only. No new hosted layout, iOS build, signing, deployment or settings changes.
+
 ## Review and delivery
 
 Revision `6f1f72e0-a81f-455c-9fd7-27ae8f5392a9` began in [the reviewed plan](https://github.com/kyleve/Stuff/commit/fcc478d6ba4799ba765a4ef4c7d57801a4627b0d). [PR #819](https://github.com/kyleve/Stuff/pull/819) delivers 01 and 02. The [first verified head](https://github.com/kyleve/Stuff/tree/95005b342c42ccafa4a69abc844c18e290f707e8) contains the reset and proposal. The PR stays open as a base for further work. [STU-407](https://linear.app/kve/issue/STU-407) remains In Review because selective execution is still an open problem.
@@ -695,3 +740,5 @@ The owner requested [05](05-flyover-and-pages.md#outcome) under that revision on
 Revision `691c79dc-6356-470d-9977-45170aa76217` in [#820](https://github.com/kyleve/Stuff/pull/820) guided [05.1](05.1-installer-and-editor.md#outcome). The [reviewed plan](https://github.com/kyleve/Stuff/blob/23530e54b70ad0002c2c4d3b54b99e0491e08b1a/Plans/2026-12-23-repository-boundaries/05.1-installer-and-editor.md) and [trials](experiments.md#can-each-site-build-on-its-own) led to [separate InstallerKit and Station Type builds](https://github.com/kyleve/Stuff/tree/d0edea3ceffe09e67c60b88b2f3a02cd8fdae9f1) and one Pages upload.
 
 Revision `5f7c5e85-ac86-436d-befa-74d81d338f69` in [#820](https://github.com/kyleve/Stuff/pull/820) adds [06a · Command ownership](06a-command-ownership.md) and carries the [independent execution rule](#what-can-a-selector-request) into [07](07-circleci-macos.md) and [08](08-affected-checks.md). This revision changes the plan only. The [05.1 delivery](https://github.com/kyleve/Stuff/blob/92e99aa4d7765a2eba1707f8ace8677feaddef18/Plans/2026-12-23-repository-boundaries/05.1-installer-and-editor.md#outcome) remains the latest implementation.
+
+Revision `837c91c1-21c6-4d70-b602-cb150da00972` in [#820](https://github.com/kyleve/Stuff/pull/820) splits [07’s design comparison](07-circleci-macos.md) from [07a’s migration](07a-ci-migration.md). It aligns [05.2](05.2-offline-assembly.md), [06a](06a-command-ownership.md) and [08](08-affected-checks.md) with [the CI principle](#how-should-we-group-ci-checks). [05.1](https://github.com/kyleve/Stuff/blob/b678c6018c1b9fcaebb3fd3eefecffda13d54447/Plans/2026-12-23-repository-boundaries/05.1-installer-and-editor.md#outcome) remains the latest implementation.

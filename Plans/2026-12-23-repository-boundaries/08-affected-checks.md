@@ -22,7 +22,7 @@ Include [05.2’s offline assembly check](05.2-offline-assembly.md#which-sites-g
 
 In the [accent probe](experiments.md#can-a-workspace-tool-see-a-real-cross-language-dependency), a PR changes a Flyover color. The target branch adds a fifth InstallerKit site test that expects the old color. Each branch passes alone. On the merge all 15 Flyover tests pass, but the new InstallerKit test fails.
 
-Flyover is the control. The prediction we’re testing is whether InstallerKit needs to run too. Run every check in both cases.
+Flyover always runs in this comparison. Predict whether the change also requires InstallerKit. Check that prediction by running every test in both cases.
 
 | Readers of the color | Predicted site units | Broad coverage retained | What runs in the trial |
 | --- | --- | --- | --- |
@@ -35,7 +35,11 @@ A shared test host or a snapshot shard is an execution choice. Keep model concer
 
 ## Would a smaller run help?
 
-The estimate can start before 06a or the provider migration. Use [hosted runs](01-run-every-test.md#hosted-verification) for the baseline. The [local command traces](README.md#what-did-the-command-traces-show) explain why profiling uses a different build arrangement. Start with recent installer edits and full-run results. For one template edit and one catalog change, trace the checks required by the actual commands. Ask which **whole jobs, Mac allocations and minutes on the slowest path** would disappear even with perfect predictions. For example, suppose a shard runs two bundles on one Mac. Dropping one bundle still starts that Mac. Dropping both could avoid the entire allocation if no other step needs it. Count the setup we can actually avoid and the time saved on the remaining job. Compare against a simple full-family command. If there is no worthwhile saving after setup and verification, record that result under [Q-14](README.md#questions-and-resolutions) and stop before building a predictor.
+The first estimate can start before 06a or the CI redesign. Use [hosted runs](01-run-every-test.md#hosted-verification) for the baseline. The [local command traces](README.md#what-did-the-command-traces-show) explain why profiling uses a different build arrangement.
+
+After [07a](07a-ci-migration.md#would-the-weekly-report-notice-a-lost-job), repeat the estimate with all checks running in the verified layout. If the [chosen layout](07-circleci-macos.md#why-does-an-ios-build-install-npm-dependencies) removes a repeated npm install, credit that saving to the layout. A future selector can claim only the additional work it would avoid on that same layout.
+
+Start with recent installer edits and full-run results. For one template edit and one catalog change, trace the checks required by the actual commands. Ask which **whole jobs, Mac allocations and minutes on the slowest path** would disappear even with perfect predictions. For example, suppose a shard runs two bundles on one Mac. Dropping one bundle still starts that Mac. Dropping both could avoid the entire allocation if no other step needs it. Count the setup we can actually avoid and the time saved on the remaining job. Compare against a simple full-family command. If there is no worthwhile saving after setup and verification, record that result under [Q-14](README.md#questions-and-resolutions) and stop before building a predictor.
 
 When a proposed rule needs an exception, retrace the command first. A shared snapshot scheme can prepare an unrelated fixture. Separate the preparation where possible and prove the change with that fixture unavailable. A shared wire example is a real dependency. Keep all its readers. Until the proof exists, keep the full group.
 
@@ -90,6 +94,6 @@ Use the [fifth InstallerKit test](#could-a-flyover-color-change-break-installerk
 
 Check the estimate [under Q-14](README.md#questions-and-resolutions) with paired runs on the same revisions. Compare the simplest full-family command with an existing runner over the **same** inputs in a separate replay. Keep the required run complete. Count installation, declaration upkeep, special cases, Mac allocations, transfer time and end-to-end cost. Reject a candidate on any missed required consumer. Cut scope if another parser or provider-specific discovery service appears.
 
-Only after review of measured savings and correctness should a separate change enable one class of skips, with an immediate switch back to full execution. Keep full main validation and explicit manual full runs as controls. The later product and provider moves have no dependency on this experiment.
+Only after review of measured savings and correctness should a separate change enable one class of skips, with an immediate switch back to full execution. Keep full main validation and explicit manual full runs as controls. The product and provider changes can proceed independently of this experiment.
 
-[US-01–04 and R-01, R-05–07, R-09–12, R-15](README.md#requirements) apply. [X-01–03](README.md#not-required-and-explicitly-avoided) apply to the reset. No forecasting, selection or adoption started in production.
+[US-01–04 and R-01, R-05–07, R-09–12, R-15–16](README.md#requirements) apply. [X-01–03](README.md#not-required-and-explicitly-avoided) apply to the reset. No forecasting, selection or adoption started in production.

@@ -14,7 +14,9 @@ One command that looks like a macro test also runs two unrelated Ruby suites, so
 
 ## What could a macro decision accidentally skip?
 
-Today `./test --skip-architecture PeriscopeMacrosTests` starts **four top-level checks** locally. The flag switches off Bumper’s architecture checks. It leaves the other host checks enabled. The [GitHub Mac host step](../../.github/workflows/ci.yml) uses the same arguments with `FLYOVER_COMMAND_IN_WEB_JOB=true`. The [CircleCI web job](../../.circleci/config.yml) runs the Flyover command test, leaving **three checks in the GitHub step**. Only Periscope macros appear in the arguments.
+Today `./test --skip-architecture PeriscopeMacrosTests` starts **four top-level checks** locally. It runs the Flyover command test, CreditKit attribution, Where backup upgrades and Periscope macros. The flag switches off Bumper’s architecture checks.
+
+The [GitHub Mac host step](../../.github/workflows/ci.yml) uses the same arguments with `FLYOVER_COMMAND_IN_WEB_JOB=true`. The [CircleCI web job](../../.circleci/config.yml) runs the Flyover command test, leaving **three checks in the GitHub step**. Only Periscope macros appear in the arguments.
 
 ![The Mac step currently asks for macros and implicitly runs attribution and backup tests. The proposal names all three checks on the same Mac.](illustrations/host-checks.svg)
 
@@ -70,6 +72,6 @@ Schedule this after 06. It needs no RegionKit changes. Before marking 06a ready,
 - Update the [workflow test](../../Tools/CI/Tests/test_ci_workflows.py) that requires the macro invocation and its environment flag. Check the three host requests and the [web worker’s coverage](../../Tools/CI/Tests/test_web_worker.py). Break the backup test with macros absent. Require a visible failure both alone and in the full run. A macro invocation that reports zero tests must still fail.
 - Replay one failing test through both reporting tools and a failed build through each. Start two same-named worktrees and verify that each retains its own results. Compare discovered tool tests before and after any move.
 
-Use [the trial rule](README.md#which-checks-should-survive-a-trial) to keep lasting coverage small. Keep the existing providers and run-all policy. [07](07-circleci-macos.md) owns the provider move. [08](08-affected-checks.md) can estimate savings independently. No test or capture selection starts here.
+Use [the trial rule](README.md#which-checks-should-survive-a-trial) to keep lasting coverage small. Keep the existing providers and run-all policy. [07](07-circleci-macos.md) compares ways to group the checks. [07a](07a-ci-migration.md) migrates the agreed jobs. [08](08-affected-checks.md) can estimate savings independently. No test or capture selection starts here.
 
-[US-01–03](README.md#user-stories) and [R-02, R-06–07, R-10, R-12, R-15](README.md#requirements) apply. Respect [X-01–03](README.md#not-required-and-explicitly-avoided). See [Q-03, Q-08–09 and Q-41–42](README.md#questions-and-resolutions).
+[US-01–03](README.md#user-stories) and [R-02, R-06–07, R-10, R-12, R-15–16](README.md#requirements) apply. Respect [X-01–03](README.md#not-required-and-explicitly-avoided). See [Q-03, Q-08–09 and Q-41–42](README.md#questions-and-resolutions).

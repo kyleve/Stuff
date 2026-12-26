@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="536" height="307" viewBox="0 0 536 307" role="img" aria-labelledby="title desc">
+  <title id="title">One PR, two reported results</title>
+  <desc id="desc">Two synthetic PR runs have identical work. The recognized site workflow contributes ten credits for a failure and ten for a retry. An unrecognized name leaves only the hundred native credits and makes green appear twenty seconds early.</desc>
+  <rect width="536" height="307" fill="#ffffff"/>
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" fill="#173048">
+    <text x="268" y="29" font-size="23" font-weight="bold" text-anchor="middle">One PR, two reported results</text>
+    <text x="268" y="54" font-size="17" fill="#435a70" text-anchor="middle">Synthetic replay · Only the workflow name changed</text>
+    <g font-size="17">
+      <rect x="23" y="74" width="14" height="14" rx="2" fill="#245985"/>
+      <text x="45" y="87">iOS CI</text>
+      <rect x="130" y="74" width="14" height="14" rx="2" fill="#ad491b"/>
+      <text x="152" y="87">Site check failed</text>
+      <rect x="330" y="74" width="14" height="14" rx="2" fill="#167263"/>
+      <text x="352" y="87">Site retry passed</text>
+    </g>
+    <g font-size="18" font-weight="bold">
+      <text x="22" y="127">Recognized name</text>
+      <text x="513" y="127" text-anchor="end">120 credits · Green at 50s</text>
+      <text x="22" y="216">Unknown name</text>
+      <text x="513" y="216" text-anchor="end">100 credits · Green at 30s</text>
+    </g>
+    <g fill="#245985">
+      <rect x="22" y="137" width="410" height="36" rx="3"/>
+      <rect x="22" y="226" width="410" height="36" rx="3"/>
+    </g>
+    <rect x="432" y="137" width="41" height="36" fill="#ad491b"/>
+    <rect x="473" y="137" width="41" height="36" fill="#167263"/>
+    <rect x="433" y="227" width="80" height="34" fill="#f5f7fa" stroke="#65788b" stroke-dasharray="4 3"/>
+    <g fill="#fff" font-size="18" text-anchor="middle" font-weight="bold">
+      <text x="227" y="161">100</text>
+      <text x="452.5" y="161">10</text>
+      <text x="493.5" y="161">10</text>
+      <text x="227" y="250">100</text>
+    </g>
+    <text x="473" y="250" font-size="16" fill="#344d66" text-anchor="middle">Omitted</text>
+    <text x="268" y="292" font-size="17" text-anchor="middle">Both runs used 120 credits and finished in 50 seconds.</text>
+  </g>
+</svg>
