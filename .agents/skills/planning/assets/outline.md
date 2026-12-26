@@ -7,10 +7,14 @@
 - Depends on: [Relative links to known prerequisite plan files, or None]
 - Shared context: [Overview](README.md)
 
-## Intended outcome
+## Summary
 
-[Explain the problem a person encounters, the proposed outcome and how they would recognize success. Say what earlier work still needs to establish when it affects that outcome.]
-[For an experiment, describe the decision it must inform and the evidence needed instead of promising a product capability.]
+[In one sentence, explain the problem this phase would solve and how it fits the larger goal.]
+
+1. **[What someone should be able to do or rely on.]** [Name any key assumption or dependency that could change this outcome.]
+2. **[Another proposed outcome, if needed.]** [Link to an open question when it affects the proposal.]
+
+<!-- For an experiment, summarize the decision and the evidence needed to make it. -->
 
 <!-- Show consequential choices with a useful diagram, matched comparison or measured example. Explain the result and limits in prose. Link local chart data under Review inputs. -->
 

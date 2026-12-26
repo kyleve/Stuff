@@ -1,8 +1,17 @@
 # 01. Check the compiled snapshot inventory on the unit worker
 
-While the builder checked which snapshot suites Xcode could see, both test jobs waited for the compiled products. We could release those products earlier and pay a lower rate for discovery on the unit worker. The risk was that moving work there could delay the last required result.
-
 **Status: complete.** [PR #558](https://github.com/kyleve/Stuff/pull/558) kept the move after two ordinary PR runs. This was the only step, with no prerequisite. It covered [R-01 through R-03 within X-01](README.md#what-the-trial-had-to-prove).
+
+## Summary
+
+Checking the compiled snapshot inventory on the builder delayed both test jobs while another simulator started.
+
+1. **Run discovery on the unit worker’s existing simulator.** Two trials reduced the cost of the check, with no reliable estimate for overall turnaround.
+2. **Fail the required job if discovery fails or the compiled and expected suites disagree.**
+
+## What moving the check could cost
+
+While the builder checked which snapshot suites Xcode could see, both test jobs waited for the compiled products. We could release those products earlier and pay a lower rate for discovery on the unit worker. The risk was that moving work there could delay the last required result.
 
 ## Baseline
 

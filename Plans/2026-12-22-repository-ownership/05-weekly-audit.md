@@ -1,12 +1,19 @@
 # 05 — Retire duplicated rules and investigate weekly fallbacks
 
-A Reports-only PR should run the Reports tests and any tests that consume the changed code, plus applicable lint and safety checks. It should keep the familiar required job names. If the selector cannot prove the boundary, run the broader checks and explain why. For web changes, run the affected sites on CircleCI macOS. Skip the web worker when the changed inputs have no web consumers. The weekly PR should show what ran, how much it cost and where a fix could help.
-
 - Status: executing
 - Depends on: [04 · Apple and specifications](04-apple-and-specifications.md) and the [01 evidence contract](01-explain-ownership.md)
 - Shared context: [Overview](README.md)
 
-## Deliverable
+## Summary
+
+Duplicated CI rules can trigger unnecessary work or hide why a small change needed broad coverage.
+
+1. **Run the affected tool and web suites under existing required checks.** Uncertain ownership still calls for broader validation.
+2. **Show weekly costs, fallback reasons and missing evidence.** The first scheduled reports still need live inspection.
+
+## Which checks a Reports change should run
+
+A Reports-only PR should run the Reports tests and any tests that consume the changed code, plus applicable lint and safety checks. It should keep the familiar required job names. If the selector cannot prove the boundary, run the broader checks and explain why. For web changes, run the affected sites on CircleCI macOS. Skip the web worker when the changed inputs have no web consumers. The weekly PR should show what ran, how much it cost and where a fix could help.
 
 Use verified suite assignments to remove redundant selection rules. Move web execution to CircleCI macOS behind **Web Checks & Tests**. Use a single web Mac per attempt, including when both Flyover and Mosaic run. Extend the existing [CI cost report](../../CI_COST.md) to distinguish checks that ran less work, intentional full runs, failures and missing evidence. Prepare a separate fix PR for a reproducible cause.
 

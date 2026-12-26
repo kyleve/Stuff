@@ -4,6 +4,15 @@
 - Depends on [01. Catalog](01-region-hierarchy.md), [02. Updater](02-boundary-updater.md) and [03. First app trial](03-ship-regions.md).
 - Covers [R-01 through R-05](README.md#requirements) for S-01 through S-03. [Q-04](README.md#questions-and-resolutions) changed storage on November 25.
 
+## Summary
+
+National outlines duplicated subdivision data and Canada’s file alone took more than 13 MB.
+
+1. **Keep both countries in the catalog without storing national geometry.**
+2. **Preserve Canada coverage during the trial using its subdivisions.** Phase 05 retired country tracking before merge.
+
+## Why removing Canada’s file needed a trial
+
 The first candidate stored Canada twice, once as a country and again as 13 subdivisions. Its national outline alone cost more than 13 MB. The US file cost less, but ordinary tracking never opened it. The owner asked to remove both copies. At this point a traveler could still track Canada, so simply deleting its file would have lost coverage.
 
 The removal survived the merge. The temporary code for country tracking did not. [Plan 05](05-country-parents.md) explains why it became unnecessary.

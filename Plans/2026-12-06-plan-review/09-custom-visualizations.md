@@ -5,6 +5,15 @@
 - **Shared context** [Visualizations after v1](README.md#visualizations-after-v1) and [Q-24–25](README.md#visualization-decisions)
 - **Tracking** [STU-371](https://linear.app/kve/issue/STU-371)
 
+## Summary
+
+A static diagram may leave reviewers guessing what happens if an operation stops halfway through.
+
+1. **Reuse one interactive example in a plan and its PR with links back to the source.**
+2. **Run custom content only after deliberate activation in a verified isolated viewer.** Keep a readable fallback available.
+
+## Simulating an interrupted download
+
 The download plan says an interrupted update leaves the old guide available. The author adds a slider. Drag it to interrupt the simulated download at any point and see which copy the traveler can open. The same explanation appears in the PR beside the downloader. A reviewer can question a step, inspect its source and return to the diff.
 
 For [US-17 and R-33–34](README.md#requirements), let authors supply arbitrary HTML, CSS and JavaScript in a self-contained bundle. Keep navigation, review controls and the surrounding document native. This post-v1 exception to the [execution and web restrictions](README.md#not-required-and-explicitly-avoided) applies only inside a verified isolated viewer after deliberate activation. The format and controls below are proposals. Keep the earlier reader’s inert Markdown and figure behavior for all ordinary content.

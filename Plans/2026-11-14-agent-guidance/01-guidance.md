@@ -6,6 +6,15 @@ Dependencies: none
 
 Scope: [US-01, US-02, R-01, R-02 and exclusions X-01–X-04](README.md#outcome-and-requirements)
 
+## Summary
+
+The root instructions filled the loading budget before agents could reach rules for the module they were editing.
+
+1. **Make room for local rules.** The root points contributors to the guidance their task needs.
+2. **Keep each exception traceable.** Reviewers can follow the relocation map back to the original rule.
+
+## Why the first pass preserved the wording
+
 The root instructions exceeded the project loading limit before an agent reached a single module. Cutting the last few paragraphs would have lost some of the most specific rules. The first pass therefore moved whole sections and individual requirements intact. That gave reviewers a way to check for lost exceptions before anyone shortened the wording.
 
 ## How a reader finds a rule

@@ -4,7 +4,14 @@
 - Depends on: [01 · Shared decision](01-shared-decision.md)
 - Shared context: [Overview](README.md) · [R-01 and R-03 to R-06](README.md#requirements) · [US-01 to US-03](README.md#user-stories)
 
-## Deliverable
+## Summary
+
+A narrower CI run could appear green while omitting a failing test.
+
+1. **Compare predicted selections with what the full native suite actually ran.** Keep all native tests enabled during the comparison.
+2. **Report failures that selection would have missed.** Missing evidence blocks rollout.
+
+## What the comparison would run
 
 For a production edit, a reviewer can see the affected tests, what the full run actually executed and which tests would have been omitted. Keep running the complete native suite during this comparison. Removing the special WhereCore job temporarily increases its cost. The same [#398 change](README.md#discovery-and-evidence) illustrates the transition on the current graph.
 

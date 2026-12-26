@@ -1,10 +1,15 @@
 # 01 — Explicit lockout and startup ownership
 
-Where can hide the map the moment it detects incompatible history. Closing the store takes longer. A GPS request might still be starting, or the task opening the log might still hold the old services. If Retry opens a replacement as soon as the map disappears, both sets of services can run at once.
-
 - Status: complete
 - Depends on: none
 - [Overview and decisions](README.md) · US-01 and US-02, R-01–R-06, X-01–X-03
+
+## Summary
+
+Retrying as soon as the map disappears can leave two sets of recording services running.
+
+1. **Let a device request location permission before opening history.** An eligible recorder can advance the shared version first.
+2. **Hide history and stop recording on loss of access.** Retry waits for the old services to shut down before opening a replacement.
 
 ## Data flow
 

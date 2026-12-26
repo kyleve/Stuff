@@ -2,6 +2,15 @@
 
 **Status** `outline` · **Follows** [01a · Edit shared choices](01a-explicit-region-edits.md) · **Shared context** [Overview](README.md) · [STU-189 · Medium, originally P1](https://linear.app/kve/issue/STU-189)
 
+## Summary
+
+Removing a region from the primary list can also erase its contribution to a traveler’s reports.
+
+1. **Keep counting both past and future visits to a deselected region.**
+2. **Leave the region off the primary list until someone chooses it again.** A delayed sync must not undo the removal.
+
+## Moving away from Ontario
+
 Suppose Ontario was a primary region while you lived there. After moving, you remove it in Settings. You still expect last year’s report to show the days you spent there. When you go back for a visit next summer, you want that visit to count too. Ontario should stay off your primary list until you choose it again.
 
 The owner confirmed this behavior on November 29 (Q-02). Phase 01 skips the picker when choices exist, so this work can wait until shared region editing is needed. This phase handles the case where someone **deliberately** removes one, through Settings or the direct untracking API. Verify both past and future visits before using that action on personal history. [Join without editing](01-safe-onboarding.md)

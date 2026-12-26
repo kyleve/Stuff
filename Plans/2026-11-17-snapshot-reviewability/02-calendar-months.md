@@ -6,6 +6,15 @@ Dependencies: none in production. [Plan 01](01-remove-rtl.md) ran first so the c
 
 Scope: [US-01, R-02 through R-04, X-01 and X-02](README.md#requirements-and-scope).
 
+## Summary
+
+A small change to one travel day was hard to find in a full year of calendar images.
+
+1. **Show the relevant month with its footer.** The flexible itinerary gets separate October and November views to expose the overlap.
+2. **Keep full-screen checks for scrolling, initial position and year layout.**
+
+## Why the itinerary needs two months
+
 The itinerary fixture explains why the team chose months individually. A traveler can arrive in New York between October 15 and 17. Their departure can slip into November, when a California stay begins. October shows how the calendar draws a flexible arrival. A reviewer looking only at October would miss an error in the overlap. The suite now shows both months separately in light and dark mode.
 
 ## Selected coverage

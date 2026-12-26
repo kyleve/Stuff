@@ -1,12 +1,21 @@
 # 02 — Compatibility-aware widget access
 
-Imagine Where is computing today’s totals when the user switches accounts. The new account publishes its own totals. Then the old calculation finishes. If the app labels that last result with whichever account is signed in now, the widget can show the previous account’s history under a perfectly valid receipt.
-
-The fix has two parts. The writer remembers where the calculation began. The reader checks that Where still permits access to data from that source.
-
 - Status: complete
 - Depends on: [01 · Unified access](01-unified-access.md), delivered in `ddcc4a2f3`.
 - [Overview](README.md) · US-02, R-06 and R-09, X-01 and X-02
+
+## Summary
+
+A widget update that finishes after an account switch can expose the previous account’s history.
+
+1. **Keep each calculation tied to its original account.** Switching accounts cannot relabel an old result.
+2. **Show history only while Where permits access to that source.**
+
+## What happens when accounts change mid-calculation?
+
+Imagine Where is computing today’s totals when the user switches accounts. The new account publishes its own totals. Then the old calculation finishes. If the app labels that last result with whichever account is signed in now, the widget can show the previous account’s history under a perfectly valid receipt.
+
+The fix has two parts. The writer remembers where the calculation began. The reader checks that Where still permits access to data from that source.
 
 ## Keep the origin with the calculation
 

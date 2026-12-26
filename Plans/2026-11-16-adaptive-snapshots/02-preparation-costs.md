@@ -4,6 +4,15 @@
 - Depends on: None. This experiment used the same serial baseline as [plan 01](01-adaptive-floor.md).
 - Covers Q-02 under [R-01–R-04 and X-01–X-03](README.md#outcome-and-requirements).
 
+## Summary
+
+Two preparation calls per adaptive image made the same load look like duplicate work.
+
+1. **Keep both callers.** Preparing 39 images involved 78 calls but only 39 loads.
+2. **Focus further investigation on demo data.** Creating and seeding the scope took over half the measured preparation time.
+
+## Where the two calls came from
+
 We saw 78 calls to prepare 39 adaptive snapshots. One caller could spend about a second yielding while the other loaded the view. If the two callers were getting in each other’s way, we might save time by changing how they waited. If building the data itself took that second, changing the wait would buy little.
 
 ## Why two calls could represent one load

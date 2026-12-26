@@ -1,8 +1,17 @@
 # 02 — Would recent feature changes run fewer bundles?
 
-A two-file persistence fix and a 149-path UI change both selected five bundles. An 11-path tooling change kept the entire suite because the runner could not establish which tests depended on it. The reach of a dependency mattered more than the length of the diff.
-
 Status: complete. [#555](https://github.com/kyleve/Stuff/pull/555) includes the results. This experiment depended on [01 — Local selection](01-selection.md) and answered [US-02, R-04 and Q-02](README.md) within the same exclusions.
+
+## Summary
+
+Developers needed to know whether selecting affected tests would actually narrow typical local runs.
+
+1. **Compare selection across six merged PRs.** Four selected fewer bundles and two kept the full suite.
+2. **Separate coverage from speed.** Bundle counts alone cannot predict elapsed time or CI savings.
+
+## What the size of a diff hides
+
+A two-file persistence fix and a 149-path UI change both selected five bundles. An 11-path tooling change kept the entire suite because the runner could not establish which tests depended on it. The reach of a dependency mattered more than the length of the diff.
 
 ## Why these six PRs?
 

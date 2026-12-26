@@ -2,6 +2,15 @@
 
 **Status** `ready`. This phase supplies the observations needed for US-01 and US-02. It covers R-01 and R-02 in the [overview](README.md).
 
+## Summary
+
+A saved edit and a successful iCloud upload are different events, and a late result can belong to an earlier account.
+
+1. **Show each matching CloudKit attempt in Developer Logs, including failures before a retry.**
+2. **Report local changes separately by record type and operation.** A transfer alone cannot prove which edits arrived.
+
+## What a single edit should reveal
+
 Start with a disposable database on a phone running a signed Development build configured for iCloud. Edit one manual day. By the end of this phase we should be able to open the ordinary Logs screen and find both the local edit and any upload attempt that CloudKit reported.
 
 There are two independent questions to answer. Which CloudKit operations belong to this copy of Where? What changed in the local database while we were watching?

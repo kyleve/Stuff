@@ -4,6 +4,15 @@
 - Depends on [05. Countries as parents](05-country-parents.md).
 - Delivers [R-06 and R-07](README.md#requirements) for S-01, S-03 and S-04. This step covered US tracking under R-08. [Plan 07](07-tracking-accuracy.md) completed R-08 across sources.
 
+## Summary
+
+Drawing jurisdictional waters as land hid the coast, but excluding those waters from tracking would lose valid visits.
+
+1. **Count GPS fixes in water assigned to the jurisdiction.** A ferry passenger can still earn a New York day.
+2. **Draw the shoreline separately so Long Island stays recognizable on cards and maps.**
+
+## Where the ferry crosses the map
+
 In the [forecast card](https://github.com/kyleve/Stuff/pull/563#discussion_r4700193764) and [full map](https://github.com/kyleve/Stuff/pull/563#discussion_r4700250594), the New York fill obscured Long Island’s shoreline. The polygon was doing its job for GPS. New York includes water north of Port Jefferson in the Census tracking data. The old 2010 artwork and the 2025 Census shoreline both leave that water clear.
 
 The owner chose to keep the ferry passenger’s New York credit and restore the coast in the artwork. British Columbia has the same distinction in the Strait of Georgia. [Q-06 and Q-07](README.md#questions-and-resolutions) record the choices about water and accuracy.

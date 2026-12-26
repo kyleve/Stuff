@@ -5,6 +5,15 @@
 - [Series overview](README.md)
 - Merged in [#573](https://github.com/kyleve/Stuff/pull/573) as `3a8349062` on December 2, 2026
 
+## Summary
+
+Correcting a point on another device could make the original recording appear to belong to the editor.
+
+1. **Keep the GPS fix with the installation that observed it.**
+2. **Identify the device that corrected the region separately.** Both identities survive backup and restore.
+
+## A correction from a second device
+
 A tablet can fix a border crossing on a phone's track while the tablet's own recording is off. If that edit replaces the recorder, the point can move to the wrong flight track or disappear when someone removes the tablet. Where needs to answer two questions independently. Which installation observed the point? Which one changed the regions Where counts for it?
 
 Core and backups expose both answers under [R-03, R-04 and R-06](README.md#requirements) for [US-02 and US-03](README.md#user-stories). The [series boundaries](README.md#scope-boundaries) keep the existing history screens. [Names](02-device-names.md) and [non-GPS assertions](03-action-attribution.md) followed separately.

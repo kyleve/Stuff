@@ -4,6 +4,15 @@
 and applies the [shared requirements and exclusions](README.md#stories-and-requirements)
 to the rest of the shared packages, including previews and test hosts.
 
+## Summary
+
+Moving a control into its own view can lose selection or loaded data when the control disappears.
+
+1. **Keep the whole interactive control together, including its hit area and styling.**
+2. **Leave lasting state with the containing screen.** Inspector keeps its place when a selected row goes away.
+
+## When the selected row disappears
+
 Open a row in Inspector, cancel deletion, go back and load another page.
 The row can disappear while the detail screen is open. If the row owned
 selection or the loaded pages, returning could lose the table's place.

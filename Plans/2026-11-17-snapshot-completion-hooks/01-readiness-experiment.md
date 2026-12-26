@@ -4,6 +4,15 @@ Status: complete
 Dependencies: none
 Requirements: [US-01, R-01–R-03, X-01](README.md#outcome-and-constraints)
 
+## Summary
+
+Calendar snapshots could spend two waits checking pixels just to size and draw one screen.
+
+1. **Measure Calendar once the mounted view has set up its months.** Each new attempt needs its own signal.
+2. **Keep the final pixel check.** UIKit sent no callbacks in 188 waits without a scene, and one update cannot prove drawing is finished.
+
+## What a completion signal needs to tell us
+
 A screenshot of a scrolling calendar asks two questions. How tall should the image be? Are the pixels ready to draw? In November 2026 the renderer usually answered both by taking samples until they stopped changing. We tried to find a signal for each question and kept one change in [PR #518](https://github.com/kyleve/Stuff/pull/518).
 
 ## What UIKit could report
