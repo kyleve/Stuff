@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="530" height="394" viewBox="0 0 530 394" role="img" aria-labelledby="title desc">
+  <title id="title">Same-size IPA replacement during the PR check</title>
+  <desc id="desc">In this offline replay the file at the same path changes from build A to D while the publisher checks PR 42. The current code uploads D and reports A. The trial uploads the bytes it checked and reports A. Both uploads pass the digest check.</desc>
+  <rect width="530" height="394" fill="#fff"/>
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" fill="#172e43">
+    <text x="16" y="27" font-weight="bold" font-size="21">Where · PR 42 · Run 12, attempt 1</text>
+    <text x="16" y="52" font-size="17" fill="#3f566b">Offline replay with two 2,942-byte IPAs</text>
+    <g text-anchor="middle" font-size="18" font-weight="bold">
+      <text x="238" y="92">Current code</text>
+      <text x="424" y="92">04a trial</text>
+    </g>
+    <path d="M16 103H514 M16 269H514 M16 314H514" fill="none" stroke="#c2d2df"/>
+    <g font-size="18" font-weight="bold">
+      <text x="16" y="134">Verify</text>
+      <text x="16" y="245">Upload</text>
+      <text x="16" y="298">Receipt</text>
+    </g>
+    <g fill="#edf3f8" stroke="#9ab0c5">
+      <rect x="155" y="111" width="166" height="34" rx="7"/>
+      <rect x="341" y="111" width="166" height="34" rx="7"/>
+    </g>
+    <g text-anchor="middle" font-size="18">
+      <text x="238" y="134">Build A</text>
+      <text x="424" y="134">Build A</text>
+      <rect x="16" y="154" width="498" height="46" rx="7" fill="#f6f1e3"/>
+      <text x="265" y="183" fill="#684511" font-weight="bold">During the PR check, file A is replaced by D</text>
+      <text x="238" y="228" fill="#94381b" font-weight="bold">Build D</text>
+      <text x="424" y="228" fill="#006055" font-weight="bold">Build A</text>
+      <text x="238" y="252" font-size="16" fill="#3f566b">Reopens the path</text>
+      <text x="424" y="252" font-size="16" fill="#3f566b">Keeps verified bytes</text>
+      <text x="238" y="298">Build A</text>
+      <text x="424" y="298">Build A</text>
+      <rect x="155" y="323" width="166" height="35" rx="7" fill="#ffebe2"/>
+      <rect x="341" y="323" width="166" height="35" rx="7" fill="#e2f5ee"/>
+      <text x="238" y="347" font-weight="bold" fill="#94381b">Mismatch</text>
+      <text x="424" y="347" font-weight="bold" fill="#006055">Match</text>
+    </g>
+    <text x="16" y="383" font-size="17" fill="#3f566b">Both uploads passed the release asset digest check.</text>
+  </g>
+</svg>

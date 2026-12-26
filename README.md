@@ -219,7 +219,8 @@ Tools/setup-linux.sh Linux cloud bootstrap, called by the Codex environment
 .agents/            Agent skills — repo-owned plus the external manifest
 AGENTS.md           Repository shape for AI agents
 Apple/Shared/       Shared Apple libraries, their tests and developer apps
-Apple/Apps/Where/   Where, its extensions, product libraries, tests and commands
+Apple/Apps/Where/   Product libraries, extensions and commands alongside the app
+Apple/Apps/Where/App/  Shipping host, resources, build scripts and app-hosted tests
 Specifications/Where/  TLA+ models and expected outcomes by concern
 Web/                Flyover, InstallerKit and Subway Mosaic workspaces
 Tools/              Command implementations and tests grouped by responsibility

@@ -189,8 +189,16 @@ New apps reuse publication and update logic. They do not need another site or a 
 ## Website development
 
 [The Astro project](../../Web/InstallerKit/README.md) contains the Astro templates and local preview commands.
-Python owns catalog validation and install manifests. Astro renders the pages from validated input.
-Local previews and WebKit snapshots share deterministic catalogs and the production templates.
+From the root, run `mise install` and `mise exec -- npm ci`. The site needs the pinned Python, uv and Node. Signing and archive commands that start before mise import the shared definitions from the trusted checkout using system Python 3.9 or later.
+
+[The launcher](installer_site_data.py) gives [the installed producer](Catalog/src/installer_catalog/__main__.py) local catalogs, a repository and feed URL, public registration fields and a root for artwork. Only the published feed reader needs `GH_TOKEN`. A queued Pages job with only Node installed can bootstrap the missing pins. Local builds and fixtures expect the tools to be present.
+
+A batch uses one temporary, offline, non-editable installation. Disable the wheel cache even in a fresh environment because a source-only edit can otherwise reuse a stale local build. The producer validates every retained release before writing either output.
+
+- **Installation** contains the public feed and exact manifests for each release of each active channel. Retired builds remain in the feed.
+- **Website** contains private `site.json` and only the referenced PNGs under `public/assets/`. Astro gets the latest visible builds and progress links. It never needs an IPA, a signing descriptor or the feed token.
+
+[Assembly](installer_files.py) checks the rendered links and manifest inventory, rejects overlapping paths and adds `.nojekyll`. The Pages command stages the entire site before exposing the new directory. Local previews, website tests and WebKit snapshots share [example catalogs](Examples/installer_update_fixtures.py). Previews and snapshots render the production templates. The [offline adapter](Examples/installer_update_site_snapshots.py) needs only rendered pages, CSS and artwork.
 WebKit retains every page state at phone baseline. Index, app, and channel layouts
 cover both appearances and tablet; selected status pages add dark or tablet checks.
 
@@ -212,17 +220,64 @@ Every app workflow and local Development target must use that same URL.
 Update the target's default feed setting when selecting a custom domain.
 The signed URL fixes an installed build's update location.
 
-`installer_update_feed.py` writes the shared catalog to `installer-update-feed` with compare-and-swap retries.
-A concurrent writer reloads the catalog before merging its own app and channel.
-It then dispatches **App Install Site** on `main`.
-That workflow reads the latest complete catalog and deploys all pages and manifests together.
+[The catalog writer](catalog_writer.py) requests **App Install Site** on `main`.
+That workflow [reads the latest complete catalog](installer_update_site.py) from `installer-update-feed` and deploys all pages and manifests together.
+The first catalog save creates the branch. It can record a preparing build before any IPA is available.
 It has one deployment concurrency group for all apps.
 The deployment command uses `--published-catalog` with `GH_TOKEN` and `contents: read` permission.
-Local builds and previews can still use `--catalog <path>`.
+Use `--catalog <path>` for local Pages builds. Select a synthetic catalog for `dev` or `preview` with `--fixture`.
 Unreadable or invalid catalogs fail deployment and preserve the previous site.
 A missing `updates.json` on an existing publication branch also fails deployment.
 
 ## Publication contract
+
+### Verifying an archive
+
+[The archive request](archive_request.py) resolves the trusted signing product before a trigger or checkout.
+[Staging](circleci_archive.py) and [download](circleci_distribution.py) pass that product’s registration and the expected run to [the IPA reader](ipa/__init__.py).
+Import `open_for_run` from `Tools.InstallerKit.ipa`. Entering its `with` block checks the app, source, repository, channel, run, archive attempt and feed URL.
+Inside the block, `check_product()` checks the bundle ID, clean source, registered settings and nonempty signing resources for the host and each declared extension. Both commands require both checks before exposing `app.ipa`.
+
+The presence of a profile and signing resources cannot establish the signed entitlements.
+On the Mac, [the signing worker](signing_profiles.py) separately inspects the host executable when the product requires an iCloud environment.
+Keep app-specific expectations for existing stamps in [`requiredInfo`](../../.github/installer-apps.json).
+
+### What can be published?
+
+[The publisher](publication.py) opens the IPA once and retains the bytes until publication finishes. The file must be nonempty and smaller than 2 GiB. It rejects a change in length during the read. It checks the seven run fields before reading the catalog. Only a strictly newer build of that app and channel allows a skip before the product and version checks. An equal build may need recovery.
+
+The checked build rechecks [live permission](distribution_checks.py) before sending those same bytes to [the release client](github_releases.py). A new tag targets trusted main. If main advances between approval and the tag lookup, a main build skips. For a PR, the IPA, release body and receipt identify the selected PR head even though the tag points to main.
+
+The client hashes and uploads the retained bytes. Replacing the file during a network call cannot substitute another build. This costs one IPA in memory during the checks, even when the publisher skips. Each job checks the file it receives. The transfer still relies on CircleCI and the controller. The signer supplies no independent digest.
+
+### Recovering a release
+
+[The per-app workflow](../../.github/workflows/installer-distribute-app.yml) passes the original **archive attempt** to `finish`. Tags have the form `installer-<app-id>-<channel>-<run>-<attempt>`. If only publication retries on workflow attempt 2, a Where archive for PR 42 from run 12, attempt 1 still uses `installer-where-pr-42-12-1` and `manifests/where/pr-42/12-1.plist`. The app’s bundle version comes from the IPA.
+
+If GitHub saved a change but the reply was lost, retry publication with the original IPA. [The client](github_releases.py) checks the tag, release body including its digest, and prerelease flag. A verified asset is a single complete `app.ipa` with the expected size, SHA-256 digest and URL.
+
+| What GitHub already saved | What the retry writes to the release |
+| --- | --- |
+| Matching draft without an asset | Upload the IPA and publish the draft |
+| Matching draft with a verified asset | Publish the draft |
+| Matching published release with a verified asset | Nothing. Recheck the asset and return its URL. |
+
+Only a draft can have a temporary `untagged-…` download URL in the same repository. On publication, verify the release identity again, fetch the asset list and require the same asset ID and canonical tag URL. A new job has no earlier asset ID and must verify the published release and file again.
+
+On an ambiguous listing, mismatched build or incomplete upload, stop and inspect the release. Never replace an asset. If the original IPA is unavailable, request a new eligible archive. [The offline handoff tests](Tests/test_distribution_boundaries.py) exercise each retry in a fresh interpreter and pass the unchanged receipt to the writer.
+
+### From a signed build to an install offer
+
+1. After verifying the published release and its asset, [`installer_distribution finish --app … --receipt …`](installer_distribution.py) writes the app, channel, selected source, run, archive attempt, bundle version, build details and URLs to a temporary file.
+2. [The feed command](installer_update_feed.py) reads that file with `--receipt`. [The writer](catalog_writer.py) loads the current catalog and [rechecks the source](distribution_checks.py). For a PR the same [approved observation](distribution_policy.py) supplies the title. Losing the label after upload can therefore leave a binary on GitHub without an install offer.
+3. [The catalog manager](catalog_manager.py) selects the last accepted release of this app on this channel, even after a failed replacement or retirement. [Git history](git_history.py) compares that release’s source with the new source. A failed 101 leaves 100 as the comparison base for 102. If 101 succeeded, 102 starts from 101.
+4. The manager calculates the next catalog in memory. [GitHub storage](github_catalog.py) saves a change against the revision read in step 2. A 409 or 422 on that write restarts from the latest catalog, including fresh approval, title and history. Losing a race to create the branch also restarts the attempt. The writer tries at most five times. The approval and save are separate requests.
+
+Progress, superseded cleanup and retirement use the same writer. `installer_distribution retire` covers every app on the PR, including removed registrations. A retirement receipt from an in-flight per-app workflow affects only the named app. Neither path uploads a binary.
+
+A failed Pages request leaves a successful save intact. A retry can request the site again without rewriting the catalog. For example, reporting failure for an already published run preserves that release and retries the request. An ineligible release stops without either operation.
+
+### Signing and eligibility
 
 Signing reads target settings from `Apps/Stuff.xcodeproj` and archives through
 `StuffApps.xcworkspace` in the selected source checkout. The root
@@ -273,12 +328,7 @@ Status pages link to the exact workflow attempt. Refresh after its Pages deploym
 If the status job or Pages deployment cannot finish, the previously deployed page remains visible.
 Existing native clients ignore this optional metadata and continue to use `active` and retained releases.
 
-Release tags use `installer-<app-id>-<channel>-<run>-<attempt>` and contain one `app.ipa` asset.
-The publisher verifies the uploaded asset's URL, size, and SHA-256 digest before publishing its draft.
-Draft assets can use a temporary `untagged-…` URL under the same repository.
-After publication, the publisher verifies the same asset's identity, size, digest, and final tag URL before returning its install URL.
-Retries reuse matching assets. Published bytes are never replaced.
-Tags anchor to trusted `main`; the release notes and signed stamp identify the actual source commit.
+### Retained releases
 
 The catalog uses schema 3: `apps[]` contains `id`, `name`, `bundleIdentifier`, and `channels[]`.
 Manifest paths are `manifests/<app-id>/<channel>/<run>-<attempt>.plist`.
@@ -299,8 +349,11 @@ Enable distribution after the controller registration is on `main` and the selec
 ## Validation
 
 Run `python3 -m Tools.Testing.tool_tests --group InstallerKit` for archive planning, publication, transport, signing and site checks.
+Run `python3 -B -m Tools.InstallerKit.catalog_project test` for the [private Python project](Catalog/pyproject.toml).
+After `mise install` it builds an offline, non-editable installation in a fresh temporary environment and runs the package tests from outside the checkout. The root `uv.lock` pins the workspace. Run `mise exec -- uv lock` after changing package requirements.
 Run `./test InstallerKitTests InstallerKitUITests` for the Swift engine and native styling.
 Run `./test InstallerKitUISnapshotTests ToolsSnapshotTests --review` for native and site images.
+The retained suite compares the public feed for the `full` scenario with the [reviewed Swift fixture](../../Apple/Shared/InstallerKit/Tests/Fixtures/installer-catalog-v3.json) byte for byte. The Swift tests load that file directly. Review any change with both readers and keep setup and test runs from regenerating it.
 The site fixtures include two apps, matching PR numbers, main-only browsing, retirement, and empty states.
 They also cover long names, missing artwork, and older builds without display metadata.
 The second app is synthetic. Real signing, installation, and update confirmation require a registered device.

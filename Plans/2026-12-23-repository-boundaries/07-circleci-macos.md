@@ -12,9 +12,20 @@ Some required checks still depend on GitHub’s Mac runners even though CircleCI
 2. **Keep the same coverage at each stack position.** Upper PRs still get guidance and lint without starting a simulator.
 3. **Keep signing credentials out of PR validation.** Both installer preflights must work without them.
 
+## What happens to a stacked PR?
+
+In a two-PR stack, the proposed placement preserves [the existing coverage](01-run-every-test.md#how-it-works).
+
+| PR | Base | Validation after the move |
+| --- | --- | --- |
+| A, bottom | `main` | Full checks, including the CircleCI Mac and simulator jobs |
+| B, upper | A’s branch | Guidance and lint only. A CircleCI Mac can lint Xcode string catalogs without starting the simulator. |
+
+Once B targets main, it gets the same coverage as A. Preserve the explicit `NO-CI` exception.
+
 ## Proposed placement
 
-Move providers separately from test selection so we can attribute cost and coverage differences to the move. An upper PR may still need a CircleCI Mac to lint Xcode string catalogs.
+Move providers separately from test selection so we can attribute cost and coverage differences to the move.
 
 | Today | First destination to verify | Evidence before retiring the old job |
 | --- | --- | --- |
@@ -32,6 +43,10 @@ In [the first hosted tool job](https://github.com/kyleve/Stuff/actions/runs/5144
 
 Try the complete repository tools job first. Compare the same revision, suite identities, tool versions and installation steps. Measure cold and warm installs separately. A faster machine can change test time without improving setup. A saving on this job can leave the total wait unchanged if the simulator tests finish last. One run is a starting point for that comparison.
 
+### Which checks actually require a Mac?
+
+Sharing a job with SwiftSyntax does not prove a tool test needs Xcode. Trace each candidate from setup through test discovery on the real job. If only a wrapper needs Apple tools, separate that setup first. Run the proposed portable group on Linux without Mac-only tooling. Compare test IDs, skips, failures and artifacts with the same revision on macOS. Break a covered case and require the same failing status. Leave a group together on CircleCI macOS if the split loses coverage or depends on a new list of exceptions.
+
 ## How to change required checks
 
 The [six current contexts](01-run-every-test.md#how-it-works) are real merge requirements. Record the owning app and exact names. Prove the new jobs first on the same revision as the originals. Check red, canceled, missing and retried results as well as green. A skipped Actions job cannot stand in for a missing CircleCI result.
@@ -40,6 +55,6 @@ Coordinate the provider trigger and branch protection change with the owner. Req
 
 ## Refinement trigger and resume point
 
-Extend the [first hosted comparison](01-run-every-test.md#hosted-verification) with elapsed time, queueing, credits and macOS minutes per PR on the proposed providers. Verify how the [stack base](https://docs.github.com/en/pull-requests/reference/stacked-pull-requests) and immediate base reach each provider. Verify real trigger and check names [under Q-13](README.md#questions-and-resolutions) before changing a trigger or requirement. This work can proceed independently of the other products after the first follow-up.
+Extend the [first hosted comparison](01-run-every-test.md#hosted-verification) with elapsed time, queueing, credits and macOS minutes per PR on the proposed providers. Verify how the [stack base](https://docs.github.com/en/pull-requests/reference/stacked-pull-requests) and immediate base reach each provider. Verify real trigger and check names [under Q-13](README.md#questions-and-resolutions) before changing a trigger or requirement. The first comparison needs only the validation baseline and inventory.
 
-[US-01, US-02 and R-01, R-03, R-06](README.md#requirements) apply. Respect [X-01–03](README.md#not-required-and-explicitly-avoided). The reset retains existing providers. No settings changed or migration started.
+[US-01, US-02 and R-01, R-03, R-06, R-12](README.md#requirements) apply. Respect [X-01–03](README.md#not-required-and-explicitly-avoided). The reset retains existing providers. No settings changed or migration started.

@@ -1,4 +1,5 @@
 from contextlib import redirect_stderr, redirect_stdout
+from copy import deepcopy
 import io
 import json
 import os
@@ -7,17 +8,33 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
+from Tools.InstallerKit.github_releases import GitHubReleases
 from Tools.InstallerKit.installer_apps import load_app
-from Tools.InstallerKit.installer_distribution import (
+from Tools.InstallerKit.distribution_policy import (
     Publication,
     Retirement,
-    finish as finish_distribution,
-    is_current,
-    main,
-    select_plan,
-    validate_ipa,
+    completion_plan,
+    select_request,
 )
-from Tools.Tests.Fixtures.where_distribution_fixtures import SHA, write_ipa
+from Tools.InstallerKit.distribution_checks import (
+    approved_state,
+    event_plan,
+    source_available,
+)
+from Tools.InstallerKit.installer_distribution import (
+    finish_publication,
+    finish_retirement,
+    main,
+)
+from Tools.InstallerKit.Tests.Support.github_releases_fixtures import ReleaseServer
+from Tools.InstallerKit.Tests.Support.isolated_command import invoke
+from Tools.InstallerKit.Examples.installer_update_fixtures import multiple_apps
+from Tools.InstallerKit.publication import check_build
+from Tools.InstallerKit.Tests.Support.where_distribution_fixtures import (
+    SHA,
+    publication_stamps,
+    write_ipa,
+)
 
 
 APP = load_app("where")
@@ -26,9 +43,24 @@ FEED_URL = "https://fixture.github.io/Stuff/updates.json"
 IPA_URL = "https://github.com/fixture/Stuff/releases/download/installer-where-pr-42-2-1/app.ipa"
 
 
-def finish(plan, repository, ipa, fetch, service):
-    return finish_distribution(
-        plan, repository, ipa, fetch, service, {"run": 2, "attempt": 1}, FEED_URL, APP
+def checked_build(ipa, plan=Publication(SHA, 42)):
+    write_ipa(
+        ipa,
+        {
+            **publication_stamps(run="2"),
+            "InstallerChannel": plan.channel,
+            "InstallerGitSHA": plan.sha,
+        },
+    )
+    return check_build(
+        ipa,
+        APP,
+        plan,
+        repository=REPO,
+        run="2",
+        attempt="1",
+        feed_url=FEED_URL,
+        load_catalog=lambda: {"apps": []},
     )
 
 
@@ -54,7 +86,9 @@ def pr_event(
 
 
 def plan(event):
-    return select_plan("pull_request_target", event, REPO, "refs/heads/main", "b" * 40)
+    return select_request(
+        "pull_request_target", event, REPO, "refs/heads/main", "b" * 40
+    )
 
 
 class InstallerDistributionTests(unittest.TestCase):
@@ -62,12 +96,14 @@ class InstallerDistributionTests(unittest.TestCase):
         event = {"repository": {"full_name": REPO}, "after": SHA}
         for kind in ("push", "workflow_dispatch"):
             self.assertEqual(
-                select_plan(kind, event, REPO, "refs/heads/main", SHA),
+                select_request(kind, event, REPO, "refs/heads/main", SHA),
                 Publication(SHA, None),
             )
-            self.assertIsNone(select_plan(kind, event, REPO, "refs/heads/feature", SHA))
+            self.assertIsNone(
+                select_request(kind, event, REPO, "refs/heads/feature", SHA)
+            )
         self.assertIsNone(
-            select_plan(
+            select_request(
                 "push", {**event, "deleted": True}, REPO, "refs/heads/main", SHA
             )
         )
@@ -79,7 +115,7 @@ class InstallerDistributionTests(unittest.TestCase):
         for event in (pr_event(fork=True), pr_event("edited")):
             self.assertIsNone(plan(event))
         self.assertIsNone(
-            select_plan(
+            select_request(
                 "pull_request", pr_event(), REPO, "refs/pull/42/merge", "b" * 40
             )
         )
@@ -91,6 +127,15 @@ class InstallerDistributionTests(unittest.TestCase):
         event["pull_request"]["labels"] = [{"name": "unrelated"}]
         self.assertEqual(plan(event), Retirement(42))
 
+    def test_invalid_pr_numbers_never_select_publication_or_retirement(self):
+        for labeled in (True, False):
+            for number in (0, -1, True, None):
+                with (
+                    self.subTest(labeled=labeled, number=number),
+                    self.assertRaisesRegex(ValueError, "pull request number"),
+                ):
+                    plan(dict(pr_event(labeled=labeled), number=number))
+
     def test_label_removal_and_close_retire_pages(self):
         self.assertEqual(plan(pr_event("unlabeled", labeled=False)), Retirement(42))
         self.assertEqual(plan(pr_event("closed", state="closed")), Retirement(42))
@@ -99,16 +144,16 @@ class InstallerDistributionTests(unittest.TestCase):
     def test_late_publish_and_retirement_are_rechecked_against_live_state(self):
         publication = Publication(SHA, 42)
         current = pr_event()["pull_request"]
-        self.assertTrue(is_current(publication, REPO, lambda _: current))
+        self.assertIs(approved_state(publication, REPO, lambda _: current), current)
         for live in (
             pr_event(labeled=False)["pull_request"],
             pr_event(state="closed")["pull_request"],
             {**current, "head": {**current["head"], "sha": "c" * 40}},
         ):
-            self.assertFalse(is_current(publication, REPO, lambda _: live))
-        self.assertFalse(is_current(Retirement(42), REPO, lambda _: current))
-        self.assertFalse(
-            is_current(
+            self.assertIsNone(approved_state(publication, REPO, lambda _: live))
+        self.assertIsNone(approved_state(Retirement(42), REPO, lambda _: current))
+        self.assertIsNone(
+            approved_state(
                 Publication(SHA, None), REPO, lambda _: {"object": {"sha": "c" * 40}}
             )
         )
@@ -117,8 +162,8 @@ class InstallerDistributionTests(unittest.TestCase):
         pending = pr_event(mergeable=None)["pull_request"]
         ready = {**pr_event()["pull_request"], "mergeable_state": "blocked"}
         fetch = Mock(side_effect=[pending, ready])
-        with patch("Tools.InstallerKit.installer_distribution.time.sleep") as sleep:
-            self.assertTrue(is_current(Publication(SHA, 42), REPO, fetch))
+        with patch("Tools.InstallerKit.distribution_checks.time.sleep") as sleep:
+            self.assertIs(approved_state(Publication(SHA, 42), REPO, fetch), ready)
         self.assertEqual(fetch.call_count, 2)
         sleep.assert_called_once()
 
@@ -133,10 +178,10 @@ class InstallerDistributionTests(unittest.TestCase):
         ):
             with (
                 self.subTest(live=live),
-                patch("Tools.InstallerKit.installer_distribution.time.sleep"),
+                patch("Tools.InstallerKit.distribution_checks.time.sleep"),
             ):
                 fetch = Mock(side_effect=[pending, live])
-                self.assertFalse(is_current(Publication(SHA, 42), REPO, fetch))
+                self.assertIsNone(approved_state(Publication(SHA, 42), REPO, fetch))
                 self.assertEqual(fetch.call_count, 2)
 
     def test_pending_mergeability_can_resolve_to_a_conflict(self):
@@ -147,10 +192,10 @@ class InstallerDistributionTests(unittest.TestCase):
             ]
         )
         with (
-            patch("Tools.InstallerKit.installer_distribution.time.sleep"),
+            patch("Tools.InstallerKit.distribution_checks.time.sleep"),
             self.assertRaisesRegex(ValueError, "has merge conflicts"),
         ):
-            is_current(Publication(SHA, 42), REPO, fetch)
+            approved_state(Publication(SHA, 42), REPO, fetch)
 
     def test_retirement_ignores_conflicts_and_pending_mergeability(self):
         for mergeable in (False, None):
@@ -160,96 +205,84 @@ class InstallerDistributionTests(unittest.TestCase):
             ):
                 with (
                     self.subTest(event=event),
-                    patch(
-                        "Tools.InstallerKit.installer_distribution.time.sleep"
-                    ) as sleep,
+                    patch("Tools.InstallerKit.distribution_checks.time.sleep") as sleep,
                 ):
-                    service = Mock()
-                    self.assertIn(
-                        "retirement",
-                        finish(
-                            plan(event),
-                            REPO,
-                            None,
-                            lambda _: event["pull_request"],
-                            service,
-                        ).summary,
+                    result = finish_retirement(
+                        plan(event),
+                        APP,
+                        REPO,
+                        lambda _: event["pull_request"],
+                        run="2",
+                        attempt="1",
                     )
-                    self.assertEqual(service.method_calls, [])
-                    service.publish.assert_not_called()
+                    self.assertIn("retirement", result.summary)
+                    self.assertEqual(result.receipt["action"], "retire")
                     sleep.assert_not_called()
-
-    def test_publishing_requires_clean_optimized_development_identity_and_matching_commit(
-        self,
-    ):
-        with tempfile.TemporaryDirectory() as temporary:
-            ipa = Path(temporary) / "Where.ipa"
-            write_ipa(ipa)
-            validate_ipa(ipa, Publication(SHA, 42), APP)
-            for changes in (
-                {"CFBundleIdentifier": "com.stuff.where"},
-                {"WhereAudience": "beta"},
-                {"InstallerGitStatus": "dirty"},
-                {"WhereSwiftOptimizationLevel": "-Onone"},
-                {"WhereConfiguration": "Release"},
-                {"InstallerGitSHA": "b" * 40},
-            ):
-                with self.subTest(changes=changes):
-                    write_ipa(ipa, changes)
-                    with self.assertRaises(ValueError):
-                        validate_ipa(ipa, Publication(SHA, 42), APP)
-            write_ipa(
-                ipa,
-                omit="Payload/Where.app/PlugIns/WhereWidgets.appex/embedded.mobileprovision",
-            )
-            with self.assertRaises(KeyError):
-                validate_ipa(ipa, Publication(SHA, 42), APP)
 
     def test_finish_mutates_only_current_channels_and_records_install_link(self):
         with tempfile.TemporaryDirectory() as temporary:
             ipa = Path(temporary) / "Where.ipa"
-            write_ipa(ipa)
-            service = Mock()
-            service.publish.return_value = IPA_URL
-            current = Mock(return_value=pr_event()["pull_request"])
-            summary = finish(Publication(SHA, 42), REPO, ipa, current, service).summary
-            self.assertIn("[pr-42: install Where Dev]", summary)
-            self.assertIn(SHA, summary)
-            service.publish.assert_called_once()
-            service.reset_mock()
-            current.return_value = pr_event(labeled=False)["pull_request"]
-            self.assertIn(
-                "Skipped",
-                finish(Publication(SHA, 42), REPO, ipa, current, service).summary,
-            )
-            service.publish.assert_not_called()
-            finish(Retirement(42), REPO, None, current, service)
-            self.assertEqual(service.method_calls, [])
-            service.reset_mock()
-            current.return_value = pr_event()["pull_request"]
-            self.assertIn(
-                "Skipped", finish(Retirement(42), REPO, None, current, service).summary
-            )
-            self.assertEqual(service.method_calls, [])
+            build = checked_build(ipa)
+            contents = ipa.read_bytes()
+        service = Mock()
+        service.publish.return_value = IPA_URL
+        current = Mock(return_value=pr_event()["pull_request"])
+        result = finish_publication(build, current, service)
+        self.assertIn("[pr-42: install Where Dev]", result.summary)
+        self.assertIn(SHA, result.summary)
+        service.publish.assert_called_once()
+        self.assertEqual(service.publish.call_args.args[0], contents)
+
+        service.reset_mock()
+        current.return_value = pr_event(labeled=False)["pull_request"]
+        skipped = finish_publication(build, current, service)
+        self.assertIn("Skipped", skipped.summary)
+        self.assertIsNone(skipped.receipt)
+        service.publish.assert_not_called()
+        retired = finish_retirement(
+            Retirement(42), APP, REPO, current, run="2", attempt="1"
+        )
+        self.assertEqual(retired.receipt["action"], "retire")
+        current.return_value = pr_event()["pull_request"]
+        kept = finish_retirement(
+            Retirement(42), APP, REPO, current, run="2", attempt="1"
+        )
+        self.assertIn("Skipped", kept.summary)
+        self.assertIsNone(kept.receipt)
+
+    def test_main_must_still_match_when_the_release_resolves_its_tag_target(self):
+        # The simulated release service sees main at B after the permission check.
+        for source in (SHA, "b" * 40):
+            with self.subTest(source=source), tempfile.TemporaryDirectory() as tmp:
+                build = checked_build(Path(tmp) / "app.ipa", Publication(source, None))
+                server = ReleaseServer(tag="installer-where-main-2-1")
+                result = finish_publication(
+                    build,
+                    lambda _: {"object": {"sha": source}},
+                    GitHubReleases(REPO, "fixture-token", server),
+                )
+                if source == SHA:
+                    self.assertIsNone(result.receipt)
+                    self.assertIn("Skipped", result.summary)
+                    self.assertTrue(
+                        all(request.method == "GET" for request in server.requests)
+                    )
+                else:
+                    self.assertEqual(server.release["target_commitish"], source)
+                    self.assertEqual(result.receipt["sha"], source)
 
     def test_conflict_that_develops_during_archive_blocks_publication(self):
         with tempfile.TemporaryDirectory() as temporary:
-            ipa = Path(temporary) / "Where.ipa"
-            write_ipa(ipa)
-            service = Mock()
-            with self.assertRaisesRegex(ValueError, "has merge conflicts"):
-                finish(
-                    Publication(SHA, 42),
-                    REPO,
-                    ipa,
-                    lambda _: pr_event(mergeable=False)["pull_request"],
-                    service,
-                )
-            service.publish.assert_not_called()
-            self.assertEqual(service.method_calls, [])
+            build = checked_build(Path(temporary) / "Where.ipa")
+        service = Mock()
+        with self.assertRaisesRegex(ValueError, "has merge conflicts"):
+            finish_publication(
+                build, lambda _: pr_event(mergeable=False)["pull_request"], service
+            )
+        self.assertEqual(service.method_calls, [])
 
     def test_trusted_planner_emits_only_real_work(self):
-        from Tools.InstallerKit.installer_update_feed import GitHubUpdateFeed
+        from Tools.InstallerKit.github_catalog import GitHubUpdateFeed
 
         with tempfile.TemporaryDirectory() as tmp:
             event = Path(tmp) / "event.json"
@@ -297,7 +330,9 @@ class InstallerDistributionTests(unittest.TestCase):
                     GITHUB_RUN_ATTEMPT="1",
                 ),
                 patch.object(GitHubUpdateFeed, "load_for_deployment") as catalog,
-                patch.object(GitHubUpdateFeed, "retire") as retire,
+                patch(
+                    "Tools.InstallerKit.installer_distribution.retire_pull_request"
+                ) as retire,
             ):
                 tree = {"truncated": False, "tree": [{"path": "Throw", "type": "tree"}]}
                 self.assertEqual(
@@ -339,52 +374,77 @@ class InstallerDistributionTests(unittest.TestCase):
                 retire.assert_not_called()
                 run(closed, command="retire")
                 retire.assert_called_once()
-                self.assertEqual(retire.call_args.args[0], 42)
+                self.assertEqual(retire.call_args.args[0], Retirement(42))
 
     def test_retirement_module_entry_point_rechecks_live_pr_and_deploys(self):
-        import subprocess
-        import sys
-        from Tools.repository import repository_root
-
-        # Run the controller as __main__. The feed imports the module by name.
-        script = """
-import runpy
-from unittest.mock import Mock
-from Tools.InstallerKit import github_api
-github_api.request_json = Mock(return_value={"state": "closed"})
-from Tools.InstallerKit.installer_update_feed import GitHubUpdateFeed
-channel = {"name": "pr-42", "active": True, "releases": []}
-GitHubUpdateFeed.load = Mock(return_value=({"apps": [{"channels": [channel]}]}, "revision"))
-try:
-    runpy.run_module("Tools.InstallerKit.installer_distribution", run_name="__main__")
-finally:
-    methods = [call.args[0].get_method() for call in github_api.request_json.call_args_list]
-    assert methods == ["GET", "PUT", "POST"], methods
-"""
+        # Executing as __main__ catches different plan types in the command and writer.
+        closed = pr_event("closed", state="closed")
+        catalog = multiple_apps()
+        for app in catalog["apps"]:
+            app["channels"][1]["buildStatus"] = {
+                "id": {"run": 3, "attempt": 1},
+                "sha": SHA,
+                "state": "preparing",
+            }
         with tempfile.TemporaryDirectory() as tmp:
             event = Path(tmp) / "event.json"
-            event.write_text(json.dumps(pr_event("closed", state="closed")))
-            subprocess.run(
-                [
-                    sys.executable,
-                    "-c",
-                    script,
-                    "retire",
-                    "--event",
-                    str(event),
-                    "--event-name",
-                    "pull_request_target",
-                    "--repository",
-                    REPO,
-                    "--ref",
-                    "refs/heads/main",
-                    "--sha",
-                    "b" * 40,
-                ],
-                env={"PATH": os.environ["PATH"], "GH_TOKEN": "fixture"},
-                cwd=repository_root(__file__),
-                check=True,
+            event.write_text(json.dumps(closed))
+            args = [
+                "--event",
+                event,
+                "--event-name",
+                "pull_request_target",
+                "--repository",
+                REPO,
+                "--ref",
+                "refs/heads/main",
+                "--sha",
+                "b" * 40,
+            ]
+            planned, _ = invoke(
+                "installer_distribution",
+                "plan",
+                *args,
+                pr=closed["pull_request"],
+                catalog=catalog,
             )
+            self.assertEqual(planned, "action=retire\nsha=\nchannel=pr-42\napps=[]\n")
+            _, all_apps = invoke(
+                "installer_distribution",
+                "retire",
+                *args,
+                pr=closed["pull_request"],
+                catalog=catalog,
+            )
+
+            # A receipt from an in-flight per-app controller can retire only that app.
+            receipt = Path(tmp) / "receipt.json"
+            receipt.write_text(
+                json.dumps({"action": "retire", "appID": "where", "channel": "pr-42"})
+            )
+            _, one_app = invoke(
+                "installer_update_feed",
+                "--receipt",
+                receipt,
+                "--repository",
+                REPO,
+                "--feed-url",
+                FEED_URL,
+                pr=closed["pull_request"],
+                catalog=catalog,
+            )
+        for result, ids in ((one_app, {"where"}), (all_apps, {"where", "example"})):
+            self.assertEqual(result["reads"], ["catalog", "pr"])
+            self.assertEqual(result["dispatches"], 1)
+            self.assertEqual(result["release_writes"], [])
+            [saved] = result["writes"]
+            expected = deepcopy(catalog)
+            for app in expected["apps"]:
+                if app["id"] in ids:
+                    channel = app["channels"][1]
+                    channel["active"] = False
+                    del channel["buildStatus"]
+            self.assertCountEqual(saved["apps"], expected["apps"])
 
     def test_cli_writes_action_outputs_and_fails_closed_on_api_errors(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -466,9 +526,7 @@ finally:
                         "Tools.InstallerKit.installer_distribution.github_fetch",
                         return_value=pr_event(mergeable=mergeable)["pull_request"],
                     ) as fetch,
-                    patch(
-                        "Tools.InstallerKit.installer_distribution.time.sleep"
-                    ) as sleep,
+                    patch("Tools.InstallerKit.distribution_checks.time.sleep") as sleep,
                     redirect_stdout(io.StringIO()) as stdout,
                     redirect_stderr(io.StringIO()) as stderr,
                 ):
@@ -539,16 +597,7 @@ finally:
             event = root / "event.json"
             event.write_text(json.dumps(pr_event()))
             ipa, receipt = root / "Where.ipa", root / "receipt.json"
-            feed_url = "https://fixture.github.io/Stuff/updates.json"
-            metadata = {
-                "InstallerAppID": "where",
-                "InstallerRepositoryURL": "https://github.com/fixture/Stuff",
-                "InstallerChannel": "pr-42",
-                "InstallerRun": "2",
-                "InstallerAttempt": "1",
-                "InstallerGitSHA": SHA,
-                "InstallerFeedURL": feed_url,
-            }
+            metadata = publication_stamps(run="2")
             args = [
                 "finish",
                 "--app",
@@ -572,7 +621,7 @@ finally:
                 "--attempt",
                 "1",
                 "--feed-url",
-                feed_url,
+                FEED_URL,
             ]
             with (
                 patch(
@@ -583,7 +632,7 @@ finally:
                     return_value=pr_event()["pull_request"],
                 ),
                 patch(
-                    "Tools.InstallerKit.installer_update_feed.GitHubUpdateFeed"
+                    "Tools.InstallerKit.installer_distribution.GitHubUpdateFeed"
                 ) as feed,
                 redirect_stdout(io.StringIO()),
                 redirect_stderr(io.StringIO()),
@@ -647,35 +696,29 @@ finally:
                 self.assertFalse(receipt.exists())
                 service.assert_not_called()
 
-    def test_missing_app_source_skips_build_but_never_suppresses_retirement(self):
-        from Tools.InstallerKit.installer_apps import load_app
-        from Tools.InstallerKit.installer_distribution import (
-            source_available,
-            Retirement,
+    def test_optional_app_source_must_exist_at_the_requested_commit(self):
+        self.assertTrue(
+            source_available(None, SHA, REPO, Mock(side_effect=AssertionError))
         )
-
-        publication = Publication(SHA, 42)
         for app_id in ("throw", "mrreview"):
             with self.subTest(app=app_id):
                 app = load_app(app_id)
                 tree = [{"path": "Where", "type": "tree"}]
                 fetch = Mock(return_value={"truncated": False, "tree": tree})
-                self.assertFalse(source_available(app, publication, REPO, fetch))
+                self.assertFalse(
+                    source_available(app.source_directory, SHA, REPO, fetch)
+                )
                 if app_id == "throw":
                     tree.append({"path": "Throw", "type": "tree"})
-                    self.assertTrue(source_available(app, publication, REPO, fetch))
-                fetch.reset_mock()
-                self.assertTrue(source_available(app, Retirement(42), REPO, fetch))
-                fetch.assert_not_called()
+                    self.assertTrue(
+                        source_available(app.source_directory, SHA, REPO, fetch)
+                    )
                 fetch.return_value = {"truncated": True, "tree": []}
                 with self.assertRaises(ValueError):
-                    source_available(app, publication, REPO, fetch)
+                    source_available(app.source_directory, SHA, REPO, fetch)
 
     def test_nested_app_checks_each_tree_at_the_selected_revision(self):
-        from Tools.InstallerKit.installer_distribution import source_available
-
         app = load_app("mrreview")
-        plan = Publication(SHA, 42)
 
         def tree(name, sha, kind="tree"):
             return {
@@ -687,9 +730,9 @@ finally:
         second = tree("Apps", "d" * 40)
         family = tree("MrReview", "e" * 40)
         server = Mock(side_effect=[first, second, family, tree("Tools", "f" * 40)])
-        self.assertFalse(source_available(app, plan, REPO, server))
+        self.assertFalse(source_available(app.source_directory, SHA, REPO, server))
         fetch = Mock(side_effect=[first, second, family, tree("App", "f" * 40)])
-        self.assertTrue(source_available(app, plan, REPO, fetch))
+        self.assertTrue(source_available(app.source_directory, SHA, REPO, fetch))
         self.assertEqual(
             [call.args[0] for call in fetch.call_args_list],
             [
@@ -698,10 +741,12 @@ finally:
             ],
         )
         missing = Mock(side_effect=[first, {"truncated": False, "tree": []}])
-        self.assertFalse(source_available(app, plan, REPO, missing))
+        self.assertFalse(source_available(app.source_directory, SHA, REPO, missing))
         for path in ([first, tree("Apps", "d" * 40, "blob")], [tree("Apple", "bad")]):
             with self.assertRaises(ValueError):
-                source_available(app, plan, REPO, Mock(side_effect=path))
+                source_available(
+                    app.source_directory, SHA, REPO, Mock(side_effect=path)
+                )
 
     def test_cli_skips_absent_app_before_emitting_archive_work(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -744,8 +789,6 @@ finally:
             self.assertIn("Skipping throw", stderr.getvalue())
 
     def test_manual_pr_dispatch_uses_live_head_and_keeps_opt_in(self):
-        from Tools.InstallerKit.installer_distribution import event_plan
-
         event = {"repository": {"full_name": REPO}, "inputs": {"pull_request": "42"}}
         fetch = Mock(return_value=pr_event()["pull_request"])
         self.assertEqual(
@@ -774,8 +817,6 @@ finally:
                 )
 
     def test_manual_pr_dispatch_rejects_invalid_numbers_and_untrusted_refs(self):
-        from Tools.InstallerKit.installer_distribution import event_plan
-
         for number in ("0", "-1", "01", "1/../../", 0, 42, True, False, None, "42\n"):
             event = {
                 "repository": {"full_name": REPO},
@@ -803,8 +844,6 @@ finally:
         )
 
     def test_manual_dispatch_without_pr_retains_main_behavior(self):
-        from Tools.InstallerKit.installer_distribution import event_plan
-
         fetch = Mock(side_effect=AssertionError("No PR lookup expected"))
         for inputs in ({}, {"pull_request": ""}):
             event = {"repository": {"full_name": REPO}, "inputs": inputs}
@@ -912,12 +951,9 @@ finally:
                 write_ipa(
                     ipa,
                     {
-                        "InstallerRepositoryURL": f"https://github.com/{REPO}",
+                        **publication_stamps(run="2"),
                         "InstallerChannel": outputs["channel"],
                         "InstallerGitSHA": outputs["sha"],
-                        "InstallerRun": "2",
-                        "InstallerAttempt": "1",
-                        "InstallerFeedURL": FEED_URL,
                     },
                 )
                 args = [
@@ -942,7 +978,7 @@ finally:
                         return_value=live,
                     ),
                     patch(
-                        "Tools.InstallerKit.installer_update_feed.GitHubUpdateFeed"
+                        "Tools.InstallerKit.installer_distribution.GitHubUpdateFeed"
                     ) as feed,
                     patch(
                         "Tools.InstallerKit.installer_distribution.GitHubReleases"
@@ -989,14 +1025,7 @@ finally:
             )
             write_ipa(
                 ipa,
-                {
-                    "InstallerRepositoryURL": f"https://github.com/{REPO}",
-                    "InstallerChannel": "pr-42",
-                    "InstallerGitSHA": "c" * 40,
-                    "InstallerRun": "2",
-                    "InstallerAttempt": "1",
-                    "InstallerFeedURL": FEED_URL,
-                },
+                {**publication_stamps(run="2"), "InstallerGitSHA": "c" * 40},
             )
             args = [
                 "finish",
@@ -1035,7 +1064,7 @@ finally:
                         "Tools.InstallerKit.installer_distribution.github_fetch"
                     ) as fetch,
                     patch(
-                        "Tools.InstallerKit.installer_update_feed.GitHubUpdateFeed"
+                        "Tools.InstallerKit.installer_distribution.GitHubUpdateFeed"
                     ) as feed,
                     patch(
                         "Tools.InstallerKit.installer_distribution.GitHubReleases"
@@ -1057,30 +1086,48 @@ finally:
                     service.assert_not_called()
 
     def test_completion_plan_keeps_event_identity_and_trusted_controller_gate(self):
-        from Tools.InstallerKit.installer_distribution import completion_plan
-
         main_event = {"repository": {"full_name": REPO}, "after": SHA}
         for kind in ("push", "workflow_dispatch"):
             with self.subTest(kind=kind):
                 self.assertEqual(
                     completion_plan(
-                        kind, main_event, REPO, "refs/heads/main", SHA, SHA
+                        kind,
+                        main_event,
+                        REPO,
+                        "refs/heads/main",
+                        controller_sha=SHA,
+                        source_sha=SHA,
                     ),
                     Publication(SHA, None),
                 )
                 with self.assertRaisesRegex(ValueError, "does not match the event"):
                     completion_plan(
-                        kind, main_event, REPO, "refs/heads/main", SHA, "b" * 40
+                        kind,
+                        main_event,
+                        REPO,
+                        "refs/heads/main",
+                        controller_sha=SHA,
+                        source_sha="b" * 40,
                     )
         event = {"repository": {"full_name": REPO}, "inputs": {"pull_request": "42"}}
         self.assertIsNone(
             completion_plan(
-                "workflow_dispatch", event, REPO, "refs/heads/feature", SHA, SHA
+                "workflow_dispatch",
+                event,
+                REPO,
+                "refs/heads/feature",
+                controller_sha=SHA,
+                source_sha=SHA,
             )
         )
         event["repository"]["full_name"] = "other/Stuff"
         self.assertIsNone(
             completion_plan(
-                "workflow_dispatch", event, REPO, "refs/heads/main", SHA, SHA
+                "workflow_dispatch",
+                event,
+                REPO,
+                "refs/heads/main",
+                controller_sha=SHA,
+                source_sha=SHA,
             )
         )

@@ -28,6 +28,23 @@ The shared lint command checks formatting without changing files. Keep formattin
 CSS uses the standard Stylelint preset. The configuration preserves three Safari-prefixed properties without disabling the prefix rule.
 The standard duplicate-property rule permits different CSS syntaxes, but rejects repeated declarations with different values in the same syntax.
 
+### Python imports under Tools
+
+`mise exec -- npm run lint:python` runs Ruff and the [import check](Architecture/python_imports.py).
+The check covers Python sources and tests under `Tools/`. It uses [the test runner’s Git inventory](repository.py), including nonignored local additions.
+Stage intended removals and moves before running it. A tracked file missing from disk still belongs to the check.
+
+- **Files.** Grimp must find every source under its own module name. Use directories for package names. A file like `Owner.Tests.py` can masquerade as `Owner/Tests/`. A new `__init__.py` can also hide directories without their own marker. Keep the enclosing tools as namespace packages. A package can re-export a function from a private file, but that file must not import the package back.
+- **Packages.** [Import Linter](../.importlinter) checks sibling dependencies at every depth. Two packages can depend on each other through entirely different files. For example, the shared launchers import InstallerKit examples. InstallerKit tests must use the examples directly. Resolve a cycle by moving the misplaced responsibility to its owner.
+- **IPA reader.** Import `open_for_run` from [`Tools.InstallerKit.ipa`](InstallerKit/ipa/__init__.py). Only code in that package can import its implementation. It may import its own modules and the standard library. The checker includes external names in this pass so it rejects both `installer_catalog` and its checkout name.
+- **Archive and download.** The [contracts](../.importlinter) block direct and indirect imports of the distribution and feed commands, [publisher](InstallerKit/publication.py), upload client, catalog writers and Git history. Download also has to work without the signing worker and profile tools. Both commands still need the trusted archive registration.
+- **Installer site.** The [site builder](InstallerKit/installer_update_site.py) reads the published catalog through [the GitHub client](InstallerKit/github_catalog.py). Neither the builder nor its helpers may import the distribution or feed commands.
+- **Shared tests.** The pipeline and Flyover distribution suites must work without InstallerKit, including through test helpers.
+
+These rules cover static imports under `Tools/`, including imports inside functions. An attribute accessed through a package, a dynamic import or a file read can bypass them. Test system Python startup separately from the pinned interpreter’s standard-library check. Keep [fresh processes](InstallerKit/Tests/test_distribution_boundaries.py) for release recovery and the receipt handoff, and test the installed catalog separately.
+The checker runs in a separate uv script environment. After changing its pins, run `mise exec -- uv lock --script Tools/Architecture/python_imports.py`, update the [development tool manifest](../.agents/development-tools.json) and regenerate credits with `./attribution`.
+The [failure tests](Architecture/Tests/python_imports.py) run through `npm run test:lint` so the ordinary tool suite can still run offline.
+
 ## Browser prototypes
 
 `./prototype` manages an existing Astro project, usually beside its plan in `Plans/`.
@@ -171,7 +188,8 @@ Use `--dry-run` to check registration and PR eligibility without changing signin
 [`InstallerKit/`](InstallerKit/README.md) owns shared app registration, publication, build stamping, and install-site generation.
 Its private Python modules use qualified imports under `Tools.InstallerKit`.
 Run their commands from the repository root with `python3 -m Tools.InstallerKit.<module>`.
-Tests use the same module imports without changing Python's search path.
+The [private catalog package](InstallerKit/README.md#website-development) uses relative imports and runs in an isolated interpreter.
+Run `python3 -B -m Tools.InstallerKit.catalog_project test` alongside the regular tool suite to exercise its installed form.
 The [Astro project](../Web/InstallerKit/README.md) owns routes, components, and styles.
 [Where's distribution guide](../Apple/Apps/Where/DISTRIBUTION.md) owns its signing setup and device validation.
 
@@ -183,7 +201,9 @@ Rows sort by the sum of added and deleted lines, largest first. File count break
 
 **App code**, **Tests** and **Tooling** show indented rows when the category spans multiple groups and has more than 50 lines added and deleted combined. For example, 26 additions and 25 deletions qualify even though the net change is +1. Child rows use the same sort order. Only the parent counts contribute to the total.
 
-App code and tests use the module name from the directory above `Sources`, `Tests` or `SnapshotTests` in the diff, so a deleted module still has a name. Sites under `Web/` use the same label for source and tests. Flyover and InstallerKit retain **Flyover Web** and **InstallerKit Site** across historical moves. The editor uses **SubwayMosaic**. Files without a module name, such as `Workspace.swift`, appear under **Other** within the category.
+App code and tests use the module name from the directory above `Sources`, `Tests` or `SnapshotTests` in the diff, so a deleted module still has a name. For a shipping host under `Apple/Apps/<Product>/App`, the product supplies the name. Where's host and its tests keep the **Where** label across the move. Siblings such as **WhereUI** keep their own names.
+
+Sites under `Web/` use the same label for source and tests. Flyover and InstallerKit retain **Flyover Web** and **InstallerKit Site** across historical moves. The editor uses **SubwayMosaic**. Files without a module name, such as `Workspace.swift`, appear under **Other** within the category.
 
 Tooling uses the group under `Tools/` (such as **CI** or **Reports**), the owning module for module-local tools, or the prototype name under `Prototypes/`. Standalone commands and scripts directly under `Tools/` use their names without file extensions. Dedicated directories such as `.circleci/` use the directory name.
 
@@ -201,7 +221,7 @@ Every push to `main` and every PR directly targeting `main` runs all checks, inc
 | --- | --- |
 | Lint & Formatting | Guidance links, ShellCheck, SwiftFormat, SF Symbols, string catalogs and attribution on GitHub macOS |
 | Web Checks & Tests | Python, TypeScript and CSS lint and the lint regression tests on GitHub Linux |
-| Tool Tests | All [tool groups](#testing), RegionKit GIS tests, CircleCI helper tests and the snapshot plan on GitHub macOS, plus every TLA+ concern on Linux |
+| Tool Tests | All [tool groups](#testing), installed catalog tests, RegionKit GIS tests, CircleCI helper tests and the snapshot plan on GitHub macOS, plus every TLA+ concern on Linux |
 | Bumper Bowling | Configuration, rule tests and architecture lint on GitHub macOS |
 | Build & Test (macOS) | Host regressions, optional Mr Review host and Catalyst jobs, and both unsigned installer preflights on GitHub macOS |
 | iOS CI | Both iOS schemes, all [website checks](#web-checks-on-circleci) on CircleCI Macs and the Linux coverage check |
@@ -216,7 +236,7 @@ The unit worker runs every logical unit bundle and enumerates the compiled snaps
 
 ### Web checks on CircleCI
 
-The [web worker](CI/web_worker.py) installs npm dependencies once, hydrates Mosaic images, and checks and unit-tests all workspaces. It also runs Flyover’s command and loader tests and the `test:browser` script of every workspace that defines one. Playwright uses Flyover’s test server and a production Mosaic build mounted under `/Stuff/subway-tile/`. Every configured project needs a passing case. Inspect JSON reports and traces under the `web` artifact.
+The [web worker](CI/web_worker.py) installs Node, Python and uv through mise, installs npm dependencies once, hydrates Mosaic images, and checks and unit-tests all workspaces. It also runs Flyover’s command and loader tests and the `test:browser` script of every workspace that defines one. Playwright uses Flyover’s test server and a production Mosaic build mounted under `/Stuff/subway-tile/`. Every configured project needs a passing case. Inspect JSON reports and traces under the `web` artifact.
 
 On macOS with mise and Git LFS installed, run `python3 -m Tools.CI.web_worker` at the root to reproduce the job. It replaces `node_modules` with a clean install, binds local ports 4329 and 4398 and prints the results directory. Use [the site commands](#browser-prototypes) for a smaller local check.
 
@@ -355,13 +375,16 @@ Use `./test --all` for units, `./test --snapshots` for images and `./test --ever
 
 Full units share a host across grouped library modules. Named bundles and `--only ModuleTests/Suite/test()` keep their logical names. The same identifiers work with `--test-artifacts` from a full build. Suite ownership in the build manifest lets the JUnit exporter and failure reports recover the original module.
 
-Install the site dependencies before these checks, the retained installer tests or snapshot builds:
+Install the pinned tools and site dependencies before the retained installer tests or snapshot builds.
+The [catalog project](InstallerKit/Catalog/pyproject.toml) has its own isolated suite. Run it alongside the Python and Ruby groups.
 
 ```bash
+mise install
 mise exec -- npm ci
 ```
 
 ```bash
+python3 -B -m Tools.InstallerKit.catalog_project test
 python3 -m Tools.Testing.tool_tests
 python3 -m Tools.Testing.tool_tests --group Reports
 python3 -m Tools.Testing.tool_tests --language python
@@ -371,8 +394,13 @@ python3 -m Tools.Testing.tool_tests --language ruby
 Without options the runner discovers both languages in `Tools/Tests` (shared), each `Tools/<group>/Tests` and product command tests under `Apple/**/Tools/Tests/Commands`. Repeat `--group` for a union. Run an individual Python case by its qualified name with `python3 -m unittest`. Use `--list` to inspect the inventory without executing cases.
 
 These Python and Ruby tests must not require Xcode, Java/TLC, networking, or the developer's real
-repository state. Add shared fixtures under `Tools/Tests/Fixtures`; otherwise
-create the smallest useful input in the test's temporary directory.
+repository state. Create the smallest useful input in the test's temporary directory.
+Keep helpers shared by suites in one group under `Tools/<group>/Tests/Support/`.
+For example, the model inventory and capture tests share the [model fixture builder](TLA/Tests/Support/model_fixture.py).
+The [discovery rules](repository.py) also apply inside `Support/`, so reserve `test_*.py` and `*_test.rb` for tests.
+Keep cross-group test services independent of the products that use them. For example, the [CircleCI fake](Testing/circleci_distribution_fixtures.py) accepts a workflow, job and artifact from each suite. [Installer archive helpers](InstallerKit/Tests/Support/archive.py) stay with the installer tests.
+
+The [two fixture launchers](Tests/Fixtures/) preserve the commands used by [npm](../Web/InstallerKit/package.json) and [the native build](../Tests/Project.swift). From Python, import [InstallerKit’s examples](InstallerKit/Examples/) directly. Importing a launcher back into InstallerKit would make the two packages depend on each other.
 
 The install site's image tests run on the pinned iOS simulator:
 
@@ -380,7 +408,7 @@ The install site's image tests run on the pinned iOS simulator:
 ./test ToolsSnapshotTests --review
 ```
 
-Local and CircleCI builds run [the fixture generator](Tests/Fixtures/installer_update_site_snapshots.py) against the production Astro build every time. The bundle loads those pages in offline
+Local and CircleCI builds run [the fixture generator](InstallerKit/Examples/installer_update_site_snapshots.py) against the production Astro build every time. The bundle loads those pages in offline
 `WKWebView` instances through `SnapshotKitTesting.assertHTMLSnapshots`.
 The generator inlines the emitted CSS and artwork for offline capture.
 References cover the main-build homepage, app PR pages, release details, unavailable commit history,

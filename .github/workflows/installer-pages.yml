@@ -37,7 +37,7 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@v5
         with:
-          install_args: node
+          install_args: node python uv
       - name: Install site dependencies
         run: mise exec node -- npm ci
       - name: Prepare install pages, manifests, and catalog

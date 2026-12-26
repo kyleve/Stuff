@@ -7,7 +7,8 @@ import unittest
 import zipfile
 
 from Tools.InstallerKit.installer_apps import load_app, REGISTRY, validate_app_id
-from Tools.InstallerKit.installer_distribution import Publication, validate_ipa
+from Tools.InstallerKit.distribution_policy import Publication
+from Tools.InstallerKit.ipa import open_for_run
 
 
 class InstallerAppsTests(unittest.TestCase):
@@ -42,6 +43,11 @@ class InstallerAppsTests(unittest.TestCase):
                 "InstallerAppID": app.id,
                 "InstallerGitSHA": sha,
                 "InstallerGitStatus": "clean",
+                "InstallerRepositoryURL": "https://github.com/fixture/Stuff",
+                "InstallerChannel": "main",
+                "InstallerRun": "12",
+                "InstallerAttempt": "1",
+                "InstallerFeedURL": "https://fixture.github.io/Stuff/updates.json",
                 "ExampleAudience": "development",
             }
             ipa = root / "Example.ipa"
@@ -52,9 +58,22 @@ class InstallerAppsTests(unittest.TestCase):
                     "_CodeSignature/CodeResources",
                 ):
                     archive.writestr(f"{app.bundle_path}/{resource}", b"signed fixture")
-            validate_ipa(ipa, Publication(sha, None), app)
+
+            def check(app):
+                with open_for_run(
+                    ipa,
+                    app,
+                    Publication(sha, None),
+                    repository="fixture/Stuff",
+                    run="12",
+                    attempt="1",
+                    feed_url="https://fixture.github.io/Stuff/updates.json",
+                ) as inspection:
+                    inspection.check_product()
+
+            check(app)
             with self.assertRaises((ValueError, KeyError)):
-                validate_ipa(ipa, Publication(sha, None), load_app("where"))
+                check(load_app("where"))
 
     def test_registry_rejects_duplicate_apps_bundles_and_unsafe_paths(self):
         original = json.loads(REGISTRY.read_text())
@@ -142,13 +161,33 @@ class InstallerAppsTests(unittest.TestCase):
             ["where", "throw"],
         )
         self.assertEqual(enabled_apps({"THROW_DISTRIBUTION_ENABLED": "false"}), [])
-        self.assertEqual(archive_product("throw"), "Throw")
+        self.assertEqual(archive_product("throw").name, "Throw")
         with tempfile.TemporaryDirectory() as temporary:
             signing = Path(temporary) / "signing.json"
             for product in ("Where", "../Throw", "Throw\n"):
                 signing.write_text(json.dumps({"throw": {"product": product}}))
                 with self.subTest(product=product), self.assertRaises(ValueError):
                     archive_product("throw", signing_path=signing)
+
+    def test_malformed_signing_environment_cannot_disable_the_entitlement_check(self):
+        from Tools.InstallerKit.installer_apps import archive_product
+
+        with tempfile.TemporaryDirectory() as temporary:
+            signing = Path(temporary) / "signing.json"
+            for invalid in (None, "", False):
+                with self.subTest(value=invalid):
+                    signing.write_text(
+                        json.dumps(
+                            {
+                                "where": {
+                                    "product": "Where",
+                                    "icloud_environment": invalid,
+                                }
+                            }
+                        )
+                    )
+                    with self.assertRaisesRegex(ValueError, "iCloud environment"):
+                        archive_product("where", signing_path=signing)
 
     def test_selection_command_outputs_multiple_apps_without_credentials(self):
         import subprocess

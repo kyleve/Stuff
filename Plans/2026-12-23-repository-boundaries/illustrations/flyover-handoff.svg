@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="536" height="400" viewBox="0 0 536 400" role="img" aria-labelledby="title description">
+  <title id="title">A viewer update can reuse a daily capture</title>
+  <desc id="description">Proposed example. A single successful CircleCI capture at commit A produces a verified archive of screenshots, thumbnails and manifests. After the viewer changes at B, Linux combines those files with the new viewer. The finished Flyover website can then join the shared Pages site.</desc>
+  <rect width="536" height="400" fill="white"/>
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" fill="#172e43">
+    <text x="16" y="27" font-size="21" font-weight="bold">What changes when we edit the viewer?</text>
+    <g font-size="16" fill="#465f75">
+      <text x="16" y="52">Proposed example · Where on two different commits</text>
+    </g>
+    <g font-size="18" text-anchor="middle">
+      <rect x="16" y="70" width="242" height="76" rx="9" fill="#edf3f8" stroke="#9ab0c5"/>
+      <text x="137" y="100" font-weight="bold">Capture at A</text>
+      <text x="137" y="126" fill="#31506c">CircleCI · iOS simulator</text>
+      <path d="M137 146V171" stroke="#416383" stroke-width="2"/>
+      <path d="M131 166L137 174L143 166Z" fill="#416383"/>
+      <rect x="16" y="176" width="242" height="102" rx="9" fill="#edf3f8" stroke="#9ab0c5"/>
+      <text x="137" y="205" font-weight="bold">Keep A’s archive</text>
+      <text x="137" y="232" fill="#31506c">Manifest, screenshots</text>
+      <text x="137" y="254" fill="#31506c">and thumbnails</text>
+      <rect x="278" y="176" width="242" height="102" rx="9" fill="#e3f5ed" stroke="#77b9a0"/>
+      <text x="399" y="205" font-weight="bold" fill="#005e51">Build viewer B</text>
+      <text x="399" y="232" fill="#005e51">Linux · Astro</text>
+      <text x="399" y="254" fill="#005e51">No simulator needed</text>
+      <path d="M137 278V300H399V278M268 300V318" stroke="#416383" stroke-width="2" fill="none"/>
+      <path d="M262 313L268 321L274 313Z" fill="#416383"/>
+      <rect x="16" y="323" width="504" height="67" rx="9" fill="#17394f"/>
+      <text x="268" y="350" fill="white" font-weight="bold">One complete Flyover website</text>
+      <text x="268" y="375" fill="#deedf7">Visitors see A’s screens through B’s viewer.</text>
+    </g>
+  </g>
+</svg>

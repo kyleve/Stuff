@@ -1,59 +1,43 @@
 import base64
-from dataclasses import replace
 import io
 import json
 from pathlib import Path
 import plistlib
-import subprocess
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 
-from Tools.InstallerKit.installer_apps import load_app
-from Tools.InstallerKit.installer_update_feed import (
-    BuildStatus,
-    ClearPreparing,
-    GitHubUpdateFeed,
-    apply_change,
-    changes_since,
-    main,
+from Tools.InstallerKit.Catalog.src.installer_catalog.catalog import BuildStatus
+from Tools.InstallerKit.catalog_manager import apply_change
+from Tools.InstallerKit.catalog_writer import (
     publish_receipt,
     publish_status,
+    retire_pull_request,
 )
-from Tools.Tests.Fixtures.where_distribution_fixtures import SHA
-from Tools.Tests.Fixtures.installer_update_fixtures import catalog as app_catalog
-from Tools.InstallerKit.installer_installation import manifest_url
-from Tools.InstallerKit.github_releases import asset_url
-from Tools.InstallerKit.installer_update_site import render_site
+from Tools.InstallerKit.distribution_policy import Retirement
+from Tools.InstallerKit.github_catalog import GitHubUpdateFeed
+from Tools.InstallerKit.installer_update_feed import main
+from Tools.InstallerKit.Tests.Support.where_distribution_fixtures import SHA
+from Tools.InstallerKit.Examples.installer_update_fixtures import catalog as app_catalog
+from Tools.InstallerKit.installer_installation import asset_url, manifest_url
+from Tools.InstallerKit.installer_update_site import build_installer
 
-APP = load_app("where")
-REPO = "fixture/Stuff"
-FEED_URL = "https://fixture.github.io/Stuff/updates.json"
-
-
-def release(run, sha=SHA, attempt=1, channel="pr-42"):
-    return {
-        "id": {"run": run, "attempt": attempt},
-        "sha": sha,
-        "publishedAt": "2026-10-18T00:00:00Z",
-        "manifestURL": manifest_url(
-            FEED_URL, "where", channel, {"run": run, "attempt": attempt}
-        ),
-        "ipaURL": asset_url(REPO, "where", channel, {"run": run, "attempt": attempt}),
-        "bundleVersion": "1",
-        "baseSHA": None,
-        "historyChanged": False,
-        "commits": [],
-    }
+from Tools.InstallerKit.Tests.Support.catalog_fixtures import (
+    APP,
+    REPO,
+    FEED_URL,
+    FeedServer,
+    pull_request,
+    receipt,
+    empty,
+    release,
+    release_record,
+)
 
 
-def empty():
-    return {"schemaVersion": 3, "apps": []}
-
-
-class InstallerUpdateFeedTests(unittest.TestCase):
+class GitHubCatalogTests(unittest.TestCase):
     def test_deployment_before_first_publication_reads_an_empty_catalog_without_writing(
         self,
     ):
@@ -149,81 +133,54 @@ class InstallerUpdateFeedTests(unittest.TestCase):
                     feed.load_for_deployment()
                 transport.assert_called_once()
 
-    def test_progress_preserves_releases_and_cannot_regress_a_newer_attempt(self):
-        previous = apply_change(empty(), APP, "main", release(1, channel="main"))
-        preparing = BuildStatus("preparing", {"run": 2, "attempt": 1}, SHA)
-        catalog = apply_change(previous, APP, "pr-42", preparing)
-        channel = catalog["apps"][0]["channels"][1]
-        self.assertFalse(channel["active"])
-        self.assertEqual(channel["releases"], [])
-        self.assertEqual(channel["buildStatus"], preparing.metadata())
-        self.assertEqual(
-            catalog["apps"][0]["channels"][0], previous["apps"][0]["channels"][0]
-        )
-        failed = apply_change(
-            catalog, APP, "pr-42", BuildStatus("failed", preparing.identifier, SHA)
-        )
-        self.assertEqual(apply_change(failed, APP, "pr-42", preparing), failed)
-        retry = BuildStatus("preparing", {"run": 2, "attempt": 2}, SHA)
-        retrying = apply_change(failed, APP, "pr-42", retry)
-        self.assertEqual(
-            apply_change(
-                retrying, APP, "pr-42", BuildStatus("failed", preparing.identifier, SHA)
-            ),
-            retrying,
-        )
-        published = apply_change(retrying, APP, "pr-42", release(2, attempt=2))
-        self.assertNotIn("buildStatus", published["apps"][0]["channels"][1])
-        self.assertEqual(
-            apply_change(
-                published, APP, "pr-42", BuildStatus("failed", retry.identifier, SHA)
-            ),
-            published,
-        )
-        rebuilding = apply_change(
-            published,
-            APP,
-            "pr-42",
-            BuildStatus("preparing", {"run": 3, "attempt": 1}, SHA),
-        )
-        self.assertTrue(rebuilding["apps"][0]["channels"][1]["active"])
-        self.assertEqual(
-            rebuilding["apps"][0]["channels"][1]["releases"], [release(2, attempt=2)]
-        )
-        retired = apply_change(rebuilding, APP, "pr-42", None)
-        self.assertFalse(retired["apps"][0]["channels"][1]["active"])
-        self.assertNotIn("buildStatus", retired["apps"][0]["channels"][1])
-        self.assertEqual(
-            catalog["apps"][0]["channels"][1]["buildStatus"], preparing.metadata()
-        )
-
-    def test_clearing_a_superseded_run_protects_other_commits_runs_and_later_attempts(
+    def test_first_publication_creates_branch_at_main_and_writes_without_a_revision(
         self,
     ):
-        identity = {"run": 2, "attempt": 1}
-        pending = BuildStatus("preparing", identity, SHA)
-        stale = ClearPreparing(identity, SHA)
-        published = apply_change(empty(), APP, "main", release(1, channel="main"))
-        preparing = apply_change(published, APP, "main", pending)
-        self.assertEqual(apply_change(preparing, APP, "main", stale), published)
-        self.assertEqual(apply_change(empty(), APP, "main", stale), empty())
-        for other in (
-            apply_change(preparing, APP, "main", BuildStatus("failed", identity, SHA)),
-            apply_change(
-                preparing, APP, "main", BuildStatus("preparing", identity, "b" * 40)
-            ),
-            apply_change(
-                preparing,
-                APP,
-                "main",
-                BuildStatus("preparing", {"run": 2, "attempt": 2}, SHA),
-            ),
-            apply_change(preparing, APP, "main", None),
-            apply_change(preparing, APP, "main", release(3, channel="main")),
-            apply_change(published, APP, "pr-42", pending),
-        ):
-            self.assertEqual(apply_change(other, APP, "main", stale), other)
+        transport = Mock(side_effect=[None, None, {"object": {"sha": SHA}}, {}, {}])
+        feed = GitHubUpdateFeed(REPO, "fake", transport)
+        catalog, revision = feed.load_for_update()
+        self.assertEqual(catalog, empty())
+        self.assertTrue(
+            feed.replace(catalog, revision=revision, message="First release")
+        )
+        requests = [call.args[0] for call in transport.call_args_list]
+        self.assertTrue(requests[2].full_url.endswith("/git/ref/heads/main"))
+        self.assertEqual(requests[3].method, "POST")
+        self.assertEqual(
+            json.loads(requests[3].data),
+            {"ref": "refs/heads/installer-update-feed", "sha": SHA},
+        )
+        self.assertEqual(requests[4].method, "PUT")
+        self.assertNotIn("sha", json.loads(requests[4].data))
 
+    def test_concurrent_branch_creation_requires_a_successful_lookup(self):
+        with HTTPError("fixture", 422, "already exists", {}, io.BytesIO()) as conflict:
+            rejected = ValueError("HTTP 422")
+            rejected.__cause__ = conflict
+            branch = {"object": {"sha": SHA}}
+            transport = Mock(
+                side_effect=[None, None, branch, rejected, ValueError("missing branch")]
+            )
+            feed = GitHubUpdateFeed(REPO, "fake", transport)
+            catalog, revision = feed.load_for_update()
+            with self.assertRaisesRegex(ValueError, "missing branch"):
+                feed.replace(catalog, revision=revision, message="First release")
+        lookup = transport.call_args
+        self.assertEqual(lookup.args[0].method, "GET")
+        self.assertTrue(
+            lookup.args[0].full_url.endswith("/git/ref/heads/installer-update-feed")
+        )
+        self.assertFalse(lookup.kwargs["allow_missing"])
+
+    def test_size_limit_counts_encoded_bytes_before_sending_the_catalog(self):
+        transport = Mock()
+        feed = GitHubUpdateFeed(REPO, "fake", transport)
+        with self.assertRaisesRegex(ValueError, "too large"):
+            feed.replace({"large": "é" * 450_000}, revision="before", message="Too big")
+        transport.assert_not_called()
+
+
+class InstallerUpdateFeedTests(unittest.TestCase):
     @staticmethod
     def clear_command(attempt):
         return main(
@@ -255,33 +212,27 @@ class InstallerUpdateFeedTests(unittest.TestCase):
             ("", False, False),
         ):
             with self.subTest(head=head):
-                saved = []
-                feed = Mock()
-
-                def save(app, channel, change, current):
-                    if not current():
-                        return False
-                    saved.append(apply_change(catalog, app, channel, change(None)))
-                    return True
-
-                feed.save.side_effect = save
+                service = FeedServer(catalog)
+                feed = GitHubUpdateFeed(REPO, "fake", service)
                 with (
                     patch(
                         "Tools.InstallerKit.installer_update_feed.GitHubUpdateFeed",
                         return_value=feed,
                     ),
                     patch(
-                        "Tools.InstallerKit.installer_distribution.github_fetch",
+                        "Tools.InstallerKit.installer_update_feed.github_fetch",
                         return_value={"object": {"sha": head}},
                     ),
                     redirect_stderr(io.StringIO()),
                 ):
                     code = self.clear_command(1)
                     self.assertEqual(code, 0 if success else 1)
-                self.assertEqual(len(saved), int(clears))
-                self.assertEqual(feed.deploy.called, clears)
+                self.assertEqual(len(service.writes), int(clears))
+                self.assertEqual(service.dispatches, int(clears))
                 if clears:
-                    self.assertNotIn("buildStatus", saved[0]["apps"][0]["channels"][0])
+                    self.assertNotIn(
+                        "buildStatus", service.catalog["apps"][0]["channels"][0]
+                    )
 
     def test_clear_command_does_not_dispatch_for_replaced_or_absent_progress(self):
         preparing = BuildStatus("preparing", {"run": 3, "attempt": 1}, SHA)
@@ -293,14 +244,13 @@ class InstallerUpdateFeedTests(unittest.TestCase):
             feed = GitHubUpdateFeed(REPO, "fixture-token", Mock())
             with (
                 self.subTest(catalog=catalog),
-                patch.object(feed, "ensure_branch"),
                 patch.object(feed, "load", return_value=(catalog, "revision")),
                 patch(
                     "Tools.InstallerKit.installer_update_feed.GitHubUpdateFeed",
                     return_value=feed,
                 ),
                 patch(
-                    "Tools.InstallerKit.installer_distribution.github_fetch",
+                    "Tools.InstallerKit.installer_update_feed.github_fetch",
                     return_value={"object": {"sha": "b" * 40}},
                 ),
             ):
@@ -332,7 +282,6 @@ class InstallerUpdateFeedTests(unittest.TestCase):
 
                 feed = GitHubUpdateFeed(REPO, "fixture-token", transport)
                 with (
-                    patch.object(feed, "ensure_branch"),
                     patch.object(
                         feed, "load", side_effect=lambda: (catalog, "revision")
                     ),
@@ -341,7 +290,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
                         return_value=feed,
                     ),
                     patch(
-                        "Tools.InstallerKit.installer_distribution.github_fetch",
+                        "Tools.InstallerKit.installer_update_feed.github_fetch",
                         return_value={"object": {"sha": "b" * 40}},
                     ),
                     redirect_stderr(io.StringIO()),
@@ -363,15 +312,6 @@ class InstallerUpdateFeedTests(unittest.TestCase):
                 )
                 self.assertEqual(calls, expected)
 
-    def test_publishing_an_older_success_preserves_newer_build_progress(self):
-        preparing = BuildStatus("preparing", {"run": 3, "attempt": 1}, SHA)
-        catalog = apply_change(empty(), APP, "pr-42", preparing)
-        published = apply_change(catalog, APP, "pr-42", release(2))
-        self.assertTrue(published["apps"][0]["channels"][0]["active"])
-        self.assertEqual(
-            published["apps"][0]["channels"][0]["buildStatus"], preparing.metadata()
-        )
-
     def test_stale_progress_cannot_revive_closed_unlabeled_or_changed_prs(self):
         pr = {
             "state": "open",
@@ -386,8 +326,8 @@ class InstallerUpdateFeedTests(unittest.TestCase):
             {**pr, "head": {**pr["head"], "repo": {"full_name": "other/Stuff"}}},
         ]
         for value in invalid:
-            feed = Mock(repository=REPO)
-            feed.save.side_effect = lambda app, channel, change, current: current()
+            service = FeedServer(empty())
+            feed = GitHubUpdateFeed(REPO, "fake", service)
             publish_status(
                 "where",
                 "pr-42",
@@ -395,7 +335,8 @@ class InstallerUpdateFeedTests(unittest.TestCase):
                 feed,
                 lambda _: value,
             )
-            feed.deploy.assert_not_called()
+            self.assertEqual(service.writes, [])
+            self.assertEqual(service.dispatches, 0)
 
     def test_status_command_publishes_progress_without_advertising_an_install(self):
         saved = []
@@ -449,7 +390,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
                     return_value=feed,
                 ),
                 patch(
-                    "Tools.InstallerKit.installer_distribution.github_fetch",
+                    "Tools.InstallerKit.installer_update_feed.github_fetch",
                     return_value={"object": {"sha": SHA}},
                 ),
                 redirect_stdout(io.StringIO()) as stdout,
@@ -478,36 +419,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
                 publish_status(
                     "where", "pr-42", BuildStatus(state, identifier, sha), feed, Mock()
                 )
-            feed.save.assert_not_called()
-            feed.deploy.assert_not_called()
-
-    def test_publication_preserves_other_channels_and_bounds_history(self):
-        catalog = apply_change(empty(), APP, "main", release(1, channel="main"))
-        for run in range(1, 105):
-            catalog = apply_change(catalog, APP, "pr-42", release(run))
-        self.assertEqual(
-            catalog["apps"][0]["channels"][0]["releases"], [release(1, channel="main")]
-        )
-        self.assertEqual(len(catalog["apps"][0]["channels"][1]["releases"]), 100)
-        self.assertEqual(catalog["apps"][0]["channels"][1]["releases"][0], release(104))
-
-    def test_older_reruns_cannot_replace_newer_builds_and_retirement_keeps_history(
-        self,
-    ):
-        catalog = apply_change(empty(), APP, "pr-42", release(10))
-        self.assertEqual(
-            apply_change(catalog, APP, "pr-42", release(9, attempt=20)), catalog
-        )
-        rerun = apply_change(catalog, APP, "pr-42", release(10, attempt=2))
-        self.assertEqual(
-            rerun["apps"][0]["channels"][0]["releases"][0]["id"]["attempt"], 2
-        )
-        retired = apply_change(rerun, APP, "pr-42", None)
-        self.assertFalse(retired["apps"][0]["channels"][0]["active"])
-        self.assertEqual(
-            retired["apps"][0]["channels"][0]["releases"],
-            rerun["apps"][0]["channels"][0]["releases"],
-        )
+            self.assertEqual(feed.method_calls, [])
 
     def test_batch_retirement_keeps_history_and_recovers_a_missed_dispatch(self):
         catalog = apply_change(empty(), APP, "pr-42", release(1))
@@ -515,7 +427,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
         for name, state in (("removed", "failed"), ("disabled", "preparing")):
             catalog = apply_change(
                 catalog,
-                replace(APP, id=name, bundle_identifier="com.example." + name),
+                dict(APP, id=name, bundleIdentifier="com.example." + name),
                 "pr-42",
                 BuildStatus(state, {"run": 3, "attempt": 1}, SHA),
             )
@@ -525,7 +437,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
         feed.deploy = Mock(side_effect=[ValueError("missed dispatch"), None])
         closed = Mock(return_value={"state": "closed"})
         with self.assertRaisesRegex(ValueError, "missed dispatch"):
-            feed.retire(42, closed)
+            retire_pull_request(Retirement(42), feed, closed)
         feed.request.assert_called_once()
         method, _, body = feed.request.call_args.args
         self.assertEqual((method, body["sha"]), ("PUT", "before"))
@@ -538,12 +450,14 @@ class InstallerUpdateFeedTests(unittest.TestCase):
         self.assertEqual(
             saved["apps"][-1]["channels"][0], catalog["apps"][-1]["channels"][0]
         )
-        self.assertEqual(saved["apps"][-1]["channels"][1]["releases"], [release(1)])
+        self.assertEqual(
+            saved["apps"][-1]["channels"][1]["releases"], [release_record(1)]
+        )
         feed.load.return_value = saved, "after"
-        feed.retire(42, closed)
-        feed.retire(43, closed, retry=True)
+        retire_pull_request(Retirement(42), feed, closed)
+        retire_pull_request(Retirement(43), feed, closed, retry=True)
         feed.deploy.assert_called_once()
-        feed.retire(42, closed, retry=True)
+        retire_pull_request(Retirement(42), feed, closed, retry=True)
         self.assertEqual(feed.deploy.call_count, 2)
         feed.request.assert_called_once()
 
@@ -565,98 +479,30 @@ class InstallerUpdateFeedTests(unittest.TestCase):
                 "base": repo,
             }
             fetch = Mock(side_effect=[{"state": "closed"}, relabeled])
-            feed.retire(42, fetch)
+            retire_pull_request(Retirement(42), feed, fetch)
         self.assertEqual(fetch.call_count, 2)
         feed.request.assert_called_once()
         feed.deploy.assert_not_called()
 
-    def test_commit_history_keeps_skipped_commits_and_identifies_rewrites(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-
-            def git(*args):
-                return subprocess.run(
-                    ["git", *args], cwd=root, check=True, text=True, capture_output=True
-                ).stdout.strip()
-
-            git("init", "-q")
-            git("config", "user.email", "fixture@example.invalid")
-            git("config", "user.name", "Fixture")
-            git("config", "commit.gpgsign", "false")
-            git("config", "core.hooksPath", "/dev/null")
-            git("commit", "--allow-empty", "-qm", "First")
-            first = git("rev-parse", "HEAD")
-            git("commit", "--allow-empty", "-qm", "Second")
-            second = git("rev-parse", "HEAD")
-            git("commit", "--allow-empty", "-qm", "Third")
-            third = git("rev-parse", "HEAD")
-
-            def run(args, **kwargs):
-                return subprocess.run(args, cwd=root, **kwargs)
-
-            changes = changes_since(release(1, first), third, run)
-            self.assertEqual(
-                [commit["sha"] for commit in changes["commits"]], [third, second]
-            )
-            self.assertFalse(changes["historyChanged"])
-            git("checkout", "--detach", first)
-            git("commit", "--allow-empty", "-qm", "Rewritten")
-            changes = changes_since(release(2, third), git("rev-parse", "HEAD"), run)
-            self.assertTrue(changes["historyChanged"])
-            self.assertEqual(
-                [commit["subject"] for commit in changes["commits"]], ["Rewritten"]
-            )
-
-    def test_unavailable_ancestry_is_explicit(self):
-        run = Mock(return_value=Mock(returncode=1))
-        changes = changes_since(release(1), "b" * 40, run)
-        self.assertTrue(changes["historyChanged"])
-        self.assertIsNone(changes["baseSHA"])
-        self.assertEqual(changes["commits"], [])
-
     def test_cas_conflict_reloads_and_preserves_concurrent_app(self):
-        catalogs = [
-            empty(),
-            app_catalog("example", "Example Dev", "com.example.development"),
-        ]
-        writes = []
-
-        def transport(request, allow_missing=False):
-            if "/git/ref/" in request.full_url:
-                return {"object": {"sha": SHA}}
-            if request.method == "GET":
-                catalog = catalogs[min(len(writes), 1)]
-                return {
-                    "sha": str(len(writes)),
-                    "encoding": "base64",
-                    "content": base64.b64encode(json.dumps(catalog).encode()).decode(),
-                }
-            body = json.loads(request.data)
-            writes.append(json.loads(base64.b64decode(body["content"])))
-            if len(writes) == 1:
-                with HTTPError(
-                    request.full_url, 409, "conflict", {}, io.BytesIO()
-                ) as error:
-                    raise ValueError("conflict") from error
-            return {}
-
-        feed = GitHubUpdateFeed("fixture/Stuff", "fixture-token", transport)
-        current = Mock(return_value=True)
+        other = app_catalog("example", "Example Dev", "com.example.development")
+        service = FeedServer(empty())
+        service.rejected_write = (409, other)
+        feed = GitHubUpdateFeed(REPO, "fake", service)
+        fetch = Mock(return_value=pull_request())
         progress = BuildStatus("preparing", {"run": 2, "attempt": 1}, SHA)
-        self.assertTrue(feed.save(APP, "pr-42", lambda _: progress, current))
-        self.assertEqual(
-            [app["id"] for app in writes[-1]["apps"]], ["example", "where"]
-        )
-        self.assertEqual(writes[-1]["apps"][0], catalogs[1]["apps"][0])
-        self.assertEqual(writes[-1]["apps"][1]["channels"][0]["name"], "pr-42")
-        self.assertEqual(
-            writes[-1]["apps"][1]["channels"][0]["buildStatus"], progress.metadata()
-        )
-        self.assertEqual(current.call_count, 2)
+        publish_status(APP["id"], "pr-42", progress, feed, fetch)
+        apps = service.catalog["apps"]
+        self.assertEqual([app["id"] for app in apps], ["example", "where"])
+        self.assertEqual(apps[0], other["apps"][0])
+        self.assertEqual(apps[1]["channels"][0]["name"], "pr-42")
+        self.assertEqual(apps[1]["channels"][0]["buildStatus"], progress.metadata())
+        self.assertEqual(fetch.call_count, 2)
+        self.assertEqual(service.dispatches, 1)
 
     def test_stale_receipt_never_changes_catalog_or_deploys(self):
-        feed = Mock(repository="fixture/Stuff")
-        feed.save.side_effect = lambda app, channel, make_release, current: current()
+        service = FeedServer(empty())
+        feed = GitHubUpdateFeed(REPO, "fake", service)
         receipt = {
             "action": "publish",
             "appID": "where",
@@ -673,82 +519,99 @@ class InstallerUpdateFeedTests(unittest.TestCase):
         publish_receipt(
             receipt, feed, lambda _: {"object": {"sha": "b" * 40}}, FEED_URL
         )
-        feed.deploy.assert_not_called()
+        self.assertEqual(service.writes, [])
+        self.assertEqual(service.dispatches, 0)
 
     def test_pr_publication_uses_live_title_and_preserves_it_through_retirement(self):
-        catalog = empty()
+        service = FeedServer(empty())
+        feed = GitHubUpdateFeed(REPO, "fake", service)
         title = "Fix **refresh** & keep <older builds> working — 更新"
-        pr = {
-            "title": title,
-            "state": "open",
-            "mergeable": True,
-            "labels": [{"name": "installable"}],
-            "head": {"sha": SHA, "repo": {"full_name": REPO}},
-            "base": {"repo": {"full_name": REPO}},
-        }
-        fetch = Mock(return_value=pr)
-        feed = Mock(repository=REPO)
-
-        def save(app, channel, make_release, current):
-            nonlocal catalog
-            if not current():
-                return False
-            catalog = apply_change(catalog, app, channel, make_release(None))
-            return True
-
-        feed.save.side_effect = save
-        receipt = {
-            **release(2),
-            "action": "publish",
-            "appID": "where",
-            "channel": "pr-42",
-            "run": "2",
-            "attempt": "1",
-            "pullRequestTitle": "Stale receipt title",
-        }
-        publish_receipt(
-            receipt, feed, fetch, FEED_URL, run=Mock(return_value=Mock(returncode=1))
-        )
-        published = catalog["apps"][0]["channels"][0]["releases"][0]
+        fetch = Mock(return_value=pull_request(title))
+        publish_receipt(receipt(), feed, fetch, FEED_URL)
+        published = service.catalog["apps"][0]["channels"][0]["releases"][0]
         self.assertEqual(published["pullRequestTitle"], title)
-        self.assertTrue(
-            all(
-                call.args == (f"repos/{REPO}/pulls/42",)
-                for call in fetch.call_args_list
-            )
-        )
-        feed.deploy.assert_called_once()
-        pr["state"] = "closed"
+        fetch.assert_called_once_with(f"repos/{REPO}/pulls/42")
+        self.assertEqual(service.dispatches, 1)
+        fetch.return_value = {"state": "closed"}
         publish_receipt(
             {"action": "retire", "appID": "where", "channel": "pr-42"},
             feed,
             fetch,
             FEED_URL,
         )
-        self.assertFalse(catalog["apps"][0]["channels"][0]["active"])
-        self.assertEqual(catalog["apps"][0]["channels"][0]["releases"][0], published)
+        retired = service.catalog["apps"][0]["channels"][0]
+        self.assertFalse(retired["active"])
+        self.assertEqual(retired["releases"][0], published)
 
-    def test_app_cannot_reuse_a_retained_bundle_identifier(self):
-        catalog = apply_change(empty(), APP, "main", release(1, channel="main"))
-        requests = []
+    def test_receipt_uses_only_the_final_approved_title_after_each_wait(self):
+        waiting = dict(pull_request("Pending"), mergeable=None)
+        for final in (pull_request("Ready"), dict(pull_request(), labels=[])):
+            with (
+                self.subTest(final=final),
+                patch("Tools.InstallerKit.distribution_checks.time.sleep") as sleep,
+            ):
+                fetch = Mock(side_effect=[waiting] * 4 + [final])
+                service = FeedServer(empty())
+                publish_receipt(
+                    receipt(), GitHubUpdateFeed(REPO, "fake", service), fetch, FEED_URL
+                )
+                self.assertEqual(
+                    [call.args[0] for call in sleep.call_args_list], [2, 4, 8, 16]
+                )
+                self.assertEqual(fetch.call_count, 5)
+                if final["labels"]:
+                    self.assertEqual(
+                        service.catalog["apps"][0]["channels"][0]["releases"][0][
+                            "pullRequestTitle"
+                        ],
+                        "Ready",
+                    )
+                    self.assertEqual(service.dispatches, 1)
+                else:
+                    self.assertEqual(service.writes, [])
+                    self.assertEqual(service.dispatches, 0)
 
-        def transport(request, allow_missing=False):
-            requests.append(request)
-            if "/git/ref/" in request.full_url:
-                return {"object": {"sha": SHA}}
-            return {
-                "sha": "revision",
-                "encoding": "base64",
-                "content": base64.b64encode(json.dumps(catalog).encode()).decode(),
-            }
-
-        feed = GitHubUpdateFeed(REPO, "fixture-token", transport)
-        renamed = replace(APP, id="renamed")
-        with self.assertRaisesRegex(
-            ValueError, "Duplicate installer app or bundle identifier"
-        ):
-            feed.save(renamed, "pr-42", lambda _: None, lambda: True)
-        self.assertTrue(all(request.method == "GET" for request in requests))
+    def test_conflicted_receipt_discards_permission_and_title_before_reloading(self):
+        other = app_catalog("example", "Example Dev", "com.example.development")
+        missing = pull_request()
+        del missing["title"]
+        for code in (409, 422):
+            for final in (
+                pull_request("B"),
+                dict(pull_request(), labels=[]),
+                missing,
+                pull_request(" "),
+            ):
+                with self.subTest(code=code, final=final):
+                    service = FeedServer(empty())
+                    service.rejected_write = (code, other)
+                    feed = GitHubUpdateFeed(REPO, "fake", service)
+                    fetch = Mock(side_effect=[pull_request("A"), final])
+                    if not final.get("title", "").strip():
+                        with self.assertRaises((KeyError, ValueError)):
+                            publish_receipt(receipt(), feed, fetch, FEED_URL)
+                    else:
+                        publish_receipt(receipt(), feed, fetch, FEED_URL)
+                    self.assertEqual(fetch.call_count, 2)
+                    self.assertEqual(
+                        service.writes[0]["apps"][0]["channels"][0]["releases"][0][
+                            "pullRequestTitle"
+                        ],
+                        "A",
+                    )
+                    self.assertEqual(service.catalog["apps"][0], other["apps"][0])
+                    if final.get("title") == "B":
+                        self.assertEqual(len(service.writes), 2)
+                        self.assertEqual(
+                            service.catalog["apps"][1]["channels"][0]["releases"][0][
+                                "pullRequestTitle"
+                            ],
+                            "B",
+                        )
+                        self.assertEqual(service.dispatches, 1)
+                    else:
+                        self.assertEqual(len(service.writes), 1)
+                        self.assertEqual(service.dispatches, 0)
 
     def test_publication_command_saves_a_catalog_that_renders_the_exact_ipa_manifest(
         self,
@@ -768,7 +631,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
                 )
             return {}
 
-        published = release(2, channel="main")
+        published = release_record(2, channel="main")
         published["buildDetails"] = {
             "version": "0.9.2",
             "minimumOSVersion": "27.0",
@@ -792,7 +655,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
                     return_value=feed,
                 ),
                 patch(
-                    "Tools.InstallerKit.installer_distribution.github_fetch",
+                    "Tools.InstallerKit.installer_update_feed.github_fetch",
                     return_value={"object": {"sha": SHA}},
                 ),
                 redirect_stdout(io.StringIO()) as stdout,
@@ -818,7 +681,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
             requests[-1].full_url,
             f"https://api.github.com/repos/{REPO}/actions/workflows/installer-pages.yml/dispatches",
         )
-        files = render_site(saved[0], REPO, FEED_URL)
+        files = build_installer(saved[0], REPO, FEED_URL)
         self.assertEqual(json.loads(files["updates.json"]), saved[0])
         self.assertEqual(
             saved[0]["apps"][0]["channels"][0]["releases"][0]["buildDetails"],
@@ -833,7 +696,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
 
     def test_wrong_build_manifest_fails_before_catalog_or_deployment_mutation(self):
         receipt = {
-            **release(2, channel="main"),
+            **release_record(2, channel="main"),
             "action": "publish",
             "appID": "where",
             "channel": "main",
@@ -847,8 +710,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
         fetch = Mock()
         with self.assertRaisesRegex(ValueError, "Manifest URL"):
             publish_receipt(receipt, feed, fetch, FEED_URL)
-        feed.save.assert_not_called()
-        feed.deploy.assert_not_called()
+        self.assertEqual(feed.method_calls, [])
         fetch.assert_not_called()
 
     def test_invalid_build_details_fail_before_catalog_or_deployment_mutation(self):
@@ -864,7 +726,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
         ]
         for details in invalid:
             receipt = {
-                **release(2, channel="main"),
+                **release_record(2, channel="main"),
                 "action": "publish",
                 "appID": "where",
                 "channel": "main",
@@ -876,8 +738,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
             fetch = Mock()
             with self.subTest(details=details), self.assertRaises(ValueError):
                 publish_receipt(receipt, feed, fetch, FEED_URL)
-            feed.save.assert_not_called()
-            feed.deploy.assert_not_called()
+            self.assertEqual(feed.method_calls, [])
             fetch.assert_not_called()
 
     def test_cli_missing_receipt_is_noop_and_failure_reports_nonzero(self):
@@ -909,32 +770,9 @@ class InstallerUpdateFeedTests(unittest.TestCase):
                 ) as feed,
                 redirect_stderr(io.StringIO()) as stderr,
             ):
-                feed.return_value.save.side_effect = ValueError("write rejected")
+                feed.return_value.load_for_update.side_effect = ValueError(
+                    "write rejected"
+                )
                 self.assertEqual(main(args), 1)
                 self.assertIn("write rejected", stderr.getvalue())
                 feed.return_value.deploy.assert_not_called()
-
-    def test_same_channel_and_run_are_isolated_between_apps(self):
-        other = replace(
-            APP,
-            id="example",
-            name="Example Dev",
-            bundle_identifier="com.example.development",
-        )
-        catalog = apply_change(empty(), APP, "pr-42", release(2))
-        other_release = app_catalog(
-            "example", "Example Dev", "com.example.development"
-        )["apps"][0]["channels"][1]["releases"][0]
-        catalog = apply_change(catalog, other, "pr-42", other_release)
-        retired = apply_change(catalog, APP, "pr-42", None)
-        by_id = {app["id"]: app for app in retired["apps"]}
-        self.assertFalse(by_id["where"]["channels"][0]["active"])
-        self.assertTrue(by_id["example"]["channels"][0]["active"])
-        self.assertEqual(by_id["example"]["channels"][0]["releases"], [other_release])
-        with self.assertRaisesRegex(ValueError, "cannot change"):
-            apply_change(
-                catalog,
-                replace(APP, bundle_identifier="com.other.app"),
-                "main",
-                release(3),
-            )

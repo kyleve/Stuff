@@ -1,21 +1,16 @@
-"""Validate installer publication data and prepare Astro's input and public files."""
+"""Run the installed producer once for each batch of local catalogs."""
 
+from contextlib import contextmanager
 from dataclasses import dataclass
-import hashlib
 import json
-import re
-from urllib.parse import urlsplit
+from pathlib import Path
+from subprocess import run
+import tempfile
+from typing import Optional
 
+from Tools.InstallerKit.catalog_project import build_environment, installed_python
+from Tools.InstallerKit.installer_apps import REGISTRY
 from Tools.repository import repository_root
-from Tools.InstallerKit.installer_apps import AppPresentation, load_apps
-from Tools.InstallerKit.installer_installation import (
-    install_url,
-    manifest,
-    manifest_path,
-    site_url,
-    validate_channel,
-)
-from Tools.InstallerKit.installer_update_feed import read_catalog
 
 
 SOURCE_ROOT = repository_root(__file__)
@@ -23,118 +18,83 @@ SOURCE_ROOT = repository_root(__file__)
 
 @dataclass(frozen=True)
 class PreparedSite:
-    """Validated presentation data and the exact files deployed with its pages."""
+    """Only web is an Astro input. Installation files are joined after rendering."""
 
-    data: dict
-    files: dict
-
-
-def app_artwork(app, presentation, base_path, files):
-    """Copy trusted artwork; a missing registration produces a monogram in Astro."""
-    urls = {}
-    for key, path in (
-        ("icon", presentation.icon),
-        ("darkIcon", presentation.dark_icon),
-    ):
-        urls[key] = None
-        if path is None:
-            continue
-        source = (SOURCE_ROOT / path).resolve()
-        if SOURCE_ROOT not in source.parents:
-            raise ValueError("App artwork must stay inside the repository")
-        contents = source.read_bytes()
-        if not contents.startswith(b"\x89PNG\r\n\x1a\n"):
-            raise ValueError(f"App artwork is not a PNG: {path}")
-        relative = f"assets/{app['id']}/{hashlib.sha256(contents).hexdigest()[:16]}.png"
-        files[relative] = contents
-        urls[key] = base_path + relative
-    return {"subtitle": presentation.subtitle, **urls}
+    web: Path
+    install: Optional[Path]
 
 
-def prepare_site(catalog, repository, feed_url, registered_apps=None):
-    """Keep catalog, URL, identity, and retirement policy outside the HTML renderer."""
-    root = site_url(feed_url)
-    base_path = urlsplit(root).path
-    read_catalog(catalog)
-    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
-        raise ValueError("Invalid GitHub repository")
-    registered_apps = load_apps() if registered_apps is None else registered_apps
-    files = {
-        "updates.json": json.dumps(
-            catalog, ensure_ascii=False, separators=(",", ":")
-        ).encode(),
-        ".nojekyll": b"",
-    }
-    apps = []
-    for app in sorted(
-        catalog["apps"], key=lambda value: (value["name"].casefold(), value["id"])
-    ):
-        registered = registered_apps.get(app["id"])
-        if registered and registered.bundle_identifier != app["bundleIdentifier"]:
-            raise ValueError(
-                "Catalog bundle identifier differs from its registered app"
-            )
-        presentation = (
-            registered.presentation
-            if registered
-            else AppPresentation("Development build", None, None)
-        )
-        artwork = app_artwork(app, presentation, base_path, files)
-        channels = []
-        for channel in app["channels"]:
-            validate_channel(app["id"], channel, repository, feed_url)
-            status = channel.get("buildStatus")
-            progress = (
-                {
-                    "state": status["state"],
-                    "runURL": f"https://github.com/{repository}/actions/runs/{status['id']['run']}/attempts/{status['id']['attempt']}",
-                }
-                if status
-                else None
-            )
-            if channel["active"]:
-                for build in channel["releases"]:
-                    path = manifest_path(app["id"], channel["name"], build["id"])
-                    files[path] = manifest(app, build)
-                release = channel["releases"][0]
-                for commit in release["commits"]:
-                    if not re.fullmatch(
-                        r"[0-9a-f]{40}", commit["sha"]
-                    ) or not isinstance(commit["subject"], str):
-                        raise ValueError("Invalid commit in release notes")
-                channels.append(
-                    {
-                        "name": channel["name"],
-                        "state": "active",
-                        "release": release,
-                        "installURL": install_url(release["manifestURL"]),
-                        **({"buildStatus": progress} if progress else {}),
-                    }
-                )
-            elif progress:
-                channels.append({"name": channel["name"], **progress})
-            else:
-                channels.append(
-                    {
-                        "name": channel["name"],
-                        "state": "retired" if channel["releases"] else "unpublished",
-                    }
-                )
-        apps.append(
-            {
-                "id": app["id"],
-                "name": app["name"],
-                "bundleIdentifier": app["bundleIdentifier"],
-                "presentation": artwork,
-                "channels": channels,
+def display_registrations(path):
+    """Signing fields may change independently of what is shown on the site."""
+    values = json.loads(path.read_bytes())
+    if not isinstance(values, list) or not values:
+        raise ValueError("Expected installer app registrations")
+    registrations = []
+    for app in values:
+        fields = {key: app[key] for key in ("id", "name", "bundleIdentifier")}
+        if "site" in app:
+            site = app["site"]
+            if not isinstance(site, dict):
+                raise ValueError("Expected app site presentation")
+            fields["site"] = {
+                key: site[key]
+                for key in ("subtitle", "icon", "darkIcon")
+                if key in site
             }
+        registrations.append(fields)
+    return registrations
+
+
+@contextmanager
+def prepared_sites(
+    catalogs,
+    repository,
+    feed_url,
+    *,
+    install=False,
+    bootstrap=False,
+    registry=REGISTRY,
+):
+    """Yield a fresh directory per input in order, only after the entire batch succeeds."""
+    with tempfile.TemporaryDirectory(prefix="installer-inputs-") as temporary:
+        root = Path(temporary).resolve()
+        inputs = root / "catalogs.json"
+        inputs.write_bytes(
+            json.dumps(catalogs, ensure_ascii=False, allow_nan=False).encode()
         )
-    return PreparedSite(
-        {
-            "siteURL": root,
-            "basePath": base_path,
-            "repository": repository,
-            "apps": apps,
-        },
-        files,
-    )
+        web = root / "web"
+        public = root / "install"
+        args = [
+            "--catalogs",
+            inputs,
+            "--repository",
+            repository,
+            "--feed-url",
+            feed_url,
+            "--artwork-root",
+            SOURCE_ROOT,
+            "--web",
+            web,
+        ]
+        if registry is not None:
+            display = root / "registrations.json"
+            display.write_bytes(json.dumps(display_registrations(registry)).encode())
+            args.extend(["--registrations", display])
+        if install:
+            args.extend(["--install", public])
+        with installed_python(bootstrap=bootstrap) as python:
+            result = run(
+                [python, "-I", "-m", "installer_catalog", *args],
+                cwd=root,
+                env=build_environment(),
+                capture_output=True,
+                text=True,
+            )
+            if result.returncode:
+                raise ValueError(
+                    f"Could not prepare installer catalog: {result.stderr.strip()}"
+                )
+        yield [
+            PreparedSite(web / str(i), public / str(i) if install else None)
+            for i in range(len(catalogs))
+        ]

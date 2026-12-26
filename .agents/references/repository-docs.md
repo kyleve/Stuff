@@ -2,8 +2,10 @@
 
 ## Per-module docs
 
-Every module has `Sources/`, `Tests/`, `README.md`, and `AGENTS.md`; apps also have `Resources/`.
+Apple modules have `Sources/`, `Tests/`, `README.md`, and `AGENTS.md`. Apps also have `Resources/`.
+A shipping host belongs in `Apple/Apps/<Product>/App/` alongside the product's modules and extensions. See [Where](../../Apple/Apps/Where/App/README.md).
 Module groups such as Broadway and Periscope carry the same documentation pair.
+Web workspaces use `src/` and `tests/`. Follow the [tool testing conventions](../../Tools/README.md#testing) for Python and Ruby helpers.
 
 - `README.md` owns the overview, public API, usage, and limitations.
 - `AGENTS.md` links the README and root contract, then states local boundaries, non-obvious constraints, exceptions, and a testing pointer.

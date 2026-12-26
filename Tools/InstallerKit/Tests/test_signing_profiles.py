@@ -11,7 +11,10 @@ from Tools.InstallerKit.signing_profiles import (
     read_profile,
     validate_settings,
 )
-from Tools.Tests.Fixtures.where_distribution_fixtures import profile, write_profiles
+from Tools.InstallerKit.Tests.Support.where_distribution_fixtures import (
+    profile,
+    write_profiles,
+)
 
 TARGETS = (
     Target("Where", "TUIST_WHERE_ADHOC_APP_PROFILE"),

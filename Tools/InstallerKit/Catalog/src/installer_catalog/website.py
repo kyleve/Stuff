@@ -1,0 +1,118 @@
+"""Project the latest visible builds and referenced artwork for the Astro library."""
+
+import hashlib
+from urllib.parse import urlsplit
+
+from .installation import install_url, site_url, validate_displayed_build
+from .registration import AppPresentation
+
+
+def app_artwork(app, presentation, base_path, artwork_root, files):
+    """Copy trusted artwork; a missing registration produces a monogram in Astro."""
+    urls = {}
+    for key, path in (
+        ("icon", presentation.icon),
+        ("darkIcon", presentation.dark_icon),
+    ):
+        urls[key] = None
+        if path is None:
+            continue
+        source = (artwork_root / path).resolve()
+        if artwork_root not in source.parents:
+            raise ValueError("App artwork must stay inside the repository")
+        contents = source.read_bytes()
+        if not contents.startswith(b"\x89PNG\r\n\x1a\n"):
+            raise ValueError(f"App artwork is not a PNG: {path}")
+        relative = f"assets/{app['id']}/{hashlib.sha256(contents).hexdigest()[:16]}.png"
+        files[relative] = contents
+        urls[key] = base_path + relative
+    return {"subtitle": presentation.subtitle, **urls}
+
+
+def channel_data(channel, repository):
+    name = channel["name"]
+    status = channel.get("buildStatus")
+    progress = None
+    if status:
+        run = status["id"]
+        progress = {
+            "state": status["state"],
+            "runURL": f"https://github.com/{repository}/actions/runs/{run['run']}/attempts/{run['attempt']}",
+        }
+    if not channel["active"]:
+        if progress:
+            return {"name": name, **progress}
+        return {
+            "name": name,
+            "state": "retired" if channel["releases"] else "unpublished",
+        }
+
+    release = channel["releases"][0]
+    data = {
+        "name": name,
+        "state": "active",
+        "release": release_data(release),
+        "installURL": install_url(release["manifestURL"]),
+    }
+    if progress:
+        data["buildStatus"] = progress
+    return data
+
+
+def release_data(release):
+    """Keep installation and archive fields out of the browser's input."""
+    identity = release["id"]
+    details = release.get("buildDetails")
+    validate_displayed_build(identity, details)
+    data = {
+        "id": {"run": identity["run"], "attempt": identity["attempt"]},
+        "sha": release["sha"],
+        "publishedAt": release["publishedAt"],
+        "bundleVersion": release["bundleVersion"],
+        "baseSHA": release.get("baseSHA"),
+        "historyChanged": release["historyChanged"],
+        "commits": [
+            {"sha": entry["sha"], "subject": entry["subject"]}
+            for entry in release["commits"]
+        ],
+    }
+    if details:
+        data["buildDetails"] = {
+            key: details[key] for key in ("version", "minimumOSVersion", "sizeBytes")
+        }
+    return data
+
+
+def website(catalog, repository, feed_url, registrations, artwork_root):
+    root = site_url(feed_url)
+    base_path = urlsplit(root).path
+    artwork = {}
+    apps = []
+    for app in sorted(
+        catalog["apps"], key=lambda value: (value["name"].casefold(), value["id"])
+    ):
+        entry = registrations.get(app["id"])
+        branding = (
+            entry.presentation
+            if entry
+            else AppPresentation("Development build", None, None)
+        )
+        apps.append(
+            {
+                "id": app["id"],
+                "name": app["name"],
+                "bundleIdentifier": app["bundleIdentifier"],
+                "presentation": app_artwork(
+                    app, branding, base_path, artwork_root, artwork
+                ),
+                "channels": [
+                    channel_data(channel, repository) for channel in app["channels"]
+                ],
+            }
+        )
+    return {
+        "siteURL": root,
+        "basePath": base_path,
+        "repository": repository,
+        "apps": apps,
+    }, artwork

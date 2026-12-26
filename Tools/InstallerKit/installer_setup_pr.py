@@ -7,6 +7,8 @@ from pathlib import Path
 import re
 import tempfile
 
+from Tools.InstallerKit.distribution_policy import LABEL
+
 
 @dataclass(frozen=True)
 class PullRequest:
@@ -44,7 +46,7 @@ def read_pull_request(repository, number, command):
         repository,
         number,
         sha,
-        any(label.get("name") == "installable" for label in labels),
+        any(label.get("name") == LABEL for label in labels),
     )
 
 
@@ -124,6 +126,6 @@ def request_publication(pr, command):
                 "--repo",
                 pr.repository,
                 "--add-label",
-                "installable",
+                LABEL,
             ]
         )

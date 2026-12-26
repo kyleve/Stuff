@@ -77,6 +77,21 @@ class CIWorkflowTests(unittest.TestCase):
             )
         )
 
+    def test_lint_job_enables_and_installs_the_python_and_web_tools(self):
+        job = self.github["jobs"]["test-web"]
+        required = {"node", "ruff", "python", "uv"}
+        self.assertLessEqual(required, set(job["env"]["MISE_ENABLE_TOOLS"].split(",")))
+        setup = next(
+            step
+            for step in job["steps"]
+            if step.get("uses", "").startswith("jdx/mise-action@")
+        )
+        self.assertLessEqual(required, set(setup["with"]["install_args"].split()))
+        scripts = json.loads((self.root / "package.json").read_text())["scripts"]
+        self.assertIn("npm run lint:python", scripts["lint"])
+        self.assertIn("npm run lint:imports", scripts["lint:python"])
+        self.assertIn("Tools.Architecture.Tests.python_imports", scripts["test:lint"])
+
     def test_github_events_and_protected_contexts(self):
         triggers = self.github.get("on", self.github.get("true"))
         self.assertEqual(
@@ -192,6 +207,7 @@ class CIWorkflowTests(unittest.TestCase):
         for job, commands in {
             "test-tools": [
                 "python3 -B -m Tools.Testing.tool_tests",
+                "python3 -B -m Tools.InstallerKit.catalog_project test",
                 "python3 -m Tools.Testing.run_unittests .circleci/Tests",
                 'mise exec -- "$venv/bin/python" -B -m Tools.Testing.run_unittests Apple/Apps/Where/RegionKit/Tools',
                 "./snapshot-shards check",

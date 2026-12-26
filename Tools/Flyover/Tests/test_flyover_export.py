@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from Tools.Flyover.flyover_export import ExportRequest, build_environment, export_atlas
-from Tools.Flyover.Tests.flyover_test_support import create_flyover_artifact
+from Tools.Flyover.Tests.Support.flyover_test_support import create_flyover_artifact
 
 
 class FlyoverExportTests(unittest.TestCase):

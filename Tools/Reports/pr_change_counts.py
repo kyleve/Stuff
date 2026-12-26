@@ -170,9 +170,17 @@ def framework_name(path):
         return directories[1]
     for index, directory in enumerate(directories):
         if directory.lower() in {"sources", "tests", "snapshottests"}:
+            owner = directories[:index]
+            # Use the product directory so two shipping hosts keep distinct labels.
+            if (
+                len(owner) == 4
+                and owner[:2] == ("Apple", "Apps")
+                and owner[-1] == "App"
+            ):
+                owner = owner[:-1]
             # Never interpolate arbitrary Git paths into Markdown table cells.
-            if index and directories[index - 1].isidentifier():
-                return directories[index - 1]
+            if owner and owner[-1].isidentifier():
+                return owner[-1]
             break
     return "Other"
 

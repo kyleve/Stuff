@@ -19,6 +19,26 @@
     "ref": "1cfdc01b0725bed3bd99cff8b5e0efefd2c47136",
     "version": "3.2.1"
   },
+  "Python": {
+    "repo": "python/cpython",
+    "ref": "2c2462afc5d978d31f3d073001fc202d269917ff",
+    "version": "3.12.16"
+  },
+  "uv": {
+    "repo": "astral-sh/uv",
+    "ref": "5fa93ac02c84eea0a6dd6eb672562b94d79a75a6",
+    "version": "0.14.0"
+  },
+  "Import Linter": {
+    "repo": "import-linter/import-linter",
+    "ref": "97cb8392a32046bab30ffaa4c1d89b24ae3a0926",
+    "version": "2.18"
+  },
+  "Grimp": {
+    "repo": "python-grimp/grimp",
+    "ref": "058037822cd84a2a2ea0cd1fe611348263c30121",
+    "version": "3.21"
+  },
   "Ruff": {
     "repo": "astral-sh/ruff",
     "ref": "30516b42ab972ffa2569e5efcfee81135da466d3",

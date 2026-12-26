@@ -9,7 +9,7 @@ through activation. Recheck the mapping and results if these boundaries change.
 
 ## Correspondence
 
-[RegularApplicationRuntime](../../../Apple/Apps/Where/Where/Sources/RegularApplicationRuntime.swift)
+[RegularApplicationRuntime](../../../Apple/Apps/Where/App/Sources/RegularApplicationRuntime.swift)
 promotes the runner when a scene activates. A compatibility lockout can request
 [teardown](../../../Apple/Apps/Where/WhereUI/Sources/Compatibility/WhereCompatibilityModel.swift)
 while still headless. The shared ID and teardown gate exercise legal LifecycleKit

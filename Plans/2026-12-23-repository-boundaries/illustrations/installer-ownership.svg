@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="408" viewBox="0 0 560 408" role="img" aria-labelledby="title desc">
+  <title id="title">Two routes into the InstallerKit release catalog</title>
+  <desc id="desc">The binary publisher supplies a receipt. The controller can also report progress, clear it or request retirement without an IPA. The same writer loads current state, checks permission, gathers release history when needed, asks the catalog manager to calculate the change and handles persistence and the site request.</desc>
+  <rect width="560" height="408" fill="#fff"/>
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" text-anchor="middle" fill="#172e43">
+    <rect x="8" y="8" width="264" height="100" rx="10" fill="#e9f2ff" stroke="#89aedd"/>
+    <text x="140" y="37" font-size="20" font-weight="bold" fill="#18487e">04a · Signed build</text>
+    <text x="140" y="65" font-size="18">CircleCI signs the IPA</text>
+    <text x="140" y="89" font-size="18">GitHub hosts the release</text>
+    <rect x="288" y="8" width="264" height="100" rx="10" fill="#f2f4f8" stroke="#b7c4d5"/>
+    <text x="420" y="37" font-size="20" font-weight="bold">Controller</text>
+    <text x="420" y="65" font-size="18">Progress, cleanup</text>
+    <text x="420" y="89" font-size="18">or PR retirement</text>
+    <path d="M140 108V156 M420 108V156" stroke="#425b74" stroke-width="2"/>
+    <path d="M134 150l6 10 6-10z M414 150l6 10 6-10z" fill="#425b74"/>
+    <path d="M92 131H188 M338 131H502" stroke="#fff" stroke-width="25"/>
+    <text x="140" y="137" font-weight="bold" font-size="17" fill="#18487e">Receipt</text>
+    <text x="420" y="137" font-size="17">No IPA needed</text>
+    <rect x="8" y="162" width="544" height="150" rx="10" fill="#ebf8f5" stroke="#69a99b"/>
+    <text x="280" y="190" font-size="21" font-weight="bold" fill="#005c51">04 · Release catalog</text>
+    <text x="280" y="217" font-size="17">Load and recheck. Get Git history for a new release.</text>
+    <rect x="33" y="229" width="494" height="39" rx="6" fill="#c9ece2"/>
+    <text x="280" y="255" font-size="18" font-weight="bold" fill="#064a43">Catalog manager decides the change in memory</text>
+    <text x="280" y="294" font-size="17">Save changes. Start again on a write conflict.</text>
+    <path d="M280 312V351" stroke="#006459" stroke-width="2"/>
+    <path d="M274 345l6 10 6-10z" fill="#006459"/>
+    <rect x="8" y="357" width="544" height="43" rx="8" fill="#f2f4f8" stroke="#b7c4d5"/>
+    <text x="280" y="385" font-weight="bold" font-size="18">Request a site build when needed</text>
+  </g>
+</svg>

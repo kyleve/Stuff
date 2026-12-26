@@ -10,6 +10,25 @@ import zipfile
 
 
 SHA = "a" * 40
+# Each case changes just one fact about an otherwise valid Where export.
+RUN_MISMATCHES = {
+    "InstallerAppID": "throw",
+    "InstallerGitSHA": "b" * 40,
+    "InstallerRepositoryURL": "https://github.com/fixture/Other",
+    "InstallerChannel": "main",
+    "InstallerRun": "99",
+    "InstallerAttempt": "3",
+    "InstallerFeedURL": "https://fixture.github.io/Other/updates.json",
+}
+PRODUCT_MISMATCHES = {
+    "CFBundleIdentifier": "com.stuff.where",
+    "WhereAudience": "beta",
+    "WhereConfiguration": "Release",
+    "WhereSwiftOptimizationLevel": "-Onone",
+    "InstallerGitStatus": "dirty",
+}
+WIDGET_PROFILE = "Payload/Where.app/PlugIns/WhereWidgets.appex/embedded.mobileprovision"
+
 TARGET_NAMES = ("Where", "WhereWidgets", "WhereShareExtension")
 BUNDLE_IDS = (
     "com.stuff.where.development",
@@ -39,6 +58,17 @@ def write_profiles(directory, extension="plist"):
         (directory / f"{target}.{extension}").write_bytes(
             plistlib.dumps(profile(index))
         )
+
+
+def publication_stamps(run="12", attempt="1"):
+    """Where PR 42 at the original archive attempt, independent of signing setup."""
+    return {
+        "InstallerRepositoryURL": "https://github.com/fixture/Stuff",
+        "InstallerChannel": "pr-42",
+        "InstallerRun": run,
+        "InstallerAttempt": attempt,
+        "InstallerFeedURL": "https://fixture.github.io/Stuff/updates.json",
+    }
 
 
 def write_ipa(path, changes=None, omit=None):

@@ -1,64 +1,25 @@
 """Trusted app registrations for shared installer publication."""
 
 import argparse
+from collections.abc import Mapping
 from dataclasses import dataclass
 import os
 import sys
 import json
 from pathlib import Path
 import re
+from types import MappingProxyType
 from typing import Optional
 
+from Tools.InstallerKit.Catalog.src.installer_catalog.registration import (
+    AppPresentation,
+    registered_sites,
+    validate_app_id,
+)
 from Tools.repository import repository_root
 
 
 REGISTRY = repository_root(__file__) / ".github/installer-apps.json"
-
-
-def validate_app_id(value):
-    if not isinstance(value, str) or not re.fullmatch(r"[a-z][a-z0-9-]{0,63}", value):
-        raise ValueError("Invalid installer app ID")
-    return value
-
-
-def validate_metadata(value):
-    validate_app_id(value["id"])
-    if not isinstance(value["name"], str) or not value["name"].strip():
-        raise ValueError("An app display name is required")
-    if not re.fullmatch(
-        r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+", value["bundleIdentifier"]
-    ):
-        raise ValueError("Invalid app bundle identifier")
-
-
-@dataclass(frozen=True)
-class AppPresentation:
-    """Site-only branding from the trusted registration, independent of release metadata."""
-
-    subtitle: str
-    icon: Optional[str]
-    dark_icon: Optional[str]
-
-
-def presentation(value):
-    if (
-        not isinstance(value, dict)
-        or not isinstance(value.get("subtitle"), str)
-        or not value["subtitle"].strip()
-    ):
-        raise ValueError("App site presentation requires a subtitle")
-    for key in ("icon", "darkIcon"):
-        path = value.get(key)
-        if path is not None and (
-            not isinstance(path, str)
-            or not path.endswith(".png")
-            or Path(path).is_absolute()
-            or ".." in Path(path).parts
-        ):
-            raise ValueError("App artwork must be a repository-relative PNG path")
-    if value.get("darkIcon") and not value.get("icon"):
-        raise ValueError("Dark app artwork also requires a default icon")
-    return AppPresentation(value["subtitle"], value.get("icon"), value.get("darkIcon"))
 
 
 @dataclass(frozen=True)
@@ -68,7 +29,7 @@ class InstallerApp:
     bundle_identifier: str
     bundle_path: str
     signed_bundles: tuple
-    required_info: dict
+    required_info: Mapping[str, str]
     presentation: AppPresentation
     source_directory: Optional[str] = None
 
@@ -81,29 +42,10 @@ class InstallerApp:
         }
 
 
-def registered_presentations(values):
-    """Read site inputs even for revisions with an older signing schema."""
-    if not isinstance(values, list) or not values:
-        raise ValueError("Expected installer app registrations")
-    ids = set()
-    bundles = set()
-    sites = {}
-    for value in values:
-        validate_metadata(value)
-        if value["id"] in ids or value["bundleIdentifier"] in bundles:
-            raise ValueError("Duplicate installer app or bundle identifier")
-        ids.add(value["id"])
-        bundles.add(value["bundleIdentifier"])
-        sites[value["id"]] = presentation(
-            value.get("site", {"subtitle": "Development build"})
-        )
-    return sites
-
-
 def load_apps(path=REGISTRY):
     """Load from the trusted controller checkout, never from the IPA or PR receipt."""
     values = json.loads(path.read_text())
-    sites = registered_presentations(values)
+    sites = registered_sites(values)
     apps = {}
     for value in values:
         bundle = value["bundlePath"]
@@ -139,8 +81,10 @@ def load_apps(path=REGISTRY):
             value["bundleIdentifier"],
             bundle,
             signed,
-            info,
-            sites[value["id"]],
+            # Catalog freshness checks can run between inspecting the run and product.
+            # Keep the trusted requirements fixed throughout the inspection.
+            MappingProxyType(info),
+            sites[value["id"]].presentation,
             source,
         )
     return apps
@@ -157,8 +101,15 @@ def load_app(app_id, path=REGISTRY):
 SIGNING_REGISTRY = REGISTRY.with_name("installer-signing-apps.json")
 
 
+@dataclass(frozen=True)
+class ArchiveProduct:
+    app: InstallerApp
+    name: str
+    icloud_environment: Optional[str]
+
+
 def archive_product(app_id, apps_path=REGISTRY, signing_path=SIGNING_REGISTRY):
-    """Resolve the exported filename from trusted signing configuration."""
+    """Resolve the registered export name and expected iCloud environment."""
     app = load_app(app_id, apps_path)
     descriptor = json.loads(signing_path.read_text())[app_id]
     product = descriptor["product"]
@@ -166,7 +117,12 @@ def archive_product(app_id, apps_path=REGISTRY, signing_path=SIGNING_REGISTRY):
         raise ValueError("Invalid archive product name")
     if app.bundle_path != f"Payload/{product}.app":
         raise ValueError("Signing product does not match the registered IPA bundle")
-    return product
+    environment = descriptor.get("icloud_environment")
+    if "icloud_environment" in descriptor and (
+        not isinstance(environment, str) or not environment
+    ):
+        raise ValueError("Invalid signing iCloud environment")
+    return ArchiveProduct(app, product, environment)
 
 
 def enabled_apps(variables, apps_path=REGISTRY, signing_path=SIGNING_REGISTRY):

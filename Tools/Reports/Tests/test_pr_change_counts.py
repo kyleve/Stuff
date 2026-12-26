@@ -16,6 +16,27 @@ class FrameworkNameTests(unittest.TestCase):
     def test_module_and_site_sources_share_labels_with_their_tests(self):
         for root, name, paths in (
             (
+                "Apple/Apps/Where/Where",
+                "Where",
+                ("Sources/WhereApp.swift", "Tests/WhereTests.swift"),
+            ),
+            (
+                "Apple/Apps/Where/App",
+                "Where",
+                ("Sources/WhereApp.swift", "Tests/WhereTests.swift"),
+            ),
+            (
+                "Apple/Apps/Example/App",
+                "Example",
+                ("Sources/Example.swift", "Tests/ExampleTests.swift"),
+            ),
+            (
+                "Apple/Apps/Where/WhereUI",
+                "WhereUI",
+                ("Sources/View.swift", "SnapshotTests/View.swift"),
+            ),
+            ("Apple/Apps/Bad|Name/App", "Other", ("Tests/Example.swift",)),
+            (
                 "Shared/Periscope/PeriscopeUI",
                 "PeriscopeUI",
                 ("Sources/View.swift", "Tests/View.swift", "SnapshotTests/View.swift"),

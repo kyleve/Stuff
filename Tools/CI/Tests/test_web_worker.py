@@ -39,10 +39,14 @@ class WebWorkerTests(unittest.TestCase):
             "stuff-subway-mosaic": {"scripts.test:browser": "playwright test"},
             "@stuff/fourth": {"scripts.test:browser": "playwright test"},
         }
+        required = {"node", "python", "uv"}
         commands = []
 
         def run(root, env, *args, **overrides):
             commands.append(args)
+            if args == (*web_worker.NPM, "run", "test:unit", "--workspaces"):
+                enabled = {**env, **overrides}["MISE_ENABLE_TOOLS"].split(",")
+                self.assertLessEqual(required, set(enabled))
             if path := overrides.get("PLAYWRIGHT_JSON_OUTPUT_FILE"):
                 Path(path).write_text(json.dumps(browser_report()))
 
@@ -57,6 +61,10 @@ class WebWorkerTests(unittest.TestCase):
         ):
             web_worker.execute(Path(work), Path(work))
         hydrate.assert_called_once()
+        (installed,) = [
+            args[2:] for args in commands if args[:2] == ("mise", "install")
+        ]
+        self.assertLessEqual(required, set(installed))
         self.assertEqual(
             packages.call_args.args[0],
             [

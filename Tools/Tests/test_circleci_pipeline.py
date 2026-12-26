@@ -8,7 +8,7 @@ from Tools.circleci_pipeline import (
     CircleCI,
     wait_for_archive,
 )
-from Tools.Tests.Fixtures.circleci_distribution_fixtures import (
+from Tools.Testing.circleci_distribution_fixtures import (
     PROJECT,
     PIPELINE,
     CircleCIServer,
@@ -17,9 +17,13 @@ from Tools.Tests.Fixtures.circleci_distribution_fixtures import (
 )
 
 
+def build_server():
+    return CircleCIServer(workflow="Build", job="Package", artifact="build/product.zip")
+
+
 class CircleCIPipelineTests(unittest.TestCase):
     def test_workflow_can_appear_between_polls(self):
-        server = CircleCIServer()
+        server = build_server()
         pending = server.workflows.pop()
 
         def publish_workflow(_):
@@ -36,17 +40,16 @@ class CircleCIPipelineTests(unittest.TestCase):
         )
 
     def test_workflow_job_and_artifact_are_configured_by_consumer(self):
-        server = CircleCIServer()
-        server.workflows[0]["name"] = "Flyover Export"
-        server.jobs[0]["name"] = "Export Flyover"
-        server.artifacts[0]["path"] = "flyover/atlases.zip"
+        server = CircleCIServer(
+            workflow="Publish", job="Export", artifact="public/pages.zip"
+        )
         client = CircleCI(
             PROJECT,
             "token",
             server,
-            workflow="Flyover Export",
-            job="Export Flyover",
-            artifact="flyover/atlases.zip",
+            workflow="Publish",
+            job="Export",
+            artifact="public/pages.zip",
         )
         self.assertEqual(client.artifact(PIPELINE), ARTIFACT_URL)
 
@@ -55,15 +58,15 @@ class CircleCIPipelineTests(unittest.TestCase):
             PROJECT,
             "token",
             transport,
-            workflow="Installer Archive",
-            job="Archive App",
-            artifact="installer/app.ipa",
+            workflow="Build",
+            job="Package",
+            artifact="build/product.zip",
         )
 
     def test_discovery_404_retries_the_same_pipeline_without_retriggering(self):
         for path in (f"pipeline/{PIPELINE}", f"pipeline/{PIPELINE}/workflow"):
             with self.subTest(path=path):
-                server = CircleCIServer()
+                server = build_server()
                 missing = True
                 error = HTTPError(
                     "https://circleci.com/discovery", 404, "not ready", {}, io.BytesIO()
@@ -91,7 +94,7 @@ class CircleCIPipelineTests(unittest.TestCase):
     def test_persistent_discovery_404_reaches_the_polling_deadline(self):
         for path in (f"pipeline/{PIPELINE}", f"pipeline/{PIPELINE}/workflow"):
             with self.subTest(path=path):
-                server = CircleCIServer()
+                server = build_server()
 
                 def transport(request):
                     if request.full_url.endswith(path):
@@ -113,7 +116,7 @@ class CircleCIPipelineTests(unittest.TestCase):
                 self.assertEqual(sleep.call_count, 2)
 
     def test_timeout_reports_the_last_observation_without_echoing_workflow_data(self):
-        server = CircleCIServer()
+        server = build_server()
         server.workflows[0]["status"] = "on_hold"
 
         def hide_workflow(_):
@@ -142,7 +145,7 @@ class CircleCIPipelineTests(unittest.TestCase):
         ]
         for path, code in cases:
             with self.subTest(path=path, code=code):
-                server = CircleCIServer()
+                server = build_server()
                 error = HTTPError(
                     "https://circleci.com/secret", code, "secret", {}, io.BytesIO()
                 )

@@ -1,7 +1,7 @@
 # 02 · Test module boundaries
 
 - Status: complete
-- Depends on: None. The reset and this investigation share a source baseline.
+- Depends on: None. [01's return to full validation](01-run-every-test.md) and this investigation share a source baseline.
 - Shared context: [Overview](README.md)
 
 ## Summary
@@ -61,4 +61,4 @@ December 23. The [review](README.md#plan-review) checked the conclusions against
 
 ## Resume point
 
-Begin with [03](03-installer-handoff.md#refinement-trigger-and-resume-point) when the owner requests the next phase. The installer proof is the smallest step that puts a real input under the control of its consumer.
+The owner subsequently inserted [02a](02a-normalize-layout.md) before [03](03-installer-handoff.md#refinement-trigger-and-resume-point). The installer proof remains the first step that puts a real input under the control of its consumer.

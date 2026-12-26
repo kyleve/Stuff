@@ -1,23 +1,69 @@
 from contextlib import redirect_stderr, redirect_stdout
 from dataclasses import replace
+from functools import partial
 import io
 from pathlib import Path
 import plistlib
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
 import zipfile
 
 from Tools.InstallerKit.circleci_archive import main, prepare, stage
-from Tools.Tests.Fixtures.circleci_distribution_fixtures import (
+from Tools.InstallerKit.Tests.Support.archive import (
     archive_request,
+    invalid_archives,
+    mismatched_product,
     pull_request,
     write_archive,
 )
+from Tools.repository import repository_root
+
+
+def archive_environment(request):
+    return {
+        "INSTALLER_REPOSITORY": request.repository,
+        "INSTALLER_APP_ID": request.app_id,
+        "INSTALLER_BUILD_SHA": request.sha,
+        "INSTALLER_CHANNEL": request.channel,
+        "INSTALLER_RUN": request.run,
+        "INSTALLER_ATTEMPT": request.attempt,
+        "INSTALLER_FEED_URL": request.feed_url,
+    }
 
 
 class CircleCIArchiveTests(unittest.TestCase):
+    def prepare_pr(self, request, source, pr, run):
+        responses = [{"private": False, "full_name": request.repository}, pr]
+        with (
+            patch.dict(
+                "os.environ",
+                {**archive_environment(request), "GH_TOKEN": "must-not-send"},
+                clear=True,
+            ),
+            patch(
+                "Tools.InstallerKit.github_api.request_json",
+                side_effect=responses,
+            ) as github,
+            patch(
+                "Tools.InstallerKit.circleci_archive.prepare", partial(prepare, run=run)
+            ),
+            redirect_stderr(io.StringIO()) as stderr,
+        ):
+            code = main(["prepare", str(source)])
+        self.assertEqual(
+            [call.args[0].full_url for call in github.call_args_list],
+            [
+                "https://api.github.com/repos/fixture/Stuff",
+                "https://api.github.com/repos/fixture/Stuff/pulls/42",
+            ],
+        )
+        for call in github.call_args_list:
+            self.assertIsNone(call.args[0].get_header("Authorization"))
+        return code, stderr.getvalue()
+
     def test_invalid_request_values_fail_before_processes(self):
         for change in (
             {"sha": "main"},
@@ -31,20 +77,28 @@ class CircleCIArchiveTests(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 replace(archive_request(), **change)
 
+    def test_wrong_signing_product_stops_before_checkout(self):
+        env = archive_environment(archive_request())
+        with (
+            tempfile.TemporaryDirectory() as temporary,
+            mismatched_product(Path(temporary)),
+            patch.dict("os.environ", env, clear=True),
+            patch("Tools.InstallerKit.circleci_archive.prepare") as checkout,
+            redirect_stderr(io.StringIO()) as stderr,
+        ):
+            self.assertEqual(main(["prepare", temporary]), 1)
+            self.assertIn("Signing product does not match", stderr.getvalue())
+            checkout.assert_not_called()
+
     def test_checkout_uses_the_exact_current_commit_and_separate_arguments(self):
         request = archive_request()
-        fetch = Mock(
-            side_effect=[
-                {"private": False, "full_name": request.repository},
-                pull_request(),
-            ]
-        )
         run = Mock(
             return_value=subprocess.CompletedProcess([], 0, stdout=request.sha + "\n")
         )
         with tempfile.TemporaryDirectory(prefix="archive ü ") as temporary:
             source = Path(temporary) / "source with spaces"
-            prepare(request, source, fetch, run)
+            code, error = self.prepare_pr(request, source, pull_request(), run)
+            self.assertEqual(code, 0, error)
             commands = [call.args[0] for call in run.call_args_list]
             self.assertEqual(
                 commands[0][-2:], ["https://github.com/fixture/Stuff.git", str(source)]
@@ -91,32 +145,20 @@ class CircleCIArchiveTests(unittest.TestCase):
         ):
             with self.subTest(value=value), tempfile.TemporaryDirectory() as temporary:
                 run = Mock()
-                fetch = Mock(
-                    side_effect=[
-                        {"private": False, "full_name": request.repository},
-                        value,
-                    ]
+                code, error = self.prepare_pr(
+                    request, Path(temporary) / "source", value, run
                 )
-                with self.assertRaises(ValueError):
-                    prepare(request, Path(temporary) / "source", fetch, run)
+                self.assertEqual(code, 1)
+                self.assertRegex(error, "no longer current|merge conflicts")
                 run.assert_not_called()
 
     def test_prepare_command_emits_skip_marker_only_for_a_superseded_main(self):
         request = replace(archive_request(), channel="main")
-        environment = {
-            "INSTALLER_REPOSITORY": request.repository,
-            "INSTALLER_APP_ID": request.app_id,
-            "INSTALLER_BUILD_SHA": request.sha,
-            "INSTALLER_CHANNEL": request.channel,
-            "INSTALLER_RUN": request.run,
-            "INSTALLER_ATTEMPT": request.attempt,
-            "INSTALLER_FEED_URL": request.feed_url,
-        }
         for result, expected in ((False, 0), (True, 0), (ValueError("bad ref"), 1)):
             with (
                 self.subTest(result=result),
                 tempfile.TemporaryDirectory() as temporary,
-                patch.dict("os.environ", environment, clear=True),
+                patch.dict("os.environ", archive_environment(request), clear=True),
                 patch(
                     "Tools.InstallerKit.circleci_archive.prepare", side_effect=[result]
                 ),
@@ -180,24 +222,43 @@ class CircleCIArchiveTests(unittest.TestCase):
                 with self.assertRaises((ValueError, subprocess.CalledProcessError)):
                     prepare(archive_request(), Path(temporary) / "source", fetch, run)
 
-    def test_archive_must_match_every_requested_identity_field(self):
+    def test_validate_requires_the_requested_run(self):
+        request = archive_request()
+        command = [
+            sys.executable,
+            "-B",
+            "-S",
+            "-m",
+            "Tools.InstallerKit.circleci_archive",
+        ]
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "Where.ipa"
-            write_archive(path)
-            archive_request().validate_ipa(path)
-            for key in (
-                "InstallerAppID",
-                "InstallerGitSHA",
-                "InstallerRepositoryURL",
-                "InstallerChannel",
-                "InstallerRun",
-                "InstallerAttempt",
-                "InstallerFeedURL",
-            ):
-                with self.subTest(key=key):
-                    write_archive(path, {key: "wrong"})
-                    with self.assertRaisesRegex(ValueError, key):
-                        archive_request().validate_ipa(path)
+            for run, status in ((request.run, 0), ("99", 1)):
+                with self.subTest(run=run):
+                    write_archive(path, {"InstallerRun": run})
+                    result = subprocess.run(
+                        [*command, "validate", path],
+                        cwd=repository_root(__file__),
+                        env=archive_environment(request),
+                        capture_output=True,
+                        text=True,
+                    )
+                    self.assertEqual(result.returncode, status, result.stderr)
+                    if status:
+                        self.assertIn("InstallerRun", result.stderr)
+
+    def test_stage_rejects_wrong_stamps_and_missing_extension_before_host_inspection(
+        self,
+    ):
+        request = archive_request()
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary)
+            (output / "export").mkdir()
+            for fault in invalid_archives(output / "export/Where.ipa"):
+                with self.subTest(fault=fault):
+                    with self.assertRaisesRegex((ValueError, KeyError), fault):
+                        stage(request, output)
+                    self.assertFalse((output / "app.ipa").exists())
 
     def test_command_reports_missing_parameters_without_starting_processes(self):
         with (
@@ -293,28 +354,7 @@ class CircleCIArchiveTests(unittest.TestCase):
                     "_CodeSignature/CodeResources",
                 ):
                     archive.writestr(f"Payload/Throw.app/{name}", b"signed fixture")
-            environment = dict(
-                zip(
-                    (
-                        "INSTALLER_REPOSITORY",
-                        "INSTALLER_APP_ID",
-                        "INSTALLER_BUILD_SHA",
-                        "INSTALLER_CHANNEL",
-                        "INSTALLER_RUN",
-                        "INSTALLER_ATTEMPT",
-                        "INSTALLER_FEED_URL",
-                    ),
-                    (
-                        request.repository,
-                        request.app_id,
-                        request.sha,
-                        request.channel,
-                        request.run,
-                        request.attempt,
-                        request.feed_url,
-                    ),
-                )
-            )
+            environment = archive_environment(request)
             with (
                 patch.dict("os.environ", environment, clear=True),
                 redirect_stderr(io.StringIO()) as stderr,

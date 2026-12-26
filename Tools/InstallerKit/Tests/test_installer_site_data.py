@@ -1,10 +1,15 @@
-from copy import deepcopy
+import json
+from pathlib import Path
+import subprocess
+import tempfile
 import unittest
 
-from Tools.InstallerKit.installer_site_data import prepare_site
-from Tools.Tests.Fixtures.installer_update_fixtures import (
+from Tools.InstallerKit.catalog_project import build_environment, installed_python
+from Tools.InstallerKit.installer_site_data import prepared_sites
+from Tools.repository import repository_root
+from Tools.InstallerKit.installer_files import read_tree
+from Tools.InstallerKit.Examples.installer_update_fixtures import (
     catalog,
-    multiple_apps,
     site_scenarios,
     FEED_URL,
     REPO,
@@ -12,97 +17,98 @@ from Tools.Tests.Fixtures.installer_update_fixtures import (
 
 
 class InstallerSiteDataTests(unittest.TestCase):
-    def test_preparing_and_failed_channels_link_the_exact_run_without_install_manifests(
-        self,
-    ):
-        for state in ("preparing", "failed"):
-            prepared = prepare_site(site_scenarios()[state], REPO, FEED_URL)
-            channel = next(
-                app for app in prepared.data["apps"] if app["id"] == "where"
-            )["channels"][1]
-            self.assertEqual(
-                channel,
-                {
-                    "name": "pr-42",
-                    "state": state,
-                    "runURL": f"https://github.com/{REPO}/actions/runs/3/attempts/1",
-                },
-            )
-            self.assertFalse(
-                any(
-                    path.startswith("manifests/where/pr-42/") for path in prepared.files
+    @classmethod
+    def setUpClass(cls):
+        examples = site_scenarios()
+        names = ("full", "preparing", "failed", "rebuilding", "unpublished", "retired")
+        catalogs = [examples[name] for name in names]
+        with prepared_sites(catalogs, REPO, FEED_URL, install=True) as sites:
+            cls.outputs = {
+                name: (
+                    json.loads((site.web / "site.json").read_bytes()),
+                    read_tree(site.install),
                 )
-            )
+                for name, site in zip(names, sites)
+            }
 
-    def test_rebuilding_keeps_the_previous_build_installable_and_legacy_empty_is_not_retired(
-        self,
-    ):
-        prepared = prepare_site(site_scenarios()["rebuilding"], REPO, FEED_URL)
-        channel = next(app for app in prepared.data["apps"] if app["id"] == "where")[
-            "channels"
-        ][1]
+    def where_pr(self, scenario):
+        data, install = self.outputs[scenario]
+        where = next(app for app in data["apps"] if app["id"] == "where")
+        channel = next(
+            channel for channel in where["channels"] if channel["name"] == "pr-42"
+        )
+        return channel, install
+
+    def test_public_feed_matches_the_reviewed_example_bundled_with_swift_tests(self):
+        fixture = (
+            repository_root(__file__)
+            / "Apple/Shared/InstallerKit/Tests/Fixtures/installer-catalog-v3.json"
+        )
+        _, install = self.outputs["full"]
+        self.assertEqual(install["updates.json"], fixture.read_bytes())
+
+    def test_channels_without_an_install_offer_show_the_reason(self):
+        for state in ("preparing", "failed", "unpublished", "retired"):
+            with self.subTest(state=state):
+                channel, install = self.where_pr(state)
+                expected = {"name": "pr-42", "state": state}
+                if state in ("preparing", "failed"):
+                    expected["runURL"] = (
+                        f"https://github.com/{REPO}/actions/runs/3/attempts/1"
+                    )
+                self.assertEqual(channel, expected)
+                self.assertFalse(
+                    any(path.startswith("manifests/where/pr-42/") for path in install)
+                )
+
+    def test_rebuilding_keeps_the_previous_build_installable(self):
+        channel, install = self.where_pr("rebuilding")
         self.assertEqual(channel["state"], "active")
         self.assertEqual(channel["buildStatus"]["state"], "preparing")
-        self.assertIn("manifests/where/pr-42/2-1.plist", prepared.files)
-        unpublished = prepare_site(site_scenarios()["unpublished"], REPO, FEED_URL)
-        channel = next(app for app in unpublished.data["apps"] if app["id"] == "where")[
-            "channels"
-        ][1]
-        self.assertEqual(channel, {"name": "pr-42", "state": "unpublished"})
+        self.assertIn("manifests/where/pr-42/2-1.plist", install)
 
-    def test_progress_rejects_untrusted_run_identity_before_constructing_workflow_links(
-        self,
-    ):
-        for invalid in ("../other", 0, True):
-            value = site_scenarios()["preparing"]
-            value["apps"][0]["channels"][1]["buildStatus"]["id"]["run"] = invalid
-            with self.assertRaises(ValueError):
-                prepare_site(value, REPO, FEED_URL)
 
-    def test_duplicate_out_of_order_or_empty_active_channels_fail(self):
-        original = catalog()
-        duplicates = deepcopy(original)
-        duplicates["apps"][0]["channels"] += duplicates["apps"][0]["channels"]
-        unordered = deepcopy(original)
-        unordered["apps"][0]["channels"][0]["releases"].reverse()
-        empty = deepcopy(original)
-        empty["apps"][0]["channels"][0]["releases"] = []
-        for value in (duplicates, unordered, empty):
-            with self.assertRaises(ValueError):
-                prepare_site(value, REPO, FEED_URL)
-
-    def test_rejects_app_collisions_and_cross_app_manifest_urls(self):
-        duplicate = multiple_apps()
-        duplicate["apps"][1]["id"] = "where"
-        duplicate_bundle = multiple_apps()
-        duplicate_bundle["apps"][1]["bundleIdentifier"] = duplicate_bundle["apps"][0][
-            "bundleIdentifier"
-        ]
-        wrong_manifest = multiple_apps()
-        wrong_manifest["apps"][1]["channels"][0]["releases"][0]["manifestURL"] = (
-            wrong_manifest["apps"][0]["channels"][0]["releases"][0]["manifestURL"]
+class InvalidBatchTests(unittest.TestCase):
+    def test_a_duplicate_commit_in_an_older_release_prevents_both_outputs(self):
+        value = site_scenarios()["full"]
+        example = next(app for app in value["apps"] if app["id"] == "example")
+        main = next(
+            channel for channel in example["channels"] if channel["name"] == "main"
         )
-        for value in (duplicate, duplicate_bundle, wrong_manifest):
-            with self.assertRaises(ValueError):
-                prepare_site(value, REPO, FEED_URL)
+        self.assertGreater(len(main["releases"]), 1)
+        commits = main["releases"][-1]["commits"]
+        commits.append(dict(commits[0]))
 
-    def test_retired_channel_carries_no_install_action_but_preserves_public_history(
-        self,
-    ):
-        value = catalog()
-        value["apps"][0]["channels"][1]["active"] = False
-        prepared = prepare_site(value, REPO, FEED_URL)
-        retired = prepared.data["apps"][0]["channels"][1]
-        self.assertEqual(retired, {"name": "pr-42", "state": "retired"})
-        self.assertNotIn("manifests/where/pr-42/2-1.plist", prepared.files)
-        self.assertIn(b"pr-42", prepared.files["updates.json"])
-
-    def test_commit_links_reject_invalid_identity_and_subject_before_rendering(self):
-        for changes in ({"sha": "../../bad"}, {"subject": {"html": "bad"}}):
-            value = catalog()
-            value["apps"][0]["channels"][0]["releases"][0]["commits"][0].update(changes)
-            with (
-                self.subTest(changes=changes),
-                self.assertRaisesRegex(ValueError, "Invalid commit"),
-            ):
-                prepare_site(value, REPO, FEED_URL)
+        with tempfile.TemporaryDirectory() as temporary, installed_python() as python:
+            root = Path(temporary)
+            catalogs = root / "catalogs.json"
+            catalogs.write_text(json.dumps([catalog(), value]))
+            command = [
+                python,
+                "-I",
+                "-m",
+                "installer_catalog",
+                "--catalogs",
+                catalogs,
+                "--repository",
+                REPO,
+                "--feed-url",
+                FEED_URL,
+                "--artwork-root",
+                root,
+                "--web",
+                root / "web",
+            ]
+            for outputs in ([], ["--install", root / "install"]):
+                with self.subTest(outputs=outputs):
+                    result = subprocess.run(
+                        [*command, *outputs],
+                        cwd=root,
+                        env=build_environment(),
+                        capture_output=True,
+                        text=True,
+                    )
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("Duplicate commit", result.stderr)
+                    self.assertFalse((root / "install").exists())
+                    self.assertFalse((root / "web").exists())

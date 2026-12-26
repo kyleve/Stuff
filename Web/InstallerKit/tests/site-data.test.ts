@@ -1,20 +1,11 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
 import { parseSite } from '../src/site-data.ts';
 
-// Exercise the real Python-to-Astro boundary, including every retained preview state.
-const result = spawnSync('python3', ['-c', `
-import json
-from Tools.InstallerKit.installer_site_data import prepare_site
-from Tools.Tests.Fixtures.installer_update_fixtures import site_scenarios, REPO, FEED_URL
-print(json.dumps([prepare_site(catalog, REPO, FEED_URL, registered_apps={}).data
-                 for catalog in site_scenarios().values()]))
-`], { cwd: fileURLToPath(new URL('../../../', import.meta.url)), encoding: 'utf8' });
-assert.equal(result.error, undefined);
-assert.equal(result.status, 0, result.stderr);
-const prepared: unknown = JSON.parse(result.stdout);
+const input = process.env.INSTALLER_UNIT_DATA;
+assert.ok(input, 'Supply INSTALLER_UNIT_DATA or use npm run test:unit');
+const prepared: unknown = JSON.parse(readFileSync(input, 'utf8'));
 assert.ok(Array.isArray(prepared));
 const sites = prepared.map((value: unknown) => parseSite(value));
 const populated = sites.find(site => site.apps.some(app => app.channels.some(channel => channel.state === 'active')))!;

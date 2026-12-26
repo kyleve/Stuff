@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 from Tools.TLA import tla_capture, tla_check, tla_trace
-from Tools.Tests.model_fixture import write_model
+from Tools.TLA.Tests.Support.model_fixture import write_model
 
 
 class ProtocolCaptureTests(unittest.TestCase):
