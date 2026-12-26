@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="560" height="424" viewBox="0 0 560 424" role="img" aria-labelledby="title desc">
-  <title id="title">One queued Pages refresh</title>
-  <desc id="desc">Illustrative two-app refresh on Linux. The installer reads the published catalog. Station Type builds from source. Two independent Flyover sites combine current viewer code with captures from different commits. Every required site must pass offline checks and the trusted workflow must confirm the catalog revision before one full upload.</desc>
-  <rect width="560" height="424" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="495" viewBox="0 0 560 495" role="img" aria-labelledby="title desc">
+  <title id="title">Two checks before one Pages upload</title>
+  <desc id="desc">Illustrative two-app refresh on Linux. The installer reads the published catalog. Station Type builds from source. Two independent Flyover sites combine current viewer code with captures from different commits. Pages checks the complete tree offline. The workflow checks the catalog source and feed against GitHub. Both checks must pass before one upload. Either failure keeps the current site live.</desc>
+  <rect width="560" height="495" fill="#fff"/>
   <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" fill="#172e43">
-    <text x="16" y="29" font-size="23" font-weight="bold">One queued Pages refresh</text>
-    <text x="16" y="54" font-size="17" fill="#445e73">Illustrative run · One Linux setup, two Flyover apps</text>
+    <text x="16" y="29" font-size="23" font-weight="bold">Two checks before one Pages upload</text>
+    <text x="16" y="54" font-size="17" fill="#445e73">Illustrative refresh · One Linux runner, two Flyover apps</text>
     <g text-anchor="middle" font-size="18">
       <text x="134" y="90" font-weight="bold">Inputs after waiting</text>
       <text x="426" y="90" font-weight="bold">Independent builds</text>
@@ -36,15 +36,22 @@
         <rect x="308" width="236" height="37" rx="7" fill="#e3f5ed" stroke="#77b9a0"/>
         <text x="426" y="25" fill="#005e51">Mr Review Flyover site</text>
       </g>
-      <rect x="16" y="294" width="528" height="54" rx="8" fill="#17394f"/>
-      <text x="280" y="316" fill="#fff" font-weight="bold">Assemble and check all required sites offline</text>
-      <text x="280" y="338" fill="#fff" font-size="17">Recheck the catalog revision before upload</text>
-      <path d="M143 348V366 M417 348V366" stroke="#416383" stroke-width="2"/>
-      <path d="M137 360L143 369L149 360Z M411 360L417 369L423 360Z" fill="#416383"/>
-      <rect x="16" y="371" width="254" height="42" rx="7" fill="#e3f5ed" stroke="#77b9a0"/>
-      <text x="143" y="398" fill="#005e51" font-weight="bold">Pass · Upload one tree</text>
-      <rect x="290" y="371" width="254" height="42" rx="7" fill="#fff1df" stroke="#dda772"/>
-      <text x="417" y="398" fill="#803916" font-weight="bold">Fail · Keep current site</text>
+      <path d="M280 280V294" stroke="#416383" stroke-width="2"/>
+      <path d="M274 288L280 297L286 288Z" fill="#416383"/>
+      <rect x="16" y="298" width="528" height="54" rx="8" fill="#17394f"/>
+      <text x="280" y="320" fill="#fff" font-weight="bold">1 · Pages assembles the site offline</text>
+      <text x="280" y="342" fill="#fff" font-size="17">Check the files, paths, links and total size</text>
+      <path d="M280 352V365" stroke="#416383" stroke-width="2"/>
+      <path d="M274 359L280 368L286 359Z" fill="#416383"/>
+      <rect x="16" y="369" width="528" height="54" rx="8" fill="#eaf2ff" stroke="#93b0d1"/>
+      <text x="280" y="391" font-weight="bold">2 · The workflow reads GitHub again</text>
+      <text x="280" y="413" font-size="17">Does the installer still match the current catalog?</text>
+      <path d="M143 423V439 M417 423V439" stroke="#416383" stroke-width="2"/>
+      <path d="M137 433L143 442L149 433Z M411 433L417 442L423 433Z" fill="#416383"/>
+      <rect x="16" y="444" width="254" height="39" rx="7" fill="#e3f5ed" stroke="#77b9a0"/>
+      <text x="143" y="469" fill="#005e51" font-weight="bold">Both pass · Upload once</text>
+      <rect x="290" y="444" width="254" height="39" rx="7" fill="#fff1df" stroke="#dda772"/>
+      <text x="417" y="469" fill="#803916" font-weight="bold">Either fails · Keep live site</text>
     </g>
   </g>
 </svg>
