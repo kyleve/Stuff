@@ -9,8 +9,8 @@
 A shorter test run only helps if it catches the failures a full run would find.
 
 1. **Measure what a smaller run could save first.** Stop if even perfect predictions would save too little time or Mac capacity.
-2. **Make predictions for whole native bundles, site workspaces and tool package suites.** Keep possible consumers together when their inputs are uncertain.
-3. **Test predictions while every check still runs.** Compare them with deliberately introduced failures. Enabling any reduction requires a separate decision.
+2. **Predict which InstallerKit checks a change needs.** Consider whole native bundles, site workspaces and tool package suites. Keep uncertain consumers together.
+3. **Test predictions while every check still runs.** Compare the results with deliberately introduced failures. Enabling any reduction requires a separate decision.
 
 ## Which checks could a template edit affect?
 

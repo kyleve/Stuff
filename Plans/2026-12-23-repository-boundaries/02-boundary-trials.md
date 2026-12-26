@@ -10,7 +10,7 @@ The build graph misses files that tests and generators read directly.
 
 1. **Keep uncertain consumers running together.** A workspace scheduler missed both a stylesheet reader and a test of a shared Swift fixture.
 2. **Check packages in isolation.** Python and Ruby both installed successfully with a missing dependency. Running the installed consumers exposed it.
-3. **Try the InstallerKit handoff first.** A staged site reproduced all 12 fixture pages byte for byte without access to the checkout.
+3. **Try the InstallerKit handoff first.** A staged copy of the site reproduced all 12 fixture pages byte for byte from prepared inputs.
 
 ## Which failure must a replacement catch?
 

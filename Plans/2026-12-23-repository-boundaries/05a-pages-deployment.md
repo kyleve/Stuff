@@ -4,9 +4,13 @@
 - Depends on: [05 · Three website products](05-flyover-and-pages.md)
 - Shared context: [Overview](README.md)
 
-## Intended outcome
+## Summary
 
-A fix to the installer can go live while Station Type has a broken build. Users still get the working editor and Flyover atlas at their existing URLs. That requires intact copies of both deployed products. A missing or damaged editor archive blocks the release. A second release that finishes a minute later keeps the installer fix. The three products share one Pages deployment, so somebody has to choose all three versions each time.
+Two products releasing to the same Pages site can overwrite each other’s changes if they both start from yesterday’s deployment.
+
+1. **Release one product while another build is broken.** Reuse verified copies of the other two live products from a private repository. A missing or damaged archive blocks the release.
+2. **Queue deployments while builds run in parallel.** Choose the companion versions after entering the queue so the next deployment preserves the previous fix.
+3. **Keep the last confirmed site recoverable.** Resolve an interrupted deployment before retrying or deleting any rollback copies.
 
 ## Which work waits?
 

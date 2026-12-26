@@ -8,7 +8,7 @@
 
 Checking or rebuilding a region candidate should leave the installed geometry untouched.
 
-1. **Check a data change offline.** Keep the [current command](../../Apple/Apps/Where/RegionKit/Tools/generate-regions.rb) and validate with Ruby and Swift.
+1. **Check a data change offline.** Pass `--check` to [the generator](../../Apple/Apps/Where/RegionKit/README.md#regenerating) with Ruby, Swift and the checked-in inputs.
 2. **Reproduce a candidate separately.** Use the pinned Python wheels and the original download cache. Only adoption can replace installed inputs with the candidate.
 3. **Make the Ruby dependencies reviewable.** Revisit package interfaces and dependency checks when refining the generator and release tools.
 

@@ -4,9 +4,15 @@
 - Depends on: [03 · Installer handoff](03-installer-handoff.md)
 - Shared context: [Overview](README.md)
 
-**One Where export powered [both Linux viewers](#did-both-viewers-reuse-the-capture) with identical screenshots.** The [Mac needed a narrower scheme](#which-build-needed-node) to capture without Node. For [05](05-flyover-and-pages.md#can-the-viewer-run-without-capture), let Flyover’s existing Python modules check the manifest and images. [Keep InstallerKit’s installed command](#what-to-keep) and pass the Astro workspace directly. The prototype was discarded.
+## Summary
 
-## Deliverable
+Flyover builds its viewer during export, so it was unclear whether a web edit really needed another simulator capture.
+
+1. **One Where capture worked in [two Linux viewers](#did-both-viewers-reuse-the-capture).** The screenshots stayed identical when the accent color changed.
+2. **The Mac captured screenshots without Node or Astro in a [narrower scheme](#which-build-needed-node).** The trial bypassed the public export command and left it unchanged.
+3. **Use Flyover’s existing Python validators in [05](05-flyover-and-pages.md#can-the-viewer-run-without-capture).** The trial found no need for another installed package. [Keep InstallerKit’s installed command](#what-to-keep) and pass its Astro workspace directly.
+
+## What did the prototype test?
 
 Can a web developer change Flyover’s accent color and test it with yesterday’s Where screenshots without Xcode? Can the simulator produce those screenshots without Node or Astro?
 

@@ -9,12 +9,12 @@
 The distribution command and the feed writer called each other to decide which builds the installer could offer.
 
 1. **Give release and retirement decisions one owner.** Tests can check the catalog rules without writing files or contacting GitHub.
-2. **Retire every app on a PR together.** A late archive must pass a fresh eligibility check before the catalog can advertise it.
+2. **Removing `installable` retires the PR’s builds across all apps.** The change reaches users on the next successful installer deployment.
 3. **Keep release history on GitHub.** Removing a build from the installer leaves its signed files intact.
 
 ## What happens when a PR loses its label?
 
-A maintainer removes `installable` from PR 42. Where and every other app on that PR must stop offering its builds on the next successful installer deployment.
+A maintainer removes `installable` from PR 42. Where and every other app on that PR must stop offering its builds on the next successful installer deployment. A late archive must pass a fresh eligibility check before the catalog can advertise it. A retirement receipt for `finish --app` affects just the named app.
 
 [The manager](../../Tools/InstallerKit/catalog_manager.py) calculates releases, progress, cleanup and retirement in memory. [One writer](../../Tools/InstallerKit/catalog_writer.py) supplies the facts, saves the result and requests a site build. The `installer_distribution` and `installer_update_feed` commands retain their flags. Neither imports the other.
 

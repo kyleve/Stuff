@@ -11,7 +11,7 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-December 25, 2026. The owner requested a refresh against [main at `3e223343a`](https://github.com/kyleve/Stuff/commit/3e223343afbcef56e9cabac7b5902b62820598c4). [The base plan](https://github.com/kyleve/Stuff/blob/6c6570f4ba558f0f1f5aa51774930dff7ff78d32/Plans/2026-12-23-repository-boundaries/README.md) describes the original eight phases. This page tracks the expanded series on [#820](https://github.com/kyleve/Stuff/pull/820). The next decision is still which Flyover captures to support in [05](05-flyover-and-pages.md#refinement-trigger-and-resume-point). No new phase has started.
+December 25, 2026. The owner requested a refresh against [main at `3e223343a`](https://github.com/kyleve/Stuff/commit/3e223343afbcef56e9cabac7b5902b62820598c4). [The base plan](https://github.com/kyleve/Stuff/blob/6288e380c5f713a219f5aa8ebfc19311e94ea43a/Plans/2026-12-23-repository-boundaries/README.md) describes the original eight phases. On [#820](https://github.com/kyleve/Stuff/pull/820), the summaries cover nine completed phases and five outlines. The refresh keeps their decisions, dependencies and status intact. The next decision is still which Flyover captures to support in [05](05-flyover-and-pages.md#refinement-trigger-and-resume-point). No new phase has started.
 
 ### Earlier checkpoints
 
@@ -387,6 +387,12 @@ December 25. Reviewed [04a](04a-signing-and-publication.md) after [04.2 at `f6c9
 - An independent reader initially mistook the receipt for GitHub’s digest confirmation. The reader rechecked the revised [summary](04a-signing-and-publication.md#summary) and Where example. We named the file that changes during the PR check.
 - A separate technical reviewer reproduced the replacement, 39 ordering cases and all three retries with simulated services in memory. The reviewer checked both diagrams and confirmed the revised [lint scope](04a-signing-and-publication.md#what-can-a-caller-import) covers Python under `Tools`. Acceptance now distinguishes the two catalog import names from the two catalog modules that can write.
 - Rechecked links, dependencies, [deployed callers](04a-signing-and-publication.md#which-callers-must-keep-working) and figures at 360 and 600 pixels. The unchanged checkout passed 222 Python and 26 Ruby InstallerKit tests, 11 installed catalog tests, 30 pipeline, Flyover and CI tests, and 27 CircleCI tests. Lint and all 18 lint tests passed after formatting the Python example. No implementation, signing or deployment.
+
+### Phase summaries
+
+December 25. Reviewed the summaries against the [original eight phases](https://github.com/kyleve/Stuff/tree/6abeb121711f4a76c75d2a67b59bbd468833e65d/Plans/2026-12-23-repository-boundaries) and [the series through 04a](https://github.com/kyleve/Stuff/tree/c4dae2590dfcdcc1c3a5eeffa5b672e8823686be/Plans/2026-12-23-repository-boundaries). An independent reader rechecked the limits of the staged site trial, retirement timing, download job and RegionKit’s `--check` mode.
+
+Technical review narrowed [04a’s retry guarantee](04a-signing-and-publication.md#what-if-github-saved-the-change) to GitHub release writes and clarified that [08](08-affected-checks.md#summary) predicts InstallerKit checks even when the changed file belongs to another product. We checked links and prerequisites on both branches. This editorial update leaves the earlier experiments and their evidence in place.
 
 ## Review and delivery
 

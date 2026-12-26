@@ -4,13 +4,16 @@
 - Depends on: [01](01-run-every-test.md), [02](02-boundary-trials.md)
 - Shared context: [Overview](README.md) · [STU-407](https://linear.app/kve/issue/STU-407)
 
-## Deliverable
+## Summary
 
-Someone opening the Where product should be able to find the shipping app next to its modules. Today both the product directory and the app inside it are named `Where`. The app becomes `App/`. Its Xcode target remains `Where` and still hosts `WhereTests`.
+Two directories named `Where` and a shared folder full of private test helpers made it hard to tell which code belonged together.
 
-The same ownership question applies to the tools. A contributor changing a model fixture currently finds it in the shared test directory even though only two TLA test files import it. Move each private helper to the group that uses it. Leave test names and discovery intact.
+1. **Find the shipping app in `Apple/Apps/Where/App/`.** The Xcode target is still `Where` and still hosts `WhereTests`.
+2. **Find private test helpers beside their callers.** The move preserves test names and discovery across Python and Ruby.
 
-Why stop here? In the [layout trial](README.md#research-and-evidence) both options kept all 115 production Python import pairs. Moving tool implementations under `Sources/` also introduced nine launchers and changed six installer imports that would need attention again in [03](03-installer-handoff.md).
+## Why stop here?
+
+Only two TLA test files used the model fixture in the shared test directory. Moving the fixture made its owner clear. In the [layout trial](README.md#research-and-evidence) both options kept all 115 production Python import pairs. Moving tool implementations under `Sources/` also introduced nine launchers and changed six installer imports that would need attention again in [03](03-installer-handoff.md).
 
 ## Steps
 

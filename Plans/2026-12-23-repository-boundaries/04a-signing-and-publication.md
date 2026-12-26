@@ -6,11 +6,11 @@
 
 ## Summary
 
-Before 04a, InstallerKit could check one signed app archive (IPA) and upload another. A tester following the install link could get different code from the commit shown in the catalog. [The offline rehearsal](README.md#rehearsing-the-04a-handoffs) reproduced the mismatch.
+InstallerKit could check one signed app archive (IPA) and upload another, leaving testers with different code from the commit shown in the catalog.
 
-1. **The catalog writer learns which IPA reached GitHub.** The publisher checks and uploads the same bytes, even if another IPA replaces `app.ipa` during the PR check. It sends the catalog writer a temporary JSON file called a receipt that identifies the uploaded build. We still trust the transfer from CircleCI.
-2. **Each job checks the build it receives.** Staging, download and publication share the rules. Only the Mac handles signing, and only the publisher writes a GitHub release.
-3. **A publication retry makes only the remaining release writes.** It verifies any existing release against the original archive. The catalog still decides whether to offer the build.
+1. **The publisher uploads the exact bytes it checked.** It sends the catalog writer a temporary JSON file called a receipt that identifies the uploaded build.
+2. **Each job checks the build it receives.** Only the Mac signs, and only the publisher writes a GitHub release. We still trust the transfer from CircleCI.
+3. **A retry makes only the remaining GitHub release writes.** The publisher verifies any existing release against the original archive. The catalog still decides whether to offer the build.
 
 ## Review focus
 
@@ -21,7 +21,7 @@ Before 04a, InstallerKit could check one signed app archive (IPA) and upload ano
 
 ## Which bytes reach GitHub?
 
-A maintainer requests a Where build for PR 42. CircleCI stages `app.ipa`. A GitHub job downloads it. The publisher reads the commit from the file and asks GitHub whether the PR still qualifies. In [an offline replay](README.md#what-if-the-ipa-changes-during-the-pr-check), we replaced the file during that check. Both figures below compare the original code with the trial. See [the implementation results](#recovery-and-handoff-results) for the final comparison.
+A maintainer requests a Where build for PR 42. CircleCI stages `app.ipa`. A GitHub job downloads it. The publisher reads the commit from the file and asks GitHub whether the PR still qualifies. In [an offline replay](README.md#what-if-the-ipa-changes-during-the-pr-check), we replaced the file during that check. [The rehearsal](README.md#rehearsing-the-04a-handoffs) reproduced the mismatch. Both figures below compare the original code with the trial. See [the implementation results](#recovery-and-handoff-results) for the final comparison.
 
 ![Two equal-size Where IPAs in an offline replay. During the PR check the file changes from A to D. The original publisher uploads D and reports A. The trial uploads and reports A.](illustrations/ipa-publication.svg)
 
