@@ -11,7 +11,7 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-December 26, 2026. The owner requested a test cleanup after 04a and a [shared rule for future trials](#which-checks-should-survive-a-trial). We [reviewed the retained checks](#retiring-probes-after-04a) against the original failures. Finish the CI test cleanup and verify the stack. [05](05-flyover-and-pages.md#refinement-trigger-and-resume-point) remains an outline.
+December 26, 2026. At the owner’s request, we [retired redundant tests after 04a](#retiring-probes-after-04a). All five remaining phases use R-12 to [decide which checks to keep](#which-checks-should-survive-a-trial). [05](05-flyover-and-pages.md#refinement-trigger-and-resume-point) remains an outline. Resume by checking which older Flyover captures the viewer must support ([Q-11](#questions-and-resolutions)).
 
 ### Earlier checkpoints
 
@@ -408,11 +408,15 @@ Technical review narrowed [04a’s retry guarantee](04a-signing-and-publication.
 
 ### Retiring probes after 04a
 
-December 26. The owner adopted the [trial rule](#which-checks-should-survive-a-trial) for R-12. An independent reader asked for an example and flagged 04’s earlier instruction to keep import probes. We dated that choice and used the recovered receipt to explain what stays. Independent technical review confirmed the five later outlines already use R-12 and identified startup as a separate guarantee.
+December 26. The owner adopted the [trial rule](#which-checks-should-survive-a-trial) for R-12. An independent reader asked for an example and flagged 04’s earlier instruction to keep import probes. We dated that choice and used the recovered receipt to explain what stays. Independent technical review confirmed the five later outlines already use R-12 and identified startup as a separate guarantee. No feedback on #819 at `6288e380c` or #820 at `e3b6bbb22` as of 15:18 UTC.
 
 In a disposable copy of [the original checkout](https://github.com/kyleve/Stuff/tree/e3b6bbb22f4a644a751556a627c88d34ef5b12bd), lint rejected 22 of 24 forbidden static imports. The two misses were the site loading the distribution and feed commands. A [site rule](../../.importlinter) rejected both and a path through the data helper while allowing catalog reads. We removed the three wrappers that reran 41 cases. All 41 still run normally. Static lint missed a dynamic import. The affected commands use ordinary imports, and we kept [startup checks](../../Tools/InstallerKit/Tests/test_circleci_archive.py) with site packages disabled.
 
 The [publication tests](../../Tools/InstallerKit/Tests/test_distribution_boundaries.py) still retry all three lost replies. Two valid writer calls cover current and withdrawn approval, down from eight. Deliberately disabling archive validation, retaining the oldest history or skipping an equal build now fails the corresponding test. The original 04a trials remain the record of the wider comparison.
+
+We counted subprocesses before and after [the cleanup in #820](https://github.com/kyleve/Stuff/tree/0f3608ff524d9f6359fe084a03ec94b8f8bf5e01). The preview, site data and site generation suites went from 40 catalog environment setups to 22 and from 22 Astro builds to 16. Four tests now inspect [one read-only site](../../Tools/InstallerKit/Tests/test_installer_update_site.py). The expected publication bytes still come from an independent run. The import rule tests needed 42 lint runs, down from 63.
+
+During review of [the CI tests in #819](https://github.com/kyleve/Stuff/tree/d28bf75878f426a06f33a5b115a351ee664a1f5e), we appended `|| true` to a required command in a temporary copy. The old check accepted it. The revised check rejects it. A separate test shows why one passing case covers its unit bundle but cannot cover a different snapshot suite. The workflows and the run-all policy are unchanged.
 
 ## Review and delivery
 
