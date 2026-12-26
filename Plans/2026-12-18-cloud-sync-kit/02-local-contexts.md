@@ -936,6 +936,8 @@ Let the consumer register an optional callback on the [store](#check-access-befo
 
 Repeat [#738's competing save](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift#L126-L164) on disk. A v6 writer prepares to delete a row. A second writer saves a v7 change to it after the v6 writer's final check but before its delete commits. Reopen the file. Verify the raw v7 payload and requirement survive together, a v6 reader cannot use incompatible data, and retrying cannot reapply the delete. A pre-save check alone failed this test in #738.
 
+Before choosing the local file format, revisit [Q-11](README.md#q-11). Can a device migrate its indexes and reopen an interrupted transfer with the original bytes intact?
+
 Revisit [Q-07](README.md#q-07) at the attachment measurement. [Q-03](README.md#q-03) and [Q-04](README.md#q-04) still gate real transport and admission. They need no live account to compare local candidates.
 
 When adding the library, follow the [target contract](../../.agents/references/targets.md#targets) and [module documentation rules](../../.agents/references/repository-docs.md). Keep declarations in `Apple/Shared/CloudSyncKit`, register the library in `Package.swift` and ordinary tests in `Tests/Project.swift` and `TestSuites.swift`. Decide the macro implementation and physical store after measuring. No app rollout here.

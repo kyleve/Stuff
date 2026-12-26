@@ -19,7 +19,7 @@ WhereCore declares what changes mean and reads current values through a context.
 
 **December 26, 2026 · Design review** · [STU-391](https://linear.app/kve/issue/STU-391) · [#754](https://github.com/kyleve/Stuff/pull/754). The owner asked to review this branch against the updated guidance on main. The [earlier checkpoint](https://github.com/kyleve/Stuff/blob/7e8f8584e3896feea251d6518f6c8a83bcf4c0b3/Plans/2026-12-18-cloud-sync-kit/README.md#planning-checkpoint) records the original request, authorized experiments and decisions through the first API review.
 
-Rechecked the Swift experiment and all three bounded models. Revised all six phases and traced the Swift examples from launch through a save. See [Plan review](#plan-review) for evidence and limits. Next, review [Q-09](#q-09) with the owner. Keep later phases in design. No library implementation, personal export, live sync or rollout is authorized here.
+Rechecked the Swift experiment and all three bounded models. Revised all six phases and traced the Swift examples from launch through a save. See [Plan review](#plan-review) for evidence and limits. The owner subsequently raised [Q-11 · Storage format upgrades](#q-11). Resolve it before committing to the first durable formats. [Q-09](#q-09) remains the next API discussion. No library implementation, personal export, live sync or rollout is authorized here.
 
 ## Execution order and planning horizon
 
@@ -44,6 +44,7 @@ The current horizon is the **caller experience in 02 and 04**. The results of 01
 | [Q-03 · Transport](#q-03) | Demonstrate those guarantees on the [candidate backend](03-transport.md#which-work-belongs-to-the-library) before adoption. |
 | [Q-07 · Large files](#q-07) | Deferred until attachment measurement. Identify the exact file version a commit needs. |
 | [Q-10 · Backups](#q-10) | Decide which evidence [a merged stay needs on restore](04-where.md#can-a-backup-preserve-a-merged-stay) before changing the archive. |
+| [Q-11 · Storage format upgrades](#q-11) | How can CloudSyncKit change commit and manifest formats while an older device can still learn it must update? |
 
 Start [consumer tests](#q-08) with [one merge in both orders](04-where.md#test-a-merge-from-where). Check each reader against the expected trip. Two devices can agree after losing an edit. A [later Where export](04-where.md#what-a-later-export-can-tell-us) can supply realistic starting data for the same comparison. The design work needs no personal data.
 
@@ -588,6 +589,18 @@ December 26 · The revised sketch tries [deriving the list from declared ownersh
 
 Compare the next edit after Merge and Replace with a reference copy. Check authors, unresolved choices and separate tombstones without reusing old upload authority. This concerns backups created after adoption. The [one-time seed](04-where.md#start-one-history-from-one-verified-export) starts with legacy stays. This question leaves the completed experiments and current API discussion independent of the archive format.
 
+### Q-11
+
+**Open · R-03–06, R-09–10.** December 26 · The owner asked how to version CloudSyncKit’s internal storage. Suppose a much smaller encoding becomes available six months after launch. Where’s model and data rules are unchanged. What must the first release understand so one last event in the old format can tell a returning iPad to update?
+
+Which changes can stay local to [one device’s database](02-local-contexts.md#save-current-values-and-pending-work-together)? When [commits and manifests](03-transport.md#send-one-outer-commit) change, should CloudSyncKit version the shared format separately from [Where’s data rules](#version-the-rules-r-09) and [backups](#q-10)?
+
+**Candidate to test.** The iPad goes offline at batch 40. The phone publishes one last event in format 1 announcing that future saves require format 2. At the same time, it records that requirement in a stable part of the [history head](03-transport.md#one-publication-point-per-history) that the original app understands. Even if compaction retires the event before the iPad returns, checking the head still lets it show **Update Required** before decoding a new manifest.
+
+Before choosing the first durable formats in 02 and 03, [race an old upload against the transition](03-transport.md#what-can-change-without-a-new-batch). Can we reject a stale write, preserve one accepted just before the switch and [recover the queued edit exactly once](03-transport.md#which-commits-were-published) after updating, even if the reply was lost?
+
+Check that a new installation can read retained format 1 commits alongside format 2 commits and checkpoints. The [first experiment](../../Apple/Apps/Where/WhereCore/Tests/CloudSyncReplica.swift#L275-L301) only checked a newer value inside a familiar encoding.
+
 ## Plan review
 
 **December 26, 2026 · [#754](https://github.com/kyleve/Stuff/pull/754)** · Reviewed all six phases, the examples and the branch diff against main `3e223343a` from `7e8f8584e` through [the revised tests](https://github.com/kyleve/Stuff/commit/a3d25e57f7fe4f26f7ac2ef92ae83b4d23cdf3b0) and this revision. Rechecked the five [API threads](#q-09) at `71ed862de` at 15:49 UTC. All had replies. [Previous reviews](https://github.com/kyleve/Stuff/blob/7e8f8584e3896feea251d6518f6c8a83bcf4c0b3/Plans/2026-12-18-cloud-sync-kit/README.md#plan-review) retain the earlier evidence.
@@ -596,6 +609,8 @@ Compare the next edit after Merge and Replace with a reference copy. Check autho
 - **Technical review.** Independent architecture, lifecycle and Swift reviewers traced a new stay color through a linked move and cold launch. Rechecks covered lazy opening, permission through installation, late results, replacing the newest pending child and [refreshing availability](04-where.md#prove-one-workflow-before-moving-the-rest). [Q-09](#q-09) remains a proposal. [Q-10](#q-10) records a backup risk before adoption.
 - **Evidence.** Independent correctness, test design and simplicity reviews checked the models and fixtures. A local correction now [retries staged work](https://github.com/kyleve/Stuff/commit/71ed862de5696105515b336df9bc8ac997c7c35f). Each delivery has an expected result. [Two complete deliveries still stall](experiment-results.md#when-every-edit-has-arrived), leaving [Q-06](#q-06) open.
 - **Limits.** The selected WhereCore run recorded 1,049 passes and three opt-in skips. The [23 focused tests](experiment-results.md#reproducing-the-result) included the benchmark. All 44 bounded cases matched expectations. Their scope excludes the new failures. The sketches passed syntax and formatting checks only. No real store migration, device transfer or live CloudKit run took place.
+
+December 26 · Reviewed [Q-11](#q-11) against the exact retry bytes and conditional publication in `6533d33e6`. A device can miss an announcement. The proposed persistent check still needs a mixed-format replay. The question leaves phase statuses and earlier evidence unchanged.
 
 ## Review and delivery
 

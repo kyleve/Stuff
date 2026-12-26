@@ -846,6 +846,8 @@ Simulate a compatible unknown field and an incompatible day-count rule. The latt
 
 Before choosing a backend, review [#738’s automated and live cases](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Plans/2026-12-18-where-offline-compatibility/02-protocol-evidence.md#automated-findings) and [its compatibility models](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Where/Specifications/README.md#compatibility-verification). Check handoff, checkpoints and publication with independent evidence. Extend the [bounded publication model](#what-can-change-without-a-new-batch) for the selected design. Challenge cleanup of shared parts before any destructive trial.
 
+Before choosing the first shared format, resolve [Q-11](README.md#q-11). Reconnect an original client with a queued save after compaction has retired the transition event. Deliver a newer manifest before the current head. Can the client wait for verification, then request an update without decoding the manifest or publishing its save?
+
 [Q-04](README.md#q-04) and [Q-06](README.md#q-06) block adoption. [Q-07](README.md#q-07) blocks choosing an attachment representation. Keep the smallest failing schedule if any comparison fails. Live work remains paused. If authorized later, start on a Development simulator before signed device trials.
 
 [US-01–04 · R-02–11](README.md#requirements) · [X-01–04](README.md#exclusions)
