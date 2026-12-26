@@ -29,7 +29,7 @@ December 25. The owner authorized [04 only](04-tools-and-delivery.md#progress-an
 
 December 25. The owner asked to finalize [04a](04a-signing-and-publication.md) after [04’s receipt test](04-tools-and-delivery.md#review-and-verification) passed. [Offline trials](#what-if-the-ipa-changes-during-the-pr-check) and [review](#verifying-one-signed-build) closed Q-25. That proposal was ready on [#820](https://github.com/kyleve/Stuff/pull/820). The [next experiment](04.1-python-boundaries.md) now precedes that implementation.
 
-December 25. The owner asked to run [04.1](04.1-python-boundaries.md) ahead of 04a and to keep reviewable interfaces and dependencies in view. [Review](#python-trial-results) is complete. Publish the evidence, remove the temporary copies and mark 04.1 complete. The owner chose [04.2](04.2-python-fixtures.md) as the next proposal. [04a](04a-signing-and-publication.md) stays draft. No implementation of either requested.
+December 25. The owner requested the [04.1 trial](04.1-python-boundaries.md) before 04a. [Review](#python-trial-results) and publication of the [results](https://github.com/kyleve/Stuff/commit/293fe3ff3a39470996f668503b5b94e56033bdd0) are complete on [#820](https://github.com/kyleve/Stuff/pull/820). The owner selected [04.2](04.2-python-fixtures.md#progress-and-resume-point) next. It is ready for a separate implementation request. [04a](04a-signing-and-publication.md#refinement-trigger-and-resume-point) stays draft. Revisit Ruby under Q-27.
 
 ## User stories
 
@@ -219,7 +219,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 
 ## Execution order and planning horizon
 
-[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md) awaits publication of the results. [04.2](04.2-python-fixtures.md) is the next proposal. [04a](04a-signing-and-publication.md#refinement-trigger-and-resume-point) remains a draft until the fixture and lint changes can be checked on the stack. Later phases remain outlines.
+[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md) is complete. [04.2](04.2-python-fixtures.md) is ready. [04a](04a-signing-and-publication.md#refinement-trigger-and-resume-point) remains a draft until the fixture and lint changes can be checked on the stack. Later phases remain outlines.
 
 | Proposed order | Stopping point |
 | --- | --- |
@@ -344,7 +344,7 @@ December 25. Reviewed [04.1](04.1-python-boundaries.md), its effect on [04a](04a
 
 ### Python trial results
 
-December 25. Reviewed [04.1’s results](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md) for execution and [04a](04a-signing-and-publication.md) as its consumer against [`0c4ec806d`](https://github.com/kyleve/Stuff/tree/0c4ec806ddac7429a4acf0a125a117831fc11140). Checked the remaining series for scope and dependencies. No feedback on #819 or #820 at that head as of December 26, 01:11 UTC.
+December 25. Reviewed [04.1’s results](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md) for execution and [04a](04a-signing-and-publication.md) as its consumer against [`0c4ec806d`](https://github.com/kyleve/Stuff/tree/0c4ec806ddac7429a4acf0a125a117831fc11140). Checked the remaining series for scope and dependencies. No feedback on #819 or #820 through the [published results](04.1-python-boundaries.md#progress-and-execution-record) as of December 26, 01:19 UTC.
 
 - Independent architecture and simplicity reviews identified the risk of mixing inspected inputs and an indirect import that the first command never called. Replayed the [single public entry point](04.1-python-boundaries.md#what-should-the-reader-expose) and called a new helper during download. Kept the dormant import as a separate control. The experiment used disposable copies.
 - An independent reader confused artifact retrieval with installing an app. Named the GitHub job, distinguished the unchanged outputs from the moved fixtures, and clarified [what the receipt proves](04a-signing-and-publication.md#which-bytes-reach-github). The reader rechecked the explanations and the [two kinds of cycle](04.1-python-boundaries.md#why-check-both-files-and-packages).
