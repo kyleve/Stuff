@@ -431,6 +431,19 @@ private struct CalendarPlanningButton: View {
                         )
                     }
                 }
+                // Capture the sequence across December, including the jump from January
+                // to March. A single month can't show whether February was omitted.
+                calendar.snapshot(
+                    name: "NewYearDetail",
+                    configurations: [SnapshotConfiguration(device: .iPhoneFullContent)],
+                ) { presentation in
+                    NavigationStack {
+                        CalendarContentView(
+                            report: PreviewSupport.newYearItinerary(),
+                            presentationState: presentation,
+                        )
+                    }
+                }
             }
             whereSnapshot(
                 name: "HistoryColumn",

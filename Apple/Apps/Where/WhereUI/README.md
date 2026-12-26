@@ -1061,8 +1061,10 @@ Most calendar content images show one representative month built by `CalendarMod
 They use the production `MonthGridView` report initializer, including planning visibility,
 focus, and summaries, and shrink to their complete height at the normal content width.
 The month data is synchronous, so measurement is immediate while final pixel settling
-remains enabled. FullYear and HistoryColumn retain full month-list coverage. YearView
-keeps phone light/dark screen integration and a focused mode-picker trait matrix.
+remains enabled. FullYear, HistoryColumn, and NewYearDetail capture the complete month list.
+NewYearDetail shows December followed by January and March of the following year, using
+the same stays as YearOverviewNewYear. YearView keeps phone light/dark screen integration
+and a focused mode-picker trait matrix.
 The distinct year-overview layouts retain their existing coverage, including AX5.
 Ordinary calendar scenario previews and Flyover keep full screens; the separate
 Snapshot subjects preview mirrors the focused image matrix.
