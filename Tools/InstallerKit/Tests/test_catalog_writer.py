@@ -57,7 +57,7 @@ class CatalogWriterTests(unittest.TestCase):
         self.fetch.return_value = dict(pull_request(), labels=[])
         status = BuildStatus("preparing", {"run": 1, "attempt": 1}, SHA)
         publish_status("where", "pr-42", status, feed, self.fetch)
-        self.assertEqual(feed.load_for_deployment(), empty())
+        self.assertEqual(feed.load_for_deployment().catalog, empty())
         self.fetch.assert_called_once_with(f"repos/{REPO}/pulls/42")
 
     def test_first_main_update_checks_freshness_after_reading_the_branch_base(self):

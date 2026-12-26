@@ -1,13 +1,19 @@
 """Read and conditionally replace the installer catalog on GitHub."""
 
+import argparse
 import base64
 from dataclasses import dataclass
+from http.client import HTTPException
 import json
+import os
+from pathlib import Path
 import re
+import sys
 from urllib.error import HTTPError
 from urllib.request import Request
 
 from Tools.InstallerKit.Catalog.src.installer_catalog.catalog import read_catalog
+from Tools.InstallerKit.catalog_snapshot import CatalogSnapshot, checked_revision
 from Tools.InstallerKit.github_api import API_VERSION, request_json
 
 
@@ -55,13 +61,21 @@ class GitHubUpdateFeed:
         )
         if response is None:
             return {"schemaVersion": 3, "apps": []}, None
-        if response.get("encoding") != "base64":
-            raise ValueError(
-                "Update catalog exceeds the GitHub Contents API size limit"
-            )
-        return read_catalog(
-            json.loads(base64.b64decode(response["content"]))
-        ), response["sha"]
+        if (
+            not isinstance(response, dict)
+            or response.get("encoding") != "base64"
+            or not isinstance(response.get("content"), str)
+        ):
+            raise ValueError("Expected a base64 catalog from the GitHub Contents API")
+        revision = checked_revision(response.get("sha"))
+        # Contents wraps base64 across lines. Reject other non-alphabet characters.
+        content = response["content"].replace("\n", "").replace("\r", "")
+        try:
+            return read_catalog(
+                json.loads(base64.b64decode(content, validate=True))
+            ), revision
+        except (KeyError, TypeError, ValueError) as error:
+            raise ValueError("Invalid published update catalog") from error
 
     def _branch_exists(self):
         return (
@@ -72,11 +86,18 @@ class GitHubUpdateFeed:
     def load_for_deployment(self):
         """Use an empty catalog only before the publication branch exists."""
         catalog, revision = self.load()
-        if revision is None and self._branch_exists():
-            raise ValueError(
-                f"{FILE} is missing from {BRANCH}; restore the catalog before deploying"
-            )
-        return catalog
+        if revision is None:
+            if self._branch_exists():
+                raise ValueError(
+                    f"{FILE} is missing from {BRANCH}; restore the catalog before deploying"
+                )
+            # GitHub can conceal a private repository behind 404s. Prove this
+            # credential can read a known ref before declaring first use.
+            main = self.request("GET", "git/ref/heads/main")
+            if not isinstance(main, dict) or not isinstance(main.get("object"), dict):
+                raise ValueError("Cannot verify read access to main")
+            checked_revision(main["object"].get("sha"))
+        return CatalogSnapshot(self.repository, catalog, revision)
 
     def load_for_update(self):
         """Read any branch base before the writer makes its final freshness check."""
@@ -138,3 +159,32 @@ class GitHubUpdateFeed:
         self.request(
             "POST", "actions/workflows/installer-pages.yml/dispatches", {"ref": "main"}
         )
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Fetch a read-only catalog snapshot for a Pages build.",
+        allow_abbrev=False,
+    )
+    parser.add_argument("--repository", required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args(argv)
+    try:
+        if (
+            args.output.exists()
+            or args.output.is_symlink()
+            or not args.output.parent.is_dir()
+        ):
+            raise ValueError(
+                "Expected a new catalog file in an existing private directory"
+            )
+        feed = GitHubUpdateFeed(args.repository, os.environ.get("GH_TOKEN", ""))
+        feed.load_for_deployment().write(args.output)
+    except (HTTPException, OSError, ValueError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

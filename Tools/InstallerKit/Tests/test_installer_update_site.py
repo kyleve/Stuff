@@ -98,7 +98,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             root = Path(temporary)
             source = root / "updates.json"
             source.write_text(json.dumps(catalog()))
-            feed.return_value.load_for_deployment.return_value = catalog()
+            feed.return_value.load_for_deployment.return_value.catalog = catalog()
             mise = root / "mise"
             mise.write_text("#!/bin/sh\nexit 41\n")
             mise.chmod(0o755)
@@ -141,7 +141,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
     def test_published_catalog_command_builds_an_empty_site_before_first_publication(
         self,
     ):
-        transport = Mock(return_value=None)
+        transport = Mock(side_effect=[None, None, {"object": {"sha": "a" * 40}}])
 
         def fetch(repository, token):
             self.assertEqual(token, "fixture-token")
@@ -210,7 +210,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
         )
         transport = Mock(
             return_value={
-                "sha": "revision",
+                "sha": "b" * 40,
                 "encoding": "base64",
                 "content": base64.b64encode(json.dumps(value).encode()).decode(),
             }

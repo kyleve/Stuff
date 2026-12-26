@@ -71,7 +71,7 @@ def main(argv=None):
         validate_repository(args.repository)
         if args.published_catalog:
             feed = GitHubUpdateFeed(args.repository, os.environ.get("GH_TOKEN", ""))
-            catalog = feed.load_for_deployment()
+            catalog = feed.load_for_deployment().catalog
         else:
             catalog = json.loads(args.catalog.read_text())
         installer = build_installer(

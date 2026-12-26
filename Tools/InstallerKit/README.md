@@ -228,6 +228,8 @@ The deployment command uses `--published-catalog` with `GH_TOKEN` and `contents:
 Use `--catalog <path>` for local Pages builds. Select a synthetic catalog for `dev` or `preview` with `--fixture`.
 Unreadable or invalid catalogs fail deployment and preserve the previous site.
 A missing `updates.json` on an existing publication branch also fails deployment.
+Only a missing file and branch followed by a successful read of `main` permit an empty first deployment.
+The [read-only command](github_catalog.py) saves the repository, catalog and original Git blob revision together in a [private snapshot](catalog_snapshot.py). First use is explicit. Never put that file under the public output directory or derive its revision from a re-encoded feed.
 
 ## Publication contract
 

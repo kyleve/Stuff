@@ -1,6 +1,7 @@
 import base64
 import io
 import json
+import os
 from pathlib import Path
 import plistlib
 import tempfile
@@ -17,7 +18,8 @@ from Tools.InstallerKit.catalog_writer import (
     retire_pull_request,
 )
 from Tools.InstallerKit.distribution_policy import Retirement
-from Tools.InstallerKit.github_catalog import GitHubUpdateFeed
+from Tools.InstallerKit.catalog_snapshot import CatalogSnapshot
+from Tools.InstallerKit.github_catalog import GitHubUpdateFeed, main as fetch_catalog
 from Tools.InstallerKit.installer_update_feed import main
 from Tools.InstallerKit.Tests.Support.where_distribution_fixtures import SHA
 from Tools.InstallerKit.Examples.installer_update_fixtures import catalog as app_catalog
@@ -41,20 +43,26 @@ class GitHubCatalogTests(unittest.TestCase):
     def test_deployment_before_first_publication_reads_an_empty_catalog_without_writing(
         self,
     ):
-        transport = Mock(return_value=None)
+        transport = Mock(side_effect=[None, None, {"object": {"sha": SHA}}])
         feed = GitHubUpdateFeed(REPO, "fixture-token", transport)
-        self.assertEqual(feed.load_for_deployment(), empty())
+        self.assertEqual(
+            feed.load_for_deployment(), CatalogSnapshot(REPO, empty(), None)
+        )
         requests = [call.args[0] for call in transport.call_args_list]
-        self.assertEqual([request.method for request in requests], ["GET", "GET"])
+        self.assertEqual(
+            [request.method for request in requests], ["GET", "GET", "GET"]
+        )
         self.assertEqual(
             [request.full_url for request in requests],
             [
                 f"https://api.github.com/repos/{REPO}/contents/updates.json?ref=installer-update-feed",
                 f"https://api.github.com/repos/{REPO}/git/ref/heads/installer-update-feed",
+                f"https://api.github.com/repos/{REPO}/git/ref/heads/main",
             ],
         )
-        self.assertTrue(
-            all(call.kwargs["allow_missing"] for call in transport.call_args_list)
+        self.assertEqual(
+            [call.kwargs["allow_missing"] for call in transport.call_args_list],
+            [True, True, False],
         )
 
     def test_deployment_preserves_the_published_catalog_without_writing(self):
@@ -77,13 +85,18 @@ class GitHubCatalogTests(unittest.TestCase):
         )
         transport = Mock(
             return_value={
-                "sha": "revision",
+                "sha": SHA,
                 "encoding": "base64",
                 "content": base64.b64encode(json.dumps(published).encode()).decode(),
             }
         )
         feed = GitHubUpdateFeed(REPO, "fixture-token", transport)
-        self.assertEqual(feed.load_for_deployment(), published)
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "snapshot.json"
+            feed.load_for_deployment().write(path)
+            self.assertEqual(
+                CatalogSnapshot.read(path, REPO), CatalogSnapshot(REPO, published, SHA)
+            )
         transport.assert_called_once()
         self.assertEqual(transport.call_args.args[0].method, "GET")
 
@@ -118,12 +131,43 @@ class GitHubCatalogTests(unittest.TestCase):
                         )
                     )
 
+    def test_unverified_source_never_leaves_a_deployable_snapshot(self):
+        contents = {
+            "encoding": "base64",
+            "content": base64.b64encode(json.dumps(empty()).encode()).decode(),
+        }
+        for replies in (
+            [contents],
+            [{**contents, "sha": None}],
+            [{**contents, "sha": "revision"}],
+            [{**contents, "sha": SHA, "content": "bad!encoded!body"}],
+            [None, None, {}],
+            [None, None, ValueError("api.github.com: HTTP 404")],
+        ):
+            feed = GitHubUpdateFeed(REPO, "fixture-token", Mock(side_effect=replies))
+            with (
+                self.subTest(replies=replies),
+                tempfile.TemporaryDirectory() as temporary,
+                patch(
+                    "Tools.InstallerKit.github_catalog.GitHubUpdateFeed",
+                    return_value=feed,
+                ),
+                patch.dict(os.environ, GH_TOKEN="fixture-token"),
+                redirect_stderr(io.StringIO()) as error,
+            ):
+                output = Path(temporary) / "snapshot.json"
+                status = fetch_catalog(["--repository", REPO, "--output", str(output)])
+                self.assertEqual(status, 1)
+                self.assertNotIn("fixture-token", error.getvalue())
+                self.assertNotIn("bad!encoded!body", error.getvalue())
+                self.assertFalse(output.exists())
+
     def test_deployment_rejects_malformed_or_unsupported_catalogs(self):
         for content in (b"not json", b'{"schemaVersion":2,"apps":[]}'):
             with self.subTest(content=content):
                 transport = Mock(
                     return_value={
-                        "sha": "revision",
+                        "sha": SHA,
                         "encoding": "base64",
                         "content": base64.b64encode(content).decode(),
                     }
@@ -349,7 +393,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
             if request.method == "GET":
                 return (
                     {
-                        "sha": str(len(saved)),
+                        "sha": f"{len(saved):040x}",
                         "encoding": "base64",
                         "content": base64.b64encode(
                             json.dumps(saved[-1]).encode()

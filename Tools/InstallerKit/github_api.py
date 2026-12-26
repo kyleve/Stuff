@@ -22,7 +22,11 @@ def request_json(request, allow_missing=False):
         with build_opener(NoRedirects).open(request, timeout=120) as response:
             if response.status == 204:
                 return {}
-            return json.load(response)
+            result = json.load(response)
+            if result is None:
+                # Only a real 404 below can establish that a resource is absent.
+                raise ValueError(f"{request.host}: unexpected JSON null")
+            return result
     except HTTPError as error:
         error.close()
         if allow_missing and error.code == 404:

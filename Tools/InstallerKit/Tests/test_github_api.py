@@ -31,6 +31,14 @@ class GitHubAPITests(unittest.TestCase):
                         self.assertNotIn("secret", str(error.exception))
                     self.assertTrue(body.closed)
 
+    def test_successful_json_null_is_not_a_missing_resource(self):
+        with patch("Tools.InstallerKit.github_api.build_opener") as opener:
+            response = io.BytesIO(b"null")
+            response.status = 200
+            opener.return_value.open.return_value = response
+            with self.assertRaisesRegex(ValueError, "null"):
+                request_json(Request("https://api.github.com/test"), allow_missing=True)
+
     def test_redirects_never_forward_credentials(self):
         self.assertIsNone(
             NoRedirects().redirect_request(

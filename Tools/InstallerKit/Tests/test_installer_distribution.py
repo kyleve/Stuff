@@ -349,11 +349,11 @@ class InstallerDistributionTests(unittest.TestCase):
                 catalog.assert_not_called()
                 os.environ["INSTALLER_VARIABLES"] = "{}"
                 closed = pr_event("closed", state="closed")
-                catalog.return_value = {"apps": []}
+                catalog.return_value.catalog = {"apps": []}
                 skip = "action=skip\nsha=\nchannel=\napps=[]\n"
                 self.assertEqual(run(closed), skip)
                 channel = {"name": "pr-42", "active": False, "releases": []}
-                catalog.return_value["apps"].append(
+                catalog.return_value.catalog["apps"].append(
                     {"id": "disabled", "channels": [channel]}
                 )
                 self.assertEqual(run(closed), skip)

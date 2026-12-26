@@ -11,7 +11,7 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**Executing [05.1 · InstallerKit and Station Type](05.1-installer-and-editor.md#progress-and-execution-record) on [#820](https://github.com/kyleve/Stuff/pull/820).** December 26, 2026. The owner requested implementation after [review](#reviewing-the-installer-and-editor-plan). The editor builds separately and the Mac web worker runs it. Next, retain the catalog revision. [05.2](05.2-offline-assembly.md) remains an outline.
+**Executing [05.1 · InstallerKit and Station Type](05.1-installer-and-editor.md#progress-and-execution-record) on [#820](https://github.com/kyleve/Stuff/pull/820).** December 26, 2026. The owner requested implementation after [review](#reviewing-the-installer-and-editor-plan). The editor builds separately and the catalog reader preserves the file revision. Next, switch the workflow and installer command together. [05.2](05.2-offline-assembly.md) remains an outline.
 
 ### Earlier checkpoints
 

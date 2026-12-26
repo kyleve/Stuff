@@ -92,7 +92,7 @@ def plan_distribution(args, plan, attempt):
         plan = None
     if isinstance(plan, Retirement) and not args.app:
         feed = GitHubUpdateFeed(args.repository, os.environ.get("GH_TOKEN", ""))
-        catalog = feed.load_for_deployment()
+        catalog = feed.load_for_deployment().catalog
         if not any(retirement_channels(catalog, plan.channel)):
             recover = (
                 attempt > 1

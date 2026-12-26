@@ -52,7 +52,8 @@ Guards: `signing_workflow_test.rb`, `signing_state_test.rb`, and `test_signing_p
   Deploy the catalog and exact-build manifests together.
   Retired channels must not publish install manifests. Retain their commit history.
 - Deploy the site independently of archive enablement and signing configuration.
-  If the publication branch is absent, serve an empty schema-3 catalog.
+  Only treat a missing catalog and branch as first use after confirming read access to `main`.
+  Keep the catalog and Git blob revision from one response together. Only the public feed goes into the site.
   Fail deployment on unreadable or invalid catalogs, including a missing catalog on an existing branch.
   Guards: `test_installer_update_feed.py` and `test_installer_update_site.py`.
 - Publish preparing status before archiving and failed status after unsuccessful archive/publication jobs. Keep status scoped to the run and attempt; stale status must not replace newer progress or an equal/newer published release. Status alone never enables installs. Preserve the previous successful build, and clear progress on retirement.

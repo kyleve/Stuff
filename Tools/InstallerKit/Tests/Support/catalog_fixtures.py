@@ -77,7 +77,7 @@ class FeedServer:
                 == repo + "contents/updates.json?ref=installer-update-feed"
             )
             return {
-                "sha": str(len(self.writes)),
+                "sha": f"{len(self.writes) + 1:040x}",
                 "encoding": "base64",
                 "content": base64.b64encode(json.dumps(self.catalog).encode()).decode(),
             }
@@ -85,7 +85,7 @@ class FeedServer:
             assert request.full_url == repo + "contents/updates.json"
             body = json.loads(request.data)
             assert body["branch"] == "installer-update-feed"
-            assert body["sha"] == str(len(self.writes))
+            assert body["sha"] == f"{len(self.writes) + 1:040x}"
             self.writes.append(json.loads(base64.b64decode(body["content"])))
             if self.rejected_write is not None:
                 code, self.catalog = self.rejected_write
