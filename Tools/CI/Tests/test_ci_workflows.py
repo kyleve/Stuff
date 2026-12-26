@@ -1,7 +1,6 @@
 """Guard required checks and the boundary before expensive runner allocation."""
 
 import ast
-from itertools import takewhile
 import json
 import os
 import re
@@ -15,13 +14,13 @@ from Tools.repository import repository_root
 
 
 def command_lines(script):
-    """Match the first simple command on each logical line of a CI step."""
+    """Count standalone commands. A fallback like `|| true` can hide a failure."""
     for line in script.replace("\\\n", " ").splitlines():
         words = shlex.shlex(line, posix=True, punctuation_chars=";&|")
         words.whitespace_split = True
-        yield list(
-            takewhile(lambda word: word not in (";", "&&", "||", "|", "&"), words)
-        )
+        args = list(words)
+        if args and not {";", "&&", "||", "|", "&"}.intersection(args):
+            yield args
 
 
 class CIWorkflowTests(unittest.TestCase):
@@ -100,7 +99,7 @@ class CIWorkflowTests(unittest.TestCase):
         self.assertEqual(self.github["permissions"], {"contents": "read"})
         self.assertNotIn("secrets.", json.dumps(self.github))
         lint = {
-            " ".join(args): step.get("if")
+            shlex.join(args): step.get("if")
             for step in jobs["test-web"]["steps"]
             for args in command_lines(step.get("run", ""))
         }
