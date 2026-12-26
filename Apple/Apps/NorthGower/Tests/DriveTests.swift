@@ -54,7 +54,7 @@ struct DriveTests {
         var coupe = train
         train.selectVehicle(.r68)
         #expect(train.conditions == settings)
-        #expect(train.camera.mode == .hood)
+        #expect(train.camera.mode == .driver)
         let front = train.viewpoint(aspect: 1.6, backwards: false, dt: 0)
         let rear = train.viewpoint(aspect: 1.6, backwards: true, dt: 0)
         let length = train.car.spec.length
@@ -78,6 +78,50 @@ struct DriveTests {
         #expect(train.car.speed == 0)
         #expect(train.car.steer == 0)
         #expect(train.conditions == settings)
+    }
+
+    @Test func bothCabsFitBesideTheWallsOnAndrewStreet() throws {
+        let map = try sceneFiles().drivingMap()
+        var train = Drive(map: map, date: Date(timeIntervalSince1970: 0))
+        train.selectVehicle(.r68)
+        let street = try #require(map.roadStart(near: [-447.56, 608.91], within: 24))
+        let lane = Pose(x: -452.16, z: 612.76, heading: 0.873825)
+        for pose in [street.pose, lane] {
+            train.reset(to: pose)
+            let spec = train.car.spec
+            for aspect in [Float(390) / 844, Float(844) / 390] {
+                let view = train.viewpoint(aspect: aspect, backwards: false, dt: 0)
+                let projection = view.projection(aspect: aspect) * train.car.chassis
+                for side in [-spec.width / 2, spec.width / 2] {
+                    for end in [-spec.length / 2, spec.length / 2] {
+                        for y in [0, spec.height] {
+                            let p = projection * SIMD4(side, y, end, 1)
+                            #expect(max(abs(p.x), abs(p.y)) < p.w)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test func theCameraRidesWithTheDeskInBothCabs() throws {
+        let files = try sceneFiles()
+        let date = Date(timeIntervalSince1970: 0)
+        var train = try Drive(map: files.drivingMap(), date: date)
+        train.selectVehicle(.r68)
+        train.camera.cycle()
+        for _ in 0 ..< 8 {
+            train.advance(0.1, input: DriverInput(throttle: 1), date: date)
+        }
+        train.advance(0.15, input: DriverInput(handbrake: true), date: date)
+        let joints = files.catalog.vehicles.r68.joints
+        let body = try #require(train.transforms(joints: joints)[.body])
+        #expect(abs(train.suspension.pitch) > 0.001)
+        for backwards in [false, true] {
+            let view = train.viewpoint(aspect: 1.6, backwards: backwards, dt: 0)
+            let eye = body.inverse * SIMD4(view.eye, 1)
+            #expect(abs(eye.y - train.car.spec.eye.y) < 0.001)
+        }
     }
 
     @Test func localSkyAndManualHeadlampOverride() throws {

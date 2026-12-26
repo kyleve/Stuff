@@ -39,5 +39,5 @@ export function opel() {
         rollLamps(opening);
         return opening === 1;
     }
-    return { chassis, update, materials: { ...m, twoTone: sides }, reflective: [m.paint, sides, m.glass, m.chrome, m.alloy, m.polished] };
+    return { chassis, suspension: body.quaternion, update, materials: { ...m, twoTone: sides }, reflective: [m.paint, sides, m.glass, m.chrome, m.alloy, m.polished] };
 }

@@ -135,10 +135,6 @@ export async function createScene(
         light.update(conditions);
         mirror.update(conditions, seconds);
         const plane = wheelPlane(car, elevation);
-        const cameraMoving = view.update(car, dt, backwards, plane);
-        const phase = intersection.update(car, seconds, conditions.lamps);
-        land.follow(car);
-        for (const item of surroundings) if (item.group.visible) item.follow(car, view.camera, seconds);
         chassis.position.set(car.x, plane.y, car.z);
         chassis.rotation.set(plane.pitch, -car.heading, plane.roll, 'YXZ');
         const changed = selected !== car.vehicle;
@@ -148,6 +144,10 @@ export async function createScene(
             model = select(selected);
         }
         const ready = model.update(car, conditions.headlights, dt, preview || changed);
+        const cameraMoving = view.update(car, dt, backwards, plane, model.suspension);
+        const phase = intersection.update(car, seconds, conditions.lamps);
+        land.follow(car);
+        for (const item of surroundings) if (item.group.visible) item.follow(car, view.camera, seconds);
         lighting.update(car, conditions, ready);
         const nextWeather = atmosphere.update(conditions, seconds, car, ready);
         const illumination = { vehicle: car.vehicle, conditions, beams: ready, brakes: car.brakes, phase };

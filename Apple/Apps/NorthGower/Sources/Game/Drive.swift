@@ -49,7 +49,7 @@ struct Drive {
         self.map = map
         let home = map.survey.home
         car = Car(.opel, parked: home, map: map)
-        camera = DrivingCamera(car: car, survey: map.survey)
+        camera = DrivingCamera(car: car, map: map)
         let sun = conditions.sun(date: date, origin: map.survey.origin, seconds: 0)
         daylight = Daylight(sun: sun, weather: conditions.weather)
         suspension = Suspension(headlights: daylight.headlights)
@@ -72,7 +72,7 @@ struct Drive {
         let pose = map.parkingPose(near: origin, for: vehicle)
         car = Car(vehicle, parked: pose, map: map, trip: trip)
         tracks = TyreTracks()
-        camera.reset(car: car, survey: map.survey)
+        camera.reset(car: car, map: map)
         suspension = Suspension(headlights: daylight.headlights)
     }
 
@@ -117,6 +117,13 @@ struct Drive {
     }
 
     mutating func viewpoint(aspect: Float, backwards: Bool, dt: Float) -> Viewpoint {
-        camera.view(car: car, map: map, aspect: aspect, backwards: backwards, dt: dt)
+        camera.view(
+            car: car,
+            suspension: suspension,
+            map: map,
+            aspect: aspect,
+            backwards: backwards,
+            dt: dt,
+        )
     }
 }

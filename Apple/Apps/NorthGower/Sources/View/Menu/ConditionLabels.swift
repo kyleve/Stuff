@@ -69,7 +69,11 @@ extension CameraMode {
     func name(for vehicle: Vehicle) -> LocalizedStringResource {
         switch self {
             case .chase: .cameraChase
-            case .hood: vehicle == .r68 ? .cameraCab : .cameraHood
+            case .driver:
+                switch vehicle {
+                    case .opel: .cameraHood
+                    case .r68: .cameraCab
+                }
             case .overhead: .cameraOverhead
         }
     }

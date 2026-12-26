@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Vector3 } from 'three';
+import { Euler, Quaternion, Vector3 } from 'three';
 import { vehicles } from '../src/car/vehicles.ts';
 import { rail } from '../src/r68/dimensions.ts';
 import { advance, fits, parked, wheelPlane, type Controls } from '../src/drive/car.ts';
@@ -79,9 +79,49 @@ void test('R68 starts clear on both lanes and can leave every road closure facin
     }
 });
 
+function checkFrame(view: ReturnType<typeof drivingView>, train: ReturnType<typeof parked>) {
+    const { width, height } = vehicles.r68;
+    view.camera.updateMatrixWorld();
+    for (const side of [-1, 1]) for (const end of [-1, 1]) for (const y of [0, height]) {
+        const p = offset(train, train.heading, side * width / 2, end * rail.endWall * rail.scale);
+        const corner = new Vector3(p.x, y, p.z).project(view.camera);
+        assert.ok(Math.max(Math.abs(corner.x), Math.abs(corner.y)) < 1, JSON.stringify({ p, corner, aspect: view.camera.aspect }));
+    }
+}
+
+void test('the parked view keeps the full train in frame against a wall on Andrew Street', () => {
+    const view = drivingView(level.elevation);
+    for (const pose of [
+        laneStart(nearestRoad({ x: -447.56, z: 608.91 })),
+        { x: -452.16, z: 612.76, heading: 0.873825 },
+    ]) {
+        const train = startAt(pose, 'r68');
+        view.reset(train);
+        for (const aspect of [390 / 844, 844 / 390]) {
+            view.resize(aspect);
+            view.update(train, 0, false, wheelPlane(train, level.elevation));
+            checkFrame(view, train);
+        }
+    }
+});
+
+void test('the operator stays at the same height above the desk as the body pitches and rolls', () => {
+    const train = parked(home, 'r68');
+    const view = drivingView(level.elevation);
+    const plane = wheelPlane(train, level.elevation);
+    const slope = new Quaternion().setFromEuler(new Euler(-0.021, 0, 0.027));
+    view.reset(train);
+    view.cycle();
+    for (const backwards of [false, true]) {
+        view.update(train, 0, backwards, plane, slope);
+        const eye = view.camera.position.clone().sub(new Vector3(train.x, 0, train.z));
+        eye.applyAxisAngle(new Vector3(0, 1, 0), train.heading).applyQuaternion(slope.clone().invert());
+        assert.ok(Math.abs(eye.y - vehicles.r68.eye.y) < 0.001);
+    }
+});
+
 void test('portrait, landscape and chase frame both ends of the R68, cab view faces out of each end', () => {
     const train = parked(home, 'r68');
-    const { length, width, height } = vehicles.r68;
     const view = drivingView(level.elevation);
     const plane = wheelPlane(train, level.elevation);
     view.reset(train);
@@ -89,7 +129,6 @@ void test('portrait, landscape and chase frame both ends of the R68, cab view fa
         for (const aspect of [390 / 844, 1280 / 720, 844 / 390]) {
             view.resize(aspect);
             view.update(train, 0, false, plane);
-            view.camera.updateMatrixWorld();
             if (camera === 'Cab') {
                 for (const backwards of [false, true]) {
                     view.update(train, 0, backwards, plane);
@@ -98,11 +137,7 @@ void test('portrait, landscape and chase frame both ends of the R68, cab view fa
                     assert.ok(distance(train, view.camera.position) > 8);
                 }
             } else {
-                for (const side of [-1, 1]) for (const end of [-1, 1]) for (const y of [0, height]) {
-                    const p = offset(train, train.heading, side * width / 2, end * (length / 2 - 0.32));
-                    const corner = new Vector3(p.x, y, p.z).project(view.camera);
-                    assert.ok(Math.max(Math.abs(corner.x), Math.abs(corner.y)) < 1, camera + ' at ' + aspect + ': ' + JSON.stringify(corner));
-                }
+                checkFrame(view, train);
             }
         }
         view.cycle();

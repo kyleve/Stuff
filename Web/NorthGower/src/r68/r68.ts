@@ -34,5 +34,5 @@ export function r68() {
         m.red.emissiveIntensity = car.brakes ? 18 : 6;
         return headlights;
     }
-    return { chassis, update, materials: m, reflective: [m.steel, m.alloy, m.chrome, m.glass, m.sill] };
+    return { chassis, suspension: body.quaternion, update, materials: m, reflective: [m.steel, m.alloy, m.chrome, m.glass, m.sill] };
 }

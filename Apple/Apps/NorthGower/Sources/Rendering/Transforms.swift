@@ -85,14 +85,18 @@ extension Car {
         let roll = simd_float4x4.rotation(plane.roll, axis: [0, 0, 1])
         return base * yaw * pitch * roll
     }
+
+    func body(on suspension: Suspension) -> simd_float4x4 {
+        let pitch = simd_float4x4.rotation(suspension.pitch, axis: [1, 0, 0])
+        let roll = simd_float4x4.rotation(suspension.roll, axis: [0, 0, 1])
+        return chassis * pitch * roll
+    }
 }
 
 extension Drive {
     func transforms(joints: [SceneCatalog.Car.Pivot]) -> [Joint: simd_float4x4] {
         let chassis = car.chassis
-        let pitch = simd_float4x4.rotation(suspension.pitch, axis: [1, 0, 0])
-        let roll = simd_float4x4.rotation(suspension.roll, axis: [0, 0, 1])
-        let body = chassis * pitch * roll
+        let body = car.body(on: suspension)
         // The exporter has applied the scale and baked the vertices in
         // chassis space. Each axle rotates about its own centre, then yaws
         // with its truck. Derive both from the same pivot, in any file order.
