@@ -6,24 +6,20 @@ struct YearPlanning {
     let planning: PlanningSnapshot
     let today: CalendarDay
     let range: ClosedRange<CalendarDay>
-    private let nextYearStays: [PlannedStayInterval]
 
     init(planning: PlanningSnapshot, year: Int, today: CalendarDay) {
         self.planning = planning
         self.today = today
         let selected = CalendarDay.yearRange(year)
-        nextYearStays = year == today.year
+        let nextYearStays = year == today.year
             ? planning.stayIntervals(intersecting: year + 1, asOf: today) : []
         range = selected.lowerBound ... (nextYearStays.map(\.end).max() ?? selected.upperBound)
     }
 
     var additionalMonths: [CalendarDay] {
-        guard !nextYearStays.isEmpty else { return [] }
         let end = range.upperBound
-        let months = planning.homeRegion == nil
-            ? Set(nextYearStays.flatMap { $0.start.month ... $0.end.month })
-            : Set(1 ... end.month)
-        return months.sorted().map { CalendarDay(year: end.year, month: $0, day: 1) }
+        guard end.year > range.lowerBound.year else { return [] }
+        return (1 ... end.month).map { CalendarDay(year: end.year, month: $0, day: 1) }
     }
 
     func presence(on day: CalendarDay) -> PlanningDayPresence? {

@@ -154,12 +154,13 @@ struct CalendarContentViewTests {
         }
     }
 
-    @Test func nextJanuaryZoomsIndependentlyAndDisappearsWhenEstimatesAreHidden() async throws {
+    @Test(arguments: [1, 2])
+    func nextYearMonthsZoomAndDisappearWhenEstimatesAreHidden(month: Int) async throws {
         let report = PreviewSupport.newYearItinerary()
         let presentation = CalendarPresentationState(mode: .overview)
-        let january = CalendarDay(year: report.selectedYear + 1, month: 1, day: 1)
+        let target = CalendarDay(year: report.selectedYear + 1, month: month, day: 1)
         let label = WhereFormat.calendarMonthAndYear(
-            january.startOfDay(in: report.calendar),
+            target.startOfDay(in: report.calendar),
             calendar: report.calendar,
         )
         let host = UIHostingController(rootView: NavigationStack {
@@ -168,18 +169,18 @@ struct CalendarContentViewTests {
         .whereTooltipContainer()
         .whereBroadwayRoot())
         try await show(host) { host in
-            try await waitForCalendar("next January in the overview") {
-                presentation.isAvailable(.month(january))
+            try await waitForCalendar("\(label) in the overview") {
+                presentation.isAvailable(.month(target))
                     && isVisible(label, in: host.view, expanded: false)
             }
             try activate(#require(element(label, in: host.view)))
-            try await waitForCalendar("next January in detail") {
+            try await waitForCalendar("\(label) in detail") {
                 isEnabled("Show Year", in: host.view)
                     && isVisible(label, in: host.view, expanded: true)
             }
             try await report.setEstimatedTimeAndPlanningEnabled(false)
             try await waitForCalendar("return to the current month") {
-                !presentation.isAvailable(.month(january))
+                !presentation.isAvailable(.month(target))
                     && isVisible("July", in: host.view, expanded: true)
             }
         }

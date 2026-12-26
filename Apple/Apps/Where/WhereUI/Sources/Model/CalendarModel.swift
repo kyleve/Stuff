@@ -65,13 +65,17 @@ struct CalendarModel {
         }
     }
 
-    /// The months to show in chronological order. Future months are omitted
-    /// unless a planned stay reaches into them; a past year shows the full year.
+    /// Both zoom levels make every month through the last estimate available.
     static func visibleMonths(
         _ months: [CalendarMonth],
         report: YearReportModel,
         focusedRegion: Region?,
     ) -> [CalendarMonth] {
+        // An extended calendar already ends at the last planned month. Keep the
+        // rest of this year available even if the first trip starts next year.
+        if let last = months.last, last.year > report.selectedYear {
+            return months
+        }
         guard
             let currentMonthStart = report.calendar
                 .dateInterval(of: .month, for: report.referenceDate)?
@@ -97,6 +101,6 @@ struct CalendarModel {
         let lastShownMonth = finalDay.map {
             CalendarDay(year: $0.year, month: $0.month, day: 1).startOfDay(in: report.calendar)
         }.map { max(currentMonthStart, $0) } ?? currentMonthStart
-        return months.filter { $0.year > report.selectedYear || $0.startOfMonth <= lastShownMonth }
+        return months.filter { $0.startOfMonth <= lastShownMonth }
     }
 }

@@ -52,7 +52,7 @@ Tap any detailed date to inspect it, or hold briefly and slide across visible da
 
 The calendar initially opens at full size. It remembers the last zoom level separately for Your Year and each region through `WherePreferences`.
 `CalendarContentView` accepts an optional `CalendarZoomKey`; `nil` keeps zoom in memory without reading or writing preferences.
-Pinch inward or tap Show Year to see all twelve months and any additional months with estimates in a three-column overview.
+Pinch inward or tap Show Year to see all twelve months and any extension through the last estimate in a three-column overview.
 Tap a month or pinch outward on it to zoom straight to that month. Day tooltips are available in the full-size grid.
 The full-size estimate panel sits below the overview grid. Tapping it opens its position in the detailed calendar.
 Visible months move and scale between their measured positions in each zoom level. The estimate panel moves at full size. `CalendarZoomTransitionState` accepts the nearest reachable position when a scroll edge prevents exact alignment. If the mode change finishes before the destination is ready, the outgoing tiles crossfade to the live calendar. Input returns when the tile movement or fallback fade finishes. Reduce Motion uses the ordinary crossfade without blocking input.
@@ -834,7 +834,8 @@ these estimates. Recorded location-card rankings remain independent of plans.
 
 Calendar and Timeline mark explicit plans, possible dates, and Home assumptions.
 When viewing the current year in Your Year, both views extend through the last possible departure in the following year.
-Calendar adds only months with a plan or Home assumption. Timeline keeps a stay across New Year's Day in one row.
+Both calendar zoom levels show every month through that departure, including months without estimates.
+Timeline keeps a stay across New Year's Day in one row.
 From tomorrow through the last estimate, each stretch without an estimated location shows just its dates and duration.
 Home fills gaps through the end of the selected year or the last displayed departure, whichever comes later.
 Annual totals, the year ribbon, and calendars opened from Locations stay within the selected year.
@@ -1062,8 +1063,8 @@ They use the production `MonthGridView` report initializer, including planning v
 focus, and summaries, and shrink to their complete height at the normal content width.
 The month data is synchronous, so measurement is immediate while final pixel settling
 remains enabled. FullYear, HistoryColumn, and NewYearDetail capture the complete month list.
-NewYearDetail shows December followed by January and March of the following year, using
-the same stays as YearOverviewNewYear. YearView keeps phone light/dark screen integration
+NewYearDetail and YearOverviewNewYear show the same trips across New Year's Day and
+in March, with February empty between them. YearView keeps phone light/dark screen integration
 and a focused mode-picker trait matrix.
 The distinct year-overview layouts retain their existing coverage, including AX5.
 Ordinary calendar scenario previews and Flyover keep full screens; the separate
