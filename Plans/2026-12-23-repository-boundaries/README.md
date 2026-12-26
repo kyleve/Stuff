@@ -11,9 +11,11 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-December 25, 2026. The owner requested a refresh against [main at `3e223343a`](https://github.com/kyleve/Stuff/commit/3e223343afbcef56e9cabac7b5902b62820598c4). [The base plan](https://github.com/kyleve/Stuff/blob/6288e380c5f713a219f5aa8ebfc19311e94ea43a/Plans/2026-12-23-repository-boundaries/README.md) describes the original eight phases. On [#820](https://github.com/kyleve/Stuff/pull/820), the summaries cover nine completed phases and five outlines. The refresh keeps their decisions, dependencies and status intact. The next decision is still which Flyover captures to support in [05](05-flyover-and-pages.md#refinement-trigger-and-resume-point). No new phase has started.
+December 26, 2026. The owner requested a test cleanup after 04a and a [shared rule for future trials](#which-checks-should-survive-a-trial). We [reviewed the retained checks](#retiring-probes-after-04a) against the original failures. Finish the CI test cleanup and verify the stack. [05](05-flyover-and-pages.md#refinement-trigger-and-resume-point) remains an outline.
 
 ### Earlier checkpoints
+
+December 25, 2026. The owner requested a refresh against [main at `3e223343a`](https://github.com/kyleve/Stuff/commit/3e223343afbcef56e9cabac7b5902b62820598c4). [The base plan](https://github.com/kyleve/Stuff/blob/6288e380c5f713a219f5aa8ebfc19311e94ea43a/Plans/2026-12-23-repository-boundaries/README.md) describes the original eight phases. On [#820](https://github.com/kyleve/Stuff/pull/820), the summaries cover nine completed phases and five outlines. The refresh keeps their decisions, dependencies and status intact. The next decision is still which Flyover captures to support in [05](05-flyover-and-pages.md#refinement-trigger-and-resume-point). No new phase has started.
 
 December 23, 2026. [#819](https://github.com/kyleve/Stuff/pull/819) at `6abeb1217` was the unmerged stack base. [01](01-run-every-test.md#hosted-verification) and [02](02-boundary-trials.md#progress-and-execution-record) are complete. This series follows [STU-407](https://linear.app/kve/issue/STU-407), [the earlier ownership plan](../2026-12-22-repository-ownership/README.md) and [#814](https://github.com/kyleve/Stuff/pull/814).
 
@@ -63,7 +65,7 @@ December 25. The owner requested execution of [04a](04a-signing-and-publication.
 | R-09 | Keep the native updater scoped to its host and the web library open to all registered apps. Validate retained history, publish the feed, exact manifests and rendered pages together, and preserve existing URLs. | US-02, US-03 | [03](03-installer-handoff.md), [04](04-tools-and-delivery.md), [04a](04a-signing-and-publication.md), [05](05-flyover-and-pages.md), [05a](05a-pages-deployment.md), [08](08-affected-checks.md) |
 | R-10 | Build and check three independent products. Verify a complete Pages tree offline. In production reuse the verified deployed versions of unchanged products. | US-04 | [05](05-flyover-and-pages.md), [05a](05a-pages-deployment.md), [08](08-affected-checks.md) |
 | R-11 | Keep candidates and rollback copies private. Queue the complete publication step. Preserve unrelated releases, detect late work and recover interrupted deployments. | US-04 | [05a](05a-pages-deployment.md), [08](08-affected-checks.md) |
-| R-12 | For each dependency we remove, run the real consumer without it. Show that breaking a required input or restoring a forbidden dependency still fails. | US-01–04 | [04 through 08, including 04.1, 04.2, 04a and 05a](#execution-order-and-planning-horizon) |
+| R-12 | When removing a dependency, run the real consumer without it. Break a required input or restore the forbidden dependency and show the failure. [Decide which checks to keep](#which-checks-should-survive-a-trial) before closing the phase. | US-01–04 | [04 through 08, including 04.1, 04.2, 04a and 05a](#execution-order-and-planning-horizon) |
 | R-13 | Keep binary publication and catalog changes independently testable. Choose release notes from accepted builds of the same app and channel. Progress and retirement need no binary. | US-02, US-03 | [04](04-tools-and-delivery.md), [04a](04a-signing-and-publication.md) |
 | R-14 | Make Python public interfaces and new dependencies easy to review. Compare isolated installs and forbidden imports. Remove the shared fixture cycle and check cycles under Tools before 04a. Keep pre-mise startup. Revisit equivalent Ruby guarantees with the next Ruby-heavy change. | US-02, US-03 | [04.1](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md), [04a](04a-signing-and-publication.md), [06](06-region-release.md) |
 
@@ -98,6 +100,16 @@ Trace an ordinary command from setup to the result someone uses. Ask what inform
 - **Remove the unnecessary work at its source.** Use ordinary one-way imports within one tool. Pass verified files when producers can run independently. Require installation when it protects a real consumer. [03 and 03a](03a-flyover-trial.md#what-to-keep) justify keeping InstallerKit's installed package and using Flyover's existing modules.
 - **Prove the difference.** Deny the unwanted input from setup through the real command. Break an input it still needs or restore the unwanted read and require a visible failure. Keep the smallest useful regression check with the owner. A successful isolated helper says little about its caller.
 - **Keep the remaining dependencies visible.** Source imports and actual build inputs are distinct. A shared runner can schedule independent checks together. Permission to publish is a separate decision. Let the existing build or producer declare a real input. When readers cannot be bounded, run them together and explain why. Avoid a second list of paths for a selector.
+
+### Which checks should survive a trial?
+
+**When a permanent architectural constraint replaces an experimental verification technique, retire the experiment.**
+
+Before retiring a probe, name the failure it caught. Reintroduce it in a disposable copy and verify that the permanent check catches it for the right reason. Keep coverage for any distinct behavior the replacement cannot check. Record the result and its limits in the phase, then remove the redundant probe.
+
+For example, [import lint](../../.importlinter) can reject a download helper that imports the signing worker, even in a function the tests never call. Rerunning the download suite with signing imports blocked adds little. Starting the command on system Python still matters because lint runs on a newer interpreter.
+
+Test combinations where the decision lives. Keep a real handoff when it can reveal a different failure. For each lost reply, retry publication in a fresh job and check the remaining GitHub release writes. Once every retry produces the same receipt bytes as a clean publication, pass one recovered receipt to the catalog writer to verify the handoff.
 
 ### Which responsibilities belong together?
 
@@ -139,7 +151,7 @@ Use the existing **publication receipt** as the boundary. It records which binar
 
 [04](04-tools-and-delivery.md#review-and-verification) proved the receiving side first. In a replay, the writer accepted the receipt while the label was present. It skipped the same receipt after the label disappeared. [04a](04a-signing-and-publication.md#recovery-and-handoff-results) exercised that same consumer with receipts recovered after three different interruptions.
 
-The [earlier proposal](https://github.com/kyleve/Stuff/blob/88141d4a5a834e6e50d9c7adeeb475c6f36ec0b3/Plans/2026-12-23-repository-boundaries/04-tools-and-delivery.md) would have removed seven imports but left catalog edits and retries together in a storage module. Changing both sides at once would also put the signing checks in play while the catalog rules move. Keep the import tests as regression checks and leave the signing changes for a separate review.
+The [earlier proposal](https://github.com/kyleve/Stuff/blob/88141d4a5a834e6e50d9c7adeeb475c6f36ec0b3/Plans/2026-12-23-repository-boundaries/04-tools-and-delivery.md) would have removed seven imports but left catalog edits and retries together in a storage module. Phase 04 kept the import probes while the catalog rules moved and left signing for a separate review. After 04a we [reassessed those probes](#which-checks-should-survive-a-trial) against the permanent lint rules.
 
 ### What remains for InstallerKit?
 
@@ -393,6 +405,14 @@ December 25. Reviewed [04a](04a-signing-and-publication.md) after [04.2 at `f6c9
 December 25. Reviewed the summaries against the [original eight phases](https://github.com/kyleve/Stuff/tree/6abeb121711f4a76c75d2a67b59bbd468833e65d/Plans/2026-12-23-repository-boundaries) and [the series through 04a](https://github.com/kyleve/Stuff/tree/c4dae2590dfcdcc1c3a5eeffa5b672e8823686be/Plans/2026-12-23-repository-boundaries). An independent reader rechecked the limits of the staged site trial, retirement timing, download job and RegionKit’s `--check` mode.
 
 Technical review narrowed [04a’s retry guarantee](04a-signing-and-publication.md#what-if-github-saved-the-change) to GitHub release writes and clarified that [08](08-affected-checks.md#summary) predicts InstallerKit checks even when the changed file belongs to another product. We checked links and prerequisites on both branches. This editorial update leaves the earlier experiments and their evidence in place.
+
+### Retiring probes after 04a
+
+December 26. The owner adopted the [trial rule](#which-checks-should-survive-a-trial) for R-12. An independent reader asked for an example and flagged 04’s earlier instruction to keep import probes. We dated that choice and used the recovered receipt to explain what stays. Independent technical review confirmed the five later outlines already use R-12 and identified startup as a separate guarantee.
+
+In a disposable copy of [the original checkout](https://github.com/kyleve/Stuff/tree/e3b6bbb22f4a644a751556a627c88d34ef5b12bd), lint rejected 22 of 24 forbidden static imports. The two misses were the site loading the distribution and feed commands. A [site rule](../../.importlinter) rejected both and a path through the data helper while allowing catalog reads. We removed the three wrappers that reran 41 cases. All 41 still run normally. Static lint missed a dynamic import. The affected commands use ordinary imports, and we kept [startup checks](../../Tools/InstallerKit/Tests/test_circleci_archive.py) with site packages disabled.
+
+The [publication tests](../../Tools/InstallerKit/Tests/test_distribution_boundaries.py) still retry all three lost replies. Two valid writer calls cover current and withdrawn approval, down from eight. Deliberately disabling archive validation, retaining the oldest history or skipping an equal build now fails the corresponding test. The original 04a trials remain the record of the wider comparison.
 
 ## Review and delivery
 
