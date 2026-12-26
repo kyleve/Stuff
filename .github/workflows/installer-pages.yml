@@ -35,8 +35,8 @@ jobs:
       build-attempt: ${{ github.run_attempt }}
       artifact-name: ${{ env.PAGES_ARTIFACT }}
       build-sha: ${{ steps.checkout.outputs.commit }}
-      flyover-captures: ${{ steps.flyover.outputs.captures }}
-      has-captures: ${{ steps.flyover.outputs.has-captures }}
+      flyover-captures: ${{ steps.stage.outputs.captures }}
+      has-captures: ${{ steps.stage.outputs.has-captures }}
     steps:
       - uses: actions/checkout@v7
         id: checkout
@@ -59,24 +59,31 @@ jobs:
           python3 -m Tools.InstallerKit.github_catalog
           --repository "$GITHUB_REPOSITORY"
           --output "$PAGES_WORK/catalog.json"
-      - name: Build the installer and Station Type offline
+      - name: Fetch each registered app's latest published capture
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -m Tools.Flyover.flyover_pages fetch --output "$PAGES_WORK/flyover-input"
+      - name: Build and check the complete Pages site offline
+        id: stage
+        env:
+          CHECKOUT_SHA: ${{ steps.checkout.outputs.commit }}
         run: >-
           python3 -m Tools.Pages.stage
           --snapshot "$PAGES_WORK/catalog.json"
           --repository "$GITHUB_REPOSITORY"
           --feed-url "$INSTALLER_FEED_URL"
+          --captures "$PAGES_WORK/flyover-input"
+          --checkout-sha "$CHECKOUT_SHA"
           --output "$PAGES_WORK/site"
-      - name: Fetch each registered app's latest published capture
+      - name: Verify the built feed against the current catalog
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 -m Tools.Flyover.flyover_pages fetch --output "$PAGES_WORK/flyover-input"
-      - name: Build each Flyover site and check the combined output
-        id: flyover
+          CATALOG_SOURCE: ${{ steps.stage.outputs.catalog-source }}
         run: >-
-          python3 -m Tools.Flyover.flyover_pages include
-          --input "$PAGES_WORK/flyover-input"
-          --output "$PAGES_WORK/site"
-          --records "$PAGES_WORK/flyover-records"
+          python3 -m Tools.InstallerKit.github_catalog
+          --repository "$GITHUB_REPOSITORY"
+          --verify-source "$CATALOG_SOURCE"
+          --feed "$PAGES_WORK/site/updates.json"
       - uses: actions/upload-pages-artifact@v3
         with:
           name: ${{ env.PAGES_ARTIFACT }}

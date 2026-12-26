@@ -43,28 +43,46 @@ forbidden_modules =
     Tools.InstallerKit.git_history
 
 [importlinter:contract:sites]
-name = InstallerKit and Station Type must build independently
+name = InstallerKit, Flyover and Station Type must build independently
 type = independence
 modules =
     Tools.InstallerKit
+    Tools.Flyover
     Tools.SubwayMosaic
 
 [importlinter:contract:offline-pages]
-name = Pages builds must not load GitHub catalog or publication commands
+name = Offline Pages builds must not load GitHub clients or publication commands
 type = forbidden
 source_modules =
     Tools.InstallerKit.installer_update_site
+    Tools.Flyover.flyover_render
+    Tools.SubwayMosaic.site
     Tools.Pages.stage
 forbidden_modules =
+    Tools.InstallerKit.github_api
     Tools.InstallerKit.github_catalog
     Tools.InstallerKit.installer_distribution
     Tools.InstallerKit.installer_update_feed
+    Tools.Flyover.flyover_pages
+    Tools.Flyover.flyover_releases
+    Tools.Flyover.flyover_distribution
+    Tools.Flyover.flyover_retention
+
+[importlinter:contract:assembly]
+name = The Pages assembler must run without product or build code
+type = forbidden
+source_modules =
+    Tools.Pages.assembly
+forbidden_modules =
+    Tools.InstallerKit
+    Tools.SubwayMosaic
+    Tools.Flyover
+    Tools.Web.astro_site
 
 [importlinter:contract:shared-pipeline-tests]
-name = Shared pipeline and Flyover tests must run without InstallerKit
+name = Shared pipeline tests must run without InstallerKit
 type = forbidden
 source_modules =
     Tools.Tests.test_circleci_pipeline
-    Tools.Flyover.Tests.test_flyover_distribution
 forbidden_modules =
     Tools.InstallerKit

@@ -1,12 +1,15 @@
 """A confirmed deployment protects every live capture, including quiet apps."""
 
+from contextlib import redirect_stderr
 from datetime import datetime, timedelta, timezone
+import io
 import json
+import os
 import unittest
 from unittest.mock import patch
 
 from Tools.Flyover.flyover_bundle import Capture
-from Tools.Flyover.flyover_retention import prune
+from Tools.Flyover.flyover_retention import main, prune
 from Tools.Flyover.Tests.Support.flyover_release_fixtures import (
     ReleaseStore,
     WHERE,
@@ -60,6 +63,19 @@ class FlyoverRetentionTests(unittest.TestCase):
         ):
             with self.subTest(selection=selection), self.assertRaises(ValueError):
                 prune(self.github, selection, NOW)
+        self.assertEqual(self.github.deleted, [])
+
+    def test_a_repeated_key_cannot_erase_the_live_release_before_pruning(self):
+        live = self.add("where", 40)["tag_name"]
+        self.add("where", 0)
+        other = self.add("mrreview", 0)["tag_name"]
+        deployed = f'{{"where":"{live}","where":null,"mrreview":"{other}"}}'
+        with (
+            patch.dict(os.environ, GITHUB_REPOSITORY="owner/repo"),
+            patch("Tools.Flyover.flyover_retention.GitHub", return_value=self.github),
+            redirect_stderr(io.StringIO()),
+        ):
+            self.assertEqual(main(["--deployed", deployed]), 1)
         self.assertEqual(self.github.deleted, [])
 
     def test_bad_final_record_stops_all_deletions(self):

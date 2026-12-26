@@ -78,19 +78,6 @@ class Release:
         return actual
 
 
-def checked_selection(selection: dict, app_ids: set[str]) -> dict[str, str]:
-    """A missing key is not confirmation that the app lacks a published capture."""
-    if not isinstance(selection, dict) or set(selection) != app_ids:
-        raise ValueError("Incomplete Flyover app selection")
-    present = {}
-    for app, tag in selection.items():
-        if tag is not None:
-            if Capture.from_tag(tag).app_id != app:
-                raise ValueError("Mismatched Flyover app selection")
-            present[app] = tag
-    return present
-
-
 def latest_by_app(releases: list[Release]) -> dict[str, Release]:
     """Only publication time and the release ID order captures. Never order SHAs."""
     latest = {}

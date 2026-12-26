@@ -2,12 +2,17 @@
 
 from dataclasses import dataclass
 from hashlib import sha256
-from html.parser import HTMLParser
 import os
 from pathlib import Path
-from urllib.parse import unquote, urljoin, urlsplit
 
-from Tools.Web.site_files import check_paths, open_files, staged_site, write_site
+from Tools.Pages.navigation import check_navigation
+from Tools.Web.site_files import (
+    check_paths,
+    open_files,
+    require_new_output,
+    staged_site,
+    write_site,
+)
 
 
 MAX_BYTES = 1_000_000_000
@@ -107,41 +112,6 @@ def _copy(site, result, staging):
                 raise ValueError(f"Content changed for {site.key}: {name}")
 
 
-class _Navigation(HTMLParser):
-    """Products verify their assets and actions. Only Pages sees all local destinations."""
-
-    def __init__(self, base, page, names):
-        super().__init__()
-        self.base = urlsplit(base)
-        self.url = base + page
-        self.page = page
-        self.names = names
-
-    def handle_starttag(self, tag, attrs):
-        if tag == "base":
-            raise ValueError(f"Unexpected base URL in {self.page}")
-        if tag not in ("a", "area"):
-            return
-        for key, link in attrs:
-            if key != "href":
-                continue
-            if not link or "\\" in link:
-                raise ValueError(f"Invalid link in {self.page}: {link}")
-            target = urlsplit(urljoin(self.url, link))
-            if (
-                target.scheme != self.base.scheme
-                or target.hostname != self.base.hostname
-                or target.port not in (None, 443)
-            ):
-                continue
-            path = unquote(target.path, errors="strict")
-            if path.startswith(self.base.path):
-                name = path[len(self.base.path) :]
-                if name in self.names or name.rstrip("/") + "/index.html" in self.names:
-                    continue
-            raise ValueError(f"Broken link in {self.page}: {link}")
-
-
 def _by_key(units):
     result = {}
     for unit in units:
@@ -151,10 +121,15 @@ def _by_key(units):
     return result
 
 
-def assemble(layout, results, *, base, directory_page, output):
-    """Accept the whole deployment or leave the destination untouched."""
+def require_destination(output):
     if output.parent.is_symlink():
         raise ValueError("Expected a private Pages work directory")
+    require_new_output(output)
+
+
+def assemble(layout, results, *, base, directory_page, output):
+    """Accept the whole deployment or leave the destination untouched."""
+    require_destination(output)
     expected = _by_key(layout)
     received = _by_key(results)
     if expected.keys() != received.keys():
@@ -193,9 +168,7 @@ def assemble(layout, results, *, base, directory_page, output):
             target = staging / name
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
-        names = set(paths).union(shared)
-        for name in sorted(names):
-            if name.lower().endswith(".html"):
-                links = _Navigation(base, name, names)
-                links.feed((staging / name).read_text(encoding="utf-8"))
-                links.close()
+        check_navigation(base, staging, set(paths).union(shared))
+        # The upload archives the root directory too. Keep its public mode
+        # while the enclosing workflow directory remains private.
+        staging.chmod(0o755)

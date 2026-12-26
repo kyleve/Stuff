@@ -75,7 +75,7 @@ def install_links(install, root):
 
 
 def assemble(rendered, install, feed_url):
-    files = join_files(rendered, install, {".nojekyll": b""})
+    files = join_files(rendered, install)
     if "updates.json" not in install or "apps/index.html" not in rendered:
         raise ValueError("Missing installer feed or app library")
     root = site_url(feed_url)

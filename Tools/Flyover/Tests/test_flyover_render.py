@@ -9,8 +9,7 @@ from unittest.mock import patch
 import zipfile
 
 from Tools.Flyover.flyover_bundle import Capture
-from Tools.Flyover.flyover_directory import write_directory
-from Tools.Flyover.flyover_render import render
+from Tools.Flyover.flyover_render import CaptureInput, render
 from Tools.Flyover.Tests.Support.flyover_bundle_support import SHA, make_archive
 from Tools.Flyover.Tests.Support.flyover_test_support import write_viewer
 
@@ -32,7 +31,11 @@ class FlyoverRenderTests(unittest.TestCase):
                 )
             output = root / "sites/second-app"
             with patch("Tools.Flyover.flyover_render.build_shell", write_viewer):
-                record = render("second-app", archive.parent, output, viewer="b" * 40)
+                record = render(
+                    CaptureInput.read("second-app", archive.parent),
+                    output,
+                    viewer="b" * 40,
+                )
             self.assertEqual(record["viewer"], "b" * 40)
             self.assertEqual(archive.read_bytes(), original)
             self.assertEqual(record["tag"], "flyover-capture-second-app-" + SHA)
@@ -80,7 +83,11 @@ class FlyoverRenderTests(unittest.TestCase):
                 )
                 with patch("Tools.Flyover.flyover_render.build_shell") as build:
                     with self.assertRaises(ValueError):
-                        render("where", source, root / "out", viewer="b" * 40)
+                        render(
+                            CaptureInput.read("where", source),
+                            root / "out",
+                            viewer="b" * 40,
+                        )
                     build.assert_not_called()
                 self.assertFalse((root / "out").exists())
 
@@ -95,18 +102,8 @@ class FlyoverRenderTests(unittest.TestCase):
             with patch("Tools.Flyover.flyover_render.build_shell", broken):
                 with self.assertRaisesRegex(ValueError, "linked asset"):
                     render(
-                        "where",
-                        make_archive(root).parent,
+                        CaptureInput.read("where", make_archive(root).parent),
                         root / "out",
                         viewer="b" * 40,
                     )
             self.assertFalse((root / "out").exists())
-
-    def test_directory_lists_only_included_sites(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            output = Path(temporary)
-            write_directory(output, {"reviews": "Reviews & <QA>"})
-            index = (output / "index.html").read_text()
-            self.assertIn('<a href="./reviews/">Reviews &amp; &lt;QA&gt;</a>', index)
-            self.assertNotIn("where/", index)
-            self.assertIn("../apps/", index)

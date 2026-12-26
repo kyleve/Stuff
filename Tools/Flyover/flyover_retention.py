@@ -2,7 +2,6 @@
 
 import argparse
 from datetime import datetime, timedelta, timezone
-import json
 import os
 import sys
 
@@ -10,9 +9,9 @@ from Tools.Flyover.flyover_apps import load_apps
 from Tools.Flyover.flyover_releases import (
     GitHub,
     Release,
-    checked_selection,
     latest_by_app,
 )
+from Tools.Flyover.flyover_selection import checked_selection, decode_selection
 
 
 def expired_releases(
@@ -63,7 +62,7 @@ def main(arguments=None) -> int:
     try:
         prune(
             GitHub(os.environ["GITHUB_REPOSITORY"]),
-            json.loads(args.deployed),
+            decode_selection(args.deployed),
             datetime.now(timezone.utc),
         )
     except Exception as error:

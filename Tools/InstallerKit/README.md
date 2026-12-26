@@ -198,7 +198,7 @@ A batch uses one temporary, offline, non-editable installation. Disable the whee
 - **Installation** contains the public feed and exact manifests for each release of each active channel. Retired builds remain in the feed.
 - **Website** contains private `site.json` and only the referenced PNGs under `public/assets/`. Astro gets the latest visible builds and progress links. It never needs an IPA, a signing descriptor or the feed token.
 
-[Assembly](installer_files.py) checks the rendered links and manifest inventory, rejects overlapping paths and adds `.nojekyll`. [Pages staging](../Pages/stage.py) joins the checked installer and [Station Type](../SubwayMosaic/site.py) in one new directory. Local previews, website tests and WebKit snapshots share [example catalogs](Examples/installer_update_fixtures.py). Previews and snapshots render the production templates. The [offline adapter](Examples/installer_update_site_snapshots.py) needs only rendered pages, CSS and artwork.
+[InstallerKit](installer_files.py) checks the rendered links, manifest inventory and path ownership within the installer. [Pages](../Pages/assembly.py) owns the combined site and its `.nojekyll` marker. Local previews, website tests and WebKit snapshots share [example catalogs](Examples/installer_update_fixtures.py). Previews and snapshots render the production templates. The [offline adapter](Examples/installer_update_site_snapshots.py) needs only rendered pages, CSS and artwork.
 WebKit retains every page state at phone baseline. Index, app, and channel layouts
 cover both appearances and tablet; selected status pages add dark or tablet checks.
 
@@ -223,11 +223,14 @@ The signed URL fixes an installed build's update location.
 [The catalog writer](catalog_writer.py) requests **App Install Site** on `main`.
 The first catalog save creates the `installer-update-feed` branch. It can record a preparing build before any IPA is available.
 
-1. The [read-only command](github_catalog.py) fetches `updates.json` from that branch with `contents: read`. It writes the repository, catalog and original Git blob revision to one [private snapshot](catalog_snapshot.py). Re-encoding the public feed can change the bytes. Preserve the revision from the read.
-2. [Pages staging](../Pages/stage.py) checks the repository, builds the complete installer from the snapshot and builds Station Type at the URL relative to the feed. Neither builder needs a token.
-3. [App Install Site](../../.github/workflows/installer-pages.yml) adds the [Flyover sites](../Flyover/flyover_pages.py) and uploads only the public directory. All apps share one deployment queue. In the build job, only the catalog and Flyover fetch steps receive `GH_TOKEN`.
+[App Install Site](../../.github/workflows/installer-pages.yml) uses one queue. Each build checks out current `main` after waiting. Only the two fetches and the final catalog read receive `GH_TOKEN` in the build job.
 
-An empty first deployment requires a missing file and branch followed by a successful read of `main`. A missing file on an existing branch, denied access or corrupt input stops the refresh. The previous site stays live. If an older run requests the retired combined command, [start a fresh run on main](#retry-a-pages-deployment).
+1. [Fetch the catalog](github_catalog.py) with `contents: read`. The [private snapshot](catalog_snapshot.py) keeps the repository, catalog and Git blob revision from the same response. [Fetch captures](../Flyover/flyover_pages.py) for every registered Flyover app.
+2. [Build offline](../Pages/stage.py) from those inputs. InstallerKit builds the app library, feed and manifests together. [Station Type](../SubwayMosaic/site.py) uses its own public URL. Each selected viewer uses the checked-out revision and its app’s latest successful capture.
+3. [Assemble the site](../Pages/assembly.py) under a private work directory. Check the exact files, routes, local links and combined size. Only the complete `site/` directory goes into the artifact. The accepted catalog source and full capture selection go to later steps as workflow outputs.
+4. Immediately before upload, read the catalog again. Require both the accepted source and the decoded public feed to match. Reformatting the feed can change its bytes, so its hash cannot identify the source. After a confirmed deployment, [retention](../Flyover/flyover_retention.py) protects the deployed captures as well as the newest ones and the last week.
+
+For first use both reads must confirm a missing file and branch and successful access to `main`. A missing file on an existing branch, denied access, corrupt input or changed catalog stops the refresh. The previous deployment stays live. A change after the final read needs the next refresh. If dispatch failed or an old workflow tried to run a retired command, [request a fresh run on main](#retry-a-pages-deployment).
 
 ## Publication contract
 

@@ -58,7 +58,7 @@ class AssemblyTests(unittest.TestCase):
                 self.output = self.work / f"result-{number}"
                 page = (
                     '<a href="../apps/">Library</a>'
-                    f'<a href="{base}apps/?q=1#anchor">Absolute</a>'
+                    f'<a href="{base}docs/../apps/?q=1#anchor">Absolute</a>'
                     f'<a href="{base.removeprefix("https://example.org")}updates.json">Feed</a>'
                     '<a href="#intro">Section</a><a href="https://external.example">External</a>'
                     '<a href="itms-services://?action=download-manifest">Install</a>'
@@ -78,9 +78,13 @@ class AssemblyTests(unittest.TestCase):
         for number, link in enumerate(
             (
                 "../appz/",
+                "../apps/index.html;",
+                "../apps/index.html/.",
                 "/apps/",
                 "../../Stuff2/apps/",
                 "https://example.org/outside",
+                "https://example.org:bad/Stuff/apps/",
+                "https://%65xample.org/Stuff/appz/",
                 "/Stuff/%2e%2e/apps/",
             )
         ):
@@ -98,6 +102,11 @@ class AssemblyTests(unittest.TestCase):
             self.assertIn(link, str(error.exception))
             self.assertFalse(self.output.exists())
 
+    def test_the_browser_spelling_of_a_custom_domain_still_refers_to_this_site(self):
+        docs = self.docs(b'<a href="https://xn--fa-hia.example/Stuff/appz/">Apps</a>')
+        with self.assertRaisesRegex(ValueError, "docs/index.html.*appz"):
+            self.publish(docs, base="https://faß.example/Stuff/")
+
     def test_membership_inputs_and_required_entries_are_independent_of_inventory(self):
         docs = self.docs()
         for results in (
@@ -105,11 +114,16 @@ class AssemblyTests(unittest.TestCase):
             (docs, docs),
             (replace(docs, key="other"),),
             (replace(docs, inputs=("older",)),),
-            (replace(docs, files={}),),
         ):
             with self.subTest(results=results), self.assertRaises(ValueError):
                 self.publish(*results)
             self.assertFalse(self.output.exists())
+        partial = CheckedSite.from_bytes(
+            "docs", DOCS.inputs, self.work / "partial", {"notes.txt": b"not an index"}
+        )
+        with self.assertRaisesRegex(ValueError, "Missing entry point"):
+            self.publish(partial)
+        self.assertFalse(self.output.exists())
 
     def test_an_unused_claim_still_prevents_a_second_owner(self):
         docs = self.docs()

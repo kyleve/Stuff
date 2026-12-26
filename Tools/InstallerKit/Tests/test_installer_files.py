@@ -45,7 +45,7 @@ class InstallerFilesTests(unittest.TestCase):
             }
 
         rendered = pages(names[0])
-        self.assertIn(".nojekyll", assemble(rendered, install, FEED_URL))
+        self.assertEqual(assemble(rendered, install, FEED_URL), {**rendered, **install})
         for web, files in (
             (rendered, {"updates.json": feed, names[0]: b"new"}),
             (rendered, {**install, "site.json": b"private"}),

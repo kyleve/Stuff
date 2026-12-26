@@ -1,8 +1,7 @@
-"""Release selection, build isolation and the shared Pages budget."""
+"""Capture inventory, fetch failures and versioned viewer images."""
 
 import hashlib
 import json
-import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -10,9 +9,9 @@ from unittest.mock import patch
 
 from Tools.Flyover.flyover_bundle import Capture
 from Tools.Flyover.flyover_manifest import validate_artifact
-from Tools.Flyover.flyover_pages import fetch, main
+from Tools.Flyover.flyover_pages import fetch
 from Tools.Flyover.flyover_render import version_images
-from Tools.Flyover.Tests.Support.flyover_bundle_support import SHA, make_archive
+from Tools.Flyover.Tests.Support.flyover_bundle_support import SHA
 from Tools.Flyover.Tests.Support.flyover_release_fixtures import (
     ReleaseStore,
     WHERE,
@@ -21,7 +20,6 @@ from Tools.Flyover.Tests.Support.flyover_release_fixtures import (
 from Tools.Flyover.Tests.Support.flyover_test_support import (
     create_flyover_artifact,
     png_fixture,
-    write_viewer,
 )
 
 
@@ -30,99 +28,48 @@ class FlyoverPagesTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
-        self.output = self.root / "pages"
-        (self.output / "apps").mkdir(parents=True)
-        (self.output / "apps/index.html").write_text("installer")
-        self.records = self.root / "records"
         self.source = self.root / "input"
         self.github = ReleaseStore()
 
-    def build(self, apps):
-        result = self.root / "github-output"
-        with (
-            patch.dict(os.environ, GITHUB_OUTPUT=str(result)),
-            patch("Tools.Flyover.flyover_apps.load_apps", return_value=apps),
-            patch("Tools.Flyover.flyover_render.build_shell", write_viewer),
+    def selection(self):
+        with patch(
+            "Tools.Flyover.flyover_apps.load_apps", return_value=[WHERE, REVIEW]
         ):
             fetch(self.source, self.github)
-            main(
-                [
-                    "include",
-                    "--input",
-                    str(self.source),
-                    "--output",
-                    str(self.output),
-                    "--records",
-                    str(self.records),
-                ]
-            )
-        outputs = dict(line.split("=", 1) for line in result.read_text().splitlines())
-        captures = json.loads(outputs["captures"])
-        self.assertEqual(outputs["has-captures"], json.dumps(any(captures.values())))
-        return captures
-
-    def add(self, capture, **kwargs):
-        archive = make_archive(self.root / capture.tag, capture)
-        return self.github.add(capture, archive.read_bytes(), **kwargs)
+        return json.loads((self.source / "captures.json").read_bytes())
 
     def test_first_deploy_ignores_old_bundles_and_drafts(self):
-        self.add(Capture("where", SHA), published=None)
+        self.github.add(Capture("where", SHA), b"draft", published=None)
         self.github.rows[21] = {"tag_name": "flyover-atlas-345-1"}
-        self.assertEqual(self.build([WHERE, REVIEW]), {"where": None, "mrreview": None})
-        index = (self.output / "flyover/index.html").read_text()
-        self.assertIn("No published atlases yet", index)
-        self.assertIn("../apps/", index)
-        self.assertEqual(list(self.records.iterdir()), [])
+        self.assertEqual(self.selection(), {"where": None, "mrreview": None})
 
-    def test_latest_per_app_can_mix_commits_and_preserves_the_install_site(self):
-        old = Capture("where", "f" * 40)
+    def test_latest_per_app_uses_publication_time_then_release_id(self):
+        self.github.add(Capture("where", "f" * 40), b"old")
         fresh = Capture("where", "b" * 40)
+        self.github.add(fresh, b"fresh")
+        self.github.add(
+            Capture("where", "c" * 40), b"older", published="2026-12-02T12:00:00Z"
+        )
         retained = Capture("mrreview", SHA)
-        self.add(old)
-        self.add(fresh)  # Tied publication times use the higher numeric release ID.
-        self.add(Capture("where", "c" * 40), published="2026-12-02T12:00:00Z")
-        self.add(retained, published="2026-10-10T00:00:00Z")
+        self.github.add(retained, b"quiet", published="2026-10-10T00:00:00Z")
         self.assertEqual(
-            self.build([WHERE, REVIEW]), {"where": fresh.tag, "mrreview": retained.tag}
-        )
-        index = (self.output / "flyover/index.html").read_text()
-        for capture in (fresh, retained):
-            self.assertIn(f"./{capture.app_id}/", index)
-            manifest = json.loads(
-                (self.output / "flyover" / capture.app_id / "manifest.json").read_text()
-            )
-            self.assertEqual(manifest["build"]["commit"], capture.commit)
-            self.assertTrue((self.records / f"{capture.app_id}.json").exists())
-        self.assertEqual((self.output / "apps/index.html").read_text(), "installer")
-        self.assertEqual(
-            set(p.name for p in (self.output / "flyover").iterdir()),
-            {"index.html", "where", "mrreview"},
+            self.selection(), {"where": fresh.tag, "mrreview": retained.tag}
         )
 
-    def test_missing_registration_retires_the_route_even_if_the_release_survives(self):
-        self.add(Capture("where", SHA))
-        self.assertEqual(self.build([REVIEW]), {"mrreview": None})
-        self.assertFalse((self.output / "flyover/where").exists())
-        self.assertNotIn("./where/", (self.output / "flyover/index.html").read_text())
-
-    def test_no_fallback_when_the_newest_release_is_damaged(self):
-        self.add(Capture("where", SHA))
-        newest = Capture("where", "b" * 40)
-        row = self.add(newest)
+    def test_a_damaged_release_leaves_no_selection_or_fallback(self):
+        self.github.add(Capture("where", SHA), b"first")
+        self.github.add(Capture("mrreview", SHA), b"old")
+        newest = Capture("mrreview", "b" * 40)
+        row = self.github.add(newest, b"newest")
         with patch.dict(self.github.refs, {newest.tag: SHA}):
             with self.assertRaisesRegex(ValueError, "tag"):
-                self.build([WHERE])
+                self.selection()
+        self.assertFalse((self.source / "captures.json").exists())
         self.github.assets[row["assets"][0]["id"]] = b"broken"
+        self.source = self.root / "second"
         with self.assertRaisesRegex(ValueError, "does not match"):
-            with patch.object(self, "source", self.root / "second"):
-                self.build([WHERE])
-        self.assertFalse((self.output / "flyover").exists())
-
-    def test_combined_size_includes_the_installer(self):
-        with (self.output / "apps/large").open("wb") as file:
-            file.truncate(1_000_000_000)
-        with self.assertRaisesRegex(ValueError, "budget"):
-            self.build([WHERE])
+            self.selection()
+        self.assertFalse((self.source / "captures.json").exists())
 
 
 class ImageVersionTests(unittest.TestCase):

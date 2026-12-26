@@ -478,7 +478,7 @@ class PublishedInstallerSiteTests(unittest.TestCase):
         with prepared_sites([catalog()], REPO, FEED_URL, install=True) as (site,):
             assets = read_tree(site.web / "public")
             self.assertTrue(all(name.startswith("assets/") for name in assets))
-            expected = {**assets, **read_tree(site.install), ".nojekyll": b""}
+            expected = {**assets, **read_tree(site.install)}
         for path, content in expected.items():
             self.assertEqual(self.files[path], content, path)
         self.assertFalse(any(path.endswith((".js", ".mjs")) for path in self.files))

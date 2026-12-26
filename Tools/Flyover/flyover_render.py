@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 import hashlib
 import json
 from pathlib import Path
@@ -43,18 +44,31 @@ def version_images(recording: FlyoverArtifact) -> None:
     (root / "manifest.json").write_text(json.dumps(manifest))
 
 
-def render(app_id: str, source: Path, output: Path, *, viewer: str) -> dict:
+@dataclass(frozen=True)
+class CaptureInput:
+    """Keep the expected asset with its capture. Never reopen a receipt after selection."""
+
+    directory: Path
+    capture: Capture
+    title: str
+    asset: Asset
+
+    @classmethod
+    def read(cls, app_id: str, source: Path) -> CaptureInput:
+        with (
+            open_directory(source) as directory,
+            open_file_beneath(directory, "capture.json") as file,
+        ):
+            receipt = json.load(file)
+        capture = Capture.from_tag(receipt["tag"])
+        title = receipt["title"]
+        if capture.app_id != app_id or not isinstance(title, str) or not title.strip():
+            raise ValueError("Flyover capture does not match the requested site")
+        return cls(source, capture, title, Asset(receipt["size"], receipt["digest"]))
+
+
+def render(source: CaptureInput, output: Path, *, viewer: str) -> dict:
     """Only the site goes to Pages. The caller keeps the returned build record private."""
-    with (
-        open_directory(source) as directory,
-        open_file_beneath(directory, "capture.json") as file,
-    ):
-        receipt = json.load(file)
-    capture = Capture.from_tag(receipt["tag"])
-    title = receipt["title"]
-    if capture.app_id != app_id or not isinstance(title, str) or not title.strip():
-        raise ValueError("Flyover capture does not match the requested site")
-    asset = Asset(receipt["size"], receipt["digest"])
     if output.is_symlink() or (output.exists() and any(output.iterdir())):
         raise ValueError("Flyover render requires a fresh output directory")
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -62,20 +76,22 @@ def render(app_id: str, source: Path, output: Path, *, viewer: str) -> dict:
         staging = Path(temporary) / "site"
         staging.mkdir()
         with (
-            open_directory(source) as directory,
+            open_directory(source.directory) as directory,
             open_file_beneath(directory, "capture.zip") as archive,
         ):
-            recording, _ = unpack_capture(archive, staging, capture, expected=asset)
+            recording, _ = unpack_capture(
+                archive, staging, source.capture, expected=source.asset
+            )
         version_images(recording)
         build_shell(staging)
         site = validate_artifact(staging, require_marker=False)
         require_exact_files(site)
         staging.rename(output)
     return {
-        "id": app_id,
-        "title": title,
-        "tag": capture.tag,
-        "digest": asset.digest,
+        "id": source.capture.app_id,
+        "title": source.title,
+        "tag": source.capture.tag,
+        "digest": source.asset.digest,
         "viewer": viewer,
         "files": sorted(site.allowed_paths),
     }

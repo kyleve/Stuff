@@ -23,16 +23,41 @@ class PagesDeploymentTests(unittest.TestCase):
         )
         self.assertFalse(queue["cancel-in-progress"])
 
-    def test_only_catalog_and_capture_fetches_receive_a_token(self):
+    def test_only_input_reads_and_the_last_catalog_check_receive_a_token(self):
         build = self.workflow["jobs"]["build"]
         for source in (self.workflow, build):
             self.assertNotIn("GH_TOKEN", source.get("env", {}))
-        authenticated = [
-            step["run"] for step in build["steps"] if "GH_TOKEN" in step.get("env", {})
+        steps = build["steps"]
+        catalog, captures, verify = [
+            step for step in steps if "GH_TOKEN" in step.get("env", {})
         ]
-        self.assertEqual(len(authenticated), 2)
-        self.assertIn("Tools.InstallerKit.github_catalog", authenticated[0])
-        self.assertIn("Tools.Flyover.flyover_pages fetch", authenticated[1])
+        self.assertIn("Tools.InstallerKit.github_catalog", catalog["run"])
+        self.assertIn("--output", catalog["run"])
+        self.assertIn("Tools.Flyover.flyover_pages fetch", captures["run"])
+        stage = next(step for step in steps if step.get("id") == "stage")
+        self.assertIn("Tools.Pages.stage", stage["run"])
+        self.assertEqual(
+            stage["env"]["CHECKOUT_SHA"], "${{ steps.checkout.outputs.commit }}"
+        )
+        for fetch in (catalog, captures):
+            self.assertLess(steps.index(fetch), steps.index(stage))
+        self.assertLess(steps.index(stage), steps.index(verify))
+        self.assertIn("Tools.InstallerKit.github_catalog", verify["run"])
+        self.assertIn("--verify-source", verify["run"])
+        self.assertEqual(
+            verify["env"]["CATALOG_SOURCE"], "${{ steps.stage.outputs.catalog-source }}"
+        )
+        upload = steps[steps.index(verify) + 1]
+        self.assertTrue(upload["uses"].startswith("actions/upload-pages-artifact@"))
+        for step in (verify, upload):
+            self.assertNotIn("if", step)
+            self.assertFalse(step.get("continue-on-error"))
+        self.assertEqual(
+            build["outputs"]["flyover-captures"], "${{ steps.stage.outputs.captures }}"
+        )
+        self.assertEqual(
+            build["outputs"]["has-captures"], "${{ steps.stage.outputs.has-captures }}"
+        )
 
     def test_deploy_and_cleanup_both_require_the_same_attempt_and_checkout(self):
         jobs = self.workflow["jobs"]

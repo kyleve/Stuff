@@ -52,6 +52,7 @@ class PythonImportTests(unittest.TestCase):
         # Import Linter must find the named endpoints even in a clean miniature repo.
         for module in (
             "installer_update_site",
+            "github_api",
             "circleci_distribution",
             *SIGNING,
             *PUBLICATION,
@@ -60,9 +61,17 @@ class PythonImportTests(unittest.TestCase):
         for path in SHARED_SUITES:
             self.write(path)
         self.write("Tools/SubwayMosaic/site.py")
+        for module in ("render", "pages", "releases", "distribution", "retention"):
+            self.write(f"Tools/Flyover/flyover_{module}.py")
+        self.write("Tools/Web/astro_site.py")
+        self.write("Tools/Web/site_files.py")
+        self.write("Tools/Pages/assembly.py", "import Tools.Web.site_files")
         self.write(
             "Tools/Pages/stage.py",
-            "import Tools.InstallerKit.installer_update_site\nimport Tools.SubwayMosaic.site\n",
+            "import Tools.InstallerKit.installer_update_site\n"
+            "import Tools.SubwayMosaic.site\n"
+            "import Tools.Flyover.flyover_render\n"
+            "import Tools.Pages.assembly\n",
         )
         self.write("Tools/InstallerKit/ipa/__init__.py")
         self.write("Tools/InstallerKit/ipa/_reader.py")
@@ -200,7 +209,7 @@ class PythonImportTests(unittest.TestCase):
         data = self.write_installer_module("installer_site_data", "catalog_snapshot")
         self.lint()
         self.write("Tools/Pages/stage.py", "import Tools.Pages.input")
-        self.write("Tools/Pages/input.py", "import Tools.InstallerKit.github_catalog")
+        self.write("Tools/Pages/input.py", "import Tools.Flyover.flyover_releases")
         data.write_text(
             "def unused():\n"
             "    import Tools.InstallerKit.github_catalog\n"
@@ -208,9 +217,10 @@ class PythonImportTests(unittest.TestCase):
             "    import Tools.InstallerKit.installer_distribution\n"
         )
         report = self.lint(
-            failure="Pages builds must not load GitHub catalog or publication commands BROKEN"
+            failure="Offline Pages builds must not load GitHub clients or publication commands BROKEN"
         )
         self.assertIn("Tools.Pages.stage", report)
+        self.assertIn("Tools.Flyover.flyover_releases", report)
         for name in (
             "installer_update_site",
             "installer_site_data",
@@ -220,10 +230,29 @@ class PythonImportTests(unittest.TestCase):
         ):
             self.assertIn(f"Tools.InstallerKit.{name}", report)
 
-    def test_neither_builder_can_load_the_other_through_a_helper(self):
+    def test_assembler_can_read_files_without_loading_a_builder(self):
+        self.lint()
+        dependencies = (
+            "Tools.InstallerKit.installer_update_site",
+            "Tools.SubwayMosaic.site",
+            "Tools.Flyover.flyover_render",
+            "Tools.Web.astro_site",
+        )
+        self.write(
+            "Tools/Web/site_files.py",
+            "".join(f"import {name}\n" for name in dependencies),
+        )
+        report = self.lint(
+            failure="The Pages assembler must run without product or build code BROKEN"
+        )
+        for module in ("Tools.Pages.assembly", "Tools.Web.site_files", *dependencies):
+            self.assertIn(module, report)
+
+    def test_builders_cannot_load_one_another_through_a_helper(self):
         for source, target in (
             ("InstallerKit.installer_update_site", "SubwayMosaic.site"),
             ("SubwayMosaic.site", "InstallerKit.installer_update_site"),
+            ("Flyover.flyover_render", "InstallerKit.installer_update_site"),
         ):
             with self.subTest(source=source):
                 launcher = self.write(
@@ -231,7 +260,7 @@ class PythonImportTests(unittest.TestCase):
                 )
                 self.write("Tools/Web/helper.py", f"import Tools.{target}")
                 report = self.lint(
-                    failure="InstallerKit and Station Type must build independently BROKEN"
+                    failure="InstallerKit, Flyover and Station Type must build independently BROKEN"
                 )
                 self.assertIn(f"Tools.{source}", report)
                 self.assertIn(f"Tools.{target}", report)
@@ -244,7 +273,7 @@ class PythonImportTests(unittest.TestCase):
         self.lint()
         fixture.write_text("import Tools.InstallerKit.circleci_archive")
         report = self.lint(
-            failure="Shared pipeline and Flyover tests must run without InstallerKit BROKEN"
+            failure="Shared pipeline tests must run without InstallerKit BROKEN"
         )
         self.assertIn("Tools.Testing.fixture", report)
         for path in SHARED_SUITES:
