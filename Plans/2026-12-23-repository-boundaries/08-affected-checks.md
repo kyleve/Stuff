@@ -16,7 +16,14 @@ A shorter test run only helps if it catches the failures a full run would find.
 
 After [03](03-installer-handoff.md), an installer template edit should reach the site, its generated pages and the WebKit bundle. Keep the full InstallerKit and Flyover tool suites running. Today they exercise the two site builders separately. The [deployment workflow](../../.github/workflows/installer-pages.yml) assembles the tree on main.
 
-Include [05's offline assembly check](05-flyover-and-pages.md#check-the-three-outputs-together) once available. Exercise [05a's publisher](05a-pages-deployment.md) with fake services, including interleaved updates and a failed retry. Neither check needs release authority. A new site registers with npm and its producer, without edits to a central source scanner.
+Include [05.2’s offline assembly check](05.2-offline-assembly.md#check-the-three-outputs-together) once available. Exercise [05a's publisher](05a-pages-deployment.md) with fake services, including interleaved updates and a failed retry. Neither check needs release authority. A new site registers with npm and its producer, without edits to a central source scanner.
+
+For example, the [accent probe](experiments.md#can-a-workspace-tool-see-a-real-cross-language-dependency) changes a Flyover color. “Flyover alone” describes one prediction within the site units. The trial still runs every check.
+
+| Readers of the color | Predicted site units | Broad coverage retained | What runs in the trial |
+| --- | --- | --- | --- |
+| Only Flyover, with isolation verified | Flyover | Both tool suites, global guards and downstream assembly when available | Full validation |
+| An installer test on the target branch now reads it too | Both sites, or reject the undeclared read | Same coverage | Full validation, including the failing installer test |
 
 A shared test host or a snapshot shard is an execution choice. Keep model concerns and inexpensive global guards broad until a narrower decision would save meaningful work.
 
@@ -34,7 +41,7 @@ The same catalog source also runs before package installation. Follow its checko
 
 If [04](04-tools-and-delivery.md) has landed, both commands depend on the shared policy even though neither imports the other. Change the label rule and require both callers' tests. An import removed inside a suite does not split that suite.
 
-[05](05-flyover-and-pages.md) adds three product inputs to one assembly check. Verify that the checks receive freshly built outputs from the tested revision. Reusing previously deployed products in production says nothing about whether a PR passed its tests. The deployment queue, private archives and successful deployment record are never evidence for a skip.
+[05](05-flyover-and-pages.md) separates capture from the viewer. [05.1](05.1-installer-and-editor.md) separates the other two builders. [05.2](05.2-offline-assembly.md) checks their three outputs together. Verify that the checks receive freshly built outputs from the tested revision. Reusing previously deployed products in production says nothing about whether a PR passed its tests. The deployment queue, private archives and successful deployment record are never evidence for a skip.
 
 ## What has to be true before a skip?
 
