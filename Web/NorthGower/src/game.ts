@@ -54,9 +54,25 @@ async function drive() {
     const pauseLayout = document.querySelector<HTMLElement>('.pause-layout')!;
     const panel = document.querySelector<HTMLElement>('#conditions-panel')!;
     const chooser = document.querySelector<HTMLElement>('#garage')!;
+    const sections = { map: pauseLayout, conditions: panel, garage: chooser };
+    type Menu = keyof typeof sections;
+    function showSection(section: Menu) {
+        for (const [key, element] of Object.entries(sections)) element.hidden = key !== section;
+    }
     const showVehicle = garage(canvas, vehicle => {
-        if (vehicle !== car.vehicle) {
-            car = changeVehicle(car, vehicle);
+        const next = changeVehicle(car, vehicle);
+        if (next !== car) {
+            // A phone can run out of canvas memory while drawing decals.
+            // Keep the current drive intact until the entire model is ready.
+            try {
+                scene.prepareVehicle(vehicle);
+            } catch (error) {
+                console.error(error);
+                resume();
+                message('Could not load the vehicle. Try switching again.');
+                return;
+            }
+            car = next;
             scene.view.reset(car);
             showVehicle(vehicle);
             if (engine.enabled) void setSound(true, true);
@@ -139,16 +155,13 @@ async function drive() {
     function resume() {
         const preview = !panel.hidden;
         menu.close();
-        chooser.hidden = true;
-        panel.hidden = true;
-        pauseLayout.hidden = false;
+        showSection('map');
         if (preview) scene.resize();
         canvas.focus({ preventScroll: true });
         clock.resume(performance.now());
         engine.pause(false);
         wake();
     }
-    type Menu = 'map' | 'conditions' | 'garage';
     function openMenu(section: Menu) {
         const preview = section === 'conditions';
         clock.pause(performance.now());
@@ -156,9 +169,7 @@ async function drive() {
         toast.hidden = true;
         window.clearTimeout(wakeTimer);
         const resizing = preview || !panel.hidden;
-        pauseLayout.hidden = section !== 'map';
-        chooser.hidden = section !== 'garage';
-        panel.hidden = !preview;
+        showSection(section);
         menu.setAttribute('aria-labelledby', section + '-title');
         if (!menu.open) menu.showModal();
         menu.scrollTop = 0;
@@ -181,7 +192,7 @@ async function drive() {
         if (!menu.open) openMenu('map');
     }
     function toggle(section: Menu) {
-        if (menu.open && !{ map: pauseLayout, conditions: panel, garage: chooser }[section].hidden) resume();
+        if (menu.open && !sections[section].hidden) resume();
         else openMenu(section);
     }
     function toggleMenu() { toggle('map'); }

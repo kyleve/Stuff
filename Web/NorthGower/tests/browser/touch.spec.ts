@@ -266,8 +266,7 @@ test('sound waits for the driver and can retry a missed sample without restartin
     expect(requests).toBe(2);
 });
 
-
-test('a touch driver can switch with sound enabled and retry just the missing train effect', async ({ page }) => {
+test('a touch driver can retry train audio after switching with sound enabled', async ({ page }) => {
     let attempts = 0;
     await page.route('**/sounds/airbrake.wav', route => {
         attempts++;

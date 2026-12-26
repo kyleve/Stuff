@@ -170,6 +170,37 @@ test('wet pavement and Stevens Creek render without floating-point colour attach
     expect(errors).toEqual([]);
 });
 
+test('a failed first model allocation keeps the current drive and can be retried', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto('/');
+    await waitForDrive(page);
+    await page.keyboard.press('g');
+    await page.evaluate(() => {
+        const original: HTMLCanvasElement['getContext'] = Reflect.get(HTMLCanvasElement.prototype, 'getContext');
+        HTMLCanvasElement.prototype.getContext = new Proxy(original, {
+            apply(target, canvas: HTMLCanvasElement, args: [string]): unknown {
+                if (args[0] === '2d' && canvas.width === 512 && canvas.height === 768) {
+                    HTMLCanvasElement.prototype.getContext = original;
+                    return null;
+                }
+                return Reflect.apply(target, canvas, args);
+            },
+        });
+    });
+    const train = page.getByRole('button', { name: /R68/ });
+    await train.click();
+    await expect(page.locator('#toast')).toContainText('Try switching again');
+    await expect(page.locator('#vehicle')).toHaveAccessibleName(/Opel GT/);
+    await page.keyboard.down('w');
+    await expect(page.locator('#gear')).toHaveText('1');
+    await page.keyboard.up('w');
+    await page.keyboard.press('g');
+    await train.click();
+    await expect(page.locator('#vehicle')).toHaveAccessibleName(/R68/);
+    await expect(page.locator('#route')).toBeVisible();
+    expect(errors).toEqual([]);
+});
 
 test('the garage swaps a moving GT for the 1 train, retains the trip and restores the GT', async ({ page }) => {
     const errors = trackErrors(page);
@@ -187,6 +218,7 @@ test('the garage swaps a moving GT for the 1 train, retains the trip and restore
     await expect(chooser.getByRole('button', { name: /Opel GT/ })).toHaveAttribute('aria-pressed', 'true');
     await chooser.getByRole('button', { name: /R68/ }).click();
     await expect(page.locator('#speed')).toHaveText('0');
+    await expect(page.locator('#route')).toBeVisible();
     await expect(page.locator('#route')).toHaveText('1');
     await page.keyboard.press('m');
     await expect(page.locator('#trip')).toHaveText(distance);

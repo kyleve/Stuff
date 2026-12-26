@@ -84,18 +84,17 @@ export async function createScene(
     // Keep spray, lighting and reflection cameras bound to a stable pose.
     // Build each detailed mesh only the first time its driver asks for it.
     const models = new Map<Vehicle, ReturnType<typeof buildVehicle>>();
-    function select(vehicle: Vehicle) {
+    function prepareVehicle(vehicle: Vehicle) {
         let model = models.get(vehicle);
         if (!model) {
             model = buildVehicle(vehicle);
             for (const material of model.reflective) light.reflection.finish(material);
             models.set(vehicle, model);
         }
-        chassis.add(model.chassis);
         return model;
     }
-    let selected = start.vehicle;
-    let model = select(selected);
+    let model = prepareVehicle(start.vehicle);
+    chassis.add(model.chassis);
     const { layers: edge } = verges(textures, base, pipes);
     const fields = crops(textures, base, year.uniforms);
     const banks = snowbanks(base, textures.rockNormal);
@@ -137,11 +136,12 @@ export async function createScene(
         const plane = wheelPlane(car, elevation);
         chassis.position.set(car.x, plane.y, car.z);
         chassis.rotation.set(plane.pitch, -car.heading, plane.roll, 'YXZ');
-        const changed = selected !== car.vehicle;
+        const nextModel = prepareVehicle(car.vehicle);
+        const changed = nextModel !== model;
         if (changed) {
             chassis.remove(model.chassis);
-            selected = car.vehicle;
-            model = select(selected);
+            model = nextModel;
+            chassis.add(model.chassis);
         }
         const ready = model.update(car, conditions.headlights, dt, preview || changed);
         const cameraMoving = view.update(car, dt, backwards, plane, model.suspension);
@@ -171,7 +171,7 @@ export async function createScene(
     view.resize(canvas.clientWidth / canvas.clientHeight);
     prepare(start, { dt: 0, seconds: 0, backwards: false, conditions: initial, preview: true });
     return {
-        view, resize, elevation,
+        view, resize, elevation, prepareVehicle,
         render(car: Car, state: DriveFrame) {
             const frame = prepare(car, state);
             mirror.capture(elevation(car) - 0.008, frame.reflections, frame.creekHeldSince);
