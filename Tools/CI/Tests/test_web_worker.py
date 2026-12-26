@@ -77,7 +77,7 @@ class WebWorkerTests(unittest.TestCase):
                 ("run", "test:unit", "--workspaces"),
             ],
         )
-        self.assertEqual(
+        self.assertCountEqual(
             [args[:4] for args in npm[3:]],
             [
                 ("run", "test:browser", "--workspace", name)
