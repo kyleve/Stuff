@@ -62,7 +62,9 @@ The [failure tests](Architecture/Tests/python_imports.py) run through `npm run t
 
 ## Browser prototypes
 
-`./prototype` manages an existing Astro project, usually beside its plan in `Plans/`.
+`./web-prototype` manages one existing Astro project, usually beside its plan in `Plans/`.
+Pass one explicit directory to each operation. Use `.` for the current project.
+The [preview manager](Web/astro_project.py) shares server state with [Station Type’s workspace commands](../Web/SubwayMosaic/README.md#run-locally).
 It reuses the root lockfile, installed dependencies, pinned Node, and `astro_site.py` launcher.
 Install missing dependencies once with `mise exec -- npm ci`; the command does not install or scaffold them.
 The project needs `astro.config.mjs` and a working route at `/`.
@@ -71,12 +73,12 @@ This selects the URL to verify/share; it does not change Astro configuration or 
 Astro's server metadata omits its configured base, so the command does not infer it.
 
 ```sh
-./prototype start Plans/YYYY-MM-DD-topic/Prototype --lan
-./prototype status Plans/YYYY-MM-DD-topic/Prototype
-./prototype logs Plans/YYYY-MM-DD-topic/Prototype
-./prototype check Plans/YYYY-MM-DD-topic/Prototype
-./prototype build Plans/YYYY-MM-DD-topic/Prototype
-./prototype stop Plans/YYYY-MM-DD-topic/Prototype
+./web-prototype start Plans/YYYY-MM-DD-topic/Prototype --lan
+./web-prototype status Plans/YYYY-MM-DD-topic/Prototype
+./web-prototype logs Plans/YYYY-MM-DD-topic/Prototype
+./web-prototype check Plans/YYYY-MM-DD-topic/Prototype
+./web-prototype build Plans/YYYY-MM-DD-topic/Prototype
+./web-prototype stop Plans/YYYY-MM-DD-topic/Prototype
 ```
 
 Paths resolve from the caller's directory; absolute paths work across checkouts.
@@ -87,8 +89,8 @@ requires an explicit stop/start. Port conflicts fail without stopping another pr
 Use `vite.server.strictPort: true` in the prototype config to also reject a startup port race.
 
 Astro owns the daemon, `.astro/dev.json`, and `.astro/dev.log`.
-The wrapper serializes its start/stop operations with `.astro/prototype-command.lock`;
-use the wrapper consistently and keep project paths stable during lifecycle operations.
+The preview manager serializes starts and stops from both callers with `.astro/prototype-command.lock`.
+Keep project paths stable while the server is running.
 Before reusing or stopping a live PID, it checks the Astro executable, absolute project argument,
 and working directory. It supports macOS and Linux; unusual manually launched commands are refused.
 Inspection errors and malformed records remain errors. `status` is read-only, including stale records;
@@ -264,7 +266,7 @@ The unit worker runs every logical unit bundle and enumerates the compiled snaps
 
 The [web worker](CI/web_worker.py) installs Node, Python and uv through mise, installs npm dependencies once, hydrates Mosaic images, and checks and unit-tests all workspaces. Flyover’s unit suite includes its manifest loader. The worker also runs the shell command tests and each workspace’s `test:browser` script when available. Playwright uses Flyover’s test server and a [fresh Station Type build](../Web/SubwayMosaic/README.md#github-pages) served from a temporary directory at `/Stuff/subway-tile/`. Every configured project needs a passing case. Inspect JSON reports and traces under the `web` artifact.
 
-On macOS with mise and Git LFS installed, run `python3 -m Tools.CI.web_worker` at the root to reproduce the job. It replaces `node_modules` with a clean install and prints the results directory. Flyover serves on port 4329. Station Type uses an available loopback port. Use [the site commands](#browser-prototypes) for a smaller local check.
+On macOS with mise and Git LFS installed, run `python3 -m Tools.CI.web_worker` at the root to reproduce the job. It replaces `node_modules` with a clean install and prints the results directory. Flyover serves on port 4329. Station Type uses an available loopback port. For a smaller local check, use the [Station Type workspace](../Web/SubwayMosaic/README.md#run-locally) or [Flyover checks](../Web/Flyover/README.md).
 
 ### Stacked pull requests
 

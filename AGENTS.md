@@ -38,7 +38,7 @@ Read the matching guidance before design, implementation or review. Read only re
 - Regenerate with `./ide --no-open`. Never open Xcode or bypass the setup with `tuist generate`.
 - Use `./test` for iOS bundles. Never hand-roll `tuist test` or `xcodebuild` for them.
 - Use root commands for their owned state. Read `--help` instead of reimplementing a command.
-- Use `./prototype` for Astro prototype servers and checks; see [tooling details](Tools/README.md#browser-prototypes).
+- Use [`./web-prototype`](Tools/README.md#browser-prototypes) for an Astro prototype. Use [Station Type’s workspace commands](Web/SubwayMosaic/README.md#run-locally) for the editor.
 - Use `./icons` for icon catalogs and manifests. Never hand-edit them or add icon Swift.
 - Run `./attribution` after adding or updating a package, external skill, or development tool. Commit the report.
 - Run `./lint architecture` after a Where dependency, composition-root, or documented concurrency-boundary change.

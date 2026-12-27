@@ -198,7 +198,7 @@ worktree            Check or update against origin/main; remove owned worktree c
 lint                Check the repository or run just the Swift architecture checks
 test                Run all models and native tests, or a focused request
 profile             Report build/test hot spots (see `./profile --help`)
-prototype           Run, inspect, check, and build plan-local Astro prototypes
+web-prototype       Run, inspect, check and build an explicit Astro project
 flyover             Export, preview, and develop Where's native Flyover QA atlas with Astro
 flaky               Detect flaky tests, update FLAKY_TESTS.md (see `./flaky --help`)
 circleci-artifacts   Download every artifact for a CircleCI job

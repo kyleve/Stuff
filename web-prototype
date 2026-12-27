@@ -3,7 +3,8 @@
 
 import sys
 
-from Tools.Web.prototype import main
-
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.dont_write_bytecode = True
+    from Tools.Web.astro_project import main
+
+    sys.exit(main(prog="web-prototype"))

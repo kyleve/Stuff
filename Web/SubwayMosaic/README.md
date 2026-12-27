@@ -336,20 +336,22 @@ Use the repository's pinned tools and lockfile. From the repository root, run th
 
 ```sh
 mise exec -- npm ci
-./prototype start Web/SubwayMosaic --port 4397
-./prototype status Web/SubwayMosaic
+mise exec -- npm run dev -w Web/SubwayMosaic
+mise exec -- npm run dev:status -w Web/SubwayMosaic
 ```
 
-Open [Station Type](http://localhost:4397/). Add `--lan` to the start command to test from another device on the same network. Stop the existing server before changing its binding.
+Open [Station Type](http://localhost:4397/). The [preview manager](../../Tools/Web/astro_project.py) starts the editor in the background and reuses its server. To test on another device, stop the existing server and run `mise exec -- npm run dev -w Web/SubwayMosaic -- --lan`.
 
 ```sh
-./prototype check Web/SubwayMosaic
-./prototype build Web/SubwayMosaic
+mise exec -- npm run dev:logs -w Web/SubwayMosaic
+mise exec -- npm run check -w Web/SubwayMosaic
 mise exec -- npm run lint
-mise exec -- npm run test:unit --workspace stuff-subway-mosaic
-mise exec -- npm run test:browser --workspace stuff-subway-mosaic
-./prototype stop Web/SubwayMosaic
+mise exec -- npm run test:unit -w Web/SubwayMosaic
+mise exec -- npm run test:browser -w Web/SubwayMosaic
+mise exec -- npm run dev:stop -w Web/SubwayMosaic
 ```
+
+Use [the editor builder](#github-pages) to verify the published path and links.
 
 Browser tests use the running server on port 4397, Chromium and WebKit. If the browsers are missing, run `mise exec -- npx playwright install --only-shell chromium webkit`.
 
@@ -384,7 +386,7 @@ For tile lettering and borders, start in [mosaic](src/mosaic/). For modern signs
 
 ## GitHub Pages
 
-The [Pages workflow](../../.github/workflows/installer-pages.yml) publishes [Station Type](https://kyleve.github.io/Stuff/subway-tile/) alongside the [app library](https://kyleve.github.io/Stuff/apps/) and Flyover. The [editor builder](../../Tools/SubwayMosaic/site.py) takes the final public directory URL and checks the canonical link, sharing URLs and linked files. Astro uses the URL for its asset paths. Local prototypes default to `/`. Editable links keep the current host and path, so a link copied from a local preview only works where that server is reachable.
+The [Pages workflow](../../.github/workflows/installer-pages.yml) publishes [Station Type](https://kyleve.github.io/Stuff/subway-tile/) alongside the [app library](https://kyleve.github.io/Stuff/apps/) and Flyover. The [editor builder](../../Tools/SubwayMosaic/site.py) takes the final public directory URL and checks the canonical link, sharing URLs and linked files. Astro uses the URL for its asset paths. Local previews default to `/`. Editable links keep the current host and path, so a link copied from a local preview only works where that server is reachable.
 
 To reproduce the production build from the repository root after installing the web dependencies, give the editor a new output directory. It needs no installer catalog or credentials.
 

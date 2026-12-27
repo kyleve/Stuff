@@ -29,8 +29,8 @@ class PrototypeCommandTests(unittest.TestCase):
             directory.mkdir(parents=True)
         (self.checkout / ".git").touch()
         for source in (
-            "prototype",
-            "Tools/Web/prototype.py",
+            "web-prototype",
+            "Tools/Web/astro_project.py",
             "Tools/Web/astro_site.py",
             "Tools/repository.py",
         ):
@@ -71,7 +71,7 @@ sys.exit(int(os.environ.get('PROTOTYPE_TEST_EXIT', '0')))
 
     def run_command(self, *arguments):
         return subprocess.run(
-            [str(self.checkout / "prototype"), *arguments],
+            [str(self.checkout / "web-prototype"), *arguments],
             cwd=self.outside,
             env=self.environment,
             text=True,
@@ -169,7 +169,7 @@ sys.exit(int(os.environ.get('PROTOTYPE_TEST_EXIT', '0')))
         before = path.read_bytes()
         result = self.run_command("status", "Example ü")
         self.assertEqual(result.returncode, 1, result.stderr)
-        self.assertIn("No prototype server is running", result.stdout)
+        self.assertIn("No Astro server is running", result.stdout)
         self.assertEqual(result.stderr, "")
         self.assertEqual(path.read_bytes(), before)
 
@@ -194,7 +194,7 @@ sys.exit(int(os.environ.get('PROTOTYPE_TEST_EXIT', '0')))
         for command, code in (("status", 1), ("stop", 0)):
             result = self.run_command(command, "Example ü")
             self.assertEqual(result.returncode, code, result.stderr)
-            self.assertIn("No prototype server is running", result.stdout)
+            self.assertIn("No Astro server is running", result.stdout)
             self.assertEqual(result.stderr, "")
             self.assertEqual(path.read_bytes(), before)
 
@@ -207,6 +207,15 @@ sys.exit(int(os.environ.get('PROTOTYPE_TEST_EXIT', '0')))
         self.assertEqual(path.read_bytes(), before)
         self.assertFalse(self.trace.exists())
         os.kill(os.getpid(), 0)
+
+    def test_empty_project_does_not_select_the_current_astro_project(self):
+        self.outside = self.project
+        self.fake_tools()
+        result = self.run_command("start", "")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Specify one Astro project directory", result.stderr)
+        self.assertFalse(self.trace.exists())
+        self.assertFalse((self.project / ".astro").exists())
 
     def test_logs_are_available_after_failed_start_without_tooling(self):
         path = self.record(123456)
@@ -222,14 +231,14 @@ sys.exit(int(os.environ.get('PROTOTYPE_TEST_EXIT', '0')))
         path.write_text("corrupt")
         result = self.run_command("status", "Example ü")
         self.assertEqual(result.returncode, 1)
-        self.assertIn("prototype:", result.stderr)
+        self.assertTrue(result.stderr.startswith("web-prototype: "), result.stderr)
         self.assertEqual(result.stdout, "")
         self.assertEqual(path.read_text(), "corrupt")
 
     def test_stopping_absent_server_is_idempotent(self):
         result = self.run_command("stop", "Example ü")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout, "No prototype server is running.\n")
+        self.assertEqual(result.stdout, "No Astro server is running.\n")
         self.assertFalse((self.project / ".astro").exists())
 
     def test_start_preserves_native_failure(self):
@@ -240,7 +249,9 @@ sys.exit(int(os.environ.get('PROTOTYPE_TEST_EXIT', '0')))
             port = probe.getsockname()[1]
         result = self.run_command("start", "Example ü", "--port", str(port), "--lan")
         self.assertEqual(result.returncode, 23, result.stderr)
-        self.assertEqual(result.stderr, "child stderr\n")
+        self.assertEqual(
+            result.stderr, f"child stderr\nInspect {self.project / '.astro/dev.log'}\n"
+        )
         self.assertEqual(result.stdout, "child stdout\n")
         argv = json.loads(self.trace.read_text())["argv"]
         self.assertIn("--background", argv)

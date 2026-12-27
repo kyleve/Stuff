@@ -30,6 +30,8 @@ class Server:
 
 
 def project_directory(value):
+    if not value:
+        raise ValueError("Specify one Astro project directory.")
     project = Path(value).expanduser().resolve(strict=True)
     if not (project / "astro.config.mjs").is_file():
         raise ValueError(f"Expected astro.config.mjs in {project}")
@@ -108,7 +110,7 @@ def process_identity(pid):
         if len(paths) != 1 or not command.startswith(executable + " "):
             raise ValueError(f"Cannot inspect server process {pid}")
         return (executable, command[len(executable) + 1 :]), Path(paths[0]).resolve()
-    raise ValueError("Prototype server management supports macOS and Linux.")
+    raise ValueError("Astro server management supports macOS and Linux.")
 
 
 def owns_process(project, server):
@@ -225,7 +227,7 @@ def report(project, server, *, path="/", lan_required=False, wait_seconds=0):
         if time.monotonic() >= deadline:
             raise ValueError(
                 f"PID {server.pid} has no successful HTTP response at {server.path} on port {server.port}. "
-                f"For a non-root route, pass --path /your-route/. Inspect ./prototype logs {project}"
+                f"For a non-root route, pass --path /your-route/. Inspect {project / '.astro/dev.log'}"
             )
         time.sleep(0.2)
     print(
@@ -255,7 +257,7 @@ def lifecycle_lock(project):
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as error:
             raise ValueError(
-                "Another prototype start/stop is in progress for this project."
+                "Another Astro start/stop is in progress for this project."
             ) from error
         yield
 
@@ -296,11 +298,12 @@ def start(project, port, lan, *, path="/"):
                 project, "dev", "--host", host, "--port", str(port), "--background"
             )
             if result:
+                print(f"Inspect {project / '.astro/dev.log'}", file=sys.stderr)
                 return result
             server = live_server(project)
             if server is None:
                 raise ValueError(
-                    "Astro exited without a live server record. Inspect prototype logs."
+                    f"Astro exited without a live server record. Inspect {project / '.astro/dev.log'}"
                 )
             if server.port != port:
                 raise ValueError(
@@ -313,14 +316,14 @@ def start(project, port, lan, *, path="/"):
 def stop(project):
     server = live_server(project)
     if server is None:
-        print("No prototype server is running.")
+        print("No Astro server is running.")
         return 0
     astro_command(project, project, "dev", "stop")
     with lifecycle_lock(project):
         # Re-read after acquiring the lock; never act on a superseded record.
         current = live_server(project)
         if current is None:
-            print("No prototype server is running.")
+            print("No Astro server is running.")
             return 0
         if current != server:
             raise ValueError("Server changed during inspection; retry stop.")
@@ -353,9 +356,10 @@ def preview_path(value):
     return value
 
 
-def main(argv=None):
+def main(argv=None, *, prog="astro-project"):
     parser = argparse.ArgumentParser(
-        description="Manage a project-scoped Astro prototype with the repository's pinned tools.",
+        prog=prog,
+        description="Manage one Astro project with the repository's pinned tools.",
         epilog="PROJECT is relative to your current directory (or absolute). Requires astro.config.mjs. "
         "Start leaves Astro running in the background. --lan allows same-network device review.",
     )
@@ -389,7 +393,7 @@ def main(argv=None):
         if args.command == "status":
             server = live_server(project)
             if server is None:
-                print("No prototype server is running (any stale record is unchanged).")
+                print("No Astro server is running (any stale record is unchanged).")
                 return 1
             report(project, server, path=args.path)
             return 0
@@ -402,7 +406,7 @@ def main(argv=None):
     except KeyboardInterrupt:
         return 130
     except (OSError, ValueError, subprocess.TimeoutExpired) as error:
-        print(f"prototype: {error}", file=sys.stderr)
+        print(f"{prog}: {error}", file=sys.stderr)
         return 1
 
 
