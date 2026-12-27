@@ -17,7 +17,8 @@ from Tools.Web.astro_site import (
     stage_workspace,
 )
 from Tools.Flyover.flyover_manifest import validate_artifact, validate_capture
-from Tools.Flyover.flyover_artifact_access import open_artifact_root, open_file_beneath
+from Tools.Flyover.flyover_artifact_access import open_artifact_root
+from Tools.file_access import open_file_beneath
 from Tools.repository import FLYOVER_WORKSPACE, repository_root
 
 ROOT = repository_root(__file__)

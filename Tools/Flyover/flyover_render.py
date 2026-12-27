@@ -8,7 +8,8 @@ import json
 from pathlib import Path
 import tempfile
 
-from Tools.Flyover.flyover_artifact_access import open_directory, open_file_beneath
+from Tools.Flyover.flyover_artifact_access import open_directory
+from Tools.file_access import open_file_beneath
 from Tools.Flyover.flyover_bundle import Asset, Capture, unpack_capture
 from Tools.Flyover.flyover_images import image_files
 from Tools.Flyover.flyover_manifest import (

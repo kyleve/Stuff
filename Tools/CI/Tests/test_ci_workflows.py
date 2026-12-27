@@ -231,7 +231,7 @@ class CIWorkflowTests(unittest.TestCase):
         # A second command in the same script can mask a failing suite.
         for name, command in {
             "CreditKit attribution tests": "python3 -B -m Tools.Testing.run_unittests Apple/Shared/CreditKit/Tools/Tests/Host",
-            "Where backup upgrade tests": "mise exec -- ruby Apple/Apps/Where/Tools/Tests/upgrade_backup_test.rb",
+            "Where backup upgrade tests": "python3 -B -m Tools.Testing.run_unittests Apple/Apps/Where/Tools/Tests/Host",
             "Periscope macro tests": "python3 -B -m Tools.Apple.macros",
         }.items():
             required = [

@@ -30,11 +30,20 @@ protected_modules =
 allowed_importers =
     Apple.Shared.CreditKit.Tools.attribution
 
+[importlinter:contract:backup-interface]
+name = Use the public Where backup API
+type = protected
+protected_modules =
+    Apple.Apps.Where.Tools.backup.*
+allowed_importers =
+    Apple.Apps.Where.Tools.backup
+
 [importlinter:contract:apple-commands]
 name = Launch Apple product commands through their public scripts
 type = protected
 protected_modules =
     Apple.Shared.CreditKit.Tools.command
+    Apple.Apps.Where.Tools.upgrade_backup
 allowed_importers =
 
 [importlinter:contract:region-bundle]

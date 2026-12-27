@@ -69,6 +69,7 @@ class XcodeCommandFixture:
         flyover.parent.mkdir(parents=True)
         self._write_executable(flyover, '#!/bin/bash\necho flyover >>"$TOOL_LOG"\n')
         self._host_suite("Apple/Shared/CreditKit/Tools/Tests/Host", "credit-host")
+        self._host_suite("Apple/Apps/Where/Tools/Tests/Host", "backup-host")
         (self.root / ".git").mkdir()
         (self.root / "Package.swift").write_text("let package = Package()\n")
         (self.root / "Package.resolved").write_text(
@@ -436,7 +437,7 @@ class XcodeCommandContractTests(unittest.TestCase):
         self.assertRegex(log, MACRO_COMMAND)
         self.assertEqual(log.splitlines().count("flyover"), 1)
         self.assertIn("ruby Apple/Apps/MrReview/Tools/test.rb", log)
-        self.assertIn("upgrade_backup_test.rb", log)
+        self.assertIn("backup-host", log)
         self.assertIn("credit-host", log)
         self.assertEqual(log.count("test-without-building "), 2)
         self.assertIn("-scheme Stuff-iOS-FullTests ", log)
@@ -488,7 +489,7 @@ class XcodeCommandContractTests(unittest.TestCase):
                 log = fixture.command_log()
                 self.assertNotIn("models ", log)
                 self.assertEqual("credit-host" in log, attribution)
-                self.assertEqual("upgrade_backup_test.rb" in log, backups)
+                self.assertEqual("backup-host" in log, backups)
 
     def test_broken_host_check_does_not_block_named_tests(self):
         fixture = self.fixture()
@@ -580,6 +581,7 @@ class XcodeCommandContractTests(unittest.TestCase):
                 if skip_host_tests:
                     self.assertNotIn("mise ", fixture.command_log())
                     self.assertNotIn("credit-host", fixture.command_log())
+                    self.assertNotIn("backup-host", fixture.command_log())
                     self.assertNotIn("swift test", fixture.command_log())
                 else:
                     self.assertRegex(fixture.command_log(), MACRO_COMMAND)
@@ -632,10 +634,11 @@ class XcodeCommandContractTests(unittest.TestCase):
                 if skip_host_tests:
                     self.assertNotIn("mise ", fixture.command_log())
                     self.assertNotIn("credit-host", fixture.command_log())
+                    self.assertNotIn("backup-host", fixture.command_log())
                     self.assertNotIn("swift test", fixture.command_log())
                 else:
                     self.assertIn("credit-host", fixture.command_log())
-                    self.assertIn("upgrade_backup_test.rb", fixture.command_log())
+                    self.assertIn("backup-host", fixture.command_log())
                     self.assertIn(
                         "Apple/Apps/MrReview/Tools/test.rb", fixture.command_log()
                     )
@@ -781,6 +784,7 @@ class XcodeCommandContractTests(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         self.assertNotIn("mise ", fixture.command_log())
         self.assertNotIn("credit-host", fixture.command_log())
+        self.assertNotIn("backup-host", fixture.command_log())
         self.assertNotIn("Testing flyover command", result.stdout)
         self.assertIn("test-without-building -xctestrun", fixture.command_log())
 
@@ -1069,7 +1073,7 @@ exec /usr/bin/python3 "$@"
             self.assertEqual(log.count(f"-scheme {scheme} "), 2, log)
         self.assertNotIn("-scheme Stuff", log)
         for script in (
-            "upgrade_backup_test.rb",
+            "backup-host",
             "credit-host",
             "Apple/Apps/MrReview/Tools/test.rb",
         ):
@@ -1152,6 +1156,7 @@ exec /usr/bin/python3 "$@"
         )
         self.assertNotIn("CoreTests/Part", log)
         self.assertNotIn("credit-host", log)
+        self.assertNotIn("backup-host", log)
         self.assertNotIn("mise ", log)
 
     def test_public_usage_errors_do_not_reach_xcode_dependencies(self):

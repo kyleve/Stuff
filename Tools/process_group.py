@@ -37,10 +37,14 @@ def _wait_for_group(process) -> bool:
         time.sleep(0.01)
 
 
-def _stop(process, interrupted):
+def _stop(process, interrupted, supervisor):
     if interrupted:
         with suppress(ProcessLookupError, PermissionError):
             os.killpg(process.pid, interrupted)
+        if supervisor:
+            # A cooperative runner owns its own child groups. Killing the
+            # runner at our timeout can orphan a child just before it reaps it.
+            process.wait()
         if _wait_for_group(process):
             return
     with suppress(ProcessLookupError, PermissionError):
@@ -54,7 +58,7 @@ def _stop(process, interrupted):
 
 
 @contextmanager
-def child(command, **options):
+def child(command, *, supervisor=False, **options):
     """Forward cancellation even when it reaches only the public caller."""
     process = None
     interrupted = None
@@ -83,7 +87,7 @@ def child(command, **options):
             # let a second attempt or publication race that writer.
             owned, process = process, None
             if owned is not None:
-                _stop(owned, interrupted)
+                _stop(owned, interrupted, supervisor)
         finally:
             for number, handler in previous.items():
                 signal.signal(number, handler)

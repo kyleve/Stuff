@@ -393,7 +393,7 @@ one it belongs to rather than to a god-object:
   GPS retains its recorder and each correction or reset retains its editor. A hard delete removes the row and its author together. Merge and
   Replace preserve the actors, including those on stay deletions and cleared home choices.
   A missing actor or conflicting evidence link fails validation before restore.
-  The offline [`upgrade-backup.rb`](../Tools/upgrade-backup.rb) command upgrades earlier archives.
+  The offline [`upgrade-backup`](BACKUP_FORMAT.md#upgrade-and-verify) command converts earlier archives and verifies the new copy with Where.
   Legacy stay revisions retain one shared identity, including deletion tombstones.
   The converter infers arrival from each revision's UTC date, capped at its final day.
   The production decoder accepts only the current format. See [backup format](BACKUP_FORMAT.md).
@@ -602,7 +602,7 @@ The date shift depends on `replacementStart`; coordinate preservation does not d
 Route shape, timing, accuracy, and sensor values remain recognizable characteristics. Review the output before publishing it.
 
 1. Keep the backup and export configuration outside the checkout.
-   Upgrade an old backup with [`upgrade-backup.rb`](../Tools/upgrade-backup.rb) first.
+   Use [`upgrade-backup`](BACKUP_FORMAT.md#upgrade-and-verify) first. Only import a verified copy.
 2. Select a window with departure support, arrival observations, and any relevant layover.
    Keep the complete window before reducing a failure to a smaller example.
 3. Save a local JSON configuration. Dates are Unix seconds. This example uses invented dates and paths:

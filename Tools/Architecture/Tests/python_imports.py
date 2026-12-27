@@ -90,6 +90,14 @@ class PythonImportTests(unittest.TestCase):
             "Apple/Shared/CreditKit/Tools/command.py",
             "from .attribution import check_report",
         )
+        self.write(
+            "Apple/Apps/Where/Tools/backup/__init__.py",
+            "from ._migration import convert",
+        )
+        self.write("Apple/Apps/Where/Tools/backup/_migration.py", "def convert(): pass")
+        self.write(
+            "Apple/Apps/Where/Tools/upgrade_backup.py", "from .backup import convert"
+        )
         self.write("Tools/InstallerKit/ipa/__init__.py")
         self.write("Tools/InstallerKit/ipa/_reader.py")
 
@@ -235,6 +243,18 @@ class PythonImportTests(unittest.TestCase):
         caller.write_text("")
         self.write("Tools/Tests/test_report.py", f"from {api} import check_report")
         self.lint(failure="Repository tools must not import Apple products BROKEN")
+
+    def test_where_callers_use_the_backup_package(self):
+        caller = self.write(
+            "Apple/Apps/Where/Tools/Tests/check.py", "from ..backup import convert"
+        )
+        self.lint()
+        caller.write_text("from ..backup._migration import convert")
+        self.lint(failure="Use the public Where backup API BROKEN")
+        caller.write_text("from ..upgrade_backup import convert")
+        self.lint(
+            failure="Launch Apple product commands through their public scripts BROKEN"
+        )
 
     def test_new_app_participates_in_both_cycle_checks(self):
         owner = "Apple/Apps/Fourth/Tools"

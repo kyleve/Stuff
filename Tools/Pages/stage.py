@@ -10,7 +10,8 @@ import tempfile
 from zipfile import BadZipFile
 
 from Tools.Flyover import flyover_apps
-from Tools.Flyover.flyover_artifact_access import open_directory, open_file_beneath
+from Tools.Flyover.flyover_artifact_access import open_directory
+from Tools.file_access import open_file_beneath
 from Tools.Flyover.flyover_render import CaptureInput, render
 from Tools.Flyover.flyover_selection import checked_selection, decode_selection
 from Tools.InstallerKit.catalog_snapshot import CatalogSnapshot, checked_revision

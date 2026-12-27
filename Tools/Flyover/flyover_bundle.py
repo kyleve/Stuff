@@ -13,7 +13,8 @@ from typing import BinaryIO
 import zipfile
 
 from Tools.Flyover.flyover_schema_values import APP_ID, DEFAULT_PROFILES
-from Tools.Flyover.flyover_artifact_access import open_artifact_root, open_file_beneath
+from Tools.Flyover.flyover_artifact_access import open_artifact_root
+from Tools.file_access import open_file_beneath
 from Tools.Flyover.flyover_manifest import (
     FlyoverArtifact,
     validate_recording,

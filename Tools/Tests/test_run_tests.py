@@ -69,3 +69,18 @@ class TestSelection(unittest.TestCase):
                 select("--only-file", str(path), "CoreTests")
             with self.assertRaisesRegex(ValueError, "only one"):
                 select("--only-file", str(path), "--only-file", str(path))
+
+
+class NativeCleanupTests(unittest.TestCase):
+    def test_unconfirmed_stop_warns_the_owner_to_keep_the_work_directory(self):
+        error = run_tests.process_group.UnconfirmedStop(143)
+        with (
+            tempfile.TemporaryDirectory() as temporary,
+            patch.object(
+                run_tests.xcode, "work_directory", return_value=Path(temporary)
+            ),
+            patch.object(run_tests.native, "run", side_effect=error),
+        ):
+            with self.assertRaises(run_tests.process_group.UnconfirmedStop):
+                run_tests.main(["--only", "CoreTests/Suite"])
+            self.assertTrue((Path(temporary) / ".unconfirmed-writers").is_file())

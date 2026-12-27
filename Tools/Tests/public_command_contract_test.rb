@@ -16,6 +16,7 @@ class PublicCommandContractTest < Minitest::Test
     simulator
     icons
     Apple/Apps/Where/install
+    Apple/Apps/Where/upgrade-backup
     tla-check
     ide
     swiftformat

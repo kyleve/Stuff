@@ -45,7 +45,7 @@ Read matching contracts before changing or reviewing the behavior, including tes
   Retire profiles whose registration frontier omits an observed account reset.
   Guard: `WhereDataGenerationTests.resetBarrierRejectsEarlierRegistrationAndAcceptsLaterRegistration`.
 - No in-app data migration or legacy recovery. Current-shape decoding fault-logs unplaceable rows; incomplete generation/removal history throws and fails closed.
-  The pre-release reshape path is backup export → [external transform](../Tools/upgrade-backup.rb) → replace-import.
+  The pre-release reshape path is backup export → [verified upgrade](BACKUP_FORMAT.md#upgrade-and-verify) → replace-import.
 - Observe remote history through Where's container and exclude this store instance's transaction author.
   Neither Periscope saves nor Where's own local saves enter `remoteChanges()`. Guard: `StoreRemoteChangeSourceTests`.
 

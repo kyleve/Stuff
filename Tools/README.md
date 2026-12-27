@@ -52,7 +52,7 @@ Stage intended removals and moves before running it. A tracked file missing from
 
 - **Files.** Grimp must find every source under its own module name. Use directories for package names. A file like `Owner.Tests.py` can masquerade as `Owner/Tests/`. A new `__init__.py` can also hide directories without their own marker. Keep the enclosing checkout directories as namespace packages. Inside a regular package such as RegionKit’s `Tools`, give each Python subdirectory its own marker. A package can re-export a function from a private file, but that file must not import the package back.
 - **Packages.** [Import Linter](../.importlinter) checks sibling dependencies at every depth. Two packages can depend on each other through entirely different files. For example, the shared launchers import InstallerKit examples. InstallerKit tests must use the examples directly. Resolve a cycle by moving the misplaced responsibility to its owner.
-- **Apple products.** Shared `Tools` code cannot import `Apple`, including through a helper. Run a product command through its public interface when testing a shared caller. Within `Apple`, import [CreditKit’s attribution API](../Apple/Shared/CreditKit/Tools/attribution/__init__.py) even in tests. Only the package can import its implementation. Use `./attribution` to run the command. Its entry module cannot be imported.
+- **Apple products.** Shared `Tools` code cannot import `Apple`, including through a helper. Run a product command through its public interface when testing a shared caller. Within `Apple`, use the public [CreditKit attribution](../Apple/Shared/CreditKit/Tools/attribution/__init__.py) and [Where backup](../Apple/Apps/Where/Tools/backup/__init__.py) packages even in tests. Only each package may import its implementation. Use `./attribution` and `./Apple/Apps/Where/upgrade-backup` to run these commands. Their entry modules cannot be imported.
 - **RegionKit.** [The command](../Apple/Apps/Where/RegionKit/Tools/command.py) dispatches to the bundle, installer, North American candidate builder and European converter. Only RegionKit tests may import the command. The installer uses the public [bundle](../Apple/Apps/Where/RegionKit/Tools/bundle/__init__.py). Only the candidate builder needs both that bundle and the North American converter. Use the public bundle even in tests.
 - **RegionKit inputs.** The bundle and [GIS converters](../Apple/Apps/Where/RegionKit/Tools/gis/) can each use their own helpers, the release format and the polygon codec. The last two are independent. Only GIS and its tests may use conversion libraries. Only Europe’s optional fetch uses PyArrow. European conversion must work without the North American adapter or Canadian topology. Keep the GIS package initializer free of imports because Python runs it for both regions. Add new helpers to their owner and keep imports literal. The [direct import rules](Architecture/python_imports.py) reject unassigned modules and bare sibling names.
 - **IPA reader.** Import `open_for_run` from [`Tools.InstallerKit.ipa`](InstallerKit/ipa/__init__.py). Only code in that package can import its implementation. It may import its own modules and the standard library. The checker includes external names in this pass so it rejects both `installer_catalog` and its checkout name.
@@ -179,7 +179,7 @@ Validation does not reconstruct colors or interpret ancillary metadata. Native c
 `flyover_manifest.py` validates artifact files and builds their allowlists.
 The pure `flyover_schema.py`, `flyover_canvas.py`, and `flyover_images.py` validators check catalog references, geometry, and image coverage.
 `flyover_schema_values.py` supplies their primitive checks.
-`flyover_artifact_access.py` opens validated files without following replacement links.
+`flyover_artifact_access.py` pins the validated root. [The shared reader](file_access.py) opens individual files beneath it without following replacement links. Where uses the same reader for unpacked backups.
 `flyover_site.py` builds the viewer and runs Astro against an isolated copy.
 Flyover, [Station Type](SubwayMosaic/site.py) and InstallerKit share the root npm workspace and [Astro launcher](Web/astro_site.py).
 
@@ -424,7 +424,7 @@ Run the host checks independently from the checkout root with the pinned tools.
 bash Apple/Shared/Flyover/Tools/Tests/flyover_test.sh
 mise exec -- npm run test:unit --workspace stuff-flyover-site
 python3 -B -m Tools.Testing.run_unittests Apple/Shared/CreditKit/Tools/Tests/Host
-mise exec -- ruby Apple/Apps/Where/Tools/Tests/upgrade_backup_test.rb
+python3 -B -m Tools.Testing.run_unittests Apple/Apps/Where/Tools/Tests/Host
 python3 -B -m Tools.Apple.macros
 ```
 

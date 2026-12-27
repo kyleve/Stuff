@@ -22,6 +22,7 @@ from Tools.Testing.test_targets import snapshot_bundles
 
 ROOT = repository_root(__file__)
 WORKSPACE = "StuffApps.xcworkspace"
+UNCONFIRMED_WRITERS = ".unconfirmed-writers"
 
 
 def checkout_id() -> str:
@@ -89,10 +90,11 @@ def timing(phase: str, started: float, status: int, scheme: str = "") -> None:
         raise SystemExit(status or 141) from None
 
 
-def read_result(result: Path, section: str = "tests") -> dict:
+def read_result(result: Path, section: str = "tests", *, stderr=None) -> dict:
     raw = process_group.run(
         ["xcrun", "xcresulttool", "get", "test-results", section, "--path", result],
         stdout=subprocess.PIPE,
+        stderr=stderr,
         check=True,
     ).stdout
     document = json.loads(raw)

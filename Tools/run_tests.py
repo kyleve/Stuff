@@ -32,11 +32,11 @@ ATTRIBUTION = (
     "Apple/Shared/CreditKit/Tools/Tests/Host",
 )
 BACKUPS = (
-    "mise",
-    "exec",
-    "--",
-    "ruby",
-    "Apple/Apps/Where/Tools/Tests/upgrade_backup_test.rb",
+    "python3",
+    "-B",
+    "-m",
+    "Tools.Testing.run_unittests",
+    "Apple/Apps/Where/Tools/Tests/Host",
 )
 MR_REVIEW = ("mise", "exec", "--", "ruby", "Apple/Apps/MrReview/Tools/test.rb")
 HOST_BUNDLES = {"PeriscopeMacrosTests", "MrReviewHostTests"}
@@ -271,11 +271,16 @@ def main(arguments=None) -> int:
         return 0
 
     work = xcode.work_directory("test", "TEST_WORKDIR")
-    status = macros.run(work) if plan.macros else 0
-    if plan.schemes:
-        # A macro failure must not prevent a producer from finishing the build.
-        native_status = native.run(plan.schemes, options, work)
-        status = status or native_status
+    try:
+        status = macros.run(work) if plan.macros else 0
+        if plan.schemes:
+            # A macro failure must not prevent a producer from finishing the build.
+            native_status = native.run(plan.schemes, options, work)
+            status = status or native_status
+    except process_group.UnconfirmedStop:
+        # Keep a supervising caller from removing diagnostics a child still owns.
+        (work / xcode.UNCONFIRMED_WRITERS).touch()
+        raise
     result = f"Failed (exit {status})" if status else "Passed"
     print(f"\n==> {result}. Logs and result bundles: {work}")
     return status

@@ -98,7 +98,7 @@ Keep generated Astro and Vite state isolated per invocation.
 - Keep filesystem access out of the pure schema, canvas, and image validators.
 - Validate, allowlist, and version every declared thumbnail size. Guards: `test_flyover_images.py`, `test_flyover_manifest.py`, `test_flyover_pages.py`.
 - Keep local directory replacement and recovery in `flyover_publication.py`.
-- Use `flyover_artifact_access.py` for descriptor-based access to validated preview files.
+- Pin the validated preview root with `flyover_artifact_access.py`. Use `Tools.file_access.open_file_beneath` to open individual files without following replacement links.
 - Preserve the previous atlas until installation succeeds. Never overwrite a competing destination during recovery.
   Guards: `test_flyover_publication.py` and the public Flyover command tests.
 
