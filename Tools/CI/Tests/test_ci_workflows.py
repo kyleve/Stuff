@@ -216,11 +216,6 @@ class CIWorkflowTests(unittest.TestCase):
                 "./attribution --check",
             ],
             "architecture": ["bash Tools/Architecture/bumper.sh"],
-            "test-macos": [
-                "mise exec -- ruby Apple/Shared/CreditKit/Tools/Tests/generate_attribution_test.rb",
-                "mise exec -- ruby Apple/Apps/Where/Tools/Tests/upgrade_backup_test.rb",
-                "python3 -B -m Tools.Apple.macros",
-            ],
         }.items():
             self.assertEqual(jobs[job]["runs-on"], "xcode-27")
             actual = [
@@ -231,9 +226,24 @@ class CIWorkflowTests(unittest.TestCase):
             ]
             missing = [cmd for cmd in commands if shlex.split(cmd) not in actual]
             self.assertEqual(missing, [], job)
+        self.assertEqual(jobs["test-macos"]["runs-on"], "xcode-27")
         mac_steps = jobs["test-macos"]["steps"]
+        # A second command in the same script can mask a failing suite.
+        for name, command in {
+            "CreditKit attribution tests": "python3 -B -m Tools.Testing.run_unittests Apple/Shared/CreditKit/Tools/Tests/Host",
+            "Where backup upgrade tests": "mise exec -- ruby Apple/Apps/Where/Tools/Tests/upgrade_backup_test.rb",
+            "Periscope macro tests": "python3 -B -m Tools.Apple.macros",
+        }.items():
+            required = [
+                step.get("run", "").strip()
+                for step in mac_steps
+                if step.get("name") == name
+                and "if" not in step
+                and not step.get("continue-on-error")
+            ]
+            self.assertEqual(required, [command], name)
         host = next(
-            step for step in mac_steps if "Tools.Apple.macros" in step.get("run", "")
+            step for step in mac_steps if step.get("name") == "Periscope macro tests"
         )
         self.assertEqual(
             host["env"]["TEST_WORKDIR"], "${{ github.workspace }}/test-output-host"

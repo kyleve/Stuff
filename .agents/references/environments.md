@@ -58,7 +58,6 @@ external agent skills. Those skills are gitignored and absent from a bare checko
 | Website type checks | `mise exec -- npm run check --workspaces --if-present` (install dependencies first) |
 | SwiftFormat lint | `./swiftformat --lint` |
 | Shell lint | `./shellcheck` |
-| Attribution drift | `./attribution --check` |
 | Retained Python tool tests | `python3 -m Tools.Testing.tool_tests --language python` |
 | Agent file sync | `mise exec -- ./sync-agents` (or `--install`) |
 | Git LFS | `apt-get install git-lfs` — required by `.githooks/` |
@@ -70,10 +69,11 @@ contract test pins macOS bash's `126` exit status for an unlaunchable command
 and reports `127` here. The Ruby retained-tool tests run each command under a
 hermetic `PATH=/usr/bin:/bin`, which resolves a `#!/usr/bin/env ruby` script
 only where the OS ships a system Ruby. And `sync-agents` is itself
-`#!/usr/bin/env ruby`, so it needs the `mise exec --` prefix above, where
-`attribution` wraps that for you. None is a defect in the command under test.
+`#!/usr/bin/env ruby`, so it needs the `mise exec --` prefix above. None is a defect in the command under test.
 
 ### What does not work on Linux
+
+- **Where attribution without Swift.** Install Swift to run `./attribution --check` or regenerate Where’s report. SwiftPM evaluates any `swiftPackageManager` source. The portable CreditKit group, `--help`, `--list` and checks of other source types work with Python alone.
 
 - **Tuist** — `tuist test`, `tuist build`, and `./ide` (which generates the
   Xcode project)

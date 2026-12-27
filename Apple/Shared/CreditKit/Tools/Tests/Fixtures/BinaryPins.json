@@ -3,12 +3,12 @@
     {
       "identity": "updates",
       "location": "https://github.com/example/Updates.git",
-      "state": { "revision": "abcdef", "version": "1.2.3" }
+      "state": { "revision": "abcdef0000000000000000000000000000000000", "version": "1.2.3" }
     },
     {
       "identity": "other",
       "location": "https://github.com/example/Other.git",
-      "state": { "revision": "123456", "version": "2.0.0" }
+      "state": { "revision": "1234560000000000000000000000000000000000", "version": "2.0.0" }
     }
   ]
 }

@@ -52,17 +52,17 @@ over a build setting Xcode didn't export.
 
 ## Attribution
 
-The root contract defines when to regenerate attribution. `./attribution --check` detects drift offline.
+The root contract defines when to regenerate attribution. `./attribution --check` checks local fields and notice presence offline. A changed revision can display the same version. Always regenerate after a pin change. Reports that read a Swift manifest require Swift for both operations.
 
 - [`Apple/Shared/CreditKit`](../../Apple/Shared/CreditKit/AGENTS.md) owns the types and the
   reporting tool and holds **no credits of its own**. Each app declares its
   sources in an `attribution-sources.json` and ships the report in its own
   resources (for Where, `Apple/Apps/Where/App/Resources/attribution.json`).
-- The report derives from `.product(name:package:)` links (pinned by
+- The report derives from SwiftPM’s evaluated `.product(name:package:)` links (pinned by
   `Package.resolved`), `.agents/external-skills.json`, and
-  `.agents/development-tools.json`. Notices are read at the pinned revision. Tooling-only packages are not credited.
-- **Kind is derived, not declared**. Anything reachable from `shippedFrom`'s
-  target closure is a library. Any other linked package is a development tool.
+  `.agents/development-tools.json`. Notices are read at the pinned revision. Unlinked pins are ignored.
+- **Kind is derived, not declared**. Anything reachable from `shippedFrom` through
+  non-macro targets is a library. Any other linked package is a development tool.
   Linking is not shipping. A UI must keep the two apart.
 - Data-source provenance for bundled geometry stays with its data, in
   [`RegionKit`](../../Apple/Apps/Where/RegionKit/AGENTS.md).

@@ -25,11 +25,11 @@ VIEWER = (
     "stuff-flyover-site",
 )
 ATTRIBUTION = (
-    "mise",
-    "exec",
-    "--",
-    "ruby",
-    "Apple/Shared/CreditKit/Tools/Tests/generate_attribution_test.rb",
+    "python3",
+    "-B",
+    "-m",
+    "Tools.Testing.run_unittests",
+    "Apple/Shared/CreditKit/Tools/Tests/Host",
 )
 BACKUPS = (
     "mise",

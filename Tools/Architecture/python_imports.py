@@ -2,7 +2,7 @@
 # requires-python = ">=3.12,<3.13"
 # dependencies = ["import-linter==2.18", "grimp==3.21"]
 # ///
-"""Check Python source coverage, cycles and static dependencies in Tools and RegionKit."""
+"""Check Python source coverage, cycles and static dependencies in Tools and Apple."""
 
 from graphlib import CycleError, TopologicalSorter
 from pathlib import Path
@@ -15,12 +15,12 @@ from Tools.repository import checkout_files, repository_root
 
 
 REGIONKIT = "Apple.Apps.Where.RegionKit.Tools"
-ROOTS = ("Tools", REGIONKIT)
+ROOTS = ("Tools", "Apple")
 
 
 def module_sources(root):
     sources = {}
-    for path in checkout_files(root, *(package.replace(".", "/") for package in ROOTS)):
+    for path in checkout_files(root, *ROOTS):
         if not path.endswith(".py"):
             continue
         source = root / path
@@ -65,7 +65,7 @@ def check_modules(root):
         cycle = " -> ".join(reversed(error.args[1]))
         raise ValueError(f"Python module cycle: {cycle}") from error
     print(
-        f"Checked {len(sources)} Python sources in Tools and RegionKit for module cycles.",
+        f"Checked {len(sources)} Python sources in Tools and Apple for module cycles.",
         flush=True,
     )
     return imports

@@ -43,7 +43,7 @@ This file complements the root [`AGENTS.md`](../../../../AGENTS.md) and the feat
   `generate` installs from checked-in releases and `check` compares without writing.
   Keep offline generation and verification in [the Python bundle](Tools/bundle/).
   Import its public interface even in tests. Use qualified imports in scripts
-  and tests, relative imports inside packages. Follow the [import rules](../../../../Tools/README.md#python-imports-under-tools).
+  and tests, relative imports inside packages. Follow the [import rules](../../../../Tools/README.md#python-imports-under-tools-and-apple).
   Only [GIS](Tools/gis/) may acquire publisher data or depend on geographic libraries.
   Require a fresh review after replaying a stale candidate. Run `./regions recover`
   separately for pending work. Keep the verified journal until all targets match.

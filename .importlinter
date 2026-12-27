@@ -1,18 +1,41 @@
 [importlinter]
 root_packages =
     Tools
-    Apple.Apps.Where.RegionKit.Tools
+    Apple
 include_external_packages = True
 
 [importlinter:contract:cycles]
-name = Python packages in Tools and RegionKit must not form cycles
+name = Python packages in Tools and Apple must not form cycles
 type = acyclic_siblings
 ancestors =
     Tools
     Tools.**
-    Apple.Apps.Where.RegionKit.Tools
-    Apple.Apps.Where.RegionKit.Tools.**
+    Apple
+    Apple.**
 depth = 0
+
+[importlinter:contract:product-tools]
+name = Repository tools must not import Apple products
+type = forbidden
+source_modules =
+    Tools
+forbidden_modules =
+    Apple
+
+[importlinter:contract:credit-interface]
+name = Use the public attribution API
+type = protected
+protected_modules =
+    Apple.Shared.CreditKit.Tools.attribution.*
+allowed_importers =
+    Apple.Shared.CreditKit.Tools.attribution
+
+[importlinter:contract:apple-commands]
+name = Launch Apple product commands through their public scripts
+type = protected
+protected_modules =
+    Apple.Shared.CreditKit.Tools.command
+allowed_importers =
 
 [importlinter:contract:region-bundle]
 name = Callers must use the public RegionKit bundle

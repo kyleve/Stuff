@@ -123,7 +123,7 @@ Move `ArchiveRequest` and its parameters to `Tools/InstallerKit/archive_request.
 
 Move the [request fixture’s import](../../Tools/InstallerKit/Tests/Support/archive.py) with the type. Intercept `github_api.request_json` in [archive tests](../../Tools/InstallerKit/Tests/test_circleci_archive.py) and retain the [download test](../../Tools/InstallerKit/Tests/test_circleci_distribution.py) that replaces the public read at its caller.
 
-Add the [import rules](#what-can-a-caller-import), [documentation](../../Tools/README.md#python-imports-under-tools) and failure tests together. The [lint test checkout](../../Tools/Architecture/Tests/python_imports.py) needs empty modules for the named endpoints, including the package and a private child. Otherwise even a clean example fails on a missing module. Require a passing control before introducing each bad dependency. Keep the real source scan automatic.
+Add the [import rules](#what-can-a-caller-import), [documentation](../../Tools/README.md#python-imports-under-tools-and-apple) and failure tests together. The [lint test checkout](../../Tools/Architecture/Tests/python_imports.py) needs empty modules for the named endpoints, including the package and a private child. Otherwise even a clean example fails on a missing module. Require a passing control before introducing each bad dependency. Keep the real source scan automatic.
 
 ### 2. Publish one checked build
 

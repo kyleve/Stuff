@@ -5,7 +5,7 @@ CreditKit owns attribution types and report generation. See [README.md](README.m
 ## Scope & dependencies
 
 Foundation only, including no logging. Presentation belongs to consumers.
-[The generator](Tools/generate-attribution.rb) is the sole report writer.
+[The generator](Tools/attribution/__init__.py) is the sole report writer.
 
 ## Invariants
 
@@ -14,10 +14,11 @@ Foundation only, including no logging. Presentation belongs to consumers.
 - Report load failures throw. Do not log or substitute an empty manifest.
 - Preserve wire values. UI must visually distinguish library and development-tool credits.
 - Read notices at the pinned revision.
-- SPM attribution follows linked `.product(name:package:)` uses. Library classification follows `shippedFrom` reachability, stopping at macro targets; other linked packages are development tools.
+- Have SwiftPM evaluate the package. Follow explicit `.target` and `.product(name:package:)` links. Library classification follows `shippedFrom` reachability, stopping at macro targets; other linked packages are development tools.
 - External skill/tool kind comes from attribution configuration.
 
 ## Testing
 
 `CreditKitTests` checks format/API behavior with a literal wire fixture in `CreditKitTestSupport.swift`.
 App tests check the bundled report; `./attribution --check` checks dependency drift.
+Run the [CreditKit tool checks](README.md#testing) after changing report generation.

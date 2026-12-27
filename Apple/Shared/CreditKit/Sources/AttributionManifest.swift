@@ -4,7 +4,7 @@ import Foundation
 /// built with, each carrying its own license notice.
 ///
 /// A manifest is **produced by tooling and read at runtime**, never assembled
-/// by hand. `Tools/generate-attribution.rb` runs a report over an app's
+/// by hand. `./attribution` runs a report over an app's
 /// declared sources — its Swift package graph, the agent skills the repository
 /// vendors — and writes the result into that app's own resources, which is
 /// where it belongs: the report describes one app's dependency graph, so it is

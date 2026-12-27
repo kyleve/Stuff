@@ -44,11 +44,13 @@ In the Where app that load is wrapped by `WhereCore.AppAttribution`, which knows
 ## Generating a report
 
 An app declares its sources in an `attribution-sources.json`.
-The generator turns that into a manifest:
+The [command](Tools/command.py) lists the default configs. Add an app there to include it in generation and CI.
 
 ```bash
-./attribution                                           # every configured app
-ruby Apple/Shared/CreditKit/Tools/generate-attribution.rb <config.json>   # just one
+./attribution --list
+./attribution --check
+./attribution
+./attribution Apple/Apps/Where/App/attribution-sources.json
 ```
 
 ```json
@@ -82,7 +84,10 @@ A package declared for tooling alone is never linked, so it is correctly left ou
 
 `swiftPackageManager` derives each credit's **kind** the same way, from `shippedFrom`.
 It names the package targets the shipping app and its extensions link.
-The generator walks the manifest's target graph out from them.
+[CreditKit](Tools/attribution/__init__.py) runs `swift package dump-package` in a fresh scratch directory.
+It follows explicit `.target` and `.product` links in that evaluated manifest. Write those out when a bare name could refer to either.
+This checks declared dependencies without resolving packages or compiling targets.
+Use the package identity as its name. The report rejects aliases that could identify a different package and checks each linked GitHub repository against its pin. This catches a stale lockfile when you change to a fork with the same name.
 A package inside that closure is a `library`.
 Any other linked package is a `developmentTool`.
 Linking is not shipping.
@@ -104,9 +109,18 @@ When omitted, the pinned ref's short prefix is used (as for agent skills).
 Keep each entry's `ref` aligned with the revision the repository actually uses.
 For example, bump `.agents/development-tools.json` when `./tla-check`'s pinned TLC version changes.
 
-The tool needs network and an authenticated `gh`.
-It is idempotent.
-Re-running with nothing changed rewrites the same bytes.
+Both generation and `--check` need Swift for configs that read `Package.swift`. Configs with only binary packages, agent skills or development tools need Python alone for `--check`.
+Generation uses an authenticated `gh` to read notices at full Git revisions. A failed lookup preserves the previous report. Earlier reports from the same invocation may already have been replaced.
+
+## Testing
+
+The portable `CreditKit` tool group covers source validation and report generation. The host suite evaluates a real Swift manifest with a local product, a macro and a test target. The offline check compares each configured app with its own report.
+
+```sh
+mise exec -- python3 -B -m Tools.Testing.tool_tests --group CreditKit
+python3 -B -m Tools.Testing.run_unittests Apple/Shared/CreditKit/Tools/Tests/Host
+./attribution --check
+```
 
 ## How it works
 
@@ -120,7 +134,8 @@ One decode then yields everything needed to discharge the attribution, with no s
 ## Contracts and limitations
 
 - **A report goes stale silently unless something checks it.** Nothing about adding or bumping a dependency forces a re-run, so `--check` exists to fail the build.
-  It re-derives the expected report from the same manifests and diffs it against the committed one, offline.
+  It compares the ordered names, kinds, versions and homepages offline and requires a license name and notice for each row.
+  It cannot verify the text against GitHub or see a revision change behind an unchanged version. Always regenerate after changing a pin, even when `--check` passes.
   Reach for that rather than asserting credit names in a test.
   A test bundle cannot read the manifests, so it can only compare the report to a literal, which a stale report matches too.
 - **Development tools are not in the binary.** They are credited because the repository depends on them — vendored agent skills, pinned verification tooling, and the like — which permissive licenses ask us to attribute.

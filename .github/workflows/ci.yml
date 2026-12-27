@@ -166,7 +166,7 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@v5
       - name: CreditKit attribution tests
-        run: mise exec -- ruby Apple/Shared/CreditKit/Tools/Tests/generate_attribution_test.rb
+        run: python3 -B -m Tools.Testing.run_unittests Apple/Shared/CreditKit/Tools/Tests/Host
       - name: Where backup upgrade tests
         run: mise exec -- ruby Apple/Apps/Where/Tools/Tests/upgrade_backup_test.rb
       - name: Periscope macro tests

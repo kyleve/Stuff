@@ -78,6 +78,18 @@ class PythonImportTests(unittest.TestCase):
             "import Tools.Flyover.flyover_render\n"
             "import Tools.Pages.assembly\n",
         )
+        self.write(
+            "Apple/Shared/CreditKit/Tools/attribution/__init__.py",
+            "from ._report import check_report",
+        )
+        self.write(
+            "Apple/Shared/CreditKit/Tools/attribution/_report.py",
+            "def check_report(): pass",
+        )
+        self.write(
+            "Apple/Shared/CreditKit/Tools/command.py",
+            "from .attribution import check_report",
+        )
         self.write("Tools/InstallerKit/ipa/__init__.py")
         self.write("Tools/InstallerKit/ipa/_reader.py")
 
@@ -204,6 +216,38 @@ class PythonImportTests(unittest.TestCase):
                 self.lint(failure=f"{owner} -> {dependency}")
                 module.write_text("import plistlib")
         self.lint()
+
+    def test_apple_product_imports_stay_behind_their_public_interfaces(self):
+        api = "Apple.Shared.CreditKit.Tools.attribution"
+        caller = self.write(
+            "Apple/Shared/CreditKit/Tools/Tests/test_config.py",
+            f"from {api} import check_report",
+        )
+        self.lint()
+        caller.write_text(f"from {api}._report import check_report")
+        self.lint(failure="Use the public attribution API BROKEN")
+        caller.write_text(
+            "from Apple.Shared.CreditKit.Tools.command import check_report"
+        )
+        self.lint(
+            failure="Launch Apple product commands through their public scripts BROKEN"
+        )
+        caller.write_text("")
+        self.write("Tools/Tests/test_report.py", f"from {api} import check_report")
+        self.lint(failure="Repository tools must not import Apple products BROKEN")
+
+    def test_new_app_participates_in_both_cycle_checks(self):
+        owner = "Apple/Apps/Fourth/Tools"
+        self.write(f"{owner}/first/command.py", "from ..second import reader")
+        self.write(f"{owner}/first/reader.py")
+        reader = self.write(f"{owner}/second/reader.py", "import Tools.repository")
+        self.lint()
+        reader.write_text("from ..first import command")
+        self.assertIn(
+            "Apple.Apps.Fourth.Tools", self.lint(failure="Python module cycle:")
+        )
+        reader.write_text("from ..first import reader")
+        self.lint(failure="No cycles are allowed in Apple.Apps.Fourth.Tools.")
 
     def test_regionkit_sources_cannot_disappear_or_import_their_public_reexport(self):
         path = self.write_region_module("Tests.Commands.test_build")

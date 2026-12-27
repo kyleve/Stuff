@@ -44,14 +44,15 @@ The shared lint command checks formatting without changing files. Keep formattin
 CSS uses the standard Stylelint preset. The configuration preserves three Safari-prefixed properties without disabling the prefix rule.
 The standard duplicate-property rule permits different CSS syntaxes, but rejects repeated declarations with different values in the same syntax.
 
-### Python imports under Tools
+### Python imports under Tools and Apple
 
 `mise exec -- npm run lint:python` runs Ruff and the [import check](Architecture/python_imports.py).
-The check covers Python sources and tests under `Tools/` and [RegionKit’s tools](../Apple/Apps/Where/RegionKit/Tools/). It uses [the test runner’s Git inventory](repository.py), including nonignored local additions.
+The check covers Python sources and tests under `Tools/` and `Apple/`. It uses [the test runner’s Git inventory](repository.py), including nonignored local additions.
 Stage intended removals and moves before running it. A tracked file missing from disk still belongs to the check.
 
 - **Files.** Grimp must find every source under its own module name. Use directories for package names. A file like `Owner.Tests.py` can masquerade as `Owner/Tests/`. A new `__init__.py` can also hide directories without their own marker. Keep the enclosing checkout directories as namespace packages. Inside a regular package such as RegionKit’s `Tools`, give each Python subdirectory its own marker. A package can re-export a function from a private file, but that file must not import the package back.
 - **Packages.** [Import Linter](../.importlinter) checks sibling dependencies at every depth. Two packages can depend on each other through entirely different files. For example, the shared launchers import InstallerKit examples. InstallerKit tests must use the examples directly. Resolve a cycle by moving the misplaced responsibility to its owner.
+- **Apple products.** Shared `Tools` code cannot import `Apple`, including through a helper. Run a product command through its public interface when testing a shared caller. Within `Apple`, import [CreditKit’s attribution API](../Apple/Shared/CreditKit/Tools/attribution/__init__.py) even in tests. Only the package can import its implementation. Use `./attribution` to run the command. Its entry module cannot be imported.
 - **RegionKit.** [The command](../Apple/Apps/Where/RegionKit/Tools/command.py) dispatches to the bundle, installer, North American candidate builder and European converter. Only RegionKit tests may import the command. The installer uses the public [bundle](../Apple/Apps/Where/RegionKit/Tools/bundle/__init__.py). Only the candidate builder needs both that bundle and the North American converter. Use the public bundle even in tests.
 - **RegionKit inputs.** The bundle and [GIS converters](../Apple/Apps/Where/RegionKit/Tools/gis/) can each use their own helpers, the release format and the polygon codec. The last two are independent. Only GIS and its tests may use conversion libraries. Only Europe’s optional fetch uses PyArrow. European conversion must work without the North American adapter or Canadian topology. Keep the GIS package initializer free of imports because Python runs it for both regions. Add new helpers to their owner and keep imports literal. The [direct import rules](Architecture/python_imports.py) reject unassigned modules and bare sibling names.
 - **IPA reader.** Import `open_for_run` from [`Tools.InstallerKit.ipa`](InstallerKit/ipa/__init__.py). Only code in that package can import its implementation. It may import its own modules and the standard library. The checker includes external names in this pass so it rejects both `installer_catalog` and its checkout name.
@@ -422,7 +423,7 @@ Run the host checks independently from the checkout root with the pinned tools.
 ```bash
 bash Apple/Shared/Flyover/Tools/Tests/flyover_test.sh
 mise exec -- npm run test:unit --workspace stuff-flyover-site
-mise exec -- ruby Apple/Shared/CreditKit/Tools/Tests/generate_attribution_test.rb
+python3 -B -m Tools.Testing.run_unittests Apple/Shared/CreditKit/Tools/Tests/Host
 mise exec -- ruby Apple/Apps/Where/Tools/Tests/upgrade_backup_test.rb
 python3 -B -m Tools.Apple.macros
 ```
