@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="496" height="486" viewBox="0 0 496 486" role="img" aria-labelledby="title desc">
   <title id="title">One profile refresh for Where</title>
-  <desc id="desc">Today the public Ruby command parses setup, Python setup parses again and the public command parses refresh. The proposal parses setup once in Python, passes values to setup and calls a private launcher. Both paths recheck the app and source and invoke the same Fastlane gem once.</desc>
+  <desc id="desc">Previously the public Ruby command parsed setup, Python setup parsed it again and the public command parsed refresh. The new command parses setup once in Python, passes values to setup and calls a private launcher. Both paths recheck the app and source and invoke the same Fastlane gem once.</desc>
   <rect width="496" height="486" rx="12" fill="#f7f9fc"/>
   <g text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif" fill="#193349" font-size="18">
     <text x="248" y="34" font-size="23" font-weight="bold">One profile refresh for Where</text>
     <text x="248" y="63" font-family="Menlo, monospace">./signing setup --app where</text>
     <g font-size="19" font-weight="bold">
-      <text x="128" y="103">Today</text>
-      <text x="368" y="103">Proposed</text>
+      <text x="128" y="103">Before</text>
+      <text x="368" y="103">After</text>
     </g>
     <g font-weight="bold">
       <text x="128" y="128" fill="#8b4609">Read options 3 times</text>
