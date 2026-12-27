@@ -547,9 +547,3 @@ expect_failure env FLYOVER_WEB_BUILD_RUNNER="$FAILURE_RUNNER" \
 if find "$TEMP" -maxdepth 1 -name '.flyover-staging.*' | grep -q .; then
     fail "a failed export left a staging directory"
 fi
-
-# The web job already ran the same units for all workspaces.
-if [ "${FLYOVER_UNITS_IN_WEB_JOB:-}" != true ]; then
-    mise exec -- npm run test:unit --workspace stuff-flyover-site --prefix "$ROOT" \
-        || fail "the viewer policy regressions failed"
-fi

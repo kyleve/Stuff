@@ -480,7 +480,7 @@ jobs:
           seconds: 2700
           command: |
             ./test --everything --build-artifacts "$CIRCLE_WORKING_DIRECTORY/ci-test-build" \
-              --no-generate --skip-architecture --skip-host-tests
+              --no-generate --skip-host-tests
       - persist_to_workspace:
           root: ci-test-build
           paths:
@@ -498,7 +498,7 @@ jobs:
       - run_with_timeout:
           seconds: 2700
           command: |
-            ./test --all --shared --os 27.2 --skip-architecture \
+            ./test --all --shared --os 27.2 \
               --test-artifacts "$CIRCLE_WORKING_DIRECTORY/ci-test-build"
       - export_test_results:
           test_workdir: test-output-ios
@@ -507,7 +507,7 @@ jobs:
       - run:
           name: Compare compiled snapshot suites with the full inventory
           command: |
-            ./test --snapshots --shared --os 27.2 --skip-architecture \
+            ./test --snapshots --shared --os 27.2 \
               --test-artifacts "$CIRCLE_WORKING_DIRECTORY/ci-test-build" \
               --enumerate-suites "$TEST_WORKDIR/suites.txt"
             ./snapshot-shards compare-enumeration --enumeration "$TEST_WORKDIR/suites.txt"
@@ -585,7 +585,7 @@ jobs:
           command: |
             if [[ -s "$TEST_WORKDIR/assignment.txt" ]]; then
               ./test --snapshots --only-file "$TEST_WORKDIR/assignment.txt" --review --timings \
-                --shared --os 27.2 --skip-architecture \
+                --shared --os 27.2 \
                 --test-artifacts "$CIRCLE_WORKING_DIRECTORY/ci-test-build"
             fi
       - export_test_results:

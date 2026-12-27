@@ -45,19 +45,15 @@ If `mise` is not found, `./ide` without `--bootstrap` fails fast and points you 
 If you manage `mise` yourself, run `brew install mise` (or the [official installer](https://mise.jdx.dev)).
 Then run `mise install`.
 
-Run tests with `./test` (or open the generated workspace in Xcode).
-With no arguments, `./test` runs only the bundles your changes affect.
-It uses the simulator this checkout owns.
-`./simulator` creates that device on its first run and boots it on every run.
-It streams progress while tests run:
+Run `./test` for all models, host checks, iOS units and image tests. The first iOS run creates a simulator for this checkout. Named bundles and `--only` requests run just the tests you name. Snapshots still need their build inputs, including the installer’s HTML fixtures.
 
 ```bash
-./test                  # all models and native tests
-./test WhereCoreTests   # one bundle
-./test PeriscopeMacrosTests # the host-side macro suite, without a simulator
-./test --all            # the whole unit suite
-./test --snapshots      # the image-snapshot suite
-./test --everything     # unit, snapshot, and host macro suites
+./lint                     # all checkout checks, including architecture
+./test WhereCoreTests      # one bundle
+./test PeriscopeMacrosTests # host macros without a simulator
+./test --all               # host checks and iOS units
+./test --snapshots         # image tests
+./test --everything        # host checks, iOS units and images
 ```
 
 See `./test --help` for the rest, including `--timings` and `--review` for reading a snapshot run.
@@ -90,13 +86,7 @@ Run `./worktree --prune-derived-data` to remove the identified caches.
 Both cleanup modes accept `--derived-data-root PATH` for a custom Xcode cache location.
 `.worktreeinclude` copies the gitignored `.mise.local.toml` signing override from the source checkout into each new managed worktree.
 
-Where's production architecture is checked with Bumper Bowling through the root Swift package:
-
-```bash
-./test --architecture-only
-```
-
-Normal `./test` invocations also run these architecture checks before other tests.
+Run `./lint architecture` for Bumper Bowling and direct Swift imports. Tests and Flyover recording leave these checks to lint.
 The executable configuration is in [`BumperBowling.swift`](BumperBowling.swift).
 The enforced invariants and repair guidance are cataloged in [`.bumper/RULES.md`](.bumper/RULES.md).
 
@@ -205,6 +195,8 @@ swiftformat         Run SwiftFormat via mise (default: format `.`)
 sync-agents         Link Claude skills to .agents/skills/; remove legacy instruction copies
 simulator           Resolve/create this checkout's simulator, boot it, print its UDID
 worktree            Check or update against origin/main; remove owned worktree caches
+lint                Check the repository or run just the Swift architecture checks
+test                Run all models and native tests, or a focused request
 profile             Report build/test hot spots (see `./profile --help`)
 prototype           Run, inspect, check, and build plan-local Astro prototypes
 flyover             Export, preview, and develop Where's native Flyover QA atlas with Astro

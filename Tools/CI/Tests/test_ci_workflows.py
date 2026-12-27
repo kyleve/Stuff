@@ -215,7 +215,9 @@ class CIWorkflowTests(unittest.TestCase):
             ],
             "architecture": ["bash Tools/Architecture/bumper.sh"],
             "test-macos": [
-                "./test --skip-architecture PeriscopeMacrosTests",
+                "mise exec -- ruby Apple/Shared/CreditKit/Tools/Tests/generate_attribution_test.rb",
+                "mise exec -- ruby Apple/Apps/Where/Tools/Tests/upgrade_backup_test.rb",
+                "python3 -B -m Tools.Apple.macros",
                 "mise exec -- ruby Tools/InstallerKit/signing_preflight.rb installer-controller installer-source",
                 "mise exec -- ruby Tools/InstallerKit/signing_preflight.rb installer-source installer-source",
             ],
@@ -224,16 +226,18 @@ class CIWorkflowTests(unittest.TestCase):
             actual = [
                 args
                 for step in jobs[job]["steps"]
-                if "if" not in step
+                if "if" not in step and not step.get("continue-on-error")
                 for args in command_lines(step.get("run", ""))
             ]
             missing = [cmd for cmd in commands if shlex.split(cmd) not in actual]
             self.assertEqual(missing, [], job)
         mac_steps = jobs["test-macos"]["steps"]
         host = next(
-            step for step in mac_steps if "PeriscopeMacrosTests" in step.get("run", "")
+            step for step in mac_steps if "Tools.Apple.macros" in step.get("run", "")
         )
-        self.assertEqual(host["env"]["FLYOVER_COMMAND_IN_WEB_JOB"], "true")
+        self.assertEqual(
+            host["env"]["TEST_WORKDIR"], "${{ github.workspace }}/test-output-host"
+        )
         sources = {
             step["with"]["path"]: step["with"]["ref"]
             for step in mac_steps

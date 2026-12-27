@@ -125,7 +125,9 @@ class Scheme:
     def workspace_args(self) -> list[str]:
         return ["-workspace", WORKSPACE, "-scheme", self.name]
 
-    def build(self, destination: str, work: Path) -> None:
+    def build(
+        self, destination: str, work: Path, *, artifact: Path | None = None
+    ) -> None:
         print(f"==> Building {self.name} for testing", flush=True)
         logged(
             [
@@ -136,6 +138,16 @@ class Scheme:
                 "Debug",
                 "-destination",
                 destination,
+                *(
+                    [
+                        "-derivedDataPath",
+                        artifact / "DerivedData",
+                        "ARCHS=arm64",
+                        "ONLY_ACTIVE_ARCH=YES",
+                    ]
+                    if artifact
+                    else []
+                ),
             ],
             work / f"{self.name}-build.log",
             "build",
@@ -151,7 +163,15 @@ class TestOutput:
 
 
 def run_tests(
-    scheme: Scheme, destination: str, work: Path, *, settings: dict[str, str]
+    scheme: Scheme,
+    destination: str,
+    work: Path,
+    *,
+    settings: dict[str, str],
+    product: str | None = None,
+    use_file: bool = False,
+    heartbeat: float = 15,
+    status_file: Path | None = None,
 ) -> TestOutput:
     """Run built products. An unsuccessful test can still produce useful results."""
     name = scheme.name
@@ -167,6 +187,14 @@ def run_tests(
     if multiplier := env.get("SNAPSHOT_SETTLE_TIMEOUT_MULTIPLIER"):
         env["TEST_RUNNER_SNAPSHOT_SETTLE_TIMEOUT_MULTIPLIER"] = multiplier
     env.update({f"TEST_RUNNER_{key}": value for key, value in settings.items()})
+    if use_file:
+        response = work / f"{name}-selection.txt"
+        response.write_text(
+            "".join(f"{identifier}\n" for identifier in scheme.identifiers)
+        )
+        filters = ["-only-testing", f"@{response}"]
+    else:
+        filters = [f"-only-testing:{item}" for item in scheme.identifiers]
     print(f"==> Testing {name} on {destination}", flush=True)
     started = time.monotonic()
     child = subprocess.run(
@@ -178,13 +206,17 @@ def run_tests(
             counts,
             "--scheme",
             name,
+            "--heartbeat",
+            str(heartbeat),
+            *(["--status-file", status_file] if status_file else []),
+            *(["--count-images"] if "SNAPSHOT_TIMING" in settings else []),
             "--",
-            *scheme.workspace_args(),
+            *(["-xctestrun", product] if product else scheme.workspace_args()),
             "-destination",
             destination,
             "-resultBundlePath",
             result,
-            *(f"-only-testing:{item}" for item in scheme.identifiers),
+            *filters,
         ],
         env=env,
     )

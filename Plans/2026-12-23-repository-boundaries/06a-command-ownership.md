@@ -280,9 +280,13 @@ December 27, 2026. The owner requested execution of 06a on [#820](https://github
 
 **3. Recording.** Removed both calls back into `./test`. The recording child stays in the process group Flyover owns. Killing only the public caller stopped both a simulated Xcode process and a live descendant. The 96 Flyover cases covered two apps, retries, malformed captures, packaging and successful siblings. The shell test caught a missing Apple import in its copied checkout. The updated copy, real viewer shell, 17 viewer units and 39 Xcode cases passed. An isolated checkout without `./test`, Node or the fixture producers built Where’s dedicated scheme and began recording.
 
+**4. Test selection.** The isolated Where capture finished with 452 images across 226 states and two profiles. A normal run of both hosted methods with stale export settings produced no export or marker. Without Node, `./test WhereCoreTests` passed 1,026 tests and `./test PeriscopeMacrosTests` passed 28. The backup driver verified a synthetic v11 to v12 upgrade despite a deliberate Ruby regression. A malformed verification input failed in the Swift decoder (exit 65). The unmodified Ruby suite passed all 37 cases.
+
+The 59 scope, Xcode and workflow cases, CircleCI tools, shell, guidance, public startup, viewer and attribution checks passed. Injecting a different failure into each of the five independent host commands failed both the full local run and the corresponding Mac or web step. Snapshots stayed independent. Mixed unit and image requests preserved every identifier in the response files.
+
 ## Refinement trigger and resume point
 
-Finish checking the real capture, local viewer export and ordinary hosted tests. Continue with [step 4](#steps).
+Check the local viewer export and finish the verified product and diagnostic handoff in [step 5](#steps).
 
 ## Outcome
 

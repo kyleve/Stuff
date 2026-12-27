@@ -1,0 +1,71 @@
+"""Local scope decisions that do not require a simulator or a command fixture."""
+
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from Tools import run_tests
+
+
+def select(*arguments, mr_review=False):
+    return run_tests.select(*run_tests.parse(arguments), has_mr_review=mr_review)
+
+
+class TestSelection(unittest.TestCase):
+    def test_last_scope_replaces_names_but_explicit_suites_stay(self):
+        with patch.object(run_tests.xcode, "snapshots", return_value=[]):
+            for scopes, name, tests, host in (
+                (["--all", "CoreTests"], "Stuff-iOS-Tests", ("CoreTests",), False),
+                (["CoreTests", "--all"], "Stuff-iOS-FullTests", (), True),
+                (["--all", "--snapshots"], "StuffSnapshotTests", (), False),
+                (
+                    ["UITests", "--everything", "--only", "CoreTests/Suite"],
+                    "Stuff-iOS-Tests",
+                    ("CoreTests/Suite",),
+                    False,
+                ),
+                (
+                    ["--only", "CoreTests/Suite", "--snapshots"],
+                    "Stuff-iOS-Tests",
+                    ("CoreTests/Suite",),
+                    False,
+                ),
+            ):
+                with self.subTest(scopes=scopes):
+                    plan = select(*scopes)
+                    self.assertEqual(
+                        [(s.name, s.identifiers) for s in plan.schemes], [(name, tests)]
+                    )
+                    self.assertEqual(plan.macros, host)
+                    self.assertEqual(bool(plan.checks), host)
+
+    def test_optional_host_must_exist_only_when_selected(self):
+        self.assertFalse(
+            select("MrReviewHostTests", "--snapshots", mr_review=True).checks
+        )
+        self.assertTrue(
+            select("--snapshots", "MrReviewHostTests", mr_review=True).checks
+        )
+        self.assertFalse(
+            select("MrReviewHostTests", "--all", "--skip-host-tests").checks
+        )
+        with self.assertRaisesRegex(ValueError, "does not include"):
+            select("MrReviewHostTests")
+
+    def test_file_must_supply_its_own_identifiers_and_fit_the_whole_request(self):
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.object(
+                run_tests.xcode, "snapshots", return_value=["ImageSnapshotTests"]
+            ),
+        ):
+            path = Path(directory) / "suites.txt"
+            path.write_text("  \n")
+            with self.assertRaisesRegex(ValueError, "no test identifiers"):
+                select("--only", "CoreTests", "--only-file", str(path))
+            path.write_text("ImageSnapshotTests/First\n")
+            with self.assertRaisesRegex(ValueError, "one test scheme"):
+                select("--only-file", str(path), "CoreTests")
+            with self.assertRaisesRegex(ValueError, "only one"):
+                select("--only-file", str(path), "--only-file", str(path))

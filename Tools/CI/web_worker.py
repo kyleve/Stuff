@@ -163,11 +163,7 @@ def execute(root, output):
     command(*NPX, "playwright", "install", "--only-shell", "chromium", "webkit")
     command(*NPM, "run", "check", "--workspaces")
     command(*NPM, "run", "test:unit", "--workspaces")
-    command(
-        "bash",
-        "Apple/Shared/Flyover/Tools/Tests/flyover_test.sh",
-        FLYOVER_UNITS_IN_WEB_JOB="true",
-    )
+    command("bash", "Apple/Shared/Flyover/Tools/Tests/flyover_test.sh")
 
     workspaces = json.loads(
         subprocess.check_output(

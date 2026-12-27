@@ -138,10 +138,10 @@ replacement, simulator ownership, and validation at the command boundary.
 The existing CircleCI artifact, JUnit, and snapshot-shard helpers remain Python
 because they are already integrated and directly tested. `tla_check.py`
 similarly owns TLA+ manifest validation, isolated translation, TLC argv, and
-result reporting without requiring Java in its tests. The Xcode-facing root
-commands keep process and simulator orchestration in shell; `xcode_results.py`
-shares xcresult traversal, `snapshot_reports.py` shares capture reports, and
-the command-specific Python modules retain each command's distinct policy.
+result reporting without requiring Java in its tests. [The test entry module](run_tests.py) chooses model, host and iOS checks.
+[Apple tools](Apple/) own the schemes, builds and simulator. [Shared readers](Testing/)
+interpret results and snapshot reports. Only the raw test output pipeline needs
+a shell to preserve the status of every stage.
 The profiler and CI JUnit export use precise execution durations from `xcode_results.py`.
 Parameterized tests retain one test identity and sum their argument and repetition durations.
 These sums measure elapsed test work. Concurrent executions can overlap, so the sum is not the suite wall time.
@@ -241,7 +241,7 @@ Every push to `main` and every PR directly targeting `main` runs all checks, inc
 | Web Checks & Tests | Python, TypeScript and CSS lint and the lint regression tests on GitHub Linux |
 | Tool Tests | Direct Swift imports, all [tool groups](#testing), installed catalog tests, [RegionKit regeneration and GIS tests](../Apple/Apps/Where/RegionKit/README.md#testing), CircleCI helper tests and the snapshot plan on GitHub macOS, plus every TLA+ concern on Linux |
 | Bumper Bowling | Configuration, rule tests and architecture lint on GitHub macOS |
-| Build & Test (macOS) | Host regressions, optional Mr Review host and Catalyst jobs, and both unsigned installer preflights on GitHub macOS |
+| Build & Test (macOS) | CreditKit attribution, Where backup upgrades, Periscope macros, optional Mr Review host and Catalyst jobs, and both unsigned installer preflights on GitHub macOS |
 | iOS CI | Both iOS schemes, all [website checks](#web-checks-on-circleci) on CircleCI Macs and the Linux coverage check |
 
 [Actions](../.github/workflows/ci.yml) tests GitHub’s proposed merge. For unsigned installer preflights it checks out the exact PR head separately and tries both the controller on main and the proposed controller. No signing secrets enter validation. [CircleCI](../.circleci/config.yml) verifies the PR merge ref’s two parents against the event before checking out the code. A moved ref requires a new run against the current parents.
@@ -387,9 +387,29 @@ Valid existing installations are left alone by `--install`; `--update` explicitl
 
 ## Testing
 
-Plain `./test` runs every [model](../Specifications/Where/README.md), architecture and host checks, then all native units and image snapshots. It works without a diff base. The first model run downloads about 350 MB. For one model without a simulator, run `./tla-check -- LaunchLifecycle`.
+Plain `./test` runs every [model](../Specifications/Where/README.md), all host checks, iOS units and snapshots. The first model run downloads about 350 MB. For one model without a simulator, run `./tla-check -- LaunchLifecycle`. Run [lint](#lint) separately.
 
-Use `./test --all` for units, `./test --snapshots` for images and `./test --everything` for both. These explicit scopes, named bundles, `--only` filters, `--architecture-only` and artifact commands leave models to `./tla-check`. [Running tests](../.agents/skills/running-tests/SKILL.md) explains what each scope includes. Where present, `MrReviewHostTests` runs the standalone packages and renderer.
+| Request | Coverage |
+| --- | --- |
+| `./test --everything` | All host checks, units and images |
+| `./test --all` | All host checks and units |
+| `./test --snapshots` | Images and required build inputs |
+| `./test PeriscopeMacrosTests WhereCoreTests` | The Mac macro suite and one iOS bundle |
+| `./test --only WhereCoreTests/BackupServiceTests` | Just the requested suite |
+
+A broad scope replaces earlier names. A subsequent name starts a focused selection. Identifiers from `--only` and one nonempty `--only-file` always run alongside the retained names. With a file, all iOS tests must fit one scheme. Naming a bundle includes every test in it. Explicit scopes and artifact commands leave models to `./tla-check`.
+
+Run the host checks independently from the checkout root with the pinned tools.
+
+```bash
+bash Apple/Shared/Flyover/Tools/Tests/flyover_test.sh
+mise exec -- npm run test:unit --workspace stuff-flyover-site
+mise exec -- ruby Apple/Shared/CreditKit/Tools/Tests/generate_attribution_test.rb
+mise exec -- ruby Apple/Apps/Where/Tools/Tests/upgrade_backup_test.rb
+python3 -B -m Tools.Apple.macros
+```
+
+Where present, `./test MrReviewHostTests` runs the standalone packages and renderer. The [web worker](CI/web_worker.py) runs the viewer units with all workspaces. The [Mac job](../.github/workflows/ci.yml) requests attribution, backups and macros separately. Use `--skip-host-tests` when another invocation owns these checks.
 
 Full units share a host across grouped library modules. Named bundles and `--only ModuleTests/Suite/test()` keep their logical names. The same identifiers work with `--test-artifacts` from a full build. Suite ownership in the build manifest lets the JUnit exporter and failure reports recover the original module.
 

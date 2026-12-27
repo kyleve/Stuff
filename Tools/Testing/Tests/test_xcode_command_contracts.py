@@ -36,7 +36,9 @@ class XcodeCommandFixture:
         for command in ("test", "profile", "flaky"):
             self._copy(command)
         for module in (
-            "Architecture/bumper.sh",
+            "run_tests.py",
+            "Apple/macros.py",
+            "Apple/native.py",
             "Apple/test_output.sh",
             "Apple/xcode.py",
             "Testing/flaky_results.py",
@@ -280,6 +282,9 @@ esac
 result=""
 previous=""
 for argument in "$@"; do
+  if [ "$previous" = "-only-testing" ]; then
+    cat "${argument#@}" >>"$TOOL_LOG" || exit 20
+  fi
   if [ "$previous" = "-resultBundlePath" ]; then
     result="$argument"
     mkdir -p "$result"
@@ -385,7 +390,7 @@ class XcodeCommandContractTests(unittest.TestCase):
     def test_macro_suite_runs_directly_through_swiftpm(self):
         fixture = self.fixture()
 
-        result = fixture.run("test", "--skip-architecture", "PeriscopeMacrosTests")
+        result = fixture.run("test", "PeriscopeMacrosTests")
 
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         self.assertRegex(fixture.command_log(), MACRO_COMMAND)
@@ -393,14 +398,9 @@ class XcodeCommandContractTests(unittest.TestCase):
         self.assertNotIn("swift build", fixture.command_log())
         self.assertNotIn("xcrun xctest", fixture.command_log())
         self.assertNotIn("xcodebuild ", fixture.command_log())
-        self.assertIn(
-            "ruby Apple/Shared/CreditKit/Tools/Tests/generate_attribution_test.rb",
-            fixture.command_log(),
-        )
-        self.assertIn(
-            "ruby Apple/Apps/Where/Tools/Tests/upgrade_backup_test.rb",
-            fixture.command_log(),
-        )
+        self.assertNotIn("ruby ", fixture.command_log())
+        self.assertNotIn("npm ", fixture.command_log())
+        self.assertNotIn("flyover", fixture.command_log())
 
     def test_default_runs_all_models_and_native_schemes_without_git_history(self):
         fixture = self.fixture()
@@ -410,7 +410,8 @@ class XcodeCommandContractTests(unittest.TestCase):
         log = fixture.command_log()
         self.assertEqual(log.splitlines()[0], "models 0")
         self.assertEqual(log.count("models "), 1)
-        self.assertIn("swift run bumper test .", log)
+        self.assertNotIn("bumper", log)
+        self.assertIn("npm run test:unit --workspace stuff-flyover-site", log)
         self.assertRegex(log, MACRO_COMMAND)
         self.assertIn("flyover", log)
         self.assertIn("ruby Apple/Apps/MrReview/Tools/test.rb", log)
@@ -438,6 +439,8 @@ class XcodeCommandContractTests(unittest.TestCase):
             "--explain",
             "--skip-rule-tests",
             "--flyover-record",
+            "--architecture-only",
+            "--skip-architecture",
         ):
             with self.subTest(flag=flag):
                 result = fixture.run("test", flag)
@@ -452,7 +455,6 @@ class XcodeCommandContractTests(unittest.TestCase):
             ("--snapshots",),
             ("CoreTests",),
             ("--only", "CoreTests/Example"),
-            ("--architecture-only",),
             ("--build-artifacts", "build"),
         ):
             with self.subTest(args=args):
@@ -463,34 +465,30 @@ class XcodeCommandContractTests(unittest.TestCase):
                 self.assertEqual(0, result.returncode, result.stdout + result.stderr)
                 self.assertNotIn("models ", fixture.command_log())
 
-    def test_unit_identifier_alongside_an_image_bundle_keeps_the_backup_regression(
-        self,
-    ):
-        fixture = self.fixture()
-        result = fixture.run(
-            "test", "ExampleSnapshotTests", "--only", "CoreTests/Example"
-        )
-        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
-        self.assertIn("upgrade_backup_test.rb", fixture.command_log())
-
-    def test_mac_job_leaves_flyover_to_the_web_worker(self):
+    def test_broken_host_check_does_not_block_named_tests(self):
         fixture = self.fixture()
         shell = fixture.root / "Apple/Shared/Flyover/Tools/Tests/flyover_test.sh"
         fixture._write_executable(shell, "#!/bin/bash\nexit 59\n")
-        args = ("test", "--skip-architecture", "PeriscopeMacrosTests")
-        self.assertEqual(59, fixture.run(*args).returncode)
-        result = fixture.run(*args, FLYOVER_COMMAND_IN_WEB_JOB="true")
+        self.assertEqual(59, fixture.run("test", "--all").returncode)
+        result = fixture.run(
+            "test",
+            "PeriscopeMacrosTests",
+            "ExampleSnapshotTests",
+            "--only",
+            "CoreTests/Example",
+        )
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
-        self.assertNotIn("Testing flyover command", result.stdout)
-        self.assertIn("generate_attribution_test.rb", fixture.command_log())
-        self.assertIn("upgrade_backup_test.rb", fixture.command_log())
+        calls = fixture.command_log()
+        self.assertNotIn("ruby ", calls)
+        self.assertRegex(calls, MACRO_COMMAND)
+        self.assertIn("-only-testing:CoreTests/Example", calls)
+        self.assertIn("-only-testing:ExampleSnapshotTests", calls)
 
     def test_host_regression_failure_fails_the_command(self):
         fixture = self.fixture()
 
         result = fixture.run(
             "test",
-            "--skip-architecture",
             "PeriscopeMacrosTests",
             MACRO_TEST_STATUS="47",
         )
@@ -509,7 +507,6 @@ class XcodeCommandContractTests(unittest.TestCase):
                 (fixture.test_work / "PeriscopeMacrosTests.log").mkdir(parents=True)
                 result = fixture.run(
                     "test",
-                    "--skip-architecture",
                     "PeriscopeMacrosTests",
                     MACRO_TEST_STATUS=str(status),
                 )
@@ -529,7 +526,6 @@ class XcodeCommandContractTests(unittest.TestCase):
                 artifacts = fixture.root / "ci test build"
                 arguments = [
                     "--everything",
-                    "--skip-architecture",
                     "--no-generate",
                     "--build-artifacts",
                     str(artifacts),
@@ -569,7 +565,6 @@ class XcodeCommandContractTests(unittest.TestCase):
                 fixture = self.fixture()
                 arguments = [
                     "--all",
-                    "--skip-architecture",
                     "--no-generate",
                     "--no-build",
                 ]
@@ -599,34 +594,12 @@ class XcodeCommandContractTests(unittest.TestCase):
         self.assertEqual(1, result.returncode)
         self.assertIn("requires host tests", result.stderr)
         self.assertEqual("", fixture.command_log())
-        result = fixture.run("test", "--skip-architecture", "MrReviewHostTests")
+        result = fixture.run("test", "MrReviewHostTests")
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         self.assertEqual(
             "mise exec -- ruby Apple/Apps/MrReview/Tools/test.rb\n",
             fixture.command_log(),
         )
-
-    def test_last_scope_selector_controls_explicit_mr_review_host(self):
-        for arguments, host in (
-            (["MrReviewHostTests", "--snapshots"], False),
-            (["--snapshots", "MrReviewHostTests"], True),
-            (["MrReviewHostTests", "--all", "--skip-host-tests"], False),
-        ):
-            with self.subTest(arguments=arguments):
-                fixture = self.fixture()
-                result = fixture.run(
-                    "test",
-                    "--skip-architecture",
-                    "--no-generate",
-                    "--no-build",
-                    *arguments,
-                )
-                self.assertEqual(0, result.returncode, result.stdout + result.stderr)
-                commands = fixture.command_log()
-                self.assertEqual(host, "Apple/Apps/MrReview/Tools/test.rb" in commands)
-                self.assertEqual(
-                    not host, "xcodebuild test-without-building" in commands
-                )
 
     def test_explicit_macro_selection_rejects_disabled_host_tests_before_tools(self):
         for arguments in (
@@ -652,7 +625,6 @@ class XcodeCommandContractTests(unittest.TestCase):
 
         result = fixture.run(
             "test",
-            "--skip-architecture",
             "PeriscopeMacrosTests",
             MACRO_TEST_COUNT="0",
         )
@@ -665,7 +637,7 @@ class XcodeCommandContractTests(unittest.TestCase):
         fixture = self.fixture()
         (fixture.root / "Package.resolved").write_text('{"pins": []}')
 
-        result = fixture.run("test", "--skip-architecture", "PeriscopeMacrosTests")
+        result = fixture.run("test", "PeriscopeMacrosTests")
 
         self.assertEqual(1, result.returncode, result.stdout + result.stderr)
         self.assertIn("Expected one swift-syntax pin", result.stdout)
@@ -682,7 +654,6 @@ class XcodeCommandContractTests(unittest.TestCase):
         result = fixture.run(
             "test",
             "--snapshots",
-            "--skip-architecture",
             "--no-generate",
             "--no-build",
             FAKE_XCODE_VERSION="27.1",
@@ -707,7 +678,6 @@ class XcodeCommandContractTests(unittest.TestCase):
                 result = fixture.run(
                     "test",
                     "--snapshots",
-                    "--skip-architecture",
                     "--no-generate",
                     "--no-build",
                     FAKE_XCODE_VERSION=version,
@@ -721,7 +691,6 @@ class XcodeCommandContractTests(unittest.TestCase):
 
         result = fixture.run(
             "test",
-            "--skip-architecture",
             "--no-generate",
             "--no-build",
             "CoreTests",
@@ -750,7 +719,6 @@ class XcodeCommandContractTests(unittest.TestCase):
         result = fixture.run(
             "test",
             "--all",
-            "--skip-architecture",
             "--test-artifacts",
             str(artifacts),
             "--shared",
@@ -772,7 +740,6 @@ class XcodeCommandContractTests(unittest.TestCase):
             "test",
             "--all",
             "--no-generate",
-            "--skip-architecture",
             "--skip-host-tests",
             "--build-artifacts",
             str(artifacts),
@@ -792,7 +759,6 @@ class XcodeCommandContractTests(unittest.TestCase):
         paths.write_text("CoreTests\n")
         result = fixture.run(
             "test",
-            "--skip-architecture",
             "--test-artifacts",
             str(artifacts),
             "--only-file",
@@ -801,14 +767,13 @@ class XcodeCommandContractTests(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         command = fixture.command_log()
         self.assertIn("test-without-building -xctestrun", command)
-        self.assertIn("-only-testing:GroupedLibraryTests/ReadTests", command)
-        self.assertIn("-only-testing:GroupedLibraryTests/WriteTests", command)
-        self.assertNotIn("-only-testing:GroupedLibraryTests/ViewTests", command)
+        self.assertIn("GroupedLibraryTests/ReadTests", command)
+        self.assertIn("GroupedLibraryTests/WriteTests", command)
+        self.assertNotIn("GroupedLibraryTests/ViewTests", command)
         self.assertNotIn("xcrun --find swift", command)
 
         result = fixture.run(
             "test",
-            "--skip-architecture",
             "--test-artifacts",
             str(artifacts),
             "--only",
@@ -825,7 +790,6 @@ class XcodeCommandContractTests(unittest.TestCase):
         (artifacts / "manifest.json").write_text(json.dumps(manifest))
         result = fixture.run(
             "test",
-            "--skip-architecture",
             "--test-artifacts",
             str(artifacts),
             "--only",
@@ -928,7 +892,6 @@ class XcodeCommandContractTests(unittest.TestCase):
         export_directory = str(fixture.root / "Flyover output")
         result = fixture.run(
             "test",
-            "--skip-architecture",
             "--no-generate",
             "--no-build",
             "--snapshots",
@@ -961,7 +924,6 @@ class XcodeCommandContractTests(unittest.TestCase):
 
         result = fixture.run(
             "test",
-            "--skip-architecture",
             "--no-generate",
             "--no-build",
             "CoreTests",
@@ -980,7 +942,6 @@ class XcodeCommandContractTests(unittest.TestCase):
 
         result = fixture.run(
             "test",
-            "--skip-architecture",
             "--no-generate",
             "--no-build",
             "CoreTests",
@@ -995,7 +956,6 @@ class XcodeCommandContractTests(unittest.TestCase):
 
         result = fixture.run(
             "test",
-            "--skip-architecture",
             "--no-generate",
             "--no-build",
             "CoreTests",
@@ -1011,7 +971,6 @@ class XcodeCommandContractTests(unittest.TestCase):
 
         result = fixture.run(
             "test",
-            "--skip-architecture",
             "--no-generate",
             "--no-build",
             "CoreTests",
@@ -1036,7 +995,6 @@ exec /usr/bin/python3 "$@"
 
         result = fixture.run(
             "test",
-            "--skip-architecture",
             "--no-generate",
             "--no-build",
             "CoreTests",
@@ -1049,7 +1007,6 @@ exec /usr/bin/python3 "$@"
         fixture = self.fixture()
         result = fixture.run(
             "test",
-            "--skip-architecture",
             "--no-generate",
             "MrReviewCoreTests",
             "MrReviewUITests",
@@ -1093,7 +1050,6 @@ exec /usr/bin/python3 "$@"
                 fixture = self.fixture()
                 result = fixture.run(
                     "test",
-                    "--skip-architecture",
                     "--skip-host-tests",
                     "--no-generate",
                     "--no-build",
@@ -1113,7 +1069,6 @@ exec /usr/bin/python3 "$@"
         result = fixture.run(
             "test",
             "--snapshots",
-            "--skip-architecture",
             "--test-artifacts",
             str(artifacts),
             "--only-file",
@@ -1122,62 +1077,33 @@ exec /usr/bin/python3 "$@"
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         log = fixture.command_log()
         self.assertIn("StuffSnapshotTests_fixture.xctestrun", log)
-        self.assertIn(f"@{assignment}", log)
+        self.assertIn("MrReviewUISnapshotTests/Reader", log)
         self.assertNotIn("-scheme MrReview", log)
 
-    def test_test_keeps_legacy_last_scope_selector_precedence(self):
-        bundles_last = self.fixture()
-        result = bundles_last.run(
+    def test_combined_request_reaches_xcode_in_one_response_file(self):
+        fixture = self.fixture()
+        selected = fixture.root / "extra suites.txt"
+        selected.write_text("ThirdTests/Other\nCoreTests/Part\n")
+        result = fixture.run(
             "test",
-            "--skip-architecture",
-            "--no-generate",
-            "--no-build",
-            "--all",
-            "CoreTests",
-        )
-        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
-        self.assertIn("-only-testing:CoreTests", bundles_last.command_log())
-        self.assertIn("-scheme Stuff-iOS-Tests", bundles_last.command_log())
-
-        all_last = self.fixture()
-        result = all_last.run(
-            "test",
-            "--skip-architecture",
             "--no-generate",
             "--no-build",
             "CoreTests",
-            "--all",
-        )
-        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
-        self.assertNotIn("-only-testing:CoreTests", all_last.command_log())
-        self.assertIn("-scheme Stuff-iOS-FullTests", all_last.command_log())
-
-        filtered = self.fixture()
-        result = filtered.run(
-            "test",
-            "--skip-architecture",
-            "--no-generate",
-            "--no-build",
-            "--all",
             "--only",
-            "CoreTests/ValueTests",
+            "UITests/First",
+            "--only",
+            "UITests/Second",
+            "--only-file",
+            str(selected),
         )
-        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
-        self.assertIn("-scheme Stuff-iOS-Tests", filtered.command_log())
-        self.assertNotIn("-scheme Stuff-iOS-FullTests", filtered.command_log())
-        self.assertIn("-only-testing:CoreTests/ValueTests", filtered.command_log())
-
-        snapshots_last = self.fixture()
-        result = snapshots_last.run(
-            "test",
-            "--skip-architecture",
-            "--no-generate",
-            "--no-build",
-            "--all",
-            "--snapshots",
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        log = fixture.command_log()
+        self.assertIn("-scheme Stuff-iOS-Tests", log)
+        self.assertIn(
+            "CoreTests\nUITests/First\nUITests/Second\nThirdTests/Other\n", log
         )
-        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
-        self.assertIn("-scheme StuffSnapshotTests", snapshots_last.command_log())
+        self.assertNotIn("CoreTests/Part", log)
+        self.assertNotIn("mise ", log)
 
     def test_public_usage_errors_do_not_reach_xcode_dependencies(self):
         scenarios = [
@@ -1205,7 +1131,6 @@ exec /usr/bin/python3 "$@"
 
         result = fixture.run(
             "test",
-            "--skip-architecture",
             "--no-generate",
             "--no-build",
             "CoreTests",
@@ -1237,7 +1162,6 @@ exec /usr/bin/python3 "$@"
                 process = subprocess.Popen(
                     [
                         str(fixture.root / "test"),
-                        "--skip-architecture",
                         "--no-generate",
                         "--no-build",
                         "--heartbeat",

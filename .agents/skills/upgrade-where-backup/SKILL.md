@@ -6,9 +6,13 @@ description: Upgrade a Where app backup directory or ZIP with Apple/Apps/Where/T
 # Upgrade a Where backup
 
 Read the root `AGENTS.md`, `Apple/Apps/Where/AGENTS.md`, and `Apple/Apps/Where/WhereCore/AGENTS.md`.
-Load the `running-tests` skill. Verification must run through `./test`.
+Load the `running-tests` skill. Run both commands from the repository root and retain each result. A focused Swift test only verifies that archive. The Ruby suite checks the migration rules independently.
 
-Run the bundled driver from the repository root:
+```bash
+mise exec -- ruby Apple/Apps/Where/Tools/Tests/upgrade_backup_test.rb
+```
+
+Run the bundled driver even if the regression suite failed. Report a failed or unavailable check separately. A decoder that never ran gives no verification result.
 
 ```bash
 ruby .agents/skills/upgrade-where-backup/scripts/upgrade_and_verify.rb INPUT [OUTPUT] [--source-profile FILE] [--device-models FILE]

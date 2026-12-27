@@ -94,8 +94,11 @@ class WebWorkerTests(unittest.TestCase):
                 if "scripts.test:browser" in metadata
             ],
         )
-        self.assertIn(
-            ("bash", "Apple/Shared/Flyover/Tools/Tests/flyover_test.sh"), commands
+        self.assertEqual(
+            commands.count(
+                ("bash", "Apple/Shared/Flyover/Tools/Tests/flyover_test.sh")
+            ),
+            1,
         )
 
     def test_browser_failure_releases_the_fresh_production_site(self):

@@ -41,7 +41,7 @@ Read the matching guidance before design, implementation or review. Read only re
 - Use `./prototype` for Astro prototype servers and checks; see [tooling details](Tools/README.md#browser-prototypes).
 - Use `./icons` for icon catalogs and manifests. Never hand-edit them or add icon Swift.
 - Run `./attribution` after adding or updating a package, external skill, or development tool. Commit the report.
-- Run `./test --architecture-only` after a Where dependency, composition-root, or documented concurrency-boundary change.
+- Run `./lint architecture` after a Where dependency, composition-root, or documented concurrency-boundary change.
 - Keep generated `.xcodeproj`, `Derived/`, local `CLAUDE.md`, and `.claude/skills/` links out of commits.
 - Bundle IDs follow `com.stuff.<suffix>`.
 - Keep the invariant, executable rule, rule catalog, and mutation test together when changing architecture enforcement.

@@ -14,6 +14,7 @@ mise exec -- npm ci
 ./flyover dev
 mise exec -- npm run check
 bash Apple/Shared/Flyover/Tools/Tests/flyover_test.sh
+mise exec -- npm run test:unit --workspace stuff-flyover-site
 python3 -B -m Tools.Testing.tool_tests --group Flyover
 mise exec -- npx playwright install chromium webkit
 mise exec -- npm run test:browser --workspace stuff-flyover-site
