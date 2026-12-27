@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="486" height="406" viewBox="0 0 486 406" role="img" aria-labelledby="title desc">
+  <title id="title">WhereWidgets with the wrong profile</title>
+  <desc id="desc">In both trials Xcode initially reported the development widget ID, A. Fake Match returned a profile for B. The current workflow regenerated a project that also said B, then called the fake build. The prototype compared B to A and stopped before regenerating.</desc>
+  <rect width="486" height="406" rx="12" fill="#f6f8fb"/>
+  <g font-family="Helvetica Neue, Arial, sans-serif" fill="#17324b">
+    <text x="22" y="33" font-size="23" font-weight="bold">WhereWidgets with the wrong profile</text>
+    <g font-size="16" font-family="Menlo, monospace">
+      <text x="52" y="65">com.stuff.where.development.widgets</text>
+      <text x="52" y="93">com.stuff.where.widgets</text>
+    </g>
+    <circle cx="31" cy="59" r="12" fill="#2b5888"/>
+    <circle cx="31" cy="87" r="12" fill="#994409"/>
+    <g font-weight="bold" text-anchor="middle">
+      <g font-size="16" fill="#fff">
+        <text x="31" y="65">A</text>
+        <text x="31" y="93">B</text>
+      </g>
+      <g font-size="19">
+        <text x="125" y="135">Today</text>
+        <text x="361" y="135">Prototype</text>
+      </g>
+    </g>
+    <g stroke="#b4c4d3" fill="#fff">
+      <rect x="16" y="148" width="218" height="130" rx="9"/>
+      <rect x="252" y="148" width="218" height="130" rx="9"/>
+    </g>
+    <g text-anchor="middle" font-size="18">
+      <g fill="#244e79" font-weight="bold">
+        <text x="125" y="179">Request A</text>
+        <text x="361" y="179">Request A</text>
+      </g>
+      <g fill="#984109" font-weight="bold">
+        <text x="125" y="217">Receive profile B</text>
+        <text x="361" y="217">Receive profile B</text>
+      </g>
+      <text x="125" y="257">New project says B</text>
+      <text x="361" y="257">Check against A</text>
+      <path d="M125 185v11m-4-4 4 4 4-4 M361 185v11m-4-4 4 4 4-4 M125 224v11m-4-4 4 4 4-4 M361 224v11m-4-4 4 4 4-4" stroke="#56768b" stroke-width="1.8" fill="none"/>
+      <rect x="16" y="288" width="218" height="74" rx="9" fill="#ffebdf" stroke="#d39c76"/>
+      <rect x="252" y="288" width="218" height="74" rx="9" fill="#ddf3ed" stroke="#73ab9e"/>
+      <g font-weight="bold">
+        <text x="125" y="317" fill="#843400">B matches B</text>
+        <text x="361" y="317" fill="#095d52">B differs from A</text>
+      </g>
+      <text x="125" y="344">Build called</text>
+      <text x="361" y="344">Build blocked</text>
+      <text x="243" y="389" font-size="16" fill="#445e73">Injected inputs · Fake Match and build actions</text>
+    </g>
+  </g>
+</svg>
