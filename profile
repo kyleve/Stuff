@@ -164,7 +164,7 @@ if [ "$DO_BUILD" = true ]; then
     # Parsing is best-effort: if xcodebuild's log format ever shifts, warn and
     # keep going rather than aborting the run with a traceback.
     set +e
-    python3 -m Tools.Testing.profile_results build \
+    python3 -m Tools.Apple.profile_results build \
         --log "$BUILD_LOG" --typecheck-threshold "$TC_THRESHOLD"
     set -e
     echo
@@ -280,7 +280,7 @@ if [ "$DO_TESTS" = true ]; then
     rule
     # Best-effort parse: warn and continue if the xcresult schema shifts.
     set +e
-    python3 -m Tools.Testing.profile_results tests \
+    python3 -m Tools.Apple.profile_results tests \
         --tests-json-paths "$TEST_JSON_PATHS" \
         --top "$TOP" --threshold "$TEST_THRESHOLD"
     set -e

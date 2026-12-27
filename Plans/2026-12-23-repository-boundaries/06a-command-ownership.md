@@ -288,9 +288,11 @@ The 59 scope, Xcode and workflow cases, CircleCI tools, shell, guidance, public 
 
 Moved the [manifest](../../Tools/Apple/artifacts.py) out of CircleCI so the Apple commands can carry verified paths and grouped ownership through boot. Kept the Linux verifier independent of Xcode. Review caught an incompatible fallback for a named grouped binary and a stale manifest after a failed rebuild. Rehearsals rejected both cases, mismatched metadata and invalid ownership before boot. Closed pipes preserved injected exits 47 and 65. A live writer left by a successful leader was stopped before returning. Nine repeated rounds passed for Ctrl-C, wrapper-only termination, closed output and recording cancellation after accounting for a transient macOS process-group exit race. The 82 command and reader cases, 21 CircleCI cases, 96 Flyover cases, viewer shell, ShellCheck and Python lint passed.
 
+**6. Report ownership.** Moved the two report readers and their tests without behavior changes. All eight original reader cases remained discoverable. The Apple group (15), both command contracts and Python lint passed.
+
 ## Refinement trigger and resume point
 
-Complete the real image run and the same-revision CI rehearsal. Continue with the report moves in [step 6](#steps).
+Migrate the profiling and flakiness commands in [step 6](#steps) and complete the shared CI rehearsal.
 
 ## Outcome
 

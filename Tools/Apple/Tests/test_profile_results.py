@@ -1,7 +1,7 @@
 import unittest
 
 
-from Tools.Testing.profile_results import build_report, test_report
+from Tools.Apple.profile_results import build_report, test_report
 
 
 class ProfileResultsTests(unittest.TestCase):
