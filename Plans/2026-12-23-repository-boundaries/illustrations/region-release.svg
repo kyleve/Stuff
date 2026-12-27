@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="496" height="388" viewBox="0 0 496 388" role="img" aria-labelledby="title desc">
+  <title id="title">The same alias edit before or after the install journal is saved</title>
+  <desc id="desc">Illustrative sequence. An alias added before adoption changes the manifest. Reject the old candidate, replay and review it again. After an interruption, verify the saved journal and finish the previous install before regenerating with the new alias. A check never performs either write.</desc>
+  <rect width="496" height="388" fill="#fff"/>
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" fill="#162e44" text-anchor="middle" font-size="18">
+    <text x="248" y="30" font-weight="bold" font-size="23">When does an alias edit matter?</text>
+    <text x="248" y="56" fill="#445e73">Illustrative change · Add a search name for gb</text>
+    <path d="M248 78V331" stroke="#c7d4de"/>
+    <g transform="translate(124 0)">
+      <text y="98" font-weight="bold">Before adoption</text>
+      <g transform="translate(-26 113)" stroke-width="1.6">
+        <path d="M0 0H38L52 14V59H0Z" fill="#f4f8fb" stroke="#617c90"/>
+        <path d="M38 0V14H52M10 15H26M10 27H42M10 49H33" stroke="#617c90" fill="none"/>
+        <path d="M6 38H46" stroke="#f9dcb4" stroke-width="11"/>
+        <path d="M10 38H30M37 34V42M33 38H41" stroke="#874308"/>
+      </g>
+      <text y="200">--adopt finds a</text>
+      <text y="223">different regions.json</text>
+      <path d="M0 236V259M-6 252L0 259L6 252" stroke="#925211" stroke-width="2" fill="none"/>
+      <text y="286" fill="#874308" font-weight="bold">Stop before writing</text>
+      <text y="311">Replay and review</text>
+      <text y="333">a fresh candidate.</text>
+    </g>
+    <g transform="translate(372 0)">
+      <text y="98" font-weight="bold">After interruption</text>
+      <g transform="translate(-30 113)" stroke-width="1.6" stroke="#387c75">
+        <rect x="10" width="50" height="49" rx="3" fill="#ccede3"/>
+        <rect x="5" y="5" width="50" height="49" rx="3" fill="#e1f4ef"/>
+        <rect y="10" width="50" height="49" rx="3" fill="#f4faf8"/>
+        <path d="M8 22H41M8 32H41M8 42H22" fill="none"/>
+        <circle cx="46" cy="49" r="14" fill="#006551" stroke="#006551"/>
+        <path d="M39 49L44 54L53 43" fill="none" stroke="#fff" stroke-width="2.5"/>
+      </g>
+      <text y="200">No arguments</text>
+      <text y="223">Verify the saved journal</text>
+      <path d="M0 236V259M-6 252L0 259L6 252" stroke="#006551" stroke-width="2" fill="none"/>
+      <text y="286" fill="#006551" font-weight="bold">Finish the prior install</text>
+      <text y="311">Then regenerate with</text>
+      <text y="333">the new search name.</text>
+    </g>
+    <rect x="12" y="348" width="472" height="35" rx="7" fill="#edf3f8"/>
+    <text x="248" y="372" font-weight="bold">--check never changes the installed files.</text>
+  </g>
+</svg>
