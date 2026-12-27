@@ -11,7 +11,8 @@ WhereCore declares what changes mean and reads current values through a context.
 ## Review focus
 
 - [The API Where needs](02-local-contexts.md#design-the-public-api-first) Would moving a shared day or reading a day of GPS history look different to the caller if the database changed?
-- [A second destination edit](02-local-contexts.md#when-does-the-editor-see-spain) Should staging Spain return a fresh starting point? The first draft still compares changes with France.
+- [A snapshot held across a sync](02-local-contexts.md#when-does-a-snapshot-advance) What should Show Latest Changes do with an accepted sheet? A new neighbor can change which stays a move would affect.
+- [A second destination edit](02-local-contexts.md#can-staging-refresh-the-callers-copy) If a traveler chooses Spain and the app copies the draft, should submitting one copy also mark the other as submitted?
 - [A shared query](02-local-contexts.md#one-query-for-three-uses) How do the two queries distinguish primary choices from retained regions? Making France non-primary must preserve earlier GPS matches.
 - [Registering the model](02-local-contexts.md#describe-the-sync-model) Should a database list every type or follow declared ownership from `Account`? An empty collection still needs a registered child type.
 - [Moving the shared day](02-local-contexts.md#which-context-does-a-model-method-use) Can the caller tell which draft it edits after the traveler confirms? A late callback must never write into a different editor.
@@ -22,7 +23,7 @@ WhereCore declares what changes mean and reads current values through a context.
 
 **December 27, 2026 · Phase 02 design** · [STU-391](https://linear.app/kve/issue/STU-391) · [#754](https://github.com/kyleve/Stuff/pull/754). The owner asked to separate the public API from the choice of local storage. The [previous checkpoint](https://github.com/kyleve/Stuff/blob/9e3dd312ed9b0cb1f83254a7011358e04dfde741/Plans/2026-12-18-cloud-sync-kit/README.md#planning-checkpoint) and [plan review](#plan-review) record the completed experiments and their limits.
 
-[Q-13](#q-13) settled relationship counts. Under [Q-09](#q-09) the owner agreed to [shared queries](02-local-contexts.md#one-query-for-three-uses) and [detached drafts](02-local-contexts.md#when-does-the-editor-see-spain). Next, review how a caller continues editing after staging a change. [Q-14](#q-14) tracks when a saved answer is safe to reuse. Compare stores under [Q-12](#q-12) and settle [Q-11](#q-11) before choosing durable formats. No library implementation, personal export, live sync or rollout is authorized here.
+[Q-13](#q-13) settled relationship counts. Under [Q-09](#q-09) the owner agreed to [deferred relationships and retained snapshots](02-local-contexts.md#when-does-a-snapshot-advance). Next, review what [a copied draft](02-local-contexts.md#can-staging-refresh-the-callers-copy) sees after submission and when an editor should [advance](02-local-contexts.md#advance-an-editor-with-work-in-progress). [Q-14](#q-14) tracks when a saved answer is safe to reuse. Compare stores under [Q-12](#q-12) and settle [Q-11](#q-11) before choosing durable formats. No library implementation, personal export, live sync or rollout is authorized here.
 
 ## Execution order and planning horizon
 
@@ -41,7 +42,7 @@ The current horizon is the **caller experience in 02 and 04**. The results of 01
 
 | Decision | What is still missing |
 | --- | --- |
-| [Q-09 · Public API](#q-09) | Settle repeated edits, context access, lifetime declarations, query composition and model registration. |
+| [Q-09 · Public API](#q-09) | Settle draft copies, editor refresh, context access, lifetime declarations, query composition and model registration. |
 | [Q-14 · Saved calculations](#q-14) | Identify what lets a device trust a saved result after delayed delivery or restart. |
 | [Q-12 · Local persistence](#q-12) | Compare local-only SwiftData and direct SQLite against the same calls, recovery checks and workloads. |
 | [Q-06 · Complete delivery](#q-06) | Reconcile the [two stalls](03-transport.md#can-a-complete-set-of-commits-still-stall) and preserve decisions through checkpoint cleanup. |
@@ -200,7 +201,7 @@ WhereCore owns the meaning of a trip, its validation rules and what the traveler
 
 CloudSyncKit tracks changes, removes duplicates, checks compatibility and runs the rules at each commit. It owns storage, transfer and observation. The app chooses the account, store and recording authority through its existing services. Views continue to use [WhereServices](../../Apple/Apps/Where/WhereCore/Sources/WhereServices.swift).
 
-In [WhereModel.swift](WhereModel.swift), start at `Account` for ownership or `PlannedStay` for merge rules. Compare [saving a single destination](WhereModel.swift#L219-L234) with [staging it in a trip editor](WhereModel.swift#L242-L265) before a sheet proposes a shared-day move. The example reuses the [existing immutable stay](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStay.swift), its nested types and its throwing initializer.
+In [WhereModel.swift](WhereModel.swift), start at `Account` for ownership or `PlannedStay` for merge rules. Compare [saving a single destination](WhereModel.swift#L224-L239) with [staging it in a trip editor](WhereModel.swift#L247-L270) before a sheet proposes a shared-day move. The example reuses the [existing immutable stay](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStay.swift), its nested types and its throwing initializer.
 
 The three stay fields form an illustrative first version. Every synced field declares [what an older client can safely do](02-local-contexts.md#adding-a-synced-field). A later change to the meaning of an existing field can still raise the required version.
 
@@ -222,12 +223,12 @@ Preserve Swift value semantics and the ability to create values without a databa
 | Validator | A deterministic rule that checks proposed values or their relationships. It can reject a proposal. It cannot change it. |
 | Failure policy | Declares how to respond if a rule still fails after any applicable merge policy finishes. It cannot select another winner or allow invalid data through. |
 | Resolution issue | A typed description of an unresolved failure derived in a context. Each device can reconstruct it from the same evidence and rules. A correction travels as an ordinary commit. |
-| Revision | [Commit, object and field revisions](02-local-contexts.md#what-each-revision-tells-us) identify a save, the state an editor read and the origin of each value. CloudSyncKit manages the underlying history. |
+| Revision | [Commit, object and field revisions](02-local-contexts.md#what-each-revision-tells-us) identify a save, the version of one object and the origin of each value. CloudSyncKit manages the underlying history. |
 | Schema revision | A frozen description of the [synced model](02-local-contexts.md#describe-the-sync-model) and its declared rules. Compatible additions can change this without raising the minimum data version. |
 | Data version | The minimum semantics a reader or writer needs. Separate from the app build, the edit revision and the portable archive format. |
 | Change | One deliberate mutation, including a clear or deletion. Retain its identity, original time, author and enough evidence to distinguish supersession from concurrent edits. |
 | Commit | An identifiable unit applied atomically to one context. Only the saved outer tree is transferred. Its identity and authored content stay fixed across batching, retries and delivery in parts. |
-| Snapshot | One consistent local view across the reads that produce a result. It cannot establish whether all remote history has arrived. |
+| ReadSnapshot | A [stable local view](02-local-contexts.md#when-does-a-snapshot-advance) tied to a read revision. Retain it for later lookups. A separate `Snapshot<PlannedStay>` carries one stay and its original revision for editing. Neither proves all remote history has arrived. |
 | Draft | A [detached editable value](02-local-contexts.md#when-does-the-editor-see-spain) that remembers the version it started from. A context sees changes only when the caller submits them. |
 | Context | A scope for reading, observing and applying commits. An editor can undo its newest pending commit or discard all staged work. Only the outer save makes editing work durable and visible to root readers. An import context persists pending input separately. |
 
@@ -275,6 +276,8 @@ Preserve typed identity, Swift value semantics and a context API. Distinguish [o
 Compose standard and custom merge rules for objects, fields and groups. Let them reuse validators declared on the type. Require an explicit failure policy for each validator at compile time.
 
 Use the same [query declaration](02-local-contexts.md#one-query-for-three-uses) for a single read, observation and derivation inputs. Derivations can read data only through their declared queries. Check for cycles and show [why a result depends on a change](02-local-contexts.md#which-changes-matter).
+
+Let callers [traverse relationships on demand](02-local-contexts.md#follow-a-relationship-without-loading-its-members). Retain a consistent view until the reader releases it or access becomes invalid. Manual and automatic refresh select a new view without changing older copies. Reclaim local versions when their last use ends.
 
 ### Merge intentional changes (R-02)
 
@@ -611,7 +614,11 @@ The [phase 01 replicas](../../Apple/Apps/Where/WhereCore/Tests/CloudSyncReplica.
 
 December 27 · The owner wants to avoid tying Where’s API to a persistence framework. Review [these Where tasks](02-local-contexts.md#design-the-public-api-first) before comparing stores in [Q-12](#q-12). Which declarations, queries and context operations make opening a history, observing a trip and undoing a sheet clear to the caller? The [database](WhereDatabase.swift) and [editor](WhereModel.swift) sketches are starting points.
 
-December 27 · Following the [question about inline edits](https://github.com/kyleve/Stuff/pull/754#discussion_r5067075003), the owner proposed keeping the original revision, initial value and edited value with each field. The owner agreed that [a draft stays detached until explicit handoff](02-local-contexts.md#when-does-the-editor-see-spain). The [Swift sketch](WhereModel.swift#L219-L265) tries both editing an immutable snapshot and fetching a draft directly. Should `update` return a fresh starting point for another edit? The type names and [action interface](02-local-contexts.md#declaring-a-linked-move) remain open.
+December 27 · The owner chose [queryable relationships](02-local-contexts.md#follow-a-relationship-without-loading-its-members) and [snapshots bound to a revision](02-local-contexts.md#when-does-a-snapshot-advance). Expect most readers to stay open for minutes or hours and some longer. Release old versions automatically. Where can follow updates or let the traveler choose Show Latest Changes. Review [Undo in a manually refreshed editor](02-local-contexts.md#rolling-back-a-child) and the exceptional cases that can invalidate a reader.
+
+December 27 · The owner suggested [Broadway’s direct storage write](02-local-contexts.md#can-staging-refresh-the-callers-copy) for `editor.update(trip)`. Should accepting one submission also advance the baseline of an identical copy made just before submission? The Swift spelling depends on that choice.
+
+December 27 · Following the [question about inline edits](https://github.com/kyleve/Stuff/pull/754#discussion_r5067075003), the owner proposed keeping the original revision, initial value and edited value with each field. The owner agreed that [a draft stays detached until explicit handoff](02-local-contexts.md#when-does-the-editor-see-spain). The [Swift sketch](WhereModel.swift#L224-L270) tries both editing an immutable snapshot and fetching a draft directly. Should `update` return a fresh starting point for another edit? The type names and [action interface](02-local-contexts.md#declaring-a-linked-move) remain open.
 
 December 27 · The owner endorsed [one `Query` value for three uses](02-local-contexts.md#one-query-for-three-uses). Restricting derivations to declared queries makes the dependencies visible without tracking arbitrary Swift reads. Can [a day’s samples supply the IDs for its corrections](02-local-contexts.md#can-one-query-supply-the-ids-for-another) while keeping both reads in the same snapshot? The exact API and enforcement remain open.
 
@@ -623,7 +630,7 @@ December 21 · in the first review the owner asked for [action conformance](http
 
 The [question about `Facts`](https://github.com/kyleve/Stuff/pull/754#discussion_r5011039517) exposed an unexplained second collection name. Try `Members` with an [append-only policy](02-local-contexts.md#who-owns-a-stay). The [database review](https://github.com/kyleve/Stuff/pull/754#discussion_r5011092788) asked how to register models, open a store and wait for migrations. The [first proposal](https://github.com/kyleve/Stuff/blob/a2a356da21440dbeff1bbe13567560da0bcb3fac/Plans/2026-12-18-cloud-sync-kit/WhereDatabase.swift) listed every model and awaited one open.
 
-December 26 · The revised sketch tries [deriving the list from declared ownership](02-local-contexts.md#describe-the-sync-model). A `TripEditor` holds the draft explicitly. [Scoped lookups](02-local-contexts.md#which-context-does-a-model-method-use) bind model helpers only during an operation. The sheet applies the same typed proposal the traveler confirmed. [Reviewing a stale move](02-local-contexts.md#how-can-the-editor-retry-an-accepted-move) could replace the newest pending child once the traveler confirms again. The public interface remains open.
+December 26 · This revision tried [deriving the list from declared ownership](02-local-contexts.md#describe-the-sync-model). At that point a `TripEditor` held the draft. The [current sketch](WhereModel.swift#L247-L270) gives the caller the draft and keeps staged work in the editor. [Scoped lookups](02-local-contexts.md#which-context-does-a-model-method-use) bind model helpers only during an operation. The sheet applies the same typed proposal the traveler confirmed. [Reviewing a stale move](02-local-contexts.md#how-can-the-editor-retry-an-accepted-move) could replace the newest pending child once the traveler confirms again. The public interface remains open.
 
 ### Q-10
 
@@ -653,7 +660,7 @@ Check that a new installation can read retained format 1 commits alongside forma
 
 **Open · R-01, R-03–05, R-09–10, blocks the local store choice in [02](02-local-contexts.md#compare-local-stores).** December 27 · The owner agreed to compare persistence options after [Q-09](#q-09) establishes what Where developers should be able to write. The original SwiftData proposal remains a candidate.
 
-Compare local-only SwiftData and direct SQLite on the same linked edit and GPS query. Check recovery and maintenance work alongside [measured costs](02-local-contexts.md#measure-local-costs). The [in-memory experiment](experiment-results.md#in-memory-timing) cannot tell us which will be faster on disk. [Q-03](#q-03) covers transport and [Q-11](#q-11) covers format upgrades.
+Compare local-only SwiftData and direct SQLite on the same linked edit and GPS query. Check recovery and maintenance work alongside [measured costs](02-local-contexts.md#measure-local-costs). Include [write progress and reclamation while readers hold older views](02-local-contexts.md#compare-local-stores). The [in-memory experiment](experiment-results.md#in-memory-timing) cannot tell us which will be faster on disk. [Q-03](#q-03) covers transport and [Q-11](#q-11) covers format upgrades.
 
 ### Q-13
 
@@ -693,6 +700,10 @@ December 27 · Reviewed [queries](#q-09) and [saved calculations](#q-14) from `3
 December 27 · Reviewed [region lifetime](02-local-contexts.md#how-long-does-a-saved-region-live) from `b6189aaf7`. An independent reader checked the distinction between saved settings and primary links. Technical review identified the [expiry exception](02-local-contexts.md#replace-an-expired-copy) and how a place name could hide an incorrect day. Rechecked [both empty lists](04-where.md#when-france-stops-being-primary), backup authorship and retry after deselection against Where’s readers and the region plan. The [compiler checks](#q-09) used isolated declarations. Generated APIs, storage and sync behavior remain unverified.
 
 December 27 · Reviewed [detached drafts](02-local-contexts.md#when-does-the-editor-see-spain) from `cf4cccb33`. Rechecked [#754](https://github.com/kyleve/Stuff/pull/754) feedback at 17:44 UTC. Architecture review caught the difference between reverting a copy and reversing a staged edit. An independent reader rechecked the two outcomes before the sheet opens. Technical review prompted the [destination-only check](04-where.md#prove-one-workflow-before-moving-the-rest), lost-reply example and [old drafts submitted through fresh contexts](02-local-contexts.md#discarding-an-accounts-local-copy). Swift 6.4.2 accepted two isolated call sequences against stand-in types and rejected four invalid uses. Both sketches passed parsing and formatting. These checks cannot establish runtime behavior. [Q-09](#q-09) remains open.
+
+December 27 · Reviewed [retained snapshots](02-local-contexts.md#when-does-a-snapshot-advance) from `4f8b14f59` and rechecked [#754](https://github.com/kyleve/Stuff/pull/754) feedback at 19:33 UTC. Architecture review separated the local view from the last saved commit. An independent reader rechecked [both copy outcomes](02-local-contexts.md#can-staging-refresh-the-callers-copy) and what “current” means on S42. Technical review caught missing membership evidence, a refresh racing with typing and an [overlap warning](04-where.md#when-a-neighbor-arrives-after-opening) that could read a different revision. Rechecked those cases against the revised examples and Where’s preview rules.
+
+Isolated Swift 6.4.2 runs reproduced both outcomes with Broadway’s earlier wrapper. Where’s `PlannedStayEdit` gave identical results with all stays and with matching arrivals in 1,536 synthetic departure-only cases using stand-in date and stay types. The [SQLite check](02-local-contexts.md#compare-local-stores) used two readers in one process. The sketches passed parsing and formatting. These checks leave the generated API, editor integration and long-lived storage costs open under [Q-09](#q-09) and [Q-12](#q-12).
 
 ## Review and delivery
 

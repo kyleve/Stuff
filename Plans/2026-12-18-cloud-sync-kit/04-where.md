@@ -17,6 +17,7 @@ Adoption depends on local and transport evidence. The first rehearsal would use 
 
 - [A delayed Ontario sample](#use-the-existing-launch-gate) Can the first forecast omit March 10 or a late setup result open the wrong account?
 - [A preview that still looks current](#prove-one-workflow-before-moving-the-rest) Which change should require confirmation again? Saving stale evidence can settle a conflict the traveler never saw.
+- [Show Latest Changes](#when-a-neighbor-arrives-after-opening) Can an editor still see the original trip while a newer neighbor changes the meaning of Save?
 - [The Nevada correction](#when-other-hides-a-changed-visit) Which inputs tell the destination picker that a June visit disappeared even though both days still say Other?
 - [A changed model on main](#when-to-freeze-the-model) Can a compatible older writer keep the color of both stays when a shared day moves? A valid date edit could erase another user’s choice.
 
@@ -32,7 +33,7 @@ The current [compatibility check](../../Apple/Apps/Where/WhereCore/Sources/Compa
 4. After local installation, Where checks the original session and current root before granting access. The launch gate now asks WhereCore for the Account’s saved selections. Use that same root to assemble [WhereServices](../../Apple/Apps/Where/WhereCore/Sources/WhereServices.swift#L359) when the launch flow needs a scope.
 5. [Finish](../../Apple/Apps/Where/WhereUI/Sources/Onboarding/OnboardingFlowModel.swift#L268-L329) needs those services to import or save regions and register the device. [Interrupted import recovery](../../Apple/Apps/Where/WhereUI/Sources/Onboarding/OnboardingImportRecoveryModel.swift#L51-L75) may need them sooner, before offering Restore. Keep session handoff, intents and recording behind the gate through recovery and setup.
 
-Keep the [current setup decision](../../Apple/Apps/Where/WhereUI/Sources/Model/OnboardingRegionDecision.swift) bound to its access grant, store opening and generation. WhereCore checks [saved primary links](WhereDatabase.swift#L45-L53) in one snapshot. A primary region this build cannot display still counts as saved. Display defaults do not. An incomplete read throws before setup can interpret it as an empty list. Recheck inside the [first selection write](../../Apple/Apps/Where/WhereCore/Sources/Persistence/WhereStore.swift#L393-L421) if the picker was open during an import. Rehearse Finish with a late Ontario selection and restart during an onboarding restore. Require one current scope, no duplicate import and no early recording. If Replace starts a new generation, discard the earlier setup decision and verify the replacement before handoff.
+Keep the [current setup decision](../../Apple/Apps/Where/WhereUI/Sources/Model/OnboardingRegionDecision.swift) bound to its access grant, store opening and generation. WhereCore checks [saved primary links](WhereDatabase.swift#L47-L57) in one snapshot. A primary region this build cannot display still counts as saved. Display defaults do not. An incomplete read throws before setup can interpret it as an empty list. Recheck inside the [first selection write](../../Apple/Apps/Where/WhereCore/Sources/Persistence/WhereStore.swift#L393-L421) if the picker was open during an import. Rehearse Finish with a late Ontario selection and restart during an onboarding restore. Require one current scope, no duplicate import and no early recording. If Replace starts a new generation, discard the earlier setup decision and verify the replacement before handoff.
 
 Pause the lookup, switch from account A to B and back to A, then deliver the old result and a delayed `.ready`. Try the same interruption after the lookup while services are being assembled. Reject the old opening even if both copies use `Account.ID.primary` and the same generation. Shut down late services. The [process gate](../../Apple/Apps/Where/WhereUI/Sources/Launch/AGENTS.md) must mask history and stop recording before it waits for teardown. For each access notification the gate must first check that its source is still the current history session. Only an admitted opening can reveal history.
 
@@ -150,7 +151,7 @@ Read [both queries](02-local-contexts.md#one-query-for-three-uses) in one snapsh
 | Never chose a region | None | [Current defaults](../../Apple/Apps/Where/WhereCore/Tests/TrackedRegionStoreTests.swift#L10-L15) of California and New York |
 | Chose France, then made it non-primary | France | France |
 
-The [setup sketch](WhereDatabase.swift#L45-L53) offers the picker with no saved primary choices in both cases. Continuing without a selection writes no regions. [Display suggestions](../2026-11-29-region-selection/02-retain-deselected-regions.md#which-choices-should-people-see) cannot reinstate France.
+The [setup sketch](WhereDatabase.swift#L47-L57) offers the picker with no saved primary choices in both cases. Continuing without a selection writes no regions. [Display suggestions](../2026-11-29-region-selection/02-retain-deselected-regions.md#which-choices-should-people-see) cannot reinstate France.
 
 **Replay the second case.** Start with one GPS day in Paris. On the phone make France non-primary. On the offline tablet change its color and save a Paris point for another day. Replay both orders, retry and restart. With zero primary links, both devices must still count the [original and late days](../2026-11-29-region-selection/02-retain-deselected-regions.md) as France and show the new color. Check daily attribution directly. [Elsewhere can name France](../../Apple/Apps/Where/WhereCore/Sources/Reporting/ElsewhereResolver.swift#L118-L127) even if the day wrongly says Other.
 
@@ -212,6 +213,22 @@ Prevent new [widget history reads](../../Apple/Apps/Where/WhereCore/Sources/Comp
 
 Extend the [existing stale-opening tests](../../Apple/Apps/Where/WhereUI/Tests/WhereCompatibilityModelTests.swift#L278-L333). Deliver an earlier success after a second lockout. It cannot reveal the calendar, resume GPS or release the gate. Revisit [CompatibilityLockout](../../Specifications/Where/CompatibilityLockout/README.md) and [CompatibilityRefresh](../../Specifications/Where/CompatibilityRefresh/README.md) when mapping the new decision. Run `./tla-check CompatibilityLockout CompatibilityRefresh` with updated cases before adoption. Existing results predate the new input.
 
+## When a neighbor arrives after opening
+
+Extend [the late-neighbor test](../../Apple/Apps/Where/WhereUI/Tests/PlannedStayEditorModelTests.swift#L153-L178). The phone’s only stay ends on March 10. Keep an editor on [that snapshot](02-local-contexts.md#when-does-a-snapshot-advance) and stage Spain. Let a tablet add a second stay from March 10 to March 20. The calendar now sees two stays. Even the editor’s first lookup of neighbors must still find none.
+
+Today the [neighbor preview and overlap warning](../../Apple/Apps/Where/WhereUI/Sources/Forecasting/PlannedStayEditorModel.swift#L237-L259) both read the calendar’s plan. In the proposed editor, read both from the editor’s revision. The [matching arrivals](WhereModel.swift#L177-L190) suffice to identify the next stay. Overlap detection needs its own query on that same view.
+
+Set today to March 9 and try moving departure to March 12. The [future overlap check](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlanningSnapshot.swift#L105-L130) should find none in this view. Mixing in the calendar’s second stay would show an overlap on March 10–12.
+
+This starts as a single-stay edit, outside the [two-stay action](WhereModel.swift#L120-L142). Preserve [Where’s distinction](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift#L72-L80) between finding no neighbor (`next == nil` with `movesNext` still true) and explicitly excluding one (`movesNext == false`). In the first case, saving the old proposal must request a new preview and leave both stays untouched in the store.
+
+Choose **Show Latest Changes**. Keep Spain staged and show the new neighbor before offering a linked move. A reader retaining the earlier snapshot still sees one stay. Repeat with automatic refresh and require the same protection for a preview already shown.
+
+Now start with both stays, accept the [linked move](02-local-contexts.md#how-can-the-editor-retry-an-accepted-move) and let the tablet extend the second stay to March 21. Keep that child pending until the traveler confirms a replacement or undoes the move. Refresh alone cannot accept the new dates.
+
+In a separate run, fetch a page of stays, then let the tablet insert a stay before that page’s last result. Finish the original list with no skips or duplicates and without the new stay. When the screen advances, restart the query. Deliver a late page from the first view and check it cannot enter the new list.
+
 ## Prove one workflow before moving the rest
 
 Read [WhereModel.swift](WhereModel.swift) alongside today’s [preview](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift) and [coordinator](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStayCoordinator.swift). Check both ways to [start a detached edit](02-local-contexts.md#when-does-the-editor-see-spain).
@@ -219,6 +236,7 @@ Read [WhereModel.swift](WhereModel.swift) alongside today’s [preview](../../Ap
 - **One destination.** Keep the `Snapshot<PlannedStay>` that showed France when the picker opened. Let the tablet’s change to Italy arrive before the traveler picks Spain. Keep Spain available for review and Italy in the store. Reading Italy by ID on the tap and silently overwriting it would fail this check. Repeat with a [deleted stay](../../Apple/Apps/Where/WhereCore/Tests/PlannedStayCoordinatorTests.swift#L340-L352). Saving cannot recreate it.
 - **A trip with a sheet.** Fetch a draft from the editor and change France to Spain. An editor read still shows France. After `updateDestination`, a new sheet sees Spain. Accept the move from March 10 to 12. Undo the sheet and save. The forecast should show Spain and both original March 10 endpoints.
 - **A second edit before the sheet.** After staging Spain, change the original copy back to France. The editor must still show Spain. Start a fresh draft there and stage France. The sheet must now show France. Saving without any other changes should produce no commit or upload.
+- **A copy made just before submission.** Choose Spain, copy the draft, then stage the original. Set the copy back to France and submit it too. Compare the [two possible sheet results](02-local-contexts.md#can-staging-refresh-the-callers-copy) before choosing how drafts share a baseline.
 
 Try passing a draft that changes both the destination and departure to `updateDestination`. Reject both changes. Preserve the [displayed proposal](../../Apple/Apps/Where/WhereUI/Sources/Forecasting/PlannedStayEditorModel.swift#L269-L277) for a date change, including any deliberate decision to exclude the neighbor.
 
@@ -533,6 +551,7 @@ Require an independently verified restore, a trustworthy first read, a way to pr
 
 - December 20 · The owner chose [one verified export](#start-one-history-from-one-verified-export) because the participating phones can be reconciled together. Importing on every phone would risk two baselines.
 - December 26 · The [branch review](README.md#plan-review) traced the existing launch and editor paths. Retain the opening through setup, preserve untouched fields during a move and check the first forecast separately from ongoing observation. The call sites are proposals under [Q-09](README.md#q-09).
+- December 27 · [Q-09](README.md#q-09) allows both automatic and user-initiated refresh. Exercise [the same new neighbor](#when-a-neighbor-arrives-after-opening) in each mode.
 
 ## Refinement and resume point
 

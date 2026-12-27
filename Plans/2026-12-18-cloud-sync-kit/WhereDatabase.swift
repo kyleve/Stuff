@@ -28,7 +28,9 @@ enum WhereDatabase {
     /// The first device to create a history supplies a complete tree. This closure
     /// only runs during a private proposal. A missing download cannot trigger it.
     static let createAccount: NewHistoryPolicy = .create { initial in
-        let account = Account(
+        // The proposed creation input supplies child values once. Fetching the
+        // resulting Account gives typed references to those children.
+        let account = Account.New(
             id: .primary,
             plannedStays: PlannedStays(stays: .empty),
             syncedSettings: SyncedSettings(forecastHome: nil),
@@ -45,10 +47,11 @@ enum WhereDatabase {
     static func onboardingRegions(in root: RootContext) async throws -> OnboardingRegionState {
         let result = try await root.read { snapshot in
             let account = try snapshot.fetch(Account.self, id: .primary)
+            let regions = try snapshot.fetch(account.regions)
             return try OnboardingRegionState(
                 storeID: snapshot.whereOpeningID,
                 generationID: snapshot.whereGenerationID,
-                hasSavedRegions: snapshot.hasMembers(account.regions.primary),
+                hasSavedRegions: snapshot.hasMembers(regions.primary),
             )
         }
         return try result.requireCurrent()

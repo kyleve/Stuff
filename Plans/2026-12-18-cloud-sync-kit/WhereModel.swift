@@ -24,11 +24,11 @@ struct Account {
     enum ID: String, Codable, Sendable { case primary }
 
     @Identity let id: ID
-    @Owned(compatibility: .requiresVersion(1)) let plannedStays: PlannedStays
-    @Owned(compatibility: .requiresVersion(1)) let syncedSettings: SyncedSettings
-    @Owned(compatibility: .requiresVersion(1)) let devices: Devices
-    @Owned(compatibility: .requiresVersion(1)) let gpsRecording: GPSRecording
-    @Owned(compatibility: .requiresVersion(1)) let regions: Regions
+    @Owned(compatibility: .requiresVersion(1)) let plannedStays: Reference<PlannedStays>
+    @Owned(compatibility: .requiresVersion(1)) let syncedSettings: Reference<SyncedSettings>
+    @Owned(compatibility: .requiresVersion(1)) let devices: Reference<Devices>
+    @Owned(compatibility: .requiresVersion(1)) let gpsRecording: Reference<GPSRecording>
+    @Owned(compatibility: .requiresVersion(1)) let regions: Reference<Regions>
 }
 
 @SyncedModel
@@ -174,15 +174,18 @@ extension PlannedStays {
         for id: PlannedStay.ID,
         movingTo day: CalendarDay,
     ) async throws -> MoveSharedDay {
-        let current = try await SyncContext.current.fetch(stays)
-        guard let first = current.first(where: { $0.id == id }) else {
+        let view = try SyncContext.current
+        guard let first = try await view.fetch(stays.element(id: id)) else {
             throw PlannedStayCoordinator.PlanningError.stayNotFound
         }
+        // Both reads use the sheet's revision. Fetch the matching arrivals only.
+        // PlannedStayEdit still decides whether the exact neighbor is unique.
+        let candidates = try await view.fetch(stays.filter(\.arrival, equalTo: first.departure))
         // Proposed value-copy helper. Preserve every other field on each stay.
         // PlannedStayEdit would use the same helper for the unique, exact neighbor.
         let updated = try first.changing { $0.departure = .init(exact: day) }
-        let edit = try PlannedStayEdit(replacing: first, with: updated, in: current)
-        return try MoveSharedDay(plan: self, edit: edit, among: current)
+        let edit = try PlannedStayEdit(replacing: first, with: updated, in: candidates)
+        return try MoveSharedDay(plan: self, edit: edit, among: candidates)
     }
 }
 
@@ -205,15 +208,17 @@ struct PlannedStayCoordinator {
         root.observe(Self.planningSnapshot)
     }
 
-    private static func planningSnapshot(_ snapshot: ReadSnapshot) throws -> PlanningSnapshot {
+    private static func planningSnapshot(_ snapshot: ReadScope) throws -> PlanningSnapshot {
         let account = try snapshot.fetch(Account.self, id: .primary)
-        let stays = try snapshot.fetch(account.plannedStays.stays).sorted { lhs, rhs in
+        let plan = try snapshot.fetch(account.plannedStays)
+        let settings = try snapshot.fetch(account.syncedSettings)
+        let stays = try snapshot.fetch(plan.stays).sorted { lhs, rhs in
             if lhs.arrival.earliest != rhs.arrival.earliest {
                 return lhs.arrival.earliest < rhs.arrival.earliest
             }
             return lhs.id.rawValue.uuidString < rhs.id.rawValue.uuidString
         }
-        return PlanningSnapshot(stays: stays, homeRegion: account.syncedSettings.forecastHome)
+        return PlanningSnapshot(stays: stays, homeRegion: settings.forecastHome)
     }
 
     /// Read when opening the destination picker. The picker shows stay.value.
@@ -282,7 +287,8 @@ final class TripEditor {
         let id = stayID
         let proposal = try await sheet.preview {
             let account = try await SyncContext.current.fetch(Account.self, id: .primary)
-            return try await account.plannedStays.previewMove(for: id, movingTo: day)
+            let plan = try await SyncContext.current.fetch(account.plannedStays)
+            return try await plan.previewMove(for: id, movingTo: day)
         }
         // No context binding during the prompt. The preview holds the action
         // and the evidence needed to recheck it at each enclosing save.
@@ -325,7 +331,7 @@ struct Devices {
 struct Device {
     @Identity let id: RecordingDeviceID
     @Synced(compatibility: .requiresVersion(1)) let nickname: String?
-    @Owned(compatibility: .requiresVersion(1)) let settings: Settings
+    @Owned(compatibility: .requiresVersion(1)) let settings: Reference<Settings>
 
     /// Another phone can rename this one. Only the matching installation can change
     /// its own preference. Where still checks registration, removal and OS permission.
@@ -353,7 +359,7 @@ struct GPSRecording {
 
     /// Proposed indexed reads for LocationHistoryReader. A correction written today
     /// can change a sample from last year. Restrict by sample ID after the time query.
-    func rawInput(in interval: DateInterval, from snapshot: ReadSnapshot) throws -> RawInput {
+    func rawInput(in interval: DateInterval, from snapshot: ReadScope) throws -> RawInput {
         let observations = try snapshot.fetch(
             samples,
             where: \.timestamp,
@@ -387,7 +393,7 @@ struct Regions {
 struct RegionSettings {
     @Identity let region: Region
     @Synced(.latestEdit, compatibility: .requiresVersion(1)) let order: Int
-    @Owned(compatibility: .requiresVersion(1)) let appearance: Appearance?
+    @Owned(compatibility: .requiresVersion(1)) let appearance: Reference<Appearance>?
 
     /// An unstyled region uses Where's defaults. A saved appearance is complete.
     /// An offline color change can coexist with a new symbol from another phone.
