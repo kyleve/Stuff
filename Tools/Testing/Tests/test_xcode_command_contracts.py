@@ -364,6 +364,11 @@ for argument in "$@"; do
 done
 if [[ "$path" == *tight* ]]; then
   results='["Passed", "Failed"]'
+elif [[ "$XCRUN_OUTPUT" == partial && "$path" == */run_3.xcresult ]]; then
+  printf '{'
+  exit 0
+elif [[ "$XCRUN_OUTPUT" == partial && "$path" == */run_2.xcresult ]]; then
+  results='["Passed"]'
 elif [[ "$path" == *suite* ]]; then
   results='["Failed"]'
 elif [ "${XCRUN_RESULT:-passed}" = failed ]; then
@@ -1295,10 +1300,10 @@ exec /usr/bin/python3 "$@"
         observations = fixture.run(
             "flaky",
             "--suite-runs",
-            "1",
+            "3",
             "--iterations",
             "2",
-            "--no-update",
+            XCRUN_OUTPUT="partial",
             TEST_STATUS="65",
             XCODE_OUTPUT="failed",
         )
@@ -1308,7 +1313,11 @@ exec /usr/bin/python3 "$@"
         )
         self.assertIn("1 flaky test(s) detected", observations.stdout)
         self.assertIn("ide --no-open", fixture.command_log().splitlines())
-        self.assertIn("CoreTests/ValueTests/works()", observations.stdout)
+        self.assertIn(
+            "suite 1/2  tight 1/2  CoreTests/ValueTests/works()", observations.stdout
+        )
+        self.assertIn("run_3.xcresult", observations.stderr)
+        self.assertIn("Partial results", (fixture.root / "FLAKY_TESTS.md").read_text())
 
         build_failure = fixture.run(
             "flaky",

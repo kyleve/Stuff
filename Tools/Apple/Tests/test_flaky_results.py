@@ -39,14 +39,17 @@ def document(*results, children=()):
 
 
 class FlakyResultsTests(unittest.TestCase):
-    def test_only_observed_suite_runs_contribute_to_the_rate(self):
-        suite = {}
-        for result in ("Failed", "Skipped", "Incomplete", "Passed"):
-            run = suite_results(document(result))
-            self.assertEqual(run.incomplete, result == "Incomplete")
-            for identifier, counts in run.observed.items():
-                suite[identifier] = suite.get(identifier, Counts()) + counts
-        self.assertEqual(suite, {ID: Counts(failed=1, passed=1)})
+    def test_missing_test_identity_cannot_replace_the_report(self):
+        for value in (["bad"], "", " ", "/wrong/identifier"):
+            malformed = document("Passed")
+            malformed["testNodes"][0]["children"][0]["nodeIdentifier"] = value
+            with self.subTest(value=value):
+                run = suite_results(malformed)
+                self.assertTrue(run.incomplete)
+                self.assertFalse(run.observed)
+
+    def test_failure_rate_weights_suite_and_isolated_rates_equally(self):
+        suite = {ID: Counts(failed=1, passed=1)}
         rows = flaky_rows(suite, {ID: Counts(failed=1, passed=3)})
         self.assertIn("37.5%  suite 1/2  tight 1/4", console_report(rows, top=1))
         report = markdown_report(
@@ -77,28 +80,36 @@ class FlakyResultsTests(unittest.TestCase):
             flaky_rows(suite_results(document("Skipped")).observed, {})
 
     def test_repetitions_override_the_parent_but_argument_variants_do_not(self):
-        repetitions = [
-            {"nodeType": "Repetition", "result": result}
-            for result in ("Failed", "Passed")
-        ]
-        repeated = document("Failed", children=repetitions)
+        def repetition(number, result):
+            return {
+                "nodeType": "Repetition",
+                "nodeIdentifier": number,
+                "result": result,
+            }
+
+        first = repetition("1", "Failed")
+        second = repetition("2", "Passed")
+        repeated = document("Failed", children=[first, second])
         self.assertEqual(retry_results(repeated, ID, 2), Counts(failed=1, passed=1))
-        same_input = document(
-            "Failed",
-            children=[
-                {"nodeType": "Arguments", "result": "Failed", "children": repetitions}
-            ],
-        )
-        self.assertEqual(retry_results(same_input, ID, 2), Counts(failed=1, passed=1))
-        arguments = document(
-            "Failed",
-            children=[
-                {"nodeType": "Arguments", "result": "Failed", "children": repetitions},
-                {"nodeType": "Arguments", "result": "Passed"},
-            ],
-        )
-        self.assertEqual(retry_results(arguments, ID, 2), Counts(failed=1))
+
+        # The same argument can occur twice in one invocation. The other
+        # argument always passes, even on the first (failed) invocation.
+        duplicate = {
+            "nodeType": "Arguments",
+            "result": "Failed",
+            "children": [first, first, second, second],
+        }
+        passing = {
+            "nodeType": "Arguments",
+            "result": "Passed",
+            "children": [second, repetition("1", "Passed")],
+        }
+        arguments = document("Failed", children=[duplicate, passing])
+        self.assertEqual(retry_results(arguments, ID, 2), Counts(failed=1, passed=1))
         self.assertEqual(suite_results(arguments).observed, {ID: Counts(failed=1)})
+
+        passing["children"] = [second]
+        self.assertEqual(retry_results(arguments, ID, 2), Counts(failed=1))
 
     def test_summary_requires_consistent_counts_for_the_isolated_test(self):
         aggregate = document("Failed")
@@ -124,6 +135,14 @@ class FlakyResultsTests(unittest.TestCase):
         ):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 summary_results({**summary, **change}, ID, 5, document=aggregate)
+        for status in ("Failed", "Cancelled"):
+            with self.subTest(status=status), self.assertRaises(ValueError):
+                summary_results(
+                    {"result": status, "failedTests": 0, "passedTests": 2},
+                    ID,
+                    2,
+                    document={},
+                )
         with self.assertRaisesRegex(ValueError, "unexpected"):
             retry_results(document("Passed"), "CoreTests/Other/wrong()", 5)
 

@@ -4,12 +4,13 @@ The Apple commands invoke ``xcresulttool``.
 This module owns the schema-tolerant tree walk used by their reports.
 """
 
+from collections import Counter
 from dataclasses import dataclass
 import json
 import math
 from pathlib import Path
 import re
-from typing import Iterable, Iterator, Mapping, Sequence, Tuple
+from typing import Iterable, Iterator, Mapping, Optional, Sequence, Tuple
 
 
 DURATION_COMPONENT = re.compile(r"(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>ms|h|m|s)")
@@ -73,7 +74,7 @@ class TestCase:
     bundle: str
     suites: Tuple[str, ...]
     name: str
-    node_identifier: str
+    node_identifier: Optional[str]
     result: str
     duration_seconds: float
     repetitions: Tuple[str, ...]
@@ -123,6 +124,45 @@ def load_test_cases(paths: Iterable[Path]) -> Iterator[TestCase]:
         yield from test_cases(document)
 
 
+def _repetition_results(
+    node: Mapping[str, object], arguments: Sequence[Mapping[str, object]]
+) -> Tuple[str, ...]:
+    if not arguments:
+        return tuple(
+            str(child.get("result") or "").lower()
+            for child in _children(node)
+            if child.get("nodeType") == "Repetition"
+        )
+
+    # Xcode nests repetitions under each input. Duplicate inputs can even
+    # share the same number. A logical retry only passes if every input did.
+    attempts: dict[str, list[str]] = {}
+    for argument in arguments:
+        previous = set(attempts)
+        counts = Counter()
+        for child in _children(argument):
+            if child.get("nodeType") != "Repetition":
+                continue
+            number = child.get("nodeIdentifier")
+            if not isinstance(number, str) or not number.strip():
+                return ()
+            counts[number] += 1
+            attempts.setdefault(number, []).append(
+                str(child.get("result") or "").lower()
+            )
+        # If the inputs can't be aligned, keep only the test's overall result.
+        if (previous and counts.keys() != previous) or len(set(counts.values())) != 1:
+            return ()
+    return tuple(
+        "failed"
+        if "failed" in results
+        else "passed"
+        if set(results) == {"passed"}
+        else "incomplete"
+        for results in attempts.values()
+    )
+
+
 def _walk(
     node: Mapping[str, object],
     bundle: str,
@@ -138,24 +178,21 @@ def _walk(
         suites = (*suites, name)
     elif node_type == "Test Case":
         identifier = node.get("nodeIdentifier")
+        # An omitted identifier can fall back to the suite and case names.
+        # An explicitly damaged identifier must not select a different test.
+        if "nodeIdentifier" in node and not isinstance(identifier, str):
+            identifier = ""
         arguments = [
             child for child in _children(node) if child.get("nodeType") == "Arguments"
         ]
-        # Distinct inputs can disagree without the test being flaky. Only
-        # descend through Arguments when all repetitions share one input.
-        parent = arguments[0] if len(arguments) == 1 else node
         yield TestCase(
             bundle=bundle,
             suites=suites,
             name=name or "?",
-            node_identifier=identifier if isinstance(identifier, str) else "",
+            node_identifier=identifier,
             result=str(node.get("result") or "").lower(),
             duration_seconds=test_duration(node),
-            repetitions=tuple(
-                str(child.get("result") or "").lower()
-                for child in _children(parent)
-                if child.get("nodeType") == "Repetition"
-            ),
+            repetitions=_repetition_results(node, arguments),
             parameterized=bool(arguments),
         )
 

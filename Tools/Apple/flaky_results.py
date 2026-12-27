@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Iterable
 
-from Tools.Testing.xcode_results import relative_test_identifier, test_cases
+from Tools.Testing.xcode_results import TestCase, relative_test_identifier, test_cases
 
 
 @dataclass(frozen=True)
@@ -36,6 +36,15 @@ class SuiteResults:
     incomplete: bool
 
 
+def _has_identity(case: TestCase) -> bool:
+    return (
+        case.bundle != "?"
+        and case.name != "?"
+        and case.node_identifier != ""
+        and all(part.strip() for part in case.only_testing_identifier.split("/"))
+    )
+
+
 def suite_results(document: dict) -> SuiteResults:
     """One observation per logical test per suite run, even for parameterized tests."""
     observed = {}
@@ -43,11 +52,7 @@ def suite_results(document: dict) -> SuiteResults:
     for case in test_cases(document):
         if case.result in ("skipped", "expected failure"):
             continue
-        if (
-            case.bundle == "?"
-            or case.name == "?"
-            or case.result not in ("passed", "failed")
-        ):
+        if not _has_identity(case) or case.result not in ("passed", "failed"):
             incomplete = True
             continue
         identifier = case.only_testing_identifier
@@ -60,7 +65,10 @@ def suite_results(document: dict) -> SuiteResults:
 def retry_results(document: dict, identifier: str, limit: int) -> Counts | None:
     """Prefer individual repetitions. None means we need the isolated summary."""
     cases = list(test_cases(document))
-    if any(case.only_testing_identifier != identifier for case in cases):
+    if any(
+        not _has_identity(case) or case.only_testing_identifier != identifier
+        for case in cases
+    ):
         raise ValueError(f"unexpected test in isolated run of {identifier}")
     if not cases:
         return None
@@ -102,10 +110,11 @@ def summary_results(
     # An aggregate cannot erase a known failure or turn a clean run into a
     # mixed one. An unreadable tests tree has no parent to compare.
     parents = {case.result for case in test_cases(document)}
+    expected = "Failed" if values[0] else "Passed"
     if (
         ("failed" in parents and not values[0])
         or (parents == {"passed"} and values[0])
-        or (summary.get("result") == "Passed" and values[0])
+        or summary.get("result", expected) != expected
     ):
         raise ValueError("retry counts contradict the result")
     failures = summary.get("testFailures", [])
