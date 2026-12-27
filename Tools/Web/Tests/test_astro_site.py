@@ -1,10 +1,41 @@
 import os
 from pathlib import Path
+import signal
 import tempfile
 import unittest
 from unittest.mock import patch
 
+from Tools import process_group
+from Tools.Web.astro_preview import serve_astro
 from Tools.Web.astro_site import astro_command, resolve_mise, stage_workspace
+
+
+class ForegroundPreviewTests(unittest.TestCase):
+    def test_cancel_during_preparation_removes_inputs_without_starting_the_server(self):
+        def prepare(workspace):
+            (workspace / "catalog.json").write_text("[]")
+            # A missing handler should fail the test without killing the runner.
+            signal.getsignal(signal.SIGTERM)(signal.SIGTERM, None)
+            if setup_failure:
+                raise ValueError("build interrupted")
+            return {}
+
+        with (
+            tempfile.TemporaryDirectory() as temporary,
+            patch.object(process_group, "child") as launch,
+        ):
+            site = Path(temporary)
+            previous = signal.getsignal(signal.SIGTERM)
+            for setup_failure in (False, True):
+                with (
+                    self.subTest(setup_failure=setup_failure),
+                    self.assertRaises(process_group.Interrupted) as stopped,
+                ):
+                    serve_astro(site, "preview", prepare=prepare, port=4321)
+                self.assertEqual(stopped.exception.code, 143)
+                self.assertIs(signal.getsignal(signal.SIGTERM), previous)
+                self.assertEqual(list((site / ".build").iterdir()), [])
+            launch.assert_not_called()
 
 
 class AstroMiseResolutionTests(unittest.TestCase):

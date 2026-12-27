@@ -49,7 +49,8 @@ Build and serve the production output locally:
 mise exec -- npm run preview --prefix Web/InstallerKit -- --fixture full
 ```
 
-The preview command builds into a temporary directory and removes it after the server stops.
+Dev and preview keep the catalog, artwork and install files in a [private directory](../../Tools/Web/astro_preview.py) until the server stops.
+If shutdown cannot be confirmed, the command fails and prints the retained path. Confirm the server and its children have stopped before removing that directory.
 Each invocation has separate generated files, including Astro and Vite caches. A preview can run alongside tests.
 Dependency installation needs network access. Rendering and fixture previews work offline.
 

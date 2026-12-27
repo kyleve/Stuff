@@ -22,7 +22,8 @@ mise exec -- npm run test:browser --workspace stuff-flyover-site
 
 The preview command serves an existing `./flyover export`, including the viewer built at export time.
 The dev command uses current viewer source. Give `--output` the directory from either `./flyover capture` or `./flyover export`.
-Each server owns a temporary copy. Restart the server after a new export.
+Each server owns a [temporary copy](../../Tools/Web/astro_preview.py). Restart the server after a new export.
+If shutdown cannot be confirmed, the command fails and prints the retained path. Confirm the server and its children have stopped before removing that directory.
 Both commands accept `--output`, `--port`, and `--lan`. The default bind address is loopback.
 
 To work on the viewer with a saved capture, run `mise exec -- npm run dev -w Web/Flyover -- --output "Data É"`.

@@ -39,6 +39,15 @@ class TimedCommandTests(unittest.TestCase):
         with timed("/bin/bash", "-c", "kill -TERM $$") as command:
             self.assertEqual(command.wait(timeout=10), 143)
 
+    def test_terminal_hangup_stops_the_separate_session(self):
+        with timed("/bin/bash", "-c", "echo $$; exec sleep 20") as command:
+            self.assertTrue(select.select([command.stdout], [], [], 5)[0])
+            leader = int(command.stdout.readline())
+            command.send_signal(signal.SIGHUP)
+            self.assertEqual(command.wait(timeout=10), 129)
+            with self.assertRaises(ProcessLookupError):
+                os.kill(leader, 0)
+
     def test_timeout_allows_cleanup_without_converting_it_to_success(self):
         with timed(
             "/bin/bash", "-c", 'trap "echo stopped; exit 0" TERM; sleep 20', seconds=1

@@ -149,7 +149,7 @@ The owner selected this work in [Q-56–58](README.md#questions-and-resolutions)
 ## Progress
 
 - [x] Separate the Flyover preview and check its imports.
-- [ ] Share foreground supervision and verify the inputs.
+- [x] Share foreground supervision and verify the inputs.
 - [ ] Give the browser setup and rendering references to their workspaces.
 - [ ] Verify discovery, deadlines, reports and full coverage. Update [CI documentation](../../Tools/README.md#web-checks-on-circleci) and hand [07](07-circleci-macos.md#refinement-trigger-and-resume-point) the actual setup and results.
 
@@ -163,6 +163,14 @@ December 27, 2026. The owner requested all four steps under [the reviewed revisi
 
 Help, invalid ports, missing inputs, links and protected paths agreed. Unknown options produced the same diagnostic and exit 1. Each top-level usage line lists its own commands. Flyover’s 92 Python tests, 17 web units, Astro checks, shell suite, ShellCheck and lint tests passed. An indirect import of the exporter broke the [new rule](../../.importlinter) as expected.
 
+### 2. Keep previews alive only for their owners
+
+The [foreground runner](../../Tools/Web/astro_preview.py) now owns setup, the Astro process group and cleanup. [InstallerKit](../../Tools/InstallerKit/installer_site_preview.py) finishes copying its local inputs before releasing the producer’s directory. Dev and preview served identical feeds and six active manifests for `retired`. Neither served the retired Where manifest. Build failures, exit 17 and restricted credentials remain covered.
+
+Interrupting four Flyover and two installer launches returned 130 or 143, closed their ports and removed their temporary files. The managed editor still responded. Simulating an uncertain stop in both modes of both products retained the serving inputs and printed their paths.
+
+Review exposed two windows beyond the original checks. Termination during staging could leave files behind. A terminal hangup could kill the owner without reaching the separate session. Setup and cleanup now defer cancellation, and [the process supervisor](../../Tools/process_group.py) also forwards hangups. A real termination during preparation removed the staged files. Hanging up a live viewer returned 129 and closed the port. [Setup](../../Tools/Web/Tests/test_astro_site.py) and [hangup](../../Tools/CI/Tests/test_timeout.py) have regression checks.
+
 ## Refinement trigger and resume point
 
-Continue with [foreground supervision](#commit-2--keep-temporary-inputs-alive-for-astro).
+Continue with [workspace browser setups](#commit-3--run-both-browser-suites-without-a-ci-server).

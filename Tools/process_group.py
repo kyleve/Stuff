@@ -8,6 +8,11 @@ import sys
 import time
 
 
+# A terminal can hang up while a command runs in its own session. The
+# parent is then the only process that can tell the group to stop.
+CANCELLATION_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+
+
 class Interrupted(SystemExit):
     def __init__(self, number: int):
         self.number = number
@@ -77,8 +82,7 @@ def child(command, *, supervisor=False, grace=2, **options):
             _signal_group(process, number)
 
     previous = {
-        number: signal.signal(number, interrupt)
-        for number in (signal.SIGINT, signal.SIGTERM)
+        number: signal.signal(number, interrupt) for number in CANCELLATION_SIGNALS
     }
     try:
         process = subprocess.Popen(command, start_new_session=True, **options)

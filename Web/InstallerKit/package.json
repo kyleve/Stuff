@@ -4,9 +4,9 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "cd ../.. && python3 -m Tools.InstallerKit.installer_site_preview dev",
+    "dev": "cd ../.. && exec python3 -B -m Tools.InstallerKit.installer_site_preview dev",
     "build": "cd ../.. && python3 -m Tools.InstallerKit.installer_update_site build",
-    "preview": "cd ../.. && python3 -m Tools.InstallerKit.installer_site_preview preview",
+    "preview": "cd ../.. && exec python3 -B -m Tools.InstallerKit.installer_site_preview preview",
     "check": "ASTRO_TELEMETRY_DISABLED=1 astro check",
     "test:unit": "cd ../.. && python3 -B -m Tools.Tests.Fixtures.installer_update_fixtures --test"
   }

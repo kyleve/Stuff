@@ -1,4 +1,4 @@
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import nullcontext, redirect_stderr, redirect_stdout
 import io
 import json
 import os
@@ -7,8 +7,9 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
+from Tools import process_group
 from Tools.InstallerKit.catalog_project import tool_paths
 from Tools.InstallerKit.installer_site_preview import main
 from Tools.InstallerKit.Examples.installer_update_fixtures import site_scenarios
@@ -105,11 +106,11 @@ sys.exit(17)
                 for name, data in read_tree(root).items()
                 if name == "updates.json" or name.startswith("manifests/")
             }
-            return subprocess.CompletedProcess(command, 0)
+            return nullcontext(Mock(wait=Mock(return_value=0)))
 
         with (
             patch.dict(os.environ, GH_TOKEN="test-token"),
-            patch("Tools.InstallerKit.installer_site_preview.run", side_effect=inspect),
+            patch.object(process_group, "child", side_effect=inspect),
             redirect_stdout(io.StringIO()),
         ):
             for mode in ("dev", "preview"):
@@ -128,33 +129,43 @@ sys.exit(17)
 
     def test_production_preview_builds_before_serving_and_stops_on_build_failure(self):
         with (
+            tempfile.TemporaryDirectory() as build_root,
+            patch(
+                "Tools.InstallerKit.installer_site_preview.ASTRO_ROOT", Path(build_root)
+            ),
             patch(
                 "Tools.InstallerKit.installer_site_preview.render_site",
                 side_effect=ValueError("template failed"),
             ) as build,
-            patch("Tools.InstallerKit.installer_site_preview.run") as serve,
+            patch.object(process_group, "child") as serve,
             redirect_stderr(io.StringIO()) as stderr,
         ):
             self.assertEqual(main(["preview"]), 1)
+            self.assertEqual(list((Path(build_root) / ".build").iterdir()), [])
         build.assert_called_once()
         serve.assert_not_called()
         self.assertIn("template failed", stderr.getvalue())
 
-    def test_interrupt_returns_130_and_removes_temporary_inputs(self):
-        workspaces = []
-
-        def interrupt(*args, **kwargs):
-            command = args[0]
-            workspaces.append(Path(command[command.index("--root") + 1]))
-            raise KeyboardInterrupt
-
-        with (
-            patch(
-                "Tools.InstallerKit.installer_site_preview.run",
-                side_effect=interrupt,
-            ),
-            redirect_stdout(io.StringIO()),
-        ):
-            self.assertEqual(main(["dev"]), 130)
-        self.assertEqual(len(workspaces), 1)
-        self.assertFalse(workspaces[0].exists())
+    def test_uncertain_shutdown_keeps_catalog_and_public_inputs(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            with (
+                patch(
+                    "Tools.InstallerKit.installer_site_preview.ASTRO_ROOT",
+                    Path(temporary),
+                ),
+                patch.object(
+                    process_group, "child", side_effect=process_group.UnconfirmedStop(1)
+                ) as run,
+                redirect_stdout(io.StringIO()),
+                redirect_stderr(io.StringIO()) as diagnostic,
+                self.assertRaises(process_group.UnconfirmedStop),
+            ):
+                main(["dev"])
+            env = run.call_args.kwargs["env"]
+            workspace = Path(env["INSTALLER_SITE_CACHE"]).parent
+            self.assertIn(str(workspace), diagnostic.getvalue())
+            catalog = Path(env["INSTALLER_SITE_DATA"])
+            public = Path(env["INSTALLER_SITE_PUBLIC"])
+            self.assertTrue(catalog.is_file())
+            self.assertTrue((public / "updates.json").is_file())
+            self.assertTrue((public / "manifests/where/main/1-1.plist").is_file())

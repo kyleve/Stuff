@@ -414,7 +414,7 @@ cp "$ROOT"/Tools/Flyover/*.py "$CLEAN_REPO/Tools/Flyover/"
 cp "$ROOT/Tools/Apple/xcode.py" "$CLEAN_REPO/Tools/Apple/"
 cp "$ROOT/Tools/Testing/test_targets.py" "$CLEAN_REPO/Tools/Testing/"
 cp "$ROOT/Tests/Project.swift" "$CLEAN_REPO/Tests/"
-cp "$ROOT/Tools/Web/astro_site.py" "$CLEAN_REPO/Tools/Web/"
+cp "$ROOT"/Tools/Web/astro_{site,preview}.py "$CLEAN_REPO/Tools/Web/"
 cp "$ROOT"/Tools/{file_access,png,process_group,repository}.py "$CLEAN_REPO/Tools/"
 chmod +x "$CLEAN_REPO/flyover"
 git -C "$CLEAN_REPO" init -q

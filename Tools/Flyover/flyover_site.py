@@ -5,13 +5,11 @@ import json
 import os
 from pathlib import Path
 import shutil
-import signal
-import subprocess
 import sys
 import tempfile
 
+from Tools.Web.astro_preview import serve_astro
 from Tools.Web.astro_site import (
-    astro_command,
     build_astro,
     build_environment,
     stage_workspace,
@@ -84,70 +82,24 @@ def serve(mode, directory, port, lan):
     artifact = (
         validate_capture(directory) if mode == "dev" else validate_artifact(directory)
     )
-    BUILD_ROOT.mkdir(exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix=f"{mode}-", dir=BUILD_ROOT) as temporary:
-        workspace = Path(temporary)
+
+    def prepare(workspace):
         public = workspace / "public"
         public.mkdir()
         output = workspace / "site"
         copy_artifact(artifact, public if mode == "dev" else output)
         env = prepare_workspace(workspace, public, os.environ)
-        arguments = [
-            mode,
-            "--ignore-lock",
-            "--port",
-            str(port),
-            "--outDir",
-            str(output),
-        ]
         if lan:
-            arguments += ["--host", "0.0.0.0"]
             print(
                 "Warning: LAN preview has no authentication or TLS. Use a trusted network.",
                 flush=True,
             )
-        else:
-            arguments += ["--host", "127.0.0.1"]
         print(f"Flyover {mode}: {directory}", flush=True)
-        process = subprocess.Popen(
-            astro_command(SITE, workspace, *arguments),
-            cwd=SITE,
-            env=env,
-            start_new_session=True,
-        )
-        interrupted = None
+        return env
 
-        def interrupt(number, _frame):
-            nonlocal interrupted
-            interrupted = number
-            raise KeyboardInterrupt
-
-        previous = {
-            number: signal.signal(number, interrupt)
-            for number in (signal.SIGINT, signal.SIGTERM)
-        }
-        try:
-            status = process.wait()
-            return status if status >= 0 else 128 - status
-        except KeyboardInterrupt:
-            return 128 + (interrupted or signal.SIGINT)
-        finally:
-            for number, handler in previous.items():
-                signal.signal(number, handler)
-            if process.poll() is None:
-                # The child can exit between poll and killpg.
-                try:
-                    os.killpg(process.pid, signal.SIGTERM)
-                except ProcessLookupError:
-                    process.wait()
-                try:
-                    process.wait(timeout=5)
-                except subprocess.TimeoutExpired:
-                    try:
-                        os.killpg(process.pid, signal.SIGKILL)
-                    except ProcessLookupError:
-                        process.wait()
-                    process.wait()
+    return serve_astro(
+        SITE, mode, prepare=prepare, port=port, host="0.0.0.0" if lan else "127.0.0.1"
+    )
 
 
 def main(argv=None):
