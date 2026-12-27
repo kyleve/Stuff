@@ -333,7 +333,11 @@ The unit worker runs every logical unit bundle and enumerates the compiled snaps
 
 ### Web checks on CircleCI
 
-The [web worker](CI/web_worker.py) installs Node, Python and uv through mise and runs `npm ci` once. Workspaces own optional `setup:browser` steps such as [Station Type’s rendering references](../Web/SubwayMosaic/README.md#rendering-snapshots). The worker checks and unit-tests all workspaces, runs the Flyover shell command tests and invokes each workspace’s `test:browser` script. Every configured Playwright project needs a passing case. Inspect JSON reports and traces under the `web` artifact.
+The [web worker](CI/web_worker.py) installs Node, Python and uv through mise and runs `npm ci` once. Workspaces own optional `setup:browser` steps such as [Station Type’s rendering references](../Web/SubwayMosaic/README.md#rendering-snapshots). The worker checks and unit-tests all workspaces, runs the Flyover shell command tests and runs every declared browser suite.
+
+To add a suite, give the npm workspace a `test:browser` script that runs `playwright test`. The worker discovers scripts with `npm query .workspace`. A workspace with `tests/browser/` or `playwright.config.ts` must supply that command. Chromium and WebKit are installed. Add any new engine to the installation step.
+
+CI forbids focused tests and runs two workers per suite. Each project needs a pass in a fresh report. Failed cases, retries and missing results fail the job. Inspect the workspace’s JSON report and traces under the `web` artifact. The 30-minute budget includes checkout. Each command must finish and its process group must stop before the worker trusts its output.
 
 On macOS with mise and Git LFS installed, run `python3 -m Tools.CI.web_worker` at the root to reproduce the job. It replaces `node_modules` with a clean install and prints the results directory. For a smaller check, run [Station Type](../Web/SubwayMosaic/README.md#check-the-editor) or [Flyover](../Web/Flyover/README.md#commands) directly. Each browser suite builds its own site and serves it on a free loopback port inside Playwright.
 
