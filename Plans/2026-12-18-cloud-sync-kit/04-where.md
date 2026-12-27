@@ -286,14 +286,16 @@ Mount the same summary on the calendar and inside a trip editor. Subscribe once 
 
 **Follow Save back to its source.** Open the trip with [`root.reader.edit()`](WhereModel.swift#L247-L251). Stage Spain, then open a sheet with [`editor.reader.edit()`](02-local-contexts.md#where-does-a-new-editor-save). Canceling the sheet must leave Spain intact. Repeat with a valid date change. Saving the sheet should update the parent once. Undo should restore its dates and keep Spain. Cancel the parent. The calendar must still show France 10–15.
 
-**Could the sheet start before the parent stages Spain?** Compare two runs from France 10–15. In both, open the sheet on Spain, extend departure to March 20 and save only the sheet. Then Reset the parent’s destination. This comparison assumes the first run is allowed.
+**Reset shows who owns the destination.** Compare two runs from France 10–15. Choose Spain in the parent and stage it only in the second run. In both, [open the sheet on Spain](02-local-contexts.md#where-does-a-new-editor-save), extend departure to March 20 and save only the sheet. Then reset the parent’s live stay.
 
 | Parent before opening the sheet | Parent after the sheet saves | Parent after Reset | Calendar |
 | --- | --- | --- | --- |
 | Spain is still private input | Spain 10–20 | **France** 10–20 | France 10–15 |
 | The parent staged Spain | Spain 10–20 | **Spain** 10–20 | France 10–15 |
 
-If both runs keep Spain, the sheet silently submitted the parent’s private edit. Now try March 9–10 with the parent privately showing arrival on the 1st. The sheet changes departure to the 8th. Its displayed 1–8 is valid, but applying just its departure gives 9–8. Reject the save, keep both inputs editable and create no commit. Repeat with a [shared day](02-local-contexts.md#where-does-a-new-editor-save) and require fresh review if a missing neighbor changes the move.
+If both runs keep Spain, the sheet silently submitted the parent’s private edit. Repeat the first run without changing the dates. The sheet’s Save must return `nil`, add no Undo step and leave Spain available to reset.
+
+**Validate the dates the parent would accept.** Try March 9–10 with the parent privately showing arrival on the 1st. The sheet changes departure to the 8th. Its displayed 1–8 is valid, but applying just its departure gives 9–8. Reject the save, keep both inputs editable and create no commit. Repeat with a [shared day](02-local-contexts.md#where-does-a-new-editor-save) and require fresh review if a missing neighbor changes the move.
 
 **Change the source before tapping Edit.** Display France at S42, then let S43 change the destination to Spain. An editor opened by ID must show Spain before taking input. Repeat with a deleted stay and check the editor cannot recreate it. Closing the parent or switching accounts must reject late saves and end delivery to the old summary.
 
@@ -676,7 +678,7 @@ Require an independently verified restore, a trustworthy first read, a way to pr
 
 ## Refinement and resume point
 
-**Next design review.** Review [a sheet opened on valid but unsubmitted input](#which-trip-does-a-summary-show) and [recovery during observation](#query-a-trip-while-editing). Decide what happens if [another screen changes a value during confirmation](#two-forms-for-the-same-stay). Walk the [delayed Ontario lookup](#use-the-existing-launch-gate) and [sheet cancellation](#prove-one-workflow-before-moving-the-rest) through the two Swift sketches. Use [the Nevada correction](#when-other-hides-a-changed-visit) to check declared inputs and [when a saved result is safe](README.md#q-14). No integration has started.
+**Next design review.** Decide what happens if [another screen changes a value during confirmation](#two-forms-for-the-same-stay). Review [recovery during observation](#query-a-trip-while-editing). Walk the [delayed Ontario lookup](#use-the-existing-launch-gate) and [sheet cancellation](#prove-one-workflow-before-moving-the-rest) through the two Swift sketches. Use [the Nevada correction](#when-other-hides-a-changed-visit) to check declared inputs and [when a saved result is safe](README.md#q-14). No integration has started.
 
 **Before adoption.** Refine after [02](02-local-contexts.md#refinement-and-resume-point) and [03](03-transport.md#refinement-and-resume-point) demonstrate a viable path. Require answers for [transport](README.md#q-03), [first access and recovery](README.md#q-04), [complete commits](README.md#q-06), [attachments](README.md#q-07) and [portable backups](README.md#q-10). Start with [two independent edits](#test-a-merge-from-where), then interrupt a [linked move](#test-a-linked-move-from-where). Before rehearsing a transition, review the [checks for older versions](#when-to-freeze-the-model), [returning devices](#should-recording-preferences-sync) and [release evidence](#release-evidence).
 
