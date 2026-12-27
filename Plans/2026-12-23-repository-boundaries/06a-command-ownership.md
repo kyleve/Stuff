@@ -12,7 +12,7 @@ Today a macro test can fail on the backup upgrader before a single macro runs, a
 2. **Run only what a focused request needs.** Plain `./test` keeps all models, host tests and both native suites. Named tests and snapshots keep their build inputs. Full CI keeps every check.
 3. **Let Flyover own recording.** Tests and recordings share the code that runs Xcode. Flyover chooses the method, owns the files and decides when to retry.
 4. **Keep root commands small.** Move Apple execution, profiling and flakiness analysis under `Tools/Apple`. If no results are usable, `./flaky` must fail and preserve the last report.
-5. **Catch Ruby cycles in lint.** Check literal relative imports across the checkout, including a reverse import inside a rarely used option.
+5. **Catch Ruby cycles in lint.** Start with literal relative imports across the checkout. [06a.1](06a.1-fastlane-gem.md) adds package rules when Fastlane gets its local gem.
 6. **Rename `./prototype` to `./web-prototype`.** Require one explicit project. Give Station Type its own workspace commands backed by the same preview manager. Retire the old name without an alias.
 
 ## Review focus
@@ -206,6 +206,8 @@ Use [the pinned Ruby’s Prism parser and TSort](README.md#what-can-a-ruby-packa
 
 [Discovered test files](../../Tools/Testing/tool_tests.rb#L30-L36), [loading the extensionless agent command](../../Tools/Agents/Tests/sync_agents_test.rb#L8-L9) and [the trusted signing controller](../../Tools/InstallerKit/signing_preflight.rb#L23-L24) still use computed `require` or `load`. Preserve those boundaries. The rule cannot prove absence of runtime dependencies. [08](08-affected-checks.md) must still group uncertain consumers.
 
+**Keep this step small.** The current checkout has no gem of its own. A conditional `require 'stuff_signing'` inside a future gem would evade the relative-only check. [The trial](README.md#what-did-the-fastlane-gem-prove) caught it by resolving the gem name too. Add that rule, the public interface and an explicit suite together in [06a.1](06a.1-fastlane-gem.md#which-imports-can-cross-the-boundary). No package conversions or Python ports in 06a itself.
+
 ## Steps
 
 Each step should leave working commands. Keep [tool guidance](../../Tools/AGENTS.md), [testing instructions](../../.agents/skills/running-tests/SKILL.md) and [the trial rule](README.md#which-checks-should-survive-a-trial) beside the behavior they govern.
@@ -256,21 +258,23 @@ On failure or interruption stop and reap children first. Keep logs, the last pub
 
 ## Not required and explicitly avoided
 
-Keep [X-01–03](README.md#not-required-and-explicitly-avoided) and [the event policy](01-run-every-test.md#how-it-works). No automatic skips, new jobs, provider move, live signing, publication, settings change or new app. Leave unrelated wrappers and package conversions alone. [07](07-circleci-macos.md) evaluates layouts. [07a](07a-ci-migration.md) migrates them. [08](08-affected-checks.md) can use the independent operations after they exist.
+Keep [X-01–03](README.md#not-required-and-explicitly-avoided) and [the event policy](01-run-every-test.md#how-it-works). No automatic skips, new jobs, provider move, live signing, publication, settings change or new app. Keep the current signing, host and tool implementations until their [separate migrations](README.md#where-should-ruby-stop). [07](07-circleci-macos.md) evaluates layouts. [07a](07a-ci-migration.md) migrates them. [08](08-affected-checks.md) can use the independent operations after they exist.
 
 ## Decisions and revisions
 
 December 26, 2026. The owner requested refinement and discussion of [the outline](https://github.com/kyleve/Stuff/blob/40379338fdb9f6f5a8de27a23e9157b416749160/Plans/2026-12-23-repository-boundaries/06a-command-ownership.md) before implementation. [Q-42](README.md#questions-and-resolutions) narrows focused requests. [Q-51](README.md#questions-and-resolutions) protects the last flakiness report. [Q-52–53](README.md#questions-and-resolutions) move Bumper entirely into lint and remove it from both recording paths. [Q-55](README.md#questions-and-resolutions) names the web launcher. The initial plan changed its name in the editor instructions too. After [Q-56–58](README.md#questions-and-resolutions), the editor instead calls the shared manager through npm. The remaining web work belongs to [06b](06b-web-tooling.md). The proposed module placement follows [the layout comparison](README.md#where-should-the-private-commands-live).
 
+December 26. [Q-27 and Q-60–61](README.md#questions-and-resolutions) keep the literal check here and split the migration by owner. The Ruby commands and suite names above describe the state at the end of 06a. [06a.3](06a.3-python-tools.md) later changes the host callers and [06a.5](06a.5-ruby-scope.md) retires general Ruby test discovery. Keep the results through each move.
+
 [05’s reservation model](README.md#can-a-retry-start-the-same-capture-twice) concerns overlapping workflow starts. Neither reservation nor the single-worker schedule changes here. Check the local ordering risk directly. Interrupt a live writer and prove it stops before the next attempt. No new model is needed for this change.
 
 ## Progress and execution record
 
-No implementation started. [Discovery](README.md#which-local-requests-trigger-unrelated-work) covers the current command and simulated failures. The [managed preview trial](README.md#can-a-product-share-the-server-without-using-the-prototype-command) used a disposable copy. The [#820](https://github.com/kyleve/Stuff/pull/820) feedback check at 03:22 UTC on December 27 found no comments, reviews or threads at [`40379338f`](https://github.com/kyleve/Stuff/commit/40379338fdb9f6f5a8de27a23e9157b416749160).
+No implementation started. [Discovery](README.md#which-local-requests-trigger-unrelated-work) covers the current command and simulated failures. The [managed preview trial](README.md#can-a-product-share-the-server-without-using-the-prototype-command) used a disposable copy. The [#820](https://github.com/kyleve/Stuff/pull/820) feedback check at 03:22 UTC on December 27 found no comments, reviews or threads at [`40379338f`](https://github.com/kyleve/Stuff/commit/40379338fdb9f6f5a8de27a23e9157b416749160). The [migration review](README.md#reviewing-the-ruby-boundary) rechecked the scope. No new PR feedback at `7bd894335` as of 04:07 UTC on December 27.
 
 ## Refinement trigger and resume point
 
-Discuss the boundaries with the owner. Implementation requires a separate request. Recheck the current callers, feedback on [#820](https://github.com/kyleve/Stuff/pull/820) and the [plan review](README.md#reviewing-the-command-split) before beginning.
+Discuss the boundaries with the owner. Implementation requires a separate request. Before beginning, recheck the current callers, feedback on [#820](https://github.com/kyleve/Stuff/pull/820), the [command review](README.md#reviewing-the-command-split) and the [migration review](README.md#reviewing-the-ruby-boundary).
 
 ## Outcome
 

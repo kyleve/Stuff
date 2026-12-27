@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="472" height="398" viewBox="0 0 472 398" role="img" aria-labelledby="title desc">
+  <title id="title">Refreshing Where during local signing setup</title>
+  <desc id="desc">Today the Ruby command starts Python setup. Python invokes the same command again to refresh. In the proposal Python setup calls a private lane launcher directly. Both paths end in Fastlane Match. The drawing omits checks and subsequent enablement.</desc>
+  <rect width="472" height="398" fill="#fff"/>
+  <g font-family="Helvetica Neue, Arial, sans-serif" fill="#193149" text-anchor="middle">
+    <text x="236" y="29" font-size="22" font-weight="bold">Refreshing Where during setup</text>
+    <text x="236" y="55" font-size="17" font-family="Menlo, monospace">./signing setup --app where</text>
+    <g font-size="18" font-weight="bold">
+      <text x="122" y="92">Today</text>
+      <text x="350" y="92">After 06a.2</text>
+    </g>
+    <g stroke="#8199b1" fill="#eff4f9">
+      <rect x="16" y="107" width="212" height="36" rx="7"/>
+      <rect x="244" y="107" width="212" height="36" rx="7"/>
+      <rect x="16" y="163" width="212" height="36" rx="7"/>
+      <rect x="244" y="163" width="212" height="36" rx="7"/>
+      <rect x="16" y="303" width="212" height="54" rx="7"/>
+      <rect x="244" y="303" width="212" height="54" rx="7"/>
+    </g>
+    <rect x="16" y="219" width="212" height="64" rx="7" stroke="#be8657" fill="#fff3e6"/>
+    <rect x="244" y="219" width="212" height="64" rx="7" stroke="#589b8a" fill="#e3f4ee"/>
+    <g stroke="#577287" stroke-width="1.8" fill="none" stroke-linejoin="round">
+      <path d="M122 143v16m-5-6 5 6 5-6 M122 199v16m-5-6 5 6 5-6 M122 283v16m-5-6 5 6 5-6"/>
+      <path d="M350 143v16m-5-6 5 6 5-6 M350 199v16m-5-6 5 6 5-6 M350 283v16m-5-6 5 6 5-6"/>
+    </g>
+    <g font-size="17">
+      <text x="122" y="131">Ruby parses options</text>
+      <text x="350" y="131">Python parses options</text>
+      <text x="122" y="187">Python setup</text>
+      <text x="350" y="187">Python setup</text>
+      <text x="122" y="245" font-family="Menlo, monospace">./signing refresh</text>
+      <text x="122" y="269" fill="#87460a" font-weight="bold">Parse options again</text>
+      <text x="350" y="245">Private lane launcher</text>
+      <text x="350" y="269" fill="#125f52" font-weight="bold">Use parsed values</text>
+      <text x="122" y="325">Fastfile → workflow</text>
+      <text x="350" y="325">Fastfile → local gem</text>
+      <text x="122" y="347">Fastlane Match</text>
+      <text x="350" y="347">Fastlane Match</text>
+      <text x="236" y="383" fill="#435d74">Checks and later enablement omitted.</text>
+    </g>
+  </g>
+</svg>

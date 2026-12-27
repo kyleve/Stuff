@@ -26,7 +26,8 @@ Compare old and new runs on the same revision and [event](07-circleci-macos.md#w
 | --- | --- |
 | Malformed Apple string catalog on an upper PR | Lint fails without starting a simulator. Check the actual trigger, immediate base and provider identity. |
 | Broken link from a new site to the app library | The individual builders pass. [05.2](05.2-offline-assembly.md#how-can-ci-check-the-whole-site) fails by itself and in full validation on the tested revision. No Pages upload occurs in validation. |
-| Failing backup upgrade | [06a’s backup check](06a-command-ownership.md#what-could-a-macro-decision-accidentally-skip) fails even if the worker never requests macros. |
+| Failing backup upgrade | [The migrated backup check](06a.3-python-tools.md#what-can-move-independently) fails even if the worker never requests macros. |
+| Missing gem tests or a broken controller | [The packaged suite and both unsigned probes](06a.1-fastlane-gem.md) need separate evidence. Break each independently. The Python tools passing cannot supply a missing result. |
 | Missing model result or canceled tool job | Require positive results for both tools and models on the same revision. A green result from one provider cannot stand in for the other. |
 | Missing snapshot report or mixed retry attempts | Native verification rejects the run, even for an empty assignment. |
 
@@ -60,6 +61,6 @@ Reconcile raw attempts against reported credits, failures and time to success. T
 
 ## Refinement trigger and resume point
 
-After the owner chooses a layout under [Q-44](README.md#questions-and-resolutions), use the [baseline measured after 06b](07-circleci-macos.md#refinement-trigger-and-resume-point) and the actual commands from 05.2, 06a and 06b to map each old result to its replacement. Resolve provider and cost-reporting assumptions. Specify the parallel trial, rollback procedure and owner decisions before cutover. Keep test selection off.
+After the owner chooses a layout under [Q-44](README.md#questions-and-resolutions), use the [baseline after the tool and web migrations](07-circleci-macos.md#refinement-trigger-and-resume-point) and the actual commands from 05.2, 06a, [06a.5](06a.5-ruby-scope.md) and 06b to map each old result to its replacement. Resolve provider and cost-reporting assumptions. Specify the parallel trial, rollback procedure and owner decisions before cutover. Keep test selection off.
 
-[US-01–04 and R-01, R-03, R-06, R-10, R-12, R-15–16](README.md#requirements) apply. Preserve [X-01–03](README.md#not-required-and-explicitly-avoided) and the [CI grouping rule](README.md#how-should-we-group-ci-checks). No migration has started.
+[US-01–04 and R-01, R-03, R-06, R-10, R-12, R-15–16, R-19](README.md#requirements) apply. Preserve [X-01–03](README.md#not-required-and-explicitly-avoided) and the [CI grouping rule](README.md#how-should-we-group-ci-checks). No migration has started.

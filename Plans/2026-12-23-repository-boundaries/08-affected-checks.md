@@ -31,6 +31,8 @@ Flyover always runs in this comparison. Predict whether the change also requires
 
 Apply [the independent execution rule](README.md#what-can-a-selector-request). In [06a’s Mac example](06a-command-ownership.md#what-could-a-macro-decision-accidentally-skip), omitting the macro command today would also drop attribution and backup tests. Keep all three together until each can run separately. Even then, skipping macros requires evidence that they are unaffected. Keeping the other two in that job would still start the Mac.
 
+When updating predictions after [the tool migrations](06a.5-ruby-scope.md), include the separate Fastlane gem suite and the [two unsigned probes](06a.1-fastlane-gem.md#can-one-controller-hide-a-broken-one). For example, changing the Python settings check can affect the Ruby archive without a Python import from the gem. Group those consumers together until the handoff is verified. Keep release authority out of validation.
+
 A shared test host or a snapshot shard is an execution choice. Keep model concerns and inexpensive global guards broad until a narrower decision would save meaningful work.
 
 ## What if a root command changes?

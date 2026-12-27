@@ -1,7 +1,7 @@
 # 07 · Decide which CI checks should run together
 
 - Status: outline
-- Depends on: [01 · Full validation](01-run-every-test.md), [02 · Inventory and trials](02-boundary-trials.md), [06b · Web workspace checks](06b-web-tooling.md)
+- Depends on: [01 · Full validation](01-run-every-test.md), [02 · Inventory and trials](02-boundary-trials.md), [06b · Web workspace checks](06b-web-tooling.md), [06a.5 · Final tool requirements](06a.5-ruby-scope.md)
 - Shared context: [Overview](README.md), [STU-407](https://linear.app/kve/issue/STU-407)
 
 ## Summary
@@ -16,12 +16,12 @@ Four jobs install web dependencies during a full run, but sharing an installatio
 
 The iOS builder runs Astro to generate pages for InstallerKit’s WebKit snapshots. Meanwhile the web worker is already setting up the same npm workspaces. Moving page generation there could shorten the Mac build, or leave it waiting behind browser setup.
 
-These are the [four installations](README.md#what-do-the-four-web-installs-buy) in full validation on this stack. Two jobs even have the same name.
+These are the [four installations](README.md#what-do-the-four-web-installs-buy) in full validation on this stack. Two jobs even have the same name. [05.2](05.2-offline-assembly.md#outcome) added Flyover to the earlier two-site integration test without adding an npm install.
 
 | Job | What the installation supports |
 | --- | --- |
 | GitHub Linux · Web Checks & Tests | Python and web lint run together. ESLint, Stylelint and the lint rule tests use the npm install. |
-| GitHub Mac · Repository tools | The Pages integration test runs the actual InstallerKit and Station Type builders. |
+| GitHub Mac · Repository tools | [05.2’s integration test](../../Tools/Pages/Tests/test_stage.py#L110-L145) builds InstallerKit, Station Type and Flyover using a synthetic Where capture. |
 | CircleCI Mac · Web Checks & Tests | Workspace checks and unit tests, the Flyover command and browser projects. |
 | CircleCI Mac · Build iOS Tests | The test project generates 12 offline pages for WebKit from synthetic catalogs. |
 
@@ -53,11 +53,11 @@ Do the same accounting for the shared native build, parallel snapshots, model ch
 
 ### Which checks actually require a Mac?
 
-Test portable groups on Linux without Apple tools. Look at the GIS converter, CircleCI helpers and Python and Ruby suites separately. One suite that shells out to Xcode need not dictate the environment for all the others. Keep Xcode-sensitive lint, Swift host tests and simulator work on Mac. Revisit [WebKit’s earlier Linux stall](../../CI_COST.md#measured-complete-validation-after-consolidation) before moving browser coverage. Require the same tests and assertions.
+Test portable groups on Linux without Apple tools. Look at the GIS converter, CircleCI helpers, ordinary Python tests, Ruby import check and packaged Fastlane suite separately. Measure the frozen bundle only where required. Include explicit YAML setup even with postinstall hooks disabled. One suite that shells out to Xcode need not dictate the environment for all the others. Keep Xcode-sensitive lint, Swift host tests and simulator work on Mac. Revisit [WebKit’s earlier Linux stall](../../CI_COST.md#measured-complete-validation-after-consolidation) before moving browser coverage. Require the same tests and assertions.
 
 ### How do we know the host checks came across?
 
-[06a](06a-command-ownership.md#what-could-a-macro-decision-accidentally-skip) identifies three checks inside one macro invocation. For every layout map each result through the job to its required status. Break CreditKit attribution, Where backup upgrades and Periscope macros one at a time. Keep the separate Mr Review checks when present.
+[06a](06a-command-ownership.md#what-could-a-macro-decision-accidentally-skip) identifies three checks inside one macro invocation. For every layout map each result through the job to its required status. Use [the migrated Python commands](06a.3-python-tools.md) for the two former Ruby suites. Break CreditKit attribution, Where backup upgrades and Periscope macros one at a time. Keep the separate Mr Review checks when present. Break the [gem suite](06a.1-fastlane-gem.md#which-imports-can-cross-the-boundary) and each controller preflight independently.
 
 Today [`Tool Tests`](../../.github/workflows/ci.yml) reads the outcomes of two jobs in the same Actions workflow. Once repository tools move to CircleCI, the existing `needs.test-tools.result` cannot supply that result. Compare requiring both statuses directly with a single result that verifies both succeeded for the same revision. A passing tool suite cannot compensate for a missing model result or vice versa.
 
@@ -69,8 +69,8 @@ Today [`Tool Tests`](../../.github/workflows/ci.yml) reads the outcomes of two j
 
 ## Refinement trigger and resume point
 
-Measure a fresh baseline after [06b](06b-web-tooling.md). Use [01’s hosted run](01-run-every-test.md#hosted-verification) and [the inventory](inventory.md) as historical references. Compare both layouts on the same revision, including [05.2’s assembly check](05.2-offline-assembly.md#how-can-ci-check-the-whole-site), [06a’s private commands](06a-command-ownership.md) and the same workspace-owned browser suites. Keep trials isolated from required jobs and release credentials.
+Measure a fresh baseline after both [06a.5](06a.5-ruby-scope.md) and [06b](06b-web-tooling.md). [Q-61](README.md#questions-and-resolutions) puts the comparison after the tool migrations so their setup changes do not count as CI savings. Use [01’s hosted run](01-run-every-test.md#hosted-verification) and [the inventory](inventory.md) as historical references. Compare both layouts on the same revision, including [05.2’s assembly check](05.2-offline-assembly.md#how-can-ci-check-the-whole-site), [06a’s private commands](06a-command-ownership.md) and the same workspace-owned browser suites. Keep trials isolated from required jobs and release credentials.
 
 Bring a check-to-job comparison, timed examples, forced failures and one recommended layout to the owner under [Q-44](README.md#questions-and-resolutions). Prefer the simpler direct move if regrouping brings no measured advantage. If coverage differs or the evidence is incomplete, identify the gap and leave the affected jobs intact. No provider, trigger, protection or selection change here.
 
-[US-01–04 and R-01, R-03, R-06, R-10, R-12, R-15–16](README.md#requirements) apply. Respect [X-01–03](README.md#not-required-and-explicitly-avoided). [Q-13, Q-14 and Q-43–44](README.md#questions-and-resolutions) track the follow-up decisions.
+[US-01–04 and R-01, R-03, R-06, R-10, R-12, R-15–16, R-19](README.md#requirements) apply. Respect [X-01–03](README.md#not-required-and-explicitly-avoided). [Q-13, Q-14 and Q-43–44 and Q-61](README.md#questions-and-resolutions) track the follow-up decisions.
