@@ -11,11 +11,13 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**[06a.4 · Checkout setup and agent tools](06a.4-agent-bootstrap.md#outcome) is complete in [#820](https://github.com/kyleve/Stuff/pull/820).** December 27, 2026. The owner requested [both steps](#q-75) after [proposal review](#reviewing-checkout-setup-and-agent-tools). The [execution record](06a.4-agent-bootstrap.md#execution-record) covers both platforms, recovery and remaining Linux limits. The [delivery review](#reviewing-the-checkout-delivery) covers the handoffs. Refine [06a.5](06a.5-ruby-scope.md#refinement-trigger-and-resume-point) next. No later implementation was requested.
+**[06a.5 · Ruby scope](06a.5-ruby-scope.md#what-changes-for-a-contributor) is ready for discussion in [#820](https://github.com/kyleve/Stuff/pull/820).** December 27, 2026. The owner requested refinement, prototypes and review after [06a.4](06a.4-agent-bootstrap.md#outcome). The [Mac and Ubuntu trials](#which-tests-actually-need-ruby) and [review](#reviewing-the-ruby-scope-proposal) are complete. [Q-76](#q-76) and [Q-77](#q-77) settle Mr Review and Swift help. Discuss the proposal before [starting implementation](06a.5-ruby-scope.md#refinement-trigger-and-resume-point). Await a separate request.
 
 The [post-merge checklist](#post-merge-cleanup-and-verification) tracks what to verify and remove as the stack lands.
 
 ### Earlier checkpoints
+
+**[06a.4 · Checkout setup and agent tools](06a.4-agent-bootstrap.md#outcome) is complete in [#820](https://github.com/kyleve/Stuff/pull/820).** December 27, 2026. The owner requested [both steps](#q-75) after [proposal review](#reviewing-checkout-setup-and-agent-tools). The [execution record](06a.4-agent-bootstrap.md#execution-record) covers both platforms, recovery and remaining Linux limits. The [delivery review](#reviewing-the-checkout-delivery) covers the handoffs. Refine [06a.5](06a.5-ruby-scope.md#refinement-trigger-and-resume-point) next. No later implementation was requested.
 
 **[06a.3 · Python tools](06a.3-python-tools.md#outcome) is complete in [#820](https://github.com/kyleve/Stuff/pull/820).** December 27, 2026. The owner requested all four steps after [proposal review](#reviewing-the-python-tools-proposal) and [decisions Q-67–70](#questions-and-resolutions). The [execution record](06a.3-python-tools.md#execution-record) links the commits and checks. The [delivery review](#reviewing-the-python-tools-delivery) covers the shared dependencies and remaining limits. [06a.4 · Agent bootstrap](06a.4-agent-bootstrap.md#refinement-trigger-and-resume-point) remains an outline for discussion. Its first question is how to validate YAML on a fresh checkout.
 
@@ -104,7 +106,7 @@ December 25. The owner requested execution of [04a](04a-signing-and-publication.
 | --- | --- | --- | --- |
 | R-01 | Delete automatic test selection, reuse and skipped-work evidence. Validate every ordinary bottom PR and main push including documentation. Keep basic upper checks and the explicit PR opt-out. | US-01 | [01](01-run-every-test.md) |
 | R-02 | Plain `./test` checks every model and runs all host, unit and snapshot tests. Named and filtered requests run the selected tests and their inputs. Keep artifact execution. Run lint explicitly, including all Bumper checks. | US-01 | [01](01-run-every-test.md), revised by [06a](06a-command-ownership.md#what-should-lint-check) and preserved in [06a.3](06a.3-python-tools.md) |
-| R-03 | Keep signed publication separate. Plan an archive for every eligible app on main. Keep the existing validation providers in this step. | US-02 | [01](01-run-every-test.md), preserved by [04](04-tools-and-delivery.md), [04a](04a-signing-and-publication.md), [06a.1](06a.1-fastlane-gem.md), [06a.2](06a.2-signing-operations.md) and [06a.4](06a.4-agent-bootstrap.md#when-can-a-pr-be-signed) |
+| R-03 | Keep signed publication separate. Plan an archive for every eligible app on main. Keep the existing validation providers in this step. | US-02 | [01](01-run-every-test.md), preserved by [04](04-tools-and-delivery.md), [04a](04a-signing-and-publication.md), [06a.1](06a.1-fastlane-gem.md), [06a.2](06a.2-signing-operations.md), [06a.4](06a.4-agent-bootstrap.md#when-can-a-pr-be-signed) and [06a.5](06a.5-ruby-scope.md#when-can-the-ruby-preflight-go) |
 | R-04 | Inventory languages, products and responsibilities, including generators, checks, shared data, tools and publication. Compare real repositories and build tools. | US-02, US-03 | [02](02-boundary-trials.md) |
 | R-05 | Try local Python and Ruby packages and reproduce the missing stylesheet reader. Explain what simpler structure can prevent and where full coverage must remain. | US-03 | [02](02-boundary-trials.md) |
 | R-06 | Design explicit boundaries for developer tooling, InstallerKit, Flyover and RegionKit. Plan moving the remaining Mac jobs to CircleCI and eventual test selection. | US-01–03 | [02](02-boundary-trials.md), [03a trial](03a-flyover-trial.md), [03–08](#execution-order-and-planning-horizon) |
@@ -215,7 +217,7 @@ Keep [SwiftPM](../../Package.swift), [Tuist](../../Workspace.swift) and [npm wor
 | [06a.2 · Signing operations](06a.2-signing-operations.md) | Setup and refresh share one Python launcher. Keychain preparation and cleanup moved together in a separate change. |
 | [06a.3 · Tools](06a.3-python-tools.md) | Read dependencies with SwiftPM. Verify a new backup in Where. Use the same Tuist settings for install and icon removal. Protect simulator claims and keep file replacement usable by agents. |
 | [06a.4 · Checkout setup and agent tools](06a.4-agent-bootstrap.md) | Separate developer setup from workspace generation, then move skill installation and guidance checks to Python. |
-| [06a.5 · Remaining Ruby calls](06a.5-ruby-scope.md) | Replace embedded Ruby and general test infrastructure. Keep gem tests and the Ruby import check independently visible. |
+| [06a.5 · Remaining Ruby calls](06a.5-ruby-scope.md) | [Separate Python and Fastlane suites](06a.5-ruby-scope.md#what-changes-for-a-contributor). Retain the import check without Bundler. Give the CI timeout to the existing process group owner. |
 
 [06a](06a-command-ownership.md) still owns command responsibilities and literal Ruby cycle lint. It can finish before any port. A migration should remove a complete old call path. Avoid creating a package per file or keeping two implementations in sync after the last caller moves. Use [the trial rule](#which-checks-should-survive-a-trial) when carrying coverage over.
 
@@ -816,6 +818,65 @@ We supplied [the current command](https://github.com/kyleve/Stuff/blob/1bf1555ca
 
 Adding a skill with the same name as an owned skill replaced its contents. A linked ignore file was correctly refused. A separate `--git-add` after an add staged no earlier changes, whereas a combined add staged the two metadata files and preserved unrelated staged work. A locked index still returned success. These observations inform [the write boundary](06a.4-agent-bootstrap.md#what-can-a-failed-sync-leave-behind).
 
+### Which tests actually need Ruby?
+
+On December 27 we tried [06a.5](06a.5-ruby-scope.md) in disposable copies of [`327c8dbbc`](https://github.com/kyleve/Stuff/blob/327c8dbbcf9fcae218d3617305a2b00a1d9f1940/Tools/Testing/tool_tests.py). The old general command discovered 854 Python and 18 Ruby cases. The [Fastlane command](https://github.com/kyleve/Stuff/blob/327c8dbbcf9fcae218d3617305a2b00a1d9f1940/Tools/InstallerKit/fastlane_tests.py) listed ten more. [The split](06a.5-ruby-scope.md#what-changes-for-a-contributor) moves all eleven import and checkout cases to Fastlane and replaces seven command cases with eight. Three Python discovery cases changed with the runner interface.
+
+We used Mac Xcode 27.2 and a clean Ubuntu 24.04 arm64 guest with Git LFS, mise, the [pinned tools](../../.mise.toml) needed for Python and web tests, `Tools.Python.prepare` and `npm ci`. Linux had neither Ruby nor Swift. On Mac we disabled mise Ruby and put failing Ruby and Bundler commands first on PATH.
+
+| General tool command | Observed outcome |
+| --- | --- |
+| Original `--language python` on Ubuntu | 854 discovered. Three workflow setup errors prevented 26 cases from starting. Of 828 started, one workflow case errored, three discovery tests and one shell fixture failed and four Mac-only cases skipped. |
+| Trial on Ubuntu | 862 discovered, 857 passed, five Mac-only skips. Three require Xcode’s SwiftSyntax, one stamps installer metadata and one checks [Swift help](#why-did-swift-fail-on-help). |
+| Trial on Mac | Same 862 records by case, group, language and file. All passed. No blocked command ran. |
+| Separate Fastlane trial on Mac | 21 passed. Minitest ran outside Bundler. The real frozen lanes used synthetic actions. |
+
+Run `Tools/Python/.venv/bin/python -EsB -m Tools.Testing.tool_tests` with and without `--list`. Use `mise exec --` on Linux for the installed tools. A clean path matters. Before providing Git LFS and putting mise in its setup location, four hydration errors and two website failures obscured the comparison.
+
+With Ruby blocked, [the three focused commands](06a.5-ruby-scope.md#acceptance-and-verification) passed 172, 240 and 208 cases respectively on the final Mac prototype. These groups overlap.
+
+The 39 Reports and 21 CircleCI helper cases passed separately on Mac system Python with `-B -S`. On Ubuntu, `./tla-check -- LaunchLifecycle` fetched the pinned Java and TLC without Ruby. Then `./tla-check` passed all 108 cases across 13 specifications offline. [The action](https://github.com/jdx/mise-action/blob/v5/action.yml#L51-L54) can supply mise alone. We did not run a modified hosted workflow.
+
+### What did the workflow tests miss?
+
+All five GitHub workflows came back from [the Ruby bridge](https://github.com/kyleve/Stuff/blob/327c8dbbcf9fcae218d3617305a2b00a1d9f1940/Tools/Testing/workflows.py) with the trigger named `"true"`. Plain PyYAML also treated `on` as a boolean. With [a safe loader](https://pyyaml.org/wiki/PyYAMLDocumentation) limited to workflow rules, all six parsed documents, including CircleCI and 25 jobs in total, matched the old JSON after correcting just those five keys. We kept global defaults unchanged, verified booleans, nulls and an alias, and rejected a Python-specific tag.
+
+We ran the CI, Flyover and Pages workflow and staging modules with Ruby blocked. All 29 cases passed. Flipping either archive condition failed a routing case. Removing `always()` initially passed all six examples. [GitHub applies a default success check](https://docs.github.com/en/actions/reference/workflows-and-actions/expressions#status-check-functions) in its absence, so a failure could suppress its own report. Checking for the status function caught the deletion. An unknown call and a wrong controller argument also failed.
+
+### Which controller still needs Ruby?
+
+On December 27 [main at `b0ed47b82`](https://github.com/kyleve/Stuff/blob/b0ed47b824c8e3f6e3de59002981cb766ad81093/Tools/InstallerKit/signing_preflight.rb) had the old preflight and `ide`. From a disposable copy of main, `mise exec -- ruby Tools/InstallerKit/signing_preflight.rb . "$source"` accepted the existing generated Where Development project. From the PR source, `/usr/bin/python3 -B -S -m Tools.InstallerKit.signing_project check --source "$source"` accepted the same app, share extension and widget. These are inspections. They exercise neither [launcher compatibility](06a.4-agent-bootstrap.md#when-can-a-pr-be-signed) during real signing nor a release.
+
+### Can a successful step leave a writer?
+
+Yes. On Mac system Python 3.9 we ran the same short process tree through [the old Ruby body](https://github.com/kyleve/Stuff/blob/327c8dbbcf9fcae218d3617305a2b00a1d9f1940/.circleci/config.yml#L264-L298) and a Python wrapper around [the existing group owner](../../Tools/process_group.py). Both returned 0, 37, 143 for TERM and 53 for a failed pipeline with `pipefail`. When a leader returned zero with a child waiting to write, only the old wrapper allowed a file to appear after success.
+
+With a one-second budget the trial returned 124 in 1.30 seconds after a cooperative writer finished cleanup and in 11.09 seconds after terminating a writer that stayed alive after TERM. Sending TERM only to the wrapper returned 143 and stopped a cooperative supervisor’s separate worker group. Sending INT only to the wrapper returned 130. Both the leader and its writer received INT and stopped. When we forced a permission error on checks for group exit after a successful child, the wrapper returned 1 with a diagnostic. The command ran once. We checked leader and child PIDs. Use these timings as observations only.
+
+The [web worker](../../Tools/CI/web_worker.py#L49-L64) starts its own session. We replayed one successful command that starts a short-lived writer. The outer wrapper stopped the writer when it launched that command directly. With `web_worker.run` in between, the writer survived and wrote a file after success. Using `Tools.process_group` to own the inner group prevented the write. [06b](06b-web-tooling.md#refinement-trigger-and-resume-point) already requires no surviving test server. Check the successful exit there too.
+
+A [wait timeout](https://docs.python.org/3.9/library/subprocess.html#subprocess.Popen.wait) alone leaves cleanup to the caller. [Group signals](https://docs.python.org/3.9/library/os.html#os.killpg) reach members of that group. They cannot cover arbitrary detached processes. We compared all six commands and budgets in parsed config. No CircleCI worker or live capture ran. This is local process ownership with no change to publication or retry protocols. No existing model covers the wrapper. The ordering failures reproduced with bounded processes and readiness markers.
+
+### Why did Swift fail on help?
+
+Ruby’s temporary directory helper stripped `ü` from the old test’s prefix. Python kept it. With this Xcode, `swift-driver` trapped when `TMPDIR` contained `ü`, even with a UTF-8 locale. Varying just the home or working directory succeeded. We kept a plain temporary cache path, put the Unicode and spaces explicitly in the working directory and ran all 22 commands on Mac. The Linux guest could run 21.
+
+The [unlaunchable tool fixture](https://github.com/kyleve/Stuff/blob/327c8dbbcf9fcae218d3617305a2b00a1d9f1940/Tools/Testing/Tests/test_xcode_command_contracts.py#L1180-L1194) used a missing interpreter. Bash 3.2 on Mac returned 126 and Bash 5.2 on Ubuntu returned 127. Using `#!/bin` in the executable fixture makes both shells reject a directory as the interpreter with 126. The production pipeline stayed unchanged.
+
+### When will Mr Review need to change?
+
+[The first PR, #741](https://github.com/kyleve/Stuff/blob/1657bbd06b6141087bed4d12dea610ce6c3fcccb/Apple/Apps/MrReview/Tools/host_tests.rb), already calls `Tools/repository.rb`. [#742](https://github.com/kyleve/Stuff/blob/ea28baa6a4766543058999c40d0eb2d6e7082703/Apple/Apps/MrReview/Tools/host_tests.rb) and [#714](https://github.com/kyleve/Stuff/blob/e64fa7c415582415ae96128e858711513aa65786/Apple/Apps/MrReview/Tools/test.rb) each contain nine Ruby files under the product plus the [root Ruby launcher](https://github.com/kyleve/Stuff/blob/e64fa7c415582415ae96128e858711513aa65786/mr-review). All three have the API package. Only the last has app sources. Main and #820 have neither. This makes [two source checks](06a.5-ruby-scope.md#how-does-mr-review-join) useful even though the optional runner is absent here.
+
+Using Node’s `path.matchesGlob` on the five Git trees, the package pattern matched #741, #742 and #714. The app pattern matched six Swift files, all on #714. We did not run GitHub’s `hashFiles`. [The #714 workflow](https://github.com/kyleve/Stuff/blob/e64fa7c415582415ae96128e858711513aa65786/.github/workflows/ci.yml#L388-L410) also checks for `Tools/test.rb` before renderer setup and server compilation. That stack must replace those guards and keep its Catalyst plugin check.
+
+In a disposable fixture `./test MrReviewHostTests` returned 0 or 37 with the Python stand-in, 2 with the API but no runner and 1 with no API. We inspected the other stack and ran no real Mr Review tests or Catalyst builds. [Q-76](#q-76) leaves those ports with that stack.
+
+### Can a whole suite disappear?
+
+Removing `package_test.rb` from both Git and disk left `fastlane_tests --list` successful with nine lane cases. The trial required the lane, package, import and checkout files as well as discovering new tests. It rejected the same removal, a missing indexed file, an empty file, a duplicate case, a broken load and an entirely skipped package beside passing lanes. Omitting `gym_options.rb` from the gemspec broke the unpacked gem check.
+
+Before installing the frozen bundle the trial ran all nine import mutations without Fastlane. Prism checked 13 Ruby sources and seven local imports, down from 15 and nine. A new library helper passed. A new unrelated Ruby file, shebang command, gemspec, guarded cycle, private import, computed import and library dependency on a test each failed with the intended diagnostic. The first `./lint` run stopped at two broken [API guide links](../../.agents/references/api-design.md). After moving the links in the trial, both `./lint` and the exact upper PR command rejected the same untracked Ruby launcher. Removing it restored the standalone check. The [scope rule](06a.5-ruby-scope.md#when-can-the-general-ruby-runner-go-away) complements the invocation search because Prism only sees Ruby sources.
+
 ### What did the command traces show?
 
 December 26. We traced the root commands at [`92e99aa4d`](https://github.com/kyleve/Stuff/tree/92e99aa4d7765a2eba1707f8ace8677feaddef18) with [the repository’s command fixture](https://github.com/kyleve/Stuff/blob/92e99aa4d7765a2eba1707f8ace8677feaddef18/Tools/Testing/Tests/test_xcode_command_contracts.py). Real wrappers logged calls to stand-ins for Xcode, mise and other tools. These traces show what the commands request. They do not measure build time or prove a simulator result.
@@ -1000,7 +1061,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 
 ## Execution order and planning horizon
 
-[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md#outcome) and [04a](04a-signing-and-publication.md#outcome) are also complete. [05](05-flyover-and-pages.md#outcome), [05.1](05.1-installer-and-editor.md#outcome) and [05.2](05.2-offline-assembly.md#outcome) complete the Pages work. [06](06-region-release.md#outcome) completed the RegionKit work. [06a](06a-command-ownership.md) completed the [command split](06a-command-ownership.md#outcome). [06a.1](06a.1-fastlane-gem.md#outcome) completed the Fastlane boundary. [06a.2](06a.2-signing-operations.md#outcome) completed the signing command and temporary keychain migration. [06a.3](06a.3-python-tools.md#outcome) completed the four tool migrations. [06a.4](06a.4-agent-bootstrap.md#outcome) separated setup from workspace generation and moved agent tools to Python. [06a.5](06a.5-ruby-scope.md), [06b](06b-web-tooling.md), 07, 07a and 08 remain outlines. [05a](05a-pages-deployment.md) is superseded.
+[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md#outcome) and [04a](04a-signing-and-publication.md#outcome) are also complete. [05](05-flyover-and-pages.md#outcome), [05.1](05.1-installer-and-editor.md#outcome) and [05.2](05.2-offline-assembly.md#outcome) complete the Pages work. [06](06-region-release.md#outcome) completed the RegionKit work. [06a](06a-command-ownership.md) completed the [command split](06a-command-ownership.md#outcome). [06a.1](06a.1-fastlane-gem.md#outcome) completed the Fastlane boundary. [06a.2](06a.2-signing-operations.md#outcome) completed the signing command and temporary keychain migration. [06a.3](06a.3-python-tools.md#outcome) completed the four tool migrations. [06a.4](06a.4-agent-bootstrap.md#outcome) separated setup from workspace generation and moved agent tools to Python. [06a.5](06a.5-ruby-scope.md) is ready for discussion. [06b](06b-web-tooling.md), 07, 07a and 08 remain outlines. [05a](05a-pages-deployment.md) is superseded.
 
 | Proposed order | Stopping point |
 | --- | --- |
@@ -1142,6 +1203,18 @@ Keep the original runs from 01 and the inventory from 02 for comparison. The fir
 #### How should setup and the Python migration land?
 
 **Closed.** R-12, R-19–20. Owner, December 27. Use [one phase with two separately verified commits](06a.4-agent-bootstrap.md#what-do-i-run-after-cloning). Prove the new setup command with the Ruby installer first.
+
+### Q-76
+
+#### Does Mr Review get a Ruby exception?
+
+**Closed.** R-01, R-15, R-19. Owner, December 27. Keep [06a.5](06a.5-ruby-scope.md#how-does-mr-review-join) strict. [The separate stack](#when-will-mr-review-need-to-change) owns the Python host runner and its other ports at integration. Keep host and Catalyst coverage conditional. Recheck the actual trees before execution.
+
+### Q-77
+
+#### Should command help depend on Swift?
+
+**Closed.** R-01, R-15, R-19. Owner, December 27. After confirming that [the command itself is Swift](../../xcstrings), keep its real help case beside [the other help checks](06a.5-ruby-scope.md#which-help-check-needs-a-mac). Report that one as Mac-only on Linux. A missing interpreter on Mac still fails.
 
 ## Plan review
 
@@ -1501,6 +1574,16 @@ December 27, 2026. Independent architecture, simplicity, correctness, lifecycle,
 
 **What did the reruns catch?** A relative launcher could follow `CDPATH` into another checkout. A misplaced `--git-add` could turn invalid usage into an install. We exercised both commands in [disposable directories](../../Tools/Agents/Tests/test_guidance.py), checked malformed YAML and multiline anchors and clarified which checkout a signing error refers to. Mutations confirmed the tests catch writes during checks, installation into the wrong environment and implicit mise setup during generation. The [platform results](06a.4-agent-bootstrap.md#where-is-ruby-still-needed) separate the remaining Ruby and Swift requirements.
 
+### Reviewing the Ruby scope proposal
+
+December 27, 2026. Reviewed [06a.5](06a.5-ruby-scope.md) against [`327c8dbbc`](https://github.com/kyleve/Stuff/tree/327c8dbbcf9fcae218d3617305a2b00a1d9f1940) and the [deployed preflight](#which-controller-still-needs-ruby). The 24 plans have 44 dependencies and no cycle. [Q-76](#q-76) and [Q-77](#q-77) are closed.
+
+- **Architecture.** An independent reviewer traced the remaining checkout callers. The proposal keeps the Fastfile tied to its own source and moves the helper, its tests and the import check together. [The trials](#can-a-whole-suite-disappear) exposed a missing suite that could still leave the command green.
+- **Readability.** A fresh reader found it unclear which signing check survives and when Ruby must be available. We separated normal setup, verification without Ruby and the two real unsigned checks. The reader confirmed the revised examples, including the Swift help skip and workflow status guard.
+- **Technical review.** Another reviewer verified the suite inventories, parser rules, source references and figure at 340 and 732 pixels. We added [interrupt and shutdown checks](#can-a-successful-step-leave-a-writer), identified [additional Mr Review guards](#when-will-mr-review-need-to-change) and assigned the web worker’s separate process group to [06b](06b-web-tooling.md#refinement-trigger-and-resume-point). Both the reader and technical reviewer rechecked the changes.
+
+The proposal changes no production commands. We did not exercise modified hosted workflows, live signing or Mr Review builds.
+
 ## Review and delivery
 
 Revision `6f1f72e0-a81f-455c-9fd7-27ae8f5392a9` began in [the reviewed plan](https://github.com/kyleve/Stuff/commit/fcc478d6ba4799ba765a4ef4c7d57801a4627b0d). [PR #819](https://github.com/kyleve/Stuff/pull/819) delivers 01 and 02. The [first verified head](https://github.com/kyleve/Stuff/tree/95005b342c42ccafa4a69abc844c18e290f707e8) contains the reset and proposal. The PR stays open as a base for further work. [STU-407](https://linear.app/kve/issue/STU-407) remains In Review because selective execution is still an open problem.
@@ -1566,3 +1649,5 @@ Revision `267e686f-e517-4af5-8fbb-62022720ce78` in [#820](https://github.com/kyl
 Revision `72ed096b-c137-4ad5-80fb-36d6190c147a` in [#820](https://github.com/kyleve/Stuff/pull/820) expands the [06a.3 outline](https://github.com/kyleve/Stuff/blob/bfc02e88d2a0abfd0a0ba0eb4c44d89b2230a5ec/Plans/2026-12-23-repository-boundaries/06a.3-python-tools.md) into [four steps](06a.3-python-tools.md). The owner requested refinement for discussion. [Review](#reviewing-the-python-tools-proposal) found no blocker. At 14:49 UTC on December 27, 2026, neither #819 nor #820 had comments, reviews or review threads at `d28bf7587` and `bfc02e88d` respectively. The owner then requested execution. This revision guided [all four commits](https://github.com/kyleve/Stuff/compare/ac267d5e0b588e67c7599cb9e81fc07844bd482b...1b57e4db31d605bcd2f1507650af30db5e93cb2a). See the [delivery review](#reviewing-the-python-tools-delivery) and [outcome](06a.3-python-tools.md#outcome).
 
 Revision `1bca0be4-63dd-4b0f-bf09-97fd7263f1a7` in [#820](https://github.com/kyleve/Stuff/pull/820) expands the [06a.4 outline](https://github.com/kyleve/Stuff/blob/1bf1555caea60d833a2b41ef15aa3272dda77b2b/Plans/2026-12-23-repository-boundaries/06a.4-agent-bootstrap.md) into [two separately verifiable commits](06a.4-agent-bootstrap.md#what-do-i-run-after-cloning). The owner requested refinement for discussion. [Review](#reviewing-checkout-setup-and-agent-tools) found no remaining blocker. At 17:18 UTC on December 27, 2026, neither #819 nor #820 had comments, reviews or review threads at `d28bf7587` and `1bf1555ca` respectively. The owner then requested both steps. [Setup and generation](https://github.com/kyleve/Stuff/commit/c660aa4f8c3b2cfb0406a49589f6f795316d7340) and [agent installation](06a.4-agent-bootstrap.md#2-python-installer-and-offline-checks) deliver that revision on [#820](https://github.com/kyleve/Stuff/pull/820). At 18:02 UTC neither #819 nor #820 had comments, reviews or review threads at `d28bf7587` and `c660aa4f8` respectively.
+
+Revision `2131b240-9946-427e-9671-ed8dbed52333` in [#820](https://github.com/kyleve/Stuff/pull/820) expands the [06a.5 outline](https://github.com/kyleve/Stuff/blob/327c8dbbcf9fcae218d3617305a2b00a1d9f1940/Plans/2026-12-23-repository-boundaries/06a.5-ruby-scope.md) into [four proposed commits](06a.5-ruby-scope.md#what-changes-for-a-contributor). The owner requested trials and [review](#reviewing-the-ruby-scope-proposal) for discussion. At 18:39 UTC on December 27, 2026, neither #819 nor #820 had comments, reviews or review threads at `d28bf7587` and `327c8dbbc` respectively.

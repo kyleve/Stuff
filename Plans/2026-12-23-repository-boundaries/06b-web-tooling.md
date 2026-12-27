@@ -32,6 +32,10 @@ The [worker](../../Tools/CI/web_worker.py#L66-L86) and [GitHub-specific test set
 
 ## Refinement trigger and resume point
 
-After 06a, compare current and proposed workspace commands on the same fixtures. Try a real Flyover preview without capture tools, missing and unsafe inputs and a stale editor on the default port. Test interruption, browser failure and a [CI timeout](../../Tools/CI/web_worker.py#L26-L64). Require unchanged inputs, no surviving test server and the same browser coverage, failures and reports. Give [07](07-circleci-macos.md) the verified commands and results.
+After 06a, compare current and proposed workspace commands on the same fixtures. Try a real Flyover preview without capture tools, missing and unsafe inputs and a stale editor on the default port. Test interruption, browser failure and a [CI timeout](../../Tools/CI/web_worker.py#L26-L64).
+
+Also try a successful browser command whose child keeps writing. The [06a.5 trial](README.md#can-a-successful-step-leave-a-writer) showed that the outer timeout cannot stop the web worker’s separate group. Check cleanup inside the worker before the next suite starts.
+
+Require unchanged inputs, no surviving test server and the same browser coverage, failures and reports. Give [07](07-circleci-macos.md) the verified commands and results.
 
 The owner selected this work on December 26 in [Q-58](README.md#questions-and-resolutions). The specific interfaces above are proposals. [US-01–03 and R-06–07, R-12, R-15, R-18](README.md#requirements) apply. Keep [the exclusions](README.md#not-required-and-explicitly-avoided), product builders, release formats, managed previews and current CI coverage. No job regrouping, provider change, test selection or new site registry here.
