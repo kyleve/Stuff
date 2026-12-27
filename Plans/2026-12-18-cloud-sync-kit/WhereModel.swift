@@ -6,8 +6,8 @@
 //
 // See WhereDatabase.swift for model registration and opening the store.
 // Compare a single destination save in PlannedStayCoordinator with TripEditor.
-// Both start with a detached draft. Only TripEditor stages Spain for a sheet
-// that moves March 1–10 and 10–20 to March 1–12 and 12–20 before the outer save.
+// Both use a detached draft. A form can also follow TripEditor as a sheet
+// moves March 1–10 and 10–20 to March 1–12 and 12–20 before the outer save.
 // PlannedStay stays immutable. Its revision information travels with the snapshot.
 
 import CloudSyncKit
@@ -256,7 +256,7 @@ final class TripEditor {
         self.editor = editor
     }
 
-    /// Each draft keeps the values and revisions it opened with. Fetch again
+    /// Each detached draft keeps the values and revisions it opened with. Fetch again
     /// to start from the editor's current view, including any accepted sheet.
     func draft() async throws -> Draft<PlannedStay> {
         try await editor.draft(PlannedStay.self, id: stayID)
@@ -267,6 +267,12 @@ final class TripEditor {
     func updateDestination(_ trip: Draft<PlannedStay>) throws {
         guard trip.id == stayID else { throw PlannedStayRecord.ValidationError.mismatchedStayID }
         try editor.update(trip, allowingOnly: \.region)
+    }
+
+    /// Open once per form. Untouched fields follow this editor after a sheet
+    /// saves or Undo succeeds. Typing stays private until the form submits a copy.
+    func observableDraft() async throws -> PlannedStay.ObservableDraft {
+        try await editor.observableDraft(PlannedStay.self, id: stayID)
     }
 
     /// The sheet only contains this move. Declining leaves the parent's

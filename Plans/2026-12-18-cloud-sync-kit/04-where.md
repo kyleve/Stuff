@@ -242,16 +242,27 @@ Mount two editors for the same March 10 stay in France. In each opening, let [Wh
 
 Hold a refresh in flight while choosing Spain. Preserve the form’s input and original evidence. Close and reopen the same stay, then complete a delayed callback from the first opening. It cannot write the new form or restore access after revocation.
 
-**Does accepting the sheet also refresh the form?** Stage Spain, then accept a child move from March 10 to March 12. The editor now has both March 12 endpoints. Before the outer save the calendar still shows March 10. Compare what happens to the original form.
+**Follow the [parent’s accepted move](02-local-contexts.md#how-does-a-sheet-update-the-parent-form).** Keep the second window on its own editor. In the first window, start again with Spain staged. Open two forms on that same editor. Leave form A’s departure untouched and type March 11 in form B without submitting it. A sheet opened on the editor still starts on March 10.
 
-| Proposed behavior | Departure control | What the traveler sees before Save |
-| --- | --- | --- |
-| Follow accepted changes to untouched fields | March 12 | The control and staged trip both show March 12. |
-| Keep the form fixed until explicitly refreshed | March 10 | Show the staged March 12 move separately and make clear which dates Save would apply. |
+Each pair shows the first stay’s departure and the next stay’s arrival in March.
 
-In both runs, choose Italy after the sheet closes. The [destination-only submission](WhereModel.swift#L265-L270) must succeed and keep both March 12 endpoints. Feeding an accepted date through the ordinary setter could mark it as a new date proposal and cause this submission to fail.
+| Action | First editor | Form A | Form B | Second window and calendar |
+| --- | --- | --- | --- | --- |
+| Preview March 12 in the sheet | 10 / 10 | March 10 | March 11 | 10 / 10 |
+| Accept the sheet | **12 / 12** | **March 12** | March 11 for review | 10 / 10 |
+| Undo the sheet | **10 / 10** | **March 10** | March 11 | 10 / 10 |
 
-In a separate run, stage Spain and enter March 11 privately. Open a child on the staged trip, which still shows March 10, and accept March 12 there. Neither behavior may overwrite that proposal or silently include it in the March 12 move. Keep it available for review and require a fresh preview to change the accepted move. Cancel an independent sheet and check that the parent kept its input.
+Check that the first editor’s summary always shows both accepted endpoints together. Once the forms receive the move, call `copyDraft()` on each. A’s departure now uses the March 12 revision. B’s private March 11 still uses the March 10 revision. Copies taken before acceptance stay unchanged. Deliver the March 12 update late after Undo. Both accepted dates must stay on March 10. Repeat with cancellation and a rejected sheet. Neither can change the parent or its controls.
+
+**Whose March 11 did the editor accept?** Start each run at **Accept the sheet** above. B shows a private March 11 alongside the accepted March 12. Preview moving the shared day from March 12 to March 11, confirm it as a new child, then undo only that child. The parent returns to March 12 in every run.
+
+- Confirm B’s proposal. B follows the parent back to March 12.
+- Confirm B’s proposal after typing March 13 in B while the prompt is open. B keeps March 13.
+- Confirm an independent sheet’s move to March 11. B keeps its own March 11 for review.
+
+The [sheet call](WhereModel.swift#L282-L305) takes a day. It cannot tell which form, if any, proposed that day. [Q-09](README.md#q-09) still needs a way to associate a successful action with the [specific edit](02-local-contexts.md#how-does-a-sheet-update-the-parent-form) the traveler confirmed.
+
+In a separate run, accept the sheet and choose Italy in form A. The [destination-only submission](WhereModel.swift#L265-L270) must succeed and keep both March 12 endpoints. A refresh through the editing setter would incorrectly submit a date. Check that form B follows Italy and keeps its private March 11.
 
 **What stays in WhereUI?** Turn on [Flexible Dates](../../Apple/Apps/Where/WhereUI/Sources/Forecasting/PlannedStayBoundarySection.swift#L11-L27) for March 10. The [existing boundary](../../Apple/Apps/Where/WhereUI/Sources/Forecasting/PlannedStayEditorModel.swift#L70-L82) starts both ends on March 10. Show the second control immediately, even though [the date window](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStay.swift#L25-L32) still compares equal. This should create no date edit. Keep the presentation choice, missing destination during creation, neighbor toggles and save errors in WhereUI. Each editable domain value needs one owner.
 
@@ -596,7 +607,7 @@ Require an independently verified restore, a trustworthy first read, a way to pr
 
 ## Refinement and resume point
 
-**Next design review.** Discuss [how a bound form advances](#two-forms-for-the-same-stay) after a sheet saves. Walk the [delayed Ontario lookup](#use-the-existing-launch-gate) and [sheet cancellation](#prove-one-workflow-before-moving-the-rest) through the two Swift sketches. Use [the Nevada correction](#when-other-hides-a-changed-visit) to check declared inputs and [when a saved result is safe](README.md#q-14). No integration has started.
+**Next design review.** Discuss [resetting a private departure](02-local-contexts.md#what-would-resetting-a-draft-do) after [the parent accepts March 12](#two-forms-for-the-same-stay). Walk the [delayed Ontario lookup](#use-the-existing-launch-gate) and [sheet cancellation](#prove-one-workflow-before-moving-the-rest) through the two Swift sketches. Use [the Nevada correction](#when-other-hides-a-changed-visit) to check declared inputs and [when a saved result is safe](README.md#q-14). No integration has started.
 
 **Before adoption.** Refine after [02](02-local-contexts.md#refinement-and-resume-point) and [03](03-transport.md#refinement-and-resume-point) demonstrate a viable path. Require answers for [transport](README.md#q-03), [first access and recovery](README.md#q-04), [complete commits](README.md#q-06), [attachments](README.md#q-07) and [portable backups](README.md#q-10). Start with [two independent edits](#test-a-merge-from-where), then interrupt a [linked move](#test-a-linked-move-from-where). Before rehearsing a transition, review the [checks for older versions](#when-to-freeze-the-model), [returning devices](#should-recording-preferences-sync) and [release evidence](#release-evidence).
 
