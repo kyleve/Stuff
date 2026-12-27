@@ -2,7 +2,7 @@
 require 'minitest/autorun'
 require 'tmpdir'
 require 'fileutils'
-require_relative '../repository'
+require_relative '../checkout'
 
 class RepositoryTest < Minitest::Test
   def test_checkout_depth_worktrees_and_symlinks

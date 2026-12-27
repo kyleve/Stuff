@@ -45,7 +45,7 @@ def checkout_files(root, *directories):
 def test_group(path):
     """Map a checkout-relative test path to its group without importing any tests."""
     path = Path(path)
-    if not (path.match("test_*.py") or path.match("*_test.rb")):
+    if not path.match("test_*.py"):
         return None
     parts = path.parts
     if {"fixtures", "vendor", "node_modules", ".build", ".venv"}.intersection(

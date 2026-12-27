@@ -34,7 +34,7 @@ jobs:
       - name: Agent guidance check
         run: ./sync-agents --check
       - name: Check Ruby imports
-        run: mise exec -- ruby Tools/Architecture/ruby_imports.rb
+        run: mise exec -- ruby Tools/InstallerKit/Fastlane/imports.rb
       - name: ShellCheck
         run: ./shellcheck
       - name: SwiftFormat
@@ -95,9 +95,9 @@ jobs:
         run: BUNDLE_PATH=vendor/bundle BUNDLE_FROZEN=true mise exec -- bundle install
       - name: Direct Swift imports
         run: python3 -B -m Tools.Architecture.direct_imports
-      - name: Python and Ruby tool tests
+      - name: Python tool tests
         run: Tools/Python/.venv/bin/python -EsB -m Tools.Testing.tool_tests
-      - name: Fastlane gem and signing lanes
+      - name: Fastlane gem, lanes and Ruby checks
         run: python3 -B -m Tools.InstallerKit.fastlane_tests
       - name: Installed InstallerKit catalog tests
         run: python3 -B -m Tools.InstallerKit.catalog_project test

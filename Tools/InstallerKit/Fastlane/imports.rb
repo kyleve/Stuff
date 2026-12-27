@@ -2,17 +2,29 @@
 
 require 'open3'
 require 'prism'
+require 'shellwords'
 require 'tsort'
-require_relative '../repository'
+require_relative 'checkout'
 
 # Resolve checkout imports from syntax alone. Do not boot Bundler, load a
 # gemspec or execute a branch to find out which files it would require.
 module RubyImports
   class Error < StandardError; end
 
-  LIBRARY = 'Tools/InstallerKit/Fastlane/lib/'
+  FASTLANE = 'Tools/InstallerKit/Fastlane'
+  LIBRARY = "#{FASTLANE}/lib/"
   GEM_NAME = 'stuff_signing'
   FASTFILE = 'fastlane/Fastfile'
+
+  def self.fastlane_source?(file)
+    case file
+    when 'Gemfile', FASTFILE, "#{FASTLANE}/#{GEM_NAME}.gemspec",
+         "#{FASTLANE}/checkout.rb", "#{FASTLANE}/imports.rb", "#{FASTLANE}/run_tests.rb"
+      true
+    else
+      file.end_with?('.rb') && file.start_with?(LIBRARY, "#{FASTLANE}/test/")
+    end
+  end
 
   class Imports < Prism::Visitor
     attr_reader :edges
@@ -110,9 +122,23 @@ module RubyImports
   end
 
   def self.ruby?(path, prefix)
-    path.end_with?('.rb', '.gemspec') ||
-      %w[Gemfile Fastfile Rakefile].include?(File.basename(path)) ||
-      prefix.match?(%r{\A\#![ \t]*(?:\S*/)?(?:env\s+(?:-S\s+)?)?ruby[\d.]*(?:\s|\z)})
+    return true if path.end_with?('.rb', '.gemspec') || %w[Gemfile Fastfile Rakefile].include?(File.basename(path))
+    return false unless prefix.start_with?('#!')
+
+    # env -S can put options, assignments and quotes before the interpreter.
+    # Stop at the command so an argument named ruby does not classify a script.
+    program, arguments = prefix.lines.first.delete_prefix('#!').split(nil, 2)
+    if program && File.basename(program) == 'env'
+      words = Shellwords.split(arguments.to_s.sub(/\A(?:-S|--split-string=)/, ''))
+      while (program = words.shift)
+        if %w[-u -C -P --unset --chdir].include?(program)
+          words.shift
+        elsif !program.start_with?('-') && !program.match?(/\A\w+=/)
+          break
+        end
+      end
+    end
+    program && File.basename(program).match?(/\Aruby[\d.]*\z/)
   end
 
   def self.inventory(root)
@@ -134,6 +160,8 @@ module RubyImports
 
         raise Error, "#{file}: missing or linked Ruby input"
       end
+      raise Error, "#{file}: Ruby is reserved for Fastlane and its tests" unless fastlane_source?(file)
+
       [path, file]
     end.to_h
   end

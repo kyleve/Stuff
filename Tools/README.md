@@ -14,13 +14,15 @@ Run `./setup` once on Mac. Then use `./lint` to check guidance, shell and Swift 
 
 ## Ruby imports
 
-Keep checkout-local Ruby imports acyclic. Use a literal `require_relative` for a fixed file dependency. [The check](Architecture/ruby_imports.rb) parses tracked and unignored Ruby files with Prism, including scripts identified by their shebang. It follows calls inside conditions and methods, including `Kernel.require_relative`. A computed relative path, missing or linked source, parse error, self-import or cycle fails lint. Follow the reported file and line numbers to move shared logic out of the importing commands.
+Ruby belongs to [Fastlane](InstallerKit/Fastlane/). Keep the root `Gemfile`, `fastlane/Fastfile` and `stuff_signing.gemspec` as integration points. Put gem sources in `lib/` and tests in `test/`. Only `checkout.rb`, `imports.rb` and `run_tests.rb` live beside the gemspec. Use Python for other repository tools.
 
-Run `mise exec -- ruby Tools/Architecture/ruby_imports.rb` alone or use `./lint`. [The mutations](Architecture/Tests/ruby_imports_test.rb) exercise this rule without loading the sources. The checker never evaluates a gemspec or installs Fastlane.
+Keep imports acyclic. Use a literal `require_relative` for a fixed file dependency. [The check](InstallerKit/Fastlane/imports.rb) parses tracked and unignored Ruby files with Prism, including scripts identified by their shebang. It follows calls inside conditions and methods, including `Kernel.require_relative`. A computed relative path, missing or linked source, parse error, self-import or cycle fails lint. Follow the reported file and line numbers to move shared logic out of the importing commands.
+
+Run `mise exec -- ruby Tools/InstallerKit/Fastlane/imports.rb` alone or use `./lint`. [The mutations](InstallerKit/Fastlane/test/imports_test.rb) exercise this rule without loading the sources. The checker never evaluates a gemspec or installs Fastlane.
 
 For [InstallerKit’s private gem](InstallerKit/Fastlane/stuff_signing.gemspec), use `require 'stuff_signing'` from outside the library. Only its own files may import helpers under `lib/`. The library cannot load its tests or checkout helpers. The checker resolves literal imports against all of `lib/` in the same graph as `require_relative`. It recognizes case variants that can load the same file on macOS.
 
-Keep imports literal in the library and [Fastfile](../fastlane/Fastfile). Use `require` for the gem and external libraries, `require_relative` for local files. Alternate loaders such as `load`, `autoload` and Fastlane’s `import` are rejected there. The rules cover direct calls. They do not evaluate reflection, infer arbitrary Ruby load paths or disallow dynamic `require` in unrelated commands.
+Keep imports literal in the library and [Fastfile](../fastlane/Fastfile). Use `require` for the gem and external libraries, `require_relative` for local files. Alternate loaders such as `load`, `autoload` and Fastlane’s `import` are rejected there. The rules cover direct calls. They do not evaluate reflection, infer arbitrary Ruby load paths or inspect interpreter calls embedded in other languages.
 
 ## Swift layout
 
@@ -138,7 +140,7 @@ The [capture instructions](../Apple/Shared/Flyover/README.md#daily-web-publicati
 ## Root commands and tools
 
 This directory contains importable implementations and direct tests for the
-repository's Python and Ruby developer tooling. Keep the public command at
+repository's developer tooling. Keep the public command at
 the repository root. A shell launcher like [`./lint`](../lint) selects the
 checkout and forwards arguments to its [entry module](lint.py). The module
 owns help, public arguments, defaults and orchestration. Put each check
@@ -268,8 +270,7 @@ owns the shared test host and the bundles that run inside it.
 the host-only architecture tooling. Update the shared dependency pins together.
 
 [InstallerKit](InstallerKit/README.md#signing-and-eligibility) checks the generated project and compares each profile with the requested target before export.
-`repository.repository_root` (Python) and `Repository.root` in `repository.rb` (Ruby) find a tool's checkout through its nearest `.git` directory or worktree file.
-Use it for checkout-relative resources instead of fixed parent-directory counts.
+Use [`repository_root`](repository.py) in Python and [`Repository.root`](InstallerKit/Fastlane/checkout.rb) in Fastlane. Both locate the nearest `.git` directory or worktree file from the source file.
 [`./signing`](../signing) uses the controller’s pinned Python even for help. Run `mise install python` in the trusted checkout first. The [Python command](InstallerKit/signing_command.py) parses the request once. Its [private launcher](InstallerKit/signing_lane.py) uses the controller’s frozen Fastlane bundle for local maintenance and read-only archives.
 `./signing setup --app <id>` checks merged registrations, refreshes profiles, and enables the app's distribution variable.
 Add `--pr <number>` to prepare a temporary PR checkout and request publication after setup.
@@ -314,7 +315,7 @@ Every push to `main` and every PR directly targeting `main` runs all checks, inc
 | --- | --- |
 | Lint & Formatting | Guidance links, Ruby imports, ShellCheck, SwiftFormat, SF Symbols, string catalogs and attribution on GitHub macOS |
 | Web Checks & Tests | Python, TypeScript and CSS lint and the lint regression tests on GitHub Linux |
-| Tool Tests | Direct Swift imports, all [tool groups](#testing), installed catalog tests, [RegionKit regeneration and GIS tests](../Apple/Apps/Where/RegionKit/README.md#testing), CircleCI helper tests and the snapshot plan on GitHub macOS, plus every TLA+ concern on Linux |
+| Tool Tests | Direct Swift imports, [Python tool groups](#testing), the [Fastlane suite](InstallerKit/README.md#validation), installed catalog tests, [RegionKit regeneration and GIS tests](../Apple/Apps/Where/RegionKit/README.md#testing), CircleCI helper tests and the snapshot plan on GitHub macOS, plus every TLA+ concern on Linux |
 | Bumper Bowling | Configuration, rule tests and architecture lint on GitHub macOS |
 | Build & Test (macOS) | CreditKit attribution, Where backup upgrades, Periscope macros, optional Mr Review host and Catalyst jobs, and both unsigned installer preflights on GitHub macOS |
 | iOS CI | Both iOS schemes, all [website checks](#web-checks-on-circleci) on CircleCI Macs and the Linux coverage check |
@@ -502,28 +503,29 @@ When `Apple/Apps/MrReview/API/Package.swift` is present, `./test MrReviewHostTes
 
 Full units share a host across grouped library modules. Named bundles and `--only ModuleTests/Suite/test()` keep their logical names. The same identifiers work with `--test-artifacts` from a full build. Suite ownership in the build manifest lets the JUnit exporter and failure reports recover the original module.
 
-Start with `./setup`. For a CI checkout without external skills, install the pinned tools, run `mise exec -- npm ci` and `mise exec -- python -EsB -m Tools.Python.prepare`, then install the frozen bundle on Mac.
-The [catalog project](InstallerKit/Catalog/pyproject.toml) and [Fastlane gem](InstallerKit/Fastlane/) have their own [test commands](InstallerKit/README.md#validation). Run both alongside the Python and Ruby groups.
+Start with `./setup`. For just the general suite on a CI checkout, provide Git LFS and the pinned Python, uv and Node tools. Run `mise exec -- python -EsB -m Tools.Python.prepare` and `mise exec -- npm ci`. The suite works with `MISE_DISABLE_TOOLS=ruby`. If mise is inactive, prefix the commands with `mise exec --`.
+
+```bash
+Tools/Python/.venv/bin/python -EsB -m Tools.Testing.tool_tests
+Tools/Python/.venv/bin/python -EsB -m Tools.Testing.tool_tests --group CI --group Flyover
+```
+
+The [general runner](Testing/tool_tests.py) discovers `test_*.py` in `Tools/Tests` (Shared), each `Tools/<group>/Tests` and product commands under `Apple/**/Tools/Tests/Commands`. Repeat `--group` to combine groups. Use `--list` to see the cases and their files. Run one case by qualified name with `-m unittest`. Agents and workflow tests need the prepared YAML dependency. A focused run like `python3 -B -m Tools.Testing.tool_tests --group Reports` needs only system Python. [Command help](Tests/test_public_commands.py) runs `./xcstrings` through Swift on Mac and reports that case as skipped on Linux.
+
+The [catalog project and Fastlane](InstallerKit/README.md#validation) have separate commands. The Fastlane suite runs [Minitest](InstallerKit/Fastlane/run_tests.rb) outside Bundler. Only lane subprocesses use the locked bundle. On Mac `./setup` installs it. In CI run `BUNDLE_PATH=vendor/bundle BUNDLE_FROZEN=true mise exec -- bundle install` first.
 
 ```bash
 python3 -B -m Tools.InstallerKit.catalog_project test
 python3 -B -m Tools.InstallerKit.fastlane_tests
-Tools/Python/.venv/bin/python -EsB -m Tools.Testing.tool_tests
-Tools/Python/.venv/bin/python -EsB -m Tools.Testing.tool_tests --group Agents
-Tools/Python/.venv/bin/python -EsB -m Tools.Testing.tool_tests --language python
-python3 -B -m Tools.Testing.tool_tests --language ruby
 ```
-
-Use the prepared interpreter for Agents and for the CI, Flyover and Pages tests that read workflows. If mise is not active in your shell, prefix the suite command with `mise exec --`. Other focused suites such as `python3 -B -m Tools.Testing.tool_tests --group Reports` do not require the YAML dependency.
-Without options the runner discovers both languages in `Tools/Tests` (shared), each `Tools/<group>/Tests` and product command tests under `Apple/**/Tools/Tests/Commands`. Repeat `--group` for a union. Run an individual Python case by its qualified name with `python3 -m unittest`. Use `--list` to inspect the inventory without executing cases.
 
 Run [RegionKit’s ordinary command tests](../Apple/Apps/Where/RegionKit/Tools/Tests/Commands/) with `--group RegionKit`. The [full offline comparison and isolated GIS suite](../Apple/Apps/Where/RegionKit/README.md#testing) run separately in the same CI job.
 
-These Python and Ruby tests must not require Xcode, Java/TLC, networking, or the developer's real
-repository state. Create the smallest useful input in the test's temporary directory.
+Keep portable tests independent of Xcode and Java/TLC. The runner prints the name and reason for each Mac-only skip on Linux, including SwiftSyntax, PlistBuddy and Swift command help. A whole group of skips fails.
+Keep tests offline and independent of the developer’s personal state. Create the smallest useful input in the test’s temporary directory.
 Keep helpers shared by suites in one group under `Tools/<group>/Tests/Support/`.
 For example, the model inventory and capture tests share the [model fixture builder](TLA/Tests/Support/model_fixture.py).
-The [discovery rules](repository.py) also apply inside `Support/`, so reserve `test_*.py` and `*_test.rb` for tests.
+The [discovery rules](repository.py) also apply inside `Support/`, so reserve `test_*.py` for tests.
 Keep cross-group test services independent of the products that use them. For example, the [CircleCI fake](Testing/circleci_distribution_fixtures.py) accepts a workflow, job and artifact from each suite. [Installer archive helpers](InstallerKit/Tests/Support/archive.py) stay with the installer tests.
 
 The [two fixture launchers](Tests/Fixtures/) preserve the commands used by [npm](../Web/InstallerKit/package.json) and [the native build](../Tests/Project.swift). From Python, import [InstallerKit’s examples](InstallerKit/Examples/) directly. Importing a launcher back into InstallerKit would make the two packages depend on each other.

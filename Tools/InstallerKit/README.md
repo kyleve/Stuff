@@ -399,8 +399,10 @@ Enable distribution after the controller registration is on `main` and the selec
 
 ## Validation
 
-Run `python3 -m Tools.Testing.tool_tests --group InstallerKit` for archive planning, publication, transport, project and profile checks, signing state and site checks.
-After [installing the locked bundle](../README.md#testing), run `python3 -B -m Tools.InstallerKit.fastlane_tests` separately.
+Run `Tools/Python/.venv/bin/python -EsB -m Tools.Testing.tool_tests --group InstallerKit` for archive planning, publication, transport, project and profile checks, signing state and site checks.
+Run `mise exec -- ruby Tools/InstallerKit/Fastlane/imports.rb` for [Ruby scope and import rules](../README.md#ruby-imports). It uses the pinned Ruby and Prism alone.
+After [installing the locked bundle](../README.md#testing), run `python3 -B -m Tools.InstallerKit.fastlane_tests` separately. Add `--list` to see each case with its source file. The [runner](fastlane_tests.py) discovers `*_test.rb` under [Fastlane/test](Fastlane/test/) and requires the lane, package, checkout and import suites. Each file needs at least one completed case. [Runner tests](Fastlane/test/runner_test.rb) cover duplicates, skips and early exits. Use `require 'stuff_signing'` in new tests to exercise the public gem.
+[Import tests](Fastlane/test/imports_test.rb) exercise the checkout boundary. [Checkout tests](Fastlane/test/checkout_test.rb) verify controller lookup through worktrees and symlinks.
 The [lane tests](Fastlane/test/signing_workflow_test.rb) use the real Fastfile and Gym option checks with fake actions and projects.
 The [package test](Fastlane/test/package_test.rb) loads the unpacked gem outside the checkout. A path install alone can still load a file missing from the package.
 Run `python3 -B -m Tools.InstallerKit.catalog_project test` for the [private Python project](Catalog/pyproject.toml).

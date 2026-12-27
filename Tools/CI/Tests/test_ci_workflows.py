@@ -224,7 +224,7 @@ class CIWorkflowTests(unittest.TestCase):
             ],
             "format": [
                 "./sync-agents --check",
-                "mise exec -- ruby Tools/Architecture/ruby_imports.rb",
+                "mise exec -- ruby Tools/InstallerKit/Fastlane/imports.rb",
                 "./shellcheck",
                 "./swiftformat --lint",
                 "mise exec -- ./sf-symbols --lint",
@@ -466,22 +466,41 @@ class CIWorkflowTests(unittest.TestCase):
                 "ruby", jobs[name]["environment"]["MISE_DISABLE_TOOLS"].split(",")
             )
 
-    def test_timed_step_propagates_a_pipeline_failure(self):
+    def test_workers_keep_their_wall_time_budgets(self):
+        for job, budget in {
+            "test-web": 1800,
+            "export-flyover": 3600,
+            "build-ios-tests": 2700,
+            "test-ios": 2700,
+            "build-where-audiences": 2700,
+            "snapshot": 3600,
+        }.items():
+            steps = self.circle["jobs"][job]["steps"]
+            timed = [
+                s["run_with_timeout"]
+                for s in steps
+                if isinstance(s, dict) and "run_with_timeout" in s
+            ]
+            self.assertEqual([step["seconds"] for step in timed], [budget], job)
+
+    def test_timed_step_enforces_deadline_and_preserves_pipeline_failure(self):
         (step,) = self.circle["commands"]["run_with_timeout"]["steps"]
-        script = step["run"]["command"].replace("<< parameters.seconds >>", "5")
-        script = script.replace(
-            "<< parameters.command >>", "set -o pipefail; (exit 53) | cat"
-        )
-        with tempfile.TemporaryDirectory() as home:
-            result = subprocess.run(
-                ["/bin/bash", "-eo", "pipefail", "-c", script],
-                cwd=self.root,
-                env={"HOME": home, "PATH": os.defpath},
-                capture_output=True,
-                text=True,
-                timeout=10,
-            )
-            self.assertEqual(result.returncode, 53, result.stderr)
+        template = step["run"]["command"].replace("<< parameters.seconds >>", "1")
+        for command, expected in (
+            ("sleep 4", 124),
+            ("set -o pipefail; (exit 53) | cat", 53),
+        ):
+            with self.subTest(command=command), tempfile.TemporaryDirectory() as home:
+                script = template.replace("<< parameters.command >>", command)
+                result = subprocess.run(
+                    ["/bin/bash", "-eo", "pipefail", "-c", script],
+                    cwd=self.root,
+                    env={"HOME": home, "PATH": os.defpath},
+                    capture_output=True,
+                    text=True,
+                    timeout=10,
+                )
+                self.assertEqual(result.returncode, expected, result.stderr)
 
     def test_circle_builder_generates_without_opening_and_propagates_failure(self):
         steps = self.circle["commands"]["prepare_builder"]["steps"]
@@ -612,6 +631,9 @@ class CIWorkflowTests(unittest.TestCase):
                         "test",
                         temporary,
                     ],
+                    # SSH variables can make even noninteractive Bash read a
+                    # machine's .bashrc before it evaluates the workflow.
+                    env={"PATH": os.defpath},
                     text=True,
                 )
                 self.assertEqual(output.strip(), "halted" if stale else "")
@@ -736,7 +758,7 @@ class CIWorkflowTests(unittest.TestCase):
         # GitHub adds an implicit success check without a status function.
         # Evaluating the remaining expression alone would miss that regression.
         failure = jobs["publication-failed"]["if"]
-        self.assertIn("always()", failure)
+        self.assertRegex(failure.strip(), r"^always\(\)\s*&&")
         for result, outcome, publish, expected in (
             ("success", "archived", "success", [True, False]),
             ("success", "archived", "failure", [True, True]),

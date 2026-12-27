@@ -1,5 +1,5 @@
 # This file always comes from the control checkout, including for PR archives.
-require_relative '../Tools/repository'
+require_relative '../Tools/InstallerKit/Fastlane/checkout'
 require 'stuff_signing'
 
 controller = Repository.root(__FILE__)

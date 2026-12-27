@@ -80,7 +80,7 @@ Guards live in [Fastlane/test](Fastlane/test/) and [Tests](Tests/) for signing s
 ## Validation
 
 Controller tests live under `Tools/InstallerKit/Tests` and run through the retained suite.
-Run `python3 -B -m Tools.InstallerKit.fastlane_tests` separately for both the frozen lanes and unpacked gem.
+Run `python3 -B -m Tools.InstallerKit.fastlane_tests` for the lanes, unpacked gem, imports and checkout. [Import lint](Fastlane/imports.rb) must run without the bundle.
 Keep Minitest outside Bundler. Use synthetic credentials, actions and exports.
 Run `python3 -B -m Tools.InstallerKit.catalog_project test` for the installed package's `Catalog/tests`.
 Use fake services and temporary files for publication tests.

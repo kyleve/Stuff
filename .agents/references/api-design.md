@@ -10,7 +10,7 @@ Separate observations, decisions and effects. That can be as simple as reading i
 | Need | Approach | Example |
 | --- | --- | --- |
 | Decide from known facts | Pass the values directly. | [`test_group`](../../Tools/repository.py) needs only the path, even when its caller discovers files through Git. |
-| Perform a straightforward operation | Call the system directly. | [`Repository.root`](../../Tools/repository.rb) checks the filesystem. [Temporary directories](../../Tools/Tests/repository_test.rb) exercise real files and symlinks. |
+| Perform a straightforward operation | Call the system directly. | [`Repository.root`](../../Tools/InstallerKit/Fastlane/checkout.rb) checks the filesystem. [Temporary directories](../../Tools/InstallerKit/Fastlane/test/checkout_test.rb) exercise real files and symlinks. |
 | Vary behavior between callers or control timing and failures | Inject the specific operation. | [CircleCI polling](../../Tools/circleci_pipeline.py) takes a client, a clock and a sleep function. A single lookup result would hide changes between polls. |
 
 ## Who chooses the dependencies?

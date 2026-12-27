@@ -6,7 +6,7 @@ These rules also apply when changing a root command or installer that calls this
 
 ## Ownership
 
-- Use `Tools.repository.repository_root` (Python) or `Repository.root` from `Tools/repository.rb` (Ruby) for checkout resources. Resolve from the source file, not the current directory or a fixed parent count.
+- Resolve checkout resources from the source using `Tools.repository.repository_root`. Ruby belongs only to [Fastlane](InstallerKit/Fastlane/), its tests and checks. Use [`Repository.root`](InstallerKit/Fastlane/checkout.rb) there.
 
 - A thin root launcher selects the checkout and forwards arguments and status.
   For Python commands, its entry module owns help, arguments and orchestration.

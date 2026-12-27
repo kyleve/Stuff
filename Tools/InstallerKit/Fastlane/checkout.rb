@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Locate a tool's checkout independently of directory depth or the working directory.
+# Locate the controller from its source even when a lane runs in another checkout.
 module Repository
   def self.root(source_file)
     directory = File.dirname(File.realpath(source_file))

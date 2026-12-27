@@ -10,6 +10,7 @@ import unittest
 
 from Tools.repository import repository_root
 from Tools.TLA.Tests.Support.model_fixture import write_model
+from Tools.TLA.tla_check import TLC_SHA256, TLC_VERSION
 
 
 class TlaCheckCommandTests(unittest.TestCase):
@@ -35,7 +36,7 @@ class TlaCheckCommandTests(unittest.TestCase):
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(repository_root(__file__) / file, target)
         self.spec = write_model(self.root, "Example")
-        self.jar = self.root / ".build/tla/v1.7.4/tla2tools.jar"
+        self.jar = self.root / f".build/tla/v{TLC_VERSION}/tla2tools.jar"
         self.calls = self.root / "manifests"
         self.calls.touch()
         self.tool(
@@ -57,9 +58,9 @@ class TlaCheckCommandTests(unittest.TestCase):
         )
         self.tool(
             "shasum",
-            """
+            f"""
             if [[ $(cat "$3") == "complete jar" ]]; then
-                echo 936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88
+                echo {TLC_SHA256}
             else
                 echo bad
             fi

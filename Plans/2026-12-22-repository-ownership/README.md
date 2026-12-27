@@ -152,7 +152,7 @@ On 2026-12-22 at [29170c11c](https://github.com/kyleve/Stuff/tree/29170c11c40ad6
 
 | Source | Observed inventory | Consequence |
 | --- | --- | --- |
-| Git modes and [public command tests](https://github.com/kyleve/Stuff/blob/9e3c60df3696c7ac4a15d554b40dfff798a95287/Tools/Tests/public_command_contract_test.rb) | 39 executable paths. 18 of the 22 root commands and both Where commands appear in the contract suite. | Check the four remaining root commands separately. An executable bit says nothing about its consumer. |
+| Git modes and [public command tests](https://github.com/kyleve/Stuff/blob/29170c11c40ad6ae0aa9974f98fd9027bf8a2743/Tools/Tests/public_command_contract_test.rb) | 39 executable paths. 18 of the 22 root commands and both Where commands appear in the contract suite. | Check the four remaining root commands separately. An executable bit says nothing about its consumer. |
 | Python and Minitest discovery | 885 Python IDs in 81 tool modules, 153 Ruby cases in 23 files, 82 CircleCI cases in seven modules. RegionKit has 17 statically identified methods in three files. | Compare identities and verify RegionKit with its own dependencies. These are inventory counts, not a new test run. |
 | Git and the native graph on the Mac | 742 shared and 2,767 Where paths, including 148 specification files. SwiftPM has 23 products and 25 targets. The combined graph has 84 nodes and 282 direct edges. | Check resolved membership even when the number of targets is unchanged. |
 | Bundle and shard readers | 24 ordinary logical bundles, six snapshot bundles and 85 snapshot suites, plus the host macro tests. | Preserve the grouped libraries and every assignment, including the empty shard. |

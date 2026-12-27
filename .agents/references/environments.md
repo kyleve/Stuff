@@ -53,13 +53,12 @@ linux/amd64`. `./setup` installs external skills explicitly. They are gitignored
 | SwiftFormat lint | `./swiftformat --lint` |
 | Shell lint | `./shellcheck` |
 | Agent tests without Ruby | `Tools/Python/.venv/bin/python -EsB -m Tools.Testing.tool_tests --group Agents` |
-| Retained Python tool tests | `MISE_RUBY_VERSION="$(mise current ruby)" mise exec -- Tools/Python/.venv/bin/python -EsB -m Tools.Testing.tool_tests --language python` |
+| General tool tests | `mise exec -- Tools/Python/.venv/bin/python -EsB -m Tools.Testing.tool_tests` |
 | Agent file sync | `./sync-agents` for links. Use `--check` or `--install` after `./setup`. |
 | Git LFS | `apt-get install git-lfs` — required by `.githooks/` |
 | Pre-commit hook | works — `mise exec --` no longer pulls in Tuist |
 
-These commands cover much of CI’s `format` job. Agent and workflow tests use the prepared Python environment. The mixed runner’s own fixtures still need Ruby.
-Pass the checkout’s Ruby pin through the environment because [runner tests](../../Tools/Testing/Tests/test_tool_tests.py) start mise in temporary directories without the checkout configuration.
+These commands cover much of CI’s `format` job. Agent and workflow tests use the prepared Python environment. Provide Git LFS and install site dependencies with `mise exec -- npm ci` for the general suite. The suite works with `MISE_DISABLE_TOOLS=ruby`. [Fastlane import lint](../../Tools/README.md#ruby-imports) needs the pinned Ruby. CI runs the [Fastlane suite](../../Tools/InstallerKit/README.md#validation) separately on Mac.
 The [public command tests](../../Tools/Tests/test_public_commands.py) report a Mac-only skip for `./xcstrings --help` because its launcher runs `/usr/bin/swift`.
 
 ### What does not work on Linux

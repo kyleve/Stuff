@@ -6,7 +6,7 @@ require 'minitest/autorun'
 require 'open3'
 require 'shellwords'
 require 'tmpdir'
-require_relative '../../../repository'
+require_relative '../checkout'
 
 class SigningWorkflowTest < Minitest::Test
   ROOT = Repository.root(__FILE__)
