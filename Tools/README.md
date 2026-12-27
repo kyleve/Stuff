@@ -52,7 +52,7 @@ Stage intended removals and moves before running it. A tracked file missing from
 
 - **Files.** Grimp must find every source under its own module name. Use directories for package names. A file like `Owner.Tests.py` can masquerade as `Owner/Tests/`. A new `__init__.py` can also hide directories without their own marker. Keep the enclosing checkout directories as namespace packages. Inside a regular package such as RegionKit’s `Tools`, give each Python subdirectory its own marker. A package can re-export a function from a private file, but that file must not import the package back.
 - **Packages.** [Import Linter](../.importlinter) checks sibling dependencies at every depth. Two packages can depend on each other through entirely different files. For example, the shared launchers import InstallerKit examples. InstallerKit tests must use the examples directly. Resolve a cycle by moving the misplaced responsibility to its owner.
-- **Apple products.** Shared `Tools` code cannot import `Apple`, including through a helper. Run a product command through its public interface when testing a shared caller. Within `Apple`, use the public [CreditKit attribution](../Apple/Shared/CreditKit/Tools/attribution/__init__.py) and [Where backup](../Apple/Apps/Where/Tools/backup/__init__.py) packages even in tests. Only each package may import its implementation. Use `./attribution` and `./Apple/Apps/Where/upgrade-backup` to run these commands. Their entry modules cannot be imported.
+- **Apple products.** Shared `Tools` code cannot import `Apple`, including through a helper. Run a product command through its public interface when testing a shared caller. Within `Apple`, use the public [CreditKit attribution](../Apple/Shared/CreditKit/Tools/attribution/__init__.py) and [Where backup](../Apple/Apps/Where/Tools/backup/__init__.py) packages even in tests. Only each package may import its implementation. Call `./attribution`, `./Apple/Apps/Where/upgrade-backup` and `./Apple/Apps/Where/install` through their scripts. Their entry modules cannot be imported. Read [Where audiences](../Apple/Apps/Where/Tools/audiences.py) directly when another Where command needs those settings.
 - **RegionKit.** [The command](../Apple/Apps/Where/RegionKit/Tools/command.py) dispatches to the bundle, installer, North American candidate builder and European converter. Only RegionKit tests may import the command. The installer uses the public [bundle](../Apple/Apps/Where/RegionKit/Tools/bundle/__init__.py). Only the candidate builder needs both that bundle and the North American converter. Use the public bundle even in tests.
 - **RegionKit inputs.** The bundle and [GIS converters](../Apple/Apps/Where/RegionKit/Tools/gis/) can each use their own helpers, the release format and the polygon codec. The last two are independent. Only GIS and its tests may use conversion libraries. Only Europe’s optional fetch uses PyArrow. European conversion must work without the North American adapter or Canadian topology. Keep the GIS package initializer free of imports because Python runs it for both regions. Add new helpers to their owner and keep imports literal. The [direct import rules](Architecture/python_imports.py) reject unassigned modules and bare sibling names.
 - **IPA reader.** Import `open_for_run` from [`Tools.InstallerKit.ipa`](InstallerKit/ipa/__init__.py). Only code in that package can import its implementation. It may import its own modules and the standard library. The checker includes external names in this pass so it rejects both `installer_catalog` and its checkout name.
@@ -152,7 +152,7 @@ The existing CircleCI artifact, JUnit, and snapshot-shard helpers remain Python
 because they are already integrated and directly tested. `tla_check.py`
 similarly owns TLA+ manifest validation, isolated translation, TLC argv, and
 result reporting without requiring Java in its tests. [The test entry module](run_tests.py) chooses model, host and iOS checks.
-[Apple tools](Apple/) own the schemes, builds and simulator. [Shared readers](Testing/)
+[Apple tools](Apple/) own the schemes and builds. [Environments](Environments/) owns simulator and physical device selection. [Shared readers](Testing/)
 interpret results and snapshot reports. Only the raw test output pipeline needs
 a shell to preserve the status of every stage.
 Use dedicated directories for `TEST_WORKDIR` and `PROFILE_WORKDIR` overrides. The commands make their diagnostics private to the current user.
@@ -190,14 +190,30 @@ If recovery fails or another destination appears, the command retains the backup
 SIGINT and SIGTERM return 130 and 143 after successful recovery. Recovery errors return 1 with diagnostics.
 SIGKILL and power loss do not guarantee automatic recovery.
 
-Filesystem-heavy Ruby generators are require-safe so their behavior can be
-exercised against temporary repositories. `SimulatorRegistry` validates exact
-runtime ownership from captured `simctl` JSON and persists private claims
-atomically; its command-level tests replace `xcrun` rather than touching a
-developer's devices. `FileTransaction` supplies staged multi-path replacement
-with rollback to the icon catalogs. The icon and physical-device selection
-policies are likewise tested with temporary catalogs and captured command
-output rather than tracked assets or devices.
+[`./simulator`](../simulator) prints one UDID and sends boot progress to stderr. The
+[command](Environments/simulator.py) runs on system Python. It resolves one device per physical
+checkout, model and iOS version. `--shared` only looks up an available device by exact name
+on that runtime, which lets isolated workers skip ownership and creation. Add `--no-boot`
+for lookup without booting.
+
+Use `./simulator --list` to inspect [ownership](Environments/simulator_registry.py) before
+`--delete`, `--recreate` or `--prune`. Preview orphan removal with `--prune --dry-run`.
+Claims live under `~/Library/Application Support/Stuff/simulators`. A claim for a missing
+device prevents a different device with the same name and runtime from being adopted.
+If creating a device succeeds but saving the claim fails, inspect both IDs before retrying.
+A single matching device can be recovered automatically only if no previous claim exists.
+
+Commands using the same `TMPDIR` serialize ownership changes with one persistent file per
+checkout. The lock covers changes through the last mutating child. It ends before boot
+and gives no protection during a test run. Avoid cleanup while the checkout is in use.
+[Process tests](Environments/Tests/test_simulator_command.py) use competing callers and a fake `xcrun`.
+
+[Where installation](../Apple/Apps/Where/Guidance/installation.md) uses a fresh
+[physical device list](Environments/device_selection.py) after building. Simulator claims
+play no role in device selection.
+
+`FileTransaction` supplies staged multi-path replacement with rollback to the icon catalogs.
+Test against temporary catalogs to keep tracked assets untouched.
 
 On macOS, `./icons --add` makes 840 × 840 PNGs for Where’s in-app icon picker
 from the 1024 × 1024 system icon artwork. Run `./icons --refresh-previews`

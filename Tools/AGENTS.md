@@ -32,7 +32,10 @@ These rules also apply when changing a root command or installer that calls this
 - Before deleting a checkout's simulator, require a registry claim for that checkout, device model, and OS.
   Match the claim's UDID, expected name, and runtime to `simctl` inventory.
   A matching name alone never authorizes deletion or transfer of a stale claim.
-  Guard: [simulator_registry_test.rb](Environments/Tests/simulator_registry_test.rb).
+  Keep a claim if any other device shares its name and runtime, even when unavailable.
+  Otherwise the next lookup could adopt a different device after deletion or pruning.
+  Recheck the saved claim and full inventory under the same owner lock before changes.
+  Guard: [test_simulator_registry.py](Environments/Tests/test_simulator_registry.py).
 - Remove DerivedData only when its regular `info.plist` identifies the owning checkout through `WorkspacePath`.
   Reject ownership paths with `..` components before resolving or normalizing them.
   Preserve shared caches, linked directories, and caches without usable ownership metadata.
@@ -44,7 +47,7 @@ These rules also apply when changing a root command or installer that calls this
 - Keep dry runs free of the mutations they preview. Test the public command
   with fake processes and temporary destinations, not developer devices or installed apps.
 - Propagate simulator creation failures before recording ownership, including failures that write diagnostics to stdout.
-  Guard: `SimulatorCommandTest#test_interrupted_creation_never_records_an_owner`.
+  Guard: `SimulatorCommandTests.test_interrupted_creation_never_records_an_owner`.
 
 ## Snapshot shard plans
 
@@ -124,7 +127,7 @@ Shared installer tools have scoped rules in [`InstallerKit/AGENTS.md`](Installer
   Guards: `test_xcode_results.py`, `test_profile_results.py`, and `.circleci/Tests/test_xcresult_to_junit.py`.
 - For policy changes, [test the combinations directly](../.agents/references/test-design.md#where-do-the-cases-belong) and exercise the public command with representative success and failure cases.
   Assert exit status, stdout, stderr, and resulting filesystem or process operations.
-  For example, [simulator commands](Environments/Tests/simulator_command_test.rb) use fake `xcrun` but real competing processes to check locking.
+  For example, [simulator commands](Environments/Tests/test_simulator_command.py) use fake `xcrun` but real competing processes to check locking.
 - Inject failures at the affected write, rename, process, or parsing boundary.
   For ownership or concurrency changes, include stale state and competing processes.
 - Preserve the wrapper's supported interpreter and environment contract.

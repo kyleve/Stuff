@@ -118,11 +118,15 @@ Fake `xcrun` and temporary registries cover:
 - Failed device and registry deletion.
 - Active and abandoned locks.
 - Concurrent first-time resolution from several processes.
-- Lock-owner PID reuse or a malformed owner file.
+- A prune paused while another process replaces the claim.
+- Killing the parent while a mutating child still holds the kernel lock.
+- A blocked boot while another caller resolves the same device.
 - `--delete`, `--recreate`, and `--prune --dry-run`.
 
 No destructive `simctl` call may occur unless checkout, registry entry, UDID,
-name, and runtime all agree.
+name, and runtime all agree. Keep the claim if any other device has the same
+name on that runtime, even when unavailable. Check again after deletion.
+Repeat lookup and cleanup to prove the second device stays unowned.
 
 ### Transactional mutations
 
@@ -153,8 +157,11 @@ bind to loopback unless the user selects LAN access.
 For `Apple/Apps/Where/install`, cover unset teams and malformed mise configuration;
 empty, malformed, and schema-shifted `devicectl` JSON; mixed device families;
 no, exact, and ambiguous matches; unusual names; confirmation EOF; list,
-build, install, and launch failures; and a dry-run transcript with no project
-generation, build, install, or launch.
+build, install, and launch failures. Evaluate computed Tuist settings and
+reject ambiguous schemes or conflicting primaries before building. Pause two
+same-named checkouts at the build boundary and inspect the installed paths.
+A dry run checks settings and inventory without project generation, build,
+installation or launch.
 
 Installer unit and command tests use temporary destinations. Public commands
 that target a physical device use dry-run or fake-process
@@ -260,7 +267,7 @@ was removed before commit:
 | Match simulator names by substring | `test_near_match_name_never_counts_as_owned_or_claimable` |
 | Flatten runtimes before validating a registered simulator | `test_rejects_registry_metadata_or_runtime_drift` |
 | Let `--prune --dry-run` execute `simctl delete` | `test_prune_dry_run_and_delete_use_the_exact_registered_target` |
-| Replace observable registry removal with `FileUtils.rm_f` | `test_forget_ignores_a_missing_entry_but_surfaces_removal_failures` |
+| Ignore registry removal errors | `test_forget_surfaces_removal_failures_and_preserves_a_changed_claim` |
 | Bypass the kernel lock during concurrent first resolution | `test_concurrent_first_resolution_creates_and_records_exactly_one_device` |
 | Replace observable transaction cleanup with `FileUtils.rm_f` | `test_cleanup_failure_never_rolls_back_an_already_committed_value` |
 | Skip one applied entry while rolling an icon mutation back | `test_mid_commit_failure_restores_catalogs_and_manifest` |

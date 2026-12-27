@@ -11,7 +11,7 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**[06a.3 · Python tools](06a.3-python-tools.md) is executing in [#820](https://github.com/kyleve/Stuff/pull/820).** December 27, 2026. The owner requested all four steps after [review](#reviewing-the-python-tools-proposal) and [decisions Q-67–70](#questions-and-resolutions). [04.2](04.2-python-fixtures.md#outcome) and [06a](06a-command-ownership.md#outcome) are complete. CreditKit, Apple import rules and the verified Where backup command are in place. Next, isolate device installs and simulator ownership, then move icons. See the [execution record](06a.3-python-tools.md#execution-record).
+**[06a.3 · Python tools](06a.3-python-tools.md) is executing in [#820](https://github.com/kyleve/Stuff/pull/820).** December 27, 2026. The owner requested all four steps after [review](#reviewing-the-python-tools-proposal) and [decisions Q-67–70](#questions-and-resolutions). [04.2](04.2-python-fixtures.md#outcome) and [06a](06a-command-ownership.md#outcome) are complete. CreditKit, Apple import rules, Where backup verification and device ownership are in place. Next, move icons and file replacement. See the [execution record](06a.3-python-tools.md#execution-record).
 
 The [post-merge checklist](#post-merge-cleanup-and-verification) tracks what to verify and remove as the stack lands.
 
@@ -723,7 +723,7 @@ We exercised the [converter](https://github.com/kyleve/Stuff/blob/ac267d5e0b588e
 
 ### Which build did the installer pick?
 
-In copies of [Where’s installer](../../Apple/Apps/Where/install#L116-L127) we used generated app directories with markers A and B and replaced all build and device commands. We paused `a/Stuff` after its build, let `b/Stuff` finish, then resumed A. Both installed **B** in the fixture. The installer keys its products and inventory by the last path component.
+In copies of [Where’s installer](https://github.com/kyleve/Stuff/blob/ac267d5e0b588e67c7599cb9e81fc07844bd482b/Apple/Apps/Where/install#L116-L127) we used generated app directories with markers A and B and replaced all build and device commands. We paused `a/Stuff` after its build, let `b/Stuff` finish, then resumed A. Both installed **B** in the fixture. The installer keys its products and inventory by the last path component.
 
 In a separate copy of [the project and its helpers](../../Apps/Project.swift#L36-L78) without generated files, we ran `mise exec -- tuist dump --path Apps` with pinned Tuist 4.200.5. Evaluation took 0.85 s, a repeat 0.13 s, and a changed manifest 0.40 s on this Mac. There was no project generation, package installation or device access. A Python reader joined all three visible Where run schemes to the expected configurations, bundle IDs and icon names. It ignored the hidden `Where` scheme. Duplicating or hiding a visible scheme, dropping a configuration, changing the type of an ID or disagreeing on the icon failed.
 
@@ -731,7 +731,7 @@ For Debug we replaced `"AppIcon"` with `"AppIcon" + "Solid"`. Tuist returned `Ap
 
 ### Can pruning erase a live claim?
 
-A claim records which checkout owns a simulator’s unique ID (UDID). We ran two copies of the current [simulator command](../../simulator#L334-L389) against the same disposable registry and a stand-in for `xcrun`. We paused at the inventory read, without relying on timing.
+A claim records which checkout owns a simulator’s unique ID (UDID). We ran two copies of the current [simulator command](https://github.com/kyleve/Stuff/blob/ac267d5e0b588e67c7599cb9e81fc07844bd482b/simulator#L334-L389) against the same disposable registry and a stand-in for `xcrun`. We paused at the inventory read, without relying on timing.
 
 | What we changed | What happened at `bfc02e88d` |
 | --- | --- |

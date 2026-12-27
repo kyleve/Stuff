@@ -98,6 +98,10 @@ class PythonImportTests(unittest.TestCase):
         self.write(
             "Apple/Apps/Where/Tools/upgrade_backup.py", "from .backup import convert"
         )
+        self.write("Apple/Apps/Where/Tools/audiences.py")
+        self.write(
+            "Apple/Apps/Where/Tools/install.py", "from .audiences import read_audiences"
+        )
         self.write("Tools/InstallerKit/ipa/__init__.py")
         self.write("Tools/InstallerKit/ipa/_reader.py")
 
@@ -252,6 +256,17 @@ class PythonImportTests(unittest.TestCase):
         caller.write_text("from ..backup._migration import convert")
         self.lint(failure="Use the public Where backup API BROKEN")
         caller.write_text("from ..upgrade_backup import convert")
+        self.lint(
+            failure="Launch Apple product commands through their public scripts BROKEN"
+        )
+
+    def test_where_callers_use_the_project_reader_directly(self):
+        caller = self.write(
+            "Apple/Apps/Where/Tools/Tests/example.py",
+            "from ..audiences import read_audiences",
+        )
+        self.lint()
+        caller.write_text("from ..install import read_audiences")
         self.lint(
             failure="Launch Apple product commands through their public scripts BROKEN"
         )
