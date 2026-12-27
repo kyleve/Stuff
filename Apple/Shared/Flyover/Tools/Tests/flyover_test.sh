@@ -157,7 +157,7 @@ grep -q "non-directory" "$TEMP/stderr" \
     || fail "publish-time dangling symlink was not rejected"
 [ -L "$RACED_SYMLINK" ] || fail "publish-time dangling symlink was deleted"
 
-CALLER="$TEMP/caller"
+CALLER="$TEMP/preview caller é"
 mkdir -p "$CALLER"
 (
     cd "$CALLER"
@@ -254,65 +254,11 @@ for signal_name in INT TERM; do
         || fail "$signal_name during $phase left staging or replacement output"
 done
 
-PREVIEW_ARGUMENTS="$TEMP/preview-arguments"
-PREVIEW_ENVIRONMENT="$TEMP/preview-environment"
-PREVIEW_RUNNER="$TEMP/preview-runner"
-cat >"$PREVIEW_RUNNER" <<'RUNNER'
-#!/bin/bash
-set -euo pipefail
-printf '%s\n' "$@" >"$FLYOVER_PREVIEW_ARGUMENTS"
-printf '%s\n' "${PYTHONDONTWRITEBYTECODE-}" >"$FLYOVER_PREVIEW_ENVIRONMENT"
-RUNNER
-chmod +x "$PREVIEW_RUNNER"
-FLYOVER_PREVIEW_PYTHON="$PREVIEW_RUNNER" \
-    FLYOVER_PREVIEW_ARGUMENTS="$PREVIEW_ARGUMENTS" \
-    FLYOVER_PREVIEW_ENVIRONMENT="$PREVIEW_ENVIRONMENT" \
-    "$ROOT/flyover" preview --output "$OUTPUT" --lan --port 8080
-python3 - "$PREVIEW_ARGUMENTS" "$ROOT" "$OUTPUT" <<'PY'
-import pathlib, sys
-arguments = pathlib.Path(sys.argv[1]).read_text().splitlines()
-expected = [
-    '-m', 'Tools.Flyover.flyover_site',
-    'preview',
-    str(pathlib.Path(sys.argv[3]).resolve()),
-    '--port',
-    '8080',
-    '--lan',
-]
-if arguments != expected:
-    raise SystemExit(f'preview runner arguments are wrong: {arguments}')
-PY
-
-(
-    cd "$CALLER"
-    FLYOVER_PREVIEW_PYTHON="$PREVIEW_RUNNER" \
-        FLYOVER_PREVIEW_ARGUMENTS="$PREVIEW_ARGUMENTS" \
-        FLYOVER_PREVIEW_ENVIRONMENT="$PREVIEW_ENVIRONMENT" \
-        "$ROOT/flyover" preview --port 0
-)
-python3 - "$PREVIEW_ARGUMENTS" "$ROOT" "$CALLER/.build/flyover/where" <<'PY'
-import pathlib, sys
-arguments = pathlib.Path(sys.argv[1]).read_text().splitlines()
-expected = [
-    '-m', 'Tools.Flyover.flyover_site',
-    'preview',
-    str(pathlib.Path(sys.argv[3]).resolve()),
-    '--port',
-    '0',
-]
-if arguments != expected:
-    raise SystemExit(f'default preview arguments are wrong: {arguments}')
-PY
-[ "$(< "$PREVIEW_ENVIRONMENT")" = 1 ] \
-    || fail "preview Python can write bytecode into the source tree"
-
 expect_failure "$ROOT/flyover" preview --output "$UNMARKED"
 grep -q "not a generated Flyover atlas" "$TEMP/stderr" \
     || fail "preview accepted an unmarked directory"
 
-PREVIEW_WITH_SPACES="$TEMP/preview output"
-cp -R "$OUTPUT" "$PREVIEW_WITH_SPACES"
-python3 - "$ROOT/flyover" "$PREVIEW_WITH_SPACES" <<'PY'
+python3 - "$ROOT/flyover" "$CALLER" <<'PY'
 import http.client
 import os
 import pathlib
@@ -326,13 +272,15 @@ import time
 import urllib.error
 import urllib.request
 
-command, directory = sys.argv[1:]
-(pathlib.Path(directory) / 'http:' / 'remote.example').mkdir(parents=True)
-(pathlib.Path(directory) / 'http:' / 'remote.example' / 'manifest.json').write_text(
+command, caller = sys.argv[1:]
+directory = pathlib.Path(caller) / '.build/flyover/where'
+(directory / 'http:' / 'remote.example').mkdir(parents=True)
+(directory / 'http:' / 'remote.example' / 'manifest.json').write_text(
     'not the atlas manifest'
 )
 process = subprocess.Popen(
-    [command, 'preview', '--output', directory, '--port', '0'],
+    [command, 'preview'],
+    cwd=caller,
     stdout=subprocess.PIPE,
     stderr=subprocess.PIPE,
 )
@@ -371,12 +319,9 @@ try:
     if not image.startswith(b'\x89PNG\r\n\x1a\n'):
         raise SystemExit('preview served unexpected image data')
 
-    outside_file = pathlib.Path(directory).parent / 'outside-preview-file'
+    outside_file = directory.parent / 'outside-preview-file'
     outside_file.write_bytes(b'SECRET')
-    image_path = (
-        pathlib.Path(directory)
-        / 'images/screen-0001/variant-0001/phone-dark.png'
-    )
+    image_path = directory / 'images/screen-0001/variant-0001/phone-dark.png'
     image_path.unlink()
     image_path.symlink_to(outside_file)
     # Astro serves an immutable private copy, never the replaced source.
@@ -385,7 +330,7 @@ try:
     os.mkfifo(image_path)
     assert urllib.request.urlopen(base_url + 'images/screen-0001/variant-0001/phone-dark.png').read() == image
 
-    original_root = pathlib.Path(directory)
+    original_root = directory
     moved_root = original_root.with_name(original_root.name + '-moved')
     replacement_root = original_root.with_name(original_root.name + '-replacement')
     original_root.rename(moved_root)
@@ -462,14 +407,15 @@ chmod +x "$STANDARD_CACHE_PYTHON_BIN/python3"
 REAL_PYTHON="$(python3 -c 'import sys; print(sys.executable)')"
 
 CLEAN_REPO="$TEMP/clean-repo"
-mkdir -p "$CLEAN_REPO"/{.github,Tests,Tools/{Apple,Flyover,Testing}}
+mkdir -p "$CLEAN_REPO"/{.github,Tests,Tools/{Apple,Flyover,Testing,Web}}
 cp "$ROOT/.github/flyover-apps.json" "$CLEAN_REPO/.github/flyover-apps.json"
 cp "$ROOT/flyover" "$CLEAN_REPO/flyover"
 cp "$ROOT"/Tools/Flyover/*.py "$CLEAN_REPO/Tools/Flyover/"
 cp "$ROOT/Tools/Apple/xcode.py" "$CLEAN_REPO/Tools/Apple/"
 cp "$ROOT/Tools/Testing/test_targets.py" "$CLEAN_REPO/Tools/Testing/"
 cp "$ROOT/Tests/Project.swift" "$CLEAN_REPO/Tests/"
-cp "$ROOT"/Tools/{png,process_group,repository}.py "$CLEAN_REPO/Tools/"
+cp "$ROOT/Tools/Web/astro_site.py" "$CLEAN_REPO/Tools/Web/"
+cp "$ROOT"/Tools/{file_access,png,process_group,repository}.py "$CLEAN_REPO/Tools/"
 chmod +x "$CLEAN_REPO/flyover"
 git -C "$CLEAN_REPO" init -q
 git -C "$CLEAN_REPO" add .
@@ -509,6 +455,13 @@ expect_failure env PATH="$FAILING_GIT_BIN:$PATH" FLYOVER_REAL_GIT="$(command -v 
     "$CLEAN_REPO/flyover" export --output "$CLEAN_REPO/status-failure"
 grep -q "could not read the Git working-tree status" "$TEMP/stderr" \
     || fail "a Git status failure was treated as a clean source tree"
+
+# The dispatcher can import recording code for export, but a preview must reach
+# its own path checks even on a checkout without the recorder.
+rm "$CLEAN_REPO"/Tools/Flyover/{flyover_export,flyover_apps,flyover_publication}.py
+expect_failure "$CLEAN_REPO/flyover" preview --output "$CLEAN_REPO"
+grep -q 'refusing to serve the workspace root' "$TEMP/stderr" \
+    || fail "preview depends on recording or skipped its path checks"
 
 printf '%s\n' retained-before-invalid >"$OUTPUT/retained-before-invalid"
 expect_failure env FLYOVER_CAPTURE_RUNNER="$SUCCESS_RUNNER" \

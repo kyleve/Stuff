@@ -9,9 +9,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from Tools.Flyover.flyover_artifact_access import resolve_destination
 from Tools.Flyover.flyover_publication import (
     AtlasPublication,
-    resolve_destination,
     validate_destination,
 )
 from Tools.Flyover.flyover_export import Interrupted

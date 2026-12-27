@@ -152,18 +152,12 @@ def serve(mode, directory, port, lan):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("build", "dev", "preview"))
+    parser.add_argument("command", choices=("build",))
     parser.add_argument("directory", type=Path)
-    parser.add_argument("--port", type=int, default=4321)
-    parser.add_argument("--lan", action="store_true")
     args = parser.parse_args(argv)
-    if not 0 <= args.port <= 65535:
-        parser.error("--port must be between 0 and 65535")
     try:
-        if args.mode == "build":
-            build_shell(args.directory)
-            return 0
-        return serve(args.mode, args.directory, args.port, args.lan)
+        build_shell(args.directory)
+        return 0
     except KeyboardInterrupt:
         return 130
     except (OSError, ValueError) as error:

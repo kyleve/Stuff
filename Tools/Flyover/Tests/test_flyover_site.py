@@ -12,7 +12,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from Tools.Flyover import flyover_site
+from Tools.Flyover import flyover_preview, flyover_site
 from Tools.Flyover.flyover_manifest import validate_artifact, validate_capture
 from Tools.Flyover.Tests.Support.flyover_test_support import create_flyover_artifact
 
@@ -58,7 +58,8 @@ class FlyoverSiteTests(unittest.TestCase):
                     redirect_stdout(io.StringIO()),
                 ):
                     self.assertEqual(
-                        flyover_site.main(["preview", str(atlas)]), 128 + number
+                        flyover_preview.main(["preview", "--output", str(atlas)]),
+                        128 + number,
                     )
                 stop.assert_called_once_with(123456, signal.SIGTERM)
                 self.assertTrue(all(not path.exists() for path in workspaces))
@@ -197,6 +198,9 @@ sys.exit(17)
                 self.assertEqual(result.returncode, 17, result.stderr)
                 value = json.loads(log.read_text())
                 self.assertIn("0.0.0.0" if lan else "127.0.0.1", value["arguments"])
+                self.assertEqual(
+                    "LAN preview has no authentication" in result.stdout, lan
+                )
                 self.assertTrue(value[mode])
                 self.assertEqual(value["telemetry"], "1")
                 self.assertFalse(Path(value["workspace"]).exists())
@@ -207,7 +211,10 @@ sys.exit(17)
             redirect_stderr(io.StringIO()),
         ):
             self.assertEqual(
-                flyover_site.main(["preview", "/nonexistent-flyover-atlas"]), 1
+                flyover_preview.main(
+                    ["preview", "--output", "/nonexistent-flyover-atlas"]
+                ),
+                1,
             )
         launch.assert_not_called()
 

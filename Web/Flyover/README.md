@@ -25,6 +25,11 @@ The dev command uses current viewer source. Give `--output` the directory from e
 Each server owns a temporary copy. Restart the server after a new export.
 Both commands accept `--output`, `--port`, and `--lan`. The default bind address is loopback.
 
+To work on the viewer with a saved capture, run `mise exec -- npm run dev -w Web/Flyover -- --output "Data É"`.
+For a complete export, use `mise exec -- npm run preview -w Web/Flyover -- --output "Data É"`.
+Both use the [same preview code](../../Tools/Flyover/flyover_preview.py) as `./flyover` and require no app registration or Xcode.
+The default output is `.build/flyover/where`. npm resolves paths from the checkout root. `./flyover` resolves them from the directory where you ran it.
+
 Upload the generated directory to any static HTTP host. Subdirectory hosting works without a rebuild.
 Direct `file://` viewing is unsupported. Viewers need no Node installation.
 

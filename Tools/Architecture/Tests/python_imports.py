@@ -66,8 +66,22 @@ class PythonImportTests(unittest.TestCase):
         for path in SHARED_SUITES:
             self.write(path)
         self.write("Tools/SubwayMosaic/site.py")
-        for module in ("render", "pages", "releases", "distribution", "retention"):
+        for module in (
+            "render",
+            "pages",
+            "releases",
+            "distribution",
+            "retention",
+            "preview",
+            "site",
+            "cli",
+            "apps",
+            "export",
+            "publication",
+        ):
             self.write(f"Tools/Flyover/flyover_{module}.py")
+        self.write("Tools/Flyover/record.py")
+        self.write("Tools/Apple/xcode.py")
         self.write("Tools/Web/astro_site.py")
         self.write("Tools/Web/site_files.py")
         self.write("Tools/Pages/assembly.py", "import Tools.Web.site_files")
@@ -400,6 +414,22 @@ class PythonImportTests(unittest.TestCase):
         report = self.lint(failure="Download must not load signing tools BROKEN")
         for name in ("circleci_distribution", "archive_request", *SIGNING):
             self.assertIn(f"Tools.InstallerKit.{name}", report)
+
+    def test_preview_cannot_load_the_exporter_through_a_helper(self):
+        self.write(
+            "Tools/Flyover/flyover_preview.py", "import Tools.Flyover.flyover_site"
+        )
+        self.write("Tools/Flyover/flyover_site.py", "import Tools.Web.astro_site")
+        self.lint()
+        self.write(
+            "Tools/Web/astro_site.py",
+            "def serve():\n    import Tools.Flyover.flyover_export",
+        )
+        report = self.lint(
+            failure="Flyover previews must work without recording and publication BROKEN"
+        )
+        self.assertIn("Tools.Web.astro_site", report)
+        self.assertIn("Tools.Flyover.flyover_export", report)
 
     def test_only_local_catalog_preparation_can_reach_the_site_build(self):
         self.write_installer_module("installer_update_site", "installer_site_data")

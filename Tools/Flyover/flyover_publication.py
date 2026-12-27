@@ -34,23 +34,6 @@ class StagedDirectory:
         )
 
 
-def resolve_destination(value: str, workspace: Path, *, action: str) -> Path:
-    requested = Path(os.path.abspath(os.path.expanduser(value)))
-    destination = requested.resolve()
-    for protected, label in (
-        (Path("/"), "filesystem root"),
-        (Path.home().resolve(), "home directory"),
-        (workspace.resolve(), "workspace root"),
-    ):
-        if destination == protected or (
-            destination.exists() and destination.samefile(protected)
-        ):
-            raise ValueError(f"refusing to {action} the {label}")
-    if requested.is_symlink():
-        raise ValueError(f"refusing to {action} a symbolic link: {requested}")
-    return destination
-
-
 def validate_destination(destination: Path, *, replace: bool = True) -> None:
     """Only a generated, real directory can be replaced."""
     if not destination.exists() and not destination.is_symlink():

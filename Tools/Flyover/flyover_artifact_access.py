@@ -8,6 +8,23 @@ from typing import Iterator
 from Tools.Flyover.flyover_manifest import FlyoverArtifact, FlyoverArtifactError
 
 
+def resolve_destination(value: str, workspace: Path, *, action: str) -> Path:
+    requested = Path(os.path.abspath(os.path.expanduser(value)))
+    destination = requested.resolve()
+    for protected, label in (
+        (Path("/"), "filesystem root"),
+        (Path.home().resolve(), "home directory"),
+        (workspace.resolve(), "workspace root"),
+    ):
+        if destination == protected or (
+            destination.exists() and destination.samefile(protected)
+        ):
+            raise ValueError(f"refusing to {action} the {label}")
+    if requested.is_symlink():
+        raise ValueError(f"refusing to {action} a symbolic link: {requested}")
+    return destination
+
+
 @contextmanager
 def open_directory(root: Path) -> Iterator[int]:
     try:
