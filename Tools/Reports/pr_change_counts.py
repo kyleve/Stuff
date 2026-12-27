@@ -25,6 +25,8 @@ CATEGORIES = (
     "Resources",
     "Other",
 )
+TEST_DIRECTORIES = {"test", "tests", "snapshottests"}
+MODULE_DIRECTORIES = TEST_DIRECTORIES | {"sources"}
 CONFIG_NAMES = {
     ".gitattributes",
     ".gitignore",
@@ -108,7 +110,7 @@ def file_category(path, original, status):
         return "Plans"
     if path.suffix in {".md", ".markdown"}:
         return "Markdown"
-    if {"tests", "snapshottests"}.intersection(directories) or any(
+    if TEST_DIRECTORIES.intersection(directories) or any(
         marker in path.name for marker in (".test.", ".spec.")
     ):
         return "Tests"
@@ -169,7 +171,7 @@ def framework_name(path):
     ):
         return directories[1]
     for index, directory in enumerate(directories):
-        if directory.lower() in {"sources", "tests", "snapshottests"}:
+        if directory.lower() in MODULE_DIRECTORIES:
             owner = directories[:index]
             # Use the product directory so two shipping hosts keep distinct labels.
             if (
