@@ -178,7 +178,7 @@ extension PlannedStays {
         guard let first = try await view.fetch(stays.element(id: id)) else {
             throw PlannedStayCoordinator.PlanningError.stayNotFound
         }
-        // Both reads use the sheet's revision. Fetch the matching arrivals only.
+        // Find the neighbor at the original departure before applying the proposed day.
         // PlannedStayEdit still decides whether the exact neighbor is unique.
         let candidates = try await view.fetch(stays.filter(\.arrival, equalTo: first.departure))
         // Proposed value-copy helper. Preserve every other field on each stay.
@@ -245,7 +245,7 @@ struct PlannedStayCoordinator {
 }
 
 /// Where's editing flow retains this handle across prompts and failed saves.
-/// The caller owns each detached draft. The editor owns staged changes and Undo.
+/// The editor owns the live instance and staged work. Detached drafts are values.
 @MainActor
 final class TripEditor {
     private let stayID: PlannedStay.ID
@@ -269,14 +269,14 @@ final class TripEditor {
         try editor.update(trip, allowingOnly: \.region)
     }
 
-    /// Open once per form. Untouched fields follow this editor after a sheet
-    /// saves or Undo succeeds. Typing stays private until the form submits a copy.
+    /// Every lookup of this stay in this context shares the same live instance.
+    /// Open an independent form on a child context before binding its controls.
     func observableDraft() async throws -> PlannedStay.ObservableDraft {
         try await editor.observableDraft(PlannedStay.self, id: stayID)
     }
 
-    /// The sheet only contains this move. Declining leaves the parent's
-    /// staged destination untouched. Retain the day and returned commit in the UI.
+    /// This one-shot move starts with a chosen day. An interactive form opens
+    /// its child before typing and uses it for the preview and save.
     /// For a stale accepted move, preview against the refreshed draft just before
     /// that child. A successful sheet save replaces only that still-newest child.
     func moveSharedDay(

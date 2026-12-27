@@ -7,7 +7,7 @@
 A sheet can change two stays while the parent editor holds an earlier destination edit, and a background sync can change what the traveler is about to confirm.
 
 1. **Design the API from Where’s point of view.** Decide how a developer declares a model, reads it and edits it before choosing how CloudSyncKit stores it.
-2. **Choose when to share an edit.** A draft stays private until the caller hands it to a context. A sheet saves one reversible child commit into the parent. Only the outer save makes the trip durable and visible to the calendar.
+2. **Choose when to share an edit.** Controls bound to the same stay in one edit context share unsubmitted input. An independent form edits in a child and saves one reversible commit into its parent. Only the outer save makes the trip durable and visible to the calendar.
 3. **Keep independent edits and linked decisions together.** WhereCore declares which fields can merge, which must move together and how to handle an invalid result. CloudSyncKit checks those rules at every commit.
 4. **Keep later reads on the same snapshot.** Follow relationships on demand. New root reads see a committed change or its effect on availability. An editor can keep its earlier view until it advances. The same queries support observation and declared calculation inputs.
 5. **Keep work safe across interruptions.** Save current values and pending transfers together. Recheck access through the write and reject a draft whose account or history has been retired.
@@ -18,7 +18,7 @@ Both [the public API](README.md#q-09) and [the local store](README.md#q-12) are 
 ## Review focus
 
 - [What Where should write](#design-the-public-api-first) Which parts of SwiftData’s programming model would we want even if the database changed?
-- [One stay in two windows](#what-should-a-swiftui-control-bind-to) A sheet moves the shared day to March 12. Which controls should follow it, and where should a private March 11 still be visible?
+- [One stay on two screens](#what-should-a-swiftui-control-bind-to) Both controls show Spain after a binding changes. What should a fresh query in their context see before Save?
 - [A neighbor arrives during editing](#when-does-a-snapshot-advance) Which stay should a late lookup find? Advancing to newer data must preserve what the traveler typed and recheck what they confirmed.
 - [Spain twice](#when-does-an-assignment-create-an-edit) A binding writes Spain onto an old draft after the editor accepted France. Why must the editor keep France?
 - [Reset or Undo?](#what-would-resetting-a-draft-do) After the sheet moves the trip to March 12, can the traveler discard a private March 11 and still undo the move?
@@ -41,7 +41,7 @@ Review [WhereDatabase.swift](WhereDatabase.swift) and [WhereModel.swift](WhereMo
 - **[Open a history](WhereDatabase.swift#L113-L131).** `try await store.open()` returns a verified root after any required migration. Where rechecks the session and grants access before reading.
 - **[Show a trip](WhereModel.swift#L201-L222).** Pass the same `planningSnapshot` query to `root.read` or `root.observe`. Stays and the home region come from one snapshot. Observation supplies its own first result, including [availability](#observe-a-result-across-types).
 - **[Change the destination](#when-does-the-editor-see-spain).** Start a draft from the stay on screen. Stage Spain before opening the sheet so it sees the new destination.
-- **[Bind the destination picker](#what-should-a-swiftui-control-bind-to).** Share one generated observable instance within a form. Keep another window’s input separate.
+- **[Bind the destination picker](#what-should-a-swiftui-control-bind-to).** Use the same editor for controls that should change together. Open a child when a form needs its own Save and Cancel.
 - **[Undo the shared day](#proposed-context-api).** `try await editor.undo(move)` reverts both dates. Spain remains in the parent editor until the traveler saves or cancels.
 - **[Read a day of GPS history](WhereModel.swift#L366-L380).** `rawInput(in:from:)` returns the day’s samples and their corrections, even if a correction arrived months later.
 
@@ -100,7 +100,7 @@ Where chooses when to follow new data. The calendar can follow each observation 
 
 For example, keep a staged destination of Spain when March 12 arrives. If the tablet changed France to Italy instead, keep Spain for review. If a new neighbor changes a confirmed move, keep the pending work and [refresh the proposal](#how-can-the-editor-retry-an-accepted-move). A failed advance leaves the old view and input intact while access remains valid.
 
-Recheck the editor version after a wait to protect newer staged changes. A form can also have [private input](#what-should-a-swiftui-control-bind-to). Start a refresh while the form shows France. Choose Spain without staging it, then deliver the refresh. The editor version can still match. Keep the Spain proposal and the original destination revision so the traveler can submit what they saw.
+Protect edits made while a refresh is in flight. Start a refresh while the shared [observable](#what-should-a-swiftui-control-bind-to) shows France. Choose Spain in one screen and let the refresh finish. Keep the proposal and its original destination revision on both screens, even if the editor’s last accepted revision still matches the request.
 
 Save still checks the latest state in the write transaction, even when the traveler never requests a refresh. An old snapshot can show which neighbors the traveler saw. It cannot authorize a move against a neighbor who arrived later.
 
@@ -452,7 +452,9 @@ The store owns infrastructure and exposes a root context. Root reads see committ
 
 ### When does the editor see Spain?
 
-**A draft is a detached value.** A traveler sees France, opens the destination picker and chooses Spain. Until the caller hands that edit to a context, only controls sharing the form’s draft see Spain. Copying the draft and editing the copy leaves the first draft alone. Discarding either copy needs no rollback.
+**Look at what the caller fetched.** With [a live observable](#what-should-a-swiftui-control-bind-to), every screen bound to that instance sees Spain as soon as someone types it. That input is private to the context. A screen that needs to cancel independently should have its own child.
+
+With a detached `Draft<PlannedStay>`, only the caller’s value changes. The examples below show what the editor has staged after an explicit submission. Copying a draft and editing the copy leaves the first draft alone. Discarding either copy needs no rollback.
 
 For [a standalone change](WhereModel.swift#L224-L239), the picker opens with a `Snapshot<PlannedStay>`. It contains the immutable stay and the [revisions behind it](#what-each-revision-tells-us). Calling `stay.editable()` creates a `Draft<PlannedStay>` without another read. If another device picks Italy, looking up the stay again on confirmation could make it appear that the traveler saw Italy. A plain `PlannedStay` from a report or archive has no revision information.
 
@@ -469,33 +471,33 @@ trip.region = spain
 var spare = trip
 spare.region = france
 
-try editor.updateDestination(trip)    // The editor now shows Spain.
-try editor.updateDestination(spare)   // The editor now shows France.
+try editor.updateDestination(trip)    // Spain is staged.
+try editor.updateDestination(spare)   // France is staged.
 ```
 
 ### What should a SwiftUI control bind to?
 
-Open the same French stay in two windows. Choosing Spain should immediately update the picker and summary in the first window. The second window still shows France. Even the first window’s editor context should see France until the form submits its draft.
+**One live instance per edit context, model type and object ID.** A picker and a summary can look up the same French stay independently. If they use the same editor, both get the same reference. Choosing Spain updates both screens immediately. Either can reset the shared input. For a separately cancelable form, open a child context before the first lookup.
 
-CloudSyncKit will generate an observable type for each editable model. For [the stay](WhereModel.swift#L65-L81), try a `@MainActor` class named `PlannedStay.ObservableDraft` marked `@Observable`. Each instance presents one editor’s accepted values with that form’s private edits. Keep the editable data in one draft. [WhereUI](../../Apple/Apps/Where/WhereUI/AGENTS.md#observable-ownership) owns the bindings and the lifetime of each form.
+This follows Core Data’s [uniquing rule](https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/CoreData/FaultingandUniquing.html) and [child saves](https://developer.apple.com/documentation/coredata/nsmanagedobjectcontext). It applies to the generated observable type. The immutable `PlannedStay` and [detached drafts](#when-does-the-editor-see-spain) remain values. Retained snapshots stay at their captured revisions.
 
-Illustrative [Q-09](README.md#q-09) calls for an existing stay. The screen model asks [WhereCore’s `TripEditor`](WhereModel.swift#L259-L276) for an instance once per opening.
+For [the stay](WhereModel.swift#L65-L81), try a generated `@MainActor` class named `PlannedStay.ObservableDraft` marked `@Observable`. In this [Q-09](README.md#q-09) sketch, two controls use the same [WhereCore editor](WhereModel.swift#L241-L276).
 
 ```swift
-// Open on the parent editor’s current view and follow that editor.
+let editor = services.plannedStays.editTrip(stayID: stayID)
 let stay = try await editor.observableDraft()
+let summary = try await editor.observableDraft()
+precondition(stay === summary)
 
-// A control receives the same instance.
 @Bindable var fields = stay
 let selection: Binding<Region> = $fields.region
-
-// When the traveler accepts the destination, hand off a value.
-try editor.updateDestination(stay.copyDraft())
+selection.wrappedValue = spain
+precondition(summary.region == spain)
 ```
 
-Passing `stay` to another control shares live input. Call `observableDraft()` twice on the same editor to get two forms. They share the editor’s accepted changes, each with its own private input. Another window opens its own `TripEditor` and follows that editor. `PlannedStay.ID` identifies the stay. [The presentation](../../Apple/Apps/Where/WhereUI/Sources/Forecasting/PlannedStaysModel.swift#L107-L110) identifies this edit. A cancelable sheet uses its own child context. Sharing the parent’s instance with the sheet would leak canceled changes.
+[WhereUI](../../Apple/Apps/Where/WhereUI/AGENTS.md#observable-ownership) retains the editor for the flow. The context supplies the shared instance even if two lookups overlap or one reaches the stay through a relationship. Advancing the same editor updates that instance in place. Dismissing one screen releases its interest. Other screens keep the input. Closing the context or [losing access](#check-access-before-editing) prevents late work from updating a reopened editor, even for the same account and stay.
 
-Get the initial values and later revisions through one [context observation](#observe-a-result-across-types). A sheet could save between fetching a detached draft and starting a separate subscription. The first result or a later update must include that save or a newer complete view, such as the result of Undo. End observation when the form or editor closes. Ignore callbacks for an earlier opening or [revoked access](#check-access-before-editing).
+Use one [context observation](#observe-a-result-across-types) for the initial value and later revisions. A change during the first lookup must appear in that result or a subsequent one, possibly superseded by a newer complete view. A binding write cannot save to the parent. `stay.copyDraft()` still captures an independent value with its original revisions and proposals.
 
 **Track the field read on this instance.** [SwiftUI tracks model property reads](https://developer.apple.com/documentation/swiftui/managing-model-data-in-your-app). A control can write a property through a [binding from `@Bindable`](https://developer.apple.com/documentation/swiftui/bindable). Try `@ObservationIgnored` on the single stored draft and generate [tracked accessors](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0395-observability.md#computed-properties) for each exposed field. Register a read on the field’s key path and announce a mutation only when the value changes. Reuse the draft’s [equality and edit rules](#when-does-an-assignment-create-an-edit). Reading only the region should create no dependency on departure. A repeated Spain assignment should neither notify that reader nor replace the edit ID.
 
@@ -507,27 +509,36 @@ In an isolated Swift 6.4.2 check, a reader accessed only the region. Each write 
 | Change France to Spain | 1 | 1 |
 | Assign Spain again | 0 | 0 |
 
-Repeat with generated code. Observe only the region on the first instance. Change the second instance’s region and require zero callbacks on the first. Changing the region through a binding to the first instance should notify its reader. Check [the mounted controls](04-where.md#two-forms-for-the-same-stay) separately. Callback counts alone cannot establish what the traveler sees.
-
-Use field reads to render. At handoff, `copyDraft()` captures the values, original revisions and proposed edits at that instant. Later typing cannot change that submission. The binding itself cannot stage, save or publish. The [neighbor preview](#saving-the-trip) still governs date changes.
+Repeat with generated code. Read the region through one lookup and change it through a second lookup in the same context. The first reader must receive the change. Change the region in another child and require zero callbacks in the first until it takes in that change. Check [the mounted controls](04-where.md#two-forms-for-the-same-stay) separately. Callback counts alone cannot establish what the traveler sees.
 
 ### How does a sheet update the parent form?
 
-**Merge into the parent first.** When the sheet saves, the parent validates and accepts [one child commit](#one-save-two-stays) for both dates. It then updates every affected observable attached to that parent from the same complete result. The form follows its editor automatically. Where still decides [when the editor takes in outside changes](#advance-an-editor-with-work-in-progress).
+**An independent form starts a child before typing.** In this [WhereCore sketch](WhereModel.swift#L247-L276), `editor` is the trip’s `EditContext`. Keep the child for the whole sheet.
 
-- **Untouched departure.** Adopt March 12 and its revision in the existing instance. Bypass the editing setter so the next destination change cannot accidentally propose a date change.
-- **Private departure.** Keep March 11 and the original March 10 revision. Show the accepted March 12 move separately for [review](04-where.md#two-forms-for-the-same-stay). Other untouched fields still advance.
-- **Already accepted.** The field follows the parent again once the editor accepts the form’s own proposal. Use the editor’s [record of accepted edits](#how-can-the-editor-recognize-a-retry). A query can skip an intermediate value, and accepting an equal proposal can leave the result unchanged. Retire only the exact proposal the editor accepted.
+```swift
+let sheet = editor.edit()
+let first = try await sheet.observableDraft(PlannedStay.self, id: stayID)
+let second = try await sheet.observableDraft(PlannedStay.self, id: stayID)
+let parent = try await editor.observableDraft(PlannedStay.self, id: stayID)
 
-Have forms A and B independently choose Spain in the same editor. Later the editor accepts Italy. Deliver only the latest query result.
+precondition(first === second)
+precondition(first !== parent)
+```
 
-| Which Spain edits did the editor accept? | Form A shows | Form B shows |
-| --- | --- | --- |
-| Only A’s | Italy | Spain for review |
-| A’s, then B’s while the editor already showed Spain | Italy | Italy |
-| Both, then B privately chose France before delivery | Italy | France for review |
+**Merge into the parent first.** Changing March 10 to March 12 updates both controls in the sheet. After the traveler confirms the [linked move](#saving-the-trip), `try await sheet.save()` validates and pushes [one commit containing both dates](#one-save-two-stays) into the parent. The parent then updates its existing observables from the complete result.
 
-A failed or canceled sheet publishes nothing to the parent. Successful [Undo](#rolling-back-a-child) publishes the recomputed parent view. A delayed update cannot put the undone move back. Detached copies and retained snapshots stay as they were. The calendar waits for the outer save.
+- **Untouched departure in the parent.** Both parent screens adopt March 12 and its revision. Bypass the editing setter so the next destination change cannot accidentally propose a date change.
+- **Unsubmitted March 11 in the parent.** Both parent screens keep that proposal and its original March 10 revision. Show the accepted March 12 move separately for review. [Reset](#what-would-resetting-a-draft-do) reveals March 12 on both screens.
+- **A sibling has its own March 11.** Its proposal belongs to that child. Recheck it against the changed parent before accepting it. Matching dates alone cannot establish that the sibling submitted anything.
+
+Canceling or rejecting the sheet leaves the parent alone. A successful submission clears only the input it accepted. [Newer typing](04-where.md#two-forms-for-the-same-stay) can belong to the same instance. Successful [Undo](#rolling-back-a-child) updates the parent from the recomputed result. Ignore a delayed update for the undone move. The calendar waits for the outer save. Where still chooses [when an editor takes in outside changes](#advance-an-editor-with-work-in-progress).
+
+**What does the child read before Save?** Type Spain in a child showing France. A second observable lookup in that child immediately shows Spain. Core Data’s [ordinary object fetches](https://developer.apple.com/documentation/coredata/nsfetchrequest/includespendingchanges) include pending changes by default. Should a fresh CloudSyncKit query in the same child also see Spain, or see France until an explicit update? Try letting the child’s Save collect the binding edits directly. Keep `updateDestination(_:)` for [detached values](WhereModel.swift#L259-L270). A snapshot retained before typing still shows France.
+
+Two Where cases constrain that choice.
+
+- [Reschedule a stay](#when-to-use-one-action) from March 10–15 to March 16–20. Both controls can show the temporary March 16–15 input while the traveler edits. A query returning validated stays cannot construct that interval. Decide what the query reports until the dates are valid.
+- [Move a shared day](04-where.md#two-forms-for-the-same-stay). The original March 10 departure identifies the neighbor even while both controls show March 12. A binding cannot authorize an unreviewed change. Apply the confirmed action once, with both endpoints.
 
 ### When does an assignment create an edit?
 
@@ -577,7 +588,7 @@ Try an opaque local ID for each field edit. The draft keeps the latest proposal 
 
 Under this proposal the editor remembers every field edit it successfully accepts until it closes. Check access and the update’s allowed fields, even on a retry. Stage any changes and remember the newly accepted IDs in one step. A rejected update consumes no IDs. A retry cannot repeat an accepted edit or suppress a new edit to another field.
 
-**Even an accepted match matters.** Have two independent drafts choose Spain. Accept both, then stage France. Retrying the second Spain must leave France intact. Forgetting its ID because the editor already showed Spain would let the retry reverse the later choice.
+**Even an accepted match matters.** Have two independent drafts choose Spain. Accept both, then stage France. Retrying the second Spain must leave France intact. Forgetting its ID because the editor already showed Spain would let the retry reverse the later choice. A [query](#observe-a-result-across-types) can skip an intermediate result. Use the editor’s record of accepted edits to recognize a submission even when no value changed.
 
 **A retry can include a new edit.** In an editor for [region appearance](WhereModel.swift#L405-L411), accept orange, then choose blue in another draft. After accepting blue, change only the symbol on the original orange draft. Submitting it should keep blue and use the new symbol. Ignoring the whole draft would lose the symbol. Reapplying the whole draft would restore orange.
 
@@ -587,10 +598,10 @@ Each editor tracks its own acceptances. The IDs grant no write authority, establ
 
 **Reset discards private edits. [Undo](#rolling-back-a-child) reverses the newest pending child commit after validation.** The source of the restored values depends on what the caller resets.
 
-- A [live form](#how-does-a-sheet-update-the-parent-form) reveals its editor’s current accepted values and revisions. It keeps following that editor. Reset never advances the editor to a newer store snapshot.
+- Resetting the [live instance](#how-does-a-sheet-update-the-parent-form) reveals its context’s current accepted values and revisions on every screen sharing it. Reset never advances that context to a newer store snapshot.
 - A [detached draft](#when-does-the-editor-see-spain) restores its own starting values and revisions without reading the editor. Other copies stay independent.
 
-Both resets clear the proposals on that instance or copy. Neither stages an edit, changes the editor’s [record of accepted edits](#how-can-the-editor-recognize-a-retry) or consumes an Undo step. The Swift names remain proposals.
+Both resets clear the proposals on that shared instance or detached copy. Neither stages an edit, changes the editor’s [record of accepted edits](#how-can-the-editor-recognize-a-retry) or consumes an Undo step. The Swift names remain proposals.
 
 The form opens with a March 10 departure. Type March 11 privately and take a detached copy with `var copy = stay.copyDraft()`. The sheet then moves the first stay’s departure and the next stay’s arrival to March 12. Try each action separately from that point.
 
@@ -1398,10 +1409,11 @@ Let the consumer register an optional callback on the [store](#check-access-befo
 - December 27 · The owner confirmed that [an equal assignment](#when-does-an-assignment-create-an-edit) to an `Equatable` field is a no-op. Compare against this draft’s current field value. Requiring `Equatable` and using [local field edit IDs](#how-can-the-editor-recognize-a-retry) remain proposals.
 - December 27 · Under [Q-09](README.md#q-09), the owner chose [generated observable instances](#what-should-a-swiftui-control-bind-to) that [follow their parent after a successful merge](#how-does-a-sheet-update-the-parent-form). This keeps the form consistent with the staged trip while protecting unsubmitted input. The Swift spelling and how to track accepted edits remain open.
 - December 27 · The owner confirmed [reset on forms and detached drafts](#what-would-resetting-a-draft-do) under [Q-09](README.md#q-09). A traveler can discard private input without reversing a sheet they already accepted.
+- December 27 · Under [Q-09](README.md#q-09), the owner chose [one live object per context](#what-should-a-swiftui-control-bind-to). This replaces the proposal to give each form in one editor a separate instance. Child contexts already provide independent Save and Cancel.
 
 ## Refinement and resume point
 
-**Next design review.** Decide how [a confirmed move identifies the edit it accepted](04-where.md#two-forms-for-the-same-stay). Review the [field constraint](#when-does-an-assignment-create-an-edit), [retry identity](#how-can-the-editor-recognize-a-retry) and [read-only rows](#observe-a-result-across-types). Walk [an editor with a pending sheet](#advance-an-editor-with-work-in-progress) through refresh, Undo and cancellation. Decide what a caller must pass to a model method. Try [the sample and correction queries](#can-one-query-supply-the-ids-for-another) in all three roles. Check the [lifetime declaration](#how-long-does-a-saved-region-live) against a direct delete and a bulk replacement. Compare [the two registration paths](#describe-the-sync-model). No library work has started.
+**Next design review.** Decide [what a child reads before Save](#how-does-a-sheet-update-the-parent-form) and how to [protect a pending preview](04-where.md#two-forms-for-the-same-stay). Review the [field constraint](#when-does-an-assignment-create-an-edit), [retry identity](#how-can-the-editor-recognize-a-retry) and [read-only rows](#observe-a-result-across-types). Walk [an editor with a pending sheet](#advance-an-editor-with-work-in-progress) through refresh, Undo and cancellation. Decide what a caller must pass to a model method. Try [the sample and correction queries](#can-one-query-supply-the-ids-for-another) in all three roles. Check the [lifetime declaration](#how-long-does-a-saved-region-live) against a direct delete and a bulk replacement. Compare [the two registration paths](#describe-the-sync-model). No library work has started.
 
 **Before implementation.** Resolve the API choices that affect the first editor and identify what must survive a save under [Q-06](README.md#q-06). The three completed experiments supply test cases. None demonstrates durability. Agree on the expected results and useful latency and resource targets for [Q-12](README.md#q-12) before measuring either candidate.
 

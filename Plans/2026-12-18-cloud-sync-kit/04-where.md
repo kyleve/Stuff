@@ -15,7 +15,7 @@ Adoption depends on local and transport evidence. The first rehearsal would use 
 
 ## Review focus
 
-- [Two open forms](#two-forms-for-the-same-stay) Can two screens edit the same stay independently while each picker and its summary stay in step?
+- [One stay on two screens](#two-forms-for-the-same-stay) Can two lookups share typing while a separately cancelable sheet keeps its input private?
 - [A delayed Ontario sample](#use-the-existing-launch-gate) Can the first forecast omit March 10 or a late setup result open the wrong account?
 - [A preview that still looks current](#prove-one-workflow-before-moving-the-rest) Which change should require confirmation again? Saving stale evidence can settle a conflict the traveler never saw.
 - [Show Latest Changes](#when-a-neighbor-arrives-after-opening) Can an editor still see the original trip while a newer neighbor changes the meaning of Save?
@@ -232,41 +232,36 @@ In a separate run, fetch a page of stays, then let the tablet insert a stay befo
 
 ## Two forms for the same stay
 
-Mount two editors for the same March 10 stay in France. In each opening, let [Where’s screen model](../../Apple/Apps/Where/WhereUI/Sources/Forecasting/PlannedStayEditor.swift#L8-L32) retain one [observable draft](02-local-contexts.md#what-should-a-swiftui-control-bind-to). Share the first instance with its destination picker and summary. Today [the picker calls a selection closure](../../Apple/Apps/Where/WhereUI/Sources/Forecasting/PlannedStayDestinationSection.swift#L35-L47). In the trial, write through the proposed binding and inspect both summaries after each change. The second opening has its own instance.
+**Two screens share one editor.** Open the French stay with [`editTrip`](WhereModel.swift#L241-L276) once. In the trial, mount Where’s [destination section](../../Apple/Apps/Where/WhereUI/Sources/Forecasting/PlannedStayDestinationSection.swift#L35-L52) and a separate summary. Have each request the observable from that editor. Assert `destinationStay === summaryStay`.
 
-| Action in the first form | First picker and summary | First editor context | Second form | Calendar |
+Choose Spain through the picker. Its [selection button dismisses it](../../Apple/Apps/Where/WhereUI/Sources/Forecasting/PlanningRegionButton.swift#L15-L20) on success. Check that the destination label and summary both display Spain without submitting or fetching again. The calendar still shows France. Reset from the summary and require France in both labels.
+
+Repeat with overlapping first lookups, then with one lookup through the account’s stays. Dismiss the destination screen and continue editing through the summary. Close the editor, reopen the same stay and deliver a callback from the earlier opening. The new editor gets a different instance. The callback cannot change it or restore revoked access.
+
+**Two forms save independently.** Stage Spain in the trip editor. Open two child contexts A and B from that editor before either form starts typing. Each looks up the same stay and gets a distinct instance. Within A, the date picker and summary share A’s instance. Leave B’s March 11 unsubmitted throughout this run.
+
+| Action | A’s picker and summary | B’s picker | Parent departure / next arrival | Calendar |
 | --- | --- | --- | --- | --- |
-| Choose Spain | Spain | France | France | France |
-| Stage the destination | Spain | Spain | France | France |
-| Save the editor | Spain at submission | Saved | France before any refresh | Spain after observation |
+| A proposes March 12 and B proposes March 11 | March 12 | March 11 | 10 / 10 | 10 / 10 |
+| Confirm and save A | Closed | March 11 | **12 / 12** | 10 / 10 |
+| Undo A in the parent | Closed | March 11 | **10 / 10** | 10 / 10 |
 
-Hold a refresh in flight while choosing Spain. Preserve the form’s input and original evidence. Close and reopen the same stay, then complete a delayed callback from the first opening. It cannot write the new form or restore access after revocation.
+Check that the parent’s original instance survives both transitions. The staged summary must always show both accepted endpoints together. A canceled or rejected save cannot change the parent. Repeat with both children choosing March 11. Accepting A still leaves B’s input pending. Cancel B and check that A’s move remains available for Undo. Publication waits for the outer save.
 
-**Follow the [parent’s accepted move](02-local-contexts.md#how-does-a-sheet-update-the-parent-form).** Keep the second window on its own editor. In the first window, start again with Spain staged. Open two forms on that same editor. Leave form A’s departure untouched and type March 11 in form B without submitting it. A sheet opened on the editor still starts on March 10.
+**[Reset and then Undo](02-local-contexts.md#what-would-resetting-a-draft-do).** In a separate run, stage Spain in the parent, then open A on March 10. Type March 11 on the parent’s shared observable and keep a detached copy. Have A move both endpoints to March 12. Both parent controls retain the private March 11 alongside the accepted March 12 move. Reset through either control. Both now show March 12. A fresh copy must carry the March 12 revision without a date proposal, even if the usual update was delayed.
 
-Each pair shows the first stay’s departure and the next stay’s arrival in March.
+The earlier copy still proposes March 11 against March 10. Resetting that copy restores March 10 without affecting the parent. Undo the sheet and require March 10 on both parent screens with Spain still staged. Deliver a late March 12 notification and require the same result. In another run, submit [only a destination change](WhereModel.swift#L265-L270) after accepting the move. Adopting March 12 must never turn it into an extra date edit.
 
-| Action | First editor | Form A | Form B | Second window and calendar |
-| --- | --- | --- | --- | --- |
-| Preview March 12 in the sheet | 10 / 10 | March 10 | March 11 | 10 / 10 |
-| Accept the sheet | **12 / 12** | **March 12** | March 11 for review | 10 / 10 |
-| Undo the sheet | **10 / 10** | **March 10** | March 11 | 10 / 10 |
+**What if the value changes during confirmation?** The [one-shot call](WhereModel.swift#L282-L305) takes a day as input. In a longer edit, open the sheet’s child first and keep it through preview and confirmation. Use [the original departure](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift#L21-L64) to find the March 10 neighbor. Preview March 12 from the child’s input. Applying the confirmed action once must move both endpoints together.
 
-Check that the first editor’s summary always shows both accepted endpoints together. Once the forms receive the move, call `copyDraft()` on each. A’s departure now uses the March 12 revision. B’s private March 11 still uses the March 10 revision. Copies taken before acceptance stay unchanged. Deliver the March 12 update late after Undo. Both accepted dates must stay on March 10. Repeat with cancellation and a rejected sheet. Neither can change the parent or its controls.
+While the March 12 preview is open, choose March 13 from the other screen sharing A. The traveler taps Confirm on the original prompt. Compare these [Q-09](README.md#q-09) options. In both, keep March 13 available and never commit it on a March 12 confirmation.
 
-**[Reset and then Undo](02-local-contexts.md#what-would-resetting-a-draft-do).** Start at **Accept the sheet** above. Take a detached copy of B’s March 11 proposal, then reset B. Both forms now show March 12. A fresh copy from B must carry the March 12 revision without a date proposal. The earlier copy still proposes March 11 against March 10. Undo the sheet and check that both forms follow the parent back to March 10. Spain stays staged.
+| Response to Confirm | Parent departure / next arrival | What the traveler sees next |
+| --- | --- | --- |
+| Request another preview | 10 / 10 | A stays open with March 13 ready for review. |
+| Accept only the displayed move | 12 / 12 | A must stay open with March 13 pending for a separate decision. |
 
-Repeat with a copy taken from B before the sheet saves. Let the parent accept March 12 and delay delivery to B. Reset B and immediately take another copy. The new copy must start on March 12 with its accepted revision. Reset the earlier detached copy. It must return to March 10 with its original revision. Neither copy should propose a date.
-
-**Whose March 11 did the editor accept?** Start each run at **Accept the sheet** above. B shows a private March 11 alongside the accepted March 12. Preview moving the shared day from March 12 to March 11, confirm it as a new child, then undo only that child. The parent returns to March 12 in every run.
-
-- Confirm B’s proposal. B follows the parent back to March 12.
-- Confirm B’s proposal after typing March 13 in B while the prompt is open. B keeps March 13.
-- Confirm an independent sheet’s move to March 11. B keeps its own March 11 for review.
-
-The [sheet call](WhereModel.swift#L282-L305) takes a day. It cannot tell which form, if any, proposed that day. [Q-09](README.md#q-09) still needs a way to associate a successful action with the [specific edit](02-local-contexts.md#how-does-a-sheet-update-the-parent-form) the traveler confirmed.
-
-In a separate run, accept the sheet and choose Italy in form A. The [destination-only submission](WhereModel.swift#L265-L270) must succeed and keep both March 12 endpoints. A refresh through the editing setter would incorrectly submit a date. Check that form B follows Italy and keeps its private March 11.
+Repeat with a reset while the prompt is open. Also change March 12 to March 13 and back to March 12 before confirming. This last March 12 is a [new edit](02-local-contexts.md#when-does-an-assignment-create-an-edit) on the same instance. The original confirmation can acknowledge only the proposal captured for that preview. It cannot silently clear the later edit, even when both dates match.
 
 **What stays in WhereUI?** Turn on [Flexible Dates](../../Apple/Apps/Where/WhereUI/Sources/Forecasting/PlannedStayBoundarySection.swift#L11-L27) for March 10. The [existing boundary](../../Apple/Apps/Where/WhereUI/Sources/Forecasting/PlannedStayEditorModel.swift#L70-L82) starts both ends on March 10. Show the second control immediately, even though [the date window](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStay.swift#L25-L32) still compares equal. This should create no date edit. Keep the presentation choice, missing destination during creation, neighbor toggles and save errors in WhereUI. Each editable domain value needs one owner.
 
@@ -607,11 +602,11 @@ Require an independently verified restore, a trustworthy first read, a way to pr
 - December 26 · The [branch review](README.md#plan-review) traced the existing launch and editor paths. Retain the opening through setup, preserve untouched fields during a move and check the first forecast separately from ongoing observation. The call sites are proposals under [Q-09](README.md#q-09).
 - December 27 · [Q-09](README.md#q-09) allows both automatic and user-initiated refresh. Exercise [the same new neighbor](#when-a-neighbor-arrives-after-opening) in each mode.
 - December 27 · Check [the second submission and reset](#prove-one-workflow-before-moving-the-rest) against the [editor comparison rule](02-local-contexts.md#which-fields-should-the-editor-compare). Use an earlier tablet edit so an accidental destination write would be visible.
-- December 27 · Try the [generated observable](02-local-contexts.md#what-should-a-swiftui-control-bind-to) with [two forms](#two-forms-for-the-same-stay) and an unchanged date window before replacing any screen state.
+- December 27 · Check [shared lookups and independent child contexts](#two-forms-for-the-same-stay) with the [generated observable](02-local-contexts.md#what-should-a-swiftui-control-bind-to) and an unchanged date window before replacing any screen state.
 
 ## Refinement and resume point
 
-**Next design review.** Decide how to identify [whose March 11 the editor accepted](#two-forms-for-the-same-stay) when a sheet saves. Walk the [delayed Ontario lookup](#use-the-existing-launch-gate) and [sheet cancellation](#prove-one-workflow-before-moving-the-rest) through the two Swift sketches. Use [the Nevada correction](#when-other-hides-a-changed-visit) to check declared inputs and [when a saved result is safe](README.md#q-14). No integration has started.
+**Next design review.** Decide what happens if [another screen changes a value during confirmation](#two-forms-for-the-same-stay). Walk the [delayed Ontario lookup](#use-the-existing-launch-gate) and [sheet cancellation](#prove-one-workflow-before-moving-the-rest) through the two Swift sketches. Use [the Nevada correction](#when-other-hides-a-changed-visit) to check declared inputs and [when a saved result is safe](README.md#q-14). No integration has started.
 
 **Before adoption.** Refine after [02](02-local-contexts.md#refinement-and-resume-point) and [03](03-transport.md#refinement-and-resume-point) demonstrate a viable path. Require answers for [transport](README.md#q-03), [first access and recovery](README.md#q-04), [complete commits](README.md#q-06), [attachments](README.md#q-07) and [portable backups](README.md#q-10). Start with [two independent edits](#test-a-merge-from-where), then interrupt a [linked move](#test-a-linked-move-from-where). Before rehearsing a transition, review the [checks for older versions](#when-to-freeze-the-model), [returning devices](#should-recording-preferences-sync) and [release evidence](#release-evidence).
 
