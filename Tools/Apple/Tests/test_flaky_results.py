@@ -92,6 +92,15 @@ class FlakyResultsTests(unittest.TestCase):
         repeated = document("Failed", children=[first, second])
         self.assertEqual(retry_results(repeated, ID, 2), Counts(failed=1, passed=1))
 
+        unnumbered = [
+            {"nodeType": "Repetition", "result": result}
+            for result in ("Failed", "Passed")
+        ]
+        single = document(
+            "Failed", children=[{"nodeType": "Arguments", "children": unnumbered}]
+        )
+        self.assertEqual(retry_results(single, ID, 2), Counts(failed=1, passed=1))
+
         # The same argument can occur twice in one invocation. The other
         # argument always passes, even on the first (failed) invocation.
         duplicate = {

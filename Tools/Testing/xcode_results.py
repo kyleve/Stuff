@@ -127,22 +127,23 @@ def load_test_cases(paths: Iterable[Path]) -> Iterator[TestCase]:
 def _repetition_results(
     node: Mapping[str, object], arguments: Sequence[Mapping[str, object]]
 ) -> Tuple[str, ...]:
-    if not arguments:
-        return tuple(
-            str(child.get("result") or "").lower()
-            for child in _children(node)
-            if child.get("nodeType") == "Repetition"
-        )
+    groups = [
+        [child for child in _children(parent) if child.get("nodeType") == "Repetition"]
+        for parent in arguments or (node,)
+    ]
+    # A single unnumbered list needs no matching across inputs.
+    if not arguments or (
+        len(groups) == 1 and all("nodeIdentifier" not in child for child in groups[0])
+    ):
+        return tuple(str(child.get("result") or "").lower() for child in groups[0])
 
     # Xcode nests repetitions under each input. Duplicate inputs can even
     # share the same number. A logical retry only passes if every input did.
     attempts: dict[str, list[str]] = {}
-    for argument in arguments:
+    for group in groups:
         previous = set(attempts)
         counts = Counter()
-        for child in _children(argument):
-            if child.get("nodeType") != "Repetition":
-                continue
+        for child in group:
             number = child.get("nodeIdentifier")
             if not isinstance(number, str) or not number.strip():
                 return ()

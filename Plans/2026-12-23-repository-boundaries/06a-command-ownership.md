@@ -308,9 +308,11 @@ The 34 manager and command tests passed. From a disposable Astro directory, help
 
 **Review · Retry counts.** In a disposable Xcode scheme, a Swift test with two different arguments failed for one and passed for the other. Xcode numbered the retries separately under each argument. With duplicate inputs it reported each number twice. [The result reader](../../Tools/Testing/xcode_results.py) now groups those inputs by retry number. Replaying all three real cases (distinct, repeated and single inputs) counted two failed retries each and no flakes. Incomplete input groups fall back to the parent. The [public command test](../../Tools/Testing/Tests/test_xcode_command_contracts.py) combines observed failures and passes with an unreadable run, verifies the denominator and checks the warning in the saved report.
 
+**Review · Unnumbered repetitions.** A single argument can carry two readable repetitions without identifiers. Preserved [that case](../../Tools/Apple/Tests/test_flaky_results.py) alongside the three numbered Xcode examples. The mixed pair counts as one failure in two attempts. Combining different inputs still requires matching retry numbers.
+
 ## Refinement trigger and resume point
 
-Run [final verification](#acceptance-and-verification) on the reviewed revision, then publish the evidence in [#820](https://github.com/kyleve/Stuff/pull/820).
+Verify cancellation when a writer’s shutdown cannot be confirmed. Then publish the [verification](#acceptance-and-verification) in [#820](https://github.com/kyleve/Stuff/pull/820).
 
 ## Outcome
 
