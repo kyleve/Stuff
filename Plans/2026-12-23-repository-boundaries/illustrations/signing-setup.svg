@@ -1,42 +1,53 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="472" height="398" viewBox="0 0 472 398" role="img" aria-labelledby="title desc">
-  <title id="title">Refreshing Where during local signing setup</title>
-  <desc id="desc">Today the Ruby command starts Python setup. Python invokes the same command again to refresh. In the proposal Python setup calls a private lane launcher directly. Both paths end in Fastlane Match. The drawing omits checks and subsequent enablement.</desc>
-  <rect width="472" height="398" fill="#fff"/>
-  <g font-family="Helvetica Neue, Arial, sans-serif" fill="#193149" text-anchor="middle">
-    <text x="236" y="29" font-size="22" font-weight="bold">Refreshing Where during setup</text>
-    <text x="236" y="55" font-size="17" font-family="Menlo, monospace">./signing setup --app where</text>
-    <g font-size="18" font-weight="bold">
-      <text x="122" y="92">Today</text>
-      <text x="350" y="92">After 06a.2</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="496" height="486" viewBox="0 0 496 486" role="img" aria-labelledby="title desc">
+  <title id="title">One profile refresh for Where</title>
+  <desc id="desc">Today the public Ruby command parses setup, Python setup parses again and the public command parses refresh. The proposal parses setup once in Python, passes values to setup and calls a private launcher. Both paths recheck the app and source and invoke the same Fastlane gem once.</desc>
+  <rect width="496" height="486" rx="12" fill="#f7f9fc"/>
+  <g text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif" fill="#193349" font-size="18">
+    <text x="248" y="34" font-size="23" font-weight="bold">One profile refresh for Where</text>
+    <text x="248" y="63" font-family="Menlo, monospace">./signing setup --app where</text>
+    <g font-size="19" font-weight="bold">
+      <text x="128" y="103">Today</text>
+      <text x="368" y="103">Proposed</text>
     </g>
-    <g stroke="#8199b1" fill="#eff4f9">
-      <rect x="16" y="107" width="212" height="36" rx="7"/>
-      <rect x="244" y="107" width="212" height="36" rx="7"/>
-      <rect x="16" y="163" width="212" height="36" rx="7"/>
-      <rect x="244" y="163" width="212" height="36" rx="7"/>
-      <rect x="16" y="303" width="212" height="54" rx="7"/>
-      <rect x="244" y="303" width="212" height="54" rx="7"/>
+    <g font-weight="bold">
+      <text x="128" y="128" fill="#8b4609">Read options 3 times</text>
+      <text x="368" y="128" fill="#056351">Read options once</text>
     </g>
-    <rect x="16" y="219" width="212" height="64" rx="7" stroke="#be8657" fill="#fff3e6"/>
-    <rect x="244" y="219" width="212" height="64" rx="7" stroke="#589b8a" fill="#e3f4ee"/>
-    <g stroke="#577287" stroke-width="1.8" fill="none" stroke-linejoin="round">
-      <path d="M122 143v16m-5-6 5 6 5-6 M122 199v16m-5-6 5 6 5-6 M122 283v16m-5-6 5 6 5-6"/>
-      <path d="M350 143v16m-5-6 5 6 5-6 M350 199v16m-5-6 5 6 5-6 M350 283v16m-5-6 5 6 5-6"/>
+    <g fill="none" stroke="#5f788e" stroke-width="2">
+      <path d="M128 197v19m240-19v19M128 273v19m240-19v19M128 349v25m240-25v25M248 410v18"/>
     </g>
-    <g font-size="17">
-      <text x="122" y="131">Ruby parses options</text>
-      <text x="350" y="131">Python parses options</text>
-      <text x="122" y="187">Python setup</text>
-      <text x="350" y="187">Python setup</text>
-      <text x="122" y="245" font-family="Menlo, monospace">./signing refresh</text>
-      <text x="122" y="269" fill="#87460a" font-weight="bold">Parse options again</text>
-      <text x="350" y="245">Private lane launcher</text>
-      <text x="350" y="269" fill="#125f52" font-weight="bold">Use parsed values</text>
-      <text x="122" y="325">Fastfile → workflow</text>
-      <text x="350" y="325">Fastfile → local gem</text>
-      <text x="122" y="347">Fastlane Match</text>
-      <text x="350" y="347">Fastlane Match</text>
-      <text x="236" y="383" fill="#435d74">Checks and later enablement omitted.</text>
+    <g fill="white" stroke="#b6c6d5">
+      <rect x="17" y="143" width="222" height="54" rx="8"/>
+      <rect x="257" y="143" width="222" height="54" rx="8"/>
     </g>
+    <g stroke="#d0925c" fill="#fff2e5">
+      <rect x="17" y="219" width="222" height="54" rx="8"/>
+      <rect x="17" y="295" width="222" height="54" rx="8"/>
+    </g>
+    <g stroke="#6ba99d" fill="#e3f5ef">
+      <rect x="257" y="219" width="222" height="54" rx="8"/>
+      <rect x="257" y="295" width="222" height="54" rx="8"/>
+    </g>
+    <g fill="#eaf0f7" stroke="#9eb2c5">
+      <rect x="17" y="374" width="462" height="36" rx="8"/>
+      <rect x="17" y="431" width="462" height="37" rx="8"/>
+    </g>
+    <path fill="#5f788e" d="M122 211h12l-6 8zM362 211h12l-6 8zM122 287h12l-6 8zM362 287h12l-6 8zM122 366h12l-6 8zM362 366h12l-6 8zM242 423h12l-6 8z"/>
+    <g font-weight="bold">
+      <text x="128" y="165">Ruby command</text>
+      <text x="368" y="165">Python command</text>
+      <text x="128" y="241">Python setup</text>
+      <text x="368" y="241">Python setup</text>
+      <text x="128" y="317">Ruby command again</text>
+      <text x="368" y="317">Private launcher</text>
+      <text x="248" y="455">Local Fastlane gem runs Match once</text>
+    </g>
+    <text x="128" y="187">Parse setup</text>
+    <text x="368" y="187">Parse setup</text>
+    <text x="128" y="263" fill="#884606">Parse setup again</text>
+    <text x="368" y="263" fill="#095f51">Use parsed values</text>
+    <text x="128" y="339" fill="#884606">Parse refresh</text>
+    <text x="368" y="339" fill="#095f51">Pass values directly</text>
+    <text x="248" y="398">Recheck the app and source before Fastlane</text>
   </g>
 </svg>

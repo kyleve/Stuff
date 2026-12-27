@@ -11,11 +11,13 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**[06a.1 · Fastlane](06a.1-fastlane-gem.md#outcome) is complete in [#820](https://github.com/kyleve/Stuff/pull/820).** December 27, 2026. The owner requested the three steps after [proposal review](#reviewing-the-fastlane-proposal). [Delivery review](#reviewing-the-fastlane-delivery) and [verification](06a.1-fastlane-gem.md#verification) cover the result. The stack remains open. [06a.2 · Signing operations](06a.2-signing-operations.md) is next for refinement. Later phases remain outlines. No further implementation has been requested.
+**[06a.2 · Signing operations](06a.2-signing-operations.md) is ready for discussion in [#820](https://github.com/kyleve/Stuff/pull/820).** The owner requested refinement on December 27, 2026 after [06a.1](06a.1-fastlane-gem.md#outcome). The [command](#can-setup-stop-launching-itself) and [cleanup trials](#can-a-failed-archive-clean-up-without-bundler) and [both reviews](#reviewing-signing-operations) are complete. Discuss the [two steps](06a.2-signing-operations.md#review-focus) before implementation. Later phases remain outlines.
 
 The [post-merge checklist](#post-merge-cleanup-and-verification) tracks what to verify and remove as the stack lands.
 
 ### Earlier checkpoints
+
+**[06a.1 · Fastlane](06a.1-fastlane-gem.md#outcome) is complete in [#820](https://github.com/kyleve/Stuff/pull/820).** December 27, 2026. The owner requested the three steps after [proposal review](#reviewing-the-fastlane-proposal). [Delivery review](#reviewing-the-fastlane-delivery) and [verification](06a.1-fastlane-gem.md#verification) cover the result. The stack remains open. [06a.2 · Signing operations](06a.2-signing-operations.md) is next for refinement. Later phases remain outlines. No further implementation has been requested.
 
 **[06a · Command ownership](06a-command-ownership.md#outcome) is complete in [#820](https://github.com/kyleve/Stuff/pull/820).** December 27, 2026. The owner requested the eight steps after the [command](#reviewing-the-command-split) and [Ruby](#reviewing-the-ruby-boundary) reviews. [Delivery review](#reviewing-the-command-delivery) and [verification](06a-command-ownership.md#final-verification) cover the implementation. The stack remains open. [06a.1 · Fastlane](https://github.com/kyleve/Stuff/blob/d1b5b3303b247f76fd61ac29af6bd5c50c7aa030/Plans/2026-12-23-repository-boundaries/06a.1-fastlane-gem.md) is next for refinement. [06b · Web tooling](06b-web-tooling.md) can be refined independently. No later implementation has been requested.
 
@@ -623,6 +625,58 @@ With Ruby 3.4.10 and Bundler 2.6.9, moving the Fastlane pin to the local gem pre
 
 With the prototype and launcher present, `mise exec -- npm run lint:imports` kept all 11 contracts after extending the download and publication rules. Importing the project module from download or importing setup or publication from the project each broke the expected rule. With the added endpoints in the fixtures, all 24 Python import tests passed.
 
+### Can setup stop launching itself?
+
+On December 27, 2026 we compared [the controller at `dfa7bb40d`](https://github.com/kyleve/Stuff/tree/dfa7bb40d4d1c1be6db8ecdb601ad77a2638653d/Tools/InstallerKit) with a disposable Python launcher. The [public command](https://github.com/kyleve/Stuff/blob/dfa7bb40d4d1c1be6db8ecdb601ad77a2638653d/Tools/InstallerKit/signing_command.rb#L12-L79) parses setup, the [private setup command](https://github.com/kyleve/Stuff/blob/dfa7bb40d4d1c1be6db8ecdb601ad77a2638653d/Tools/InstallerKit/installer_setup.py#L235-L267) parses again and [refresh](https://github.com/kyleve/Stuff/blob/dfa7bb40d4d1c1be6db8ecdb601ad77a2638653d/Tools/InstallerKit/installer_setup.py#L148-L178) starts the public command again. The figure in [06a.2](06a.2-signing-operations.md#why-does-setup-enter-the-command-twice) counts repository argument parsing, excluding Fastlane’s own processing.
+
+We used the [setup fixture](https://github.com/kyleve/Stuff/blob/dfa7bb40d4d1c1be6db8ecdb601ad77a2638653d/Tools/InstallerKit/Tests/test_installer_setup.py#L23-L75) outside the controller, with fake Git, GitHub, mise and Fastlane. We added a registered `fourth-app` under `Apple/Apps/Fourth` and varied the source, label and process result. The same 19 cases ran on both paths. The command and test directories contained spaces and Unicode.
+
+| Observation | At `dfa7bb40d` | Python trial |
+| --- | --- | --- |
+| Successful setup, public command entries / refreshes | 2 / 1 | 1 / 1 |
+| PR checks / enable writes / publication requests on success | 4 / 1 / 1 | 4 / 1 / 1 |
+| Ambient password and key path visible to `gh variable set` | Both | Neither |
+| Registration or source `ide` removed by fake PR install | Stopped before Bundler | Stopped before Bundler |
+| Refresh exit 42 through setup / directly | 42 / 42 | 42 / 42 |
+| Refresh killed by SIGTERM, setup / direct child | 143 / signal 15 | 143 / signal 15 |
+| Failed bundle check with status 47 | 1 and install hint | 1 and install hint |
+
+The [checkout](../../Tools/InstallerKit/installer_setup_pr.py#L90-L98) verifies `ide` **before** preparing the PR tools. Removing the second command also removes the later check unless the launcher takes it over. A label first observed after checkout and lost after refresh stopped enablement. First observing it after refresh and losing it just before publication left `FOURTH_APP_DISTRIBUTION_ENABLED` set. Neither case published. The trial also read back that variable through [enabled app discovery](../../Tools/InstallerKit/installer_apps.py#L134-L143).
+
+On system Python 3.9.6 the 32 setup, credential and Where cases passed before and after changing only the fixtures’ file lists for the new layout. A sandbox warning on standard error required rerunning the prototype suite outside the sandbox. Direct operations worked without setup modules. A caller’s `Tools` package on `PYTHONPATH` could shadow the controller at startup. [Python’s `-E`](https://docs.python.org/3.9/using/cmdline.html#cmdoption-E) kept the controller import working. `-I` also dropped the checkout itself. This experiment ends at the lane arguments. [06a.1](06a.1-fastlane-gem.md#verification) separately exercised the gem.
+
+### Which Python loads the checker?
+
+The command trial stopped at the lane boundary. A second trial ran the proposed launcher from a temporary source through the controller’s frozen bundle, real Fastfile and private gem. A mise stand-in passed the lane name and arguments to the [existing fake actions](../../Tools/InstallerKit/Fastlane/test/support/fastlane_actions.rb). We put a conflicting `Tools` package on `PYTHONPATH`.
+
+Both the archive and local maintenance cases failed inside [the project call](https://github.com/kyleve/Stuff/blob/dfa7bb40d4d1c1be6db8ecdb601ad77a2638653d/Tools/InstallerKit/Fastlane/lib/stuff_signing.rb#L72-L80). The first interpreter ignored the caller’s path but still passed it to the child. Clearing `PYTHONPATH` and `PYTHONHOME` for the whole lane worked. Applying `-E -B -S` at the child also passed both cases and all 48 assertions. [Step 1](06a.2-signing-operations.md#1-replace-the-command-and-remove-the-return-trip) chooses the narrower change at the interpreter that loads the checker. A separate run through setup reached the same fake actions and made one simulated write to `WHERE_DISTRIBUTION_ENABLED`.
+
+### What if the app ID stays the same?
+
+In eight more cases we held GitHub’s registrations constant and changed the controller or the reply to a write. At `dfa7bb40d`, editing the app name or scheme during either PR installation or refresh still allowed enablement. [Setup](06a.2-signing-operations.md#who-can-enable-distribution) in the revised trial compared both selected entries again. All four edits stopped the next operation. Editing another app and moving `main` without changing the selected entries both passed.
+
+The fake service then recorded a variable write or dispatch and returned an error. The revised setup preserved the child status and warned that the write was unconfirmed. The 32 cases passed again after updating the assertion about a failed enable request. These are local checks between synchronous operations. We found no applicable protocol model. Revisit protocol verification if operations can overlap or machines become reusable.
+
+### Can a failed archive clean up without Bundler?
+
+[CircleCI supplies a fresh macOS VM per job](https://circleci.com/docs/guides/execute/using-macos/). The [archive job](../../.circleci/config.yml#L407-L469) runs cleanup once. [`when: always`](https://circleci.com/docs/reference/configuration-reference/#the-when-attribute) covers earlier step failures. A cancellation that kills the job or the job’s runtime limit can prevent it. CircleCI also documents [end-of-job teardown](https://circleci.com/docs/reference/configuration-reference/#the-teardown-attribute). Moving cleanup past the artifact step would change the job’s ordering. Keep that ordering here.
+
+On December 27 we ran the [old wrapper](https://github.com/kyleve/Stuff/blob/dfa7bb40d4d1c1be6db8ecdb601ad77a2638653d/.github/installer-signing.sh) and a disposable Python replacement in temporary homes. Only a fake `security` was on the command path. The fake mise could start Ruby 3.4.10 or fail with 47. We injected a failed unlock after keychain creation.
+
+| Next action on the same test machine | At `dfa7bb40d` | Python trial |
+| --- | --- | --- |
+| Break the bundle and request cleanup with deletion set to fail | Stopped at Bundler. All six state files remained. | Reached deletion. Only the recovery record and failed keychain remained. |
+| Invoke cleanup again with the bundle still broken and deletion working | Stopped at Bundler again | Restored both paths in order and finished without credentials |
+| Add a warning on stderr to a successful two-path list read | Tried to restore three entries | Restored the two stdout paths |
+
+With a working bundle, a failed deletion still left both secret files in the old state. Its [separate profile record](https://github.com/kyleve/Stuff/blob/dfa7bb40d4d1c1be6db8ecdb601ad77a2638653d/Tools/InstallerKit/signing_state.rb#L29-L55) also survived stops just before claiming the profile directory or just after releasing it. Cleanup then insisted on a missing marker even though the directory was empty. Conversely, a replacement state directory with a copied empty marker passed the old ownership check.
+
+The trial stored [one recovery record](06a.2-signing-operations.md#what-if-preparation-fails-halfway). We stopped the process at 12 points during preparation and nine during cleanup, including claim creation, release, individual file removal and retirement. A fresh process could clean up after each stop. A second cleanup had nothing left to do. A stop outside the active directory’s lifetime can leave a private scratch directory containing at most a non-secret record. Ten error and search-list cases and 23 ownership cases included an empty list, failed restore, deletion that falsely reported success, links, copied state, unexpected profiles and a second owner.
+
+We also took search permission away from the runner directory with all six old files still inside. The old shell guard returned success. The revised guard returned failure for this case, a linked runner and a file in place of the runner directory. Both wrappers handled genuinely absent paths and ordinary cleanup. We restored access and verified recovery on the same simulated runner.
+
+At `dfa7bb40d`, `python3 -B -m Tools.Testing.tool_tests --group InstallerKit --group Where --group CI --list` listed 296 cases, including nine Ruby state cases. `python3 -B -m Tools.InstallerKit.fastlane_tests --list` listed ten. The [nine Ruby cases](https://github.com/kyleve/Stuff/blob/dfa7bb40d4d1c1be6db8ecdb601ad77a2638653d/Tools/InstallerKit/Tests/signing_state_test.rb) and [three wrapper cases](https://github.com/kyleve/Stuff/blob/dfa7bb40d4d1c1be6db8ecdb601ad77a2638653d/Tools/InstallerKit/Tests/test_installer_signing_command.py) passed before the trial. The trial used the macOS `security(1)` command contract for `list-keychains -d user` and `-s`. The fakes exercise our sequencing and arguments. They cannot verify macOS behavior, the hosted runner or erasure of credentials. We used no real keys, keychains, signing services or publication.
+
 ### Which Ruby tests would a port miss?
 
 The [46-file scan](#what-ruby-imports-remain-after-06) still matched `7bd894335`. `mise exec -- python3 -B -m Tools.Testing.tool_tests --language ruby --list` found **140 cases in 21 files**. Listing Minitest methods separately found **37 Where backup cases and two CreditKit generator cases**. These 39 run through [the host commands](06a-command-ownership.md#what-could-a-macro-decision-accidentally-skip). Use these counts to find callers, then check the behavior each case protects.
@@ -819,7 +873,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 
 ## Execution order and planning horizon
 
-[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md#outcome) and [04a](04a-signing-and-publication.md#outcome) are also complete. [05](05-flyover-and-pages.md#outcome), [05.1](05.1-installer-and-editor.md#outcome) and [05.2](05.2-offline-assembly.md#outcome) complete the Pages work. [06](06-region-release.md#outcome) completed the RegionKit work. [06a](06a-command-ownership.md) completed the [command split](06a-command-ownership.md#outcome). [06a.1](06a.1-fastlane-gem.md#outcome) completed the Fastlane boundary. [06a.2–5](#where-should-ruby-stop), [06b](06b-web-tooling.md), 07, 07a and 08 remain outlines. [05a](05a-pages-deployment.md) is superseded.
+[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md#outcome) and [04a](04a-signing-and-publication.md#outcome) are also complete. [05](05-flyover-and-pages.md#outcome), [05.1](05.1-installer-and-editor.md#outcome) and [05.2](05.2-offline-assembly.md#outcome) complete the Pages work. [06](06-region-release.md#outcome) completed the RegionKit work. [06a](06a-command-ownership.md) completed the [command split](06a-command-ownership.md#outcome). [06a.1](06a.1-fastlane-gem.md#outcome) completed the Fastlane boundary. [06a.2](06a.2-signing-operations.md) is ready for discussion after the [command](#can-setup-stop-launching-itself) and [cleanup](#can-a-failed-archive-clean-up-without-bundler) trials. [06a.3–5](#where-should-ruby-stop), [06b](06b-web-tooling.md), 07, 07a and 08 remain outlines. [05a](05a-pages-deployment.md) is superseded.
 
 | Proposed order | Stopping point |
 | --- | --- |
@@ -924,6 +978,8 @@ Keep the original runs from 01 and the inventory from 02 for comparison. The fir
 | Q-61 | closed | When do we measure CI layouts? | R-16, R-19. Owner, December 26. Finish [the tool migrations](06a.5-ruby-scope.md) and [06b](06b-web-tooling.md) before [07’s comparison](07-circleci-macos.md#refinement-trigger-and-resume-point). Keep web work independent. |
 | Q-62 | deferred | How does a fresh checkout get a YAML parser without making hooks install tools recursively? | R-07, R-19. [The startup trial](#when-does-setup-need-yaml) found two paths that need a parser. Compare cold installs with offline delivery when [06a.4](06a.4-agent-bootstrap.md#refinement-trigger-and-resume-point) is refined. Blocks that change and the [workflow reader](06a.5-ruby-scope.md#which-calls-escape-a-file-inventory), with no impact on 06a. |
 | Q-63 | closed | What must stay fixed across Match and regeneration? | R-03, R-12, R-19. The [December 27 trial](#what-if-the-profile-and-project-agree-on-the-wrong-app) supports [checking each original target and bundle ID](06a.1-fastlane-gem.md#what-crosses-between-python-and-ruby) before and after regeneration. [Review](#reviewing-the-fastlane-proposal) resolved this for 06a.1. |
+| Q-64 | closed | Which checks depend on entering `./signing` again? | R-03, R-07, R-19. The [December 27 trial](#can-setup-stop-launching-itself) kept the app and source checks in [06a.2’s launcher](06a.2-signing-operations.md#why-does-setup-enter-the-command-twice). A [second trial](#what-if-the-app-id-stays-the-same) added both selected entries to setup’s checks. [Review](#reviewing-signing-operations) confirmed both boundaries. |
+| Q-65 | closed | What can cleanup discard when one operation fails? | R-03, R-12, R-19. Owner, December 27. Remove the deploy key and password files whenever safe. Retain what a retry needs. The [06a.2 retry](06a.2-signing-operations.md#what-if-preparation-fails-halfway) worked without either secret file in the [reviewed trial](#reviewing-signing-operations). |
 
 ## Plan review
 
@@ -1221,6 +1277,16 @@ The architecture and correctness reviews tried a fourth app with two targets and
 
 The simplicity, test and readability reviews found that a no-op unsigned command and a lost profile check after regeneration could escape. The existing tests now drive the command and exercise a wrong UUID after regeneration. The lane fixture uses Match’s key formatter and rejects unknown Fastlane actions. Only the [distinct failure cases](06a.1-fastlane-gem.md#3-private-gem-and-required-suite) belong in the permanent suite. No change to cross-job coordination or signing authority was needed.
 
+### Reviewing signing operations
+
+December 27, 2026. Reviewed [06a.2](06a.2-signing-operations.md) against `dfa7bb40d`. The owner requested refinement before implementation. The [command](#can-setup-stop-launching-itself) and [runner trials](#can-a-failed-archive-clean-up-without-bundler) used temporary directories and fake services.
+
+The independent reader could trace one refresh in both versions at 343 and 840 pixels. The [PR example](06a.2-signing-operations.md#who-can-enable-distribution) now names both controller files and distinguishes a request never sent from a lost response. The steps make empty CI variables and the difference between an absent directory and a missing record explicit. The reader rechecked the full phase and affected overview sections and found the ambiguities resolved.
+
+A separate technical reviewer identified a [second Python startup](#which-python-loads-the-checker), [changed entries under a stable ID](#what-if-the-app-id-stays-the-same) and [false success on an inaccessible directory](#can-a-failed-archive-clean-up-without-bundler). We reproduced all three. The steps now cover both interpreters, comparisons of the selected entries, lookup errors and lost replies. They also include the catalog suite, guidance sync and the recovery location in diagnostics.
+
+On rereading, the reader asked which directory mismatch stops all cleanup. [Step 2](06a.2-signing-operations.md#2-move-preparation-and-cleanup-together) now separates a replaced signing directory from a changed profile directory. The reader confirmed the distinction. The technical reviewer then rechecked the steps, source, trial results, links and dependencies. No blocker remains for [Q-64–65](#questions-and-resolutions). One owner and synchronous steps let us exercise the relevant interruption points directly. No existing protocol specification was affected. The trials did not validate live keychains, hosted signing or cancellation.
+
 ## Review and delivery
 
 Revision `6f1f72e0-a81f-455c-9fd7-27ae8f5392a9` began in [the reviewed plan](https://github.com/kyleve/Stuff/commit/fcc478d6ba4799ba765a4ef4c7d57801a4627b0d). [PR #819](https://github.com/kyleve/Stuff/pull/819) delivers 01 and 02. The [first verified head](https://github.com/kyleve/Stuff/tree/95005b342c42ccafa4a69abc844c18e290f707e8) contains the reset and proposal. The PR stays open as a base for further work. [STU-407](https://linear.app/kve/issue/STU-407) remains In Review because selective execution is still an open problem.
@@ -1278,3 +1344,5 @@ Revision `34b73825-2016-4b85-b9fa-7f107a32dbae` in [#820](https://github.com/kyl
 Revision `683a40b7-03f8-4b41-bd22-fa9463a1c93d` in [#820](https://github.com/kyleve/Stuff/pull/820) keeps the [06a command split](06a-command-ownership.md) separate from [06a.1–5](#where-should-ruby-stop). [07](07-circleci-macos.md) and [07a](07a-ci-migration.md) use the post-migration requirements. [08](08-affected-checks.md) keeps the signing consumers together. The owner requested 06a after [proposal review](#reviewing-the-ruby-boundary). The [eight steps and review fixes](https://github.com/kyleve/Stuff/compare/4b03dcda730edf6fcefa7fd72557b58997d14fcf...7422e6d817edc9e7d348d264485999701bf22f99) deliver [command ownership](06a-command-ownership.md#outcome). See the [delivery review](#reviewing-the-command-delivery) for evidence and limits.
 
 Revision `a3e642c0-e974-4dca-b4f8-3e5acb3879dc` in [#820](https://github.com/kyleve/Stuff/pull/820) expands the [06a.1 outline](https://github.com/kyleve/Stuff/blob/d1b5b3303b247f76fd61ac29af6bd5c50c7aa030/Plans/2026-12-23-repository-boundaries/06a.1-fastlane-gem.md) into the [reviewed proposal](https://github.com/kyleve/Stuff/blob/bcdb79e3482ecf9d73ef5be505a166b59ffed485/Plans/2026-12-23-repository-boundaries/06a.1-fastlane-gem.md). It guided the [three implementation steps](https://github.com/kyleve/Stuff/compare/bcdb79e3482ecf9d73ef5be505a166b59ffed485...40ac6bc4a30ba809c3c075187f34d16d6e87b719) after the [prototype](#what-if-the-profile-and-project-agree-on-the-wrong-app) and [review](#reviewing-the-fastlane-proposal). The [outcome](06a.1-fastlane-gem.md#outcome) links the reporting correction and the [delivery review](#reviewing-the-fastlane-delivery).
+
+Revision `7bfc5187-58de-4bf1-b08f-816ba732c49a` in [#820](https://github.com/kyleve/Stuff/pull/820) refines the [06a.2 outline](https://github.com/kyleve/Stuff/blob/dfa7bb40d4d1c1be6db8ecdb601ad77a2638653d/Plans/2026-12-23-repository-boundaries/06a.2-signing-operations.md) into [two signing steps](06a.2-signing-operations.md#steps). [Review](#reviewing-signing-operations) covers the proposal. Implementation awaits discussion.
