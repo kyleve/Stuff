@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="496" height="388" viewBox="0 0 496 388" role="img" aria-labelledby="title desc">
   <title id="title">The same alias edit before or after the install journal is saved</title>
-  <desc id="desc">Illustrative sequence. An alias added before adoption changes the manifest. Reject the old candidate, replay and review it again. After an interruption, verify the saved journal and finish the previous install before regenerating with the new alias. A check never performs either write.</desc>
+  <desc id="desc">Illustrative change. Add a search name for gb before adoption and the candidate has a stale index. Replay and review a new candidate. Add the same name after an interruption and ./regions recover reinstalls all the saved files. Run generate separately to include the edit. Checking leaves installed files alone.</desc>
   <rect width="496" height="388" fill="#fff"/>
   <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" fill="#162e44" text-anchor="middle" font-size="18">
     <text x="248" y="30" font-weight="bold" font-size="23">When does an alias edit matter?</text>
@@ -14,7 +14,7 @@
         <path d="M6 38H46" stroke="#f9dcb4" stroke-width="11"/>
         <path d="M10 38H30M37 34V42M33 38H41" stroke="#874308"/>
       </g>
-      <text y="200">--adopt finds a</text>
+      <text y="200">Adoption finds a</text>
       <text y="223">different regions.json</text>
       <path d="M0 236V259M-6 252L0 259L6 252" stroke="#925211" stroke-width="2" fill="none"/>
       <text y="286" fill="#874308" font-weight="bold">Stop before writing</text>
@@ -31,14 +31,14 @@
         <circle cx="46" cy="49" r="14" fill="#006551" stroke="#006551"/>
         <path d="M39 49L44 54L53 43" fill="none" stroke="#fff" stroke-width="2.5"/>
       </g>
-      <text y="200">No arguments</text>
-      <text y="223">Verify the saved journal</text>
+      <text y="200">Run ./regions recover</text>
+      <text y="223">to verify the saved files</text>
       <path d="M0 236V259M-6 252L0 259L6 252" stroke="#006551" stroke-width="2" fill="none"/>
-      <text y="286" fill="#006551" font-weight="bold">Finish the prior install</text>
-      <text y="311">Then regenerate with</text>
-      <text y="333">the new search name.</text>
+      <text y="286" fill="#006551" font-weight="bold">Reinstall the saved set</text>
+      <text y="311">Then run generate to</text>
+      <text y="333">apply the new name.</text>
     </g>
     <rect x="12" y="348" width="472" height="35" rx="7" fill="#edf3f8"/>
-    <text x="248" y="372" font-weight="bold">--check never changes the installed files.</text>
+    <text x="248" y="372" font-weight="bold">./regions check leaves installed files alone.</text>
   </g>
 </svg>

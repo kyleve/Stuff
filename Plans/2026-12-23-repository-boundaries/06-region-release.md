@@ -8,9 +8,9 @@
 
 RegionKit maintainers will regenerate the checked-in catalog, boundaries and outlines with Python alone. The app build still packages those files without running a generator.
 
-1. **Build offline.** Use Python’s standard library and the reviewed sources for everyday edits. Only conversion needs the geographic data libraries (GIS).
+1. **Use one local command.** `./regions` shows help. `generate` and `check` need only Python’s standard library and reviewed files. Reserve geographic data libraries (GIS) for conversion.
 2. **Catch missing outlines at export.** Keep `regions.json` as the index. Swift will still load each drawing from its own file on demand. Remove the Swift exporter and automatic reconstruction in the app. Keep zoom-dependent map detail in Swift.
-3. **Protect reviewed data.** Reject stale candidates. Finish an interrupted installation even if Ruby and the original candidate are gone.
+3. **Keep recovery explicit.** Reject stale candidates. After an interruption, `./regions recover` starts the install over with the new files the interrupted command prepared. It stops there. Request any later changes separately.
 
 ## Why change the whole command?
 
@@ -26,97 +26,131 @@ The builder also [compiles nine Swift files](https://github.com/kyleve/Stuff/blo
 
 Some geometry math will live in both languages. Swift’s [interactive map](../../Apple/Apps/Where/WhereUI/Sources/Shared/RegionPolygonMap.swift#L83-L115) chooses detail for a moving camera. That calculation can evolve independently of the drawings we ship.
 
-The bigger migration risk is the installer. [Python recovered a real interrupted Ruby install](README.md#can-python-finish-a-ruby-installation) in a temporary fixture. We have yet to run the full replacement command.
+The [current command](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Apple/Apps/Where/RegionKit/Tools/region_release.rb#L71-L89) also mixes two operations. With no arguments it can finish an interrupted installation, then fail on a new alias. The checkout has changed even though the command failed. Give the saved installation its own action.
 
 ## What happens when a name changes?
 
-Add a search name to [aliases.json](../../Apple/Apps/Where/RegionKit/Tools/aliases.json) for `gb`. From the root, the proposed replacement for `ruby …/generate-regions.rb` is
+Start with a routine edit. Add a search name for `gb` in [aliases.json](../../Apple/Apps/Where/RegionKit/Tools/aliases.json). From the repository root, enter the module and run the proposed commands.
 
 ```sh
-tool=Apple/Apps/Where/RegionKit/Tools/generate_regions.py
-mise exec -- python3 -B "$tool"
-mise exec -- python3 -B "$tool" --check
+cd Apple/Apps/Where/RegionKit
+./regions generate
+./regions check
 ```
 
-Review the generated diff. In [the trial](README.md#what-does-a-region-edit-change), only `regions.json` changed. All 385 geometry files stayed identical. You need no original downloads or GIS installation.
+Review the generated diff. In [the trial](README.md#can-python-generate-all-the-outlines), only `regions.json` changed. All 385 geometry files stayed identical. You need no original downloads or GIS installation. Running `./regions` by itself shows help and leaves the checkout untouched.
 
-Suppose someone prepared a **candidate** for a boundary update **before** you added the alias. That directory contains the proposed inputs and a copy of what the app would ship. At adoption, rebuild from the candidate’s own boundaries and today’s aliases. Compare that result with the reviewed copy in the candidate. The currently installed manifest plays no part in the comparison.
+Now suppose the same edit happens during a North American update. The **candidate** is a directory you review before installing. It contains the proposed source release and a copy of the generated files. Just before replacing anything, the installer saves a private copy of the verified **new files** in `.region-adoption`. This directory is the **journal**.
 
-The missing name makes the candidate stale even though its polygons match. Refuse installation. The owner chose full replay because boundary updates are rare. The old candidate’s `sources.lock.json` identifies the exact downloads and conversion environment. If either is unavailable, adoption waits.
+![An illustrative alias edit makes a candidate stale before adoption. After interruption, recover installs the approved new release in full. A separate generate applies the edit.](illustrations/region-release.svg)
 
-With `candidate` pointing to the stale directory, `venv` to the matching GIS environment, `cache` to the original downloads and `fresh` to a new path, prepare another candidate and review it before adoption.
+**Before installation**, `./regions north-america adopt DIR` rebuilds from the candidate’s own boundaries and today’s aliases. It compares the result with the reviewed files in the candidate. The new name is missing there, even though the polygons match. Reject the stale candidate without touching the installed release.
+
+Boundary updates are rare. The owner chose full replay and a new review. From RegionKit, set `candidate` to the stale directory and `venv` to the matching GIS environment. Use a new directory of your own for each run.
 
 ```sh
-"$venv/bin/python" -B "$tool" --replay "$candidate/sources.lock.json" \
-    --cache "$cache" --output "$fresh"
+work="$(mktemp -d)" &&
+PATH="$venv/bin:$PATH" ./regions north-america replay \
+    "$candidate/sources.lock.json" --output "$work/replay"
 ```
 
-![An illustrative alias change before adoption requires a new review. After interruption, finish the verified installation first and then apply the new alias.](illustrations/region-release.svg)
+Use `--cache DIR` if the original downloads live elsewhere. If the recorded environment or downloads are unavailable, adoption waits. Review the new candidate before running `./regions north-america adopt "$work/replay"`.
 
-The dividing line is the **journal**. Before changing any installed files, the installer saves a verified copy and checksums in `.region-adoption`. After an interruption, some targets may already belong to the new release. Finish that installation first. If you have since entered an unknown ID in the aliases file, regeneration will then fail. **The recovered manifest stays installed.** A check alone never resumes an installation.
+**After interruption**, the checkout might have new polygons beside the old index. Run `./regions recover` to install the approved new polygons, index and source release together. This completes the update. A separate `./regions generate` adds the new alias. If the alias is invalid, the recovered catalog remains installed.
 
 ## Review focus
 
-- [Everyday commands](#which-command-owns-each-write) Can a maintainer still change an alias without installing the conversion toolchain? A shared import could make an ordinary edit require GIS.
+- [Command choices](#which-command-owns-each-write) Can a maintainer tell which commands can download data or replace checked-in files? Today even a bare invocation can write.
 - [Artwork](#what-does-the-app-read) What should happen if the wide Portugal watermark is missing? A single bad frame can currently erase the other frames for that region.
 - [Test coverage](#which-tests-need-the-whole-release) If an export leaves out a file and its index entry, which check catches the omission?
 - [Replay](#when-can-the-converter-download) Can bad lock data turn a cache read into a download? It can today.
-- [Recovery](#what-if-installation-stops-partway-through) What if Ruby began the installation and the next request is invalid? Some of the original files may already have been replaced.
+- [Recovery](#what-if-installation-stops-partway-through) If the old sources have moved aside, what can we safely discard? Deleting the whole journal can leave nothing to regenerate from.
 
 ## Which command owns each write?
 
-Keep the five modes of [the existing command](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Apple/Apps/Where/RegionKit/Tools/region_release.rb#L49-L90). The **release** contains [four North American files](../../Apple/Apps/Where/RegionKit/Tools/source/release). These are the tracking and display GeoJSON archives, a version 4 lock and a conversion report. The **bundle** here means the generated `regions.json` and entire `Regions/` tree. Leave the string catalog alone.
+Use one executable at `Apple/Apps/Where/RegionKit/regions`. This replaces [the Ruby entry point](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Apple/Apps/Where/RegionKit/Tools/region_release.rb#L49-L90) and [Europe’s separate script](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Apple/Apps/Where/RegionKit/Tools/europe.py#L220-L239). There is no new repository-root command.
 
-| Mode | Inputs | Result |
-| --- | --- | --- |
-| `--check` | Installed release and bundle | Build in temporary storage and compare. Report a pending journal without changing anything installed. |
-| No arguments | Installed release | Finish any saved installation, then regenerate only the bundle. |
-| `--refresh` | `--us-year`, `--us-display-year`, `--ca-year`, `--cache`, `--output` | Fetch publisher data, fill the cache and prepare a fresh candidate. |
-| `--replay LOCK` | `--cache`, `--output` and the exact recorded environment | Prepare a fresh candidate using verified, read-only cache entries. |
-| `--adopt DIR` | Reviewed candidate and current build inputs | Finish any saved install, then install the copied release and its matching regenerated bundle. |
+The **bundle** means `regions.json` and the entire `Regions/` tree. The **North American release** consists of [four files](../../Apple/Apps/Where/RegionKit/Tools/source/release), the tracking and display GeoJSON archives, a version 4 lock and a conversion report. Leave `Localizable.xcstrings` alone. Every new bundle uses the current aliases and [separately pinned European data](../../Apple/Apps/Where/RegionKit/Tools/EUROPE.md). Only adoption or its recovery can replace the installed North American release.
 
-Every build reads the current aliases and [separately pinned European data](../../Apple/Apps/Where/RegionKit/Tools/EUROPE.md). Only adoption or its recovery can replace the installed release. Parse help and usage before loading optional dependencies. Reject conflicting modes, missing or extra options and invalid years before any new work.
+| From RegionKit, after `./regions` | What the action does |
+| --- | --- |
+| No arguments or `--help` | Show help. No setup, lock or writes. |
+| `check` | Rebuild in temporary storage and compare. Leave installed files untouched. |
+| `generate` | Rebuild and install only the bundle from the checked-in release, European data and aliases. |
+| `recover` | Install the complete saved update offline. If none is pending, report that and succeed. |
+| `north-america refresh` | Fetch dated publisher data and build a new candidate. Require `--us-year`, `--us-display-year` and `--ca-year`. |
+| `north-america replay LOCK` | Build a new candidate from verified cached inputs using the given lock and its exact toolchain. |
+| `north-america adopt DIR` | Validate the reviewed candidate, then install its copied release and matching regenerated bundle offline. |
+| `europe fetch` | Fetch only the reviewed rows pinned in [europe.json](../../Apple/Apps/Where/RegionKit/Tools/europe.json). Build a separate European data directory. |
+| `europe replay` | Reproduce that directory from verified cached rows without downloading anything. |
 
-For refresh and replay invoke the same file with `"$venv/bin/python" -B "$tool" …`. The interpreter selects the environment. Retire `REGIONKIT_PYTHON` and the Ruby launcher together. Preserve execution from another directory by absolute path. Use the [existing direct-script convention](../../Tools/Testing/snapshot_shards.py#L15-L23) to locate the checkout and use qualified imports. Resolve product data from the source location, never the caller’s working directory.
+The four conversion actions are the two replays, `refresh` and `fetch`. Each requires `--output DIR` and accepts `--cache DIR`. Default to `~/.cache/regionkit-boundaries` for North America and its `europe/` child for Europe. An override names the exact directory for that action. Interpret relative paths from the caller. Find product files relative to the executable.
+
+For a new North American release, choose the publisher years separately. These are the dates in the [current instructions](../../Apple/Apps/Where/RegionKit/README.md#regenerating). The following example assumes the same GIS setup as replay.
+
+```sh
+work="$(mktemp -d)" &&
+PATH="$venv/bin:$PATH" ./regions north-america refresh \
+    --us-year 2026 --us-display-year 2025 --ca-year 2026 --output "$work/candidate"
+```
+
+The same command works from another directory by path. Use the current `python3` on `PATH`. Only conversion requires the GIS environment and only `europe fetch` needs PyArrow. Retire `REGIONKIT_PYTHON`. Reject unknown actions, conflicting or incomplete arguments and invalid years before loading optional packages or touching files. No legacy flags or alternate entry points.
 
 ### When can the converter download?
 
-Today [the converter](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Apple/Apps/Where/RegionKit/Tools/convert_boundaries.py) passes a missing list of pins to the cache to mean “download”. A valid lock with just `inputs` changed to `null` [reached a stand-in for curl](README.md#can-replay-download-a-file). Have the parsed mode alone choose a downloader or a cache reader. Both feed the existing conversion math.
+Only `north-america refresh` and `europe fetch` can download. Today [a missing list of pins](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Apple/Apps/Where/RegionKit/Tools/convert_boundaries.py#L156-L185) means “download”. A lock with `inputs` changed to `null` [reached a stand-in for curl](README.md#can-replay-download-a-file) during replay. Have the parsed action alone choose a downloader or a cache reader.
 
-- Refresh records hashes, publishes complete cache entries and checks existing bytes before reuse.
-- Replay has no downloader or cache creation path. Validate lock version, toolchain and a nonempty list of unique pins. Require the expected key, URL, size and digest for every read. Reject malformed, missing, extra or corrupt inputs with an actionable error. Compare the final lock exactly.
+- **Before acquisition**, check that the cache and new output are separate and outside RegionKit. Resolve existing ancestors, reject dangling links and refuse existing output. Apply this to Europe too. [Today’s fetch](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Apple/Apps/Where/RegionKit/Tools/europe.py#L220-L235) can write the cache before noticing an occupied destination.
+- **During acquisition**, record hashes and verify existing bytes before reuse. Publish only complete, verified cache entries. Reject linked or corrupt entries. Both replays must read verified bytes without creating or writing a cache. For North America check the lock version, toolchain, nonempty unique pins, keys, URLs, sizes and digests. Reject extra or missing pins and compare the final lock exactly.
+- **At publication**, build privately beside the requested destination. The caller reserves that name for this run. Check again just before the final rename. If the destination has appeared, leave it alone and stop. As in [Pages assembly](05.2-offline-assembly.md#progress-and-execution-record), a check followed by rename assumes exclusive use during that final step. Earlier failures leave no partial output. Warn on any cleanup failure after publication.
 
-For either mode, require separate cache and new output locations outside RegionKit. Reject dangling links and resolve existing ancestors before checking containment. Give each attempt its own destination. Build privately beside that path. Put the four release files at the top level, build `resources/` from them and write `bundle-report.json` for size review. Keep publisher change warnings and report added, removed and reparented IDs. Installed data informs these comparisons only.
-
-Refuse existing output at the start and recheck immediately before publishing with one rename. The caller must reserve the new path for this command. Before that rename, failure leaves no partial candidate there. Afterward a cleanup failure warrants a warning. The complete candidate stands. The size report carries no authority to install files.
-
-[Europe](../../Apple/Apps/Where/RegionKit/Tools/EUROPE.md) keeps its separate lock, cache and explicit `--fetch`. Its ordinary replay also stays offline. Run `"$venv/bin/python" -B -m Apple.Apps.Where.RegionKit.Tools.gis.europe` from the root with the existing cache and output flags. Only European acquisition needs PyArrow. Neither European operation installs the North American release.
+Each North American candidate contains the four release files at its root, a `resources/` tree generated from them and a `bundle-report.json` for size review. Preserve warnings about changed publisher bytes and report added, removed and reparented IDs. Installed data informs only those comparisons. Reports never authorize installation. [Europe](../../Apple/Apps/Where/RegionKit/Tools/EUROPE.md) retains its independent source pins, notice and review process. Neither European action installs data.
 
 ### What if installation stops partway through?
 
-Keep [the installer’s ordering and journal format](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Apple/Apps/Where/RegionKit/Tools/region_release.rb#L454-L531). Wait for running commands to finish before changing launchers. The old and new filenames lock different files. Replace the launcher in one step, with no parallel entry points. On the new branch, check, regeneration and adoption all take the same exclusive lock on `generate_regions.py` opened read-only. Candidate preparation stays outside this lock.
+**Start the install again from the saved new files.** We [interrupted adoption](README.md#what-can-recovery-throw-away) just after the installer moved the old release aside. Deleting the journal then would discard both the new release and the backup. We can safely ignore how far the last attempt got.
 
-1. **Handle the previous request.** Under the lock, `--check` refuses a pending journal and points to the no-argument command. Both the no-argument command and `--adopt` finish a pending install using step 3. Do this before inspecting new aliases or checking the new candidate path.
-2. **Stage the new request.** For adoption, copy the four regular files into private staging. Validate and build from **those copies**. Compare both generated outputs by path and content against the candidate, including missing or extra geometry. Regeneration uses the installed release instead. After validation write `inventory.json` and rename the complete stage to `.region-adoption`.
-3. **Finish from saved bytes.** Require exactly `resources/Regions` and `resources/regions.json` in the inventory, plus `release` for adoption. Verify every saved digest before touching any target. Ignore previous `apply-*` attempts as inputs. Replace only mismatches using fresh copies. Verify all installed digests before renaming the journal out of the way and cleaning up. Recovery needs no candidate, rendering, downloads or Ruby.
+Wait for running commands to exit before replacing the Ruby launcher. It locks a different file. After the switch, take one exclusive lock on `regions` opened read-only. Check for the journal **under the lock**. Hold it through `check`, `generate`, `north-america adopt` or `recover`. Help and European preparation do not use installed data.
+
+| State | Behavior under the lock |
+| --- | --- |
+| No journal | Proceed with the requested action. `recover` reports nothing pending and exits successfully. |
+| Pending install | `check`, `generate` and `north-america adopt` stop before looking at today’s inputs. Exit unsuccessfully and point to `./regions recover`. Only `recover` may restart that saved install. |
+| Damaged, linked or inaccessible journal | Stop without replacing or deleting anything. Identify the failing path and preserve the evidence. Only actual absence counts as clean. |
+
+For North American preparation, capture the installed lock and catalog used for change reports together while clean. Read a supplied replay lock at this point too. Refuse pending work with the same recovery instruction. Release the lock before conversion. No network request should hold the install lock.
+
+Use [the existing journal format](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Apple/Apps/Where/RegionKit/Tools/region_release.rb#L454-L531) and one routine to install a verified set.
+
+1. **Prepare once.** For `generate`, build from the installed sources. For adoption, copy the four regular files into private staging, validate and build from those copies and compare both generated outputs against the candidate by path and content. Write `inventory.json` and rename the complete stage to `.region-adoption`. Recovery skips this step.
+2. **Install from the beginning.** Require exactly `resources/Regions` and `resources/regions.json` in the inventory, plus `release` for adoption. Verify all saved targets first. Make new working copies and replace every listed target, even one that already matches. A live target can be absent after interruption. A missing saved target is an error. Never infer progress from a previous `apply-*` directory.
+3. **Finish.** Verify all installed digests. Rename the journal aside and clean it up, including old attempts. If the process stops before retirement, `recover` repeats step 2. After retirement another `recover` has nothing to do.
 
 Use the existing digest for both comparisons and recovery. Hash regular files with SHA-256. For each directory hash its sorted child names, each followed by a zero byte and the child’s hexadecimal digest. Reject symlinks, unexpected file types and invalid targets. Preserve the same-filesystem staging and replacement checks.
 
 Put replacement of these two or three targets inside the Python installer. [The shared Ruby transaction](../../Tools/file_transaction.rb) still serves agents and icons. Calling it from Python would keep Ruby on every installation path. Preserve [its guarantees](../../Tools/AGENTS.md#mutations) here without creating another general-purpose transaction library.
 
 - Keep backups through commit. On a failed write restore the prior targets and leave the verified journal for a retry. If rollback fails, keep the recovery material and report both errors and paths.
-- After commit, warn on cleanup failure. Never roll back a committed release. On an interruption, the next writer uses step 3 again.
+- After commit, warn on cleanup failure. Never roll back a committed release.
 - The lock protects cooperating commands. Unrelated readers may see individual replacements. This design makes no new power-loss guarantee.
 
 ## Where should the code live?
 
 Keep a checkout-local Python package in [RegionKit](../../Apple/Apps/Where/RegionKit). All consumers live here. A separate installation would add setup to an offline command. Keep [the module’s existing rules](../../Apple/Apps/Where/RegionKit/AGENTS.md) for data, accuracy and the app’s Swift dependencies.
 
+Keep `regions` beside `Tools/`. A two-line launcher lets [ShellCheck](../../shellcheck) cover the shell and Python import checks cover the command in a `.py` file. Start with `#!/bin/sh`. As in [`./snapshot-shards`](../../snapshot-shards), use `exec` to preserve the caller’s working directory, arguments, streams, signals and exit status.
+
+```sh
+exec python3 -IB "${0%/*}/Tools/command.py" "$@"
+```
+
+Use the [direct-script convention](../../Tools/Testing/snapshot_shards.py#L15-L23) to locate the nearest checkout from the script and import through `Apple.Apps.Where.RegionKit.Tools`. Support worktree `.git` files. `-I` keeps ambient Python paths out. `-B` avoids writing bytecode. Set the parser name to `regions` so help and errors use the public name.
+
 | Proposed owner under `Tools/` | Responsibility and allowed local dependencies |
 | --- | --- |
-| `generate_regions.py` | Parse, lock and dispatch. Check through `bundle` alone. Load `candidate` or `installer` only for the selected request. |
+| `command.py` | Parse subcommands, acquire the lock, check for pending work and dispatch. Use `bundle` for checks, `candidate` for North American preparation, `gis.europe` for European preparation and `installer` for writes. Import only what the request needs. |
 | `candidate.py` | Use the chosen North American converter and `bundle` to prepare and report a candidate. No installer. |
-| `installer.py` | Own staging, regeneration, adoption, replacement and recovery. May use `bundle`. No conversion. |
+| `installer.py` | Stage and install a bundle or reviewed release. Reuse the same replacement operation for recovery. Load `bundle` only for new work. No conversion. |
 | `bundle/__init__.py` and private helpers | Build the catalog, boundaries and drawings in a fresh directory. Validate, inventory and compare. Depend only on `release_format` and `tiny_wkb` locally. No writes to installed paths. |
 | `gis/` | Convert North America, verify tracking and prepare Europe. Share data functions and the same `tiny_wkb` and format definitions. Keep European work independent of the North American adapter and Canadian topology. |
 | `release_format.py` and `tiny_wkb.py` | Separate leaves. One defines file names, product years, membership and ordering. The other encodes polygons and decodes coordinate lists at seven decimal places. Neither imports another local owner. |
@@ -170,7 +204,7 @@ An explicit `.full` request still reads original display geometry, including the
 
 ## Which tests need the whole release?
 
-**One Python check rebuilds it.** Run `mise exec -- python3 -B Apple/Apps/Where/RegionKit/Tools/generate_regions.py --check` in [Repository tools](../../.github/workflows/ci.yml#L79-L104) in place of [the Ruby full-build test](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Apple/Apps/Where/RegionKit/Tools/Tests/Commands/generate_regions_test.rb#L67-L78). A valid New York polygon under California’s filename [passes structural validation](README.md#can-python-generate-all-the-outlines). Rebuilding catches the wrong bytes. Keep this check explicit in CI so ordinary unit tests can work in small temporary checkouts. It needs no Swift compiler, GIS packages or extra Mac job.
+**One Python check rebuilds it.** Run `mise exec -- ./Apple/Apps/Where/RegionKit/regions check` in [Repository tools](../../.github/workflows/ci.yml#L79-L104) in place of [the Ruby full-build test](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Apple/Apps/Where/RegionKit/Tools/Tests/Commands/generate_regions_test.rb#L67-L78). A valid New York polygon under California’s filename [passes structural validation](README.md#can-python-generate-all-the-outlines). Rebuilding catches the wrong bytes. Keep this check explicit in CI so ordinary unit tests can work in small temporary checkouts. It needs no Swift compiler, GIS packages or extra Mac job.
 
 **Swift checks the shipped files as a consumer.** Replace [the regeneration and recovery assertions](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Apple/Apps/Where/RegionKit/Tests/RegionArtworkTests.swift) with coverage of the requests the app actually makes. For every loggable region, exercise the three standard sizes, picker and local and distant watermarks. Compare the distinct requested names to the index. Load each drawing, check its frame against the original unsimplified extent and verify the special choices. Preserve [WhereUI’s independent geography checks](../../Apple/Apps/Where/WhereUI/Tests/RegionOutlinePathCacheTests.swift), including Long Island, Hawaii, consistent placement and offshore points. A change to map zoom should never require changing the exported files.
 
@@ -179,18 +213,18 @@ Keep the missing and damaged file cases at the throwing read boundary. Prove a r
 **Keep both Python suites focused.**
 
 - [Ordinary tool tests](../../Tools/Testing/tool_tests.py) discover `Tools/Tests/Commands` under RegionKit. Exercise real geometry on small fixtures. The [hierarchy cases](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Apple/Apps/Where/RegionKit/Tools/Tests/Commands/generate_regions_test.rb) have too few regions to pass release validation. Expose a pure operation over ordered features and aliases through `bundle` for the builder and these tests. Substitute only external conversion for command tests. Keep real staging, output checks and recovery.
-- Move the three converter suites to `Tools/Tests/GIS`. Narrow [CI discovery](../../.github/workflows/ci.yml#L95-L100) to that directory to prevent duplicate runs. Test the public launcher through the real North American adapter with a recording replacement for `curl`. With a matching toolchain and null pins, replay must fail before any fetch. Explicit refresh must reach the recorder.
+- Move the three converter suites to `Tools/Tests/GIS`. Narrow [CI discovery](../../.github/workflows/ci.yml#L95-L100) to that directory to prevent duplicate runs. Run the public command with the test interpreter’s `bin` first on `PATH`. Exercise the real North American adapter with a recording replacement for `curl`. With a matching toolchain and null pins, replay must fail before any fetch. Explicit refresh must reach the recorder. Substitute the European publisher at the read boundary and check both European actions too.
 
-Give temporary checkouts a `.git` marker so the absolute launcher can resolve imports. Copy owned directories, avoiding lists of helpers. Build each candidate at a fresh path. Use [the drift test’s last successful check](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Apple/Apps/Where/RegionKit/Tools/Tests/Commands/region_release_test.rb#L46-L61) without candidate, installer or GIS code. This catches an eager import without running the whole suite twice.
+Give temporary checkouts a `.git` marker and the executable beside `Tools/`. Copy owned directories, avoiding lists of helpers. Build each candidate at a fresh path. Use [the drift test’s last successful check](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Apple/Apps/Where/RegionKit/Tools/Tests/Commands/region_release_test.rb#L46-L61) without candidate, installer or GIS code. This catches an eager import without running the whole suite twice.
 
 ## Implementation order
 
 Start on the existing stack branch. Use one verified commit per step. Follow the [tools contract](../../Tools/AGENTS.md), [test guidance](../../.agents/references/test-design.md) and [running instructions](../../.agents/skills/running-tests/SKILL.md). Keep the working command and its tests usable between steps.
 
-1. **Make replay cache-only.** Fix the malformed-lock failure at the current Python boundary. Separate acquisition and replay and test both with a recording downloader. Keep the algorithms and lock format.
-2. **Separate the GIS suite.** Put conversion behind Python calls in `gis/`. Extract shared data functions. Keep the current converter entry for Ruby until step 4. Adjust both adapters’ paths to the Ruby encoder and `europe.json`. Update [Europe’s command](../../Apple/Apps/Where/RegionKit/Tools/EUROPE.md) and [download page](../../Apple/Apps/Where/RegionKit/Tools/source/europe/README.md). Narrow GIS discovery in CI, the [workflow test](../../Tools/CI/Tests/test_ci_workflows.py) and [maintainer instructions](../../Apple/Apps/Where/RegionKit/README.md) before adding ordinary Python cases.
+1. **Make replay cache-only.** Fix the malformed-lock failure at the current Python boundary. Separate acquisition and replay and test both with a recording downloader. Check the European destination before acquisition too. Keep the algorithms and lock format.
+2. **Separate the GIS suite.** Put conversion behind Python calls in `gis/`. Extract shared data functions. Keep the old North American and European command parsers at their existing paths until step 4. Adjust paths to the Ruby encoder and `europe.json`. Narrow GIS discovery in CI, the [workflow test](../../Tools/CI/Tests/test_ci_workflows.py) and [maintainer instructions](../../Apple/Apps/Where/RegionKit/README.md) before adding ordinary Python cases.
 3. **Reproduce the bundle privately.** Implement the Python leaves and public bundle operations with private artwork helpers. Port the generator cases and check discovery alongside the Ruby suites. Compare every path, frame and byte before removing Swift generation. Leave the Ruby command as the only installed writer and save an interrupted Ruby install for step 4.
-4. **Switch the command once.** Connect conversion, candidate preparation and installation to the tested Python code. Port the remaining cases, interrupt the real replacement path and prove recovery across the switch. Replace the launcher, lock and [operator instructions](../../Apple/Apps/Where/RegionKit/README.md#regenerating) together. Replace the Ruby full-build comparison with the explicit `--check` and update its workflow guard and [test inventory](../../Tools/README.md#testing). Remove the old converter entry, four Ruby source files, two Ruby suites and `ExportArtwork.swift`. Update [local guidance](../../Apple/Apps/Where/RegionKit/AGENTS.md), Europe notes and links to the [old layout](inventory.md#what-is-actually-tangled). Check callers, examples and diagnostics.
+4. **Switch the command once.** Add `regions` and `Tools/command.py`. Connect preparation, checking, installation and explicit recovery to the tested Python code. Port the remaining cases. Interrupt real replacements and prove recovery across the switch. Replace the lock, both converter entry points, four Ruby source files, two Ruby suites and `ExportArtwork.swift`. Add `regions check` to CI and update the workflow guard and [test inventory](../../Tools/README.md#testing). Change the [operator instructions](../../Apple/Apps/Where/RegionKit/README.md#regenerating), [local guidance](../../Apple/Apps/Where/RegionKit/AGENTS.md), [Europe notes](../../Apple/Apps/Where/RegionKit/Tools/EUROPE.md), [download page](../../Apple/Apps/Where/RegionKit/Tools/source/europe/README.md) and references to the [old layout](inventory.md#what-is-actually-tangled) together. Check callers, examples and diagnostics.
 5. **Make Swift a reader.** Replace [reconstruction](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Apple/Apps/Where/RegionKit/Sources/RegionArtwork.swift#L105-L137) with the on-demand and explicit full-detail paths above. Remove unused size enumeration, tolerances and filtering helpers. Preserve interactive simplification. Isolate damaged frames. Update logging, the cache, consumer tests, [WhereUI documentation](../../Apple/Apps/Where/WhereUI/README.md#per-region-styling) and RegionKit guidance together.
 6. **Enforce the boundaries.** Update the Python checker, rule catalog in [Tools](../../Tools/README.md) and [mutation tests](../../Tools/Architecture/Tests/python_imports.py) together. Include a minimal second root in the test checkout. Keep the existing lint command and job. [06a](06a-command-ownership.md#how-will-we-check-the-remaining-ruby-commands) owns the repository-wide Ruby cycle check.
 
@@ -199,16 +233,22 @@ Start on the existing stack branch. Use one verified commit per step. Follow the
 Run from the repository root on a Mac with [pinned tools](../../.mise.toml) and [Xcode](../../.xcode-version). Use [CI’s setup](../../.github/workflows/ci.yml) for `mise exec -- npm ci` and `BUNDLE_PATH=vendor/bundle BUNDLE_FROZEN=true mise exec -- bundle install`. Other tool suites still need those installations. Run relevant checks at each step. The final commands assume the new layout.
 
 ```sh
-tools=Apple/Apps/Where/RegionKit/Tools
-venv="$(mktemp -d)/gis"
-mise exec python@3.12 -- python -m venv "$venv"
-"$venv/bin/python" -m pip install --only-binary=:all: -r "$tools/requirements-boundaries.txt"
-mise exec -- "$venv/bin/python" -B -m Tools.Testing.run_unittests "$tools/Tests/GIS"
-mise exec -- python3 -B "$tools/generate_regions.py" --check
+(
+    set -e
+    tools=Apple/Apps/Where/RegionKit/Tools
+    work="$(mktemp -d)"
+    venv="$work/gis"
+    mise exec python@3.12 -- python -m venv "$venv"
+    "$venv/bin/python" -m pip install --only-binary=:all: -r "$tools/requirements-boundaries.txt"
+    mise exec -- "$venv/bin/python" -B -m Tools.Testing.run_unittests "$tools/Tests/GIS"
+)
+
+mise exec -- ./Apple/Apps/Where/RegionKit/regions check
 mise exec -- python3 -B -m Tools.Testing.tool_tests
 mise exec -- npm run lint
 mise exec -- npm run test:lint
 mise exec ruby -- ./sync-agents --check
+./shellcheck
 ./swiftformat --lint
 ./ide --no-open
 ./test --architecture-only
@@ -222,21 +262,27 @@ Use disposable checkouts for edits, adoption and interruption. Compare behavior 
 
 | Acceptance | What distinguishes success from failure |
 | --- | --- |
+| Invocation | From RegionKit and another directory, verify help, caller-relative paths and failures before GIS setup. A bare call changes nothing. Exercise both regional cache defaults and exact overrides. Reject old flags, conflicting actions and incomplete options. Preserve failure status. |
 | Offline output | From elsewhere, check a read-only checkout with spaces and Unicode in its path, without Ruby, Swift or GIS. Build separately without installed resources. Match every shipped path and byte. Detect a changed alias or swapped drawing without repair. Reject malformed rings, changed pins and damaged certificates. |
 | Artwork export | Omit both a required drawing and its index entry, including a special variant. Reject a duplicate size, a bad frame, a polygon count encoded in six bytes, a truncated drawing or an extra file. Leave the installed data intact and publish no incomplete candidate. Exercise the real Python check in CI. |
-| Replay and review | Exercise `--refresh` and `--replay` through the North American adapter with the recording `curl`. Check verified hits, empty or duplicate pins, missing or damaged bytes, unexpected URLs and unused pins. Failed replay must leave the cache untouched and publish nothing. Reject a dangling link or a destination created while conversion runs. Compare successful candidates for the same fixture. An old candidate after an alias edit must fail without changing installed files. |
-| Installation | Block all three participating modes behind a held lock. Edit a candidate after the private copy. Interrupt both old and new installers after one replacement and remove the candidate. Check must leave everything untouched. Regeneration and adoption must finish the saved install before reporting invalid aliases or a missing new candidate. Damage the last staged target and confirm no replacement starts. Exercise failed writes, rollback and cleanup. |
+| Acquisition | Exercise both regions through `regions`. Only `north-america refresh` and `europe fetch` may reach a recording publisher. Reject occupied, overlapping or unsafe paths before acquiring anything. Create the destination during staging. The final check must fail and leave that directory untouched. |
+| Replay and review | Check verified hits, empty or duplicate pins, missing or damaged bytes, unexpected URLs and unused pins. Failed replay must leave the cache untouched and publish nothing. Compare successful candidates for the same fixture. Reject a stale candidate after an alias edit without changing installed files. |
+| Installation | Block checks, writers and North American report reads behind a held lock. Allow help. Show that slow conversion releases the lock. Edit a candidate after the private copy. Exercise failed writes, rollback and cleanup. Leave unrelated files intact. |
+| Interruption | Interrupt both generation and adoption with a target missing or replaced. Remove the candidate and break today’s aliases. A check, new write or North American preparation must stop with the recovery instruction and change nothing. Damage the last saved target and confirm no replacement starts. |
+| Retry | Restart offline without the original candidate, current build inputs or converter. Interrupt recovery and retry. Compare the result with the saved set. Recovery of generation must leave the four source files alone. Two concurrent recoveries must produce one complete install and one harmless no-op. Only a separate new command can report the new alias error. |
 | Dependencies and discovery | Reject a module cycle, a package-only cycle, a missing source, a private import, a new bundle helper importing the installer or GIS and an installer importing conversion. Accept a legitimate helper. With `swiftc` unavailable, both Python suites and the direct check must pass. Inject a failure into each suite and confirm its intended runner catches it. |
 | Shipping consumers | Preserve IDs, order, search, credit, both boundary roles and all views. Exercise [runtime](../../Apple/Apps/Where/RegionKit/Tests), [picker](../../Apple/Apps/Where/WhereUI/Tests/PrimaryRegionSelectionModelTests.swift), [packaging](../../Apple/Apps/Where/App/Tests/WherePackagingTests.swift) and [backup upgrades](../../Apple/Apps/Where/Tools/Tests/upgrade_backup_test.rb). Leave shipped files and pins unchanged. |
 | Device faults | Damage just Portugal’s wide view in a disposable build. Observe a restricted fault and debug assertion on request. In release omit that watermark and its dots. Verify tracking and the ordinary stamp still work and no replacement geometry loads. Check separate full detail, `.other` and cancellation paths. |
 
-Historical replay has stricter prerequisites than the GIS tests. With the exact [locked toolchain](../../Apple/Apps/Where/RegionKit/Tools/source/release/sources.lock.json) including Python 3.12.14 and all 47 raw downloads, run `--replay` into a fresh directory. Compare the four release files and generated bundle. If unavailable, record the gap. Never fetch replacements, relax the lock or claim a complete replay. If Europe’s 21 cache entries are available, replay without Ruby, the North American adapter or Canadian topology and compare all 23 generated files. Introduce a European import of the North American converter and require lint to fail.
+Historical replay has stricter prerequisites than the GIS tests. With the exact [locked toolchain](../../Apple/Apps/Where/RegionKit/Tools/source/release/sources.lock.json) including Python 3.12.14 and all 47 raw downloads, run `./regions north-america replay LOCK --output DIR` from RegionKit using that environment on `PATH` and an unused destination. Compare the four release files and generated bundle. If unavailable, record the gap. Never fetch replacements, relax the lock or claim a complete replay. If Europe’s 21 cache entries are available, run `./regions europe replay --output DIR` without Ruby, the North American adapter or Canadian topology and compare all 23 generated files. Introduce a European import of the North American converter and require lint to fail.
 
 Keep command behavior, recovery failures, consumer checks, rule mutations and one full regeneration in CI. Retire the old-to-new comparison, cross-language interruption, injected discovery failures and extra read-only checkout after migration. No second suite with blocked imports or permanent byte comparison between Swift and Python implementations.
 
 ## Recovery
 
-Before a journal exists, discard only the failed attempt’s scratch output. Afterward use the no-argument command under the same lock. Preserve a damaged journal and recover from a known-good matching copy. Never delete it to clear an error. Finish outstanding work before switching branches in either direction. The ordering stays the same. No existing protocol model covers this operation. Test the on-disk protocol with real processes and injected failures.
+Before installation starts, discard the failed operation’s scratch output and retry the request. If the command reports a pending installation, run `./regions recover` from RegionKit. Repeat that same command if interrupted. It needs only the saved files and Python. It completes the interrupted install. Rerun only the command that was blocked by that pending installation. Preserve a damaged journal and restore a known-good matching copy before retrying. Finish outstanding work before switching branches in either direction.
+
+No existing protocol model covers this operation. One exclusive lock serializes cooperating writers and a single saved set determines what to install. Exercise the on-disk transitions with real processes and interrupted renames. No per-target progress or second recovery protocol is needed.
 
 ## User stories and requirements
 
@@ -250,12 +296,14 @@ Keep [X-01–03](README.md#not-required-and-explicitly-avoided). No live acquisi
 
 December 26, 2026. The [first proposal](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Plans/2026-12-23-repository-boundaries/06-region-release.md) retained Ruby. The owner requested Python and moved the Ruby check to 06a. The first Python proposal still compiled Swift. After reviewing [the drawing trial](README.md#can-python-generate-all-the-outlines), the owner chose a complete Python build, indexed outlines and no runtime repair. This removes the need for a separate rendering suite. Keep full replay for stale candidates. See [Q-12, Q-27 and Q-45–48](README.md#questions-and-resolutions).
 
+December 26, 2026. The [first Python plan](https://github.com/kyleve/Stuff/blob/c1ea22c0b8de30856af00991df3c94e225c6fdf6/Plans/2026-12-23-repository-boundaries/06-region-release.md) kept a bare write and automatic recovery. The owner chose [one local command](#which-command-owns-each-write) and a separate restart. [Interruption trials](README.md#what-can-recovery-throw-away) showed that we can discard progress and install the whole verified set again. Keep the saved files until that succeeds. See [Q-49–50](README.md#questions-and-resolutions).
+
 ## Progress and execution record
 
 - [ ] Make replay cache-only.
 - [ ] Separate conversion and the GIS suite.
 - [ ] Reproduce the offline bundle in Python.
-- [ ] Switch both converters, command, installer and tests.
+- [ ] Switch to `./regions`, explicit recovery and the new tests.
 - [ ] Simplify Swift consumption and isolate drawing failures.
 - [ ] Enforce imports, verify acceptance, review and publish.
 
