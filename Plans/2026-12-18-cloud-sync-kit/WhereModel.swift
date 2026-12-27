@@ -189,8 +189,8 @@ extension PlannedStays {
     }
 }
 
-/// A calendar follows the root. A preview follows its editor, including unsaved
-/// changes. Neither display can create an editor or save through this reader.
+/// A calendar follows the root. A preview follows its editor’s last valid view.
+/// Keep edit() on the underlying context so a passive summary cannot open a writer.
 struct PlanningReader {
     fileprivate let context: ReadContext
 
@@ -198,7 +198,7 @@ struct PlanningReader {
         try await context.read(Self.planningSnapshot)
     }
 
-    /// A preview can report invalid dates and then recover on the same subscription.
+    /// Keep the previous plan marked pending until the editor has valid dates again.
     func observePlanning() -> Observation<PlanningSnapshot> {
         context.observe(Self.planningSnapshot)
     }
@@ -245,8 +245,8 @@ struct PlannedStayCoordinator {
     }
 
     @MainActor
-    func editTrip(stayID: PlannedStay.ID) -> TripEditor {
-        TripEditor(stayID: stayID, editor: root.edit())
+    func editTrip(stayID: PlannedStay.ID) throws -> TripEditor {
+        try TripEditor(stayID: stayID, editor: root.reader.edit())
     }
 }
 
