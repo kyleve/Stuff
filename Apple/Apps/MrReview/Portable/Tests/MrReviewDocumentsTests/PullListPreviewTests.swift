@@ -43,6 +43,30 @@ private let validCounts = """
     #expect(empty.changeCounts?.total.files == 0)
 }
 
+@Test func netLinesAndToolBreakdownsPreserveReviewSize() throws {
+    let indent = String(repeating: "&nbsp;", count: 4)
+    let table = """
+    ## Change counts
+
+    | Category | Files | Lines added | Lines deleted | Net lines | Binary files |
+    | --- | ---: | ---: | ---: | ---: | ---: |
+    | Tooling | 3 | 1,251 | 1,251 | 0 | 1 |
+    | \(indent)CI | 1 | 1,250 | 16 | +1,234 | 0 |
+    | \(indent)pr-change-counts | 2 | 1 | 1,235 | -1,234 | 1 |
+    | **Total** | 3 | 1,251 | 1,251 | 0 | 1 |
+    """
+    let counts = try #require(PullDescription(table).changeCounts)
+    #expect(counts.categories.map(\.category) == ["Tooling"])
+    #expect(counts.total.files == 3)
+    #expect(counts.total.additions == 1251)
+    #expect(counts.total.deletions == 1251)
+    #expect(counts.total.binary == 1)
+    for invalid in ["1,234", "-1,234", "+1,235", "+12,34"] {
+        let broken = table.replacingOccurrences(of: "+1,234", with: invalid)
+        #expect(PullDescription(broken).changeCounts == nil)
+    }
+}
+
 @Test func anExplanatoryNoteAfterTheTableKeepsTheCategoryBreakdown() throws {
     let body = PullDescription("""
     \(countsHeader)

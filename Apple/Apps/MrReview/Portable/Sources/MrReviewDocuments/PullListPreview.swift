@@ -9,47 +9,45 @@ extension PullChangeCounts {
         // Allow room beyond today's categories while bounding each listing entry.
         let maximumCategories = 24
         let maximumCategoryBytes = 64
-        let frameworkIndent = String(repeating: "&nbsp;", count: 4)
+        let indent = String(repeating: "&nbsp;", count: 4)
         guard table.body.childCount <= 512,
               let start = table.range?.lowerBound.line, start > 0 else { return nil }
         let lines = source.split(omittingEmptySubsequences: false) {
             $0 == "\n" || $0 == "\r" || $0 == "\r\n"
         }.dropFirst(start - 1).prefix(table.body.childCount + 2)
-        guard let header = lines.first,
-              Self.cells(header) == [
-                  "Category",
-                  "Files",
-                  "Lines added",
-                  "Lines deleted",
-                  "Binary files",
-              ]
-        else { return nil }
+        guard let header = lines.first else { return nil }
+        let columns = Self.cells(header)
+        let counts = ["Category", "Files", "Lines added", "Lines deleted"]
+        // Open PRs keep the table that was generated when they were written.
+        let hasNetLines = columns == counts + ["Net lines", "Binary files"]
+        guard hasNetLines || columns == counts + ["Binary files"] else { return nil }
 
         var rows = [PullChangeCount]()
         var names = Set<String>()
-        var frameworks = [PullChangeCount]()
-        var frameworkNames = Set<Data>()
+        var children = [PullChangeCount]()
+        var childNames = Set<Data>()
         for line in lines.dropFirst(2) {
             let cells = Self.cells(line)
-            guard cells.count == 5,
+            guard cells.count == columns.count,
                   let files = Self.number(cells[1]),
                   let additions = Self.number(cells[2]),
                   let deletions = Self.number(cells[3]),
-                  let binary = Self.number(cells[4]),
+                  !hasNetLines || Self.matchesNet(cells[4], expected: additions - deletions),
+                  let binary = Self.number(cells[columns.count - 1]),
                   binary <= files,
                   binary < files || (additions == 0 && deletions == 0)
             else { return nil }
             let category = cells[0] == "**Total**" ? "Total" : cells[0]
-            // Framework rows explain their parent. Counting them again would
+            // Indented rows explain their parent. Counting them again would
             // double the apparent review size and reject the generated total.
-            if category.hasPrefix(frameworkIndent) {
-                let name = String(category.dropFirst(frameworkIndent.count))
+            if category.hasPrefix(indent) {
+                let name = String(category.dropFirst(indent.count))
                 guard let parent = rows.last,
-                      parent.category == "Tests" || parent.category == "App code",
+                      ["Tests", "App code", "Tooling"].contains(parent.category),
                       files > 0, !name.isEmpty,
-                      !name.contains("&"), frameworkNames.insert(Data(name.utf8)).inserted
+                      !name.contains("&"), childNames.insert(Data(name.utf8)).inserted
                 else { return nil }
-                frameworks.append(PullChangeCount(
+                children.append(PullChangeCount(
                     category: name,
                     files: files,
                     additions: additions,
@@ -58,11 +56,11 @@ extension PullChangeCounts {
                 ))
                 continue
             }
-            if !frameworks.isEmpty {
+            if !children.isEmpty {
                 guard let parent = rows.last,
-                      Self.matches(parent, children: frameworks) else { return nil }
-                frameworks.removeAll(keepingCapacity: true)
-                frameworkNames.removeAll(keepingCapacity: true)
+                      Self.matches(parent, children: children) else { return nil }
+                children.removeAll(keepingCapacity: true)
+                childNames.removeAll(keepingCapacity: true)
             }
             guard rows.count <= maximumCategories, category.utf8.count <= maximumCategoryBytes,
                   category.wholeMatch(of: /[A-Za-z0-9][A-Za-z0-9 .+&()_-]*/) != nil,
@@ -75,7 +73,7 @@ extension PullChangeCounts {
                 binary: binary,
             ))
         }
-        guard frameworks.isEmpty, let total = rows.popLast(), total.category == "Total",
+        guard children.isEmpty, let total = rows.popLast(), total.category == "Total",
               rows.allSatisfy({ $0.files > 0 }),
               Self.matches(total, children: rows) else { return nil }
         self.init(categories: rows, total: total)
@@ -98,6 +96,14 @@ extension PullChangeCounts {
             fields.removeLast()
         }
         return fields
+    }
+
+    private static func matchesNet(_ cell: String, expected: Int) -> Bool {
+        if expected == 0 {
+            return cell == "0"
+        }
+        guard cell.first == (expected > 0 ? "+" : "-") else { return false }
+        return number(String(cell.dropFirst())) == abs(expected)
     }
 
     private static func number(_ value: String) -> Int? {
