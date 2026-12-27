@@ -311,6 +311,15 @@ It requires every registered setting on each target. Keep team, bundle ID,
 profile specifier and signing style out of `required_settings`.
 Only an absent optional app is skipped. Neither check needs Fastlane or signing credentials.
 
+Explicit signing always requires the selected app. The controller runs `resolve` before
+Match or device registration. It generates without stale overrides and returns the bundle ID
+of each target. For an archive, the lane passes those same IDs and the matching profile paths
+to `prepare` on standard input. The controller decodes profiles in memory, rejects a different
+bundle or team before regeneration and checks the resulting manual signing settings.
+Gym receives a temporary export plist path so Match cannot replace the checked UUIDs with
+profile names. A failed export keeps build diagnostics in the requested output directory.
+Choose a new output directory to retry.
+
 The `installable` label opts a same-repository PR into builds for every enabled app present at its head commit.
 It authorizes signing that branch's code, including later commits. Fork PRs are excluded.
 The controller runs from `main` through `pull_request_target`, including when a PR has merge conflicts.

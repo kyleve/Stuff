@@ -1,16 +1,22 @@
 """Signing settings come from the selected project and rules from the controller."""
 
+from datetime import datetime, timezone
 import json
+import os
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
 from Tools.InstallerKit import signing_project as signing
 from Tools.InstallerKit.installer_apps import load_app, SIGNING_REGISTRY
+from Tools.InstallerKit.signing_profiles import validate_profiles
 from Tools.InstallerKit.Tests.Support.where_distribution_fixtures import (
     TARGET_NAMES,
     BUNDLE_IDS,
+    profile,
 )
 
 
@@ -145,3 +151,87 @@ class SigningProjectTests(unittest.TestCase):
                 ),
             ):
                 signing.checked_identifiers(self.registration, settings)
+
+    def test_signed_project_must_keep_the_configured_team_and_profile_settings(self):
+        team = "TESTTEAM01"
+        decoded = {name: profile(i) for i, name in enumerate(TARGET_NAMES)}
+        profiles = validate_profiles(decoded, team, datetime.now(timezone.utc))
+        settings = rows()
+        for row in settings:
+            row["buildSettings"]["DEVELOPMENT_TEAM"] = team
+        signing.checked_identifiers(self.registration, settings, team=team)
+        widget = settings[1]["buildSettings"]
+        widget["DEVELOPMENT_TEAM"] = "OTHERTEAM1"
+        with self.assertRaisesRegex(ValueError, "DEVELOPMENT_TEAM"):
+            signing.checked_identifiers(self.registration, settings, team=team)
+        widget["DEVELOPMENT_TEAM"] = team
+        for row in settings:
+            row["buildSettings"].update(
+                CODE_SIGN_STYLE="Manual",
+                PROVISIONING_PROFILE_SPECIFIER=decoded[row["target"]]["UUID"],
+            )
+
+        def recheck():
+            return signing.checked_identifiers(
+                self.registration, settings[::-1], team=team, profiles=profiles
+            )
+
+        self.assertEqual(recheck(), dict(zip(TARGET_NAMES, BUNDLE_IDS)))
+        for key in widget:
+            with self.subTest(key=key), patch.dict(widget, {key: "com.example.other"}):
+                with self.assertRaisesRegex(ValueError, key):
+                    recheck()
+
+    def test_match_results_must_cover_exactly_the_requested_targets(self):
+        for targets in (TARGET_NAMES[:-1], (*TARGET_NAMES, "Extra")):
+            with (
+                self.subTest(targets=targets),
+                self.assertRaisesRegex(ValueError, "each signing target"),
+            ):
+                signing.prepare(
+                    self.source,
+                    self.registration,
+                    "TESTTEAM01",
+                    dict.fromkeys(targets),
+                    self.source,
+                )
+
+    def test_decoder_failure_hides_private_paths_and_both_streams(self):
+        security = self.source / "security"
+        security.write_text(
+            "#!/bin/sh\necho private-output\necho private-error >&2\nexit 2\n"
+        )
+        security.chmod(0o755)
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                "-S",
+                "-m",
+                "Tools.InstallerKit.signing_project",
+                "prepare",
+                "--app",
+                "where",
+                "--source",
+                self.source,
+                "--directory",
+                self.source,
+            ],
+            env={
+                **os.environ,
+                "PATH": str(self.source),
+                "TUIST_DEVELOPMENT_TEAM": "TESTTEAM01",
+            },
+            input=json.dumps(
+                {
+                    name: {"bundle": bundle, "path": "/private-profile"}
+                    for name, bundle in zip(TARGET_NAMES, BUNDLE_IDS)
+                }
+            ),
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("Where: could not decode", result.stderr)
+        self.assertNotIn("private-", result.stderr)

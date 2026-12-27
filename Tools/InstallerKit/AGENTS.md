@@ -12,7 +12,9 @@ The archive controller starts before mise. Its adapters import those definitions
 `Tools.InstallerKit.Catalog.src.installer_catalog`. Run the installed package in a separate
 interpreter with `-I`. Never add the checkout to that interpreter's path.
 Use `Tools.repository.repository_root` for checkout resources.
-Shared signing policy lives in `signing_profiles.py`; `signing_workflow.rb` orchestrates Match and Gym.
+[Project validation](signing_project.py) owns the bundle ID requested for each target.
+Compare the decoded profile with that request before regenerating. Then recheck the project against the validated IDs and profile UUIDs.
+[Profile policy](signing_profiles.py) owns ad hoc eligibility and export options. Pass the plist path to Gym to preserve the UUIDs.
 `.github/installer-signing-apps.json` in the trusted checkout selects schemes and targets. Derive bundle IDs from generated build settings.
 Setup must match both app registrations on `main` before and after profile refresh. Enable distribution only after both checks and refresh succeed.
 PR setup must validate the open same-repository head and mergeability before refresh, enablement, and publication. Preserve concurrent label removal.
@@ -25,7 +27,7 @@ Enable expired-certificate renewal for local maintenance only; disable it explic
 CI signing uses an isolated runner with an empty profile directory and a dedicated read-only deploy key.
 Never include raw `security` output or arguments in failure messages. Guard: `SigningStateTest.test_security_failure_never_reports_arguments_or_output`.
 Keep temporary keychain/profile ownership in `signing_state.rb`, including partial-failure cleanup.
-Guards: `signing_workflow_test.rb`, `signing_state_test.rb`, and `test_signing_profiles.py` under `Tools/InstallerKit/Tests`.
+Guards: `signing_workflow_test.rb`, `signing_state_test.rb`, `test_signing_project.py` and `test_signing_profiles.py` under `Tools/InstallerKit/Tests`.
 
 ## Publication
 

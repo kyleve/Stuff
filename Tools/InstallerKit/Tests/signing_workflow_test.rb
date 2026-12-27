@@ -1,245 +1,166 @@
 # frozen_string_literal: true
-require_relative '../../repository'
-require 'minitest/autorun'
-require 'tmpdir'
-require 'ostruct'
-require_relative '../signing_workflow'
 
-# Fake action boundary: no network, keychain, Apple account, or device access.
-class SigningActions
-  attr_reader :calls
-  attr_accessor :failure, :missing_ipa
-  def initialize
-    @calls = []
-  end
-  def match(**options)
-    @calls << [:match, options]
-    raise 'store unavailable' if failure == :match
-  end
-  def register_devices(**options)
-    @calls << [:register_devices, options]
-    raise 'Apple unavailable' if failure == :register_devices
-  end
-  def build_app(**options)
-    @calls << [:build_app, options]
-    raise 'export failed' if failure == :build_app
-    return if missing_ipa
-    FileUtils.mkdir_p(options.fetch(:output_directory))
-    File.write(File.join(options.fetch(:output_directory), options.fetch(:output_name)), 'ipa')
-  end
-end
+require 'fileutils'
+require 'json'
+require 'minitest/autorun'
+require 'open3'
+require 'shellwords'
+require 'tmpdir'
+require_relative '../../repository'
 
 class SigningWorkflowTest < Minitest::Test
   ROOT = Repository.root(__FILE__)
+  WHERE_IDS = %w[com.stuff.where.development com.stuff.where.development.widgets com.stuff.where.development.share].freeze
+
   def setup
-    @root = Dir.mktmpdir('source ü ')
-    @env = ENV.to_h
-    ENV.delete('CI')
-    ENV.delete('CIRCLECI')
-    ENV['TUIST_DEVELOPMENT_TEAM'] = 'TESTTEAM01'
-    ENV['MATCH_PASSWORD'] = 'test-only-password'
-    @key = File.join(@root, 'key.json')
-    File.write(@key, JSON.generate({ key_id: 'test-key', issuer_id: 'test-team', key: 'test-only-key' }))
-    ENV['INSTALLER_API_KEY_PATH'] = @key
-    @output = File.join(@root, 'output')
-    @actions = SigningActions.new
-    @options = { app: 'where', source: @root, output: @output, name: 'Phone', udid: '00008110-00123456789ABCDE' }
-    @workflow = InstallerSigning::Workflow.new(@actions, @options)
-    @targets = JSON.parse(File.read(InstallerSigning::Workflow::DESCRIPTORS)).fetch('where').fetch('targets')
-    @profiles = @targets.each_with_index.map do |target, index|
-      { 'target' => target.fetch('name'), 'bundle_id' => "example.app.target#{index}", 'team' => 'TESTTEAM01',
-        'uuid' => "#{(index + 1).to_s * 8}-1111-1111-1111-111111111111" }
+    @source = File.realpath(Dir.mktmpdir('source ü '))
+    @output = path('output')
+    %w[Apps/Stuff.xcodeproj StuffApps.xcworkspace Apple/Apps/MrReview/App Throw .github fastlane Tools/InstallerKit].each do |dir|
+      FileUtils.mkdir_p(path(dir))
     end
-    @settings = @profiles.map do |p|
-      { 'target' => p.fetch('target'), 'buildSettings' => {
-        'PRODUCT_BUNDLE_IDENTIFIER' => p.fetch('bundle_id'), 'DEVELOPMENT_TEAM' => p.fetch('team'),
-        'PROVISIONING_PROFILE_SPECIFIER' => p.fetch('uuid'), 'CODE_SIGN_STYLE' => 'Manual', 'WHERE_AUDIENCE' => 'development'
-      } }
+    %w[ide mise security].each do |tool|
+      FileUtils.cp(File.join(__dir__, 'Support/signing_tools.py'), path(tool))
+      File.chmod(0o755, path(tool))
     end
-    @commands = []
-    settings = @settings
-    commands = @commands
-    # Project generation is the subprocess seam. Profile policy still executes for real.
-    @workflow.define_singleton_method(:build_settings) { settings }
-    @workflow.define_singleton_method(:run) do |*arguments, **keywords|
-      commands << arguments
-      if arguments.first == 'python3'
-        super(*arguments, **keywords)
-      end
+    # The selected source contributes project files only.
+    %w[Gemfile fastlane/Fastfile Tools/InstallerKit/signing_project.py .github/installer-signing-apps.json].each do |file|
+      File.write(path(file), 'abort "used source controller"')
     end
-    @workflow.define_singleton_method(:capture) do |*arguments|
-      File.binread(arguments.last)
-    end
-    @profiles.each_with_index do |profile, index|
-      path = File.join(@root, "#{profile.fetch('target')}.plist")
-      script = <<~PY
-        import plistlib, datetime, sys
-        plistlib.dump({'UUID': sys.argv[2], 'TeamIdentifier':['TESTTEAM01'],
-          'ApplicationIdentifierPrefix':['TESTTEAM01'], 'ExpirationDate':datetime.datetime(2099,1,1),
-          'ProvisionedDevices':['test-device'], 'Entitlements':{'get-task-allow':False,
-          'application-identifier':'TESTTEAM01.'+sys.argv[3]}},open(sys.argv[1],'wb'))
-      PY
-      raise 'fixture failure' unless system('python3', '-c', script, path, profile.fetch('uuid'), profile.fetch('bundle_id'))
-      ENV["sigh_#{profile.fetch('bundle_id')}_adhoc_profile-path"] = path
-    end
-    plan = File.join(@root, 'plan')
-    raise 'fixture plan failure' unless system('python3', '-m', 'Tools.InstallerKit.signing_profiles', 'prepare',
-      '--profiles', @root, '--output', plan, '--descriptor', InstallerSigning::Workflow::DESCRIPTORS, '--app', 'where', chdir: ROOT)
-    @export_options = File.join(plan, 'ExportOptions.plist')
+    File.write(path('key.json'), JSON.generate(key_id: 'key', issuer_id: 'issuer', key: 'fixture'))
+    @env = {
+      'BUNDLE_GEMFILE' => File.join(ROOT, 'Gemfile'), 'BUNDLE_PATH' => File.join(ROOT, 'vendor/bundle'),
+      'BUNDLE_FROZEN' => 'true', 'FASTLANE_SKIP_UPDATE_CHECK' => '1', 'FASTLANE_OPT_OUT_USAGE' => '1',
+      'CI' => nil, 'CIRCLECI' => nil, 'MATCH_PASSWORD' => 'fixture', 'TUIST_DEVELOPMENT_TEAM' => 'TESTTEAM01',
+      'INSTALLER_API_KEY_PATH' => path('key.json'), 'TUIST_WHERE_ADHOC_APP_PROFILE' => 'stale',
+      'FIXTURE' => @source, 'EVENTS' => path('events'), 'FAIL' => nil, 'AUDIENCE' => nil
+    }
   end
 
   def teardown
-    ENV.replace(@env)
-    FileUtils.remove_entry(@root)
+    FileUtils.remove_entry(@source)
   end
 
-  def test_readonly_archive_validates_all_targets_and_preserves_local_metadata
-    @workflow.archive
-    match = @actions.calls.first.last
-    assert_equal true, match.fetch(:readonly)
-    assert_equal false, match.fetch(:renew_expired_certs)
-    refute match.key?(:api_key_path)
-    assert_equal @profiles.map { |p| p.fetch('bundle_id') }, match.fetch(:app_identifier)
-    assert File.file?(File.join(@output, 'export/Where.ipa'))
-    build = @actions.calls.last.last
-    assert_equal 'Debug', build.fetch(:configuration)
-    assert_equal 'Where Development', build.fetch(:scheme)
-    assert_equal ['SWIFT_OPTIMIZATION_LEVEL=-O', 'GCC_OPTIMIZATION_LEVEL=s', 'INSTALLER_APP_ID=where'], Shellwords.split(build.fetch(:xcargs))
-    assert_equal 2, @commands.count { |args| args.last == '--no-open' }
-    @targets.each { |target| assert_nil ENV[target.fetch('environment_key')] }
-  end
-
-  def test_refresh_renews_expired_certificates_and_all_profiles
-    @workflow.refresh
-    assert_equal [:match], @actions.calls.map(&:first)
-    match = @actions.calls.first.last
-    assert_equal false, match.fetch(:readonly)
-    assert_equal true, match.fetch(:renew_expired_certs)
-    assert_equal true, match.fetch(:force)
-    assert_equal @key, match.fetch(:api_key_path)
-  end
-
-  def test_ci_archive_keeps_certificate_renewal_disabled
-    ENV['CIRCLECI'] = 'true'
-    ENV['INSTALLER_SIGNING_DIR'] = @root
-    File.write(File.join(@root, 'owned-by-installer-signing'), '')
-    File.write(File.join(@root, 'keychain-password'), 'test-only-password')
-    @workflow.archive
-    match = @actions.calls.first.last
-    assert_equal true, match.fetch(:readonly)
-    assert_equal false, match.fetch(:renew_expired_certs)
-    refute match.key?(:api_key_path)
-  end
-
-  def test_device_registration_precedes_forced_refresh_of_all_profiles
-    @workflow.register_device
-    assert_equal [:register_devices, :match], @actions.calls.map(&:first)
-    match = @actions.calls.last.last
-    assert_equal false, match.fetch(:readonly)
-    assert_equal true, match.fetch(:force)
-    assert_equal true, match.fetch(:renew_expired_certs)
-    assert_equal @key, match.fetch(:api_key_path)
-    assert_equal 3, match.fetch(:app_identifier).length
-  end
-
-  def test_registration_failure_stops_before_match
-    @actions.failure = :register_devices
-    assert_raises(RuntimeError) { @workflow.register_device }
-    assert_equal [:register_devices], @actions.calls.map(&:first)
-  end
-
-  def test_match_failure_is_actionable_and_no_archive_is_created
-    @actions.failure = :match
-    error = assert_raises(RuntimeError) { @workflow.archive }
-    assert_includes error.message, './signing refresh --app where'
-    refute File.exist?(@output)
-  end
-
-  def test_mismatched_resolved_profile_prevents_archive
-    setting = @settings.fetch(1)
-    setting['buildSettings']['PROVISIONING_PROFILE_SPECIFIER'] = 'wrong'
-    stdout, stderr = capture_subprocess_io do
-      error = assert_raises(SystemExit) { @workflow.archive }
-      assert_equal 1, error.status
+  def test_archive_preserves_requested_ids_and_gym_export_settings
+    @env.merge!('INSTALLER_CHANNEL' => 'pr-42', 'INSTALLER_FEED_URL' => 'https://example.com/a?x=one&y=two')
+    run_lane('archive')
+    assert_equal %w[match build export], @events.keys
+    match = @events.fetch('match')
+    assert_equal WHERE_IDS.sort, match.fetch('app_identifier').sort
+    assert_equal true, match.fetch('readonly')
+    assert_equal false, match.fetch('renew_expired_certs')
+    refute match.key?('api_key_path')
+    assert_equal({}, generations.first)
+    assert_equal 2, generations.length
+    build = @events.fetch('build')
+    assert_equal path('StuffApps.xcworkspace'), build.fetch('workspace')
+    assert_equal 'Where Development', build.fetch('scheme')
+    assert_equal 'Debug', build.fetch('configuration')
+    args = Shellwords.split(build.fetch('xcargs'))
+    %w[SWIFT_OPTIMIZATION_LEVEL=-O GCC_OPTIMIZATION_LEVEL=s INSTALLER_APP_ID=where INSTALLER_CHANNEL=pr-42].each do |arg|
+      assert_includes args, arg
     end
-    assert_empty stdout
-    assert_equal "error: #{setting.fetch('target')}: PROVISIONING_PROFILE_SPECIFIER does not match the ad hoc signing plan\n", stderr
-    assert_equal [:match], @actions.calls.map(&:first)
+    assert_includes args, "INSTALLER_FEED_URL=#{@env.fetch('INSTALLER_FEED_URL')}"
+    assert File.file?(path('output/export/Where.ipa'))
+    refute File.exist?(build.fetch('export_options'))
+    export = @events.fetch('export')
+    assert_equal 'ad-hoc', export.fetch('method')
+    assert_equal 'Development', export.fetch('iCloudContainerEnvironment')
+    assert_equal false, export.fetch('manageAppVersionAndBuildNumber')
+    assert_equal WHERE_IDS.zip(generations.last.values_at('Where', 'WhereWidgets', 'WhereShareExtension')).to_h,
+                 export.fetch('provisioningProfiles')
+  end
+
+  def test_single_target_apps_use_their_registered_product_and_stamp
+    { 'throw' => 'Throw', 'mrreview' => 'MrReview' }.each do |id, product|
+      run_lane('archive', app: id, output: path("export-#{id}"))
+      build = @events.fetch('build')
+      assert_equal product, build.fetch('scheme')
+      assert_equal "#{product}.ipa", build.fetch('output_name')
+      assert_equal path("export-#{id}/#{product}.xcarchive"), build.fetch('archive_path')
+      assert_includes Shellwords.split(build.fetch('xcargs')), "INSTALLER_APP_ID=#{id}"
+      refute @events.fetch('export').key?('iCloudContainerEnvironment')
+    end
+  end
+
+  def test_ci_uses_the_owned_keychain_and_never_renews_or_maintains
+    @env.merge!('CIRCLECI' => 'true', 'INSTALLER_SIGNING_DIR' => @source)
+    File.write(path('owned-by-installer-signing'), '')
+    File.write(path('keychain-password'), 'fixture')
+    run_lane('archive')
+    match = @events.fetch('match')
+    assert_equal true, match.fetch('readonly')
+    assert_equal false, match.fetch('renew_expired_certs')
+    assert_equal path('signing.keychain-db'), match.fetch('keychain_name')
+    assert_equal path('repository-key'), match.fetch('git_private_key')
+    %w[refresh register_install_device].each do |lane|
+      run_lane(lane, failure: 'local only')
+      assert_empty @events
+    end
+  end
+
+  def test_local_registration_and_refresh_renew_all_requested_profiles
+    %w[refresh register_install_device].each do |lane|
+      run_lane(lane)
+      assert_equal(lane == 'refresh' ? %w[match] : %w[register match], @events.keys)
+      match = @events.fetch('match')
+      assert_equal false, match.fetch('readonly')
+      assert_equal true, match.fetch('force')
+      assert_equal true, match.fetch('renew_expired_certs')
+      assert_equal path('key.json'), match.fetch('api_key_path')
+      assert_equal WHERE_IDS.sort, match.fetch('app_identifier').sort
+    end
+    assert_equal({ 'Phone' => 'fixture-udid' }, @events.fetch('register').fetch('devices'))
+  end
+
+  def test_failed_resolution_or_registration_stops_before_refresh
+    @env['AUDIENCE'] = 'production'
+    run_lane('register_install_device', failure: 'WHERE_AUDIENCE')
+    assert_empty @events
+    @env.merge!('AUDIENCE' => nil, 'FAIL' => 'register')
+    run_lane('register_install_device', failure: 'register failed')
+    assert_equal ['register'], @events.keys
+  end
+
+  def test_failed_match_and_wrong_profile_stop_before_build
+    @env['FAIL'] = 'match'
+    run_lane('archive', failure: './signing refresh --app where')
+    assert_equal ['match'], @events.keys
+    @env['FAIL'] = 'profile'
+    run_lane('archive', failure: 'profile does not match the requested bundle')
+    assert_equal ['match'], @events.keys
+    assert_equal 1, generations.size
     refute File.exist?(@output)
   end
 
-  def test_export_failure_restores_environment_and_keeps_output_for_diagnostics
-    @actions.failure = :build_app
-    assert_raises(RuntimeError) { @workflow.archive }
+  def test_failed_export_keeps_diagnostics_and_removes_the_temporary_plist
+    @env['FAIL'] = 'build'
+    run_lane('archive', failure: 'build failed')
     assert File.directory?(@output)
-    @targets.each { |target| assert_nil ENV[target.fetch('environment_key')] }
-    assert_equal [:match, :build_app], @actions.calls.map(&:first)
+    refute File.exist?(@events.fetch('build').fetch('export_options'))
+    @env['FAIL'] = 'missing IPA'
+    run_lane('archive', output: path('retry'), failure: 'did not export the expected IPA')
   end
 
-  def test_missing_ipa_is_failure_and_ci_cannot_maintain_assets
-    @actions.missing_ipa = true
-    assert_raises(RuntimeError) { @workflow.archive }
-    ENV['CIRCLECI'] = 'true'
-    assert_raises(RuntimeError) { @workflow.refresh }
+  private
+
+  def path(name)
+    File.join(@source, name)
   end
 
-  def test_ci_metadata_is_safely_passed_to_xcode
-    ENV['INSTALLER_CHANNEL'] = 'pr-42'
-    ENV['INSTALLER_FEED_URL'] = 'https://example.com/a?x=one&y=two'
-    arguments = Shellwords.split(@workflow.build_options(@output, @export_options).fetch(:xcargs))
-    assert_includes arguments, 'INSTALLER_CHANNEL=pr-42'
-    assert_includes arguments, 'INSTALLER_FEED_URL=https://example.com/a?x=one&y=two'
+  def generations
+    File.readlines(path('generations')).map { |line| JSON.parse(line) }
   end
 
-  def test_pinned_gym_accepts_options_and_generates_manual_export_plist
-    FileUtils.mkdir_p(File.join(@root, 'StuffApps.xcworkspace'))
-    options = File.join(@root, 'options.json')
-    File.write(options, JSON.generate(@workflow.build_options(@output, @export_options)))
-    script = <<~RUBY
-      require 'json'
-      require 'fastlane'
-      require 'gym'
-      require 'fastlane/actions/build_app'
-      require 'fastlane/actions/sync_code_signing'
-      options = JSON.parse(File.read(ARGV[0]), symbolize_names: true)
-      # Exercise build_app's Match integration too: it must not substitute profile names.
-      Fastlane::Actions.lane_context[Fastlane::Actions::SharedValues::MATCH_PROVISIONING_PROFILE_MAPPING] =
-        { 'example.app.target0' => 'match AdHoc wrong-profile' }
-      class Gym::Manager
-        def work(values)
-          abort 'export plist replaced' unless values[:export_options].is_a?(String)
-          nil
-        end
-      end
-      Fastlane::Actions::BuildAppAction.run(options)
-      # Keep the real option validators and plist generator. Skip Xcode project discovery.
-      configuration = FastlaneCore::Configuration.create(Gym::Options.available_options, options)
-      Gym.instance_variable_set(:@config, configuration)
-      Gym::DetectValues.ensure_export_options_is_hash
-      content = Gym::PackageCommandGeneratorXcode7.send(:config_content)
-      parsed = CFPropertyList.native_types(CFPropertyList::List.new(data: content).value)
-      abort 'wrong export method' unless parsed['method'] == 'ad-hoc'
-      abort 'wrong iCloud environment' unless parsed['iCloudContainerEnvironment'] == 'Development'
-      abort 'missing profiles' unless parsed['provisioningProfiles'].length == 3
-      abort 'UUID replaced' unless parsed['provisioningProfiles']['example.app.target0'] == '11111111-1111-1111-1111-111111111111'
-      abort 'version changed' unless parsed['manageAppVersionAndBuildNumber'] == false
-    RUBY
-    stdout, status = Open3.capture2e({ 'BUNDLE_GEMFILE' => File.join(ROOT, 'Gemfile'), 'BUNDLE_PATH' => File.join(ROOT, 'vendor/bundle'), 'FASTLANE_SKIP_UPDATE_CHECK' => '1' },
-                                  'mise', 'exec', '--', 'bundle', 'exec', 'ruby', '-e', script, options, chdir: ROOT)
-    assert status.success?, stdout
+  def run_lane(lane, app: 'where', output: @output, failure: nil)
+    File.write(path('events'), '')
+    File.write(path('generations'), '')
+    options = { app: app, source: @source, output: output, name: 'Phone', udid: 'fixture-udid', controller: @source }
+    report, status = Open3.capture2e(
+      @env, 'mise', 'exec', '--', 'bundle', 'exec', 'ruby', File.join(__dir__, 'Support/fastlane_actions.rb'),
+      lane, JSON.generate(options), chdir: ROOT
+    )
+    assert_equal failure.nil?, status.success?, report
+    assert_includes report, failure if failure
+    @events = File.readlines(path('events')).map { |line| JSON.parse(line) }.to_h
   end
-
-  def test_single_target_apps_use_their_registered_scheme_product_and_stamp
-    { 'throw' => 'Throw', 'mrreview' => 'MrReview' }.each do |app, product|
-      workflow = InstallerSigning::Workflow.new(@actions, @options.merge(app: app))
-      options = workflow.build_options(@output, '/fixture/ExportOptions.plist')
-      assert_equal product, options.fetch(:scheme)
-      assert_equal 'Debug', options.fetch(:configuration)
-      assert_equal "#{product}.ipa", options.fetch(:output_name)
-      assert_equal File.join(@output, "#{product}.xcarchive"), options.fetch(:archive_path)
-      assert_includes Shellwords.split(options.fetch(:xcargs)), "INSTALLER_APP_ID=#{app}"
-      refute_includes Shellwords.split(options.fetch(:xcargs)), 'INSTALLER_APP_ID=where'
-    end
-  end
-
 end

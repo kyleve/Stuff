@@ -52,14 +52,6 @@ def profile(index):
     }
 
 
-def write_profiles(directory, extension="plist"):
-    directory.mkdir(parents=True, exist_ok=True)
-    for index, target in enumerate(TARGET_NAMES):
-        (directory / f"{target}.{extension}").write_bytes(
-            plistlib.dumps(profile(index))
-        )
-
-
 def publication_stamps(run="12", attempt="1"):
     """Where PR 42 at the original archive attempt, independent of signing setup."""
     return {

@@ -1,17 +1,20 @@
 # This file always comes from the control checkout, including for PR archives.
+require_relative '../Tools/repository'
 require_relative '../Tools/InstallerKit/signing_workflow'
+
+controller = Repository.root(__FILE__)
 
 desc 'Refresh ad hoc signing assets locally'
 lane :refresh do |options|
-  InstallerSigning::Workflow.new(self, options).refresh
+  StuffSigning.new(controller: controller, actions: self, options: options).refresh
 end
 
 desc 'Register a device and refresh every app profile locally'
 lane :register_install_device do |options|
-  InstallerSigning::Workflow.new(self, options).register_device
+  StuffSigning.new(controller: controller, actions: self, options: options).register_device
 end
 
 desc 'Archive with existing ad hoc signing assets'
 lane :archive do |options|
-  InstallerSigning::Workflow.new(self, options).archive
+  StuffSigning.new(controller: controller, actions: self, options: options).archive
 end

@@ -113,7 +113,7 @@ On December 25 the archive job matched between [deployed main](https://github.co
 
 Preserve `circleci_archive prepare|validate|stage`, `circleci_distribution`, `installer_distribution plan|finish|retire` and `installer_update_feed`. Keep environment names, parameters, flags, summaries, outputs, skip and error exits, and the temporary receipt. [Q-10](README.md#questions-and-resolutions) must reopen before removing a deployed interface.
 
-The [trusted planner](../../.github/workflows/installer-distribution.yml) selects eligible apps. The GitHub controller owns the CircleCI token. The [Mac job](../../.circleci/config.yml) checks out only the approved revision for the build, uses [read-only signing](../../Tools/InstallerKit/signing_workflow.rb) and retains its cleanup. Keep repository write credentials off the Mac. Local [setup](../../Tools/InstallerKit/installer_setup.py) and maintenance remain separate.
+The [trusted planner](../../.github/workflows/installer-distribution.yml) selects eligible apps. The GitHub controller owns the CircleCI token. The [Mac job](../../.circleci/config.yml) checks out only the approved revision for the build, uses [read-only signing](https://github.com/kyleve/Stuff/blob/bcdb79e3482ecf9d73ef5be505a166b59ffed485/Tools/InstallerKit/signing_workflow.rb) and retains its cleanup. Keep repository write credentials off the Mac. Local [setup](../../Tools/InstallerKit/installer_setup.py) and maintenance remain separate.
 
 ## Steps
 
