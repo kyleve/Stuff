@@ -1,6 +1,6 @@
 # What ran during the CI survey?
 
-[The first full run of #820](#how-long-did-the-first-full-run-of-820-take) came after the [07.1 survey](07.1-measure-ci.md#outcome). The 26 earlier events below keep their original cutoff and totals. [Reproduction steps](#how-to-repeat-the-measurement) include the clock and provider records.
+[The first full run of #820](#how-long-did-the-first-full-run-of-820-take) came after the [07.1 survey](07.1-measure-ci.md#outcome). [The repeat](#did-the-same-tests-finish-last-on-the-repeat) informs 07.2. The 26 earlier events below keep their original cutoff and totals. [Reproduction steps](#how-to-repeat-the-measurement) include the clock and provider records.
 
 ## What would have to pass on #820?
 
@@ -215,9 +215,58 @@ Times sum [worker intervals](#where-did-the-money-go) in minutes and seconds. Gi
 
 **What could one faster check have saved?** Hold all other timings fixed. Speeding up worker 1 alone could have saved at most about 78 seconds on #820 before the next worker took over, and two seconds on main before units took over. Even finishing every snapshot by the unit result would leave #820 at **13:39**. For the first full PR the median and nearest-rank p90 are the same single observation, 15:23. That missed both the 15-minute target and the 10-minute stretch goal.
 
+## Did the same tests finish last on the repeat?
+
+**No.** On December 27 the first full PR run waited for snapshots. On the repeat, units and the inventory check finished ten seconds after snapshots. [Only four plan files changed](https://github.com/kyleve/Stuff/compare/5d2e38d09ece305836723f30146ff1699b226f13...277d5305d8a8daeb543dcfbb32e5c91a7d1d01aa) between these pushes to #820.
+
+Both targeted `459335479` on main. GitHub lint and CircleCI snapshot worker 1 checked out the same proposed merge on each push, first `069538cc1` and then `86bf8df6a`. Each merge tree matched its PR head. Neither run needed a retry.
+
+| Push on December 27, 2026 (UTC) | Build iOS | Site tests | Tool Tests | Units and inventory | Snapshots | All six green |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [First at 22:39:49](https://github.com/kyleve/Stuff/actions/runs/52182580473) | 4:38 | 5:57 | 10:44 | 13:16 | 15:00 | [15:23](https://app.circleci.com/workflow/6d3ebe70-b142-4aff-9f97-d6837ea80c35) |
+| [Repeat at 22:57:30](https://github.com/kyleve/Stuff/actions/runs/52184599281) | 4:43 | 5:32 | 10:18 | 14:07 | 13:57 | [14:38](https://app.circleci.com/workflow/95eac390-43c4-4127-b2f4-baf9574c12cd) |
+
+These are finish times from each push, rounded to seconds. We used the required GitHub result for the final column. On the repeat the last CircleCI job timestamp rounds a second later. [Tool Tests](https://github.com/kyleve/Stuff/actions/runs/52184599281/job/161373653165) finished after all other Actions jobs on both runs. Its own inputs ran in parallel. The models finished at 3:30 and 2:46, repository tools at 10:31 and 10:10.
+
+[The five job charges](#how-to-repeat-the-measurement) reconciled to 9,604 and 9,546 CircleCI credits ($5.76 and $5.73). Snapshots accounted for 5,180 and 5,005 credits. The slower unit job on the repeat cost 1,862 credits, up from 1,687. GitHub Mac charges remain unknown.
+
+**Check the same work.** Match CircleCI JUnit records by file, class, name and result on jobs 8653 and 8659 for units, 8654 and 8660 for snapshots. Both runs had the same 3,326 unit cases including two skips, and all 93 snapshot cases passed across the same 85 suites. Calendar zoom took 59.9 and 64.1 seconds.
+
+The unit workers spent 439 and 485 seconds in the `Run tests` step. The timing reports inside that step logged 26 and 32 seconds preparing the simulator and 413 and 452 in the test phase. The separate [compiled inventory check](../../.circleci/config.yml#L489-L494) took 34 and 39 seconds. These intervals exclude time waiting for a machine.
+
+### What changed on worker 1?
+
+In the [first snapshot job](https://app.circleci.com/workflow/6d3ebe70-b142-4aff-9f97-d6837ea80c35/job/80ed679f-3fa6-445b-bb76-a03f6fe6635d) and [the repeat](https://app.circleci.com/workflow/95eac390-43c4-4127-b2f4-baf9574c12cd/job/be336a12-dd7b-4feb-b612-f488883be1d9), the three active workers recorded 367, 429 and 354 captures respectively. The fourth had no assigned suites.
+
+| Worker | Cases | Last step from push, first → repeat | Test step duration | Comparison within step |
+| --- | ---: | ---: | ---: | ---: |
+| 0 | 39 | 13:42 → 13:55 | 449s → 452s | 45s → 45s |
+| 1 | 25 | 15:00 → 13:47 | 531s → 438s | 43s → 33s |
+| 2 | 29 | 12:35 → 13:57 | 407s → 460s | 39s → 43s |
+
+On worker 1, **22 of 25 cases got faster on the repeat**. Main Tabs fell from 116 to 101 seconds. Across the worker, settling fell from 164 to 142 seconds, sizing from 89 to 67 and tile stitching from 56 to 42. Worker 2 moved the other way, with only two of its 29 cases faster. As with the [first slowdown relative to main](#how-long-did-the-first-full-run-of-820-take), the reports do not explain why so many cases moved together.
+
+### What did comparison time include?
+
+The [timer for a single image](../../Apple/Shared/SnapshotKitTesting/Sources/AssertSnapshots.swift#L188-L203) includes [review diagnostics and the real assertion](../../Apple/Shared/SnapshotKitTesting/Sources/AssertSnapshotReference.swift#L64-L87). Even when [review finds identical bytes](../../Apple/Shared/SnapshotKitTesting/Sources/SnapshotReferenceDiff.swift#L61-L74), [the assertion](../../Apple/Shared/SnapshotKitTesting/Sources/SnapshotImageReference.swift#L173-L195) checks the image. A [multi-panel sheet](../../Apple/Shared/SnapshotKitTesting/Sources/AssertComparisonSnapshots.swift#L23-L39) reports each panel’s capture time [before the sheet assertion](../../Apple/Shared/SnapshotKitTesting/Sources/AssertComparisonSnapshots.swift#L69-L85).
+
+At `277d5305d`, `./snapshot-shards list 2 --total 4` lists worker 1’s 21 suites. Counting tracked PNGs under their `__Snapshots__` directories gives 364 files. Of those, 65 show [both themes](../../Apple/Apps/Where/WhereUI/Sources/Preview/WhereSnapshot.swift#L66-L83), including [three widget sheets](../../Apple/Apps/Where/WhereWidgetUI/Sources/WidgetCompatibilityView.swift#L108-L122). That leaves 299 ordinary references. Counting two panels per sheet gives 429 captures.
+
+In each job’s `Run tests` output for worker 1, match the [snapshot differences](../../Tools/Testing/snapshot_reports.py#L90-L125) to those files. The first report listed 142 distinct paths, including 65 sheets under `themes/`. The repeat listed 136, including 64 sheets. So 77 and 72 ordinary images differed in bytes. A byte difference can still [pass the image assertion](../../Apple/Shared/SnapshotKitTesting/Sources/SnapshotImageReference.swift#L110-L115).
+
+At most **222 and 227** ordinary images could have matched exactly. The [phase totals](../../Tools/Testing/snapshot_reports.py#L31-L48) give no separate cost for these images. [Earlier local results](../2026-11-18-snapshot-performance/README.md#can-snapshot-diagnostics-skip-identical-pixel-rows-and-still-report-the-same-differences) used a different pipeline. [07.2](07.2-test-performance.md#could-we-remove-enough-work-safely) uses them only to assess plausibility.
+
+### Could a queue change the answer?
+
+Yes. The eight GitHub `xcode-27` jobs on these two PR runs started 4–8 seconds after job creation. An [older Tool Tests job](https://github.com/kyleve/Stuff/actions/runs/51185826067/job/158092239116) on December 22 waited 5:55 to start and then ran for 13:53. Keep creation to start separate from execution. Both count toward the contributor’s wait. That older job is an example of a queue delay outside the two-run comparison.
+
 ## How to repeat the measurement
 
-Use the [authenticated tools](../../Tools/README.md#weekly-ci-cost-audit). Paginate and deduplicate by ID. Use the linked events above if the provider no longer exposes the full window. Expired logs leave the corresponding details unknown.
+Use the [authenticated tools](../../Tools/README.md#weekly-ci-cost-audit). Paginate and deduplicate by ID. Expired logs leave the corresponding details unknown.
+
+**For the two full #820 pushes**, use the [linked Actions runs and CircleCI workflows](#did-the-same-tests-finish-last-on-the-repeat) directly. Follow steps 2–4 below. Use December 27, 2026 from 22:33 to 23:16 UTC on `codex/normalize-app-and-test-layout` for all three queries, including `runs/search`, repository activity and Insights. The earlier survey window excludes both pushes.
+
+**For the historical 07.1 survey**, use the original cutoff and branches.
 
 1. Use `gh api --paginate` under `repos/kyleve/Stuff`. Query `actions/workflows/ci.yml/runs` with `created=2026-12-13T22:13:17Z..2026-12-27T22:13:17Z`, excluding the end. Sort by creation time and run ID descending. Check `branches/main/protection/required_status_checks` and `rules/branches/main` separately.
 2. Use [repository activity](https://docs.github.com/en/rest/repos/repos#list-repository-activities) for the matching branch and `after` SHA, or PR creation for the opening. Read `actions/runs/{id}/jobs?filter=all`, `actions/jobs/{id}/logs`, `commits/{sha}/check-runs?filter=all` and `commits/{sha}/statuses`. Verify logged merges with `git/commits/{sha}`. Join by app and job or workflow ID. Require [simultaneous success](07.1-measure-ci.md#2-when-did-the-developer-get-an-answer) on the same event.

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="636" height="328" viewBox="0 0 636 328" role="img" aria-labelledby="title desc">
+  <title id="title">How much sooner would the PR finish?</title>
+  <desc id="desc">Illustration for two full runs of PR 820 with other delays fixed. Saving thirty seconds on units would have saved zero and about ten seconds overall. Faster snapshots would have saved thirty and zero. A faster shared iOS build could have saved thirty on each run.</desc>
+  <rect width="636" height="328" rx="14" fill="#f4f7fa"/>
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" fill="#172f46" font-size="18">
+    <text x="22" y="34" font-size="25" font-weight="bold">How much sooner would the PR finish?</text>
+    <text x="22" y="61" fill="#435b70">Illustration · Shorten one job by 30 seconds. Keep other delays fixed.</text>
+    <path d="M22 78 H614" stroke="#beccd6"/>
+    <g text-anchor="middle">
+      <text x="303" y="107" font-weight="bold">First full run</text>
+      <text x="508" y="107" font-weight="bold">Repeat</text>
+      <text x="303" y="131" fill="#435b70">Snapshots last</text>
+      <text x="508" y="131" fill="#435b70">Units last</text>
+    </g>
+    <text x="22" y="105" font-weight="bold">Faster job</text>
+    <text x="22" y="167">Unit tests</text>
+    <text x="22" y="210">Snapshot tests</text>
+    <text x="22" y="253">Shared iOS build</text>
+    <g stroke="#d9e4ec" stroke-width="19">
+      <path d="M226 161 h120 M431 161 h120 M226 204 h120 M431 204 h120 M226 247 h120 M431 247 h120"/>
+    </g>
+    <g fill="#245985">
+      <rect x="226" y="151.5" width="0" height="19"/>
+      <rect x="431" y="151.5" width="40" height="19"/>
+      <rect x="226" y="194.5" width="120" height="19"/>
+      <rect x="431" y="194.5" width="0" height="19"/>
+    </g>
+    <g fill="#107365">
+      <rect x="226" y="237.5" width="120" height="19"/>
+      <rect x="431" y="237.5" width="120" height="19"/>
+    </g>
+    <g font-weight="bold" text-anchor="end">
+      <text x="395" y="167">0s</text>
+      <text x="600" y="167">10s</text>
+      <text x="395" y="210">30s</text>
+      <text x="600" y="210">0s</text>
+      <text x="395" y="253">30s</text>
+      <text x="600" y="253">30s</text>
+    </g>
+    <path d="M22 276 H614" stroke="#beccd6"/>
+    <text x="22" y="307" fill="#435b70">#820 · Measured waits of 15:23 and 14:38. Savings are estimates.</text>
+  </g>
+</svg>
