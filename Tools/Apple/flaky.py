@@ -73,6 +73,7 @@ def work_directory() -> Path:
     if work.is_symlink():
         raise ValueError(f"unexpected symlink at {work}")
     work.mkdir(mode=0o700, parents=True, exist_ok=True)
+    work.chmod(0o700)
     for name in ("suite", "tight"):
         folder = work / name
         if folder.exists():

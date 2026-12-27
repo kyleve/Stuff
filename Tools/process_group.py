@@ -13,29 +13,37 @@ class Interrupted(SystemExit):
         super().__init__(128 + number)
 
 
+def _wait_for_group(process) -> bool:
+    deadline = time.monotonic() + 2
+    while True:
+        # Reap the leader, then check for writers that outlived it. Sending
+        # SIGKILL alone does not tell us when the last writer has stopped.
+        process.poll()
+        try:
+            os.killpg(process.pid, 0)
+        except ProcessLookupError:
+            process.wait()
+            return True
+        except PermissionError:
+            # An exiting group on macOS can briefly report EPERM before ESRCH.
+            pass
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.01)
+
+
 def _stop(process, interrupted):
     if interrupted:
         with suppress(ProcessLookupError, PermissionError):
             os.killpg(process.pid, interrupted)
-    deadline = time.monotonic() + 2
-    while True:
-        # Poll the group as well as the leader. Bash can exit before a writer
-        # has handled the forwarded signal and closed its output.
-        process.poll()
-        graceful = interrupted and time.monotonic() < deadline
-        try:
-            os.killpg(process.pid, 0 if graceful else signal.SIGKILL)
-            if not graceful:
-                break
-        except ProcessLookupError:
-            break
-        except PermissionError:
-            # On macOS an exiting group can briefly report EPERM before ESRCH.
-            # Only accept disappearance. A persistent error still stops us.
-            if time.monotonic() >= deadline:
-                raise
-        time.sleep(0.01)
-    process.wait()
+        if _wait_for_group(process):
+            return
+    with suppress(ProcessLookupError, PermissionError):
+        os.killpg(process.pid, signal.SIGKILL)
+    if not _wait_for_group(process):
+        raise TimeoutError(
+            f"could not confirm that process group {process.pid} stopped"
+        )
 
 
 @contextmanager

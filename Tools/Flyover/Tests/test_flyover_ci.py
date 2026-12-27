@@ -38,17 +38,18 @@ class FlyoverCITests(unittest.TestCase):
         self.actions = {"where": [], "mrreview": []}
         self.calls = []
         self.times = []
-        self.stub("flyover_export.run_capture_process", side_effect=self.run_test)
+        self.stub("flyover_export.run", side_effect=self.run_test)
 
     def stub(self, name, **kwargs):
         replacement = patch(f"Tools.Flyover.{name}", **kwargs)
         self.addCleanup(replacement.stop)
         return replacement.start()
 
-    def run_test(self, command, *, cwd, environment):
-        root = Path(environment["FLYOVER_EXPORT_DIRECTORY"])
+    def run_test(self, command, *, cwd, env, check):
+        self.assertTrue(check)
+        root = Path(env["FLYOVER_EXPORT_DIRECTORY"])
         self.assertTrue(root.is_absolute())
-        self.times.append(environment["FLYOVER_EXPORT_GENERATED_AT"])
+        self.times.append(env["FLYOVER_EXPORT_GENERATED_AT"])
         self.assertFalse(list(root.iterdir()))
         self.assertIn("--prepared", command)
         app = WHERE if WHERE.test_identifier in command else REVIEW

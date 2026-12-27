@@ -57,10 +57,6 @@ def interruption_handling():
             signal.signal(number, handler)
 
 
-def run_capture_process(arguments: list[str], *, cwd=None, environment=None) -> None:
-    run(arguments, cwd=cwd, env=environment, check=True)
-
-
 def build_environment(workspace: Path, destination: Path) -> dict[str, str]:
     """Read Git before staging so generated output does not mark a clean tree dirty."""
 
@@ -130,10 +126,11 @@ def record_capture(
     command = (
         [runner] if runner else [sys.executable, "-B", "-m", "Tools.Flyover.record"]
     )
-    run_capture_process(
+    run(
         [*command, method, *(["--prepared"] if prepared else [])],
         cwd=workspace,
-        environment={
+        check=True,
+        env={
             **xcode.clean_environment(),
             **metadata,
             "FLYOVER_EXPORT_GENERATED_AT": datetime.now(timezone.utc).strftime(
@@ -168,7 +165,7 @@ def export_atlas(request: ExportRequest, workspace: Path, *, viewer: bool) -> No
         if viewer:
             builder = os.environ.get("FLYOVER_WEB_BUILD_RUNNER")
             if builder:
-                run_capture_process([builder, str(staging)])
+                run([builder, str(staging)], check=True)
             else:
                 from Tools.Flyover.flyover_site import build_shell
 

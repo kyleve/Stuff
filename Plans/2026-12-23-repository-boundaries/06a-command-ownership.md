@@ -304,9 +304,11 @@ The 34 manager and command tests passed. From a disposable Astro directory, help
 
 **Review · Build handoff.** [The Apple manifest reader](../../Tools/Apple/artifacts.py) now validates the grouped owners for unfiltered workers as well as reruns. It carries the same owners into failure reports. In a disposable checkout both real products and 153 suite owners resolved. Eight damaged manifests, including swapped schemes, a linked file and a missing map, failed before the simulator. Rebuilding an older valid output retires the stale manifest. The [command test](../../Tools/Testing/Tests/test_xcode_command_contracts.py) confirmed a foreign file stayed byte-identical.
 
+**Review · Lifetimes.** Moved lint onto [the same foreground runner](../../Tools/process_group.py) and kept Flyover’s existing group around each whole attempt. Both a cooperative fake compiler and one ignoring termination had stopped when `./lint` returned. Fifteen leaders exited with status 29 while leaving a writer. Each writer was gone when its caller regained control. A focused [Bumper check](../../Tools/Architecture/Tests/test_lint.py) observed all three operations and the failing status. Rechecked permissions on existing test and profile directories.
+
 ## Refinement trigger and resume point
 
-Verify cancellation and observed results after the [delivery review](#progress-and-execution-record).
+Check Xcode’s parameterized retries and record the [final verification](#acceptance-and-verification).
 
 ## Outcome
 

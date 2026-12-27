@@ -150,6 +150,8 @@ result reporting without requiring Java in its tests. [The test entry module](ru
 [Apple tools](Apple/) own the schemes, builds and simulator. [Shared readers](Testing/)
 interpret results and snapshot reports. Only the raw test output pipeline needs
 a shell to preserve the status of every stage.
+Use dedicated directories for `TEST_WORKDIR` and `PROFILE_WORKDIR` overrides. The commands make their diagnostics private to the current user.
+
 [Profiling](Apple/profile.py) stops on a failed build or test. [Flakiness analysis](Apple/flaky.py) uses observed passes and failures, including individual repetitions for an isolated test. Each checkout has its own warm build directory under Xcode’s DerivedData. Only the current run contributes evidence. Missing observations produce a warning and a partial report. With no observations the command fails and leaves `FLAKY_TESTS.md` unchanged, even with `--no-update`.
 
 The profiler and CI JUnit export use precise execution durations from `xcode_results.py`.
@@ -247,7 +249,7 @@ Every push to `main` and every PR directly targeting `main` runs all checks, inc
 
 | Required check | What must pass |
 | --- | --- |
-| Lint & Formatting | Guidance links, ShellCheck, SwiftFormat, SF Symbols, string catalogs and attribution on GitHub macOS |
+| Lint & Formatting | Guidance links, Ruby imports, ShellCheck, SwiftFormat, SF Symbols, string catalogs and attribution on GitHub macOS |
 | Web Checks & Tests | Python, TypeScript and CSS lint and the lint regression tests on GitHub Linux |
 | Tool Tests | Direct Swift imports, all [tool groups](#testing), installed catalog tests, [RegionKit regeneration and GIS tests](../Apple/Apps/Where/RegionKit/README.md#testing), CircleCI helper tests and the snapshot plan on GitHub macOS, plus every TLA+ concern on Linux |
 | Bumper Bowling | Configuration, rule tests and architecture lint on GitHub macOS |

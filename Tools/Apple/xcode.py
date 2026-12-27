@@ -33,9 +33,11 @@ def work_directory(name: str, override: str) -> Path:
         os.environ.get(override)
         or Path(tempfile.gettempdir()) / f"where-{name}-{checkout_id()}"
     )
+    if path.is_symlink() or ROOT.is_relative_to(path.resolve()):
+        raise ValueError(f"{override} must name a dedicated directory: {path}")
     path.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if not os.environ.get(override):
-        path.chmod(0o700)
+    # CI and local callers can create their private diagnostics directory first.
+    path.chmod(0o700)
     return path
 
 
