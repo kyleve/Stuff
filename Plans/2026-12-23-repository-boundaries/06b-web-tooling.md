@@ -1,6 +1,6 @@
 # 06b · Let each website own its preview and tests
 
-- Status: blocked
+- Status: ready
 - Depends on: [06a · Managed previews and independent checks](06a-command-ownership.md#which-command-runs-web-prototypes), [06a.5 · Supervised commands](06a.5-ruby-scope.md#commit-2--stop-the-timed-command-and-its-writers)
 - Shared context: [Overview](README.md), [STU-407](https://linear.app/kve/issue/STU-407)
 
@@ -8,7 +8,7 @@
 
 A developer can get a green result against yesterday’s editor, while CI must know how to build and serve today’s copy.
 
-1. **Run the browser suite from its own workspace.** Station Type owns its production build and rendering inputs. CI always tests a fresh build. [The local default](#which-editor-should-the-browser-suite-test) awaits a decision.
+1. **Run each browser suite from its own workspace.** [Station Type builds fresh by default](#which-editor-should-the-browser-suite-test). Only local runs can target a preview with `MOSAIC_URL`.
 2. **Open an existing Flyover capture without the recorder.** Keep both `./flyover` and npm, the same path checks and a private copy for each server.
 3. **Stop serving when the owner exits.** A browser test, a terminal preview and a managed background preview have different lifetimes.
 4. **Give CI the same evidence for each workspace.** Keep one installation, all checks and the reports and traces people use to debug failures.
@@ -17,13 +17,15 @@ A developer can get a green result against yesterday’s editor, while CI must k
 
 Leave a working editor on port 4397, then break the current build. [Today’s local test](../../Web/SubwayMosaic/playwright.config.ts) still passes against the old editor. [The trial](README.md#which-editor-did-the-test-open) caught the break by building a private copy first.
 
-**Proposed local default, pending [Q-59](README.md#q-59).** Build and serve a fresh copy for an ordinary run. Local tests stay offline with either choice. In [six runs per option](README.md#which-editor-did-the-test-open), one focused test on a Mac took a median of 1.75 seconds fresh and 1.09 seconds against a running preview. Point at that preview explicitly for quick reruns. Keeping today’s default would save the build but require someone to start the right server first. The choice affects only the first row.
+**Build once per test run from the current checkout.** A failed build stops the run, even if a previous editor is still serving on port 4397. For quick local reruns, set `MOSAIC_URL` to the full URL of a running preview. CI always builds fresh. Local tests never download rendering references.
 
-| From the repository root | Proposed behavior |
+In [six runs per option](README.md#which-editor-did-the-test-open), one focused test on a Mac took a median of 1.75 seconds fresh and 1.09 seconds against a running preview. Building fresh added 0.66 seconds to this test.
+
+| From the repository root | Behavior after 06b |
 | --- | --- |
 | `mise exec -- npm run test:browser -w Web/SubwayMosaic` | Build once from this checkout, serve at `/Stuff/subway-tile/` on a free loopback port and stop after the suite. |
-| `MOSAIC_URL=http://localhost:4397/ mise exec -- npm run test:browser -w Web/SubwayMosaic -- --project=phone` | Use the chosen preview locally. The caller owns its lifetime. A connection failure fails the run. |
-| Same tests with `CI=true` | Ignore an inherited preview address. A broken build must fail before the first test. |
+| `MOSAIC_URL=http://localhost:4397/ mise exec -- npm run test:browser -w Web/SubwayMosaic -- --project=phone` | Skip the build and use the chosen preview. The caller owns its lifetime. A connection failure fails the run. |
+| Same tests with `CI=true` | Build fresh even if the environment contains `MOSAIC_URL`. A broken build fails before the first test. |
 | `mise exec -- npm run dev -w Web/SubwayMosaic` | Keep [managed start, status, logs, stop and LAN access](../../Web/SubwayMosaic/README.md#run-locally). Closing a test never stops this server. |
 
 ## What should the sites share?
@@ -70,11 +72,11 @@ Keep [the restricted environment](../../Tools/InstallerKit/installer_update_site
 
 Keep `test:browser` as `playwright test`. Use the workspace’s [global setup](https://playwright.dev/docs/test-global-setup-teardown) to prepare its own files. Remove the worker’s [editor-specific server](../../Tools/CI/web_worker.py#L89-L115) in the same commit. Today’s worker would otherwise build the editor twice.
 
-1. **Station Type** calls [the production builder](../../Tools/SubwayMosaic/site.py) with `https://kyleve.github.io/Stuff/subway-tile/` and a fresh output path. Derive the test mount from this URL. [Pages](../../Tools/Pages/stage.py) still chooses the deployed mount and [checks it independently](../../Tools/Pages/Tests/test_stage.py#L175-L177). Preserve explicit local preview use and enforce the CI rule above.
+1. **Station Type** calls [the production builder](../../Tools/SubwayMosaic/site.py) with `https://kyleve.github.io/Stuff/subway-tile/` and a fresh output path. Derive the test mount from this URL. [Pages](../../Tools/Pages/stage.py) still chooses the deployed mount and [checks it independently](../../Tools/Pages/Tests/test_stage.py#L175-L177). Skip the build and listener only for [an explicit local preview](#which-editor-should-the-browser-suite-test).
 2. **Flyover** keeps [its viewer build, synthetic manifest and generated image responses](../../Web/Flyover/tests/browser/server.mjs) under `/atlas/`. Replace its fixed browser port and detached process. A full app capture, live network access and the app registry are unnecessary.
 3. **Shared test support** under `Tools/Web/Tests/` reads only a fresh build’s regular files into memory and removes its temporary output, including on a failed build. Bind an HTTP server in the Playwright process to `127.0.0.1` on port 0. Serve only the workspace’s mount, with correct media types. Close the listener on teardown. No server should start for `--list`.
 
-After listening, have setup write the URL to an environment variable for the workers, replacing any inherited value. The workers use this address as `baseURL`. Include the shared `.mjs` helper in [web lint](../../package.json) alongside the site scripts.
+Pass the selected URL to the workers through an environment variable, replacing any inherited value. For a fresh build, wait until the server is listening first. The workers use this address as `baseURL`. Include the shared `.mjs` helper in [web lint](../../package.json) alongside the site scripts.
 
 ### Who prepares the rendering references?
 
@@ -96,7 +98,7 @@ Preserve two workers, line and JSON reporters, distinct files and trace director
 
 ## Review focus
 
-- [Editor default](#which-editor-should-the-browser-suite-test) Is the extra build worthwhile when a developer can explicitly reuse a preview?
+- [Editor target](#which-editor-should-the-browser-suite-test) With yesterday’s editor still running, can the test reach it unless a developer explicitly selects it locally?
 - [Server ownership](#what-should-the-sites-share) Could the next test still reach a previous run’s listener after a timeout?
 - [Flyover commands](#commit-1--open-a-capture-without-loading-the-recorder) Can a second app use the same viewer without adding its registration to web tooling?
 - [CI evidence](#commit-4--make-ci-responsible-for-execution-and-results) If an editor test command disappears, what still tells the worker to fail?
@@ -124,9 +126,11 @@ Start from a prepared Mac checkout. Use [the tool contract](../../Tools/AGENTS.m
 ### Browser commands and the worker
 
 1. Prepare Chromium and WebKit with `mise exec -- npx playwright install --only-shell chromium webkit`. Run `mise exec -- npm run setup:browser --workspaces --if-present`. Start with LFS pointers as on CircleCI. Verify restoration of a tracked PNG and rejection of a failed download. Verify local tests never pull, even with `GITHUB_ACTIONS=true`. Keep [rendering references](../../Web/SubwayMosaic/README.md#rendering-snapshots) unchanged.
-2. Run `mise exec -- npm run test:browser -w Web/Flyover` and the equivalent for `Web/SubwayMosaic`. Capture full reports with [the worker arguments](../../Tools/CI/web_worker.py#L186-L201). Compare [case identities, passes and skips](README.md#what-stayed-the-same-in-both-browser-runs) with the same revision before the change. Repeat [the stale editor test](README.md#which-editor-did-the-test-open) with the chosen local default and explicit URL. With `CI=true` and an inherited URL require the fresh mount and zero requests to the previous editor, even on build failure. Check `--list` with no Python.
-3. Run `python3 -B -m Tools.CI.web_worker` on a clean disposable checkout with mise and Git LFS. Require the full command sequence and all reports. Exercise a fourth workspace, colliding report paths, a missing script, invalid reports, an assertion failure with a trace and [the timeout cases](README.md#can-the-web-worker-stop-the-test-server). Verify live listeners by requesting a page before interrupting. Confirm the port closes, late writes fail and an expired run starts no more commands.
-4. Run `Tools/Python/.venv/bin/python -EsB -m Tools.Testing.tool_tests --group CI --group Web --group Flyover --group InstallerKit --group SubwayMosaic --group Pages`, `./lint` and `git diff --check`. After instruction changes run `./sync-agents` before lint, which checks the links and shell scripts.
+2. Run `mise exec -- npm run test:browser -w Web/Flyover` and the equivalent for `Web/SubwayMosaic`. Capture full reports with [the worker arguments](../../Tools/CI/web_worker.py#L186-L201). Compare [case identities, passes and skips](README.md#what-stayed-the-same-in-both-browser-runs) with the same revision before the change. Check `--list` with no Python.
+3. Run [the stale editor test](README.md#which-editor-did-the-test-open) locally with `MOSAIC_URL` unset. Repeat with `CI=true` and `MOSAIC_URL` pointing to the old editor. Both runs must use a fresh build at `/Stuff/subway-tile/` and fail if the build breaks. Neither may contact the old editor.
+4. Set `MOSAIC_URL` locally. Verify the test uses that preview even with a broken checkout and leaves it running. Restore a working checkout, stop the preview and rerun. Require a connection failure so a fallback cannot mask an unavailable preview.
+5. Run `python3 -B -m Tools.CI.web_worker` on a clean disposable checkout with mise and Git LFS. Require the full command sequence and all reports. Exercise a fourth workspace, colliding report paths, a missing script, invalid reports, an assertion failure with a trace and [the timeout cases](README.md#can-the-web-worker-stop-the-test-server). Verify live listeners by requesting a page before interrupting. Confirm the port closes, late writes fail and an expired run starts no more commands.
+6. Run `Tools/Python/.venv/bin/python -EsB -m Tools.Testing.tool_tests --group CI --group Web --group Flyover --group InstallerKit --group SubwayMosaic --group Pages`, `./lint` and `git diff --check`. After instruction changes run `./sync-agents` before lint, which checks the links and shell scripts.
 
 [Keep the smallest permanent checks](README.md#which-checks-should-survive-a-trial). Check the editor’s rendering inputs in its own tests. Exercise URL choice in workspace tests with HTTP, without requiring browsers in [GitHub’s tools job](../../.github/workflows/ci.yml#L82-L99). Keep the worker tests for discovery, deadlines and reports, and the existing shared process tests. The large removal trial, full side-by-side replay and timings are implementation evidence only.
 
@@ -138,7 +142,9 @@ Keep [US-01–03](README.md#user-stories), [requirements](README.md#requirements
 
 ## Decisions and revisions
 
-The owner selected this work in [Q-56–58](README.md#questions-and-resolutions) on December 26, 2026. The December 27 request covers refinement and discussion. [The trials](README.md#which-editor-did-the-test-open) support sharing process management for temporary previews and hosting browser fixtures in Playwright. The proposed worker needs 06a.5’s cleanup guarantee. Leave [07](07-circleci-macos.md) to measure the final commands and [08](08-affected-checks.md) to consider selection.
+The owner selected this work in [Q-56–58](README.md#questions-and-resolutions) on December 26, 2026. On December 27 the owner chose [a fresh local build](#which-editor-should-the-browser-suite-test) in [Q-59](README.md#q-59). Catching broken builds was worth the small measured delay.
+
+[The trials](README.md#which-editor-did-the-test-open) support sharing process management for temporary previews and hosting browser fixtures in Playwright. The proposed worker needs 06a.5’s cleanup guarantee. Leave [07](07-circleci-macos.md) to measure the final commands and [08](08-affected-checks.md) to consider selection.
 
 ## Progress
 
@@ -153,4 +159,4 @@ No implementation yet. [The disposable trials](README.md#which-editor-did-the-te
 
 ## Refinement trigger and resume point
 
-Review is complete. [Q-59](README.md#q-59) blocks readiness. Record the owner’s local default, update [the command table](#which-editor-should-the-browser-suite-test) and [target checks](#browser-commands-and-the-worker), then recheck the affected decisions. Start commit 1 only on a separate implementation request.
+The [editor decision](README.md#q-59) and [target checks](#browser-commands-and-the-worker) are settled. After a separate implementation request, start with [commit 1](#commit-1--open-a-capture-without-loading-the-recorder).
