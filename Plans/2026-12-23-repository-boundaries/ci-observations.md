@@ -1,6 +1,6 @@
 # What ran during the CI survey?
 
-[07.1’s result](07.1-measure-ci.md#outcome) is limited. **There were no full runs of the new stack in the sample.** The tables below separate the checks the new stack owes from the work we could actually time. [Reproduction steps](#how-to-repeat-the-measurement) include the clock and the provider records.
+[The first full run of #820](#how-long-did-the-first-full-run-of-820-take) came after the [07.1 survey](07.1-measure-ci.md#outcome). The 26 earlier events below keep their original cutoff and totals. [Reproduction steps](#how-to-repeat-the-measurement) include the clock and provider records.
 
 ## What would have to pass on #820?
 
@@ -16,7 +16,7 @@ At the December 27, 2026 cutoff, [#820 at 92ab5ef56](https://github.com/kyleve/S
 | Manual validation | One chosen SHA on both providers | Actions `workflow_dispatch` plus CircleCI `manual_full_gate=true`. Check both tested revisions before pairing. |
 | Scheduled and release work | Independently authorized inputs | Audience builds, Flyover and distribution do not satisfy validation. Count only possible competition for machines here. |
 
-GitHub’s [required checks](#how-to-repeat-the-measurement) on `main` matched [01](01-run-every-test.md#how-it-works) at inspection. Five belonged to Actions (app 15368), one to CircleCI (18001). Strict updating was off. The rules endpoint returned no additional rules. Promotion behavior still needs a live check.
+GitHub’s [required checks](#how-to-repeat-the-measurement) on `main` matched [01](01-run-every-test.md#how-it-works) at inspection. Five belonged to Actions (app 15368), one to CircleCI (18001). Strict updating was off. The rules endpoint returned no additional rules. [The first full run](#how-long-did-the-first-full-run-of-820-take) followed a new push. Promotion without a push remains unverified.
 
 | Required check | Runner and inputs | What demonstrates success |
 | --- | --- | --- |
@@ -173,6 +173,47 @@ The 52 CircleCI job IDs in the sample matched their 27 workflow totals exactly, 
 Times are worker minutes and seconds. Of the 75:42 on Actions Macs, repository tools used 46:20, host 12:56, Bumper 12:48 and lint 3:38. Across ten main pushes Actions used 69:44 Mac and 24:12 Linux. CircleCI used about 134:05 Mac and 4:07 Linux. The two upper runs used 2:17 Mac and 2:24 Linux on Actions alone. [Standard public Linux compute](https://docs.github.com/en/billing/concepts/product-billing/github-actions) adds $0. The [`xcode-27` rate](../../CI_COST.md#machines-and-rates) is unknown. All combined dollar estimates are incomplete.
 
 The two December 26 controls overlapped another #820 Mac lint job and took 13:55 and 15:21. The two December 23 controls had no observed competing Mac in this repository and took 14:21 and 15:51. No control overlapped a CircleCI archive. This comparison excludes other repositories and cannot attribute delays to load.
+
+## How long did the first full run of #820 take?
+
+**#820 passed in 15:23. Snapshots finished 1:18 later than on main, accounting for the entire difference.** Both pushes included the new Where calendar examples from [#833](https://github.com/kyleve/Stuff/pull/833). The two validation runs overlapped each other and the [Where archive](https://github.com/kyleve/Stuff/actions/runs/52182112866). The revisions, suites, caches and start times differ. This pair cannot isolate the effect of the rewrite.
+
+[Squashing #819](https://github.com/kyleve/Stuff/commit/459335479a9deb7fb17a99e0442c855dc352bbeb) left conflicts on #820. The [resolution](https://github.com/kyleve/Stuff/commit/5d2e38d09ece305836723f30146ff1699b226f13) preserved the tree of the last proposed merge above #819. For validation both providers checked out `069538cc1`, the merge of `5d2e38d09` into `459335479`. This verifies a new push after promotion. We still need a conflict-free promotion to test the [same-head case](07a-ci-migration.md#what-happens-when-a-pr-moves-down-the-stack).
+
+| Push on December 27, 2026 (UTC) | Build iOS | Site tests | Tool Tests | Units and inventory | Snapshots | All six green |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [main at 22:35:41](https://github.com/kyleve/Stuff/actions/runs/52182112631) | 4:45 | 6:19 | 12:01 | 13:40 | 13:42 | [14:05](https://app.circleci.com/workflow/81d89b77-2f02-4af6-9438-bdb508268217) |
+| [#820 at 22:39:49](https://github.com/kyleve/Stuff/actions/runs/52182580473) | 4:38 | 5:57 | 10:44 | 13:16 | 15:00 | [15:23](https://app.circleci.com/workflow/6d3ebe70-b142-4aff-9f97-d6837ea80c35) |
+
+Times run from GitHub repository activity through each result, including waits. The [same clock](07.1-measure-ci.md#2-when-did-the-developer-get-an-answer) applies to both rows. Each took one attempt. On #820, Actions created the first jobs after five seconds. They waited another 4–7 seconds for runners. Both runs passed all 13 TLA+ specifications. On #820 the models finished at 3:30, [repository tools](https://github.com/kyleve/Stuff/actions/runs/52182580473/job/161363309823) at 10:31 and [the result job](https://github.com/kyleve/Stuff/actions/runs/52182580473/job/161367184681) 13 seconds later. The three seconds shown for Tool Tests by `gh pr checks` cover only that last job. The CircleCI check started three seconds after the push, which explains its 15:20 display.
+
+**The suites changed.** The general Python run grew from 590 to 879 cases and the Ruby run dropped from 157 to 24. On #820 npm and Bundler took 143 seconds together, direct Swift imports 35, Python tests 326 and the RegionKit resource check 44. The [host job](https://github.com/kyleve/Stuff/actions/runs/52182580473/job/161363309479) finished at 2:21. It checked the exact head with the Ruby controller on main and the proposed Python controller. Bumper missed its cache and finished at 6:01. On main it hit and finished at 3:27.
+
+**What stayed comparable?** We compared the Playwright reports from `./circleci-artifacts` by project, file, title and test ID. All 364 outcomes matched across nine projects. Each run had 359 passes, the five expected Flyover skips and no retries. Node reported 143 unit passes on main and 145 on #820.
+
+Native units had 3,318 cases in common, including the two on-demand skips. Only main ran three old RegionKit artwork cases, for 3,321 total. #820 added five RegionKit cases, two InstallerKit cases and a Where preview case, for 3,326. Both runs covered 24 unit groups. All 93 snapshot cases passed on each revision. The same 85 suites ran on the same workers. Each run reported 1,150 captures.
+
+**Where did the time go?** The first recorded builder step on #820 started at 0:42. It restored both SwiftPM caches and missed the mise cache. Of 236 seconds on the builder, checkout took 10, npm 33, generation 23, compilation 94 and saving the workspace 41. Units started eight seconds after the build result. The 509-second worker span included 11 seconds attaching the workspace, 439 running tests and 34 checking the compiled inventory.
+
+The [last snapshot worker on #820](https://app.circleci.com/workflow/6d3ebe70-b142-4aff-9f97-d6837ea80c35/job/80ed679f-3fa6-445b-bb76-a03f6fe6635d) ran the same 21 suites and 429 captures as [worker 1 on main](https://app.circleci.com/workflow/81d89b77-2f02-4af6-9438-bdb508268217/job/35e62798-4ab1-48fe-8bbf-f75a2289517f). It started work 24 seconds later relative to the push and ran for 54 seconds longer. The verifier needed both native jobs. Handoff and verification added 23 seconds each time, including 13 attaching the workspace.
+
+| Worker 1 | First step | Checkout | Test command | Capture time inside tests | Last step |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| main | 5:00 | 34s | 453s | 350s | 13:42 |
+| #820 | 5:24 | 9s | 531s | 414s | 15:00 |
+
+**On #820, 24 of the 25 cases on worker 1 took longer than on main.** Main Tabs rose from 97 to 116 seconds. Across the worker, settling grew from 143 to 164 seconds, intrinsic measurement from 68 to 89 and tile stitching from 41 to 56. These are parts of capture. The other two populated workers finished at 12:35 and 13:42 on #820.
+
+**How much did those runs cost?** The five job charges in CircleCI Insights added up to each workflow total. [At the report rate](../../CI_COST.md#machines-and-rates), main used 9,619 credits ($5.77) and #820 used 9,604 ($5.76). On #820 snapshots cost 5,180 credits, units 1,687, the builder 1,570, web 1,165 and verification 2. Snapshots alone exceeded the $3 preference.
+
+| Worker time | Actions Mac | Actions Linux | CircleCI Mac | CircleCI Linux | Peak validation Macs |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| main | 18:48 | 4:50 | 44:13 | 0:20 | 7 |
+| #820 | 19:37 | 5:12 | 44:14 | 0:21 | 7 |
+
+Times sum [worker intervals](#where-did-the-money-go) in minutes and seconds. GitHub Mac charges are unknown. Release and deployment costs are separate.
+
+**What could one faster check have saved?** Hold all other timings fixed. Speeding up worker 1 alone could have saved at most about 78 seconds on #820 before the next worker took over, and two seconds on main before units took over. Even finishing every snapshot by the unit result would leave #820 at **13:39**. For the first full PR the median and nearest-rank p90 are the same single observation, 15:23. That missed both the 15-minute target and the 10-minute stretch goal.
 
 ## How to repeat the measurement
 
