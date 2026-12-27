@@ -17,7 +17,7 @@ On Mac, install and select full Xcode first.
 ./setup
 ```
 
-Setup installs mise, the [pinned tools](.mise.toml), Git LFS, site dependencies and agent skills. It enables the Git hooks after installation.
+Setup installs mise, the [pinned tools](.mise.toml), Git LFS, site dependencies, the [Python tools](Tools/README.md#agent-guidance-tools) and agent skills. It enables the Git hooks after installation.
 Mac setup also installs missing Homebrew tools (Git LFS, GitHub CLI, CircleCI CLI, `cloc` and Linear CLI),
 hydrates LFS files, installs the locked Fastlane bundle and generates the workspace without opening Xcode.
 See [Linux support](.agents/references/environments.md#linux-cloud-instructions) for the smaller Linux environment.
@@ -126,7 +126,7 @@ It selects successful CI samples, compares estimated shard loads, validates cove
 
 The `./setup` script sets `core.hooksPath` to `.githooks`.
 The pre-commit hook formats staged Swift with SwiftFormat and runs `./sync-agents --git-add`.
-Claude skill links point at the canonical installed skills.
+Claude skill links point at the canonical installed skills. The hook only stages metadata changed by its own sync.
 
 ## Signing for on-device builds
 

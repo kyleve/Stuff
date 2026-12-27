@@ -33,7 +33,7 @@ environment. Formatting and agent sync work on Linux. Builds, tests, and running
 
 [`./setup`](../../setup) uses [the same script](../../Tools/Environments/setup.sh) locally and on cloud agents.
 The Codex environment runs it after checkout. Other Linux environments can run it from the repository root.
-It installs `mise`, trusts the config, installs pinned tools and site dependencies, and configures Git LFS and hooks.
+It installs `mise`, trusts the config, installs pinned tools, Python and site dependencies, and configures Git LFS and hooks.
 Setup remains idempotent for cached environments.
 
 `git-lfs` is required on both platforms. The `.githooks/` LFS hooks fail when the binary is absent.
@@ -52,18 +52,16 @@ linux/amd64`. `./setup` installs external skills explicitly. They are gitignored
 | Website type checks | `mise exec -- npm run check --workspaces --if-present` (install dependencies first) |
 | SwiftFormat lint | `./swiftformat --lint` |
 | Shell lint | `./shellcheck` |
-| Retained Python tool tests | `python3 -m Tools.Testing.tool_tests --language python` |
-| Agent file sync | `mise exec -- ./sync-agents` (or `--install`) |
+| Agent tests without Ruby | `Tools/Python/.venv/bin/python -EsB -m Tools.Testing.tool_tests --group Agents` |
+| Retained Python tool tests | `MISE_RUBY_VERSION="$(mise current ruby)" mise exec -- Tools/Python/.venv/bin/python -EsB -m Tools.Testing.tool_tests --language python` |
+| Agent file sync | `./sync-agents` for links. Use `--check` or `--install` after `./setup`. |
 | Git LFS | `apt-get install git-lfs` — required by `.githooks/` |
 | Pre-commit hook | works — `mise exec --` no longer pulls in Tuist |
 
-These commands cover much of CI's `format` job. Three portability carve-outs remain filed together in
-the [Linear backlog](../../BACKLOG.md). They have distinct causes. One Python
-contract test pins macOS bash's `126` exit status for an unlaunchable command
-and reports `127` here. The Ruby retained-tool tests run each command under a
-hermetic `PATH=/usr/bin:/bin`, which resolves a `#!/usr/bin/env ruby` script
-only where the OS ships a system Ruby. And `sync-agents` is itself
-`#!/usr/bin/env ruby`, so it needs the `mise exec --` prefix above. None is a defect in the command under test.
+These commands cover much of CI’s `format` job. The agent commands need no Ruby. CI and Pages tests still launch Ruby to parse workflows.
+Pass the checkout’s Ruby pin through the environment because [runner tests](../../Tools/Testing/Tests/test_tool_tests.py) start mise in temporary directories without the checkout configuration.
+On Ubuntu 24.04 the [unlaunchable build fixture](../../Tools/Testing/Tests/test_xcode_command_contracts.py) still expects status 126 and receives 127.
+The shared Ruby command test also launches `./xcstrings` and requires a host with Swift.
 
 ### What does not work on Linux
 

@@ -195,10 +195,11 @@ class CIWorkflowTests(unittest.TestCase):
 
     def test_full_checks_and_unsigned_preflight(self):
         jobs = self.github["jobs"]
+        suite = "Tools/Python/.venv/bin/python -EsB -m Tools.Testing.tool_tests"
         for job, commands in {
             "test-tools": [
                 "python3 -B -m Tools.Architecture.direct_imports",
-                "python3 -B -m Tools.Testing.tool_tests",
+                suite,
                 "python3 -B -m Tools.InstallerKit.fastlane_tests",
                 "python3 -B -m Tools.InstallerKit.catalog_project test",
                 "python3 -m Tools.Testing.run_unittests .circleci/Tests",
@@ -207,7 +208,7 @@ class CIWorkflowTests(unittest.TestCase):
                 "./snapshot-shards check",
             ],
             "format": [
-                "mise exec ruby -- ./sync-agents --check",
+                "./sync-agents --check",
                 "mise exec -- ruby Tools/Architecture/ruby_imports.rb",
                 "./shellcheck",
                 "./swiftformat --lint",
@@ -226,6 +227,19 @@ class CIWorkflowTests(unittest.TestCase):
             ]
             missing = [cmd for cmd in commands if shlex.split(cmd) not in actual]
             self.assertEqual(missing, [], job)
+            if job in {"format", "test-tools"}:
+                consumer = "./sync-agents --check" if job == "format" else suite
+                self.assertLess(
+                    actual.index(
+                        shlex.split("mise exec -- python -EsB -m Tools.Python.prepare")
+                    ),
+                    actual.index(shlex.split(consumer)),
+                )
+                for step in jobs[job]["steps"]:
+                    for args in command_lines(step.get("run", "")):
+                        self.assertNotIn("./setup", args)
+                        if "./sync-agents" in args:
+                            self.assertNotIn("--install", args)
         self.assertEqual(jobs["test-macos"]["runs-on"], "xcode-27")
         mac_steps = jobs["test-macos"]["steps"]
         # A second command in the same script can mask a failing suite.
@@ -436,6 +450,30 @@ class CIWorkflowTests(unittest.TestCase):
         self.assert_circle_command("snapshot", "./test", "--snapshots", "--only-file")
         self.assert_circle_command("test-web", "python3 -m Tools.CI.web_worker")
         self.assertEqual(jobs["build-where-audiences"]["parallelism"], 2)
+
+    def test_circle_builder_generates_without_opening_and_propagates_failure(self):
+        steps = self.circle["commands"]["prepare_builder"]["steps"]
+        generate = next(
+            step["run"]["command"]
+            for step in steps
+            if isinstance(step, dict)
+            and step.get("run", {}).get("name")
+            == "Generate project and resolve Swift packages"
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            launcher = root / "xcode"
+            launcher.write_text('#!/bin/sh\necho "$*" > arguments\nexit 43\n')
+            launcher.chmod(0o755)
+            result = subprocess.run(
+                ["bash", "-eo", "pipefail", "-c", generate],
+                cwd=root,
+                env={"PATH": os.environ["PATH"], "TEST_WORKDIR": directory},
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(result.returncode, 43, result.stderr)
+            self.assertEqual((root / "arguments").read_text(), "--no-open\n")
 
     def test_checkout_accepts_only_the_expected_merge_or_exact_push(self):
         step = self.circle["commands"]["checkout_without_lfs"]["steps"][0]["run"]

@@ -8,7 +8,7 @@ Keep shared libraries and code used by builds, validation, publication or genera
 
 ## Lint
 
-Run `./lint` from a prepared Mac checkout to check the repository. Use `mise install` and `mise exec -- npm ci` for initial setup. The command checks guidance, shell and Swift formatting, SF Symbols, string catalogs, attribution, Ruby imports, Swift layout, Python and web lint, Astro types and architecture. It stops at the first failure. It never generates the Xcode workspace or fixes files.
+Run `./setup` once on Mac. Then use `./lint` to check guidance, shell and Swift formatting, SF Symbols, string catalogs, attribution, Ruby imports, Swift layout, Python and web lint, Astro types and architecture. It stops at the first failure. It never generates the Xcode workspace or fixes files.
 
 `./lint architecture` needs Xcode alone. It runs [Bumper](Architecture/bumper.sh) configuration, rule tests and lint, then checks [direct Swift imports](Architecture/direct_imports.py). CI runs these operations separately in Bumper Bowling and Repository tools. Tuist also checks the generated graph on the CircleCI builder.
 
@@ -35,7 +35,7 @@ to check individual files.
 
 ## Python and web lint
 
-Run `mise install` and `mise exec -- npm ci` after a tool-pin change.
+Rerun `./setup` after a tool-pin change.
 Run `mise exec -- npm run lint` for Python, TypeScript, Astro, and CSS correctness checks.
 Run `mise exec -- npm run test:lint` to verify the lint rules against invalid fixtures.
 The checks cover repository Python and all three web projects. Type-aware ESLint also checks TypeScript tests.
@@ -255,8 +255,6 @@ does not give concurrent readers an atomic snapshot or recover from power loss.
 | Changes installed but cleanup failed | Keep the new set. Remove the reported leftovers without repeating the change. |
 | An interrupt was deferred until installation finished | Keep the new set and regenerate the project after asset changes. |
 
-[The Ruby helper](file_transaction.rb) still serves agent installation and compatibility links.
-
 ### Workspace generation
 
 [`./setup`](../setup) prepares a clone on Mac or Linux. [The setup script](Environments/setup.sh) owns machine tools, Git LFS, dependencies, agent installation and Git hooks. It stops on failure. Rerun it after correcting the issue. Mac setup finishes with `./xcode --no-open`.
@@ -418,7 +416,13 @@ owns sample selection and publication.
 
 ## Agent guidance tools
 
-`./sync-agents --check` checks guidance without writing, fetching, installing, or staging files.
+Run `./setup` after cloning and after a Python pin change. Help, plain sync and `--git-add` only need Git and standard-library Python.
+Checking, adding, installing and updating skills use [the checkout's locked PyYAML](Python/pyproject.toml).
+Setup and the two CI jobs that need it run `mise exec -- python -EsB -m Tools.Python.prepare`.
+This installs into `Tools/Python/.venv`, verifies the import and retries once if a damaged package needs reinstalling.
+It leaves active environments and [InstallerKit's environment](InstallerKit/catalog_project.py) alone. CI skips external skills.
+
+`./sync-agents --check` reads the prepared environment directly without writing, fetching, installing or staging files.
 It rejects combinations with mutating options. Run ordinary `./sync-agents` to migrate legacy copies and create Claude skill links.
 
 The checker reads tracked and untracked, nonignored repository files through Git.
@@ -428,7 +432,8 @@ Each root instruction file has an 8 KiB limit. Each selected chain has a 28 KiB 
 Each repo-owned skill entry point has a 12 KiB limit. These are UTF-8 byte counts; conditional references are not part of discovery-chain accounting.
 User-level instructions and custom Codex loading settings are outside this repository check.
 
-Skills need valid YAML frontmatter with a nonempty name and description, a matching directory name, and one canonical entry point.
+Skills need UTF-8 YAML frontmatter with a nonempty string name and description, a matching directory name and one canonical entry point.
+Quote dates and avoid aliases, merge references and custom tags. Multiline descriptions work.
 Names must be unique across owned skills and the external manifest. Installed external skills receive layout checks; absent installations are reported and allowed.
 External skill contents have no repository entry-point budget and are not rewritten by the checker.
 
@@ -443,7 +448,7 @@ Legacy generated instructions, skill copies, and incorrect skill links fail vali
 The checker counts canonical instructions and skill names once. Preserved local Claude instructions produce a warning about native discovery.
 User settings, the Claude version, and instructions outside the checkout are not inspected.
 
-`AgentCompatibility` migrates marked generated instructions and matching skill copies through `FileTransaction`.
+[Claude migration](Agents/compatibility.py) moves marked generated instructions and matching skill copies through [the shared transaction](file_transaction.py).
 Its preflight runs before external installation changes canonical content. Unknown entries, differing copies, and linked parents stop migration without deletion.
 Approved copy migrations commit before installation, so later fetch failures remain retryable. Successful migrations remain applied after such failures.
 The new `.claude/skills/` directory contains relative symlinks to `.agents/skills/<name>/`, with no copied skill contents.
@@ -459,8 +464,13 @@ Excluded paths are never traversed or copied. Symlinks elsewhere in the package 
 
 Add, install, and update use the same validation and transactional replacement.
 A failed fetch, copy, validation, or replacement preserves the previous skill.
-When add or update changes the manifest, that change commits with the skill directory.
-Valid existing installations are left alone by `--install`; `--update` explicitly selects newer revisions.
+The skill, its pin and any necessary ignore change commit together. A manifest cannot claim tracked skill files.
+An add cannot replace an existing repo-owned skill.
+A second failed fetch leaves the first installation usable. Retry `--install` for missing or damaged pins, or `--update` for a refresh.
+Both repair invalid layouts even at the same revision. Inspect any reported backups before retrying. Discovery and migration skip recovery files.
+
+Use `--git-add` on the same invocation to stage its manifest and ignore changes. If Git fails, stage the reported paths yourself.
+A later pre-commit sync leaves earlier edits unstaged.
 
 ## Testing
 
@@ -490,24 +500,19 @@ Where present, `./test MrReviewHostTests` runs the standalone packages and rende
 
 Full units share a host across grouped library modules. Named bundles and `--only ModuleTests/Suite/test()` keep their logical names. The same identifiers work with `--test-artifacts` from a full build. Suite ownership in the build manifest lets the JUnit exporter and failure reports recover the original module.
 
-Install the pinned tools and site dependencies before the retained installer tests or snapshot builds.
+Start with `./setup`. For a CI checkout without external skills, install the pinned tools, run `mise exec -- npm ci` and `mise exec -- python -EsB -m Tools.Python.prepare`, then install the frozen bundle on Mac.
 The [catalog project](InstallerKit/Catalog/pyproject.toml) and [Fastlane gem](InstallerKit/Fastlane/) have their own [test commands](InstallerKit/README.md#validation). Run both alongside the Python and Ruby groups.
-
-```bash
-mise install
-mise exec -- npm ci
-BUNDLE_PATH=vendor/bundle BUNDLE_FROZEN=true mise exec -- bundle install
-```
 
 ```bash
 python3 -B -m Tools.InstallerKit.catalog_project test
 python3 -B -m Tools.InstallerKit.fastlane_tests
-python3 -m Tools.Testing.tool_tests
-python3 -m Tools.Testing.tool_tests --group Reports
-python3 -m Tools.Testing.tool_tests --language python
-python3 -m Tools.Testing.tool_tests --language ruby
+Tools/Python/.venv/bin/python -EsB -m Tools.Testing.tool_tests
+Tools/Python/.venv/bin/python -EsB -m Tools.Testing.tool_tests --group Agents
+Tools/Python/.venv/bin/python -EsB -m Tools.Testing.tool_tests --language python
+python3 -B -m Tools.Testing.tool_tests --language ruby
 ```
 
+Use the prepared interpreter for selections that include Agents. Some workflow tests still launch Ruby. If mise is not active in your shell, prefix the suite command with `mise exec --`. Other focused suites such as `python3 -B -m Tools.Testing.tool_tests --group Reports` do not require the YAML dependency.
 Without options the runner discovers both languages in `Tools/Tests` (shared), each `Tools/<group>/Tests` and product command tests under `Apple/**/Tools/Tests/Commands`. Repeat `--group` for a union. Run an individual Python case by its qualified name with `python3 -m unittest`. Use `--list` to inspect the inventory without executing cases.
 
 Run [RegionKit’s ordinary command tests](../Apple/Apps/Where/RegionKit/Tools/Tests/Commands/) with `--group RegionKit`. The [full offline comparison and isolated GIS suite](../Apple/Apps/Where/RegionKit/README.md#testing) run separately in the same CI job.

@@ -128,7 +128,7 @@ Use [the existing journal format](https://github.com/kyleve/Stuff/blob/97d1f1811
 
 Use the existing digest for both comparisons and recovery. Hash regular files with SHA-256. For each directory hash its sorted child names, each followed by a zero byte and the child’s hexadecimal digest. Reject symlinks, unexpected file types and invalid targets. Preserve the same-filesystem staging and replacement checks.
 
-Put replacement of these two or three targets inside the Python installer. [The shared Ruby transaction](../../Tools/file_transaction.rb) still serves agents and icons. Calling it from Python would keep Ruby on every installation path. Preserve [its guarantees](../../Tools/AGENTS.md#mutations) here without creating another general-purpose transaction library.
+Put replacement of these two or three targets inside the Python installer. [The shared Ruby transaction](https://github.com/kyleve/Stuff/blob/c660aa4f8c3b2cfb0406a49589f6f795316d7340/Tools/file_transaction.rb) still serves agents and icons. Calling it from Python would keep Ruby on every installation path. Preserve [its guarantees](../../Tools/AGENTS.md#mutations) here without creating another general-purpose transaction library.
 
 - Keep backups through commit. On a failed write restore the prior targets and leave the verified journal for a retry. If rollback fails, keep the recovery material and report both errors and paths.
 - After commit, warn on cleanup failure. Never roll back a committed release.

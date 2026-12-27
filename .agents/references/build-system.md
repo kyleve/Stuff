@@ -6,7 +6,7 @@ Update deployment targets, simulator command defaults, CI Xcode selection, and
 snapshot runtime/renderer pins together. Review renderer changes before product
 changes. Validate both the iOS suites and the native-macOS suite after an Xcode upgrade.
 
-Run `./setup` on a new checkout and after dependency updates. On Mac it prepares the tools, Git LFS files, external skills, locked site and Fastlane dependencies, hooks and workspace. Use `./xcode --no-open` to refresh just the workspace and Tuist packages. After only a site lockfile change, run `mise exec -- npm ci`.
+Run `./setup` on a new checkout and after dependency updates. On Mac it prepares the tools, Git LFS files, external skills, locked Python, site and Fastlane dependencies, hooks and workspace. Use `./xcode --no-open` to refresh just the workspace and Tuist packages. After only a site lockfile change, run `mise exec -- npm ci`.
 Read [Tools ownership](../../Tools/AGENTS.md) before changing a command or its implementation.
 
 ### Managing app icons

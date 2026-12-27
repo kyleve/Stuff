@@ -33,7 +33,7 @@ Keep snapshots independent of later mutations. Freezing an outer record can stil
 
 ## Who can recover?
 
-Preserve the original failure until a caller has enough context to choose a recovery. Represent [distinct outcomes](modeling-state.md) when they permit different next steps. In [Ruby file transactions](../../Tools/file_transaction.rb), a failed rollback needs recovery, while a backup cleanup failure means the new files are already committed.
+Preserve the original failure until a caller has enough context to choose a recovery. Represent [distinct outcomes](modeling-state.md) when they permit different next steps. In [file transactions](../../Tools/file_transaction.py), a failed rollback needs recovery, while a backup cleanup failure means the new files are already committed.
 
 Expose failure or an explicit degraded result. Format user-facing diagnostics at the command or UI boundary and follow local redaction rules. Preserving an exception internally does not make its text safe to print.
 

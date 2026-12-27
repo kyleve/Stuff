@@ -81,7 +81,13 @@ esac""",
             result = self.invoke("setup")
             self.assertEqual(result.returncode, 0, result.stderr)
             commands = self.log.read_text().splitlines()
-            self.assertEqual("brew install schpet/tap/linear" in commands, first)
+            tools = {"git-lfs", "gh", "circleci", "cloc", "schpet/tap/linear"}
+            installed = {
+                line.split()[-1]
+                for line in commands
+                if line.startswith("brew install ")
+            }
+            self.assertEqual(installed, tools if first else set())
             self.assertIn("git lfs pull", commands)
             self.assertIn("mise exec -- bundle install", commands)
             self.assertIn("mise exec -- npm ci", commands)
@@ -100,7 +106,10 @@ esac""",
             commands.index("git lfs install --local --skip-repo"),
         )
         self.assertIn("mise exec -- npm ci", commands)
-        self.assertIn("mise exec -- ./sync-agents --install", commands)
+        self.assertLess(
+            commands.index("mise exec -- python -EsB -m Tools.Python.prepare"),
+            commands.index("mise exec -- ./sync-agents --install"),
+        )
         self.assertEqual(commands[-1], "git config core.hooksPath .githooks")
         self.assertNotRegex(self.log.read_text(), r"brew|tuist|bundle|lfs pull")
 
@@ -122,6 +131,7 @@ esac""",
             ("git lfs pull", 54),
             ("mise install", 54),
             ("mise exec -- npm ci", 54),
+            ("mise exec -- python -EsB -m Tools.Python.prepare", 54),
             ("mise exec -- ./sync-agents --install", 54),
         ):
             with self.subTest(operation=operation):
@@ -129,9 +139,17 @@ esac""",
                 self.assertEqual(result.returncode, status, result.stderr)
                 self.assertIn("setup failed", result.stderr)
                 self.assertNotRegex(self.log.read_text(), r"hooksPath|tuist")
+                if "Tools.Python.prepare" in operation:
+                    self.assertNotIn("sync-agents", self.log.read_text())
         self.assertEqual(self.invoke("setup").returncode, 0)
 
     def test_workspace_always_resolves_and_only_updates_a_team_on_request(self):
+        self.stub(
+            "mise",
+            """[[ "$MISE_NO_HOOKS" == 1 && "$MISE_AUTO_INSTALL" == 0 ]] || exit 19
+echo "mise $*" >> "$LOG"
+if [[ "mise $*" == "$FAIL" ]]; then exit 54; fi""",
+        )
         for args, team, option in (
             (("--team-id=ONE",), "ONE", ""),
             (("--team-id", "TWO", "--no-open"), "TWO", " --no-open"),

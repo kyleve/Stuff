@@ -29,9 +29,10 @@ The generated marker identifies removable instruction copies. Skill copies must 
 Approved copy migrations commit before external installation. If a later fetch fails, the links remain valid for retry.
 The [tool contract](../../Tools/README.md#agent-guidance-tools) covers validation and rollback.
 
-Run `./setup` after cloning and before starting an agent. It installs skills explicitly and reports fetch failures.
+Run `./setup` after cloning and before starting an agent. It prepares the [locked Python environment](../../Tools/README.md#agent-guidance-tools), installs skills explicitly and reports fetch failures.
 Sessions and workspace generation leave them alone. After changing branches, run `./sync-agents` for links or
 `./sync-agents --install` for newly required skills. CI skips skill installation.
+Help and link-only sync work without the prepared environment. If `--check` reports a missing or outdated reader, rerun `./setup`.
 
 `.agents/external-skills.json` pins the **external** skills to a commit.
 Its optional `exclude` list removes relative packaging paths from the staged skill.

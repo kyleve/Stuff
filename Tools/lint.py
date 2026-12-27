@@ -13,7 +13,7 @@ ARCHITECTURE = (
     (sys.executable, "-B", "-m", "Tools.Architecture.direct_imports"),
 )
 CHECKS = (
-    ("mise", "exec", "ruby", "--", "./sync-agents", "--check"),
+    ("./sync-agents", "--check"),
     ("mise", "exec", "--", "ruby", "Tools/Architecture/ruby_imports.rb"),
     ("./shellcheck",),
     ("./swiftformat", "--lint"),

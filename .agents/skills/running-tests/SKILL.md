@@ -43,7 +43,7 @@ For a host-only run use `./test PeriscopeMacrosTests` or, where available, `./te
 
 Default, `--all` and `--everything` runs include all [host checks](../../../Tools/README.md#testing). Use `--skip-host-tests` only when another invocation owns those checks. Artifact consumers and CircleCI delegates follow their CI configuration.
 
-Run `python3 -m Tools.Testing.tool_tests` for both tool languages, or add `--group Reports` for a group. Tool changes also need the applicable [direct/public-command checks](../../../Tools/README.md#testing); shell changes use `./shellcheck`.
+After `./setup` run `Tools/Python/.venv/bin/python -EsB -m Tools.Testing.tool_tests` for both tool languages, or add `--group Agents` for one group. Tool changes also need the applicable [direct/public-command checks](../../../Tools/README.md#testing); shell changes use `./shellcheck`.
 
 ## Snapshots
 

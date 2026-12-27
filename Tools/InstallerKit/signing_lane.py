@@ -44,7 +44,7 @@ def lane_command(root, lane, app_id, source, environment, **options):
         )
     except (OSError, subprocess.CalledProcessError) as error:
         raise ValueError(
-            "Locked Fastlane dependencies are missing. Run ./setup."
+            f"Locked Fastlane dependencies are missing. Run ./setup in the controller checkout at {root}."
         ) from error
 
     return [

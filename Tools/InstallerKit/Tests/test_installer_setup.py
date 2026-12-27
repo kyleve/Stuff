@@ -530,6 +530,9 @@ if sys.argv[1:4] != ['exec', '--', 'bundle']:
                 self.assertEqual(result.returncode, status, result.stderr)
                 self.assertFalse((self.root / "enabled").exists())
                 self.assertFalse((self.root / "publication").exists())
+                if flag == "REMOVE_XCODE":
+                    self.assertIn("executable ./xcode", result.stderr)
+                    self.assertFalse((self.root / "refreshed").exists())
                 marker = self.root / "checkout-created"
                 if marker.exists():
                     self.assertFalse(Path(marker.read_text()).parent.exists())

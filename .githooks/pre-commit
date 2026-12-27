@@ -1,13 +1,6 @@
 #!/bin/bash
 set -euo pipefail
 
-# shellcheck source=Tools/Environments/mise.sh
-source Tools/Environments/mise.sh
-if ! MISE="$(find_mise)"; then
-    echo "pre-commit: mise not found. Run ./setup first." >&2
-    exit 1
-fi
-
 # Format staged Swift files in-place, then re-stage them.
 # Note: this formats working-tree content, not the staged blob.
 # Partially-staged files will be fully re-staged after formatting.
@@ -15,6 +8,13 @@ fi
 staged=$(git diff --cached --name-only --diff-filter=ACMR -- '*.swift')
 
 if [ -n "$staged" ]; then
+    # shellcheck source=Tools/Environments/mise.sh
+    source Tools/Environments/mise.sh
+    if ! MISE="$(find_mise)"; then
+        echo "pre-commit: mise not found. Run ./setup first." >&2
+        exit 1
+    fi
+
     git diff --cached --name-only --diff-filter=ACMR -z -- '*.swift' \
       | xargs -0 "$MISE" exec -- swiftformat
 
@@ -23,5 +23,4 @@ if [ -n "$staged" ]; then
 fi
 
 # Maintain canonical skill links and remove legacy generated Claude instructions.
-# Run under mise so the pinned Ruby is used regardless of shell activation.
-"$MISE" exec -- ./sync-agents --git-add
+./sync-agents --git-add

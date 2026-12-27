@@ -298,7 +298,7 @@ Use the same metadata for `flyover-values` without dependencies or sources. Set 
 
 ### Ruby
 
-Under `gems/files/lib` put [file_transaction.rb](../../Tools/file_transaction.rb). Under `gems/installer/lib` put `agent_skill.rb` and [agent_skill_installer.rb](../../Tools/Agents/agent_skill_installer.rb). Use `require "file_transaction"` across gems. Copy [the existing installer test](../../Tools/Agents/Tests/agent_skill_installer_test.rb) outside the gems and use `require "agent_skill_installer"`. Give each directory a gemspec at version `0.1.0` with `Dir["lib/*.rb"]` as its files. Name them `stuff-transaction` and `stuff-skills`. Only the latter declares `s.add_dependency "stuff-transaction", "= 0.1.0"`.
+Under `gems/files/lib` put [file_transaction.rb](https://github.com/kyleve/Stuff/blob/c660aa4f8c3b2cfb0406a49589f6f795316d7340/Tools/file_transaction.rb). Under `gems/installer/lib` put `agent_skill.rb` and [agent_skill_installer.rb](https://github.com/kyleve/Stuff/blob/c660aa4f8c3b2cfb0406a49589f6f795316d7340/Tools/Agents/agent_skill_installer.rb). Use `require "file_transaction"` across gems. Copy [the existing installer test](https://github.com/kyleve/Stuff/blob/c660aa4f8c3b2cfb0406a49589f6f795316d7340/Tools/Agents/Tests/agent_skill_installer_test.rb) outside the gems and use `require "agent_skill_installer"`. Give each directory a gemspec at version `0.1.0` with `Dir["lib/*.rb"]` as its files. Name them `stuff-transaction` and `stuff-skills`. Only the latter declares `s.add_dependency "stuff-transaction", "= 0.1.0"`.
 
 ```ruby
 source "https://rubygems.org"

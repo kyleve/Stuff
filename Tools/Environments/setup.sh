@@ -184,6 +184,8 @@ if [ "$platform" = Darwin ]; then
 fi
 step "npm ci"
 "$mise" exec -- npm ci
+step "Python tool dependencies"
+"$mise" exec -- python -EsB -m Tools.Python.prepare
 step "agent skills"
 "$mise" exec -- ./sync-agents --install
 step "Git hooks"

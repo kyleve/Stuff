@@ -112,9 +112,9 @@ Alternatively, use `./signing register-device --app <id> --name <name> --udid <u
 Authenticate `gh` with repository-variable write access. PR setup also needs label and Actions write access.
 Prepare the controller checkout with `./setup` and set its team with `./xcode --team-id TEAM --no-open`.
 The deployed controller on main and selected source must agree on the launcher. A PR that has switched to `xcode` must wait for main to switch. Afterward update any PR that still has only `ide` before signing. The two unsigned CI checks inspect an existing workspace and cannot detect this mismatch.
-Setup reads the Team API-key JSON from `INSTALLER_API_KEY_PATH`, or defaults to `~/.config/stuff/signing/app-store-connect.json`.
-If `MATCH_PASSWORD` is absent, setup prompts for the existing signing repository password in a terminal without echo.
-For noninteractive use, supply `MATCH_PASSWORD` through your existing credential setup. Setup does not store the password.
+`./signing setup` reads the Team API-key JSON from `INSTALLER_API_KEY_PATH`, or defaults to `~/.config/stuff/signing/app-store-connect.json`.
+If `MATCH_PASSWORD` is absent, `./signing setup` prompts for the existing signing repository password in a terminal without echo.
+For noninteractive use, supply `MATCH_PASSWORD` through your existing credential setup. The signing command does not store the password.
 The shared CircleCI context retains the name `where-distribution-signing`.
 Keep its project and config-source restrictions. Another app on the same team needs no new context or account credentials.
 

@@ -24,13 +24,12 @@ These rules also apply when changing a root command or installer that calls this
 ## Mutations
 
 - Validate all destinations and staged sources before moving the first path.
-  Use [`Tools.file_transaction.apply`](file_transaction.py) when changes to several paths must commit together in Python.
-  Agent installation still uses [`FileTransaction`](file_transaction.rb).
+  Use [`Tools.file_transaction.apply`](file_transaction.py) when changes to several paths must commit together.
 - Keep backups until every replacement commits. On apply failure, restore changed paths.
   If rollback fails, retain recovery material and report both errors.
   After commit, report cleanup failures without attempting rollback.
   Defer handled interruptions across renames and recovery. Keep backups outside disposable staging.
-  Guards: [Python](Tests/test_file_transaction.py) and [Ruby](Tests/file_transaction_test.rb).
+  Guard: [file transaction failures](Tests/test_file_transaction.py).
 - For icon removal read every Where primary with [Tuist](../Apple/Apps/Where/Tools/audiences.py), even for a dry run.
   Keep project evaluation out of list, add and refresh. Use each manifest entry’s own app and preview names.
   Guards: [command](../Apple/Apps/Where/Tools/Tests/Commands/test_icons.py) and [catalog](Icons/Tests/test_catalog.py).
@@ -71,13 +70,13 @@ These rules also apply when changing a root command or installer that calls this
 
 - Validate every manifest entry before installation. Exclusions are relative paths within the selected upstream skill directory.
 - Install exactly one root `SKILL.md` with the manifest name. Reject symlinks and nested entry points after exclusions.
-- Repair invalid installations at the pinned revision. Stage and validate each candidate before replacing its directory and manifest through `FileTransaction`.
-  Guards: [agent_skill_installer_test.rb](Agents/Tests/agent_skill_installer_test.rb), [sync_agents_test.rb](Agents/Tests/sync_agents_test.rb), and [sync_agents_command_test.rb](Agents/Tests/sync_agents_command_test.rb).
+- Stage and validate one skill at a time. Commit its directory, pin and required ignore change together. Only replace external skills. Retain backups on failed restore and exclude them from discovery and cleanup.
+  Guards: [installation](Agents/Tests/test_installation.py) and [recovery](Agents/Tests/test_recovery.py).
 - Keep Claude skills as relative links to canonical folders. Remove only marked generated instructions and replace only matching skill copies or recognized links.
-  Reject conflicting local content and linked parent directories before mutation. Guard: [agent_compatibility_test.rb](Agents/Tests/agent_compatibility_test.rb).
-- Keep `--check` read-only and offline. Allow absent external installations and skill links, but reject legacy copies and incorrect links.
-  Count UTF-8 bytes with directory override precedence. Check Markdown links from both canonical and Claude skill paths.
-  Guards: [agent_guidance_test.rb](Agents/Tests/agent_guidance_test.rb), [agent_markdown_test.rb](Agents/Tests/agent_markdown_test.rb), and [sync_agents_command_test.rb](Agents/Tests/sync_agents_command_test.rb).
+  Reject conflicting local content and linked parents before mutation. Guard: [migration](Agents/Tests/test_compatibility.py).
+- Keep `--check` read-only and offline. Allow absent external installations and skill links. Reject legacy copies and incorrect links.
+  Count UTF-8 bytes with directory override precedence. Check Markdown from both skill paths. Prepare dependencies only in setup or CI.
+  Guards: [guidance](Agents/Tests/test_guidance.py), [YAML](Agents/Tests/test_metadata.py) and [links](Agents/Tests/test_markdown.py).
 
 ## Prototype servers
 
