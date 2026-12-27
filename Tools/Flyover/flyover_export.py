@@ -12,6 +12,7 @@ import sys
 import time
 
 from Tools.Apple import xcode
+from Tools.process_group import Interrupted, run
 from Tools.Flyover.flyover_schema_values import PROFILES
 from Tools.Flyover.flyover_manifest import (
     validate_artifact,
@@ -37,12 +38,6 @@ class ExportRequest:
             raise ValueError("Flyover recording requires explicit, unique profiles")
 
 
-class Interrupted(BaseException):
-    def __init__(self, number: int):
-        self.number = number
-        super().__init__(f"interrupted by signal {number}")
-
-
 @contextmanager
 def interruption_handling():
     def interrupt(number, _frame):
@@ -63,23 +58,7 @@ def interruption_handling():
 
 
 def run_capture_process(arguments: list[str], *, cwd=None, environment=None) -> None:
-    """Reap the capture runner before publication or recovery can proceed."""
-    # Stopping the adapter alone can leave xcodebuild writing
-    # into staging while the caller discards it or retries the recording.
-    process = subprocess.Popen(
-        arguments, cwd=cwd, env=environment, start_new_session=True
-    )
-    try:
-        status = process.wait()
-        if status:
-            raise subprocess.CalledProcessError(status, arguments)
-    except BaseException:
-        try:
-            os.killpg(process.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
-        process.wait()
-        raise
+    run(arguments, cwd=cwd, env=environment, check=True)
 
 
 def build_environment(workspace: Path, destination: Path) -> dict[str, str]:

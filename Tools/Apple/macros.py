@@ -1,10 +1,12 @@
 """Run the isolated Periscope SwiftPM macro suite on macOS."""
 
+from contextlib import ExitStack
 from pathlib import Path
 import re
 import subprocess
 import sys
 
+from Tools import process_group
 from Tools.Apple import xcode
 from Tools.Testing.periscope_macro_package import prepare_package
 
@@ -12,10 +14,17 @@ from Tools.Testing.periscope_macro_package import prepare_package
 def run(work: Path) -> int:
     print("==> Testing PeriscopeMacrosTests on macOS", flush=True)
     log = work / "PeriscopeMacrosTests.log"
-    try:
-        package = prepare_package(xcode.ROOT).relative_to(xcode.ROOT)
-        child = subprocess.run(
-            [
+    failure = 0
+    with ExitStack() as stack:
+        try:
+            stream = stack.enter_context(log.open("wb", buffering=0))
+        except OSError as error:
+            print(f"error: {error}", file=sys.stderr)
+            stream = None
+            failure = 1
+        try:
+            package = prepare_package(xcode.ROOT).relative_to(xcode.ROOT)
+            command = [
                 "mise",
                 "exec",
                 "--",
@@ -26,31 +35,51 @@ def run(work: Path) -> int:
                 "--scratch-path",
                 package.parent,
                 "--force-resolved-versions",
-            ],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            errors="replace",
-        )
-        output = child.stdout
-        status = xcode.exit_status(child.returncode)
-    except (OSError, ValueError, KeyError, TypeError) as error:
-        output = f"error: cannot run PeriscopeMacrosTests: {error}\n"
-        status = 1
-    print(output, end="", flush=True)
-    try:
-        log.write_text(output)
-    except OSError as error:
-        print(f"error: {error}", file=sys.stderr)
-        return status or 1
-    # XCTest can report success with zero cases before Swift Testing starts.
-    if not status and not re.search(r"Test run with [1-9][0-9]* tests? ", output):
+            ]
+            child = stack.enter_context(
+                process_group.child(
+                    command,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    env=xcode.clean_environment(),
+                )
+            )
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            message = f"error: cannot run PeriscopeMacrosTests: {error}"
+            if stream:
+                stream.write((message + "\n").encode())
+            print(message, flush=True)
+            return 1
+
+        # Keep the log useful if compilation is interrupted. Continue draining
+        # SwiftPM if one output fails so its own exit status still wins.
+        tests = False
+        with child.stdout:
+            for line in child.stdout:
+                # XCTest can finish with zero cases before Swift Testing starts.
+                if re.search(rb"Test run with [1-9][0-9]* tests? ", line):
+                    tests = True
+                if stream:
+                    try:
+                        stream.write(line)
+                    except OSError as error:
+                        print(f"error: cannot write {log}: {error}", file=sys.stderr)
+                        stream = None
+                        failure = 1
+                try:
+                    sys.stdout.buffer.write(line)
+                    sys.stdout.buffer.flush()
+                except BrokenPipeError:
+                    xcode.discard_stdout()
+                    failure = 141
+        status = xcode.exit_status(child.wait())
+    if not status and not tests:
         print(
             f"error: Swift Testing reported no tests for PeriscopeMacrosTests. See {log}",
             file=sys.stderr,
         )
         return 1
-    return status
+    return status or failure
 
 
 if __name__ == "__main__":

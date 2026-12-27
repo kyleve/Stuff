@@ -1,24 +1,19 @@
 #!/usr/bin/env python3
 """Tests for the iOS test-build manifest and suite parser."""
 
-import importlib.util
 import json
 import pathlib
 import tempfile
 import unittest
 from unittest import mock
 
-
-SCRIPT = pathlib.Path(__file__).parents[1] / "test_artifacts.py"
-XCODE_BUILD = "27B48"
-SPEC = importlib.util.spec_from_file_location("test_artifacts", SCRIPT)
-MODULE = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(MODULE)
+from Tools.Apple import artifacts
+from Tools.Apple.xcode import Scheme
 
 METADATA = {
     "checkout": "/Users/distiller/project",
     "commit": "abc123",
-    "xcodeBuild": XCODE_BUILD,
+    "xcodeBuild": "27B48",
     "sdkBuild": "24A123",
     "architecture": "arm64",
     "configuration": "Debug",
@@ -36,35 +31,32 @@ class ArtifactTests(unittest.TestCase):
     def test_manifest_resolves_all_paths_after_one_validation(self):
         with tempfile.TemporaryDirectory() as directory:
             root = self.make_artifacts(directory)
-            MODULE.create_manifest(root, ["StuffSnapshotTests"], METADATA)
+            artifacts.create_manifest(root, ["StuffSnapshotTests"], METADATA)
 
             with mock.patch.object(
-                MODULE,
+                artifacts,
                 "load_and_validate",
-                wraps=MODULE.load_and_validate,
+                wraps=artifacts.load_and_validate,
             ) as validate:
-                paths = MODULE.resolved_paths(root, ["StuffSnapshotTests"], METADATA)
+                products = artifacts.resolve(
+                    root, (Scheme("StuffSnapshotTests"),), METADATA
+                )
 
             self.assertEqual(
-                paths["StuffSnapshotTests"],
-                str(
-                    root
-                    / "DerivedData"
-                    / "Build"
-                    / "Products"
-                    / "StuffSnapshotTests_iphonesimulator27.0-arm64.xctestrun"
-                ),
+                products[0].path,
+                root
+                / "DerivedData/Build/Products/StuffSnapshotTests_iphonesimulator27.0-arm64.xctestrun",
             )
             validate.assert_called_once_with(root, METADATA)
 
     def test_manifest_rejects_a_different_commit(self):
         with tempfile.TemporaryDirectory() as directory:
             root = self.make_artifacts(directory)
-            MODULE.create_manifest(root, ["StuffSnapshotTests"], METADATA)
+            artifacts.create_manifest(root, ["StuffSnapshotTests"], METADATA)
             different = {**METADATA, "commit": "def456"}
 
             with self.assertRaisesRegex(ValueError, "test artifact commit"):
-                MODULE.load_and_validate(root, different)
+                artifacts.load_and_validate(root, different)
 
     def test_unit_scheme_fallback_requires_an_available_compatible_scheme(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -76,21 +68,23 @@ class ArtifactTests(unittest.TestCase):
                 (products / f"{name}_iphone.xctestrun").touch()
             for preferred, alternative in (unit_schemes, unit_schemes[::-1]):
                 with self.subTest(preferred=preferred):
-                    MODULE.create_manifest(root, [alternative], METADATA)
-                    paths = MODULE.resolved_paths(
-                        root, [preferred], METADATA, unit_schemes
-                    )
-                    self.assertEqual([alternative], list(paths))
+                    artifacts.create_manifest(root, [alternative], METADATA)
+                    request = (Scheme(preferred),)
+                    (product,) = artifacts.resolve(root, request, METADATA)
+                    self.assertEqual(alternative, product.scheme.name)
 
-                    MODULE.create_manifest(root, unit_schemes, METADATA)
-                    paths = MODULE.resolved_paths(
-                        root, [preferred], METADATA, unit_schemes
-                    )
-                    self.assertEqual([preferred], list(paths))
+                    artifacts.create_manifest(root, unit_schemes, METADATA)
+                    (product,) = artifacts.resolve(root, request, METADATA)
+                    self.assertEqual(preferred, product.scheme.name)
 
-            MODULE.create_manifest(root, ["StuffSnapshotTests"], METADATA)
+            artifacts.create_manifest(root, [focused], METADATA)
+            mixed = Scheme(full, ("GroupedLibraryTests", "WhereCoreTests"))
             with self.assertRaisesRegex(ValueError, f"no scheme named {full}"):
-                MODULE.resolved_paths(root, [full], METADATA, unit_schemes)
+                artifacts.resolve(root, (mixed,), METADATA)
+
+            artifacts.create_manifest(root, ["StuffSnapshotTests"], METADATA)
+            with self.assertRaisesRegex(ValueError, f"no scheme named {full}"):
+                artifacts.resolve(root, (Scheme(full),), METADATA)
 
     def test_manifest_rejects_more_than_one_test_run_for_a_scheme(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -99,17 +93,17 @@ class ArtifactTests(unittest.TestCase):
             (products / "StuffSnapshotTests_second.xctestrun").touch()
 
             with self.assertRaisesRegex(ValueError, "expected one .xctestrun"):
-                MODULE.create_manifest(root, ["StuffSnapshotTests"], METADATA)
+                artifacts.create_manifest(root, ["StuffSnapshotTests"], METADATA)
 
     def test_manifest_rejects_a_path_outside_the_artifact_root(self):
         with tempfile.TemporaryDirectory() as directory:
             root = self.make_artifacts(directory)
-            manifest = MODULE.create_manifest(root, ["StuffSnapshotTests"], METADATA)
+            manifest = artifacts.create_manifest(root, ["StuffSnapshotTests"], METADATA)
             manifest["builtProducts"] = "../Products"
             (root / "manifest.json").write_text(json.dumps(manifest))
 
             with self.assertRaisesRegex(ValueError, "leaves the artifact root"):
-                MODULE.load_and_validate(root, METADATA)
+                artifacts.load_and_validate(root, METADATA)
 
     def test_suite_parser_collapses_tests_to_bundle_and_suite(self):
         enumeration = {
@@ -132,12 +126,12 @@ class ArtifactTests(unittest.TestCase):
         }
 
         self.assertEqual(
-            MODULE.suite_identifiers(enumeration),
+            artifacts.suite_identifiers(enumeration),
             ["WhereUISnapshotTests/CalendarSnapshotTests"],
         )
 
     def test_suite_parser_rejects_empty_input_in_the_cli_contract(self):
-        self.assertEqual(MODULE.suite_identifiers(json.loads("{}")), [])
+        self.assertEqual(artifacts.suite_identifiers(json.loads("{}")), [])
 
 
 if __name__ == "__main__":

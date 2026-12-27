@@ -45,7 +45,7 @@ shift
 # Invoke Xcode directly so a broken executable on PATH fails here.
 xcodebuild test-without-building "$@" -collect-test-diagnostics never 2>&1 \
     | tee "$log" \
-    | python3 -u -m Tools.Testing.test_runner progress "${progress[@]}"
+    | python3 -u -m Tools.Testing.test_runner "${progress[@]}"
 # Keep Xcode's result first. A successful test cannot hide a broken log,
 # failed progress reader or selection that matched no tests.
 for status in "${PIPESTATUS[@]}"; do

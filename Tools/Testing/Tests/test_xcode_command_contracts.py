@@ -37,6 +37,7 @@ class XcodeCommandFixture:
             self._copy(command)
         for module in (
             "run_tests.py",
+            "Apple/artifacts.py",
             "Apple/macros.py",
             "Apple/native.py",
             "Apple/test_output.sh",
@@ -49,6 +50,7 @@ class XcodeCommandFixture:
             "Testing/test_runner.py",
             "Testing/test_targets.py",
             "repository.py",
+            "process_group.py",
             "Testing/xcode_results.py",
         ):
             self._copy(f"Tools/{module}")
@@ -74,7 +76,6 @@ class XcodeCommandFixture:
             )
         (self.root / "Apple/Apps/MrReview/Tools").mkdir(parents=True)
         (self.root / "Apple/Apps/MrReview/Tools/test.rb").write_text("# host suite\n")
-        self._copy(".circleci/test_artifacts.py")
         self._copy(".xcode-version")
         self._write_executable(
             self.root / "ide",
@@ -559,6 +560,20 @@ class XcodeCommandContractTests(unittest.TestCase):
                     self.assertRegex(fixture.command_log(), MACRO_COMMAND)
                     self.assertIn("generate_attribution_test.rb", fixture.command_log())
 
+    def test_failed_rebuild_retires_the_old_manifest(self):
+        fixture = self.fixture()
+        artifacts = fixture.test_artifacts("Stuff-iOS-Tests")
+        result = fixture.run(
+            "test",
+            "CoreTests",
+            "--build-artifacts",
+            str(artifacts),
+            "--no-generate",
+            BUILD_STATUS="29",
+        )
+        self.assertEqual(29, result.returncode)
+        self.assertFalse((artifacts / "manifest.json").exists())
+
     def test_unit_scope_keeps_host_regressions_unless_explicitly_delegated(self):
         for skip_host_tests in (False, True):
             with self.subTest(skip_host_tests=skip_host_tests):
@@ -985,7 +1000,7 @@ class XcodeCommandContractTests(unittest.TestCase):
         fixture._write_executable(
             fixture.bin / "python3",
             """#!/bin/bash
-if [[ " $* " == *" -m Tools.Testing.test_runner progress "* ]]; then
+if [[ " $* " == *" -m Tools.Testing.test_runner "* ]]; then
   /bin/cat >/dev/null
   exit 52
 fi
@@ -1139,7 +1154,7 @@ exec /usr/bin/python3 "$@"
         self.assertEqual(126, result.returncode, result.stdout + result.stderr)
 
     def test_ctrl_c_and_a_closed_output_pipe_leave_no_xcode_processes(self):
-        for interruption in ("interrupt", "closed-pipe"):
+        for interruption in ("interrupt", "terminate", "closed-pipe"):
             with self.subTest(interruption=interruption):
                 fixture = self.fixture()
                 child_pid = fixture.root / f"{interruption}-xcode.pid"
@@ -1149,14 +1164,16 @@ exec /usr/bin/python3 "$@"
                 environment = fixture.environment(
                     {
                         "XCODE_OUTPUT": (
-                            "hang" if interruption == "interrupt" else "pipe-source"
+                            "hang" if interruption != "closed-pipe" else "pipe-source"
                         ),
                         "XCODE_PID_FILE": str(child_pid),
                         "XCODE_GRANDCHILD_PID_FILE": str(grandchild_pid),
                         "XCODE_EXIT_MARKER": str(xcode_exit),
                         "XCODE_GRANDCHILD_EXIT_MARKER": str(grandchild_exit),
                         "SIGNAL_CHILD_SCRIPT": str(fixture.root / "signal_child.py"),
-                        "SPAWN_GRANDCHILD": "1" if interruption == "interrupt" else "0",
+                        "SPAWN_GRANDCHILD": "1"
+                        if interruption != "closed-pipe"
+                        else "0",
                     }
                 )
                 process = subprocess.Popen(
@@ -1176,7 +1193,7 @@ exec /usr/bin/python3 "$@"
                 )
                 try:
                     expected_pids = [child_pid]
-                    if interruption == "interrupt":
+                    if interruption != "closed-pipe":
                         expected_pids.append(grandchild_pid)
                     self._wait_until(
                         lambda: all(path.exists() for path in expected_pids)
@@ -1184,6 +1201,8 @@ exec /usr/bin/python3 "$@"
                     pids = [int(path.read_text()) for path in expected_pids]
                     if interruption == "interrupt":
                         os.killpg(process.pid, signal.SIGINT)
+                    elif interruption == "terminate":
+                        process.terminate()
                     else:
                         process.stdout.close()
 
@@ -1193,14 +1212,15 @@ exec /usr/bin/python3 "$@"
                         if process.returncode < 0
                         else process.returncode
                     )
-                    if interruption == "interrupt":
-                        # Every pipeline stage receives SIGINT. The outer shell can
-                        # observe SIGPIPE first when a downstream stage exits sooner.
-                        self.assertIn(normalized_status, (130, 141))
-                        self._wait_until(lambda: grandchild_exit.exists())
-                        self.assertEqual(
-                            str(signal.SIGINT.value), grandchild_exit.read_text()
+                    if interruption != "closed-pipe":
+                        sent = (
+                            signal.SIGINT
+                            if interruption == "interrupt"
+                            else signal.SIGTERM
                         )
+                        self.assertEqual(128 + sent, normalized_status)
+                        self._wait_until(lambda: grandchild_exit.exists())
+                        self.assertEqual(str(sent.value), grandchild_exit.read_text())
                     else:
                         self.assertNotEqual(0, normalized_status)
                         self._wait_until(lambda: not self._pid_exists(pids[0]))

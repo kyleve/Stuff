@@ -14,9 +14,11 @@ import subprocess
 import sys
 import tempfile
 import time
+from typing import Callable
 
+from Tools import process_group
 from Tools.repository import TEST_PROJECT_MANIFEST, repository_root
-from Tools.Testing.test_runner import snapshot_bundles
+from Tools.Testing.test_targets import snapshot_bundles
 
 ROOT = repository_root(__file__)
 WORKSPACE = "StuffApps.xcworkspace"
@@ -32,7 +34,8 @@ def work_directory(name: str, override: str) -> Path:
         or Path(tempfile.gettempdir()) / f"where-{name}-{checkout_id()}"
     )
     path.mkdir(mode=0o700, parents=True, exist_ok=True)
-    path.chmod(0o700)
+    if not os.environ.get(override):
+        path.chmod(0o700)
     return path
 
 
@@ -62,6 +65,11 @@ def exit_status(status: int) -> int:
     return status if status >= 0 else 128 - status
 
 
+def discard_stdout() -> None:
+    with open(os.devnull, "w") as sink:
+        os.dup2(sink.fileno(), sys.stdout.fileno())
+
+
 def timing(phase: str, started: float, status: int, scheme: str = "") -> None:
     payload = {
         "phase": phase,
@@ -70,29 +78,24 @@ def timing(phase: str, started: float, status: int, scheme: str = "") -> None:
     }
     if scheme:
         payload["scheme"] = scheme
-    print("CI_TIMING " + json.dumps(payload, separators=(",", ":")), flush=True)
+    try:
+        print("CI_TIMING " + json.dumps(payload, separators=(",", ":")), flush=True)
+    except BrokenPipeError:
+        # A closed progress consumer must not replace the real failure
+        # with Python's exit code for a second flush at shutdown.
+        discard_stdout()
+        raise SystemExit(status or 141) from None
 
 
-def logged(command: list, log: Path, phase: str, scheme: str = "") -> None:
-    """Stop on setup failures, preserving the original exit code and raw log."""
-    started = time.monotonic()
-    with log.open("wb") as stream:
-        child = subprocess.run(
-            command, stdout=stream, stderr=subprocess.STDOUT, env=clean_environment()
-        )
-    timing(phase, started, exit_status(child.returncode), scheme)
-    if child.returncode:
-        label = "project generation" if phase == "generate" else phase
-        target = f" for {scheme}" if scheme else ""
-        print(f"error: {label} failed{target}. Tail of {log}:", file=sys.stderr)
-        with log.open(errors="replace") as stream:
-            sys.stderr.writelines(deque(stream, maxlen=30))
-        child.check_returncode()
-
-
-def generate(work: Path) -> None:
-    print("==> Regenerating project (./ide --no-open)", flush=True)
-    logged(["./ide", "--no-open"], work / "generate.log", "generate")
+def read_result(result: Path, section: str = "tests") -> dict:
+    raw = subprocess.check_output(
+        ["xcrun", "xcresulttool", "get", "test-results", section, "--path", result],
+        stderr=subprocess.PIPE,
+    )
+    document = json.loads(raw)
+    if not isinstance(document, dict):
+        raise ValueError(f"expected an object for {section}")
+    return document
 
 
 @dataclass(frozen=True)
@@ -100,21 +103,6 @@ class Simulator:
     device: str = "iPhone 17"
     os: str = "27.2"
     shared: bool = False
-
-    def destination(self) -> str:
-        command = ["./simulator", "--device", self.device, "--os", self.os]
-        if self.shared:
-            command.append("--shared")
-        started = time.monotonic()
-        child = subprocess.run(
-            command, stdout=subprocess.PIPE, text=True, env=clean_environment()
-        )
-        timing("simulator", started, exit_status(child.returncode))
-        child.check_returncode()
-        udid = child.stdout.strip()
-        if not udid:
-            raise ValueError("simulator returned no device identifier")
-        return f"platform=iOS Simulator,id={udid}"
 
 
 @dataclass(frozen=True)
@@ -125,15 +113,68 @@ class Scheme:
     def workspace_args(self) -> list[str]:
         return ["-workspace", WORKSPACE, "-scheme", self.name]
 
+
+@dataclass(frozen=True)
+class TestOutput:
+    status: int
+    log: Path
+    result: Path
+
+
+@dataclass(frozen=True)
+class Session:
+    """Keep related commands under one owner for diagnostics and cancellation."""
+
+    work: Path
+    run: Callable = process_group.run
+
+    def logged(self, command: list, log: Path, phase: str, scheme: str = "") -> None:
+        """Stop on setup failures, preserving the original exit code and raw log."""
+        started = time.monotonic()
+        with log.open("wb") as stream:
+            child = self.run(
+                command,
+                stdout=stream,
+                stderr=subprocess.STDOUT,
+                env=clean_environment(),
+            )
+        timing(phase, started, exit_status(child.returncode), scheme)
+        if child.returncode:
+            label = "project generation" if phase == "generate" else phase
+            target = f" for {scheme}" if scheme else ""
+            print(f"error: {label} failed{target}. Tail of {log}:", file=sys.stderr)
+            with log.open(errors="replace") as stream:
+                sys.stderr.writelines(deque(stream, maxlen=30))
+            child.check_returncode()
+
+    def generate(self) -> None:
+        print("==> Regenerating project (./ide --no-open)", flush=True)
+        self.logged(["./ide", "--no-open"], self.work / "generate.log", "generate")
+
+    def destination(self, simulator: Simulator = Simulator()) -> str:
+        command = ["./simulator", "--device", simulator.device, "--os", simulator.os]
+        if simulator.shared:
+            command.append("--shared")
+        started = time.monotonic()
+        child = self.run(
+            command, stdout=subprocess.PIPE, text=True, env=clean_environment()
+        )
+        timing("simulator", started, exit_status(child.returncode))
+        child.check_returncode()
+        udid = child.stdout.strip()
+        if not udid:
+            raise ValueError("simulator returned no device identifier")
+        return f"platform=iOS Simulator,id={udid}"
+
     def build(
-        self, destination: str, work: Path, *, artifact: Path | None = None
+        self, scheme: Scheme, destination: str, *, artifact: Path | None = None
     ) -> None:
-        print(f"==> Building {self.name} for testing", flush=True)
-        logged(
+        print(f"==> Building {scheme.name} for testing", flush=True)
+        self.logged(
             [
                 "xcodebuild",
                 "build-for-testing",
-                *self.workspace_args(),
+                *scheme.workspace_args(),
                 "-configuration",
                 "Debug",
                 "-destination",
@@ -149,77 +190,69 @@ class Scheme:
                     else []
                 ),
             ],
-            work / f"{self.name}-build.log",
+            self.work / f"{scheme.name}-build.log",
             "build",
-            self.name,
+            scheme.name,
         )
 
-
-@dataclass(frozen=True)
-class TestOutput:
-    status: int
-    log: Path
-    result: Path
-
-
-def run_tests(
-    scheme: Scheme,
-    destination: str,
-    work: Path,
-    *,
-    settings: dict[str, str],
-    product: str | None = None,
-    use_file: bool = False,
-    heartbeat: float = 15,
-    status_file: Path | None = None,
-) -> TestOutput:
-    """Run built products. An unsuccessful test can still produce useful results."""
-    name = scheme.name
-    log = work / f"{name}.log"
-    result = work / f"{name}.xcresult"
-    if result.exists():
-        shutil.rmtree(result)
-    # A response file can be reused with different contents. Cache by actual tests.
-    selection = "\n".join((name, *scheme.identifiers))
-    key = hashlib.sha256(selection.encode()).hexdigest()[:12]
-    counts = work / f"counts-{name}-{key}.json"
-    env = clean_environment()
-    if multiplier := env.get("SNAPSHOT_SETTLE_TIMEOUT_MULTIPLIER"):
-        env["TEST_RUNNER_SNAPSHOT_SETTLE_TIMEOUT_MULTIPLIER"] = multiplier
-    env.update({f"TEST_RUNNER_{key}": value for key, value in settings.items()})
-    if use_file:
-        response = work / f"{name}-selection.txt"
-        response.write_text(
-            "".join(f"{identifier}\n" for identifier in scheme.identifiers)
+    def run_tests(
+        self,
+        scheme: Scheme,
+        destination: str,
+        *,
+        settings: dict[str, str],
+        product: Path | None = None,
+        use_file: bool = False,
+        heartbeat: float = 15,
+        status_file: Path | None = None,
+    ) -> TestOutput:
+        """Run built products. An unsuccessful test can still produce useful results."""
+        name = scheme.name
+        log = self.work / f"{name}.log"
+        result = self.work / f"{name}.xcresult"
+        if result.exists():
+            shutil.rmtree(result)
+        # A response file can be reused with different contents. Cache by actual tests.
+        selection = "\n".join((name, *scheme.identifiers))
+        key = hashlib.sha256(selection.encode()).hexdigest()[:12]
+        counts = self.work / f"counts-{name}-{key}.json"
+        env = clean_environment()
+        if multiplier := env.get("SNAPSHOT_SETTLE_TIMEOUT_MULTIPLIER"):
+            env["TEST_RUNNER_SNAPSHOT_SETTLE_TIMEOUT_MULTIPLIER"] = multiplier
+        env.update({f"TEST_RUNNER_{key}": value for key, value in settings.items()})
+        if use_file:
+            response = self.work / f"{name}-selection.txt"
+            response.write_text(
+                "".join(f"{identifier}\n" for identifier in scheme.identifiers)
+            )
+            filters = ["-only-testing", f"@{response}"]
+        else:
+            filters = [f"-only-testing:{item}" for item in scheme.identifiers]
+        print(f"==> Testing {name} on {destination}", flush=True)
+        started = time.monotonic()
+        child = self.run(
+            [
+                "bash",
+                "Tools/Apple/test_output.sh",
+                log,
+                "--counts-file",
+                counts,
+                "--scheme",
+                name,
+                "--heartbeat",
+                str(heartbeat),
+                *(["--status-file", status_file] if status_file else []),
+                *(["--count-images"] if "SNAPSHOT_TIMING" in settings else []),
+                "--",
+                *(["-xctestrun", product] if product else scheme.workspace_args()),
+                "-destination",
+                destination,
+                "-resultBundlePath",
+                result,
+                *filters,
+            ],
+            env=env,
         )
-        filters = ["-only-testing", f"@{response}"]
-    else:
-        filters = [f"-only-testing:{item}" for item in scheme.identifiers]
-    print(f"==> Testing {name} on {destination}", flush=True)
-    started = time.monotonic()
-    child = subprocess.run(
-        [
-            "bash",
-            "Tools/Apple/test_output.sh",
-            log,
-            "--counts-file",
-            counts,
-            "--scheme",
-            name,
-            "--heartbeat",
-            str(heartbeat),
-            *(["--status-file", status_file] if status_file else []),
-            *(["--count-images"] if "SNAPSHOT_TIMING" in settings else []),
-            "--",
-            *(["-xctestrun", product] if product else scheme.workspace_args()),
-            "-destination",
-            destination,
-            "-resultBundlePath",
-            result,
-            *filters,
-        ],
-        env=env,
-    )
-    status = exit_status(child.returncode)
-    timing("test", started, status, name)
-    return TestOutput(status, log, result)
+        status = exit_status(child.returncode)
+        timing("test", started, status, name)
+        return TestOutput(status, log, result)

@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import json
 from pathlib import Path
 import re
-from typing import Optional
+from typing import Iterable, Optional
 import subprocess
 
 from Tools.repository import TEST_PROJECT_MANIFEST, TEST_SUITES
@@ -90,29 +90,60 @@ class GroupedTestSuites:
             if not isinstance(manifest, dict):
                 raise ValueError(f"invalid artifact manifest {manifest_path}")
             if "groupedSuiteOwners" in manifest:
-                owners = manifest["groupedSuiteOwners"]
-                if (
-                    not isinstance(owners, dict)
-                    or not owners
-                    or not all(
-                        isinstance(suite, str)
-                        and suite
-                        and "/" not in suite
-                        and isinstance(bundle, str)
-                        and re.fullmatch(r"\w+Tests", bundle)
-                        and bundle != GROUPED_BUNDLE
-                        for suite, bundle in owners.items()
-                    )
-                ):
-                    raise ValueError(f"invalid groupedSuiteOwners in {manifest_path}")
-                return cls(set(owners.values()), owners)
+                return cls.from_manifest(manifest)
         if require_manifest:
-            # The checkout can contain a different set of suites than the
-            # binary. Only its builder can attest to grouped ownership.
             raise ValueError(
                 "the test artifact manifest must supply groupedSuiteOwners"
             )
         return cls.from_repository(root)
+
+    @classmethod
+    def from_manifest(cls, manifest: dict) -> "GroupedTestSuites":
+        # The checkout can contain a different set of suites than the binary.
+        # Only its builder can attest to grouped ownership.
+        if "groupedSuiteOwners" not in manifest:
+            raise ValueError(
+                "the test artifact manifest must supply groupedSuiteOwners"
+            )
+        owners = manifest["groupedSuiteOwners"]
+        if (
+            not isinstance(owners, dict)
+            or not owners
+            or not all(
+                isinstance(suite, str)
+                and suite
+                and "/" not in suite
+                and isinstance(bundle, str)
+                and re.fullmatch(r"\w+Tests", bundle)
+                and bundle != GROUPED_BUNDLE
+                for suite, bundle in owners.items()
+            )
+        ):
+            raise ValueError("invalid groupedSuiteOwners in artifact manifest")
+        return cls(set(owners.values()), owners)
+
+    def filters(self, identifiers: Iterable[str]) -> list[str]:
+        """Translate logical module selectors for a grouped build without widening coverage."""
+        selected = []
+        for identifier in identifiers:
+            bundle, separator, test = identifier.partition("/")
+            if bundle not in self.bundles:
+                selected.append(identifier)
+            elif separator:
+                suite = test.partition("/")[0]
+                if self.owners.get(suite.partition(".")[0]) != bundle:
+                    raise ValueError(
+                        f"{bundle} has no grouped test suite named {suite!r}"
+                    )
+                selected.append(f"{GROUPED_BUNDLE}/{test}")
+            else:
+                names = sorted(
+                    name for name, owner in self.owners.items() if owner == bundle
+                )
+                if not names:
+                    raise ValueError(f"{bundle} has no grouped test suites")
+                selected.extend(f"{GROUPED_BUNDLE}/{name}" for name in names)
+        return list(dict.fromkeys(selected))
 
     def logical_bundle(self, identifier: str) -> str:
         """Resolve an Xcode case or suite identifier independently of its display name."""

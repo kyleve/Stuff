@@ -19,13 +19,13 @@ class VerificationTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.build = Path(temp.name)
-        self.root = coverage.test_artifacts.REPOSITORY
+        self.root = coverage.repository_root(__file__)
         self.workers = coverage.expected_workers(self.root)
         self.manifest = self.build / "manifest.json"
         self.manifest.write_text(
             json.dumps(
                 {
-                    "formatVersion": coverage.test_artifacts.FORMAT_VERSION,
+                    "formatVersion": coverage.artifacts.FORMAT_VERSION,
                     "commit": "test-build",
                     "workflow": "workflow",
                     "schemes": {

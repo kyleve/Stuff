@@ -23,11 +23,14 @@ def main() -> int:
     settings["SNAPSHOT_RECORD"] = "never"
     xcode.check_snapshot_version()
     work = xcode.work_directory("test", "TEST_WORKDIR")
+    # Flyover owns the entire attempt, including every Xcode subprocess.
+    # Starting a new session here would let a writer escape its cancellation.
+    session = xcode.Session(work, run=subprocess.run)
     if not request.prepared:
-        xcode.generate(work)
-    destination = xcode.Simulator().destination()
-    scheme.build(destination, work)
-    output = xcode.run_tests(scheme, destination, work, settings=settings)
+        session.generate()
+    destination = session.destination()
+    session.build(scheme, destination)
+    output = session.run_tests(scheme, destination, settings=settings)
     print(f"Logs and result bundles: {work}")
     return output.status
 

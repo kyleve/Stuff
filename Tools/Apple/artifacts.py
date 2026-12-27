@@ -1,22 +1,23 @@
-#!/usr/bin/env python3
-"""Create and validate the portable iOS test-build manifest."""
+"""Build, verify and enumerate iOS products shared by several CI workers."""
+
+from __future__ import annotations
 
 import argparse
+from dataclasses import dataclass
 import json
 import os
-import pathlib
+from pathlib import Path
 import platform
 import subprocess
 import sys
 
-
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
-
+from Tools.Apple import xcode
+from Tools.Apple.xcode import Scheme
 from Tools.Testing.grouped_tests import GroupedTestSuites
 
-
-REPOSITORY = pathlib.Path(__file__).resolve().parents[1]
-
+UNIT = "Stuff-iOS-Tests"
+FULL = "Stuff-iOS-FullTests"
+SNAPSHOTS = "StuffSnapshotTests"
 
 FORMAT_VERSION = 2
 
@@ -31,7 +32,7 @@ def environment_metadata():
     xcode_lines = command_output("xcodebuild", "-version").splitlines()
     build_line = next(line for line in xcode_lines if line.startswith("Build version "))
     metadata = {
-        "checkout": str(pathlib.Path.cwd().resolve()),
+        "checkout": str(xcode.ROOT),
         "commit": command_output("git", "rev-parse", "HEAD"),
         "xcodeBuild": build_line.removeprefix("Build version "),
         "sdkBuild": command_output(
@@ -91,6 +92,8 @@ def load_and_validate(root, metadata=None):
             f"test artifact manifest is not valid JSON: {error}"
         ) from error
 
+    if not isinstance(manifest, dict):
+        raise ValueError(f"invalid test artifact manifest: {manifest_path}")
     if manifest.get("formatVersion") != FORMAT_VERSION:
         raise ValueError(
             f"unsupported test artifact formatVersion {manifest.get('formatVersion')}; "
@@ -139,29 +142,60 @@ def load_and_validate(root, metadata=None):
     return manifest
 
 
-def resolved_paths(root, schemes, metadata=None, unit_schemes=()):
+@dataclass(frozen=True)
+class Product:
+    scheme: Scheme
+    path: Path
+
+
+def resolve(
+    root: Path, requests: tuple[Scheme, ...], metadata=None
+) -> tuple[Product, ...]:
+    """Resolve every request, including grouped filters, from one verified manifest."""
     root = root.resolve()
     manifest = load_and_validate(root, metadata)
-    if unit_schemes:
-        # A focused build contains the module targets. A full build contains
-        # the grouped target. Either artifact supports the logical unit filters.
-        available = [name for name in unit_schemes if name in manifest["schemes"]]
-        if available:
-            schemes = [
-                available[0]
-                if name in unit_schemes and name not in manifest["schemes"]
-                else name
-                for name in schemes
-            ]
-    missing = [scheme for scheme in schemes if scheme not in manifest["schemes"]]
-    if missing:
-        raise ValueError(
-            f"test artifact manifest has no scheme named {', '.join(missing)}"
+    paths = manifest["schemes"]
+    products = []
+    for request in requests:
+        name, identifiers = request.name, request.identifiers
+        # A focused build has individual modules. The full build groups them.
+        # Both satisfy a unit request, but Xcode needs the actual suite names.
+        if name == UNIT and UNIT not in paths and FULL in paths:
+            name = FULL
+        elif name == FULL and FULL not in paths and not identifiers and UNIT in paths:
+            # A filtered FULL request names the grouped binary itself.
+            # It cannot be satisfied by the individual module products.
+            name = UNIT
+        if name not in paths:
+            raise ValueError(f"test artifact manifest has no scheme named {name}")
+        if name == FULL and identifiers:
+            suites = GroupedTestSuites.from_manifest(manifest)
+            identifiers = tuple(suites.filters(identifiers))
+        products.append(
+            Product(Scheme(name, identifiers), (root / paths[name]).resolve())
         )
-    return {
-        scheme: str((root / manifest["schemes"][scheme]).resolve())
-        for scheme in schemes
-    }
+    return tuple(products)
+
+
+def build(schemes: tuple[Scheme, ...], root: Path, session: xcode.Session) -> None:
+    root.mkdir(parents=True, exist_ok=True)
+    root = root.resolve()
+    names = [scheme.name for scheme in schemes]
+    # A failed rebuild can leave a mix of old and new products at the same SHA.
+    # Retire the previous evidence before Xcode touches any of them.
+    (root / "manifest.json").unlink(missing_ok=True)
+    for scheme in schemes:
+        session.build(scheme, "generic/platform=iOS Simulator", artifact=root)
+    owners = (
+        GroupedTestSuites.from_repository(xcode.ROOT).owners if FULL in names else None
+    )
+    create_manifest(root, names, grouped_suite_owners=owners)
+    print(f"Created {root / 'manifest.json'} for {len(names)} schemes")
+    size = subprocess.check_output(
+        ["du", "-sk", root / "DerivedData/Build/Products"]
+    ).split()[0]
+    metrics = {"bytes": int(size) * 1024, "schemes": len(names)}
+    print("CI_ARTIFACT " + json.dumps(metrics, separators=(",", ":")), flush=True)
 
 
 def suite_identifiers(document):
@@ -206,63 +240,49 @@ def suite_identifiers(document):
     return sorted(suites)
 
 
-def parse_args():
-    parser = argparse.ArgumentParser()
-    subparsers = parser.add_subparsers(dest="command", required=True)
-
-    create = subparsers.add_parser("create")
-    create.add_argument("--root", type=pathlib.Path, required=True)
-    create.add_argument("--scheme", action="append", required=True)
-
-    resolve = subparsers.add_parser("resolve")
-    resolve.add_argument("--root", type=pathlib.Path, required=True)
-    resolve.add_argument("--scheme", required=True)
-
-    resolve_all = subparsers.add_parser("resolve-all")
-    resolve_all.add_argument("--root", type=pathlib.Path, required=True)
-    resolve_all.add_argument("--scheme", action="append", required=True)
-    resolve_all.add_argument("--unit-schemes", nargs=2, default=())
-    resolve_all.add_argument("--names-only", action="store_true")
-
-    suites = subparsers.add_parser("suites")
-    suites.add_argument("--input", type=pathlib.Path, required=True)
-    suites.add_argument("--output", type=pathlib.Path, required=True)
-    return parser.parse_args()
-
-
-def main():
-    args = parse_args()
-    try:
-        if args.command == "create":
-            owners = None
-            if "Stuff-iOS-FullTests" in args.scheme:
-                owners = GroupedTestSuites.from_repository(REPOSITORY).owners
-            manifest = create_manifest(
-                args.root, args.scheme, grouped_suite_owners=owners
-            )
-            print(
-                f"Created {args.root / 'manifest.json'} for {len(manifest['schemes'])} schemes"
-            )
-        elif args.command == "resolve":
-            print(resolved_paths(args.root, [args.scheme])[args.scheme])
-        elif args.command == "resolve-all":
-            paths = resolved_paths(
-                args.root, args.scheme, unit_schemes=args.unit_schemes
-            )
-            if args.names_only:
-                print("\n".join(paths))
-            else:
-                print(json.dumps(paths, sort_keys=True))
-        elif args.command == "suites":
-            suites = suite_identifiers(json.loads(args.input.read_text()))
-            if not suites:
-                raise ValueError("test enumeration contained no suites")
-            args.output.write_text("".join(f"{suite}\n" for suite in suites))
-            print(f"Wrote {len(suites)} suites to {args.output}")
-    except (OSError, ValueError, subprocess.CalledProcessError) as error:
-        print(f"error: {error}", file=sys.stderr)
-        raise SystemExit(1) from error
+def enumerate_suites(
+    product: Product, destination: str, session: xcode.Session, output: Path
+) -> None:
+    name = product.scheme.name
+    raw = session.work / f"{name}-enumeration.json"
+    raw.unlink(missing_ok=True)
+    session.logged(
+        [
+            "xcodebuild",
+            "test-without-building",
+            "-xctestrun",
+            product.path,
+            "-destination",
+            destination,
+            "-enumerate-tests",
+            "-test-enumeration-style",
+            "hierarchical",
+            "-test-enumeration-format",
+            "json",
+            "-test-enumeration-output-path",
+            raw,
+        ],
+        session.work / f"{name}-enumeration.log",
+        "enumerate",
+        name,
+    )
+    suites = suite_identifiers(json.loads(raw.read_text()))
+    if not suites:
+        raise ValueError("test enumeration contained no suites")
+    output.write_text("".join(f"{suite}\n" for suite in suites))
+    print(f"Wrote {len(suites)} suites to {output}")
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(
+        description="Validate both CI schemes before simulator setup."
+    )
+    parser.add_argument("root", type=Path)
+    args = parser.parse_args()
+    try:
+        manifest = load_and_validate(args.root)
+        if not {FULL, SNAPSHOTS} <= manifest["schemes"].keys():
+            raise ValueError(f"CI requires both {FULL} and {SNAPSHOTS}")
+        print(json.dumps(manifest["schemes"], sort_keys=True))
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        sys.exit(f"error: {error}")

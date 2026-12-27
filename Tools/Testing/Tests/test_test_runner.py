@@ -8,9 +8,8 @@ from unittest.mock import patch
 from Tools.Testing.test_runner import (
     ProgressReporter,
     failure_report,
-    grouped_filters,
-    snapshot_bundles,
 )
+from Tools.Testing.test_targets import snapshot_bundles
 
 
 class Clock:
@@ -30,7 +29,7 @@ class TestRunnerTests(unittest.TestCase):
             owners={"Writes": "CoreTests", "Reads": "CoreTests", "Views": "UITests"},
         )
         self.assertEqual(
-            grouped_filters(
+            suites.filters(
                 [
                     "CoreTests",
                     "UITests/Views/Nested/works()",
@@ -38,7 +37,6 @@ class TestRunnerTests(unittest.TestCase):
                     "HostTests/Separate",
                     "CoreTests/Reads",
                 ],
-                suites,
             ),
             [
                 "GroupedLibraryTests/Reads",
@@ -49,7 +47,7 @@ class TestRunnerTests(unittest.TestCase):
             ],
         )
         with self.assertRaisesRegex(ValueError, "CoreTests has no grouped test suite"):
-            grouped_filters(["CoreTests/Views"], suites)
+            suites.filters(["CoreTests/Views"])
 
     def test_progress_uses_images_without_a_cached_test_total(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -88,7 +86,7 @@ class TestRunnerTests(unittest.TestCase):
                 [
                     '◇ Suite "Readable suite" started.',
                     '◇ Test "Stores the wrapped value" started.',
-                    '✔ Test "Stores the wrapped value" passed after 0.001 seconds.',
+                    '2026-12-26 23:39:✔ Test "Stores the wrapped value" passed after 0.001 seconds.',
                     "\u200b✔ Test values(_:) with 200 test cases passed after 0.064 seconds.",
                     "━ Test expectedIssue() passed after 0.075 seconds with 1 known issue.",
                     "\u200b━ Test retry(_:) with 2 test cases passed after 0.069 seconds with 2 known issues.",
@@ -345,7 +343,7 @@ class TestRunnerTests(unittest.TestCase):
             report = failure_report(document, "/tmp/grouped.xcresult")
         self.assertIn("./test --only 'CoreTests/standalone()'", report)
         self.assertEqual(
-            grouped_filters(["CoreTests/standalone()"], inventory),
+            inventory.filters(["CoreTests/standalone()"]),
             ["GroupedLibraryTests/standalone()"],
         )
 

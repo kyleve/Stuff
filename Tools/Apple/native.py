@@ -2,19 +2,18 @@
 
 from __future__ import annotations
 
-import json
+from pathlib import Path
 import re
 import subprocess
 import sys
 
-from Tools.Apple import xcode
-from Tools.Apple.xcode import Scheme
+from Tools.Apple import artifacts, xcode
+from Tools.Apple.artifacts import FULL, SNAPSHOTS, UNIT
+from Tools.Apple.xcode import Scheme, TestOutput
+from Tools.Testing import snapshot_reports
 from Tools.Testing.grouped_tests import GROUPED_BUNDLE, GroupedTestSuites
-from Tools.Testing.test_runner import grouped_filters
+from Tools.Testing.test_runner import failure_report
 
-UNIT = "Stuff-iOS-Tests"
-FULL = "Stuff-iOS-FullTests"
-SNAPSHOTS = "StuffSnapshotTests"
 MR_SNAPSHOTS = "MrReviewSnapshotTests"
 MR_BUNDLES = {
     "MrReviewCoreTests",
@@ -22,7 +21,6 @@ MR_BUNDLES = {
     "MrReviewTests",
     "MrReviewUISnapshotTests",
 }
-ARTIFACT = (sys.executable, "-B", ".circleci/test_artifacts.py")
 
 
 def full_schemes(*, units: bool, images: bool) -> tuple[Scheme, ...]:
@@ -63,183 +61,96 @@ def focused_schemes(identifiers: list[str], *, artifact: bool) -> tuple[Scheme, 
     return tuple(Scheme(name, tuple(ids)) for name, ids in selected.items())
 
 
-def scheme_args(schemes):
-    return [word for scheme in schemes for word in ("--scheme", scheme.name)]
-
-
-def build_artifacts(schemes, root, work):
-    root.mkdir(parents=True, exist_ok=True)
-    root = root.resolve()
-    for scheme in schemes:
-        scheme.build("generic/platform=iOS Simulator", work, artifact=root)
-    subprocess.run(
-        [*ARTIFACT, "create", "--root", root, *scheme_args(schemes)], check=True
-    )
-    size = subprocess.check_output(
-        ["du", "-sk", root / "DerivedData/Build/Products"]
-    ).split()[0]
-    print(
-        "CI_ARTIFACT "
-        + json.dumps({"bytes": int(size) * 1024, "schemes": len(schemes)})
-    )
-
-
-def product_schemes(schemes, root):
-    names = subprocess.check_output(
-        [
-            *ARTIFACT,
-            "resolve-all",
-            "--root",
-            root,
-            "--unit-schemes",
-            UNIT,
-            FULL,
-            "--names-only",
-            *scheme_args(schemes),
-        ],
-        text=True,
-    ).splitlines()
-    print("Validated test artifacts before simulator boot.", flush=True)
-    return tuple(
-        Scheme(name, request.identifiers) for name, request in zip(names, schemes)
-    )
-
-
-def translated(scheme, manifest):
-    if scheme.name != FULL or not scheme.identifiers:
-        return scheme
-    if not manifest and all(
-        item.partition("/")[0] == GROUPED_BUNDLE for item in scheme.identifiers
+def local_scheme(request: Scheme) -> Scheme:
+    if request.name != FULL or all(
+        item.partition("/")[0] == GROUPED_BUNDLE for item in request.identifiers
     ):
-        return scheme
-    suites = GroupedTestSuites.from_manifest_or_repository(
-        xcode.ROOT,
-        manifest,
-        require_manifest=manifest is not None,
-    )
-    return Scheme(FULL, tuple(grouped_filters(scheme.identifiers, suites)))
+        return request
+    suites = GroupedTestSuites.from_repository(xcode.ROOT)
+    return Scheme(FULL, tuple(suites.filters(request.identifiers)))
 
 
-def enumerate_suites(scheme, path, destination, work, output):
-    raw = work / f"{scheme.name}-enumeration.json"
-    xcode.logged(
-        [
-            "xcodebuild",
-            "test-without-building",
-            "-xctestrun",
-            path,
-            "-destination",
-            destination,
-            "-enumerate-tests",
-            "-test-enumeration-style",
-            "hierarchical",
-            "-test-enumeration-format",
-            "json",
-            "-test-enumeration-output-path",
-            raw,
-        ],
-        work / f"{scheme.name}-enumeration.log",
-        "enumerate",
-        scheme.name,
-    )
-    subprocess.run(
-        [*ARTIFACT, "suites", "--input", raw, "--output", output], check=True
-    )
+def snapshot_rows(outputs: list[TestOutput], path: Path, marker: str) -> list[dict]:
+    pattern = re.compile(marker + r" (\{.*\})")
+    with path.open("w") as stream:
+        for output in outputs:
+            with output.log.open(errors="replace") as log:
+                for line in log:
+                    if match := pattern.search(line):
+                        print(match[1], file=stream)
+    return snapshot_reports.load_json_lines(path)
 
 
-def reports(outputs, options, work, manifest):
-    if any(output.status for output in outputs):
+def report(
+    outputs: list[TestOutput],
+    work: Path,
+    *,
+    manifest: Path | None,
+    timings: bool,
+    review: bool,
+    recording: bool,
+) -> int:
+    status = next((result.status for result in outputs if result.status), 0)
+    if status:
         print("\nFAILURES", flush=True)
         for output in outputs:
-            if not output.result.is_dir():
+            if not output.status or not output.result.is_dir():
                 continue
-            path = work / "failures.json"
-            with path.open("wb") as stream:
-                subprocess.run(
-                    [
-                        "xcrun",
-                        "xcresulttool",
-                        "get",
-                        "test-results",
-                        "tests",
-                        "--path",
-                        output.result,
-                    ],
-                    stdout=stream,
-                    stderr=subprocess.DEVNULL,
+            try:
+                tests = xcode.read_result(output.result)
+                report = failure_report(tests, str(output.result), manifest=manifest)
+                if report:
+                    print(report)
+            except (OSError, ValueError, subprocess.CalledProcessError) as error:
+                print(f"warning: cannot read {output.result}: {error}", file=sys.stderr)
+    try:
+        if timings:
+            print("\nSNAPSHOT CAPTURE PHASES")
+            rows = snapshot_rows(outputs, work / "timings.jsonl", "SNAPSHOT_TIMING")
+            print(
+                snapshot_reports.timing_report(
+                    rows,
+                    detailed=False,
+                    empty_message="no timing lines — was this a snapshot scheme?",
                 )
-            subprocess.run(
-                [
-                    sys.executable,
-                    "-B",
-                    "-m",
-                    "Tools.Testing.test_runner",
-                    "failures",
-                    "--result",
-                    output.result,
-                    "--tests-json",
-                    path,
-                    *(["--manifest", manifest] if manifest else []),
-                ]
             )
-    for enabled, heading, marker, command, filename in (
-        (
-            options.timings,
-            "SNAPSHOT CAPTURE PHASES",
-            "SNAPSHOT_TIMING",
-            "timings",
-            "timings.jsonl",
-        ),
-        (
-            options.review,
-            "SNAPSHOT DIFFERENCES",
-            "SNAPSHOT_DIFF",
-            "differences",
-            "diffs.jsonl",
-        ),
-    ):
-        if enabled:
-            print(f"\n{heading}", flush=True)
-            rows = work / filename
-            with rows.open("w") as stream:
-                for output in outputs:
-                    with output.log.open(errors="replace") as log:
-                        for line in log:
-                            if match := re.search(marker + r" (\{.*\})", line):
-                                print(match[1], file=stream)
-            args = [
-                sys.executable,
-                "-B",
-                "-m",
-                "Tools.Testing.snapshot_reports",
-                command,
-                rows,
-            ]
-            if (
-                command == "differences"
-                and options.record
-                and options.record != "never"
-            ):
-                args.append("--recording")
-            subprocess.run(args, check=True)
+        if review:
+            print("\nSNAPSHOT DIFFERENCES")
+            rows = snapshot_rows(outputs, work / "diffs.jsonl", "SNAPSHOT_DIFF")
+            print(snapshot_reports.difference_report(rows, is_recording=recording))
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        print(f"error: cannot generate snapshot report: {error}", file=sys.stderr)
+        return status or 1
+    return status
 
 
-def run(schemes, options, work) -> int:
+def run(schemes: tuple[Scheme, ...], options, work: Path) -> int:
+    session = xcode.Session(work)
     if any(s.name in (SNAPSHOTS, MR_SNAPSHOTS) for s in schemes):
         xcode.check_snapshot_version()
-    root = options.test_artifacts
-    if not root and not options.no_generate:
-        xcode.generate(work)
+    if not options.test_artifacts and not options.no_generate:
+        session.generate()
     if options.build_artifacts:
-        build_artifacts(schemes, options.build_artifacts, work)
+        artifacts.build(schemes, options.build_artifacts, session)
         return 0
-    manifest = root / "manifest.json" if root else None
+
+    simulator = xcode.Simulator(options.device, options.os, options.shared)
+    root = options.test_artifacts
     if root:
-        schemes = product_schemes(schemes, root)
-    schemes = [translated(scheme, manifest) for scheme in schemes]
-    destination = xcode.Simulator(
-        options.device, options.os, options.shared
-    ).destination()
+        products = artifacts.resolve(root, schemes)
+        print("Validated test artifacts before simulator boot.", flush=True)
+        destination = session.destination(simulator)
+        if options.enumerate_suites:
+            (product,) = products
+            artifacts.enumerate_suites(
+                product, destination, session, options.enumerate_suites
+            )
+            return 0
+        runs = [(product.scheme, product.path) for product in products]
+    else:
+        runs = [(local_scheme(scheme), None) for scheme in schemes]
+        destination = session.destination(simulator)
+
     settings = {}
     if options.record:
         settings["SNAPSHOT_RECORD"] = options.record
@@ -247,26 +158,15 @@ def run(schemes, options, work) -> int:
         settings["SNAPSHOT_TIMING"] = "1"
     if options.review:
         settings["SNAPSHOT_DIFF"] = "1"
+
     outputs = []
-    for scheme in schemes:
-        path = None
-        if root:
-            path = subprocess.check_output(
-                [*ARTIFACT, "resolve", "--root", root, "--scheme", scheme.name],
-                text=True,
-            ).strip()
-            if options.enumerate_suites:
-                enumerate_suites(
-                    scheme, path, destination, work, options.enumerate_suites
-                )
-                return 0
-        elif not options.no_build:
-            scheme.build(destination, work)
+    for scheme, path in runs:
+        if path is None and not options.no_build:
+            session.build(scheme, destination)
         outputs.append(
-            xcode.run_tests(
+            session.run_tests(
                 scheme,
                 destination,
-                work,
                 settings=settings,
                 product=path,
                 use_file=bool(options.only_file),
@@ -274,6 +174,11 @@ def run(schemes, options, work) -> int:
                 status_file=options.status_file,
             )
         )
-    status = next((result.status for result in outputs if result.status), 0)
-    reports(outputs, options, work, manifest)
-    return status
+    return report(
+        outputs,
+        work,
+        manifest=root / "manifest.json" if root else None,
+        timings=options.timings,
+        review=options.review,
+        recording=options.record not in (None, "never"),
+    )

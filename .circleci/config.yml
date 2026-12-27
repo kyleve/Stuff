@@ -258,8 +258,7 @@ commands:
       - run:
           name: Validate both schemes before simulator setup
           command: |
-            python3 .circleci/test_artifacts.py resolve-all --root ci-test-build \
-              --scheme Stuff-iOS-FullTests --scheme StuffSnapshotTests
+            python3 -B -m Tools.Apple.artifacts ci-test-build
       - validate_simulator_environment
 
   run_with_timeout:

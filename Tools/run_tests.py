@@ -10,6 +10,7 @@ import shlex
 import subprocess
 import sys
 
+from Tools import process_group
 from Tools.Apple import macros, native, xcode
 
 FLYOVER = ("bash", "Apple/Shared/Flyover/Tools/Tests/flyover_test.sh")
@@ -174,7 +175,6 @@ def parse(arguments):
 
 @dataclass(frozen=True)
 class Plan:
-    models: bool
     checks: tuple[tuple[str, ...], ...]
     macros: bool
     schemes: tuple[xcode.Scheme, ...]
@@ -198,6 +198,8 @@ def select(options, scopes, *, has_mr_review: bool) -> Plan:
         if len(options.only_file) != 1:
             raise ValueError("provide only one --only-file")
         path = options.only_file[0]
+        if not path.is_file():
+            raise ValueError(f"--only-file requires a regular file: {path}")
         lines = [line.strip() for line in path.read_text().splitlines() if line.strip()]
         if not lines:
             raise ValueError(f"--only-file contains no test identifiers: {path}")
@@ -227,7 +229,8 @@ def select(options, scopes, *, has_mr_review: bool) -> Plan:
 
     checks = []
     if not named and not explicit:
-        models = not broad and not artifact
+        if not broad and not artifact:
+            checks.append(("./tla-check",))
         units = broad != "--snapshots"
         schemes = native.full_schemes(units=units, images=broad != "--all")
         if not options.skip_host_tests and not options.test_artifacts:
@@ -242,7 +245,6 @@ def select(options, scopes, *, has_mr_review: bool) -> Plan:
                 if not options.build_artifacts:
                     checks.append(BACKUPS)
     else:
-        models = False
         identifiers = [item for item in named if item not in HOST_BUNDLES] + explicit
         schemes = native.focused_schemes(identifiers, artifact=artifact)
         if options.only_file and len(schemes) != 1:
@@ -251,17 +253,15 @@ def select(options, scopes, *, has_mr_review: bool) -> Plan:
         checks.append(MR_REVIEW)
     if options.build_artifacts and not schemes:
         raise ValueError("--build-artifacts needs at least one iOS scheme")
-    return Plan(models, tuple(checks), "PeriscopeMacrosTests" in hosts, schemes)
+    return Plan(tuple(checks), "PeriscopeMacrosTests" in hosts, schemes)
 
 
 def main(arguments=None) -> int:
     options, scopes = parse(arguments)
     plan = select(options, scopes, has_mr_review=(xcode.ROOT / MR_REVIEW[-1]).is_file())
-    if plan.models:
-        subprocess.run(["./tla-check"], check=True)
     for command in plan.checks:
         print(f"==> {shlex.join(command)}", flush=True)
-        subprocess.run(command, check=True, env=xcode.clean_environment())
+        process_group.run(command, check=True, env=xcode.clean_environment())
     if not plan.schemes and not plan.macros:
         return 0
 
