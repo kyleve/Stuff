@@ -1,14 +1,43 @@
 [importlinter]
-root_package = Tools
+root_packages =
+    Tools
+    Apple.Apps.Where.RegionKit.Tools
 include_external_packages = True
 
 [importlinter:contract:cycles]
-name = Python packages under Tools must not form cycles
+name = Python packages in Tools and RegionKit must not form cycles
 type = acyclic_siblings
 ancestors =
     Tools
     Tools.**
+    Apple.Apps.Where.RegionKit.Tools
+    Apple.Apps.Where.RegionKit.Tools.**
 depth = 0
+
+[importlinter:contract:region-bundle]
+name = Callers must use the public RegionKit bundle
+type = protected
+protected_modules =
+    Apple.Apps.Where.RegionKit.Tools.bundle.*
+allowed_importers =
+    Apple.Apps.Where.RegionKit.Tools.bundle
+
+[importlinter:contract:region-europe]
+name = European conversion must work without North American sources
+type = forbidden
+source_modules =
+    Apple.Apps.Where.RegionKit.Tools.gis.europe
+forbidden_modules =
+    Apple.Apps.Where.RegionKit.Tools.gis.north_america
+    Apple.Apps.Where.RegionKit.Tools.gis.statcan_topology
+
+[importlinter:contract:region-command]
+name = Only RegionKit tests may import the executable
+type = protected
+protected_modules =
+    Apple.Apps.Where.RegionKit.Tools.command
+allowed_importers =
+    Apple.Apps.Where.RegionKit.Tools.Tests
 
 [importlinter:contract:ipa-interface]
 name = Callers must use the public IPA reader

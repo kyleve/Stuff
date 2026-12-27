@@ -298,6 +298,8 @@ December 26, 2026. The [first proposal](https://github.com/kyleve/Stuff/blob/97d
 
 December 26, 2026. The [first Python plan](https://github.com/kyleve/Stuff/blob/c1ea22c0b8de30856af00991df3c94e225c6fdf6/Plans/2026-12-23-repository-boundaries/06-region-release.md) kept a bare write and automatic recovery. The owner chose [one local command](#which-command-owns-each-write) and a separate restart. [Interruption trials](README.md#what-can-recovery-throw-away) showed that we can discard progress and install the whole verified set again. Keep the saved files until that succeeds. See [Q-49–50](README.md#questions-and-resolutions).
 
+December 26, 2026. **Keep the file handoff.** A `gb` search alias changes the index alone. The offline builder can check it without a converter, compiler or installed app. A new publisher vintage still needs conversion and credit review. A new fixed view needs both a drawing definition and a Swift request. The independent consumer test compares those requests with the index. Keeping that small overlap catches a missing view even if the builder never declared it. The [review](#what-changed-during-review) found no need for a compatibility launcher or another cleanup phase.
+
 ## Progress and execution record
 
 - [x] Make replay cache-only.
@@ -323,10 +325,24 @@ In disposable checkouts we stopped processes after moving the installed index or
 
 A disposable macOS build of the same loader and path cache tracked Lisbon and drew two dots for Lisbon and the Azores. Truncating Portugal’s wide file triggered the debug assertion on request. In release, a missing or truncated file produced one fault with restricted location and error fields. Only the wide path and its dots disappeared. Tracking, the stamp and the ordinary watermark still worked with full detail removed. Restoring the file brought both dots back through the same cache. Explicit full detail, cancellation and `.other` passed independently.
 
+**Step 6.** Added [the RegionKit rules](../../Tools/README.md#python-imports-under-tools) to the [existing check](../../Tools/Architecture/python_imports.py). `mise exec -- npm run lint` covered 217 Python sources, including all 31 RegionKit files, and kept all 11 contracts. `mise exec -- npm run test:lint` passed eight lint examples and 24 Python import tests. A missing test package marker hid real files from the graph. A new import in `gis/__init__.py` could load North America before Europe’s own imports. Both now fail [mutation tests](../../Tools/Architecture/Tests/python_imports.py).
+
+The [acceptance commands](#acceptance-and-verification) passed on macOS. The full tool run passed 693 Python tests and 140 Ruby tests with 1,069 assertions. The 24 RegionKit command and bundle tests, 23 separate GIS tests and direct `regions check` ran with neither Swift nor Ruby on `PATH`. In a disposable checkout each runner caught its own injected failure and ignored the other one. After review the native suites and four snapshots passed again, including a tracking point off Lisbon that falls outside the display boundary. No baseline, release input or shipped byte changed.
+
+### What changed during review?
+
+Independent reviewers checked correctness, architecture, simplicity, lifecycle, test design and readability against the [approved revision](https://github.com/kyleve/Stuff/tree/8053f2701614ee0ac438be9aabd6f51fd0686bd0). We traced the [alias edit](#what-happens-when-a-name-changes) and considered a new country, view and publisher vintage.
+
+- A missing country removed its own seam checks. A malformed code could even write outside staging. The [converter](../../Apple/Apps/Where/RegionKit/Tools/gis/europe.py) and offline reader now require the same complete membership. Verify Boolean roles before fetching. The 21 cached rows reproduced all 23 European files again without the North American converter. No publisher was contacted.
+- The [builder](../../Apple/Apps/Where/RegionKit/Tools/bundle/) now parses the same bytes it verified. It checks all view names before writing. A duplicate, a path and `full` failed before staging. A misplaced file beside the index also fails. A successful empty download cannot become a cache entry. Replay rejects an extra unused pin or a changed result.
+- Release schema mutations now exercise the public builder without the installer. The installer tests compare all recovered targets with the saved set and verify that bad JSON names the damaged inventory. The [app](../../Apple/Apps/Where/RegionKit/Sources/RegionArtwork+Loading.swift) distinguishes a bad index from an unreadable drawing and checks cancellation after decoding.
+
+**Limit.** All 47 North American URLs matched the installed lock. None of the original downloads were available. We verified the catalog and boundaries from the checked-in conversion, exercised replay with fixtures and left historical conversion and its original accuracy run unverified. See [the decision](#decisions-and-revisions).
+
 ## Refinement trigger and resume point
 
-Enforce the import rules for both Python roots. Verify discovery, outputs and acceptance, then review and publish the phase.
+All six steps are implemented and verified locally. Publish the implementation to [#820](https://github.com/kyleve/Stuff/pull/820), check its hosted results and record the handoff.
 
 ## Outcome
 
-Pending implementation and acceptance.
+Local acceptance passed. Hosted verification is pending.

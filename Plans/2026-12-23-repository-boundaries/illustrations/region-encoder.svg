@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="496" height="346" viewBox="0 0 496 346" role="img" aria-labelledby="title desc">
   <title id="title">How a tracking polygon gets its bytes</title>
-  <desc id="desc">During North American replay, the Ruby command starts the Python converter. Tracking certification starts Ruby to encode polygons. With the proposed Python command both calls are imports. An offline build imports the same encoder directly and skips conversion.</desc>
+  <desc id="desc">Before Phase 06, North American replay started Python from Ruby and called Ruby again to encode each tracking polygon. The command, converter and encoder now run in one Python process. An offline build imports the same encoder directly and skips conversion.</desc>
   <rect width="496" height="346" fill="#fff"/>
   <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" text-anchor="middle" fill="#162e44" font-size="18">
     <text x="248" y="30" font-size="22" font-weight="bold">Who encodes a tracking polygon?</text>
@@ -23,7 +23,7 @@
         <path stroke-dasharray="6 4" d="M135 0H189M307 0H361"/>
         <path d="M182 -6L189 0L182 6M354 -6L361 0L354 6"/>
       </g>
-      <text x="248" y="52" font-weight="bold" fill="#874308">Today · Two subprocess calls</text>
+      <text x="248" y="52" font-weight="bold" fill="#874308">Before 06 · Two subprocess calls</text>
     </g>
     <path d="M24 213H472" stroke="#c7d4de"/>
     <g transform="translate(0 260)">
@@ -32,7 +32,7 @@
       <text x="248" y="6">Python</text>
       <text x="420" y="6">Python</text>
       <path d="M135 0H189M182 -6L189 0L182 6M307 0H361M354 -6L361 0L354 6" stroke="#226d64" stroke-width="2.2" fill="none"/>
-      <text x="248" y="52" font-weight="bold" fill="#166158">Proposed · Two calls in one process</text>
+      <text x="248" y="52" font-weight="bold" fill="#166158">Phase 06 · Two calls in one process</text>
     </g>
   </g>
 </svg>

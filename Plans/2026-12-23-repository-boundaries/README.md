@@ -11,7 +11,7 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**Executing [06 · RegionKit](06-region-release.md) in [#820](https://github.com/kyleve/Stuff/pull/820).** December 26, 2026. The owner authorized the [reviewed plan](https://github.com/kyleve/Stuff/blob/8053f2701614ee0ac438be9aabd6f51fd0686bd0/Plans/2026-12-23-repository-boundaries/06-region-release.md). [02](02-boundary-trials.md) and [04.2](04.2-python-fixtures.md#outcome) are complete. [Step 5](06-region-release.md#progress-and-execution-record) is verified. Enforce the import rules for both Python roots. Verify discovery, outputs and acceptance, then review and publish the phase. [06a](06a-command-ownership.md) remains an outline.
+**Executing [06 · RegionKit](06-region-release.md) in [#820](https://github.com/kyleve/Stuff/pull/820).** December 26, 2026. The owner authorized the [reviewed plan](https://github.com/kyleve/Stuff/blob/8053f2701614ee0ac438be9aabd6f51fd0686bd0/Plans/2026-12-23-repository-boundaries/06-region-release.md). [02](02-boundary-trials.md) and [04.2](04.2-python-fixtures.md#outcome) are complete. [Implementation, acceptance and independent review](06-region-release.md#progress-and-execution-record) are complete locally. Publish and check the hosted results. [06a](06a-command-ownership.md) remains an outline.
 
 ### Earlier checkpoints
 

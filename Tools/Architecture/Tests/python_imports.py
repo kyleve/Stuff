@@ -12,6 +12,7 @@ from Tools.repository import repository_root
 
 
 CHECKER = "Tools/Architecture/python_imports.py"
+REGIONKIT = "Apple.Apps.Where.RegionKit.Tools"
 SIGNING = ("circleci_archive", "signing_profiles")
 PUBLICATION = (
     "installer_distribution",
@@ -75,6 +76,26 @@ class PythonImportTests(unittest.TestCase):
         )
         self.write("Tools/InstallerKit/ipa/__init__.py")
         self.write("Tools/InstallerKit/ipa/_reader.py")
+
+        for module in (
+            "__init__",
+            "command",
+            "installer",
+            "release_format",
+            "tiny_wkb",
+            "bundle.__init__",
+            "bundle._catalog",
+            "gis.__init__",
+            "gis.europe",
+            "gis.north_america",
+            "gis.statcan_topology",
+            "Tests.__init__",
+        ):
+            self.write_region_module(module)
+
+    def write_region_module(self, name, source=""):
+        path = f"{REGIONKIT}.{name}".replace(".", "/") + ".py"
+        return self.write(path, source)
 
     def git(self, *args):
         subprocess.run(["git", *args], cwd=self.root, env=self.env, check=True)
@@ -179,6 +200,73 @@ class PythonImportTests(unittest.TestCase):
                 self.lint(failure=f"{owner} -> {dependency}")
                 module.write_text("import plistlib")
         self.lint()
+
+    def test_regionkit_sources_cannot_disappear_or_import_their_public_reexport(self):
+        path = self.write_region_module("Tests.Commands.test_build")
+        self.lint(failure=f"missing from import graph:\n{path.relative_to(self.root)}")
+        self.write_region_module("Tests.Commands.__init__")
+        self.write_region_module("bundle.__init__", "from ._catalog import build")
+        helper = self.write_region_module("bundle._catalog", "from .. import tiny_wkb")
+        self.lint()
+        helper.write_text("from ..bundle import build")
+        self.lint(failure="Python module cycle:")
+
+    def test_regionkit_sibling_packages_cannot_cycle_through_different_files(self):
+        for package in ("first", "second"):
+            self.write_region_module(f"bundle.{package}.__init__")
+            self.write_region_module(f"bundle.{package}.reader")
+        self.write_region_module("bundle.first.writer", "from ..second import reader")
+        self.lint()
+        self.write_region_module("bundle.second.writer", "from ..first import reader")
+        self.lint(failure=f"No cycles are allowed in {REGIONKIT}.bundle.")
+
+    def test_regionkit_callers_use_the_public_bundle_including_tests(self):
+        test = self.write_region_module(
+            "Tests.test_new", f"from {REGIONKIT}.bundle import build"
+        )
+        self.lint()
+        test.write_text(f"from {REGIONKIT}.bundle._catalog import build")
+        self.lint(failure="Callers must use the public RegionKit bundle BROKEN")
+
+    def test_regionkit_owners_keep_offline_operations_independent_of_conversion(self):
+        self.write_region_module("bundle.__init__", "from . import _new")
+        self.write_region_module(
+            "gis.europe", "def fetch():\n    import pyarrow.parquet"
+        )
+        for name, source in (
+            ("bundle._new", "from .. import installer"),
+            ("bundle._new", "from ..gis import europe"),
+            ("bundle._new", "import shapely"),
+            ("installer", "from .gis import north_america"),
+            ("installer", "import release_format"),
+            ("command", "import numpy"),
+            ("tiny_wkb", "from . import release_format"),
+            ("gis.north_america", "import pyarrow"),
+            ("gis.geometry", "from ..Tests import fixtures"),
+        ):
+            with self.subTest(name=name, source=source):
+                module = self.write_region_module(name, source)
+                self.lint(failure=f"Disallowed RegionKit import: {REGIONKIT}.{name} ->")
+                module.write_text("import pathlib")
+        self.lint()
+        self.write_region_module("unassigned")
+        self.lint(failure=f"Unassigned RegionKit module: {REGIONKIT}.unassigned")
+
+    def test_europe_cannot_reach_north_america_through_shared_gis_code(self):
+        marker = self.write_region_module("gis.__init__", "from . import north_america")
+        self.lint(failure="Keep the RegionKit GIS initializer free of imports")
+        marker.write_text("")
+        self.write_region_module("gis.europe", "from . import geometry")
+        self.write_region_module("gis.geometry", "from . import north_america")
+        self.lint(
+            failure="European conversion must work without North American sources BROKEN"
+        )
+
+    def test_the_regionkit_command_is_only_an_import_for_tests(self):
+        self.write_region_module("Tests.test_entry", f"from {REGIONKIT} import command")
+        self.lint()
+        self.write("Tools/helper.py", f"import {REGIONKIT}.command")
+        self.lint(failure="Only RegionKit tests may import the executable BROKEN")
 
     def test_archive_and_download_cannot_reach_publication_through_a_helper(self):
         callers = ("circleci_archive", "circleci_distribution")
