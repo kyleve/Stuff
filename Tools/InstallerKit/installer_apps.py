@@ -112,6 +112,11 @@ def archive_product(app_id, apps_path=REGISTRY, signing_path=SIGNING_REGISTRY):
     """Resolve the registered export name and expected iCloud environment."""
     app = load_app(app_id, apps_path)
     descriptor = json.loads(signing_path.read_text())[app_id]
+    return signing_product(app, descriptor)
+
+
+def signing_product(app: InstallerApp, descriptor: dict) -> ArchiveProduct:
+    """Validate the export against the same registration used for signing."""
     product = descriptor["product"]
     if not isinstance(product, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", product):
         raise ValueError("Invalid archive product name")

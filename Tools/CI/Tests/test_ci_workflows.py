@@ -219,8 +219,6 @@ class CIWorkflowTests(unittest.TestCase):
                 "mise exec -- ruby Apple/Shared/CreditKit/Tools/Tests/generate_attribution_test.rb",
                 "mise exec -- ruby Apple/Apps/Where/Tools/Tests/upgrade_backup_test.rb",
                 "python3 -B -m Tools.Apple.macros",
-                "mise exec -- ruby Tools/InstallerKit/signing_preflight.rb installer-controller installer-source",
-                "mise exec -- ruby Tools/InstallerKit/signing_preflight.rb installer-source installer-source",
             ],
         }.items():
             self.assertEqual(jobs[job]["runs-on"], "xcode-27")
@@ -254,6 +252,67 @@ class CIWorkflowTests(unittest.TestCase):
         )
         self.assertIn("Mac Catalyst", json.dumps(mac_steps))
         self.assertNotIn("iOS Simulator", json.dumps(jobs))
+
+    def test_both_controllers_check_the_same_generated_source_without_fallback(self):
+        steps = self.github["jobs"]["test-macos"]["steps"]
+        generate, deployed, proposed = [
+            step
+            for step in steps
+            if step.get("working-directory")
+            in ("installer-source", "installer-controller")
+        ]
+        for step in (generate, deployed, proposed):
+            self.assertNotIn("if", step)
+            self.assertFalse(step.get("continue-on-error"))
+        self.assertEqual(generate["working-directory"], "installer-source")
+        self.assertIn(["./ide", "--no-open"], command_lines(generate["run"]))
+
+        # Exercise the actual rollout scripts. Only an old deployed checkout
+        # may run Ruby. A broken or missing candidate must always fail.
+        with tempfile.TemporaryDirectory(prefix="controller checks ") as directory:
+            root = Path(directory)
+            source = root / "installer-source"
+            main = root / "installer-controller"
+            for checkout in (source, main):
+                (checkout / "Tools/InstallerKit").mkdir(parents=True)
+            mise = root / "mise"
+            mise.write_text('#!/bin/bash\nshift 2\nexec "$@"\n')
+            mise.chmod(0o755)
+            python = Path("Tools/InstallerKit/signing_project.py")
+            ruby = Path("Tools/InstallerKit/signing_preflight.rb")
+            for checkout in (source, main):
+                (checkout / ruby).write_text(
+                    'puts "ruby #{Dir.pwd} #{File.realpath(ARGV.fetch(1))}"'
+                )
+
+            def run(step, expected, success=True):
+                result = subprocess.run(
+                    ["bash", "-e", "-c", step["run"]],
+                    cwd=root / step["working-directory"],
+                    env={
+                        "GITHUB_WORKSPACE": directory,
+                        "PATH": f"{root}:{os.environ['PATH']}",
+                    },
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(result.returncode == 0, success, result.stderr)
+                self.assertEqual(result.stdout.strip(), expected)
+
+            run(deployed, f"ruby {main.resolve()} {source.resolve()}")
+            run(proposed, "", success=False)
+            for checkout in (main, source):
+                (checkout / python).write_text(
+                    "import os, sys\n"
+                    "assert sys.argv[1:3] == ['check', '--source']\n"
+                    "print('python', os.getcwd(), os.path.realpath(sys.argv[3]))\n"
+                )
+            run(deployed, f"python {main.resolve()} {source.resolve()}")
+            run(proposed, f"python {source.resolve()} {source.resolve()}")
+            (main / python).write_text("raise ImportError('broken main')\n")
+            run(deployed, "", success=False)
+            (source / python).write_text("raise SystemExit(1)\n")
+            run(proposed, "", success=False)
 
     def test_circleci_event_matrix(self):
         workflows = self.circle["workflows"]

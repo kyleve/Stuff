@@ -48,21 +48,24 @@ allowed_importers =
     Tools.InstallerKit.ipa
 
 [importlinter:contract:download]
-name = Download must not load the signing worker
+name = Download must not load signing tools
 type = forbidden
 source_modules =
     Tools.InstallerKit.circleci_distribution
 forbidden_modules =
     Tools.InstallerKit.circleci_archive
     Tools.InstallerKit.signing_profiles
+    Tools.InstallerKit.signing_project
 
 [importlinter:contract:publication]
-name = Archive and download must not load publication tools
+name = Signing and download must not load setup or publication tools
 type = forbidden
 source_modules =
     Tools.InstallerKit.circleci_archive
+    Tools.InstallerKit.signing_project
     Tools.InstallerKit.circleci_distribution
 forbidden_modules =
+    Tools.InstallerKit.installer_setup
     Tools.InstallerKit.installer_distribution
     Tools.InstallerKit.publication
     Tools.InstallerKit.github_releases

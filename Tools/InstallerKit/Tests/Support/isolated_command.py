@@ -73,6 +73,7 @@ def main():
         "circleci_archive",
         "circleci_distribution",
         "signing_profiles",
+        "signing_project",
     ]
     if command == "installer_distribution":
         blocked.append("installer_update_feed")

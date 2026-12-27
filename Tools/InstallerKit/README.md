@@ -303,8 +303,13 @@ Every full macOS CI run generates the installer source project. On PRs this
 uses the exact head commit that an installable build would archive. CI checks
 the project, workspace, scheme and non-secret signing settings twice, once
 with the deployed controller from `main` and once with the proposed controller.
-Both preflights query Xcode build settings and schemes without importing
-profiles or signing an IPA.
+Each checkout runs its own check against the same generated workspace.
+Run `/usr/bin/python3 -B -S -m Tools.InstallerKit.signing_project check --source "$SOURCE"`
+from the controller with the absolute path to that workspace’s checkout.
+The [project check](signing_project.py) prints bundle IDs by app and target.
+It requires every registered setting on each target. Keep team, bundle ID,
+profile specifier and signing style out of `required_settings`.
+Only an absent optional app is skipped. Neither check needs Fastlane or signing credentials.
 
 The `installable` label opts a same-repository PR into builds for every enabled app present at its head commit.
 It authorizes signing that branch's code, including later commits. Fork PRs are excluded.

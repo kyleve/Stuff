@@ -13,8 +13,9 @@ from Tools.repository import repository_root
 
 CHECKER = "Tools/Architecture/python_imports.py"
 REGIONKIT = "Apple.Apps.Where.RegionKit.Tools"
-SIGNING = ("circleci_archive", "signing_profiles")
+SIGNING = ("circleci_archive", "signing_profiles", "signing_project")
 PUBLICATION = (
+    "installer_setup",
     "installer_distribution",
     "publication",
     "github_releases",
@@ -268,26 +269,28 @@ class PythonImportTests(unittest.TestCase):
         self.write("Tools/helper.py", f"import {REGIONKIT}.command")
         self.lint(failure="Only RegionKit tests may import the executable BROKEN")
 
-    def test_archive_and_download_cannot_reach_publication_through_a_helper(self):
-        callers = ("circleci_archive", "circleci_distribution")
+    def test_signing_and_download_cannot_reach_setup_or_publication_through_a_helper(
+        self,
+    ):
+        callers = ("circleci_archive", "circleci_distribution", "signing_project")
         for command in callers:
             self.write_installer_module(command, "archive_request")
         self.write_installer_module("archive_request", "ipa")
         self.lint()
         self.write_installer_module("archive_request", *PUBLICATION)
         report = self.lint(
-            failure="Archive and download must not load publication tools BROKEN"
+            failure="Signing and download must not load setup or publication tools BROKEN"
         )
         for name in (*callers, "archive_request", *PUBLICATION):
             self.assertIn(f"Tools.InstallerKit.{name}", report)
 
-    def test_download_cannot_reach_the_signing_worker_or_profiles(self):
+    def test_download_cannot_reach_signing_tools(self):
         self.write_installer_module("circleci_archive", "signing_profiles")
         self.write_installer_module("circleci_distribution", "archive_request")
         self.write_installer_module("archive_request", "ipa")
         self.lint()
         self.write_installer_module("archive_request", *SIGNING)
-        report = self.lint(failure="Download must not load the signing worker BROKEN")
+        report = self.lint(failure="Download must not load signing tools BROKEN")
         for name in ("circleci_distribution", "archive_request", *SIGNING):
             self.assertIn(f"Tools.InstallerKit.{name}", report)
 

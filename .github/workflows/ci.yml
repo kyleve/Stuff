@@ -200,9 +200,17 @@ jobs:
           mise install
           ./ide --no-open
       - name: Verify unsigned handoff with the deployed controller
-        run: mise exec -- ruby Tools/InstallerKit/signing_preflight.rb installer-controller installer-source
+        working-directory: installer-controller
+        run: |
+          # Remove the legacy probe when main ships signing_project.py (plan 06a.1).
+          if [[ ! -e Tools/InstallerKit/signing_project.py && -f Tools/InstallerKit/signing_preflight.rb ]]; then
+            mise exec -- ruby Tools/InstallerKit/signing_preflight.rb . "$GITHUB_WORKSPACE/installer-source"
+          else
+            /usr/bin/python3 -B -S -m Tools.InstallerKit.signing_project check --source "$GITHUB_WORKSPACE/installer-source"
+          fi
       - name: Verify unsigned handoff with the proposed controller
-        run: mise exec -- ruby Tools/InstallerKit/signing_preflight.rb installer-source installer-source
+        working-directory: installer-source
+        run: /usr/bin/python3 -B -S -m Tools.InstallerKit.signing_project check --source "$GITHUB_WORKSPACE/installer-source"
       - name: Collect test diagnostics
         if: ${{ failure() }}
         run: |
