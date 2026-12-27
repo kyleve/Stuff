@@ -21,7 +21,7 @@ Both [the public API](README.md#q-09) and [the local store](README.md#q-12) are 
 - [One stay in two windows](#what-should-a-swiftui-control-bind-to) A sheet moves the shared day to March 12. Which controls should follow it, and where should a private March 11 still be visible?
 - [A neighbor arrives during editing](#when-does-a-snapshot-advance) Which stay should a late lookup find? Advancing to newer data must preserve what the traveler typed and recheck what they confirmed.
 - [Spain twice](#when-does-an-assignment-create-an-edit) A binding writes Spain onto an old draft after the editor accepted France. Why must the editor keep France?
-- [Reset or Undo?](#what-would-resetting-a-draft-do) Should discarding an unsent March 11 reveal the editor’s March 12 or the form’s original March 10?
+- [Reset or Undo?](#what-would-resetting-a-draft-do) After the sheet moves the trip to March 12, can the traveler discard a private March 11 and still undo the move?
 - [One query for three uses](#one-query-for-three-uses) Which readers should refresh when France leaves the primary list? The picker changes and past visits still count.
 - [A saved region’s lifetime](#can-the-compiler-prevent-a-direct-delete) Can a generic helper delete settings that must survive? A device may have no local visits yet.
 - [A correction before its point](#can-one-query-supply-the-ids-for-another) Can we express this lookup without giving a calculation access to unrelated data? Watching only the current matches would miss the first point.
@@ -585,7 +585,22 @@ Each editor tracks its own acceptances. The IDs grant no write authority, establ
 
 ### What would resetting a draft do?
 
-The owner wants to keep the originals for inspection and possible reset. Try a read-only `trip.original.region` and a mutating `trip.reset()`. These spellings and the reset behavior are proposals. A developer could inspect the original France alongside Spain without a database lookup.
+**Reset discards private edits. [Undo](#rolling-back-a-child) reverses the newest pending child commit after validation.** The source of the restored values depends on what the caller resets.
+
+- A [live form](#how-does-a-sheet-update-the-parent-form) reveals its editor’s current accepted values and revisions. It keeps following that editor. Reset never advances the editor to a newer store snapshot.
+- A [detached draft](#when-does-the-editor-see-spain) restores its own starting values and revisions without reading the editor. Other copies stay independent.
+
+Both resets clear the proposals on that instance or copy. Neither stages an edit, changes the editor’s [record of accepted edits](#how-can-the-editor-recognize-a-retry) or consumes an Undo step. The Swift names remain proposals.
+
+The form opens with a March 10 departure. Type March 11 privately and take a detached copy with `var copy = stay.copyDraft()`. The sheet then moves the first stay’s departure and the next stay’s arrival to March 12. Try each action separately from that point.
+
+| Action | Live departure | Detached copy | Parent’s accepted dates |
+| --- | --- | --- | --- |
+| Reset the form with `stay.reset()` | **March 12** | March 11 | 12 / 12 |
+| Reset the copy with `copy.reset()` | March 11 | **March 10** | 12 / 12 |
+| Undo the sheet with `try await editor.undo(move)` | March 11 | March 11 | **10 / 10** |
+
+**Why does choosing France differ from resetting to France?** A developer can inspect the original destination through `spare.original.region` while the copy shows Spain.
 
 Start each row with Spain staged, a copy showing Spain and an original destination of France. Call `editor.updateDestination(spare)` after the indicated operation.
 
@@ -594,15 +609,7 @@ Start each row with Spain staged, a copy showing Spain and an original destinati
 | `spare.reset()` | France | None | **Spain** |
 | `spare.region = france` | France | Destination | **France** |
 
-Reset would restore the copy’s starting values and clear its local proposals and their IDs. It would leave other copies, the editor’s staged work and its [Undo history](#rolling-back-a-child) alone. If the picker closes after reset, the parent still shows Spain. A picker that promises to put France back on the trip should submit that choice explicitly. To start editing from Spain, fetch a new draft from the editor.
-
-What should reset mean on a [live form](#how-does-a-sheet-update-the-parent-form)? Open on March 10, type March 11 privately and take a detached copy with `copyDraft()`. Then let the sheet move both dates to March 12. Try each action separately from that point. The reset rows are proposals.
-
-| Action | Live departure | Detached copy | Parent’s accepted dates |
-| --- | --- | --- | --- |
-| Reset the form’s private input | **March 12** | March 11 | 12 / 12 |
-| Reset the detached copy | March 11 | **March 10** | 12 / 12 |
-| Undo the sheet | March 11 | March 11 | **10 / 10** |
+The reset copy already shows France. Assigning France again on that copy is an [equal assignment](#when-does-an-assignment-create-an-edit) and leaves Spain staged. To change the trip back to France after reset, fetch a draft showing Spain, choose France and submit it.
 
 ### Saving the trip
 
@@ -1387,13 +1394,14 @@ Let the consumer register an optional callback on the [store](#check-access-befo
 - December 27 · [Q-09](README.md#q-09) records the owner’s choice of a shared query and restricted inputs. [Q-14](README.md#q-14) tracks the evidence needed to reuse a saved result.
 - December 27 · [Q-09](README.md#q-09) separates [private edits from staged changes](#when-does-the-editor-see-spain). The earlier sketch left the original values with the context. Carrying them in the draft lets the caller edit the version on screen without registering every copy.
 - December 27 · The owner chose [stable snapshots and deferred relationships](#when-does-a-snapshot-advance) in [Q-09](README.md#q-09). This extends the earlier single-read guarantee across a reader’s lifetime. [Q-12](README.md#q-12) compares how each store can release old versions automatically.
-- December 27 · Under [Q-09](README.md#q-09), the owner chose [comparison in the editor](#which-fields-should-the-editor-compare) and keeping each field’s original value. This supersedes the proposal to drop an edit as soon as its value returns to the original. [Reset](#what-would-resetting-a-draft-do) and retry handling still need review.
+- December 27 · Under [Q-09](README.md#q-09), the owner chose [comparison in the editor](#which-fields-should-the-editor-compare) and keeping each field’s original value. This supersedes the proposal to drop an edit as soon as its value returns to the original. Retry handling still needs review.
 - December 27 · The owner confirmed that [an equal assignment](#when-does-an-assignment-create-an-edit) to an `Equatable` field is a no-op. Compare against this draft’s current field value. Requiring `Equatable` and using [local field edit IDs](#how-can-the-editor-recognize-a-retry) remain proposals.
 - December 27 · Under [Q-09](README.md#q-09), the owner chose [generated observable instances](#what-should-a-swiftui-control-bind-to) that [follow their parent after a successful merge](#how-does-a-sheet-update-the-parent-form). This keeps the form consistent with the staged trip while protecting unsubmitted input. The Swift spelling and how to track accepted edits remain open.
+- December 27 · The owner confirmed [reset on forms and detached drafts](#what-would-resetting-a-draft-do) under [Q-09](README.md#q-09). A traveler can discard private input without reversing a sheet they already accepted.
 
 ## Refinement and resume point
 
-**Next design review.** Compare [reset on a live form and on a detached draft](#what-would-resetting-a-draft-do). Review the [field constraint](#when-does-an-assignment-create-an-edit), [retry identity](#how-can-the-editor-recognize-a-retry) and [read-only rows](#observe-a-result-across-types). Walk [an editor with a pending sheet](#advance-an-editor-with-work-in-progress) through refresh, Undo and cancellation. Decide what a caller must pass to a model method. Try [the sample and correction queries](#can-one-query-supply-the-ids-for-another) in all three roles. Check the [lifetime declaration](#how-long-does-a-saved-region-live) against a direct delete and a bulk replacement. Compare [the two registration paths](#describe-the-sync-model). No library work has started.
+**Next design review.** Decide how [a confirmed move identifies the edit it accepted](04-where.md#two-forms-for-the-same-stay). Review the [field constraint](#when-does-an-assignment-create-an-edit), [retry identity](#how-can-the-editor-recognize-a-retry) and [read-only rows](#observe-a-result-across-types). Walk [an editor with a pending sheet](#advance-an-editor-with-work-in-progress) through refresh, Undo and cancellation. Decide what a caller must pass to a model method. Try [the sample and correction queries](#can-one-query-supply-the-ids-for-another) in all three roles. Check the [lifetime declaration](#how-long-does-a-saved-region-live) against a direct delete and a bulk replacement. Compare [the two registration paths](#describe-the-sync-model). No library work has started.
 
 **Before implementation.** Resolve the API choices that affect the first editor and identify what must survive a save under [Q-06](README.md#q-06). The three completed experiments supply test cases. None demonstrates durability. Agree on the expected results and useful latency and resource targets for [Q-12](README.md#q-12) before measuring either candidate.
 
