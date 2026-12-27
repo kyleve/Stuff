@@ -6,7 +6,7 @@
 //
 // See WhereDatabase.swift for model registration and opening the store.
 // Compare a single destination save in PlannedStayCoordinator with TripEditor.
-// Both use a detached draft. A form can also follow TripEditor as a sheet
+// Both use Editable<PlannedStay>. A form can also follow TripEditor as a sheet
 // moves March 1–10 and 10–20 to March 1–12 and 12–20 before the outer save.
 // PlannedStay stays immutable. Its revision information travels with the snapshot.
 
@@ -64,8 +64,8 @@ struct PlannedStays {
 
 /// The default is one winning version per object. Here a new destination should
 /// survive an offline extension of the same trip, so we opt into field merging.
-/// ID, DateWindow, ValidationError and the throwing initializer are Where's existing types
-/// and API. Version 1 is illustrative. Each synced field declares compatibility.
+/// Keep Where's ID, DateWindow and ValidationError. This sketch assumes typed
+/// throws on the stay initializer and DateWindow.validate(). Version 1 is illustrative.
 @SyncedModel(.mergeable, deletion: .deleteWins)
 struct PlannedStay: Identifiable, Hashable, Codable, Sendable {
     @Identity let id: ID
@@ -75,13 +75,13 @@ struct PlannedStay: Identifiable, Hashable, Codable, Sendable {
 
     /// The existing throwing initializer and the archive reader call validate().
     /// Share these rules with the sync declarations after synthesized decoding.
-    func validate() throws {
+    func validate() throws(ValidationError) {
         try Self.validateRegion(region)
         try Self.validateDates(Dates(arrival: arrival, departure: departure))
     }
 
     @Validation(\.region, onFailure: .reject)
-    static func validateRegion(_ region: Region) throws {
+    static func validateRegion(_ region: Region) throws(ValidationError) {
         guard region != .other, Region(rawValue: region.rawValue) != nil else {
             throw ValidationError.unsupportedRegion
         }
@@ -95,7 +95,7 @@ struct PlannedStay: Identifiable, Hashable, Codable, Sendable {
     /// Each window is indivisible. Editing departure carries the arrival used to
     /// check it, with the original author's revision. It creates no arrival edit.
     @Validation(\.arrival, \.departure, onFailure: .reject)
-    static func validateDates(_ dates: Dates) throws {
+    static func validateDates(_ dates: Dates) throws(ValidationError) {
         try dates.arrival.validate()
         try dates.departure.validate()
         guard dates.arrival.latest <= dates.departure.earliest else {
@@ -245,7 +245,7 @@ struct PlannedStayCoordinator {
 }
 
 /// Where's editing flow retains this handle across prompts and failed saves.
-/// The editor owns the live instance and staged work. Detached drafts are values.
+/// The editor owns the live instance and staged work. Editable values are copies.
 @MainActor
 final class TripEditor {
     private let stayID: PlannedStay.ID
@@ -258,26 +258,26 @@ final class TripEditor {
 
     /// Copy pending input with its original revisions and proposals. With no
     /// pending input, start at the editor's latest accepted values and revisions.
-    func draft() async throws -> Draft<PlannedStay> {
-        try await editor.draft(PlannedStay.self, id: stayID)
+    func editable() async throws -> Editable<PlannedStay> {
+        try await editor.read(Query(PlannedStay.self, id: stayID).editable()).requireCurrent()
     }
 
     /// Compare the proposed region with the staged destination. An untouched
     /// date can be stale. A proposed date edit requires its own preview.
-    func updateDestination(_ trip: Draft<PlannedStay>) throws {
+    func updateDestination(_ trip: Editable<PlannedStay>) throws {
         guard trip.id == stayID else { throw PlannedStayRecord.ValidationError.mismatchedStayID }
         try editor.update(trip, allowingOnly: \.region)
     }
 
     /// Every lookup of this stay in this context shares the same live instance.
     /// Open an independent form on a child context before binding its controls.
-    func observableDraft() async throws -> PlannedStay.ObservableDraft {
-        try await editor.observableDraft(PlannedStay.self, id: stayID)
+    func live() async throws -> PlannedStay.Live {
+        try await editor.live(PlannedStay.self, id: stayID)
     }
 
     /// This one-shot move opens a clean child. An interactive sheet needs its
     /// captured pre-edit view for the preview and the proposed day separately.
-    /// For a stale accepted move, preview against the refreshed draft just before
+    /// For a stale accepted move, preview against the refreshed state just before
     /// that child. A successful sheet save replaces only that still-newest child.
     func moveSharedDay(
         to day: CalendarDay,
@@ -326,6 +326,12 @@ final class TripEditor {
 struct SyncedSettings {
     /// Clearing Home restores historical estimates. Home can be outside primary regions.
     @Synced(compatibility: .requiresVersion(1)) let forecastHome: Region?
+
+    @Validation(\.forecastHome, onFailure: .reject)
+    static func validateHome(_ home: Region?) throws(PlannedStay.ValidationError) {
+        guard let home else { return }
+        try PlannedStay.validateRegion(home)
+    }
 }
 
 @SyncedModel
