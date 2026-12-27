@@ -321,6 +321,8 @@ Every push to `main` and every PR directly targeting `main` runs all checks, inc
 
 [Actions](../.github/workflows/ci.yml) tests GitHub’s proposed merge. For unsigned installer preflights it checks out the exact PR head separately and tries both the controller on main and the proposed controller. No signing secrets enter validation. [CircleCI](../.circleci/config.yml) verifies the PR merge ref’s two parents against the event before checking out the code. A moved ref requires a new run against the current parents.
 
+[Timed CircleCI steps](CI/timeout.py) run under system Python. An expired step sends TERM to its process group and gives writers up to ten seconds to stop before killing survivors. A confirmed timeout returns 124. Even a successful command must leave its group empty. A worker that starts a separate session owns that session’s cleanup.
+
 ### Native handoff on CircleCI
 
 One builder installs the locked site dependencies, generates the projects, inspects Swift dependencies and builds `Stuff-iOS-FullTests` and `StuffSnapshotTests`. The unit worker and four snapshot workers attach the same products. The [manifest](Apple/artifacts.py) must match the checkout, workflow, Xcode, SDK, architecture, paths and requested schemes before simulator setup. A rebuild invalidates the old manifest before it changes the products. Consumers use the validated product paths and grouped suite names from that build. To validate both schemes alone, run `python3 -B -m Tools.Apple.artifacts ci-test-build` on the worker.

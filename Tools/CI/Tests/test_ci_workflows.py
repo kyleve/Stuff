@@ -445,6 +445,27 @@ class CIWorkflowTests(unittest.TestCase):
         self.assert_circle_command("snapshot", "./test", "--snapshots", "--only-file")
         self.assert_circle_command("test-web", "python3 -m Tools.CI.web_worker")
         self.assertEqual(jobs["build-where-audiences"]["parallelism"], 2)
+        for name in ("build-ios-tests", "build-where-audiences"):
+            self.assertIn(
+                "ruby", jobs[name]["environment"]["MISE_DISABLE_TOOLS"].split(",")
+            )
+
+    def test_timed_step_propagates_a_pipeline_failure(self):
+        (step,) = self.circle["commands"]["run_with_timeout"]["steps"]
+        script = step["run"]["command"].replace("<< parameters.seconds >>", "5")
+        script = script.replace(
+            "<< parameters.command >>", "set -o pipefail; (exit 53) | cat"
+        )
+        with tempfile.TemporaryDirectory() as home:
+            result = subprocess.run(
+                ["/bin/bash", "-eo", "pipefail", "-c", script],
+                cwd=self.root,
+                env={"HOME": home, "PATH": os.defpath},
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            self.assertEqual(result.returncode, 53, result.stderr)
 
     def test_circle_builder_generates_without_opening_and_propagates_failure(self):
         steps = self.circle["commands"]["prepare_builder"]["steps"]
@@ -728,7 +749,10 @@ class CIWorkflowTests(unittest.TestCase):
         worker = self.circle["jobs"]["export-flyover"]
         self.assertNotIn("context", worker)
         self.assertNotIn("parallelism", worker)
-        self.assertEqual(worker["environment"]["MISE_DISABLE_TOOLS"], "node")
+        self.assertEqual(
+            set(worker["environment"]["MISE_DISABLE_TOOLS"].split(",")),
+            {"node", "ruby"},
+        )
         setup = next(
             step["prepare_builder"]
             for step in worker["steps"]

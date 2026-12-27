@@ -275,27 +275,7 @@ commands:
           name: << parameters.step_name >>
           no_output_timeout: 45m
           command: |
-            ruby -e '
-              timeout = Integer(ARGV.shift)
-              started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-              pid = Process.spawn(*ARGV, pgroup: true)
-              loop do
-                reaped = Process.waitpid(pid, Process::WNOHANG)
-                if reaped
-                  status = $?
-                  exit(status.exitstatus || 128 + status.termsig)
-                end
-                if Process.clock_gettime(Process::CLOCK_MONOTONIC) - started >= timeout
-                  warn "error: test command exceeded #{timeout} seconds"
-                  begin Process.kill("TERM", -pid); rescue Errno::ESRCH; end
-                  sleep 10
-                  begin Process.kill("KILL", -pid); rescue Errno::ESRCH; end
-                  begin Process.wait(pid); rescue Errno::ECHILD; end
-                  exit 124
-                end
-                sleep 1
-              end
-            ' << parameters.seconds >> /bin/bash -lc '<< parameters.command >>'
+            python3 -B -m Tools.CI.timeout << parameters.seconds >> /bin/bash -lc '<< parameters.command >>'
 
   export_test_results:
     parameters:
@@ -386,7 +366,7 @@ jobs:
     environment:
       PYTHONDONTWRITEBYTECODE: "1"
       FLYOVER_SOURCE_SHA: << pipeline.parameters.flyover_sha >>
-      MISE_DISABLE_TOOLS: node
+      MISE_DISABLE_TOOLS: node,ruby
       SNAPSHOT_SETTLE_TIMEOUT_MULTIPLIER: "2"
     steps:
       - prepare_builder:
@@ -470,6 +450,8 @@ jobs:
 
   build-ios-tests:
     executor: m4-pro-large
+    environment:
+      MISE_DISABLE_TOOLS: ruby
     steps:
       - prepare_builder:
           test_workdir: test-output-build
@@ -518,6 +500,8 @@ jobs:
 
   build-where-audiences:
     executor: m4-pro-medium
+    environment:
+      MISE_DISABLE_TOOLS: ruby
     parallelism: 2
     steps:
       - prepare_builder:

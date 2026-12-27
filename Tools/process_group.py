@@ -18,8 +18,8 @@ class UnconfirmedStop(SystemExit):
     """Abort the whole command. A surviving writer makes further work unsafe."""
 
 
-def _wait_for_group(process) -> bool:
-    deadline = time.monotonic() + 2
+def _wait_for_group(process, seconds=2) -> bool:
+    deadline = time.monotonic() + seconds
     while True:
         # Reap the leader, then check for writers that outlived it. Sending
         # SIGKILL alone does not tell us when the last writer has stopped.
@@ -37,40 +37,44 @@ def _wait_for_group(process) -> bool:
         time.sleep(0.01)
 
 
-def _stop(process, interrupted, supervisor):
-    if interrupted:
-        with suppress(ProcessLookupError, PermissionError):
-            os.killpg(process.pid, interrupted)
+def _signal_group(process, number):
+    with suppress(ProcessLookupError, PermissionError):
+        os.killpg(process.pid, number)
+
+
+def _stop(process, number, *, supervisor, grace) -> bool:
+    if number:
+        _signal_group(process, number)
         if supervisor:
             # A cooperative runner owns its own child groups. Killing the
             # runner at our timeout can orphan a child just before it reaps it.
             process.wait()
-        if _wait_for_group(process):
-            return
-    with suppress(ProcessLookupError, PermissionError):
-        os.killpg(process.pid, signal.SIGKILL)
-    if not _wait_for_group(process):
-        print(
-            f"could not confirm that process group {process.pid} stopped",
-            file=sys.stderr,
-        )
-        raise UnconfirmedStop(128 + interrupted if interrupted else 1)
+        if _wait_for_group(process, grace):
+            return True
+    _signal_group(process, signal.SIGKILL)
+    return _wait_for_group(process)
 
 
 @contextmanager
-def child(command, *, supervisor=False, **options):
+def child(command, *, supervisor=False, grace=2, **options):
     """Forward cancellation even when it reaches only the public caller."""
     process = None
+    running = False
     interrupted = None
+    timeout = None
 
     def interrupt(number, _frame):
         nonlocal interrupted
-        if interrupted is None:
-            interrupted = number
-            # Popen can have started a child without returning its handle yet.
-            # Defer the exception until we can stop the whole process group.
-            if process is not None:
-                raise Interrupted(number)
+        if interrupted is not None:
+            return
+        interrupted = number
+        # Never unwind Popen before we have the handle or interrupt cleanup.
+        if running:
+            raise Interrupted(number)
+        if timeout is not None:
+            # The timeout's TERM was our own. Forward a real cancellation
+            # during its grace period without restarting the clock.
+            _signal_group(process, number)
 
     previous = {
         number: signal.signal(number, interrupt)
@@ -78,21 +82,39 @@ def child(command, *, supervisor=False, **options):
     }
     try:
         process = subprocess.Popen(command, start_new_session=True, **options)
-        if interrupted:
-            raise Interrupted(interrupted)
-        yield process
+        try:
+            running = True
+            if interrupted:
+                raise Interrupted(interrupted)
+            yield process
+        except subprocess.TimeoutExpired as error:
+            timeout = error
+        finally:
+            # A signal at this boundary must still enter the outer cleanup.
+            running = False
     finally:
         try:
-            # Even a successful leader may have left a writer behind. Never
-            # let a second attempt or publication race that writer.
-            owned, process = process, None
-            if owned is not None:
-                _stop(owned, interrupted, supervisor)
+            if process is not None:
+                # A successful leader can also leave a writer behind.
+                number = interrupted or (signal.SIGTERM if timeout else None)
+                if not _stop(
+                    process,
+                    number,
+                    supervisor=supervisor and timeout is None,
+                    grace=grace,
+                ):
+                    print(
+                        f"could not confirm that process group {process.pid} stopped",
+                        file=sys.stderr,
+                    )
+                    raise UnconfirmedStop(128 + interrupted if interrupted else 1)
         finally:
             for number, handler in previous.items():
                 signal.signal(number, handler)
     if interrupted:
         raise Interrupted(interrupted)
+    if timeout:
+        raise timeout
 
 
 def run(command, *, check=False, **options):
