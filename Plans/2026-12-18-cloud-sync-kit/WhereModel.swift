@@ -189,8 +189,33 @@ extension PlannedStays {
     }
 }
 
-/// Proposed WhereCore coordinator. WhereServices injects the admitted root once.
-/// One read and subscription events report the same availability for each result.
+/// A calendar follows the root. A preview follows its editor, including unsaved
+/// changes. Neither display can create an editor or save through this reader.
+struct PlanningReader {
+    fileprivate let context: ReadContext
+
+    func snapshot() async throws -> QueryResult<PlanningSnapshot> {
+        try await context.read(Self.planningSnapshot)
+    }
+
+    /// A preview can report invalid dates and then recover on the same subscription.
+    func observePlanning() -> Observation<PlanningSnapshot> {
+        context.observe(Self.planningSnapshot)
+    }
+
+    private static func planningSnapshot(_ snapshot: ReadScope) throws -> PlanningSnapshot {
+        let account = try snapshot.fetch(Account.self, id: .primary)
+        let plan = try snapshot.fetch(account.plannedStays)
+        let settings = try snapshot.fetch(account.syncedSettings)
+        // Order inputs before constructing stays so the first invalid ID is stable.
+        let ordered = plan.stays.sorted(by: \.arrival.earliest, then: \.id.rawValue.uuidString)
+        let stays = try snapshot.fetch(ordered)
+        return PlanningSnapshot(stays: stays, homeRegion: settings.forecastHome)
+    }
+}
+
+/// WhereServices injects the admitted root. The owner of the Edit action keeps
+/// the coordinator and gives the calendar only its planning reader.
 struct PlannedStayCoordinator {
     private let root: RootContext
 
@@ -198,32 +223,13 @@ struct PlannedStayCoordinator {
         self.root = root
     }
 
-    func snapshot() async throws -> QueryResult<PlanningSnapshot> {
-        try await root.read(Self.planningSnapshot)
-    }
-
-    /// Each event carries a QueryResult and its origin. A new stay can
-    /// change this result without changing its owner's revision.
-    func observePlanning() -> Observation<PlanningSnapshot> {
-        root.observe(Self.planningSnapshot)
-    }
-
-    private static func planningSnapshot(_ snapshot: ReadScope) throws -> PlanningSnapshot {
-        let account = try snapshot.fetch(Account.self, id: .primary)
-        let plan = try snapshot.fetch(account.plannedStays)
-        let settings = try snapshot.fetch(account.syncedSettings)
-        let stays = try snapshot.fetch(plan.stays).sorted { lhs, rhs in
-            if lhs.arrival.earliest != rhs.arrival.earliest {
-                return lhs.arrival.earliest < rhs.arrival.earliest
-            }
-            return lhs.id.rawValue.uuidString < rhs.id.rawValue.uuidString
-        }
-        return PlanningSnapshot(stays: stays, homeRegion: settings.forecastHome)
+    var planning: PlanningReader {
+        PlanningReader(context: root.reader)
     }
 
     /// Read when opening the destination picker. The picker shows stay.value.
     func stay(id: PlannedStay.ID) async throws -> Snapshot<PlannedStay> {
-        let result = try await root.read(Query(PlannedStay.self, id: id))
+        let result = try await root.reader.read(Query(PlannedStay.self, id: id))
         return try result.requireCurrent()
     }
 
@@ -254,6 +260,10 @@ final class TripEditor {
     fileprivate init(stayID: PlannedStay.ID, editor: EditContext) {
         self.stayID = stayID
         self.editor = editor
+    }
+
+    var planning: PlanningReader {
+        PlanningReader(context: editor.reader)
     }
 
     /// Copy pending input with its original revisions and proposals. With no

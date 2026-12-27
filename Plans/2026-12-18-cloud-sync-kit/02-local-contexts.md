@@ -7,9 +7,9 @@
 A sheet can change two stays while the parent editor holds an earlier destination edit, and a background sync can change what the traveler is about to confirm.
 
 1. **Design the API from Where’s point of view.** Decide how a developer declares a model, reads it and edits it before choosing how CloudSyncKit stores it.
-2. **Choose when to share an edit.** Controls bound to the same stay in one edit context share unsubmitted input. An independent form edits in a child and saves one reversible commit into its parent. Only the outer save makes the trip durable and visible to the calendar.
+2. **Choose when to share an edit.** Try giving a display a reader for the root or an editor. Controls bound to the same stay in one edit context share unsubmitted input. An independent form edits in a child and saves one reversible commit into its parent. Only the outer save makes the trip durable and visible to the calendar.
 3. **Keep independent edits and linked decisions together.** WhereCore declares which fields can merge, which must move together and how to handle an invalid result. CloudSyncKit checks those rules at every commit.
-4. **Keep later reads on the same snapshot.** Fresh editor queries include unsaved input. Request editable copies explicitly. Ordinary reads require valid values. Retained views keep the values they captured. New root reads see a committed change or its effect on availability. An editor can keep its earlier view until it advances. The same queries support observation and declared calculation inputs.
+4. **A reader follows its source. A snapshot holds one revision.** Fresh editor queries include unsaved input. Request editable copies explicitly. Ordinary reads require valid values. Retained views keep the values they captured. New root reads see a committed change or its effect on availability. An editor can keep its earlier view until it advances. The same queries support observation and declared calculation inputs.
 5. **Keep work safe across interruptions.** Save current values and pending transfers together. Recheck access through the write and reject an edit whose account or history has been retired.
 6. **Compare local stores behind that API.** Try the same trip edit and GPS query with local-only SwiftData and with SQLite directly. Check what survives a restart before comparing cost.
 
@@ -18,6 +18,7 @@ Both [the public API](README.md#q-09) and [the local store](README.md#q-12) are 
 ## Review focus
 
 - [What Where should write](#design-the-public-api-first) Which parts of SwiftData’s programming model would we want even if the database changed?
+- [Read-only trip summaries](#what-can-a-display-change) How can a summary follow edits in a form without letting it save, reset or start another editor?
 - [Which errors can a read throw?](#which-errors-can-a-read-throw) The Spain list can show a stay with unfinished dates. Can a caller see that the forecast needs a valid stay and recover on the next edit?
 - [A neighbor arrives during editing](#when-does-a-snapshot-advance) Which stay should a late lookup find? Advancing to newer data must preserve what the traveler typed and recheck what they confirmed.
 - [Spain twice](#when-does-an-assignment-create-an-edit) A binding writes Spain onto an old copy after the editor accepted France. Why must the editor keep France?
@@ -39,11 +40,11 @@ Review [WhereDatabase.swift](WhereDatabase.swift) and [WhereModel.swift](WhereMo
 
 - **[Declare a stay](WhereModel.swift#L65-L81).** `@SyncedModel(.mergeable, deletion: .deleteWins)` lets the Swift value keep an independent destination edit when another device changes the dates.
 - **[Open a history](WhereDatabase.swift#L113-L131).** `try await store.open()` returns a verified root after any required migration. Where rechecks the session and grants access before reading.
-- **[Show a trip](WhereModel.swift#L201-L222).** Pass the same `planningSnapshot` query to `root.read` or `root.observe`. Stays and the home region come from one snapshot. Observation supplies its own first result, including [availability](#observe-a-result-across-types).
+- **[Show a trip](WhereModel.swift#L192-L215).** Use one `planningSnapshot` query for both `read` and `observe` on the selected reader. Stays and the home region come from one snapshot. Observation supplies its own first result, including [availability](#observe-a-result-across-types).
 - **[Change the destination](#when-does-the-editor-see-spain).** Call `editable()` on the stay’s snapshot. Stage Spain before opening the sheet so it sees the new destination.
 - **[Bind the destination picker](#what-should-a-swiftui-control-bind-to).** Use the same editor for controls that should change together. Open a child when a form needs its own Save and Cancel.
 - **[Undo the shared day](#proposed-context-api).** `try await editor.undo(move)` reverts both dates. Spain remains in the parent editor until the traveler saves or cancels.
-- **[Read a day of GPS history](WhereModel.swift#L372-L386).** `rawInput(in:from:)` returns the day’s samples and their corrections, even if a correction arrived months later.
+- **[Read a day of GPS history](WhereModel.swift#L382-L396).** `rawInput(in:from:)` returns the day’s samples and their corrections, even if a correction arrived months later.
 
 Which parts should the developer declare once? Try [registering the model](#describe-the-sync-model) explicitly and by following ownership from `Account`. Compare [passing a context with scoped lookup](#which-context-does-a-model-method-use) during the move. Agree on the calls and results before [comparing stores](#compare-local-stores). If a different database forces Where to rewrite a model or query, bring that constraint back to the API review.
 
@@ -84,7 +85,7 @@ if let cursor = first.next {
 }
 ```
 
-Break ties by stable identity, as in the [calendar query](WhereModel.swift#L211-L222). Bind the cursor to the query, ordering and read revision. Reject reuse on another view. Restart the list on advance and drop any late page from S42. An unloaded or unavailable relationship never establishes an empty collection.
+Break ties by stable identity, as in the [calendar query](WhereModel.swift#L206-L214). Bind the cursor to the query, ordering and read revision. Reject reuse on another view. Restart the list on advance and drop any late page from S42. An unloaded or unavailable relationship never establishes an empty collection.
 
 Counts, existence checks and single-member lookups can run without fetching a full collection. For a [departure-only preview](WhereModel.swift#L170-L190), use the view from before the date edit to fetch the selected stay and the stays whose arrival matches its original departure. Where’s existing rule still checks for a unique, exact neighbor.
 
@@ -114,7 +115,7 @@ Start a page read, revoke its opening and reopen the same account before deliver
 
 ## One query for three uses
 
-A traveler makes France [non-primary](#how-long-does-a-saved-region-live). [The settings for France](WhereModel.swift#L395-L408) still exist and the Account itself may have the same revision. Watching either object alone could leave France marked as primary. The [settings record and primary link](#how-long-does-a-saved-region-live) have different lifetimes. A subscription to every region edit would also wake the France membership check when someone just changed Italy’s color.
+A traveler makes France [non-primary](#how-long-does-a-saved-region-live). [The settings for France](WhereModel.swift#L405-L418) still exist and the Account itself may have the same revision. Watching either object alone could leave France marked as primary. The [settings record and primary link](#how-long-does-a-saved-region-live) have different lifetimes. A subscription to every region edit would also wake the France membership check when someone just changed Italy’s color.
 
 A `Query` describes a typed read starting from an ordinary object such as [Account](#who-owns-a-stay). It holds no live context or result. A context can answer it once or observe it over time. [Fresh editor reads](#what-does-the-child-read-before-save) include unsaved input. Root reads see committed values. A **derivation** uses the same queries to declare the inputs for a calculation whose result CloudSyncKit saves.
 
@@ -162,7 +163,7 @@ Build the dependency graph from declared relationship paths, filters, ordering a
 
 ### Can one query supply the IDs for another?
 
-The [GPS sketch](WhereModel.swift#L372-L386) fetches a day’s samples, then uses their IDs to find corrections. A correction written in July can change a June point. Try expressing that relationship directly in [Q-09](README.md#q-09).
+The [GPS sketch](WhereModel.swift#L382-L396) fetches a day’s samples, then uses their IDs to find corrections. A correction written in July can change a June point. Try expressing that relationship directly in [Q-09](README.md#q-09).
 
 ```swift
 let history = account.follow(\.gpsRecording)
@@ -314,7 +315,7 @@ Suppose two offline devices each add a stay. Both additions must survive without
 
 Each owner controls creation of its children. The [creation sketch](WhereDatabase.swift#L27-L42) tries a generated `Account.New` input for the whole initial tree. A later fetch of [Account](WhereModel.swift#L22-L38) gives [typed references](#follow-a-relationship-without-loading-its-members). Looking up a stay never requires the account’s GPS history.
 
-For GPS, try replacing the two reads in [the initial sketch](WhereModel.swift#L372-L386) with [queries composed by sample ID](#can-one-query-supply-the-ids-for-another). Read the samples and corrections together in a single snapshot, even with years of history.
+For GPS, try replacing the two reads in [the initial sketch](WhereModel.swift#L382-L396) with [queries composed by sample ID](#can-one-query-supply-the-ids-for-another). Read the samples and corrections together in a single snapshot, even with years of history.
 
 These are raw inputs. [LocationHistoryReader](../../Apple/Apps/Where/WhereCore/Sources/Devices/LocationHistoryReader.swift#L29-L68) still applies device cutoffs, attribution and correction precedence. Read the corresponding removal and region policies in that same snapshot. Exercise a correction delivered before its sample, a sample exactly at midnight on March 11 and a correction arriving between the two queries. The next snapshot should reveal the change without loading every year.
 
@@ -333,7 +334,7 @@ In the [GPS example](WhereModel.swift), `@Owned(.appendOnly)` allows inserts and
 
 A traveler makes France non-primary. The phone has no visits to France yet, but a tablet has a point in Paris awaiting upload. If the phone deleted the saved region, that point could show up as Other when the tablet reconnects.
 
-**A saved region lives with its account tree.** Its `RegionSettings` identity stays the same throughout this history. [The sketch](WhereModel.swift#L395-L408) already separates two relationships. `Regions.settings` owns the saved record. A link in `Regions.primary` says whether the region is primary. A second flag could disagree with that link.
+**A saved region lives with its account tree.** Its `RegionSettings` identity stays the same throughout this history. [The sketch](WhereModel.swift#L405-L418) already separates two relationships. `Regions.settings` owns the saved record. A link in `Regions.primary` says whether the region is primary. A second flag could disagree with that link.
 
 | Operation | Effect |
 | --- | --- |
@@ -375,7 +376,7 @@ A reference’s `onDelete` describes what happens if its target goes away. It gr
 
 ### How many members can a relationship have?
 
-[Q-13](README.md#q-13) puts size validation on the relationship so every editor uses the same rule. For a **to-one** relationship, the Swift type already describes the range. [`Device.settings`](WhereModel.swift#L342-L354) requires exactly one child. [`RegionSettings.appearance`](WhereModel.swift#L404-L413) permits zero or one. Reject a local save that leaves a device without settings. If the settings are still downloading, [keep the import pending](#observe-a-result-across-types). A true one-to-one relationship also needs a unique owner for each child.
+[Q-13](README.md#q-13) puts size validation on the relationship so every editor uses the same rule. For a **to-one** relationship, the Swift type already describes the range. [`Device.settings`](WhereModel.swift#L352-L364) requires exactly one child. [`RegionSettings.appearance`](WhereModel.swift#L414-L423) permits zero or one. Reject a local save that leaves a device without settings. If the settings are still downloading, [keep the import pending](#observe-a-result-across-types). A true one-to-one relationship also needs a unique owner for each child.
 
 For **to-many** relationships, [Where’s picker](../../Apple/Apps/Where/WhereUI/Sources/Regions/PrimaryRegionDraft.swift#L11-L14) already limits local picks to five. Its [test with seven merged picks](../../Apple/Apps/Where/WhereUI/Tests/PrimaryRegionSelectionModelTests.swift#L337-L375) keeps all seven. The picker can disable an individual addition while full. CloudSyncKit must also allow a single save that swaps one member for another, even above the cap.
 
@@ -450,17 +451,53 @@ Start each example without France. The phone adds France to favorites at 08:00 U
 
 The store owns infrastructure and exposes a root context. Root reads see committed values. Offer short transactions for actions and child contexts for longer work. An editor can observe changes staged in it. Existing [WhereStore](../../Apple/Apps/Where/WhereCore/Sources/Persistence/WhereStore.swift#L62-L68) nested `perform` calls share one transaction and cannot provide an independently cancelable sheet.
 
+### What can a display change?
+
+Where’s [stay button](../../Apple/Apps/Where/WhereUI/Sources/Forecasting/PlannedStaysView.swift#L177-L199) opens an editor. Its summary row receives the stay and overlaps to display. A row that gets the entire [coordinator](WhereModel.swift#L217-L251) could save an edit or start a second editor. A row that always reads the root would show France while the traveler is choosing Spain.
+
+**Try a read-only `ReadContext` and a writable `EditContext`.** The owner chooses whose values to show, then passes only the operations the display needs. A reader follows its source. Creating one neither copies the store nor opens a child.
+
+| In WhereCore | What a fresh read sees | What the caller can do |
+| --- | --- | --- |
+| `root.reader` | Committed values and sync availability | Read, observe and capture a snapshot |
+| `editor.reader` | The editor’s view including unsaved input | The same three operations |
+| `editor` | The same view as `editor.reader` | Also get a [live instance](#what-should-a-swiftui-control-bind-to), stage, save, undo, cancel and open a child with `edit()` |
+
+**Should readers also follow an editor?** With `editor.reader`, the same display can run its own query in either place. It must handle an unfinished edit even when a particular caller supplies committed data. With only `root.reader`, the display can assume saved data. Each form would observe its editor and pass preview values or errors down itself.
+
+Try the shared reader for a display that runs its own queries. Prefer immutable values when the form already has everything a row needs. A decision requiring proof of a save, such as [onboarding](WhereDatabase.swift#L44-L58), still needs the admitted root. A read-only interface alone proves nothing about whether someone saved.
+
+The [admitted root](WhereDatabase.swift#L113-L131) stays with the services. It can issue readers, start editors and perform short writes. Give the owner of an Edit button an action that opens the editor. Giving `ReadContext` its own `edit()` would let any display acquire a writer.
+
+In this [Q-09](README.md#q-09) sketch, [`PlanningReader`](WhereModel.swift#L192-L215) is WhereCore’s small interface for the calendar and preview. Both use the same query. WhereUI can pass immutable results to a row that has no queries of its own.
+
+```swift
+let trips = services.plannedStays
+let calendar = trips.planning            // Backed by root.reader
+let trip = trips.editTrip(stayID: stayID)
+let preview = trip.planning              // Backed by editor.reader
+
+let saved = calendar.observePlanning()
+let proposed = preview.observePlanning()
+```
+
+**Read-only describes permission.** The calendar still sees France. The preview sees Spain, and [reversed dates](#which-errors-can-a-read-throw) can prevent it from showing a valid stay. The preview can report the problem without gaining permission to fix it. A summary with a [Reset button](04-where.md#two-forms-for-the-same-stay) is an editing control.
+
+A reader cannot return a writable `Live` instance or expose its source. An [explicit editable projection](#which-projection-should-the-caller-request) only returns a detached copy. Mutating that copy has no effect without separately submitting it to a writer. The narrower `PlanningReader` only exposes the planning result.
+
+A reader follows the same source until it closes or loses access. End its subscriptions and reject late deliveries. Never fall back to the parent or a new opening. A [captured snapshot](#when-does-a-snapshot-advance) stays on its own revision subject to the existing access checks. The [temporary scope](#which-context-does-a-model-method-use) inside a read or preview expires when the operation returns.
+
 ### When does the editor see Spain?
 
 **Look at what the caller fetched.** With [a live observable](#what-should-a-swiftui-control-bind-to), every screen bound to that instance sees Spain as soon as someone types it. That input is private to the context. A screen that needs to cancel independently should have its own child.
 
 An `Editable<PlannedStay>` is a detached value. Editing or discarding one copy leaves every other copy alone. In the examples below, the editor sees a new destination only after the caller submits it.
 
-For [a standalone change](WhereModel.swift#L224-L239), the picker opens with a `Snapshot<PlannedStay>`. It contains the immutable stay and the [revisions behind it](#what-each-revision-tells-us). Calling `stay.editable()` creates an `Editable<PlannedStay>` without another read. If another device picks Italy, looking up the stay again on confirmation could make it appear that the traveler saw Italy. A plain `PlannedStay` from a report or archive has no revision information.
+For [a standalone change](WhereModel.swift#L230-L245), the picker opens with a `Snapshot<PlannedStay>`. It contains the immutable stay and the [revisions behind it](#what-each-revision-tells-us). Calling `stay.editable()` creates an `Editable<PlannedStay>` without another read. If another device picks Italy, looking up the stay again on confirmation could make it appear that the traveler saw Italy. A plain `PlannedStay` from a report or archive has no revision information.
 
 **Keep the original values, their revisions, the current values and which fields the caller edited.** Copies can share the immutable starting value and store just the edited fields alongside it. An edit marks a field for comparison even when it returns to its original value. The editor can then reverse staged Spain back to France. At the outer save France already matches the saved trip, so the destination needs no write.
 
-In the standalone sketch, `root.save(trip)` checks and commits just that proposal in one transaction and returns the resulting snapshot. A subsequent edit starts there. For [a longer edit](WhereModel.swift#L247-L270), start with `editor.editable()`. If the stay has no private input, this gives the same values and revisions as calling `editable()` on a snapshot of the accepted stay. [An unfinished stay](#what-does-the-child-read-before-save) can have inputs that no `PlannedStay` can hold.
+In the standalone sketch, `root.save(trip)` checks and commits just that proposal in one transaction and returns the resulting snapshot. A subsequent edit starts there. For [a longer edit](WhereModel.swift#L253-L280), start with `editor.editable()`. If the stay has no private input, this gives the same values and revisions as calling `editable()` on a snapshot of the accepted stay. [An unfinished stay](#what-does-the-child-read-before-save) can have inputs that no `PlannedStay` can hold.
 
 Illustrative calls through WhereCore on separate UI events. Keep the same `TripEditor` across prompts.
 
@@ -481,7 +518,7 @@ try editor.updateDestination(spare)   // France is staged.
 
 This follows Core Data’s [uniquing rule](https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/CoreData/FaultingandUniquing.html) and [child saves](https://developer.apple.com/documentation/coredata/nsmanagedobjectcontext). It applies to the generated observable type. The immutable `PlannedStay` and [editable copies](#when-does-the-editor-see-spain) remain values. Retained snapshots stay at their captured revisions.
 
-For [the stay](WhereModel.swift#L65-L81), try a generated `@MainActor` class named `PlannedStay.Live` marked `@Observable`. In this [Q-09](README.md#q-09) sketch, two controls use the same [WhereCore editor](WhereModel.swift#L241-L276).
+For [the stay](WhereModel.swift#L65-L81), try a generated `@MainActor` class named `PlannedStay.Live` marked `@Observable`. In this [Q-09](README.md#q-09) sketch, two controls use the same [WhereCore editor](WhereModel.swift#L247-L286).
 
 ```swift
 let editor = services.plannedStays.editTrip(stayID: stayID)
@@ -513,7 +550,7 @@ Repeat with generated code. Read the region through one lookup and change it thr
 
 ### How does a sheet update the parent form?
 
-**An independent form starts a child before typing.** In this [WhereCore sketch](WhereModel.swift#L247-L276), `editor` is the trip’s `EditContext`. Keep the child for the whole sheet. Capture its starting view before typing so the [neighbor preview](04-where.md#query-a-trip-while-editing) can still find the original arrival.
+**An independent form starts a child before typing.** In this [WhereCore sketch](WhereModel.swift#L253-L286), `editor` is the trip’s `EditContext`. Keep the child for the whole sheet. Capture its starting view before typing so the [neighbor preview](04-where.md#query-a-trip-while-editing) can still find the original arrival.
 
 ```swift
 let sheet = editor.edit()
@@ -567,6 +604,7 @@ let inSpain = Query(Account.self, id: .primary)
     .follow(\.plannedStays)
     .members(\.stays)
     .filter(\.region, equalTo: spain)
+    .sorted(by: \.arrival.earliest, then: \.id.rawValue.uuidString)
 
 let view = try await sheet.snapshot()
 let ids = try await view.read(inSpain.ids())
@@ -582,7 +620,7 @@ let stays = try await view.read(inSpain)
 
 Check the region directly. Only the last read needs to construct a `PlannedStay`. A forecast that needs all the matches must explain why it cannot give a current answer. Silently dropping a stay or substituting old dates would give the traveler an incorrect trip. A caller can still read [the other stay](04-where.md#query-a-trip-while-editing) on its own.
 
-The [by-ID lookup](WhereModel.swift#L259-L263) also asks for `.editable()`. Give each copy the visible values, the proposals and their identities, and the original values and revisions, just like `stay.editableCopy()` on the live instance. [Resetting the copy](#what-does-reset-restore) returns it to France and March 10–15. The sheet still shows Spain and March 16–15.
+The [by-ID lookup](WhereModel.swift#L269-L273) also asks for `.editable()`. Give each copy the visible values, the proposals and their identities, and the original values and revisions, just like `stay.editableCopy()` on the live instance. [Resetting the copy](#what-does-reset-restore) returns it to France and March 10–15. The sheet still shows Spain and March 16–15.
 
 ### Which errors can a read throw?
 
@@ -609,15 +647,19 @@ For this region filter, IDs and editable copies use `ReadError<Never>`. A caller
 
 The ordinary stay query uses `ReadError<InvalidRow<PlannedStay>>`. An exhaustive switch must handle `.invalid` too. The row carries the stay’s typed ID and the original validation error. A predicate that itself constructs a domain value would need to account for that failure too.
 
-Keep [sync availability](#observe-a-result-across-types) in `QueryResult`. For example, the calendar may still be waiting for a required part. Calling `requireCurrent()` is a separate operation that can also fail. A helper that does both, like [`TripEditor.editable()`](WhereModel.swift#L259-L263), cannot promise to throw only the projection’s error.
+**Report the first invalid match in the requested result.** Select by filter, order and page before constructing the requested objects. For the Spain query, order by arrival and break ties by stable ID. Fail the ordinary read with the first invalid stay’s ID and cause. Do not return a partial list or let storage scan order pick the error. A form that wants [all the problems](04-where.md#query-a-trip-while-editing) can request `.editable()` and validate each copy.
+
+For a collection without an explicit sort, try stable ID order. For example, order [matching neighbors](WhereModel.swift#L177-L186) by the same UUID string used to break calendar ties. [Q-09](README.md#q-09) still needs to decide how to handle models without a defined ID order.
+
+Keep [sync availability](#observe-a-result-across-types) in `QueryResult`. For example, the calendar may still be waiting for a required part. Calling `requireCurrent()` is a separate operation that can also fail. A helper that does both, like [`TripEditor.editable()`](WhereModel.swift#L269-L273), cannot promise to throw only the projection’s error.
 
 **What makes the error type trustworthy?** Try declaring `func validated() throws(PlannedStay.ValidationError) -> PlannedStay` on the editable copy. That conversion only constructs a value. It creates no write and cannot authorize a [linked move](#declaring-a-linked-move). Today [the stay initializer and both validation methods](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStay.swift#L53-L91) use untyped `throws`. Forwarding the error directly requires typed signatures throughout, including [both field rules and the stay check](WhereModel.swift#L65-L104) in the proposal.
 
 Use the constructor’s declared failure. A nested `ValidationError` enum can describe only some of the errors a constructor might throw. For example, [a stored stay](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStayRecord.swift#L37-L42) can fail either the stay’s own checks or a record ID check. Keep an untyped cause if a model cannot make a narrower guarantee.
 
-When the editor previews [stays and Home together](WhereModel.swift#L211-L222), use the child’s current view. The saved forecast still reads the root. The [Home rule](WhereModel.swift#L325-L335) and [stay rule](WhereModel.swift#L83-L88) can both report [an unsupported region](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/HomeRegionRecord.swift#L30-L36). Validate both inputs before constructing the preview. Try a WhereCore error with `.home(reason)` and `.stay(id, reason)` so CloudSyncKit does not have to know about Where’s settings.
+When the editor previews [stays and Home together](WhereModel.swift#L206-L214), use the child’s current view. The saved forecast still reads the root. The [Home rule](WhereModel.swift#L335-L345) and [stay rule](WhereModel.swift#L83-L88) can both report [an unsupported region](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/HomeRegionRecord.swift#L30-L36). Validate both inputs before constructing the preview. Try a WhereCore error with `.home(reason)` and `.stay(id, reason)` so CloudSyncKit does not have to know about Where’s settings.
 
-**Keep observing through corrections.** Throwing from [an async iterator](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0298-asyncsequence.md) ends iteration. Try delivering an invalid stay as an event carrying the same issue. A single subscriber can then see the error at March 16–15 and the corrected stays at March 16–20. Losing access still ends delivery. [Q-09](README.md#q-09) leaves the error types, observation API and reporting of [multiple invalid matches](04-where.md#query-a-trip-while-editing) open.
+**Keep observing through corrections.** Throwing from [an async iterator](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0298-asyncsequence.md) ends iteration. Try delivering an invalid stay as an event carrying the same issue. A single subscriber can then see the error at March 16–15 and the corrected stays at March 16–20. Losing access still ends delivery. [Q-09](README.md#q-09) leaves the error types and observation API open.
 
 ### When does an assignment create an edit?
 
@@ -625,7 +667,7 @@ When the editor previews [stays and Home together](WhereModel.swift#L211-L222), 
 
 The [Where sketch](WhereModel.swift) has ten `@Synced` fields. All ten support `Equatable`. For the first version, consider requiring it on ordinary editable field values. The [region](../../Apple/Apps/Where/RegionKit/Sources/Region.swift#L17-L20) compares by stable ID and a [date window](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStay.swift#L25-L32) includes both bounds. Comparing one field needs no whole-model comparison or [relationship traversal](#follow-a-relationship-without-loading-its-members).
 
-Equality concerns the stored choice. For example, [the recording preference](WhereModel.swift#L350-L354) can be unconfirmed (`nil`) or explicitly off (`false`). Assigning `nil` to `nil` does nothing. Changing `nil` to `false` is an edit. Keep explicit actions such as [clearing a quarantined nickname](04-where.md#what-does-clearing-a-nickname-save) or [keeping the displayed dates](#when-the-traveler-keeps-the-displayed-dates) separate. Either can carry a decision even when the visible value stays the same.
+Equality concerns the stored choice. For example, [the recording preference](WhereModel.swift#L360-L364) can be unconfirmed (`nil`) or explicitly off (`false`). Assigning `nil` to `nil` does nothing. Changing `nil` to `false` is an edit. Keep explicit actions such as [clearing a quarantined nickname](04-where.md#what-does-clearing-a-nickname-save) or [keeping the displayed dates](#when-the-traveler-keeps-the-displayed-dates) separate. Either can carry a decision even when the visible value stays the same.
 
 ### Which fields should the editor compare?
 
@@ -638,7 +680,7 @@ Now let a sheet move the shared day to March 12 between those updates. Both copi
 | Destination | Spain | France, edited | Stage France |
 | Departure | March 12 | March 10, untouched | Keep March 12 |
 
-WhereCore’s [destination update](WhereModel.swift#L265-L270) calls `editor.update(trip, allowingOnly: \.region)`. Check the entire proposal before staging anything. Reject a proposed date edit because it needs its own [neighbor preview](04-where.md#prove-one-workflow-before-moving-the-rest). An old, untouched date in a copy cannot trigger that rejection.
+WhereCore’s [destination update](WhereModel.swift#L275-L280) calls `editor.update(trip, allowingOnly: \.region)`. Check the entire proposal before staging anything. Reject a proposed date edit because it needs its own [neighbor preview](04-where.md#prove-one-workflow-before-moving-the-rest). An old, untouched date in a copy cannot trigger that rejection.
 
 Keep the [order of staged changes](#what-the-commit-tree-preserves) so the sheet can still be checked against what it saw. An update creates no child commit. The calendar still sees the saved trip. Only the date move has an effect at the outer save. Without the sheet, the round trip to Spain and back produces no commit or upload.
 
@@ -669,7 +711,7 @@ Under this proposal the editor remembers every field edit it successfully accept
 
 **Even an accepted match matters.** Have two independent copies choose Spain. Accept both, then stage France. Retrying the second Spain must leave France intact. Forgetting its ID because the editor already showed Spain would let the retry reverse the later choice. A [query](#observe-a-result-across-types) can skip an intermediate result. Use the editor’s record of accepted edits to recognize a submission even when no value changed.
 
-**A retry can include a new edit.** In an editor for [region appearance](WhereModel.swift#L411-L417), accept orange, then choose blue in another copy. After accepting blue, change only the symbol on the original orange copy. Submitting it should keep blue and use the new symbol. Ignoring the whole copy would lose the symbol. Reapplying the whole copy would restore orange.
+**A retry can include a new edit.** In an editor for [region appearance](WhereModel.swift#L421-L427), accept orange, then choose blue in another copy. After accepting blue, change only the symbol on the original orange copy. Submitting it should keep blue and use the new symbol. Ignoring the whole copy would lose the symbol. Reapplying the whole copy would restore orange.
 
 Each editor tracks its own acceptances. The IDs grant no write authority, establish no ordering between writers and never travel to CloudKit. Keep [lost replies to a durable save](#saving-the-trip) separate. [Q-09](README.md#q-09) leaves the ID mechanism and the cost of remembering accepted edits open.
 
@@ -1343,7 +1385,7 @@ enum QueryResult<Value> {
 
 An authorized previous result can appear as pending. Without one, use `.unavailable`. Preserve the original storage error. The [typed read](#which-errors-can-a-read-throw) carries it in `.source`. A revoked grant invalidates all three results. On a [retained snapshot](#when-does-a-snapshot-advance), `requireCurrent()` means complete at that revision. Onboarding needs a fresh root read and must recheck the opening before using it.
 
-In [the planning sketch](WhereModel.swift#L201-L222), a function reads the stays and Home in a single snapshot. The [proposed query](#one-query-for-three-uses) must preserve this guarantee for `root.read` and `root.observe`. Subscription provides its own first result. A separate read followed by subscription could miss a commit between them.
+In [the planning sketch](WhereModel.swift#L192-L215), a function reads the stays and Home in a single snapshot. The [proposed query](#one-query-for-three-uses) must preserve this guarantee for [both planning readers](#what-can-a-display-change). Subscription provides its own first result. A separate read followed by subscription could miss a commit between them.
 
 Include inserts and removals that change query membership. Reevaluate affected queries on a commit or a durable change in availability, including a new or cleared issue. An availability change can require a refresh even when no value changed. Keep it distinct from a successful save and preserve separate local and external write origins for [Where’s reconciliation](../../Apple/Apps/Where/WhereCore/README.md#persistence--writes).
 
@@ -1493,10 +1535,11 @@ Let the consumer register an optional callback on the [store](#check-access-befo
 - December 27 · Under [Q-09](README.md#q-09), the owner chose [one live object per context](#what-should-a-swiftui-control-bind-to). This replaces the proposal to give each form in one editor a separate instance. Child contexts already provide independent Save and Cancel.
 - December 27 · The owner confirmed that [fresh queries include unsaved input](#what-does-the-child-read-before-save) so a control and a filter in the same editor agree. Every commit still requires validation.
 - December 27 · Under [Q-09](README.md#q-09) the owner chose [explicit editable projections](#which-projection-should-the-caller-request). An ordinary query must continue to promise valid objects. Try the owner’s suggested `Editable` in place of `Draft`, a distinct `Live` name for the shared instance and [typed errors per projection](#which-errors-can-a-read-throw). The names and error handling remain proposals.
+- December 27 · The owner chose [first invalid match](#which-errors-can-a-read-throw) for ordinary reads. Editors can check every editable value when they need the whole list of errors. The owner also suggested [separating readers from editors](#what-can-a-display-change). Which sources can supply a reader remains open.
 
 ## Refinement and resume point
 
-**Next design review.** Decide [which validation issues a read should report](#which-errors-can-a-read-throw) and how to [protect a pending preview](04-where.md#two-forms-for-the-same-stay). Review the [field constraint](#when-does-an-assignment-create-an-edit), [retry identity](#how-can-the-editor-recognize-a-retry) and [read-only rows](#observe-a-result-across-types). Walk [an editor with a pending sheet](#advance-an-editor-with-work-in-progress) through refresh, Undo and cancellation. Decide what a caller must pass to a model method. Try [the sample and correction queries](#can-one-query-supply-the-ids-for-another) in all three roles. Check the [lifetime declaration](#how-long-does-a-saved-region-live) against a direct delete and a bulk replacement. Compare [the two registration paths](#describe-the-sync-model). No library work has started.
+**Next design review.** Decide [which readers the UI needs](#what-can-a-display-change) and how to [protect a pending preview](04-where.md#two-forms-for-the-same-stay). Review the [field constraint](#when-does-an-assignment-create-an-edit), [retry identity](#how-can-the-editor-recognize-a-retry) and [read-only rows](#observe-a-result-across-types). Walk [an editor with a pending sheet](#advance-an-editor-with-work-in-progress) through refresh, Undo and cancellation. Decide what a caller must pass to a model method. Try [the sample and correction queries](#can-one-query-supply-the-ids-for-another) in all three roles. Check the [lifetime declaration](#how-long-does-a-saved-region-live) against a direct delete and a bulk replacement. Compare [the two registration paths](#describe-the-sync-model). No library work has started.
 
 **Before implementation.** Resolve the API choices that affect the first editor and identify what must survive a save under [Q-06](README.md#q-06). The three completed experiments supply test cases. None demonstrates durability. Agree on the expected results and useful latency and resource targets for [Q-12](README.md#q-12) before measuring either candidate.
 

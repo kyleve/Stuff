@@ -8,6 +8,7 @@ A new phone can offer setup too early or undercount a trip if the traveler’s s
 
 1. **Wait for the full history before setup.** Keep the same authorized store from the first lookup through service assembly. An interrupted check offers Retry before editing or recording can start.
 2. **Preserve trips across devices and app versions.** Compare a linked move, an independent destination edit and a later correction with the calendar, forecast and restored records. Check named visits even when the daily labels stay unchanged. Require an update when an older client could change the meaning of a day.
+   Let a read-only preview report a date error and recover as the traveler types. The calendar keeps the saved trip until the outer save.
 3. **Start one history from a verified export.** Reconcile the original phones first. Only one device seeds the new history. Every other device downloads it.
 4. **Keep consent tied to the right installation.** A new installation needs confirmation. A returning installation can resume only after [checking the account, preference and permission](#should-recording-preferences-sync).
 
@@ -15,6 +16,7 @@ Adoption depends on local and transport evidence. The first rehearsal would use 
 
 ## Review focus
 
+- [One display, two sources](#which-trip-does-a-summary-show) Can the preview follow unsaved edits while the calendar shows the committed stay, with neither display able to write?
 - [One stay on two screens](#two-forms-for-the-same-stay) Can two lookups share typing while a separately cancelable sheet keeps its input private?
 - [A stay with unfinished dates](#query-a-trip-while-editing) Can the traveler find the stay under Spain while correcting the dates? Can a forecast recover from a date error without resubscribing?
 - [A delayed Ontario sample](#use-the-existing-launch-gate) Can the first forecast omit March 10 or a late setup result open the wrong account?
@@ -249,7 +251,11 @@ Take another snapshot while the dates are out of order. Get one detached copy by
 
 Correct departure in the sheet to March 20. The next read and the same subscription must both show the two valid stays. The snapshot taken during the error keeps March 16–15. The editor can now [build a preview](../../Apple/Apps/Where/WhereUI/Sources/Forecasting/PlannedStayEditorModel.swift#L224-L256). None of these reads advances the calendar or writes a commit.
 
-**What if both stays need correction?** In a separate run keep the first stay at March 16–15 and set the other to March 13–12. Order by arrival, then ID. Reporting the first failure points to March 13–12. Fix it and the next result points to March 16–15. Reporting both at once lets the traveler see both problems, but requires checking the remaining matches. Compare that with checking each editable copy in a form. A page of one stay must never report an error for the other page.
+**Check the [first invalid match](02-local-contexts.md#which-errors-can-a-read-throw).** In a separate run keep one stay at March 16–15 and set the other to March 13–12. Order by arrival, then ID. Read and observe the whole list. Both must report March 13–12 even when the March 16 row was stored first.
+
+While both stays are invalid, request editable copies and check them individually to show both problems. Correct March 13–12 to March 13–14. Require the next event on the original subscription to identify March 16–15.
+
+On a fresh snapshot read the ordinary query one stay per page. Page one must return the valid March 13 stay and a cursor even though March 16 is still invalid. Follow that cursor on the same snapshot. Only page two should report the March 16 error. Separately, give both invalid stays equal arrivals and reverse insertion order. The unpaged read must report the same ID first.
 
 Repeat with a storage failure on each projection. Verify the caller receives the original cause. Separately, revoke access before a result arrives and check that no stay or field error is delivered from that opening. Waiting for required sync data must still report [availability](02-local-contexts.md#observe-a-result-across-types).
 
@@ -257,9 +263,28 @@ Repeat with a storage failure on each projection. Verify the caller receives the
 
 **Check the original neighbor separately.** Start with two stays sharing March 10. Capture that view in the sheet, then change departure to March 12. A fresh child read sees March 12. The [preview](WhereModel.swift#L170-L190) must find the neighbor whose arrival matched March 10 using the captured view. Recheck the confirmed participants against the receiving editor’s accepted work at Save. A new neighbor must still trigger [fresh review](#when-a-neighbor-arrives-after-opening).
 
+## Which trip does a summary show?
+
+Today [the forecast model](../../Apple/Apps/Where/WhereUI/Sources/Model/LocationForecastModel.swift#L81-L101) reads the shared plan and [also forwards edits](../../Apple/Apps/Where/WhereUI/Sources/Model/LocationForecastModel.swift#L147-L171). Try giving a passive summary only a [planning reader](WhereModel.swift#L192-L215). Wire Edit separately, as the [existing button and row](../../Apple/Apps/Where/WhereUI/Sources/Forecasting/PlannedStaysView.swift#L177-L199) do. Keep ordinary rows on immutable input.
+
+Mount the same summary on the calendar and inside a trip editor. Subscribe once to each [source](02-local-contexts.md#what-can-a-display-change). Use a single stay with exact March dates and no linked neighbor. Wait for each edit to appear before the next step.
+
+| Action | Calendar from the root | Preview from the editor |
+| --- | --- | --- |
+| Open the editor | France 10–15 | France 10–15 |
+| Choose Spain on the live stay | France 10–15 | **Spain 10–15** |
+| Enter arrival 16 | France 10–15 | **Date error** for the stay |
+| Enter departure 20 | France 10–15 | **Spain 16–20** |
+| Submit [the displayed proposal](../../Apple/Apps/Where/WhereUI/Sources/Forecasting/PlannedStayEditorModel.swift#L269-L278) to the editor | France 10–15 | Spain 16–20 |
+| Validate and save the outer edit | **Spain 16–20** | Closed |
+
+Reading the preview must never submit it. Verify the accepted proposal before saving. Repeat with Cancel before the outer save. The calendar must stay at France 10–15. Deliver a late preview after opening another editor for the same stay and require it to leave the new summary alone. Repeat with a child sheet. Its reader follows typing, the parent reader changes after the child saves, and the calendar waits for the outer save. Retain the [pre-edit view](#query-a-trip-while-editing) separately to identify neighbors.
+
+Check at compile time that a `ReadContext` cannot open a child, request a writable instance or save. A caller must have no route back to the coordinator through `PlanningReader`. Also inspect what the display receives elsewhere. A view that looks up [session services](../../Apple/Apps/Where/WhereUI/Sources/Model/WhereSession.swift#L113) directly can still reach [the coordinator](../../Apple/Apps/Where/WhereCore/Sources/WhereServices.swift#L71). Keep that lookup with the owner of the Edit action. The next example gives the summary a Reset button and therefore editing access.
+
 ## Two forms for the same stay
 
-**Two screens share one editor.** Open the French stay with [`editTrip`](WhereModel.swift#L241-L276) once. In the trial, mount Where’s [destination section](../../Apple/Apps/Where/WhereUI/Sources/Forecasting/PlannedStayDestinationSection.swift#L35-L52) and a separate summary. Have each request the observable from that editor. Assert `destinationStay === summaryStay`.
+**Two screens share one editor.** Open the French stay with [`editTrip`](WhereModel.swift#L247-L286) once. In the trial, mount Where’s [destination section](../../Apple/Apps/Where/WhereUI/Sources/Forecasting/PlannedStayDestinationSection.swift#L35-L52) and a separate summary. Have each request the observable from that editor. Assert `destinationStay === summaryStay`.
 
 Choose Spain through the picker. Its [selection button dismisses it](../../Apple/Apps/Where/WhereUI/Sources/Forecasting/PlanningRegionButton.swift#L15-L20) on success. Check that the destination label and summary both display Spain without submitting or fetching again. The calendar still shows France. Reset from the summary and require France in both labels.
 
@@ -277,9 +302,9 @@ Check that the parent’s original instance survives both transitions. The stage
 
 **[Reset and then Undo](02-local-contexts.md#what-does-reset-restore).** In a separate run, stage Spain in the parent, then open A on March 10. Type March 11 on the parent’s shared observable and keep a detached copy. Have A move both endpoints to March 12. Check that the parent accepted March 12 / 12. Both parent controls and a fresh `.editable()` read still show the private March 11 departure. Reset through either control. Both controls and the next query now show March 12. A fresh copy must carry the March 12 revision without a date proposal, even if the usual update was delayed.
 
-The earlier copy still proposes March 11 against March 10. Resetting that copy restores March 10 without affecting the parent. Undo the sheet and require March 10 on both parent screens with Spain still staged. Deliver a late March 12 notification and require the same result. In another run, submit [only a destination change](WhereModel.swift#L265-L270) after accepting the move. Adopting March 12 must never turn it into an extra date edit.
+The earlier copy still proposes March 11 against March 10. Resetting that copy restores March 10 without affecting the parent. Undo the sheet and require March 10 on both parent screens with Spain still staged. Deliver a late March 12 notification and require the same result. In another run, submit [only a destination change](WhereModel.swift#L275-L280) after accepting the move. Adopting March 12 must never turn it into an extra date edit.
 
-**What if the value changes during confirmation?** The [one-shot call](WhereModel.swift#L282-L305) takes a day as input. In a longer edit, open the sheet’s child first and keep it through preview and confirmation. Use [the original departure](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift#L21-L64) to find the March 10 neighbor. Preview March 12 from the child’s input. Applying the confirmed action once must move both endpoints together.
+**What if the value changes during confirmation?** The [one-shot call](WhereModel.swift#L292-L315) takes a day as input. In a longer edit, open the sheet’s child first and keep it through preview and confirmation. Use [the original departure](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift#L21-L64) to find the March 10 neighbor. Preview March 12 from the child’s input. Applying the confirmed action once must move both endpoints together.
 
 While the March 12 preview is open, choose March 13 from the other screen sharing A. The traveler taps Confirm on the original prompt. Compare these [Q-09](README.md#q-09) options. In both, keep March 13 available and never commit it on a March 12 confirmation.
 
@@ -630,11 +655,11 @@ Require an independently verified restore, a trustworthy first read, a way to pr
 - December 27 · [Q-09](README.md#q-09) allows both automatic and user-initiated refresh. Exercise [the same new neighbor](#when-a-neighbor-arrives-after-opening) in each mode.
 - December 27 · Check [the second submission and reset](#prove-one-workflow-before-moving-the-rest) against the [editor comparison rule](02-local-contexts.md#which-fields-should-the-editor-compare). Use an earlier tablet edit so an accidental destination write would be visible.
 - December 27 · Check [shared lookups and independent child contexts](#two-forms-for-the-same-stay) with the [generated observable](02-local-contexts.md#what-should-a-swiftui-control-bind-to) and an unchanged date window before replacing any screen state.
-- December 27 · Exercise [explicit editable projections](02-local-contexts.md#which-projection-should-the-caller-request) with the same Spain filter and dates. Check [the correction on one subscription](#query-a-trip-while-editing) before settling how to report validation errors.
+- December 27 · Exercise [explicit editable projections](02-local-contexts.md#which-projection-should-the-caller-request) with the same Spain filter and dates. Check [the correction on one subscription](#query-a-trip-while-editing) and the first failing row in page order. Compare [the two read-only summaries](#which-trip-does-a-summary-show) with the shared editing controls.
 
 ## Refinement and resume point
 
-**Next design review.** Compare [validation errors during reads and observation](#query-a-trip-while-editing). Decide what happens if [another screen changes a value during confirmation](#two-forms-for-the-same-stay). Walk the [delayed Ontario lookup](#use-the-existing-launch-gate) and [sheet cancellation](#prove-one-workflow-before-moving-the-rest) through the two Swift sketches. Use [the Nevada correction](#when-other-hides-a-changed-visit) to check declared inputs and [when a saved result is safe](README.md#q-14). No integration has started.
+**Next design review.** Review [which source a summary follows](#which-trip-does-a-summary-show) and [recovery during observation](#query-a-trip-while-editing). Decide what happens if [another screen changes a value during confirmation](#two-forms-for-the-same-stay). Walk the [delayed Ontario lookup](#use-the-existing-launch-gate) and [sheet cancellation](#prove-one-workflow-before-moving-the-rest) through the two Swift sketches. Use [the Nevada correction](#when-other-hides-a-changed-visit) to check declared inputs and [when a saved result is safe](README.md#q-14). No integration has started.
 
 **Before adoption.** Refine after [02](02-local-contexts.md#refinement-and-resume-point) and [03](03-transport.md#refinement-and-resume-point) demonstrate a viable path. Require answers for [transport](README.md#q-03), [first access and recovery](README.md#q-04), [complete commits](README.md#q-06), [attachments](README.md#q-07) and [portable backups](README.md#q-10). Start with [two independent edits](#test-a-merge-from-where), then interrupt a [linked move](#test-a-linked-move-from-where). Before rehearsing a transition, review the [checks for older versions](#when-to-freeze-the-model), [returning devices](#should-recording-preferences-sync) and [release evidence](#release-evidence).
 
