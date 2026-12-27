@@ -197,6 +197,7 @@ class CIWorkflowTests(unittest.TestCase):
         jobs = self.github["jobs"]
         for job, commands in {
             "test-tools": [
+                "python3 -B -m Tools.Architecture.direct_imports",
                 "python3 -B -m Tools.Testing.tool_tests",
                 "python3 -B -m Tools.InstallerKit.catalog_project test",
                 "python3 -m Tools.Testing.run_unittests .circleci/Tests",
@@ -208,11 +209,11 @@ class CIWorkflowTests(unittest.TestCase):
                 "mise exec ruby -- ./sync-agents --check",
                 "./shellcheck",
                 "./swiftformat --lint",
-                "./sf-symbols --lint",
+                "mise exec -- ./sf-symbols --lint",
                 "./xcstrings --lint",
                 "./attribution --check",
             ],
-            "architecture": ["./test --architecture-only"],
+            "architecture": ["bash Tools/Architecture/bumper.sh"],
             "test-macos": [
                 "./test --skip-architecture PeriscopeMacrosTests",
                 "mise exec -- ruby Tools/InstallerKit/signing_preflight.rb installer-controller installer-source",

@@ -8,8 +8,9 @@ These rules also apply when changing a root command or installer that calls this
 
 - Use `Tools.repository.repository_root` (Python) or `Repository.root` from `Tools/repository.rb` (Ruby) for checkout resources. Resolve from the source file, not the current directory or a fixed parent count.
 
-- Keep public arguments, bootstrap, and process orchestration in the command wrapper.
-  Keep parsing and policy in importable modules with direct tests.
+- A thin root launcher selects the checkout and forwards arguments and status.
+  For Python commands, its entry module owns help, arguments and orchestration.
+  Keep bootstrap with the caller and policy in importable functions with direct tests.
   Preserve each command's failure policy when sharing parsers.
 - Follow [state modeling](../.agents/references/modeling-state.md) for Python and Ruby workflows and decisions with mutually exclusive outcomes. Validate incoming records at runtime. Type hints and field names alone cannot enforce the allowed combinations.
 - Keep imports free of command execution. Do not turn this private directory

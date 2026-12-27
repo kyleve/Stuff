@@ -1,6 +1,6 @@
 # 06a · Make root commands thin and checks independently runnable
 
-- Status: ready
+- Status: executing
 - Depends on: [01 · Full validation and explicit scopes](01-run-every-test.md), [05 · Hosted Flyover recording](05-flyover-and-pages.md), [05.1 · Production editor builder](05.1-installer-and-editor.md#outcome) for the web launcher rename, [06 · RegionKit](06-region-release.md#outcome) for Ruby lint only.
 - Shared context: [Overview](README.md), [STU-407](https://linear.app/kve/issue/STU-407)
 
@@ -270,11 +270,15 @@ December 26. [Q-27 and Q-60–61](README.md#questions-and-resolutions) keep the 
 
 ## Progress and execution record
 
-No implementation started. [Discovery](README.md#which-local-requests-trigger-unrelated-work) covers the current command and simulated failures. The [managed preview trial](README.md#can-a-product-share-the-server-without-using-the-prototype-command) used a disposable copy. The [#820](https://github.com/kyleve/Stuff/pull/820) feedback check at 03:22 UTC on December 27 found no comments, reviews or threads at [`40379338f`](https://github.com/kyleve/Stuff/commit/40379338fdb9f6f5a8de27a23e9157b416749160). The [migration review](README.md#reviewing-the-ruby-boundary) rechecked the scope. No new PR feedback at `7bd894335` as of 04:07 UTC on December 27.
+[Discovery](README.md#which-local-requests-trigger-unrelated-work) covers the current command and simulated failures. The [managed preview trial](README.md#can-a-product-share-the-server-without-using-the-prototype-command) used a disposable copy. The [#820](https://github.com/kyleve/Stuff/pull/820) feedback check at 03:22 UTC on December 27 found no comments, reviews or threads at [`40379338f`](https://github.com/kyleve/Stuff/commit/40379338fdb9f6f5a8de27a23e9157b416749160). The [migration review](README.md#reviewing-the-ruby-boundary) rechecked the scope. No new PR feedback at `7bd894335` as of 04:07 UTC on December 27.
+
+December 27, 2026. The owner requested execution of 06a on [#820](https://github.com/kyleve/Stuff/pull/820) at [`4b03dcda7`](https://github.com/kyleve/Stuff/commit/4b03dcda730edf6fcefa7fd72557b58997d14fcf). Both stack members were mergeable with no comments, reviews or threads at 04:17 UTC. `mise exec -- python3 -B -m Tools.Testing.tool_tests --list` found 833 cases before the split.
+
+**1. Lint.** [The prior Mac job](https://github.com/kyleve/Stuff/actions/runs/52054808482/job/160954014858) reported success after six missing `rg` errors. Pinned the existing dependency through mise, regenerated attribution and verified scanner exits 1, 2 and 127. `./lint` passed including three Astro checks. `./lint architecture` passed without Node, including 36 Bumper examples and direct imports. A broken example, source rule and missing declaration each failed in a disposable checkout. Both lint modes returned an injected Bumper status 43. Architecture, workflow, Xcode and public command checks passed (4 + 51 + 2).
 
 ## Refinement trigger and resume point
 
-Discuss the boundaries with the owner. Implementation requires a separate request. Before beginning, recheck the current callers, feedback on [#820](https://github.com/kyleve/Stuff/pull/820), the [command review](README.md#reviewing-the-command-split) and the [migration review](README.md#reviewing-the-ruby-boundary).
+Extract one Apple run in [step 2](#steps).
 
 ## Outcome
 

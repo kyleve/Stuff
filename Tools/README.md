@@ -6,6 +6,12 @@
 
 Keep shared libraries and code used by builds, validation, publication or generated fixtures outside this directory. For example, the audit reads CircleCI data, but the shared CircleCI transport also serves publication and stays in `Tools/`.
 
+## Lint
+
+Run `./lint` from a prepared Mac checkout to check the repository. Use `mise install` and `mise exec -- npm ci` for initial setup. The command checks guidance, shell and Swift formatting, SF Symbols, string catalogs, attribution, Swift layout, Python and web lint, Astro types and architecture. It stops at the first failure. It never generates the Xcode workspace or fixes files.
+
+`./lint architecture` needs Xcode alone. It runs [Bumper](Architecture/bumper.sh) configuration, rule tests and lint, then checks [direct Swift imports](Architecture/direct_imports.py). CI runs these operations separately in Bumper Bowling and Repository tools. Tuist also checks the generated graph on the CircleCI builder.
+
 ## Swift layout
 
 `./swiftformat` expands comma-separated enum cases and closure bodies passed to
@@ -13,7 +19,7 @@ Keep shared libraries and code used by builds, validation, publication or genera
 the model factory is a closure literal, write it as the first trailing closure
 and label the view closure `content:`. A named factory stays inside parentheses.
 
-The macOS Tool Tests job checks those additional conventions with Xcode's SwiftSyntax. Run
+The CircleCI iOS builder checks those additional conventions with Xcode's SwiftSyntax. Run
 `python3 -m Tools.Architecture.swift_layout_lint` to check tracked Swift files or pass paths
 to check individual files.
 
@@ -119,10 +125,11 @@ The [capture instructions](../Apple/Shared/Flyover/README.md#daily-web-publicati
 ## Root commands and tools
 
 This directory contains importable implementations and direct tests for the
-repository's retained Python and Ruby developer tooling. Public commands stay
-at their established paths in the repository root; shell launchers own public
-argument handling, process orchestration, and bootstrap, while structured
-parsing and reporting policy live here.
+repository's Python and Ruby developer tooling. Keep the public command at
+the repository root. A shell launcher like [`./lint`](../lint) selects the
+checkout and forwards arguments to its [entry module](lint.py). The module
+owns help, public arguments, defaults and orchestration. Put each check
+with the tool that implements it so CI can run that check independently.
 
 [`AGENTS.md`](AGENTS.md) owns the maintenance rules for these implementations
 and their public wrappers. It covers failure propagation, transactional
@@ -232,7 +239,7 @@ Every push to `main` and every PR directly targeting `main` runs all checks, inc
 | --- | --- |
 | Lint & Formatting | Guidance links, ShellCheck, SwiftFormat, SF Symbols, string catalogs and attribution on GitHub macOS |
 | Web Checks & Tests | Python, TypeScript and CSS lint and the lint regression tests on GitHub Linux |
-| Tool Tests | All [tool groups](#testing), installed catalog tests, [RegionKit regeneration and GIS tests](../Apple/Apps/Where/RegionKit/README.md#testing), CircleCI helper tests and the snapshot plan on GitHub macOS, plus every TLA+ concern on Linux |
+| Tool Tests | Direct Swift imports, all [tool groups](#testing), installed catalog tests, [RegionKit regeneration and GIS tests](../Apple/Apps/Where/RegionKit/README.md#testing), CircleCI helper tests and the snapshot plan on GitHub macOS, plus every TLA+ concern on Linux |
 | Bumper Bowling | Configuration, rule tests and architecture lint on GitHub macOS |
 | Build & Test (macOS) | Host regressions, optional Mr Review host and Catalyst jobs, and both unsigned installer preflights on GitHub macOS |
 | iOS CI | Both iOS schemes, all [website checks](#web-checks-on-circleci) on CircleCI Macs and the Linux coverage check |

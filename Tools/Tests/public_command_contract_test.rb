@@ -9,6 +9,7 @@ require "tmpdir"
 class PublicCommandContractTest < Minitest::Test
   REPOSITORY = Repository.root(__FILE__)
   COMMANDS = %w[
+    lint
     test
     profile
     flaky

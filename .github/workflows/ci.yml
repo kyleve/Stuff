@@ -37,7 +37,7 @@ jobs:
       - name: SwiftFormat
         run: ./swiftformat --lint
       - name: SF Symbol lint
-        run: ./sf-symbols --lint
+        run: mise exec -- ./sf-symbols --lint
       - name: String Catalog lint
         run: ./xcstrings --lint
       - name: Attribution report check
@@ -88,6 +88,8 @@ jobs:
         run: mise exec -- npm ci
       - name: Install locked Ruby dependencies
         run: BUNDLE_PATH=vendor/bundle BUNDLE_FROZEN=true mise exec -- bundle install
+      - name: Direct Swift imports
+        run: python3 -B -m Tools.Architecture.direct_imports
       - name: Python and Ruby tool tests
         run: python3 -B -m Tools.Testing.tool_tests
       - name: Installed InstallerKit catalog tests
@@ -141,7 +143,7 @@ jobs:
           path: .build
           key: ${{ runner.os }}-${{ runner.arch }}-bumper-${{ env.BUMPER_RUNNER_BUILD_CONFIGURATION }}-${{ hashFiles('Package.swift', 'Package.resolved', 'BumperBowling.swift', '.bumper/Sources/**/*.swift', '.bumper/Tests/**/*.swift') }}
       - name: Validate and enforce architecture
-        run: ./test --architecture-only
+        run: bash Tools/Architecture/bumper.sh
       - name: Save Bumper build cache
         if: steps.bumper-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4

@@ -99,6 +99,11 @@
     "ref": "cfe490d941f992655948eee8fd4fd94e1c4234bf",
     "version": "1.64.1"
   },
+  "ripgrep": {
+    "repo": "BurntSushi/ripgrep",
+    "ref": "669cb4c755db20b26c3af3d923c042ae224c7496",
+    "version": "16.0.0"
+  },
   "ShellCheck": {
     "repo": "koalaman/shellcheck",
     "ref": "aac0823e6b58f8a499e856e93738082691cbf212",
