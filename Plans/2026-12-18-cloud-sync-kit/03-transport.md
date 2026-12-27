@@ -476,7 +476,14 @@ The phone still knows only its own addition. Its clock rolls back to 08:00 and t
 
 Run the whole-object case with a compatible newer field unknown to the winning writer. Deliver that field both before and after the older edit. Its original bytes and revision must survive. If the field must win or lose with the rest of the value, require a [compatible transition](04-where.md#when-to-freeze-the-model) before allowing older writers.
 
-**[Q-13 · Local count limits](README.md#q-13).** Start with France and Italy and the [illustrative local range of one to three](02-local-contexts.md#how-many-members-can-a-relationship-have). Separate offline additions of Ontario and Québec must leave all four members. Allow a one-for-one swap at four and reject a fifth. In a fresh run, remove France and Italy on separate devices. Under the proposed local minimum, expect an empty list and allow the next addition. Replay both orders, retry and restart. A reader starting from a checkpoint must see the same links and accept the same next edit. An import must never queue a corrective upload just to satisfy a local count.
+**[Q-13 · Local count limits](README.md#q-13).** Use the [illustrative local range of one to three](02-local-contexts.md#how-many-members-can-a-relationship-have). With France as the only favorite, verify that a local save cannot remove it. Then start each run with France and Italy on both devices.
+
+- Add Ontario on the phone and Québec on the tablet while offline. Keep all four members. Allow a one-for-one swap or a removal at four. Reject a fifth.
+- Remove France on the phone and Italy on the tablet while offline. Each save leaves one favorite. After sync, expect an empty, editable list. Adding a new favorite must succeed.
+
+Replay both orders, retry and restart. A reader starting from a checkpoint must see the same links and accept the same next edit. An import must never queue a corrective upload just to satisfy a local count.
+
+Repeat the two removals with an [owner validator](02-local-contexts.md#when-a-failure-policy-runs) that requires at least one favorite and rejects an invalid result. If no valid merge exists, preserve both removals. Mark the last safe list as pending or report it as unavailable. A reader must never publish the empty list as current under this rule.
 
 ### Validation across versions
 

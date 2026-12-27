@@ -20,7 +20,7 @@ WhereCore declares what changes mean and reads current values through a context.
 
 **December 27, 2026 · Phase 02 design** · [STU-391](https://linear.app/kve/issue/STU-391) · [#754](https://github.com/kyleve/Stuff/pull/754). The owner asked to separate the public API from the choice of local storage. The [previous checkpoint](https://github.com/kyleve/Stuff/blob/9e3dd312ed9b0cb1f83254a7011358e04dfde741/Plans/2026-12-18-cloud-sync-kit/README.md#planning-checkpoint) and [plan review](#plan-review) record the completed experiments and their limits.
 
-[02](02-local-contexts.md#design-the-public-api-first) now starts with the calls Where developers want to write. Next, review the Swift sketches under [Q-09](#q-09), including [relationship bounds](#q-13). Use the agreed examples to compare local persistence under [Q-12](#q-12). Resolve [Q-11](#q-11) before choosing durable formats. No library implementation, personal export, live sync or rollout is authorized here.
+[02](02-local-contexts.md#design-the-public-api-first) now starts with the calls Where developers want to write. [Q-13](#q-13) settles how relationship counts work. Next, review the Swift sketches under [Q-09](#q-09). Use the agreed examples to compare local persistence under [Q-12](#q-12). Resolve [Q-11](#q-11) before choosing durable formats. No library implementation, personal export, live sync or rollout is authorized here.
 
 ## Execution order and planning horizon
 
@@ -40,7 +40,6 @@ The current horizon is the **caller experience in 02 and 04**. The results of 01
 | Decision | What is still missing |
 | --- | --- |
 | [Q-09 · Public API](#q-09) | Decide how Where declares, reads, observes and edits values independently of the storage framework. |
-| [Q-13 · Relationship bounds](#q-13) | Should a collection minimum constrain local edits or also prevent publication of an empty result after a merge? |
 | [Q-12 · Local persistence](#q-12) | Compare local-only SwiftData and direct SQLite against the same calls, recovery checks and workloads. |
 | [Q-06 · Complete delivery](#q-06) | Reconcile the [two stalls](03-transport.md#can-a-complete-set-of-commits-still-stall) and preserve decisions through checkpoint cleanup. |
 | [Q-04 · Access](#q-04) | Verify the first download, pending migrations, expiry and account changes across interrupted syncs. |
@@ -265,7 +264,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 
 ### Declare the model (R-01)
 
-Preserve typed identity, Swift value semantics and a context API. Distinguish [ownership from references](02-local-contexts.md#who-owns-a-stay). Declare behavior and validation on models, owners and actions. Include [minimum and maximum relationship sizes](02-local-contexts.md#how-many-members-can-a-relationship-have) in the model.
+Preserve typed identity, Swift value semantics and a context API. Distinguish [ownership from references](02-local-contexts.md#who-owns-a-stay). Declare behavior and validation on models, owners and actions. Derive to-one bounds from optionality. Apply [collection limits](02-local-contexts.md#how-many-members-can-a-relationship-have) to local saves. Declare an owner validator for a count that must hold after merging.
 
 Compose standard and custom merge rules for objects, fields and groups. Let them reuse validators declared on the type. Require an explicit failure policy for each validator at compile time.
 
@@ -640,9 +639,9 @@ Compare local-only SwiftData and direct SQLite on the same linked edit and GPS q
 
 #### How should CloudSyncKit validate relationship sizes when two devices can add or remove members offline?
 
-**Open · R-01–03, R-09.** December 27 · The owner requested minimum and maximum counts for to-one and to-many relationships. A collection cap should prevent excess local additions while allowing independently committed additions to merge. This affects the [relationship declaration in 02](02-local-contexts.md#how-many-members-can-a-relationship-have) and [membership replay in 03](03-transport.md#replay-a-list-on-two-devices).
+**Closed · R-01–03, R-09.** December 27 · The owner requested minimum and maximum relationship sizes and chose `.local` as the only built-in count policy for collections in the first release. Two devices can each obey a limit and still exceed it together. Keep both additions. Above the cap, allow swaps and removals but block any increase.
 
-The owner confirmed that a collection already over its cap permits swaps and removals. Block any further increase. The owner also raised the distinction between a preferred minimum and a requirement. Before finalizing the count rule in [Q-09](#q-09), decide whether to allow an empty merged list by default and reserve stronger guarantees for explicit owner validation. Keep [per-link merging](#q-02) and [Where’s existing picker behavior](04-where.md#when-two-devices-choose-regions) intact.
+With a local minimum of one, reject a local save that empties the list. Two valid offline removals can still merge into an empty, editable list. Use [explicit validation](02-local-contexts.md#when-a-failure-policy-runs) for stronger guarantees. The [review](#plan-review) checked the [declaration in 02](02-local-contexts.md#how-many-members-can-a-relationship-have) and [replay cases in 03](03-transport.md#replay-a-list-on-two-devices) against [per-link merging](#q-02).
 
 ## Plan review
 
@@ -657,7 +656,7 @@ December 26 · Reviewed [Q-11](#q-11) against the exact retry bytes and conditio
 
 **December 27 · Phase 02 discussion, starting at `9e3dd312e`.** An independent reader rechecked [the API examples](02-local-contexts.md#design-the-public-api-first) after we distinguished opening the store from granting access and clarified which writes remain queued offline. A separate technical reviewer checked the six phases and Swift sketches. The [comparison](02-local-contexts.md#compare-local-stores) now checks for hidden scans and accepts safe serialization of competing writes. We clarified when [transport probes need the local save path](03-transport.md#simulate-sync-across-devices). Both questions remain open. Neither store has been measured for this workload.
 
-December 27 · Reviewed [Q-13](#q-13) against `e0f7dae1a`. An independent reader checked the distinction between a local removal and two merged removals. Technical review confirmed [Where’s picker behavior](04-where.md#when-two-devices-choose-regions) and prompted the example of restoring a minimum of two in steps. The proposed API and replay cases have no implementation yet.
+December 27 · Reviewed [Q-13](#q-13) against `e0f7dae1a`. An independent reader checked the distinction between a local removal and two merged removals. Technical review confirmed [Where’s picker behavior](04-where.md#when-two-devices-choose-regions) and prompted the example of restoring a minimum of two in steps. After the owner accepted the rule, rechecked the changes from `cb19eb85d` against the local save and import paths in the plan. The API and replay cases remain unimplemented.
 
 ## Review and delivery
 
