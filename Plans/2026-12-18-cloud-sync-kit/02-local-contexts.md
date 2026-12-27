@@ -7,7 +7,7 @@
 A sheet can change two stays while the parent editor holds an earlier destination edit, and a background sync can change what the traveler is about to confirm.
 
 1. **Design the API from Where’s point of view.** Decide how a developer declares a model, reads it and edits it before choosing how CloudSyncKit stores it.
-2. **Choose when to share an edit.** A reader can open a new editor. Give passive summaries only their query results or observations. Controls bound to the same stay in one edit context share unsubmitted input. An independent form edits in a child and saves one reversible commit into its parent. Only the outer save makes the trip durable and visible to the calendar.
+2. **Choose when to share an edit.** A reader can open a new editor. Give passive summaries only their query results or observations. Controls bound to the same stay in one edit context share unsubmitted input. An independent form edits in a child and saves one reversible commit into its parent. A change to the decision on screen requires fresh confirmation. Only the outer save makes the trip durable and visible to the calendar.
 3. **Keep independent edits and linked decisions together.** WhereCore declares which fields can merge, which must move together and how to handle an invalid result. CloudSyncKit checks those rules at every commit.
 4. **A reader follows its source. A snapshot holds one revision.** An editor’s reader advances with valid input. Direct editor queries include unfinished input. Request editable copies explicitly. Ordinary reads require valid values. Retained views keep the values they captured. New root reads see a committed change or its effect on availability. An editor can keep its earlier view until it advances. The same queries support observation and declared calculation inputs.
 5. **Keep work safe across interruptions.** Save current values and pending transfers together. Recheck access through the write and reject an edit whose account or history has been retired.
@@ -19,6 +19,7 @@ Both [the public API](README.md#q-09) and [the local store](README.md#q-12) are 
 
 - [What Where should write](#design-the-public-api-first) Which parts of SwiftData’s programming model would we want even if the database changed?
 - [Editing from a reader](#where-does-a-new-editor-save) Why should Reset restore France after a sheet saves the dates if the traveler chose Spain without submitting it? What changes if the parent staged Spain first?
+- [A date changes during confirmation](#what-if-the-prompt-is-out-of-date) Can the UI explain what changed even if the traveler taps Confirm before an update arrives?
 - [Which errors can a read throw?](#which-errors-can-a-read-throw) The Spain list can show a stay with unfinished dates. Can a caller see that the forecast needs a valid stay and recover on the next edit?
 - [A neighbor arrives during editing](#when-does-a-snapshot-advance) Which stay should a late lookup find? Advancing to newer data must preserve what the traveler typed and recheck what they confirmed.
 - [Spain twice](#when-does-an-assignment-create-an-edit) A binding writes Spain onto an old copy after the editor accepted France. Why must the editor keep France?
@@ -188,11 +189,13 @@ The current [preview](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/Plann
 | Action | Sheet | Parent editor | Calendar and other committed readers |
 | --- | --- | --- | --- |
 | Open both editors | 10 / 10 | 10 / 10 | 10 / 10 |
-| Move the linked day | **12 / 12** | 10 / 10 | 10 / 10 |
-| Accept sheet | Closed | **12 / 12** | 10 / 10 |
+| Preview the linked move | **12 / 12 proposed** | 10 / 10 | 10 / 10 |
+| Confirm and accept the sheet | Closed | **12 / 12** | 10 / 10 |
 | From there, roll back the sheet commit | Closed | **10 / 10** | 10 / 10 |
 | Or cancel the parent | Closed | Closed | 10 / 10 |
 | Or save the parent with the sheet commit | Closed | Closed | **12 / 12** |
+
+**The preview shows the proposed effect.** In an interactive form the traveler has entered a departure of 12. The neighbor’s arrival is still 10 until [confirmation succeeds](#what-if-the-prompt-is-out-of-date). The [one-shot helper](WhereModel.swift#L288-L315) instead takes 12 as an argument and applies the pair in a disposable child after confirmation.
 
 The last three rows are alternatives. Here the sheet sees its parent’s [staged changes](#when-does-the-editor-see-spain) plus its own edits. Accepting the sheet gives the parent **one identifiable commit** containing both dates. While it is the newest step, the parent can undo it as a unit and keep earlier edits. Canceling the parent discards the entire pending tree. Only the outer save commits to the root. Recheck the confirmed preview first. A newly linked neighbor needs fresh confirmation.
 
@@ -582,7 +585,7 @@ precondition(first === second)
 precondition(first !== parent)
 ```
 
-**Merge into the parent first.** Changing March 10 to March 12 updates both controls in the sheet. After the traveler confirms the [linked move](#saving-the-trip), `try await sheet.save()` validates and pushes [one commit containing both dates](#one-save-two-stays) into the parent. The parent then updates its existing observables from the complete result.
+**Merge into the parent first.** Changing March 10 to March 12 updates both controls in the sheet. For an [interactive move](#what-if-the-prompt-is-out-of-date), `try await sheet.confirm(proposal)` validates and pushes [one commit containing both dates](#one-save-two-stays) into the parent. There is no second Save on that sheet. The parent then updates its existing observables from the complete result.
 
 - **Untouched departure in the parent.** Both parent screens adopt March 12 and its revision. Bypass the editing setter so the next destination change cannot accidentally propose a date change.
 - **Unsubmitted March 11 in the parent.** Both parent screens keep that proposal and its original March 10 revision. Show the accepted March 12 move separately for review. [Reset](#what-does-reset-restore) reveals March 12 on both screens.
@@ -776,11 +779,11 @@ if let move {
 try await editor.save()  // Spain, with both original March 10 endpoints
 ```
 
-To keep the move, save without Undo. Canceling the parent closes the editor and discards all its pending work. Declining the sheet confirmation only closes that sheet. A rejection or cancellation before acceptance leaves no child commit. If an outer save needs a new preview, keep the editor and the traveler’s inputs for the next attempt while access remains valid.
+To keep the move, save without Undo. Canceling the parent closes the editor and discards all its pending work. Declining this one-shot move closes its disposable sheet. [Dismissing an interactive prompt](#what-if-the-prompt-is-out-of-date) keeps the sheet open. A rejection or cancellation before acceptance leaves no child commit. If an outer save needs a new preview, keep the editor and the traveler’s inputs for the next attempt while access remains valid.
 
 The [Swift example](WhereModel.swift) proposes a `Preview<MoveSharedDay>` containing the exact action, its display values and its basis. The traveler confirms that proposal. `sheet.apply(proposal)` never takes a second date or a separately constructed action. No storage transaction spans the prompt.
 
-At application and each enclosing save, recheck the proposed change against the receiving context’s accepted state just before the action. Include prior staged edits. Keep [private typing](04-where.md#two-forms-for-the-same-stay) out of that check. Check the participants’ revisions and the choice of neighbor. A [new conflict](04-where.md#prove-one-workflow-before-moving-the-rest) can leave the displayed dates unchanged. Undoing the action removes its check. A receiver validates the authored move and merged result without rerunning the preview.
+At application and each enclosing save, recheck the proposed change against the receiving context’s accepted state just before the action. Include prior staged edits. Keep [private typing](04-where.md#two-forms-for-the-same-stay) out of that check. Check the participants’ relevant revisions and the choice of neighbor. While a prompt is open also check [which input the sheet proposed](#what-if-the-prompt-is-out-of-date). A [new conflict](04-where.md#prove-one-workflow-before-moving-the-rest) can leave the displayed dates unchanged. Undoing the action removes its check. A receiver validates the authored move and merged result without rerunning the preview.
 
 A nonempty sheet returns the commit it added to the editor. A no-op returns `nil`. The proposed `expecting:` argument checks the identity of the latest pending commit. A delayed retry must never undo a different commit. Accepting or undoing the sheet changes the editor’s observable state in one step. Neither operation changes root readers or queues an upload. An editor-wide rollback discards its own work and accepted children together. Rolling back pending work cannot retract a published commit.
 
@@ -797,6 +800,33 @@ If a reply is lost, the proposed `root.save` retries the same submission. Callin
 If another writer extends the stay, use the current departure and its original author when applying a destination edit. The editor can refresh untouched fields without mutating a detached copy or changing what the traveler approved. If the same field changed before Save, preserve the proposed edit and recheck the preview with the traveler. Apply the same check when a child saves after its parent changed. A known account switch, history replacement or retirement invalidates stale work, including callbacks still in flight.
 
 When disconnected writers have already saved, apply the [declared merge policies](#which-dates-should-survive). They cannot waive the preview checks for an open editor.
+
+### What if the prompt is out of date?
+
+**Ask again if the decision changed.** The traveler is about to move a shared day from March 10 to March 12. A second control on the same sheet changes the departure to March 13. Confirm on the first prompt can no longer move either stay. Keep the 13th in the sheet and both 10s in the parent. Otherwise the traveler could approve a change they just reconsidered.
+
+Try two hooks for the **same preview**. CloudSyncKit owns the checks. [WhereCore](WhereModel.swift#L430-L491) turns the result into dates, stays and reasons that [WhereUI can present](04-where.md#what-can-where-show-when-a-prompt-changes).
+
+| Hook on the child edit context | What the caller gets |
+| --- | --- |
+| `observe(proposal)` | The current status on subscription and changes while the prompt is visible. A late subscriber can learn the proposal already needs review. |
+| `confirm(proposal)` | One accepted child commit for a successful move, or a review explaining why nothing was accepted. This check works even if nobody subscribed. |
+
+Where keeps its [interactive child](#how-does-a-sheet-update-the-parent-form) through corrections. Capture the original view for neighbor selection, the actual proposed inputs and their edit identities together. Give each presentation a new local identity. Associate it with the exact action and evidence inside that sheet. Only the latest preview request in this opening can install a proposal in the sheet or present it in the UI. Starting a replacement retires the old prompt. Reject an obsolete completion before it can replace the active proposal. A caller cannot substitute a different day or approve a replacement by returning the old ID.
+
+**What invalidates the prompt?** Check the originating sheet’s relevant edit identities. Reset retires the proposal. WhereUI binds the neighbor toggle directly to the sheet’s `movesNext` input so every actual change updates its identity before the setter returns.
+
+Check the receiving parent’s accepted dates, participant identities, matching neighbors and known conflicts that affect this action. Use the same checks for observation and confirmation. Equal reassignment leaves an input intact. A different edit that returns to the same date still needs review. An unrelated color change, a sibling’s typing and the parent’s private input cannot invalidate a move by themselves. A [manual refresh](#advance-an-editor-with-work-in-progress) still controls when the editor adopts outside changes.
+
+**Check through acceptance.** A change can land during an awaited validation. Prepare the action privately, then recheck the prompt, access, input identities and receiving state in the same atomic step that accepts the sheet into its parent. If a relevant change won the race, discard the attempted action. Keep the current form and its original view. The rejected attempt adds no staged edits, Undo step or upload. A successful attempt acknowledges only the edits it accepted. Later saves recheck the accepted action’s evidence without consulting a closed sheet.
+
+**Which view should the next preview use?** For new typing on the sheet, keep the original neighbor lookup. If the parent’s accepted work changed, offer [Show Latest Changes](#advance-an-editor-with-work-in-progress) before retry. Rebuild from the refreshed pre-action view, preserve the old comparison and the sheet’s edits, and show the revised proposal. Check that a merge choice still applies to the input and accepted revisions it compared. If either changed, preserve the newer input and refresh the comparison before applying the choice.
+
+The [one-shot helper](WhereModel.swift#L288-L315) owns a disposable child. Its separate apply and save calls are safe only if a failed attempt cannot leave staged work behind. The interactive operation combines those steps so retrying a stale prompt cannot start on the rejected dates. An [already accepted move](#how-can-the-editor-retry-an-accepted-move) that fails at the outer save has a different recovery path.
+
+**One outcome per prompt.** The first relevant change ends that prompt’s ability to confirm. Freeze the review for both delivery paths. New input belongs to the form. An old “ready” update cannot revive the prompt. Serialize dismissal with acceptance. If dismissal wins, retire the prompt and keep the sheet open. If acceptance wins, dismissal returns the same commit that Confirm returns. Even repeated taps add just one Undo step. Access checks still apply before returning the receipt.
+
+This local review creates no [synced conflict or resolution](#when-nobody-responds). Keep failures distinct. Missing required data can prevent a fresh preview. Preserve storage and cancellation errors. When authorization ends, clear the presentation, end observation and reject late calls without returning trip data.
 
 ### How can the editor retry an accepted move?
 
@@ -1557,10 +1587,11 @@ Let the consumer register an optional callback on the [store](#check-access-befo
 - December 27 · Under [Q-09](README.md#q-09) the owner chose [explicit editable projections](#which-projection-should-the-caller-request). An ordinary query must continue to promise valid objects. Try the owner’s suggested `Editable` in place of `Draft`, a distinct `Live` name for the shared instance and [typed errors per projection](#which-errors-can-a-read-throw). The names and error handling remain proposals.
 - December 27 · The owner chose [first invalid match](#which-errors-can-a-read-throw) for ordinary reads. Editors can check every editable value when they need the whole list of errors.
 - December 27 · The owner wants [readers for both the root and editors](#what-can-a-display-change) and suggested advancing only on valid input. [Q-09](README.md#q-09) confirms that a sheet can [open on valid private input](#where-does-a-new-editor-save). Keep passive displays on the smaller planning interface.
+- December 27 · [Q-09](README.md#q-09) requires [fresh confirmation](#what-if-the-prompt-is-out-of-date) after a relevant edit. Try giving a live observer and the Confirm caller the same typed explanation.
 
 ## Refinement and resume point
 
-**Next design review.** Decide how to [handle edits during confirmation](04-where.md#two-forms-for-the-same-stay). Review the [field constraint](#when-does-an-assignment-create-an-edit), [retry identity](#how-can-the-editor-recognize-a-retry) and [read-only rows](#observe-a-result-across-types). Walk [an editor with a pending sheet](#advance-an-editor-with-work-in-progress) through refresh, Undo and cancellation. Decide what a caller must pass to a model method. Try [the sample and correction queries](#can-one-query-supply-the-ids-for-another) in all three roles. Check the [lifetime declaration](#how-long-does-a-saved-region-live) against a direct delete and a bulk replacement. Compare [the two registration paths](#describe-the-sync-model). No library work has started.
+**Next design review.** Review the [data Where needs to present a fresh decision](04-where.md#what-can-where-show-when-a-prompt-changes). Review the [field constraint](#when-does-an-assignment-create-an-edit), [retry identity](#how-can-the-editor-recognize-a-retry) and [read-only rows](#observe-a-result-across-types). Walk [an editor with a pending sheet](#advance-an-editor-with-work-in-progress) through refresh, Undo and cancellation. Decide what a caller must pass to a model method. Try [the sample and correction queries](#can-one-query-supply-the-ids-for-another) in all three roles. Check the [lifetime declaration](#how-long-does-a-saved-region-live) against a direct delete and a bulk replacement. Compare [the two registration paths](#describe-the-sync-model). No library work has started.
 
 **Before implementation.** Resolve the API choices that affect the first editor and identify what must survive a save under [Q-06](README.md#q-06). The three completed experiments supply test cases. None demonstrates durability. Agree on the expected results and useful latency and resource targets for [Q-12](README.md#q-12) before measuring either candidate.
 

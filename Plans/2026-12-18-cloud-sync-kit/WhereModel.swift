@@ -285,8 +285,8 @@ final class TripEditor {
         try await editor.live(PlannedStay.self, id: stayID)
     }
 
-    /// This one-shot move opens a clean child. An interactive sheet needs its
-    /// captured pre-edit view for the preview and the proposed day separately.
+    /// This one-shot move opens a clean child. A form uses SharedDaySheet with
+    /// its retained child so a rejected confirmation preserves newer typing.
     /// For a stale accepted move, preview against the refreshed state just before
     /// that child. A successful sheet save replaces only that still-newest child.
     func moveSharedDay(
@@ -425,6 +425,69 @@ struct RegionSettings {
         @Synced(.latestEdit, compatibility: .requiresVersion(1)) let emoji: String
         @Synced(.latestEdit, compatibility: .requiresVersion(1)) let symbolName: RegionSymbol
     }
+}
+
+// MARK: - A confirmation inside a long-lived date sheet
+
+/// WhereCore keeps the exact action and its revision checks in the sheet.
+/// WhereUI gets immutable values for the prompt, including the neighbor before the move.
+public struct MovePrompt: Identifiable, Sendable {
+    public struct ID: Hashable, Sendable {
+        fileprivate let rawValue: UUID
+    }
+
+    public let id: ID
+    public let edit: PlannedStayEdit
+    public let originalNeighbor: PlannedStay
+
+    public var originalStay: PlannedStay {
+        edit.original
+    }
+}
+
+/// The same explanation reaches the UI if the prompt changes while visible
+/// or the traveler taps Confirm before the observation arrives.
+public struct MoveReview: Sendable {
+    public let displayed: MovePrompt
+    public let change: Change
+
+    public enum Change: Sendable {
+        case edited(PlannedStayEdit)
+        case neighborsChanged(candidates: [PlannedStay])
+        case conflict(local: PlannedStayEdit, accepted: [PlannedStay], alternatives: [PlannedStay])
+        case invalid(PlannedStay.ID, PlannedStay.ValidationError)
+        case removed(PlannedStay.ID)
+        case reset
+    }
+}
+
+public enum MoveStatus: Sendable {
+    case ready
+    case needsReview(MoveReview)
+}
+
+public enum MoveConfirmation {
+    case accepted(Commit)
+    case needsReview(MoveReview)
+}
+
+public enum MoveDismissal {
+    case dismissed
+    case alreadyAccepted(Commit)
+}
+
+/// Proposed WhereCore interface for an existing child editor. The editor
+/// retains its live inputs across prompts. Only fresh confirmation can approve
+/// a revised move. If acceptance already won, dismissal returns its receipt.
+@MainActor
+public protocol SharedDaySheet: AnyObject {
+    var movesNext: Bool { get set }
+
+    func showLatestChanges() async throws
+    func previewMove() async throws -> MovePrompt
+    func observe(_ prompt: MovePrompt) -> Observation<MoveStatus>
+    func confirm(_ prompt: MovePrompt) async throws -> MoveConfirmation
+    func dismiss(_ prompt: MovePrompt) async throws -> MoveDismissal
 }
 
 // This example omits manual days, evidence files, device registration history,
