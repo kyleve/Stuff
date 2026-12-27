@@ -248,14 +248,10 @@ class ProgressReporter:
                 "(Swift Testing filters at Bundle/Suite, not per function)"
             )
         print(summary, file=self.output, flush=True)
-        empty_path = Path(str(self.counts_path) + ".empty")
         if self.tests:
             self.counts_path.write_text(
                 json.dumps({"tests": self.tests, "images": self.images})
             )
-            empty_path.unlink(missing_ok=True)
-        else:
-            empty_path.write_text("1")
 
     def elapsed(self) -> str:
         seconds = int(self.clock() - self.started)
@@ -327,7 +323,7 @@ def main(arguments: Optional[Iterable[str]] = None) -> int:
             print(error, file=sys.stderr)
             return 2
     elif options.command == "progress":
-        ProgressReporter(
+        reporter = ProgressReporter(
             heartbeat=options.heartbeat,
             status_path=options.status_file,
             counts_path=options.counts_file,
@@ -335,7 +331,9 @@ def main(arguments: Optional[Iterable[str]] = None) -> int:
             is_terminal=sys.stdout.isatty(),
             count_images=options.count_images,
             output=sys.stdout,
-        ).run(sys.stdin)
+        )
+        reporter.run(sys.stdin)
+        return 0 if reporter.tests else 1
     elif options.command == "failures":
         try:
             with options.tests_json.open() as stream:

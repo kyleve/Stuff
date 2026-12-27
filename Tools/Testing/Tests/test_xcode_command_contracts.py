@@ -37,6 +37,7 @@ class XcodeCommandFixture:
             self._copy(command)
         for module in (
             "Architecture/bumper.sh",
+            "Apple/test_output.sh",
             "Testing/flaky_results.py",
             "Testing/grouped_tests.py",
             "Testing/periscope_macro_package.py",

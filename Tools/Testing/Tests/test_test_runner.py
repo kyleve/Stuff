@@ -241,7 +241,7 @@ class TestRunnerTests(unittest.TestCase):
             self.assertIn("\r\033[K", output.getvalue())
             self.assertIn("works()", output.getvalue())
 
-    def test_progress_marks_an_empty_filter_and_clears_it_after_tests_run(self):
+    def test_empty_run_reports_the_filter_problem_without_caching_zero(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             counts = root / "counts.json"
@@ -257,7 +257,7 @@ class TestRunnerTests(unittest.TestCase):
                 clock=Clock(),
             )
             empty.finish()
-            self.assertTrue(Path(str(counts) + ".empty").exists())
+            self.assertFalse(counts.exists())
             self.assertIn("this run matched no tests", output.getvalue())
 
             passing = ProgressReporter(
@@ -273,7 +273,6 @@ class TestRunnerTests(unittest.TestCase):
             passing.consume("◇ Test works() started")
             passing.consume("✔ Test works() passed after 0.001 seconds")
             passing.finish()
-            self.assertFalse(Path(str(counts) + ".empty").exists())
             self.assertEqual(json.loads(counts.read_text()), {"tests": 1, "images": 0})
 
     def test_failure_report_preserves_suite_level_rerun_identifier(self):

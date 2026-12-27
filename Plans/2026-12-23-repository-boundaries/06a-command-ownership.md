@@ -276,9 +276,11 @@ December 27, 2026. The owner requested execution of 06a on [#820](https://github
 
 **1. Lint.** [The prior Mac job](https://github.com/kyleve/Stuff/actions/runs/52054808482/job/160954014858) reported success after six missing `rg` errors. Pinned the existing dependency through mise, regenerated attribution and verified scanner exits 1, 2 and 127. `./lint` passed including three Astro checks. `./lint architecture` passed without Node, including 36 Bumper examples and direct imports. A broken example, source rule and missing declaration each failed in a disposable checkout. Both lint modes returned an injected Bumper status 43. Architecture, workflow, Xcode and public command checks passed (4 + 51 + 2).
 
+**2. Apple output.** The [one-scheme pipeline](../../Tools/Apple/test_output.sh) returns the first failure, including an empty selection reported directly by the progress reader. With the same simulated method, the ordinary request used `StuffSnapshotTests` and the recording used `Flyover-ExampleSnapshotTests`. Each passed one filter. Only the recording exported settings. ShellCheck, Python lint and all 51 progress and Xcode contract cases passed, including SIGINT and closed output.
+
 ## Refinement trigger and resume point
 
-Extract one Apple run in [step 2](#steps).
+Move both recording callers to the Apple operation in [step 3](#steps).
 
 ## Outcome
 
