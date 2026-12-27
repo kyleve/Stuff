@@ -58,7 +58,7 @@ linux/amd64`. `./setup` installs external skills explicitly. They are gitignored
 | Git LFS | `apt-get install git-lfs` — required by `.githooks/` |
 | Pre-commit hook | works — `mise exec --` no longer pulls in Tuist |
 
-These commands cover much of CI’s `format` job. The agent commands need no Ruby. CI and Pages tests still launch Ruby to parse workflows.
+These commands cover much of CI’s `format` job. Agent and workflow tests use the prepared Python environment. The mixed runner’s own fixtures still need Ruby.
 Pass the checkout’s Ruby pin through the environment because [runner tests](../../Tools/Testing/Tests/test_tool_tests.py) start mise in temporary directories without the checkout configuration.
 On Ubuntu 24.04 the [unlaunchable build fixture](../../Tools/Testing/Tests/test_xcode_command_contracts.py) still expects status 126 and receives 127.
 The shared Ruby command test also launches `./xcstrings` and requires a host with Swift.

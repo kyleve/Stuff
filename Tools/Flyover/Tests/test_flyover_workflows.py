@@ -1,8 +1,7 @@
-import json
-import subprocess
 import unittest
 
 from Tools.repository import repository_root
+from Tools.Testing.workflows import load_workflows
 
 
 class FlyoverWorkflowTests(unittest.TestCase):
@@ -18,20 +17,7 @@ class FlyoverWorkflowTests(unittest.TestCase):
         self.assertNotIn("sed -E", diagnostic)
 
     def test_publication_jobs_never_restore_or_save_shared_caches(self):
-        path = repository_root(__file__) / ".circleci/config.yml"
-        config = json.loads(
-            subprocess.check_output(
-                [
-                    "ruby",
-                    "-ryaml",
-                    "-rjson",
-                    "-e",
-                    "puts JSON.generate(YAML.load_file(ARGV.fetch(0)))",
-                    str(path),
-                ],
-                text=True,
-            )
-        )
+        (config,) = load_workflows(".circleci/config.yml")
 
         def cache_steps(steps, parameters):
             found = []

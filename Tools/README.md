@@ -512,7 +512,7 @@ Tools/Python/.venv/bin/python -EsB -m Tools.Testing.tool_tests --language python
 python3 -B -m Tools.Testing.tool_tests --language ruby
 ```
 
-Use the prepared interpreter for selections that include Agents. Some workflow tests still launch Ruby. If mise is not active in your shell, prefix the suite command with `mise exec --`. Other focused suites such as `python3 -B -m Tools.Testing.tool_tests --group Reports` do not require the YAML dependency.
+Use the prepared interpreter for Agents and for the CI, Flyover and Pages tests that read workflows. If mise is not active in your shell, prefix the suite command with `mise exec --`. Other focused suites such as `python3 -B -m Tools.Testing.tool_tests --group Reports` do not require the YAML dependency.
 Without options the runner discovers both languages in `Tools/Tests` (shared), each `Tools/<group>/Tests` and product command tests under `Apple/**/Tools/Tests/Commands`. Repeat `--group` for a union. Run an individual Python case by its qualified name with `python3 -m unittest`. Use `--list` to inspect the inventory without executing cases.
 
 Run [RegionKit’s ordinary command tests](../Apple/Apps/Where/RegionKit/Tools/Tests/Commands/) with `--group RegionKit`. The [full offline comparison and isolated GIS suite](../Apple/Apps/Where/RegionKit/README.md#testing) run separately in the same CI job.

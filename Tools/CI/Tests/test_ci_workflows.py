@@ -84,9 +84,8 @@ class CIWorkflowTests(unittest.TestCase):
         self.assertIn("Tools.Architecture.Tests.python_imports", scripts["test:lint"])
 
     def test_github_events_and_protected_contexts(self):
-        triggers = self.github.get("on", self.github.get("true"))
         self.assertEqual(
-            triggers,
+            self.github["on"],
             {
                 "push": {"branches": ["main"]},
                 "pull_request": {"branches": ["main"]},
@@ -295,49 +294,45 @@ class CIWorkflowTests(unittest.TestCase):
         # Exercise the actual rollout scripts. Only an old deployed checkout
         # may run Ruby. A broken or missing candidate must always fail.
         with tempfile.TemporaryDirectory(prefix="controller checks ") as directory:
-            root = Path(directory)
+            root = Path(directory).resolve()
             source = root / "installer-source"
             main = root / "installer-controller"
-            for checkout in (source, main):
-                (checkout / "Tools/InstallerKit").mkdir(parents=True)
+            # Capture the legacy command without requiring Ruby in this suite.
             mise = root / "mise"
-            mise.write_text('#!/bin/bash\nshift 2\nexec "$@"\n')
+            mise.write_text('#!/bin/sh\nprintf "%s\\n" "$PWD" "$@"\n')
             mise.chmod(0o755)
             python = Path("Tools/InstallerKit/signing_project.py")
             ruby = Path("Tools/InstallerKit/signing_preflight.rb")
             for checkout in (source, main):
-                (checkout / ruby).write_text(
-                    'puts "ruby #{File.realpath(ARGV.fetch(0))} #{File.realpath(ARGV.fetch(1))}"'
-                )
+                (checkout / ruby).parent.mkdir(parents=True)
+                (checkout / ruby).touch()
 
-            def run(step, expected, success=True):
+            def run(step, *expected, success=True):
                 result = subprocess.run(
                     ["bash", "-e", "-c", step["run"]],
                     cwd=root / step["working-directory"],
                     env={
-                        "GITHUB_WORKSPACE": directory,
+                        "GITHUB_WORKSPACE": str(root),
                         "PATH": f"{root}:{os.environ['PATH']}",
                     },
                     capture_output=True,
                     text=True,
                 )
                 self.assertEqual(result.returncode == 0, success, result.stderr)
-                self.assertEqual(result.stdout.strip(), expected)
+                self.assertEqual(result.stdout.splitlines(), list(expected))
 
-            run(deployed, f"ruby {main.resolve()} {source.resolve()}")
-            run(proposed, "", success=False)
+            run(deployed, str(main), "exec", "--", "ruby", str(ruby), ".", str(source))
+            run(proposed, success=False)
             for checkout in (main, source):
                 (checkout / python).write_text(
-                    "import os, sys\n"
-                    "assert sys.argv[1:3] == ['check', '--source']\n"
-                    "print('python', os.getcwd(), os.path.realpath(sys.argv[3]))\n"
+                    "import os, sys\nprint(os.getcwd(), *sys.argv[1:], sep='\\n')\n"
                 )
-            run(deployed, f"python {main.resolve()} {source.resolve()}")
-            run(proposed, f"python {source.resolve()} {source.resolve()}")
+            run(deployed, str(main), "check", "--source", str(source))
+            run(proposed, str(source), "check", "--source", str(source))
             (main / python).write_text("raise ImportError('broken main')\n")
-            run(deployed, "", success=False)
+            run(deployed, success=False)
             (source / python).write_text("raise SystemExit(1)\n")
-            run(proposed, "", success=False)
+            run(proposed, success=False)
 
     def test_circleci_event_matrix(self):
         workflows = self.circle["workflows"]
@@ -623,22 +618,7 @@ class CIWorkflowTests(unittest.TestCase):
         self.assertLess(cleanup, ipa)
 
     def test_distribution_plans_once_and_serializes_manual_and_event_runs(self):
-        parent = json.loads(
-            subprocess.check_output(
-                [
-                    "ruby",
-                    "-ryaml",
-                    "-rjson",
-                    "-e",
-                    "puts JSON.generate(YAML.load_file(ARGV[0]))",
-                    str(
-                        repository_root(__file__)
-                        / ".github/workflows/installer-distribution.yml"
-                    ),
-                ],
-                text=True,
-            )
-        )
+        (parent,) = load_workflows(".github/workflows/installer-distribution.yml")
         lock = parent["concurrency"]
         self.assertIn(
             "github.event.pull_request.number || github.event.inputs.pull_request || 'main'",
@@ -716,12 +696,10 @@ class CIWorkflowTests(unittest.TestCase):
         self.assertEqual(cleanup["if"], "steps.archive.outputs.outcome == 'superseded'")
         self.assertEqual(upload["if"], "steps.archive.outputs.outcome == 'archived'")
         self.assertEqual(upload["with"]["if-no-files-found"], "error")
-        # Ruby and these Actions gates share the same boolean and comparison operators.
-        script = f"""
-            def always; true; end
-            needs = JSON.parse(ARGV.fetch(0), object_class: OpenStruct)
-            puts JSON.generate([{jobs["publish"]["if"]}, {jobs["publication-failed"]["if"]}])
-        """
+        # GitHub adds an implicit success check without a status function.
+        # Evaluating the remaining expression alone would miss that regression.
+        failure = jobs["publication-failed"]["if"]
+        self.assertIn("always()", failure)
         for result, outcome, publish, expected in (
             ("success", "archived", "success", [True, False]),
             ("success", "archived", "failure", [True, True]),
@@ -731,15 +709,17 @@ class CIWorkflowTests(unittest.TestCase):
             ("success", "", "skipped", [False, True]),
         ):
             with self.subTest(result=result, outcome=outcome, publish=publish):
-                needs = {
-                    "archive": {"result": result, "outputs": {"outcome": outcome}},
-                    "publish": {"result": publish},
+                values = {
+                    "always()": True,
+                    "needs.archive.result": result,
+                    "needs.archive.outputs.outcome": outcome,
+                    "needs.publish.result": publish,
                 }
-                actual = subprocess.check_output(
-                    ["ruby", "-rjson", "-rostruct", "-e", script, json.dumps(needs)],
-                    text=True,
-                )
-                self.assertEqual(json.loads(actual), expected)
+                actual = [
+                    self.condition(jobs["publish"]["if"], values),
+                    self.condition(failure, values),
+                ]
+                self.assertEqual(actual, expected)
 
     def test_archive_requires_signing_but_flyover_runs_unsigned_and_serially(self):
         archive = self.circle["workflows"]["Installer Archive"]["jobs"][0]
