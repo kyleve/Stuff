@@ -330,11 +330,11 @@ Where already [submits the preview on screen](../../Apple/Apps/Where/WhereUI/Sou
 
 Open an independent sheet on two stays sharing March 10. Its two controls use the same live stay. Preview March 12 using [the original departure](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift#L21-L64) to find the neighbor. Now choose March 13 through the other control. **Leave both dates at March 10 in the parent.** Keep March 13 in the sheet. Only a new confirmation can accept that move.
 
-The [interactive API sketch](WhereModel.swift#L430-L491) gives WhereUI the same `MoveReview` from [either hook](02-local-contexts.md#what-if-the-prompt-is-out-of-date). It carries the prompt the traveler saw, the original and proposed stays, and a typed explanation with the relevant values. WhereUI chooses how to respond. These are illustrative responses.
+The [interactive API sketch](WhereModel.swift#L430-L502) gives WhereUI the same `MoveReview` from [either hook](02-local-contexts.md#what-if-the-prompt-is-out-of-date). It carries the prompt the traveler saw, the original and proposed stays, and a typed explanation with the relevant values. When the sheet can prepare a valid revised move, `review.replacement` contains a new prompt. WhereUI chooses how to respond. These are illustrative responses.
 
 | What changed | What Where can do |
 | --- | --- |
-| Another control chose March 13 | Show “You were reviewing March 12. The new date is March 13.” Offer to review the revised move. |
+| Another control chose March 13 | Show the supplied prompt for March 13, explaining that the previous one showed March 12. Wait for a new tap. |
 | Another accepted edit competes with the proposed dates | Compare the original, local proposal and competing stays. Put the traveler’s choice back into the editor for validation and a new preview. |
 | The matching neighbor changed | Show the candidates and revisit which stay should move. Preserve the distinction between [no match and deliberate exclusion](#when-a-neighbor-arrives-after-opening). |
 | The range is invalid, the traveler reset it or a participant disappeared | Dismiss the prompt. Show the affected field and error, return to editing or explain which stay is gone. |
@@ -354,15 +354,24 @@ func watch(_ displayed: MovePrompt) async throws {
 }
 
 func confirm(_ displayed: MovePrompt) async throws {
-    switch try await sheet.confirm(displayed) {
-    case let .accepted(move): finishSheetOnce(with: move, for: displayed.id)
-    case let .needsReview(review):
-        guard isPresenting(displayed.id) else { return }
+    try await sheet.confirm(displayed) { move in
+        finishSheetOnce(with: move, for: displayed.id)
+    } needsReview: { review in
         presentReview(review)
     }
 }
 
+func presentReview(_ review: MoveReview) {
+    guard isPresenting(review.displayed.id) else { return }
+    if let next = review.replacement {
+        showRevision(next, replacing: review.displayed)
+    } else {
+        showChange(review)
+    }
+}
+
 func dismiss(_ displayed: MovePrompt) async throws {
+    guard beginDismissalIfCurrent(displayed.id) else { return }
     switch try await sheet.dismiss(displayed) {
     case .dismissed: returnToFormIfCurrent(displayed.id)
     case let .alreadyAccepted(move): finishSheetOnce(with: move, for: displayed.id)
@@ -370,21 +379,32 @@ func dismiss(_ displayed: MovePrompt) async throws {
 }
 ```
 
-Both paths call `presentReview`. Only the currently displayed or confirming prompt passes `isPresenting`. On the first review, leave that state, stop watching and ignore every later result for the same prompt. A queued “ready” event cannot enable it again. Keep Confirm disabled while a submission is in flight. Guard the initial preview request by sheet opening and request identity too. A late result or error from a replaced request cannot install a prompt.
+Both observation and `needsReview` call `presentReview`. On the main actor, `showRevision` immediately switches the active ID and starts observing the supplied prompt. Stop watching the old one without calling `dismiss`. A duplicate review or dismissal for the old ID now has no effect. `showChange` also ends the old presentation. Enable Confirm only on a current, ready status and disable it during submission. Only the latest preview request in this sheet opening can install a prompt.
 
-**Dismiss the prompt or finish the sheet.** Call `try await sheet.dismiss(displayed)`. On `.dismissed`, keep editing. On `.alreadyAccepted(move)`, finish with the same receipt as Confirm. Handle that receipt once in the authorized sheet even if the dialog is gone. A review alone cannot authorize a save. Request another preview after an edit or a manual merge.
+**Dismiss the prompt or finish the sheet.** Before awaiting dismissal, `beginDismissalIfCurrent` checks the ID and makes `isPresenting` false. Keep the sheet eligible to receive an accepted commit. On `.dismissed`, return to editing. On `.alreadyAccepted(move)`, finish once with the same receipt as Confirm, even if the dialog is gone. Only the authorized sheet opening can handle that receipt.
 
-**Should the hook include the next prompt?** Compare changing March 12 to 13, then 14 before the UI presents a replacement. Sending a ready prompt for the 13th saves a call if typing stops, but it can already be stale. The sketch supplies the explanation immediately and asks the editor for a new preview when the UI needs it. That request can pick up the 14th. Either way, recheck the new prompt on Confirm.
+**Try March 12 → 13 → 14.** Start on the 12th and change to the 13th. Try two timings for the next edit.
 
-**Test both delivery orders.** Return to March 12 → 13. Delay observation until after Confirm, then deliver it first in a second run. Also change the date during validation. Require one response in the UI for the active prompt, no accepted March 12 and no extra Undo step. Dismiss the prompt and verify March 13 remains editable. Present the new prompt, deliver a late response for the old one and confirm the new one. Expect one pending 13 / 13 move and a calendar still at 10 / 10.
+- **During validation.** Type 14 before the check for 13 finishes. Discard the unfinished proposal. For a valid move both paths should offer the same March 14 prompt. Otherwise both should explain what needs attention.
+- **During delivery.** Finish checking the 13th and hold its review. Type 14, then deliver the review. Both paths still offer the same March 13 prompt. Present it without calling `previewMove()` again. Its first status must require review. Even a tap before that update cannot accept the 13th.
 
-Separately, reset during confirmation, try March 12 → 13 → 12, and switch “move next stay” off and back on while validation waits. All three invalidate the old prompt. Assign March 12 to itself in a separate run. That [equal assignment](02-local-contexts.md#when-does-an-assignment-create-an-edit) keeps the original proposal. Repeat with a change in another sheet and a color change that affects no date or participant choice. The original confirmation should still work.
+In both runs only a separate confirmation of the March 14 prompt can accept 14 / 14.
+
+**Try both dismissal orders.** Dismiss the March 12 prompt and hold the reply. Deliver a queued review offering the 13th. The dialog must stay closed and the unused offer must be retired. Then start over, switch to the 13th first and deliver a late dismissal for the 12th. The March 13 prompt must remain confirmable.
+
+**Test both delivery orders.** Return to March 12 → 13. Delay observation until after Confirm, then deliver it first in a second run. Also change the date during validation. Require one presentation, a fresh prompt ID and no Undo step yet. Deliver a late response for the old prompt and confirm the supplied replacement. Expect one pending 13 / 13 move and a calendar still at 10 / 10.
+
+**Check the identity of the choice.** For March 12 → 13 → 12, take the replacement for the 13th, then observe the change back to the 12th. Require a fresh prompt ID even though the date matches the first one. Reset also invalidates the original.
+
+Switch “move next stay” off while validation waits. The resulting review has no linked replacement. Turn it back on after that review arrives. The old review stays unchanged. Call `previewMove()` to get a new prompt.
+
+Assign March 12 to itself in a separate run. That [equal assignment](02-local-contexts.md#when-does-an-assignment-create-an-edit) keeps the original proposal. Repeat with a change in another sheet and a color change that affects no date or participant choice. The original confirmation should still work.
 
 **Compare with the parent.** While the child proposes 13 / 13 from 10 / 10, let another sheet commit 11 / 11 into the parent. Offer the comparison. If the traveler keeps the 13th, call `showLatestChanges()` and preview 11 → 13, retaining the original comparison. Confirm once. Repeat with a further parent change during review. In another run, type 14 before choosing the old 13 on the merge screen. Require a fresh comparison. Neither the parent change nor the newer typing can be overwritten by that choice.
 
 **Interrupt the prompt.** Deliver an old “ready” after review, finish two preview requests in reverse order and tap Confirm twice on the newest prompt. Require one accepted move for that prompt. Dismiss during validation and again in a separate run after acceptance but before its reply. Only the second run should have a move. Switch accounts and reopen the same stay before delivery. No callback from the old opening can change the new form or reveal the old trip.
 
-**What stays in WhereUI?** Turn on [Flexible Dates](../../Apple/Apps/Where/WhereUI/Sources/Forecasting/PlannedStayBoundarySection.swift#L11-L27) for March 10. The [existing boundary](../../Apple/Apps/Where/WhereUI/Sources/Forecasting/PlannedStayEditorModel.swift#L70-L82) starts both ends on March 10. Show the second control immediately, even though [the date window](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStay.swift#L25-L32) still compares equal. This should create no date edit. Keep the presentation choice, missing destination during creation and save errors in WhereUI. Bind the neighbor toggle to the [sheet’s checked choice](WhereModel.swift#L483-L491). Each editable domain value needs one owner.
+**What stays in WhereUI?** Turn on [Flexible Dates](../../Apple/Apps/Where/WhereUI/Sources/Forecasting/PlannedStayBoundarySection.swift#L11-L27) for March 10. The [existing boundary](../../Apple/Apps/Where/WhereUI/Sources/Forecasting/PlannedStayEditorModel.swift#L70-L82) starts both ends on March 10. Show the second control immediately, even though [the date window](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStay.swift#L25-L32) still compares equal. This should create no date edit. Keep the presentation choice, missing destination during creation and save errors in WhereUI. Bind the neighbor toggle to the [sheet’s checked choice](WhereModel.swift#L487-L502). Each editable domain value needs one owner.
 
 ## Prove one workflow before moving the rest
 
@@ -729,7 +749,7 @@ Require an independently verified restore, a trustworthy first read, a way to pr
 
 ## Refinement and resume point
 
-**Next design review.** Review [the confirmation hooks](#what-can-where-show-when-a-prompt-changes) against a revised move and a manual merge. Review [recovery during observation](#query-a-trip-while-editing). Walk the [delayed Ontario lookup](#use-the-existing-launch-gate) and [sheet cancellation](#prove-one-workflow-before-moving-the-rest) through the two Swift sketches. Use [the Nevada correction](#when-other-hides-a-changed-visit) to check declared inputs and [when a saved result is safe](README.md#q-14). No integration has started.
+**Next design review.** Review [recovery during observation](#query-a-trip-while-editing) and how [an interrupted prompt](#what-can-where-show-when-a-prompt-changes) should appear on screen. Walk the [delayed Ontario lookup](#use-the-existing-launch-gate) and [sheet cancellation](#prove-one-workflow-before-moving-the-rest) through the two Swift sketches. Use [the Nevada correction](#when-other-hides-a-changed-visit) to check declared inputs and [when a saved result is safe](README.md#q-14). No integration has started.
 
 **Before adoption.** Refine after [02](02-local-contexts.md#refinement-and-resume-point) and [03](03-transport.md#refinement-and-resume-point) demonstrate a viable path. Require answers for [transport](README.md#q-03), [first access and recovery](README.md#q-04), [complete commits](README.md#q-06), [attachments](README.md#q-07) and [portable backups](README.md#q-10). Start with [two independent edits](#test-a-merge-from-where), then interrupt a [linked move](#test-a-linked-move-from-where). Before rehearsing a transition, review the [checks for older versions](#when-to-freeze-the-model), [returning devices](#should-recording-preferences-sync) and [release evidence](#release-evidence).
 

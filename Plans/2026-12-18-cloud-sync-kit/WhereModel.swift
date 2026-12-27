@@ -451,8 +451,17 @@ public struct MoveReview: Sendable {
     public let displayed: MovePrompt
     public let change: Change
 
+    /// Only a fully checked move can be offered for a new confirmation.
+    public var replacement: MovePrompt? {
+        switch change {
+            case let .revised(prompt): prompt
+            case .needsInput, .neighborsChanged, .conflict, .invalid, .removed, .reset: nil
+        }
+    }
+
     public enum Change: Sendable {
-        case edited(PlannedStayEdit)
+        case revised(MovePrompt)
+        case needsInput(PlannedStayEdit)
         case neighborsChanged(candidates: [PlannedStay])
         case conflict(local: PlannedStayEdit, accepted: [PlannedStay], alternatives: [PlannedStay])
         case invalid(PlannedStay.ID, PlannedStay.ValidationError)
@@ -463,11 +472,6 @@ public struct MoveReview: Sendable {
 
 public enum MoveStatus: Sendable {
     case ready
-    case needsReview(MoveReview)
-}
-
-public enum MoveConfirmation {
-    case accepted(Commit)
     case needsReview(MoveReview)
 }
 
@@ -486,7 +490,14 @@ public protocol SharedDaySheet: AnyObject {
     func showLatestChanges() async throws
     func previewMove() async throws -> MovePrompt
     func observe(_ prompt: MovePrompt) -> Observation<MoveStatus>
-    func confirm(_ prompt: MovePrompt) async throws -> MoveConfirmation
+
+    /// Call exactly one handler after resolving the attempt. A thrown error calls neither.
+    func confirm(
+        _ prompt: MovePrompt,
+        accepted: @MainActor (Commit) -> Void,
+        needsReview: @MainActor (MoveReview) -> Void,
+    ) async throws
+
     func dismiss(_ prompt: MovePrompt) async throws -> MoveDismissal
 }
 
