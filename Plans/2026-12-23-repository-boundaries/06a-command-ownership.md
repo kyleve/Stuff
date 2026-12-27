@@ -296,9 +296,11 @@ Moved the [manifest](../../Tools/Apple/artifacts.py) out of CircleCI so the Appl
 
 Replayed missing, unreadable, partial, all-pass, all-fail, contradictory and nested results with and without updates. A rejected replacement left the previous bytes intact. Two checkouts named `Stuff` kept all six work directories distinct. Review caught a real suite named like its bundle (`BroadwayCatalogTests`), stale profiling JSON, malformed result identities and incomplete repetitions. Reruns and JUnit now agree on that suite. The Apple, reporting, command, CircleCI and public contract suites passed.
 
+**7. Ruby imports.** [The Prism check](../../Tools/Architecture/ruby_imports.rb) accepted 48 Ruby files and 50 relative imports. Five mutation tests covered guarded, explicit and self calls, cycles, missing or linked inputs, syntax errors and a new extensionless command. The three affected groups passed 49 tests. All 13 workflow tests passed. Removing the step, masking its failure or setting `continue-on-error` tripped the workflow guard. Dynamic `require` and `load` still need their owning tests.
+
 ## Refinement trigger and resume point
 
-Verify [Ruby imports](#how-will-we-check-the-remaining-ruby-commands) and both web callers in steps 7 and 8.
+Finish the [web launcher and editor handoff](#steps) in step 8.
 
 ## Outcome
 

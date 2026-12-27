@@ -32,6 +32,8 @@ jobs:
       - uses: jdx/mise-action@v5
       - name: Agent guidance check
         run: mise exec ruby -- ./sync-agents --check
+      - name: Check Ruby imports
+        run: mise exec -- ruby Tools/Architecture/ruby_imports.rb
       - name: ShellCheck
         run: ./shellcheck
       - name: SwiftFormat

@@ -11,7 +11,7 @@ require "rbconfig"
 require "timeout"
 require "tmpdir"
 
-require File.expand_path("../simulator_registry", __dir__)
+require_relative "../simulator_registry"
 
 class SimulatorCommandTest < Minitest::Test
   RUNTIME = "com.apple.CoreSimulator.SimRuntime.iOS-27-2"

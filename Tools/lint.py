@@ -14,6 +14,7 @@ ARCHITECTURE = (
 )
 CHECKS = (
     ("mise", "exec", "ruby", "--", "./sync-agents", "--check"),
+    ("mise", "exec", "--", "ruby", "Tools/Architecture/ruby_imports.rb"),
     ("./shellcheck",),
     ("./swiftformat", "--lint"),
     ("mise", "exec", "--", "./sf-symbols", "--lint"),

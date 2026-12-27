@@ -8,9 +8,15 @@ Keep shared libraries and code used by builds, validation, publication or genera
 
 ## Lint
 
-Run `./lint` from a prepared Mac checkout to check the repository. Use `mise install` and `mise exec -- npm ci` for initial setup. The command checks guidance, shell and Swift formatting, SF Symbols, string catalogs, attribution, Swift layout, Python and web lint, Astro types and architecture. It stops at the first failure. It never generates the Xcode workspace or fixes files.
+Run `./lint` from a prepared Mac checkout to check the repository. Use `mise install` and `mise exec -- npm ci` for initial setup. The command checks guidance, shell and Swift formatting, SF Symbols, string catalogs, attribution, Ruby imports, Swift layout, Python and web lint, Astro types and architecture. It stops at the first failure. It never generates the Xcode workspace or fixes files.
 
 `./lint architecture` needs Xcode alone. It runs [Bumper](Architecture/bumper.sh) configuration, rule tests and lint, then checks [direct Swift imports](Architecture/direct_imports.py). CI runs these operations separately in Bumper Bowling and Repository tools. Tuist also checks the generated graph on the CircleCI builder.
+
+## Ruby imports
+
+Keep checkout-local Ruby imports acyclic. Use a literal `require_relative` for a fixed file dependency. [The check](Architecture/ruby_imports.rb) parses tracked and unignored Ruby files with Prism, including scripts identified by their shebang. It follows calls inside conditions and methods, including `Kernel.require_relative`. A computed relative path, missing or linked source, parse error, self-import or cycle fails lint. Follow the reported file and line numbers to move shared logic out of the importing commands.
+
+Run `mise exec -- ruby Tools/Architecture/ruby_imports.rb` alone or use `./lint`. [The mutations](Architecture/Tests/ruby_imports_test.rb) exercise this rule without loading the sources. Ordinary `require` and `load` may use the runtime load path or discovered files and remain outside this check.
 
 ## Swift layout
 
