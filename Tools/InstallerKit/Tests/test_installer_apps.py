@@ -174,7 +174,7 @@ class InstallerAppsTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as temporary:
             signing = Path(temporary) / "signing.json"
-            for invalid in (None, "", False):
+            for invalid in (None, "", False, "Developmnt"):
                 with self.subTest(value=invalid):
                     signing.write_text(
                         json.dumps(

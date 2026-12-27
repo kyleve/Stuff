@@ -4,6 +4,7 @@
 # integration and Gym's plist writer without a keychain, network or build.
 require 'fastlane'
 require 'gym'
+require 'match/utils'
 require 'fastlane/actions/build_app'
 require 'fastlane/actions/sync_code_signing'
 require 'json'
@@ -18,6 +19,11 @@ class Gym::Manager
 end
 
 class TestFastfile < Fastlane::FastFile
+  # FastFile normally sends unknown methods to real actions, including Match.
+  def method_missing(name, ...)
+    raise NoMethodError, "Unexpected Fastlane action: #{name}"
+  end
+
   def record(action, values)
     File.open(ENV.fetch('EVENTS'), 'a') { |file| file.puts(JSON.generate([action, values])) }
     raise "#{action} failed" if ENV['FAIL'] == action
@@ -29,8 +35,16 @@ class TestFastfile < Fastlane::FastFile
 
   def match(**options)
     record('match', options)
+    if ENV['FAIL'] == 'competing export'
+      directory = File.join(ENV.fetch('FIXTURE'), 'output/export')
+      FileUtils.mkdir_p(directory)
+      File.write(File.join(directory, 'Where.ipa'), 'earlier export')
+    end
     options.fetch(:app_identifier).each do |bundle|
-      ENV["sigh_#{bundle}_adhoc_profile-path"] = File.join(ENV.fetch('FIXTURE'), "#{bundle}.mobileprovision")
+      key = Match::Utils.environment_variable_name_profile_path(
+        app_identifier: bundle, type: options.fetch(:type), platform: options.fetch(:platform)
+      )
+      ENV[key] = File.join(ENV.fetch('FIXTURE'), "#{bundle}.mobileprovision")
     end
     Fastlane::Actions.lane_context[Fastlane::Actions::SharedValues::MATCH_PROVISIONING_PROFILE_MAPPING] =
       { options.fetch(:app_identifier).first => 'match AdHoc wrong-profile' }

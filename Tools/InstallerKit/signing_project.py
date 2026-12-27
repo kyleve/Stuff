@@ -11,7 +11,6 @@ import re
 import stat
 import subprocess
 import sys
-from xml.parsers.expat import ExpatError
 
 from Tools.InstallerKit.installer_apps import (
     ArchiveProduct,
@@ -20,7 +19,11 @@ from Tools.InstallerKit.installer_apps import (
     load_apps,
     signing_product,
 )
-from Tools.InstallerKit.signing_profiles import validate_profiles, write_export_options
+from Tools.InstallerKit.signing_profiles import (
+    ProfileError,
+    validate_profiles,
+    write_export_options,
+)
 
 
 # An app can require its own build settings, but it cannot redefine these checks.
@@ -62,12 +65,12 @@ def registered_project(app, descriptor) -> Project:
     if not overrides:
         raise ValueError(f"{app.id}: expected at least one signing target")
 
-    required = descriptor["required_settings"]
+    required = descriptor.get("required_settings")
     if not isinstance(required, dict) or not all(
         isinstance(key, str) and key and isinstance(value, str)
         for key, value in required.items()
     ):
-        raise ValueError(f"{app.id}: expected string requirements")
+        raise ValueError(f"{app.id}: expected required_settings with string values")
     if SIGNING_SETTINGS.intersection(required):
         raise ValueError(
             f"{app.id}: required_settings cannot override signing settings"
@@ -109,6 +112,13 @@ def checked_identifiers(project, rows, *, team=None, profiles=None):
                 PRODUCT_BUNDLE_IDENTIFIER=profile.bundle_id,
                 PROVISIONING_PROFILE_SPECIFIER=profile.uuid,
                 CODE_SIGN_STYLE="Manual",
+            )
+        elif team is not None and settings.get("PROVISIONING_PROFILE_SPECIFIER"):
+            # Nested mise calls can restore an override from the source checkout
+            # even after resolve removed it from the inherited environment.
+            raise ValueError(
+                f"{name}: clear {project.overrides[name]} and any fixed profile "
+                "specifier in the source checkout before signing"
             )
         for key, value in expected.items():
             if settings.get(key) != value:
@@ -191,14 +201,10 @@ def decode_profile(target, path):
         if not isinstance(data, dict):
             raise ValueError
         return data
-    except (
-        OSError,
-        subprocess.CalledProcessError,
-        ValueError,
-        plistlib.InvalidFileException,
-        ExpatError,
-    ):
-        raise ValueError(f"{target}: could not decode provisioning profile") from None
+    # Malformed plist encodings and dates can raise different exceptions that
+    # quote private decoder output. No diagnostic from this boundary is safe.
+    except Exception:
+        raise ProfileError(f"{target}: could not decode provisioning profile") from None
 
 
 def prepare(source, project, team, requests, directory):
@@ -215,7 +221,9 @@ def prepare(source, project, team, requests, directory):
         # Agreement between a different profile and a regenerated project would
         # otherwise let both replace the original request.
         if profile.bundle_id != requests[name]["bundle"]:
-            raise ValueError(f"{name}: profile does not match the requested bundle ID")
+            raise ProfileError(
+                f"{name}: profile does not match the requested bundle ID"
+            )
     generate(source, project, team, profiles)
     export = directory / "ExportOptions.plist"
     write_export_options(export, profiles, project.product.icloud_environment)
@@ -238,7 +246,9 @@ def execute(args):
     project = registered_project(app, json.loads(SIGNING_REGISTRY.read_text())[app.id])
     team = os.environ.get("TUIST_DEVELOPMENT_TEAM", "")
     if not re.fullmatch(r"[A-Z0-9]{10}", team):
-        raise ValueError("Set a valid Apple Developer team with ./ide --team-id TEAM")
+        raise ValueError(
+            "Set a valid Apple Developer team with ./ide --team-id TEAM --no-open"
+        )
     if args.command == "resolve":
         return generate(source, project, team)
     return prepare(
@@ -270,9 +280,10 @@ def main(argv=None):
         return error.returncode if error.returncode > 0 else 1
     except (OSError, ValueError, KeyError, TypeError) as error:
         print(f"error: {error}", file=sys.stderr)
-        if args.command == "prepare":
+        if isinstance(error, ProfileError):
             print(
-                f"Refresh signing assets locally with ./signing refresh --app {args.app}",
+                f"Refresh signing assets locally with ./signing refresh --app {args.app} --source DIR. "
+                "Use a checkout of the same source revision for DIR.",
                 file=sys.stderr,
             )
         return 1

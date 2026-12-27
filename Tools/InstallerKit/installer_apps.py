@@ -123,8 +123,9 @@ def signing_product(app: InstallerApp, descriptor: dict) -> ArchiveProduct:
     if app.bundle_path != f"Payload/{product}.app":
         raise ValueError("Signing product does not match the registered IPA bundle")
     environment = descriptor.get("icloud_environment")
-    if "icloud_environment" in descriptor and (
-        not isinstance(environment, str) or not environment
+    if "icloud_environment" in descriptor and environment not in (
+        "Development",
+        "Production",
     ):
         raise ValueError("Invalid signing iCloud environment")
     return ArchiveProduct(app, product, environment)

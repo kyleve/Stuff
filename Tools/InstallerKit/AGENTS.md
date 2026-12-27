@@ -27,7 +27,9 @@ Enable expired-certificate renewal for local maintenance only; disable it explic
 CI signing uses an isolated runner with an empty profile directory and a dedicated read-only deploy key.
 Never include raw `security` output or arguments in failure messages. Guard: `SigningStateTest.test_security_failure_never_reports_arguments_or_output`.
 Keep temporary keychain/profile ownership in `signing_state.rb`, including partial-failure cleanup.
-Guards: `signing_workflow_test.rb`, `signing_state_test.rb`, `test_signing_project.py` and `test_signing_profiles.py` under `Tools/InstallerKit/Tests`.
+Keep the [Fastlane gem](Fastlane/lib/stuff_signing.rb) independent of checkout helpers.
+The [Fastfile](../../fastlane/Fastfile) supplies the controller separately from lane arguments.
+Guards live in [Fastlane/test](Fastlane/test/) and [Tests](Tests/) for signing state, project and profiles.
 
 ## Publication
 
@@ -74,6 +76,8 @@ Guards: `signing_workflow_test.rb`, `signing_state_test.rb`, `test_signing_proje
 
 ## Validation
 
-Controller and integration tests live under `Tools/InstallerKit/Tests` and run through the retained suite.
+Controller tests live under `Tools/InstallerKit/Tests` and run through the retained suite.
+Run `python3 -B -m Tools.InstallerKit.fastlane_tests` separately for both the frozen lanes and unpacked gem.
+Keep Minitest outside Bundler. Use synthetic credentials, actions and exports.
 Run `python3 -B -m Tools.InstallerKit.catalog_project test` for the installed package's `Catalog/tests`.
 Use fake services and temporary files for publication tests.

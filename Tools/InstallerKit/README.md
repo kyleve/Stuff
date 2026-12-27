@@ -50,8 +50,9 @@ The in-app update page is optional and can be added separately.
    Declare its IPA app path, signed extension bundle names, and required Info.plist values.
    The verifier derives each extension path from the app path and always verifies the app signature.
    The trusted controller uses this registration to validate the exported IPA.
-   Register its scheme, configuration, product, targets, and profile override keys in `.github/installer-signing-apps.json`.
-   The product must match the registered app bundle name.
+   Register its scheme, configuration, product, targets and profile override keys in the [signing registry](../../.github/installer-signing-apps.json).
+   The product must match the registered app bundle name. Set `required_settings` to the string values that every target must supply, or use `{}`.
+   If the app needs a specific iCloud database, set `icloud_environment` to `Development` or `Production`.
    For apps that exist only on a PR branch, set `sourceDirectory` to a repository-relative directory such as `Apple/Apps/MrReview/App`. A missing component means the app is absent. Links and traversal are invalid.
    The controller skips publication when that directory is absent from the selected commit. Retirement still runs.
    For artwork, set `site.subtitle` and `site.icon`; optionally add `site.darkIcon`.
@@ -181,7 +182,13 @@ Manual dispatches and labeled PRs keep their normal behavior. Pages publishes th
 The CircleCI API token stays on the GitHub controller. Signing secrets stay in the restricted CircleCI context.
 The installer uses the shared CircleCI transport, which preserves HTTP errors for discovery retries.
 Pipeline and workflow discovery retry HTTP 404 responses within the polling deadline.
-The selected source supplies build code, but never the signing descriptor, Fastfile, Gemfile, or controller.
+The selected source supplies project and build code. The [Fastfile](../../fastlane/Fastfile)
+on the controller loads `stuff_signing` from its frozen [path dependency](../../Gemfile).
+It passes its own checkout root separately from lane arguments.
+The [gem](Fastlane/lib/stuff_signing.rb) exposes `refresh`, `register_device` and `archive`.
+All three call Python from the controller. Only the source’s project generation and Xcode
+queries run in the selected checkout. A new app needs registrations and project settings
+without a new lane.
 
 [Where's setup guide](../../Apple/Apps/Where/DISTRIBUTION.md) lists its signing secrets and device checks.
 New apps reuse publication and update logic. They do not need another site or a copy of the Swift engine.
@@ -312,13 +319,17 @@ profile specifier and signing style out of `required_settings`.
 Only an absent optional app is skipped. Neither check needs Fastlane or signing credentials.
 
 Explicit signing always requires the selected app. The controller runs `resolve` before
-Match or device registration. It generates without stale overrides and returns the bundle ID
-of each target. For an archive, the lane passes those same IDs and the matching profile paths
+Match or device registration. It clears inherited profile overrides and returns the bundle ID
+of each target. If Xcode still reports a profile specifier, remove the fixed setting or
+the named profile override in the source checkout’s `.mise.local.toml` and retry. For an archive, the lane passes those same IDs and the matching profile paths
 to `prepare` on standard input. The controller decodes profiles in memory, rejects a different
 bundle or team before regeneration and checks the resulting manual signing settings.
 Gym receives a temporary export plist path so Match cannot replace the checked UUIDs with
 profile names. A failed export keeps build diagnostics in the requested output directory.
-Choose a new output directory to retry.
+Choose a new output directory to retry. After interrupted generation, clear any profile overrides
+and run `./ide --no-open` in the source checkout to restore normal signing.
+For missing or expired profiles, run `./signing refresh --app APP --source DIR` locally
+from the controller. Use a checkout of the failed build’s source revision for `DIR`.
 
 The `installable` label opts a same-repository PR into builds for every enabled app present at its head commit.
 It authorizes signing that branch's code, including later commits. Fork PRs are excluded.
@@ -377,7 +388,10 @@ Enable distribution after the controller registration is on `main` and the selec
 
 ## Validation
 
-Run `python3 -m Tools.Testing.tool_tests --group InstallerKit` for archive planning, publication, transport, signing and site checks.
+Run `python3 -m Tools.Testing.tool_tests --group InstallerKit` for archive planning, publication, transport, project and profile checks, signing state and site checks.
+After [installing the locked bundle](../README.md#testing), run `python3 -B -m Tools.InstallerKit.fastlane_tests` separately.
+The [lane tests](Fastlane/test/signing_workflow_test.rb) use the real Fastfile and Gym option checks with fake actions and projects.
+The [package test](Fastlane/test/package_test.rb) loads the unpacked gem outside the checkout. A path install alone can still load a file missing from the package.
 Run `python3 -B -m Tools.InstallerKit.catalog_project test` for the [private Python project](Catalog/pyproject.toml).
 After `mise install` it builds an offline, non-editable installation in a fresh temporary environment and runs the package tests from outside the checkout. The root `uv.lock` pins the workspace. Run `mise exec -- uv lock` after changing package requirements.
 Run `./test InstallerKitTests InstallerKitUITests` for the Swift engine and native styling.

@@ -33,7 +33,7 @@ Before 06a, [the test wrapper](https://github.com/kyleve/Stuff/blob/4b03dcda730e
 
 | Local checks | CI owner |
 | --- | --- |
-| `./lint architecture` includes Bumper configuration, rule tests and source lint in that order | [Bumper Bowling](../../.github/workflows/ci.yml#L131-L155) |
+| `./lint architecture` includes Bumper configuration, rule tests and source lint in that order | [Bumper Bowling](../../.github/workflows/ci.yml#L133-L157) |
 | `./lint architecture` also checks Swift imports against each target’s direct dependencies | [Repository tools](../../.github/workflows/ci.yml#L81-L113) on the Mac, as an explicit step |
 | Guidance links, ShellCheck, SwiftFormat, SF Symbols, string catalogs, attribution report and [Ruby cycles](#how-will-we-check-the-remaining-ruby-commands) | [Lint & Formatting](../../.github/workflows/ci.yml#L25-L47) |
 | `mise exec -- npm run lint` including Python import rules | [Web Checks & Tests](../../.github/workflows/ci.yml#L48-L66) on GitHub Linux |
@@ -92,7 +92,7 @@ Keep `--skip-host-tests` for callers that delegate checks. Reject an explicit ho
 
 ![Before 06a, the Mac job asked for macros and implicitly ran attribution and backup tests. It now requests all three checks by name.](illustrations/host-checks.svg)
 
-**Keep the same job.** Give the three checks [named steps](../../.github/workflows/ci.yml#L156-L173), in order. The first two already have commands. Use those commands locally as well.
+**Keep the same job.** Give the three checks [named steps](../../.github/workflows/ci.yml#L158-L175), in order. The first two already have commands. Use those commands locally as well.
 
 | Check | Independent invocation from the repository root |
 | --- | --- |

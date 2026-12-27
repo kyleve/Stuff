@@ -41,7 +41,7 @@ class WhereSigningTests(unittest.TestCase):
     def test_rejects_expired_development_enterprise_store_and_wildcard_profiles(self):
         mutations = [
             {"ExpirationDate": datetime(2025, 1, 1)},
-            {"Entitlements": {"get-task-allow": True}},
+            {"Entitlements": {**profile(0)["Entitlements"], "get-task-allow": True}},
             {"ProvisionsAllDevices": True},
             {"ProvisionedDevices": []},
             {"ApplicationIdentifierPrefix": "TESTTEAM01"},

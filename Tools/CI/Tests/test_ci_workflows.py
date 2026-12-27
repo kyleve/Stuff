@@ -199,6 +199,7 @@ class CIWorkflowTests(unittest.TestCase):
             "test-tools": [
                 "python3 -B -m Tools.Architecture.direct_imports",
                 "python3 -B -m Tools.Testing.tool_tests",
+                "python3 -B -m Tools.InstallerKit.fastlane_tests",
                 "python3 -B -m Tools.InstallerKit.catalog_project test",
                 "python3 -m Tools.Testing.run_unittests .circleci/Tests",
                 "mise exec -- ./Apple/Apps/Where/RegionKit/regions check",
@@ -282,7 +283,7 @@ class CIWorkflowTests(unittest.TestCase):
             ruby = Path("Tools/InstallerKit/signing_preflight.rb")
             for checkout in (source, main):
                 (checkout / ruby).write_text(
-                    'puts "ruby #{Dir.pwd} #{File.realpath(ARGV.fetch(1))}"'
+                    'puts "ruby #{File.realpath(ARGV.fetch(0))} #{File.realpath(ARGV.fetch(1))}"'
                 )
 
             def run(step, expected, success=True):

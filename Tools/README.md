@@ -16,7 +16,11 @@ Run `./lint` from a prepared Mac checkout to check the repository. Use `mise ins
 
 Keep checkout-local Ruby imports acyclic. Use a literal `require_relative` for a fixed file dependency. [The check](Architecture/ruby_imports.rb) parses tracked and unignored Ruby files with Prism, including scripts identified by their shebang. It follows calls inside conditions and methods, including `Kernel.require_relative`. A computed relative path, missing or linked source, parse error, self-import or cycle fails lint. Follow the reported file and line numbers to move shared logic out of the importing commands.
 
-Run `mise exec -- ruby Tools/Architecture/ruby_imports.rb` alone or use `./lint`. [The mutations](Architecture/Tests/ruby_imports_test.rb) exercise this rule without loading the sources. Ordinary `require` and `load` may use the runtime load path or discovered files and remain outside this check.
+Run `mise exec -- ruby Tools/Architecture/ruby_imports.rb` alone or use `./lint`. [The mutations](Architecture/Tests/ruby_imports_test.rb) exercise this rule without loading the sources. The checker never evaluates a gemspec or installs Fastlane.
+
+For [InstallerKit’s private gem](InstallerKit/Fastlane/stuff_signing.gemspec), use `require 'stuff_signing'` from outside the library. Only its own files may import helpers under `lib/`. The library cannot load its tests or checkout helpers. The checker resolves literal imports against all of `lib/` in the same graph as `require_relative`. It recognizes case variants that can load the same file on macOS.
+
+Keep imports literal in the library and [Fastfile](../fastlane/Fastfile). Use `require` for the gem and external libraries, `require_relative` for local files. Alternate loaders such as `load`, `autoload` and Fastlane’s `import` are rejected there. The rules cover direct calls. They do not evaluate reflection, infer arbitrary Ruby load paths or disallow dynamic `require` in unrelated commands.
 
 ## Swift layout
 
@@ -51,7 +55,7 @@ Stage intended removals and moves before running it. A tracked file missing from
 - **RegionKit.** [The command](../Apple/Apps/Where/RegionKit/Tools/command.py) dispatches to the bundle, installer, North American candidate builder and European converter. Only RegionKit tests may import the command. The installer uses the public [bundle](../Apple/Apps/Where/RegionKit/Tools/bundle/__init__.py). Only the candidate builder needs both that bundle and the North American converter. Use the public bundle even in tests.
 - **RegionKit inputs.** The bundle and [GIS converters](../Apple/Apps/Where/RegionKit/Tools/gis/) can each use their own helpers, the release format and the polygon codec. The last two are independent. Only GIS and its tests may use conversion libraries. Only Europe’s optional fetch uses PyArrow. European conversion must work without the North American adapter or Canadian topology. Keep the GIS package initializer free of imports because Python runs it for both regions. Add new helpers to their owner and keep imports literal. The [direct import rules](Architecture/python_imports.py) reject unassigned modules and bare sibling names.
 - **IPA reader.** Import `open_for_run` from [`Tools.InstallerKit.ipa`](InstallerKit/ipa/__init__.py). Only code in that package can import its implementation. It may import its own modules and the standard library. The checker includes external names in this pass so it rejects both `installer_catalog` and its checkout name.
-- **Signing and download.** The [contracts](../.importlinter) keep the [project check](InstallerKit/signing_project.py), archive worker and download command independent of setup, distribution and feed commands, [publisher](InstallerKit/publication.py), upload client, catalog writers and Git history, even through helpers. Download may read the trusted registration but cannot load the signing worker, project check or profile tools.
+- **Signing and download.** The [contracts](../.importlinter) keep the [project check](InstallerKit/signing_project.py), archive worker and download command independent of setup (including credential and PR operations), distribution and feed commands, [publisher](InstallerKit/publication.py), upload client, catalog writers and Git history, even through helpers. Download may read the trusted registration but cannot load the signing worker, project check or profile tools.
 - **Static sites.** [InstallerKit](InstallerKit/installer_update_site.py), [Flyover](Flyover/flyover_render.py) and [Station Type](SubwayMosaic/site.py) cannot import one another, including through helpers. [Pages staging](Pages/stage.py) and the three builders work from local inputs. The import rules exclude GitHub clients and publication commands, including the [Flyover fetch command](Flyover/flyover_pages.py).
 - **Offline assembly.** [The assembler](Pages/assembly.py) can import the [file helpers](Web/site_files.py). It cannot reach InstallerKit, Station Type, Flyover or the Astro launcher. Run `python3 -B -m unittest Tools.Pages.Tests.test_assembly` to check the combined tree without product sources. The [Pages group](Pages/Tests/test_stage.py) also builds all three products using the workflow’s command arguments and local fixtures.
 - **Shared tests.** The pipeline and Flyover distribution suites must work without InstallerKit, including through test helpers.
@@ -215,7 +219,7 @@ Add `--pr <number>` to prepare a temporary PR checkout and request publication a
 Setup uses the conventional local API-key JSON path and prompts privately for a missing Match password.
 Use `--dry-run` to check registration and PR eligibility without changing signing assets or GitHub state.
 `Apple/Apps/Where/archive` is its Where-specific convenience wrapper.
-`Gemfile.lock` pins Fastlane and its transitive dependencies, isolated in ignored `vendor/bundle/`. Run `./ide --install --no-open` to install them.
+The [local gemspec](InstallerKit/Fastlane/stuff_signing.gemspec) pins Fastlane. `Gemfile.lock` records the resolved bundle, isolated in ignored `vendor/bundle/`. Run `./ide --install --no-open` to install them.
 [`InstallerKit/`](InstallerKit/README.md) owns shared app registration, publication, build stamping, and install-site generation.
 Its private Python modules use qualified imports under `Tools.InstallerKit`.
 Run their commands from the repository root with `python3 -m Tools.InstallerKit.<module>`.
@@ -427,15 +431,17 @@ Where present, `./test MrReviewHostTests` runs the standalone packages and rende
 Full units share a host across grouped library modules. Named bundles and `--only ModuleTests/Suite/test()` keep their logical names. The same identifiers work with `--test-artifacts` from a full build. Suite ownership in the build manifest lets the JUnit exporter and failure reports recover the original module.
 
 Install the pinned tools and site dependencies before the retained installer tests or snapshot builds.
-The [catalog project](InstallerKit/Catalog/pyproject.toml) has its own isolated suite. Run it alongside the Python and Ruby groups.
+The [catalog project](InstallerKit/Catalog/pyproject.toml) and [Fastlane gem](InstallerKit/Fastlane/) have their own [test commands](InstallerKit/README.md#validation). Run both alongside the Python and Ruby groups.
 
 ```bash
 mise install
 mise exec -- npm ci
+BUNDLE_PATH=vendor/bundle BUNDLE_FROZEN=true mise exec -- bundle install
 ```
 
 ```bash
 python3 -B -m Tools.InstallerKit.catalog_project test
+python3 -B -m Tools.InstallerKit.fastlane_tests
 python3 -m Tools.Testing.tool_tests
 python3 -m Tools.Testing.tool_tests --group Reports
 python3 -m Tools.Testing.tool_tests --language python

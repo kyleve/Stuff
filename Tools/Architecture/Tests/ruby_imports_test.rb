@@ -51,10 +51,75 @@ class RubyImportsTest < Minitest::Test
     write('self.rb', "self.require_relative 'self'")
     assert_includes failure, 'self.rb:1 -> self.rb'
     write('self.rb', '')
+    write('tool.gemspec', "require_relative 'Self.rb'")
+    assert_includes failure, 'tool.gemspec:1: unresolved'
     write('tool.gemspec', "require_relative '../missing'")
     assert_includes failure, 'tool.gemspec:1: unresolved'
     write('tool.gemspec', 'require_relative "./#{name}"')
     assert_includes failure, 'tool.gemspec:1: require_relative needs a literal path'
+  end
+
+  LIB = 'Tools/InstallerKit/Fastlane/lib'
+  ENTRY = "#{LIB}/stuff_signing.rb"
+  HELPER = "#{LIB}/stuff_signing/options.rb"
+  FASTFILE = 'fastlane/Fastfile'
+
+  def test_gem_name_and_relative_imports_share_the_same_cycle_check
+    write('Tools/InstallerKit/Fastlane/stuff_signing.gemspec', 'abort "must not evaluate the gemspec"')
+    write(FASTFILE, "require 'stuff_signing'")
+    write(ENTRY, "require_relative 'stuff_signing/options'")
+    write(HELPER, "require 'json'\nMarshal.load(data)")
+    edges = RubyImports.check(@root)
+    assert_equal({ ENTRY => 1 }, edges.fetch(FASTFILE))
+    assert_equal({ HELPER => 1 }, edges.fetch(ENTRY))
+
+    write(HELPER, "def debug\n  ::Kernel.require 'stuff_signing' if enabled?\nend")
+    message = failure
+    assert_includes message, "#{ENTRY}:1 -> #{HELPER}"
+    assert_includes message, "#{HELPER}:2 -> #{ENTRY}"
+  end
+
+  def test_only_the_gem_can_import_private_helpers
+    write(ENTRY, "require 'stuff_signing/options'")
+    write(HELPER, '')
+    write("#{LIB}/new_helper.rb", '')
+    write('tool.rb', "require 'stuff_signing'")
+    assert_equal({ HELPER => 1 }, RubyImports.check(@root).fetch(ENTRY))
+    ["require 'stuff_signing/options'", "require_relative '#{HELPER}'", "require './#{HELPER}'",
+     "require_relative '#{ENTRY}'", "require 'new_helper'", "require 'Stuff_Signing/options'",
+     "require './#{HELPER.downcase}'"].each do |call|
+      write('tool.rb', call)
+      assert_includes failure, "tool.rb:1: use require 'stuff_signing'"
+    end
+    write('tool.rb', "require 'stuff_signing/absent'")
+    assert_includes failure, 'unresolved require'
+  end
+
+  def test_library_cannot_reach_checkout_code_or_its_own_tests
+    write('Tools/repository.rb', '')
+    write('Tools/InstallerKit/Fastlane/test/fixture.rb', '')
+    %w[../../../repository ../test/fixture].each do |path|
+      write(ENTRY, "require_relative '#{path}'")
+      assert_includes failure, "#{ENTRY}:1: stuff_signing cannot load checkout file"
+    end
+    %w[Tools/repository nested/../../../../repository nested/../../test/fixture].each do |path|
+      write(ENTRY, "require '#{path}'")
+      assert_includes failure, "#{ENTRY}:1: stuff_signing cannot load checkout file"
+    end
+  end
+
+  def test_dynamic_loads_are_restricted_only_in_the_library_and_fastfile
+    write('unrelated.rb', "require feature\nload path")
+    [ENTRY, FASTFILE].each do |file|
+      write(file, "require 'json'")
+      RubyImports.check(@root)
+      ['require feature', 'Kernel.require "stuff_signing/#{part}"',
+       'load path', 'Object.autoload :Options, "options"', "import '../Fastfile'"].each do |call|
+        write(file, call)
+        assert_includes failure, "#{file}:1:"
+      end
+      write(file, '')
+    end
   end
 
   def test_invalid_unavailable_and_linked_sources_fail_closed
@@ -77,6 +142,7 @@ class RubyImportsTest < Minitest::Test
   end
 
   def write(file, contents)
+    FileUtils.mkdir_p(File.dirname(File.join(@root, file)))
     File.write(File.join(@root, file), contents)
   end
 

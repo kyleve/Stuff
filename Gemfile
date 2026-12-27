@@ -1,4 +1,4 @@
 source 'https://rubygems.org'
 
 # The lockfile owns transitive versions. Use the repository's mise Ruby.
-gem 'fastlane', '2.241.1'
+gem 'stuff_signing', path: 'Tools/InstallerKit/Fastlane'

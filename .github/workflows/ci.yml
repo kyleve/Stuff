@@ -94,6 +94,8 @@ jobs:
         run: python3 -B -m Tools.Architecture.direct_imports
       - name: Python and Ruby tool tests
         run: python3 -B -m Tools.Testing.tool_tests
+      - name: Fastlane gem and signing lanes
+        run: python3 -B -m Tools.InstallerKit.fastlane_tests
       - name: Installed InstallerKit catalog tests
         run: python3 -B -m Tools.InstallerKit.catalog_project test
       - name: Verify RegionKit resources against reviewed releases

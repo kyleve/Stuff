@@ -6,7 +6,7 @@ require 'minitest/autorun'
 require 'open3'
 require 'shellwords'
 require 'tmpdir'
-require_relative '../../repository'
+require_relative '../../../repository'
 
 class SigningWorkflowTest < Minitest::Test
   ROOT = Repository.root(__FILE__)
@@ -19,7 +19,7 @@ class SigningWorkflowTest < Minitest::Test
       FileUtils.mkdir_p(path(dir))
     end
     %w[ide mise security].each do |tool|
-      FileUtils.cp(File.join(__dir__, 'Support/signing_tools.py'), path(tool))
+      FileUtils.cp(File.join(__dir__, 'support/signing_tools.py'), path(tool))
       File.chmod(0o755, path(tool))
     end
     # The selected source contributes project files only.
@@ -46,6 +46,7 @@ class SigningWorkflowTest < Minitest::Test
     assert_equal %w[match build export], @events.keys
     match = @events.fetch('match')
     assert_equal WHERE_IDS.sort, match.fetch('app_identifier').sort
+    assert_equal false, match.fetch('skip_provisioning_profiles')
     assert_equal true, match.fetch('readonly')
     assert_equal false, match.fetch('renew_expired_certs')
     refute match.key?('api_key_path')
@@ -84,6 +85,9 @@ class SigningWorkflowTest < Minitest::Test
 
   def test_ci_uses_the_owned_keychain_and_never_renews_or_maintains
     @env.merge!('CIRCLECI' => 'true', 'INSTALLER_SIGNING_DIR' => @source)
+    report = run_lane('archive', failure: 'Temporary signing state is missing')
+    refute_includes report, './signing refresh'
+    assert_empty @events
     File.write(path('owned-by-installer-signing'), '')
     File.write(path('keychain-password'), 'fixture')
     run_lane('archive')
@@ -105,11 +109,19 @@ class SigningWorkflowTest < Minitest::Test
       match = @events.fetch('match')
       assert_equal false, match.fetch('readonly')
       assert_equal true, match.fetch('force')
+      assert_equal false, match.fetch('skip_provisioning_profiles')
       assert_equal true, match.fetch('renew_expired_certs')
       assert_equal path('key.json'), match.fetch('api_key_path')
       assert_equal WHERE_IDS.sort, match.fetch('app_identifier').sort
     end
     assert_equal({ 'Phone' => 'fixture-udid' }, @events.fetch('register').fetch('devices'))
+  end
+
+  def test_malformed_api_key_is_not_quoted_in_an_error
+    File.write(path('key.json'), '{"key":private-sentinel,}')
+    report = run_lane('refresh', failure: 'Invalid Team API-key JSON')
+    refute_includes report, 'private-sentinel'
+    assert_empty @events
   end
 
   def test_failed_resolution_or_registration_stops_before_refresh
@@ -129,7 +141,19 @@ class SigningWorkflowTest < Minitest::Test
     run_lane('archive', failure: 'profile does not match the requested bundle')
     assert_equal ['match'], @events.keys
     assert_equal 1, generations.size
+    @env['FAIL'] = 'override'
+    report = run_lane('archive', failure: 'WhereWidgets: unexpected PROVISIONING_PROFILE_SPECIFIER')
+    refute_includes report, './signing refresh'
+    assert_equal ['match'], @events.keys
+    assert_equal 2, generations.size
     refute File.exist?(@output)
+  end
+
+  def test_another_export_claimed_the_destination_during_match
+    @env['FAIL'] = 'competing export'
+    run_lane('archive', failure: 'Output directory already exists')
+    assert_equal ['match'], @events.keys
+    assert_equal 'earlier export', File.read(path('output/export/Where.ipa'))
   end
 
   def test_failed_export_keeps_diagnostics_and_removes_the_temporary_plist
@@ -156,11 +180,14 @@ class SigningWorkflowTest < Minitest::Test
     File.write(path('generations'), '')
     options = { app: app, source: @source, output: output, name: 'Phone', udid: 'fixture-udid', controller: @source }
     report, status = Open3.capture2e(
-      @env, 'mise', 'exec', '--', 'bundle', 'exec', 'ruby', File.join(__dir__, 'Support/fastlane_actions.rb'),
+      @env, 'mise', 'exec', '--', 'bundle', 'exec', 'ruby', File.join(__dir__, 'support/fastlane_actions.rb'),
       lane, JSON.generate(options), chdir: ROOT
     )
     assert_equal failure.nil?, status.success?, report
     assert_includes report, failure if failure
-    @events = File.readlines(path('events')).map { |line| JSON.parse(line) }.to_h
+    calls = File.readlines(path('events')).map { |line| JSON.parse(line) }
+    @events = calls.to_h
+    assert_equal calls.size, @events.size, 'A Fastlane action ran twice'
+    report
   end
 end

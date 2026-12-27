@@ -3,8 +3,8 @@
 require 'fileutils'
 require 'json'
 require 'open3'
-require 'shellwords'
 require 'tmpdir'
+require_relative 'stuff_signing/gym_options'
 
 # Fastlane supplies the actions. Only the Fastfile can supply the controller.
 class StuffSigning
@@ -36,15 +36,11 @@ class StuffSigning
     output = File.expand_path(option(:output))
     raise 'Output directory already exists' if File.exist?(output) || File.symlink?(output)
 
-    identifiers = resolve
-    read_profiles(identifiers)
-    requests = identifiers.transform_values do |bundle|
-      { bundle: bundle, path: ENV.fetch("sigh_#{bundle}_adhoc_profile-path") }
-    end
+    requests = read_profiles(resolve)
     Dir.mktmpdir('installer-export-') do |directory|
       plan = project('prepare', '--directory', directory, input: JSON.generate(requests))
-      build = build_options(output, plan)
-      FileUtils.mkdir_p(output)
+      build = GymOptions.for_archive(app: @app, output: output, plan: plan)
+      claim_output(output)
       @actions.build_app(**build)
       ipa = File.join(build.fetch(:output_directory), build.fetch(:output_name))
       raise 'Xcode did not export the expected IPA' unless File.file?(ipa)
@@ -52,6 +48,15 @@ class StuffSigning
   end
 
   private
+
+  def claim_output(output)
+    # Another export can claim the same path while Match is running. Gym may
+    # otherwise replace its IPA or mistake that file for this export.
+    FileUtils.mkdir_p(File.dirname(output))
+    Dir.mkdir(output)
+  rescue Errno::EEXIST
+    raise 'Output directory already exists'
+  end
 
   def option(key)
     @options.fetch(key) { @options.fetch(key.to_s) }
@@ -78,9 +83,16 @@ class StuffSigning
   end
 
   def read_profiles(identifiers)
-    @actions.match(**match_options(identifiers.values, readonly: true))
-  rescue StandardError
-    raise "Could not read signing assets. Run ./signing refresh --app #{@app} locally to repair missing or expired assets.", cause: nil
+    options = match_options(identifiers.values, readonly: true)
+    begin
+      @actions.match(**options)
+      identifiers.transform_values do |bundle|
+        { bundle: bundle, path: ENV.fetch("sigh_#{bundle}_adhoc_profile-path") }
+      end
+    rescue StandardError
+      raise "Could not read signing assets. Run ./signing refresh --app #{@app} --source DIR locally. " \
+            'Use a checkout of the same source revision for DIR.', cause: nil
+    end
   end
 
   def maintenance!
@@ -88,12 +100,15 @@ class StuffSigning
     raise 'Set INSTALLER_API_KEY_PATH to a local Team API-key JSON file' unless File.file?(ENV.fetch('INSTALLER_API_KEY_PATH', ''))
     key = JSON.parse(File.read(ENV.fetch('INSTALLER_API_KEY_PATH')))
     raise 'The Team API-key JSON needs key_id, issuer_id, and key' unless key.is_a?(Hash) && %w[key_id issuer_id key].all? { |field| key[field].is_a?(String) && !key[field].empty? }
+  rescue JSON::ParserError
+    # The parser may quote key material in its exception.
+    raise 'Invalid Team API-key JSON', cause: nil
   end
 
   def match_options(identifiers, readonly:)
     options = { type: 'adhoc', platform: 'ios', app_identifier: identifiers, team_id: ENV.fetch('TUIST_DEVELOPMENT_TEAM'),
                 git_url: STORE, git_branch: 'main', readonly: readonly,
-                renew_expired_certs: !readonly, clone_branch_directly: true }
+                skip_provisioning_profiles: false, renew_expired_certs: !readonly, clone_branch_directly: true }
     options[:api_key_path] = ENV.fetch('INSTALLER_API_KEY_PATH') unless readonly
     if ENV['CIRCLECI']
       state = ENV.fetch('INSTALLER_SIGNING_DIR')
@@ -103,24 +118,5 @@ class StuffSigning
                      git_private_key: File.join(state, 'repository-key'))
     end
     options
-  end
-
-  def build_options(output, plan)
-    arguments = ['SWIFT_OPTIMIZATION_LEVEL=-O', 'GCC_OPTIMIZATION_LEVEL=s', "INSTALLER_APP_ID=#{@app}"]
-    %w[INSTALLER_REPOSITORY_URL INSTALLER_CHANNEL INSTALLER_RUN INSTALLER_ATTEMPT INSTALLER_FEED_URL].each do |key|
-      arguments << "#{key}=#{ENV.fetch(key)}" if ENV[key] && !ENV[key].empty?
-    end
-    {
-      workspace: plan.fetch('workspace'), scheme: plan.fetch('scheme'),
-      configuration: plan.fetch('configuration'), destination: 'generic/platform=iOS',
-      archive_path: File.join(output, "#{plan.fetch('product')}.xcarchive"),
-      derived_data_path: File.join(output, 'DerivedData'), output_directory: File.join(output, 'export'),
-      output_name: "#{plan.fetch('product')}.ipa", buildlog_path: File.join(output, 'logs'),
-      # Gym 2.241.1 rejects release-testing. Xcode still accepts this alias.
-      export_method: 'ad-hoc', skip_profile_detection: true, xcodebuild_formatter: '',
-      xcargs: arguments.shelljoin,
-      # A plist path prevents build_app from replacing validated UUIDs with Match names.
-      export_options: plan.fetch('export_options')
-    }
   end
 end

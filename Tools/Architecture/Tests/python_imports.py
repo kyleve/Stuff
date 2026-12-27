@@ -16,6 +16,8 @@ REGIONKIT = "Apple.Apps.Where.RegionKit.Tools"
 SIGNING = ("circleci_archive", "signing_profiles", "signing_project")
 PUBLICATION = (
     "installer_setup",
+    "installer_setup_credentials",
+    "installer_setup_pr",
     "installer_distribution",
     "publication",
     "github_releases",

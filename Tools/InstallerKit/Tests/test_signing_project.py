@@ -1,6 +1,8 @@
 """Signing settings come from the selected project and rules from the controller."""
 
+from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timezone
+from io import StringIO
 import json
 import os
 from pathlib import Path
@@ -47,22 +49,31 @@ class SigningProjectTests(unittest.TestCase):
         self.registration = signing.registered_project(self.where, self.descriptor)
 
     def test_unsigned_check_uses_only_present_apps_and_their_own_settings(self):
+        apps = {"where": self.where, "mrreview": load_app("mrreview")}
         reader = self.source / "Apple/Apps/MrReview"
         (reader / "Tools").mkdir(parents=True)
         listed = {"workspace": {"schemes": ["Where Development", "MrReview"]}}
-        with patch.object(signing, "xcode", side_effect=[rows(), listed]):
-            self.assertEqual(
-                signing.check(self.source),
-                {"where": dict(zip(TARGET_NAMES, BUNDLE_IDS))},
-            )
-
-        (reader / "App").mkdir()
         invalid = [
             {"target": "MrReview", "buildSettings": {"PRODUCT_BUNDLE_IDENTIFIER": "*"}}
         ]
-        with patch.object(signing, "xcode", side_effect=[rows(), listed, invalid]):
-            with self.assertRaisesRegex(ValueError, "MrReview: expected an explicit"):
-                signing.check(self.source)
+        args = ["check", "--source", str(self.source)]
+        with (
+            patch.object(signing, "load_apps", return_value=apps),
+            patch.object(
+                signing, "xcode", side_effect=[rows(), listed, rows(), listed, invalid]
+            ),
+            redirect_stdout(StringIO()) as output,
+            redirect_stderr(StringIO()) as errors,
+        ):
+            self.assertEqual(signing.main(args), 0, errors.getvalue())
+            self.assertEqual(
+                json.loads(output.getvalue()),
+                {"where": dict(zip(TARGET_NAMES, BUNDLE_IDS))},
+            )
+
+            (reader / "App").mkdir()
+            self.assertEqual(signing.main(args), 1)
+            self.assertIn("MrReview: expected an explicit", errors.getvalue())
 
     def test_links_and_files_are_not_absent_apps(self):
         app = load_app("mrreview")
@@ -82,10 +93,10 @@ class SigningProjectTests(unittest.TestCase):
             side_effect=[rows(), {"workspace": {"schemes": ["Where Beta"]}}],
         ):
             with self.assertRaisesRegex(ValueError, "Where Development"):
-                signing.check(self.source)
+                signing.inspect_project(self.source, self.registration)
         self.project.rename(self.source / "Stuff.xcodeproj")
         with self.assertRaisesRegex(ValueError, "Apps/Stuff.xcodeproj"):
-            signing.check(self.source)
+            signing.inspect_project(self.source, self.registration)
 
     def test_registration_needs_unambiguous_targets_and_profile_keys(self):
         first, second, *_ = self.descriptor["targets"]
@@ -161,6 +172,9 @@ class SigningProjectTests(unittest.TestCase):
             row["buildSettings"]["DEVELOPMENT_TEAM"] = team
         signing.checked_identifiers(self.registration, settings, team=team)
         widget = settings[1]["buildSettings"]
+        with patch.dict(widget, PROVISIONING_PROFILE_SPECIFIER="stale"):
+            with self.assertRaisesRegex(ValueError, "TUIST_WHERE_ADHOC_WIDGET_PROFILE"):
+                signing.checked_identifiers(self.registration, settings, team=team)
         widget["DEVELOPMENT_TEAM"] = "OTHERTEAM1"
         with self.assertRaisesRegex(ValueError, "DEVELOPMENT_TEAM"):
             signing.checked_identifiers(self.registration, settings, team=team)
@@ -198,40 +212,46 @@ class SigningProjectTests(unittest.TestCase):
 
     def test_decoder_failure_hides_private_paths_and_both_streams(self):
         security = self.source / "security"
+        # A decoder can also exit successfully and give the parser a malformed
+        # document. Its exception text can include data from the private profile.
         security.write_text(
-            "#!/bin/sh\necho private-output\necho private-error >&2\nexit 2\n"
+            '#!/bin/sh\necho \'<?xml version="1.0" encoding="private-encoding"?><plist/>\'\n'
+            'echo private-error >&2\nexit "$CODE"\n'
         )
         security.chmod(0o755)
-        result = subprocess.run(
-            [
-                sys.executable,
-                "-B",
-                "-S",
-                "-m",
-                "Tools.InstallerKit.signing_project",
-                "prepare",
-                "--app",
-                "where",
-                "--source",
-                self.source,
-                "--directory",
-                self.source,
-            ],
-            env={
-                **os.environ,
-                "PATH": str(self.source),
-                "TUIST_DEVELOPMENT_TEAM": "TESTTEAM01",
-            },
-            input=json.dumps(
-                {
-                    name: {"bundle": bundle, "path": "/private-profile"}
-                    for name, bundle in zip(TARGET_NAMES, BUNDLE_IDS)
-                }
-            ),
-            capture_output=True,
-            text=True,
-        )
-        self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(result.stdout, "")
-        self.assertIn("Where: could not decode", result.stderr)
-        self.assertNotIn("private-", result.stderr)
+        requests = {
+            name: {"bundle": bundle, "path": "/private-profile"}
+            for name, bundle in zip(TARGET_NAMES, BUNDLE_IDS)
+        }
+        command = [
+            sys.executable,
+            "-B",
+            "-S",
+            "-m",
+            "Tools.InstallerKit.signing_project",
+            "prepare",
+            "--app",
+            "where",
+            "--source",
+            self.source,
+            "--directory",
+            self.source,
+        ]
+        for code in ("0", "2"):
+            with self.subTest(code=code):
+                result = subprocess.run(
+                    command,
+                    env={
+                        **os.environ,
+                        "PATH": str(self.source),
+                        "TUIST_DEVELOPMENT_TEAM": "TESTTEAM01",
+                        "CODE": code,
+                    },
+                    input=json.dumps(requests),
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, "")
+                self.assertIn("Where: could not decode", result.stderr)
+                self.assertNotIn("private-", result.stderr)

@@ -58,6 +58,8 @@ def xcode(args):
                 settings["PRODUCT_BUNDLE_IDENTIFIER"] = "com.stuff.where.widgets"
             settings["CODE_SIGN_STYLE"] = "Manual"
             settings["PROVISIONING_PROFILE_SPECIFIER"] = profiles[name]
+            if name == "WhereWidgets" and os.getenv("FAIL") == "override":
+                settings["PROVISIONING_PROFILE_SPECIFIER"] = profiles["Where"]
         rows.append({"target": name, "buildSettings": settings})
     return rows[::-1] if profiles else rows
 

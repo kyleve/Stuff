@@ -11,6 +11,10 @@ import tempfile
 import zipfile
 
 
+class ProfileError(ValueError):
+    """The provisioning profiles returned by Match are unusable."""
+
+
 @dataclass(frozen=True)
 class Profile:
     uuid: str
@@ -23,7 +27,7 @@ def read_profile(target: str, data: dict, now: datetime) -> Profile:
     if not isinstance(profile_uuid, str) or not re.fullmatch(
         r"[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}", profile_uuid
     ):
-        raise ValueError(f"{target}: invalid profile UUID")
+        raise ProfileError(f"{target}: invalid profile UUID")
     teams = data.get("TeamIdentifier", [])
     if (
         not isinstance(teams, list)
@@ -31,13 +35,15 @@ def read_profile(target: str, data: dict, now: datetime) -> Profile:
         or not isinstance(teams[0], str)
         or not re.fullmatch(r"[A-Z0-9]{10}", teams[0])
     ):
-        raise ValueError(f"{target}: expected one Apple Developer team")
+        raise ProfileError(f"{target}: expected one Apple Developer team")
     expiration = data.get("ExpirationDate")
     if (
         not isinstance(expiration, datetime)
         or expiration.replace(tzinfo=timezone.utc) <= now
     ):
-        raise ValueError(f"{target}: provisioning profile is expired or has no expiry")
+        raise ProfileError(
+            f"{target}: provisioning profile is expired or has no expiry"
+        )
     entitlements = data.get("Entitlements", {})
     devices = data.get("ProvisionedDevices", [])
     if (
@@ -48,12 +54,12 @@ def read_profile(target: str, data: dict, now: datetime) -> Profile:
         or not devices
         or not all(isinstance(device, str) and device for device in devices)
     ):
-        raise ValueError(
+        raise ProfileError(
             f"{target}: an ad hoc profile with registered devices is required"
         )
     application_id = entitlements.get("application-identifier", "")
     if not isinstance(application_id, str) or "." not in application_id:
-        raise ValueError(f"{target}: missing application identifier")
+        raise ProfileError(f"{target}: missing application identifier")
     prefix, bundle_id = application_id.split(".", 1)
     prefixes = data.get("ApplicationIdentifierPrefix", [])
     if (
@@ -61,31 +67,31 @@ def read_profile(target: str, data: dict, now: datetime) -> Profile:
         or prefix not in prefixes
         or not re.fullmatch(r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+", bundle_id)
     ):
-        raise ValueError(f"{target}: an explicit app identifier is required")
+        raise ProfileError(f"{target}: an explicit app identifier is required")
     return Profile(profile_uuid, teams[0], bundle_id)
 
 
 def validate_profiles(decoded, team: str, now: datetime) -> dict[str, Profile]:
     """Keep device IDs inside the policy check. Only the export identities leave."""
     if not decoded:
-        raise ValueError("Expected at least one provisioning profile")
+        raise ProfileError("Expected at least one provisioning profile")
     profiles = {}
     devices = None
     for name, data in decoded.items():
         profile = read_profile(name, data, now)
         if profile.team != team:
-            raise ValueError(f"{name}: profile does not match the configured team")
+            raise ProfileError(f"{name}: profile does not match the configured team")
         if devices is None:
             devices = set(data["ProvisionedDevices"])
         elif devices != set(data["ProvisionedDevices"]):
-            raise ValueError(
+            raise ProfileError(
                 "All app profiles must include the same registered devices"
             )
         profiles[name] = profile
     if len({p.bundle_id for p in profiles.values()}) != len(profiles):
-        raise ValueError("Each app target needs its own provisioning profile")
+        raise ProfileError("Each app target needs its own provisioning profile")
     if len({p.uuid.upper() for p in profiles.values()}) != len(profiles):
-        raise ValueError("Each app target needs a distinct profile UUID")
+        raise ProfileError("Each app target needs a distinct profile UUID")
     return profiles
 
 
@@ -96,8 +102,6 @@ def write_export_options(
     # can still select Production unless the signing plan specifies a database.
     options = {}
     if icloud_environment is not None:
-        if icloud_environment not in ("Development", "Production"):
-            raise ValueError("Invalid iCloud container environment")
         options["iCloudContainerEnvironment"] = icloud_environment
 
     with destination.open("xb") as output:
