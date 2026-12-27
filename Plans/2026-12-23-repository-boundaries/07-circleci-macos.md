@@ -1,16 +1,35 @@
 # 07 · Decide which CI checks should run together
 
 - Status: outline
-- Depends on: [01 · Full validation](01-run-every-test.md), [02 · Inventory and trials](02-boundary-trials.md), [06b · Web workspace checks](06b-web-tooling.md), [06a.5 · Final tool requirements](06a.5-ruby-scope.md)
+- Depends on: [07.4 · Scheduling recommendation](07.4-ci-modes.md) for the final decision
 - Shared context: [Overview](README.md), [STU-407](https://linear.app/kve/issue/STU-407)
 
 ## Summary
 
-Four jobs install web dependencies during a full run, but sharing an installation could make the slowest job wait longer.
+Speeding up one expensive job may save money while leaving developers waiting just as long.
 
-1. **Start with the results each event needs.** Trace each check to the source it tests, the tools and permissions it needs and the result that proves it ran.
-2. **Compare two ways to move GitHub’s Mac checks to CircleCI.** Keep today’s jobs intact in one trial. In the other, regroup checks that can share setup. Keep full coverage in both.
-3. **Recommend one full layout for review.** [07a](07a-ci-migration.md) implements the agreed design. [08](08-affected-checks.md) evaluates any further savings from test selection.
+1. **Find what delays a full PR.** [07.1](07.1-measure-ci.md) measures the whole wait and [07.2](07.2-test-performance.md) looks for a small, safe improvement in the tests themselves.
+2. **Reconsider every job boundary.** [07.3](07.3-ci-layouts.md) compares complete layouts. [07.4](07.4-ci-modes.md) asks whether a second, cheaper schedule earns its keep.
+3. **Bring one recommendation to the owner.** Preserve the same coverage in every schedule. [07a](07a-ci-migration.md) handles rollout. [08](08-affected-checks.md) evaluates any further savings from test selection.
+
+## What does a good result look like?
+
+For someone waiting on a bottom PR, aim for **under 15 minutes and usually under 10**. Prefer a simple design over extra machinery to hit the softer goal of $3 or less per run. Main and other nonblocking work can take longer. Measure whether they delay a contributor’s next PR.
+
+CircleCI is the destination for the remaining Mac checks on GitHub. How to group them and when it is safe to move are open. The [four investigations](README.md#execution-order-and-planning-horizon) build the evidence for this decision. Start with [07.1](07.1-measure-ci.md#resume-point). The questions below apply across them.
+
+## What does each event need?
+
+Use the [event contract](01-run-every-test.md#how-it-works) as the baseline. For each row identify the revision, checks, allowed credentials, failure reports and retry behavior before choosing machines. Preserve [stable required check names and website coverage in the required CircleCI workflow](../../Tools/AGENTS.md#ci-validation) during trials.
+
+| Event | Validation | Separate work |
+| --- | --- | --- |
+| Bottom PR targeting `main` | Full checks on the proposed merge. Also verify the exact PR head with the deployed and proposed installer controllers, unsigned. | Trusted distribution planning for eligible PR events. Signing needs its own authorization. |
+| Upper PR | Guidance and lint only. Keep the quick path independent of simulator and browser setup. | Distribution policy still applies independently. |
+| Push to `main` | Full checks on the pushed commit. Count time to green separately from release time. | Eligible app archives and a complete Pages refresh. |
+| Manual or scheduled | Run both providers on the same chosen revision for manual validation. | Keep daily audience builds and Flyover recording separate from PR validation. |
+
+A PR title containing `NO-CI` opts out of validation at either position. When an upper PR becomes the bottom PR, require fresh full results even at the same head. Never use an earlier green PR to avoid validating a main push. A [possible Eco request](07.4-ci-modes.md) can change the schedule only. The event still determines which checks must run.
 
 ## Why does an iOS build install npm dependencies?
 
@@ -29,27 +48,11 @@ The [current contract](../../Tools/AGENTS.md#install-site-snapshots) requires fr
 
 Count setup, transfer, time spent waiting and the cost of a retry. Keep rendering on the builder if sharing costs more or needs a second inventory of inputs. Release jobs must build from their own trusted inputs.
 
-## What does each event need?
-
-Use the [event contract](01-run-every-test.md#how-it-works) as the baseline. For each row identify the revision, checks, allowed credentials, failure reports and retry behavior before choosing machines.
-
-| Event | Validation | Separate work |
-| --- | --- | --- |
-| Bottom PR targeting `main` | Full checks on the proposed merge. Also verify the exact PR head with the deployed and proposed installer controllers, unsigned. | Trusted distribution planning for eligible PR events. Signing needs its own authorization. |
-| Upper PR | Guidance and lint only. Keep the quick path independent of simulator and browser setup. | Distribution policy still applies independently. |
-| Push to `main` | Full checks on the pushed commit. Count time to green separately from release time. | Eligible app archives and a complete Pages refresh. |
-| Manual or scheduled | Run both providers on the same chosen revision for manual validation. | Keep daily audience builds and Flyover recording separate from PR validation. |
-
-A PR title containing `NO-CI` opts out of validation at either position. When an upper PR becomes the bottom PR, require fresh full results. Never use an earlier green PR to avoid validating a main push. Include superseded runs and retries in the cost comparison.
-
 ## What would we compare?
 
-Apply [the grouping principle](README.md#how-should-we-group-ci-checks). Use the current split as a baseline. Compare two layouts on the same revisions with the same required work and equivalent toolchains.
+Use the [same inputs](07.3-ci-layouts.md#what-is-open-to-change) to distinguish the effect of moving Mac providers from the effect of changing the work split. Measure changes in setup, handoffs, retry scope, first useful failure and time to green. In [a previous comparison](../../CI_COST.md#snapshot-worker-reduction-on-november-20-2026) snapshots took 66 seconds longer but used 23.2% fewer credits. Unit tests finished last both times.
 
-1. **Direct move.** Move the GitHub Mac checks to CircleCI in their current groups. Keep Linux checks and CircleCI web and native work in place. Change only the reporting needed to preserve each required result. This gives us the cost of changing providers before regrouping.
-2. **Regrouped checks.** Try one bounded alternative. Start with the web handoff above. Look for work that can use Linux without Xcode and for Mac checks that could share setup. Preserve independent results when sharing a machine. Compare rerunning a failure with rerunning the entire group.
-
-Do the same accounting for the shared native build, parallel snapshots, model checks, architecture rules, tools and unsigned preflights. Measure time to the first useful failure and time until every required result is green. Include queueing, cold and warm setup, transfers and retries. Report Mac minutes and provider charges separately. Use actual worker usage. In [a previous comparison](../../CI_COST.md#snapshot-worker-reduction-on-november-20-2026) snapshots took 66 seconds longer but used 23.2% fewer credits. Unit tests finished last both times.
+Keep the full comparison open to a different native build, worker split or assignment strategy. Compare one schedule against [Fast and Eco](07.4-ci-modes.md) with the same verified work. Extra capacity helps only if the checks that people are waiting for finish sooner.
 
 ### Which checks actually require a Mac?
 
@@ -57,22 +60,24 @@ Test portable groups on Linux without Apple tools. Look at the GIS converter, Ci
 
 ### How do we know the host checks came across?
 
-[06a](06a-command-ownership.md#what-could-a-macro-decision-accidentally-skip) identifies three checks inside one macro invocation. For every layout map each result through the job to its required status. Use [the migrated Python commands](06a.3-python-tools.md) for the two former Ruby suites. Break CreditKit attribution, Where backup upgrades and Periscope macros one at a time. Keep the separate Mr Review checks when present. Break the [gem suite](06a.1-fastlane-gem.md#which-imports-can-cross-the-boundary) and each controller preflight independently.
+Before [06a](06a-command-ownership.md#what-could-a-macro-decision-accidentally-skip) three checks hid inside one macro invocation. They [now run independently](../../.github/workflows/ci.yml#L171-L178). For every layout map each result through the job to its required status. Use [the migrated Python commands](06a.3-python-tools.md) for the two former Ruby suites. Break CreditKit attribution, Where backup upgrades and Periscope macros one at a time. Keep the separate Mr Review checks when present. Break the [gem suite](06a.1-fastlane-gem.md#which-imports-can-cross-the-boundary) and each controller preflight independently.
 
 Today [`Tool Tests`](../../.github/workflows/ci.yml) reads the outcomes of two jobs in the same Actions workflow. Once repository tools move to CircleCI, the existing `needs.test-tools.result` cannot supply that result. Compare requiring both statuses directly with a single result that verifies both succeeded for the same revision. A passing tool suite cannot compensate for a missing model result or vice versa.
+
+### What proves the web checks survived?
+
+Use [06b’s web results](06b-web-tooling.md#4-discover-suites-and-check-their-results) as a coverage baseline. Measure checkout, one clean npm install, targeted LFS setup, browser installation, workspace checks, units, the Flyover shell suite and both browser commands. Each Playwright suite builds and serves its site once per run. Compare case identities and outcomes across all nine projects, including the five intentional Flyover skips. Include reports and failure traces in the comparison. The local replay used warm caches. Measure cold and warm runs on the providers.
 
 ## Review focus
 
 - [Web setup](#why-does-an-ios-build-install-npm-dependencies) Would sharing a build move browser setup onto the path to every iOS result?
 - [Stack events](#what-does-each-event-need) Can an upper PR get fast feedback and still require full checks when its base changes?
-- [Comparison](#what-would-we-compare) If one job runs faster but a retry costs more, what happens to total spend and time to green?
+- [Comparison](#what-would-we-compare) Does a second schedule offer enough savings to justify maintaining it alongside the fast one?
 
 ## Refinement trigger and resume point
 
-Use [06b’s web results](06b-web-tooling.md#4-discover-suites-and-check-their-results) as a coverage baseline. Measure checkout, one clean npm install, targeted LFS setup, browser installation, workspace checks, units, the Flyover shell suite and both browser commands. Each Playwright suite builds and serves its site once per run. Compare case identities and outcomes across all nine projects, including the five intentional Flyover skips. Include reports and failure traces in the comparison. The local replay used warm caches. Measure cold and warm runs on the providers.
+[06a.5](06a.5-ruby-scope.md#outcome) and [06b](06b-web-tooling.md#outcome) complete the prerequisites for [07.1](07.1-measure-ci.md). The [01 run](01-run-every-test.md#hosted-verification) and [02 inventory](inventory.md) are historical references. Preserve the [grouping rule](README.md#how-should-we-group-ci-checks) through all four investigations.
 
-Both [06a.5](06a.5-ruby-scope.md#outcome) and [06b](06b-web-tooling.md#outcome) are complete. [Q-61](README.md#questions-and-resolutions) puts the comparison after the tool migrations so their setup changes do not count as CI savings. Use [01’s hosted run](01-run-every-test.md#hosted-verification) and [the inventory](inventory.md) as historical references. Compare both layouts on the same revision, including [05.2’s assembly check](05.2-offline-assembly.md#how-can-ci-check-the-whole-site), [06a’s private commands](06a-command-ownership.md) and the same workspace-owned browser suites. Keep trials isolated from required jobs and release credentials.
+After 07.4, summarize the results for the owner under [Q-44](README.md#questions-and-resolutions). This is the decision at the end of 07, with no further trial. Include a check-to-job map, timings, costs, failures and uncovered events. Recommend the simplest layout supported by comparable runs. Prefer the direct move when regrouping adds no measured benefit. Keep one schedule unless a second is worthwhile. If evidence is incomplete or coverage differs, leave affected jobs in place and identify the gap. No provider, trigger, protection or selection change here.
 
-Bring a check-to-job comparison, timed examples, forced failures and one recommended layout to the owner under [Q-44](README.md#questions-and-resolutions). Prefer the simpler direct move if regrouping brings no measured advantage. If coverage differs or the evidence is incomplete, identify the gap and leave the affected jobs intact. No provider, trigger, protection or selection change here.
-
-[US-01–04 and R-01, R-03, R-06, R-10, R-12, R-15–16, R-19](README.md#requirements) apply. Respect [X-01–03](README.md#not-required-and-explicitly-avoided). [Q-13, Q-14 and Q-43–44 and Q-61](README.md#questions-and-resolutions) track the follow-up decisions.
+[US-01–05 and R-01, R-03, R-06, R-10, R-12, R-15–16, R-19 and R-21](README.md#requirements) apply. Respect [X-01–03](README.md#not-required-and-explicitly-avoided). [Q-13–14, Q-43–44, Q-61 and Q-78–79](README.md#questions-and-resolutions) track the follow-up decisions.

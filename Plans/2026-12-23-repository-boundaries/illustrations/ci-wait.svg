@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="596" height="317" viewBox="0 0 596 317" role="img" aria-labelledby="title desc">
+  <title id="title">How much could faster snapshots save alone?</title>
+  <desc id="desc">Four #819 runs. If snapshots finished by the unit tests, with other timings fixed, the earliest finishes would be 13:52, 13:45, 13:32 and 14:29. The maximum improvements are zero, 92, 45 and 77 seconds.</desc>
+  <rect width="596" height="317" fill="#fff"/>
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" fill="#173048">
+    <text x="298" y="30" font-weight="bold" font-size="23" text-anchor="middle">How much could faster snapshots save alone?</text>
+    <g font-size="17">
+      <text x="298" y="56" text-anchor="middle" fill="#465e71">Four #819 runs · Minutes from the start of the CircleCI check</text>
+      <circle cx="38" cy="86" r="7" stroke="#245985" stroke-width="3" fill="#fff"/>
+      <text x="54" y="92">Observed finish</text>
+      <path d="M209 79l7 7-7 7-7-7Z" fill="#ae4418"/>
+      <text x="225" y="92">If snapshots finished by the end of units</text>
+      <g text-anchor="middle" fill="#465e71">
+        <text x="114" y="127">10m</text>
+        <text x="174" y="127">11m</text>
+        <text x="234" y="127">12m</text>
+        <text x="294" y="127">13m</text>
+        <text x="354" y="127">14m</text>
+        <text x="414" y="127">15m</text>
+        <text x="474" y="127">16m</text>
+      </g>
+      <text x="16" y="127" fill="#465e71">PR head</text>
+      <text x="578" y="127" text-anchor="end" fill="#465e71">Max gain</text>
+      <path d="M114 136v138M174 136v138M234 136v138M294 136v138M354 136v138M414 136v138M474 136v138" stroke="#d0dbe2"/>
+      <path d="M114 151H474M114 187H474M114 223H474M114 259H474" stroke="#dde6ec" stroke-width="2"/>
+      <g transform="translate(0 151)">
+        <text x="16" y="6" font-family="Menlo, monospace" font-size="16">d28bf758</text>
+        <circle cx="346" cy="0" r="8" stroke="#245985" stroke-width="3" fill="#fff"/>
+        <path d="M346 -6l6 6-6 6-6-6Z" fill="#ae4418"/>
+        <text x="578" y="6" font-weight="bold" text-anchor="end">0s</text>
+      </g>
+      <g transform="translate(0 187)">
+        <text x="16" y="6" font-family="Menlo, monospace" font-size="16">6288e380</text>
+        <path d="M339 0h92" stroke="#d68052" stroke-width="5"/>
+        <circle cx="431" cy="0" r="8" stroke="#245985" stroke-width="3" fill="#fff"/>
+        <path d="M339 -6l6 6-6 6-6-6Z" fill="#ae4418"/>
+        <text x="578" y="6" font-weight="bold" text-anchor="end">92s</text>
+      </g>
+      <g transform="translate(0 223)">
+        <text x="16" y="6" font-family="Menlo, monospace" font-size="16">6abeb121</text>
+        <path d="M326 0h45" stroke="#d68052" stroke-width="5"/>
+        <circle cx="371" cy="0" r="8" stroke="#245985" stroke-width="3" fill="#fff"/>
+        <path d="M326 -6l6 6-6 6-6-6Z" fill="#ae4418"/>
+        <text x="578" y="6" font-weight="bold" text-anchor="end">45s</text>
+      </g>
+      <g transform="translate(0 259)">
+        <text x="16" y="6" font-family="Menlo, monospace" font-size="16">95005b34</text>
+        <path d="M383 0h77" stroke="#d68052" stroke-width="5"/>
+        <circle cx="460" cy="0" r="8" stroke="#245985" stroke-width="3" fill="#fff"/>
+        <path d="M383 -6l6 6-6 6-6-6Z" fill="#ae4418"/>
+        <text x="578" y="6" font-weight="bold" text-anchor="end">77s</text>
+      </g>
+      <text x="298" y="300" text-anchor="middle" fill="#465e71">Illustrative limit with all other timings fixed · Every run still over 13m</text>
+    </g>
+  </g>
+</svg>

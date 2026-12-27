@@ -8,7 +8,7 @@
 
 A provider move can turn a missing check into a green PR or make an expensive retry disappear from the weekly report.
 
-1. **Implement the full layout agreed in 07.** Move remaining Mac validation to CircleCI. Keep upper PR checks light and preserve full runs for bottom PRs and main.
+1. **Implement the full layout agreed in 07.** Move remaining Mac validation to CircleCI. Keep upper PR checks light and preserve full runs for bottom PRs and main. Start with one schedule unless the owner approved a second after [07.4](07.4-ci-modes.md).
 2. **Prove the new jobs catch the same failures.** Run the replacements alongside the current checks before switching required results.
 3. **Verify reporting and recovery.** Count every validation attempt and show how to restore the previous gates before retiring them.
 
@@ -43,13 +43,15 @@ The [PR cost collector](../../Tools/Reports/ci_cost_circleci.py) recognizes spec
 
 ![The same synthetic PR costs 120 credits and takes 50 seconds. An unrecognized workflow name hides both web attempts and yields 100 credits and 30 seconds in the report.](illustrations/ci-retry.svg)
 
-Reconcile raw attempts against reported credits, failures and time to success. Test old and new names during the reporting window, including any new upper-only workflow. Keep GitHub runtime, main runs and release costs identifiable. Compare full-run timings and usage with [07’s estimate](07-circleci-macos.md#what-would-we-compare) before handing the baseline to [08](08-affected-checks.md#would-a-smaller-run-help).
+Reconcile attempts, credits and failures against [the weekly audit](../../CI_COST.md#how-to-read-the-weekly-audit). Its clock runs from pipeline creation to simultaneous CircleCI success. Keep [07.1’s contributor wait](07.1-measure-ci.md#2-when-did-the-developer-get-an-answer) separate. It starts with the request and includes both providers. Test old and new names during the reporting window, including any new upper-only workflow. Keep GitHub runtime, main runs and release costs identifiable. Compare full-run timings and usage with [07’s estimate](07-circleci-macos.md#what-would-we-compare) before handing the baseline to [08](08-affected-checks.md#would-a-smaller-run-help).
 
 ## How do we switch required checks?
 
-**Prepare the triggers.** Record [the six existing required results](01-run-every-test.md#how-it-works), their owning apps and proposed replacements. If a trigger needs a live setting, coordinate setup separately with the owner under [Q-13](README.md#questions-and-resolutions). Leave protections in place.
+**Prepare the triggers.** Record [the six existing required results](01-run-every-test.md#how-it-works), their owning apps and proposed replacements. If a trigger needs a live setting, coordinate setup separately with the owner under [Q-13](README.md#questions-and-resolutions). Leave protections in place. Preserve [stable names and required CircleCI web coverage](../../Tools/AGENTS.md#ci-validation). If the approved design requires changing that contract, update the rule and its workflow tests together before cutover.
 
 **Verify both sets of jobs with settings unchanged.** Compare bottom and upper PRs, a promotion, the `NO-CI` title opt-out, main pushes and manual runs. Exercise success, failure, cancellation, missing results and retries. A skipped placeholder cannot satisfy a required result. If the event or result cannot be observed, stop before cutover.
+
+**If a second schedule was chosen**, prove both deliver the same results. Exercise the chosen request signal, a missing signal, promotion with the same head, an edit during a retry and an overlapping main run. Check routing, credits, queue time and coverage by mode. A retry must not combine incompatible assignments. Demonstrate returning to a single verified schedule without changing which checks run.
 
 **Owner-authorized switch.** Require replacements only after confirming delivery on the relevant events. Keep the original jobs reporting through a fresh run. Retire old requirements before removing old jobs. On a mismatch keep the original jobs available and restore the last verified requirements with the owner.
 
@@ -63,4 +65,4 @@ Reconcile raw attempts against reported credits, failures and time to success. T
 
 After the owner chooses a layout under [Q-44](README.md#questions-and-resolutions), use the [baseline after the tool and web migrations](07-circleci-macos.md#refinement-trigger-and-resume-point) and the actual commands from 05.2, 06a, [06a.5](06a.5-ruby-scope.md) and 06b to map each old result to its replacement. Resolve provider and cost-reporting assumptions. Specify the parallel trial, rollback procedure and owner decisions before cutover. Keep test selection off.
 
-[US-01–04 and R-01, R-03, R-06, R-10, R-12, R-15–16, R-19](README.md#requirements) apply. Preserve [X-01–03](README.md#not-required-and-explicitly-avoided) and the [CI grouping rule](README.md#how-should-we-group-ci-checks). No migration has started.
+[US-01–05 and R-01, R-03, R-06, R-10, R-12, R-15–16, R-19 and R-21](README.md#requirements) apply. Preserve [X-01–03](README.md#not-required-and-explicitly-avoided) and the [CI grouping rule](README.md#how-should-we-group-ci-checks). No migration has started.

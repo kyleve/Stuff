@@ -1,7 +1,7 @@
 # 08 · Prove useful selection before skipping anything
 
 - Status: outline
-- Depends on: [01](01-run-every-test.md), [02](02-boundary-trials.md), [03](03-installer-handoff.md)
+- Depends on: [01](01-run-every-test.md), [02](02-boundary-trials.md), [03](03-installer-handoff.md), [07a · Verified full layout](07a-ci-migration.md) for the prediction trial only
 - Shared context: [Overview](README.md)
 
 ## Summary
@@ -29,7 +29,7 @@ Flyover always runs in this comparison. Predict whether the change also requires
 | Only Flyover, with isolation verified | Flyover | Both tool suites, global guards and the Pages assembly checks | Full validation |
 | An installer test on the target branch now reads it too | Flyover and InstallerKit, or reject the undeclared read | Same coverage | Full validation, including the failing installer test |
 
-Apply [the independent execution rule](README.md#what-can-a-selector-request). In [06a’s Mac example](06a-command-ownership.md#what-could-a-macro-decision-accidentally-skip), omitting the macro command today would also drop attribution and backup tests. Keep all three together until each can run separately. Even then, skipping macros requires evidence that they are unaffected. Keeping the other two in that job would still start the Mac.
+Apply [the independent execution rule](README.md#what-can-a-selector-request). Before [06a](06a-command-ownership.md#what-could-a-macro-decision-accidentally-skip), omitting the macro command would also have dropped attribution and backup tests. [All three now run separately](../../.github/workflows/ci.yml#L171-L178). Skipping macros would still require proof that they are unaffected. Running the other two in that job still starts the Mac.
 
 When updating predictions after [the tool migrations](06a.5-ruby-scope.md), include the separate Fastlane gem suite and the [two unsigned probes](06a.1-fastlane-gem.md#can-one-controller-hide-a-broken-one). For example, changing the Python settings check can affect the Ruby archive without a Python import from the gem. Group those consumers together until the handoff is verified. Keep release authority out of validation.
 
@@ -52,9 +52,9 @@ For example, [the web prototype rename](06a-command-ownership.md#which-command-r
 
 ## Would a smaller run help?
 
-The first estimate can start before 06a or the CI redesign. Use [hosted runs](01-run-every-test.md#hosted-verification) for the baseline. The [local command traces](README.md#what-did-the-command-traces-show) explain why profiling uses a different build arrangement.
+An early estimate can precede the CI redesign. Use [hosted runs](01-run-every-test.md#hosted-verification) for the baseline. The [local command traces](README.md#what-did-the-command-traces-show) explain why profiling uses a different build arrangement.
 
-After [07a](07a-ci-migration.md#would-the-weekly-report-notice-a-lost-job), repeat the estimate with all checks running in the verified layout. If the [chosen layout](07-circleci-macos.md#why-does-an-ios-build-install-npm-dependencies) removes a repeated npm install, credit that saving to the layout. A future selector can claim only the additional work it would avoid on that same layout.
+After [07a](07a-ci-migration.md#would-the-weekly-report-notice-a-lost-job), repeat the estimate with all checks running in the verified layout. If the [chosen layout](07-circleci-macos.md#why-does-an-ios-build-install-npm-dependencies) removes a repeated npm install, credit that saving to the layout. Hold the test implementation, layout and schedule fixed. If [Fast and Eco](07.4-ci-modes.md) both ship, compare each with its own full run. A future selector can claim only the additional work it would avoid within that comparison.
 
 Start with recent installer edits and full-run results. For one template edit and one catalog change, trace the checks required by the actual commands. Ask which **whole jobs, Mac allocations and minutes on the slowest path** would disappear even with perfect predictions. For example, suppose a shard runs two bundles on one Mac. Dropping one bundle still starts that Mac. Dropping both could avoid the entire allocation if no other step needs it. Count the setup we can actually avoid and the time saved on the remaining job. Compare against a simple full-family command. If there is no worthwhile saving after setup and verification, record that result under [Q-14](README.md#questions-and-resolutions) and stop before building a predictor.
 
@@ -114,4 +114,4 @@ Check the estimate [under Q-14](README.md#questions-and-resolutions) with paired
 
 Only after review of measured savings and correctness should a separate change enable one class of skips, with an immediate switch back to full execution. Keep full main validation and explicit manual full runs as controls. The product and provider changes can proceed independently of this experiment.
 
-[US-01–04 and R-01, R-05–07, R-09–12, R-15–16](README.md#requirements) apply. [X-01–03](README.md#not-required-and-explicitly-avoided) apply to the reset. No forecasting, selection or adoption started in production.
+[US-01–05 and R-01, R-05–07, R-09–12, R-15–16 and R-21](README.md#requirements) apply. [X-01–03](README.md#not-required-and-explicitly-avoided) apply to the reset. No forecasting, selection or adoption started in production.
