@@ -8,8 +8,8 @@ import sys
 import tempfile
 import unittest
 
-import convert_boundaries as boundaries
-from source_cache import Replay, digest
+from Apple.Apps.Where.RegionKit.Tools.gis import north_america as boundaries
+from Apple.Apps.Where.RegionKit.Tools.gis.source_cache import Replay, digest
 
 
 class AcquisitionTests(unittest.TestCase):
@@ -19,7 +19,7 @@ class AcquisitionTests(unittest.TestCase):
         self.root = Path(directory.name)
         self.cache = self.root / "cache"
         self.out = self.root / "out"
-        self.tools = Path(boundaries.__file__).parent
+        self.tools = Path(boundaries.__file__).parent.parent
         self.record = self.root / "called"
         curl = self.root / "curl"
         curl.write_text('#!/bin/sh\necho "$@" >> "$CALLS"\nexit 23\n')

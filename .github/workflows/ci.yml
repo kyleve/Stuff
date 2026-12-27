@@ -97,7 +97,7 @@ jobs:
           venv="$RUNNER_TEMP/regionkit-gis"
           mise exec python@3.12 -- python -m venv "$venv"
           "$venv/bin/python" -m pip install --only-binary=:all: -r Apple/Apps/Where/RegionKit/Tools/requirements-boundaries.txt
-          mise exec -- "$venv/bin/python" -B -m Tools.Testing.run_unittests Apple/Apps/Where/RegionKit/Tools
+          mise exec -- "$venv/bin/python" -B -m Tools.Testing.run_unittests Apple/Apps/Where/RegionKit/Tools/Tests/GIS
       - name: CircleCI helper tests
         run: python3 -m Tools.Testing.run_unittests .circleci/Tests
       - name: Snapshot shard plan

@@ -12,7 +12,7 @@ import shapefile
 import shapely
 from shapely.geometry import MultiPolygon, Point, Polygon, box
 
-import convert_boundaries as boundaries
+from Apple.Apps.Where.RegionKit.Tools.gis import north_america as boundaries
 
 
 def native_polygon_fixture(length=5, extra_feature=False):

@@ -200,7 +200,7 @@ class CIWorkflowTests(unittest.TestCase):
                 "python3 -B -m Tools.Testing.tool_tests",
                 "python3 -B -m Tools.InstallerKit.catalog_project test",
                 "python3 -m Tools.Testing.run_unittests .circleci/Tests",
-                'mise exec -- "$venv/bin/python" -B -m Tools.Testing.run_unittests Apple/Apps/Where/RegionKit/Tools',
+                'mise exec -- "$venv/bin/python" -B -m Tools.Testing.run_unittests Apple/Apps/Where/RegionKit/Tools/Tests/GIS',
                 "./snapshot-shards check",
             ],
             "format": [

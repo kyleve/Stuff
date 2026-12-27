@@ -5,7 +5,10 @@ import unittest
 import shapely
 from shapely.geometry import MultiPolygon, Polygon, box
 
-from tracking_accuracy import certify_tracking, restore_tracking
+from Apple.Apps.Where.RegionKit.Tools.gis.tracking_accuracy import (
+    certify_tracking,
+    restore_tracking,
+)
 
 
 class TrackingAccuracyTests(unittest.TestCase):

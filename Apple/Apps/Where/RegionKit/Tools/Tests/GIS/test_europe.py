@@ -2,7 +2,11 @@ import unittest
 
 from shapely.geometry import box
 
-from europe import roles, validate_seams, validate_tracking
+from Apple.Apps.Where.RegionKit.Tools.gis.europe import (
+    roles,
+    validate_seams,
+    validate_tracking,
+)
 
 
 class EuropeTests(unittest.TestCase):

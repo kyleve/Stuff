@@ -265,6 +265,6 @@ The binary reader and writer are exercised with a shared, hand-checked delta str
 ```sh
 ruby Apple/Apps/Where/RegionKit/Tools/Tests/Commands/generate_regions_test.rb
 ruby Apple/Apps/Where/RegionKit/Tools/Tests/Commands/region_release_test.rb
-"$REGIONKIT_PYTHON" -B -m unittest discover -s Apple/Apps/Where/RegionKit/Tools -p 'test_*.py'
+"$REGIONKIT_PYTHON" -B -m Tools.Testing.run_unittests Apple/Apps/Where/RegionKit/Tools/Tests/GIS
 ./test RegionKitTests
 ```

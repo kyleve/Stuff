@@ -301,7 +301,7 @@ December 26, 2026. The [first Python plan](https://github.com/kyleve/Stuff/blob/
 ## Progress and execution record
 
 - [x] Make replay cache-only.
-- [ ] Separate conversion and the GIS suite.
+- [x] Separate conversion and the GIS suite.
 - [ ] Reproduce the offline bundle in Python.
 - [ ] Switch to `./regions`, explicit recovery and the new tests.
 - [ ] Simplify Swift consumption and isolate drawing failures.
@@ -311,9 +311,11 @@ The owner authorized [revision `49379c92-62e4-42f2-8fec-a683269e5ccf`](https://g
 
 **Step 1.** Hashed all 386 generated files (21,416,392 bytes), localization and four release files. `mise exec -- python3 -B -m Tools.Testing.tool_tests --group RegionKit` passed 17 Ruby cases with 639 assertions. The separate GIS runner passed 17 existing tests. With a matching toolchain and null pins, replay reached a recording `curl`. European fetch tried to load PyArrow before rejecting an occupied destination. We isolated acquisition from replay, checked paths first and published verified cache entries by link. The GIS runner passed 20 tests. European replay from 21 cached inputs matched all 23 outputs. None of the 47 original North American downloads were available.
 
+**Step 2.** Moved conversion into `Tools/gis` and kept the current entry points for the transition. `mise exec -- "$venv/bin/python" -B -m Tools.Testing.run_unittests Apple/Apps/Where/RegionKit/Tools/Tests/GIS` passed 20 tests. Ordinary discovery found only the two Ruby suites. The 13 workflow tests passed. European replay without the North American converter or Canadian topology reproduced all 23 files. Removing the shared geometry functions failed before publication.
+
 ## Refinement trigger and resume point
 
-Separate the converter modules and their GIS test directory.
+Port the offline builder and compare every generated file before replacing either entry point.
 
 ## Outcome
 
