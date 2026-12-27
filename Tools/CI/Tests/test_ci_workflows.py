@@ -372,15 +372,17 @@ class CIWorkflowTests(unittest.TestCase):
 
     def assert_circle_command(self, job, command, *flags):
         prefix = command.split()
-        for step in self.circle["jobs"][job]["steps"]:
+        matches = []
+        for index, step in enumerate(self.circle["jobs"][job]["steps"]):
             if not isinstance(step, dict):
                 continue
             run = step.get("run") or step.get("run_with_timeout")
             script = run["command"] if isinstance(run, dict) else run or ""
             for args in command_lines(script):
                 if args[: len(prefix)] == prefix and set(flags).issubset(args):
-                    return
-        self.fail(f"{job} did not invoke {command} with {flags}")
+                    matches.append((index, args))
+        self.assertTrue(matches, f"{job} did not invoke {command} with {flags}")
+        return matches
 
     def test_one_required_workflow_covers_web_and_all_native_workers(self):
         workflow = self.circle["workflows"]["iOS CI"]
@@ -514,12 +516,6 @@ class CIWorkflowTests(unittest.TestCase):
             '--superseded-marker "$RUNNER_TEMP/eligibility/superseded-main"', prepare
         )
         halt = steps[upload + 1]["run"]["command"]
-        self.assertTrue(
-            any(
-                "Install temporary signing material" in str(step)
-                for step in steps[upload + 2 :]
-            )
-        )
         for stale in (False, True):
             with self.subTest(stale=stale), tempfile.TemporaryDirectory() as temporary:
                 directory = Path(temporary) / "eligibility"
@@ -539,6 +535,44 @@ class CIWorkflowTests(unittest.TestCase):
                     text=True,
                 )
                 self.assertEqual(output.strip(), "halted" if stale else "")
+
+    def test_archive_always_cleans_up_before_uploading_only_the_verified_ipa(self):
+        steps = self.circle["jobs"]["archive-app"]["steps"]
+        # The earlier eligibility marker and the IPA are the only allowed uploads.
+        marker, ipa = [
+            index for index, step in enumerate(steps) if "store_artifacts" in step
+        ]
+        self.assertEqual(
+            steps[ipa]["store_artifacts"],
+            {
+                "path": "/tmp/installer-archive/output/app.ipa",
+                "destination": "installer/app.ipa",
+            },
+        )
+
+        def step_for(command, *, exact=False):
+            matches = self.assert_circle_command("archive-app", command)
+            self.assertEqual(len(matches), 1, f"Expected one invocation of {command}")
+            index, arguments = matches[0]
+            if exact:
+                self.assertEqual(arguments, command.split())
+            return index
+
+        install = step_for("mise install")
+        prepare = step_for("bash .github/installer-signing.sh prepare", exact=True)
+        archive = step_for("./signing archive")
+        validate = step_for(
+            "python3 -m Tools.InstallerKit.circleci_archive stage $RUNNER_TEMP/output"
+        )
+        cleanup = step_for("bash .github/installer-signing.sh cleanup", exact=True)
+        self.assertEqual(steps[cleanup]["run"]["when"], "always")
+        # A superseded build halts after the marker.
+        self.assertLess(marker + 1, install)
+        self.assertLess(install, prepare)
+        self.assertLess(prepare, archive)
+        self.assertLess(archive, validate)
+        self.assertLess(validate, cleanup)
+        self.assertLess(cleanup, ipa)
 
     def test_distribution_plans_once_and_serializes_manual_and_event_runs(self):
         parent = json.loads(

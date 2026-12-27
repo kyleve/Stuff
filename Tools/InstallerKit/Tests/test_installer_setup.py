@@ -121,7 +121,7 @@ else:
     name = args[1].split('/contents/.github/')[1].split('?')[0]
     value = json.loads((root / 'main' / name).read_text())
     mismatch = os.environ.get('MISMATCH') == name
-    mismatch |= bool(os.environ.get('CHANGE_AFTER_REFRESH') and (root / 'refreshed').exists())
+    mismatch |= bool(os.environ.get('CHANGE_AFTER_REFRESH') and args[1].endswith('?ref=' + 'c' * 40))
     if os.environ.get('MALFORMED'):
         value = {'invalid': True} if name == 'installer-apps.json' else []
     elif mismatch:
@@ -170,6 +170,8 @@ if args == ['install'] or 'refresh' in args:
     stage = 'install' if args == ['install'] else 'refresh'
     for change in (root / stage).glob('*.json'):
         change.replace(root / '.github' / change.name)
+if args == ['install'] and os.environ.get('REMOVE_IDE'):
+    (pathlib.Path.cwd() / 'ide').unlink()
 if args == ['install'] and os.environ.get('FAIL_INSTALL'):
     sys.exit(45)
 if 'refresh' in args:
@@ -516,6 +518,7 @@ if sys.argv[1:4] != ['exec', '--', 'bundle']:
             ("FAIL_GIT", 46),
             ("WRONG_SHA", 1),
             ("FAIL_INSTALL", 45),
+            ("REMOVE_IDE", 1),
             ("CHANGE_PR_AFTER_CHECKOUT", 1),
             ("FAIL_REFRESH", 42),
             ("KILL_REFRESH", 143),

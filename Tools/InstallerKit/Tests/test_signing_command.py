@@ -45,9 +45,9 @@ sys.exit(42)
         )
         mise.chmod(0o755)
 
-    def command(self, *args, cwd=None, **overrides):
+    def command(self, *args, cwd=None, launcher=ROOT / "signing", **overrides):
         return subprocess.run(
-            [ROOT / "signing", *args],
+            [launcher, *args],
             cwd=cwd or self.caller,
             env={
                 "HOME": str(self.caller),
@@ -68,6 +68,8 @@ sys.exit(42)
         (parent / "working").mkdir(parents=True)
         alias = self.caller / "alias"
         alias.symlink_to(parent / "working")
+        (parent / "controller").symlink_to(ROOT)
+        (self.caller / "controller").mkdir()
         source = parent / "old source"
         source.mkdir()
         (source / "ide").touch()
@@ -83,6 +85,7 @@ sys.exit(42)
             "../new output",
             "--source",
             "../old source",
+            launcher="../controller/signing",
             cwd=alias,
             PWD=str(alias),
             CIRCLECI="true",

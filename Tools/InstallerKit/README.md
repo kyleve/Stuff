@@ -30,9 +30,13 @@ InstallerKit retains its signed-IPA validation and publication policy. Flyover u
 
 ## CI cleanup failures
 
-Cleanup attempts search-list restoration, temporary keychain deletion, and owned-profile removal independently. A failure makes the job fail and retains the ownership and recovery files for a retry. It does not delete unexpected profiles or a directory whose ownership changed.
+The [CircleCI archive job](../../.circleci/config.yml) uses a fresh Mac for one app. Its [signing helper](../../.github/installer-signing.sh) prepares the keychain with the controller’s pinned Python. Cleanup runs once after archive validation, including on ordinary failures. It uses system Python even if mise or Bundler is broken. Cancellation or a timeout can prevent this step from running.
 
-A failed deletion can leave signing credentials on that job's isolated runner until the runner is destroyed. Recovery files must not be uploaded as artifacts. Do not reuse a runner after failed cleanup. The lifecycle wrapper uses the pinned Ruby and the trusted checkout’s frozen bundle through `mise exec -- bundle exec ruby`. CI installs this bundle before preparing signing material. Cleanup before any signing state exists succeeds without loading Ruby.
+[Cleanup](signing_state.py) checks the job’s private record before touching anything. A missing or invalid record in an existing signing directory stops cleanup. If only the profile directory changed, cleanup leaves profiles alone and continues with the other operations. It removes each safe secret file, restores the original search list and deletes the temporary keychain independently.
+
+A cleanup error fails the job. The diagnostic names `$INSTALLER_SIGNING_DIR`. For example, a failed keychain deletion can leave the keychain and record there without the repository key or password files. The keychain can still contain signing credentials. Never upload these files or reuse this Mac for another job.
+
+A retry of `bash .github/installer-signing.sh cleanup` can finish only on the **same** Mac with the original checkout and environment paths. It needs no secret variables. Rerunning a CircleCI job starts on a fresh Mac and cannot clean up its predecessor.
 
 ## Add an app
 

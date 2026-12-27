@@ -13,7 +13,7 @@ from Tools.repository import repository_root
 
 CHECKER = "Tools/Architecture/python_imports.py"
 REGIONKIT = "Apple.Apps.Where.RegionKit.Tools"
-SIGNING_COMMANDS = ("signing_command", "signing_lane")
+SIGNING_COMMANDS = ("signing_command", "signing_lane", "signing_state")
 SIGNING = ("circleci_archive", "signing_profiles", "signing_project", *SIGNING_COMMANDS)
 PUBLICATION = (
     "installer_setup",
@@ -280,6 +280,7 @@ class PythonImportTests(unittest.TestCase):
             "circleci_distribution",
             "signing_project",
             "signing_lane",
+            "signing_state",
         )
         for command in callers:
             self.write_installer_module(command, "archive_request")

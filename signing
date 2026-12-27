@@ -3,5 +3,5 @@ set -euo pipefail
 
 SIGNING_CALLER_DIRECTORY="$(pwd -P)"
 export SIGNING_CALLER_DIRECTORY
-CDPATH='' cd -- "$(dirname "$0")"
+CDPATH='' cd -P -- "$(dirname "$0")"
 exec Tools/InstallerKit/signing-python.sh Tools.InstallerKit.signing_command "$@"

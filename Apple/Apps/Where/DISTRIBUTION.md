@@ -200,8 +200,8 @@ The release notes and signed IPA stamp identify the actual source commit.
 Do not use the release tag's source archive as the source of a PR build.
 See [GitHub's release API](https://docs.github.com/en/rest/releases/releases#create-a-release).
 
-An error during signing cleanup retains recovery files and fails the job.
-The cleanup log identifies their directory.
+A [signing cleanup failure](../../../Tools/InstallerKit/README.md#ci-cleanup-failures) fails the job.
+The log names `$INSTALLER_SIGNING_DIR`. Keep recovery files on that Mac only. A rerun uses a fresh Mac.
 
 ## Checking for updates in the app
 

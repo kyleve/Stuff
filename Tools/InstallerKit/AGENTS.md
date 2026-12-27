@@ -25,8 +25,11 @@ Read missing passwords through a hidden terminal prompt; refuse echoed input and
 Keep maintenance local and archives read-only. Never load a selected PR's Fastfile or Gemfile.
 Enable expired-certificate renewal for local maintenance only; disable it explicitly for archives.
 CI signing uses an isolated runner with an empty profile directory and a dedicated read-only deploy key.
-Never include raw `security` output or arguments in failure messages. Guard: `SigningStateTest.test_security_failure_never_reports_arguments_or_output`.
-Keep temporary keychain/profile ownership in `signing_state.rb`, including partial-failure cleanup.
+Use the controller’s exact Python pin for signing and preparation. Keep [cleanup](signing_state.py) on system Python without mise or Bundler.
+Verify the job’s recovery record before cleanup. Remove each owned secret file even when other operations fail.
+Validate the entire claimed profile directory before deleting profiles. Keep the record until recovery succeeds.
+Never log raw `security` arguments or output. Keep the [ownership tests](Tests/test_signing_state.py) and
+[`test_security_failure_never_reports_arguments_or_output`](Tests/test_installer_signing_command.py) with these checks.
 Keep the [Fastlane gem](Fastlane/lib/stuff_signing.rb) independent of checkout helpers.
 The [Fastfile](../../fastlane/Fastfile) supplies the controller separately from lane arguments.
 Guards live in [Fastlane/test](Fastlane/test/) and [Tests](Tests/) for signing state, project and profiles.
