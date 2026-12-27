@@ -19,6 +19,7 @@ Both [the public API](README.md#q-09) and [the local store](README.md#q-12) are 
 
 - [What Where should write](#design-the-public-api-first) Which parts of SwiftData’s programming model would we want even if the database changed?
 - [The same save in two stores](#compare-local-stores) What work would each choice leave to CloudSyncKit? A fast save that loses the queued edit after restart fails the comparison.
+- [Relationship counts](#how-many-members-can-a-relationship-have) When two valid offline removals leave no favorites, should the list be empty and editable or should it show a pending result?
 - [The same draft, two rollback results](#what-the-commit-tree-preserves) Who changed the destination? Undo must keep the parent’s earlier work.
 - [Choosing the current context](#which-context-does-a-model-method-use) Can a callback from a closed preview write into the parent? It may still hold the old task-local value.
 - [Registering the schema](#describe-the-sync-model) How would an omitted child be detected before opening a store? A missed type could make a valid account look incomplete.
@@ -190,6 +191,43 @@ These are raw inputs. [LocationHistoryReader](../../Apple/Apps/Where/WhereCore/S
 Try storing the owner ID on each member. Query membership through the context. Observers must still see the new members. Test [explicit deletion of an owner](#what-did-the-traveler-delete) separately.
 
 In the [GPS example](WhereModel.swift), `@Owned(.appendOnly)` allows inserts and reads through the same `Members` API. A sample and a [correction](../../Apple/Apps/Where/WhereCore/Sources/DataResolution/SampleAttributionRevision.swift) have separate identities. Retry an identical insertion and require no change. Reject a different value under the same ID, even via a direct draft or import. Resetting a correction adds a new revision. Where computes the effective attribution when the sample and corrections are available. This rule concerns ordinary edits within a history. Physical retention and account erasure have separate rules. [Converting older GPS data](04-where.md#what-if-two-samples-have-one-id) must preserve ambiguous samples or stop before publication.
+
+### How many members can a relationship have?
+
+[Q-13](README.md#q-13) puts size validation on the relationship so every editor uses the same rule. For a **to-one** relationship, the Swift type already describes the range. [`Device.settings`](WhereModel.swift#L300-L309) requires exactly one child. [`RegionSettings.appearance`](WhereModel.swift#L362-L370) permits zero or one. A complete device without its required settings fails validation. A missing download means the device is incomplete. A true one-to-one relationship also needs a unique owner for each child.
+
+For **to-many** relationships, [Where’s picker](../../Apple/Apps/Where/WhereUI/Sources/Regions/PrimaryRegionDraft.swift#L11-L14) already limits local picks to five. Its [test with seven merged picks](../../Apple/Apps/Where/WhereUI/Tests/PrimaryRegionSelectionModelTests.swift#L337-L375) keeps all seven. The picker can disable an individual addition while full. CloudSyncKit must also allow a single save that swaps one member for another, even above the cap.
+
+For illustration, give the [favorites list](#which-changes-compete) a local range of one to three. This example leaves Where’s actual limits unchanged.
+
+```swift
+@Relationship(
+    count: .local(1...3, onFailure: .reject),
+    onDelete: .removeLink,
+    compatibility: .requiresVersion(1)
+)
+let favorites: Members<RegionSettings>
+```
+
+Try the same option on `@Owned` collections. Permit either bound on its own. Omit the option for zero or more members. Check the range when declaring the model and record the bounds and their enforcement in the [versioned schema](#describe-the-sync-model).
+
+Count distinct live member IDs in the complete relationship, including pending changes in the receiving context. A duplicate insertion uses no additional slot. A filtered screen or a partial download cannot establish the count.
+
+**Maximum.** Check the final membership of a [local save](#when-to-validate). Reject an increase that would end above three, including a batch that jumps from two to four. With four favorites after sync, allow replacing France with Spain in either edit order, removing a member or renaming the list. Reject a fifth. For a move, check both owners. Deleting an owner ends its count requirement.
+
+**Proposed minimum.** Create the list with at least one favorite. Refuse a local save that removes the last one. If two devices each kept one but together removed both, show an empty, editable list. Apply the same reasoning to a minimum of two. After a merge leaves zero, allow adding one at a time. At one, allow a swap or rename and block a further decrease.
+
+Start each example with France and Italy. The phone and tablet each save one change before seeing the other.
+
+| Offline edits | After sync | Next local save |
+| --- | --- | --- |
+| One adds Ontario, the other adds Québec | Four favorites | Allow a swap or removal. Reject a fifth. |
+| Each removes a different favorite | Empty under the proposed minimum | Allow a new favorite. |
+| Both add Ontario | Three favorites | Ontario occupies one slot. Reject a fourth. |
+
+[Replay both delivery orders](03-transport.md#replay-a-list-on-two-devices) without trimming the list, reviving a removed link or deleting the owner.
+
+**When is a minimum a requirement?** If only an action needs two members, validate the action. For example, comparing two regions requires two selections even though the list can be empty. If the owner itself cannot be valid below a minimum, consider an explicit [owner validator and failure policy](#when-a-failure-policy-runs). With complete evidence and no valid merge, preserve both edits and show the [pending or unavailable result](#observe-a-result-across-types). Never choose a survivor by delivery order. [Q-13](README.md#q-13) leaves this distinction open.
 
 ## Which changes compete?
 
@@ -624,6 +662,8 @@ Consider three requests involving the same impossible stay. These illustrative e
 WhereCore supplies deterministic, side-effect-free rules. A [static validator](README.md#what-crosses-the-boundary) can check the two proposed windows. The existing [PlannedStay.validate()](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStay.swift) also checks each window and the region. Keep those checks, including after decoding. A rule spanning two stays must see both proposed stays and the confirmed scope of the move in one consistent view. It cannot infer a link from equal dates alone.
 
 CloudSyncKit runs the same domain rules for a sheet save, a short transaction, an outer save and a complete import. For a sheet, check the changes and everything needed to validate them in the parent's draft. The outer save rechecks the surviving tree against the current root. A local failure leaves the receiving context unchanged and creates no commit, notification of a successful save or upload. Keep the draft for correction while permitted. An import keeps unresolved evidence staged and never creates a local edit. [Missing inputs and unsupported versions](#observe-a-result-across-types) must be handled before invoking a policy.
+
+A [local count limit](#how-many-members-can-a-relationship-have) governs authoring a membership change. Check the proposed result as a unit when accepting a child, then recheck against the latest local membership in the outer save transaction. If the last slot filled while the editor was open, reject a net addition with the draft intact. Receiving an already committed change still runs the domain validators. Replaying it never reserves another slot or turns it into a new local insertion.
 
 ### What travels with an edit?
 

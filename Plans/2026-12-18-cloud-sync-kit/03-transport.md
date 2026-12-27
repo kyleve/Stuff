@@ -476,6 +476,8 @@ The phone still knows only its own addition. Its clock rolls back to 08:00 and t
 
 Run the whole-object case with a compatible newer field unknown to the winning writer. Deliver that field both before and after the older edit. Its original bytes and revision must survive. If the field must win or lose with the rest of the value, require a [compatible transition](04-where.md#when-to-freeze-the-model) before allowing older writers.
 
+**[Q-13 · Local count limits](README.md#q-13).** Start with France and Italy and the [illustrative local range of one to three](02-local-contexts.md#how-many-members-can-a-relationship-have). Separate offline additions of Ontario and Québec must leave all four members. Allow a one-for-one swap at four and reject a fifth. In a fresh run, remove France and Italy on separate devices. Under the proposed local minimum, expect an empty list and allow the next addition. Replay both orders, retry and restart. A reader starting from a checkpoint must see the same links and accept the same next edit. An import must never queue a corrective upload just to satisfy a local count.
+
 ### Validation across versions
 
 Compare three imports using the [same validator and failure policy](02-local-contexts.md#when-a-failure-policy-runs). Assume a compatible reader with a safe baseline. None of these imports should queue a local upload.

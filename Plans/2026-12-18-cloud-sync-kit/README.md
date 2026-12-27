@@ -20,7 +20,7 @@ WhereCore declares what changes mean and reads current values through a context.
 
 **December 27, 2026 · Phase 02 design** · [STU-391](https://linear.app/kve/issue/STU-391) · [#754](https://github.com/kyleve/Stuff/pull/754). The owner asked to separate the public API from the choice of local storage. The [previous checkpoint](https://github.com/kyleve/Stuff/blob/9e3dd312ed9b0cb1f83254a7011358e04dfde741/Plans/2026-12-18-cloud-sync-kit/README.md#planning-checkpoint) and [plan review](#plan-review) record the completed experiments and their limits.
 
-[02](02-local-contexts.md#design-the-public-api-first) now starts with the calls Where developers want to write. Next, review the Swift sketches under [Q-09](#q-09). Use the agreed examples to compare local persistence under [Q-12](#q-12). Resolve [Q-11](#q-11) before choosing durable formats. No library implementation, personal export, live sync or rollout is authorized here.
+[02](02-local-contexts.md#design-the-public-api-first) now starts with the calls Where developers want to write. Next, review the Swift sketches under [Q-09](#q-09), including [relationship bounds](#q-13). Use the agreed examples to compare local persistence under [Q-12](#q-12). Resolve [Q-11](#q-11) before choosing durable formats. No library implementation, personal export, live sync or rollout is authorized here.
 
 ## Execution order and planning horizon
 
@@ -40,6 +40,7 @@ The current horizon is the **caller experience in 02 and 04**. The results of 01
 | Decision | What is still missing |
 | --- | --- |
 | [Q-09 · Public API](#q-09) | Decide how Where declares, reads, observes and edits values independently of the storage framework. |
+| [Q-13 · Relationship bounds](#q-13) | Should a collection minimum constrain local edits or also prevent publication of an empty result after a merge? |
 | [Q-12 · Local persistence](#q-12) | Compare local-only SwiftData and direct SQLite against the same calls, recovery checks and workloads. |
 | [Q-06 · Complete delivery](#q-06) | Reconcile the [two stalls](03-transport.md#can-a-complete-set-of-commits-still-stall) and preserve decisions through checkpoint cleanup. |
 | [Q-04 · Access](#q-04) | Verify the first download, pending migrations, expiry and account changes across interrupted syncs. |
@@ -264,7 +265,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 
 ### Declare the model (R-01)
 
-Preserve typed identity, Swift value semantics and a context API. Distinguish [ownership from references](02-local-contexts.md#who-owns-a-stay). Declare behavior and validation on models, owners and actions.
+Preserve typed identity, Swift value semantics and a context API. Distinguish [ownership from references](02-local-contexts.md#who-owns-a-stay). Declare behavior and validation on models, owners and actions. Include [minimum and maximum relationship sizes](02-local-contexts.md#how-many-members-can-a-relationship-have) in the model.
 
 Compose standard and custom merge rules for objects, fields and groups. Let them reuse validators declared on the type. Require an explicit failure policy for each validator at compile time.
 
@@ -635,6 +636,14 @@ Check that a new installation can read retained format 1 commits alongside forma
 
 Compare local-only SwiftData and direct SQLite on the same linked edit and GPS query. Check recovery and maintenance work alongside [measured costs](02-local-contexts.md#measure-local-costs). The [in-memory experiment](experiment-results.md#in-memory-timing) cannot tell us which will be faster on disk. [Q-03](#q-03) covers transport and [Q-11](#q-11) covers format upgrades.
 
+### Q-13
+
+#### How should CloudSyncKit validate relationship sizes when two devices can add or remove members offline?
+
+**Open · R-01–03, R-09.** December 27 · The owner requested minimum and maximum counts for to-one and to-many relationships. A collection cap should prevent excess local additions while allowing independently committed additions to merge. This affects the [relationship declaration in 02](02-local-contexts.md#how-many-members-can-a-relationship-have) and [membership replay in 03](03-transport.md#replay-a-list-on-two-devices).
+
+The owner confirmed that a collection already over its cap permits swaps and removals. Block any further increase. The owner also raised the distinction between a preferred minimum and a requirement. Before finalizing the count rule in [Q-09](#q-09), decide whether to allow an empty merged list by default and reserve stronger guarantees for explicit owner validation. Keep [per-link merging](#q-02) and [Where’s existing picker behavior](04-where.md#when-two-devices-choose-regions) intact.
+
 ## Plan review
 
 **December 26, 2026 · [#754](https://github.com/kyleve/Stuff/pull/754)** · Reviewed all six phases, the examples and the branch diff against main `3e223343a` from `7e8f8584e` through [the revised tests](https://github.com/kyleve/Stuff/commit/a3d25e57f7fe4f26f7ac2ef92ae83b4d23cdf3b0) and this revision. Rechecked the five [API threads](#q-09) at `71ed862de` at 15:49 UTC. All had replies. [Previous reviews](https://github.com/kyleve/Stuff/blob/7e8f8584e3896feea251d6518f6c8a83bcf4c0b3/Plans/2026-12-18-cloud-sync-kit/README.md#plan-review) retain the earlier evidence.
@@ -647,6 +656,8 @@ Compare local-only SwiftData and direct SQLite on the same linked edit and GPS q
 December 26 · Reviewed [Q-11](#q-11) against the exact retry bytes and conditional publication in `6533d33e6`. A device can miss an announcement. The proposed persistent check still needs a mixed-format replay. The question leaves phase statuses and earlier evidence unchanged.
 
 **December 27 · Phase 02 discussion, starting at `9e3dd312e`.** An independent reader rechecked [the API examples](02-local-contexts.md#design-the-public-api-first) after we distinguished opening the store from granting access and clarified which writes remain queued offline. A separate technical reviewer checked the six phases and Swift sketches. The [comparison](02-local-contexts.md#compare-local-stores) now checks for hidden scans and accepts safe serialization of competing writes. We clarified when [transport probes need the local save path](03-transport.md#simulate-sync-across-devices). Both questions remain open. Neither store has been measured for this workload.
+
+December 27 · Reviewed [Q-13](#q-13) against `e0f7dae1a`. An independent reader checked the distinction between a local removal and two merged removals. Technical review confirmed [Where’s picker behavior](04-where.md#when-two-devices-choose-regions) and prompted the example of restoring a minimum of two in steps. The proposed API and replay cases have no implementation yet.
 
 ## Review and delivery
 
