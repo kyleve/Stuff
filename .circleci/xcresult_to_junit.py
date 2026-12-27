@@ -17,7 +17,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 from Tools.Testing.grouped_tests import GROUPED_BUNDLE, GroupedTestSuites
 from Tools.repository import repository_root
-from Tools.Testing.xcode_results import test_duration
+from Tools.Testing.xcode_results import relative_test_identifier, test_duration
 
 
 OUTCOMES = {
@@ -146,13 +146,7 @@ def test_cases_in(result, grouped_suites, *, strict=False):
                 if physical == GROUPED_BUNDLE
                 else physical
             )
-            # Some suites share the bundle name. In Suite/test() the first
-            # component is still the suite, even when it equals the bundle.
-            relative = (
-                identifier.removeprefix(physical + "/")
-                if identifier.count("/") >= 2
-                else identifier
-            )
+            relative = relative_test_identifier(physical, identifier)
             if strict and logical.endswith("SnapshotTests"):
                 # Snapshot assignments use the top-level Swift declaration.
                 # A nested suite or a custom label need not have that name.

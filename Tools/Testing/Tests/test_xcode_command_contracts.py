@@ -42,6 +42,7 @@ class XcodeCommandFixture:
             "Apple/native.py",
             "Apple/test_output.sh",
             "Apple/xcode.py",
+            "Apple/flaky.py",
             "Apple/flaky_results.py",
             "Testing/grouped_tests.py",
             "Testing/periscope_macro_package.py",
@@ -1272,6 +1273,16 @@ exec /usr/bin/python3 "$@"
         self.assertEqual(0, malformed.returncode, malformed.stdout + malformed.stderr)
         self.assertIn("warning: couldn't parse test results", malformed.stderr)
         self.assertIn("PROFILE WALLS", malformed.stdout)
+
+    def test_flaky_preserves_previous_report_if_no_result_is_usable(self):
+        fixture = self.fixture()
+        report = fixture.root / "FLAKY_TESTS.md"
+        report.write_bytes(b"last report")
+        result = fixture.run("flaky", "--suite-runs", "1", XCRUN_OUTPUT="malformed")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("no usable test observations", result.stderr)
+        self.assertNotIn("No flaky tests", result.stdout)
+        self.assertEqual(report.read_bytes(), b"last report")
 
     def test_flaky_treats_test_failures_as_data_and_build_failures_as_fatal(self):
         fixture = self.fixture()

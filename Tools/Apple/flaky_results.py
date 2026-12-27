@@ -1,130 +1,172 @@
-"""Analyze xcresult JSON for the public report-only ``./flaky`` command."""
+"""Interpret only observed answers from repeated Xcode test runs."""
 
-import argparse
+from __future__ import annotations
+
+from dataclasses import dataclass
 from datetime import datetime, timezone
-import glob
-import json
-from pathlib import Path
-import re
-import sys
-from typing import Iterable, Mapping, Optional, Sequence
+from typing import Iterable
 
-from Tools.Testing.xcode_results import test_cases
+from Tools.Testing.xcode_results import relative_test_identifier, test_cases
 
 
-def analyze_suite_documents(
-    documents: Sequence[Mapping[str, object]],
-) -> dict[str, dict[str, object]]:
-    stats: dict[str, dict[str, object]] = {}
-    for document in documents:
-        for case in test_cases(document):
-            identifier = case.only_testing_identifier
-            record = stats.setdefault(
-                identifier,
-                {
-                    "bundle": case.bundle,
-                    "name": case.name,
-                    "fails": 0,
-                    "seen": 0,
-                },
-            )
-            record["seen"] = int(record["seen"]) + 1
-            if case.result == "failed":
-                record["fails"] = int(record["fails"]) + 1
-    return stats
+@dataclass(frozen=True)
+class Counts:
+    failed: int = 0
+    passed: int = 0
+
+    @property
+    def total(self) -> int:
+        return self.failed + self.passed
+
+    def __add__(self, other: Counts) -> Counts:
+        return Counts(self.failed + other.failed, self.passed + other.passed)
+
+    def __str__(self) -> str:
+        return f"{self.failed}/{self.total}" if self.total else "n/a"
 
 
-def tight_counts(tight_directory: Path, index: str) -> tuple[int, int]:
-    results: list[str] = []
-    tests_json = tight_directory / f"tight_{index}.tests.json"
-    if tests_json.exists():
-        try:
-            with tests_json.open() as stream:
-                document = json.load(stream)
-            results = [case.result for case in test_cases(document)]
-        except Exception as error:
-            print(f"warning: couldn't read {tests_json} ({error})", file=sys.stderr)
-    if len(results) >= 2:
-        return sum(result == "failed" for result in results), len(results)
-
-    summary_json = tight_directory / f"tight_{index}.summary.json"
-    if summary_json.exists():
-        try:
-            with summary_json.open() as stream:
-                summary = json.load(stream)
-            failed = int(summary.get("failedTests") or 0)
-            passed = int(summary.get("passedTests") or 0)
-            total = failed + passed
-            if total > 0:
-                return failed, total
-        except Exception as error:
-            print(f"warning: couldn't read {summary_json} ({error})", file=sys.stderr)
-
-    if results:
-        return sum(result == "failed" for result in results), len(results)
-    return 0, 0
+def outcomes(values: Iterable[str]) -> Counts:
+    values = list(values)
+    return Counts(values.count("failed"), values.count("passed"))
 
 
-def flaky_rows(
-    suite: Mapping[str, Mapping[str, object]],
-    tight: Mapping[str, tuple[int, int]],
-    suite_runs: int,
-) -> list[dict[str, object]]:
-    rows = []
-    for identifier, record in suite.items():
-        suite_failures = int(record["fails"])
-        seen = int(record["seen"])
-        tight_failures, tight_total = tight.get(identifier, (0, 0))
-        combined_failures = suite_failures + tight_failures
-        combined_passes = (seen - suite_failures) + (tight_total - tight_failures)
-        if combined_failures <= 0 or combined_passes <= 0:
+@dataclass(frozen=True)
+class SuiteResults:
+    observed: dict[str, Counts]
+    incomplete: bool
+
+
+def suite_results(document: dict) -> SuiteResults:
+    """One observation per logical test per suite run, even for parameterized tests."""
+    observed = {}
+    incomplete = False
+    for case in test_cases(document):
+        if case.result in ("skipped", "expected failure"):
             continue
-        rates = [suite_failures / suite_runs if suite_runs else 0.0]
-        if tight_total > 0:
-            rates.append(tight_failures / tight_total)
-        rows.append(
-            {
-                "id": identifier,
-                "bundle": record["bundle"],
-                "name": record["name"],
-                "suite_fail": suite_failures,
-                "suite_runs": suite_runs,
-                "tight_fail": tight_failures,
-                "tight_total": tight_total,
-                "flake_rate": sum(rates) / len(rates),
-            }
-        )
-    rows.sort(
-        key=lambda row: (
-            -float(row["flake_rate"]),
-            -int(row["suite_fail"]),
-            str(row["id"]),
-        )
-    )
-    return rows
+        if (
+            case.bundle == "?"
+            or case.name == "?"
+            or case.result not in ("passed", "failed")
+        ):
+            incomplete = True
+            continue
+        identifier = case.only_testing_identifier
+        # A failure and a pass for different arguments is one failed execution.
+        if case.result == "failed" or identifier not in observed:
+            observed[identifier] = outcomes([case.result])
+    return SuiteResults(observed, incomplete)
 
 
-def console_report(rows: Sequence[Mapping[str, object]], top: int) -> str:
-    shown = rows[:top]
-    if not shown:
-        return "No flaky tests detected."
-    lines = [
-        f"{len(rows)} flaky test(s) detected"
-        + (f" (showing top {top})" if len(rows) > top else "")
-        + ":",
-        "",
+def retry_results(document: dict, identifier: str, limit: int) -> Counts | None:
+    """Prefer individual repetitions. None means we need the isolated summary."""
+    cases = list(test_cases(document))
+    if any(case.only_testing_identifier != identifier for case in cases):
+        raise ValueError(f"unexpected test in isolated run of {identifier}")
+    if not cases:
+        return None
+    if len(cases) == 1 and limit > 1:
+        case = cases[0]
+        if (
+            not case.repetitions
+            and not case.parameterized
+            and case.result in ("passed", "failed")
+        ):
+            # Some versions expose only the parent's aggregate result.
+            return None
+    results = [value for case in cases for value in case.repetitions or (case.result,)]
+    if len(results) > limit:
+        raise ValueError(f"more than {limit} repetitions for {identifier}")
+    counts = outcomes(results)
+    if not counts.total and any(
+        value not in ("skipped", "expected failure") for value in results
+    ):
+        return None
+    return counts
+
+
+def summary_results(
+    summary: dict, identifier: str, limit: int, *, document: dict
+) -> Counts:
+    """Accept counts only from the same isolated result bundle."""
+    values = [
+        summary.get("failedTests"),
+        summary.get("passedTests"),
+        summary.get("skippedTests", 0),
+        summary.get("expectedFailures", 0),
     ]
-    for row in shown:
+    if any(type(n) is not int or n < 0 for n in values):
+        raise ValueError("invalid retry counts")
+    total = summary.get("totalTestCount", sum(values))
+    if type(total) is not int or total != sum(values) or not 0 < total <= limit:
+        raise ValueError("inconsistent retry total")
+    # An aggregate cannot erase a known failure or turn a clean run into a
+    # mixed one. An unreadable tests tree has no parent to compare.
+    parents = {case.result for case in test_cases(document)}
+    if (
+        ("failed" in parents and not values[0])
+        or (parents == {"passed"} and values[0])
+        or (summary.get("result") == "Passed" and values[0])
+    ):
+        raise ValueError("retry counts contradict the result")
+    failures = summary.get("testFailures", [])
+    if not isinstance(failures, list) or (failures and not values[0]):
+        raise ValueError("inconsistent retry failures")
+    for failure in failures:
+        if not isinstance(failure, dict):
+            raise ValueError("invalid retry failure")
+        target = failure.get("targetName")
+        test = failure.get("testIdentifierString")
+        if (
+            not isinstance(target, str)
+            or not isinstance(test, str)
+            or f"{target}/{relative_test_identifier(target, test)}" != identifier
+        ):
+            raise ValueError(f"retry summary does not match {identifier}")
+    return Counts(values[0], values[1])
+
+
+@dataclass(frozen=True)
+class Flake:
+    identifier: str
+    suite: Counts
+    retries: Counts
+
+    @property
+    def rate(self) -> float:
+        rates = [
+            group.failed / group.total
+            for group in (self.suite, self.retries)
+            if group.total
+        ]
+        return sum(rates) / len(rates)
+
+
+def flaky_rows(suite: dict[str, Counts], retries: dict[str, Counts]) -> list[Flake]:
+    if not any(counts.total for counts in suite.values()):
+        raise ValueError("no usable test observations")
+    rows = []
+    for name, counts in suite.items():
+        retry = retries.get(name, Counts())
+        combined = counts + retry
+        if combined.passed and combined.failed:
+            rows.append(Flake(name, counts, retry))
+    return sorted(rows, key=lambda row: (-row.rate, -row.suite.failed, row.identifier))
+
+
+def console_report(rows: list[Flake], top: int) -> str:
+    if not rows:
+        return "No flaky tests detected."
+    qualifier = f" (showing top {top})" if len(rows) > top else ""
+    lines = [f"{len(rows)} flaky test(s) detected{qualifier}", ""]
+    for row in rows[:top]:
         lines.append(
-            f"  {float(row['flake_rate']) * 100:5.1f}%  "
-            f"suite {row['suite_fail']}/{row['suite_runs']}  "
-            f"tight {_tight_cell(row)}  {row['id']}"
+            f"  {row.rate:6.1%}  suite {row.suite}  tight {row.retries}  {row.identifier}"
         )
     return "\n".join(lines)
 
 
 def markdown_report(
-    rows: Sequence[Mapping[str, object]],
+    rows: list[Flake],
     *,
     top: int,
     suite_runs: int,
@@ -133,133 +175,50 @@ def markdown_report(
     device: str,
     os_version: str,
     generated_at: datetime,
+    partial: bool,
 ) -> str:
-    shown = rows[:top]
     now = generated_at.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     lines = [
         "# Flaky tests",
         "",
         "<!-- Generated by ./flaky — do not hand-edit. Re-run ./flaky to refresh. -->",
         "",
-        f"_Last run: {now} · suite runs: {suite_runs} · tight-loop "
-        f"iterations: {iterations} · relaunch: {relaunch} · "
-        f"destination: {device} / iOS {os_version}._",
-        "",
-        "A test is listed here only when it produced **both** passes and failures across the",
-        "suite runs and the per-test tight loop — i.e. it is genuinely non-deterministic.",
-        "Tests that always pass, or that always fail (broken, not flaky), are omitted.",
-        "The flake rate averages the suite failure rate and the tight-loop failure rate.",
-        "",
-        "## Detected flaky tests",
+        f"_Run at {now} · {suite_runs} suite runs requested · up to {iterations} retries · "
+        f"relaunch {relaunch} · {device} / iOS {os_version}._",
         "",
     ]
-    if shown:
+    if partial:
+        lines.extend(
+            [
+                "**Partial results.** Some tests or repetitions could not be observed.",
+                "",
+            ]
+        )
+    lines.extend(
+        [
+            "Each listed test both passed and failed. Counts include only observed passes and failures.",
+            "The flake rate averages the suite and isolated failure rates when both are available.",
+            "",
+            "## Detected flaky tests",
+            "",
+        ]
+    )
+    if rows:
         lines.extend(
             [
                 "| Test | Bundle | Suite fails | Tight-loop fails | Flake rate |",
                 "|------|--------|-------------|------------------|------------|",
             ]
         )
-        for row in shown:
+        for row in rows[:top]:
+            bundle = row.identifier.partition("/")[0]
             lines.append(
-                f"| `{row['id']}` | {row['bundle']} | "
-                f"{row['suite_fail']}/{row['suite_runs']} | {_tight_cell(row)} | "
-                f"{float(row['flake_rate']) * 100:.0f}% |"
+                f"| `{row.identifier}` | {bundle} | {row.suite} | {row.retries} | {row.rate:.0%} |"
             )
         if len(rows) > top:
             lines.extend(
-                [
-                    "",
-                    f"_(+{len(rows) - top} more not shown; raise `--top` to list them.)_",
-                ]
+                ["", f"Increase `--top` to show the remaining {len(rows) - top} tests."]
             )
     else:
-        lines.append("None detected in the latest run.")
-    lines.append("")
-    return "\n".join(lines)
-
-
-def _tight_cell(row: Mapping[str, object]) -> str:
-    if int(row["tight_total"]):
-        return f"{row['tight_fail']}/{row['tight_total']}"
-    return "n/a"
-
-
-def main(arguments: Optional[Iterable[str]] = None) -> int:
-    parser = argparse.ArgumentParser()
-    subparsers = parser.add_subparsers(dest="command", required=True)
-
-    analyze = subparsers.add_parser("analyze-suite")
-    analyze.add_argument("--suite-dir", required=True, type=Path)
-    analyze.add_argument("--suspects", required=True, type=Path)
-    analyze.add_argument("--counts", required=True, type=Path)
-
-    report = subparsers.add_parser("report")
-    report.add_argument("--counts", required=True, type=Path)
-    report.add_argument("--tight-dir", required=True, type=Path)
-    report.add_argument("--suite-runs", required=True, type=int)
-    report.add_argument("--iterations", required=True, type=int)
-    report.add_argument("--top", required=True, type=int)
-    report.add_argument("--update", action="store_true")
-    report.add_argument("--device", required=True)
-    report.add_argument("--os", required=True)
-    report.add_argument("--relaunch", required=True)
-    report.add_argument("--output", type=Path, default=Path("FLAKY_TESTS.md"))
-
-    options = parser.parse_args(arguments)
-    if options.command == "analyze-suite":
-        documents = []
-        files = sorted(options.suite_dir.glob("run_*.json"))
-        if not files:
-            print("warning: no suite result files to analyze", file=sys.stderr)
-        for path in files:
-            try:
-                with path.open() as stream:
-                    documents.append(json.load(stream))
-            except Exception as error:
-                print(f"warning: couldn't read {path} ({error})", file=sys.stderr)
-        stats = analyze_suite_documents(documents)
-        suspects = sorted(
-            identifier for identifier, record in stats.items() if record["fails"] > 0
-        )
-        options.suspects.write_text(
-            "".join(identifier + "\n" for identifier in suspects)
-        )
-        options.counts.write_text(json.dumps(stats))
-        print(f"  {len(stats)} distinct tests seen across the suite runs")
-        print(f"  {len(suspects)} suspect(s) failed at least once")
-    elif options.command == "report":
-        try:
-            with options.counts.open() as stream:
-                suite = json.load(stream)
-        except Exception as error:
-            print(f"warning: couldn't read suite counts ({error})", file=sys.stderr)
-            suite = {}
-        tight = {}
-        for identifier_path in glob.glob(str(options.tight_dir / "tight_*.id")):
-            match = re.search(r"tight_(\d+)\.id$", identifier_path)
-            if not match:
-                continue
-            identifier = Path(identifier_path).read_text().strip()
-            tight[identifier] = tight_counts(options.tight_dir, match.group(1))
-        rows = flaky_rows(suite, tight, options.suite_runs)
-        print(console_report(rows, options.top))
-        if options.update:
-            options.output.write_text(
-                markdown_report(
-                    rows,
-                    top=options.top,
-                    suite_runs=options.suite_runs,
-                    iterations=options.iterations,
-                    relaunch=options.relaunch,
-                    device=options.device,
-                    os_version=options.os,
-                    generated_at=datetime.now(timezone.utc),
-                )
-            )
-            print("\nWrote FLAKY_TESTS.md")
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
+        lines.append("None detected among the observed results.")
+    return "\n".join([*lines, ""])

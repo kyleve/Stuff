@@ -142,6 +142,8 @@ result reporting without requiring Java in its tests. [The test entry module](ru
 [Apple tools](Apple/) own the schemes, builds and simulator. [Shared readers](Testing/)
 interpret results and snapshot reports. Only the raw test output pipeline needs
 a shell to preserve the status of every stage.
+[Profiling](Apple/profile.py) stops on a failed build or test. [Flakiness analysis](Apple/flaky.py) uses observed passes and failures, including individual repetitions for an isolated test. Each checkout has its own warm build directory under Xcode’s DerivedData. Only the current run contributes evidence. Missing observations produce a warning and a partial report. With no observations the command fails and leaves `FLAKY_TESTS.md` unchanged, even with `--no-update`.
+
 The profiler and CI JUnit export use precise execution durations from `xcode_results.py`.
 Parameterized tests retain one test identity and sum their argument and repetition durations.
 These sums measure elapsed test work. Concurrent executions can overlap, so the sum is not the suite wall time.

@@ -32,6 +32,8 @@ def timing_report(
     grand = sum(float(row["total"]) for row in rows)
     phases: Counter[str] = Counter()
     for row in rows:
+        if not isinstance(row["phases"], Mapping):
+            raise ValueError("expected phase durations by name")
         phases.update(row["phases"])
 
     lines = [

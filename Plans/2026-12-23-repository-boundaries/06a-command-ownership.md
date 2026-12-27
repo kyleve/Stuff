@@ -292,9 +292,13 @@ Moved the [manifest](../../Tools/Apple/artifacts.py) out of CircleCI so the Appl
 
 **6. Profiling.** The root launcher now delegates to [the Apple profiler](../../Tools/Apple/profile.py). Six fixture combinations exercised shared and separate builds, combined build and test, and each omission. Build exit 29 and test exit 65 stopped the appropriate leg. Malformed timing data after success warned and preserved the wall report. The 51 command and report cases and public startup checks passed.
 
+**6. Observed results.** `./profile --tests-only --no-snapshots` completed in 372.92 seconds of combined build and test time. `./flaky --suite-runs 1 --iterations 2 --no-update` counted 3,313 passing tests, excluding two skips and five expected failures. With an invalid temporary backup input it retried only [the decoder](../../Apple/Apps/Where/WhereCore/Tests/BackupServiceTests.swift#L33-L49). Xcode reported one failed parent and two failed repetitions. [The reader](../../Tools/Apple/flaky_results.py) counted two failed retries. Neither run reported a flake or changed `FLAKY_TESTS.md`.
+
+Replayed missing, unreadable, partial, all-pass, all-fail, contradictory and nested results with and without updates. A rejected replacement left the previous bytes intact. Two checkouts named `Stuff` kept all six work directories distinct. Review caught a real suite named like its bundle (`BroadwayCatalogTests`), stale profiling JSON, malformed result identities and incomplete repetitions. Reruns and JUnit now agree on that suite. The Apple, reporting, command, CircleCI and public contract suites passed.
+
 ## Refinement trigger and resume point
 
-Rehearse real profiling and implement observation handling for `./flaky` in [step 6](#steps).
+Verify [Ruby imports](#how-will-we-check-the-remaining-ruby-commands) and both web callers in steps 7 and 8.
 
 ## Outcome
 

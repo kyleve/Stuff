@@ -128,6 +128,8 @@ def main(arguments=None) -> int:
         if options.build_only:
             break
         result = work / f"{prefix}tests.xcresult"
+        data = result.with_suffix(".json")
+        data.unlink(missing_ok=True)
         if result.exists():
             shutil.rmtree(result)
         log = work / f"{prefix}test.log"
@@ -152,7 +154,7 @@ def main(arguments=None) -> int:
         try:
             document = xcode.read_result(result)
             documents.append(document)
-            (work / f"{prefix}tests.json").write_text(json.dumps(document))
+            data.write_text(json.dumps(document))
         except (OSError, ValueError, subprocess.CalledProcessError) as error:
             print(
                 f"warning: couldn't parse test results for {scheme.name}: {error}",
@@ -169,7 +171,7 @@ def main(arguments=None) -> int:
                         rows, detailed=True, empty_message="no timing lines found"
                     )
                 )
-            except (OSError, KeyError, TypeError, ValueError) as error:
+            except (OSError, KeyError, TypeError, ValueError, OverflowError) as error:
                 print(
                     f"warning: couldn't parse snapshot timings: {error}",
                     file=sys.stderr,

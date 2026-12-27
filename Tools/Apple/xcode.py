@@ -88,10 +88,11 @@ def timing(phase: str, started: float, status: int, scheme: str = "") -> None:
 
 
 def read_result(result: Path, section: str = "tests") -> dict:
-    raw = subprocess.check_output(
+    raw = process_group.run(
         ["xcrun", "xcresulttool", "get", "test-results", section, "--path", result],
-        stderr=subprocess.PIPE,
-    )
+        stdout=subprocess.PIPE,
+        check=True,
+    ).stdout
     document = json.loads(raw)
     if not isinstance(document, dict):
         raise ValueError(f"expected an object for {section}")

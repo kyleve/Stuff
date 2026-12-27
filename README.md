@@ -106,7 +106,8 @@ To hunt down flaky tests, run `./flaky`.
 It runs the whole suite several times.
 Then it tight-loops (in isolation) any test that ever failed.
 It records the tests that both pass and fail (with flake counts) in [`FLAKY_TESTS.md`](FLAKY_TESTS.md).
-Like `./profile`, it is report-only.
+A failing test is useful evidence. Missing observations result in a warning and a partial report.
+If the build fails or no passes or failures can be read, the command fails and keeps the last report.
 See `./flaky --help` for flags (`--suite-runs`, `--iterations`, `--device`/`--os`, `--no-update`, `--top`).
 
 To download every artifact from a CircleCI job, pass its UUID or details URL to `./circleci-artifacts`.

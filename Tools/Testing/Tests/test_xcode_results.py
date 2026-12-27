@@ -38,7 +38,7 @@ class XcodeResultsTests(unittest.TestCase):
         self.assertEqual(test_duration({"duration": "1m 12.5s"}), 72.5)
         self.assertEqual(test_duration({"duration": "320ms"}), 0.32)
         self.assertEqual(test_duration({"duration": "1s invalid"}), 0)
-        for value in [None, True, "bad", float("nan"), float("inf"), -1]:
+        for value in [None, True, "bad", float("nan"), float("inf"), -1, 10**500]:
             with self.subTest(value=value):
                 self.assertEqual(test_duration({"durationInSeconds": value}), 0)
 
@@ -100,6 +100,20 @@ class XcodeResultsTests(unittest.TestCase):
             "WhereCoreTests/StoreTests/loads()",
         )
         self.assertEqual(case.suite_identifier, "WhereCoreTests/StoreTests")
+
+    def test_suites_named_after_the_bundle_keep_both_components_for_reruns(self):
+        name = "BroadwayCatalogTests"
+        expected = f"{name}/{name}/works()"
+        for identifier in (f"{name}/works()", expected):
+            case = {
+                "nodeType": "Test Case",
+                "name": "works()",
+                "nodeIdentifier": identifier,
+            }
+            bundle = {"nodeType": "Unit test bundle", "name": name, "children": [case]}
+            with self.subTest(identifier=identifier):
+                parsed = next(test_cases({"testNodes": [bundle]}))
+                self.assertEqual(parsed.only_testing_identifier, expected)
 
     def test_falls_back_to_suite_chain_when_node_identifier_is_absent(self):
         document = {

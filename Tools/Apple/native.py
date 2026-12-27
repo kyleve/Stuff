@@ -109,7 +109,7 @@ def report(
             print("\nSNAPSHOT DIFFERENCES")
             rows = snapshot_reports.extract(logs, work / "diffs.jsonl", "SNAPSHOT_DIFF")
             print(snapshot_reports.difference_report(rows, is_recording=recording))
-    except (OSError, ValueError, TypeError, KeyError) as error:
+    except (OSError, ValueError, TypeError, KeyError, OverflowError) as error:
         print(f"error: cannot generate snapshot report: {error}", file=sys.stderr)
         return status or 1
     return status
