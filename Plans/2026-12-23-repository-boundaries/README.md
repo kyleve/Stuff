@@ -11,7 +11,7 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**[07.1 · Measure CI](07.1-measure-ci.md) is ready for discussion in [#820](https://github.com/kyleve/Stuff/pull/820).** December 27, 2026. At the [owner’s request](#q-78) we recorded [four investigations](#execution-order-and-planning-horizon) and detailed only the first. [Review](#reviewing-ci-priorities-and-measurement) covered the [earlier runs](#how-much-could-faster-snapshots-save-alone), the current commands and the later outlines. Next, discuss [the measurement plan](07.1-measure-ci.md#review-focus). [Execution](07.1-measure-ci.md#resume-point) awaits a separate request. No test, layout or mode change.
+**[07.1 · Measure CI](07.1-measure-ci.md#outcome) is complete with limited evidence in [#820](https://github.com/kyleve/Stuff/pull/820).** December 27, 2026. The owner reviewed the proposal and asked to proceed if possible before #819 lands. The [survey](#what-can-we-learn-before-the-stack-lands) covered 26 events. Both #820 runs were upper PR checks. The owner then asked to merge only #819 and [measure #820 against main](07.1-measure-ci.md#resume-point) before drawing conclusions about the rewritten tests. Verify [promotion](#post-merge-cleanup-and-verification) first. [07.2](07.2-test-performance.md) remains an outline.
 
 The [post-merge checklist](#post-merge-cleanup-and-verification) tracks what to verify and remove as the stack lands.
 
@@ -508,6 +508,12 @@ We matched GitHub check runs and job statuses by head and workflow URL, then mat
 **Case durations are clues.** The [CircleCI test results](https://app.circleci.com/workflow/f534c68e-b9a1-49e5-93b8-16526735412c/job/964ac5e3-54a9-4802-82ee-6d2926928cee) reported 93 passing snapshot cases per run. Each unit report had 3,313 passes and two skips. WhereUI accounted for 93% of summed snapshot time and 51% of summed unit time. Across the four runs the [calendar zoom test](../../Apple/Apps/Where/WhereUI/Tests/CalendarContentViewTests.swift#L157-L161) averaged 62.7 seconds and [main tabs](../../Apple/Apps/Where/WhereUI/SnapshotTests/MainTabsSnapshotTests.swift#L11-L13) averaged 110.2. These durations can overlap. The [capture log](../../Tools/Apple/native.py#L96-L101) has finer detail than the successful job’s JUnit artifact. One case can render many images.
 
 **Upper PRs are different.** At [`831b8b6b6`](https://github.com/kyleve/Stuff/actions/runs/52171059064) the two lint jobs started together. Web took 79 seconds including 54 for npm. The Mac took 68 seconds. Eliminating all 54 seconds could save at most 11 on that run. There is no full result on that head.
+
+### What can we learn before the stack lands?
+
+December 27, 2026. [07.1](07.1-measure-ci.md#outcome) traced the [six required results](ci-observations.md#what-would-have-to-pass-on-820) and reconciled [the historical workflows](ci-observations.md#what-determined-the-full-wait-on-819) to the developer’s clock. **On every full #819 run, two independent checks exceeded ten minutes.** Even if iOS had been instant, the old tool suite would have kept the PR waiting. The [current tool and web jobs](07-circleci-macos.md#why-does-an-ios-build-install-npm-dependencies) have yet to run together on a full #820 event.
+
+Use the first full #820 run to decide whether [07.2](07.2-test-performance.md) should investigate [repeated accessibility work](07.1-measure-ci.md#which-test-merits-a-closer-look) locally. For [07.3](07.3-ci-layouts.md) remeasure both paths before choosing a layout. Include [work shared by the native jobs](07.1-measure-ci.md#what-could-actually-shorten-the-wait). It delayed both every time. [The original priorities](#q-78) and deferred decisions still apply.
 
 ### Could a PR label choose Eco?
 
@@ -1154,7 +1160,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 
 ## Execution order and planning horizon
 
-[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md#outcome) and [04a](04a-signing-and-publication.md#outcome) are also complete. [05](05-flyover-and-pages.md#outcome), [05.1](05.1-installer-and-editor.md#outcome) and [05.2](05.2-offline-assembly.md#outcome) complete the Pages work. [06](06-region-release.md#outcome) completed the RegionKit work. [06a](06a-command-ownership.md) completed the [command split](06a-command-ownership.md#outcome). [06a.1](06a.1-fastlane-gem.md#outcome) completed the Fastlane boundary. [06a.2](06a.2-signing-operations.md#outcome) completed the signing command and temporary keychain migration. [06a.3](06a.3-python-tools.md#outcome) completed the four tool migrations. [06a.4](06a.4-agent-bootstrap.md#outcome) separated setup from workspace generation and moved agent tools to Python. [06a.5](06a.5-ruby-scope.md#outcome) separated general tests from Fastlane. [06b](06b-web-tooling.md#outcome) gave each workspace its own browser suite and verified the [worker inputs and results](06b-web-tooling.md#4-discover-suites-and-check-their-results) for [07](07-circleci-macos.md). [07.1](07.1-measure-ci.md) is the current planning horizon. The three later investigations, the [07 decision](07-circleci-macos.md), [07a](07a-ci-migration.md) and [08](08-affected-checks.md) remain outlines. [05a](05a-pages-deployment.md) is superseded.
+[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md#outcome) and [04a](04a-signing-and-publication.md#outcome) are also complete. [05](05-flyover-and-pages.md#outcome), [05.1](05.1-installer-and-editor.md#outcome) and [05.2](05.2-offline-assembly.md#outcome) complete the Pages work. [06](06-region-release.md#outcome) completed the RegionKit work. [06a](06a-command-ownership.md) completed the [command split](06a-command-ownership.md#outcome). [06a.1](06a.1-fastlane-gem.md#outcome) completed the Fastlane boundary. [06a.2](06a.2-signing-operations.md#outcome) completed the signing command and temporary keychain migration. [06a.3](06a.3-python-tools.md#outcome) completed the four tool migrations. [06a.4](06a.4-agent-bootstrap.md#outcome) separated setup from workspace generation and moved agent tools to Python. [06a.5](06a.5-ruby-scope.md#outcome) separated general tests from Fastlane. [06b](06b-web-tooling.md#outcome) gave each workspace its own browser suite and verified the [worker inputs and results](06b-web-tooling.md#4-discover-suites-and-check-their-results) for [07](07-circleci-macos.md). [07.1](07.1-measure-ci.md#outcome) completed the limited survey. [07.2](07.2-test-performance.md) is the current planning horizon. It and the two later investigations, the [07 decision](07-circleci-macos.md), [07a](07a-ci-migration.md) and [08](08-affected-checks.md) remain outlines. [05a](05a-pages-deployment.md) is superseded.
 
 | Proposed order | Stopping point |
 | --- | --- |
@@ -1176,7 +1182,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 | [06a.4 · Checkout setup and agent tools](06a.4-agent-bootstrap.md) | Setup and generation have separate commands. The [Python installer and guidance checks](06a.4-agent-bootstrap.md#2-python-installer-and-offline-checks) use the same environment in CI and locally. |
 | [06a.5 · Ruby scope](06a.5-ruby-scope.md) | Remove incidental Ruby from CI and verify the remaining Fastlane checks separately. |
 | [06b · Web tooling](06b-web-tooling.md) | Run each browser suite from its workspace. Check [server lifetimes](06b-web-tooling.md#what-should-the-sites-share), independent previews and complete reports. |
-| [07.1 · Measure CI](07.1-measure-ci.md) | Map required results. Explain the wait, costs, missing observations and the first lead. |
+| [07.1 · Measure CI](07.1-measure-ci.md) | [Required checks](ci-observations.md#what-would-have-to-pass-on-820), [observed times and costs](07.1-measure-ci.md#outcome) and the [missing full run](07.1-measure-ci.md#resume-point). |
 | [07.2 · Test performance](07.2-test-performance.md) | Look for one safe quick win or show why it is time to move on. |
 | [07.3 · Execution layout](07.3-ci-layouts.md) | Compare current jobs, a direct Mac move and one alternative on the same work. |
 | [07.4 · Fast and Eco](07.4-ci-modes.md) | Decide whether a second schedule offers enough savings for the same coverage. |
@@ -1317,7 +1323,7 @@ Keep the original runs from 01 and the inventory from 02 for comparison. The fir
 
 #### How should we evaluate full CI?
 
-**Closed.** R-01, R-06, R-12, R-16, R-19, R-21. Owner, December 27. [Prioritize speed, then simplicity](#how-should-we-group-ci-checks). Measure the full wait, look for an easy improvement in the tests, then compare whole layouts and possible schedules. The owner requested [07.1](07.1-measure-ci.md) in detail and [the other investigations](#execution-order-and-planning-horizon) as outlines for review. Execution awaits another request.
+**Closed.** R-01, R-06, R-12, R-16, R-19, R-21. Owner, December 27. [Prioritize speed, then simplicity](#how-should-we-group-ci-checks). Measure the full wait, look for an easy improvement in the tests, then compare whole layouts and possible schedules. The owner requested [07.1](07.1-measure-ci.md) in detail and [the other investigations](#execution-order-and-planning-horizon) as outlines for review. The owner subsequently reviewed 07.1 and requested [execution if possible before #819 lands](07.1-measure-ci.md#execution-record).
 
 ### Q-79
 
@@ -1735,6 +1741,15 @@ December 27, 2026. Reviewed [07](07-circleci-macos.md), [07.1](07.1-measure-ci.m
 
 The survey observes existing events. No coordination protocol or model changes. Recheck ordering if a proposed trigger or reporting mechanism creates new state. The [historical evidence](#how-much-could-faster-snapshots-save-alone) establishes neither current full-run timing nor delivery of new triggers. [Q-13 and Q-44](#questions-and-resolutions) remain deferred.
 
+### Reviewing the CI survey
+
+December 27, 2026. [07.1](07.1-measure-ci.md#outcome) used the [reviewed design](https://github.com/kyleve/Stuff/blob/92ab5ef566f427cee5bebd6183665348b9fa1de1/Plans/2026-12-23-repository-boundaries/07.1-measure-ci.md). Two independent reviewers checked the delivery.
+
+- **Readability.** The first reader initially attributed both providers to the two upper runs. We identified the checks by PR, worked through the 30-second example and clarified the columns. The reader rechecked both chart widths and the distinction between the frozen survey and promotion. We aligned the summary with that sequence.
+- **Technical review.** The second reviewer identified missing controller evidence on main. We documented the three observed Ruby pairs and the seven runs without host probes. The reviewer verified the correction, job map, clocks, credits, retry replays, dependencies and chart against source and saved records.
+
+The survey measured existing behavior. No coordination change or new model. Live promotion, representative timings, retry costs and the GitHub Mac rate remain open. Keep [Q-13 and Q-44](#questions-and-resolutions) deferred.
+
 ## Review and delivery
 
 Revision `6f1f72e0-a81f-455c-9fd7-27ae8f5392a9` began in [the reviewed plan](https://github.com/kyleve/Stuff/commit/fcc478d6ba4799ba765a4ef4c7d57801a4627b0d). [PR #819](https://github.com/kyleve/Stuff/pull/819) delivers 01 and 02. The [first verified head](https://github.com/kyleve/Stuff/tree/95005b342c42ccafa4a69abc844c18e290f707e8) contains the reset and proposal. The PR stays open as a base for further work. [STU-407](https://linear.app/kve/issue/STU-407) remains In Review because selective execution is still an open problem.
@@ -1809,4 +1824,4 @@ Revision `a913d474-ae1a-4ac6-a645-22316e4a6a30` in [#820](https://github.com/kyl
 
 Revision `18525d2b-9d05-48ab-a27b-dc062f59edaa` in [#820](https://github.com/kyleve/Stuff/pull/820) incorporates [the owner’s decision](#q-59) into [06b](https://github.com/kyleve/Stuff/blob/74b264c36f1136f51e6a771837e507e0b531f9f1/Plans/2026-12-23-repository-boundaries/06b-web-tooling.md#which-editor-should-the-browser-suite-test). It guided [the four implementation steps](06b-web-tooling.md#execution-record) and [delivery review](#reviewing-the-web-tooling-delivery).
 
-Revision `fccb9552-f532-450f-9e33-46a42daafcbe` in [#820](https://github.com/kyleve/Stuff/pull/820) expands the [previous CI comparison](https://github.com/kyleve/Stuff/blob/831b8b6b64037c80c418a3ee84cf5ffe9765910c/Plans/2026-12-23-repository-boundaries/07-circleci-macos.md) into [four investigations](#execution-order-and-planning-horizon). [07.1](07.1-measure-ci.md#review-focus) is ready for discussion. [07](07-circleci-macos.md) remains the owner’s decision before [07a](07a-ci-migration.md). [08](08-affected-checks.md#would-a-smaller-run-help) measures selection within the chosen schedule. No implementation in this revision.
+Revision `fccb9552-f532-450f-9e33-46a42daafcbe` in [#820](https://github.com/kyleve/Stuff/pull/820) expands the [previous CI comparison](https://github.com/kyleve/Stuff/blob/831b8b6b64037c80c418a3ee84cf5ffe9765910c/Plans/2026-12-23-repository-boundaries/07-circleci-macos.md) into [four investigations](#execution-order-and-planning-horizon). It guided [the read-only 07.1 survey](07.1-measure-ci.md#execution-record) after [proposal review](#reviewing-ci-priorities-and-measurement). [07](07-circleci-macos.md) remains the owner’s decision before [07a](07a-ci-migration.md). [08](08-affected-checks.md#would-a-smaller-run-help) measures selection within the chosen schedule. [Survey review](#reviewing-the-ci-survey) covers the limited evidence. No CI or test changes.
