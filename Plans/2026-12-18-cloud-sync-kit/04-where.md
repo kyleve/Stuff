@@ -214,7 +214,13 @@ Extend the [existing stale-opening tests](../../Apple/Apps/Where/WhereUI/Tests/W
 
 ## Prove one workflow before moving the rest
 
-Read [WhereModel.swift](WhereModel.swift) alongside today’s [preview](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift) and [coordinator](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStayCoordinator.swift). In the proposed editor, change France to Spain, then move the shared day from March 10 to 12. Undo the sheet and save. The forecast should show Spain and both original March 10 endpoints.
+Read [WhereModel.swift](WhereModel.swift) alongside today’s [preview](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift) and [coordinator](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStayCoordinator.swift). Check both ways to [start a detached edit](02-local-contexts.md#when-does-the-editor-see-spain).
+
+- **One destination.** Keep the `Snapshot<PlannedStay>` that showed France when the picker opened. Let the tablet’s change to Italy arrive before the traveler picks Spain. Keep Spain available for review and Italy in the store. Reading Italy by ID on the tap and silently overwriting it would fail this check. Repeat with a [deleted stay](../../Apple/Apps/Where/WhereCore/Tests/PlannedStayCoordinatorTests.swift#L340-L352). Saving cannot recreate it.
+- **A trip with a sheet.** Fetch a draft from the editor and change France to Spain. An editor read still shows France. After `updateDestination`, a new sheet sees Spain. Accept the move from March 10 to 12. Undo the sheet and save. The forecast should show Spain and both original March 10 endpoints.
+- **A second edit before the sheet.** After staging Spain, change the original copy back to France. The editor must still show Spain. Start a fresh draft there and stage France. The sheet must now show France. Saving without any other changes should produce no commit or upload.
+
+Try passing a draft that changes both the destination and departure to `updateDestination`. Reject both changes. Preserve the [displayed proposal](../../Apple/Apps/Where/WhereUI/Sources/Forecasting/PlannedStayEditorModel.swift#L269-L277) for a date change, including any deliberate decision to exclude the neighbor.
 
 Propose starting with planned stays in an isolated copy. Keep the existing [WhereStore boundary](../../Apple/Apps/Where/WhereCore/Sources/Persistence/WhereStore.swift), [forecast rules](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/AGENTS.md) and preview checks while comparing the existing result and CloudSyncKit's current values. Require unchanged trips to match. Keep one authoritative writer. Do not dual-write personal history as an experiment.
 

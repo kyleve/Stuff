@@ -5,10 +5,10 @@
 // and services stay in scope. Storage, revision metadata and transport stay private.
 //
 // See WhereDatabase.swift for model registration and opening the store.
-// Follow one edit from PlannedStay through MoveSharedDay to TripEditor.
-// March 1–10 and 10–20 become March 1–12 and 12–20 in a single Save.
-// PlannedStay stays immutable. Each edit or changing closure receives a writable
-// Draft<PlannedStay>. The generated helpers validate the resulting value on commit.
+// Compare a single destination save in PlannedStayCoordinator with TripEditor.
+// Both start with a detached draft. Only TripEditor stages Spain for a sheet
+// that moves March 1–10 and 10–20 to March 1–12 and 12–20 before the outer save.
+// PlannedStay stays immutable. Its revision information travels with the snapshot.
 
 import CloudSyncKit
 import Foundation
@@ -216,6 +216,23 @@ struct PlannedStayCoordinator {
         return PlanningSnapshot(stays: stays, homeRegion: account.syncedSettings.forecastHome)
     }
 
+    /// Read when opening the destination picker. The picker shows stay.value.
+    func stay(id: PlannedStay.ID) async throws -> Snapshot<PlannedStay> {
+        let result = try await root.read(Query(PlannedStay.self, id: id))
+        return try result.requireCurrent()
+    }
+
+    /// A standalone edit starts from exactly what the traveler saw. Looking up
+    /// the ID again here could silently accept another device's new destination.
+    func changeDestination(
+        of stay: Snapshot<PlannedStay>,
+        to region: Region,
+    ) async throws -> Snapshot<PlannedStay> {
+        var trip = stay.editable()
+        trip.region = region
+        return try await root.save(trip)
+    }
+
     @MainActor
     func editTrip(stayID: PlannedStay.ID) -> TripEditor {
         TripEditor(stayID: stayID, editor: root.edit())
@@ -223,7 +240,7 @@ struct PlannedStayCoordinator {
 }
 
 /// Where's editing flow retains this handle across prompts and failed saves.
-/// The UI supplies intent. The context owns the draft and the undo stack.
+/// The caller owns each detached draft. The editor owns staged changes and Undo.
 @MainActor
 final class TripEditor {
     private let stayID: PlannedStay.ID
@@ -234,14 +251,21 @@ final class TripEditor {
         self.editor = editor
     }
 
-    func changeDestination(to region: Region) async throws {
-        var trip: Draft<PlannedStay> = try await editor.draft(PlannedStay.self, id: stayID)
-        trip.region = region
-        try editor.update(trip)
+    /// If the form needs a draft immediately, read and detach in one call.
+    /// A later call starts from the editor's view, including any accepted sheet.
+    func draft() async throws -> Draft<PlannedStay> {
+        try await editor.draft(PlannedStay.self, id: stayID)
+    }
+
+    /// Reject the whole update if it also changes dates. Those edits need
+    /// their own preview, including the traveler's choice of neighbors.
+    func updateDestination(_ trip: Draft<PlannedStay>) throws {
+        guard trip.id == stayID else { throw PlannedStayRecord.ValidationError.mismatchedStayID }
+        try editor.update(trip, allowingOnly: \.region)
     }
 
     /// The sheet only contains this move. Declining leaves the parent's
-    /// destination draft untouched. Retain the day and returned commit in the UI.
+    /// staged destination untouched. Retain the day and returned commit in the UI.
     /// For a stale accepted move, preview against the refreshed draft just before
     /// that child. A successful sheet save replaces only that still-newest child.
     func moveSharedDay(

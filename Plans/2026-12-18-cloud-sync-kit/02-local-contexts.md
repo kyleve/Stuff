@@ -7,7 +7,7 @@
 A sheet can change two stays while the parent editor holds an earlier destination edit, and a background sync can change what the traveler is about to confirm.
 
 1. **Design the API from Where’s point of view.** Decide how a developer declares a model, reads it and edits it before choosing how CloudSyncKit stores it.
-2. **Undo a sheet without losing earlier work.** A sheet saves one validated child commit into the parent. Only the outer save makes the trip durable and visible to the calendar.
+2. **Choose when to share an edit.** A draft stays private until the caller hands it to a context. A sheet saves one reversible child commit into the parent. Only the outer save makes the trip durable and visible to the calendar.
 3. **Keep independent edits and linked decisions together.** WhereCore declares which fields can merge, which must move together and how to handle an invalid result. CloudSyncKit checks those rules at every commit.
 4. **Use one query to read, observe or supply a calculation.** A derivation can use only its declared inputs. The first read after a change must reflect it or report a pending or unavailable answer. Observer delivery can wait.
 5. **Keep work safe across interruptions.** Save current values and pending transfers together. Recheck access through the write and reject a draft whose account or history has been retired.
@@ -18,6 +18,7 @@ Both [the public API](README.md#q-09) and [the local store](README.md#q-12) are 
 ## Review focus
 
 - [What Where should write](#design-the-public-api-first) Which parts of SwiftData’s programming model would we want even if the database changed?
+- [A second destination edit](#when-does-the-editor-see-spain) What should the caller use for the second edit? The first draft still remembers France.
 - [One query for three uses](#one-query-for-three-uses) Which readers should refresh when France leaves the primary list? The picker changes and past visits still count.
 - [A saved region’s lifetime](#can-the-compiler-prevent-a-direct-delete) Can a generic helper delete settings that must survive? A device may have no local visits yet.
 - [A correction before its point](#can-one-query-supply-the-ids-for-another) Can we express this lookup without giving a calculation access to unrelated data? Watching only the current matches would miss the first point.
@@ -36,14 +37,15 @@ Review [WhereDatabase.swift](WhereDatabase.swift) and [WhereModel.swift](WhereMo
 - **[Declare a stay](WhereModel.swift#L65-L81).** `@SyncedModel(.mergeable, deletion: .deleteWins)` lets the Swift value keep an independent destination edit when another device changes the dates.
 - **[Open a history](WhereDatabase.swift#L110-L128).** `try await store.open()` returns a verified root after any required migration. Where rechecks the session and grants access before reading.
 - **[Show a trip](WhereModel.swift#L198-L218).** Pass the same `planningSnapshot` query to `root.read` or `root.observe`. Stays and the home region come from one snapshot. Observation supplies its own first result, including [availability](#observe-a-result-across-types).
-- **[Undo the shared day](#proposed-context-api).** `try await editor.undo(move)` reverts both dates. Spain remains in the parent draft until the traveler saves or cancels.
-- **[Read a day of GPS history](WhereModel.swift#L330-L344).** `rawInput(in:from:)` returns the day’s samples and their corrections, even if a correction arrived months later.
+- **[Change the destination](#when-does-the-editor-see-spain).** Start a draft from the stay on screen. Stage Spain before opening the sheet so it sees the new destination.
+- **[Undo the shared day](#proposed-context-api).** `try await editor.undo(move)` reverts both dates. Spain remains in the parent editor until the traveler saves or cancels.
+- **[Read a day of GPS history](WhereModel.swift#L354-L368).** `rawInput(in:from:)` returns the day’s samples and their corrections, even if a correction arrived months later.
 
 Which parts should the developer declare once? Try [registering the model](#describe-the-sync-model) explicitly and by following ownership from `Account`. Compare [passing a context with scoped lookup](#which-context-does-a-model-method-use) during the move. Agree on the calls and results before [comparing stores](#compare-local-stores). If a different database forces Where to rewrite a model or query, bring that constraint back to the API review.
 
 ## One query for three uses
 
-A traveler makes France [non-primary](#how-long-does-a-saved-region-live). [The settings for France](WhereModel.swift#L353-L366) still exist and the Account itself may have the same revision. Watching either object alone could leave France marked as primary. The [settings record and primary link](#how-long-does-a-saved-region-live) have different lifetimes. A subscription to every region edit would also wake the France membership check when someone just changed Italy’s color.
+A traveler makes France [non-primary](#how-long-does-a-saved-region-live). [The settings for France](WhereModel.swift#L377-L390) still exist and the Account itself may have the same revision. Watching either object alone could leave France marked as primary. The [settings record and primary link](#how-long-does-a-saved-region-live) have different lifetimes. A subscription to every region edit would also wake the France membership check when someone just changed Italy’s color.
 
 A `Query` describes a typed read starting from an ordinary object such as [Account](#who-owns-a-stay). It holds no live context or result. A context can answer it once or keep answering it as commits arrive. A **derivation** uses the same queries to declare the inputs for a calculation whose result CloudSyncKit saves.
 
@@ -90,7 +92,7 @@ Build the dependency graph from declared relationship paths, filters, ordering a
 
 ### Can one query supply the IDs for another?
 
-The [GPS sketch](WhereModel.swift#L330-L344) fetches a day’s samples, then uses their IDs to find corrections. A correction written in July can change a June point. Try expressing that relationship directly in [Q-09](README.md#q-09).
+The [GPS sketch](WhereModel.swift#L354-L368) fetches a day’s samples, then uses their IDs to find corrections. A correction written in July can change a June point. Try expressing that relationship directly in [Q-09](README.md#q-09).
 
 ```swift
 let samples = account.members(\.gpsRecording.samples)
@@ -120,7 +122,7 @@ The current [preview](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/Plann
 | Or cancel the parent | Closed | Closed | 10 / 10 |
 | Or save the parent with the sheet commit | Closed | Closed | **12 / 12** |
 
-The last three rows are alternatives. A sheet reads its parent's draft plus its own edits. Accepting the sheet gives the parent **one identifiable commit** containing both dates. While it is the newest step, the parent can undo it as a unit and keep earlier edits. Canceling the parent discards the entire pending tree. Only the outer save commits to the root. Recheck the confirmed preview first. A newly linked neighbor needs fresh confirmation.
+The last three rows are alternatives. A sheet sees its parent’s [staged changes](#when-does-the-editor-see-spain) plus its own edits. Accepting the sheet gives the parent **one identifiable commit** containing both dates. While it is the newest step, the parent can undo it as a unit and keep earlier edits. Canceling the parent discards the entire pending tree. Only the outer save commits to the root. Recheck the confirmed preview first. A newly linked neighbor needs fresh confirmation.
 
 ## What the commit tree preserves
 
@@ -197,6 +199,8 @@ Revoke access before cleanup. Test a crash between withdrawal and removal, inclu
 
 On A → B → A, require [first sync](03-transport.md#verify-the-first-download) and fresh contexts for each newly opened account. Hold a sheet and its parent open across both switches. Neither may save into the new session, even with identical account, history and object IDs.
 
+Also carry an old [snapshot and detached draft](#when-does-the-editor-see-spain) across the switch. Submit each edit through a **fresh** editor or root. The original grant, opening and generation travel with the starting revision. Reject both submissions even if every field still matches. Check that neither stages work, changes a root value or queues an upload. Repeat after Replace.
+
 ### Who authorizes an upgrade?
 
 WhereCore supplies the policy for raising an existing history’s minimum data version. Only an eligible recorder can upgrade automatically. [Where checks](../../Apple/Apps/Where/WhereUI/Sources/Model/WhereModel.swift#L96-L104) that recording is enabled for this installation and it has Always location permission. GPS stays stopped while the app is locked. An explicit [Wait choice](04-where.md#when-the-tablet-becomes-eligible-to-record) takes precedence.
@@ -239,7 +243,7 @@ Suppose two offline devices each add a stay. Both additions must survive without
 
 Each owner controls creation of its children. Changes go through a context. The example uses `Members<PlannedStay>` so callers can fetch stays in a snapshot without loading the account’s GPS history. [Q-09](README.md#q-09) asks whether this makes the read boundary clear.
 
-For GPS, try replacing the two reads in [the initial sketch](WhereModel.swift#L330-L344) with [queries composed by sample ID](#can-one-query-supply-the-ids-for-another). Read the samples and corrections together in a single snapshot, even with years of history.
+For GPS, try replacing the two reads in [the initial sketch](WhereModel.swift#L354-L368) with [queries composed by sample ID](#can-one-query-supply-the-ids-for-another). Read the samples and corrections together in a single snapshot, even with years of history.
 
 These are raw inputs. [LocationHistoryReader](../../Apple/Apps/Where/WhereCore/Sources/Devices/LocationHistoryReader.swift#L29-L68) still applies device cutoffs, attribution and correction precedence. Read the corresponding removal and region policies in that same snapshot. Exercise a correction delivered before its sample, a sample exactly at midnight on March 11 and a correction arriving between the two queries. The next snapshot should reveal the change without loading every year.
 
@@ -258,7 +262,7 @@ In the [GPS example](WhereModel.swift), `@Owned(.appendOnly)` allows inserts and
 
 A traveler makes France non-primary. The phone has no visits to France yet, but a tablet has a point in Paris awaiting upload. If the phone deleted the saved region, that point could show up as Other when the tablet reconnects.
 
-**A saved region lives with its account tree.** Its `RegionSettings` identity stays the same throughout this history. [The sketch](WhereModel.swift#L353-L366) already separates two relationships. `Regions.settings` owns the saved record. A link in `Regions.primary` says whether the region is primary. A second flag could disagree with that link.
+**A saved region lives with its account tree.** Its `RegionSettings` identity stays the same throughout this history. [The sketch](WhereModel.swift#L377-L390) already separates two relationships. `Regions.settings` owns the saved record. A link in `Regions.primary` says whether the region is primary. A second flag could disagree with that link.
 
 | Operation | Effect |
 | --- | --- |
@@ -300,7 +304,7 @@ A reference’s `onDelete` describes what happens if its target goes away. It gr
 
 ### How many members can a relationship have?
 
-[Q-13](README.md#q-13) puts size validation on the relationship so every editor uses the same rule. For a **to-one** relationship, the Swift type already describes the range. [`Device.settings`](WhereModel.swift#L300-L309) requires exactly one child. [`RegionSettings.appearance`](WhereModel.swift#L362-L370) permits zero or one. Reject a local save that leaves a device without settings. If the settings are still downloading, [keep the import pending](#observe-a-result-across-types). A true one-to-one relationship also needs a unique owner for each child.
+[Q-13](README.md#q-13) puts size validation on the relationship so every editor uses the same rule. For a **to-one** relationship, the Swift type already describes the range. [`Device.settings`](WhereModel.swift#L324-L336) requires exactly one child. [`RegionSettings.appearance`](WhereModel.swift#L386-L395) permits zero or one. Reject a local save that leaves a device without settings. If the settings are still downloading, [keep the import pending](#observe-a-result-across-types). A true one-to-one relationship also needs a unique owner for each child.
 
 For **to-many** relationships, [Where’s picker](../../Apple/Apps/Where/WhereUI/Sources/Regions/PrimaryRegionDraft.swift#L11-L14) already limits local picks to five. Its [test with seven merged picks](../../Apple/Apps/Where/WhereUI/Tests/PrimaryRegionSelectionModelTests.swift#L337-L375) keeps all seven. The picker can disable an individual addition while full. CloudSyncKit must also allow a single save that swaps one member for another, even above the cap.
 
@@ -373,16 +377,49 @@ Start each example without France. The phone adds France to favorites at 08:00 U
 
 ## Proposed context API
 
-The store owns infrastructure and exposes a root context. Keep reading, observation and editing on contexts. Root reads see committed values. Offer short transactions for actions and child contexts for longer work. A child can observe its own drafts. Existing [WhereStore](../../Apple/Apps/Where/WhereCore/Sources/Persistence/WhereStore.swift#L62-L68) nested `perform` calls share one transaction and cannot provide this independently cancelable sheet.
+The store owns infrastructure and exposes a root context. Root reads see committed values. Offer short transactions for actions and child contexts for longer work. An editor can observe changes staged in it. Existing [WhereStore](../../Apple/Apps/Where/WhereCore/Sources/Persistence/WhereStore.swift#L62-L68) nested `perform` calls share one transaction and cannot provide an independently cancelable sheet.
 
-Illustrative use through [WhereCore’s proposed coordinator](WhereModel.swift). These calls occur on different UI events. The editing flow retains `editor` between them. Closing the sheet leaves the earlier destination draft in that editor.
+### When does the editor see Spain?
+
+**A draft is a detached value.** A traveler sees France, opens the destination picker and chooses Spain. Until the caller hands that edit to a context, the picker alone sees Spain. Copying the draft and editing the copy leaves the first draft alone. Discarding either copy needs no rollback.
+
+For [a standalone change](WhereModel.swift#L219-L234), the picker opens with a `Snapshot<PlannedStay>`. It contains the immutable stay and the [revisions behind it](#what-each-revision-tells-us). Calling `stay.editable()` creates a `Draft<PlannedStay>` without another read. If another device picks Italy, looking up the stay again on confirmation could make it appear that the traveler saw Italy. A plain `PlannedStay` from a report or archive has no revision information.
+
+The draft can tell CloudSyncKit the original revision, initial value and proposed value of each field. It can share the frozen snapshot and keep only the differences. The draft needs no live context, full commit tree or callback on each assignment. Tracking these differences leaves the [declared merge policy](#which-changes-compete) intact.
+
+For ordinary assignments, returning to the initial value removes the difference. Clearing an optional value is different from leaving it alone. Preserve explicit decisions separately, including [clearing a quarantined nickname](#when-a-quarantined-value-can-return) when the screen already shows the hardware name “iPhone”.
+
+In the standalone sketch, `root.save(trip)` checks and commits just that proposal in one transaction and returns the resulting snapshot. A subsequent edit starts there. For [a longer edit](WhereModel.swift#L242-L265), the form can fetch a draft directly when it opens. That gives it the same starting values and revisions as reading the stay and calling `editable()` at that moment.
+
+Illustrative calls through WhereCore on separate UI events. Keep `editor` across prompts.
 
 ```swift
 let editor = services.plannedStays.editTrip(stayID: stayID)
-try await editor.changeDestination(to: spain)
+var trip = try await editor.draft()
+trip.region = spain                   // Only the form sees Spain.
+try editor.updateDestination(trip)     // The next sheet sees Spain.
+```
+
+WhereCore’s `updateDestination` calls `editor.update(trip, allowingOnly: \.region)`. The proposed restriction rejects the whole update if the draft also moves a date. A date change needs its own [neighbor preview](04-where.md#prove-one-workflow-before-moving-the-rest).
+
+`update` stages a copy of the changes and their original revisions in this editor. It creates no child commit. A rejected update leaves the editor unchanged. A new sheet reads the staged result. The calendar still shows France. Changes to the caller’s copy after handoff cannot alter either view.
+
+**What if the traveler picks France again before opening the sheet?** Compare the same assignment starting from two different drafts.
+
+| Set the region to France on… | Change to submit | Next sheet sees |
+| --- | --- | --- |
+| The first draft, based on France | None | **Spain** |
+| A fresh `editor.draft()`, based on Spain | Spain → France | **France** after `update` |
+
+In the second case, the two staged edits cancel at the outer save. Keep enough information about which staged version each draft saw to recognize a delayed copy of the first Spain edit. It must never silently reinstate Spain, even though the durable revision still matches. A fresh choice of Spain must work. [Q-09](README.md#q-09) leaves open whether `update` should return the next starting point directly.
+
+### Saving the trip
+
+Continue with Spain staged. The traveler accepts the shared-day move, then taps Undo before saving the trip.
+
+```swift
 var move = try await editor.moveSharedDay(to: march12, replacing: nil, confirm: showMove)
 
-// If the traveler taps Undo before saving the trip:
 if let move {
     try await editor.undo(move)
 }
@@ -397,11 +434,13 @@ At application and each enclosing save, recheck the proposed change against the 
 
 A nonempty sheet returns the commit it added to the editor. A no-op returns `nil`. The proposed `expecting:` argument checks the identity of the latest pending commit. A delayed retry must never undo a different commit. Accepting or undoing the sheet changes the editor’s observable state in one step. Neither operation changes root readers or queues an upload. An editor-wide rollback discards its own work and accepted children together. Rolling back pending work cannot retract a published commit.
 
-The context remembers the original revision and values. Compare the traveler's deliberate edits with that baseline at each save boundary. A [date edit](#when-a-hidden-arrival-can-return) can settle a known conflict without writing the untouched date. Account separately for [explicit resolutions](#when-the-traveler-keeps-the-displayed-dates).
+Compare the proposed changes with the draft’s original values and the receiving context’s current state. Recheck the [session and history](#check-access-before-editing), object identity and revisions when accepting the work and at each save. A detached value grants no write access. Validate the [complete result](#when-to-validate) at commit. A [date edit](#when-a-hidden-arrival-can-return) can settle a known conflict without writing the untouched date. Account separately for [explicit resolutions](#when-the-traveler-keeps-the-displayed-dates).
 
-If the only change is France to Spain and back before the outer save, there is no durable revision, root notification or upload. This holds even if the sheet first committed Spain to the parent. If the dates still change, the outer commit must carry their effects without publishing a region edit for either Spain or France. Saving Spain to the root and then saving France expresses a new choice, even if uploads can be combined. A successful save advances the baseline. A lost reply retries the same operation. A failed save keeps the draft available when its authority is still valid.
+If the only change is France to Spain and back before the outer save, there is no durable revision, root notification or upload. This holds even if the sheet first committed Spain to the parent. If the dates still change, the outer commit must carry their effects without publishing a region edit for either Spain or France. Saving Spain to the root and then saving France expresses a new choice, even if uploads can be combined.
 
-If another writer extends the stay, refresh untouched fields and their baselines. If the same field changed before Save, preserve the draft and recheck the preview with the traveler. Apply the same check when a child saves after its parent changed. A known account switch, history replacement or retirement invalidates stale work, including callbacks still in flight.
+A successful save advances the baseline. A failed save keeps the inputs available while access remains valid. If a reply is lost, the proposed `root.save` retries the same submission. Calling `changeDestination` again would start a new attempt. Drop the reply after Spain commits, then deliver a newer choice of Italy before retry. Require one Spain commit, Italy still current and no new prompt for the completed operation. A late receipt cannot replace newer typing.
+
+If another writer extends the stay, use the current departure and its original author when applying a destination edit. The editor can refresh untouched fields without mutating a detached copy or changing what the traveler approved. If the same field changed before Save, preserve the proposed edit and recheck the preview with the traveler. Apply the same check when a child saves after its parent changed. A known account switch, history replacement or retirement invalidates stale work, including callbacks still in flight.
 
 When disconnected writers have already saved, apply the [declared merge policies](#which-dates-should-survive). They cannot waive the preview checks for an open editor.
 
@@ -427,7 +466,7 @@ This is a [Q-09 proposal](README.md#q-09). The library has to retain the origina
 
 ### Which context does a model method use?
 
-In both sketches the editor chooses the sheet, the preview reads its draft, and only an accepted proposal writes. The model method needs a temporary read capability. [Q-09](README.md#q-09) asks whether that capability should appear in its signature.
+In both sketches the editor chooses the sheet, the preview reads the sheet’s staged view, and only an accepted proposal writes. The model method needs a temporary read capability. [Q-09](README.md#q-09) asks whether that capability should appear in its signature.
 
 ```swift
 // Pass the read-only view explicitly.
@@ -819,11 +858,11 @@ Start at March 9–10. Move arrival to March 1, then departure to March 8. Compa
 
 In the second row, reject an attempt to undo A first. Repeat with an unrelated destination change in B to show that order alone decides.
 
-**What if the parent typed the departure directly after A?** Typing alone creates no commit. The proposed editor requires the traveler to revert that newer draft change before undoing A. To give the departure its own undo step, make that change in a separate child as in the second row.
+**What if the parent stages a departure change directly after A?** The proposed editor requires the traveler to revert that newer staged change before undoing A. Typing in a detached draft has no effect on the undo stack. If the caller submits it after Undo, recheck its original basis. To give the departure its own undo step, make that change in a separate child as in the second row.
 
 For an eligible undo, recompute the remaining draft against the current authorized baseline. If the region advanced from France to Portugal while a sheet showed Spain, undoing Spain should reveal Portugal. Recheck the expected commit, draft, access and validation when applying the result. Either apply the whole result at once or leave the draft and pending commits intact.
 
-Pause undo of A while the parent types an unrelated region change. A is still the latest commit, so checking its identity alone could lose the typing. Refuse the stale undo and keep both changes. Also test a failed validation, a duplicate undo and a newer commit arriving during undo. None may remove the wrong work or publish a partial result.
+Pause undo of A while the parent stages an unrelated region change. A is still the latest commit, so checking its identity alone could lose the region change. Refuse the stale undo and keep both changes. Also test a failed validation, a duplicate undo and a newer commit arriving during undo. None may remove the wrong work or publish a partial result.
 
 Keep the explicit membership, revisions and endpoints needed for [complete delivery](03-transport.md#what-must-the-receiver-know). Newest-first undo requires no automatic tracking of reads and writes between commits.
 
@@ -930,7 +969,7 @@ The independent choices for the second stay give 12–11. The fallback restores 
 
 ### When nobody responds
 
-Suppose the linked move above requests resolution with rejection as its fallback. Run that fallback immediately, even on a device that never opens the editor. For an import, retain the conflicting inputs durably and keep the last authorized result marked as pending. If there is no safe result, report unavailability. Prior results can differ while the conflict remains open. A rejected local draft stays in its editing context.
+Suppose the linked move above requests resolution with rejection as its fallback. Run that fallback immediately, even on a device that never opens the editor. For an import, retain the conflicting inputs durably and keep the last authorized result marked as pending. If there is no safe result, report unavailability. Prior results can differ while the conflict remains open. On a rejected local update the caller keeps its detached draft. On a failed outer save the editor keeps staged work while access remains valid.
 
 | While the move is unresolved | Expected behavior |
 | --- | --- |
@@ -1137,17 +1176,18 @@ Let the consumer register an optional callback on the [store](#check-access-befo
 - December 26 · [Q-09](README.md#q-09) compares explicit registration with ownership traversal and explicit reads with scoped access. The revised example ties each move to one preview so the caller cannot change its date after confirmation. A retained editor keeps the parent draft through a declined sheet.
 - December 27 · The owner chose to [design the caller API first](#design-the-public-api-first). [Q-12](README.md#q-12) reopens the assumption that the first local store will use SwiftData.
 - December 27 · [Q-09](README.md#q-09) records the owner’s choice of a shared query and restricted inputs. [Q-14](README.md#q-14) tracks the evidence needed to reuse a saved result.
+- December 27 · [Q-09](README.md#q-09) separates [private edits from staged changes](#when-does-the-editor-see-spain). The earlier sketch left the original values with the context. Carrying them in the draft lets the caller edit the version on screen without registering every copy.
 
 ## Refinement and resume point
 
-**Next design review.** Try [the sample and correction queries](#can-one-query-supply-the-ids-for-another) in all three roles. Can callers compose them without opening another read? Check the [lifetime declaration](#how-long-does-a-saved-region-live) against a direct delete and a bulk replacement. Walk [the proposed editor](WhereModel.swift) from the first read through a delayed confirmation and cancellation. Compare [the two registration paths](#describe-the-sync-model) and decide what a caller must pass to a model method. No library work has started.
+**Next design review.** Walk [the proposed editor](#when-does-the-editor-see-spain) through a second edit, a delayed confirmation and cancellation. Decide how to continue editing after `update` and what a caller must pass to a model method. Try [the sample and correction queries](#can-one-query-supply-the-ids-for-another) in all three roles. Check the [lifetime declaration](#how-long-does-a-saved-region-live) against a direct delete and a bulk replacement. Compare [the two registration paths](#describe-the-sync-model). No library work has started.
 
 **Before implementation.** Resolve the API choices that affect the first editor and identify what must survive a save under [Q-06](README.md#q-06). The three completed experiments supply test cases. None demonstrates durability. Agree on the expected results and useful latency and resource targets for [Q-12](README.md#q-12) before measuring either candidate.
 
 | Story and requirements | Evidence for refinement |
 | --- | --- |
 | US-01 · R-02, R-05 | Repeat the [positive replay](experiment-results.md#why-a-valid-save-can-get-stuck) and [both stalls](experiment-results.md#when-every-edit-has-arrived). Measure local cost as the number of neighbors and concurrent writers grows. |
-| US-02 · R-03, R-08 | Validate, undo, cancel and retry in nested contexts. Race a subscription with a commit. Reopen the file with an [unanswered issue](#when-nobody-responds) and no active UI. |
+| US-02 · R-03, R-08 | Check [both draft entry points](04-where.md#prove-one-workflow-before-moving-the-rest) and a second edit. Validate, undo, cancel and retry in nested contexts. Race a subscription with a commit. Reopen the file with an [unanswered issue](#when-nobody-responds) and no active UI. |
 | US-03 · R-04–06 | Interrupt check-in, account cleanup and [replacement](#replace-an-expired-copy). Compare pending edits, exact retry bytes, authority and recording preference after restart. |
 | US-04 · R-01, R-09–10 | Check that both candidates leave the [Where API](#design-the-public-api-first) unchanged. Test the [query changes](#which-changes-matter), reject cycles and undeclared reads, and require diagnostics for missing policies. Rehearse an interrupted [migration](#migrate-ordinary-domain-objects) and compare incremental validation with a full pass. |
 
