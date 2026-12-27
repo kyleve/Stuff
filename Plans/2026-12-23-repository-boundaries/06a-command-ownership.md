@@ -1,88 +1,277 @@
 # 06a · Make root commands thin and checks independently runnable
 
-- Status: outline
-- Depends on: [01 · Full validation and explicit scopes](01-run-every-test.md), [05 · Hosted Flyover recording](05-flyover-and-pages.md), [06 · Build RegionKit’s catalog and outlines in Python](06-region-release.md) for Ruby lint only.
+- Status: ready
+- Depends on: [01 · Full validation and explicit scopes](01-run-every-test.md), [05 · Hosted Flyover recording](05-flyover-and-pages.md), [05.1 · Production editor builder](05.1-installer-and-editor.md#outcome) for the web launcher rename, [06 · RegionKit](06-region-release.md#outcome) for Ruby lint only.
 - Shared context: [Overview](README.md), [STU-407](https://linear.app/kve/issue/STU-407)
 
 ## Summary
 
-One command that looks like a macro test also runs two unrelated Ruby suites, so skipping it could hide a broken backup upgrade.
+Today a macro test can fail on the backup upgrader before a single macro runs, and recording Where starts a repository architecture check.
 
-1. **Keep `./test` as a thin public wrapper.** Delegate to private commands for models, architecture, host checks and native tests. Preserve full runs and explicit scopes. Decide what else a named bundle should run during refinement.
-2. **Let Flyover request a recording directly.** Testing and recording share Apple execution. Only Flyover decides what to export.
-3. **Give specialist tools a platform owner.** Start with `./profile` and `./flaky`. Share setup where it prevents mistakes and preserve each tool’s interpretation of a failed test.
-4. **Check literal Ruby imports across the repository.** Catch cycles even when a command loads a helper only for a rarely used option.
-
-## What could a macro decision accidentally skip?
-
-Today `./test --skip-architecture PeriscopeMacrosTests` starts **four top-level checks** locally. It runs the Flyover command test, CreditKit attribution, Where backup upgrades and Periscope macros. The flag switches off Bumper’s architecture checks.
-
-The [GitHub Mac host step](../../.github/workflows/ci.yml) uses the same arguments with `FLYOVER_COMMAND_IN_WEB_JOB=true`. The [CircleCI web job](../../.circleci/config.yml) runs the Flyover command test, leaving **three checks in the GitHub step**. Only Periscope macros appear in the arguments.
-
-![The Mac step currently asks for macros and implicitly runs attribution and backup tests. The proposal names all three checks on the same Mac.](illustrations/host-checks.svg)
-
-In a [local replay](README.md#what-did-the-command-traces-show), breaking the backup check stopped the macro invocation before the macro tests started. A future selector that dropped that invocation would lose the only backup check in this step.
-
-The [Flyover command test](../../Apple/Shared/Flyover/Tools/Tests/flyover_test.sh) builds the website shell, simulates capture and runs the viewer unit tests. That’s how a local macro request can end up needing Node. The [web worker](../../Tools/CI/web_worker.py) already runs those units across the workspaces, so it asks the command test to omit that part.
-
-**Keep all four in plain `./test` and full CI.** Have CI request attribution, backup upgrades and macros explicitly on the same Mac. The private backup command can run and report a failure on its own. Keep the Flyover command test and viewer units on the web worker. Keep the separate Mr Review host run when present.
-
-**Decide the focused shortcut in 06a.** [Q-42](README.md#questions-and-resolutions) stays open. Keeping the current local grouping catches a broken backup before the requested macros start and keeps Node as a prerequisite. Running only the named bundle and its prerequisites could pass locally with that same backup bug. Plain `./test` and full CI would catch it either way.
-
-## What belongs in a root command?
-
-[Every independently selectable check should also be independently executable.](README.md#what-can-a-selector-request) A private command is an operation the repository can invoke and test directly. It does not need a new root script or a separate CI job.
-
-| Owner | Responsibility |
-| --- | --- |
-| Public wrapper | Keep public arguments, help and defaults. Validate usage before setup. Delegate and return the result. |
-| Private command | Decide what the request means and what counts as success. Compose the checks for a local scope or request one check directly. |
-| Apple execution | Generate the workspace when needed, resolve the scheme and filters, acquire the checkout’s simulator, build or reuse artifacts, run the requested tests and return results and diagnostics. |
-| CI job | Request the checks it owns. Reuse preparation and reconcile the results with the expected checks. |
-
-Keep the existing [tooling contract](../../Tools/AGENTS.md#ownership) for startup, output streams, status and interruption. Apply this split when another shell wrapper starts deciding policy for several callers. A short launcher like [`./prototype`](../../prototype) already delegates to its owner.
-
-## Where should recording start?
-
-Today [Flyover](../../Tools/Flyover/flyover_export.py) asks [`./test`](../../test) to record. That script calls [Flyover](../../Tools/Flyover/flyover_apps.py) back to validate the registered method. The [daily worker](../../Tools/Flyover/flyover_ci.py) also calls `./test --architecture-only` once before the loop.
-
-Keep `./flyover capture` and `./flyover export`. Let Flyover resolve the registered app and method, prepare export settings and validate the output. Ask the shared Apple runner to verify bundle membership and run the one method in the [dedicated scheme](../../Workspace.swift). The daily worker can call the private architecture check once and reuse setup across apps. Replace the internal `./test --flyover-record` bridge, its callers and the corresponding help and instructions together.
-
-A filter alone still builds the aggregate scheme. In [05’s clean capture](05-flyover-and-pages.md#execution-record) that path failed preparing an unrelated installer fixture. Keep ordinary snapshot smoke coverage, ignore inherited export settings during tests and disable reference recording during export. Preserve cancellation, the one-Mac loop and [per-app retries](05-flyover-and-pages.md#what-can-retry).
-
-## Which helpers should the specialist tools share?
-
-[`./profile`](../../profile) stops on a failed test. [`./flaky`](../../flaky) needs that observation to compare failures with passes. Both need reliable build results and already share [Xcode result parsing](../../Tools/Testing/xcode_results.py). Keep timing, repetition and reporting with the respective commands.
-
-Two worktrees named `Stuff` currently share `./flaky` output because it uses just the directory name. Starting a second run can clear the first run’s results. Use the full checkout identity as `./test` and `./profile` already do. Keep workspaces for distinct purposes separate.
-
-Start with private Apple implementations under `Tools/Apple/` alongside [`Tools/Web/`](../../Tools/Web). Keep root launchers for existing users and automation. Confirm [test discovery](../../Tools/repository.py) and [import checks](../../.importlinter) still cover the moved code. Choose the exact paths after tracing the callers. No repository-wide move or new command framework is needed.
-
-## How will we check the remaining Ruby commands?
-
-[06](06-region-release.md) removes the only Ruby cycle we found. [The owner chose](README.md#questions-and-resolutions) to keep the **repository-wide** check here. Suppose a command loads a helper, and one option in that helper loads the command again. Lint should flag that cycle even when no test exercises the option.
-
-Use [the Prism and TSort trial](README.md#what-can-a-ruby-package-enforce) with the pinned Ruby. Add `Tools/Architecture/ruby_imports.rb` alongside [the Python check](../../Tools/Architecture/python_imports.py). Read tracked and unignored new files from the [checkout root](../../Tools/repository.rb). Include `.rb`, `.gemspec`, `Gemfile`, `Fastfile`, `Rakefile` and scripts with Ruby shebangs. Resolve literal `require_relative` calls, including guarded calls, `Kernel` receivers and paths with or without `.rb`. Report cycles and self-imports with file and line numbers. Reject invalid syntax and missing or unresolved relative targets.
-
-Make five fixed test imports relative in [Environments](../../Tools/Environments/Tests), [Icons](../../Tools/Icons/Tests/icon_catalog_test.rb) and [the transaction tests](../../Tools/Tests/file_transaction_test.rb). Recheck the three computed loads in the [test runner](../../Tools/Testing/tool_tests.rb), [agent test](../../Tools/Agents/Tests/sync_agents_test.rb) and [signing controller](../../Tools/InstallerKit/signing_preflight.rb). Record what remains invisible. This check covers literal file imports. [08](08-affected-checks.md) still needs to group uncertain consumers.
+1. **Give lint one entry point.** `./lint` includes formatting, source checks and all of Bumper. `./lint architecture` runs just the Swift architecture checks.
+2. **Run only what a focused request needs.** Plain `./test` keeps all models, host tests and both native suites. Named tests and snapshots keep their build inputs. Full CI keeps every check.
+3. **Let Flyover own recording.** Tests and recordings share the code that runs Xcode. Flyover chooses the method, owns the files and decides when to retry.
+4. **Keep root commands small.** Move Apple execution, profiling and flakiness analysis under `Tools/Apple`. If no results are usable, `./flaky` must fail and preserve the last report.
+5. **Catch Ruby cycles in lint.** Check literal relative imports across the checkout, including a reverse import inside a rarely used option.
+6. **Rename `./prototype` to `./web-prototype`.** Require one explicit project. Give Station Type its own workspace commands backed by the same preview manager. Retire the old name without an alias.
 
 ## Review focus
 
-- [The Mac step](#what-could-a-macro-decision-accidentally-skip) Can the backup regression still fail the job if no macro tests are requested?
-- [Flyover](#where-should-recording-start) Can a new app record without adding a branch to `./test` or dragging installer fixtures into its build?
-- [The two reports](#which-helpers-should-the-specialist-tools-share) Would sharing an exit policy turn a failed profile green or prevent a flakiness report?
-- [Ruby imports](#how-will-we-check-the-remaining-ruby-commands) Would a new helper that conditionally imports its caller fail lint? Such a cycle can stay dormant in ordinary tests.
+- [Lint](#what-should-lint-check) Can a Where rule block recording or testing? Full validation still needs to catch the violation.
+- [Local scopes](#what-should-a-focused-request-run) If the backup suite breaks, which requests should still reach the requested Swift test?
+- [The Mac step](#what-could-a-macro-decision-accidentally-skip) Can each of the three checks fail CI by itself? Leaving one hidden could lose coverage later.
+- [Recording](#where-should-recording-start) Can a second app export without touching `./test` or building the installer website?
+- [The reports](#which-helpers-should-the-specialist-tools-share) What distinguishes a failing test from an unreadable run? One is useful data for `./flaky`.
+- [Ruby imports](#how-will-we-check-the-remaining-ruby-commands) Would a reverse import inside a rarely used option fail lint?
+- [Station Type](#which-command-runs-web-prototypes) Can the editor still stop an earlier preview if the prototype launcher is gone?
+
+## What should lint check?
+
+Bumper already provides the architecture check we want. Today [the test wrapper](../../test#L313-L335) checks configuration, tests the rules against examples and scans source. A Where import violation can stop a macro test or a Flyover capture. [One local pass took 37 seconds](README.md#what-belongs-in-the-lint-command).
+
+**Give Bumper one home.** Run `./lint architecture` for the Swift architecture checks. Run `./lint` for all the rows below. A green `./test` will no longer say anything about architectural compliance. To run both locally use `./lint && ./test`. Neither command reproduces all CI jobs.
+
+| Proposed local checks | Existing CI owner after the split |
+| --- | --- |
+| `./lint architecture` includes Bumper configuration, rule tests and source lint in that order | [Bumper Bowling](../../.github/workflows/ci.yml#L127-L151) |
+| `./lint architecture` also checks Swift imports against each target’s direct dependencies | [Repository tools](../../.github/workflows/ci.yml#L79-L106) on the Mac, as an explicit step |
+| Guidance links, ShellCheck, SwiftFormat, SF Symbols, string catalogs, attribution report and [Ruby cycles](#how-will-we-check-the-remaining-ruby-commands) | [Lint & Formatting](../../.github/workflows/ci.yml#L24-L44) |
+| `mise exec -- npm run lint` including Python import rules | [Web Checks & Tests](../../.github/workflows/ci.yml#L46-L63) on GitHub Linux |
+| `mise exec -- npm run check --workspaces` for all three Astro sites | [CircleCI web](../../Tools/CI/web_worker.py#L152-L171) |
+| [Swift layout](../../Tools/Architecture/swift_layout_lint.py) | [CircleCI iOS builder](../../.circleci/config.yml#L149-L155) |
+
+Apply the [existing event policy](01-run-every-test.md#how-it-works). Upper PRs run **Lint & Formatting** and the GitHub Linux **Web Checks & Tests** lint step, subject to `NO-CI`. They skip Bumper and the direct Swift import scan. Full CI runs every row. Jobs call the operations they own.
+
+**Keep all three Bumper actions together.** Preserve the full Mac job’s cache settings, evaluation timeout and timings. It needs no new Node or mise setup. Full CI also keeps the existing tests of lint tooling, including `npm run test:lint`. For example, `./lint` checks the committed attribution report. The [generator tests](#what-could-a-macro-decision-accidentally-skip) still run with the host tests.
+
+**Expose both Swift checks hidden in Python tests.** Today [a layout test](../../Tools/Architecture/Tests/test_swift_layout_lint.py#L12-L21) scans the same checkout again. Keep the invalid examples and the builder’s real layout pass. Move [the direct import scan](../../Tools/Architecture/Tests/test_direct_imports.py) and its Swift reader out of the test directory. Keep its shared-source and project parsing tests. An explicit check must fail when its tools are missing. Keep the Mac-specific examples runnable in full CI and the portable tests usable on Linux.
+
+**Check the checkout without preparing a project.** Run the check-only commands from the repository root on a Mac with the pinned tools, `rg` and npm dependencies available. Report the failing command and preserve its status. Allow normal build and tool caches. Never auto-fix files, install the site dependencies, launch a simulator or invoke `./ide` for lint. The [Tuist check](../../.agents/references/targets.md#direct-dependencies-and-type-identity) still runs after generation on the iOS builder. It checks a different dependency graph. Snapshot assignments and RegionKit regeneration also stay with their owners.
+
+## What should a focused request run?
+
+The [backup upgrade driver](../../.agents/skills/upgrade-where-backup/scripts/upgrade_and_verify.rb#L315-L327) verifies one upgraded archive by asking `./test --only` to run a Swift decoder. Today this also starts three unrelated checks, including a website build. We [made the Ruby regression suite fail](README.md#which-local-requests-trigger-unrelated-work) in a disposable checkout. The Swift test never started.
+
+**Run the decoder even when the upgrader’s Ruby suite is broken.** Plain `./test` and full CI still check the upgrader. [Q-42 and Q-52](README.md#questions-and-resolutions) change [01’s local shortcuts](01-run-every-test.md#how-it-works). No test request below runs lint or any part of Bumper.
+
+**Keep both results for a real upgrade.** The [backup skill’s handoff](../../.agents/skills/upgrade-where-backup/SKILL.md#handoff) promises a Ruby regression result and a Swift decoder result. That caller must request [the Ruby suite](#what-could-a-macro-decision-accidentally-skip) separately from the upgrade driver. Report both even if one fails. Never infer a regression pass from decoding an archive.
+
+“Full host checks” means the Flyover command test, its viewer units, CreditKit attribution tests, Where backup upgrades, Periscope macros and the Mr Review host runner when present.
+
+| Local request after the change | What runs |
+| --- | --- |
+| `./test` | All models first, full host checks, units and images |
+| `./test --everything` | Full host checks, units and images |
+| `./test --all` | Full host checks and units |
+| `./test --snapshots` | Images, including the installer fixtures that require Node |
+| `./test WhereCoreTests` or `./test --only WhereCoreTests/Suite` | Just those units |
+| `./test --snapshots --only-file image-suites.txt` | The image suites listed in this example file |
+| `./test PeriscopeMacrosTests` | The Mac macro suite, without a simulator or Node |
+| `./test PeriscopeMacrosTests WhereCoreTests` | Both requests, with the simulator used only for Where |
+
+**Mixed selections.** Keep [last-scope precedence](../../Tools/Testing/Tests/test_xcode_command_contracts.py#L1093-L1146) for positional bundles and broad switches. `--all WhereCoreTests` selects Where. Reversing the order selects the full unit run. Keep explicit host names when the positional scope wins.
+
+**Explicit tests take priority over broad defaults.** `--only` and `--only-file` name iOS tests. Use the following examples with the same suite. [Today](README.md#which-local-requests-trigger-unrelated-work), the second example also starts every snapshot.
+
+| Arguments after `./test` | Proposed coverage |
+| --- | --- |
+| `--everything --only WhereCoreTests/Suite` | The suite alone |
+| `--snapshots --only WhereCoreTests/Suite` | The same suite alone. Its name selects the unit scheme. |
+| `WhereUITests --only WhereCoreTests/Suite` | All Where UI units plus the named core suite |
+| `WhereCoreTests --only WhereCoreTests/Suite` | All of WhereCoreTests once. The whole bundle was explicitly named. |
+
+Combine the bundle names that survived the last scope switch with repeated `--only` arguments and any identifiers in `--only-file`. For example, `WhereUITests --everything --only WhereCoreTests/Suite` requests just the suite. The later broad scope replaced the named bundle.
+
+Accept a single nonempty file. With a file, require all iOS selections to fit one scheme. Reject repeated file arguments and invalid combinations before setup. [Forwarding the original file alone](README.md#which-local-requests-trigger-unrelated-work) loses additional requests. Preserve the [artifact reader’s mapping](#what-happens-to-the-shared-ci-build) on CI.
+
+Keep `--skip-host-tests` for callers that delegate checks. Reject an explicit host request with hosts disabled or a missing host runner before setup. Keep [Mr Review’s smaller schemes](../../test#L297-L312) when present. [Artifact modes](#what-happens-to-the-shared-ci-build) have their own rules.
+
+## What could a macro decision accidentally skip?
+
+[Today’s Mac job](../../.github/workflows/ci.yml#L152-L176) requests only `./test --skip-architecture PeriscopeMacrosTests` by name. An environment flag leaves the Flyover check to CircleCI. Attribution and backups still run inside that macro request. Both are absent from the general Python and Ruby [tool inventory](README.md#which-local-requests-trigger-unrelated-work).
+
+![The Mac step currently asks for macros and implicitly runs attribution and backup tests. The proposal names all three checks on the same Mac.](illustrations/host-checks.svg)
+
+**Keep the same job.** Give the three checks named steps, in order. The first two already have commands. Use those commands locally as well.
+
+| Check | Proposed independent invocation from the repository root |
+| --- | --- |
+| CreditKit attribution | `mise exec -- ruby Apple/Shared/CreditKit/Tools/Tests/generate_attribution_test.rb` |
+| Where backup upgrades | `mise exec -- ruby Apple/Apps/Where/Tools/Tests/upgrade_backup_test.rb` |
+| Periscope macros | `python3 -B -m Tools.Apple.macros` |
+
+Keep `TEST_WORKDIR` for macro diagnostics and preserve the job’s failure and artifact handling. Leave the separate optional Mr Review host and Catalyst steps and both unsigned preflights in place. Keep models on [`./tla-check`](../../tla-check).
+
+**Untangle the web checks too.** The [shell test](../../Apple/Shared/Flyover/Tools/Tests/flyover_test.sh) exercises command behavior by building a real viewer shell with a simulated native capture. That build is necessary. Its final npm unit command can run separately. Request both from the local full run using the shell test and `mise exec -- npm run test:unit --workspace stuff-flyover-site`. Keep [the web worker](../../Tools/CI/web_worker.py#L152-L171) running the units once via `--workspaces` and the shell test once. Remove both `FLYOVER_COMMAND_IN_WEB_JOB` and `FLYOVER_UNITS_IN_WEB_JOB` with their callers.
+
+## What belongs in a root command?
+
+[Every independently selectable check should also be independently executable.](README.md#what-can-a-selector-request) A private operation can be a function or an existing command. A new host suite needs one runnable check, a place in the full local run and an explicit CI call. It need not become another public command or required status.
+
+| Owner | Responsibility |
+| --- | --- |
+| `./lint`, `./test`, `./profile`, `./flaky` | Select this checkout, forward arguments and return the child’s status. Use the short [Flyover launcher](../../flyover) as a precedent. |
+| Proposed `Tools/lint.py` | Compose checkout checks. `Tools/Architecture` owns the Bumper, import and layout rules. |
+| Proposed `Tools/run_tests.py` | Implement the public test interface. Resolve the local request, compose named checks and combine results. No Xcode command construction. |
+| Proposed `Tools/Apple/` | Own the macro suite. Resolve native schemes and filters. Share project, simulator, build and execution mechanics with recording and diagnostic commands. |
+| Existing `Tools/Testing/` | Keep the shared [target inventory](../../Tools/Testing/test_targets.py), [group mapping](../../Tools/Testing/grouped_tests.py), [results](../../Tools/Testing/xcode_results.py), [progress](../../Tools/Testing/test_runner.py) and snapshot reports. |
+| `Tools/Flyover/` | Select the app, prepare a recording request and validate or discard the output. Keep site generation and publication here. |
+| Workflows | Ask for each check they own. Preserve required coverage and prove that the jobs ran. |
+
+**Why a separate caller?** Apple execution already needs the test readers. Putting the new caller inside `Tools.Testing` would introduce a [package cycle](README.md#where-should-the-private-commands-live). With the proposed paths, `Tools.run_tests` and Flyover can both use Apple execution. Apple can use the shared readers. None of those dependencies goes back up.
+
+**Where the wrapper ends.** The [current guidance](../../Tools/README.md#root-commands-and-tools) assigns argument handling and process orchestration to shell. For these four commands the launcher and its Python entry module together form the wrapper. Give the entry module the public arguments, help, defaults and orchestration. Keep parsing and policy in directly tested functions. Use the existing [tooling contract](../../Tools/AGENTS.md#ownership) for other commands.
+
+Apply the same principle when revisiting other root commands. [`./simulator`](../../simulator) and [`./ide`](../../ide) still contain substantial logic and stay out of this phase. [08](08-affected-checks.md#what-if-a-root-command-changes) treats changes to any root command conservatively, even a five-line launcher.
+
+Use checkout-local Python compatible with system Python 3.9. Keep any shell needed for the raw pipeline beside its owner. Check help and invalid combinations before tool setup. Resolve checkout resources from [the source file](../../Tools/repository.py) and keep caller-relative Flyover output. Preserve stdout, stderr, child status and interruption. No new package install or command framework.
+
+## Which command runs web prototypes?
+
+A prototype starts with a directory. Station Type is a product with [its own npm workspace](../../Web/SubwayMosaic/package.json). Give each a natural entry point and let them share one managed Astro server per project. [The live trial](README.md#can-a-product-share-the-server-without-using-the-prototype-command) kept an editor running across the rename.
+
+| From the repository root with the pinned tools | What it does |
+| --- | --- |
+| `./web-prototype start Plans/my-experiment/Prototype` | Serve just that example project. Use `status`, `logs` or `stop` with the same directory. |
+| `./web-prototype check DIR` or `./web-prototype build DIR` | Check or build one explicit Astro project. |
+| `mise exec -- npm run dev -w Web/SubwayMosaic` | Start or reuse Station Type on port 4397. Add `-- --lan` to opt in to phone access. |
+| `mise exec -- npm run dev:stop -w Web/SubwayMosaic` | Stop that editor preview. Use `dev:status` and `dev:logs` to inspect it. |
+| `mise exec -- npm run check -w Web/SubwayMosaic` | Run the existing editor check. Use [the editor builder](../../Web/SubwayMosaic/README.md#github-pages) for production output. |
+
+**Require exactly one nonempty project argument** for each prototype action. An empty shell variable [can silently select the current directory](README.md#can-a-product-share-the-server-without-using-the-prototype-command). Accept an explicit `.`, caller-relative and absolute paths, including another checkout. Require `astro.config.mjs`. For example, `./web-prototype status Web/SubwayMosaic` and `mise exec -- npm run dev:status -w Web/SubwayMosaic` should report the same server. No site discovery or path classification is needed.
+
+**Keep one server owner.** Rename [the Python implementation](https://github.com/kyleve/Stuff/blob/40379338fdb9f6f5a8de27a23e9157b416749160/Tools/Web/prototype.py) to `Tools.Web.astro_project`. The thin `./web-prototype` launcher imports it. The editor’s four npm scripts invoke it directly, supplying the editor directory and the start port. They must work without either root launcher. Preserve loopback by default, explicit LAN access, ownership checks, Astro’s record and log and `.astro/prototype-command.lock`. Point both callers to the actual log on failure.
+
+[Main and #819](README.md#can-we-rename-the-prototype-launcher) use `./prototype build` for browser tests. Pages builds a separate copy. Since [05.1](05.1-installer-and-editor.md#outcome), [browser CI](../../Tools/CI/web_worker.py#L90-L106) and [Pages](../../Tools/Pages/stage.py#L94-L101) both use the dedicated editor builder. Leave those paths intact. [06b](06b-web-tooling.md) will revisit who starts browser tests and who serves temporary inputs.
+
+## Where should recording start?
+
+Today [Flyover](../../Tools/Flyover/flyover_export.py#L122-L149) asks [`./test`](../../test#L202-L220) to record. The shell calls [Flyover](../../Tools/Flyover/flyover_apps.py#L63-L83) back to check the method against the same registry. The [daily worker](../../Tools/Flyover/flyover_ci.py#L55-L84) also invokes `./test --architecture-only`.
+
+![Today Flyover asks the test wrapper to run the Where recording, then looks up the method again. In 06a it passes the resolved method directly to Apple execution.](illustrations/command-owners.svg)
+
+1. **Flyover selects once.** Keep `./flyover capture` and `./flyover export`. Resolve the [registered app](../../.github/flyover-apps.json) and its single method. Require a fresh destination and explicit valid profiles after applying defaults. Collect revision metadata before staging. Use the Apple device and runtime defaults for both the capture and its metadata.
+2. **Apple runs one hosted test.** Check that the method’s bundle belongs to the snapshot inventory. Use [`Flyover-<bundle>`](../../Workspace.swift#L41-L62) with its renderer pins, exact method filter and reference recording disabled. Keep the Xcode version check. A filter on the aggregate scheme alone [still prepared installer fixtures](05-flyover-and-pages.md#execution-record).
+3. **Flyover accepts two pieces of evidence.** Require a successful command and validated files for the requested app, profiles and commit. Local export adds the viewer only after validation. Preserve replacement and recovery of earlier output.
+
+Keep a child process for one recording attempt so cancellation covers its writers. A private adapter under `Tools/Flyover` can call the same Apple operation as tests from that child. Replace the [existing runner argument](../../Apple/Shared/Flyover/Tools/Tests/flyover_test.sh#L32-L43) and the bridge in one change. Pass only the selected method, preparation state and allowlisted recording settings. Build the test process environment afresh, clearing inherited `FLYOVER_EXPORT_*` and `TEST_RUNNER_FLYOVER_EXPORT_*`. Only the adapter supplies export settings. Keep the backup driver’s independent test configuration intact.
+
+**Neither recording path runs Bumper** under [Q-53](README.md#questions-and-resolutions). Local capture generates through `./ide --no-open`. Daily capture uses the [prepared workspace](../../.circleci/config.yml#L385-L407) on one unsigned Mac. Keep shared caches disabled.
+
+Keep the existing [retry policy](05-flyover-and-pages.md#what-can-retry). Stop and reap the recording process group before discarding staging or starting another attempt. Only a failed hosted command gets up to two retries per app. Cancellation stops the loop. Invalid output or packing failure fails that app immediately. Preserve successful siblings and the existing controller’s treatment of missing apps.
+
+A new app with an existing snapshot bundle adds an adapter and registration. A new bundle also needs the normal project and workspace declaration. Neither requires a new branch in `./test`.
+
+## What happens to the shared CI build?
+
+CircleCI [builds once](../../.circleci/config.yml#L478-L515) and runs different parts on other machines. A request for `WhereCoreTests` may have to look up the actual suite names in a grouped test bundle. Picking the smaller local scheme here could lose coverage.
+
+- **Build.** Keep `--build-artifacts` separate from ordinary test execution. A full producer builds `Stuff-iOS-FullTests` and `StuffSnapshotTests` for a generic simulator without booting one. Keep [the manifest](../../.circleci/test_artifacts.py), identity checks and output paths. Preserve the current producer’s host rules for broad requests, including no backup regression. CircleCI explicitly delegates all host checks. A failed macro run still allows a successful build to finish writing the manifest and must leave the command red.
+- **Consume.** `--test-artifacts` runs without generation, rebuilding, models or host checks. Validate the complete request against the manifest before simulator boot. Resolve the artifact’s schemes and translate filters through its [group ownership](../../Tools/Testing/grouped_tests.py). Preserve the [logical names in JUnit](../../.circleci/xcresult_to_junit.py), snapshot enumeration, assignments and [coverage check](../../.circleci/verify_coverage.py). Only an independently verified empty shard may omit execution.
+- **Run locally.** Preserve `--no-generate` and `--no-build`, the individual bundle scheme for focused units, grouped full units, and the existing smaller Mr Review schemes. Keep [serial snapshots and pinned render settings](../../.agents/references/targets.md#targets). Normal image runs still use `StuffSnapshotTests`. Filtering a method does not trim the build graph.
+
+The caller selects the work. Pass Apple execution one concrete build, existing workspace run or verified artifact run at a time. A report needs the phase, status, log and any result bundle. **Keep the cause of failure.** For example, a failed test takes precedence over a later broken log pipe. A successful child cannot mask failed logging or a zero-test result. Preserve the [raw diagnostics](../../test#L9-L35), progress, timings, review output, status files and CI markers. Leave the existing report and coverage readers in place.
+
+## Which helpers should the specialist tools share?
+
+[`./profile`](../../profile) and [`./flaky`](../../flaky) both resolve a simulator, generate a workspace and build. The same [simulated test failure](README.md#what-can-a-failed-run-tell-us) stopped profiling and supplied useful evidence for flakiness analysis.
+
+| Outcome | `./profile` | `./flaky` |
+| --- | --- | --- |
+| Build fails | Stop with the build failure | Stop with the build failure and keep the report |
+| Test fails with readable results | Return the failing status and identify the leg | Count the failure and repeat suspects in isolation |
+| A report cannot be fully read | Retain best-effort timing summaries after successful execution | Warn on partial evidence. Fail if there are no usable observations |
+
+**Count observations.** The [current reader](README.md#what-can-a-failed-run-tell-us) can count a skip as a pass. Use actual passes and failures for each test. One failure, one pass and a missing third run means one failure out of two observed, with a warning. A failure and a skip cannot establish a flake.
+
+**Isolated retries.** Two repetitions of one test with a pass and a failure mean one failure in two attempts, even if [Xcode nests the results](README.md#what-can-a-failed-run-tell-us). Count them once. Ignore the parent and summary in that case. A pass and a failure for different parameter values in a single run cannot establish flakiness.
+
+Use a valid summary for the same isolated retry when individual results are unavailable. Discard mismatched or impossible counts with a warning. Preserve [one logical identity for JUnit and timings](../../Tools/Testing/Tests/test_xcode_results.py).
+
+**Protect the last report.** Distinguish zero observations from zero flakes. With only passes or only failures the command can report no flakes. With partial results, warn on stderr and mark the report partial. If no usable test results survive, exit nonzero even with `--no-update`. Never claim success or overwrite `FLAKY_TESTS.md` in that case. Complete the new report before replacing the previous one. `--no-update` never writes the report.
+
+**Share only the mechanics.** Reuse checkout identity, [`./simulator`](../../simulator), [`./ide --no-open`](../../ide), process invocation and [result traversal](../../Tools/Testing/xcode_results.py). Keep `./profile`’s timing flags, per-execution duration sums, combined build and test under `--tests-only` and separate cold directories under `--ci-shape`. That option no longer models [today’s CI](../../Tools/README.md#native-handoff-on-circleci). Keep `./flaky`’s warm products, repetitions, relaunch policy and scheme override.
+
+Two checkouts called `Stuff` currently [share the same result path](../../flaky#L96-L118). Follow `./test` and `./profile` by hashing the physical checkout path. Preserve `TEST_WORKDIR` and `PROFILE_WORKDIR` overrides. Use separate private paths per purpose, with clean observations per run. Leave the ambiguous old directory alone. This does not make simultaneous runs on one checkout’s simulator safe.
+
+## How will we check the remaining Ruby commands?
+
+[06](06-region-release.md#outcome) removed the only Ruby cycle we found. A new helper could still conditionally load the command that called it. The problem might surface only on one rarely used option. [Q-27](README.md#questions-and-resolutions) keeps repository-wide literal cycle checks in 06a.
+
+Use [the pinned Ruby’s Prism parser and TSort](README.md#what-can-a-ruby-package-enforce). Run `mise exec -- ruby Tools/Architecture/ruby_imports.rb` locally and in [Lint & Formatting](../../.github/workflows/ci.yml#L24-L44). This job installs Ruby and runs on upper PRs too.
+
+1. From [`Repository.root`](../../Tools/repository.rb), inventory tracked files and unignored additions with null-delimited Git paths. Include `.rb`, `.gemspec`, `Gemfile`, `Fastfile`, `Rakefile` and scripts with Ruby shebangs. Handle empty files. Reject unavailable or linked Ruby inputs and invalid syntax.
+2. Inspect calls without executing a source. Include literal `require_relative` in branches and methods, including explicit `Kernel` and `::Kernel` calls. Resolve against the calling file with or without `.rb`. Fail with a location on a computed relative path or a target outside the inventory. Ignore comments, strings and unrelated receivers.
+3. Reject self-imports and cycles. Print a real path through the cycle with each caller’s file and line. Make [five fixed test loads](README.md#what-ruby-imports-remain-after-06) relative in [Environments](../../Tools/Environments/Tests), [Icons](../../Tools/Icons/Tests/icon_catalog_test.rb) and [file transactions](../../Tools/Tests/file_transaction_test.rb). No exemptions for the old RegionKit code.
+
+[Discovered test files](../../Tools/Testing/tool_tests.rb#L30-L36), [loading the extensionless agent command](../../Tools/Agents/Tests/sync_agents_test.rb#L8-L9) and [the trusted signing controller](../../Tools/InstallerKit/signing_preflight.rb#L23-L24) still use computed `require` or `load`. Preserve those boundaries. The rule cannot prove absence of runtime dependencies. [08](08-affected-checks.md) must still group uncertain consumers.
+
+## Steps
+
+Each step should leave working commands. Keep [tool guidance](../../Tools/AGENTS.md), [testing instructions](../../.agents/skills/running-tests/SKILL.md) and [the trial rule](README.md#which-checks-should-survive-a-trial) beside the behavior they govern.
+
+1. **Give lint its own entry point.** Update the [wrapper contract](../../Tools/AGENTS.md#ownership) and [tooling overview](../../Tools/README.md#root-commands-and-tools) for Python entry modules. Compose [the current checks](#what-should-lint-check) in `Tools/lint.py`. Put Bumper and direct imports under `Tools/Architecture`. Fix [the masked scanner error](README.md#what-belongs-in-the-lint-command) by accepting only `rg` exit 1 as no matches. Verify that the Mac job supplies `rg`. Switch the Bumper and import steps and [their guards](../../Tools/CI/Tests/test_ci_workflows.py) together. Retire the duplicate layout scan. Keep existing test and recording callers working through the extracted Bumper operation until their switches. Update [the rule catalog](../../.bumper/RULES.md#direct-imports), [dependency instructions](../../.agents/references/targets.md#direct-dependencies-and-type-identity) and [Swift layout instructions](../../Tools/README.md#swift-layout).
+2. **Extract one Apple run.** Start with Where’s hosted method. Pull single-scheme execution out of [`./test`](../../test) under `Tools/Apple`. Keep the old caller for this step. Compare a normal snapshot filter with the isolated capture and test interruptions before adding another caller.
+3. **Switch both Flyover callers.** Move local and prepared recording to [the direct handoff](#where-should-recording-start). Remove both Bumper calls from the recording path. Retire `--flyover-record`, the reverse lookup command, its help and old test doubles together. Keep the ordinary smoke case. Update [the recording instructions](../../Tools/README.md#root-commands-and-tools), [native guidance](../../.agents/references/targets.md), [Where examples](../../Apple/Apps/Where/WhereUI/README.md), [Flyover docs](../../Apple/Shared/Flyover/README.md#static-web-export) and [command tests](../../Apple/Shared/Flyover/Tools/Tests/flyover_test.sh).
+4. **Narrow test requests and name every CI check.** Wrap [the package builder](../../Tools/Testing/periscope_macro_package.py) in the macro operation. Move scope decisions to `Tools/run_tests.py`. Migrate [Mac steps](#what-could-a-macro-decision-accidentally-skip), [web checks](../../Tools/CI/Tests/test_web_worker.py), [CircleCI callers](../../.circleci/config.yml), guards and [viewer instructions](../../Web/Flyover/README.md) in the same change. Remove all Bumper calls from `./test`. Replace `./test --architecture-only` with `./lint architecture` and drop `--skip-architecture` everywhere. Migrate [backup verification](../../.agents/skills/upgrade-where-backup/SKILL.md#handoff) to the two explicit calls. Update [root rules](../../AGENTS.md), [test guidance](../../.agents/skills/running-tests/SKILL.md), help and the [root default](../../README.md#getting-started).
+5. **Finish the test wrapper.** Move remaining scheme, artifact and diagnostic orchestration to the owners above. Update the fixture’s copied modules alongside each move. Preserve [public command contracts](../../Tools/Testing/Tests/test_xcode_command_contracts.py). Refresh the [command inventory](../../Tools/README.md#testing) and [CI map](../../Tools/README.md#continuous-integration) as each caller moves.
+6. **Migrate the two reporting commands.** Move `profile_results.py`, `flaky_results.py` and their two unit test files under `Tools/Apple` and `Tools/Apple/Tests`. Reuse Apple operations from separate profile and flaky commands. Keep the [shared duration contract](../../Tools/AGENTS.md#validation). Recheck discovery. Isolate the flakiness report change from path-only moves.
+7. **Enforce Ruby cycles.** Land the executable, five import edits, [rule catalog](../../Tools/README.md), local lint call, [CI invocation and guard](../../Tools/CI/Tests/test_ci_workflows.py) and mutations in `Tools/Architecture/Tests` together. The rule itself needs only [06](06-region-release.md#outcome).
+8. **Separate the [two preview callers](#which-command-runs-web-prototypes).** Move the module, launcher, argument checks, diagnostics and [command fixtures](../../Tools/Web/Tests/test_prototype_command.py) together. Wire [the editor scripts](../../Web/SubwayMosaic/package.json) directly to the module. Update [root instructions](../../AGENTS.md), [the command list](../../README.md#project-structure), [tool examples](../../Tools/README.md#browser-prototypes), [local CI instructions](../../Tools/README.md#web-checks-on-circleci), [the planning skill](../../.agents/skills/planning/references/browser-prototypes.md) and [Station Type instructions](../../Web/SubwayMosaic/README.md#run-locally). External scripts must adopt the new name. Keep completed plan records historical. This can land independently on a branch that includes [05.1](05.1-installer-and-editor.md#outcome).
+
+## Acceptance and verification
+
+Run from the checkout root on a Mac with [the pinned tools](../../.mise.toml), Xcode [27.2](../../.xcode-version), LFS references and locked dependencies. Use the [running-tests guidance](../../.agents/skills/running-tests/SKILL.md). Use fresh temporary paths for `$out` in each example. Keep injection trials in disposable copies.
+
+### Can one request succeed or fail on its own?
+
+- **R-01–02, R-15–16.** Run `./lint architecture` without Node and `./lint` without generating a workspace. Verify each [row](#what-should-lint-check) locally and in its current job. Break a Bumper example, a source rule and a direct import separately. Hide `rg`, simulate a scan error and check a clean no-match result. Fail each broken check without running fixes. Verify the Mac example tests and exactly one full layout and direct import scan. Retain Tuist inspection after generation. Keep the six required names, full and upper event coverage, `NO-CI` and distribution rules unchanged.
+- **R-02, R-12.** Make Bumper fail. Verify that `./lint` and `./lint architecture` fail, that `./test` and both recording paths never invoke it, and that the failure still reaches full CI. Retired flags and invalid lint scopes fail before setup. Add `lint` to [the public startup test](../../Tools/Tests/public_command_contract_test.rb) and check help and all callers.
+- **R-02, R-15.** Exercise the [scope table](#what-should-a-focused-request-run) with fake child programs. Compare [the baseline traces](README.md#which-local-requests-trigger-unrelated-work) and the new calls. Mix a named bundle, two `--only` flags and a file. Check the actual filters passed to Xcode, including any response file, for units, snapshots and grouped artifacts. Reject an empty file even with `--only`. Simulate Mr Review both present and absent. Run a real `./test --record never` through every model and both native schemes. Run `./test WhereCoreTests` and `./test PeriscopeMacrosTests` without Node. Check status, counts and diagnostics. Break a different host suite and prove the focused request still works.
+- **R-02, R-12.** Rehearse the backup skill with synthetic data. Force its Ruby test to fail. In the [driver’s exact `--only` request](../../.agents/skills/upgrade-where-backup/scripts/upgrade_and_verify.rb#L315-L325), pass `TEST_RUNNER_WHERE_BACKUP_VERIFICATION_CONFIG`. Prove [the decoder](../../Apple/Apps/Where/WhereCore/Tests/BackupServiceTests.swift#L33-L49) actually runs. It is disabled by default. A malformed configuration must fail inside the test. Verify separate results.
+- **R-12, R-15–16.** Break attribution, backups and macros separately. Each direct invocation and its CI step must fail. Require the full local command to fail too. Repeat the backup fault with macros absent. Simulate a missing package pin, an empty Swift Testing run after a successful XCTest summary, a bad log path and a failed macro plus successful artifact build. Break a viewer unit and the shell test independently. Require each in local full validation and on the web worker.
+- **R-06, R-10, R-12.** Run `./flyover capture --app where --output "$out/where"` with the test wrapper, Node and installer fixture producer unavailable. Check a real capture and its identity. Restore web dependencies for `./flyover export --app where --output "$out/site"` and `bash Apple/Shared/Flyover/Tools/Tests/flyover_test.sh`. Reject an unknown app, bad bundle, missing method and empty capture. Run `./test --only WhereUISnapshotTests/WhereFlyoverWebExportTests --record never` with inherited export variables pointing to a temporary destination. Require [both tests](../../Apple/Apps/Where/WhereUI/SnapshotTests/WhereFlyoverWebExportTests.swift#L11-L48) to complete with no external export files, no `FLYOVER_EXPORT_COMPLETE` marker and unchanged references. The smoke method alone ignores these settings. Simulate two apps, failed commands, bad output and cancellation with a live writer. Verify one setup, fresh attempts, no surviving writer and intact successful siblings.
+
+### Can we still trust the evidence?
+
+- **R-02, R-07, R-16.** Rehearse [the build](../../.circleci/config.yml#L475-L484), [unit run and enumeration](../../.circleci/config.yml#L499-L514) and [assigned snapshots](../../.circleci/config.yml#L566-L591) on one revision. Use the checkout simulator locally. Exercise grouped filters, missing or mismatched products before boot, wrong Xcode, launch failure, zero matches, broken progress, interruption and closed output. Compare raw diagnostics, actual modules and suites with [the expected inventory](../../Tools/README.md#native-handoff-on-circleci), including the empty intake case. A green upper PR alone cannot verify the worker handoff.
+- **R-12, R-15.** Run `./profile --tests-only --no-snapshots` and `./flaky --suite-runs 1 --iterations 2 --no-update`. In disposable copies replay build exit 29, test exit 65, usable partial results, only skips and malformed results. Try nested mixed repetitions and a bad retry summary. With updates enabled, force a failed replacement and compare the previous report byte for byte. Check two same-named worktrees under a common temporary home. Logs and derived products must remain separate. Verify report warnings and per-test denominators.
+- **R-14.** Run the [Ruby check](#how-will-we-check-the-remaining-ruby-commands) and `mise exec -- python3 -B -m Tools.Testing.tool_tests --group Architecture`. In a miniature checkout exercise guarded, self and three-file cycles, invalid syntax, an unresolved target and a new extensionless Ruby script. Check diagnostics and a valid one-way import. Include comments, misleading strings and another receiver. No signing or release action.
+- **R-07, R-15, R-18.** Run `python3 -B -m unittest Tools.Web.Tests.test_prototype Tools.Web.Tests.test_prototype_command`. At the checkout root set `launcher="$PWD/web-prototype"`. From inside a disposable Astro project try no directory, an empty string and two directories. Reject them before launch or writes. Verify `"$launcher" --help`, `"$launcher" check .`, `"$launcher" build .`, both log hints and the exact `web-prototype:` error prefix. The [old assertion](../../Tools/Web/Tests/test_prototype_command.py#L220-L226) accepts either name. Verify the old launcher is absent and check live references and skill links.
+- **R-12, R-18.** Start an editor copy with the old launcher on a free loopback port. After the switch, confirm both callers find the same server. Verify the shared lock, port conflict and unrelated process guards. Make both root launchers unavailable in that copy. Use `dev:status`, `dev:logs` and `dev:stop` to inspect and stop only the original server. Confirm its port closed. Use `dev` to start a fresh editor with both launchers still absent. Run the [workspace check](../../Web/SubwayMosaic/package.json). Set `MOSAIC_URL` to the test URL and run [one browser case](../../Web/SubwayMosaic/tests/browser/agencies.spec.ts#L68-L75) in desktop Chromium and phone-sized WebKit. Stop the preview and build the [published path](../../Web/SubwayMosaic/README.md#github-pages) separately.
+
+### What should survive the change?
+
+- **R-06–07, R-12, R-14–16.** Compare `mise exec -- python3 -B -m Tools.Testing.tool_tests --list` before and after by case and file, accounting for moves and deliberate replacements. Run both languages without `--list`, `python3 -B -m Tools.Testing.run_unittests .circleci/Tests`, `./snapshot-shards check`, `mise exec -- npm run lint` and `mise exec -- npm run test:lint`. Exercise the workflow and web worker guards with a removed call and a masked failure. Verify group membership and Python import coverage after staging moves.
+- Check help, malformed input and signal handling at public boundaries with minimal `PATH` and an unrelated working directory containing spaces and Unicode. Run `./shellcheck`, `./sync-agents`, `./sync-agents --check` and `git diff --check`. Record actual hosted coverage and limits on the reviewed revision.
+- Keep focused tests of the decisions, representative command failures and real integration boundaries. Retire the temporary trace matrix, timing probes and duplicate failure runs after demonstrating that lasting checks catch the same regression. Never count a plan rehearsal as acceptance of new code.
+
+## Recovery
+
+On failure or interruption stop and reap children first. Keep logs, the last published Flyover directory and the prior report. Retry with fresh staging. Never reuse an unverified manifest. Rebuild and consume artifacts from the same checkout revision. Keep [the existing simulator and cache ownership rules](../../Tools/AGENTS.md#mutations). Revert both sides of a changed interface together if a step cannot be completed. Never rerun the daily publisher to diagnose a local failure.
+
+## User stories and requirements
+
+[US-01](README.md#user-stories) needs predictable scopes and coverage (R-01–02, R-15–16). US-02 needs an independent recorder (R-06–07, R-15). US-03 needs testable command owners and visible imports (R-12, R-14–15). US-02 and US-03 need managed previews independent of production builds (R-18). Keep US-04’s daily capture guarantees (R-10). See [shared requirements](README.md#requirements), [Q-03, Q-08–09, Q-27, Q-41–42 and Q-51–58](README.md#questions-and-resolutions).
+
+## Not required and explicitly avoided
+
+Keep [X-01–03](README.md#not-required-and-explicitly-avoided) and [the event policy](01-run-every-test.md#how-it-works). No automatic skips, new jobs, provider move, live signing, publication, settings change or new app. Leave unrelated wrappers and package conversions alone. [07](07-circleci-macos.md) evaluates layouts. [07a](07a-ci-migration.md) migrates them. [08](08-affected-checks.md) can use the independent operations after they exist.
+
+## Decisions and revisions
+
+December 26, 2026. The owner requested refinement and discussion of [the outline](https://github.com/kyleve/Stuff/blob/40379338fdb9f6f5a8de27a23e9157b416749160/Plans/2026-12-23-repository-boundaries/06a-command-ownership.md) before implementation. [Q-42](README.md#questions-and-resolutions) narrows focused requests. [Q-51](README.md#questions-and-resolutions) protects the last flakiness report. [Q-52–53](README.md#questions-and-resolutions) move Bumper entirely into lint and remove it from both recording paths. [Q-55](README.md#questions-and-resolutions) names the web launcher. The initial plan changed its name in the editor instructions too. After [Q-56–58](README.md#questions-and-resolutions), the editor instead calls the shared manager through npm. The remaining web work belongs to [06b](06b-web-tooling.md). The proposed module placement follows [the layout comparison](README.md#where-should-the-private-commands-live).
+
+[05’s reservation model](README.md#can-a-retry-start-the-same-capture-twice) concerns overlapping workflow starts. Neither reservation nor the single-worker schedule changes here. Check the local ordering risk directly. Interrupt a live writer and prove it stops before the next attempt. No new model is needed for this change.
+
+## Progress and execution record
+
+No implementation started. [Discovery](README.md#which-local-requests-trigger-unrelated-work) covers the current command and simulated failures. The [managed preview trial](README.md#can-a-product-share-the-server-without-using-the-prototype-command) used a disposable copy. The [#820](https://github.com/kyleve/Stuff/pull/820) feedback check at 03:22 UTC on December 27 found no comments, reviews or threads at [`40379338f`](https://github.com/kyleve/Stuff/commit/40379338fdb9f6f5a8de27a23e9157b416749160).
 
 ## Refinement trigger and resume point
 
-The Apple command work can use 01 and 05 alone. Enable the repository-wide check after [06](06-region-release.md) removes the existing cycle. No temporary exemption is needed. Before marking 06a ready, trace the callers of named bundles, compare the two local behaviors above and resolve [Q-42](README.md#questions-and-resolutions) with the owner. Start the extraction with a Where recording, then separate the host checks and apply the useful pieces to profiling and flakiness detection.
+Discuss the boundaries with the owner. Implementation requires a separate request. Recheck the current callers, feedback on [#820](https://github.com/kyleve/Stuff/pull/820) and the [plan review](README.md#reviewing-the-command-split) before beginning.
 
-- Run a real capture without the root test wrapper, Node or the installer fixture producer. Reject an unregistered or missing method and an empty capture. Check that interrupting the process leaves no writer behind.
-- Compare plain `./test` and full CI against the current inventory, including the viewer units. Check focused runs against the agreed scope. Trace `--build-artifacts` through `--test-artifacts`, snapshot enumeration and shard results.
-- Update the [workflow test](../../Tools/CI/Tests/test_ci_workflows.py) that requires the macro invocation and its environment flag. Check the three host requests and the [web worker’s coverage](../../Tools/CI/Tests/test_web_worker.py). Break the backup test with macros absent. Require a visible failure both alone and in the full run. A macro invocation that reports zero tests must still fail.
-- Replay one failing test through both reporting tools and a failed build through each. Start two same-named worktrees and verify that each retains its own results. Compare discovered tool tests before and after any move.
-- Land the Ruby rule with [its catalog](../../Tools/README.md), mutation tests in `Tools/Architecture/Tests`, the [Lint & Formatting job](../../.github/workflows/ci.yml#L24-L42) that already installs Ruby and [workflow guard](../../Tools/CI/Tests/test_ci_workflows.py). Inject a guarded cycle, a self-import and a three-file cycle. Accept a one-way dependency and ignore comments and strings. Check that ordinary discovery runs the tests.
+## Outcome
 
-Use [the trial rule](README.md#which-checks-should-survive-a-trial) to keep lasting coverage small. Keep the existing providers and run-all policy. [07](07-circleci-macos.md) compares ways to group the checks. [07a](07a-ci-migration.md) migrates the agreed jobs. [08](08-affected-checks.md) can estimate savings independently. No test or capture selection starts here.
-
-[US-01–03](README.md#user-stories) and [R-02, R-06–07, R-10, R-12, R-14, R-15–16](README.md#requirements) apply. Respect [X-01–03](README.md#not-required-and-explicitly-avoided). See [Q-03, Q-08–09, Q-27 and Q-41–42](README.md#questions-and-resolutions).
+Pending implementation and verification.

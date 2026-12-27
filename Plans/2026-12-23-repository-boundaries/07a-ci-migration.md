@@ -60,6 +60,6 @@ Reconcile raw attempts against reported credits, failures and time to success. T
 
 ## Refinement trigger and resume point
 
-After the owner chooses a layout under [Q-44](README.md#questions-and-resolutions), use the actual 05.2 and 06a calls to map each old result to its replacement. Resolve provider and cost-reporting assumptions. Specify the parallel trial, rollback procedure and owner decisions before cutover. Keep test selection off.
+After the owner chooses a layout under [Q-44](README.md#questions-and-resolutions), use the [baseline measured after 06b](07-circleci-macos.md#refinement-trigger-and-resume-point) and the actual commands from 05.2, 06a and 06b to map each old result to its replacement. Resolve provider and cost-reporting assumptions. Specify the parallel trial, rollback procedure and owner decisions before cutover. Keep test selection off.
 
 [US-01–04 and R-01, R-03, R-06, R-10, R-12, R-15–16](README.md#requirements) apply. Preserve [X-01–03](README.md#not-required-and-explicitly-avoided) and the [CI grouping rule](README.md#how-should-we-group-ci-checks). No migration has started.

@@ -9,14 +9,14 @@
 A shorter test run only helps if it catches the failures a full run would find.
 
 1. **Measure what a smaller run could save first.** Stop if even perfect predictions would save too little time or Mac capacity.
-2. **Predict which InstallerKit checks a change needs.** Consider whole native bundles, site workspaces and tool package suites. Keep uncertain consumers together.
+2. **Predict which InstallerKit checks a change needs.** Consider whole native bundles, site workspaces and tool package suites. Keep uncertain consumers together. On bottom PRs that run validation, predict a full run if any root command changes.
 3. **Test predictions while every check still runs.** Compare the results with deliberately introduced failures. Enabling any reduction requires a separate decision.
 
 ## Which checks could a template edit affect?
 
 After [03](03-installer-handoff.md), an installer template edit should reach the site, its generated pages and the WebKit bundle. Keep the full InstallerKit and Flyover tool suites running. Today they exercise the two site builders separately. The [deployment workflow](../../.github/workflows/installer-pages.yml) assembles the tree on main.
 
-Include [05.2’s offline assembly check](05.2-offline-assembly.md#which-sites-go-into-the-deployment) once available. Exercise [the queued workflow](05.2-offline-assembly.md#who-queues-the-refresh) with fake services, including interleaved updates and a failed retry. Neither check needs release authority. A new site registers with npm and its producer, without edits to a central source scanner.
+Keep [05.2’s offline assembly check](05.2-offline-assembly.md#which-sites-go-into-the-deployment) and [the test that runs all builders](../../Tools/Pages/Tests/test_stage.py). Exercise [the queued workflow](05.2-offline-assembly.md#who-queues-the-refresh) with fake services, including interleaved updates and a failed retry. Neither check needs release authority. A new site registers with npm and its producer, without edits to a central source scanner.
 
 ### Could a Flyover color change break InstallerKit?
 
@@ -26,12 +26,27 @@ Flyover always runs in this comparison. Predict whether the change also requires
 
 | Readers of the color | Predicted site units | Broad coverage retained | What runs in the trial |
 | --- | --- | --- | --- |
-| Only Flyover, with isolation verified | Flyover | Both tool suites, global guards and downstream assembly when available | Full validation |
+| Only Flyover, with isolation verified | Flyover | Both tool suites, global guards and the Pages assembly checks | Full validation |
 | An installer test on the target branch now reads it too | Flyover and InstallerKit, or reject the undeclared read | Same coverage | Full validation, including the failing installer test |
 
 Apply [the independent execution rule](README.md#what-can-a-selector-request). In [06a’s Mac example](06a-command-ownership.md#what-could-a-macro-decision-accidentally-skip), omitting the macro command today would also drop attribution and backup tests. Keep all three together until each can run separately. Even then, skipping macros requires evidence that they are unaffected. Keeping the other two in that job would still start the Mac.
 
 A shared test host or a snapshot shard is an execution choice. Keep model concerns and inexpensive global guards broad until a narrower decision would save meaningful work.
+
+## What if a root command changes?
+
+**Predict full validation when a PR targeting `main` changes any root command and has no `NO-CI` opt-out.** A one-line edit can redirect a whole check to a different implementation. Keep [06a’s launchers](06a-command-ownership.md#what-belongs-in-a-root-command) simple. Inferring behavior from shell or maintaining matching comments or `.ciconfig` entries would duplicate information that can drift.
+
+| Two edits to the same tool | What 08 would predict |
+| --- | --- |
+| [Change the module launched by `./pr-change-counts`](https://github.com/kyleve/Stuff/commit/f1138923dc1abdc73ae0c0d51ec7a7b16a1e1802) | Full validation, regardless of other edits. |
+| [Change the report calculation and tests](https://github.com/kyleve/Stuff/commit/3e223343afbcef56e9cabac7b5902b62820598c4) while leaving the launcher alone | This rule adds no work. The implementation and its consumers still need coverage. |
+
+Inspect the root entries on **both sides** of the comparison. Include every top-level executable regardless of language. Cover additions, edits, deletions, moves into or out of the root and changes to the executable bit. Treat uncertain command identity as a reason to run everything. Report the path and reason. Do not treat an unchanged launcher as evidence that its target stayed the same.
+
+For example, [the web prototype rename](06a-command-ownership.md#which-command-runs-web-prototypes) would predict a full run on a normal bottom PR. An edit to the shared Python module alone still needs coverage for both the editor and prototypes. [Q-54](README.md#questions-and-resolutions) preserves [01’s event policy](01-run-every-test.md#how-it-works). Upper PRs keep basic checks, `NO-CI` still applies to PRs, and main pushes run everything. Leave local requests and release rules alone. Every required check still runs during the experiment.
+
+**Measure the extra work.** [History](README.md#how-often-do-root-commands-change) shows how often root commands changed in one sample. Replay the same eligible prospective merges with and without this rule, offline. Count each comparison once even when several launchers change. Exclude cases that already required full validation from the extra runs. Estimate the additional Mac allocations and time. Report unknown costs separately.
 
 ## Would a smaller run help?
 
@@ -79,20 +94,21 @@ Use the [fifth InstallerKit test](#could-a-flyover-color-change-break-installerk
 
 | Mutation | Required observation |
 | --- | --- |
-| Installer CSS or artwork | Check the website, WebKit and both tool suites. Also check the combined tree once available. |
+| Add, redirect, rename or delete a root command, move it across the root boundary or toggle execute permission in either direction | Predict full validation each time. Repeat for a non-shell command such as [the web prototype rename](06a-command-ownership.md#which-command-runs-web-prototypes). Changing its private implementation alone should bypass only [this rule](#what-if-a-root-command-changes). |
+| Installer CSS or artwork | Check the website, WebKit and both tool suites. Check the combined tree through the Pages suite. |
 | Catalog validation or an older retained release | Also exercise the public feed with Swift, the installed producer and exact manifests. Detect the [duplicate-commit case](experiments.md#what-can-a-green-website-miss) even with identical HTML. |
 | A shared helper uses syntax valid only on Python 3.12 | Catch the pre-install import failure on 3.9 even if the installed suite passes and no output changes. Run the affected tool suites without signing. |
-| Pages workflow or offline assembly | Exercise path ownership, missing units, full refreshes and stale retries as their owners land. Keep full coverage for uncertain callers. |
+| Pages workflow or offline assembly | Exercise path ownership, missing units, full refreshes and stale retries. Keep full coverage for uncertain callers. |
 | Flyover accent, no other reader | Among site unit commands, predict Flyover alone only when unrelated consumers cannot read that file. Keep downstream assembly and shared checks. |
 | Same accent, target branch adds the installer reader | Reject the undeclared read before any skip or include both sites and catch the fifth test’s failure. |
 | Flyover’s real native wire fixture | Include Swift `FlyoverTests`, the Python validator suite and the Flyover site. The trial forced only the website failure. |
 | Synthetic shared stylesheet | Include the Flyover and InstallerKit sites that both declare it. |
-| Moved or deleted reader, changed script, new fourth app or workspace | Preserve old obligations and discover new ones, or run the whole affected family with a reason. |
+| Moved or deleted reader, changed non-root script, new fourth app or workspace | Preserve old obligations and discover new ones, or run the whole affected family with a reason. |
 | Missing package, stale output or unavailable graph | No false green result. Failing the producer cannot reuse yesterday's files. |
 
 ## Refinement trigger and resume point
 
-Check the estimate [under Q-14](README.md#questions-and-resolutions) with paired runs on the same revisions. Compare the simplest full-family command with an existing runner over the **same** inputs in a separate replay. Keep the required run complete. Count installation, declaration upkeep, special cases, Mac allocations, transfer time and end-to-end cost. Reject a candidate on any missed required consumer. Cut scope if another parser or provider-specific discovery service appears.
+Check the estimate [under Q-14](README.md#questions-and-resolutions) with paired runs on the same revisions. Include [the cost of root command changes](#what-if-a-root-command-changes). Compare the simplest full-family command with an existing runner over the **same** inputs in a separate replay. Keep the required run complete. Count installation, declaration upkeep, special cases, Mac allocations, transfer time and end-to-end cost. Reject a candidate on any missed required consumer. Cut scope if another parser or provider-specific discovery service appears.
 
 Only after review of measured savings and correctness should a separate change enable one class of skips, with an immediate switch back to full execution. Keep full main validation and explicit manual full runs as controls. The product and provider changes can proceed independently of this experiment.
 

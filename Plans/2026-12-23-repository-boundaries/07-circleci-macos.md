@@ -1,7 +1,7 @@
 # 07 · Decide which CI checks should run together
 
 - Status: outline
-- Depends on: [01 · Full validation](01-run-every-test.md), [02 · Inventory and trials](02-boundary-trials.md)
+- Depends on: [01 · Full validation](01-run-every-test.md), [02 · Inventory and trials](02-boundary-trials.md), [06b · Web workspace checks](06b-web-tooling.md)
 - Shared context: [Overview](README.md), [STU-407](https://linear.app/kve/issue/STU-407)
 
 ## Summary
@@ -69,7 +69,7 @@ Today [`Tool Tests`](../../.github/workflows/ci.yml) reads the outcomes of two j
 
 ## Refinement trigger and resume point
 
-Start the baseline with [01’s hosted run](01-run-every-test.md#hosted-verification) and [the inventory](inventory.md). Refresh it against the current revision, including [05.2’s standalone assembly check](05.2-offline-assembly.md#how-can-ci-check-the-whole-site) and [06a’s private commands](06a-command-ownership.md) as they land. Keep proposed trials isolated from required jobs and release credentials.
+Measure a fresh baseline after [06b](06b-web-tooling.md). Use [01’s hosted run](01-run-every-test.md#hosted-verification) and [the inventory](inventory.md) as historical references. Compare both layouts on the same revision, including [05.2’s assembly check](05.2-offline-assembly.md#how-can-ci-check-the-whole-site), [06a’s private commands](06a-command-ownership.md) and the same workspace-owned browser suites. Keep trials isolated from required jobs and release credentials.
 
 Bring a check-to-job comparison, timed examples, forced failures and one recommended layout to the owner under [Q-44](README.md#questions-and-resolutions). Prefer the simpler direct move if regrouping brings no measured advantage. If coverage differs or the evidence is incomplete, identify the gap and leave the affected jobs intact. No provider, trigger, protection or selection change here.
 
