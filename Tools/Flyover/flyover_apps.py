@@ -5,11 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 import json
 from pathlib import Path
-import os
 import re
-import sys
 
-from Tools.Flyover.flyover_schema_values import APP_ID, PROFILES
+from Tools.Flyover.flyover_schema_values import APP_ID
 from Tools.repository import repository_root
 
 
@@ -58,26 +56,3 @@ def load_app(app_id: str) -> FlyoverApp:
         if app.app_id == app_id:
             return app
     raise ValueError(f"Unknown Flyover app: {app_id}")
-
-
-def recording_bundle(identifier: str) -> str:
-    """Resolve the registered adapter, leaving project membership to ./test."""
-    if not any(app.test_identifier == identifier for app in load_apps()):
-        raise ValueError(f"Unregistered Flyover test: {identifier}")
-    if not os.environ.get("FLYOVER_EXPORT_DIRECTORY"):
-        raise ValueError("Flyover recording requires FLYOVER_EXPORT_DIRECTORY")
-    profiles = os.environ.get("FLYOVER_EXPORT_PROFILES", "").split(",")
-    if any(p not in PROFILES for p in profiles) or len(profiles) != len(set(profiles)):
-        raise ValueError(
-            "Flyover recording requires explicit, unique FLYOVER_EXPORT_PROFILES"
-        )
-    return identifier.partition("/")[0]
-
-
-if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        sys.exit("expected a registered Flyover test identifier")
-    try:
-        print(recording_bundle(sys.argv[1]))
-    except (OSError, ValueError) as error:
-        sys.exit(f"error: {error}")

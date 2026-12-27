@@ -8,11 +8,10 @@ set -euo pipefail
 #
 DEVICE="iPhone 17"
 OS="27.2"
-SCOPE=default          # default | all | snapshots | everything | bundles | only | flyover
+SCOPE=default          # default | all | snapshots | everything | bundles | only
 BUNDLES=()
 ONLY=()
 ONLY_FILE=""
-FLYOVER_TEST=""
 RECORD=""
 DO_BUILD=true
 DO_GENERATE=true
@@ -51,9 +50,6 @@ Scope:
   --only ID         An xcodebuild test identifier, repeatable:
                     Bundle, Bundle/Suite, or 'Bundle/Suite/test()'
   --only-file PATH  Read newline-delimited Bundle/Suite identifiers from PATH
-  --flyover-record ID
-                    Record one registered method for ./flyover. Requires
-                    FLYOVER_EXPORT_DIRECTORY and FLYOVER_EXPORT_PROFILES
 
 Independent checks:
   --architecture-only  Run only the Bumper configuration, rule tests, and lint
@@ -112,15 +108,6 @@ while [ $# -gt 0 ]; do
             ONLY+=("${1:?--only requires a test identifier}")
             [ "$SCOPE" = default ] && SCOPE=only
             ;;
-        --flyover-record)
-            if [ -n "$FLYOVER_TEST" ]; then
-                echo "error: --flyover-record accepts one registered test" >&2
-                exit 1
-            fi
-            HAS_TEST_ARGUMENTS=true
-            shift
-            FLYOVER_TEST="${1:?--flyover-record requires a test identifier}"
-            ;;
         --only-file)
             HAS_TEST_ARGUMENTS=true
             shift
@@ -170,24 +157,7 @@ cd "$(dirname "$0")"
 
 # A normal test run must never start an export, even with stale runner overrides.
 for name in "${!TEST_RUNNER_FLYOVER_EXPORT_@}"; do unset "$name"; done
-if [ -n "$FLYOVER_TEST" ]; then
-    if [ "$SCOPE" != default ] || [ -n "$BUILD_ARTIFACTS$TEST_ARTIFACTS$ENUMERATE_SUITES$RECORD" ] ||
-        [ "$DO_BUILD" = false ] || [ "$ARCHITECTURE_ONLY" = true ]; then
-        echo "error: --flyover-record requires a separate build with no other selections or recording options" >&2
-        exit 1
-    fi
-    flyover_bundle="$(python3 -m Tools.Flyover.flyover_apps "$FLYOVER_TEST")"
-    snapshot_inventory="$(python3 -m Tools.Testing.test_runner snapshot-bundles)"
-    if ! grep -Fxq "$flyover_bundle" <<< "$snapshot_inventory"; then
-        echo "error: $flyover_bundle is not a snapshot bundle" >&2
-        exit 1
-    fi
-    SCOPE=flyover
-    RECORD=never
-    RUN_HOST_TESTS=false
-else
-    for name in "${!FLYOVER_EXPORT_@}"; do unset "$name"; done
-fi
+for name in "${!FLYOVER_EXPORT_@}"; do unset "$name"; done
 
 if [ -n "$ONLY_FILE" ]; then
     if [ ! -f "$ONLY_FILE" ]; then
@@ -269,7 +239,7 @@ fi
 # producers and consumers must keep their shared aggregate scheme names.
 mr_review_selection() {
     # These routes already own their schemes, even when they pass test filters.
-    [ -z "$BUILD_ARTIFACTS$TEST_ARTIFACTS$FLYOVER_TEST" ] || return 1
+    [ -z "$BUILD_ARTIFACTS$TEST_ARTIFACTS" ] || return 1
     local identifier
     for identifier in ${BUNDLES[@]+"${BUNDLES[@]}"} ${ONLY[@]+"${ONLY[@]}"}; do
         case "${identifier%%/*}" in
@@ -361,11 +331,6 @@ add_scheme() {
 case "$SCOPE" in
     all) add_scheme "$UNIT_SCHEME"; HOST_MACROS=true ;;
     snapshots) add_scheme "$SNAPSHOT_SCHEME" ;;
-    flyover)
-        SNAPSHOT_SCHEME="Flyover-$flyover_bundle"
-        SNAPSHOT_FILTERS=("-only-testing:$FLYOVER_TEST")
-        add_scheme "$SNAPSHOT_SCHEME"
-        ;;
     everything) add_scheme "$UNIT_SCHEME"; add_scheme "$SNAPSHOT_SCHEME"; HOST_MACROS=true ;;
     bundles)
         if [ "${#BUNDLES[@]}" -eq 0 ] && [ "${#ONLY[@]}" -eq 0 ] && [ "$HOST_MACROS" = false ]; then
@@ -580,14 +545,6 @@ run_xcode_tests() (
     [ "$REVIEW" = true ] && export TEST_RUNNER_SNAPSHOT_DIFF=1
     if [ -n "${SNAPSHOT_SETTLE_TIMEOUT_MULTIPLIER:-}" ]; then
         export TEST_RUNNER_SNAPSHOT_SETTLE_TIMEOUT_MULTIPLIER="$SNAPSHOT_SETTLE_TIMEOUT_MULTIPLIER"
-    fi
-    if [ -n "$FLYOVER_TEST" ]; then
-        for flyover_name in DIRECTORY PROFILES COMMIT DIRTY BRANCH GENERATED_AT XCODE_VERSION SIMULATOR_DEVICE SIMULATOR_OS; do
-            flyover_variable="FLYOVER_EXPORT_$flyover_name"
-            if [ -n "${!flyover_variable:-}" ]; then
-                export "TEST_RUNNER_$flyover_variable=${!flyover_variable}"
-            fi
-        done
     fi
     exec bash Tools/Apple/test_output.sh "$log" "${progress_args[@]}" -- "$@"
 )

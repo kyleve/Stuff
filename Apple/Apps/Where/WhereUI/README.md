@@ -905,8 +905,8 @@ layout-direction, and bold-text choices are session-only and apply only to
 registered content.
 
 `WhereFlyoverWebExportTests` is the hosted static-export adapter. It reads the
-request from `./test --flyover-record` for local `./flyover capture`, local
-`./flyover export` or the unsigned CI worker. Without a request the export
+request from [Flyover’s recorder](../../../../Tools/Flyover/record.py) for
+`./flyover capture`, `./flyover export` or the unsigned CI worker. Without a request the export
 method returns immediately. The smoke test still runs normally. One
 `WhereFlyoverWorld` supplies every capture in an export. Its frozen date,
 in-memory store, in-memory preferences, no-op services, private logs, and

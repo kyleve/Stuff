@@ -149,8 +149,8 @@ The progress report counts completed test functions, including named tests and t
 Skipped functions and parameter arguments do not add separate completion counts.
 `./flyover capture --app where --output <new-directory>` records the manifest and images without a web toolchain.
 `./flyover export` adds a browsable viewer to a fresh recording. [Local commands](../Apple/Shared/Flyover/README.md#static-web-export) share the same registry and profile options.
-The internal `./test --flyover-record` route accepts one registered method in a snapshot bundle.
-It builds just that bundle with the normal renderer settings and reference recording disabled.
+[Flyover](Flyover/flyover_export.py) selects one registered method. Its [recording process](Flyover/record.py) calls the [Apple runner](Apple/xcode.py) directly, building just that snapshot bundle with normal renderer settings and reference recording disabled.
+Neither local nor daily recording runs lint.
 Normal tests ignore inherited export variables. The aggregate scheme still runs every snapshot bundle, including the hosted smoke case.
 `flyover_png.py` validates PNG dimensions, chunk checksums, scanline filters, and the complete compressed stream before publication.
 It accepts native non-interlaced grayscale and RGB captures, with optional alpha, at 8 or 16 bits per channel.

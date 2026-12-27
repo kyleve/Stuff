@@ -34,7 +34,7 @@ cat >"$SUCCESS_RUNNER" <<'RUNNER'
 #!/bin/bash
 set -euo pipefail
 expected='WhereUISnapshotTests/WhereFlyoverWebExportTests/exportsRequestedAtlas()'
-if [ "$#" -ne 2 ] || [ "${1-}" != --flyover-record ] || [ "${2-}" != "$expected" ]; then
+if [ "$#" -ne 1 ] || [ "${1-}" != "$expected" ]; then
     echo "unexpected capture runner arguments: $*" >&2
     exit 64
 fi
@@ -462,11 +462,13 @@ chmod +x "$STANDARD_CACHE_PYTHON_BIN/python3"
 REAL_PYTHON="$(python3 -c 'import sys; print(sys.executable)')"
 
 CLEAN_REPO="$TEMP/clean-repo"
-mkdir -p "$CLEAN_REPO/Tools/Flyover"
-mkdir -p "$CLEAN_REPO/.github"
+mkdir -p "$CLEAN_REPO"/{.github,Tests,Tools/{Apple,Flyover,Testing}}
 cp "$ROOT/.github/flyover-apps.json" "$CLEAN_REPO/.github/flyover-apps.json"
 cp "$ROOT/flyover" "$CLEAN_REPO/flyover"
-cp "$ROOT"/Tools/Flyover/flyover_*.py "$CLEAN_REPO/Tools/Flyover/"
+cp "$ROOT"/Tools/Flyover/*.py "$CLEAN_REPO/Tools/Flyover/"
+cp "$ROOT/Tools/Apple/xcode.py" "$CLEAN_REPO/Tools/Apple/"
+cp "$ROOT"/Tools/Testing/{test_runner,test_targets,xcode_results,grouped_tests}.py "$CLEAN_REPO/Tools/Testing/"
+cp "$ROOT/Tests/Project.swift" "$CLEAN_REPO/Tests/"
 cp "$ROOT/Tools/repository.py" "$CLEAN_REPO/Tools/"
 chmod +x "$CLEAN_REPO/flyover"
 git -C "$CLEAN_REPO" init -q

@@ -219,7 +219,7 @@ It can supply `dev` even if no viewer has ever been built.
 ```
 
 **Build a browsable site** with the shared web dependencies installed.
-Both commands record the selected app through its registered hosted test.
+Both commands look up the selected app once. A [recording process](../../../Tools/Flyover/record.py) uses the [Apple runner](../../../Tools/Apple/xcode.py) to run just the registered method in `Flyover-<bundle>`. This keeps the normal renderer settings without preparing installer fixtures. Local recording generates the workspace. The daily worker reuses its prepared workspace. Lint runs separately.
 Each `--profile` adds one capture profile. Omit the option for both default phone profiles.
 
 ```sh

@@ -24,7 +24,9 @@ class FlyoverCITests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.output = Path(temporary.name) / "artifacts"
-        self.setup = self.stub("flyover_ci.run_capture_process")
+        self.snapshots = self.stub(
+            "flyover_export.xcode.snapshots", return_value=["WhereTests", "ReviewTests"]
+        )
         self.stub("flyover_ci.load_apps", return_value=(WHERE, REVIEW))
         self.stub(
             "flyover_ci.build_environment",
@@ -43,13 +45,12 @@ class FlyoverCITests(unittest.TestCase):
         self.addCleanup(replacement.stop)
         return replacement.start()
 
-    def run_test(self, command, *, environment):
+    def run_test(self, command, *, cwd, environment):
         root = Path(environment["FLYOVER_EXPORT_DIRECTORY"])
         self.assertTrue(root.is_absolute())
         self.times.append(environment["FLYOVER_EXPORT_GENERATED_AT"])
         self.assertFalse(list(root.iterdir()))
-        self.assertIn("--no-generate", command)
-        self.assertIn("--skip-architecture", command)
+        self.assertIn("--prepared", command)
         app = WHERE if WHERE.test_identifier in command else REVIEW
         self.assertIn(app.test_identifier, command)
         self.calls.append(app.app_id)
@@ -74,7 +75,7 @@ class FlyoverCITests(unittest.TestCase):
     def test_checkout_mismatch_stops_before_capture(self):
         with self.assertRaisesRegex(ValueError, "checkout differs"):
             self.record(self.output, "b" * 40)
-        self.setup.assert_not_called()
+        self.assertFalse(self.calls)
         self.assertFalse(self.output.exists())
 
     def test_only_a_failed_test_retries_in_fresh_staging(self):
@@ -84,8 +85,6 @@ class FlyoverCITests(unittest.TestCase):
         ]
         self.record(Path(os.path.relpath(self.output)))
         self.assertEqual(self.times[-1], "2026-12-26T12:03:00Z")
-        self.setup.assert_called_once()
-        self.assertIn("--architecture-only", self.setup.call_args.args[0])
         self.assertEqual(self.calls, ["where", "mrreview", "mrreview", "mrreview"])
         self.assertEqual(len(list(self.output.glob("*/capture.zip"))), 2)
 
@@ -101,6 +100,12 @@ class FlyoverCITests(unittest.TestCase):
                 self.assertEqual(
                     list(output.rglob("*.zip")), [output / "mrreview/capture.zip"]
                 )
+
+    def test_unregistered_bundle_never_starts_a_hosted_attempt(self):
+        self.snapshots.return_value = ["ReviewTests"]
+        self.record(self.output)
+        self.assertIn("WhereTests is not a snapshot bundle", self.logs.getvalue())
+        self.assertEqual(self.calls, ["mrreview"])
 
     def test_no_valid_captures_fails_the_worker(self):
         self.actions = {"where": ["empty"], "mrreview": ["empty"]}

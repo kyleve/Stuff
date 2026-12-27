@@ -38,6 +38,7 @@ class XcodeCommandFixture:
         for module in (
             "Architecture/bumper.sh",
             "Apple/test_output.sh",
+            "Apple/xcode.py",
             "Testing/flaky_results.py",
             "Testing/grouped_tests.py",
             "Testing/periscope_macro_package.py",
@@ -436,6 +437,7 @@ class XcodeCommandContractTests(unittest.TestCase):
             "--audit-ownership",
             "--explain",
             "--skip-rule-tests",
+            "--flyover-record",
         ):
             with self.subTest(flag=flag):
                 result = fixture.run("test", flag)
@@ -836,10 +838,11 @@ class XcodeCommandContractTests(unittest.TestCase):
             1, fixture.command_log().count("test-without-building -xctestrun")
         )
 
-    def test_flyover_record_builds_just_the_registered_snapshot_bundle(self):
-        fixture = self.fixture()
-        fixture._copy("Tools/Flyover/flyover_apps.py")
-        fixture._copy("Tools/Flyover/flyover_schema_values.py")
+    def recording(self, fixture):
+        fixture._copy("flyover")
+        for path in (REPOSITORY / "Tools/Flyover").glob("*.py"):
+            fixture._copy(str(path.relative_to(REPOSITORY)))
+        (fixture.root / "test").unlink()
         method = "MrReviewUISnapshotTests/Reader/export()"
         registry = fixture.root / ".github/flyover-apps.json"
         registry.parent.mkdir()
@@ -848,47 +851,77 @@ class XcodeCommandContractTests(unittest.TestCase):
                 [{"id": "mrreview", "title": "Mr Review", "testIdentifier": method}]
             )
         )
-        env = {
-            "FLYOVER_EXPORT_DIRECTORY": str(fixture.root / "Output ü"),
-            "FLYOVER_EXPORT_PROFILES": "phone-light",
-            "TEST_RUNNER_FLYOVER_EXPORT_BRANCH": "inherited",
-        }
-        args = ("test", "--skip-architecture", "--flyover-record", method)
-        for extra in (
-            ("--snapshots",),
-            ("--only", method),
-            ("--build-artifacts", "build"),
-            ("--record", "all"),
-        ):
-            with self.subTest(extra=extra):
-                self.assertNotEqual(0, fixture.run(*args, *extra, **env).returncode)
-        self.assertNotEqual(
-            0, fixture.run(*args, **{**env, "FLYOVER_EXPORT_PROFILES": ""}).returncode
+        return method, (
+            "flyover",
+            "capture",
+            "--app",
+            "mrreview",
+            "--profile",
+            "phone-light",
+            "--output",
+            "Output ü",
         )
-        self.assertNotEqual(
-            0,
-            fixture.run(
-                *args[:-1], method.replace("export", "other"), **env
-            ).returncode,
-        )
-        self.assertFalse(fixture.command_log())
 
-        result = fixture.run(*args, **env)
-        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+    def test_flyover_records_just_the_registered_bundle_without_the_test_command(self):
+        fixture = self.fixture()
+        method, args = self.recording(fixture)
+        result = fixture.run(
+            *args,
+            TEST_STATUS="65",
+            TEST_RUNNER_FLYOVER_EXPORT_BRANCH="inherited",
+            FLYOVER_EXPORT_UNKNOWN="inherited",
+        )
+        self.assertEqual(65, result.returncode, result.stdout + result.stderr)
         log = fixture.command_log()
         self.assertIn("xcodebuild -version", log)
+        self.assertEqual(log.count("ide --no-open"), 1)
         self.assertEqual(log.count("-scheme Flyover-MrReviewUISnapshotTests "), 2)
         self.assertEqual(log.count("-only-testing:"), 1)
         self.assertIn("-only-testing:" + method, log)
         self.assertIn("TEST_RUNNER_SNAPSHOT_RECORD=never", log)
         self.assertIn(
-            "TEST_RUNNER_FLYOVER_EXPORT_DIRECTORY=" + env["FLYOVER_EXPORT_DIRECTORY"],
-            log,
+            f"TEST_RUNNER_FLYOVER_EXPORT_DIRECTORY={fixture.outside.resolve()}", log
         )
         self.assertIn("TEST_RUNNER_FLYOVER_EXPORT_PROFILES=phone-light", log)
         self.assertNotIn("inherited", log)
-        self.assertNotIn("flyover\n", log)
-        self.assertNotIn("ruby ", log)
+        self.assertNotIn("bumper", log)
+        self.assertEqual(list(fixture.outside.iterdir()), [])
+
+    def test_cancelling_flyover_stops_the_hosted_writer_before_cleanup(self):
+        fixture = self.fixture()
+        _, args = self.recording(fixture)
+        pid = fixture.root / "writer.pid"
+        process = subprocess.Popen(
+            [fixture.root / args[0], *args[1:]],
+            cwd=fixture.outside,
+            env=fixture.environment(
+                {
+                    "XCODE_OUTPUT": "hang",
+                    "XCODE_PID_FILE": str(pid),
+                    "XCODE_EXIT_MARKER": str(fixture.root / "exit"),
+                    "SPAWN_GRANDCHILD": "1",
+                    "XCODE_GRANDCHILD_PID_FILE": str(fixture.root / "child.pid"),
+                    "XCODE_GRANDCHILD_EXIT_MARKER": str(fixture.root / "child.exit"),
+                    "SIGNAL_CHILD_SCRIPT": str(fixture.root / "signal_child.py"),
+                }
+            ),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
+        try:
+            child = fixture.root / "child.pid"
+            self._wait_until(lambda: child.exists() or process.poll() is not None)
+            process.terminate()
+            output = process.communicate(timeout=8)[0]
+            self.assertEqual(process.returncode, 143, output)
+            for path in (pid, child):
+                self._wait_until(lambda: not self._pid_exists(int(path.read_text())))
+            self.assertEqual(list(fixture.outside.iterdir()), [])
+        finally:
+            if process.poll() is None:
+                process.terminate()
+                process.wait(timeout=5)
 
     def test_ordinary_snapshots_ignore_inherited_flyover_settings(self):
         fixture = self.fixture()

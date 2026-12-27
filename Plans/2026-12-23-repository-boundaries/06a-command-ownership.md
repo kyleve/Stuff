@@ -278,9 +278,11 @@ December 27, 2026. The owner requested execution of 06a on [#820](https://github
 
 **2. Apple output.** The [one-scheme pipeline](../../Tools/Apple/test_output.sh) returns the first failure, including an empty selection reported directly by the progress reader. With the same simulated method, the ordinary request used `StuffSnapshotTests` and the recording used `Flyover-ExampleSnapshotTests`. Each passed one filter. Only the recording exported settings. ShellCheck, Python lint and all 51 progress and Xcode contract cases passed, including SIGINT and closed output.
 
+**3. Recording.** Removed both calls back into `./test`. The recording child stays in the process group Flyover owns. Killing only the public caller stopped both a simulated Xcode process and a live descendant. The 96 Flyover cases covered two apps, retries, malformed captures, packaging and successful siblings. The shell test caught a missing Apple import in its copied checkout. The updated copy, real viewer shell, 17 viewer units and 39 Xcode cases passed. An isolated checkout without `./test`, Node or the fixture producers built Where’s dedicated scheme and began recording.
+
 ## Refinement trigger and resume point
 
-Move both recording callers to the Apple operation in [step 3](#steps).
+Finish checking the real capture, local viewer export and ordinary hosted tests. Continue with [step 4](#steps).
 
 ## Outcome
 

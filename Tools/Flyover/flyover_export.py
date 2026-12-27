@@ -8,8 +8,11 @@ import os
 from pathlib import Path
 import signal
 import subprocess
+import sys
 import time
 
+from Tools.Apple import xcode
+from Tools.Flyover.flyover_schema_values import PROFILES
 from Tools.Flyover.flyover_manifest import (
     validate_artifact,
     validate_recording,
@@ -24,6 +27,14 @@ class ExportRequest:
     destination: Path
     profiles: tuple[str, ...]
     app: FlyoverApp
+
+    def __post_init__(self):
+        if (
+            not self.profiles
+            or len(set(self.profiles)) != len(self.profiles)
+            or any(profile not in PROFILES for profile in self.profiles)
+        ):
+            raise ValueError("Flyover recording requires explicit, unique profiles")
 
 
 class Interrupted(BaseException):
@@ -51,11 +62,13 @@ def interruption_handling():
             signal.signal(number, handler)
 
 
-def run_capture_process(arguments: list[str], *, environment=None) -> None:
+def run_capture_process(arguments: list[str], *, cwd=None, environment=None) -> None:
     """Reap the capture runner before publication or recovery can proceed."""
-    # ./test runs a pipeline. Stopping the shell alone can leave xcodebuild writing
+    # Stopping the adapter alone can leave xcodebuild writing
     # into staging while the caller discards it or retries the recording.
-    process = subprocess.Popen(arguments, env=environment, start_new_session=True)
+    process = subprocess.Popen(
+        arguments, cwd=cwd, env=environment, start_new_session=True
+    )
     try:
         status = process.wait()
         if status:
@@ -94,8 +107,8 @@ def build_environment(workspace: Path, destination: Path) -> dict[str, str]:
         if relative is not None:
             status_arguments.append(":(exclude,top,literal)" + relative.as_posix())
     dirty = bool(git(*status_arguments))
-    xcode = os.environ.get("FLYOVER_XCODE_VERSION_OVERRIDE")
-    if not xcode:
+    version = os.environ.get("FLYOVER_XCODE_VERSION_OVERRIDE")
+    if not version:
         try:
             result = subprocess.run(
                 ["xcodebuild", "-version"],
@@ -103,20 +116,20 @@ def build_environment(workspace: Path, destination: Path) -> dict[str, str]:
                 stderr=subprocess.DEVNULL,
                 text=True,
             )
-            xcode = (
+            version = (
                 result.stdout.strip().replace("\n", " ")
                 if result.returncode == 0
                 else ""
             )
         except FileNotFoundError:
-            xcode = ""
+            version = ""
     return {
         "FLYOVER_EXPORT_COMMIT": git("rev-parse", "HEAD", fallback="unknown"),
         "FLYOVER_EXPORT_DIRTY": str(dirty).lower(),
         "FLYOVER_EXPORT_BRANCH": git("branch", "--show-current", fallback=""),
-        "FLYOVER_EXPORT_XCODE_VERSION": xcode or "unknown",
-        "FLYOVER_EXPORT_SIMULATOR_DEVICE": "iPhone 17",
-        "FLYOVER_EXPORT_SIMULATOR_OS": "27.2",
+        "FLYOVER_EXPORT_XCODE_VERSION": version or "unknown",
+        "FLYOVER_EXPORT_SIMULATOR_DEVICE": xcode.Simulator.device,
+        "FLYOVER_EXPORT_SIMULATOR_OS": xcode.Simulator.os,
     }
 
 
@@ -128,15 +141,21 @@ def record_capture(
     prepared: bool = False,
 ) -> None:
     """Record into a fresh, private directory. A passing test alone can mean no output."""
+    method = request.app.test_identifier
+    bundle = method.partition("/")[0]
+    if bundle not in xcode.snapshots():
+        raise ValueError(f"{bundle} is not a snapshot bundle")
+    if not request.destination.is_dir() or any(request.destination.iterdir()):
+        raise ValueError("Flyover recording requires a fresh directory")
+    runner = os.environ.get("FLYOVER_CAPTURE_RUNNER")
+    command = (
+        [runner] if runner else [sys.executable, "-B", "-m", "Tools.Flyover.record"]
+    )
     run_capture_process(
-        [
-            os.environ.get("FLYOVER_CAPTURE_RUNNER", str(workspace / "test")),
-            "--flyover-record",
-            request.app.test_identifier,
-            *(["--no-generate", "--skip-architecture"] if prepared else []),
-        ],
+        [*command, method, *(["--prepared"] if prepared else [])],
+        cwd=workspace,
         environment={
-            **os.environ,
+            **xcode.clean_environment(),
             **metadata,
             "FLYOVER_EXPORT_GENERATED_AT": datetime.now(timezone.utc).strftime(
                 "%Y-%m-%dT%H:%M:%SZ"

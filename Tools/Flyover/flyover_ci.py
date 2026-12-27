@@ -15,7 +15,6 @@ from Tools.Flyover.flyover_export import (
     build_environment,
     interruption_handling,
     record_capture,
-    run_capture_process,
 )
 from Tools.Flyover.flyover_schema_values import DEFAULT_PROFILES
 from Tools.repository import repository_root
@@ -68,7 +67,6 @@ def build(output: Path, sha: str) -> None:
         )
     apps = load_apps()
     output.mkdir(parents=True)
-    run_capture_process([str(workspace / "test"), "--architecture-only"])
     completed = 0
     for app in apps:
         try:

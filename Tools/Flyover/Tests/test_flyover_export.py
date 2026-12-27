@@ -28,19 +28,14 @@ class FlyoverExportTests(unittest.TestCase):
             destination = root / "atlas"
             events = []
 
-            def run(arguments, *, environment=None):
+            def run(arguments, *, cwd=None, environment=None):
                 if environment is None:
                     events.append("build")
                     write_viewer(Path(arguments[1]))
                 else:
                     events.append("capture")
-                    self.assertEqual(
-                        arguments[1:],
-                        [
-                            "--flyover-record",
-                            "WhereUISnapshotTests/WhereFlyoverWebExportTests/exportsRequestedAtlas()",
-                        ],
-                    )
+                    self.assertEqual(cwd, root)
+                    self.assertEqual(arguments[-1], APP.test_identifier)
                     self.assertEqual(
                         environment["FLYOVER_EXPORT_PROFILES"], "phone-light"
                     )
@@ -74,7 +69,7 @@ class FlyoverExportTests(unittest.TestCase):
                 destination = create_flyover_artifact(root / "atlas")
                 (destination / "retained").write_text("old")
 
-                def run(arguments, *, environment=None):
+                def run(arguments, *, cwd=None, environment=None):
                     if environment is None:
                         self.fail(
                             "a missing or invalid capture must stop before the viewer"
