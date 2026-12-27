@@ -1,20 +1,11 @@
 import ProjectDescription
 import ProjectDescriptionHelpers
 
-private let installerSiteFixtureScript: String = if Environment.prebuiltInstallerSiteFixture
-    .getString(default: "") == "1"
-{
-    """
-    cp "$STUFF_ROOT/.build/installer-site-fixture/InstallerSiteSnapshots.json" \\
-        "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/InstallerSiteSnapshots.json"
-    """
-} else {
-    """
-    cd "$STUFF_ROOT"
-    PYTHONDONTWRITEBYTECODE=1 python3 -m Tools.Tests.Fixtures.installer_update_site_snapshots \\
-        --output "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/InstallerSiteSnapshots.json"
-    """
-}
+private let installerSiteFixtureScript = """
+cd "$STUFF_ROOT"
+PYTHONDONTWRITEBYTECODE=1 python3 -m Tools.Tests.Fixtures.installer_update_site_snapshots \\
+    --output "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/InstallerSiteSnapshots.json"
+"""
 
 /// AccessibilitySnapshot enables simulator accessibility from an Objective-C
 /// +load method. Preserve it when the parser is linked from a static framework.

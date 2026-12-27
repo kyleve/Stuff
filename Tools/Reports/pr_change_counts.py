@@ -32,7 +32,6 @@ CONFIG_NAMES = {
     ".worktreeinclude",
     ".xcode-version",
     "bumperbowling.swift",
-    "ci-validation-jobs.json",
     "gemfile",
     "package-lock.json",
     "package.json",

@@ -75,10 +75,9 @@ ensure_tools() {
     export MISE_CONFIG_DIR="$tool_root/mise/config"
 }
 
-# Discovery and named runs check the same files as affected selection before
-# downloading anything or allowing the checker to copy a concern directory.
+# Validate the whole requested scope before downloading tools or copying files.
 validate_specs() {
-    (cd "$repo_root" && python3 -m Tools.TLA.tla_selection "$@")
+    (cd "$repo_root" && python3 -m Tools.TLA.model_inventory "$@")
 }
 
 run_spec() {
@@ -173,16 +172,9 @@ main() {
 
     ensure_tools
 
-    local spec failed=false status
+    local spec failed=false
     for spec in "${specs[@]}"; do
-        status=0
-        if ! run_spec "$spec"; then
-            failed=true
-            status=1
-        fi
-        if [[ "${CI_OBSERVE_SUITES:-}" == true ]]; then
-            python3 -m Tools.CI.ci_observation result "tla:$spec" "$status" || failed=true
-        fi
+        run_spec "$spec" || failed=true
     done
 
     if $failed; then

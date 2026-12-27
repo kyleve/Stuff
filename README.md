@@ -52,7 +52,7 @@ It uses the simulator this checkout owns.
 It streams progress while tests run:
 
 ```bash
-./test                  # just what your change affects
+./test                  # all models and native tests
 ./test WhereCoreTests   # one bundle
 ./test PeriscopeMacrosTests # the host-side macro suite, without a simulator
 ./test --all            # the whole unit suite
@@ -62,15 +62,12 @@ It streams progress while tests run:
 
 See `./test --help` for the rest, including `--timings` and `--review` for reading a snapshot run.
 
-GitHub Actions runs the affected tool groups and the macOS host checks.
-CircleCI runs iOS tests and assigns the affected websites to one Mac when needed.
-GitHub's required **Web Checks & Tests** job [verifies the CircleCI results](Tools/README.md#web-checks-on-circleci), including an empty assignment.
-Local runs keep their default host checks.
+Every PR directly targeting `main` and every push to `main` runs the [full validation matrix](Tools/README.md#continuous-integration).
+GitHub Actions runs lint, tool tests, models, architecture checks and Mac host tests.
+CircleCI runs every website and iOS suite. Upper stacked PRs get guidance and lint.
+Use [manual full validation](Tools/README.md#manual-full-validation) to check a stack tip early.
 
-For [full validation of a stacked branch](Tools/README.md#manual-full-validation), start CircleCI with `manual_full_gate=true` first.
-Within an hour, dispatch GitHub's **CI** workflow on the same commit and supply the CircleCI pipeline ID.
-
-CircleCI also compiles the `Where Beta` and `Where App Store` schemes on two
+On its daily schedule CircleCI also compiles the `Where Beta` and `Where App Store` schemes on two
 build-only shards. These shards do not run tests or start a simulator.
 
 Each checkout gets a device of its own (a second clone, a worktree, and so on).
@@ -85,7 +82,7 @@ The **Update to latest main** toolbar action safely fast-forwards a checkout dir
 It refuses divergent feature history.
 On macOS the environment also runs `./ide --bootstrap --no-open`.
 That hydrates the checkout's Git LFS snapshot references before generating the project.
-It offers affected tests and format lint actions.
+It offers a full native and model test run and a formatting check.
 On cleanup, `./worktree --cleanup` removes that checkout's DerivedData and registered simulator.
 Xcode's `info.plist` identifies cache ownership. Shared caches and directories without ownership metadata remain untouched.
 For caches from deleted worktrees, first run `./worktree --prune-derived-data --dry-run`.

@@ -92,24 +92,12 @@ being written off as untestable from a cloud agent.
 
 ### Full build & test (macOS only)
 
-**CI runs on two systems.** [GitHub Actions](../../.github/workflows/ci.yml) classifies changes and checks guidance and affected TLA+ models on Linux. Keep the required GitHub check names in branch protection, including for changes that need no Mac.
+[The validation matrix](../../Tools/README.md#continuous-integration) lists each required check and its provider. Every ordinary PR directly targeting main and every main push runs the full matrix. Upper stacked PRs get guidance and lint. For a [manual run](../../Tools/README.md#manual-full-validation), start both providers on the same tip.
 
-| GitHub job | Responsibility |
-| --- | --- |
-| `format` (**Lint & Formatting**) | Language linters, formatting and lint-rule tests, symbols, string catalogs and attribution |
-| `test-tools` (**Tool Tests**) | [Affected Python and Ruby groups](../../Tools/README.md#standalone-tooling-changes) and downstream consumers, CircleCI helper tests, snapshot plan and applicable RegionKit fixtures |
-| `test-web` (**Web Checks & Tests**) | Linux verification of the CircleCI assignment and results, including an explicit empty assignment |
-| `architecture` (**Bumper Bowling**) | Architecture checks and applicable rule tests |
-| `test-macos` (**Build & Test (macOS)**) | Native ownership checks and applicable host tests for attribution, backup upgrades and macros, plus conditional app checks |
+[GitHub Actions](../../.github/workflows/ci.yml) runs models and Python/web lint on Linux. The remaining lint, tool suites, architecture checks and Mac host tests use `xcode-27`. The required **Tool Tests** result includes the Linux models.
 
-[CircleCI setup](../../.circleci/config.yml) selects native and web work independently on Linux before [continuation](../../.circleci/continue.yml). **Validation skipped** in **iOS CI** can accompany a full **Web CI** run. For [web checks](../../Tools/README.md#web-checks-on-circleci), a single Mac runs the selected sites, including Flyover's command and atlas loader when needed. No selected sites means no web Mac. GitHub's required web job checks the same pipeline and merge tree. Local host tests still run Flyover.
+[CircleCI](../../.circleci/config.yml) runs all web and iOS checks inside **iOS CI**. See [the build handoff](../../Tools/README.md#native-handoff-on-circleci) for simulator workers and coverage diagnostics. A [daily schedule](../../Tools/README.md#daily-where-audience-builds) compiles **Where Beta** and **Where App Store** independently of validation.
 
-For ordinary native PRs the **Mac builder** reads SwiftPM and performs [affected selection](../../Tools/README.md#affected-tests-on-the-mac-builder) for test, production and mixed changes. Unavailable previews, unknown owners and global build inputs keep full coverage. Only CircleCI runs hosted iOS tests. `build-ios-tests` builds once for `test-ios` and the sharded `snapshot` job. The Linux **Verify iOS coverage** job checks the builder and all five worker reports, including empty assignments. Inspect `comparison/coverage.json` on that workflow. Invalid handoffs fail validation.
-
-For [manual full validation](../../Tools/README.md#manual-full-validation), start CircleCI with `manual_full_gate=true` first. Within one hour, enter its pipeline UUID in GitHub's `circleci_pipeline` input on the same revision.
-
-The [nightly full check](../../Tools/README.md#nightly-full-validation-on-changed-main) checks prior successful coverage for the scheduled main revision. When due, the GitHub controller starts one full CircleCI pipeline and passes its ID to the web verifier. Check **Nightly coverage** for the exact revision. A separate [daily CircleCI schedule](../../Tools/README.md#daily-where-audience-builds) compiles **Where Beta** and **Where App Store** when main has changed.
-Main pushes check both providers for completed PR validation on the landed tree. [CI selection](../../Tools/AGENTS.md#ci-selection) owns reuse and fallback.
 PRs with `NO-CI` in their title skip both CI systems.
 Use this marker only for prototypes and exploratory work. The marker does not
 skip pushes to `main` or manual CircleCI full-gate runs. See the

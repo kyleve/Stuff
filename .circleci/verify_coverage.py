@@ -1,219 +1,150 @@
-"""Verify the native builder and every worker report from one workflow."""
+"""Match the current build's JUnit files against all native bundles and snapshot suites."""
 
+import argparse
+import hashlib
 import json
 import os
+import re
+from pathlib import Path
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 
-import selection
-from Tools.circleci_pipeline import uuid
-
-
-ISSUES = (
-    "missing",
-    "unexpected",
-    "duplicate",
-    "skipped_only",
-    "failed",
-    "omitted_failures",
-)
-WORKER_FIELDS = {
-    "event",
-    "worker",
-    "index",
-    "selection",
-    "builder",
-    "job",
-    "url",
-    "assigned",
-    "candidate",
-    "actual",
-    "omitted",
-    "cases",
-    *ISSUES,
-}
+import test_artifacts
+from Tools.Testing.grouped_tests import GroupedTestSuites
+from Tools.Testing.snapshot_shards import execution_partition, load_plan
+from Tools.Testing.test_targets import declarations, read_projects
 
 
-def assignments(data):
-    groups = {
-        ("units", 0): data["units"],
-        **{("snapshots", i): sorted(suites) for i, suites in enumerate(data["shards"])},
-    }
-    names = [name for group in groups.values() for name in group]
-    if len(names) != len(set(names)):
-        raise ValueError("Overlapping native assignments")
-    return groups
-
-
-def worker_coverage(builder, digest, workers):
-    """Check the exact assignments, retaining failed cases for offline diagnosis."""
-    full = assignments(builder["full"])
-    expected = assignments(builder["assignment"])
-    proposed = assignments(builder["candidate"]) if builder["candidate"] else {}
-    if expected.keys() != full.keys() or (proposed and proposed.keys() != full.keys()):
-        raise ValueError("Inconsistent worker counts")
-
-    failures = {}
-    counts = {}
-    for worker in workers:
-        if worker.keys() != WORKER_FIELDS:
-            raise ValueError("Missing or unknown field in worker report")
-        key = worker["worker"], worker["index"]
-        label = f"{key[0]}-{key[1]}"
-        if key not in expected or type(worker["index"]) is not int:
-            raise ValueError(f"Unexpected or duplicate report for {label}")
-        assigned = expected.pop(key)
-        candidate = proposed.get(key)
-        omitted = (
-            sorted(set(full[key]) - set(candidate)) if candidate is not None else None
-        )
-        if (
-            worker["event"] != builder["event"]
-            or type(worker["event"]["version"]) is not int
-            or worker["selection"] != digest
-            or worker["builder"] != builder["builder"]
-            or not isinstance(worker["job"], str)
-            or not worker["job"]
-            or not isinstance(worker["url"], str)
-            or not worker["url"]
-            or type(worker["cases"]) is not int
-            or worker["assigned"] != assigned
-            or worker["candidate"] != candidate
-            or worker["omitted"] != omitted
-        ):
-            raise ValueError(f"Stale or mismatched report for {label}")
-        counts[label] = {
-            "full": len(full[key]),
-            "candidate": len(candidate) if candidate is not None else None,
-            "actual": len(worker["actual"]),
-            "omitted": len(omitted) if omitted is not None else None,
-            "cases": worker["cases"],
-            "url": worker["url"],
-        }
-        errors = {k: worker[k] for k in ISSUES if worker[k] != []}
-        if (
-            errors
-            or worker["actual"] != assigned
-            or worker["cases"] < len(assigned)
-            or (not assigned and worker["cases"] != 0)
-        ):
-            failures[label] = errors or "Incomplete native results"
-    if expected:
-        failures["missing_reports"] = sorted(expected)
-    return counts, failures
-
-
-def verify(env):
-    builder = selection.load_selection(env, mac=False)
-    uuid(builder["event"]["workflow"])
-    uuid(builder["event"]["pipeline"])
-    digest = selection.digest(selection.BUILD / "selection.json")
-    directory = selection.BUILD / "results"
-    files = {
-        f"{name}-{index}.json": (name, index)
-        for name, index in assignments(builder["full"])
-    }
-    if directory.is_symlink() or not directory.is_dir():
-        raise ValueError("Missing or invalid native worker directory")
-    names = {path.name for path in directory.iterdir()}
-    if names != files.keys():
-        raise ValueError(
-            f"Missing worker files {sorted(files.keys() - names)}, "
-            f"unexpected files {sorted(names - files.keys())}"
-        )
-
-    # Parallel nodes share their CircleCI job ID. A retry can leave behind
-    # files with correct indices but from a different job or workflow.
-    jobs = {
-        "builder": uuid(builder["builder"]),
-        "verifier": uuid(env["CIRCLE_WORKFLOW_JOB_ID"]),
-    }
-    workers = []
-    for filename, key in files.items():
-        path = directory / filename
-        if path.is_symlink() or not path.is_file():
-            raise ValueError(f"Invalid worker file {filename}")
-        report = selection.read_record(path)
-        if (report["worker"], report["index"]) != key:
-            raise ValueError(f"Incorrect worker for {filename}")
-        job = uuid(report["job"])
-        if jobs.setdefault(report["worker"], job) != job:
-            raise ValueError("Mixed snapshot job attempts")
-        workers.append(report)
-    if (
-        len(set(jobs.values())) != len(jobs)
-        or builder["event"]["setup"]["job"] in jobs.values()
-    ):
-        raise ValueError("Native jobs must have distinct identities")
-
-    counts, failures = worker_coverage(builder, digest, workers)
-    if failures:
-        raise ValueError(f"Incomplete native coverage {json.dumps(failures)}")
-    # Full execution is still useful for a broken policy. It cannot prove
-    # that the skipped work proposed for this input would have been safe.
-    if builder["violation"]:
-        raise ValueError("Ownership violation despite complete full coverage")
-    suites = sorted(
-        suite
-        for worker in workers
-        if worker["worker"] == "snapshots"
-        for suite in worker["actual"]
+def expected_workers(root):
+    names = [
+        name
+        for project in read_projects(root)
+        for name, target in declarations(project).items()
+        if target.startswith("unitTests(")
+        or re.search(r"\bproduct:\s*\.(unitTests|uiTests)\b", target)
+    ]
+    units = {name for name in names if not name.endswith("SnapshotTests")}
+    inventory, shards = execution_partition(
+        load_plan(root / ".circleci/snapshot-shards.json"), root
     )
-    units = next(worker["actual"] for worker in workers if worker["worker"] == "units")
-    snapshots = sorted({suite.partition("/")[0] for suite in suites})
-    if snapshots != builder["assignment"]["snapshots"]:
-        raise ValueError("Snapshot bundle coverage disagrees with the assignment")
+    snapshots = {suite.partition("/")[0] for suite in inventory}
+    if not units or len(names) != len(set(names)) or units | snapshots != set(names):
+        raise ValueError("Incomplete or inconsistent native inventory")
     return {
-        "event": builder["event"],
-        "violation": False,
-        "audit_violation": builder["audit_violation"],
-        "selection": digest,
-        "requested": builder["requested"],
-        "fallback": builder["fallback"],
-        "jobs": jobs,
-        "inventory": {
-            "units": len(builder["full"]["units"]),
-            "snapshots": len(builder["full"]["snapshots"]),
-            "snapshot_suites": sum(map(len, builder["full"]["shards"])),
-        },
         "units": units,
-        "snapshots": snapshots,
-        "snapshot_suites": suites,
-        "coverage": counts,
+        **{f"snapshots-{i}": set(shard) for i, shard in enumerate(shards)},
     }
+
+
+def manifest_id(build):
+    return hashlib.sha256((build / "manifest.json").read_bytes()).hexdigest()
+
+
+def stage(build, worker, junit, job):
+    # An explicitly empty intake still owes a result. Never treat missing XML
+    # from an active worker as an empty run.
+    if junit is None:
+        if worker == "units":
+            raise ValueError("Unit tests require a JUnit file")
+        report = ET.Element("testsuites")
+    else:
+        report = ET.parse(junit).getroot()
+    report.set("worker", worker)
+    report.set("job", job)
+    report.set("manifest", manifest_id(build))
+    directory = build / "results"
+    directory.mkdir(exist_ok=True)
+    with (directory / f"{worker}.xml").open("xb") as stream:
+        ET.ElementTree(report).write(stream, encoding="utf-8", xml_declaration=True)
+
+
+def check_cases(report, worker, expected):
+    seen = set()
+    passed = set()
+    for case in report.iter("testcase"):
+        suite = case.attrib["file"]
+        name = suite.partition("/")[0] if worker == "units" else suite
+        key = (suite, case.attrib["id"])
+        if not key[1] or key in seen or name not in expected:
+            raise ValueError(f"{worker} has a duplicate or unexpected test {key}")
+        seen.add(key)
+        if case.find("failure") is not None or case.find("error") is not None:
+            raise ValueError(f"{worker} failed {key}")
+        if case.find("skipped") is None:
+            passed.add(name)
+    if passed != expected:
+        raise ValueError(
+            f"{worker} missing or all skipped: {sorted(expected - passed)}"
+        )
+    return len(seen)
+
+
+def verify(root, build, commit, workflow):
+    path = build / "manifest.json"
+    manifest = json.loads(path.read_bytes())
+    if (
+        manifest["formatVersion"] != test_artifacts.FORMAT_VERSION
+        or manifest["commit"] != commit
+        or not workflow
+        or manifest["workflow"] != workflow
+        or set(manifest["schemes"]) != {"Stuff-iOS-FullTests", "StuffSnapshotTests"}
+    ):
+        raise ValueError("Wrong build revision, workflow or schemes")
+    groups = GroupedTestSuites.from_manifest_or_repository(
+        root, path, require_manifest=True
+    )
+    workers = expected_workers(root)
+    if not groups.bundles <= workers["units"]:
+        raise ValueError("Unknown grouped unit bundle")
+    directory = build / "results"
+    if {p.name for p in directory.iterdir()} != {f"{w}.xml" for w in workers}:
+        raise ValueError("Missing or unexpected worker results")
+    digest = manifest_id(build)
+    jobs = {}
+    for worker, expected in workers.items():
+        file = directory / f"{worker}.xml"
+        if file.is_symlink() or not file.is_file():
+            raise ValueError(f"Invalid worker result for {worker}")
+        report = ET.parse(file).getroot()
+        if report.get("worker") != worker or report.get("manifest") != digest:
+            raise ValueError(f"Stale or misplaced results for {worker}")
+        role = worker.partition("-")[0]
+        job = report.get("job")
+        if not job or jobs.setdefault(role, job) != job:
+            raise ValueError(f"Expected one job for {role}")
+        count = check_cases(report, worker, expected)
+        print(f"{worker} covered {len(expected)} groups in {count} cases")
+    if jobs["units"] == jobs["snapshots"]:
+        raise ValueError("Unit and snapshot results must come from different jobs")
 
 
 def main():
-    try:
-        # CI can upload artifacts even when the command fails. A retry must
-        # not leave a previous success in its output directory.
-        output = selection.BUILD / "coverage.json"
-        output.unlink(missing_ok=True)
-        summary = verify(os.environ)
-        selection.save(output, summary)
-    except (
-        AttributeError,
-        KeyError,
-        OSError,
-        TypeError,
-        ValueError,
-        subprocess.SubprocessError,
-    ) as error:
-        print(f"Native coverage verification failed. {error}", file=sys.stderr)
-        return 1
-    print(
-        f"Verified {summary['requested']} native coverage for {summary['event']['head']}."
-    )
-    if summary["fallback"]:
-        print("Full coverage reason:", json.dumps(summary["fallback"]))
-    for label, counts in summary["coverage"].items():
-        kind = "bundles" if label.startswith("units") else "suites"
-        line = f"{label} ran {counts['actual']} of {counts['full']} {kind} ({counts['cases']} cases)."
-        if counts["candidate"] is not None:
-            line += f" The preview selected {counts['candidate']}."
-        print(line)
-    return 0
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("command", choices=("units", "snapshots", "verify"))
+    args = parser.parse_args()
+    root = test_artifacts.REPOSITORY
+    build = root / "ci-test-build"
+    if args.command == "verify":
+        commit = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=root, text=True
+        ).strip()
+        verify(root, build, commit, os.environ["CIRCLE_WORKFLOW_ID"])
+        return
+    job = os.environ["CIRCLE_WORKFLOW_JOB_ID"]
+    if args.command == "units":
+        stage(build, "units", root / "test-results-ios/results.xml", job)
+    else:
+        index = int(os.environ["CIRCLE_NODE_INDEX"])
+        assignment = Path(os.environ["TEST_WORKDIR"]) / "assignment.txt"
+        junit = root / "test-results-snapshots/results.xml"
+        if not assignment.read_bytes() and not junit.exists():
+            junit = None
+        stage(build, f"snapshots-{index}", junit, job)
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        main()
+    except (KeyError, OSError, ValueError, ET.ParseError) as error:
+        sys.exit(f"error: {error}")

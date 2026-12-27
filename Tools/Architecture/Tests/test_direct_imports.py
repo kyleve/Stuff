@@ -9,14 +9,12 @@ import unittest
 
 from Tools.repository import repository_root
 
-from Tools.Testing.test_selection import (
-    Graph,
+from Tools.Testing.test_targets import (
+    direct_dependencies,
     declarations,
-    read_package,
     read_projects,
     target_sources,
 )
-from Tools.Testing.Tests.test_test_selection import manifests
 
 
 def swift_imports(paths):
@@ -35,7 +33,7 @@ def swift_imports(paths):
 
 
 def missing_dependencies(root, package, package_sources, projects):
-    graph = Graph.read(package, *projects)
+    direct = direct_dependencies(package, *projects)
     owners = {}
     # SwiftPM knows which files are sources, including target exclusions.
     for target in package_sources:
@@ -52,18 +50,7 @@ def missing_dependencies(root, package, package_sources, projects):
                     if path.suffix == ".swift":
                         owners.setdefault(str(path), set()).add("target:" + name)
 
-    # Expand local products once to their exported targets. Following target
-    # dependencies here would silently allow transitive imports again.
-    def modules(dependency):
-        if dependency.startswith("product:") and dependency in graph.dependencies:
-            return {node.split(":")[1] for node in graph.dependencies[dependency]}
-        return {dependency.split(":")[1]}
-
-    direct = {
-        node: set().union(*(modules(dep) for dep in graph.dependencies[node]))
-        for node in graph.roots
-    }
-    known = {node.split(":")[1] for node in graph.roots}.union(*direct.values())
+    known = {node.split(":")[1] for node in direct}.union(*direct.values())
 
     errors = []
     for path, imports in swift_imports(owners).items():
@@ -76,6 +63,24 @@ def missing_dependencies(root, package, package_sources, projects):
     return sorted(errors)
 
 
+class UnitTestTargetTests(unittest.TestCase):
+    def test_import_check_follows_linked_products_independently_of_scripts(self):
+        root = repository_root(__file__)
+        project = (root / "Tests/Project.swift").read_text()
+        package = {"products": [], "targets": []}
+        links = direct_dependencies(package, project)
+        self.assertIn("CreditKit", links["target:CreditKitTests"])
+        changed = project.replace("scripts: scripts,", "scripts: scripts + [],")
+        self.assertEqual(direct_dependencies(package, changed), links)
+        edge = ".external(name: productDependency),"
+        for replacement in ("", edge * 2):
+            with (
+                self.subTest(replacement=replacement),
+                self.assertRaisesRegex(ValueError, "productDependency"),
+            ):
+                direct_dependencies(package, project.replace(edge, replacement))
+
+
 @unittest.skipUnless(shutil.which("xcrun"), "requires Xcode's SwiftSyntax")
 class DirectImportTests(unittest.TestCase):
     def test_repository_declares_imports(self):
@@ -85,13 +90,39 @@ class DirectImportTests(unittest.TestCase):
                 ["swift", "package", "describe", "--type", "json"], cwd=root
             )
         )["targets"]
+        package = json.loads(
+            subprocess.check_output(["swift", "package", "dump-package"], cwd=root)
+        )
         errors = missing_dependencies(
-            root, read_package(root), package_sources, read_projects(root)
+            root, package, package_sources, read_projects(root)
         )
         self.assertFalse(errors, "\n".join(errors))
 
     def test_shared_source_needs_a_direct_dependency_in_each_owner(self):
-        package, project = manifests()
+        package = {
+            "products": [
+                {"name": "PublicCore", "targets": ["Core"]},
+                {"name": "UI", "targets": ["UI"]},
+            ],
+            "targets": [
+                {"name": "Core"},
+                {"name": "UI", "dependencies": [{"target": ["Core"]}]},
+            ],
+        }
+        project = """
+func unitTests() -> Target {
+    var dependencies: [TargetDependency] = [
+        .external(name: productDependency),
+        .target(name: "Host"),
+    ]
+    for product in extraPackageProducts {
+        dependencies.append(.external(name: product))
+    }
+    return .target(name: name, dependencies: dependencies)
+}
+unitTests(name: "UITests", productDependency: "UI", sources: .paths(["//Shared/UI/Tests/**"]))
+unitTests(name: "UISnapshotTests", productDependency: "UI", sources: .paths(["//Shared/UI/Tests/Support/TestStore.swift"]))
+"""
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             source = root / "Shared/UI/Tests/Support/TestStore.swift"

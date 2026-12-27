@@ -66,7 +66,7 @@ Compare [Bumper coverage](../../../../.bumper/RULES.md) with the [architecture](
 
 ### CircleCI and Pages
 
-- Fail transport below the default adapter in the [installer command](../../../../Tools/InstallerKit/Tests/test_circleci_distribution.py). Does the [client](../../../../Tools/Tests/test_circleci_pipeline.py) close discarded responses? Fail setup before publication exists and check that polling stops promptly.
+- Fail transport below the default adapter in the [installer command](../../../../Tools/InstallerKit/Tests/test_circleci_distribution.py). Does the [client](../../../../Tools/Tests/test_circleci_pipeline.py) close discarded responses? Delay workflow discovery, then fail the publication workflow. Does polling recover from the first event and stop promptly on the failure?
 - Retry [Pages deployment](../../../../.github/workflows/installer-pages.yml) and [Flyover retention](../../../../Tools/AGENTS.md#flyover-publication) after a newer run on the same main SHA. Can the old run publish or displace newer queued work? [Retry tests](../../../../Tools/Flyover/Tests/test_flyover_retention.py) also cover the current run and failed identity lookup.
 
 ### Installer signing and export

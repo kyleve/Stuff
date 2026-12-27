@@ -14,8 +14,7 @@ from zipfile import ZipFile
 from pathlib import Path
 
 from Tools.TLA import tla_check, tla_trace
-from Tools.CI.ci_paths import TLA_ROOTS
-from Tools.TLA.tla_selection import model_root
+from Tools.TLA.model_inventory import TLA_ROOTS, model_root
 
 SAFE_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}")
 MAX_BYTES = 2 * 1024 * 1024
@@ -73,7 +72,7 @@ def capture_inputs(repository, revision, folder, target):
         mode, kind, oid, length = fields.split()
         if mode != b"100644" or kind != b"blob":
             raise ValueError("Recording requires regular, non-executable model inputs.")
-        if name.lower().endswith((b".md", b".markdown")) or name == b".ciconfig":
+        if name.lower().endswith((b".md", b".markdown")):
             continue
         name = name.decode("utf-8")
         if not SAFE_NAME.fullmatch(name) or not (

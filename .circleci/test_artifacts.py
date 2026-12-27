@@ -3,6 +3,7 @@
 
 import argparse
 import json
+import os
 import pathlib
 import platform
 import subprocess
@@ -29,7 +30,7 @@ def command_output(*command):
 def environment_metadata():
     xcode_lines = command_output("xcodebuild", "-version").splitlines()
     build_line = next(line for line in xcode_lines if line.startswith("Build version "))
-    return {
+    metadata = {
         "checkout": str(pathlib.Path.cwd().resolve()),
         "commit": command_output("git", "rev-parse", "HEAD"),
         "xcodeBuild": build_line.removeprefix("Build version "),
@@ -39,6 +40,9 @@ def environment_metadata():
         "architecture": platform.machine(),
         "configuration": "Debug",
     }
+    if os.environ.get("CIRCLECI") == "true":
+        metadata["workflow"] = os.environ["CIRCLE_WORKFLOW_ID"]
+    return metadata
 
 
 def create_manifest(root, schemes, metadata=None, grouped_suite_owners=None):

@@ -31,8 +31,7 @@ jobs:
     if: >-
       github.event_name != 'pull_request_target' ||
       github.event.pull_request.head.repo.full_name == github.repository
-    # Only automatic main archives need the SwiftPM graph.
-    runs-on: ${{ github.event_name == 'push' && 'xcode-27' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       apps: ${{ steps.plan.outputs.apps }}
@@ -45,14 +44,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: main
-          fetch-depth: ${{ github.event_name == 'push' && '0' || '1' }}
-          filter: blob:none
           persist-credentials: false
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
           INSTALLER_VARIABLES: ${{ toJSON(vars) }}
-          INSTALLER_FEED_URL: ${{ vars.INSTALLER_FEED_URL || format('https://{0}.github.io/{1}/updates.json', github.repository_owner, github.event.repository.name) }}
         run: >-
           python3 -m Tools.InstallerKit.installer_distribution plan
           --event "$GITHUB_EVENT_PATH" --event-name "$GITHUB_EVENT_NAME"

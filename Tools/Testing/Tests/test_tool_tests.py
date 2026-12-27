@@ -65,6 +65,31 @@ class ToolDiscoveryTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout
 
+    def test_separate_python_suites_need_a_successful_case(self):
+        directory = self.root / "other"
+        directory.mkdir()
+        for source, expected in (
+            ("", False),
+            (PYTHON.replace("print(__name__)", "self.skipTest('unavailable')"), False),
+            (PYTHON + "\n    def test_failure(self): self.fail('broken')\n", False),
+            (PYTHON, True),
+        ):
+            with self.subTest(source=source):
+                self.write("other/test_separate.py", source)
+                result = subprocess.run(
+                    [
+                        sys.executable,
+                        "-B",
+                        "-m",
+                        "Tools.Testing.run_unittests",
+                        directory,
+                    ],
+                    cwd=repository_root(__file__),
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(result.returncode == 0, expected, result.stderr)
+
     def test_tracks_sources_and_qualified_names_in_both_layouts(self):
         files = {
             "Tools/Tests/test_same.py": "Shared",

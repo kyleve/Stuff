@@ -57,10 +57,10 @@ class CostTests(unittest.TestCase):
     def test_means_count_repeat_checks_and_distinct_prs_within_each_week(self):
         monday = END - cost.WEEK
         checks = [
-            Check(monday - cost.WEEK, 7, 1000, 240, 240, "Full"),
-            Check(monday, 7, 2000, 360, 300, "Full", canceled=600),
-            Check(monday, 8, 1000, 180, None, "Unknown", failed=1000),
-            Check(date(2026, 12, 20), 7, 3000, 420, 420, "Full"),
+            Check(monday - cost.WEEK, 7, 1000, 240, 240),
+            Check(monday, 7, 2000, 360, 300, canceled=600),
+            Check(monday, 8, 1000, 180, None, failed=1000),
+            Check(date(2026, 12, 20), 7, 3000, 420, 420),
         ]
         report = "\n".join(cost.pr_summary(START, checks))
         self.assertIn("**$1.20 per PR check** and **$1.80 per active PR**", report)
@@ -77,60 +77,29 @@ class CostTests(unittest.TestCase):
             "| 2026-12-14 | 1.50 | $1.80 | $1.20 | $1.80 | $0.36 (10.0%) | $0.60 (16.7%) |",
             report,
         )
-        self.assertIn(
-            "| 2026-12-14 | 66.7% | 0.0% | 0.0% | 0.0% | 33.3% | 2 | 6.00 min | 7.00 min |",
-            report,
-        )
-        self.assertIn(
-            "| Full | 2 | $3.00 | $0.60 | $1.50 | 4.00 min | 6.50 min |", report
-        )
-        self.assertIn("| Unknown | 1 | $0.60 | — | $0.60 | — | 3.00 min |", report)
+        self.assertIn("| 2026-12-14 | 5.33 min | 2 | 6.00 min | 7.00 min |", report)
         self.assertEqual(report, "\n".join(cost.pr_summary(START, reversed(checks))))
 
     def test_no_checks_and_a_free_check_have_different_means(self):
         report = "\n".join(
-            cost.pr_summary(START, [Check(END - 2 * cost.WEEK, 3, 0, 0, 0, "Skipped")])
+            cost.pr_summary(START, [Check(END - 2 * cost.WEEK, 3, 0, 0, 0)])
         )
         self.assertIn("No PR checks ran this week.", report)
         self.assertNotIn("Highest PR costs", report)
         self.assertIn("| 2026-12-14 | 0 | 0 | $0.00 | — | — | — | — |", report)
         self.assertIn("| 2026-12-07 | 1 | 1 | $0.00 | $0.00 | — | $0.00 | — |", report)
 
-        self.assertIn("| 2026-12-14 | — | — | — | — | — | 0 | — | — |", report)
-        self.assertIn(
-            "| 2026-12-07 | 0.0% | 0.0% | 100.0% | 0.0% | 0.0% | 1 | 0.00 min | 0.00 min |",
-            report,
-        )
-        self.assertIn("No verified affected checks", report)
+        self.assertIn("| 2026-12-14 | — | 0 | — | — |", report)
+        self.assertIn("| 2026-12-07 | 0.00 min | 1 | 0.00 min | 0.00 min |", report)
 
     def test_nearest_rank_and_concentration_use_checks_and_distinct_prs(self):
         checks = [
-            Check(END - cost.WEEK, i, 1000 * i, 60 * i, 60 * i, "Full")
-            for i in range(1, 11)
+            Check(END - cost.WEEK, i, 1000 * i, 60 * i, 60 * i) for i in range(1, 11)
         ]
         report = "\n".join(cost.pr_summary(START, checks))
         self.assertIn("Highest PR costs this week (49.1% of PR spend)", report)
         self.assertIn("| 2026-12-14 | 1.00 | $3.30 | $3.30 | $5.40 |", report)
         self.assertIn("| 10 | 5.50 min | 9.00 min |", report)
-
-    def test_only_matched_affected_checks_have_savings_and_regressions_are_visible(
-        self,
-    ):
-        day = END - cost.WEEK
-        checks = [Check(day, 1, 5000, 180, 180, "Affected")]
-        self.assertIn(
-            "Savings estimate unavailable", "\n".join(cost.pr_summary(START, checks))
-        )
-        checks += [
-            Check(day, 2, 1000, 180, 180, "Affected", control=2000),
-            Check(day, 2, 2000, 240, 240, "Affected", control=3000),
-            Check(day - cost.WEEK, 3, 3000, 240, 240, "Affected", control=2000),
-        ]
-        report = "\n".join(cost.pr_summary(START, checks))
-        self.assertIn("| 2026-12-14 | 2 of 3 | $3.00 | $1.80 | $1.20 (40.0%) |", report)
-        self.assertIn(
-            "| 2026-12-07 | 1 of 1 | $1.20 | $1.80 | −$0.60 (-50.0%) |", report
-        )
 
     def test_workflow_names_cannot_insert_markdown_links_or_code(self):
         circle, actions = fixtures()
@@ -205,7 +174,7 @@ class CommandTests(unittest.TestCase):
             patch.object(
                 cost.ci_cost_circleci,
                 "pr_checks",
-                return_value=[Check(START, 7, 1000, 240, 240, "Full")],
+                return_value=[Check(START, 7, 1000, 240, 240)],
             ) as checks,
             patch.object(cost.ci_cost_actions, "workflows", return_value=actions),
         ):
@@ -213,9 +182,7 @@ class CommandTests(unittest.TestCase):
             status, output, error = self.invoke()
             self.assertEqual((status, error), (0, ""))
             read.assert_called_once_with(START, END, "circleci/org/repo")
-            checks.assert_called_once_with(
-                START, END, "circleci/org/repo", circle, proofs=[]
-            )
+            checks.assert_called_once_with(START, END, "circleci/org/repo", circle)
             self.assertIn("| 2026-11-16 | 1 | 1 | $0.60 |", output)
             self.assertEqual(self.path.read_text(), self.original)
             self.assertEqual(self.invoke("--write"), (0, "", ""))
@@ -250,122 +217,3 @@ class CommandTests(unittest.TestCase):
         ):
             self.assertIn("changed during collection", self.invoke("--write")[2])
         self.assertEqual(self.path.read_text(), "new")
-
-
-class TrendTests(unittest.TestCase):
-    day = END - cost.WEEK
-
-    def table(self, checks, actions=()):
-        return "\n".join(
-            cost.ci_cost_trends.rows(START, checks, actions, cost.dollars, cost.minutes)
-        )
-
-    def test_counts_each_retry_once_and_escapes_fallback_examples(self):
-        from Tools.Reports.ci_cost_records import Decision
-        from Tools.Reports.ci_cost_actions import Attempt
-
-        failure = Decision(
-            "setup",
-            "full",
-            "invalid_policy",
-            ("x| [bad](url)\n#heading",),
-            "https://example.com/a",
-        )
-        echo = Decision(
-            "builder", "full", "invalid_policy", (), "https://example.com/b"
-        )
-        host = Decision(
-            "preview", "full", "unsafe_omission", (), "https://example.com/run/1"
-        )
-        checks = [
-            Check(
-                self.day,
-                1,
-                200,
-                240,
-                240,
-                "Unknown",
-                failed=100,
-                pipeline="first",
-                decisions=(failure, echo, echo),
-                complete=True,
-            ),
-            Check(self.day, 1, 50, 120, None, "Unknown", pipeline="second"),
-        ]
-        actions = [Attempt(self.day, 240, 1, 1, host.url, (host,), True)]
-        table = self.table(checks, actions)
-        self.assertIn(
-            "| 2026-12-14 | 1 of 2 (50.0%) | 1 | 1 | 0 | 1 of 1 (100.0%) | 1 | 0 |",
-            table,
-        )
-        self.assertIn("| 1 | $0.12 | [Example](https://example.com/a)", table)
-        self.assertIn("| preview | unsafe_omission | — | 1 | 4.00 min |", table)
-        self.assertNotIn("builder", table)
-        self.assertNotIn("[bad]", table)
-        self.assertNotIn("<code>x|", table)
-        self.assertIn("x&#124;", table)
-        self.assertLess(
-            table.index("CircleCI fallback reasons"),
-            table.index("GitHub fallback reasons"),
-        )
-
-    def test_avoidance_is_weighted_by_inventory_with_verified_empty_assignments(self):
-        from Tools.Reports.ci_cost_records import Decision
-        from Tools.Reports.ci_cost_selection import Native
-        from Tools.Reports.ci_cost_web import Web
-
-        def coverage(full, count):
-            return Native(
-                "Full" if full else "Affected",
-                dict(
-                    inventory=dict(units=count, snapshot_suites=count * 2),
-                    units=list(range(count)) if full else [],
-                    snapshot_suites=list(range(count * 2)) if full else [],
-                ),
-            )
-
-        expected = [
-            "npm:flyover:test:browser:webkit",
-            "npm:mosaic:test:browser:chromium",
-        ]
-        plan = {
-            "sites": ["flyover", "mosaic"],
-            "expected": expected,
-            "inventory": expected,
-        }
-        checks = [
-            Check(
-                self.day,
-                1,
-                120,
-                180,
-                180,
-                "Full",
-                native=coverage(True, 2),
-                pipeline="aaa",
-                complete=True,
-                decisions=(Decision("setup", "full", "global_input", (), "example"),),
-                web=Web(plan, 150, 20, "workflow", "job"),
-                web_credits=20,
-            ),
-            Check(
-                self.day,
-                2,
-                240,
-                240,
-                240,
-                "Affected",
-                native=coverage(False, 6),
-                pipeline="bbb",
-                web=Web(dict(plan, sites=[], expected=[]), 0, 0, "", ""),
-            ),
-            Check(self.day, 3, 25, 60, None, "Unknown", pipeline="ccc", web_credits=25),
-        ]
-        table = self.table(checks)
-        self.assertIn("| 2026-12-14 | 2 of 3 | 1.0 | 75.0% | 2.0 | 75.0% |", table)
-        self.assertIn(
-            "| 2026-12-14 | 0 × 1, 2 × 1 | 1 | 1 | 1.0 | 50.0% | 1 | 2.50 min | 45 |",
-            table,
-        )
-        self.assertIn("| 2026-12-14 | 0 of 3 (0.0%) | 0 | 2 | 1 |", table)
-        self.assertEqual(table, self.table(list(reversed(checks))))

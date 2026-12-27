@@ -11,12 +11,11 @@ a long review, or to pick up a dependency:
   in git but still clash in behavior: a renamed symbol your branch still
   references, a relocated test helper, an updated signature your call sites don't
   match, a new invariant your code violates, duplicate registrations. Re-read
-  the merged result and run `./test` (at least the affected tier) after merging
-  — a clean merge is not proof the branch still makes sense.
+  the merged result and run the relevant suites after merging.
 - **Identify the revision the failing provider tested before changing branch history.**
   GitHub Actions PR jobs use the default PR merge checkout in
   [ci.yml](../../../../.github/workflows/ci.yml).
-  CircleCI checks out `pipeline.git.revision` directly in
-  [continue.yml](../../../../.circleci/continue.yml).
-  Compare that revision, base, toolchain, and selected suites with the local run.
+  CircleCI [checks the merge parents](../../../../.circleci/config.yml)
+  against the event’s base and head before checkout. Compare both parents,
+  the checkout, toolchain and failing suite with the local run.
   If the failure is an integration conflict, bring in the current base through the applicable branch or stack workflow.
