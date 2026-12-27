@@ -83,17 +83,25 @@ The owner answered all four questions on November 20. Each answer shaped the mer
 
 ### Q-01
 
+#### How should Where let an owner name their phone during setup?
+
 **Closed · R-01.** Setup should offer a name the owner can accept or edit. Leaving it blank uses the model. [Setup and registration](02-device-names.md#steps) keep that choice separate from recording permission.
 
 ### Q-02
+
+#### What should Where show when a device has no custom name or a model it cannot recognize?
 
 **Closed · R-01, R-02.** Prefer a familiar model name such as “iPhone 15 Pro”. Show an unknown identifier verbatim. [Plan 02](02-device-names.md) also covers older profiles that lack the identifier.
 
 ### Q-03
 
+#### Which shared records should preserve the device that made a manual change?
+
 **Closed · R-05, R-07.** Identify the author on the records Where already retains. The [inventory](03-action-attribution.md#coverage-inventory) applies that rule to replacements, clears and deletions. The December nickname decision limits the profile to its current name.
 
 ### Q-04
+
+#### How should Where fill in missing device identities in the owner’s backup?
 
 **Closed · R-06, X-01.** Repair the owner's history in a separate copy of the ZIP. Preserve known IDs. If the archive does not identify a single source for the missing values, require an explicit choice. [Plan 01](01-location-provenance.md) explains the mapping.
 

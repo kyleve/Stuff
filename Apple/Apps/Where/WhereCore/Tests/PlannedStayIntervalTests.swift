@@ -21,6 +21,13 @@ struct PlannedStayIntervalTests {
         let nextYear = try #require(planning.stayIntervals(intersecting: 2027, asOf: today).first)
         #expect(nextYear.dayCount == DayBounds(lower: 4, upper: 8))
         #expect(planning.stayIntervals(intersecting: 2025, asOf: today).isEmpty)
+
+        let range = today ... PlanningTestSupport.day(1, 6, year: 2027)
+        let intervals = planning.stayIntervals(intersecting: range, asOf: today)
+        #expect(intervals.map(\.stayID) == [stay.id])
+        #expect(intervals.first?.dayCount == DayBounds(lower: 4, upper: 8))
+        #expect(intervals.first?.possibleRange == stay.arrival.earliest ... range.upperBound)
+        #expect(intervals.first?.certainRange == stay.shortestRange)
     }
 
     @Test func clipsAnOngoingStayAfterTodayWithoutMovingItsStoredDates() throws {

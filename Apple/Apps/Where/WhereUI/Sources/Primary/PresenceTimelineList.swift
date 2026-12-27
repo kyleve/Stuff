@@ -22,6 +22,7 @@ struct PresenceTimelineList: View {
         case recorded(RegionStint.ID)
         case flight(FlightAssessment.ID)
         case planned(PlanningTimelineItem.ID)
+        case gap(ClosedRange<CalendarDay>)
         case estimate
 
         init(_ item: PresenceJourneyItem) {
@@ -63,7 +64,9 @@ struct PresenceTimelineList: View {
 
     var body: some View {
         let yearReport = report.report
-        let today = report.forecasts.today
+        let planning = report.yearPlanning
+        let today = planning?.today ?? report.forecasts.today
+        let selectedYear = CalendarDay.yearRange(report.selectedYear)
         let stints = yearReport
             .map { PresenceTimeline.stints(from: $0, calendar: report.calendar) } ?? []
         let recordedItems = PresenceJourneyItem.items(
@@ -72,18 +75,19 @@ struct PresenceTimelineList: View {
             year: report.selectedYear,
             calendar: report.calendar,
         )
-        let plannedItems = report.showsEstimatedTimeAndPlanning
-            ? PlanningTimelineItem.items(
-                planning: report.forecasts.planning,
-                year: report.selectedYear,
+        let plannedItems = planning.map { projection in
+            PlanningTimelineItem.items(
+                planning: projection.planning,
+                in: presentation == .full ? projection.range : selectedYear,
                 today: today,
             )
-            : []
+        } ?? []
         let forecasts = presentation == .full && report.showsEstimatedTimeAndPlanning
             ? report.primaryRegionForecasts : []
         let items = PresenceTimelineRows.Item.ordered(
             recorded: recordedItems,
             planned: plannedItems,
+            planningStart: max(today.adding(days: 1), selectedYear.lowerBound),
             estimateDay: forecasts.isEmpty ? nil : today,
             calendar: report.calendar,
         )
@@ -230,6 +234,18 @@ private struct EmptyPresenceTimeline: View {
                 whereSnapshot(name: "Itinerary", configurations: .fullContentPhoneLightDark) {
                     NavigationStack {
                         PresenceTimelineList(report: PreviewSupport.itineraryYearReportModel())
+                    }
+                },
+                whereSnapshot(
+                    name: "NewYear",
+                    // The year-bearing dates and gap duration must also fit when stacked.
+                    configurations: [
+                        .init(device: .iPhoneFullContent),
+                        .init(dynamicType: .accessibility5, device: .iPhoneFullContent),
+                    ],
+                ) {
+                    NavigationStack {
+                        PresenceTimelineList(report: PreviewSupport.newYearItinerary())
                     }
                 },
                 whereSnapshot(

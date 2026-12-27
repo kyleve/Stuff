@@ -2,9 +2,30 @@ import Foundation
 import WhereCore
 
 enum DateRangeFormatting {
+    /// The year ribbon supplies the year only for dates in the selected year.
+    static func timeline(
+        _ dates: ClosedRange<CalendarDay>,
+        selectedYear: Int,
+        calendar: Calendar,
+    ) -> String {
+        let start = dates.lowerBound.startOfDay(in: calendar)
+        let end = dates.upperBound.startOfDay(in: calendar)
+        if dates.lowerBound.year == selectedYear, dates.upperBound.year == selectedYear {
+            return abbreviated(start: start, end: end, calendar: calendar)
+        }
+        let format = Date.IntervalFormatStyle(
+            date: .abbreviated,
+            time: .omitted,
+            calendar: calendar,
+            timeZone: calendar.timeZone,
+        )
+        return format.format(start ..< end)
+    }
+
     /// Abbreviated month/day span, e.g. "Jan 3" or "Jan 3 – Jan 7".
     static func abbreviated(start: Date, end: Date, calendar: Calendar = .current) -> String {
-        let format = Date.FormatStyle.dateTime.month(.abbreviated).day()
+        let format = Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone)
+            .month(.abbreviated).day()
         if calendar.isDate(start, inSameDayAs: end) {
             return start.formatted(format)
         }

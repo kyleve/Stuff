@@ -213,43 +213,63 @@ On 2026-12-22 the owner expanded the earlier focus on existing worker flags to i
 
 ### Q-01
 
-**How far should weekly remediation go?** The owner answered on 2026-12-22 that a clear cause should also produce a separate fix PR. This settles R-08 in [phase 05](05-weekly-audit.md#when-to-prepare-a-fix). It supersedes a report-only interpretation. Status is `closed` after integration and review on 2026-12-22. No remaining blocker.
+#### Should a weekly ownership audit open a fix PR when it can establish the cause of a finding?
+
+The owner answered on 2026-12-22 that a clear cause should also produce a separate fix PR. This settles R-08 in [phase 05](05-weekly-audit.md#when-to-prepare-a-fix). It supersedes a report-only interpretation. Status is `closed` after integration and review on 2026-12-22. No remaining blocker.
 
 ### Q-02
 
-**Which ownership findings should block?** The owner answered on 2026-12-22 that gaps should warn, invalid declarations and unsafe skips should block, and uncertainty must keep full coverage. This settles R-03 and R-04 in [phase 01](01-explain-ownership.md#which-findings-stop-a-pr) and [phase 05](05-weekly-audit.md). Status is `closed` after integration and review on 2026-12-22. No remaining blocker.
+#### Which ownership findings should warn, and which should stop a PR?
+
+The owner answered on 2026-12-22 that gaps should warn, invalid declarations and unsafe skips should block, and uncertainty must keep full coverage. This settles R-03 and R-04 in [phase 01](01-explain-ownership.md#which-findings-stop-a-pr) and [phase 05](05-weekly-audit.md). Status is `closed` after integration and review on 2026-12-22. No remaining blocker.
 
 ### Q-03
 
-**Should we revisit job boundaries, and where does iOS run?** On 2026-12-22 the owner approved mapping tests to jobs and cleaning up job boundaries, with CircleCI required for iOS because of its timely Xcode availability. R-09, R-10 and X-05 apply to the [suite inventory](01-explain-ownership.md#map-suites-to-workers), execution in 02–04 and [adoption in 05](05-weekly-audit.md#retire-one-rule-at-a-time). Status is `closed` after [review](#plan-review) on 2026-12-22. No remaining blocker.
+#### Should we redraw CI job boundaries around test suites, and where should iOS tests run?
+
+On 2026-12-22 the owner approved mapping tests to jobs and cleaning up job boundaries, with CircleCI required for iOS because of its timely Xcode availability. R-09, R-10 and X-05 apply to the [suite inventory](01-explain-ownership.md#map-suites-to-workers), execution in 02–04 and [adoption in 05](05-weekly-audit.md#retire-one-rule-at-a-time). Status is `closed` after [review](#plan-review) on 2026-12-22. No remaining blocker.
 
 ### Q-04
 
-**Where should tool tests live?** The owner answered on 2026-12-22. Status is `closed` after [review](#plan-review) on the same date. Put each group's tests beside its code, including `Tools/Reports/Tests`. Keep shared fixtures in `Tools/Tests`. R-06 requires changing discovery and named imports together before moving the first test. This replaces the provisional flat test layout in [03](03-developer-tools.md#2-change-discovery-before-moving-the-first-test).
+#### Where should developer tool tests and their shared fixtures live?
+
+The owner answered on 2026-12-22. Status is `closed` after [review](#plan-review) on the same date. Put each group's tests beside its code, including `Tools/Reports/Tests`. Keep shared fixtures in `Tools/Tests`. R-06 requires changing discovery and named imports together before moving the first test. This replaces the provisional flat test layout in [03](03-developer-tools.md#2-change-discovery-before-moving-the-first-test).
 
 ### Q-05
 
-**Should the old Where commands remain available?** The owner answered on 2026-12-22. Status is `closed` after [review](#plan-review) on the same date. Update all repository callers and remove the original `Where/` directory. The two relocated commands are the explicit exception to compatibility for old paths in [04](04-apple-and-specifications.md#4-move-the-rest-of-where-together). R-07 keeps their flags and effects. Root launchers stay stable.
+#### Should the old Where command paths remain available after the directory moves?
+
+The owner answered on 2026-12-22. Status is `closed` after [review](#plan-review) on the same date. Update all repository callers and remove the original `Where/` directory. The two relocated commands are the explicit exception to compatibility for old paths in [04](04-apple-and-specifications.md#4-move-the-rest-of-where-together). R-07 keeps their flags and effects. Root launchers stay stable.
 
 ### Q-06
 
-**Should both browser suites share a Mac?** On 2026-12-22 the owner initially approved one matched split comparison with modest overhead for a meaningful gain. After [the provider trial](#why-move-the-selected-web-work), the owner accepted a longer combined job and withdrew the second Mac. This supersedes the experiment in the earlier revision. [Phase 05](05-weekly-audit.md#3-run-selected-web-suites-on-one-circleci-mac) uses one web Mac per selected attempt and no benchmark trigger. Status is `closed` for R-10 after [review](#plan-review) on the same date.
+#### Should the two browser suites share one CircleCI Mac or run on separate workers?
+
+On 2026-12-22 the owner initially approved one matched split comparison with modest overhead for a meaningful gain. After [the provider trial](#why-move-the-selected-web-work), the owner accepted a longer combined job and withdrew the second Mac. This supersedes the experiment in the earlier revision. [Phase 05](05-weekly-audit.md#3-run-selected-web-suites-on-one-circleci-mac) uses one web Mac per selected attempt and no benchmark trigger. Status is `closed` for R-10 after [review](#plan-review) on the same date.
 
 ### Q-07
 
-**How far should tool selection narrow once owners are proven?** The owner answered on 2026-12-22. Status is `closed` after [review](#plan-review) on the same date. A Reports edit must run Reports tests and every proven downstream consumer under existing required job names. [03](03-developer-tools.md#give-each-tool-suite-a-visible-owner) establishes the groups. [05](05-weekly-audit.md#retire-one-rule-at-a-time) enables verified reductions for R-01, R-08 and R-09.
+#### Which tests should CI run once it can prove who owns a changed tool?
+
+The owner answered on 2026-12-22. Status is `closed` after [review](#plan-review) on the same date. A Reports edit must run Reports tests and every proven downstream consumer under existing required job names. [03](03-developer-tools.md#give-each-tool-suite-a-visible-owner) establishes the groups. [05](05-weekly-audit.md#retire-one-rule-at-a-time) enables verified reductions for R-01, R-08 and R-09.
 
 ### Q-08
 
-**Where should BroadwayCatalog and RegionViewer live?** The owner answered on 2026-12-22. Status is `closed` after [review](#plan-review) on the same date. Keep each developer app beside its family. [04](04-apple-and-specifications.md#one-family-after-the-move) keeps BroadwayCatalog under Broadway and RegionViewer under Where for R-07. This resolves the possible exception to grouping by family.
+#### Where should the BroadwayCatalog and RegionViewer developer apps live?
+
+The owner answered on 2026-12-22. Status is `closed` after [review](#plan-review) on the same date. Keep each developer app beside its family. [04](04-apple-and-specifications.md#one-family-after-the-move) keeps BroadwayCatalog under Broadway and RegionViewer under Where for R-07. This resolves the possible exception to grouping by family.
 
 ### Q-09
 
-**When should web validation move to CircleCI macOS?** On 2026-12-22 the owner chose phase 05 alongside per-site selection, after 03 and 04. The [measured full runs](#why-move-the-selected-web-work) informed the choice. Replace the assumed GitHub Mac placement in [05](05-weekly-audit.md#3-run-selected-web-suites-on-one-circleci-mac). Skip web for proven unrelated edits, include every affected site and downstream consumer, and keep full coverage for shared or uncertain inputs. Status is `closed` for R-01, R-03, R-09 and R-10 after [review](#plan-review) on the same date. This request changes the plan on #808 only.
+#### When should web validation move to CircleCI macOS and begin selecting suites by affected site?
+
+On 2026-12-22 the owner chose phase 05 alongside per-site selection, after 03 and 04. The [measured full runs](#why-move-the-selected-web-work) informed the choice. Replace the assumed GitHub Mac placement in [05](05-weekly-audit.md#3-run-selected-web-suites-on-one-circleci-mac). Skip web for proven unrelated edits, include every affected site and downstream consumer, and keep full coverage for shared or uncertain inputs. Status is `closed` for R-01, R-03, R-09 and R-10 after [review](#plan-review) on the same date. This request changes the plan on #808 only.
 
 ### Q-10
 
-**How should we decide which apps to sign?** On December 22 the owner requested the dependency graph and actual changes for automatic archives, replacing the Subway Mosaic exception. Explicit requests, publication gates and the weekly audit retain their existing scope. Integrated in R-11 and [06](06-ci-and-distribution.md). Status is `closed` after [review](#plan-review).
+#### How should automatic archives choose which apps to sign?
+
+On December 22 the owner requested the dependency graph and actual changes for automatic archives, replacing the Subway Mosaic exception. Explicit requests, publication gates and the weekly audit retain their existing scope. Integrated in R-11 and [06](06-ci-and-distribution.md). Status is `closed` after [review](#plan-review).
 
 ## Plan review
 

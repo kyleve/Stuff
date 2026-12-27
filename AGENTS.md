@@ -1,7 +1,9 @@
 # Stuff — Repository contract
 
 **Optimize for the resulting system.** Treat every substantial change as an opportunity to improve the architecture it touches.
-Investigate structural causes of complexity before accommodating them. Prefer consistent conventions, clear ownership and designs that make ordinary future changes straightforward.
+Choose the simplest, well-structured design that preserves the required behavior and guarantees.
+When a change seems harder than it should be, trace the extra work to its source before adding a workaround. What does the problem require? What does the current design impose?
+Prefer consistent conventions, clear ownership and designs that make ordinary future changes straightforward.
 Accept additional implementation effort when it meaningfully improves simplicity, maintainability or safety.
 Reassess the design as implementation reveals new information, and leave the affected system easier to understand, extend and verify.
 

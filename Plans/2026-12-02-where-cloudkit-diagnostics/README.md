@@ -49,19 +49,27 @@ Settings reads the latest attempt in each direction directly from the observer. 
 
 ### What should we count? (Q-01, closed)
 
+#### What should Where record for each CloudKit attempt and each kind of local data change?
+
 The owner wants the outcome of each sync attempt and the kinds and counts of records that changed locally. We count operations. If two transactions each update Friday, the log shows two manual-day updates. These entries omit record contents and before-and-after comparisons (X-01).
 
 ### Where should the comparison happen? (Q-02, closed)
 
+#### How should someone inspect and compare sync activity from two phones?
+
 The owner chose a view on each phone and a file from each that can be compared later. Periscope, the log viewer Where already uses, can filter by source, follow new entries, page through older ones and export every match. That covers the trial without building a second browser or syncing logs through iCloud (X-02). [PeriscopeTools](../../Shared/Periscope/PeriscopeTools/README.md)
 
 ### Could we miss the first import on a new phone? (Q-03, deferred)
+
+#### What sync events and local changes could Where miss if the first import finishes before diagnostics start?
 
 Yes. An import can finish before Where starts saving logs to disk. Separately, when Where starts reading SwiftData history it takes the latest transaction as its starting point. A change before that point can be missing from the counts even when we have the CloudKit event.
 
 For the first trial we’ll label those gaps. They don’t block collecting subsequent activity. If we need the missing interval to diagnose setup, use the store identity and relaunch results from phase 01 and onboarding phase 00 to investigate what earlier events we can reliably recover. The existing bootstrap logging issue tracks general improvements to early capture. [Capture plan](01-observe-sync-and-store-changes.md) · [Onboarding plan](https://github.com/kyleve/Stuff/pull/627) · [STU-37](https://linear.app/kve/issue/STU-37)
 
 ### What belongs in Settings? (Q-04, closed)
+
+#### Which account and transfer details should the iCloud Sync Status page show?
 
 On December 2 the owner added the regular Settings page, specified its placement and supplied Ivory’s Sync Status screen as a visual reference. Where follows that layout with an account section and a row for each transfer direction. Where can report transfers for the store as a whole. Per-record times, confirmation that another phone received a change and a “Sync now” action are outside this read-only page (X-04). [Settings plan](03-settings-sync-status.md)
 

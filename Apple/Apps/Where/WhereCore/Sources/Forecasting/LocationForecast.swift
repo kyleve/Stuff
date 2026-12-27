@@ -53,7 +53,10 @@ public struct LocationForecast: Hashable, Sendable {
         let coverage = Coverage(
             region: region,
             stays: planning.stays,
-            future: PlanningSnapshot.futureRange(intersecting: report.year, asOf: today),
+            future: PlanningSnapshot.futureRange(
+                intersecting: CalendarDay.yearRange(report.year),
+                asOf: today,
+            ),
         )
 
         // An own-region day replaces a gap weight <= 1 or another region's 0;

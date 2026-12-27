@@ -245,7 +245,10 @@ struct LocationForecastModelTests {
         try await model.create(stay: stay)
         await model.refresh()
 
-        #expect(model.plannedPresence(on: PlanningModelTestSupport.today).possibleRegions.isEmpty)
+        let projection = YearPlanning(planning: model.planning, year: 2026, today: model.today)
+        #expect(projection.presence(on: PlanningModelTestSupport.today)?.possibleRegions
+            .isEmpty == true)
+        #expect(projection.range.upperBound == stay.departure.latest)
         #expect(model.plannedIntervals(intersecting: 2025).isEmpty)
         #expect(model.plannedIntervals(intersecting: 2026).first?.start == PlanningModelTestSupport
             .today.adding(days: 1))

@@ -45,7 +45,16 @@ public struct PlanningSnapshot: Hashable, Sendable {
         intersecting year: Int,
         asOf today: CalendarDay,
     ) -> [PlannedStayInterval] {
-        guard let future = Self.futureRange(intersecting: year, asOf: today) else { return [] }
+        stayIntervals(intersecting: CalendarDay.yearRange(year), asOf: today)
+    }
+
+    /// Clip once across the whole display range so a stay spanning New Year's
+    /// Day keeps one editable identity and one set of possible and certain days.
+    public func stayIntervals(
+        intersecting range: ClosedRange<CalendarDay>,
+        asOf today: CalendarDay,
+    ) -> [PlannedStayInterval] {
+        guard let future = Self.futureRange(intersecting: range, asOf: today) else { return [] }
         return stays.compactMap { stay in
             guard let possible = Self.intersection(stay.longestRange, future) else { return nil }
             return PlannedStayInterval(
@@ -67,8 +76,15 @@ public struct PlanningSnapshot: Hashable, Sendable {
         intersecting year: Int,
         asOf today: CalendarDay,
     ) -> [PlannedHomeInterval] {
+        homeIntervals(intersecting: CalendarDay.yearRange(year), asOf: today)
+    }
+
+    public func homeIntervals(
+        intersecting range: ClosedRange<CalendarDay>,
+        asOf today: CalendarDay,
+    ) -> [PlannedHomeInterval] {
         guard homeRegion != nil,
-              let future = Self.futureRange(intersecting: year, asOf: today)
+              let future = Self.futureRange(intersecting: range, asOf: today)
         else { return [] }
         var intervals: [PlannedHomeInterval] = []
         var current: PlannedHomeInterval?
@@ -134,12 +150,11 @@ public struct PlanningSnapshot: Hashable, Sendable {
     }
 
     static func futureRange(
-        intersecting year: Int,
+        intersecting range: ClosedRange<CalendarDay>,
         asOf today: CalendarDay,
     ) -> ClosedRange<CalendarDay>? {
-        let start = max(CalendarDay.yearRange(year).lowerBound, today.adding(days: 1))
-        let end = CalendarDay.lastDay(ofYear: year)
-        return start <= end ? start ... end : nil
+        let start = max(range.lowerBound, today.adding(days: 1))
+        return start <= range.upperBound ? start ... range.upperBound : nil
     }
 
     static func intersection(

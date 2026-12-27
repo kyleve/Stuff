@@ -16,8 +16,9 @@
                 preconditionFailure("Month snapshots require a loaded report")
             }
             do {
-                let months = try CalendarModel(report: report, persistenceKey: nil)
-                    .months(from: yearReport, focusedRegion: focusedRegion).get()
+                let model = CalendarModel(report: report, persistenceKey: nil)
+                let load = model.loadID(for: yearReport, focusedRegion: focusedRegion)
+                let months = try model.months(for: load).get()
                 guard let month = months.first(where: { $0.month == monthNumber }) else {
                     preconditionFailure("Month \(monthNumber) is missing from the fixture")
                 }

@@ -14,6 +14,7 @@ struct MonthGridView: View {
     let planningSummary: [PlanningRegionSummary]
     var compact = false
     var isAvailable = true
+    var showsYear = false
 
     @Environment(\.stylesheet) private var stylesheet
 
@@ -41,7 +42,11 @@ struct MonthGridView: View {
     }
 
     private var monthName: String {
-        month.startOfMonth.formatted(.dateTime.month(.wide))
+        if showsYear {
+            return WhereFormat.calendarMonthAndYear(month.startOfMonth, calendar: dateCalendar)
+        }
+        let format = Date.FormatStyle(calendar: dateCalendar, timeZone: dateCalendar.timeZone)
+        return month.startOfMonth.formatted(format.month(.wide))
     }
 
     private var accessibility: CalendarMonthAccessibility {
@@ -150,18 +155,16 @@ extension MonthGridView {
         compact: Bool = false,
         isAvailable: Bool = true,
     ) {
+        let planning = report.yearPlanning
         self.init(
             month: month,
             focusedRegion: focusedRegion,
             dateCalendar: report.calendar,
-            plannedPresence: { day in
-                guard report.showsEstimatedTimeAndPlanning else { return nil }
-                return report.forecasts.plannedPresence(on: day)
-            },
-            planningSummary: report.showsEstimatedTimeAndPlanning
-                ? report.forecasts.plannedRegionSummaries(in: month) : [],
+            plannedPresence: { planning?.presence(on: $0) },
+            planningSummary: planning?.summaries(in: month) ?? [],
             compact: compact,
             isAvailable: isAvailable,
+            showsYear: month.year != report.selectedYear,
         )
     }
 }

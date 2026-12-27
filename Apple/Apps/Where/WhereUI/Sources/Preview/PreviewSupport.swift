@@ -465,6 +465,25 @@
             } catch { preconditionFailure("Invalid preview stay: \(error)") }
         }
 
+        /// A single New Year's trip and a later stay with no estimate for February.
+        @MainActor
+        static func newYearItinerary() -> YearReportModel {
+            let model = plannedStayYearReportModel()
+            let newYear = plannedStay(
+                region: .california,
+                from: .init(year: year, month: 12, day: 28),
+                through: .init(year: year + 1, month: 1, day: 6),
+            )
+            let march = plannedStay(
+                region: .newYork,
+                from: .init(year: year + 1, month: 3, day: 1),
+                through: .init(year: year + 1, month: 3, day: 7),
+                id: UUID(),
+            )
+            model.forecasts.setPlanning(PlanningSnapshot(stays: [newYear, march], homeRegion: nil))
+            return model
+        }
+
         /// An itinerary with flexible windows, an overlap, and a completed stay.
         @MainActor
         public static func itineraryYearReportModel(homeRegion: Region? = .california)

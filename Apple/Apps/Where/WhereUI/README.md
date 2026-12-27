@@ -52,7 +52,7 @@ Tap any detailed date to inspect it, or hold briefly and slide across visible da
 
 The calendar initially opens at full size. It remembers the last zoom level separately for Your Year and each region through `WherePreferences`.
 `CalendarContentView` accepts an optional `CalendarZoomKey`; `nil` keeps zoom in memory without reading or writing preferences.
-Pinch inward or tap Show Year to see all twelve months in a three-column overview.
+Pinch inward or tap Show Year to see all twelve months and any extension through the last estimate in a three-column overview.
 Tap a month or pinch outward on it to zoom straight to that month. Day tooltips are available in the full-size grid.
 The full-size estimate panel sits below the overview grid. Tapping it opens its position in the detailed calendar.
 Visible months move and scale between their measured positions in each zoom level. The estimate panel moves at full size. `CalendarZoomTransitionState` accepts the nearest reachable position when a scroll edge prevents exact alignment. If the mode change finishes before the destination is ready, the outgoing tiles crossfade to the live calendar. Input returns when the tile movement or fallback fade finishes. Reduce Motion uses the ordinary crossfade without blocking input.
@@ -115,7 +115,7 @@ A report-year change waits for matching data before positioning. Stale visibilit
 Calendar sections and day rows measure eagerly so offscreen estimates cannot move a restored month.
 The timeline keeps its pinned overview outside the scrolling rows; large text places it in the content flow.
 Timeline stays also measure eagerly so resizing cannot shift the content origin.
-Timeline anchors refer to displayed stays, flights, or the estimate. The timeline opens at the estimate when available, below the recorded rows through today and any directly joined planned segment. Later rows continue underneath.
+Timeline anchors refer to displayed stays, flights, gaps, or the estimate. The timeline opens at the estimate when available, below the recorded rows through today and any directly joined planned segment. Later rows continue underneath.
 Switching between the calendar and timeline restores each view independently.
 
 On a wide window, Locations shows cards beside the selected region's calendar.
@@ -835,6 +835,12 @@ estimated days. Stays in other regions still count as time away when calculating
 these estimates. Recorded location-card rankings remain independent of plans.
 
 Calendar and Timeline mark explicit plans, possible dates, and Home assumptions.
+When viewing the current year in Your Year, both views extend through the last possible departure in the following year.
+Both calendar zoom levels show every month through that departure, including months without estimates.
+Timeline keeps a stay across New Year's Day in one row.
+From tomorrow through the last estimate, each stretch without an estimated location shows just its dates and duration.
+Home fills gaps through the end of the selected year or the last displayed departure, whichever comes later.
+Annual totals, the year ribbon, and calendars opened from Locations stay within the selected year.
 Each timeline stay opens its own editor. Future intent never becomes recorded history
 as dates pass. Appearance settings can hide estimates without removing plans or Home.
 The Estimated Time settings page also opens the planner.
@@ -1060,8 +1066,10 @@ Most calendar content images show one representative month built by `CalendarMod
 They use the production `MonthGridView` report initializer, including planning visibility,
 focus, and summaries, and shrink to their complete height at the normal content width.
 The month data is synchronous, so measurement is immediate while final pixel settling
-remains enabled. FullYear and HistoryColumn retain full month-list coverage. YearView
-keeps phone light/dark screen integration and a focused mode-picker trait matrix.
+remains enabled. FullYear, HistoryColumn, and NewYearDetail capture the complete month list.
+NewYearDetail and YearOverviewNewYear show the same trips across New Year's Day and
+in March, with February empty between them. YearView keeps phone light/dark screen integration
+and a focused mode-picker trait matrix.
 The distinct year-overview layouts retain their existing coverage, including AX5.
 Ordinary calendar scenario previews and Flyover keep full screens; the separate
 Snapshot subjects preview mirrors the focused image matrix.

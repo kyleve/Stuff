@@ -540,6 +540,8 @@ The owner subsequently selected Tailscale for private remote access. Q-17 brings
 
 ### Later decisions
 
+#### How should Mr Review pair devices and choose which reviews to offer them? Which device layouts and private install routes need coverage?
+
 These questions were initially deferred on December 6, 2026. The v1 inbox settles the discovery direction in Q-08. Pairing and distribution still need evidence from the local workflow. Neither blocks work through 04e.
 
 | ID | Status and decision | Evidence, impact and next action |
@@ -549,6 +551,8 @@ These questions were initially deferred on December 6, 2026. The v1 inbox settle
 | Q-09 | Deferred · Which device layouts and private install and update routes need release coverage? | Blocks finalizing [07](07-ios.md). Verify a development install for the iPhone trial in 05. Use the trial to settle the remaining distribution and device matrix with the owner. The shared target and native controls are decided. |
 
 ### PR review decisions
+
+#### How should Mr Review present PR changes, apply diff rules and submit code comments? When should PR review arrive in the rollout?
 
 The owner answered these questions on December 6, 2026. We incorporated the answers in the linked outlines and checked their agreement with the earlier decisions. All five are closed. GitHub submission here is a future user action in Mr Review. This planning request authorizes no submission of code feedback.
 
@@ -562,13 +566,19 @@ The owner answered these questions on December 6, 2026. We incorporated the answ
 
 ### Immediate discussion decision
 
+#### Can reviewers get an immediate reply while keeping edits and GitHub submissions as explicit actions?
+
 **Q-15 · Closed, December 6, 2026.** In chat the owner chose immediate conversation and batched changes. This extends Q-01 and Q-10. Keep the batch as the default. A question can get a reply before any commit. Only an explicit review or publication pass publishes plan discussion. Code questions stay private unless the reviewer selects text for a draft and submits it. See [the interaction](#ask-now-or-add-to-batch), R-19–20 and the [review findings](#plan-review). The local worker design and exact labels are proposals.
 
 ### Focus decision
 
+#### How should plans and PRs highlight review focus, and how can a reader collapse the rest of a plan?
+
 **Q-16 · Closed, December 6, 2026.** The owner requested highlights for existing PR focus areas, the same authoring opportunity in plans and a way to collapse the rest of a plan. [R-21 and R-22](#requirements) cover both. The linked bullet format, highlight styling, priority over configured folds and offering **Focus only** on code too are proposed design choices. See the [matched example](#read-just-the-focus-areas) and [review findings](#plan-review).
 
 ### Platform and controls
+
+#### Which devices should run Mr Review, and which controls should they use?
 
 - **Q-17 · Closed, December 6, 2026.** The owner replaced the web reader with an API and one iOS app running on macOS via Mac Catalyst. R-23 and X-07 supersede the previous delivery design. Keep Q-14’s ordering. Q-27 subsequently selects Swift and SwiftData. Local pairing details and the rollout split remain implementation choices.
 - **Q-18 · Closed, December 6, 2026.** The owner requires native iOS Liquid Glass controls for navigation, toolbars and chrome. [R-24](#requirements) applies from the first screen through [delivery](07-ios.md). The [layout examples](#native-navigation-and-liquid-glass) are proposals within that requirement.
@@ -577,21 +587,31 @@ Both decisions are integrated in the [execution order](#execution-order) and [re
 
 ### Configuration decision
 
+#### Where should Mr Review store reusable settings and temporary PR overrides, and which presentation levels should it offer?
+
 **Q-19 · Closed, December 6, 2026.** The owner requested root and nested `.mrreview` settings, committed reusable rules and temporary local PR overrides. The owner kept original order and then restored the fourth level, **Skim**, for compact previews. This revises Q-12. The four [presentation levels](#review-criticality) leave sign-off and agent review unchanged. R-15, R-22 and R-25 cover the result. TOML, matching precedence and the pinned base policy are proposals in [04b](04b-diff-rules.md). See the [review findings](#plan-review).
 
 ### Incremental review decision
+
+#### Which review ideas belong in the current plan, and how should reviewers pick up where they left off across devices?
 
 **Q-20 · Closed, December 6, 2026.** After comparing review and planning tools, the owner selected incremental review for this plan and requested a separate [roadmap](ROADMAP.md) for the other seven ideas. [R-26](#requirements) covers explicit marks, skips, comparisons, resume and continuity across devices. Adding [04d](04d-incremental-review.md) before private pairing and keeping personal progress on the Mac outside Git are proposals. The existing Git record of plan discussion and the owner’s resolution rule stay intact.
 
 ### Inbox decision
 
+#### Should the first release of Mr Review open to an inbox for both plan and PR reviews?
+
 **Q-21 · Closed, December 6, 2026.** The owner moved the review inbox from the roadmap into v1 as the home screen. [R-27](#requirements) applies to both plan and PR review. We interpret this as one list across reviews the owner explicitly makes available to each device, settling Q-08. The proposed [04e](04e-inbox.md) uses Mac-held personal state, native reminders and alerts when a device learns of new activity. Immediate delivery to a closed app is outside this proposal. Validate refresh and delivery limits in the phone trial.
 
 ### Sync decision
 
+#### How should Mr Review sync progress and drafts between devices and recover after offline use or a restart?
+
 **Q-22 · Closed, December 6, 2026.** The owner accepted REST plus live WebSocket updates from 01, persistent local caches, offline queues, cross-device progress and drafts, explicit handoff and restart recovery for v1. [R-28 through R-30](#requirements) share the [sync design](SYNC.md). Apple Push Notification service (APNs) moves to the roadmap. The exact cursor format, storage, refresh cadence and conflict controls are implementation proposals. Existing publication and resolution decisions stand.
 
 ### Visualization decisions
+
+#### Which built-in protocol viewers and custom embeds should Mr Review support? Which tools should authors use to build them?
 
 **Q-23 · Closed, December 6, 2026.** The owner selected built-in viewers through `.mrreview`, a common format for future types and TLA+ and PlusCal first. Explain how a protocol works and what changed. Step through counterexamples when available. Deliver [08](08-visualizations.md) after v1 under R-31–32. The exact TOML, parser coverage and evidence export are proposals.
 
@@ -601,29 +621,43 @@ Both decisions are integrated in the [execution order](#execution-order) and [re
 
 ### Guidance decision
 
+#### How should reviewers and agents capture guidance and apply it to the relevant implementation work?
+
 **Q-26 · Closed, December 6, 2026.** The owner accepted [scoped guidance](#carry-guidance-into-implementation) for v1 and explicitly included agent authors. R-35–36 cover both. The distinction between citing an existing rule and proposing a new requirement is a design default. Check the wording and authority controls in 03–04 before implementation. No change to execution authorization or owner resolution.
 
 ### Service and persistence decision
+
+#### Which language and persistence framework should Mr Review use for its app and Mac service?
 
 **Q-27 · Closed, December 6, 2026.** The owner endorsed the Swift stack and chose SwiftData to reuse repository tooling. This settles the language and local persistence under R-23 and R-28–30. [01](01-reader.md#use-swift-for-the-service-and-cli) starts with Hummingbird. Confirm package versions, deployment support and exact schema boundaries during implementation. [05](05-tailscale.md) adds service supervision. [Q-32](#pre-release-scope) simplifies updates for personal use.
 
 ### App structure decision
 
+#### Should both Mr Review app destinations follow Where’s module structure, startup pattern and styling conventions?
+
 **Q-28 · Closed, December 6, 2026.** The owner chose Where’s general structure for both app destinations, including LifecycleKit startup, a Core and UI split and Broadway for custom styles. R-23 and R-24 apply throughout. The module paths and exact launch steps are proposals to verify in 01. [App structure](#app-structure)
 
 ### Shared tooling guidance
+
+#### Which existing Stuff tools should Mr Review reuse for its About screen, launch diagnostics and snapshot tests?
 
 **Q-29 · Closed, December 6, 2026.** The owner suggested CreditKit for About, Where’s launch-time Inspector and SnapshotKit for testing. Treat these as [implementation guidance](#shared-app-tooling) for the shared app. Revisit the proposed timing as each feature lands.
 
 ### Mac service guidance
 
+#### Which existing repository patterns should the Mac mini service reuse for startup, process supervision and logging?
+
 **Q-30 · Closed, December 6, 2026.** The owner asked to draw on the repository’s proven architecture for the Mac mini process. Apply that direction to R-02 and R-23. The [service structure](#mac-service-structure), library names, supervisor integration and logging choice are proposals to verify in 01.
 
 ### Final reader and history review
 
+#### How should Mr Review organize its shared app, reuse capture inputs and distinguish plan review links from PR review links?
+
 **Q-31 · Closed, December 6, 2026.** The owner accepted the readiness findings and the three PR changes. [Start with a library](https://github.com/kyleve/Stuff/pull/665#discussion_r4819233660), [group the product](https://github.com/kyleve/Stuff/pull/665#discussion_r4819236018) and [distinguish plan and PR links](https://github.com/kyleve/Stuff/pull/665#discussion_r4819123456). Apply one input map to reading and recording. Test Git helpers, stale explanations, divergent captures and CI evidence. This updates Q-08 and the proposed handoff format.
 
 ### Pre-release scope
+
+#### How should personal installations handle version matching and local review state across breaking pre-release updates?
 
 **Q-32 · Closed, December 6, 2026.** The owner accepts exact build matching and loss of private state on breaking changes for personal installations. The [pre-release policy](#pre-release-updates) supersedes the earlier migration and independent upgrade proposals. Explicit local reset with a loss warning is the proposed interaction. Keep ordinary offline recovery and durable review records.
 

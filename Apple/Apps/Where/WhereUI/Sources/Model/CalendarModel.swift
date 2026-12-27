@@ -25,6 +25,7 @@ struct CalendarModel {
         let flightDayKeys: Set<CalendarDay>
         let referenceDay: Date
         let focusedRegion: Region?
+        let additionalMonths: [CalendarDay]
     }
 
     func loadID(for yearReport: YearReport, focusedRegion: Region?) -> LoadID {
@@ -35,32 +36,46 @@ struct CalendarModel {
             flightDayKeys: report.flightDayKeys,
             referenceDay: report.calendar.startOfDay(for: report.referenceDate),
             focusedRegion: focusedRegion,
+            additionalMonths: focusedRegion == nil ? report.yearPlanning?
+                .additionalMonths ?? [] : [],
         )
     }
 
-    func months(
-        from yearReport: YearReport,
-        focusedRegion: Region?,
-    ) -> Result<[CalendarMonth], Error> {
+    func months(for load: LoadID) -> Result<[CalendarMonth], Error> {
         Result {
-            try yearReport.calendarMonths(
+            let months = try load.report.calendarMonths(
                 calendar: report.calendar,
-                referenceDate: report.referenceDate,
-                missingDates: report.missingDayKeys,
-                evidenceDays: report.evidenceDayKeys,
-                flightDays: report.flightDayKeys,
-                focusedRegion: focusedRegion,
+                referenceDate: load.referenceDay,
+                missingDates: load.missingDayKeys,
+                evidenceDays: load.evidenceDayKeys,
+                flightDays: load.flightDayKeys,
+                focusedRegion: load.focusedRegion,
             )
+            // Later grids contain planning overlays only. Their days never enter the report.
+            return try months + load.additionalMonths.map { first in
+                try PresenceCalendar.month(
+                    year: first.year,
+                    month: first.month,
+                    regionsByDay: [:],
+                    calendar: report.calendar,
+                    referenceDate: load.referenceDay,
+                    flightDays: [],
+                )
+            }
         }
     }
 
-    /// The months to show in chronological order. Future months are omitted
-    /// unless a planned stay reaches into them; a past year shows the full year.
+    /// Both zoom levels make every month through the last estimate available.
     static func visibleMonths(
         _ months: [CalendarMonth],
         report: YearReportModel,
         focusedRegion: Region?,
     ) -> [CalendarMonth] {
+        // An extended calendar already ends at the last planned month. Keep the
+        // rest of this year available even if the first trip starts next year.
+        if let last = months.last, last.year > report.selectedYear {
+            return months
+        }
         guard
             let currentMonthStart = report.calendar
                 .dateInterval(of: .month, for: report.referenceDate)?

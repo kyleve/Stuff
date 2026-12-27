@@ -33,11 +33,15 @@ The starting point was a series of experiments. [#524](https://github.com/kyleve
 
 ### Q-01. What could we skip locally without changing an assertion?
 
+#### Can snapshot diagnostics skip identical pixel rows and still report the same differences?
+
 Closed November 18 for plan 01. In the faster local run, 150 pairs had different PNG bytes. The report inspected 806,324,211 pixels, but only 20,799,209 differed in RGB. An earlier profile of 110 captures attributed 16.094 s to diagnostics. The original calculation could tell us exactly whether skipping identical rows preserved the answer.
 
 The 727 ordinary captures without a reported difference also accumulated 25.772 s of comparison work, some of it already running in parallel. Bypassing the assertion for identical PNGs would need separate evidence about structural checks, sheet panels and recording precedence. [STU-124](https://linear.app/kve/issue/STU-124) records that earlier experiment and when to repeat it.
 
 ### Q-02. How could CI request less data and still check every image?
+
+#### Can each CI worker fetch only the reference images for its assigned suites, including any newly added suites?
 
 Closed November 18 for plan 02. Each worker fetched 877 files totaling 812.5 MiB by file size. Individual downloads took 19.3–54.6 s in the #528 runs. The suite inventory already knew where every test lived, so it could select the relevant directories even for newly added suites. [STU-146](https://linear.app/kve/issue/STU-146) covers the separate question of reusing cached objects.
 

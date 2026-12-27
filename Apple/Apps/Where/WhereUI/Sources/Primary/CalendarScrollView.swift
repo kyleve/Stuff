@@ -198,8 +198,8 @@ struct CalendarScrollView: View {
             y: startAnchor.y * viewportSize.height,
         )
         return (zoom.measurement?.frames ?? [:])
-            .first(where: {
-                $0.key.month.year == report.selectedYear && $0.value.contains(point)
+            .first(where: { target, frame in
+                frame.contains(point) && months.contains { $0.firstCalendarDay == target.month }
             })?.key
     }
 

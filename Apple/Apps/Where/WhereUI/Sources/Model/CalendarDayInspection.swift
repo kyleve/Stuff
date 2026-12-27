@@ -68,8 +68,7 @@ struct CalendarDayInspection {
         day = CalendarDay(from: cell.date, in: report.calendar)
         presence = CalendarDayPresence(
             cell: cell,
-            planned: report.showsEstimatedTimeAndPlanning ? report.forecasts
-                .plannedPresence(on: day) : nil,
+            planned: report.yearPlanning?.presence(on: day),
             focusedRegion: focusedRegion,
         )
         needsAttention = cell.needsAttention

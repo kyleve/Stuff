@@ -485,12 +485,13 @@ enum WhereFormat {
     static func calendarInspectionDay(
         _ day: CalendarDay,
         calendar: Calendar,
+        showsYear: Bool = false,
         abbreviated: Bool = false,
     ) -> String {
         let format = Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone)
             .weekday(abbreviated ? .abbreviated : .wide)
             .month(abbreviated ? .abbreviated : .wide).day()
-        return day.startOfDay(in: calendar).formatted(format)
+        return day.startOfDay(in: calendar).formatted(showsYear ? format.year() : format)
     }
 
     static func calendarAttachmentAction(count: Int) -> String {
@@ -588,6 +589,10 @@ enum WhereFormat {
 
     static func timelineRowAccessibility(region: String, range: String, days: Int) -> String {
         String(localized: .timelineRowAccessibility(region, range, dayCount(days)))
+    }
+
+    static func timelineGapAccessibility(range: String, days: Int) -> String {
+        String(localized: .timelineGapAccessibility(range, dayCount(days)))
     }
 
     static func planningRowAccessibility(

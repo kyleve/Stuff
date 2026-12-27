@@ -21,7 +21,7 @@ struct PlanningTimelineItemTests {
         )
         let items = PlanningTimelineItem.items(
             planning: .init(stays: [stay], homeRegion: nil),
-            year: 2026,
+            in: CalendarDay.yearRange(2026),
             today: today,
         )
         let item = try #require(items.first)
@@ -51,7 +51,7 @@ struct PlanningTimelineItemTests {
         )
         let uncertain = try #require(PlanningTimelineItem.items(
             planning: .init(stays: [flexible], homeRegion: nil),
-            year: 2026,
+            in: CalendarDay.yearRange(2026),
             today: today,
         ).first)
         #expect(!uncertain.continues(stint, calendar: calendar))
@@ -73,7 +73,7 @@ struct PlanningTimelineItemTests {
         )
         let items = PlanningTimelineItem.items(
             planning: .init(stays: [second, first], homeRegion: .california),
-            year: 2026,
+            in: CalendarDay.yearRange(2026),
             today: today,
         )
         #expect(items.map(\.start) == [
