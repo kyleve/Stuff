@@ -19,7 +19,7 @@ Both [the public API](README.md#q-09) and [the local store](README.md#q-12) are 
 
 - [What Where should write](#design-the-public-api-first) Which parts of SwiftData’s programming model would we want even if the database changed?
 - [A neighbor arrives during editing](#when-does-a-snapshot-advance) Which stay should a late lookup find? Advancing to newer data must preserve what the traveler typed and recheck what they confirmed.
-- [A second destination edit](#when-does-the-editor-see-spain) What should the caller use for the second edit? The first draft still remembers France.
+- [Two ways to return to France](#what-would-resetting-a-draft-do) Should resetting the form leave Spain staged? Compare it with deliberately choosing France again.
 - [One query for three uses](#one-query-for-three-uses) Which readers should refresh when France leaves the primary list? The picker changes and past visits still count.
 - [A saved region’s lifetime](#can-the-compiler-prevent-a-direct-delete) Can a generic helper delete settings that must survive? A device may have no local visits yet.
 - [A correction before its point](#can-one-query-supply-the-ids-for-another) Can we express this lookup without giving a calculation access to unrelated data? Watching only the current matches would miss the first point.
@@ -453,56 +453,60 @@ The store owns infrastructure and exposes a root context. Root reads see committ
 
 For [a standalone change](WhereModel.swift#L224-L239), the picker opens with a `Snapshot<PlannedStay>`. It contains the immutable stay and the [revisions behind it](#what-each-revision-tells-us). Calling `stay.editable()` creates a `Draft<PlannedStay>` without another read. If another device picks Italy, looking up the stay again on confirmation could make it appear that the traveler saw Italy. A plain `PlannedStay` from a report or archive has no revision information.
 
-The draft can tell CloudSyncKit the original revision, initial value and proposed value of each field. It can share the frozen snapshot and keep only the differences. The draft needs no live context, full commit tree or callback on each assignment. Tracking these differences leaves the [declared merge policy](#which-changes-compete) intact.
+**Keep the original values, their revisions, the current values and which fields the caller edited.** Copies can share the immutable starting value and store just the edited fields alongside it. An edit marks a field for comparison even when it returns to its original value. The editor can then reverse staged Spain back to France. At the outer save France already matches the saved trip, so the destination needs no write.
 
-For ordinary assignments, returning to the initial value removes the difference. Clearing an optional value is different from leaving it alone. Preserve explicit decisions separately, including [clearing a quarantined nickname](#when-a-quarantined-value-can-return) when the screen already shows the hardware name “iPhone”.
+In the standalone sketch, `root.save(trip)` checks and commits just that proposal in one transaction and returns the resulting snapshot. A subsequent edit starts there. For [a longer edit](WhereModel.swift#L247-L270), fetching a draft directly gives the same starting values and revisions as calling `editable()` on the stay visible in that editor.
 
-In the standalone sketch, `root.save(trip)` checks and commits just that proposal in one transaction and returns the resulting snapshot. A subsequent edit starts there. For [a longer edit](WhereModel.swift#L247-L270), the form can fetch a draft directly when it opens. That gives it the same starting values and revisions as reading the stay and calling `editable()` at that moment.
-
-Illustrative calls through WhereCore on separate UI events. Keep `editor` across prompts.
+Illustrative calls through WhereCore on separate UI events. Keep the same `TripEditor` across prompts.
 
 ```swift
 let editor = services.plannedStays.editTrip(stayID: stayID)
-var trip = try await editor.draft()
-trip.region = spain                   // Only the form sees Spain.
-try editor.updateDestination(trip)     // The next sheet sees Spain.
+var trip = try await editor.draft()   // France, departing March 10
+trip.region = spain
+var spare = trip
+spare.region = france
+
+try editor.updateDestination(trip)    // The editor now shows Spain.
+try editor.updateDestination(spare)   // The editor now shows France.
 ```
 
-WhereCore’s `updateDestination` calls `editor.update(trip, allowingOnly: \.region)`. The proposed restriction rejects the whole update if the draft also moves a date. A date change needs its own [neighbor preview](04-where.md#prove-one-workflow-before-moving-the-rest).
+### Which fields should the editor compare?
 
-`update` stages a copy of the changes and their original revisions in this editor. It creates no child commit. A rejected update leaves the editor unchanged. A new sheet reads the staged result. The calendar still shows France. Changes to the caller’s copy after handoff cannot alter either view.
+**The draft identifies the proposed fields. The editor compares them with its current staged values.** Move `spare.region = france` below the first update and the result is the same. In both cases the copy changed from Spain to France and the editor accepted Spain first.
 
-**What if the traveler picks France again before opening the sheet?** Under the current by-value proposal, compare the same assignment starting from two different drafts.
+Now let a sheet move the shared day to March 12 between those updates. Both copies still show March 10. Here is what the editor sees when it receives `spare`.
 
-| Set the region to France on… | Change to submit | Next sheet sees |
-| --- | --- | --- |
-| The first draft, based on France | None | **Spain** |
-| A fresh `editor.draft()`, based on Spain | Spain → France | **France** after `update` |
+| Field | In the editor | In the copy | What the editor does |
+| --- | --- | --- | --- |
+| Destination | Spain | France, edited | Stage France |
+| Departure | March 12 | March 10, untouched | Keep March 12 |
 
-In the second case, the two staged edits cancel at the outer save. Keep enough information about which staged version each draft saw to recognize a delayed copy of the first Spain edit. It must never silently reinstate Spain, even though the durable revision still matches. A fresh choice of Spain must work. [Q-09](README.md#q-09) leaves open whether `update` should return the next starting point directly.
+WhereCore’s [destination update](WhereModel.swift#L265-L270) calls `editor.update(trip, allowingOnly: \.region)`. Check the entire proposal before staging anything. Reject a proposed date edit because it needs its own [neighbor preview](04-where.md#prove-one-workflow-before-moving-the-rest). An old, untouched date in a copy cannot trigger that rejection.
+
+Keep the [order of staged changes](#what-the-commit-tree-preserves) so the sheet can still be checked against what it saw. An update creates no child commit. The calendar still sees the saved trip. Only the date move has an effect at the outer save. Without the sheet, the round trip to Spain and back produces no commit or upload.
+
+The comparison handles ordinary assignments. Preserve [explicit resolutions](#when-the-traveler-keeps-the-displayed-dates) separately, including [clearing a quarantined nickname](#when-a-quarantined-value-can-return) when the screen already shows “iPhone”. Keep the original revisions for [conflict checks](#saving-the-trip). A tablet choosing Italy can still require review. The model’s [merge policy](#which-changes-compete) remains in force.
 
 ### Can staging refresh the caller’s copy?
 
-The owner suggested [Broadway’s earlier setter](https://github.com/kyleve/Stuff/blob/76a45f13e48596744e4b9e444030de4cf37c3bc4/Shared/Broadway/BroadwayCore/Sources/CopyOnWrite.swift#L62-L71). Its `nonmutating set` writes directly into the shared box. This let copies of a context [reuse a stylesheet cache](https://github.com/kyleve/Stuff/blob/76a45f13e48596744e4b9e444030de4cf37c3bc4/Shared/Broadway/BroadwayCore/Sources/BStylesheets.swift#L51-L69). [Broadway’s test](https://github.com/kyleve/Stuff/blob/76a45f13e48596744e4b9e444030de4cf37c3bc4/Shared/Broadway/BroadwayCore/Tests/CopyOnWriteTests.swift#L71-L82) expects both copies to see that write.
+**Submitting a draft leaves every copy alone.** A fresh `editor.draft()` starts from the editor’s current view. The first draft still has its original France and its proposed Spain. It can be inspected or edited again without fetching the stay.
 
-Here `editor` is the underlying `EditContext`. Start in France and **copy after choosing Spain**. Copying earlier misses the difference because ordinary assignment separates the storage.
+[Broadway’s earlier setter](https://github.com/kyleve/Stuff/blob/76a45f13e48596744e4b9e444030de4cf37c3bc4/Shared/Broadway/BroadwayCore/Sources/CopyOnWrite.swift#L62-L71) let copies [share a stylesheet cache](https://github.com/kyleve/Stuff/blob/76a45f13e48596744e4b9e444030de4cf37c3bc4/Shared/Broadway/BroadwayCore/Sources/BStylesheets.swift#L51-L69). In an isolated trial, using that setter to advance a draft’s starting values left Spain staged if the copy changed before the first submission and France if it changed afterwards. Even editing and restoring an unrelated note could separate the storage and change the outcome. Keeping the comparison in the editor avoids that dependency.
 
-```swift
-trip.region = spain
-var spare = trip
-try editor.update(trip)
-spare.region = france
-try editor.update(spare)
-```
+**How should the editor recognize a retry?** After accepting France, resubmitting the unchanged `trip` must not reinstate Spain. A new choice of Spain must work. Values, edited fields and starting revisions can be identical in both cases. [Q-09](README.md#q-09) should compare ways to recognize a previously accepted field edit even when the caller later edits a different field. Keep this separate from retrying a [durable save](#saving-the-trip).
 
-| What accepting `trip` does to `spare` | What `spare` submits | Next sheet sees |
-| --- | --- | --- |
-| Leaves its original France baseline alone | No change | **Spain** |
-| Advances the shared baseline to Spain | Spain → France | **France** |
+### What would resetting a draft do?
 
-The direct setter gives the second result. Should identical copies count as one pending edit in this editor? Keep this choice open. If the copies share submission state, make that sharing explicit and confine it to the accepting editor. Staging in one editor cannot mark an edit submitted in another. Ordinary domain values and snapshots must stay independent.
+The owner wants to keep the originals for inspection and possible reset. Try a read-only `trip.original.region` and a mutating `trip.reset()`. These spellings and the reset behavior are proposals. A developer could inspect the original France alongside Spain without a database lookup.
 
-For independent drafts, the [current by-value handoff](WhereModel.swift#L259-L270) works for one submission. To keep editing the submitted value, compare returning a fresh draft, taking `inout` and a mutating `try trip.stage(in: editor)`. A failed handoff must leave both copies intact.
+Start each row with Spain staged, a copy showing Spain and an original destination of France. Call `editor.updateDestination(spare)` after the indicated operation.
+
+| Operation on the copy | Copy now shows | Proposed fields | Editor then shows |
+| --- | --- | --- | --- |
+| `spare.reset()` | France | None | **Spain** |
+| `spare.region = france` | France | Destination | **France** |
+
+Reset would restore the copy’s starting values and clear its local proposals. It would leave other copies, the editor’s staged work and its [Undo history](#rolling-back-a-child) alone. If the picker closes after reset, the parent still shows Spain. A picker that promises to put France back on the trip should submit that choice explicitly. To start editing from Spain, fetch a new draft from the editor.
 
 ### Saving the trip
 
@@ -525,11 +529,15 @@ At application and each enclosing save, recheck the proposed change against the 
 
 A nonempty sheet returns the commit it added to the editor. A no-op returns `nil`. The proposed `expecting:` argument checks the identity of the latest pending commit. A delayed retry must never undo a different commit. Accepting or undoing the sheet changes the editor’s observable state in one step. Neither operation changes root readers or queues an upload. An editor-wide rollback discards its own work and accepted children together. Rolling back pending work cannot retract a published commit.
 
-Compare the proposed changes with the draft’s original values and the receiving context’s current state. Recheck the [session and history](#check-access-before-editing), object identity and revisions when accepting the work and at each save. A detached value grants no write access. Validate the [complete result](#when-to-validate) at commit. A [date edit](#when-a-hidden-arrival-can-return) can settle a known conflict without writing the untouched date. Account separately for [explicit resolutions](#when-the-traveler-keeps-the-displayed-dates).
+Use the draft’s original values and revisions for validation and to check for intervening changes. Compare [the fields the caller edited](#which-fields-should-the-editor-compare) with the receiving context’s current state. Determine the final effect against the authorized baseline for the outer save.
+
+Recheck the [session and history](#check-access-before-editing), object identity and revisions when accepting the work and at each save. A detached value grants no write access. Validate the [complete result](#when-to-validate) at commit. A [date edit](#when-a-hidden-arrival-can-return) can settle a known conflict without writing the untouched date. Account separately for [explicit resolutions](#when-the-traveler-keeps-the-displayed-dates).
 
 If the only change is France to Spain and back before the outer save, there is no durable revision, root notification or upload. This holds even if the sheet first committed Spain to the parent. If the dates still change, the outer commit must carry their effects without publishing a region edit for either Spain or France. Saving Spain to the root and then saving France expresses a new choice, even if uploads can be combined.
 
-A successful save advances the baseline. A failed save keeps the inputs available while access remains valid. If a reply is lost, the proposed `root.save` retries the same submission. Calling `changeDestination` again would start a new attempt. Drop the reply after Spain commits, then deliver a newer choice of Italy before retry. Require one Spain commit, Italy still current and no new prompt for the completed operation. A late receipt cannot replace newer typing.
+Start a new standalone edit from the snapshot returned by `root.save`. After a trip editor saves, read the saved trip to begin another edit. Existing copies retain their starting values and revisions. A failed save keeps the inputs available while access remains valid.
+
+If a reply is lost, the proposed `root.save` retries the same submission. Calling `changeDestination` again would start a new attempt. Drop the reply after Spain commits, then deliver a newer choice of Italy before retry. Require one Spain commit, Italy still current and no new prompt for the completed operation. A late receipt cannot replace newer typing.
 
 If another writer extends the stay, use the current departure and its original author when applying a destination edit. The editor can refresh untouched fields without mutating a detached copy or changing what the traveler approved. If the same field changed before Save, preserve the proposed edit and recheck the preview with the traveler. Apply the same check when a child saves after its parent changed. A known account switch, history replacement or retirement invalidates stale work, including callbacks still in flight.
 
@@ -1279,10 +1287,11 @@ Let the consumer register an optional callback on the [store](#check-access-befo
 - December 27 · [Q-09](README.md#q-09) records the owner’s choice of a shared query and restricted inputs. [Q-14](README.md#q-14) tracks the evidence needed to reuse a saved result.
 - December 27 · [Q-09](README.md#q-09) separates [private edits from staged changes](#when-does-the-editor-see-spain). The earlier sketch left the original values with the context. Carrying them in the draft lets the caller edit the version on screen without registering every copy.
 - December 27 · The owner chose [stable snapshots and deferred relationships](#when-does-a-snapshot-advance) in [Q-09](README.md#q-09). This extends the earlier single-read guarantee across a reader’s lifetime. [Q-12](README.md#q-12) compares how each store can release old versions automatically.
+- December 27 · Under [Q-09](README.md#q-09), the owner chose [comparison in the editor](#which-fields-should-the-editor-compare) and keeping each field’s original value. This supersedes the proposal to drop an edit as soon as its value returns to the original. [Reset](#what-would-resetting-a-draft-do) and retry handling still need review.
 
 ## Refinement and resume point
 
-**Next design review.** Decide what [submitting a draft](#can-staging-refresh-the-callers-copy) means for a copy made just before submission. Walk [an editor with a pending sheet](#advance-an-editor-with-work-in-progress) through refresh, Undo and cancellation. Decide what a caller must pass to a model method. Try [the sample and correction queries](#can-one-query-supply-the-ids-for-another) in all three roles. Check the [lifetime declaration](#how-long-does-a-saved-region-live) against a direct delete and a bulk replacement. Compare [the two registration paths](#describe-the-sync-model). No library work has started.
+**Next design review.** Compare [reset with a reversal](#what-would-resetting-a-draft-do) and distinguish [retrying Spain from choosing it again](#can-staging-refresh-the-callers-copy). Walk [an editor with a pending sheet](#advance-an-editor-with-work-in-progress) through refresh, Undo and cancellation. Decide what a caller must pass to a model method. Try [the sample and correction queries](#can-one-query-supply-the-ids-for-another) in all three roles. Check the [lifetime declaration](#how-long-does-a-saved-region-live) against a direct delete and a bulk replacement. Compare [the two registration paths](#describe-the-sync-model). No library work has started.
 
 **Before implementation.** Resolve the API choices that affect the first editor and identify what must survive a save under [Q-06](README.md#q-06). The three completed experiments supply test cases. None demonstrates durability. Agree on the expected results and useful latency and resource targets for [Q-12](README.md#q-12) before measuring either candidate.
 

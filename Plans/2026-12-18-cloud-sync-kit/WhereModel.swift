@@ -256,14 +256,14 @@ final class TripEditor {
         self.editor = editor
     }
 
-    /// If the form needs a draft immediately, read and detach in one call.
-    /// A later call starts from the editor's view, including any accepted sheet.
+    /// Each draft keeps the values and revisions it opened with. Fetch again
+    /// to start from the editor's current view, including any accepted sheet.
     func draft() async throws -> Draft<PlannedStay> {
         try await editor.draft(PlannedStay.self, id: stayID)
     }
 
-    /// Reject the whole update if it also changes dates. Those edits need
-    /// their own preview, including the traveler's choice of neighbors.
+    /// Compare the proposed region with the staged destination. An untouched
+    /// date can be stale. A proposed date edit requires its own preview.
     func updateDestination(_ trip: Draft<PlannedStay>) throws {
         guard trip.id == stayID else { throw PlannedStayRecord.ValidationError.mismatchedStayID }
         try editor.update(trip, allowingOnly: \.region)

@@ -235,8 +235,20 @@ Read [WhereModel.swift](WhereModel.swift) alongside today’s [preview](../../Ap
 
 - **One destination.** Keep the `Snapshot<PlannedStay>` that showed France when the picker opened. Let the tablet’s change to Italy arrive before the traveler picks Spain. Keep Spain available for review and Italy in the store. Reading Italy by ID on the tap and silently overwriting it would fail this check. Repeat with a [deleted stay](../../Apple/Apps/Where/WhereCore/Tests/PlannedStayCoordinatorTests.swift#L340-L352). Saving cannot recreate it.
 - **A trip with a sheet.** Fetch a draft from the editor and change France to Spain. An editor read still shows France. After `updateDestination`, a new sheet sees Spain. Accept the move from March 10 to 12. Undo the sheet and save. The forecast should show Spain and both original March 10 endpoints.
-- **A second edit before the sheet.** After staging Spain, change the original copy back to France. The editor must still show Spain. Start a fresh draft there and stage France. The sheet must now show France. Saving without any other changes should produce no commit or upload.
-- **A copy made just before submission.** Choose Spain, copy the draft, then stage the original. Set the copy back to France and submit it too. Compare the [two possible sheet results](02-local-contexts.md#can-staging-refresh-the-callers-copy) before choosing how drafts share a baseline.
+
+**Two destination submissions.** Choose Spain, copy the draft and change the copy to France. Compare the picker, parent editor and calendar after each step.
+
+| Step | Picker showing the copy | Parent editor | Calendar |
+| --- | --- | --- | --- |
+| Before either submission | France | France | France |
+| Stage the first draft | France | Spain | France |
+| Submit the copy | France | France | France |
+
+Repeat with [the other timing](02-local-contexts.md#which-fields-should-the-editor-compare). Choose France in the copy after Spain is staged. The parent must still show Spain until the copy is submitted. Saving either sequence without other changes produces no commit or upload.
+
+- **A sheet between submissions.** Start both devices in France. Disconnect the tablet and save Italy on it at 09:00 UTC. On the same day after 10:00 UTC, run each timing on the phone with an accepted March 12 move between submissions. Require France and both March 12 endpoints on the phone. Check the sheet against the Spain it saw. Save before reconnecting. After [sync](03-transport.md#what-must-the-receiver-know), both calendars must show Italy and both March 12 endpoints. A stray France edit would have a later time and could overwrite Italy.
+- **A delayed retry.** After the editor accepts France but before saving, deliver the original Spain submission again. The editor must stay on France. Deliberately choosing Spain on a fresh draft must still work.
+- **Discarding a local edit.** Try the proposed [reset](02-local-contexts.md#what-would-resetting-a-draft-do) instead of choosing France. Require France on that copy, Spain on its sibling and Spain in the parent after the picker closes. An untouched draft fetched before staging Spain must also leave Spain alone.
 
 Try passing a draft that changes both the destination and departure to `updateDestination`. Reject both changes. Preserve the [displayed proposal](../../Apple/Apps/Where/WhereUI/Sources/Forecasting/PlannedStayEditorModel.swift#L269-L277) for a date change, including any deliberate decision to exclude the neighbor.
 
@@ -552,6 +564,7 @@ Require an independently verified restore, a trustworthy first read, a way to pr
 - December 20 · The owner chose [one verified export](#start-one-history-from-one-verified-export) because the participating phones can be reconciled together. Importing on every phone would risk two baselines.
 - December 26 · The [branch review](README.md#plan-review) traced the existing launch and editor paths. Retain the opening through setup, preserve untouched fields during a move and check the first forecast separately from ongoing observation. The call sites are proposals under [Q-09](README.md#q-09).
 - December 27 · [Q-09](README.md#q-09) allows both automatic and user-initiated refresh. Exercise [the same new neighbor](#when-a-neighbor-arrives-after-opening) in each mode.
+- December 27 · Check [the second submission and reset](#prove-one-workflow-before-moving-the-rest) against the [editor comparison rule](02-local-contexts.md#which-fields-should-the-editor-compare). Use an earlier tablet edit so an accidental destination write would be visible.
 
 ## Refinement and resume point
 

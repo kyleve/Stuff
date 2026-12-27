@@ -12,7 +12,7 @@ WhereCore declares what changes mean and reads current values through a context.
 
 - [The API Where needs](02-local-contexts.md#design-the-public-api-first) Would moving a shared day or reading a day of GPS history look different to the caller if the database changed?
 - [A snapshot held across a sync](02-local-contexts.md#when-does-a-snapshot-advance) What should Show Latest Changes do with an accepted sheet? A new neighbor can change which stays a move would affect.
-- [A second destination edit](02-local-contexts.md#can-staging-refresh-the-callers-copy) If a traveler chooses Spain and the app copies the draft, should submitting one copy also mark the other as submitted?
+- [Returning to France](02-local-contexts.md#what-would-resetting-a-draft-do) Should resetting the form leave Spain staged? Both reset and choosing France put France back on screen.
 - [A shared query](02-local-contexts.md#one-query-for-three-uses) How do the two queries distinguish primary choices from retained regions? Making France non-primary must preserve earlier GPS matches.
 - [Registering the model](02-local-contexts.md#describe-the-sync-model) Should a database list every type or follow declared ownership from `Account`? An empty collection still needs a registered child type.
 - [Moving the shared day](02-local-contexts.md#which-context-does-a-model-method-use) Can the caller tell which draft it edits after the traveler confirms? A late callback must never write into a different editor.
@@ -23,7 +23,7 @@ WhereCore declares what changes mean and reads current values through a context.
 
 **December 27, 2026 · Phase 02 design** · [STU-391](https://linear.app/kve/issue/STU-391) · [#754](https://github.com/kyleve/Stuff/pull/754). The owner asked to separate the public API from the choice of local storage. The [previous checkpoint](https://github.com/kyleve/Stuff/blob/9e3dd312ed9b0cb1f83254a7011358e04dfde741/Plans/2026-12-18-cloud-sync-kit/README.md#planning-checkpoint) and [plan review](#plan-review) record the completed experiments and their limits.
 
-[Q-13](#q-13) settled relationship counts. Under [Q-09](#q-09) the owner agreed to [deferred relationships and retained snapshots](02-local-contexts.md#when-does-a-snapshot-advance). Next, review what [a copied draft](02-local-contexts.md#can-staging-refresh-the-callers-copy) sees after submission and when an editor should [advance](02-local-contexts.md#advance-an-editor-with-work-in-progress). [Q-14](#q-14) tracks when a saved answer is safe to reuse. Compare stores under [Q-12](#q-12) and settle [Q-11](#q-11) before choosing durable formats. No library implementation, personal export, live sync or rollout is authorized here.
+[Q-13](#q-13) settled relationship counts. Under [Q-09](#q-09) the owner chose [stable snapshots](02-local-contexts.md#when-does-a-snapshot-advance) and [comparison of edited fields in the editor](02-local-contexts.md#which-fields-should-the-editor-compare). Next, review [reset](02-local-contexts.md#what-would-resetting-a-draft-do), [retries](02-local-contexts.md#can-staging-refresh-the-callers-copy) and when an editor should [advance](02-local-contexts.md#advance-an-editor-with-work-in-progress). [Q-14](#q-14) tracks when a saved answer is safe to reuse. Compare stores under [Q-12](#q-12) and settle [Q-11](#q-11) before choosing durable formats. No library implementation, personal export, live sync or rollout is authorized here.
 
 ## Execution order and planning horizon
 
@@ -42,7 +42,7 @@ The current horizon is the **caller experience in 02 and 04**. The results of 01
 
 | Decision | What is still missing |
 | --- | --- |
-| [Q-09 · Public API](#q-09) | Settle draft copies, editor refresh, context access, lifetime declarations, query composition and model registration. |
+| [Q-09 · Public API](#q-09) | Settle draft reset and retries, editor refresh, context access, lifetime declarations, query composition and model registration. |
 | [Q-14 · Saved calculations](#q-14) | Identify what lets a device trust a saved result after delayed delivery or restart. |
 | [Q-12 · Local persistence](#q-12) | Compare local-only SwiftData and direct SQLite against the same calls, recovery checks and workloads. |
 | [Q-06 · Complete delivery](#q-06) | Reconcile the [two stalls](03-transport.md#can-a-complete-set-of-commits-still-stall) and preserve decisions through checkpoint cleanup. |
@@ -229,7 +229,7 @@ Preserve Swift value semantics and the ability to create values without a databa
 | Change | One deliberate mutation, including a clear or deletion. Retain its identity, original time, author and enough evidence to distinguish supersession from concurrent edits. |
 | Commit | An identifiable unit applied atomically to one context. Only the saved outer tree is transferred. Its identity and authored content stay fixed across batching, retries and delivery in parts. |
 | ReadSnapshot | A [stable local view](02-local-contexts.md#when-does-a-snapshot-advance) tied to a read revision. Retain it for later lookups. A separate `Snapshot<PlannedStay>` carries one stay and its original revision for editing. Neither proves all remote history has arrived. |
-| Draft | A [detached editable value](02-local-contexts.md#when-does-the-editor-see-spain) that remembers the version it started from. A context sees changes only when the caller submits them. |
+| Draft | A [detached editable value](02-local-contexts.md#when-does-the-editor-see-spain) with its starting values and revisions, current values and a record of which fields were edited. |
 | Context | A scope for reading, observing and applying commits. An editor can undo its newest pending commit or discard all staged work. Only the outer save makes editing work durable and visible to root readers. An import context persists pending input separately. |
 
 ## What Where actually needs
@@ -287,7 +287,7 @@ A [stay date edit](02-local-contexts.md#when-a-hidden-arrival-can-return) accept
 
 ### Commit and undo atomically (R-03)
 
-Keep [drafts independent](02-local-contexts.md#when-does-the-editor-see-spain) until explicit handoff. Preserve the starting values and revisions through staging. A sheet can see the parent’s staged edits while the calendar still sees the committed trip.
+Keep [drafts independent](02-local-contexts.md#when-does-the-editor-see-spain) across submissions. Preserve their starting values and revisions. The context [compares the edited fields](02-local-contexts.md#which-fields-should-the-editor-compare) with its own staged view. A sheet can see the parent’s staged edits while the calendar still sees the committed trip.
 
 Run each [action](02-local-contexts.md#declaring-a-linked-move) in a child context. Declare linked fields explicitly. One action can declare [independent links](02-local-contexts.md#one-save-two-shared-days) and validate the whole mutation. Validate authored changes and the complete result at every commit, including nested actions. Validate and undo the newest pending commit with its subtree atomically.
 
@@ -616,9 +616,9 @@ December 27 · The owner wants to avoid tying Where’s API to a persistence fra
 
 December 27 · The owner chose [queryable relationships](02-local-contexts.md#follow-a-relationship-without-loading-its-members) and [snapshots bound to a revision](02-local-contexts.md#when-does-a-snapshot-advance). Expect most readers to stay open for minutes or hours and some longer. Release old versions automatically. Where can follow updates or let the traveler choose Show Latest Changes. Review [Undo in a manually refreshed editor](02-local-contexts.md#rolling-back-a-child) and the exceptional cases that can invalidate a reader.
 
-December 27 · The owner suggested [Broadway’s direct storage write](02-local-contexts.md#can-staging-refresh-the-callers-copy) for `editor.update(trip)`. Should accepting one submission also advance the baseline of an identical copy made just before submission? The Swift spelling depends on that choice.
+December 27 · The owner chose [comparison in the editor](02-local-contexts.md#which-fields-should-the-editor-compare). Submitting a second choice of France reverses Spain even if the traveler edited the copy before submitting Spain. An untouched departure must preserve the sheet’s move. The [Broadway trial](02-local-contexts.md#can-staging-refresh-the-callers-copy) showed why the result must be independent of whether copies still share storage. How can the editor distinguish an old submission from a fresh choice?
 
-December 27 · Following the [question about inline edits](https://github.com/kyleve/Stuff/pull/754#discussion_r5067075003), the owner proposed keeping the original revision, initial value and edited value with each field. The owner agreed that [a draft stays detached until explicit handoff](02-local-contexts.md#when-does-the-editor-see-spain). The [Swift sketch](WhereModel.swift#L224-L270) tries both editing an immutable snapshot and fetching a draft directly. Should `update` return a fresh starting point for another edit? The type names and [action interface](02-local-contexts.md#declaring-a-linked-move) remain open.
+December 27 · Following the [question about inline edits](https://github.com/kyleve/Stuff/pull/754#discussion_r5067075003), the owner chose [detached drafts](02-local-contexts.md#when-does-the-editor-see-spain) and keeping original field values for inspection and a possible [reset](02-local-contexts.md#what-would-resetting-a-draft-do). The [Swift sketch](WhereModel.swift#L224-L270) shows both ways to start editing. Reset behavior, the API spelling and the [action interface](02-local-contexts.md#declaring-a-linked-move) remain open.
 
 December 27 · The owner endorsed [one `Query` value for three uses](02-local-contexts.md#one-query-for-three-uses). Restricting derivations to declared queries makes the dependencies visible without tracking arbitrary Swift reads. Can [a day’s samples supply the IDs for its corrections](02-local-contexts.md#can-one-query-supply-the-ids-for-another) while keeping both reads in the same snapshot? The exact API and enforcement remain open.
 
@@ -704,6 +704,10 @@ December 27 · Reviewed [detached drafts](02-local-contexts.md#when-does-the-edi
 December 27 · Reviewed [retained snapshots](02-local-contexts.md#when-does-a-snapshot-advance) from `4f8b14f59` and rechecked [#754](https://github.com/kyleve/Stuff/pull/754) feedback at 19:33 UTC. Architecture review separated the local view from the last saved commit. An independent reader rechecked [both copy outcomes](02-local-contexts.md#can-staging-refresh-the-callers-copy) and what “current” means on S42. Technical review caught missing membership evidence, a refresh racing with typing and an [overlap warning](04-where.md#when-a-neighbor-arrives-after-opening) that could read a different revision. Rechecked those cases against the revised examples and Where’s preview rules.
 
 Isolated Swift 6.4.2 runs reproduced both outcomes with Broadway’s earlier wrapper. Where’s `PlannedStayEdit` gave identical results with all stays and with matching arrivals in 1,536 synthetic departure-only cases using stand-in date and stay types. The [SQLite check](02-local-contexts.md#compare-local-stores) used two readers in one process. The sketches passed parsing and formatting. These checks leave the generated API, editor integration and long-lived storage costs open under [Q-09](#q-09) and [Q-12](#q-12).
+
+December 27 · Reviewed [draft comparisons](02-local-contexts.md#which-fields-should-the-editor-compare) from `751593d57` and rechecked [#754](https://github.com/kyleve/Stuff/pull/754) feedback at 20:13 UTC. Architecture review separated original values from edits to submit. An independent reader rechecked [both submission orders](04-where.md#prove-one-workflow-before-moving-the-rest) and what the parent shows after [reset](02-local-contexts.md#what-would-resetting-a-draft-do). Technical review tightened the distinction between staging and saving and verified that an earlier Italy edit would expose a stray France write.
+
+Eight isolated Swift 6.4.2 cases used stand-in values to vary when the copy was edited, whether the caller reset or reassigned it and whether a date changed in the editor. They preserved untouched dates and the original values. A fresh Spain choice and a retry could have identical values, edited fields and starting revision. [Q-09](#q-09) leaves retry recognition and reset behavior open. The sketches passed parsing and formatting. Neither the app nor synchronization ran for this update.
 
 ## Review and delivery
 
