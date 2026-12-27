@@ -1,32 +1,32 @@
 # 06 · Build RegionKit’s catalog and outlines in Python
 
-- Status: executing
+- Status: complete
 - Depends on: [02 · Inventory and trials](02-boundary-trials.md), [04.2 · Python import checks](04.2-python-fixtures.md)
 - Shared context: [Overview](README.md)
 
 ## Summary
 
-RegionKit maintainers will regenerate the checked-in catalog, boundaries and outlines with Python alone. The app build still packages those files without running a generator.
+RegionKit maintainers regenerate the checked-in catalog, boundaries and outlines with [Python alone](#outcome). The app build still packages those files without running a generator.
 
 1. **Use one local command.** `./regions` shows help. `generate` and `check` need only Python’s standard library and reviewed files. Reserve geographic data libraries (GIS) for conversion.
-2. **Catch missing outlines at export.** Keep `regions.json` as the index. Swift will still load each drawing from its own file on demand. Remove the Swift exporter and automatic reconstruction in the app. Keep zoom-dependent map detail in Swift.
+2. **Catch missing outlines at export.** Keep `regions.json` as the index. Swift loads each drawing from its own file on demand. It no longer generates fixed outlines or repairs them on the device. Swift still handles zoom on interactive maps.
 3. **Keep recovery explicit.** Reject stale candidates. After an interruption, `./regions recover` starts the install over with the new files the interrupted command prepared. It stops there. Request any later changes separately.
 
 ## Why change the whole command?
 
-The [tracking verifier](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Apple/Apps/Where/RegionKit/Tools/tracking_accuracy.py#L265-L294) measures error on the bytes the app will read. The [offline builder](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Apple/Apps/Where/RegionKit/Tools/generate-regions.rb) must be able to encode the same polygons from the checked-in files. Today the verifier calls the same Ruby encoder as the offline builder. If only the verifier switched to a Python encoder, the two implementations could disagree about rounding or ring order.
+The [tracking verifier](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Apple/Apps/Where/RegionKit/Tools/tracking_accuracy.py#L265-L294) measures error on the bytes the app will read. The [offline builder](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Apple/Apps/Where/RegionKit/Tools/generate-regions.rb) must be able to encode the same polygons from the checked-in files. Before 06 the verifier called the same Ruby encoder as the offline builder. If only the verifier switched to a Python encoder, the two implementations could disagree about rounding or ring order.
 
-![North American replay today crosses from Ruby to Python and back to Ruby. The proposed command, converter and polygon encoder run in one Python process.](illustrations/region-encoder.svg)
+![North American replay used to cross from Ruby to Python and back to Ruby. The command, converter and polygon encoder run in one Python process.](illustrations/region-encoder.svg)
 
-Use one Python encoder for Tiny Well-Known Binary (TWKB), the app’s polygon format. The diagram follows certification. Everyday builds skip conversion and call the encoder directly.
+Both paths now use [one Python encoder](../../Apple/Apps/Where/RegionKit/Tools/tiny_wkb.py) for Tiny Well-Known Binary (TWKB), the app’s polygon format. The diagram follows certification. Everyday builds skip conversion and call the encoder directly.
 
-The builder also [compiles nine Swift files](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Apple/Apps/Where/RegionKit/Tools/region_artwork.rb#L11-L17) and [a command](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Apple/Apps/Where/RegionKit/Tools/ExportArtwork.swift) to calculate fixed outlines. That shares code with the app because [the loader](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Apple/Apps/Where/RegionKit/Sources/RegionArtwork+Loading.swift#L11-L27) can rebuild missing drawings. The owner considers a missing drawing an export error. Removing this recovery path means **only the builder needs to produce fixed outlines**.
+The former builder also [compiled nine Swift files](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Apple/Apps/Where/RegionKit/Tools/region_artwork.rb#L11-L17) and [a command](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Apple/Apps/Where/RegionKit/Tools/ExportArtwork.swift) to calculate fixed outlines. That shared code with the app because [the loader](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Apple/Apps/Where/RegionKit/Sources/RegionArtwork+Loading.swift#L11-L27) could rebuild missing drawings. The owner considers a missing drawing an export error. Removing this recovery path means **only the builder needs to produce fixed outlines**.
 
 [The Python trial](README.md#can-python-generate-all-the-outlines) started with the **already converted** sources in Git. All 386 files matched byte for byte, including the index, 151 boundaries and 234 drawings. Changing the smallest drawing’s level of detail in both generators changed the same 72 files. All bytes still matched. The [47 missing raw downloads](README.md#can-replay-download-a-file) prevented us from repeating the earlier North American conversion and accuracy checks.
 
-Some geometry math will live in both languages. Swift’s [interactive map](../../Apple/Apps/Where/WhereUI/Sources/Shared/RegionPolygonMap.swift#L83-L115) chooses detail for a moving camera. That calculation can evolve independently of the drawings we ship.
+Some geometry math lives in both languages. Swift’s [interactive map](../../Apple/Apps/Where/WhereUI/Sources/Shared/RegionPolygonMap.swift#L83-L115) chooses detail for a moving camera. That calculation can evolve independently of the drawings we ship.
 
-The [current command](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Apple/Apps/Where/RegionKit/Tools/region_release.rb#L71-L89) also mixes two operations. With no arguments it can finish an interrupted installation, then fail on a new alias. The checkout has changed even though the command failed. Give the saved installation its own action.
+The [former command](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Apple/Apps/Where/RegionKit/Tools/region_release.rb#L71-L89) also mixed two operations. With no arguments it could finish an interrupted installation, then fail on a new alias. The new command gives the saved installation its own action.
 
 ## What happens when a name changes?
 
@@ -60,10 +60,10 @@ Use `--cache DIR` if the original downloads live elsewhere. If the recorded envi
 
 ## Review focus
 
-- [Command choices](#which-command-owns-each-write) Can a maintainer tell which commands can download data or replace checked-in files? Today even a bare invocation can write.
-- [Artwork](#what-does-the-app-read) What should happen if the wide Portugal watermark is missing? A single bad frame can currently erase the other frames for that region.
+- [Command choices](#which-command-owns-each-write) Can a maintainer tell which commands can download data or replace checked-in files?
+- [Artwork](#what-does-the-app-read) What should happen if the wide Portugal watermark is missing? Check the ordinary stamp and offshore tracking as well.
 - [Test coverage](#which-tests-need-the-whole-release) If an export leaves out a file and its index entry, which check catches the omission?
-- [Replay](#when-can-the-converter-download) Can bad lock data turn a cache read into a download? It can today.
+- [Replay](#when-can-the-converter-download) Can bad lock data turn a cache read into a download? Check the malformed lock case.
 - [Recovery](#what-if-installation-stops-partway-through) If the old sources have moved aside, what can we safely discard? Deleting the whole journal can leave nothing to regenerate from.
 
 ## Which command owns each write?
@@ -98,9 +98,9 @@ The same command works from another directory by path. Use the current `python3`
 
 ### When can the converter download?
 
-Only `north-america refresh` and `europe fetch` can download. Today [a missing list of pins](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Apple/Apps/Where/RegionKit/Tools/convert_boundaries.py#L156-L185) means “download”. A lock with `inputs` changed to `null` [reached a stand-in for curl](README.md#can-replay-download-a-file) during replay. Have the parsed action alone choose a downloader or a cache reader.
+Only `north-america refresh` and `europe fetch` can download. Previously [a missing list of pins](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Apple/Apps/Where/RegionKit/Tools/convert_boundaries.py#L156-L185) meant “download”. A lock with `inputs` changed to `null` [reached a stand-in for curl](README.md#can-replay-download-a-file) during replay. Only the parsed action chooses a downloader or a cache reader.
 
-- **Before acquisition**, check that the cache and new output are separate and outside RegionKit. Resolve existing ancestors, reject dangling links and refuse existing output. Apply this to Europe too. [Today’s fetch](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Apple/Apps/Where/RegionKit/Tools/europe.py#L220-L235) can write the cache before noticing an occupied destination.
+- **Before acquisition**, check that the cache and new output are separate and outside RegionKit. Resolve existing ancestors, reject dangling links and refuse existing output. [The old European fetch](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Apple/Apps/Where/RegionKit/Tools/europe.py#L220-L235) could write the cache before noticing an occupied destination.
 - **During acquisition**, record hashes and verify existing bytes before reuse. Publish only complete, verified cache entries. Reject linked or corrupt entries. Both replays must read verified bytes without creating or writing a cache. For North America check the lock version, toolchain, nonempty unique pins, keys, URLs, sizes and digests. Reject extra or missing pins and compare the final lock exactly.
 - **At publication**, build privately beside the requested destination. The caller reserves that name for this run. Check again just before the final rename. If the destination has appeared, leave it alone and stop. As in [Pages assembly](05.2-offline-assembly.md#progress-and-execution-record), a check followed by rename assumes exclusive use during that final step. Earlier failures leave no partial output. Warn on any cleanup failure after publication.
 
@@ -146,7 +146,7 @@ exec python3 -IB "${0%/*}/Tools/command.py" "$@"
 
 Use the [direct-script convention](../../Tools/Testing/snapshot_shards.py#L15-L23) to locate the nearest checkout from the script and import through `Apple.Apps.Where.RegionKit.Tools`. Support worktree `.git` files. `-I` keeps ambient Python paths out. `-B` avoids writing bytecode. Set the parser name to `regions` so help and errors use the public name.
 
-| Proposed owner under `Tools/` | Responsibility and allowed local dependencies |
+| Owner under `Tools/` | Responsibility and allowed local dependencies |
 | --- | --- |
 | `command.py` | Parse subcommands, acquire the lock, check for pending work and dispatch. Use `bundle` for checks, `candidate` for North American preparation, `gis.europe` for European preparation and `installer` for writes. Import only what the request needs. |
 | `candidate.py` | Use the chosen North American converter and `bundle` to prepare and report a candidate. No installer. |
@@ -161,7 +161,7 @@ Preserve closed rings, coordinate bounds, precision and deltas across rings. Che
 
 Move [the Python decoder](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Apple/Apps/Where/RegionKit/Tools/tracking_accuracy.py#L201-L234) into `tiny_wkb.py`. Return plain rings, keeping exterior and hole membership. Only GIS converts them into Shapely objects. The offline drawing code reads the same staged bytes using the same decoder. Leave tracking accuracy calculations in GIS.
 
-Validate staged TWKB against [Swift’s reader](../../Apple/Apps/Where/RegionKit/Sources/TinyWKB.swift#L27-L92). Require the two-byte header, at most five bytes per encoded integer, positive polygon and ring counts that fit the remaining data, at least three vertices per ring, in-range coordinates and no trailing bytes. [A six-byte count](README.md#can-python-generate-all-the-outlines) passed today’s Python reader but failed in the app’s decoder.
+Validate staged TWKB against [Swift’s reader](../../Apple/Apps/Where/RegionKit/Sources/TinyWKB.swift#L27-L92). Require the two-byte header, at most five bytes per encoded integer, positive polygon and ring counts that fit the remaining data, at least three vertices per ring, in-range coordinates and no trailing bytes. [A six-byte count](README.md#can-python-generate-all-the-outlines) passed the old Python reader but failed in the app’s decoder.
 
 ### What should Python lint reject?
 
@@ -196,7 +196,7 @@ Keep the [current framing and detail](https://github.com/kyleve/Stuff/blob/97d1f
 
 ### What if a drawing is missing on a device?
 
-A bad wide frame for Portugal currently [discards the entire list of frames](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Apple/Apps/Where/RegionKit/Sources/RegionCatalog.swift#L32-L48). [Decode valid frames independently](README.md#can-python-generate-all-the-outlines). Preserve the public node’s `Hashable` and `Sendable` conformances. Report failure at lookup. A missing, ambiguous or damaged frame must leave tracking, search and unrelated drawings usable. When a requested frame or file fails, [RegionKit](../../Apple/Apps/Where/RegionKit/Sources/RegionArtwork+Loading.swift) logs the [existing fault](../../Apple/Apps/Where/RegionKit/Sources/RegionGeometryCatalog.swift#L42-L56) with restricted details, asserts in debug and returns no artwork in release. Remove the [warning about rebuilding](../../Apple/Apps/Where/RegionKit/Sources/Logging/RegionGeometryCatalogLog.swift). Never open the full boundary to repair a reduced view.
+A bad wide frame for Portugal once [discarded the entire list of frames](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Apple/Apps/Where/RegionKit/Sources/RegionCatalog.swift#L32-L48). [Decode valid frames independently](README.md#can-python-generate-all-the-outlines). Preserve the public node’s `Hashable` and `Sendable` conformances. Report failure at lookup. A missing, ambiguous or damaged frame must leave tracking, search and unrelated drawings usable. When a requested frame or file fails, [RegionKit](../../Apple/Apps/Where/RegionKit/Sources/RegionArtwork+Loading.swift) logs the [existing fault](../../Apple/Apps/Where/RegionKit/Sources/RegionGeometryCatalog.swift#L42-L56) with restricted details, asserts in debug and returns no artwork in release. The old rebuild warning is gone. Never open the full boundary to repair a reduced view.
 
 [WhereUI](../../Apple/Apps/Where/WhereUI/Sources/Primary/RegionOutlinePathCache.swift) caches only successful path and projection pairs. Omit a failed watermark and its dots together. Preserve existing generic symbols where the view already uses one for an absent shape. Remove the obsolete simplification diagnostic. Cancellation and `.other` remain ordinary, silent cases.
 
@@ -208,12 +208,12 @@ An explicit `.full` request still reads original display geometry, including the
 
 **Swift checks the shipped files as a consumer.** Replace [the regeneration and recovery assertions](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Apple/Apps/Where/RegionKit/Tests/RegionArtworkTests.swift) with coverage of the requests the app actually makes. For every loggable region, exercise the three standard sizes, picker and local and distant watermarks. Compare the distinct requested names to the index. Load each drawing, check its frame against the original unsimplified extent and verify the special choices. Preserve [WhereUI’s independent geography checks](../../Apple/Apps/Where/WhereUI/Tests/RegionOutlinePathCacheTests.swift), including Long Island, Hawaii, consistent placement and offshore points. A change to map zoom should never require changing the exported files.
 
-Keep the missing and damaged file cases at the throwing read boundary. Prove a rejected read cannot yield a reconstructed path. Use [the tracking test](../../Apple/Apps/Where/RegionKit/Tests/RegionCatalogTests.swift#L215-L234) with a damaged wide frame beside a valid frame. Verify the public diagnostic and release behavior during the switch without disabling production assertions in the test suite.
+Keep the missing and damaged file cases at the throwing read boundary. Prove a rejected read cannot yield a reconstructed path. Use [the tracking test](../../Apple/Apps/Where/RegionKit/Tests/RegionCatalogTests.swift#L238-L267) with a damaged wide frame beside a valid frame. Verify the public diagnostic and release behavior during the switch without disabling production assertions in the test suite.
 
 **Keep both Python suites focused.**
 
 - [Ordinary tool tests](../../Tools/Testing/tool_tests.py) discover `Tools/Tests/Commands` under RegionKit. Exercise real geometry on small fixtures. The [hierarchy cases](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Apple/Apps/Where/RegionKit/Tools/Tests/Commands/generate_regions_test.rb) have too few regions to pass release validation. Expose a pure operation over ordered features and aliases through `bundle` for the builder and these tests. Substitute only external conversion for command tests. Keep real staging, output checks and recovery.
-- Move the three converter suites to `Tools/Tests/GIS`. Narrow [CI discovery](../../.github/workflows/ci.yml#L95-L100) to that directory to prevent duplicate runs. Run the public command with the test interpreter’s `bin` first on `PATH`. Exercise the real North American adapter with a recording replacement for `curl`. With a matching toolchain and null pins, replay must fail before any fetch. Explicit refresh must reach the recorder. Substitute the European publisher at the read boundary and check both European actions too.
+- Move the three converter suites to `Tools/Tests/GIS`. Narrow [CI discovery](../../.github/workflows/ci.yml#L97-L102) to that directory to prevent duplicate runs. Run the public command with the test interpreter’s `bin` first on `PATH`. Exercise the real North American adapter with a recording replacement for `curl`. With a matching toolchain and null pins, replay must fail before any fetch. Explicit refresh must reach the recorder. Substitute the European publisher at the read boundary and check both European actions too.
 
 Give temporary checkouts a `.git` marker and the executable beside `Tools/`. Copy owned directories, avoiding lists of helpers. Build each candidate at a fresh path. Use [the drift test’s last successful check](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Apple/Apps/Where/RegionKit/Tools/Tests/Commands/region_release_test.rb#L46-L61) without candidate, installer or GIS code. This catches an eager import without running the whole suite twice.
 
@@ -307,7 +307,7 @@ December 26, 2026. **Keep the file handoff.** A `gb` search alias changes the in
 - [x] Reproduce the offline bundle in Python.
 - [x] Switch to `./regions`, explicit recovery and the new tests.
 - [x] Simplify Swift consumption and isolate drawing failures.
-- [ ] Enforce imports, verify acceptance, review and publish.
+- [x] Enforce imports, verify acceptance, review and publish.
 
 The owner authorized [revision `49379c92-62e4-42f2-8fec-a683269e5ccf`](https://github.com/kyleve/Stuff/blob/8053f2701614ee0ac438be9aabd6f51fd0686bd0/Plans/2026-12-23-repository-boundaries/06-region-release.md) in [#820](https://github.com/kyleve/Stuff/pull/820). On December 27 at 01:45 UTC that head was `8053f2701` on [#819](https://github.com/kyleve/Stuff/pull/819) at `d28bf7587`. Neither PR had outstanding comments, reviews or threads.
 
@@ -333,7 +333,7 @@ The [acceptance commands](#acceptance-and-verification) passed on macOS. The ful
 
 Independent reviewers checked correctness, architecture, simplicity, lifecycle, test design and readability against the [approved revision](https://github.com/kyleve/Stuff/tree/8053f2701614ee0ac438be9aabd6f51fd0686bd0). We traced the [alias edit](#what-happens-when-a-name-changes) and considered a new country, view and publisher vintage.
 
-- A missing country removed its own seam checks. A malformed code could even write outside staging. The [converter](../../Apple/Apps/Where/RegionKit/Tools/gis/europe.py) and offline reader now require the same complete membership. Verify Boolean roles before fetching. The 21 cached rows reproduced all 23 European files again without the North American converter. No publisher was contacted.
+- A missing country removed its own seam checks. A malformed code could even write outside staging. The [converter](../../Apple/Apps/Where/RegionKit/Tools/gis/europe.py) and offline reader now require the same complete membership. Conversion checks Boolean roles before fetching. The 21 cached rows reproduced all 23 European files again without the North American converter. No publisher was contacted.
 - The [builder](../../Apple/Apps/Where/RegionKit/Tools/bundle/) now parses the same bytes it verified. It checks all view names before writing. A duplicate, a path and `full` failed before staging. A misplaced file beside the index also fails. A successful empty download cannot become a cache entry. Replay rejects an extra unused pin or a changed result.
 - Release schema mutations now exercise the public builder without the installer. The installer tests compare all recovered targets with the saved set and verify that bad JSON names the damaged inventory. The [app](../../Apple/Apps/Where/RegionKit/Sources/RegionArtwork+Loading.swift) distinguishes a bad index from an unreadable drawing and checks cancellation after decoding.
 
@@ -341,8 +341,10 @@ Independent reviewers checked correctness, architecture, simplicity, lifecycle, 
 
 ## Refinement trigger and resume point
 
-All six steps are implemented and verified locally. Publish the implementation to [#820](https://github.com/kyleve/Stuff/pull/820), check its hosted results and record the handoff.
+06 is complete. [06a · Command ownership](06a-command-ownership.md#refinement-trigger-and-resume-point) remains an outline. Start with the public commands and the unresolved macro scope when selected.
 
 ## Outcome
 
-Local acceptance passed. Hosted verification is pending.
+[Phase 06](https://github.com/kyleve/Stuff/compare/8053f2701614ee0ac438be9aabd6f51fd0686bd0...23bbd6b66917b7ec44a72f7f2a2c12c3580d0726) is implemented in [#820](https://github.com/kyleve/Stuff/pull/820). [One command](../../Apple/Apps/Where/RegionKit/README.md#regenerating) replaces the Ruby launcher and separate converter scripts. Python reproduced all 386 shipped files byte for byte. Fixed drawings now cross into Swift only as checked-in resources. [The inventory](inventory.md#what-is-actually-tangled) records the remaining imports and the removal of the last observed Ruby cycle.
+
+[Lint, formatting and web checks](https://github.com/kyleve/Stuff/actions/runs/52045164228) and [distribution planning](https://github.com/kyleve/Stuff/actions/runs/52045162202) passed on [the implementation commit](https://github.com/kyleve/Stuff/commit/23bbd6b66917b7ec44a72f7f2a2c12c3580d0726). Seven checks were skipped under the existing stack and publishing policies. [The tool suites, direct rebuild, interruption tests and iOS checks](#progress-and-execution-record) ran locally. No live acquisition, signing or deployment ran.
