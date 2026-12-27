@@ -4,12 +4,13 @@ A traveler changes the destination of a stay on their iPhone. Their offline iPad
 
 WhereCore declares what changes mean and reads current values through a context. In the proposed design **CloudSyncKit** queues each [immutable outer commit](03-transport.md#send-one-outer-commit), exchanges it with other devices and merges the edits into indexed local values. [Verified checkpoints](#when-can-a-commit-tree-retire) can replace covered history. The app checks [access at startup](#before-the-first-edit) before offering an editor, even offline.
 
-**Under review** · [Open the database](WhereDatabase.swift), then [move a shared day and undo it](WhereModel.swift). Both are Swift sketches outside the build. [Q-09](#q-09) is the next design decision.
+**Under review** · [Open the database](WhereDatabase.swift), then [move a shared day and undo it](WhereModel.swift). Both are Swift sketches outside the build. Design [the public API](#q-09) first, then compare [local stores](#q-12) behind the same calls.
 
 **What the experiments found** · The first [replay](experiment-results.md) kept independent edits, but [two complete deliveries](experiment-results.md#when-every-edit-has-arrived) still left valid changes waiting. The [handoff check](01a-compaction.md#what-the-race-showed) showed how a checkpoint can erase a later save. The [equivalence check](01b-equivalence.md#what-the-comparison-showed) found that even a losing edit can carry a decision worth preserving. Neither bounded model settles the new replay failures.
 
 ## Review focus
 
+- [The API Where needs](02-local-contexts.md#design-the-public-api-first) Would moving a shared day or reading a day of GPS history look different to the caller if the database changed?
 - [Registering the model](02-local-contexts.md#describe-the-sync-model) Should a database list every type or follow declared ownership from `Account`? An empty collection still needs a registered child type.
 - [Moving the shared day](02-local-contexts.md#which-context-does-a-model-method-use) Can the caller tell which draft it edits after the traveler confirms? A late callback must never write into a different editor.
 - [Opening Where](04-where.md#use-the-existing-launch-gate) What happens if the account changes during setup? Using an earlier permission with a newer store could open the wrong history.
@@ -17,9 +18,9 @@ WhereCore declares what changes mean and reads current values through a context.
 
 ## Planning checkpoint
 
-**December 26, 2026 · Design review** · [STU-391](https://linear.app/kve/issue/STU-391) · [#754](https://github.com/kyleve/Stuff/pull/754). The owner asked to review this branch against the updated guidance on main. The [earlier checkpoint](https://github.com/kyleve/Stuff/blob/7e8f8584e3896feea251d6518f6c8a83bcf4c0b3/Plans/2026-12-18-cloud-sync-kit/README.md#planning-checkpoint) records the original request, authorized experiments and decisions through the first API review.
+**December 27, 2026 · Phase 02 design** · [STU-391](https://linear.app/kve/issue/STU-391) · [#754](https://github.com/kyleve/Stuff/pull/754). The owner asked to separate the public API from the choice of local storage. The [previous checkpoint](https://github.com/kyleve/Stuff/blob/9e3dd312ed9b0cb1f83254a7011358e04dfde741/Plans/2026-12-18-cloud-sync-kit/README.md#planning-checkpoint) and [plan review](#plan-review) record the completed experiments and their limits.
 
-Rechecked the Swift experiment and all three bounded models. Revised all six phases and traced the Swift examples from launch through a save. See [Plan review](#plan-review) for evidence and limits. The owner subsequently raised [Q-11 · Storage format upgrades](#q-11). Resolve it before committing to the first durable formats. [Q-09](#q-09) remains the next API discussion. No library implementation, personal export, live sync or rollout is authorized here.
+[02](02-local-contexts.md#design-the-public-api-first) now starts with the calls Where developers want to write. Next, review the Swift sketches under [Q-09](#q-09). Use the agreed examples to compare local persistence under [Q-12](#q-12). Resolve [Q-11](#q-11) before choosing durable formats. No library implementation, personal export, live sync or rollout is authorized here.
 
 ## Execution order and planning horizon
 
@@ -28,20 +29,21 @@ Rechecked the Swift experiment and all three bounded models. Revised all six pha
 | [01](01-replay.md) | Replay offline edits and measure revision costs | Complete. Keep the [failed deliveries](experiment-results.md#when-every-edit-has-arrived) as controls. |
 | [01a](01a-compaction.md) | Check handoff between history and a checkpoint | Complete. Replay [ten failure traces](../../Specifications/Where/CloudSyncKitCompaction/README.md#failure-traces-to-replay) against publication. |
 | [01b](01b-equivalence.md) | Compare full and compacted histories | Complete. Carry [eight failures and seven witnesses](../../Specifications/Where/CloudSyncKitEquivalence/README.md#traces-and-results) into storage checks. |
-| [02](02-local-contexts.md) | Edit and observe local values | Outline. Review ownership, context lifetime and preview validation in [Q-09](#q-09). |
-| [03](03-transport.md) | Test SwiftData locally with CKSyncEngine | Outline. Reproduce stalled delivery in the [test world](03-transport.md#simulate-sync-across-devices). |
+| [02](02-local-contexts.md) | Edit and observe local values | Outline. Design [the public API](#q-09), then compare [local stores](#q-12) against it. |
+| [03](03-transport.md) | Verify CloudKit delivery and recovery | Outline. Investigate [CKSyncEngine](#q-03) and reproduce stalled delivery in the [test world](03-transport.md#simulate-sync-across-devices). |
 | [04](04-where.md) | Adopt CloudSyncKit in Where | Outline. Require local and transport evidence before the [first rehearsal](04-where.md#start-one-history-from-one-verified-export). |
 
-The current horizon is the **caller experience in 02 and 04**. The results of 01, 01a and 01b inform both 02 and 03. The two outlines can be refined independently. Transport probes can start separately, but replay through the actual save and merge paths in 03 needs those parts of 02. Adoption in 04 depends on both. Each numbered page owns its next checks.
+The current horizon is the **caller experience in 02 and 04**. The results of 01, 01a and 01b inform both 02 and 03. We can refine 02 and 03 independently. Transport probes can start separately, but replay through the actual save and merge paths in 03 needs those parts of 02. Adoption in 04 depends on both. Each numbered page owns its next checks.
 
 ## What remains to settle
 
 | Decision | What is still missing |
 | --- | --- |
-| [Q-09 · Public API](#q-09) | Review registration, opening and the caller’s control over a draft before implementing the interface. |
+| [Q-09 · Public API](#q-09) | Decide how Where declares, reads, observes and edits values independently of the storage framework. |
+| [Q-12 · Local persistence](#q-12) | Compare local-only SwiftData and direct SQLite against the same calls, recovery checks and workloads. |
 | [Q-06 · Complete delivery](#q-06) | Reconcile the [two stalls](03-transport.md#can-a-complete-set-of-commits-still-stall) and preserve decisions through checkpoint cleanup. |
 | [Q-04 · Access](#q-04) | Verify the first download, pending migrations, expiry and account changes across interrupted syncs. |
-| [Q-03 · Transport](#q-03) | Demonstrate those guarantees on the [candidate backend](03-transport.md#which-work-belongs-to-the-library) before adoption. |
+| [Q-03 · Transport](#q-03) | Demonstrate complete delivery and recovery with the [candidate transport](03-transport.md#which-work-belongs-to-the-library) before adoption. |
 | [Q-07 · Large files](#q-07) | Deferred until attachment measurement. Identify the exact file version a commit needs. |
 | [Q-10 · Backups](#q-10) | Decide which evidence [a merged stay needs on restore](04-where.md#can-a-backup-preserve-a-merged-stay) before changing the archive. |
 | [Q-11 · Storage format upgrades](#q-11) | How can CloudSyncKit change commit and manifest formats while an older device can still learn it must update? |
@@ -205,7 +207,7 @@ Here `Dates` holds two complete windows, each of which moves as one value. A sta
 
 The same declaration tells CloudSyncKit [which values to carry](02-local-contexts.md#what-travels-with-an-edit). If the traveler edits departure, the commit includes the arrival window used to check it, with its original revision. WhereCore supplies the rule and identifies any linked stays. CloudSyncKit collects those inputs automatically.
 
-Preserve Swift value semantics and the ability to create values without a database. Keep SwiftData types, CloudKit identifiers, storage optionality and revision bookkeeping behind the library boundary. [Local contexts](02-local-contexts.md) shows the proposed caller experience.
+Preserve Swift value semantics and the ability to create values without a database. Keep database types, CloudKit identifiers, storage optionality and revision bookkeeping behind the library boundary. [Local contexts](02-local-contexts.md) shows the proposed caller experience.
 
 | Concept | Meaning |
 | --- | --- |
@@ -399,7 +401,9 @@ December 21 · the owner chose [last write wins per link](02-local-contexts.md#d
 
 #### Should CloudSyncKit use SwiftData’s automatic mirroring or control sync through CKSyncEngine?
 
-**Open · R-03–07, blocks production transport selection.** Deferred December 18 and discussed December 19. Investigate local-only SwiftData and Apple's CKSyncEngine first. This would reuse scheduling and retries while CloudSyncKit controls the durable queue and what readers see. [03](03-transport.md) owns the adoption tests and alternatives. Keep the local experiment independent of a live transport.
+**Open · R-03–07, blocks production transport selection.** Deferred December 18 and discussed December 19. The original proposal paired local-only SwiftData with Apple’s CKSyncEngine. CloudSyncKit would keep control of the durable queue and what readers see.
+
+December 27 · Investigate [CKSyncEngine](03-transport.md#which-work-belongs-to-the-library) first for delivery. [Q-12](#q-12) now owns the local store choice. Independent transport probes can proceed before that choice. Integrated replay needs the save and merge paths from [02](02-local-contexts.md).
 
 ### Q-04
 
@@ -589,11 +593,11 @@ The [phase 01 replicas](../../Apple/Apps/Where/WhereCore/Tests/CloudSyncReplica.
 
 ### Q-09
 
-#### How should Where open a store and use contexts to read, observe and edit a trip?
+#### What would a SwiftData-like API for Where look like if we could choose the database later?
 
-**Open · R-01–06, blocks the caller interface in [02](02-local-contexts.md#proposed-context-api) and [04](04-where.md#prove-one-workflow-before-moving-the-rest).** December 21 · the owner asked to review the public API using Where. [Transport selection](#q-03) can proceed independently.
+**Open · R-01–06, blocks the caller interface in [02](02-local-contexts.md#design-the-public-api-first) and [04](04-where.md#prove-one-workflow-before-moving-the-rest).** December 21 · the owner asked to review the public API using Where. [Transport probes](#q-03) can proceed independently.
 
-Try [opening the database](WhereDatabase.swift) and following a [shared-day move](WhereModel.swift). Does the caller know which snapshot a collection reads, who owns a draft across a prompt and when the editor has to ask again? Check the same read interface with a large GPS history.
+December 27 · The owner wants to avoid tying Where’s API to a persistence framework. Review [these Where tasks](02-local-contexts.md#design-the-public-api-first) before comparing stores in [Q-12](#q-12). Which declarations, queries and context operations make opening a history, observing a trip and undoing a sheet clear to the caller? The [database](WhereDatabase.swift) and [editor](WhereModel.swift) sketches are starting points.
 
 December 21 · in the first review the owner asked for [action conformance](https://github.com/kyleve/Stuff/pull/754#discussion_r5011017882), suggested a [task-local context](https://github.com/kyleve/Stuff/pull/754#discussion_r5011024940) and asked to [put the functions on a type](https://github.com/kyleve/Stuff/pull/754#discussion_r5011030820). The first revision put reads, observation and editing on `PlannedStayCoordinator`. It required `SyncAction` and tried a [binding scoped to each operation](02-local-contexts.md#which-context-does-a-model-method-use).
 
@@ -623,6 +627,14 @@ Before choosing the first durable formats in 02 and 03, [race an old upload agai
 
 Check that a new installation can read retained format 1 commits alongside format 2 commits and checkpoints. The [first experiment](../../Apple/Apps/Where/WhereCore/Tests/CloudSyncReplica.swift#L275-L301) only checked a newer value inside a familiar encoding.
 
+### Q-12
+
+#### Which local store can implement CloudSyncKit’s public API most simply and efficiently?
+
+**Open · R-01, R-03–05, R-09–10, blocks the local store choice in [02](02-local-contexts.md#compare-local-stores).** December 27 · The owner agreed to compare persistence options after [Q-09](#q-09) establishes what Where developers should be able to write. The original SwiftData proposal remains a candidate.
+
+Compare local-only SwiftData and direct SQLite on the same linked edit and GPS query. Check recovery and maintenance work alongside [measured costs](02-local-contexts.md#measure-local-costs). The [in-memory experiment](experiment-results.md#in-memory-timing) cannot tell us which will be faster on disk. [Q-03](#q-03) covers transport and [Q-11](#q-11) covers format upgrades.
+
 ## Plan review
 
 **December 26, 2026 · [#754](https://github.com/kyleve/Stuff/pull/754)** · Reviewed all six phases, the examples and the branch diff against main `3e223343a` from `7e8f8584e` through [the revised tests](https://github.com/kyleve/Stuff/commit/a3d25e57f7fe4f26f7ac2ef92ae83b4d23cdf3b0) and this revision. Rechecked the five [API threads](#q-09) at `71ed862de` at 15:49 UTC. All had replies. [Previous reviews](https://github.com/kyleve/Stuff/blob/7e8f8584e3896feea251d6518f6c8a83bcf4c0b3/Plans/2026-12-18-cloud-sync-kit/README.md#plan-review) retain the earlier evidence.
@@ -633,6 +645,8 @@ Check that a new installation can read retained format 1 commits alongside forma
 - **Limits.** The selected WhereCore run recorded 1,049 passes and three opt-in skips. The [23 focused tests](experiment-results.md#reproducing-the-result) included the benchmark. All 44 bounded cases matched expectations. Their scope excludes the new failures. The sketches passed syntax and formatting checks only. No real store migration, device transfer or live CloudKit run took place.
 
 December 26 · Reviewed [Q-11](#q-11) against the exact retry bytes and conditional publication in `6533d33e6`. A device can miss an announcement. The proposed persistent check still needs a mixed-format replay. The question leaves phase statuses and earlier evidence unchanged.
+
+**December 27 · Phase 02 discussion, starting at `9e3dd312e`.** An independent reader rechecked [the API examples](02-local-contexts.md#design-the-public-api-first) after we distinguished opening the store from granting access and clarified which writes remain queued offline. A separate technical reviewer checked the six phases and Swift sketches. The [comparison](02-local-contexts.md#compare-local-stores) now checks for hidden scans and accepts safe serialization of competing writes. We clarified when [transport probes need the local save path](03-transport.md#simulate-sync-across-devices). Both questions remain open. Neither store has been measured for this workload.
 
 ## Review and delivery
 

@@ -6,18 +6,36 @@
 
 A sheet can change two stays while the parent editor holds an earlier destination edit, and a background sync can change what the traveler is about to confirm.
 
-1. **Undo a sheet without losing earlier work.** A sheet saves one validated child commit into the parent. Only the outer save makes the trip durable and visible to the calendar.
-2. **Keep independent edits and linked decisions together.** WhereCore declares which fields can merge, which must move together and how to handle an invalid result. CloudSyncKit checks those rules at every commit.
-3. **Give readers one consistent answer.** A pending conflict can leave an older result visible with a warning. If there is no safe result, report it as unavailable. Other trips can still change.
-4. **Keep work safe across interruptions.** Save current values and pending transfers together. Recheck access through the write and reject a draft whose account or history has been retired.
+1. **Design the API from Where’s point of view.** Decide how a developer declares a model, reads it and edits it before choosing how CloudSyncKit stores it.
+2. **Undo a sheet without losing earlier work.** A sheet saves one validated child commit into the parent. Only the outer save makes the trip durable and visible to the calendar.
+3. **Keep independent edits and linked decisions together.** WhereCore declares which fields can merge, which must move together and how to handle an invalid result. CloudSyncKit checks those rules at every commit.
+4. **Give readers one consistent answer.** A pending conflict can leave an older result visible with a warning. If there is no safe result, report it as unavailable. Other trips can still change.
+5. **Keep work safe across interruptions.** Save current values and pending transfers together. Recheck access through the write and reject a draft whose account or history has been retired.
+6. **Compare local stores behind that API.** Try the same trip edit and GPS query with local-only SwiftData and with SQLite directly. Check what survives a restart before comparing cost.
 
-The API is [under review](README.md#q-09). The local experiment used in-memory copies. Opening a real file, revoking access and recovering pending commits still need verification.
+Both [the public API](README.md#q-09) and [the local store](README.md#q-12) are open. The [first measurements](experiment-results.md#in-memory-timing) used in-memory copies.
 
 ## Review focus
 
+- [What Where should write](#design-the-public-api-first) Which parts of SwiftData’s programming model would we want even if the database changed?
+- [The same save in two stores](#compare-local-stores) What work would each choice leave to CloudSyncKit? A fast save that loses the queued edit after restart fails the comparison.
 - [The same draft, two rollback results](#what-the-commit-tree-preserves) Who changed the destination? Undo must keep the parent’s earlier work.
 - [Choosing the current context](#which-context-does-a-model-method-use) Can a callback from a closed preview write into the parent? It may still hold the old task-local value.
 - [Registering the schema](#describe-the-sync-model) How would an omitted child be detected before opening a store? A missed type could make a valid account look incomplete.
+
+## Design the public API first
+
+[Q-09](README.md#q-09) starts with the Swift we want to write in WhereCore. Borrow familiar ideas from SwiftData where they help, such as declarative models and contexts. WhereCore owns ordinary Swift values. CloudSyncKit supplies the context and query types. A developer should be able to construct a stay and validate its dates without opening a database.
+
+Review [WhereDatabase.swift](WhereDatabase.swift) and [WhereModel.swift](WhereModel.swift) together. In the edit below, the traveler changes France to Spain in the parent editor, then uses a sheet to move a day shared by two stays. The behavior should hold whichever Swift spelling we choose.
+
+- **[Declare a stay](WhereModel.swift#L65-L81).** `@SyncedModel(.mergeable, deletion: .deleteWins)` lets the Swift value keep an independent destination edit when another device changes the dates.
+- **[Open a history](WhereDatabase.swift#L110-L128).** `try await store.open()` returns a verified root after any required migration. Where rechecks the session and grants access before reading.
+- **[Show a trip](WhereModel.swift#L198-L218).** Pass the same `planningSnapshot` query to `root.read` or `root.observe`. Stays and the home region come from one snapshot. Observation supplies its own first result, including [availability](#observe-a-result-across-types).
+- **[Undo the shared day](#proposed-context-api).** `try await editor.undo(move)` reverts both dates. Spain remains in the parent draft until the traveler saves or cancels.
+- **[Read a day of GPS history](WhereModel.swift#L330-L344).** `rawInput(in:from:)` returns the day’s samples and their corrections, even if a correction arrived months later.
+
+Which parts should the developer declare once? Try [registering the model](#describe-the-sync-model) explicitly and by following ownership from `Account`. Compare [passing a context with scoped lookup](#which-context-does-a-model-method-use) during the move. Agree on the calls and results before [comparing stores](#compare-local-stores). If a different database forces Where to rewrite a model or query, bring that constraint back to the API review.
 
 ## One save, two stays
 
@@ -536,7 +554,7 @@ In this illustration only exact endpoints qualify. An arrival window of March 9�
 
 **WhereCore declares the transition between two model revisions.** For each incompatible change, identify how to read existing data and handle edits still queued on older devices. Use an automatic rule when a declared fallback suffices. A change to how days count may need an upgrade with no stored values to rewrite. Declare a [failure policy for each migration](#how-a-migration-handles-failure). For a custom conversion, declare ordered deterministic mutations. Identify destructive steps explicitly. A validation error never authorizes deletion.
 
-Each device runs the same declared mutations in its own private CloudSyncKit migration context. Give WhereCore ordinary domain values valid under the source model and the familiar [draft and relationship operations](#proposed-context-api) for the destination model. Keep SwiftData rows, serialized commits and transport details inside CloudSyncKit.
+Each device runs the same declared mutations in its own private CloudSyncKit migration context. Give WhereCore ordinary domain values valid under the source model and the familiar [draft and relationship operations](#proposed-context-api) for the destination model. Keep database rows, serialized commits and transport details inside CloudSyncKit.
 
 Illustrative Swift for one conversion. `OriginalTrips` and `TripsWithVisits` name source and destination model snapshots. Their minimum data versions are 6 and 7 respectively. The transition carries unchanged stays forward. The sketch omits registration and the mapping of references.
 
@@ -857,9 +875,37 @@ An import context stages incoming fragments durably across downloads and restart
 
 A later complete [move to the 14th](01-replay.md#which-states-can-a-reader-see) may let the calendar skip displaying 12 / 12. Keep recovering any missing child of a [retained tree](03-transport.md#what-must-the-receiver-know). The later move alone cannot acknowledge that tree. A timeout cannot justify publishing 12 / 10. Receiving both pieces alone cannot establish a fresh reader's baseline.
 
+## Compare local stores
+
+[Q-12](README.md#q-12) asks which implementation is simplest to maintain while meeting Where’s performance needs. Compare **local-only SwiftData** and **direct SQLite** behind the same Where code. Each uses its own disposable file with the same verified synthetic history. Simulate a returning device offline. Keep CloudSyncKit’s export queue active, with automatic mirroring and live CloudKit traffic off.
+
+Start with the [two stays](#one-save-two-stays) and an empty queue. Change France to Spain, accept the March 12 move and save offline. Interrupt the process around the commit, reopen the file and compare the planning query with the export queue.
+
+| Stop the process | Trip after restart | Pending exports |
+| --- | --- | --- |
+| Before commit | France, both dates March 10 | None |
+| After commit, before Save returns | Spain, both dates March 12 | One save with Spain and both date changes |
+| After Undo, then a successful Save | Spain, both dates March 10 | One save with Spain alone |
+
+An interruption with an unknown outcome permits either of the first two complete rows. Once Save reports success, the committed result must survive. Mixing the trip from one row with the queue from another fails the comparison.
+
+**Does a one-day query read five years of corrections?** Given even one sample ID, [Where’s current lookup](../../Apple/Apps/Where/WhereCore/Sources/Persistence/SwiftDataStore.swift#L1442-L1459) loads every correction in the current generation before filtering. A short result can hide a full scan.
+
+Hold one day’s samples fixed, including a correction made months later. Add unrelated samples and corrections up to [five years of history](#measure-local-costs). Check the [interval query](WhereModel.swift#L330-L344) against a separate full scan. For the timed query, record how many rows each store examines or materializes, or use a query trace to show how it finds the records. Report any limits on that evidence.
+
+| Compare like for like | Evidence to collect for each candidate |
+| --- | --- |
+| Correctness | Check [atomic saves and retry](#save-current-values-and-pending-work-together), [observation](#observe-a-result-across-types) and the competing writers in [the restart checks](#refinement-and-resume-point). A missing edit disqualifies a faster result. |
+| Maintenance | Trace [adding a stay color](04-where.md#prove-one-workflow-before-moving-the-rest) through mapping, indexes, migration and observation. Record what the framework handles and which invariants CloudSyncKit has to enforce itself. |
+| Cost | Use the same inputs, device, build and durability requirements. Compare [read, save and refresh times](#measure-local-costs), memory and disk use, including the pending export. |
+
+Prefer the simpler implementation that meets the agreed behavior and cost targets. If neither qualifies, keep the failing case and revisit the design. This comparison needs no public storage protocol or commitment to ship both implementations.
+
+[Periscope’s journal benchmark](../../Apple/Shared/Periscope/Prototypes/JournalBenchmark/README.md#candidates) shows how to interrupt a process and check a fresh open. Its append timings cannot predict the cost of a linked edit in Where.
+
 ## Save current values and pending work together
 
-Try a single local-only SwiftData store. For a nonempty outer save of synced changes, persist the [immutable commit](03-transport.md#send-one-outer-commit), its pending export and the updated indexed values, revisions and tombstones in one transaction. A crash must leave either the previous state or all three together. Notify root readers once after success, even offline. Keep incomplete imports staged across restart. Apply verified updates together without echoing them back.
+For a nonempty outer save of synced changes, persist the [immutable commit](03-transport.md#send-one-outer-commit), its pending export and the updated indexed values, revisions and tombstones in one transaction. A crash must leave either the previous state or all three together. Notify root readers once after success, even offline. Keep incomplete imports staged across restart. Apply verified updates together without echoing them back.
 
 The context reads indexed domain objects. For each pending export, serialize the saved tree once, excluding device-only fields. Persist the exact [manifest and part bytes](03-transport.md#verify-the-published-manifest) before the first upload. Retry from those bytes across restarts, encoder updates and changes to batch membership. A new publication attempt can use a different head revision without changing the document. A receiver stages incomplete inputs privately and updates its local indexes only after verifying and merging the save.
 
@@ -888,7 +934,7 @@ Track [published commit IDs](03-transport.md#which-commits-were-published) separ
 
 Encode the same saves twice. Share [one vector per outer commit](#what-each-revision-tells-us) in one run and repeat the writer counters on each edit as in the [phase 01 replica](../../Apple/Apps/Where/WhereCore/Tests/CloudSyncReplica.swift#L57-L72) in the other. Keep the logical evidence and save boundaries identical. Include one GPS sample per save as well as a large import. Vary writer count, fields per save and how many edits used a different starting revision. Report bytes for shared history and additional evidence separately. Measure reading one object after the original tree retires.
 
-Repeat [01's measurements](01-replay.md#what-grows-with-each-save) using disposable files with explicit URLs and sync disabled, following [TemporaryHistoryStore](../../Apple/Apps/Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift#L150-L179). Measure the database and sidecars at the same lifecycle point. Report cold open, linked reads, durable save latency, observation delay, memory and disk growth. Include five years of synthetic hourly GPS samples and repeated corrections. Store immutable samples and attachment bytes once where possible.
+Repeat [01's measurements](01-replay.md#what-grows-with-each-save) with the [offline setup above](#compare-local-stores). [TemporaryHistoryStore](../../Apple/Apps/Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift#L150-L179) shows how to isolate the SwiftData file. Measure each database and its sidecars at the same lifecycle point. Report cold open, linked reads, durable save latency, observation delay, memory and disk growth. Include five years of synthetic hourly GPS samples and repeated corrections. Store immutable samples and attachment bytes once where possible.
 
 ## Replace an expired copy
 
@@ -920,21 +966,24 @@ Let the consumer register an optional callback on the [store](#check-access-befo
 
 - December 20–21 · The [shared decisions](README.md#shared-decisions) on nested commits, validation and evidence set the behavior. The disk layout, macros and Swift spelling are still candidates.
 - December 26 · [Q-09](README.md#q-09) compares explicit registration with ownership traversal and explicit reads with scoped access. The revised example ties each move to one preview so the caller cannot change its date after confirmation. A retained editor keeps the parent draft through a declined sheet.
+- December 27 · The owner chose to [design the caller API first](#design-the-public-api-first). [Q-12](README.md#q-12) reopens the assumption that the first local store will use SwiftData.
 
 ## Refinement and resume point
 
-**Next design review.** Walk [the proposed editor](WhereModel.swift) from the first read through a delayed confirmation and cancellation. Compare [the two registration paths](#describe-the-sync-model) and decide what a caller must pass to a model method. No library work has started.
+**Next design review.** Start with [the caller’s tasks](#design-the-public-api-first). Walk [the proposed editor](WhereModel.swift) from the first read through a delayed confirmation and cancellation. Compare [the two registration paths](#describe-the-sync-model) and decide what a caller must pass to a model method. No library work has started.
 
-**Before implementation.** Resolve the API choices that affect the first editor and identify what must survive a save under [Q-06](README.md#q-06). The three completed experiments supply test cases. None demonstrates durability. Bound the first comparison to an isolated file, one planning query and the two stays.
+**Before implementation.** Resolve the API choices that affect the first editor and identify what must survive a save under [Q-06](README.md#q-06). The three completed experiments supply test cases. None demonstrates durability. Agree on the expected results and useful latency and resource targets for [Q-12](README.md#q-12) before measuring either candidate.
 
 | Story and requirements | Evidence for refinement |
 | --- | --- |
 | US-01 · R-02, R-05 | Repeat the [positive replay](experiment-results.md#why-a-valid-save-can-get-stuck) and [both stalls](experiment-results.md#when-every-edit-has-arrived). Measure local cost as the number of neighbors and concurrent writers grows. |
 | US-02 · R-03, R-08 | Validate, undo, cancel and retry in nested contexts. Race a subscription with a commit. Reopen the file with an [unanswered issue](#when-nobody-responds) and no active UI. |
 | US-03 · R-04–06 | Interrupt check-in, account cleanup and [replacement](#replace-an-expired-copy). Compare pending edits, exact retry bytes, authority and recording preference after restart. |
-| US-04 · R-01, R-09–10 | Require diagnostics for missing policies. Rehearse an interrupted [migration](#migrate-ordinary-domain-objects) and compare incremental validation with a full pass. |
+| US-04 · R-01, R-09–10 | Check that both candidates leave the [Where API](#design-the-public-api-first) unchanged. Require diagnostics for missing policies. Rehearse an interrupted [migration](#migrate-ordinary-domain-objects) and compare incremental validation with a full pass. |
 
-Repeat [#738's competing save](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift#L126-L164) on disk. A v6 writer prepares to delete a row. A second writer saves a v7 change to it after the v6 writer's final check but before its delete commits. Reopen the file. Verify the raw v7 payload and requirement survive together, a v6 reader cannot use incompatible data, and retrying cannot reapply the delete. A pre-save check alone failed this test in #738.
+Attempt [#738’s competing save](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift#L126-L164) on disk. A v6 writer prepares to delete a row. Try to commit a v7 change between the v6 writer’s final check and its delete. A pre-save check alone lost the v7 change in #738. A store may safely serialize the writes or reject a competing transaction. Record which writes actually committed.
+
+Also commit the v7 change first, then attempt the stale v6 delete. Whenever v7 commits first, reopen the file and require its payload and version requirement to survive together. The v6 reader must refuse incompatible data. Retrying the stale delete must still leave the v7 change intact.
 
 Before choosing the local file format, revisit [Q-11](README.md#q-11). Can a device migrate its indexes and reopen an interrupted transfer with the original bytes intact?
 

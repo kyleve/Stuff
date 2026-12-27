@@ -9,7 +9,9 @@ A phone may save offline or lose an upload reply, while a new tablet needs to kn
 1. **Keep each save intact through delivery.** Verify a manifest and every listed part before applying one outer commit. A lost reply leaves the original save queued until publication can be confirmed.
 2. **Open only a complete, compatible history.** Verify the account, the current data version and all changes through a required catch-up check. Bound any extra passes so ongoing recording cannot keep moving the target.
 3. **Recover without crossing accounts.** Ordinary interruptions keep eligible edits. Confirmed account departure discards the local copy. Verified expiry can also cost a recent unpublished change.
-4. **Test the same sync path on isolated devices.** A simulated service must let both library and consumer tests reproduce delivery failures. [Real transport evidence](#what-the-local-experiment-cannot-settle) is still needed before choosing a backend.
+4. **Test the same sync path on isolated devices.** A simulated service must let both library and consumer tests reproduce delivery failures. [Real transport evidence](#what-the-local-experiment-cannot-settle) is still needed before choosing a transport.
+
+We can [test CKSyncEngine](#which-work-belongs-to-the-library) while [02 compares local stores](02-local-contexts.md#compare-local-stores). Integrated replay needs the actual save and merge paths from 02.
 
 ## Review focus
 
@@ -20,7 +22,7 @@ A phone may save offline or lose an upload reply, while a new tablet needs to kn
 
 ## Can a tablet open after batch 40?
 
-A batch is one publication of one or more saved commits. In this illustration the shared record for the history points to batch 40. The destination change and a larger import traveled in one batch. Each save still has its own manifest, listing one part for the change and two for the import.
+A batch is one publication of one or more saved commits. In this illustration the shared record for the history points to batch 40. The batch lists one manifest per save, with one part for the destination change and two for the import. Save A and Save B show which parts belong together. The physical CloudKit record layout remains open.
 
 ```mermaid
 flowchart TD
@@ -319,17 +321,21 @@ Extend the [visibility model](../../Specifications/Where/CloudSyncKitCommitVisib
 
 ## Which work belongs to the library?
 
-Start with **local-only SwiftData and [CKSyncEngine](https://developer.apple.com/documentation/cloudkit/cksyncengine-5sie5)** as the leading candidate from the December 19 [transport discussion](README.md#q-03). Keep the experimental store isolated from Where's [current App Group store](../../Apple/Apps/Where/WhereCore/Sources/Persistence/SwiftDataStore.swift#L502-L522). Changing the mirroring flag alone does not create an independent copy.
+Investigate [CKSyncEngine](https://developer.apple.com/documentation/cloudkit/cksyncengine-5sie5) first for [CloudKit delivery](README.md#q-03). Keep the [choice of local store](README.md#q-12) separate.
+
+Keep the experimental store isolated from Where's [current App Group store](../../Apple/Apps/Where/WhereCore/Sources/Persistence/SwiftDataStore.swift#L502-L522). Changing the mirroring flag alone does not create an independent copy.
 
 | Owner | Responsibility to verify |
 | --- | --- |
-| SwiftData locally | Persist current rows, revisions, pending work and staged imports together. Confirm recovery on a real file in [02](02-local-contexts.md). |
+| CloudSyncKit’s local store | Persist current values, revisions, pending work and staged imports. Verify [atomic saves and recovery](02-local-contexts.md#save-current-values-and-pending-work-together) on disk. |
 | CKSyncEngine | Schedule sends and fetches, manage subscriptions, retry transient failures and report received records, send outcomes and account changes. |
 | CloudSyncKit | Persist engine state, recover pending commits independently, verify publication, merge complete inputs and acknowledge only confirmed work. |
 
 [CKSyncEngine can report several account transitions as one event](https://developer.apple.com/documentation/cloudkit/cksyncengine-5sie5/event/accountchange) and clears its own pending changes when the account changes. CloudSyncKit still owns [local cleanup](#when-the-icloud-account-changes). Apple recommends deleting the previous account’s local data on [sign-out](https://developer.apple.com/documentation/cloudkit/cksyncengineaccountchangetype/signout) and [switch](https://developer.apple.com/documentation/cloudkit/cksyncengineaccountchangetype/switchaccounts).
 
 ### Alternatives if the candidate fails
+
+If a transport alternative requires a particular database, check the combination against [the same local requirements](README.md#q-12). Record any constraint it places on the caller before adopting it.
 
 - [SQLiteData](https://github.com/pointfreeco/sqlite-data/blob/1.13.0/Sources/SQLiteData/Documentation.docc/Articles/CloudKitSync.md) wraps CKSyncEngine and offers per-column conflict handling. Compare the work saved with adopting a different local database, its [account policy](https://github.com/pointfreeco/sqlite-data/blob/1.13.0/Sources/SQLiteData/CloudKit/SyncEngineDelegate.swift) and the remaining grouped-save requirements.
 - [Automatic SwiftData mirroring](https://developer.apple.com/documentation/swiftdata/syncing-model-data-across-a-persons-devices) reduces integration work. [Apple engineering describes removal of unexported data on sign-out](https://developer.apple.com/forums/thread/811294). Test that any purge matches the confirmed account boundary and that ordinary offline work survives a temporary loss of identity.
@@ -832,6 +838,7 @@ Simulate a compatible unknown field and an incompatible day-count rule. The latt
 - December 19 · [Q-03](README.md#q-03) identifies the local SwiftData and CKSyncEngine candidate. The publication, receipt and checkpoint checks above are acceptance conditions for that candidate. Its feasibility remains open.
 - December 21 · The owner chose [one manifest for every outer commit](#verify-the-published-manifest). Even a one-part save follows the same verification path. The [test world](#simulate-sync-across-devices) must allow both consumers and the library to interrupt that path.
 - December 26 · [Two additional schedules](#can-a-complete-set-of-commits-still-stall) exposed a limit of the original replica. Compare them with the proposed transfer rules before relying on a complete download to produce a usable trip.
+- December 27 · The owner separated [local persistence](README.md#q-12) from [transport](README.md#q-03). The December 19 pairing remains one option.
 
 ## Refinement and resume point
 
@@ -844,7 +851,7 @@ Simulate a compatible unknown field and an incompatible day-count rule. The latt
 | US-03 · R-07, R-09–10 | Publish one verified baseline. Race an upgrade with recording. Replay the same edit on each side of the upgrade and a repair after a deliberate clear. |
 | US-04 · R-11 | Test lost requests and lost replies separately. Exercise the public controls in a standalone consumer. Check requests and queues in the library suite. |
 
-Before choosing a backend, review [#738’s automated and live cases](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Plans/2026-12-18-where-offline-compatibility/02-protocol-evidence.md#automated-findings) and [its compatibility models](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Where/Specifications/README.md#compatibility-verification). Check handoff, checkpoints and publication with independent evidence. Extend the [bounded publication model](#what-can-change-without-a-new-batch) for the selected design. Challenge cleanup of shared parts before any destructive trial.
+Before choosing a transport, review [#738’s automated and live cases](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Plans/2026-12-18-where-offline-compatibility/02-protocol-evidence.md#automated-findings) and [its compatibility models](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Where/Specifications/README.md#compatibility-verification). Check handoff, checkpoints and publication with independent evidence. Extend the [bounded publication model](#what-can-change-without-a-new-batch) for the selected design. Challenge cleanup of shared parts before any destructive trial.
 
 Before choosing the first shared format, resolve [Q-11](README.md#q-11). Reconnect an original client with a queued save after compaction has retired the transition event. Deliver a newer manifest before the current head. Can the client wait for verification, then request an update without decoding the manifest or publishing its save?
 
