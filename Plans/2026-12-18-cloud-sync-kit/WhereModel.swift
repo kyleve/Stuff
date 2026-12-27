@@ -178,8 +178,8 @@ extension PlannedStays {
         guard let first = try await view.fetch(stays.element(id: id)) else {
             throw PlannedStayCoordinator.PlanningError.stayNotFound
         }
-        // Find the neighbor at the original departure before applying the proposed day.
-        // PlannedStayEdit still decides whether the exact neighbor is unique.
+        // Read the pre-edit view here. A fresh read after typing March 12 would
+        // miss the March 10 neighbor. PlannedStayEdit checks for a unique match.
         let candidates = try await view.fetch(stays.filter(\.arrival, equalTo: first.departure))
         // Proposed value-copy helper. Preserve every other field on each stay.
         // PlannedStayEdit would use the same helper for the unique, exact neighbor.
@@ -256,8 +256,8 @@ final class TripEditor {
         self.editor = editor
     }
 
-    /// Each detached draft keeps the values and revisions it opened with. Fetch again
-    /// to start from the editor's current view, including any accepted sheet.
+    /// Copy pending input with its original revisions and proposals. With no
+    /// pending input, start at the editor's latest accepted values and revisions.
     func draft() async throws -> Draft<PlannedStay> {
         try await editor.draft(PlannedStay.self, id: stayID)
     }
@@ -275,8 +275,8 @@ final class TripEditor {
         try await editor.observableDraft(PlannedStay.self, id: stayID)
     }
 
-    /// This one-shot move starts with a chosen day. An interactive form opens
-    /// its child before typing and uses it for the preview and save.
+    /// This one-shot move opens a clean child. An interactive sheet needs its
+    /// captured pre-edit view for the preview and the proposed day separately.
     /// For a stale accepted move, preview against the refreshed draft just before
     /// that child. A successful sheet save replaces only that still-newest child.
     func moveSharedDay(

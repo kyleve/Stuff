@@ -12,6 +12,7 @@ WhereCore declares what changes mean and reads current values through a context.
 
 - [The API Where needs](02-local-contexts.md#design-the-public-api-first) Would moving a shared day or reading a day of GPS history look different to the caller if the database changed?
 - [One stay on two screens](04-where.md#two-forms-for-the-same-stay) Does choosing Spain update both labels immediately? Can a separate sheet cancel its own edit without disturbing either screen?
+- [Spain with unfinished dates](02-local-contexts.md#what-does-the-child-read-before-save) Can the same query find a draft for the editor and prevent an invalid date range from reaching a forecast?
 - [A snapshot held across a sync](02-local-contexts.md#when-does-a-snapshot-advance) What should Show Latest Changes do with an accepted sheet? A new neighbor can change which stays a move would affect.
 - [Spain twice](02-local-contexts.md#how-can-the-editor-recognize-a-retry) Can the editor recognize a repeat submission after the traveler has picked France again?
 - [Reset or Undo?](02-local-contexts.md#what-would-resetting-a-draft-do) What should the next edit use as its starting point after a reset? The form follows the editor, while a detached copy keeps its own history.
@@ -25,7 +26,7 @@ WhereCore declares what changes mean and reads current values through a context.
 
 **December 27, 2026 · Phase 02 design** · [STU-391](https://linear.app/kve/issue/STU-391) · [#754](https://github.com/kyleve/Stuff/pull/754). The owner asked to separate the public API from the choice of local storage. The [previous checkpoint](https://github.com/kyleve/Stuff/blob/9e3dd312ed9b0cb1f83254a7011358e04dfde741/Plans/2026-12-18-cloud-sync-kit/README.md#planning-checkpoint) and [plan review](#plan-review) record the completed experiments and their limits.
 
-[Q-13](#q-13) settled relationship counts. Under [Q-09](#q-09) the owner chose [stable snapshots](02-local-contexts.md#when-does-a-snapshot-advance) and [comparison of edited fields in the editor](02-local-contexts.md#which-fields-should-the-editor-compare). [Equal assignments](02-local-contexts.md#when-does-an-assignment-create-an-edit) leave the draft alone. [Observable lookups](02-local-contexts.md#what-should-a-swiftui-control-bind-to) share one instance per object in an edit context. Independent forms use children. [Reset](02-local-contexts.md#what-would-resetting-a-draft-do) discards private input and leaves accepted work intact. Next, discuss [what a child reads before Save](02-local-contexts.md#how-does-a-sheet-update-the-parent-form), [edits during confirmation](04-where.md#two-forms-for-the-same-stay), [retry identity](02-local-contexts.md#how-can-the-editor-recognize-a-retry) and [read-only rows](02-local-contexts.md#observe-a-result-across-types). [Q-14](#q-14) tracks when a saved answer is safe to reuse. Compare stores under [Q-12](#q-12) and settle [Q-11](#q-11) before choosing durable formats. No library implementation, personal export, live sync or rollout is authorized here.
+[Q-13](#q-13) settled relationship counts. Under [Q-09](#q-09) the owner chose [stable snapshots](02-local-contexts.md#when-does-a-snapshot-advance) and [comparison of edited fields in the editor](02-local-contexts.md#which-fields-should-the-editor-compare). [Equal assignments](02-local-contexts.md#when-does-an-assignment-create-an-edit) leave the draft alone. [Observable lookups](02-local-contexts.md#what-should-a-swiftui-control-bind-to) share one instance per object in an edit context. Independent forms use children. [Reset](02-local-contexts.md#what-would-resetting-a-draft-do) discards private input and leaves accepted work intact. Fresh editor queries include unsaved changes. Next, discuss [how to return unfinished stays](02-local-contexts.md#what-does-the-child-read-before-save), [edits during confirmation](04-where.md#two-forms-for-the-same-stay), [retry identity](02-local-contexts.md#how-can-the-editor-recognize-a-retry) and [read-only rows](02-local-contexts.md#observe-a-result-across-types). [Q-14](#q-14) tracks when a saved answer is safe to reuse. Compare stores under [Q-12](#q-12) and settle [Q-11](#q-11) before choosing durable formats. No library implementation, personal export, live sync or rollout is authorized here.
 
 ## Execution order and planning horizon
 
@@ -44,7 +45,7 @@ The current horizon is the **caller experience in 02 and 04**. The results of 01
 
 | Decision | What is still missing |
 | --- | --- |
-| [Q-09 · Public API](#q-09) | Settle reads during editing, confirmation, retries, editor refresh, context access, lifetime declarations, query composition and model registration. |
+| [Q-09 · Public API](#q-09) | Settle query results for invalid drafts, confirmation, retries, editor refresh, context access, lifetime declarations, query composition and model registration. |
 | [Q-14 · Saved calculations](#q-14) | Identify what lets a device trust a saved result after delayed delivery or restart. |
 | [Q-12 · Local persistence](#q-12) | Compare local-only SwiftData and direct SQLite against the same calls, recovery checks and workloads. |
 | [Q-06 · Complete delivery](#q-06) | Reconcile the [two stalls](03-transport.md#can-a-complete-set-of-commits-still-stall) and preserve decisions through checkpoint cleanup. |
@@ -230,7 +231,7 @@ Preserve Swift value semantics and the ability to create values without a databa
 | Data version | The minimum semantics a reader or writer needs. Separate from the app build, the edit revision and the portable archive format. |
 | Change | One deliberate mutation, including a clear or deletion. Retain its identity, original time, author and enough evidence to distinguish supersession from concurrent edits. |
 | Commit | An identifiable unit applied atomically to one context. Only the saved outer tree is transferred. Its identity and authored content stay fixed across batching, retries and delivery in parts. |
-| ReadSnapshot | A [stable local view](02-local-contexts.md#when-does-a-snapshot-advance) tied to a read revision. Retain it for later lookups. A separate `Snapshot<PlannedStay>` carries one stay and its original revision for editing. Neither proves all remote history has arrived. |
+| ReadSnapshot | A [stable local view](02-local-contexts.md#when-does-a-snapshot-advance) tied to a read revision. It includes the editor’s inputs at capture and stays fixed for later lookups. A separate `Snapshot<PlannedStay>` carries one stay and its original revision for editing. Neither proves all remote history has arrived. |
 | Draft | A [detached editable value](02-local-contexts.md#when-does-the-editor-see-spain) with its starting values and revisions, current values and a record of which fields were edited. |
 | Observable draft | One [live editable instance](02-local-contexts.md#what-should-a-swiftui-control-bind-to) for a given model and ID in an edit context. Controls bound to it share the same input. |
 | Context | A scope for reading, observing and applying commits. An editor can undo its newest pending commit or discard all staged work. Only the outer save makes editing work durable and visible to root readers. An import context persists pending input separately. |
@@ -252,7 +253,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 ## User stories
 
 - **US-01** A traveler changes the destination on a phone and extends the stay on an offline tablet. They keep both independent changes when both devices can still sync incrementally.
-- **US-02** Someone editing linked stays can dismiss a sheet, undo pending commits newest first while preserving earlier work, or cancel the whole editor. Two screens bound to the same stay in one editor agree as the traveler types. Accepting an independent sheet updates the parent without erasing unsubmitted input. The traveler can discard that input and keep the accepted move. The calendar sees only complete saves. An unresolved trip cannot stop independent work.
+- **US-02** Someone editing linked stays can dismiss a sheet, undo pending commits newest first while preserving earlier work, or cancel the whole editor. Choosing Spain updates both bound screens and the editor’s Spain list before Save. Accepting an independent sheet updates the parent without erasing unsubmitted input. The traveler can discard that input and keep the accepted move. The calendar sees only complete saves. An unresolved trip cannot stop independent work.
 - **US-03** A traveler sets up a history online, adds regions on two devices and can finish on a tablet with recording off. They can defer a shared upgrade while the older phone keeps recording. A replacement phone waits for a complete history before offering setup. Returning devices follow the [offline access](#before-the-first-edit) and [account rules](#leaving-an-icloud-account).
 - **US-04** A Where developer can declare a rule once for saves, rollback and imports. They can bind controls to an editable instance generated from a model declaration. They can reuse a query to read, observe and calculate a result. Before merging, they can see what changed in the sync model and how it affects older devices. They can describe how an upgrade handles both existing records and queued saves using the same domain types as their app. In their own tests they can check the trip each device shows after merging edits and reproduce sync failures.
 
@@ -260,7 +261,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 
 | ID | Outcome | Stories | Evidence and delivery |
 | --- | --- | --- | --- |
-| [R-01](#declare-the-model-r-01) | Declare the model | US-04 | [02](02-local-contexts.md), [04](04-where.md) |
+| [R-01](#declare-the-model-r-01) | Declare the model | US-02, US-04 | [02](02-local-contexts.md), [04](04-where.md) |
 | [R-02](#merge-intentional-changes-r-02) | Merge intentional changes | US-01 | [01](01-replay.md), [01a](01a-compaction.md), [01b](01b-equivalence.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | [R-03](#commit-and-undo-atomically-r-03) | Commit and undo atomically | US-02 | [01](01-replay.md), [01a](01a-compaction.md), [01b](01b-equivalence.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | [R-04](#open-a-complete-history-r-04) | Open a complete history | US-03 | [01](01-replay.md), [01a](01a-compaction.md), [01b](01b-equivalence.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
@@ -280,7 +281,7 @@ Generate an [observable instance type](02-local-contexts.md#what-should-a-swiftu
 
 Compose standard and custom merge rules for objects, fields and groups. Let them reuse validators declared on the type. Require an explicit failure policy for each validator at compile time.
 
-Use the same [query declaration](02-local-contexts.md#one-query-for-three-uses) for a single read, observation and derivation inputs. Derivations can read data only through their declared queries. Check for cycles and show [why a result depends on a change](02-local-contexts.md#which-changes-matter).
+Use the same [query declaration](02-local-contexts.md#one-query-for-three-uses) for a single read, observation and derivation inputs. Fresh reads in an edit context must include [its unsaved changes](02-local-contexts.md#what-does-the-child-read-before-save) when selecting, ordering and paging results. Other contexts keep their own views. Derivations can read data only through their declared queries. Check for cycles and show [why a result depends on a change](02-local-contexts.md#which-changes-matter).
 
 Let callers [traverse relationships on demand](02-local-contexts.md#follow-a-relationship-without-loading-its-members). Retain a consistent view until the reader releases it or access becomes invalid. Manual and automatic refresh select a new view without changing older copies. Reclaim local versions when their last use ends.
 
@@ -625,7 +626,9 @@ December 27 · The owner chose [queryable relationships](02-local-contexts.md#fo
 
 December 27 · The owner chose [one observable per object in an edit context](02-local-contexts.md#what-should-a-swiftui-control-bind-to). Independent forms save through child contexts. A sheet [merges into its parent before the parent’s controls update](02-local-contexts.md#how-does-a-sheet-update-the-parent-form). The earlier [two instances in one context](https://github.com/kyleve/Stuff/blob/a4b86cd0cdd65ba513d5b6c149262b1773189b96/Plans/2026-12-18-cloud-sync-kit/04-where.md#two-forms-for-the-same-stay) example no longer motivates a public field edit type. [Detached retries](02-local-contexts.md#how-can-the-editor-recognize-a-retry) still need a way to distinguish submissions.
 
-What should a fresh query in the child see while the traveler types? What happens when [another screen edits during confirmation](04-where.md#two-forms-for-the-same-stay)? Can read-only rows use [observed query results](02-local-contexts.md#observe-a-result-across-types)? The Swift spelling remains open.
+December 27 · The owner confirmed that [fresh editor queries include unsaved changes](02-local-contexts.md#what-does-the-child-read-before-save). The owner raised two ways to handle [a stay with unfinished dates](04-where.md#query-a-trip-while-editing). Should we represent intermediate values with a less restrictive type or temporarily relax validation? Try reusing the draft for input while keeping the stay’s initializer strict. Decide how callers receive errors and corrections.
+
+What happens when [another screen edits during confirmation](04-where.md#two-forms-for-the-same-stay)? Can read-only rows use [observed query results](02-local-contexts.md#observe-a-result-across-types)? The Swift spelling remains open.
 
 December 27 · The owner confirmed that [assigning the current value](02-local-contexts.md#when-does-an-assignment-create-an-edit) to an `Equatable` field is a no-op. This preserves an existing edit. All ten ordinary fields in the Where sketch support equality. Should v1 require `Equatable` on those field values? The [local edit ID proposal](02-local-contexts.md#how-can-the-editor-recognize-a-retry) distinguishes a retry from a fresh choice without publishing the IDs.
 
@@ -739,6 +742,10 @@ December 27 · Reviewed [reset and Undo](02-local-contexts.md#what-would-resetti
 December 27 · Reviewed [context identity](02-local-contexts.md#what-should-a-swiftui-control-bind-to) from `a4b86cd0c` and checked [#754](https://github.com/kyleve/Stuff/pull/754) for new feedback at 21:05 UTC. Architecture review traced the original departure through neighbor selection. A fresh reader distinguished bound input from query results after we separated the examples. Technical review added [a return to the same date](04-where.md#two-forms-for-the-same-stay) while confirming and checked which labels remain visible after picker dismissal.
 
 Swift 6.4.2 ran both lookup examples with SwiftUI bindings, a handwritten observable and a stand-in context. A write through one lookup notified the other once. The parent, sibling, different stay and new editor stayed unchanged. This tests binding behavior with shared references. Concurrent loading, child saves, generated code and mounted views remain unverified.
+
+December 27 · Reviewed [unsaved reads](02-local-contexts.md#what-does-the-child-read-before-save) from `38dfd7d9d` and checked [#754](https://github.com/kyleve/Stuff/pull/754) for feedback at 21:17 UTC. Architecture review found that a fresh read after typing could miss the original neighbor. An independent reader distinguished the child’s preview from the saved forecast after the example named both. Technical review added [checks for page order and detached copies](04-where.md#query-a-trip-while-editing) and separated the parent’s accepted dates from its private input when validating a sheet.
+
+An isolated Swift 6.4.2 check used [Where’s stay](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStay.swift), [move logic](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift), synthetic inputs, an array and a stand-in catalog lookup. March 16–15 failed validation. March 16–20 counted five days. Overlapping flexible windows failed and equal endpoints passed. Looking up the neighbor from the original March 10 departure moved both stays. Starting from the proposed March 12 departure missed the neighbor. The draft API remains a proposal. CloudSyncKit queries, cursors, observation and mounted forms still need testing.
 
 ## Review and delivery
 
