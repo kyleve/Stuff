@@ -11,6 +11,7 @@ WhereCore declares what changes mean and reads current values through a context.
 ## Review focus
 
 - [The API Where needs](02-local-contexts.md#design-the-public-api-first) Would moving a shared day or reading a day of GPS history look different to the caller if the database changed?
+- [A shared query](02-local-contexts.md#one-query-for-three-uses) How do the two queries distinguish primary choices from retained regions? Removing France from the picker must preserve earlier GPS matches.
 - [Registering the model](02-local-contexts.md#describe-the-sync-model) Should a database list every type or follow declared ownership from `Account`? An empty collection still needs a registered child type.
 - [Moving the shared day](02-local-contexts.md#which-context-does-a-model-method-use) Can the caller tell which draft it edits after the traveler confirms? A late callback must never write into a different editor.
 - [Opening Where](04-where.md#use-the-existing-launch-gate) What happens if the account changes during setup? Using an earlier permission with a newer store could open the wrong history.
@@ -20,7 +21,7 @@ WhereCore declares what changes mean and reads current values through a context.
 
 **December 27, 2026 · Phase 02 design** · [STU-391](https://linear.app/kve/issue/STU-391) · [#754](https://github.com/kyleve/Stuff/pull/754). The owner asked to separate the public API from the choice of local storage. The [previous checkpoint](https://github.com/kyleve/Stuff/blob/9e3dd312ed9b0cb1f83254a7011358e04dfde741/Plans/2026-12-18-cloud-sync-kit/README.md#planning-checkpoint) and [plan review](#plan-review) record the completed experiments and their limits.
 
-[02](02-local-contexts.md#design-the-public-api-first) now starts with the calls Where developers want to write. [Q-13](#q-13) settles how relationship counts work. Next, review the Swift sketches under [Q-09](#q-09). Use the agreed examples to compare local persistence under [Q-12](#q-12). Resolve [Q-11](#q-11) before choosing durable formats. No library implementation, personal export, live sync or rollout is authorized here.
+[Q-13](#q-13) settled relationship counts. The owner agreed to [reuse a query for reading, observing and deriving](02-local-contexts.md#one-query-for-three-uses). Next under [Q-09](#q-09), review [queries that depend on earlier results](02-local-contexts.md#can-one-query-supply-the-ids-for-another) alongside the Swift sketches. [Q-14](#q-14) tracks when a saved answer is safe to reuse. Compare stores under [Q-12](#q-12) and settle [Q-11](#q-11) before choosing durable formats. No library implementation, personal export, live sync or rollout is authorized here.
 
 ## Execution order and planning horizon
 
@@ -39,7 +40,8 @@ The current horizon is the **caller experience in 02 and 04**. The results of 01
 
 | Decision | What is still missing |
 | --- | --- |
-| [Q-09 · Public API](#q-09) | Decide how Where declares, reads, observes and edits values independently of the storage framework. |
+| [Q-09 · Public API](#q-09) | Settle query composition, model registration and how an editor supplies its context. |
+| [Q-14 · Saved calculations](#q-14) | Identify what lets a device trust a saved result after delayed delivery or restart. |
 | [Q-12 · Local persistence](#q-12) | Compare local-only SwiftData and direct SQLite against the same calls, recovery checks and workloads. |
 | [Q-06 · Complete delivery](#q-06) | Reconcile the [two stalls](03-transport.md#can-a-complete-set-of-commits-still-stall) and preserve decisions through checkpoint cleanup. |
 | [Q-04 · Access](#q-04) | Verify the first download, pending migrations, expiry and account changes across interrupted syncs. |
@@ -214,6 +216,8 @@ Preserve Swift value semantics and the ability to create values without a databa
 | Identity | Which logical object this is. Recreating a deleted entry on the same date must be distinguishable from editing the original. |
 | Merge policy | A reusable selection rule for an object, field or group. Standard and custom rules share one interface. Rules can compose existing choices and chain preferences. |
 | Action | A declared mutation with participants and validation. It explicitly names any [fields that must stay linked](02-local-contexts.md#which-fields-does-the-action-link). A successful change becomes one [nested commit](02-local-contexts.md#declaring-a-linked-move). |
+| [Query](02-local-contexts.md#one-query-for-three-uses) | One typed description of the data to read, observe or supply to a calculation. |
+| [Derivation](02-local-contexts.md#when-is-a-saved-calculation-current) | A calculation over declared inputs that produces an ordinary persisted model. |
 | Validator | A deterministic rule that checks proposed values or their relationships. It can reject a proposal. It cannot change it. |
 | Failure policy | Declares how to respond if a rule still fails after any applicable merge policy finishes. It cannot select another winner or allow invalid data through. |
 | Resolution issue | A typed description of an unresolved failure derived in a context. Each device can reconstruct it from the same evidence and rules. A correction travels as an ordinary commit. |
@@ -244,7 +248,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 - **US-01** A traveler changes the destination on a phone and extends the stay on an offline tablet. They keep both independent changes when both devices can still sync incrementally.
 - **US-02** Someone editing linked stays can dismiss a sheet, undo pending commits newest first while preserving earlier work, or cancel the whole editor. Other screens see only complete saves. An unresolved trip cannot stop independent work.
 - **US-03** A traveler sets up a history online, adds regions on two devices and can finish on a tablet with recording off. They can defer a shared upgrade while the older phone keeps recording. A replacement phone waits for a complete history before offering setup. Returning devices follow the [offline access](#before-the-first-edit) and [account rules](#leaving-an-icloud-account).
-- **US-04** A Where developer can declare a rule once for saves, rollback and imports. Before merging, they can see what changed in the sync model and how it affects older devices. They can describe how an upgrade handles both existing records and queued saves using the same domain types as their app. In their own tests they can check the trip each device shows after merging edits and reproduce sync failures.
+- **US-04** A Where developer can declare a rule once for saves, rollback and imports. They can reuse a query to read, observe and calculate a result. Before merging, they can see what changed in the sync model and how it affects older devices. They can describe how an upgrade handles both existing records and queued saves using the same domain types as their app. In their own tests they can check the trip each device shows after merging edits and reproduce sync failures.
 
 ## Requirements
 
@@ -268,6 +272,8 @@ Preserve typed identity, Swift value semantics and a context API. Distinguish [o
 
 Compose standard and custom merge rules for objects, fields and groups. Let them reuse validators declared on the type. Require an explicit failure policy for each validator at compile time.
 
+Use the same [query declaration](02-local-contexts.md#one-query-for-three-uses) for a single read, observation and derivation inputs. Derivations can read data only through their declared queries. Check for cycles and show [why a result depends on a change](02-local-contexts.md#which-changes-matter).
+
 ### Merge intentional changes (R-02)
 
 Save net edits and explicit decisions. Default to the [latest whole object](02-local-contexts.md#which-changes-compete). Merge to-many membership independently, with the [latest change to each link](02-local-contexts.md#does-france-stay-a-favorite) winning. Allow opt-in field and group merging.
@@ -281,6 +287,8 @@ Run each [action](02-local-contexts.md#declaring-a-linked-move) in a child conte
 Use the [edited revision](02-local-contexts.md#when-a-later-edit-can-leave-a-gap) to determine which action rules still apply. Include unchanged [validation inputs](02-local-contexts.md#what-travels-with-an-edit) with their original revisions.
 
 Serialize each [synced outer commit](03-transport.md#send-one-outer-commit) as one immutable document. Verify its [manifest and all listed parts](03-transport.md#verify-the-published-manifest), even for one part. Keep its tree intact until [verified retirement](#when-can-a-commit-tree-retire). Expose the surviving result atomically across types, including after partial delivery. Readers can skip superseded states.
+
+[Invalidate dependent results](02-local-contexts.md#when-is-a-saved-calculation-current) at the same boundary. Even when rebuilding takes longer, a reader must never see a stale calculation marked current.
 
 ### Open a complete history (R-04)
 
@@ -595,9 +603,11 @@ The [phase 01 replicas](../../Apple/Apps/Where/WhereCore/Tests/CloudSyncReplica.
 
 #### What would a SwiftData-like API for Where look like if we could choose the database later?
 
-**Open · R-01–06, blocks the caller interface in [02](02-local-contexts.md#design-the-public-api-first) and [04](04-where.md#prove-one-workflow-before-moving-the-rest).** December 21 · the owner asked to review the public API using Where. [Transport probes](#q-03) can proceed independently.
+**Open · R-01–06, R-09, blocks the caller interface in [02](02-local-contexts.md#design-the-public-api-first) and [04](04-where.md#prove-one-workflow-before-moving-the-rest).** December 21 · the owner asked to review the public API using Where. [Transport probes](#q-03) can proceed independently.
 
 December 27 · The owner wants to avoid tying Where’s API to a persistence framework. Review [these Where tasks](02-local-contexts.md#design-the-public-api-first) before comparing stores in [Q-12](#q-12). Which declarations, queries and context operations make opening a history, observing a trip and undoing a sheet clear to the caller? The [database](WhereDatabase.swift) and [editor](WhereModel.swift) sketches are starting points.
+
+December 27 · The owner endorsed [one `Query` value for three uses](02-local-contexts.md#one-query-for-three-uses). Restricting derivations to declared queries makes the dependencies visible without tracking arbitrary Swift reads. Can [a day’s samples supply the IDs for its corrections](02-local-contexts.md#can-one-query-supply-the-ids-for-another) while keeping both reads in the same snapshot? The exact API and enforcement remain open.
 
 December 21 · in the first review the owner asked for [action conformance](https://github.com/kyleve/Stuff/pull/754#discussion_r5011017882), suggested a [task-local context](https://github.com/kyleve/Stuff/pull/754#discussion_r5011024940) and asked to [put the functions on a type](https://github.com/kyleve/Stuff/pull/754#discussion_r5011030820). The first revision put reads, observation and editing on `PlannedStayCoordinator`. It required `SyncAction` and tried a [binding scoped to each operation](02-local-contexts.md#which-context-does-a-model-method-use).
 
@@ -643,6 +653,16 @@ Compare local-only SwiftData and direct SQLite on the same linked edit and GPS q
 
 With a local minimum of one, reject a local save that empties the list. Two valid offline removals can still merge into an empty, editable list. Use [explicit validation](02-local-contexts.md#when-a-failure-policy-runs) for stronger guarantees. The [review](#plan-review) checked the [declaration in 02](02-local-contexts.md#how-many-members-can-a-relationship-have) and [replay cases in 03](03-transport.md#replay-a-list-on-two-devices) against [per-link merging](#q-02).
 
+### Q-14
+
+#### When can a device reuse a saved calculation after inputs change, sync arrives out of order or the app restarts?
+
+**Open · R-01, R-03, R-09, R-11.** December 27 · The owner chose [ordinary persisted models and synchronous invalidation](02-local-contexts.md#when-is-a-saved-calculation-current). Rebuilding can happen with the commit or later, depending on the calculation. Settle freshness and recovery before implementing derived results in 02 or adopting them in 04. The first trip editor can be reviewed independently.
+
+What evidence about a [query’s inputs](02-local-contexts.md#which-changes-matter), including empty ranges and rule versions, lets a device trust a saved result without rereading all the source data? Try local verification that can be discarded and rebuilt. Require a safe read after interruption, history cleanup, replacement and a late write from an obsolete calculation.
+
+Use [#825’s flight arriving before its fixes](https://github.com/kyleve/Stuff/blob/3ae01dbab1d501bd032d7c73fee9fade2ad9d50b/Plans/2026-12-25-where-visit-flight-evidence/02-visit-presence.md#when-a-flight-syncs-before-its-fixes) and [#827’s Nevada correction](04-where.md#when-other-hides-a-changed-visit) as checks. The [completed models](#plan-review) cover neither race. Before choosing a protocol, compare its possible save and verification orders against recalculation from one snapshot.
+
 ## Plan review
 
 **December 26, 2026 · [#754](https://github.com/kyleve/Stuff/pull/754)** · Reviewed all six phases, the examples and the branch diff against main `3e223343a` from `7e8f8584e` through [the revised tests](https://github.com/kyleve/Stuff/commit/a3d25e57f7fe4f26f7ac2ef92ae83b4d23cdf3b0) and this revision. Rechecked the five [API threads](#q-09) at `71ed862de` at 15:49 UTC. All had replies. [Previous reviews](https://github.com/kyleve/Stuff/blob/7e8f8584e3896feea251d6518f6c8a83bcf4c0b3/Plans/2026-12-18-cloud-sync-kit/README.md#plan-review) retain the earlier evidence.
@@ -657,6 +677,8 @@ December 26 · Reviewed [Q-11](#q-11) against the exact retry bytes and conditio
 **December 27 · Phase 02 discussion, starting at `9e3dd312e`.** An independent reader rechecked [the API examples](02-local-contexts.md#design-the-public-api-first) after we distinguished opening the store from granting access and clarified which writes remain queued offline. A separate technical reviewer checked the six phases and Swift sketches. The [comparison](02-local-contexts.md#compare-local-stores) now checks for hidden scans and accepts safe serialization of competing writes. We clarified when [transport probes need the local save path](03-transport.md#simulate-sync-across-devices). Both questions remain open. Neither store has been measured for this workload.
 
 December 27 · Reviewed [Q-13](#q-13) against `e0f7dae1a`. An independent reader checked the distinction between a local removal and two merged removals. Technical review confirmed [Where’s picker behavior](04-where.md#when-two-devices-choose-regions) and prompted the example of restoring a minimum of two in steps. After the owner accepted the rule, rechecked the changes from `cb19eb85d` against the local save and import paths in the plan. The API and replay cases remain unimplemented.
+
+December 27 · Reviewed [queries](#q-09) and [saved calculations](#q-14) from `35777bd5f`. An architecture reviewer distinguished primary membership from retained regions. An independent reader rechecked when reads must be safe and when observer delivery can wait. Technical review found a generation-wide [correction check](02-local-contexts.md#can-one-query-supply-the-ids-for-another) and a gap in testing only June. Rechecked [the Nevada example](04-where.md#when-other-hides-a-changed-visit) at two cutoffs, including a delayed calculation. Both questions remain open. The Swift examples have only been parsed.
 
 ## Review and delivery
 

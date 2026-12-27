@@ -9,7 +9,7 @@ A sheet can change two stays while the parent editor holds an earlier destinatio
 1. **Design the API from Where’s point of view.** Decide how a developer declares a model, reads it and edits it before choosing how CloudSyncKit stores it.
 2. **Undo a sheet without losing earlier work.** A sheet saves one validated child commit into the parent. Only the outer save makes the trip durable and visible to the calendar.
 3. **Keep independent edits and linked decisions together.** WhereCore declares which fields can merge, which must move together and how to handle an invalid result. CloudSyncKit checks those rules at every commit.
-4. **Give readers one consistent answer.** A pending conflict can leave an older result visible with a warning. If there is no safe result, report it as unavailable. Other trips can still change.
+4. **Use one query to read, observe or supply a calculation.** A derivation can use only its declared inputs. The first read after a change must reflect it or report a pending or unavailable answer. Observer delivery can wait.
 5. **Keep work safe across interruptions.** Save current values and pending transfers together. Recheck access through the write and reject a draft whose account or history has been retired.
 6. **Compare local stores behind that API.** Try the same trip edit and GPS query with local-only SwiftData and with SQLite directly. Check what survives a restart before comparing cost.
 
@@ -18,6 +18,8 @@ Both [the public API](README.md#q-09) and [the local store](README.md#q-12) are 
 ## Review focus
 
 - [What Where should write](#design-the-public-api-first) Which parts of SwiftData’s programming model would we want even if the database changed?
+- [One query for three uses](#one-query-for-three-uses) Which readers should refresh when France leaves the primary list? The picker changes and past visits still count.
+- [A correction before its point](#can-one-query-supply-the-ids-for-another) Can we express this lookup without giving a calculation access to unrelated data? Watching only the current matches would miss the first point.
 - [The same save in two stores](#compare-local-stores) What work would each choice leave to CloudSyncKit? A fast save that loses the queued edit after restart fails the comparison.
 - [Relationship counts](#how-many-members-can-a-relationship-have) Can a caller tell that `.local` applies at save time? Two valid offline removals can leave a list below its minimum.
 - [The same draft, two rollback results](#what-the-commit-tree-preserves) Who changed the destination? Undo must keep the parent’s earlier work.
@@ -37,6 +39,72 @@ Review [WhereDatabase.swift](WhereDatabase.swift) and [WhereModel.swift](WhereMo
 - **[Read a day of GPS history](WhereModel.swift#L330-L344).** `rawInput(in:from:)` returns the day’s samples and their corrections, even if a correction arrived months later.
 
 Which parts should the developer declare once? Try [registering the model](#describe-the-sync-model) explicitly and by following ownership from `Account`. Compare [passing a context with scoped lookup](#which-context-does-a-model-method-use) during the move. Agree on the calls and results before [comparing stores](#compare-local-stores). If a different database forces Where to rewrite a model or query, bring that constraint back to the API review.
+
+## One query for three uses
+
+A traveler takes France off the primary list. [The settings for France](WhereModel.swift#L353-L366) still exist and the Account itself may have the same revision. Watching either object alone could leave the picker showing France. A subscription to every region edit would also wake the France membership check when someone just changed Italy’s color.
+
+A `Query` describes a typed read starting from an ordinary object such as [Account](#who-owns-a-stay). It holds no live context or result. A context can answer it once or keep answering it as commits arrive. A **derivation** uses the same queries to declare the inputs for a calculation whose result CloudSyncKit saves.
+
+Illustrative Swift for [Q-09](README.md#q-09). Each use of `attributionIDs` below is independent. Observation includes its own first result.
+
+```swift
+let account = Query(Account.self, id: .primary)
+let primary = account.members(\.regions.primary)
+let franceIsPrimary = primary.contains(id: .france)
+let attributionIDs = account.members(\.regions.settings).ids()
+
+let result = try await context.read(attributionIDs)
+let updates = context.observe(attributionIDs)
+
+let attribution = GPSRegionAttribution.derive(
+    sample: account.members(\.gpsRecording.samples).element(id: sampleID),
+    trackedRegions: attributionIDs,
+    rules: matchingRules
+)
+```
+
+Here `attributionIDs` selects the IDs of [retained regions](../2026-11-29-region-selection/02-retain-deselected-regions.md#give-the-two-uses-of-a-region-separate-rules), including former primary choices. WhereCore supplies versioned [matching rules and boundaries](https://github.com/kyleve/Stuff/blob/782de29bc318a487dfcc1389eacd036c27bc23b8/Plans/2026-12-25-where-derived-presence/03-gps-region-attribution.md#1-define-the-lookup-and-its-inputs) that put those IDs in canonical order. Adding a region with overlapping boundaries can change the winner. The picker’s display order has no bearing on the answer.
+
+Start with France and Italy on the primary list. Follow both queries as the traveler makes these edits.
+
+| Action | Is France primary? | Effect on GPS attribution |
+| --- | --- | --- |
+| Change Italy’s color | Yes | None |
+| Select Spain for the first time | Yes | New set of IDs. Recheck the match. |
+| Remove France from the list | **No** | None. France still counts. |
+| Add France back | **Yes** | None. France still counts. |
+
+**Only declared reads.** A derivation can read data only through its declared queries. CloudSyncKit evaluates them against one snapshot and passes immutable results to the calculation. It owns validation and writing the declared output. A helper cannot fetch more data through a captured store or [`SyncContext.current`](#which-context-does-a-model-method-use). Try such a helper during refinement and require a diagnostic or rejection before it can use any undeclared input. The Swift spelling and enforcement mechanism are open.
+
+Declare any other parameters that affect the answer, such as the reporting zone, evaluation instant and version of the matching rules. Recheck the affected results when these change, even without a store edit.
+
+### Which changes matter?
+
+Build the dependency graph from declared relationship paths, filters, ordering and selected values. WhereCore chooses what each calculation needs. CloudSyncKit can then check the graph before opening the store and narrow each committed change to the affected accounts, ranges and output keys. A second list of triggers could drift from the query.
+
+- **At model review**, show the path from an input to its consumers. Reject cycles through calculated outputs, even if one branch is conditional. For example, if Daily Presence uses GPS attribution, making attribution depend on Daily Presence should report both steps of that loop. Ordinary references between models can still point both ways.
+- **At commit**, compare membership and relevant values before and after the complete change. Include a first match in an empty range, a last removal and changes to [availability](#observe-a-result-across-types). Combine repeated effects on the same key. An edit that affects neither selected values nor availability should cause no result update or rebuild.
+- **When diagnosing a refresh**, use the same graph to explain which path matched and how many outputs it affected. A single change to the tracked set might affect years of points. A graph of types alone cannot show that cost.
+
+### Can one query supply the IDs for another?
+
+The [GPS sketch](WhereModel.swift#L330-L344) fetches a day’s samples, then uses their IDs to find corrections. A correction written in July can change a June point. Try expressing that relationship directly in [Q-09](README.md#q-09).
+
+```swift
+let samples = account.members(\.gpsRecording.samples)
+    .filter(\.timestamp, in: interval.start ..< interval.end)
+let corrections = account.members(\.gpsRecording.corrections)
+    .filter(\.sampleID, in: samples.ids())
+let dayInput = Query.combine(samples, corrections)
+let input = try await context.read(dayInput)
+```
+
+The two paths are visible before the query runs. Only the IDs vary. If [the correction arrives first](../../Apple/Apps/Where/WhereCore/Tests/LocationHistoryReaderTests.swift#L68-L93), the day stays empty until the sample arrives. The first complete result after that includes both the point and its correction. If the sample arrives first, adding its correction must refresh that day. An unrelated July sample leaves the June selection alone.
+
+**The filter alone cannot certify a report.** [Today’s lookup](../../Apple/Apps/Where/WhereCore/Sources/Persistence/SwiftDataStore.swift#L1442-L1475) skips correction validation for an empty set of visible samples. Otherwise it checks the entire generation before filtering. A conflicting copy of a June correction could refer to a July sample. The [report query must account for that check](https://github.com/kyleve/Stuff/blob/782de29bc318a487dfcc1389eacd036c27bc23b8/Plans/2026-12-25-where-derived-presence/01-daily-presence.md#what-must-be-true-before-reuse) even when its raw inputs stay the same. Compare an empty window with one containing a visible point. Only the second must surface the conflict. Try reusing verified evidence of integrity to avoid a full scan per read.
+
+A [later fix can change an earlier flight](https://github.com/kyleve/Stuff/blob/3ae01dbab1d501bd032d7c73fee9fade2ad9d50b/Plans/2026-12-25-where-visit-flight-evidence/02-visit-presence.md#how-far-back-to-read). WhereCore must declare that wider scope for flight analysis. CloudSyncKit cannot infer it from the one-day filter.
 
 ## One save, two stays
 
@@ -170,14 +238,7 @@ Suppose two offline devices each add a stay. Both additions must survive without
 
 Each owner controls creation of its children. Changes go through a context. The example uses `Members<PlannedStay>` so callers can fetch stays in a snapshot without loading the account’s GPS history. [Q-09](README.md#q-09) asks whether this makes the read boundary clear.
 
-Compare the same API on a device with years of GPS history. Use a single snapshot for the two indexed queries in `GPSRecording.rawInput`. Select the day’s samples by time, then corrections by sample ID. A correction written tomorrow can still change today’s report.
-
-```swift
-let input = try await root.read { snapshot in
-    let account = try snapshot.fetch(Account.self, id: .primary)
-    return try account.gpsRecording.rawInput(in: march10, from: snapshot)
-}
-```
+For GPS, try replacing the two reads in [the initial sketch](WhereModel.swift#L330-L344) with [queries composed by sample ID](#can-one-query-supply-the-ids-for-another). Read the samples and corrections together in a single snapshot, even with years of history.
 
 These are raw inputs. [LocationHistoryReader](../../Apple/Apps/Where/WhereCore/Sources/Devices/LocationHistoryReader.swift#L29-L68) still applies device cutoffs, attribution and correction precedence. Read the corresponding removal and region policies in that same snapshot. Exercise a correction delivered before its sample, a sample exactly at midnight on March 11 and a correction arriving between the two queries. The next snapshot should reveal the change without loading every year.
 
@@ -349,7 +410,7 @@ Passing the view makes it clear what the helper reads. A scoped binding avoids p
 | Accept the sheet | Give the editor one pending commit. A late callback cannot use either closed scope. |
 | Save the parent | Validate the draft and publish one complete result. |
 
-A nested action gets its own child. A short transaction uses the same convention. Keep explicit handles for editing, saving, undo and observation. Validators and merge policies receive only their declared inputs.
+A nested action gets its own child. A short transaction uses the same convention. Keep explicit handles for editing, saving, undo and observation. Validators, merge policies and [derivations](#one-query-for-three-uses) receive only their declared inputs. None inherits the editor’s context.
 
 Try a task-local binding to a short-lived identifier, following the [existing store’s scoped transaction IDs](../../Apple/Apps/Where/WhereCore/Sources/Persistence/SwiftDataStore.swift#L721-L731). Keep the mutable state isolated. Check the operation, admitted copy and permitted access at the point of use. Expire the binding when the operation returns, throws or is cancelled. Restore the enclosing binding on exit. A missing or expired binding must fail without falling back to a parent or root.
 
@@ -550,6 +611,8 @@ Include the model’s current declared data version in the snapshot. WhereCore o
 Include stable model and field IDs, encodings, defaults, stable relationship IDs, ownership, cardinality, deletion rules, compatibility requirements and the identities and versions of actions, merge policies, validators, failure policies and [migrations](#migrate-ordinary-domain-objects). Include each validator’s [declared inputs](#what-travels-with-an-edit) so a change to the required evidence gets a compatibility review. Record each group's effective [rule for hidden edits](#when-a-hidden-arrival-can-return), even when it uses the default. Retain retired IDs so an old device's field cannot acquire a new meaning. Omit incidental Swift names, declaration order and build metadata when they have no effect on stored data or behavior.
 
 Version [which changes compete](#which-changes-compete). Record the effective choice of whole object or independent fields, the fields in each group and how each to-many relationship resolves membership. For [linked actions](#which-fields-does-the-action-link), record the participant roles and stable field IDs in each declared link separately from the validation inputs. Resolve inherited defaults in the snapshot. A library upgrade can change the winner without changing a single Swift declaration.
+
+For persisted calculations, review the declared inputs, outputs and rule versions alongside the model. Use the same descriptions to [show dependencies and reject cycles](#which-changes-matter). A change to a view’s private query alone leaves the synced model unchanged.
 
 Require an explicit compatibility decision for a changed rule. Compare two models with identical fields but different rules for same-day stays. A descriptor cannot detect every change inside a Swift function. Pair declared rule versions with [historical behavior tests](03-transport.md#replay-past-models).
 
@@ -896,9 +959,9 @@ enum QueryResult<Value> {
 
 An authorized previous result can appear as pending. Without one, use `.unavailable`. A storage failure still throws the original error. A revoked grant invalidates all three results. A caller such as onboarding that needs a current answer can use `requireCurrent()` to reject both incomplete cases.
 
-[WhereModel.swift](WhereModel.swift) uses one query for `root.read` and `root.observe`. Both read the stays and Home in a single snapshot. Subscription provides its own first result. A separate read followed by subscription can miss a commit between them.
+In [the planning sketch](WhereModel.swift#L198-L217), a function reads the stays and Home in a single snapshot. The [proposed query](#one-query-for-three-uses) must preserve this guarantee for `root.read` and `root.observe`. Subscription provides its own first result. A separate read followed by subscription could miss a commit between them.
 
-Include inserts and removals that change query membership. Recompute on a commit or a durable change in availability, including a new or cleared issue. An availability change can require a refresh even when no value changed. Keep it distinct from a successful save and preserve separate local and external write origins for [Where’s reconciliation](../../Apple/Apps/Where/WhereCore/README.md#persistence--writes).
+Include inserts and removals that change query membership. Reevaluate affected queries on a commit or a durable change in availability, including a new or cleared issue. An availability change can require a refresh even when no value changed. Keep it distinct from a successful save and preserve separate local and external write origins for [Where’s reconciliation](../../Apple/Apps/Where/WhereCore/README.md#persistence--writes).
 
 A slow observer may skip superseded snapshots if it catches up to a complete one. In a [mounted calendar](04-where.md#prove-one-workflow-before-moving-the-rest), hold a pending result long enough to check that the warning appears and clears even if the dates stay the same.
 
@@ -917,6 +980,25 @@ An import context stages incoming fragments durably across downloads and restart
 
 A later complete [move to the 14th](01-replay.md#which-states-can-a-reader-see) may let the calendar skip displaying 12 / 12. Keep recovering any missing child of a [retained tree](03-transport.md#what-must-the-receiver-know). The later move alone cannot acknowledge that tree. A timeout cannot justify publishing 12 / 10. Receiving both pieces alone cannot establish a fresh reader's baseline.
 
+## When is a saved calculation current?
+
+A tablet receives a [completed flight before the GPS fixes](https://github.com/kyleve/Stuff/blob/3ae01dbab1d501bd032d7c73fee9fade2ad9d50b/Plans/2026-12-25-where-visit-flight-evidence/02-visit-presence.md#when-a-flight-syncs-before-its-fixes) that explain it. Keep the row. The tablet cannot use the row alone to decide that a visit happened after landing. A later contradictory fix can reopen the question.
+
+Persist derived results as ordinary synced models. They use the same identities, validation, commits and transport as other records. WhereCore declares the calculation, the output it owns and when to run it. A device can reuse a saved answer only when it agrees with calculating from the current inputs. Neither the newest row nor a union of two devices’ computed links establishes that. Keep deliberate corrections and resets as source records.
+
+**Invalidation is synchronous.** Publish a local save or a complete import together with its effect on every dependent result, including indirect dependents. A read immediately after commit must be safe even if no observer ran. A draft can preview a different answer without certifying or uploading it. This guarantee does not require writing a stale flag to every affected row.
+
+Suppose a traveler corrects a point from California to Nevada. Hold all observer callbacks. Compare updating the daily result for that one point during the save (`.inCommit`) or later (`.afterCommit`).
+
+| Rebuild timing | Read immediately after the correction commits |
+| --- | --- |
+| During save | Nevada. The correction and validated result became visible together. |
+| After save | Nevada if recalculated on read. Otherwise show California as [pending](#observe-a-result-across-types) if permitted, or report the result as unavailable. |
+
+Now let a calculation started before the correction finish. Recheck the admitted copy, input revisions and rules at publication. The late result must never make California current again. A retry that finds an equivalent verified result needs no write. Importing that result alone must not start a round of reciprocal saves.
+
+[Q-14](README.md#q-14) asks what local evidence can make these checks inexpensive. Test a restart before the notification arrives, a missing history range and a replaced copy. If evidence is incomplete, recompute from source or surface the gap. An absent saved match is different from a [verified miss](https://github.com/kyleve/Stuff/blob/782de29bc318a487dfcc1389eacd036c27bc23b8/Plans/2026-12-25-where-derived-presence/03-gps-region-attribution.md#what-a-match-means). Compare each answer with a fresh calculation, including [a correction that leaves both displayed days unchanged](04-where.md#when-other-hides-a-changed-visit).
+
 ## Compare local stores
 
 [Q-12](README.md#q-12) asks which implementation is simplest to maintain while meeting Where’s performance needs. Compare **local-only SwiftData** and **direct SQLite** behind the same Where code. Each uses its own disposable file with the same verified synthetic history. Simulate a returning device offline. Keep CloudSyncKit’s export queue active, with automatic mirroring and live CloudKit traffic off.
@@ -933,7 +1015,7 @@ An interruption with an unknown outcome permits either of the first two complete
 
 **Does a one-day query read five years of corrections?** Given even one sample ID, [Where’s current lookup](../../Apple/Apps/Where/WhereCore/Sources/Persistence/SwiftDataStore.swift#L1442-L1459) loads every correction in the current generation before filtering. A short result can hide a full scan.
 
-Hold one day’s samples fixed, including a correction made months later. Add unrelated samples and corrections up to [five years of history](#measure-local-costs). Check the [interval query](WhereModel.swift#L330-L344) against a separate full scan. For the timed query, record how many rows each store examines or materializes, or use a query trace to show how it finds the records. Report any limits on that evidence.
+Hold one day’s samples fixed, including a correction made months later. Add unrelated samples and corrections up to [five years of history](#measure-local-costs). Compare the [composed query](#can-one-query-supply-the-ids-for-another) with a full scan, including the empty window and conflicting correction cases. For the timed query, record how many rows each store examines or materializes, or use a query trace to show how it finds the records. Report any limits on that evidence.
 
 | Compare like for like | Evidence to collect for each candidate |
 | --- | --- |
@@ -1009,10 +1091,11 @@ Let the consumer register an optional callback on the [store](#check-access-befo
 - December 20–21 · The [shared decisions](README.md#shared-decisions) on nested commits, validation and evidence set the behavior. The disk layout, macros and Swift spelling are still candidates.
 - December 26 · [Q-09](README.md#q-09) compares explicit registration with ownership traversal and explicit reads with scoped access. The revised example ties each move to one preview so the caller cannot change its date after confirmation. A retained editor keeps the parent draft through a declined sheet.
 - December 27 · The owner chose to [design the caller API first](#design-the-public-api-first). [Q-12](README.md#q-12) reopens the assumption that the first local store will use SwiftData.
+- December 27 · [Q-09](README.md#q-09) records the owner’s choice of a shared query and restricted inputs. [Q-14](README.md#q-14) tracks the evidence needed to reuse a saved result.
 
 ## Refinement and resume point
 
-**Next design review.** Start with [the caller’s tasks](#design-the-public-api-first). Walk [the proposed editor](WhereModel.swift) from the first read through a delayed confirmation and cancellation. Compare [the two registration paths](#describe-the-sync-model) and decide what a caller must pass to a model method. No library work has started.
+**Next design review.** Try [the sample and correction queries](#can-one-query-supply-the-ids-for-another) in all three roles. Can callers compose them without opening another read? Walk [the proposed editor](WhereModel.swift) from the first read through a delayed confirmation and cancellation. Compare [the two registration paths](#describe-the-sync-model) and decide what a caller must pass to a model method. No library work has started.
 
 **Before implementation.** Resolve the API choices that affect the first editor and identify what must survive a save under [Q-06](README.md#q-06). The three completed experiments supply test cases. None demonstrates durability. Agree on the expected results and useful latency and resource targets for [Q-12](README.md#q-12) before measuring either candidate.
 
@@ -1021,7 +1104,7 @@ Let the consumer register an optional callback on the [store](#check-access-befo
 | US-01 · R-02, R-05 | Repeat the [positive replay](experiment-results.md#why-a-valid-save-can-get-stuck) and [both stalls](experiment-results.md#when-every-edit-has-arrived). Measure local cost as the number of neighbors and concurrent writers grows. |
 | US-02 · R-03, R-08 | Validate, undo, cancel and retry in nested contexts. Race a subscription with a commit. Reopen the file with an [unanswered issue](#when-nobody-responds) and no active UI. |
 | US-03 · R-04–06 | Interrupt check-in, account cleanup and [replacement](#replace-an-expired-copy). Compare pending edits, exact retry bytes, authority and recording preference after restart. |
-| US-04 · R-01, R-09–10 | Check that both candidates leave the [Where API](#design-the-public-api-first) unchanged. Require diagnostics for missing policies. Rehearse an interrupted [migration](#migrate-ordinary-domain-objects) and compare incremental validation with a full pass. |
+| US-04 · R-01, R-09–10 | Check that both candidates leave the [Where API](#design-the-public-api-first) unchanged. Test the [query changes](#which-changes-matter), reject cycles and undeclared reads, and require diagnostics for missing policies. Rehearse an interrupted [migration](#migrate-ordinary-domain-objects) and compare incremental validation with a full pass. |
 
 Attempt [#738’s competing save](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift#L126-L164) on disk. A v6 writer prepares to delete a row. Try to commit a v7 change between the v6 writer’s final check and its delete. A pre-save check alone lost the v7 change in #738. A store may safely serialize the writes or reject a competing transaction. Record which writes actually committed.
 

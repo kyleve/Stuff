@@ -7,7 +7,7 @@
 A new phone can offer setup too early or undercount a trip if the traveler’s saved regions and GPS samples arrive at different times.
 
 1. **Wait for the full history before setup.** Keep the same authorized store from the first lookup through service assembly. An interrupted check offers Retry before editing or recording can start.
-2. **Preserve trips across devices and app versions.** Compare a linked move, an independent destination edit and a later correction with the calendar, forecast and restored records. Require an update when an older client could change the meaning of a day.
+2. **Preserve trips across devices and app versions.** Compare a linked move, an independent destination edit and a later correction with the calendar, forecast and restored records. Check named visits even when the daily labels stay unchanged. Require an update when an older client could change the meaning of a day.
 3. **Start one history from a verified export.** Reconcile the original phones first. Only one device seeds the new history. Every other device downloads it.
 4. **Keep consent tied to the right installation.** A new installation needs confirmation. A returning installation can resume only after [checking the account, preference and permission](#should-recording-preferences-sync).
 
@@ -17,6 +17,7 @@ Adoption depends on local and transport evidence. The first rehearsal would use 
 
 - [A delayed Ontario sample](#use-the-existing-launch-gate) Can the first forecast omit March 10 or a late setup result open the wrong account?
 - [A preview that still looks current](#prove-one-workflow-before-moving-the-rest) Which change should require confirmation again? Saving stale evidence can settle a conflict the traveler never saw.
+- [The Nevada correction](#when-other-hides-a-changed-visit) Which inputs tell the destination picker that a June visit disappeared even though both days still say Other?
 - [A changed model on main](#when-to-freeze-the-model) Can a compatible older writer keep the color of both stays when a shared day moves? A valid date edit could erase another user’s choice.
 
 ## Use the existing launch gate
@@ -272,6 +273,28 @@ Use the same outer commit boundary for synced changes across families. Keep devi
 | [Device attribution](../2026-11-20-where-device-attribution/README.md) | Preserve recorder and correction author independently, global removals and [each installation’s recording choice](#should-recording-preferences-sync). Show late GPS work cannot cross accounts or reset generations. |
 | [Access and launch](../../Apple/Apps/Where/Guidance/launch.md) | Check foreground and headless operation, stale share writes, widget reads, intent access and late publications after retirement. Reconcile reports and notifications after valid commits. |
 
+## When Other hides a changed visit
+
+Use [the Nevada example in #827](https://github.com/kyleve/Stuff/blob/782de29bc318a487dfcc1389eacd036c27bc23b8/Plans/2026-12-25-where-derived-presence/02-visited-regions.md#which-days-belong-to-nevada) to test [the query design](02-local-contexts.md#one-query-for-three-uses) through Where’s services. Start with two Las Vegas points in one reporting year, one on June 1 and one on July 5. The traveler tracks California and New York. Neither point matches a tracked region, so both daily labels say Other.
+
+The destination picker asks whether the traveler has visited Nevada by June 30. For an automatic match outside the tracked set, Where can use the coordinates and its wider catalog to name Nevada. Choosing Other explicitly tells Where to leave the point unnamed.
+
+| June 1 | Day labels | Nevada links | By June 30? |
+| --- | --- | --- | --- |
+| GPS | Other, Other | June 1, July 5 | Yes |
+| Pick Other | Other, Other | July 5 | **No** |
+| Reset | Other, Other | June 1, July 5 | Yes |
+
+Watching only Daily Presence labels or the automatic GPS matches would miss the entire change. Declare the relevant corrections and evidence for naming a visit as inputs to Visited Region. Compute each distinct day link from all its supporting points.
+
+Check [visit history](../../Apple/Apps/Where/WhereCore/Sources/Reporting/ReportReader.swift#L153-L179) through June 30 and again through July 5. The first cutoff follows the table. The second must always include Nevada. Checking only June would miss losing both links.
+
+On the [simulated tablet](03-transport.md#simulate-sync-across-devices), pause a calculation, commit the correction and read with observer callbacks still held. Release the old calculation. Use the [publication wrapper](03-transport.md#inject-the-connection-into-each-device) to check every snapshot from the correction until reset. None may show the obsolete June link as current, even briefly. Resume delivery and check the observation before resetting. Repeat across restart.
+
+Repeat with a second automatic point on June 1. The correction to the first point alone must now leave both days linked. Both cutoffs must include Nevada throughout.
+
+The flight and presence proposals are design cases for CloudSyncKit. They [preserve deliberate decisions](https://github.com/kyleve/Stuff/blob/3ae01dbab1d501bd032d7c73fee9fade2ad9d50b/Plans/2026-12-25-where-visit-flight-evidence/README.md#L102) and [omit rebuildable tables from backups](https://github.com/kyleve/Stuff/blob/782de29bc318a487dfcc1389eacd036c27bc23b8/Plans/2026-12-25-where-derived-presence/README.md#L60). Recheck the visits from restored sources after Merge and Replace. [Q-10](README.md#q-10) still owns Where’s archive design.
+
 ## Test a merge from Where
 
 If the phone changes the destination and the tablet extends the trip, will both changes survive? Start [consumer tests](README.md#q-08) here. Both devices could agree on France through March 12 and still lose the phone’s edit.
@@ -488,7 +511,7 @@ Require an independently verified restore, a trustworthy first read, a way to pr
 
 ## Refinement and resume point
 
-**Next design review.** Walk the [delayed Ontario lookup](#use-the-existing-launch-gate) and [sheet cancellation](#prove-one-workflow-before-moving-the-rest) through the two Swift sketches. No integration has started.
+**Next design review.** Walk the [delayed Ontario lookup](#use-the-existing-launch-gate) and [sheet cancellation](#prove-one-workflow-before-moving-the-rest) through the two Swift sketches. Use [the Nevada correction](#when-other-hides-a-changed-visit) to check declared inputs and [when a saved result is safe](README.md#q-14). No integration has started.
 
 **Before adoption.** Refine after [02](02-local-contexts.md#refinement-and-resume-point) and [03](03-transport.md#refinement-and-resume-point) demonstrate a viable path. Require answers for [transport](README.md#q-03), [first access and recovery](README.md#q-04), [complete commits](README.md#q-06), [attachments](README.md#q-07) and [portable backups](README.md#q-10). Start with [two independent edits](#test-a-merge-from-where), then interrupt a [linked move](#test-a-linked-move-from-where). Before rehearsing a transition, review the [checks for older versions](#when-to-freeze-the-model), [returning devices](#should-recording-preferences-sync) and [release evidence](#release-evidence).
 
