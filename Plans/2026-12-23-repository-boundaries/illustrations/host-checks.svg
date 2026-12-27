@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="536" height="300" viewBox="0 0 536 300" role="img" aria-labelledby="title desc">
   <title id="title">Three checks on the same Mac</title>
-  <desc id="desc">Today the Mac job asks for Periscope macros and implicitly runs attribution and backup checks. In the proposed design the job requests each of the three directly. All still run on a full successful build.</desc>
+  <desc id="desc">Before 06a, the Mac job asked for Periscope macros and implicitly ran attribution and backup checks. After 06a, it requests each of the three directly. All still run on a full successful build.</desc>
   <rect width="536" height="300" fill="#fff"/>
   <g text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" fill="#183249">
     <text x="268" y="29" font-size="23" font-weight="bold">Three checks on the same Mac</text>
     <g font-size="19" font-weight="bold">
-      <text x="136" y="66">Today</text>
-      <text x="400" y="66">Proposed in 06a</text>
+      <text x="136" y="66">Before 06a</text>
+      <text x="400" y="66">After 06a</text>
     </g>
     <g font-size="17" fill="#465f74">
       <text x="136" y="90">One request for macros</text>

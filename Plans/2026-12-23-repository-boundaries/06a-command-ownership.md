@@ -6,7 +6,7 @@
 
 ## Summary
 
-Today a macro test can fail on the backup upgrader before a single macro runs, and recording Where starts a repository architecture check.
+Before 06a, a failure in the backup upgrader could prevent a macro test from starting. Recording Where ran the repository’s architecture checks. Now `./test PeriscopeMacrosTests` runs the macro suite alone and `./flyover capture --app where --output DIR` records one app. [Verification](#progress-and-execution-record) covers both focused runs and the checks retained in full validation.
 
 1. **Give lint one entry point.** `./lint` includes formatting, source checks and all of Bumper. `./lint architecture` runs just the Swift architecture checks.
 2. **Run only what a focused request needs.** Plain `./test` keeps all models, host tests and both native suites. Named tests and snapshots keep their build inputs. Full CI keeps every check.
@@ -27,11 +27,11 @@ Today a macro test can fail on the backup upgrader before a single macro runs, a
 
 ## What should lint check?
 
-Bumper already provides the architecture check we want. Today [the test wrapper](https://github.com/kyleve/Stuff/blob/4b03dcda730edf6fcefa7fd72557b58997d14fcf/test#L313-L335) checks configuration, tests the rules against examples and scans source. A Where import violation can stop a macro test or a Flyover capture. [One local pass took 37 seconds](README.md#what-belongs-in-the-lint-command).
+Before 06a, [the test wrapper](https://github.com/kyleve/Stuff/blob/4b03dcda730edf6fcefa7fd72557b58997d14fcf/test#L313-L335) checked Bumper configuration, tested the rules against examples and scanned source. A Where import violation could stop a macro test or a Flyover capture. [One local pass took 37 seconds](README.md#what-belongs-in-the-lint-command).
 
-**Give Bumper one home.** Run `./lint architecture` for the Swift architecture checks. Run `./lint` for all the rows below. A green `./test` will no longer say anything about architectural compliance. To run both locally use `./lint && ./test`. Neither command reproduces all CI jobs.
+**Give Bumper one home.** Run `./lint architecture` for the Swift architecture checks. Run `./lint` for all the rows below. Run architecture checks explicitly. To run both locally use `./lint && ./test`. Neither command reproduces all CI jobs.
 
-| Proposed local checks | Existing CI owner after the split |
+| Local checks | CI owner |
 | --- | --- |
 | `./lint architecture` includes Bumper configuration, rule tests and source lint in that order | [Bumper Bowling](../../.github/workflows/ci.yml#L131-L155) |
 | `./lint architecture` also checks Swift imports against each target’s direct dependencies | [Repository tools](../../.github/workflows/ci.yml#L81-L113) on the Mac, as an explicit step |
@@ -44,13 +44,13 @@ Apply the [existing event policy](01-run-every-test.md#how-it-works). Upper PRs 
 
 **Keep all three Bumper actions together.** Preserve the full Mac job’s cache settings, evaluation timeout and timings. It needs no new Node or mise setup. Full CI also keeps the existing tests of lint tooling, including `npm run test:lint`. For example, `./lint` checks the committed attribution report. The [generator tests](#what-could-a-macro-decision-accidentally-skip) still run with the host tests.
 
-**Expose both Swift checks hidden in Python tests.** Today [a layout test](https://github.com/kyleve/Stuff/blob/4b03dcda730edf6fcefa7fd72557b58997d14fcf/Tools/Architecture/Tests/test_swift_layout_lint.py#L12-L21) scans the same checkout again. Keep the invalid examples and the builder’s real layout pass. Move [the direct import scan](../../Tools/Architecture/Tests/test_direct_imports.py) and its Swift reader out of the test directory. Keep its shared-source and project parsing tests. An explicit check must fail when its tools are missing. Keep the Mac-specific examples runnable in full CI and the portable tests usable on Linux.
+**Expose both Swift checks hidden in Python tests.** Previously [a layout test](https://github.com/kyleve/Stuff/blob/4b03dcda730edf6fcefa7fd72557b58997d14fcf/Tools/Architecture/Tests/test_swift_layout_lint.py#L12-L21) scanned the same checkout again. Keep the invalid examples and the builder’s real layout pass. Run [the direct import scan](../../Tools/Architecture/direct_imports.py) and its Swift reader outside the test suite. Keep its shared-source and project parsing tests. An explicit check must fail when its tools are missing. Keep the Mac-specific examples runnable in full CI and the portable tests usable on Linux.
 
 **Check the checkout without preparing a project.** Run the check-only commands from the repository root on a Mac with the pinned tools, `rg` and npm dependencies available. Report the failing command and preserve its status. Allow normal build and tool caches. Never auto-fix files, install the site dependencies, launch a simulator or invoke `./ide` for lint. The [Tuist check](../../.agents/references/targets.md#direct-dependencies-and-type-identity) still runs after generation on the iOS builder. It checks a different dependency graph. Snapshot assignments and RegionKit regeneration also stay with their owners.
 
 ## What should a focused request run?
 
-The [backup upgrade driver](../../.agents/skills/upgrade-where-backup/scripts/upgrade_and_verify.rb#L315-L327) verifies one upgraded archive by asking `./test --only` to run a Swift decoder. Today this also starts three unrelated checks, including a website build. We [made the Ruby regression suite fail](README.md#which-local-requests-trigger-unrelated-work) in a disposable checkout. The Swift test never started.
+The [backup upgrade driver](../../.agents/skills/upgrade-where-backup/scripts/upgrade_and_verify.rb#L315-L327) verifies one upgraded archive by asking `./test --only` to run a Swift decoder. Before 06a this also started three unrelated checks, including a website build. We [made the Ruby regression suite fail](README.md#which-local-requests-trigger-unrelated-work) in a disposable checkout. The Swift test never started.
 
 **Run the decoder even when the upgrader’s Ruby suite is broken.** Plain `./test` and full CI still check the upgrader. [Q-42 and Q-52](README.md#questions-and-resolutions) change [01’s local shortcuts](01-run-every-test.md#how-it-works). No test request below runs lint or any part of Bumper.
 
@@ -71,9 +71,9 @@ The [backup upgrade driver](../../.agents/skills/upgrade-where-backup/scripts/up
 
 **Mixed selections.** Keep [last-scope precedence](https://github.com/kyleve/Stuff/blob/4b03dcda730edf6fcefa7fd72557b58997d14fcf/Tools/Testing/Tests/test_xcode_command_contracts.py#L1093-L1146) for positional bundles and broad switches. `--all WhereCoreTests` selects Where. Reversing the order selects the full unit run. Keep explicit host names when the positional scope wins.
 
-**Explicit tests take priority over broad defaults.** `--only` and `--only-file` name iOS tests. Use the following examples with the same suite. [Today](README.md#which-local-requests-trigger-unrelated-work), the second example also starts every snapshot.
+**Explicit tests take priority over broad defaults.** `--only` and `--only-file` name iOS tests. Use the following examples with the same suite. [Before 06a](README.md#which-local-requests-trigger-unrelated-work), the second example also started every snapshot.
 
-| Arguments after `./test` | Proposed coverage |
+| Arguments after `./test` | Coverage |
 | --- | --- |
 | `--everything --only WhereCoreTests/Suite` | The suite alone |
 | `--snapshots --only WhereCoreTests/Suite` | The same suite alone. Its name selects the unit scheme. |
@@ -88,13 +88,13 @@ Keep `--skip-host-tests` for callers that delegate checks. Reject an explicit ho
 
 ## What could a macro decision accidentally skip?
 
-[Today’s Mac job](../../.github/workflows/ci.yml#L156-L176) requests only `./test --skip-architecture PeriscopeMacrosTests` by name. An environment flag leaves the Flyover check to CircleCI. Attribution and backups still run inside that macro request. Both are absent from the general Python and Ruby [tool inventory](README.md#which-local-requests-trigger-unrelated-work).
+[The previous Mac job](https://github.com/kyleve/Stuff/blob/4b03dcda730edf6fcefa7fd72557b58997d14fcf/.github/workflows/ci.yml#L152-L166) requested only `./test --skip-architecture PeriscopeMacrosTests` by name. An environment flag left the Flyover check to CircleCI. Attribution and backups ran inside that macro request. Both are absent from the general Python and Ruby [tool inventory](README.md#which-local-requests-trigger-unrelated-work).
 
-![The Mac step currently asks for macros and implicitly runs attribution and backup tests. The proposal names all three checks on the same Mac.](illustrations/host-checks.svg)
+![Before 06a, the Mac job asked for macros and implicitly ran attribution and backup tests. It now requests all three checks by name.](illustrations/host-checks.svg)
 
-**Keep the same job.** Give the three checks named steps, in order. The first two already have commands. Use those commands locally as well.
+**Keep the same job.** Give the three checks [named steps](../../.github/workflows/ci.yml#L156-L173), in order. The first two already have commands. Use those commands locally as well.
 
-| Check | Proposed independent invocation from the repository root |
+| Check | Independent invocation from the repository root |
 | --- | --- |
 | CreditKit attribution | `mise exec -- ruby Apple/Shared/CreditKit/Tools/Tests/generate_attribution_test.rb` |
 | Where backup upgrades | `mise exec -- ruby Apple/Apps/Where/Tools/Tests/upgrade_backup_test.rb` |
@@ -111,16 +111,16 @@ Keep `TEST_WORKDIR` for macro diagnostics and preserve the job’s failure and a
 | Owner | Responsibility |
 | --- | --- |
 | `./lint`, `./test`, `./profile`, `./flaky` | Select this checkout, forward arguments and return the child’s status. Use the short [Flyover launcher](../../flyover) as a precedent. |
-| Proposed `Tools/lint.py` | Compose checkout checks. `Tools/Architecture` owns the Bumper, import and layout rules. |
-| Proposed `Tools/run_tests.py` | Implement the public test interface. Resolve the local request, compose named checks and combine results. No Xcode command construction. |
-| Proposed `Tools/Apple/` | Own the macro suite. Resolve native schemes and filters. Share project, simulator, build and execution mechanics with recording and diagnostic commands. |
-| Existing `Tools/Testing/` | Keep the shared [target inventory](../../Tools/Testing/test_targets.py), [group mapping](../../Tools/Testing/grouped_tests.py), [results](../../Tools/Testing/xcode_results.py), [progress](../../Tools/Testing/test_runner.py) and snapshot reports. |
+| `Tools/lint.py` | Compose checkout checks. `Tools/Architecture` owns the Bumper, import and layout rules. |
+| `Tools/run_tests.py` | Implement the public test interface. Resolve the local request, compose named checks and combine results. No Xcode command construction. |
+| `Tools/Apple/` | Own the macro suite. Resolve native schemes and filters. Share project, simulator, build and execution mechanics with recording and diagnostic commands. |
+| `Tools/Testing/` | Keep the shared [target inventory](../../Tools/Testing/test_targets.py), [group mapping](../../Tools/Testing/grouped_tests.py), [results](../../Tools/Testing/xcode_results.py), [progress](../../Tools/Testing/test_runner.py) and snapshot reports. |
 | `Tools/Flyover/` | Select the app, prepare a recording request and validate or discard the output. Keep site generation and publication here. |
 | Workflows | Ask for each check they own. Preserve required coverage and prove that the jobs ran. |
 
-**Why a separate caller?** Apple execution already needs the test readers. Putting the new caller inside `Tools.Testing` would introduce a [package cycle](README.md#where-should-the-private-commands-live). With the proposed paths, `Tools.run_tests` and Flyover can both use Apple execution. Apple can use the shared readers. None of those dependencies goes back up.
+**Why a separate caller?** Apple execution already needs the test readers. Putting the new caller inside `Tools.Testing` would introduce a [package cycle](README.md#where-should-the-private-commands-live). With these paths, `Tools.run_tests` and Flyover can both use Apple execution. Apple can use the shared readers. None of those dependencies goes back up.
 
-**Where the wrapper ends.** The [current guidance](../../Tools/README.md#root-commands-and-tools) assigns argument handling and process orchestration to shell. For these four commands the launcher and its Python entry module together form the wrapper. Give the entry module the public arguments, help, defaults and orchestration. Keep parsing and policy in directly tested functions. Use the existing [tooling contract](../../Tools/AGENTS.md#ownership) for other commands.
+**Where the wrapper ends.** The [root command guide](../../Tools/README.md#root-commands-and-tools) explains the division of responsibilities. For these four commands the launcher and its Python entry module together form the wrapper. Give the entry module the public arguments, help, defaults and orchestration. Keep parsing and policy in directly tested functions. Use the existing [tooling contract](../../Tools/AGENTS.md#ownership) for other commands.
 
 Apply the same principle when revisiting other root commands. [`./simulator`](../../simulator) and [`./ide`](../../ide) still contain substantial logic and stay out of this phase. [08](08-affected-checks.md#what-if-a-root-command-changes) treats changes to any root command conservatively, even a five-line launcher.
 
@@ -146,9 +146,9 @@ A prototype starts with a directory. Station Type is a product with [its own npm
 
 ## Where should recording start?
 
-Today [Flyover](https://github.com/kyleve/Stuff/blob/4b03dcda730edf6fcefa7fd72557b58997d14fcf/Tools/Flyover/flyover_export.py#L122-L149) asks [`./test`](https://github.com/kyleve/Stuff/blob/4b03dcda730edf6fcefa7fd72557b58997d14fcf/test#L202-L220) to record. The shell calls [Flyover](https://github.com/kyleve/Stuff/blob/4b03dcda730edf6fcefa7fd72557b58997d14fcf/Tools/Flyover/flyover_apps.py#L63-L83) back to check the method against the same registry. The [daily worker](https://github.com/kyleve/Stuff/blob/4b03dcda730edf6fcefa7fd72557b58997d14fcf/Tools/Flyover/flyover_ci.py#L55-L84) also invokes `./test --architecture-only`.
+Before 06a, [Flyover](https://github.com/kyleve/Stuff/blob/4b03dcda730edf6fcefa7fd72557b58997d14fcf/Tools/Flyover/flyover_export.py#L122-L149) asked [`./test`](https://github.com/kyleve/Stuff/blob/4b03dcda730edf6fcefa7fd72557b58997d14fcf/test#L202-L220) to record. The shell called [Flyover](https://github.com/kyleve/Stuff/blob/4b03dcda730edf6fcefa7fd72557b58997d14fcf/Tools/Flyover/flyover_apps.py#L63-L83) back to check the method against the same registry. The [daily worker](https://github.com/kyleve/Stuff/blob/4b03dcda730edf6fcefa7fd72557b58997d14fcf/Tools/Flyover/flyover_ci.py#L55-L84) also invoked `./test --architecture-only`.
 
-![Today Flyover asks the test wrapper to run the Where recording, then looks up the method again. In 06a it passes the resolved method directly to Apple execution.](illustrations/command-owners.svg)
+![Before 06a, Flyover asked the test wrapper to run the Where recording, then looked up the method again. It now passes the resolved method directly to Apple execution.](illustrations/command-owners.svg)
 
 1. **Flyover selects once.** Keep `./flyover capture` and `./flyover export`. Resolve the [registered app](../../.github/flyover-apps.json) and its single method. Require a fresh destination and explicit valid profiles after applying defaults. Collect revision metadata before staging. Use the Apple device and runtime defaults for both the capture and its metadata.
 2. **Apple runs one hosted test.** Check that the method’s bundle belongs to the snapshot inventory. Use [`Flyover-<bundle>`](../../Workspace.swift#L41-L62) with its renderer pins, exact method filter and reference recording disabled. Keep the Xcode version check. A filter on the aggregate scheme alone [still prepared installer fixtures](05-flyover-and-pages.md#execution-record).
@@ -182,7 +182,7 @@ The caller selects the work. Pass Apple execution one concrete build, existing w
 | Test fails with readable results | Return the failing status and identify the leg | Count the failure and repeat suspects in isolation |
 | A report cannot be fully read | Retain best-effort timing summaries after successful execution | Warn on partial evidence. Fail if there are no usable observations |
 
-**Count observations.** The [current reader](README.md#what-can-a-failed-run-tell-us) can count a skip as a pass. Use actual passes and failures for each test. One failure, one pass and a missing third run means one failure out of two observed, with a warning. A failure and a skip cannot establish a flake.
+**Count observations.** The [previous reader](README.md#what-can-a-failed-run-tell-us) could count a skip as a pass. Use actual passes and failures for each test. One failure, one pass and a missing third run means one failure out of two observed, with a warning. A failure and a skip cannot establish a flake.
 
 **Isolated retries.** Two repetitions of one test with a pass and a failure mean one failure in two attempts, even if [Xcode nests the results](README.md#what-can-a-failed-run-tell-us). Count them once. Ignore the parent and summary in that case. A pass and a failure for different parameter values in a single run cannot establish flakiness.
 
@@ -192,7 +192,7 @@ Use a valid summary for the same isolated retry when individual results are unav
 
 **Share only the mechanics.** Reuse checkout identity, [`./simulator`](../../simulator), [`./ide --no-open`](../../ide), process invocation and [result traversal](../../Tools/Testing/xcode_results.py). Keep `./profile`’s timing flags, per-execution duration sums, combined build and test under `--tests-only` and separate cold directories under `--ci-shape`. That option no longer models [today’s CI](../../Tools/README.md#native-handoff-on-circleci). Keep `./flaky`’s warm products, repetitions, relaunch policy and scheme override.
 
-Two checkouts called `Stuff` currently [share the same result path](https://github.com/kyleve/Stuff/blob/4b03dcda730edf6fcefa7fd72557b58997d14fcf/flaky#L96-L118). Follow `./test` and `./profile` by hashing the physical checkout path. Preserve `TEST_WORKDIR` and `PROFILE_WORKDIR` overrides. Use separate private paths per purpose, with clean observations per run. Leave the ambiguous old directory alone. This does not make simultaneous runs on one checkout’s simulator safe.
+Two checkouts called `Stuff` previously [shared the same result path](https://github.com/kyleve/Stuff/blob/4b03dcda730edf6fcefa7fd72557b58997d14fcf/flaky#L96-L118). Follow `./test` and `./profile` by hashing the physical checkout path. Preserve `TEST_WORKDIR` and `PROFILE_WORKDIR` overrides. Use separate private paths per purpose, with clean observations per run. Leave the ambiguous old directory alone. This does not make simultaneous runs on one checkout’s simulator safe.
 
 ## How will we check the remaining Ruby commands?
 
@@ -312,10 +312,30 @@ The 34 manager and command tests passed. From a disposable Astro directory, help
 
 **Review · Interrupted writers.** If the caller still cannot confirm shutdown after sending a kill signal, cleanup and a second capture would both race a possible writer. The [worker](../../Tools/Flyover/flyover_ci.py) now stops and identifies the retained directory. A simulated failure to stop returned 1, or 130 and 143 on cancellation. The local export kept its old viewer. In the two-app [worker test](../../Tools/Flyover/Tests/test_flyover_ci.py) only the first app started and nothing was published.
 
+### Final verification
+
+**Shared build.** Rehearsed the CircleCI handoff locally at [`e0825b6c4`](https://github.com/kyleve/Stuff/commit/e0825b6c49d1a1c6db2d56ed995a00034342ca9a) with Xcode 27.2. Generated once, checked Swift layout and implicit dependencies, and built both schemes without booting a simulator. The unit worker and four snapshot assignments consumed those exact products serially on the checkout simulator. JUnit and the coverage verifier agreed.
+
+| Worker | Assigned bundles or suites | Test results |
+| --- | ---: | ---: |
+| Units | 24 | 3,320 including two opt-in skips and five expected failures |
+| Snapshots 1 | 37 | 39 |
+| Snapshots 2 | 21 | 25 |
+| Snapshots 3 | 27 | 29 |
+| Intake | 0 | 0 |
+
+Xcode’s enumeration matched all 85 assigned suites. Removing the intake report from a copy made verification fail. Restoring it passed. The 93 snapshot tests covered 1,146 images with `--record never`. All passed the existing comparisons. The review report found raw pixel differences in 327 images. Of those, 21 had a maximum channel difference of at least 128 on a 0–255 scale. We ran the six suites containing those 21 images with the previous launcher at [`4b03dcda7`](https://github.com/kyleve/Stuff/commit/4b03dcda730edf6fcefa7fd72557b58997d14fcf), using `--review --record never`. Across its 97 captures, the same 21 references had identical changed-pixel counts, bounding boxes and maximum channel differences. Neither run wrote references.
+
+**Commands and checks.** At [`7422e6d81`](https://github.com/kyleve/Stuff/commit/7422e6d817edc9e7d348d264485999701bf22f99), `./lint`, `npm run test:lint` through mise, `./sync-agents --check`, `./snapshot-shards check` and `git diff --check` passed. Replayed the real Xcode output through `./flaky`. Changing one retry from failed to passed in a copy reported exactly one flake. The two final fixes cover missing repetition numbers and unconfirmed shutdown. The native rehearsal preceded those fixes.
+
+Compared the inventory by file and test ID. The tool suites passed 712 Python and 145 Ruby tests, up from 693 and 140. Seven artifact cases moved from CircleCI. The four profile tests moved with their reader. The flakiness cases now exercise observed counts and report replacement. Two checkout scans became explicit lint checks. The remaining changes cover command decisions, process failure, product identity, Ruby imports and preview startup. The separate CircleCI suite passed 21 tests and the installed InstallerKit catalog passed 10. The probes and sample second app stayed in disposable checkouts.
+
+**Limits.** The runs above used a local Mac. No signing, release, Pages deployment, hosted daily recording, physical-device or LAN test ran.
+
 ## Refinement trigger and resume point
 
 Publish the [verification](#acceptance-and-verification) in [#820](https://github.com/kyleve/Stuff/pull/820), then check the upper stack jobs and record the outcome.
 
 ## Outcome
 
-Pending implementation and verification.
+[Implementation and review fixes](https://github.com/kyleve/Stuff/compare/4b03dcda730edf6fcefa7fd72557b58997d14fcf...7422e6d817edc9e7d348d264485999701bf22f99) passed local verification. Publication and upper-stack checks are pending. [The review](README.md#reviewing-the-command-delivery) covers how to add another command or recording.

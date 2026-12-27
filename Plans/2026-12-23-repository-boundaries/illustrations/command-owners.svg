@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" width="464" height="418" viewBox="0 0 464 418">
   <title id="title">Recording Where with ./flyover capture</title>
-  <desc id="desc">Today Flyover resolves the method, calls ./test and receives a callback to check registration again. The proposed path hands the resolved method to Apple execution directly. Both use the same dedicated scheme and Flyover checks the output. Preparation is omitted.</desc>
+  <desc id="desc">Before 06a, Flyover resolved the method, called ./test and received a callback to check registration again. Flyover now hands the resolved method to Apple execution directly. Both use the same dedicated scheme and Flyover checks the output. Preparation is omitted.</desc>
   <rect width="464" height="418" fill="#fff"/>
   <g font-family="Helvetica Neue, Arial, sans-serif" fill="#193149" text-anchor="middle">
     <text x="232" y="29" font-size="23" font-weight="bold">Recording Where locally</text>
     <text x="232" y="55" font-size="17" fill="#435d74">./flyover capture · Setup omitted</text>
     <g font-size="18" font-weight="bold">
-      <text x="118" y="90">Today</text>
-      <text x="346" y="90">Proposed in 06a</text>
+      <text x="118" y="90">Before 06a</text>
+      <text x="346" y="90">After 06a</text>
     </g>
     <g stroke="#8199b1" fill="#eff4f9">
       <rect x="12" y="104" width="212" height="38" rx="7"/>
