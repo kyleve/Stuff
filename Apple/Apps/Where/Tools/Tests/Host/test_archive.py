@@ -69,6 +69,7 @@ class ArchiveTests(unittest.TestCase):
             "../outside",
             "/absolute",
             "MANIFEST.json",
+            "α\u0301\u0345",
             self.name + "/inside",
             link,
         ):
@@ -76,6 +77,7 @@ class ArchiveTests(unittest.TestCase):
                 with zipfile.ZipFile(source, "w") as z:
                     z.write(self.folder / "manifest.json", "manifest.json")
                     z.write(self.attachment, self.name)
+                    z.writestr("α\u0345\u0301", b"extra")
                     z.writestr(name, b"outside")
                 with self.assertRaises(BackupError):
                     save_backup(source, self.output, regions=set())

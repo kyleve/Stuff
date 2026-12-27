@@ -1,10 +1,11 @@
 """Derive CreditKit's ordered list of credits without looking up notices."""
 
 from dataclasses import dataclass
-import json
 from pathlib import Path
 import re
-import unicodedata
+
+from Tools.identifiers import caseless_key
+from Tools.json_objects import decode_object
 
 from ._swift import packages_for
 
@@ -38,16 +39,10 @@ def _path(root, value):
 
 
 def read_object(path):
-    def unique_fields(pairs):
-        result = dict(pairs)
-        if len(result) != len(pairs):
-            raise ValueError(f"duplicate field in {path}")
-        return result
-
-    data = json.loads(path.read_bytes(), object_pairs_hook=unique_fields)
-    if not isinstance(data, dict):
-        raise ValueError(f"expected an object in {path}")
-    return data
+    try:
+        return decode_object(path.read_bytes())
+    except ValueError as error:
+        raise ValueError(f"Invalid JSON in {path}. {error}") from error
 
 
 @dataclass(frozen=True)
@@ -160,7 +155,7 @@ def read_sources(root, config):
     names = set()
     for credit in credits:
         # Swift compares canonically equivalent names as the same row ID.
-        key = unicodedata.normalize("NFC", credit.name.casefold())
+        key = caseless_key(credit.name)
         if key in names:
             raise ValueError(f"duplicate credit name {credit.name}")
         names.add(key)

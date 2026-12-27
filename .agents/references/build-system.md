@@ -13,9 +13,11 @@ Read [Tools ownership](../../Tools/AGENTS.md) before changing a command or its i
 
 ### Managing app icons
 
-After adding an icon with `./icons`, regenerate the project. Icon-set names are independent of audience selection.
-Each audience selects its primary icon in `Apps/Project.swift`; every other set remains an alternate.
-Change an audience's primary before removing that asset. `./icons --dry-run` previews its transaction.
+Use [`./icons`](../../Tools/README.md#where-icons) for changes and regenerate with `./ide --no-open`.
+The app catalog and picker previews may use different names. Each audience selects a primary
+in `Apps/Project.swift`. Change that setting before removing the asset.
+Even `./icons --remove <id> --dry-run` evaluates the pinned Tuist project to check all primaries.
+List, add and refresh work without Tuist.
 
 ### Where build audiences
 

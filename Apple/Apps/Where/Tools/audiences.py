@@ -5,6 +5,7 @@ import json
 import subprocess
 
 from Tools import process_group
+from Tools.identifiers import caseless_key
 from Tools.repository import APP_PROJECT_MANIFEST
 
 
@@ -33,9 +34,10 @@ def _schemes(schemes):
             continue
         # Hidden schemes and other apps still write shared .xcscheme files.
         name = _name(scheme["name"])
-        if name.casefold() in names:
+        key = caseless_key(name)
+        if key in names:
             raise ValueError(f"Duplicate shared scheme {name}.")
-        names.add(name.casefold())
+        names.add(key)
         if scheme["hidden"] is not False:
             continue
         run = scheme.get("runAction")

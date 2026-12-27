@@ -36,7 +36,7 @@ def device(identifier="phone"):
 # The executable is invoked through the same CLI as the real dependency.
 # Build a marker for the checkout, then read it again from the install path.
 TOOLS = r"""#!/usr/bin/env python3
-import json,os,sys
+import json,os,plistlib,sys
 from pathlib import Path
 root=Path.cwd()
 work=Path(os.environ["WORK"])
@@ -62,10 +62,13 @@ elif tool=="ide":
     assert args==["--no-open"]
 elif tool=="xcodebuild":
     config=args[args.index("-configuration")+1]
-    product=Path(args[args.index("-derivedDataPath")+1])/"Build/Products"/(config+"-iphoneos")/"Where.app"
+    derived=Path(args[args.index("-derivedDataPath")+1])
+    product=derived/"Build/Products"/(config+"-iphoneos")/"Where.app"
     if not os.environ.get("MISSING"):
         product.mkdir(parents=True,exist_ok=True)
         (product/"checkout").write_text(str(root))
+        workspace=root/args[args.index("-workspace")+1]
+        (derived/"info.plist").write_bytes(plistlib.dumps({"WorkspacePath":str(workspace)}))
     if os.environ.get("PAUSE"):
         print("built",flush=True)
         assert input()=="continue"
@@ -120,8 +123,10 @@ class InstallTests(unittest.TestCase):
             WHERE / "install",
             WHERE / "Tools/install.py",
             WHERE / "Tools/audiences.py",
+            "Tools/Environments/worktree_cleanup.py",
             "Tools/Environments/device_selection.py",
             "Tools/Apple/xcode.py",
+            "Tools/identifiers.py",
             "Tools/repository.py",
             "Tools/process_group.py",
             "Tools/Testing/test_targets.py",
@@ -271,7 +276,8 @@ class InstallTests(unittest.TestCase):
             elif error == "duplicate-name":
                 data["schemes"].append(dict(scheme, runAction=None))
             elif error == "hidden-name":
-                scheme["name"] = "Where"
+                scheme["name"] = "Café"
+                data["schemes"][-1]["name"] = "Cafe\u0301"
             elif error == "wrong-build":
                 scheme["buildAction"]["targets"] = [{"targetName": "Other"}]
             elif error == "wrong-run":
@@ -353,6 +359,26 @@ class InstallTests(unittest.TestCase):
             finally:
                 _, err = first.communicate("continue\n", timeout=15)
             self.assertEqual(first.returncode, 0, err)
-            self.assertEqual(
-                len({c[-1] for c in self.commands() if c[0] == "install"}), 2
-            )
+        installs = [Path(c[-1]) for c in self.commands() if c[0] == "install"]
+        self.assertEqual(len(set(installs)), 2)
+        # Checkout two ran first. The real metadata-based cleaner should
+        # find only its app even when the checkout names are identical.
+        cleanup = subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                "-E",
+                "-S",
+                "-m",
+                "Tools.Environments.worktree_cleanup",
+                "--cleanup",
+            ],
+            cwd=self.root / "two/Stuff",
+            env=self.env,
+            text=True,
+            capture_output=True,
+            timeout=15,
+        )
+        self.assertEqual(cleanup.returncode, 0, cleanup.stderr)
+        self.assertFalse(installs[0].exists())
+        self.assertTrue(installs[1].is_dir())

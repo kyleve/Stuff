@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from dataclasses import dataclass
 import math
+import os
 from pathlib import Path
 import shlex
 import subprocess
@@ -271,6 +272,7 @@ def main(arguments=None) -> int:
         return 0
 
     work = xcode.work_directory("test", "TEST_WORKDIR")
+    confirm = os.environ.get("TEST_CONFIRM_SHUTDOWN") == "1"
     try:
         status = macros.run(work) if plan.macros else 0
         if plan.schemes:
@@ -278,9 +280,16 @@ def main(arguments=None) -> int:
             native_status = native.run(plan.schemes, options, work)
             status = status or native_status
     except process_group.UnconfirmedStop:
-        # Keep a supervising caller from removing diagnostics a child still owns.
-        (work / xcode.UNCONFIRMED_WRITERS).touch()
+        confirm = False
         raise
+    finally:
+        # A caller with a fresh private workspace may remove it only after
+        # this acknowledgement. A killed runner or full disk cannot give it.
+        if confirm:
+            try:
+                (work / xcode.WRITERS_STOPPED).touch(exist_ok=False)
+            except OSError as error:
+                print(f"Could not confirm test shutdown: {error}", file=sys.stderr)
     result = f"Failed (exit {status})" if status else "Passed"
     print(f"\n==> {result}. Logs and result bundles: {work}")
     return status

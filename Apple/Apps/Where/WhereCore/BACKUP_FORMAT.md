@@ -28,6 +28,8 @@ Allow temporary space for another copy. No data is imported. Ordinary test runs
 leave this case disabled. Require a successful exit and `Verified by Where` before
 import. A failed or interrupted check leaves any saved ZIP **unverified**.
 Keep the original. Fix the cause and retry with a fresh output path.
+If the command reports a retained workspace, it contains private data.
+Confirm that Xcode has stopped before removing that directory.
 
 ## Version history
 

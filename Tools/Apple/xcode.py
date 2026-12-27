@@ -22,7 +22,7 @@ from Tools.Testing.test_targets import snapshot_bundles
 
 ROOT = repository_root(__file__)
 WORKSPACE = "StuffApps.xcworkspace"
-UNCONFIRMED_WRITERS = ".unconfirmed-writers"
+WRITERS_STOPPED = ".test-writers-stopped"
 
 
 def checkout_id() -> str:

@@ -1,29 +1,10 @@
 """Shared fixtures for Flyover manifest and preview tool tests."""
 
 import json
-from functools import lru_cache
 from pathlib import Path
-import struct
 from typing import Any
-import zlib
 
-
-@lru_cache(maxsize=16)
-def png_fixture(width=1206, height=2622, value=0):
-    def chunk(kind, payload):
-        return (
-            struct.pack(">I", len(payload))
-            + kind
-            + payload
-            + struct.pack(">I", zlib.crc32(kind + payload))
-        )
-
-    return (
-        b"\x89PNG\r\n\x1a\n"
-        + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0))
-        + chunk(b"IDAT", zlib.compress((b"\x00" + bytes([value]) * width) * height))
-        + chunk(b"IEND", b"")
-    )
+from Tools.Testing.png_fixture import png_fixture
 
 
 def write_manifest(root: Path, manifest: object) -> None:

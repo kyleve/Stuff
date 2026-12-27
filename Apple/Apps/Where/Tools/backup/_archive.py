@@ -9,10 +9,11 @@ from pathlib import Path, PureWindowsPath
 import shutil
 import stat
 import tempfile
-import unicodedata
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from Tools.file_access import open_file_beneath
+from Tools.identifiers import caseless_key
+from Tools.json_objects import decode_object
 
 from ._format import BackupError
 from ._migration import convert
@@ -40,7 +41,7 @@ def _members(entries):
         _relative(name)
         # ZIP names that differ only in case or Unicode composition may alias
         # when the app extracts them on an Apple filesystem.
-        key = unicodedata.normalize("NFC", name.casefold())
+        key = caseless_key(name)
         parents = {str(p) for p in Path(key).parents}
         if (
             key in seen
@@ -91,25 +92,15 @@ def _folder_entries(directory, prefix=""):
             raise BackupError("Backup contains a link or special file.")
 
 
-def _unique(pairs):
-    result = dict(pairs)
-    if len(result) != len(pairs):
-        raise BackupError("Duplicate JSON field in backup or mapping.")
-    return result
-
-
 def read_mapping(path):
     return _read_json(path.read_bytes())
 
 
 def _read_json(data):
     try:
-        value = json.loads(data, object_pairs_hook=_unique)
+        return decode_object(data)
     except (ValueError, RecursionError) as error:
         raise BackupError("Invalid JSON in backup or mapping.") from error
-    if not isinstance(value, dict):
-        raise BackupError("Expected a JSON object for the manifest or mapping.")
-    return value
 
 
 @contextmanager

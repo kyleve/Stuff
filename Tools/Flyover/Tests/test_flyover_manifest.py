@@ -3,9 +3,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from Tools.Testing.png_fixture import png_fixture
 from Tools.Flyover.Tests.Support.flyover_test_support import (
     create_flyover_artifact,
-    png_fixture,
     write_manifest,
 )
 from Tools.Flyover import flyover_manifest

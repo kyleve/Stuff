@@ -23,12 +23,17 @@ These rules also apply when changing a root command or installer that calls this
 
 ## Mutations
 
-- Validate inputs before the first mutation. Use the existing `FileTransaction`
-  for staged replacements across multiple paths.
+- Validate all destinations and staged sources before moving the first path.
+  Use [`Tools.file_transaction.apply`](file_transaction.py) when changes to several paths must commit together in Python.
+  Agent installation still uses [`FileTransaction`](file_transaction.rb).
 - Keep backups until every replacement commits. On apply failure, restore changed paths.
   If rollback fails, retain recovery material and report both errors.
   After commit, report cleanup failures without attempting rollback.
-  Guard: [file_transaction_test.rb](Tests/file_transaction_test.rb).
+  Defer handled interruptions across renames and recovery. Keep backups outside disposable staging.
+  Guards: [Python](Tests/test_file_transaction.py) and [Ruby](Tests/file_transaction_test.rb).
+- For icon removal read every Where primary with [Tuist](../Apple/Apps/Where/Tools/audiences.py), even for a dry run.
+  Keep project evaluation out of list, add and refresh. Use each manifest entry’s own app and preview names.
+  Guards: [command](../Apple/Apps/Where/Tools/Tests/Commands/test_icons.py) and [catalog](Icons/Tests/test_catalog.py).
 - Before deleting a checkout's simulator, require a registry claim for that checkout, device model, and OS.
   Match the claim's UDID, expected name, and runtime to `simctl` inventory.
   A matching name alone never authorizes deletion or transfer of a stale claim.

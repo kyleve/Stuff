@@ -105,7 +105,12 @@ class AttributionTests(unittest.TestCase):
             ignore=shutil.ignore_patterns("Tests", "__pycache__"),
         )
         (self.root / "Tools").mkdir()
-        for path in ("attribution", "Tools/repository.py"):
+        for path in (
+            "attribution",
+            "Tools/identifiers.py",
+            "Tools/json_objects.py",
+            "Tools/repository.py",
+        ):
             shutil.copy2(checkout / path, self.root / path)
         commands = self.root / "bin"
         commands.mkdir()

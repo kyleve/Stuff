@@ -26,7 +26,9 @@ functions returned expected values.
 | `profile` | macOS/Xcode | Xcode results | profiling workdir | Test/build failures abort; reporting failures do not |
 | `flaky` | macOS/Xcode | Xcode results | `FLAKY_TESTS.md` | Test failures are data; build failures abort |
 | `simulator` | macOS/Xcode | simctl, registry | owned simulators | Never deletes an unowned or wrong-runtime device |
-| `icons` | mise Ruby | catalogs, manifest | tracked assets | All-or-nothing mutation |
+| `icons` | Python, macOS `sips` for images, pinned Tuist for removal | catalogs, manifest, Where audiences | tracked assets | Recover every original or report the saved paths |
+| `attribution` | Python, Swift for package manifests, `gh` for generation | pins, package graph, notices | configured reports | Drift check stays offline. Failed retrieval preserves the prior report. |
+| `Apple/Apps/Where/upgrade-backup` | Python, macOS/Xcode | original backup, optional mappings, decoder result | new ZIP and private test directory | Preserve existing files. Require a real decoder pass before import. |
 | `Apple/Apps/Where/install` | macOS/Xcode/device | signing and device inventory | physical device | Dry run performs no build/install/launch |
 | `tla-check` | macOS/Linux-compatible tooling | manifests/specs | retained run artifacts | Pinned tools and honest pass/fail policy |
 | `flyover` | macOS/Xcode for capture, Python 3 and Node for tooling | catalog, generated atlas | generated directory | Export retains recovery material. Preview serves only validated files |
@@ -135,12 +137,29 @@ backup cleanup, with a missing staged file, with symlinked targets or parents,
 with an unreadable directory, across filesystems, with unknown manifest
 metadata, and with malformed, truncated, or wrong-size PNGs.
 
+Interrupt between moving an original and installing its replacement.
+Check a directory with relative links that resolve only at its final location.
+Exercise a near-limit filename, overlapping paths and a failure restoring several changes.
 After an apply failure with successful rollback, all original values must remain intact.
 If cleanup fails after commit, preserve the complete new state.
 Report the remaining backups.
 
 If rollback itself fails, report both failures and preserve recovery material.
 Do not claim that restoration succeeded. Guard: `test_surfaces_apply_and_rollback_failures_together`.
+
+Reject repeated JSON fields and names that collide after Unicode normalization.
+In temporary catalogs, try to remove a computed primary, Classic and an ambiguous entry.
+Include a fourth audience. Use different asset and preview names. Verify refresh covers
+Classic, missing dark artwork or resize failure preserves earlier previews and tinted images stay out of previews.
+A dry run checks all outputs but leaves every destination alone.
+
+### Where backup verification
+
+Use synthetic backups and never import them. Race the exclusive destination, change a
+saved ZIP during verification and substitute an unrelated passing result. Kill the
+supervisor or suppress its shutdown confirmation. Keep the private files until the
+writers are known to have stopped. If cleanup also fails, preserve the child status
+and identify the workspace without showing record data.
 
 ### Flyover export and preview
 
@@ -160,6 +179,7 @@ no, exact, and ambiguous matches; unusual names; confirmation EOF; list,
 build, install, and launch failures. Evaluate computed Tuist settings and
 reject ambiguous schemes or conflicting primaries before building. Pause two
 same-named checkouts at the build boundary and inspect the installed paths.
+Run the DerivedData cleaner for one of them and keep the other build.
 A dry run checks settings and inventory without project generation, build,
 installation or launch.
 
@@ -269,7 +289,12 @@ was removed before commit:
 | Let `--prune --dry-run` execute `simctl delete` | `test_prune_dry_run_and_delete_use_the_exact_registered_target` |
 | Ignore registry removal errors | `test_forget_surfaces_removal_failures_and_preserves_a_changed_claim` |
 | Bypass the kernel lock during concurrent first resolution | `test_concurrent_first_resolution_creates_and_records_exactly_one_device` |
-| Replace observable transaction cleanup with `FileUtils.rm_f` | `test_cleanup_failure_never_rolls_back_an_already_committed_value` |
+| Suppress errors removing committed backups | `test_cleanup_failure_never_rolls_back_an_already_committed_value` |
 | Skip one applied entry while rolling an icon mutation back | `test_mid_commit_failure_restores_catalogs_and_manifest` |
 | Commit an icon add while `dry_run` is true | `test_add_dry_run_validates_every_output_without_mutating` |
+| Drop existing icons on add | `test_add_preserves_metadata_and_uses_swift_string_identity_for_ids` |
+| Protect only the first three audiences | `test_even_a_removal_preview_protects_every_evaluated_audience` |
+| Accept repeated fields while reading a manifest | `test_repeated_manifest_fields_cannot_silently_replace_the_catalog` |
+| Fold before normalizing combining marks | `test_canonical_ordering_precedes_case_folding_for_combining_letters` |
+| Publish an indexed, interlaced or low-depth Flyover capture | `test_non_native_encodings_remain_valid_for_other_consumers` |
 | Accept a symlinked source application bundle | `test_rejects_missing_malformed_and_symlinked_source_bundles` |

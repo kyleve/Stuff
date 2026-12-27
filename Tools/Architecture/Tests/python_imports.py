@@ -99,9 +99,11 @@ class PythonImportTests(unittest.TestCase):
             "Apple/Apps/Where/Tools/upgrade_backup.py", "from .backup import convert"
         )
         self.write("Apple/Apps/Where/Tools/audiences.py")
-        self.write(
-            "Apple/Apps/Where/Tools/install.py", "from .audiences import read_audiences"
-        )
+        for command in ("install", "icons"):
+            self.write(
+                f"Apple/Apps/Where/Tools/{command}.py",
+                "from .audiences import read_audiences",
+            )
         self.write("Tools/InstallerKit/ipa/__init__.py")
         self.write("Tools/InstallerKit/ipa/_reader.py")
 
@@ -266,10 +268,12 @@ class PythonImportTests(unittest.TestCase):
             "from ..audiences import read_audiences",
         )
         self.lint()
-        caller.write_text("from ..install import read_audiences")
-        self.lint(
-            failure="Launch Apple product commands through their public scripts BROKEN"
-        )
+        for command in ("install", "icons"):
+            with self.subTest(command=command):
+                caller.write_text(f"from ..{command} import read_audiences")
+                self.lint(
+                    failure="Launch Apple product commands through their public scripts BROKEN"
+                )
 
     def test_new_app_participates_in_both_cycle_checks(self):
         owner = "Apple/Apps/Fourth/Tools"

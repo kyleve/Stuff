@@ -18,6 +18,7 @@ See `./Apple/Apps/Where/install --help` for launch and confirmation options.
 
 The [installer](../Tools/install.py) keeps build products under `where-install-<checkout ID>`
 in Xcode’s DerivedData directory. The physical path distinguishes checkouts with the same name.
+`./worktree --cleanup` uses Xcode’s workspace metadata to identify the matching directory.
 Run only one install per checkout at a time. Older directories keyed by name stay untouched.
 
 `./Apple/Apps/Where/archive` exports the same optimized Development audience for ad hoc

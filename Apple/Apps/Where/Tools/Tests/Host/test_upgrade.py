@@ -51,6 +51,8 @@ class UpgradeTests(unittest.TestCase):
             "Tools/repository.py",
             "Tools/process_group.py",
             "Tools/file_access.py",
+            "Tools/identifiers.py",
+            "Tools/json_objects.py",
             "Tools/Apple/xcode.py",
             "Tools/Testing/test_targets.py",
             "Tools/Testing/xcode_results.py",
@@ -78,7 +80,9 @@ class UpgradeTests(unittest.TestCase):
 set -eu
 test "$#" -eq 2 && test "$1" = --only && test "$2" = '%s' || exit 90
 test -z "${PYTHONHOME-}${PYTHONPATH-}" || exit 91
+test "$TEST_CONFIRM_SHUTDOWN" = 1 || exit 92
 config="$TEST_RUNNER_WHERE_BACKUP_VERIFICATION_CONFIG"
+stopped="$TEST_WORKDIR/.test-writers-stopped"
 test "$config" = "$TEST_WORKDIR/configuration.json" || exit 92
 printf '%%s' "$config" > observed
 /bin/cp "$config" saved.json
@@ -89,10 +93,17 @@ case "$MODE" in
     interrupt) exec python3 -B -E -S -c '
 from Tools import process_group
 import os,sys
-process_group.run([sys.executable,"-B","-E","-S","writer.py",str(os.getppid())])
+from pathlib import Path
+try:
+    process_group.run([sys.executable,"-B","-E","-S","writer.py",str(os.getppid())])
+except process_group.Interrupted:
+    (Path(os.environ["TEST_WORKDIR"])/".test-writers-stopped").touch()
+    raise
 ' ;;
-    absent) exit 0 ;;
-    unsafe) /usr/bin/touch "$TEST_WORKDIR/.unconfirmed-writers"; exit 143 ;;
+    absent) /usr/bin/touch "$stopped"; exit 0 ;;
+    killed) kill -KILL $$ ;;
+    unsafe) exit 143 ;;
+    invalid-marker) /bin/ln -s "$config" "$stopped"; exit 65 ;;
     changed) python3 -B -E -S -c '
 import os
 from pathlib import Path
@@ -107,7 +118,14 @@ esac
 bundle="$TEST_WORKDIR/test.xcresult"
 /bin/mkdir "$bundle"
 /bin/cp results "$bundle/results"
-if test "$MODE" = nonzero; then exit 65; fi
+if test "$MODE" != unconfirmed; then /usr/bin/touch "$stopped"; fi
+# Leave a workspace that rmtree must refuse. Both names are in our private TMPDIR.
+case "$MODE" in
+    cleanup|both)
+        /bin/mv "$TEST_WORKDIR" "$TEST_WORKDIR.saved"
+        /bin/ln -s "$TEST_WORKDIR.saved" "$TEST_WORKDIR" ;;
+esac
+case "$MODE" in nonzero|both) exit 65 ;; esac
 """
             % TEST
         )
@@ -152,16 +170,23 @@ time.sleep(10)
                 PYTHONPATH=str(self.bin),
                 MODE=mode,
                 OUTPUT=str(output),
+                TMPDIR=str(self.caller),
                 TEST_WORKDIR=str(self.stale.parent),
             ),
         )
         self.assertNotIn("PRIVATE_RECORD", proc.stdout + proc.stderr)
         self.assertTrue(output.exists(), proc.stderr)
         config = Path((self.root / "observed").read_text())
-        if mode == "unsafe":
-            self.assertTrue((config.parent / ".unconfirmed-writers").is_file())
+        if mode in (
+            "unsafe",
+            "killed",
+            "cleanup",
+            "both",
+            "invalid-marker",
+            "unconfirmed",
+        ):
+            self.assertTrue(config.is_file())
             self.assertIn(str(config.parent), proc.stderr)
-            self.addCleanup(shutil.rmtree, config.parent)
         else:
             self.assertFalse(config.parent.exists())
         self.assertTrue((self.stale / "results").is_file())
@@ -199,6 +224,11 @@ time.sleep(10)
         for mode, document in (
             ("bad-id", damaged),
             ("unsafe", None),
+            ("killed", None),
+            ("invalid-marker", None),
+            ("unconfirmed", None),
+            ("cleanup", None),
+            ("both", None),
             ("nonzero", None),
             ("interrupt", None),
             ("absent", None),
@@ -218,8 +248,16 @@ time.sleep(10)
             with self.subTest(mode=mode):
                 proc, output = self.upgrade(mode, document)
                 self.assertNotEqual(proc.returncode, 0)
-                if mode in ("nonzero", "interrupt"):
-                    self.assertEqual(proc.returncode, 65 if mode == "nonzero" else 143)
+                expected = {
+                    "nonzero": 65,
+                    "both": 65,
+                    "interrupt": 143,
+                    "killed": 137,
+                    "invalid-marker": 65,
+                    "unsafe": 143,
+                }
+                if mode in expected:
+                    self.assertEqual(proc.returncode, expected[mode])
                 if mode == "interrupt":
                     with self.assertRaises(ProcessLookupError):
                         os.kill(int((self.root / "pid").read_text()), 0)

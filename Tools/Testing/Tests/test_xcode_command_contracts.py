@@ -856,6 +856,7 @@ class XcodeCommandContractTests(unittest.TestCase):
 
     def recording(self, fixture):
         fixture._copy("flyover")
+        fixture._copy("Tools/png.py")
         for path in (REPOSITORY / "Tools/Flyover").glob("*.py"):
             fixture._copy(str(path.relative_to(REPOSITORY)))
         (fixture.root / "test").unlink()

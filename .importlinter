@@ -45,6 +45,7 @@ protected_modules =
     Apple.Shared.CreditKit.Tools.command
     Apple.Apps.Where.Tools.upgrade_backup
     Apple.Apps.Where.Tools.install
+    Apple.Apps.Where.Tools.icons
 allowed_importers =
 
 [importlinter:contract:region-bundle]

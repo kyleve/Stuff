@@ -88,13 +88,12 @@ def _require_team():
 
 
 def _build(options, audience):
-    # Persistent package checkouts should survive cleanup of temporary files.
-    # Two worktrees with the same basename must never select each other's app.
+    # Keep each physical checkout separate. Xcode writes info.plist here,
+    # one level inside DerivedData where ./worktree can check ownership.
     derived = (
         Path.home()
         / "Library/Developer/Xcode/DerivedData"
         / f"where-install-{xcode.checkout_id()}"
-        / "DerivedData"
     )
     app = derived / "Build/Products" / f"{options.configuration}-iphoneos" / "Where.app"
     description = f"{audience.scheme} ({options.configuration}{', optimized' if options.optimize else ''})"

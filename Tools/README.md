@@ -52,7 +52,7 @@ Stage intended removals and moves before running it. A tracked file missing from
 
 - **Files.** Grimp must find every source under its own module name. Use directories for package names. A file like `Owner.Tests.py` can masquerade as `Owner/Tests/`. A new `__init__.py` can also hide directories without their own marker. Keep the enclosing checkout directories as namespace packages. Inside a regular package such as RegionKit’s `Tools`, give each Python subdirectory its own marker. A package can re-export a function from a private file, but that file must not import the package back.
 - **Packages.** [Import Linter](../.importlinter) checks sibling dependencies at every depth. Two packages can depend on each other through entirely different files. For example, the shared launchers import InstallerKit examples. InstallerKit tests must use the examples directly. Resolve a cycle by moving the misplaced responsibility to its owner.
-- **Apple products.** Shared `Tools` code cannot import `Apple`, including through a helper. Run a product command through its public interface when testing a shared caller. Within `Apple`, use the public [CreditKit attribution](../Apple/Shared/CreditKit/Tools/attribution/__init__.py) and [Where backup](../Apple/Apps/Where/Tools/backup/__init__.py) packages even in tests. Only each package may import its implementation. Call `./attribution`, `./Apple/Apps/Where/upgrade-backup` and `./Apple/Apps/Where/install` through their scripts. Their entry modules cannot be imported. Read [Where audiences](../Apple/Apps/Where/Tools/audiences.py) directly when another Where command needs those settings.
+- **Apple products.** Shared `Tools` code cannot import `Apple`, including through a helper. Run a product command through its public interface when testing a shared caller. Within `Apple`, use the public [CreditKit attribution](../Apple/Shared/CreditKit/Tools/attribution/__init__.py) and [Where backup](../Apple/Apps/Where/Tools/backup/__init__.py) packages even in tests. Only each package may import its implementation. Call `./attribution`, `./Apple/Apps/Where/upgrade-backup`, `./Apple/Apps/Where/install` and `./icons` through their scripts. Their entry modules cannot be imported. Read [Where audiences](../Apple/Apps/Where/Tools/audiences.py) directly when another Where command needs those settings.
 - **RegionKit.** [The command](../Apple/Apps/Where/RegionKit/Tools/command.py) dispatches to the bundle, installer, North American candidate builder and European converter. Only RegionKit tests may import the command. The installer uses the public [bundle](../Apple/Apps/Where/RegionKit/Tools/bundle/__init__.py). Only the candidate builder needs both that bundle and the North American converter. Use the public bundle even in tests.
 - **RegionKit inputs.** The bundle and [GIS converters](../Apple/Apps/Where/RegionKit/Tools/gis/) can each use their own helpers, the release format and the polygon codec. The last two are independent. Only GIS and its tests may use conversion libraries. Only Europe’s optional fetch uses PyArrow. European conversion must work without the North American adapter or Canadian topology. Keep the GIS package initializer free of imports because Python runs it for both regions. Add new helpers to their owner and keep imports literal. The [direct import rules](Architecture/python_imports.py) reject unassigned modules and bare sibling names.
 - **IPA reader.** Import `open_for_run` from [`Tools.InstallerKit.ipa`](InstallerKit/ipa/__init__.py). Only code in that package can import its implementation. It may import its own modules and the standard library. The checker includes external names in this pass so it rejects both `installer_catalog` and its checkout name.
@@ -159,6 +159,12 @@ Use dedicated directories for `TEST_WORKDIR` and `PROFILE_WORKDIR` overrides. Th
 
 [Profiling](Apple/profile.py) stops on a failed build or test. [Flakiness analysis](Apple/flaky.py) uses observed passes and failures, including individual repetitions for an isolated test. Each checkout has its own warm build directory under Xcode’s DerivedData. Only the current run contributes evidence. Missing observations produce a warning and a partial report. With no observations the command fails and leaves `FLAKY_TESTS.md` unchanged, even with `--no-update`.
 
+[Where’s backup verifier](../Apple/Apps/Where/Tools/backup_decoder.py) sets
+`TEST_CONFIRM_SHUTDOWN=1` for its single native test in a fresh private `TEST_WORKDIR`.
+The runner writes `.test-writers-stopped` only after it confirms that its child processes
+have stopped. Even a failed test can leave a workspace safe to remove. Without confirmation,
+keep the private files for inspection. Check the actual test result separately.
+
 The profiler and CI JUnit export use precise execution durations from `xcode_results.py`.
 Parameterized tests retain one test identity and sum their argument and repetition durations.
 These sums measure elapsed test work. Concurrent executions can overlap, so the sum is not the suite wall time.
@@ -170,9 +176,9 @@ Skipped functions and parameter arguments do not add separate completion counts.
 Neither local nor daily recording runs lint.
 If the worker cannot confirm a recording process group has stopped, it keeps the staging directory, reports its path and stops before starting another app.
 Normal tests ignore inherited export variables. The aggregate scheme still runs every snapshot bundle, including the hosted smoke case.
-`flyover_png.py` validates PNG dimensions, chunk checksums, scanline filters, and the complete compressed stream before publication.
-It accepts native non-interlaced grayscale and RGB captures, with optional alpha, at 8 or 16 bits per channel.
-Other encodings fail explicitly. Each image is limited to 128 MiB encoded and 512 MiB expanded.
+[Flyover](Flyover/flyover_png.py) accepts non-interlaced grayscale and RGB captures with optional alpha at 8 or 16 bits per channel.
+The [shared PNG reader](png.py) checks dimensions, chunk checksums, scanline filters and the complete compressed stream.
+Each image is limited to 128 MiB encoded and 512 MiB expanded.
 Validation does not reconstruct colors or interpret ancillary metadata. Native captures remain unchanged.
 `flyover_export.py` composes build metadata, hosted capture, artifact validation, and publication.
 `flyover_publication.py` owns staging, destination checks, replacement, and recovery for one generated directory.
@@ -212,12 +218,46 @@ and gives no protection during a test run. Avoid cleanup while the checkout is i
 [physical device list](Environments/device_selection.py) after building. Simulator claims
 play no role in device selection.
 
-`FileTransaction` supplies staged multi-path replacement with rollback to the icon catalogs.
-Test against temporary catalogs to keep tracked assets untouched.
+### Where icons
 
-On macOS, `./icons --add` makes 840 × 840 PNGs for Where’s in-app icon picker
-from the 1024 × 1024 system icon artwork. Run `./icons --refresh-previews`
-to regenerate the tracked picker images from the app catalog.
+[`./icons`](../icons) manages the app catalog, picker previews and manifest.
+The [Where command](../Apple/Apps/Where/Tools/icons.py) supplies paths and, for removal only,
+the names protected by [the same Tuist reader as install](../Apple/Apps/Where/Tools/audiences.py).
+The [catalog](Icons/catalog.py) works independently of the app project. Run from the
+checkout or use absolute image paths.
+
+```sh
+./icons --list
+./icons --add art/ocean.png --name Ocean --dark art/ocean-dark.png --dry-run
+./icons --refresh-previews --dry-run
+./icons --remove ocean --dry-run
+```
+
+Each dry run validates the staged change. Omit `--dry-run` to install, then run `./ide --no-open`.
+Add and refresh use macOS `sips` to make 840 × 840 picker previews from 1024 × 1024 PNGs.
+Refresh reads the light and dark appearances declared in each app set’s `Contents.json`.
+If a declared image is missing, the previous previews stay in place. `--tinted` is for the app only.
+Removal needs the pinned Tuist even for a preview. Select one ID, display name or app
+asset name ignoring case. A match spanning two entries is ambiguous. Classic and every
+configured primary are protected.
+
+### File replacement and recovery
+
+[`Tools.file_transaction.apply`](file_transaction.py) validates all replacements and removals
+before moving the first destination. It keeps originals beside the targets until the last
+change succeeds. Keep paths stable and run one writer at a time. A series of renames
+does not give concurrent readers an atomic snapshot or recover from power loss.
+
+| Command outcome | Next action |
+| --- | --- |
+| Validation failed or originals restored | Fix the cause and retry. |
+| A restore failed | Inspect each reported destination and saved original. Restore before retrying. |
+| Changes installed but cleanup failed | Keep the new set. Remove the reported leftovers without repeating the change. |
+| An interrupt was deferred until installation finished | Keep the new set and regenerate the project after asset changes. |
+
+[The Ruby helper](file_transaction.rb) still serves agent installation and compatibility links.
+
+### Workspace generation
 
 `./ide` generates `StuffApps.xcworkspace` at the repository root.
 Tuist already generates `Stuff.xcodeproj` there for the local Swift package.
