@@ -1,20 +1,17 @@
 """Restore selected publisher vertices and certify the emitted tracking rings against the source."""
 
-import base64
 import hashlib
-import json
 import math
-from pathlib import Path
 import re
-import subprocess
 
 import shapely
 from shapely.geometry import MultiPolygon, Point, Polygon, mapping
 
+from .. import tiny_wkb
+from ..release_format import CAP_METRES
+from ..tiny_wkb import DECIMALS
 
-CAP_METRES = 25
 RESTORE_METRES = 24
-DECIMALS = 7
 # Both WGS84 curvature radii are below 6,400,000 m. Longitude also scales by cos(latitude).
 METRES_PER_DEGREE = math.radians(6_400_000)
 
@@ -199,39 +196,9 @@ def restore_tracking(source, simplified):
 
 
 def decode_twkb(data):
-    """Read the exact 2D, seven-decimal MultiPolygon format written by the release generator."""
-    stream = iter(data)
-    if (next(stream), next(stream)) != (0xE6, 0):
-        raise ValueError("Unexpected tracking TWKB header")
-
-    def unsigned():
-        value = 0
-        for shift in range(0, 64, 7):
-            byte = next(stream)
-            value |= (byte & 127) << shift
-            if byte < 128:
-                return value
-        raise ValueError("Oversized tracking TWKB integer")
-
-    def delta():
-        number = unsigned()
-        return (number >> 1) ^ -(number & 1)
-
-    x = y = 0
-    polygons = []
-    for _ in range(unsigned()):
-        rings = []
-        for _ in range(unsigned()):
-            ring = []
-            for _ in range(unsigned()):
-                x += delta()
-                y += delta()
-                ring.append((x / 10**DECIMALS, y / 10**DECIMALS))
-            rings.append(ring)
-        polygons.append(Polygon(rings[0], rings[1:]))
-    if next(stream, None) is not None:
-        raise ValueError("Trailing bytes in tracking TWKB")
-    return MultiPolygon(polygons)
+    return MultiPolygon(
+        [Polygon(rings[0], rings[1:]) for rings in tiny_wkb.decode(data)]
+    )
 
 
 def compare_rings(code, source, decoded, chords):
@@ -262,23 +229,6 @@ def certify_tracking(source, final, source_hashes, working_topology):
         or not source
     ):
         raise ValueError("Tracking certification membership changed")
-    encoder = Path(__file__).resolve().parent.parent / "tiny_wkb.rb"
-    # Use the offline generator's encoder. Adoption hashes the independently regenerated files.
-    result = subprocess.run(
-        [
-            "ruby",
-            "-rjson",
-            "-rbase64",
-            "-r",
-            str(encoder.resolve()),
-            "-e",
-            "STDIN.each_line { |line| puts Base64.strict_encode64(TinyWKB.encode(JSON.parse(line))) }",
-        ],
-        input="".join(json.dumps(mapping(g)) + "\n" for g in final.values()),
-        text=True,
-        capture_output=True,
-        check=True,
-    )
     members = {}
     # Each shared publisher edge must map to the same output chord for both owners.
     # Rounding can make distinct edges coincide near a seam. Key by the original
@@ -286,8 +236,9 @@ def certify_tracking(source, final, source_hashes, working_topology):
     coverage = []
     chords = {}
     repaired_chords = {}
-    for code, line in zip(final, result.stdout.splitlines(), strict=True):
-        data = base64.b64decode(line, validate=True)
+    for code, geometry in final.items():
+        # Certify the actual wire representation. Installation checks its digest.
+        data = tiny_wkb.encode(mapping(geometry))
         decoded = decode_twkb(data)
         if not decoded.is_valid:
             raise ValueError(f"Invalid tracking TWKB for {code}")

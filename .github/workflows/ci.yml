@@ -92,6 +92,8 @@ jobs:
         run: python3 -B -m Tools.Testing.tool_tests
       - name: Installed InstallerKit catalog tests
         run: python3 -B -m Tools.InstallerKit.catalog_project test
+      - name: Verify RegionKit resources against reviewed releases
+        run: mise exec -- ./Apple/Apps/Where/RegionKit/regions check
       - name: RegionKit boundary converter tests
         run: |
           venv="$RUNNER_TEMP/regionkit-gis"

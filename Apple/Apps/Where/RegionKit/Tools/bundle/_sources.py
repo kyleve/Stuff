@@ -6,6 +6,7 @@ from hashlib import sha256
 from .. import release_format as fmt
 from .. import tiny_wkb
 from ..release_format import require
+from ._release import read_product
 
 
 def _country(code, name, *, loggable):
@@ -38,8 +39,8 @@ def _subdivision(properties, role, certificates):
 def _north_america(release, lock, certificates, files):
     entries = {}
     for role, name in fmt.NORMALIZED.items():
-        with gzip.open(release / name) as compressed:
-            collection = fmt.parse_json(compressed.read())
+        data = read_product(release, name, lock["normalized"][role])
+        collection = fmt.parse_json(gzip.decompress(data))
         require(
             collection["type"] == "FeatureCollection", f"Expected features in {name}"
         )
@@ -77,14 +78,17 @@ def _north_america(release, lock, certificates, files):
 
 def _europe(tools, files):
     directory = fmt.directory(tools / "source" / "europe")
-    pinned = fmt.regular(directory / fmt.LOCK)
+    pinned = fmt.regular(directory / fmt.LOCK).read_bytes()
     require(
-        fmt.digest(pinned) == fmt.regular(tools / "europe.sha256").read_text().strip(),
+        sha256(pinned).hexdigest()
+        == fmt.regular(tools / "europe.sha256").read_text().strip(),
         "Changed European release lock",
     )
-    lock = fmt.read_json(pinned)
+    lock = fmt.parse_json(pinned)
     require(
-        lock["format"] == 1 and lock["release"] == "2026-11-18.0",
+        type(lock["format"]) is int
+        and lock["format"] == 1
+        and lock["release"] == "2026-11-18.0",
         "Unknown European release",
     )
     for path, expected in (
@@ -94,8 +98,8 @@ def _europe(tools, files):
         require(
             fmt.digest(fmt.regular(path)) == expected, f"Changed European input {path}"
         )
-    countries = lock["countries"]
-    require(sorted(countries) == sorted(fmt.EUROPE_IDS), "Incomplete European release")
+    year = int(lock["release"][:4])
+    countries = fmt.european_countries(lock)
     for code in fmt.EUROPE_IDS:
         member = countries[code]
         geometry = member["geometry"]
@@ -126,7 +130,7 @@ def _europe(tools, files):
                 else f"{code}/tracking.twkb"
             )
             files[path] = data
-            entry["geometry"][role] = dict(file=path, product="overture", year=2026)
+            entry["geometry"][role] = dict(file=path, product="overture", year=year)
         yield entry
 
 

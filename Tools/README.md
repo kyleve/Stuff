@@ -230,7 +230,7 @@ Every push to `main` and every PR directly targeting `main` runs all checks, inc
 | --- | --- |
 | Lint & Formatting | Guidance links, ShellCheck, SwiftFormat, SF Symbols, string catalogs and attribution on GitHub macOS |
 | Web Checks & Tests | Python, TypeScript and CSS lint and the lint regression tests on GitHub Linux |
-| Tool Tests | All [tool groups](#testing), installed catalog tests, RegionKit GIS tests, CircleCI helper tests and the snapshot plan on GitHub macOS, plus every TLA+ concern on Linux |
+| Tool Tests | All [tool groups](#testing), installed catalog tests, [RegionKit regeneration and GIS tests](../Apple/Apps/Where/RegionKit/README.md#testing), CircleCI helper tests and the snapshot plan on GitHub macOS, plus every TLA+ concern on Linux |
 | Bumper Bowling | Configuration, rule tests and architecture lint on GitHub macOS |
 | Build & Test (macOS) | Host regressions, optional Mr Review host and Catalyst jobs, and both unsigned installer preflights on GitHub macOS |
 | iOS CI | Both iOS schemes, all [website checks](#web-checks-on-circleci) on CircleCI Macs and the Linux coverage check |
@@ -401,6 +401,8 @@ python3 -m Tools.Testing.tool_tests --language ruby
 ```
 
 Without options the runner discovers both languages in `Tools/Tests` (shared), each `Tools/<group>/Tests` and product command tests under `Apple/**/Tools/Tests/Commands`. Repeat `--group` for a union. Run an individual Python case by its qualified name with `python3 -m unittest`. Use `--list` to inspect the inventory without executing cases.
+
+Run [RegionKit’s ordinary command tests](../Apple/Apps/Where/RegionKit/Tools/Tests/Commands/) with `--group RegionKit`. The [full offline comparison and isolated GIS suite](../Apple/Apps/Where/RegionKit/README.md#testing) run separately in the same CI job.
 
 These Python and Ruby tests must not require Xcode, Java/TLC, networking, or the developer's real
 repository state. Create the smallest useful input in the test's temporary directory.

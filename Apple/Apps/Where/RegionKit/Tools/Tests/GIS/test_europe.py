@@ -1,8 +1,14 @@
+import json
+from pathlib import Path
+import sys
+import tempfile
 import unittest
+from unittest.mock import patch
 
 from shapely.geometry import box
 
 from Apple.Apps.Where.RegionKit.Tools.gis.europe import (
+    prepare,
     roles,
     validate_seams,
     validate_tracking,
@@ -21,6 +27,33 @@ class EuropeTests(unittest.TestCase):
         for areas in ([land], [sea], [both, land], [both, sea]):
             with self.assertRaisesRegex(ValueError, "exactly one"):
                 roles(dict(areas=areas))
+
+        with self.assertRaisesRegex(ValueError, "Boolean"):
+            roles(dict(areas=[dict(both, is_land=1)]))
+
+    @patch.dict(sys.modules, {"pyarrow": None})
+    def test_incomplete_country_set_fails_before_fetch_or_replay(self):
+        pin = json.loads(
+            (Path(__file__).resolve().parents[2] / "europe.json").read_bytes()
+        )
+        countries = pin["countries"]
+        missing = countries.pop("gb")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "europe.json"
+            cache = root / "cache"
+            output = root / "stage"
+            output.mkdir()
+            for invalid in (countries, {**countries, "../gb": missing}):
+                source.write_text(json.dumps(dict(pin, countries=invalid)))
+                for fetch in (False, True):
+                    with (
+                        self.subTest(fetch=fetch),
+                        self.assertRaisesRegex(ValueError, "European countries"),
+                    ):
+                        prepare(source, cache, output, fetch=fetch)
+                    self.assertFalse(cache.exists())
+                    self.assertEqual(list(output.iterdir()), [])
 
     def test_rejects_gap_and_unexpected_contact(self):
         left = box(0, 0, 1, 1)

@@ -32,16 +32,14 @@ def _entry(feature):
     require(type(loggable) is bool, f"Invalid logging eligibility for {code}")
     node = dict(id=code, name=name, kind=kind, isLoggable=loggable)
     if "parentID" in feature:
+        require(kind != "country", f"Country cannot have a parent: {code}")
         require(isinstance(feature["parentID"], str), f"Invalid parent ID for {code}")
         node["parentID"] = feature["parentID"]
     if code in _LOCALIZATION:
         node["localizationKey"] = _LOCALIZATION[code]
     if loggable:
         if kind == "country":
-            require(
-                code in fmt.EUROPE_IDS and "parentID" not in node,
-                f"Unexpected country {code}",
-            )
+            require(code in fmt.EUROPE_IDS, f"Unexpected country {code}")
         require(
             feature.get("geometry", {}).keys() == fmt.NORMALIZED.keys(),
             f"Missing geometry for {code}",
@@ -71,6 +69,10 @@ def catalog(features, aliases):
             require(parent not in seen, f"Cyclic region hierarchy at {parent}")
             seen.add(parent)
             parent = nodes[parent].get("parentID")
+    require(
+        isinstance(aliases, dict),
+        "Expected aliases.json to map region IDs to lists of search names",
+    )
     for code, names in aliases.items():
         require(code in nodes, f"Unknown search alias region {code}")
         require(

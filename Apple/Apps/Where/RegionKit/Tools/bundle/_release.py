@@ -1,5 +1,6 @@
 """Validate the reviewed North American release without importing a converter."""
 
+from hashlib import sha256
 import math
 import re
 from urllib.parse import parse_qsl
@@ -207,12 +208,12 @@ def _certificates(accuracy, pins):
     return {code: member["sha256"] for code, member in members.items()}
 
 
-def _verify_file(release, name, pin):
+def read_product(release, name, pin):
+    """Consume exactly the verified bytes, even if someone replaces the source."""
     require(pin["file"] == name, f"Unexpected filename for {name}")
-    require(
-        fmt.digest(fmt.regular(release / name)) == pin["sha256"],
-        f"Hash mismatch for {name}",
-    )
+    data = fmt.regular(release / name).read_bytes()
+    require(sha256(data).hexdigest() == pin["sha256"], f"Hash mismatch for {name}")
+    return data
 
 
 def verify(release):
@@ -225,10 +226,7 @@ def verify(release):
     pins = _pins(lock)
     normalized = lock["normalized"]
     require(normalized.keys() == fmt.NORMALIZED.keys(), "Missing normalized products")
-    _verify_file(release, fmt.REPORT, lock["report"])
-    for role, name in fmt.NORMALIZED.items():
-        _verify_file(release, name, normalized[role])
-    report = fmt.read_json(release / fmt.REPORT)
+    report = fmt.parse_json(read_product(release, fmt.REPORT, lock["report"]))
     rows = report["sourceMembership"]
     require(
         _membership(rows["tracking"], lock["caYear"])

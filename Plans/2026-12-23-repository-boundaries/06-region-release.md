@@ -303,7 +303,7 @@ December 26, 2026. The [first Python plan](https://github.com/kyleve/Stuff/blob/
 - [x] Make replay cache-only.
 - [x] Separate conversion and the GIS suite.
 - [x] Reproduce the offline bundle in Python.
-- [ ] Switch to `./regions`, explicit recovery and the new tests.
+- [x] Switch to `./regions`, explicit recovery and the new tests.
 - [ ] Simplify Swift consumption and isolate drawing failures.
 - [ ] Enforce imports, verify acceptance, review and publish.
 
@@ -315,9 +315,13 @@ The owner authorized [revision `49379c92-62e4-42f2-8fec-a683269e5ccf`](https://g
 
 **Step 3.** The private build from `Tools/source` matched all 386 shipped files byte for byte on Python 3.12.16 and macOS Python 3.9.6. `diff -qr -x Localizable.xcstrings` found no differences. The size report matched Ruby’s for all 385 unique geometry files, including 234 reduced drawings. The reviewed European lock hash now lives in `Tools/europe.sha256` so a new vintage can update data separately from the reader. Ordinary discovery found seven passing Python cases alongside all 17 Ruby cases. Saved an interrupted Ruby adoption outside the checkout for the switch.
 
+**Step 4.** Switched to [`./regions`](../../Apple/Apps/Where/RegionKit/regions) and [operator instructions](../../Apple/Apps/Where/RegionKit/README.md#regenerating). The ordinary RegionKit group passed 23 cases, GIS passed 20 and the workflow suite passed 13. `./shellcheck`, `mise exec ruby -- ./sync-agents --check` and Ruff passed. All 47 publisher URLs matched the installed lock exactly. The new European replay matched all 23 files without North American or Canadian topology code. A read-only checkout with spaces and Unicode passed `check` using system Python alone and left every entry unchanged.
+
+In disposable checkouts we stopped processes after moving the installed index or release aside, interrupted both retries and then verified all saved digests. Five cooperating operations waited on the same lock. Help and a check during paused conversion still ran. Python completed the interrupted Ruby adoption without the old candidate, GIS or the builder. The next recovery did nothing. A bad alias surfaced only on a separate generation. Review led to rejecting conflicting repeated options and unrecognized journal entries, checking directory identity on Macs with Data volume aliases, and pinning the exact European input bytes read before acquisition.
+
 ## Refinement trigger and resume point
 
-Switch both conversion entry points and the installed writer to `./regions`. Verify recovery with the saved Ruby journal.
+Make the app a reader of the staged drawings. Verify every required view and the failure policy independently.
 
 ## Outcome
 

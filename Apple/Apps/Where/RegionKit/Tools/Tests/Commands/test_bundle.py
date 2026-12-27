@@ -2,12 +2,11 @@
 
 import json
 from pathlib import Path
-import tempfile
 import unittest
 from unittest.mock import patch
 
 from Apple.Apps.Where.RegionKit.Tools import bundle, tiny_wkb
-from Apple.Apps.Where.RegionKit.Tools.Tests.Commands import fixtures
+from Apple.Apps.Where.RegionKit.Tools.Tests.Support import fixtures
 
 
 class CatalogTests(unittest.TestCase):
@@ -35,7 +34,8 @@ class CatalogTests(unittest.TestCase):
             [country, country],
             [dict(country, id="other")],
             [dict(country, id="../us")],
-            [state, dict(country, parentID="us-CA")],
+            [country, dict(country, id="canada", parentID=country["id"])],
+            [dict(state, parentID="us-NY"), dict(state, id="us-NY", parentID="us-CA")],
             [dict(country, geometry=state["geometry"])],
             [dict(country, isLoggable=0)],
             [dict(country, isLoggable=True)],
@@ -44,6 +44,7 @@ class CatalogTests(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 bundle.catalog(invalid, {})
         for aliases in (
+            [],
             {"typo": ["Alias"]},
             {"us-CA": "Alias"},
             {"us-CA": [" "]},
@@ -91,15 +92,7 @@ class TinyWKBTests(unittest.TestCase):
                 tiny_wkb.decode(invalid)
 
 
-class BundleTests(unittest.TestCase):
-    def setUp(self):
-        temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
-        self.root = Path(temporary.name)
-        self.release = self.root / "Tools/source/release"
-        fixtures.north_america(self.release)
-        fixtures.europe(self.root / "Tools")
-
+class BundleTests(fixtures.BundleInputs):
     def test_build_uses_tracking_names_and_keeps_full_and_reduced_views_separate(self):
         out = self.root / "new"
         bundle.build(self.root, self.release, out)
@@ -160,6 +153,8 @@ class BundleTests(unittest.TestCase):
                 write(file, file.read_bytes()[:-1])
             elif fault == "extra":
                 write(file.with_name("extra.twkb"), b"")
+            elif fault == "misplaced":
+                write(path.with_name("extra.twkb"), b"")
             else:
                 raise OSError("out of space")
             return write(
@@ -172,6 +167,7 @@ class BundleTests(unittest.TestCase):
             "projection": "Invalid artwork projection",
             "truncated": "TWKB",
             "extra": "geometry files",
+            "misplaced": "bundle files",
             "write": "out of space",
         }
         with patch.object(Path, "write_bytes", damage):

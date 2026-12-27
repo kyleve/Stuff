@@ -10,7 +10,6 @@ from pathlib import Path
 import platform
 import re
 import zlib
-from urllib.parse import urlencode
 from zipfile import ZipFile
 
 import numpy as np
@@ -19,29 +18,26 @@ import shapefile
 import shapely
 from shapely.geometry import MultiPolygon, shape
 
-from .geometry import canonical, counts, require, write_json
+from .. import release_format as fmt
+from ..release_format import (
+    CANADA,
+    US_CODES,
+    UNTRACKED_US_CODES,
+    CAP_METRES,
+    FIELDS,
+    require,
+)
+from ..tiny_wkb import DECIMALS
+from .geometry import canonical, counts, write_json
 from .source_cache import Downloads, Replay, digest
 from .statcan_topology import ring_topology
 from .tracking_accuracy import (
-    CAP_METRES,
-    DECIMALS,
     RESTORE_METRES,
     certify_tracking,
     restore_tracking,
 )
 
 
-CANADA = dict(
-    zip(
-        "10 11 12 13 24 35 46 47 48 59 60 61 62".split(),
-        "NL PE NS NB QC ON MB SK AB BC YT NT NU".split(),
-        strict=True,
-    )
-)
-US_CODES = set(
-    "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY PR AS GU MP VI".split()
-)
-UNTRACKED_US_CODES = {"AS", "GU", "MP", "VI"}
 US_PROJECTIONS = {
     "AK": 3338,
     "HI": 26963,
@@ -65,7 +61,6 @@ CA_2026_TOPOLOGY = {
     "61": (2384, 0, 444917),
     "62": (62405, 3, 5091805),
 }
-FIELDS = ["PRUID", "DGUID", "PRENAME", "PRFNAME"]
 TRACKING_TOLERANCE = 180
 CA_DISPLAY_TOLERANCE = 45
 CA_DUPLICATE_TOLERANCE = 0.02
@@ -170,18 +165,10 @@ def reproject(geometry, source, target, operations=None):
 
 
 def us_members(cache, year, product):
-    if product == "censusTIGER":
-        base = f"tl_{year}_us_state"
-        folder = f"TIGER{year}/STATE"
-    elif product == "censusCartographic":
-        base = f"cb_{year}_us_state_500k"
-        folder = f"GENZ{year}/shp"
-    else:
-        raise ValueError(f"Unknown Census product: {product}")
+    url = fmt.census_url(product, year)
+    base = Path(url).stem
     input_key = f"{product}-state"
-    path = cache.get(
-        input_key, f"https://www2.census.gov/geo/tiger/{folder}/{base}.zip"
-    )
+    path = cache.get(input_key, url)
     members, inventory = {}, {}
     with ZipFile(path) as archive:
         crs = pyproj.CRS.from_wkt(archive.read(f"{base}.prj").decode())
@@ -253,11 +240,8 @@ def arc_features(document):
 
 
 def canadian_sources(cache, year, product):
-    directory, edition = {
-        "statcanDigital": ("Digital", "a"),
-        "statcanCartographic": ("Cartographic", "b"),
-    }[product]
-    root = f"https://geo.statcan.gc.ca/geo_wa/rest/services/{year}/{directory}_boundary_files/MapServer"
+    root = fmt.statcan_service(product, year)
+    edition = "a" if product == "statcanDigital" else "b"
     layer_name = f"lpr_000{edition}{str(year)[-2:]}s_e"
     service = json.loads(
         cache.get(f"{product}-service", f"{root}?f=pjson").read_bytes()
@@ -267,10 +251,12 @@ def canadian_sources(cache, year, product):
         len(layers) == 1 and f"{year}-01-01" in service["serviceDescription"],
         "Unexpected Canadian release",
     )
-    layer_url = f"{root}/{layers[0]['id']}"
-    layer = json.loads(
-        cache.get(f"{product}-layer", f"{layer_url}?f=pjson").read_bytes()
-    )
+    urls = fmt.statcan_requests(product, year, layers[0]["id"])
+
+    def read(key):
+        return cache.get(key, urls[key]).read_bytes()
+
+    layer = json.loads(read(f"{product}-layer"))
     require(
         layer["name"] == layer_name
         and layer["geometryType"] == "esriGeometryPolygon"
@@ -284,21 +270,7 @@ def canadian_sources(cache, year, product):
         "Unexpected Canadian province layer schema",
     )
 
-    def query(params):
-        return f"{layer_url}/query?" + urlencode(params)
-
-    inventory_url = query(
-        {
-            "where": "1=1",
-            "outFields": ",".join(FIELDS),
-            "returnGeometry": "false",
-            "orderByFields": "PRUID",
-            "f": "geojson",
-        }
-    )
-    rows = arc_features(
-        json.loads(cache.get(f"{product}-inventory", inventory_url).read_bytes())
-    )
+    rows = arc_features(json.loads(read(f"{product}-inventory")))
     inventory = {row["properties"]["PRUID"]: row["properties"] for row in rows}
     require(
         len(rows) == len(CANADA) and inventory.keys() == CANADA.keys(),
@@ -306,24 +278,9 @@ def canadian_sources(cache, year, product):
     )
     members = []
     for uid, code in CANADA.items():
-        url = query(
-            {
-                "where": f"PRUID='{uid}'",
-                "outFields": ",".join(FIELDS),
-                "returnGeometry": "true",
-                "outSR": "4326",
-                **(
-                    {"geometryPrecision": str(DECIMALS)}
-                    if product == "statcanCartographic"
-                    else {}
-                ),
-                "f": "geojson",
-            }
-        )
         feature_key = f"{product}-{uid}"
         input_keys = [feature_key]
-        path = cache.get(feature_key, url)
-        payload = path.read_bytes()
+        payload = read(feature_key)
         record = arc_features(json.loads(payload))
         require(
             len(record) == 1
@@ -334,7 +291,8 @@ def canadian_sources(cache, year, product):
         )
         del record
         geometry = shapely.from_geojson(payload).geoms[0]
-        if product == "statcanCartographic" and year == 2026:
+        topology_key = f"{feature_key}-topology"
+        if topology_key not in urls:
             topology = counts(geometry)
             require(
                 tuple(topology[k] for k in ("parts", "holes", "vertices"))
@@ -344,19 +302,8 @@ def canadian_sources(cache, year, product):
         else:
             # Verify completeness with an independent native-coordinate serialization on
             # releases for which no reviewed counts exist. Cache this response for replay.
-            verification_url = query(
-                {
-                    "where": f"PRUID='{uid}'",
-                    "outFields": "PRUID",
-                    "returnGeometry": "true",
-                    "outSR": "3347",
-                    "f": "pbf",
-                }
-            )
-            topology_key = f"{feature_key}-topology"
             input_keys.append(topology_key)
-            native = cache.get(topology_key, verification_url)
-            rings, vertices = ring_topology(native.read_bytes())
+            rings, vertices = ring_topology(read(topology_key))
             actual = counts(geometry)
             require(
                 (actual["parts"] + actual["holes"], actual["vertices"])
@@ -765,11 +712,11 @@ def build_release(cache, output, us_year, us_display_year, ca_year):
     probes = border_probes()
     report = {"sourceMembership": {}}
     normalized = {}
-    for role, us_product, ca_product, year in (
-        ("tracking", "censusTIGER", "statcanDigital", us_year),
-        ("display", "censusCartographic", "statcanCartographic", us_display_year),
-    ):
+    for role in fmt.NORMALIZED:
         tracking = role == "tracking"
+        us_product = fmt.PRODUCTS["united-states"][role]
+        ca_product = fmt.PRODUCTS["canada"][role]
+        year = us_year if tracking else us_display_year
         us, inventory = us_members(cache, year, us_product)
         canada = canadian_sources(cache, ca_year, ca_product)
         report["sourceMembership"][role] = inventory + [m.membership for m in canada]
@@ -839,15 +786,11 @@ def build_release(cache, output, us_year, us_display_year, ca_year):
         features = sorted(
             us_result.features, key=lambda pair: pair[0]["name"]
         ) + sorted(ca_result.features, key=lambda pair: pair[0]["name"])
-        geojson = output / (
-            "north-america.geojson.gz"
-            if tracking
-            else "north-america-display.geojson.gz"
-        )
+        geojson = output / fmt.NORMALIZED[role]
         normalized_file(geojson, features)
         normalized[role] = {"file": geojson.name, "sha256": digest(geojson)}
         print(f"Normalized {len(features)} {role} features.", flush=True)
-    report_path = output / "report.json"
+    report_path = output / fmt.REPORT
     write_json(report_path, report)
     lock = {
         "version": 4,
@@ -882,7 +825,7 @@ def build_release(cache, output, us_year, us_display_year, ca_year):
         "normalized": normalized,
         "report": {"file": report_path.name, "sha256": digest(report_path)},
     }
-    write_json(output / "sources.lock.json", lock)
+    write_json(output / fmt.LOCK, lock)
     return lock
 
 
@@ -892,7 +835,9 @@ def refresh(cache, output, us_year, us_display_year, ca_year):
 
 def replay(cache, output, lock):
     require(
-        isinstance(lock, dict) and lock.get("version") == 4,
+        isinstance(lock, dict)
+        and type(lock.get("version")) is int
+        and lock["version"] == 4,
         "Unsupported release lock version. Refresh with the three source years to create a certified release.",
     )
     require(

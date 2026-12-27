@@ -2,11 +2,26 @@
 
 from dataclasses import dataclass
 import math
+import re
 
 from .. import tiny_wkb
 
 
 def views(region):
+    """Validate every output name before the builder starts staging files."""
+    result = {}
+    for name, tolerance, west in _views(region):
+        if (
+            not re.fullmatch("[a-z0-9]+(?:-[a-z0-9]+)*", name)
+            or name == "full"
+            or name in result
+        ):
+            raise ValueError(f"Invalid or duplicate artwork name for {region}: {name}")
+        result[name] = tolerance, west
+    return result
+
+
+def _views(region):
     """File stem, relative detail and optional western cutoff, in catalog order."""
     iberia = region in ("pt", "es")
     west = -11 if iberia else None
@@ -166,11 +181,11 @@ def _reduce(polygons, frame, tolerance):
         yield result
 
 
-def draw(region, directory):
+def draw(views, directory):
     """Read the staged display geometry and return the index entries for its outlines."""
     polygons = tiny_wkb.decode((directory / "full.twkb").read_bytes())
     grouped = {}
-    for name, tolerance, west in views(region):
+    for name, (tolerance, west) in views.items():
         # The cutoffs run through water. Keep entire polygons, including holes.
         selected = (
             polygons

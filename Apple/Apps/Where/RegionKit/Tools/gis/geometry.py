@@ -5,12 +5,8 @@ import json
 import numpy as np
 import shapely
 
-from .tracking_accuracy import DECIMALS
-
-
-def require(condition, message):
-    if not condition:
-        raise ValueError(message)
+from ..release_format import require
+from ..tiny_wkb import DECIMALS
 
 
 def write_json(path, value):

@@ -28,6 +28,8 @@ def cached(directory, checksum, key, size=None):
 
 def publish(incoming, checksum, key):
     # Only complete files enter the cache, even with two concurrent acquisitions.
+    if not incoming.stat().st_size:
+        raise ValueError(f"Empty download for {key}")
     path = incoming.parent / checksum
     try:
         path.hardlink_to(incoming)

@@ -5,16 +5,16 @@ import hashlib
 import itertools
 import json
 from pathlib import Path
-import subprocess
 import tempfile
 
 import shapely
 
+from .. import release_format as fmt
+from .. import tiny_wkb
 from .geometry import canonical, counts, write_json
 from .source_cache import cached, digest, publish
 from .tracking_accuracy import certify_tracking, decode_twkb
 
-TOOLS = Path(__file__).resolve().parent.parent
 ROLES = {"tracking": "is_territorial", "display": "is_land"}
 # Witnesses in the reviewed territorial overlaps. Exact source hashes and
 # geometric equality below protect the entire seams, including gaps.
@@ -27,6 +27,11 @@ OVERLAPS = {
 
 
 def roles(country):
+    for area in country["areas"]:
+        if not all(type(area[flag]) is bool for flag in ROLES.values()):
+            raise ValueError("Expected Boolean area flags")
+        if not any(area[flag] for flag in ROLES.values()):
+            raise ValueError("Area must serve at least one role")
     result = {}
     for role, flag in ROLES.items():
         matches = [row for row in country["areas"] if row[flag]]
@@ -36,14 +41,14 @@ def roles(country):
     return result
 
 
-def fetch(pin, cache):
+def _fetch(countries, cache):
     # Optional acquisition only. Offline replay and ordinary builds need no Arrow.
     import pyarrow.fs as fs
     import pyarrow.parquet as pq
 
     storage = fs.S3FileSystem(anonymous=True, region="us-west-2")
     cache.mkdir(parents=True, exist_ok=True)
-    for code, country in pin["countries"].items():
+    for code, country in countries.items():
         for area in country["areas"]:
             table = pq.ParquetFile(
                 "overturemaps-us-west-2/" + area["key"], filesystem=storage
@@ -67,7 +72,7 @@ def fetch(pin, cache):
             ]
             row = rows.slice(index, 1).to_pylist()[0]
             data = row.pop("geometry")
-            if row != dict(
+            if any(row[k] is not area[k] for k in ROLES.values()) or row != dict(
                 id=area["id"],
                 country=code.upper(),
                 subtype="country",
@@ -127,13 +132,22 @@ def validate_seams(shapes, role):
             raise ValueError(f"Broken {role} seam {pair}")
 
 
-def build(pin, cache, out):
+def prepare(source, cache, out, *, fetch):
+    # A maintainer may change the input file while a download runs. Pin the
+    # exact bytes that selected the rows, even if that file has changed since.
+    inputs = fmt.regular(source).read_bytes()
+    pin = fmt.parse_json(inputs)
+    reviewed = fmt.european_countries(pin)
+    areas = {code: roles(country) for code, country in reviewed.items()}
+    if fetch:
+        _fetch(reviewed, cache)
+
     countries = {}
     features = []
     shapes = {role: {} for role in ROLES}
-    for code, country in pin["countries"].items():
+    for code, country in reviewed.items():
         entry = countries[code] = {"name": country["name"], "geometry": {}}
-        for role, area in roles(country).items():
+        for role, area in areas[code].items():
             path = cached(cache, area["sha256"], f"{code} {role}")
             source = shapely.from_wkb(path.read_bytes())
             geometry = canonical(source)
@@ -141,23 +155,13 @@ def build(pin, cache, out):
             name = f"{code}.{suffix}.twkb"
             target = out / name
             if not target.exists():
-                data = subprocess.check_output(
-                    [
-                        "ruby",
-                        "-rjson",
-                        "-r",
-                        str(TOOLS / "tiny_wkb.rb"),
-                        "-e",
-                        "STDOUT.binmode.write(TinyWKB.encode(JSON.parse(STDIN.read)))",
-                    ],
-                    input=shapely.to_geojson(geometry).encode(),
-                )
-                target.write_bytes(data)
+                geojson = json.loads(shapely.to_geojson(geometry))
+                target.write_bytes(tiny_wkb.encode(geojson))
                 features.append(
                     dict(
                         type="Feature",
                         properties=dict(id=code, purpose=suffix),
-                        geometry=json.loads(shapely.to_geojson(geometry)),
+                        geometry=geojson,
                     )
                 )
             decoded = decode_twkb(target.read_bytes())
@@ -212,7 +216,7 @@ def build(pin, cache, out):
             format=1,
             release=pin["release"],
             countries=countries,
-            inputs=digest(TOOLS / "europe.json"),
+            inputs=hashlib.sha256(inputs).hexdigest(),
             geojson=digest(portable),
         ),
     )

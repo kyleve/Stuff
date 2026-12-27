@@ -12,6 +12,7 @@ NORMALIZED = {
 LOCK = "sources.lock.json"
 REPORT = "report.json"
 RELEASE_FILES = (*NORMALIZED.values(), REPORT, LOCK)
+JOURNAL = ".region-adoption"
 BUNDLE_FILES = ("Regions", "regions.json")
 CAP_METRES = 25
 PRODUCTS = {
@@ -54,6 +55,17 @@ def require(condition, message):
         raise ValueError(message)
 
 
+def european_countries(document):
+    # The converter uses these keys as filenames and checks seams pairwise.
+    # A missing country would silently remove every check involving it.
+    countries = document["countries"]
+    require(
+        isinstance(countries, dict) and sorted(countries) == sorted(EUROPE_IDS),
+        "Expected the complete set of reviewed European countries",
+    )
+    return countries
+
+
 def _unique_object(pairs):
     result = {}
     for key, value in pairs:
@@ -79,7 +91,19 @@ def parse_json(data):
 
 
 def read_json(path):
-    return parse_json(regular(path).read_bytes())
+    try:
+        return parse_json(regular(path).read_bytes())
+    except ValueError as error:
+        raise ValueError(f"Invalid JSON at {path}: {error}") from error
+
+
+def present(path):
+    """Only an absent entry is available. In particular, a dangling link is occupied."""
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        return False
+    return True
 
 
 def regular(path):

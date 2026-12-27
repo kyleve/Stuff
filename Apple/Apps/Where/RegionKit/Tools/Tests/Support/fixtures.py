@@ -3,7 +3,13 @@
 import gzip
 import hashlib
 import json
+import os
 from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
 
 from Apple.Apps.Where.RegionKit.Tools import release_format as fmt
 from Apple.Apps.Where.RegionKit.Tools import tiny_wkb
@@ -100,3 +106,59 @@ def europe(tools):
                 member["trackingAccuracy"]["sha256"] = area["sha256"]
     write_json(source / fmt.LOCK, lock)
     (tools / "europe.sha256").write_text(checksum(source / fmt.LOCK) + "\n")
+
+
+class BundleInputs(unittest.TestCase):
+    """A complete miniature release with no launcher or installed resources."""
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.tools = self.root / "Tools"
+        self.release = self.tools / "source/release"
+        north_america(self.release)
+        europe(self.tools)
+
+
+class Checkout(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory(prefix="RegionKit Côte ")
+        self.addCleanup(directory.cleanup)
+        self.work = Path(directory.name).resolve()
+        (self.work / ".git").touch()
+        self.root = self.work / "Apple/Apps/Where/RegionKit"
+        self.tools = self.root / "Tools"
+        self.resources = self.root / "Sources/Resources"
+        self.resources.mkdir(parents=True)
+        (self.resources / "Localizable.xcstrings").write_text("unrelated")
+        shutil.copytree(
+            TOOLS,
+            self.tools,
+            ignore=shutil.ignore_patterns("source", "Tests", "__pycache__"),
+        )
+        self.launcher = self.root / "regions"
+        shutil.copy2(TOOLS.parent / "regions", self.launcher)
+        europe(self.tools)
+        self.release = self.tools / "source/release"
+        north_america(self.release)
+        self.journal = self.root / fmt.JOURNAL
+        self.env = dict(
+            os.environ, PATH=str(Path(sys.executable).parent), HOME=str(self.work)
+        )
+
+    def invoke(self, *args, error=None):
+        result = subprocess.run(
+            [self.launcher, *args],
+            cwd=self.work,
+            env=self.env,
+            text=True,
+            capture_output=True,
+        )
+        if error is None:
+            self.assertEqual(result.returncode, 0, result.stderr)
+        else:
+            self.assertNotEqual(result.returncode, 0, args)
+            self.assertIn(error, result.stderr)
+            self.assertNotIn("Traceback", result.stderr)
+        return result

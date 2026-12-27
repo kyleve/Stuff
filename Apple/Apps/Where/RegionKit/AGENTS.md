@@ -28,7 +28,7 @@ This file complements the root [`AGENTS.md`](../../../../AGENTS.md) and the feat
 - **`Region` is a data-driven value type, not a hardcoded enum.** It wraps a
   stable `rawValue` id. The set of available regions and their metadata live in
   the bundled `regions.json` manifest, read by `RegionCatalog`. Adding a region
-  is a data change (regenerate via `Tools/generate-regions.rb`), never a new
+  is a data change (regenerate via `./regions generate`), never a new
   case — see [README](README.md#adding-a-region). `Regions/` and `regions.json`
   are generated. Never hand-edit them.
 - **Keep geographic nodes and tracking eligibility explicit.** Use each
@@ -39,7 +39,12 @@ This file complements the root [`AGENTS.md`](../../../../AGENTS.md) and the feat
 - **A GPS observation credits one region.** Preserve caller order when
   publishers' boundaries overlap. Resolve confidence against the same
   tracked set, including an earlier region whose edge can change the match.
-- **Generate boundaries and artwork together.** The Ruby release command compiles the Foundation geometry sources listed in `Tools/region_artwork.rb`. Keep the shared simplifier independent of the installed catalog. The exporter reads the staged display files. The app uses the same math for interactive map detail and artwork recovery.
+- **Generate boundaries and artwork together.** Use [`./regions`](regions) from this module.
+  `generate` installs from checked-in releases and `check` compares without writing.
+  Keep offline generation and verification in [the Python bundle](Tools/bundle/).
+  Only [GIS](Tools/gis/) may acquire publisher data or depend on geographic libraries.
+  Require a fresh review after replaying a stale candidate. Run `./regions recover`
+  separately for pending work. Keep the verified journal until all targets match.
 - **Geometry access is per-region, on demand.** `RegionAttributor(for:)` loads
   only the selected geometries. Core's injected `ElsewhereResolver` may lazily
   parse the full loggable catalog on its actor for historical enrichment

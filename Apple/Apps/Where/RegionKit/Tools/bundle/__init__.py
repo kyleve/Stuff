@@ -38,7 +38,12 @@ def _verify_frames(entry, required):
     require(seen == required, f"Missing artwork for {code}: {sorted(required - seen)}")
 
 
-def _verify_files(regions, originals, required):
+def _verify_files(output, originals, required):
+    require(
+        {path.name for path in output.iterdir()} == set(fmt.BUNDLE_FILES),
+        f"Unexpected or missing bundle files at {output}",
+    )
+    regions = fmt.directory(output / "Regions")
     expected = set(originals)
     for code, names in required.items():
         expected.update((code, f"{code}/display"))
@@ -68,7 +73,7 @@ def build(root, release, output):
     features, originals = _sources.read(tools, release, lock, certificates)
     entries = catalog(features, fmt.read_json(tools / "aliases.json"))
     required = {
-        entry["id"]: {name for name, _, _ in _artwork.views(entry["id"])}
+        entry["id"]: _artwork.views(entry["id"])
         for entry in entries
         if entry["isLoggable"]
     }
@@ -82,7 +87,7 @@ def build(root, release, output):
     for entry in entries:
         if entry["isLoggable"]:
             code = entry["id"]
-            entry["artwork"] = _artwork.draw(code, regions / code / "display")
+            entry["artwork"] = _artwork.draw(required[code], regions / code / "display")
 
     manifest = output / "regions.json"
     data = (
@@ -92,9 +97,9 @@ def build(root, release, output):
     staged = fmt.regular(manifest).read_bytes()
     for node in fmt.parse_json(staged):
         if node["isLoggable"]:
-            _verify_frames(node, required[node["id"]])
+            _verify_frames(node, required[node["id"]].keys())
     require(staged == data, "Changed staged catalog")
-    _verify_files(regions, originals, required)
+    _verify_files(output, originals, required)
     return lock
 
 
