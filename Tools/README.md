@@ -333,9 +333,9 @@ The unit worker runs every logical unit bundle and enumerates the compiled snaps
 
 ### Web checks on CircleCI
 
-The [web worker](CI/web_worker.py) installs Node, Python and uv through mise, installs npm dependencies once, hydrates Mosaic images, and checks and unit-tests all workspaces. Flyover’s unit suite includes its manifest loader. The worker also runs the shell command tests and each workspace’s `test:browser` script when available. Playwright uses Flyover’s test server and a [fresh Station Type build](../Web/SubwayMosaic/README.md#github-pages) served from a temporary directory at `/Stuff/subway-tile/`. Every configured project needs a passing case. Inspect JSON reports and traces under the `web` artifact.
+The [web worker](CI/web_worker.py) installs Node, Python and uv through mise and runs `npm ci` once. Workspaces own optional `setup:browser` steps such as [Station Type’s rendering references](../Web/SubwayMosaic/README.md#rendering-snapshots). The worker checks and unit-tests all workspaces, runs the Flyover shell command tests and invokes each workspace’s `test:browser` script. Every configured Playwright project needs a passing case. Inspect JSON reports and traces under the `web` artifact.
 
-On macOS with mise and Git LFS installed, run `python3 -m Tools.CI.web_worker` at the root to reproduce the job. It replaces `node_modules` with a clean install and prints the results directory. Flyover serves on port 4329. Station Type uses an available loopback port. For a smaller local check, use the [Station Type workspace](../Web/SubwayMosaic/README.md#run-locally) or [Flyover checks](../Web/Flyover/README.md).
+On macOS with mise and Git LFS installed, run `python3 -m Tools.CI.web_worker` at the root to reproduce the job. It replaces `node_modules` with a clean install and prints the results directory. For a smaller check, run [Station Type](../Web/SubwayMosaic/README.md#check-the-editor) or [Flyover](../Web/Flyover/README.md#commands) directly. Each browser suite builds its own site and serves it on a free loopback port inside Playwright.
 
 ### Stacked pull requests
 

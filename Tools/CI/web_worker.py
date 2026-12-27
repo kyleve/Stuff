@@ -1,9 +1,8 @@
 """Run every site check, unit suite and browser project on a CircleCI Mac."""
 
 import argparse
-from contextlib import contextmanager, nullcontext
+from contextlib import contextmanager
 from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
@@ -11,14 +10,11 @@ import signal
 import subprocess
 import sys
 import tempfile
-import threading
 import time
 
-from Tools.repository import MOSAIC_WORKSPACE, repository_root
+from Tools.repository import repository_root
 
 
-MOSAIC = "stuff-subway-mosaic"
-SNAPSHOTS = f"{MOSAIC_WORKSPACE}/tests/browser/__Snapshots__/*.png"
 NPM = ("mise", "exec", "--", "npm")
 NPX = ("mise", "exec", "--", "npx")
 
@@ -61,58 +57,6 @@ def run(root, env, *args, **overrides):
             pass
         process.wait()
         raise
-
-
-def hydrate(root, command):
-    command(
-        "git",
-        "lfs",
-        "pull",
-        f"--include={SNAPSHOTS}",
-        "--exclude=",
-        GIT_LFS_SKIP_SMUDGE="0",
-    )
-    files = subprocess.check_output(
-        ["git", "ls-files", "-z", "--", SNAPSHOTS], cwd=root, text=True
-    )
-    if not files:
-        raise ValueError("No tracked Mosaic rendering references")
-    for name in files.rstrip("\0").split("\0"):
-        path = root / name
-        if not path.is_file() or path.resolve() != path:
-            raise ValueError("Missing regular Mosaic rendering reference")
-        with path.open("rb") as stream:
-            if stream.read(8) != b"\x89PNG\r\n\x1a\n":
-                raise ValueError(f"Unhydrated Mosaic rendering reference: {name}")
-
-
-@contextmanager
-def mosaic_site(command):
-    # Serve the same isolated build Pages will mount. A failed build must not
-    # leave the browsers testing a previous local prototype's dist directory.
-    route = "/Stuff/subway-tile/"
-    with tempfile.TemporaryDirectory() as site:
-        output = Path(site) / route.lstrip("/")
-        output.parent.mkdir()
-        command(
-            sys.executable,
-            "-B",
-            "-m",
-            "Tools.SubwayMosaic.site",
-            "--site-url",
-            f"https://kyleve.github.io{route}",
-            "--output",
-            str(output),
-        )
-        handler = partial(SimpleHTTPRequestHandler, directory=site)
-        with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
-            thread = threading.Thread(target=server.serve_forever, daemon=True)
-            thread.start()
-            try:
-                yield {"MOSAIC_URL": f"http://127.0.0.1:{server.server_port}{route}"}
-            finally:
-                server.shutdown()
-                thread.join()
 
 
 def verify_browsers(report):
@@ -159,7 +103,7 @@ def execute(root, output):
     command("mise", "trust", ".mise.toml")
     command("mise", "install", *tools)
     command(*NPM, "ci")
-    hydrate(root, command)
+    command(*NPM, "run", "setup:browser", "--workspaces", "--if-present")
     command(*NPX, "playwright", "install", "--only-shell", "chromium", "webkit")
     command(*NPM, "run", "check", "--workspaces")
     command(*NPM, "run", "test:unit", "--workspaces")
@@ -183,21 +127,18 @@ def execute(root, output):
     for name in browsers:
         label = name.replace("/", "-")
         report = output / f"{label}.json"
-        site = mosaic_site(command) if name == MOSAIC else nullcontext({})
-        with site as config:
-            command(
-                *NPM,
-                "run",
-                "test:browser",
-                "--workspace",
-                name,
-                "--",
-                "--reporter=line,json",
-                "--workers=2",
-                f"--output={output}/{label}-results",
-                PLAYWRIGHT_JSON_OUTPUT_FILE=str(report),
-                **config,
-            )
+        command(
+            *NPM,
+            "run",
+            "test:browser",
+            "--workspace",
+            name,
+            "--",
+            "--reporter=line,json",
+            "--workers=2",
+            f"--output={output}/{label}-results",
+            PLAYWRIGHT_JSON_OUTPUT_FILE=str(report),
+        )
         verify_browsers(json.loads(report.read_text()))
 
 

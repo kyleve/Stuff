@@ -1,6 +1,5 @@
 """Check the Mac web job's real command boundaries and test reports."""
 
-from contextlib import nullcontext
 import json
 from pathlib import Path
 import signal
@@ -8,7 +7,6 @@ import subprocess
 import tempfile
 import unittest
 from unittest import mock
-from urllib.request import urlopen
 
 from Tools.CI import web_worker
 
@@ -57,11 +55,8 @@ class WebWorkerTests(unittest.TestCase):
             mock.patch(
                 "subprocess.check_output", return_value=json.dumps(workspaces)
             ) as packages,
-            mock.patch.object(web_worker, "hydrate") as hydrate,
-            mock.patch.object(web_worker, "mosaic_site", return_value=nullcontext({})),
         ):
             web_worker.execute(Path(work), Path(work))
-        hydrate.assert_called_once()
         (installed,) = [
             args[2:] for args in commands if args[:2] == ("mise", "install")
         ]
@@ -79,15 +74,16 @@ class WebWorkerTests(unittest.TestCase):
         )
         npm = [args[4:] for args in commands if args[:4] == web_worker.NPM]
         self.assertEqual(
-            npm[:3],
+            npm[:4],
             [
                 ("ci",),
+                ("run", "setup:browser", "--workspaces", "--if-present"),
                 ("run", "check", "--workspaces"),
                 ("run", "test:unit", "--workspaces"),
             ],
         )
         self.assertCountEqual(
-            [args[:4] for args in npm[3:]],
+            [args[:4] for args in npm[4:]],
             [
                 ("run", "test:browser", "--workspace", name)
                 for name, metadata in workspaces.items()
@@ -100,23 +96,6 @@ class WebWorkerTests(unittest.TestCase):
             ),
             1,
         )
-
-    def test_browser_failure_releases_the_fresh_production_site(self):
-        def build(*command):
-            nonlocal output
-            output = Path(command[command.index("--output") + 1])
-            subprocess.run(command, check=True, capture_output=True)
-
-        output = None
-        with self.assertRaisesRegex(RuntimeError, "browser failed"):
-            with web_worker.mosaic_site(build) as config:
-                self.assertFalse(output.is_symlink())
-                with urlopen(config["MOSAIC_URL"], timeout=5) as response:
-                    html = response.read()
-                self.assertEqual(html, (output / "index.html").read_bytes())
-                self.assertIn(b'href="/Stuff/subway-tile/tile.svg"', html)
-                raise RuntimeError("browser failed")
-        self.assertFalse(output.exists())
 
     def test_missing_all_skipped_repeated_or_failed_project_is_an_error(self):
         web_worker.verify_browsers(browser_report())
@@ -135,17 +114,6 @@ class WebWorkerTests(unittest.TestCase):
                 tests[0]["results"][0]["status"] = change
             with self.subTest(change=change), self.assertRaises(ValueError):
                 web_worker.verify_browsers(report)
-
-    def test_missing_or_pointer_references_block_rendering(self):
-        with tempfile.TemporaryDirectory() as work:
-            root = Path(work).resolve()
-            name = "reference.png"
-            with mock.patch("subprocess.check_output", return_value=name + "\0"):
-                with self.assertRaisesRegex(ValueError, "Missing"):
-                    web_worker.hydrate(root, mock.Mock())
-                (root / name).write_text("version https://git-lfs.github.com/spec/v1\n")
-                with self.assertRaisesRegex(ValueError, "Unhydrated"):
-                    web_worker.hydrate(root, mock.Mock())
 
     def test_setup_counts_against_the_timeout(self):
         with (

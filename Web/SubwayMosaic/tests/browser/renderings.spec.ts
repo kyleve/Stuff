@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { expect, test as base, type Page } from '@playwright/test';
 import { catalog } from '../../src/editor/catalog.ts';
 import { editableLink } from '../../src/mosaic/links.ts';
@@ -25,16 +24,6 @@ const test = base.extend<object, { editor: Page }>({
         await use(page);
         await page.close();
     }, { scope: 'worker' }],
-});
-
-// Actions checks out LFS pointers. Fetch only these references, and only
-// when the rendering suite actually runs. Local comparisons stay offline.
-test.beforeAll(() => {
-    if (process.env.GITHUB_ACTIONS === 'true') {
-        execFileSync('git', ['lfs', 'pull', '--include=Web/SubwayMosaic/tests/browser/__Snapshots__/*.png', '--exclude='], {
-            stdio: 'inherit',
-        });
-    }
 });
 
 function exampleLink(id: string, mode: Mode, base: string, lighting?: Lighting) {

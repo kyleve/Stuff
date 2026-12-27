@@ -103,7 +103,8 @@ A separate 57-screen fixture uses production-scale geometry and thumbnails at 3Ã
 Its regression covers zoom increases, zoom decreases, profile changes, and inspector transitions.
 Real two-touch injection runs in Chromium portrait; WebKit still runs layout, interaction, and accessibility tests.
 
-Playwright loads the production Astro build with synthetic PNG captures under a nested HTTP path.
+The [browser setup](tests/browser/server.mjs) builds the production viewer once and supplies synthetic captures at `/atlas/`.
+The [loopback server](../../Tools/Web/Tests/browser-site.mjs) runs inside Playwright on a free port. No recorder, app registration, saved export or separate preview is needed.
 The suite covers Chromium and WebKit at desktop, portrait, and landscape widths.
 It checks modal lifetime and focus, overlapping profile and history navigation, inspector position reset, control sizing, dark action contrast, and visible-image loading.
 Group navigation tests cover Groups, Search, and Filters without replacing the canvas.

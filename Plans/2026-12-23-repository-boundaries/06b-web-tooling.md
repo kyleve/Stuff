@@ -150,7 +150,7 @@ The owner selected this work in [Q-56–58](README.md#questions-and-resolutions)
 
 - [x] Separate the Flyover preview and check its imports.
 - [x] Share foreground supervision and verify the inputs.
-- [ ] Give the browser setup and rendering references to their workspaces.
+- [x] Give the browser setup and rendering references to their workspaces.
 - [ ] Verify discovery, deadlines, reports and full coverage. Update [CI documentation](../../Tools/README.md#web-checks-on-circleci) and hand [07](07-circleci-macos.md#refinement-trigger-and-resume-point) the actual setup and results.
 
 ## Execution record
@@ -171,6 +171,16 @@ Interrupting four Flyover and two installer launches returned 130 or 143, closed
 
 Review exposed two windows beyond the original checks. Termination during staging could leave files behind. A terminal hangup could kill the owner without reaching the separate session. Setup and cleanup now defer cancellation, and [the process supervisor](../../Tools/process_group.py) also forwards hangups. A real termination during preparation removed the staged files. Hanging up a live viewer returned 129 and closed the port. [Setup](../../Tools/Web/Tests/test_astro_site.py) and [hangup](../../Tools/CI/Tests/test_timeout.py) have regression checks.
 
+### 3. Run each workspace on its own
+
+[Flyover](../../Web/Flyover/tests/browser/server.mjs) and [Station Type](../../Web/SubwayMosaic/tests/browser/server.mjs) now build once per suite. [Shared test support](../../Tools/Web/Tests/browser-site.mjs) discards the build directory before listening and sets Playwright’s `PLAYWRIGHT_TEST_BASE_URL` for the workers. Pausing a real Chromium case on each site and forcing a timeout closed both ports. Both suites listed all cases with Python disabled.
+
+Against an older editor on port 4397, a fresh local run and broken local and CI builds made no requests to it. Both broken builds failed. An explicit local URL worked with the checkout broken and left the server running. A different checkout was also listening on 4397, so we repeated on a private random port. With that preview stopped the test reported a refused connection and saved a trace.
+
+With LFS smudging disabled in a disposable checkout, [editor setup](../../Tools/SubwayMosaic/references.py) restored a PNG byte for byte from its pointer, failed on an unavailable object and passed after restoration. A local BART rendering with `GITHUB_ACTIONS=true` needed no LFS command. All 52 reference files stayed unchanged. All three workspace checks and 145 unit tests passed. [The editor tests](../../Web/SubwayMosaic/tests/browser-site.test.mjs) also reject a preview path missing its final slash, which would otherwise open the parent directory.
+
+With two workers and inherited stale addresses, the nine Playwright projects matched [the baseline](https://github.com/kyleve/Stuff/tree/74b264c36f1136f51e6a771837e507e0b531f9f1) on every case ID, title, project, expected and actual outcome and retry count. Flyover had 199 passes and the same five skips. Station Type passed all 76 desktop, 76 phone and eight rendering cases.
+
 ## Refinement trigger and resume point
 
-Continue with [workspace browser setups](#commit-3--run-both-browser-suites-without-a-ci-server).
+Continue with [worker discovery and evidence](#commit-4--make-ci-responsible-for-execution-and-results).

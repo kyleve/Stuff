@@ -344,16 +344,27 @@ Open [Station Type](http://localhost:4397/). The [preview manager](../../Tools/W
 
 ```sh
 mise exec -- npm run dev:logs -w Web/SubwayMosaic
+mise exec -- npm run dev:stop -w Web/SubwayMosaic
+```
+
+### Check the editor
+
+Run these independently of the managed preview. If Chromium and WebKit are missing, run `mise exec -- npx playwright install --only-shell chromium webkit`. A checkout with LFS pointers also needs [rendering reference setup](#rendering-snapshots).
+
+```sh
 mise exec -- npm run check -w Web/SubwayMosaic
 mise exec -- npm run lint
 mise exec -- npm run test:unit -w Web/SubwayMosaic
 mise exec -- npm run test:browser -w Web/SubwayMosaic
-mise exec -- npm run dev:stop -w Web/SubwayMosaic
 ```
 
-Use [the editor builder](#github-pages) to verify the published path and links.
+The [browser setup](tests/browser/server.mjs) builds this checkout once with [the production builder](#github-pages). Playwright serves the editor at `/Stuff/subway-tile/` on a free loopback port and closes the server after the suite. A broken build fails even if a previous editor is still running. Listing tests with `-- --list` skips setup.
 
-Browser tests use the running server on port 4397, Chromium and WebKit. If the browsers are missing, run `mise exec -- npx playwright install --only-shell chromium webkit`.
+To test an existing local preview instead, supply its full URL with a trailing slash. Playwright skips the build and leaves that server running. If the URL is unreachable the test fails. CI always builds fresh.
+
+```sh
+MOSAIC_URL=http://localhost:4397/ mise exec -- npm run test:browser -w Web/SubwayMosaic -- --project=phone
+```
 
 Interaction tests use a 522-pixel draft preview with the same layout, editing controls, paint worker and tile picking as the editor. They skip WebGL and use the vector proof to avoid lighting and surface effects. Use `@finish` with `prepareWebGL` for surface checks at the same size. Only tests of the unavailable state explicitly disable WebGL. The expanded editor needs a wider draft so landscape crops meet the minimum height. For mosaic sizing tests, `openExport(page, { draft: true })` renders the same crop without 3D lighting in the proof. Tests that check the finished pixels or proof reuse keep the full proof. PNG downloads always use the finished render.
 
@@ -363,14 +374,14 @@ For tests that render 3D, call [prepareWebGL](tests/browser/webgl.ts) before loa
 
 The [renderings suite](tests/browser/renderings.spec.ts) opens real catalog links and captures the finished 928 × 320 canvas. Each worker reuses one editor page so the WebGL context and lighting environment stay warm across groups. Chromium paints 2D textures on the CPU and uses SwiftShader for WebGL. Keep these settings when recording references because they affect the edges of lettering and fine surface details.
 
-The snapshots cover mosaics, signs, vehicles and street plates in 3D, plus Flat examples. Night references include vehicles, station panels, Woodside’s lamps and two generations of San Francisco street signs. These catch changes in glow, reflections and readability that are hard to see under station lighting. A separate BART specimen shows both alphabets at equal cap height, including the numbers, accents and punctuation. The full browser command runs these once alongside the desktop and phone tests. To run either group on its own with the preview running, use one of the commands below.
+The snapshots cover mosaics, signs, vehicles and street plates in 3D, plus Flat examples. Night references include vehicles, station panels, Woodside’s lamps and two generations of San Francisco street signs. These catch changes in glow, reflections and readability that are hard to see under station lighting. A separate BART specimen shows both alphabets at equal cap height, including the numbers, accents and punctuation. The full browser command runs these once alongside the desktop and phone tests. To run just one group, use either command below.
 
 ```sh
 mise exec -- npm run test:browser --workspace stuff-subway-mosaic -- --project=desktop --project=phone
 mise exec -- npm run test:browser --workspace stuff-subway-mosaic -- --project=renderings
 ```
 
-Git LFS stores the PNGs in `tests/browser/__Snapshots__`. The CircleCI web worker fetches these images when the rendering suite starts. Local tests stay offline. If your checkout contains pointers, run `git lfs pull --include="Web/SubwayMosaic/tests/browser/__Snapshots__/*.png" --exclude=""` from the repository root.
+Git LFS stores the PNGs in `tests/browser/__Snapshots__`. If your checkout contains pointers, run `mise exec -- npm run setup:browser -w Web/SubwayMosaic` from the repository root. This [setup command](../../Tools/SubwayMosaic/references.py) fetches just the editor references and checks the tracked files. CI runs it after installing dependencies. Browser tests themselves never fetch the references.
 
 A missing reference fails the test. For a mismatch, compare the expected, actual and diff PNGs in `Web/SubwayMosaic/test-results/` or the CircleCI artifact `web/stuff-subway-mosaic-results/`. After an intentional visual change, update only the affected group on macOS with the repository’s Playwright Chromium. For example, to refresh the San Francisco street plates, run the following command, inspect the changed PNGs and rerun the comparisons without the update flag.
 
@@ -398,7 +409,7 @@ python3 -B -m Tools.SubwayMosaic.site \
   --output "$tmp/Stuff/subway-tile"
 ```
 
-Serve `$tmp` over HTTP and set `MOSAIC_URL` to the server’s full editor URL, including `/Stuff/subway-tile/`, when running the browser tests. The [Mac web worker](../../Tools/CI/web_worker.py) does this for every run.
+To inspect this particular output, serve `$tmp` over HTTP. To [run local tests against it](#check-the-editor), set `MOSAIC_URL` to the full editor URL, including `/Stuff/subway-tile/`.
 
 The static HTML includes Open Graph and large-image card metadata. Every link uses the same [1,200 × 630 preview](public/station-type.jpg), rendered with STATION TYPE in Early IRT, Lapis and 40% weathering. The preview never includes text someone typed in the editor.
 
