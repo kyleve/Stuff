@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 from Tools.Flyover.Tests.Support.flyover_release_fixtures import WHERE, REVIEW
 from Tools.Flyover.flyover_ci import build
+from Tools.process_group import UnconfirmedStop
 from Tools.Flyover.Tests.Support.flyover_bundle_support import SHA
 from Tools.Flyover.Tests.Support.flyover_test_support import (
     write_capture,
@@ -88,6 +89,16 @@ class FlyoverCITests(unittest.TestCase):
         self.assertEqual(self.times[-1], "2026-12-26T12:03:00Z")
         self.assertEqual(self.calls, ["where", "mrreview", "mrreview", "mrreview"])
         self.assertEqual(len(list(self.output.glob("*/capture.zip"))), 2)
+
+    def test_unconfirmed_shutdown_keeps_staging_and_stops_the_worker(self):
+        run = self.stub("flyover_export.run", side_effect=UnconfirmedStop(143))
+        with self.assertRaises(UnconfirmedStop):
+            self.record(self.output)
+        run.assert_called_once()
+        staging = Path(run.call_args.kwargs["env"]["FLYOVER_EXPORT_DIRECTORY"])
+        self.assertTrue(staging.is_dir())
+        self.assertIn(str(staging.parent), self.logs.getvalue())
+        self.assertFalse(list(self.output.iterdir()))
 
     def test_failed_app_never_exposes_a_partial_archive_or_stops_a_sibling(self):
         for actions in (["failed"] * 3, ["empty"], ["invalid"], ["packaging"]):

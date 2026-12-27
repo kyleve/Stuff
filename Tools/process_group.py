@@ -4,6 +4,7 @@ from contextlib import contextmanager, suppress
 import os
 import signal
 import subprocess
+import sys
 import time
 
 
@@ -11,6 +12,10 @@ class Interrupted(SystemExit):
     def __init__(self, number: int):
         self.number = number
         super().__init__(128 + number)
+
+
+class UnconfirmedStop(SystemExit):
+    """Abort the whole command. A surviving writer makes further work unsafe."""
 
 
 def _wait_for_group(process) -> bool:
@@ -41,9 +46,11 @@ def _stop(process, interrupted):
     with suppress(ProcessLookupError, PermissionError):
         os.killpg(process.pid, signal.SIGKILL)
     if not _wait_for_group(process):
-        raise TimeoutError(
-            f"could not confirm that process group {process.pid} stopped"
+        print(
+            f"could not confirm that process group {process.pid} stopped",
+            file=sys.stderr,
         )
+        raise UnconfirmedStop(128 + interrupted if interrupted else 1)
 
 
 @contextmanager

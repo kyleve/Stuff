@@ -11,9 +11,11 @@ from pathlib import Path
 import os
 import shutil
 import signal
+import sys
 import tempfile
 
 from Tools.Flyover.flyover_manifest import MARKER_CONTENT
+from Tools.process_group import UnconfirmedStop
 
 
 @dataclass(frozen=True)
@@ -133,7 +135,9 @@ class AtlasPublication:
 
     def _recover(self, error):
         failures = []
-        if self.staging.exists():
+        if isinstance(error, UnconfirmedStop):
+            print(f"Retained Flyover staging at {self.staging}", file=sys.stderr)
+        elif self.staging.exists():
             try:
                 shutil.rmtree(self.staging)
             except OSError as cleanup_error:

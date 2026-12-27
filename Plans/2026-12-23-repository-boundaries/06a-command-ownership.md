@@ -310,9 +310,11 @@ The 34 manager and command tests passed. From a disposable Astro directory, help
 
 **Review · Unnumbered repetitions.** A single argument can carry two readable repetitions without identifiers. Preserved [that case](../../Tools/Apple/Tests/test_flaky_results.py) alongside the three numbered Xcode examples. The mixed pair counts as one failure in two attempts. Combining different inputs still requires matching retry numbers.
 
+**Review · Interrupted writers.** If the caller still cannot confirm shutdown after sending a kill signal, cleanup and a second capture would both race a possible writer. The [worker](../../Tools/Flyover/flyover_ci.py) now stops and identifies the retained directory. A simulated failure to stop returned 1, or 130 and 143 on cancellation. The local export kept its old viewer. In the two-app [worker test](../../Tools/Flyover/Tests/test_flyover_ci.py) only the first app started and nothing was published.
+
 ## Refinement trigger and resume point
 
-Verify cancellation when a writer’s shutdown cannot be confirmed. Then publish the [verification](#acceptance-and-verification) in [#820](https://github.com/kyleve/Stuff/pull/820).
+Publish the [verification](#acceptance-and-verification) in [#820](https://github.com/kyleve/Stuff/pull/820), then check the upper stack jobs and record the outcome.
 
 ## Outcome
 
