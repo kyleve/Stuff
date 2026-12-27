@@ -12,8 +12,10 @@ import subprocess
 import sys
 import tempfile
 
-from Tools.CI.ci_paths import MR_REVIEW_ROOT
 from Tools.repository import repository_root
+
+
+MR_REVIEW_ROOT = "Apple/Apps/MrReview"
 
 
 def git(root, *args, env=None):

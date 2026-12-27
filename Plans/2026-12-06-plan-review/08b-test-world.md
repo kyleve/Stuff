@@ -334,7 +334,7 @@ The local `./test MrReviewHostTests` rerun passed. Swift reported the same 207 T
 
 ## Build and verify
 
-Start at the repository root with the [client rules](../../Apple/Apps/MrReview/MrReviewCore/AGENTS.md), [service rules](../../Apple/Apps/MrReview/Tools/AGENTS.md) and [test selection guide](../../.agents/skills/running-tests/SKILL.md).
+Start at the repository root with the [client rules](../../Apple/Apps/MrReview/MrReviewCore/AGENTS.md), [service rules](../../Apple/Apps/MrReview/Tools/AGENTS.md) and [test guide](../../.agents/skills/running-tests/SKILL.md).
 
 1. **Build a host test.** Import both cores with `@testable import`. Try a local package in `Apple/Apps/MrReview/MrReviewCore` using its existing sources and `../API`. Link it to the Tools test target with Hummingbird’s test support. Importing the entire root package would [duplicate the API](../../Apple/Apps/MrReview/Tools/README.md). Keep app credits and UIKit notification hooks in the app build while retaining `NoticeCenter` and `InboxDelivery`. Stop and revisit this boundary if it requires a second client implementation.
 2. **Connect two real clients.** Adapt the [existing fixtures](README.md#test-a-review-across-devices) to use the world’s directory and register cleanup as each resource is acquired. Use an unpaired temporary library, start its local lifecycle without binding a port and pair both devices through the router. Override `GitHubPulls`, `GitHubDiscussion` and `PullGitTransfer` before startup. The default Git transfer can reach GitHub. Verify that a wrong authority and a mismatched build fail through the real handlers.
@@ -345,6 +345,6 @@ Start at the repository root with the [client rules](../../Apple/Apps/MrReview/M
 
 Run `mise exec -- swift test --package-path Apple/Apps/MrReview/Tools --disable-automatic-resolution --filter ReviewTestWorldTests` repeatedly and in parallel. Confirm the filter ran both examples and their controls. Exercise an unused fault and a blocked delivery to verify diagnostics and cleanup.
 
-Run `./test MrReviewHostTests` and `./test MrReviewCoreTests`. Use `./test --dry-run --base PARENT` with the actual parent to verify suite selection for client and host edits, then run the affected suites. Check the iOS and Catalyst builds, `./attribution` if dependencies change and `./swiftformat --lint`. Keep the [process test](../../Apple/Apps/MrReview/Tools/README.md#verification) for the real network path.
+Run `./test MrReviewHostTests MrReviewCoreTests` for the paired harness. For changes that also affect the reader, run `./test MrReviewHostTests MrReviewCoreTests MrReviewUITests MrReviewTests MrReviewUISnapshotTests --record never`. Check the iOS and Catalyst builds, `./attribution` if dependencies change and `./swiftformat --lint`. Keep the [process test](../../Apple/Apps/MrReview/Tools/README.md#verification) for the real network path.
 
 Record the passing tests, failure controls, bounded example report, work counts, cleanup measurements, commands, source revision and limits here before expanding to [08c](08c-sync-coverage.md). If a helper changes shipping behavior, isolate and revert that change independently. Keep the existing suites running throughout. No service migration or installation is needed.

@@ -120,11 +120,9 @@ From the root, extend and rerun the [01 checks](01-reader.md#acceptance-and-veri
 
 Inspect the new log and Git diff without running the reader. Ask whether a maintainer can find each reason and original source. Keep unadopted series readable and validator fixtures outside `Plans/`.
 
-Run the same Swift validation rules in the CLI and a lightweight history check. Build the validator separately from the Apple app graph with a pinned Linux toolchain. Measure a cold run against the [classification job](../../.github/workflows/ci.yml) budget. Prefer classification if it fits. Repeat validation with the necessary history in required fallback lint so classification failure cannot hide an invalid revision.
+Run the same Swift validation rules in the CLI and in [Web Checks & Tests](../../.github/workflows/ci.yml). The GitHub job checks plan history on every PR in the stack. Use the pinned Linux toolchain to build the validator independently of the Apple app graph. Full runs also exercise the portable test suite.
 
-If a separate required job is necessary, update the [job catalog](../../Tools/CI/ci-validation-jobs.json), [Actions evidence matcher](../../Tools/CI/ci_actions_evidence.py) and [merge validation](../../Tools/CI/ci_merge_validation.py) together. The matcher currently requires the exact job set and uniform worker results. Track the new always-required success separately from workers that skip documentation. Require it on the matching run and attempt. A missing, skipped or failed validation cannot justify reuse on main.
-
-Extend the [CI guards](../../Tools/AGENTS.md#ci-selection). Rewritten history must fail a required check on documentation-only and mixed diffs. Exercise a valid documentation PR and its matching squash onto main. Both retain the full-build shortcut. Test failed, missing and stale evidence as well as mixed changes that require full builds.
+Follow the [CI validation rules](../../Tools/AGENTS.md#ci-validation). Exercise a valid plan-only PR and its squash onto main. Verify that missing evidence or a rewritten revision fails validation, both in a plan-only change and alongside code changes.
 
 ## Recovery
 
@@ -153,7 +151,7 @@ December 6 · The [first named review](review/versions/86c2b46a-5c94-46c5-affe-e
 
 - [Portable](../../Apple/Apps/MrReview/Portable/README.md#named-history) owns recording, replay and validation so the command can run without registration or a private store. Each inventory gives an owner UUID and logical path. The stored file is `files/<path>.source` inside that owner’s directory. The Markdown entry links parents and changed sources. The tool checks path coverage. The author still checks meaning.
 - The [service](../../Apple/Apps/MrReview/Tools/README.md#name-a-review-revision) verifies ancestry, inventories and asset bytes. It pages the timeline separately from the draft and returns per-parent input changes. The [native reader](../../Apple/Apps/MrReview/MrReviewUI/README.md) aligns the two pinned page maps locally. This keeps a cached comparison usable offline. Corruption disables ordinary stepping while individually verified history stays readable.
-- The [publication guard](../../Tools/CI/ci_review_history.py) compares Git tree IDs at each revision directory, including intermediate commits, merge parents and displaced PR heads available from the GitHub timeline. Missing required evidence fails validation. It exports exact blobs for Swift validation. The check runs in classification and again in required fallback lint. This preserves the documentation shortcut without adding a new required job.
+- The [publication guard](../../Tools/CI/ci_review_history.py) compares Git tree IDs at each revision directory, including intermediate commits, merge parents and displaced PR heads available from the GitHub timeline. Missing required evidence fails validation. It exports exact blobs for Swift validation. The required **Web Checks & Tests** job runs this check even on upper PRs in a stack.
 
 ### What the extra files cost
 

@@ -313,7 +313,7 @@ Rehearse in a disposable checkout with controlled Git and paginated GitHub respo
 
 ### Rollout checks
 
-Run the revised skill end to end, including fresh-session resume. Repeat [phase 3’s checks](03-discussion.md#how-to-check-the-result), guidance sync and checks, command, API and native app tests. Exercise CI classification and required fallback lint with an ordinary open review and an invalid completion claim.
+Run the revised skill end to end, including fresh-session resume. Repeat [phase 3’s checks](03-discussion.md#how-to-check-the-result), guidance sync and checks, command, API and native app tests. Exercise the history check in **Web Checks & Tests** with an ordinary open review and an invalid completion claim.
 
 Include a draft with an open thread and no named revisions. It should pass validation. Add a completion claim to that same tree and expect rejection. Run the following checks on the prepared fixture.
 

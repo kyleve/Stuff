@@ -8,13 +8,51 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from Tools import repository
 from Tools.CI import ci_review_history as history
-from Tools.CI.Tests.ci_test_support import GitRepository
 
 
 SERIES = "Plans/2026-12-06-example"
 FIRST = f"{SERIES}/review/versions/first"
 SOURCE = f"{FIRST}/files/README.md.source"
+
+
+class GitRepository:
+    def __init__(self, root):
+        self.root = Path(root)
+        self.git("init", "-b", "main")
+        self.git("config", "user.name", "CI Test")
+        self.git("config", "user.email", "ci@example.test")
+        (self.root / "Tools/CI").mkdir(parents=True)
+        shutil.copyfile(repository.__file__, self.root / "Tools/repository.py")
+        self.write("README.md", "Original documentation\n")
+        self.base = self.commit()
+        self.git("switch", "-c", "topic")
+
+    def git(self, *args):
+        return subprocess.check_output(
+            [
+                "git",
+                "-c",
+                "core.hooksPath=/dev/null",
+                "-c",
+                "commit.gpgsign=false",
+                *args,
+            ],
+            cwd=self.root,
+            stderr=subprocess.PIPE,
+            text=True,
+        ).strip()
+
+    def write(self, name, content):
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content)
+
+    def commit(self):
+        self.git("add", "--all")
+        self.git("commit", "--quiet", "-m", "Fixture commit")
+        return self.git("rev-parse", "HEAD")
 
 
 class ReviewHistoryTests(unittest.TestCase):
