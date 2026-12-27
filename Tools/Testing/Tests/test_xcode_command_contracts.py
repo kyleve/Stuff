@@ -79,8 +79,16 @@ class XcodeCommandFixture:
             (self.root / "Apple/Shared/Periscope/PeriscopeMacros" / directory).mkdir(
                 parents=True
             )
-        (self.root / "Apple/Apps/MrReview/Tools").mkdir(parents=True)
-        (self.root / "Apple/Apps/MrReview/Tools/test.rb").write_text("# host suite\n")
+        self.mr_review = self.root / "Apple/Apps/MrReview"
+        (self.mr_review / "API").mkdir(parents=True)
+        (self.mr_review / "API/Package.swift").touch()
+        (self.mr_review / "Tools").mkdir()
+        (self.mr_review / "Tools/host_tests.py").write_text(
+            "import os\n"
+            "with open(os.environ['TOOL_LOG'], 'a') as log:\n"
+            "    print('mr-review-host', file=log)\n"
+            "raise SystemExit(int(os.getenv('MR_REVIEW_STATUS', '0')))\n"
+        )
         self._copy(".xcode-version")
         self._write_executable(
             self.root / "xcode",
@@ -420,7 +428,7 @@ class XcodeCommandContractTests(unittest.TestCase):
         self.assertNotIn("swift build", fixture.command_log())
         self.assertNotIn("xcrun xctest", fixture.command_log())
         self.assertNotIn("xcodebuild ", fixture.command_log())
-        self.assertNotIn("ruby ", fixture.command_log())
+        self.assertNotIn("mr-review-host", fixture.command_log())
         self.assertNotIn("npm ", fixture.command_log())
         self.assertNotIn("flyover", fixture.command_log())
 
@@ -436,7 +444,7 @@ class XcodeCommandContractTests(unittest.TestCase):
         self.assertIn("npm run test:unit --workspace stuff-flyover-site", log)
         self.assertRegex(log, MACRO_COMMAND)
         self.assertEqual(log.splitlines().count("flyover"), 1)
-        self.assertIn("ruby Apple/Apps/MrReview/Tools/test.rb", log)
+        self.assertIn("mr-review-host", log)
         self.assertIn("backup-host", log)
         self.assertIn("credit-host", log)
         self.assertEqual(log.count("test-without-building "), 2)
@@ -505,7 +513,7 @@ class XcodeCommandContractTests(unittest.TestCase):
         )
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         calls = fixture.command_log()
-        self.assertNotIn("ruby ", calls)
+        self.assertNotIn("mr-review-host", calls)
         self.assertRegex(calls, MACRO_COMMAND)
         self.assertIn("-only-testing:CoreTests/Example", calls)
         self.assertIn("-only-testing:ExampleSnapshotTests", calls)
@@ -581,6 +589,7 @@ class XcodeCommandContractTests(unittest.TestCase):
                 if skip_host_tests:
                     self.assertNotIn("mise ", fixture.command_log())
                     self.assertNotIn("credit-host", fixture.command_log())
+                    self.assertNotIn("mr-review-host", fixture.command_log())
                     self.assertNotIn("backup-host", fixture.command_log())
                     self.assertNotIn("swift test", fixture.command_log())
                 else:
@@ -634,14 +643,13 @@ class XcodeCommandContractTests(unittest.TestCase):
                 if skip_host_tests:
                     self.assertNotIn("mise ", fixture.command_log())
                     self.assertNotIn("credit-host", fixture.command_log())
+                    self.assertNotIn("mr-review-host", fixture.command_log())
                     self.assertNotIn("backup-host", fixture.command_log())
                     self.assertNotIn("swift test", fixture.command_log())
                 else:
                     self.assertIn("credit-host", fixture.command_log())
                     self.assertIn("backup-host", fixture.command_log())
-                    self.assertIn(
-                        "Apple/Apps/MrReview/Tools/test.rb", fixture.command_log()
-                    )
+                    self.assertIn("mr-review-host", fixture.command_log())
                     self.assertRegex(fixture.command_log(), MACRO_COMMAND)
 
     def test_explicit_mr_review_host_selection(self):
@@ -652,10 +660,22 @@ class XcodeCommandContractTests(unittest.TestCase):
         self.assertEqual("", fixture.command_log())
         result = fixture.run("test", "MrReviewHostTests")
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
-        self.assertEqual(
-            "mise exec -- ruby Apple/Apps/MrReview/Tools/test.rb\n",
-            fixture.command_log(),
-        )
+        self.assertEqual("mr-review-host\n", fixture.command_log())
+
+    def test_mr_review_api_requires_a_working_host_runner(self):
+        fixture = self.fixture()
+        result = fixture.run("test", "MrReviewHostTests", MR_REVIEW_STATUS="53")
+        self.assertEqual(53, result.returncode, result.stderr)
+
+        (fixture.mr_review / "Tools/host_tests.py").unlink()
+        result = fixture.run("test", "--all")
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("host_tests.py", result.stderr)
+
+        (fixture.mr_review / "API/Package.swift").unlink()
+        result = fixture.run("test", "MrReviewHostTests")
+        self.assertIn("does not include MrReviewHostTests", result.stderr)
+        self.assertNotEqual(0, result.returncode)
 
     def test_explicit_macro_selection_rejects_disabled_host_tests_before_tools(self):
         for arguments in (
@@ -1073,11 +1093,7 @@ exec /usr/bin/python3 "$@"
         for scheme in ("MrReview-iOS-Tests", "MrReviewSnapshotTests"):
             self.assertEqual(log.count(f"-scheme {scheme} "), 2, log)
         self.assertNotIn("-scheme Stuff", log)
-        for script in (
-            "backup-host",
-            "credit-host",
-            "Apple/Apps/MrReview/Tools/test.rb",
-        ):
+        for script in ("backup-host", "credit-host", "mr-review-host"):
             self.assertNotIn(script, log)
 
     def test_mr_review_retry_preserves_filters_and_mixed_runs_keep_shared_schemes(self):
@@ -1181,7 +1197,7 @@ exec /usr/bin/python3 "$@"
         fixture = self.fixture()
         fixture._write_executable(
             fixture.bin / "xcodebuild",
-            "#!/missing/interpreter\n",
+            "#!/bin\n",  # A directory is unlaunchable on both macOS and Linux.
         )
 
         result = fixture.run(

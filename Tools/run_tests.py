@@ -39,7 +39,7 @@ BACKUPS = (
     "Tools.Testing.run_unittests",
     "Apple/Apps/Where/Tools/Tests/Host",
 )
-MR_REVIEW = ("mise", "exec", "--", "ruby", "Apple/Apps/MrReview/Tools/test.rb")
+MR_REVIEW = (sys.executable, "-B", "Apple/Apps/MrReview/Tools/host_tests.py")
 HOST_BUNDLES = {"PeriscopeMacrosTests", "MrReviewHostTests"}
 
 SCOPE_HELP = """Run tests. Run ./lint separately for checkout and architecture checks.
@@ -264,7 +264,9 @@ def select(options, scopes, *, has_mr_review: bool) -> Plan:
 
 def main(arguments=None) -> int:
     options, scopes = parse(arguments)
-    plan = select(options, scopes, has_mr_review=(xcode.ROOT / MR_REVIEW[-1]).is_file())
+    # The API requires coverage even if its test runner goes missing.
+    has_mr_review = (xcode.ROOT / "Apple/Apps/MrReview/API/Package.swift").is_file()
+    plan = select(options, scopes, has_mr_review=has_mr_review)
     for command in plan.checks:
         print(f"==> {shlex.join(command)}", flush=True)
         process_group.run(command, check=True, env=xcode.clean_environment())

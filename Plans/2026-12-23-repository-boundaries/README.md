@@ -11,7 +11,7 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**[06a.5 · Ruby scope](06a.5-ruby-scope.md#progress) is executing in [#820](https://github.com/kyleve/Stuff/pull/820).** December 27, 2026. The owner requested [the four reviewed steps](https://github.com/kyleve/Stuff/blob/b74b065ca224aa947a59c1d56c0d2c1efd3c1902/Plans/2026-12-23-repository-boundaries/06a.5-ruby-scope.md). [Step 2](06a.5-ruby-scope.md#execution-record) is verified. See the [resume point](06a.5-ruby-scope.md#refinement-trigger-and-resume-point) for the next step.
+**[06a.5 · Ruby scope](06a.5-ruby-scope.md#progress) is executing in [#820](https://github.com/kyleve/Stuff/pull/820).** December 27, 2026. The owner requested [the four reviewed steps](https://github.com/kyleve/Stuff/blob/b74b065ca224aa947a59c1d56c0d2c1efd3c1902/Plans/2026-12-23-repository-boundaries/06a.5-ruby-scope.md). [Step 3](06a.5-ruby-scope.md#execution-record) is verified. See the [resume point](06a.5-ruby-scope.md#refinement-trigger-and-resume-point) for the next step.
 
 The [post-merge checklist](#post-merge-cleanup-and-verification) tracks what to verify and remove as the stack lands.
 

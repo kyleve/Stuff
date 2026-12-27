@@ -192,6 +192,22 @@ class CIWorkflowTests(unittest.TestCase):
                 )
                 self.assertEqual(result.returncode == 0, models == tools == "success")
 
+    def test_mr_review_checks_follow_the_api_and_app_independently(self):
+        steps = self.github["jobs"]["test-macos"]["steps"]
+        (host,) = [
+            step for step in steps if step.get("run") == "./test MrReviewHostTests"
+        ]
+        self.assertEqual(
+            host["if"], "hashFiles('Apple/Apps/MrReview/API/Package.swift') != ''"
+        )
+        (app,) = [step for step in steps if "-scheme MrReview " in step.get("run", "")]
+        self.assertEqual(
+            app["if"], "hashFiles('Apple/Apps/MrReview/App/Sources/**/*.swift') != ''"
+        )
+        self.assertIn("variant=Mac Catalyst", app["run"])
+        for step in (host, app):
+            self.assertFalse(step.get("continue-on-error"))
+
     def test_full_checks_and_unsigned_preflight(self):
         jobs = self.github["jobs"]
         suite = "Tools/Python/.venv/bin/python -EsB -m Tools.Testing.tool_tests"
