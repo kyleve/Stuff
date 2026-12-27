@@ -247,7 +247,8 @@ Read [WhereModel.swift](WhereModel.swift) alongside today’s [preview](../../Ap
 Repeat with [the other timing](02-local-contexts.md#which-fields-should-the-editor-compare). Choose France in the copy after Spain is staged. The parent must still show Spain until the copy is submitted. Saving either sequence without other changes produces no commit or upload.
 
 - **A sheet between submissions.** Start both devices in France. Disconnect the tablet and save Italy on it at 09:00 UTC. On the same day after 10:00 UTC, run each timing on the phone with an accepted March 12 move between submissions. Require France and both March 12 endpoints on the phone. Check the sheet against the Spain it saw. Save before reconnecting. After [sync](03-transport.md#what-must-the-receiver-know), both calendars must show Italy and both March 12 endpoints. A stray France edit would have a later time and could overwrite Italy.
-- **A delayed retry.** After the editor accepts France but before saving, deliver the original Spain submission again. The editor must stay on France. Deliberately choosing Spain on a fresh draft must still work.
+- **A delayed retry.** After the editor accepts France but before saving, assign Spain again on the original draft that still shows Spain. Submit it again. The draft still carries the first Spain edit. [The editor must stay on France](02-local-contexts.md#how-can-the-editor-recognize-a-retry). Choosing Spain on a fresh draft showing France must still work.
+- **An equal assignment before any edit.** Set the departure to its current March 10 value. Change only the region and submit through `updateDestination` after a sheet moves the shared day. The old date must neither reject the destination change nor revert the move.
 - **Discarding a local edit.** Try the proposed [reset](02-local-contexts.md#what-would-resetting-a-draft-do) instead of choosing France. Require France on that copy, Spain on its sibling and Spain in the parent after the picker closes. An untouched draft fetched before staging Spain must also leave Spain alone.
 
 Try passing a draft that changes both the destination and departure to `updateDestination`. Reject both changes. Preserve the [displayed proposal](../../Apple/Apps/Where/WhereUI/Sources/Forecasting/PlannedStayEditorModel.swift#L269-L277) for a date change, including any deliberate decision to exclude the neighbor.
@@ -535,7 +536,7 @@ Suppose the original nickname “Travel Phone ✈” is quarantined and the hard
 
 | Traveler action | Authored change | Display after repair |
 | --- | --- | --- |
-| Leave the nickname alone | None | Travel Phone ✈ |
+| Leave the nickname alone or assign the existing `nil` through the ordinary setter | None | Travel Phone ✈ |
 | Rename to “Work Phone” | Set the nickname to “Work Phone” with a new revision | Work Phone |
 | Explicitly clear the nickname or choose the suggested name | Clear with a new revision, leaving the nickname `nil` | iPhone, from the hardware label |
 
