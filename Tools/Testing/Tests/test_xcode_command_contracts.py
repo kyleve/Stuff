@@ -93,7 +93,7 @@ class XcodeCommandFixture:
         )
         self._write_executable(
             self.root / "simulator",
-            "#!/bin/bash\nprintf 'fixture-udid\\n'\n",
+            '#!/bin/bash\necho simulator >> "$TOOL_LOG"\nprintf "fixture-udid\\n"\n',
         )
         (self.root / "signal_child.py").write_text(
             """import os
@@ -416,7 +416,7 @@ class XcodeCommandContractTests(unittest.TestCase):
         self.assertNotIn("bumper", log)
         self.assertIn("npm run test:unit --workspace stuff-flyover-site", log)
         self.assertRegex(log, MACRO_COMMAND)
-        self.assertIn("flyover", log)
+        self.assertEqual(log.splitlines().count("flyover"), 1)
         self.assertIn("ruby Apple/Apps/MrReview/Tools/test.rb", log)
         self.assertIn("upgrade_backup_test.rb", log)
         self.assertIn("generate_attribution_test.rb", log)
@@ -561,6 +561,18 @@ class XcodeCommandContractTests(unittest.TestCase):
                 else:
                     self.assertRegex(fixture.command_log(), MACRO_COMMAND)
                     self.assertIn("generate_attribution_test.rb", fixture.command_log())
+
+    def test_artifact_build_protects_another_tools_manifest(self):
+        fixture = self.fixture()
+        output = fixture.root / "manifest.json"
+        original = b'{"app": "where"}'
+        output.write_bytes(original)
+        result = fixture.run(
+            "test", "CoreTests", "--build-artifacts", str(fixture.root), "--no-generate"
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn("build-for-testing", fixture.command_log())
+        self.assertEqual(output.read_bytes(), original)
 
     def test_failed_rebuild_retires_the_old_manifest(self):
         fixture = self.fixture()
@@ -802,22 +814,16 @@ class XcodeCommandContractTests(unittest.TestCase):
             1, fixture.command_log().count("test-without-building -xctestrun")
         )
 
-        # Never map a filtered artifact using suites from a different build.
+        # The full run needs the same owners for JUnit as a filtered rerun.
         del manifest["groupedSuiteOwners"]
         (artifacts / "manifest.json").write_text(json.dumps(manifest))
-        result = fixture.run(
-            "test",
-            "--test-artifacts",
-            str(artifacts),
-            "--only",
-            "UITests/ViewTests",
-        )
-        self.assertNotEqual(0, result.returncode)
-        self.assertIn("groupedSuiteOwners", result.stderr)
-        self.assertNotIn("xcrun --find swift", fixture.command_log())
-        self.assertEqual(
-            1, fixture.command_log().count("test-without-building -xctestrun")
-        )
+        for scope in (["--all"], ["--only", "UITests/ViewTests"]):
+            fixture.log.write_text("")
+            result = fixture.run("test", "--test-artifacts", str(artifacts), *scope)
+            self.assertNotEqual(0, result.returncode)
+            self.assertIn("groupedSuiteOwners", result.stderr)
+            self.assertNotIn("xcrun --find swift", fixture.command_log())
+            self.assertNotIn("simulator", fixture.command_log().splitlines())
 
     def recording(self, fixture):
         fixture._copy("flyover")

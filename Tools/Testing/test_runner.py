@@ -17,14 +17,15 @@ from Tools.repository import repository_root
 def failure_report(
     document: Mapping[str, object],
     result_path: str,
-    manifest: Optional[Path] = None,
+    *,
+    grouped: Optional[GroupedTestSuites] = None,
 ) -> str:
     failures = [case for case in test_cases(document) if case.result == "failed"]
     owners = {}
     if any(case.bundle == GROUPED_BUNDLE for case in failures):
         try:
-            owners = GroupedTestSuites.from_manifest_or_repository(
-                repository_root(__file__), manifest
+            owners = (
+                grouped or GroupedTestSuites.from_repository(repository_root(__file__))
             ).owners
         except (OSError, ValueError, subprocess.CalledProcessError) as error:
             print(
@@ -216,10 +217,7 @@ class ProgressReporter:
         else:
             summary += " — nothing ran"
         if self.tests == 0:
-            summary += (
-                "\n    error: this run matched no tests — check the --only identifier "
-                "(Swift Testing filters at Bundle/Suite, not per function)"
-            )
+            summary += "\n    error: this run matched no tests — check the scheme and test identifiers"
         print(summary, file=self.output, flush=True)
         if self.tests:
             self.counts_path.write_text(

@@ -302,9 +302,11 @@ Replayed missing, unreadable, partial, all-pass, all-fail, contradictory and nes
 
 The 34 manager and command tests passed. From a disposable Astro directory, help and invalid requests needed no project writes. Checked the exact error prefix, both log hints, occupied port, explicit `check .` and `build .`. A separate [production build](../../Tools/SubwayMosaic/site.py) prepared 16 files for `/Stuff/subway-tile/`. Verified the live guidance and launcher references. No alias remains. Historical evidence now points at the source used for the experiments.
 
+**Review · Build handoff.** [The Apple manifest reader](../../Tools/Apple/artifacts.py) now validates the grouped owners for unfiltered workers as well as reruns. It carries the same owners into failure reports. In a disposable checkout both real products and 153 suite owners resolved. Eight damaged manifests, including swapped schemes, a linked file and a missing map, failed before the simulator. Rebuilding an older valid output retires the stale manifest. The [command test](../../Tools/Testing/Tests/test_xcode_command_contracts.py) confirmed a foreign file stayed byte-identical.
+
 ## Refinement trigger and resume point
 
-Check the [worker handoff](#can-we-still-trust-the-evidence), full tool inventory and review findings before publishing the implementation.
+Verify cancellation and observed results after the [delivery review](#progress-and-execution-record).
 
 ## Outcome
 

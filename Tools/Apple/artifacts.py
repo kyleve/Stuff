@@ -20,6 +20,8 @@ FULL = "Stuff-iOS-FullTests"
 SNAPSHOTS = "StuffSnapshotTests"
 
 FORMAT_VERSION = 2
+PRODUCTS = Path("DerivedData/Build/Products")
+BUILT_PRODUCTS = PRODUCTS / "Debug-iphonesimulator"
 
 
 def command_output(*command):
@@ -48,8 +50,8 @@ def environment_metadata():
 
 def create_manifest(root, schemes, metadata=None, grouped_suite_owners=None):
     root = root.resolve()
-    products_root = root / "DerivedData" / "Build" / "Products"
-    built_products = products_root / "Debug-iphonesimulator"
+    products_root = root / PRODUCTS
+    built_products = root / BUILT_PRODUCTS
     if not built_products.is_dir():
         raise ValueError(f"test products do not exist: {built_products}")
 
@@ -78,15 +80,42 @@ def create_manifest(root, schemes, metadata=None, grouped_suite_owners=None):
     return manifest
 
 
-def load_and_validate(root, metadata=None):
-    root = root.resolve()
+@dataclass(frozen=True)
+class Product:
+    scheme: Scheme
+    path: Path
+
+
+@dataclass(frozen=True)
+class Manifest:
+    paths: dict[str, Path]
+    grouped: GroupedTestSuites | None
+
+    def resolve(self, request: Scheme) -> Product:
+        paths = self.paths
+        name, identifiers = request.name, request.identifiers
+        # A focused build has individual modules. The full build groups them.
+        # Both satisfy a unit request, but Xcode needs the actual suite names.
+        if name == UNIT and UNIT not in paths and FULL in paths:
+            name = FULL
+        elif name == FULL and FULL not in paths and not identifiers and UNIT in paths:
+            # A filtered FULL request names the grouped binary itself.
+            # It cannot be satisfied by the individual module products.
+            name = UNIT
+        if name not in paths:
+            raise ValueError(f"test artifact manifest has no scheme named {name}")
+        if name == FULL and identifiers:
+            identifiers = tuple(self.grouped.filters(identifiers))
+        return Product(Scheme(name, identifiers), paths[name])
+
+
+def read_manifest(root: Path) -> dict:
+    """Recognize this build directory even when its previous commit is stale."""
     manifest_path = root / "manifest.json"
+    if manifest_path.is_symlink() or not manifest_path.is_file():
+        raise ValueError(f"missing or linked test artifact manifest: {manifest_path}")
     try:
         manifest = json.loads(manifest_path.read_text())
-    except FileNotFoundError as error:
-        raise ValueError(
-            f"test artifact manifest does not exist: {manifest_path}"
-        ) from error
     except json.JSONDecodeError as error:
         raise ValueError(
             f"test artifact manifest is not valid JSON: {error}"
@@ -104,16 +133,19 @@ def load_and_validate(root, metadata=None):
             f"test artifacts were built at {manifest.get('artifactRoot')}; attached at {root}"
         )
 
-    products_root_value = manifest.get("productsRoot")
-    built_products_value = manifest.get("builtProducts")
+    if manifest.get("productsRoot") != str(PRODUCTS) or manifest.get(
+        "builtProducts"
+    ) != str(BUILT_PRODUCTS):
+        raise ValueError(f"unexpected test product layout: {manifest_path}")
     schemes = manifest.get("schemes")
-    if not isinstance(products_root_value, str) or not products_root_value:
-        raise ValueError("test artifact manifest has no products root")
-    if not isinstance(built_products_value, str) or not built_products_value:
-        raise ValueError("test artifact manifest has no built-products path")
     if not isinstance(schemes, dict) or not schemes:
         raise ValueError("test artifact manifest has no scheme mapping")
+    return manifest
 
+
+def load_and_validate(root: Path, metadata=None) -> Manifest:
+    root = root.resolve()
+    manifest = read_manifest(root)
     expected = metadata or environment_metadata()
     for key, value in expected.items():
         if manifest.get(key) != value:
@@ -121,60 +153,27 @@ def load_and_validate(root, metadata=None):
                 f"test artifact {key} is {manifest.get(key)!r}; current value is {value!r}"
             )
 
-    products_root = (root / products_root_value).resolve()
-    built_products = (root / built_products_value).resolve()
-    for name, path in (
-        ("products root", products_root),
-        ("built products", built_products),
-    ):
-        if not path.is_relative_to(root):
-            raise ValueError(f"test {name} path leaves the artifact root: {path}")
-        if not path.is_dir():
-            raise ValueError(f"test {name} do not exist: {path}")
-    for scheme, relative_path in schemes.items():
-        if not isinstance(scheme, str) or not isinstance(relative_path, str):
+    products = root / PRODUCTS
+    built = root / BUILT_PRODUCTS
+    if not built.is_dir() or built.resolve() != built:
+        raise ValueError(f"missing or linked test products: {built}")
+    paths = {}
+    for name, relative in manifest["schemes"].items():
+        if not isinstance(relative, str):
             raise ValueError("test artifact scheme mapping must contain string paths")
-        path = (root / relative_path).resolve()
-        if not path.is_relative_to(root):
-            raise ValueError(f"test run path leaves the artifact root: {path}")
-        if not path.is_file():
-            raise ValueError(f"test run file for {scheme} does not exist: {path}")
-    return manifest
-
-
-@dataclass(frozen=True)
-class Product:
-    scheme: Scheme
-    path: Path
-
-
-def resolve(
-    root: Path, requests: tuple[Scheme, ...], metadata=None
-) -> tuple[Product, ...]:
-    """Resolve every request, including grouped filters, from one verified manifest."""
-    root = root.resolve()
-    manifest = load_and_validate(root, metadata)
-    paths = manifest["schemes"]
-    products = []
-    for request in requests:
-        name, identifiers = request.name, request.identifiers
-        # A focused build has individual modules. The full build groups them.
-        # Both satisfy a unit request, but Xcode needs the actual suite names.
-        if name == UNIT and UNIT not in paths and FULL in paths:
-            name = FULL
-        elif name == FULL and FULL not in paths and not identifiers and UNIT in paths:
-            # A filtered FULL request names the grouped binary itself.
-            # It cannot be satisfied by the individual module products.
-            name = UNIT
-        if name not in paths:
-            raise ValueError(f"test artifact manifest has no scheme named {name}")
-        if name == FULL and identifiers:
-            suites = GroupedTestSuites.from_manifest(manifest)
-            identifiers = tuple(suites.filters(identifiers))
-        products.append(
-            Product(Scheme(name, identifiers), (root / paths[name]).resolve())
-        )
-    return tuple(products)
+        path = root / relative
+        if (
+            path.parent != products
+            or not path.name.startswith(name + "_")
+            or path.suffix != ".xctestrun"
+            or path.is_symlink()
+            or not path.is_file()
+        ):
+            raise ValueError(f"invalid test run file for {name}: {path}")
+        paths[name] = path
+    # Even an unfiltered unit run needs this build's owners for JUnit and reruns.
+    grouped = GroupedTestSuites.from_manifest(manifest) if FULL in paths else None
+    return Manifest(paths, grouped)
 
 
 def build(schemes: tuple[Scheme, ...], root: Path, session: xcode.Session) -> None:
@@ -183,7 +182,10 @@ def build(schemes: tuple[Scheme, ...], root: Path, session: xcode.Session) -> No
     names = [scheme.name for scheme in schemes]
     # A failed rebuild can leave a mix of old and new products at the same SHA.
     # Retire the previous evidence before Xcode touches any of them.
-    (root / "manifest.json").unlink(missing_ok=True)
+    previous = root / "manifest.json"
+    if previous.exists() or previous.is_symlink():
+        read_manifest(root)
+        previous.unlink()
     for scheme in schemes:
         session.build(scheme, "generic/platform=iOS Simulator", artifact=root)
     owners = (
@@ -191,9 +193,7 @@ def build(schemes: tuple[Scheme, ...], root: Path, session: xcode.Session) -> No
     )
     create_manifest(root, names, grouped_suite_owners=owners)
     print(f"Created {root / 'manifest.json'} for {len(names)} schemes")
-    size = subprocess.check_output(
-        ["du", "-sk", root / "DerivedData/Build/Products"]
-    ).split()[0]
+    size = subprocess.check_output(["du", "-sk", root / PRODUCTS]).split()[0]
     metrics = {"bytes": int(size) * 1024, "schemes": len(names)}
     print("CI_ARTIFACT " + json.dumps(metrics, separators=(",", ":")), flush=True)
 
@@ -280,9 +280,18 @@ if __name__ == "__main__":
     parser.add_argument("root", type=Path)
     args = parser.parse_args()
     try:
-        manifest = load_and_validate(args.root)
-        if not {FULL, SNAPSHOTS} <= manifest["schemes"].keys():
+        root = args.root.resolve()
+        manifest = load_and_validate(root)
+        if not {FULL, SNAPSHOTS} <= manifest.paths.keys():
             raise ValueError(f"CI requires both {FULL} and {SNAPSHOTS}")
-        print(json.dumps(manifest["schemes"], sort_keys=True))
+        print(
+            json.dumps(
+                {
+                    name: str(path.relative_to(root))
+                    for name, path in manifest.paths.items()
+                },
+                sort_keys=True,
+            )
+        )
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         sys.exit(f"error: {error}")

@@ -43,7 +43,7 @@ HOST_BUNDLES = {"PeriscopeMacrosTests", "MrReviewHostTests"}
 
 SCOPE_HELP = """Run tests. Run ./lint separately for checkout and architecture checks.
 
-Scopes:
+Local scopes:
   (default)           All TLA+ models, host checks, iOS units and images
   --everything        All host checks, iOS units and images
   --all               All host checks and iOS units
@@ -55,6 +55,12 @@ The last broad scope replaces earlier bundle names. A later name starts
 a focused selection. Explicit --only and --only-file tests always run
 alongside retained names, overriding broad defaults. The first model
 run downloads about 350 MB. Explicit scopes leave models to ./tla-check.
+
+Artifact builds:
+  With a broad scope, --build-artifacts also checks Flyover, its viewer
+  and attribution. Unit builds add the Mac test bundles. Build jobs leave
+  backups and models to separate commands. CI uses --skip-host-tests to
+  delegate all host checks.
 """
 
 
@@ -221,9 +227,8 @@ def select(options, scopes, *, has_mr_review: bool) -> Plan:
 
     artifact = bool(options.test_artifacts or options.build_artifacts)
     hosts = HOST_BUNDLES.intersection(named)
-    if options.skip_host_tests or options.test_artifacts:
-        if hosts:
-            raise ValueError(f"{sorted(hosts)[0]} requires host tests to be enabled")
+    if hosts and (options.skip_host_tests or options.test_artifacts):
+        raise ValueError(f"{min(hosts)} requires host tests to be enabled")
     if "MrReviewHostTests" in hosts and not has_mr_review:
         raise ValueError("this checkout does not include MrReviewHostTests")
 

@@ -337,10 +337,7 @@ class TestRunnerTests(unittest.TestCase):
             ]
         }
         inventory = GroupedTestSuites({"CoreTests"}, {"standalone()": "CoreTests"})
-        with patch.object(
-            GroupedTestSuites, "from_manifest_or_repository", return_value=inventory
-        ):
-            report = failure_report(document, "/tmp/grouped.xcresult")
+        report = failure_report(document, "/tmp/grouped.xcresult", grouped=inventory)
         self.assertIn("./test --only 'CoreTests/standalone()'", report)
         self.assertEqual(
             inventory.filters(["CoreTests/standalone()"]),

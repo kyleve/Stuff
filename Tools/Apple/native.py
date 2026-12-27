@@ -73,7 +73,7 @@ def report(
     outputs: list[TestOutput],
     work: Path,
     *,
-    manifest: Path | None,
+    grouped: GroupedTestSuites | None,
     timings: bool,
     review: bool,
     recording: bool,
@@ -87,7 +87,7 @@ def report(
                 continue
             try:
                 tests = xcode.read_result(output.result)
-                report = failure_report(tests, str(output.result), manifest=manifest)
+                report = failure_report(tests, str(output.result), grouped=grouped)
                 if report:
                     print(report)
             except (OSError, ValueError, subprocess.CalledProcessError) as error:
@@ -127,8 +127,11 @@ def run(schemes: tuple[Scheme, ...], options, work: Path) -> int:
 
     simulator = xcode.Simulator(options.device, options.os, options.shared)
     root = options.test_artifacts
+    grouped = None
     if root:
-        products = artifacts.resolve(root, schemes)
+        manifest = artifacts.load_and_validate(root)
+        grouped = manifest.grouped
+        products = [manifest.resolve(scheme) for scheme in schemes]
         print("Validated test artifacts before simulator boot.", flush=True)
         destination = session.destination(simulator)
         if options.enumerate_suites:
@@ -168,7 +171,7 @@ def run(schemes: tuple[Scheme, ...], options, work: Path) -> int:
     return report(
         outputs,
         work,
-        manifest=root / "manifest.json" if root else None,
+        grouped=grouped,
         timings=options.timings,
         review=options.review,
         recording=options.record not in (None, "never"),
