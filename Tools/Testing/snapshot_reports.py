@@ -1,15 +1,23 @@
 """Render the snapshot timing and difference reports used by root commands."""
 
-import argparse
 from collections import Counter
 import json
 from pathlib import Path
-from typing import Iterable, Mapping, Optional, Sequence
+import re
+from typing import Iterable, Mapping, Sequence
 
 
-def load_json_lines(path: Path) -> list[dict]:
+def extract(logs: Iterable[Path], path: Path, marker: str) -> list[dict]:
+    """Keep the raw JSON rows beside the Xcode logs for inspection."""
+    pattern = re.compile(marker + r" (\{.*\})")
+    with path.open("w") as stream:
+        for log in logs:
+            with log.open(errors="replace") as source:
+                for line in source:
+                    if match := pattern.search(line):
+                        print(match[1], file=stream)
     with path.open() as stream:
-        return [json.loads(line) for line in stream if line.strip()]
+        return [json.loads(line) for line in stream]
 
 
 def timing_report(
@@ -129,38 +137,3 @@ def _append_counts(
     lines.extend(["", f"  {title}:"])
     for value, count in sorted(counts.items(), key=lambda item: (-item[1], item[0])):
         lines.append(f"    {count:4d}  {value}")
-
-
-def main(arguments: Optional[Iterable[str]] = None) -> int:
-    parser = argparse.ArgumentParser()
-    subparsers = parser.add_subparsers(dest="command", required=True)
-
-    timings = subparsers.add_parser("timings")
-    timings.add_argument("path", type=Path)
-    timings.add_argument("--detailed", action="store_true")
-    timings.add_argument(
-        "--empty-message",
-        default="no timing lines — was this a snapshot scheme?",
-    )
-
-    differences = subparsers.add_parser("differences")
-    differences.add_argument("path", type=Path)
-    differences.add_argument("--recording", action="store_true")
-
-    options = parser.parse_args(arguments)
-    rows = load_json_lines(options.path)
-    if options.command == "timings":
-        print(
-            timing_report(
-                rows,
-                detailed=options.detailed,
-                empty_message=options.empty_message,
-            )
-        )
-    elif options.command == "differences":
-        print(difference_report(rows, is_recording=options.recording))
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

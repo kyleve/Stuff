@@ -290,9 +290,11 @@ Moved the [manifest](../../Tools/Apple/artifacts.py) out of CircleCI so the Appl
 
 **6. Report ownership.** Moved the two report readers and their tests without behavior changes. All eight original reader cases remained discoverable. The Apple group (15), both command contracts and Python lint passed.
 
+**6. Profiling.** The root launcher now delegates to [the Apple profiler](../../Tools/Apple/profile.py). Six fixture combinations exercised shared and separate builds, combined build and test, and each omission. Build exit 29 and test exit 65 stopped the appropriate leg. Malformed timing data after success warned and preserved the wall report. The 51 command and report cases and public startup checks passed.
+
 ## Refinement trigger and resume point
 
-Migrate the profiling and flakiness commands in [step 6](#steps) and complete the shared CI rehearsal.
+Rehearse real profiling and implement observation handling for `./flaky` in [step 6](#steps).
 
 ## Outcome
 

@@ -45,6 +45,7 @@ class XcodeCommandFixture:
             "Apple/flaky_results.py",
             "Testing/grouped_tests.py",
             "Testing/periscope_macro_package.py",
+            "Apple/profile.py",
             "Apple/profile_results.py",
             "Testing/snapshot_reports.py",
             "Testing/test_runner.py",

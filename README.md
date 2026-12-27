@@ -93,9 +93,8 @@ The enforced invariants and repair guidance are cataloged in [`.bumper/RULES.md`
 To see where build and test time goes, run `./profile`.
 It prints setup/build/test walls, the slowest build phases and tests, slow type-check sites, and per-phase snapshot capture costs.
 The default reuses unit-build products for the snapshot build.
-`--ci-shape` instead gives each scheme cold DerivedData like its independent CI job.
-It only reports.
-It never fails on slow numbers.
+`--ci-shape` gives the two schemes separate DerivedData for comparing cold builds. Today CI builds both schemes together.
+A slow test appears in the report. A failed build or test stops the command and identifies the failing leg.
 See `./profile --help` for the remaining scope, destination, and threshold flags.
 
 CI assigns snapshot suites to isolated workers.

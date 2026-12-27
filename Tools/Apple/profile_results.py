@@ -1,12 +1,8 @@
 """Best-effort build and test hot-spot reports for the public ``./profile``."""
 
-import argparse
 from collections import defaultdict
-import json
-from pathlib import Path
 import re
-import sys
-from typing import Iterable, Mapping, Optional, Sequence
+from typing import Mapping, Sequence
 
 from Tools.Testing.xcode_results import test_cases
 
@@ -102,57 +98,3 @@ def test_report(
     else:
         lines.append(f"No tests at/over the {threshold}s threshold.")
     return "\n".join(lines)
-
-
-def main(arguments: Optional[Iterable[str]] = None) -> int:
-    parser = argparse.ArgumentParser()
-    subparsers = parser.add_subparsers(dest="command", required=True)
-
-    build = subparsers.add_parser("build")
-    build.add_argument("--log", required=True, type=Path)
-    build.add_argument("--typecheck-threshold", required=True, type=int)
-
-    tests = subparsers.add_parser("tests")
-    tests.add_argument("--tests-json", action="append", type=Path, default=[])
-    tests.add_argument("--tests-json-paths")
-    tests.add_argument("--top", required=True, type=int)
-    tests.add_argument("--threshold", required=True, type=float)
-
-    options = parser.parse_args(arguments)
-    try:
-        if options.command == "build":
-            print(
-                build_report(
-                    options.log.read_text(errors="replace"),
-                    options.typecheck_threshold,
-                )
-            )
-        elif options.command == "tests":
-            paths = list(options.tests_json)
-            if options.tests_json_paths:
-                paths.extend(Path(path) for path in options.tests_json_paths.split(":"))
-            if not paths:
-                parser.error("tests requires --tests-json or --tests-json-paths")
-            documents = []
-            for path in paths:
-                with path.open() as stream:
-                    documents.append(json.load(stream))
-            print(test_report(documents, top=options.top, threshold=options.threshold))
-    except Exception as error:  # reporting must not abort the profiled run
-        if options.command == "build":
-            source = options.log
-            kind = "build timing"
-        else:
-            source = options.tests_json_paths or ":".join(
-                str(path) for path in options.tests_json
-            )
-            kind = "test results"
-        print(
-            f"warning: couldn't parse {kind} from {source} ({error})", file=sys.stderr
-        )
-        return 1
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

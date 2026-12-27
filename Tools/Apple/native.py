@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from pathlib import Path
-import re
 import subprocess
 import sys
 
@@ -70,17 +69,6 @@ def local_scheme(request: Scheme) -> Scheme:
     return Scheme(FULL, tuple(suites.filters(request.identifiers)))
 
 
-def snapshot_rows(outputs: list[TestOutput], path: Path, marker: str) -> list[dict]:
-    pattern = re.compile(marker + r" (\{.*\})")
-    with path.open("w") as stream:
-        for output in outputs:
-            with output.log.open(errors="replace") as log:
-                for line in log:
-                    if match := pattern.search(line):
-                        print(match[1], file=stream)
-    return snapshot_reports.load_json_lines(path)
-
-
 def report(
     outputs: list[TestOutput],
     work: Path,
@@ -91,6 +79,7 @@ def report(
     recording: bool,
 ) -> int:
     status = next((result.status for result in outputs if result.status), 0)
+    logs = [output.log for output in outputs]
     if status:
         print("\nFAILURES", flush=True)
         for output in outputs:
@@ -106,7 +95,9 @@ def report(
     try:
         if timings:
             print("\nSNAPSHOT CAPTURE PHASES")
-            rows = snapshot_rows(outputs, work / "timings.jsonl", "SNAPSHOT_TIMING")
+            rows = snapshot_reports.extract(
+                logs, work / "timings.jsonl", "SNAPSHOT_TIMING"
+            )
             print(
                 snapshot_reports.timing_report(
                     rows,
@@ -116,7 +107,7 @@ def report(
             )
         if review:
             print("\nSNAPSHOT DIFFERENCES")
-            rows = snapshot_rows(outputs, work / "diffs.jsonl", "SNAPSHOT_DIFF")
+            rows = snapshot_reports.extract(logs, work / "diffs.jsonl", "SNAPSHOT_DIFF")
             print(snapshot_reports.difference_report(rows, is_recording=recording))
     except (OSError, ValueError, TypeError, KeyError) as error:
         print(f"error: cannot generate snapshot report: {error}", file=sys.stderr)

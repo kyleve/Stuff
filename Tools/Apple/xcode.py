@@ -113,6 +113,15 @@ class Scheme:
     def workspace_args(self) -> list[str]:
         return ["-workspace", WORKSPACE, "-scheme", self.name]
 
+    def derived_args(self, destination: str, directory: Path) -> list:
+        return [
+            *self.workspace_args(),
+            "-destination",
+            destination,
+            "-derivedDataPath",
+            directory,
+        ]
+
 
 @dataclass(frozen=True)
 class TestOutput:
@@ -128,7 +137,15 @@ class Session:
     work: Path
     run: Callable = process_group.run
 
-    def logged(self, command: list, log: Path, phase: str, scheme: str = "") -> None:
+    def logged(
+        self,
+        command: list,
+        log: Path,
+        phase: str,
+        scheme: str = "",
+        *,
+        environment: dict[str, str] | None = None,
+    ) -> float:
         """Stop on setup failures, preserving the original exit code and raw log."""
         started = time.monotonic()
         with log.open("wb") as stream:
@@ -136,8 +153,9 @@ class Session:
                 command,
                 stdout=stream,
                 stderr=subprocess.STDOUT,
-                env=clean_environment(),
+                env={**clean_environment(), **(environment or {})},
             )
+        elapsed = time.monotonic() - started
         timing(phase, started, exit_status(child.returncode), scheme)
         if child.returncode:
             label = "project generation" if phase == "generate" else phase
@@ -146,10 +164,13 @@ class Session:
             with log.open(errors="replace") as stream:
                 sys.stderr.writelines(deque(stream, maxlen=30))
             child.check_returncode()
+        return elapsed
 
-    def generate(self) -> None:
+    def generate(self) -> float:
         print("==> Regenerating project (./ide --no-open)", flush=True)
-        self.logged(["./ide", "--no-open"], self.work / "generate.log", "generate")
+        return self.logged(
+            ["./ide", "--no-open"], self.work / "generate.log", "generate"
+        )
 
     def destination(self, simulator: Simulator = Simulator()) -> str:
         command = ["./simulator", "--device", simulator.device, "--os", simulator.os]
