@@ -11,7 +11,7 @@ WhereCore declares what changes mean and reads current values through a context.
 ## Review focus
 
 - [The API Where needs](02-local-contexts.md#design-the-public-api-first) Would moving a shared day or reading a day of GPS history look different to the caller if the database changed?
-- [A shared query](02-local-contexts.md#one-query-for-three-uses) How do the two queries distinguish primary choices from retained regions? Removing France from the picker must preserve earlier GPS matches.
+- [A shared query](02-local-contexts.md#one-query-for-three-uses) How do the two queries distinguish primary choices from retained regions? Making France non-primary must preserve earlier GPS matches.
 - [Registering the model](02-local-contexts.md#describe-the-sync-model) Should a database list every type or follow declared ownership from `Account`? An empty collection still needs a registered child type.
 - [Moving the shared day](02-local-contexts.md#which-context-does-a-model-method-use) Can the caller tell which draft it edits after the traveler confirms? A late callback must never write into a different editor.
 - [Opening Where](04-where.md#use-the-existing-launch-gate) What happens if the account changes during setup? Using an earlier permission with a newer store could open the wrong history.
@@ -21,7 +21,7 @@ WhereCore declares what changes mean and reads current values through a context.
 
 **December 27, 2026 · Phase 02 design** · [STU-391](https://linear.app/kve/issue/STU-391) · [#754](https://github.com/kyleve/Stuff/pull/754). The owner asked to separate the public API from the choice of local storage. The [previous checkpoint](https://github.com/kyleve/Stuff/blob/9e3dd312ed9b0cb1f83254a7011358e04dfde741/Plans/2026-12-18-cloud-sync-kit/README.md#planning-checkpoint) and [plan review](#plan-review) record the completed experiments and their limits.
 
-[Q-13](#q-13) settled relationship counts. The owner agreed to [reuse a query for reading, observing and deriving](02-local-contexts.md#one-query-for-three-uses). Next under [Q-09](#q-09), review [queries that depend on earlier results](02-local-contexts.md#can-one-query-supply-the-ids-for-another) alongside the Swift sketches. [Q-14](#q-14) tracks when a saved answer is safe to reuse. Compare stores under [Q-12](#q-12) and settle [Q-11](#q-11) before choosing durable formats. No library implementation, personal export, live sync or rollout is authorized here.
+[Q-13](#q-13) settled relationship counts. The owner agreed to [reuse a query for reading, observing and deriving](02-local-contexts.md#one-query-for-three-uses). Next under [Q-09](#q-09), compare declarations for [a saved region’s lifetime](02-local-contexts.md#can-the-compiler-prevent-a-direct-delete) and [queries that depend on earlier results](02-local-contexts.md#can-one-query-supply-the-ids-for-another). [Q-14](#q-14) tracks when a saved answer is safe to reuse. Compare stores under [Q-12](#q-12) and settle [Q-11](#q-11) before choosing durable formats. No library implementation, personal export, live sync or rollout is authorized here.
 
 ## Execution order and planning horizon
 
@@ -40,7 +40,7 @@ The current horizon is the **caller experience in 02 and 04**. The results of 01
 
 | Decision | What is still missing |
 | --- | --- |
-| [Q-09 · Public API](#q-09) | Settle query composition, model registration and how an editor supplies its context. |
+| [Q-09 · Public API](#q-09) | Settle lifetime declarations, query composition, model registration and how an editor supplies its context. |
 | [Q-14 · Saved calculations](#q-14) | Identify what lets a device trust a saved result after delayed delivery or restart. |
 | [Q-12 · Local persistence](#q-12) | Compare local-only SwiftData and direct SQLite against the same calls, recovery checks and workloads. |
 | [Q-06 · Complete delivery](#q-06) | Reconcile the [two stalls](03-transport.md#can-a-complete-set-of-commits-still-stall) and preserve decisions through checkpoint cleanup. |
@@ -268,7 +268,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 
 ### Declare the model (R-01)
 
-Preserve typed identity, Swift value semantics and a context API. Distinguish [ownership from references](02-local-contexts.md#who-owns-a-stay). Declare behavior and validation on models, owners and actions. Derive to-one bounds from optionality. Apply [collection limits](02-local-contexts.md#how-many-members-can-a-relationship-have) to local saves. Declare an owner validator for a count that must hold after merging.
+Preserve typed identity, Swift value semantics and a context API. Distinguish [ownership from references](02-local-contexts.md#who-owns-a-stay). Let a model remain editable while [preventing independent deletion](02-local-contexts.md#how-long-does-a-saved-region-live). Declare behavior and validation on models, owners and actions. Derive to-one bounds from optionality. Apply [collection limits](02-local-contexts.md#how-many-members-can-a-relationship-have) to local saves. Declare an owner validator for a count that must hold after merging.
 
 Compose standard and custom merge rules for objects, fields and groups. Let them reuse validators declared on the type. Require an explicit failure policy for each validator at compile time.
 
@@ -278,7 +278,7 @@ Use the same [query declaration](02-local-contexts.md#one-query-for-three-uses) 
 
 Save net edits and explicit decisions. Default to the [latest whole object](02-local-contexts.md#which-changes-compete). Merge to-many membership independently, with the [latest change to each link](02-local-contexts.md#does-france-stay-a-favorite) winning. Allow opt-in field and group merging.
 
-A [stay date edit](02-local-contexts.md#when-a-hidden-arrival-can-return) accepts the displayed range for known conflicts. Unseen edits still compete. Explicit deletion beats concurrent edits to the same ID. Preserve revisions, authors and times through selection, consolidation and retries.
+A [stay date edit](02-local-contexts.md#when-a-hidden-arrival-can-return) accepts the displayed range for known conflicts. Unseen edits still compete. An authorized explicit deletion beats concurrent edits to the same ID. Preserve revisions, authors and times through selection, consolidation and retries.
 
 ### Commit and undo atomically (R-03)
 
@@ -609,6 +609,10 @@ December 27 · The owner wants to avoid tying Where’s API to a persistence fra
 
 December 27 · The owner endorsed [one `Query` value for three uses](02-local-contexts.md#one-query-for-three-uses). Restricting derivations to declared queries makes the dependencies visible without tracking arbitrary Swift reads. Can [a day’s samples supply the IDs for its corrections](02-local-contexts.md#can-one-query-supply-the-ids-for-another) while keeping both reads in the same snapshot? The exact API and enforcement remain open.
 
+December 27 · The owner wants saved regions to [live with the account tree](02-local-contexts.md#how-long-does-a-saved-region-live). Making a region non-primary changes a link. Compare [declaring lifetime on the relationship or the type](02-local-contexts.md#can-the-compiler-prevent-a-direct-delete). The owner wants to explore a compiler error for a forbidden direct delete while keeping the spelling open. [Q-02](#q-02) still decides which allowed changes win.
+
+In isolated declarations checked with `xcrun swiftc -typecheck -swift-version 6 -` (Swift 6.4.2), a marker alone allowed both direct and generic deletion through an API accepting any model. Requiring `IndependentlyDeletable` accepted the stay and a constrained helper, and rejected region settings and an unconstrained helper. For [the two note collections](02-local-contexts.md#can-the-compiler-prevent-a-direct-delete), requiring `Members<Note, Removable>` accepted the removable collection and rejected both a protected collection and an unknown policy. This checks call sites only. It cannot prove the object belongs to the supplied collection.
+
 December 21 · in the first review the owner asked for [action conformance](https://github.com/kyleve/Stuff/pull/754#discussion_r5011017882), suggested a [task-local context](https://github.com/kyleve/Stuff/pull/754#discussion_r5011024940) and asked to [put the functions on a type](https://github.com/kyleve/Stuff/pull/754#discussion_r5011030820). The first revision put reads, observation and editing on `PlannedStayCoordinator`. It required `SyncAction` and tried a [binding scoped to each operation](02-local-contexts.md#which-context-does-a-model-method-use).
 
 The [question about `Facts`](https://github.com/kyleve/Stuff/pull/754#discussion_r5011039517) exposed an unexplained second collection name. Try `Members` with an [append-only policy](02-local-contexts.md#who-owns-a-stay). The [database review](https://github.com/kyleve/Stuff/pull/754#discussion_r5011092788) asked how to register models, open a store and wait for migrations. The [first proposal](https://github.com/kyleve/Stuff/blob/a2a356da21440dbeff1bbe13567560da0bcb3fac/Plans/2026-12-18-cloud-sync-kit/WhereDatabase.swift) listed every model and awaited one open.
@@ -679,6 +683,8 @@ December 26 · Reviewed [Q-11](#q-11) against the exact retry bytes and conditio
 December 27 · Reviewed [Q-13](#q-13) against `e0f7dae1a`. An independent reader checked the distinction between a local removal and two merged removals. Technical review confirmed [Where’s picker behavior](04-where.md#when-two-devices-choose-regions) and prompted the example of restoring a minimum of two in steps. After the owner accepted the rule, rechecked the changes from `cb19eb85d` against the local save and import paths in the plan. The API and replay cases remain unimplemented.
 
 December 27 · Reviewed [queries](#q-09) and [saved calculations](#q-14) from `35777bd5f`. An architecture reviewer distinguished primary membership from retained regions. An independent reader rechecked when reads must be safe and when observer delivery can wait. Technical review found a generation-wide [correction check](02-local-contexts.md#can-one-query-supply-the-ids-for-another) and a gap in testing only June. Rechecked [the Nevada example](04-where.md#when-other-hides-a-changed-visit) at two cutoffs, including a delayed calculation. Both questions remain open. The Swift examples have only been parsed.
+
+December 27 · Reviewed [region lifetime](02-local-contexts.md#how-long-does-a-saved-region-live) from `b6189aaf7`. An independent reader checked the distinction between saved settings and primary links. Technical review identified the [expiry exception](02-local-contexts.md#replace-an-expired-copy) and how a place name could hide an incorrect day. Rechecked [both empty lists](04-where.md#when-france-stops-being-primary), backup authorship and retry after deselection against Where’s readers and the region plan. The [compiler checks](#q-09) used isolated declarations. Generated APIs, storage and sync behavior remain unverified.
 
 ## Review and delivery
 

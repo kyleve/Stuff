@@ -19,6 +19,7 @@ Both [the public API](README.md#q-09) and [the local store](README.md#q-12) are 
 
 - [What Where should write](#design-the-public-api-first) Which parts of SwiftData’s programming model would we want even if the database changed?
 - [One query for three uses](#one-query-for-three-uses) Which readers should refresh when France leaves the primary list? The picker changes and past visits still count.
+- [A saved region’s lifetime](#can-the-compiler-prevent-a-direct-delete) Can a generic helper delete settings that must survive? A device may have no local visits yet.
 - [A correction before its point](#can-one-query-supply-the-ids-for-another) Can we express this lookup without giving a calculation access to unrelated data? Watching only the current matches would miss the first point.
 - [The same save in two stores](#compare-local-stores) What work would each choice leave to CloudSyncKit? A fast save that loses the queued edit after restart fails the comparison.
 - [Relationship counts](#how-many-members-can-a-relationship-have) Can a caller tell that `.local` applies at save time? Two valid offline removals can leave a list below its minimum.
@@ -42,7 +43,7 @@ Which parts should the developer declare once? Try [registering the model](#desc
 
 ## One query for three uses
 
-A traveler takes France off the primary list. [The settings for France](WhereModel.swift#L353-L366) still exist and the Account itself may have the same revision. Watching either object alone could leave the picker showing France. A subscription to every region edit would also wake the France membership check when someone just changed Italy’s color.
+A traveler makes France [non-primary](#how-long-does-a-saved-region-live). [The settings for France](WhereModel.swift#L353-L366) still exist and the Account itself may have the same revision. Watching either object alone could leave France marked as primary. The [settings record and primary link](#how-long-does-a-saved-region-live) have different lifetimes. A subscription to every region edit would also wake the France membership check when someone just changed Italy’s color.
 
 A `Query` describes a typed read starting from an ordinary object such as [Account](#who-owns-a-stay). It holds no live context or result. A context can answer it once or keep answering it as commits arrive. A **derivation** uses the same queries to declare the inputs for a calculation whose result CloudSyncKit saves.
 
@@ -64,7 +65,7 @@ let attribution = GPSRegionAttribution.derive(
 )
 ```
 
-Here `attributionIDs` selects the IDs of [retained regions](../2026-11-29-region-selection/02-retain-deselected-regions.md#give-the-two-uses-of-a-region-separate-rules), including former primary choices. WhereCore supplies versioned [matching rules and boundaries](https://github.com/kyleve/Stuff/blob/782de29bc318a487dfcc1389eacd036c27bc23b8/Plans/2026-12-25-where-derived-presence/03-gps-region-attribution.md#1-define-the-lookup-and-its-inputs) that put those IDs in canonical order. Adding a region with overlapping boundaries can change the winner. The picker’s display order has no bearing on the answer.
+Here `attributionIDs` selects the IDs of [retained regions](../2026-11-29-region-selection/02-retain-deselected-regions.md#give-the-two-uses-of-a-region-separate-rules), including former primary choices. WhereCore supplies versioned [matching rules and boundaries](https://github.com/kyleve/Stuff/blob/782de29bc318a487dfcc1389eacd036c27bc23b8/Plans/2026-12-25-where-derived-presence/03-gps-region-attribution.md#1-define-the-lookup-and-its-inputs) that put those IDs in canonical order. Adding a region with overlapping boundaries can change the winner. The picker’s display order has no bearing on the answer. Apply [Where’s initial defaults](04-where.md#when-france-stops-being-primary) only when the account has no saved regions. An empty primary list alone cannot establish that.
 
 Start with France and Italy on the primary list. Follow both queries as the traveler makes these edits.
 
@@ -72,8 +73,8 @@ Start with France and Italy on the primary list. Follow both queries as the trav
 | --- | --- | --- |
 | Change Italy’s color | Yes | None |
 | Select Spain for the first time | Yes | New set of IDs. Recheck the match. |
-| Remove France from the list | **No** | None. France still counts. |
-| Add France back | **Yes** | None. France still counts. |
+| Make France non-primary | **No** | None. France still counts. |
+| Make France primary again | **Yes** | None. France still counts. |
 
 **Only declared reads.** A derivation can read data only through its declared queries. CloudSyncKit evaluates them against one snapshot and passes immutable results to the calculation. It owns validation and writing the declared output. A helper cannot fetch more data through a captured store or [`SyncContext.current`](#which-context-does-a-model-method-use). Try such a helper during refinement and require a diagnostic or rejection before it can use any undeclared input. The Swift spelling and enforcement mechanism are open.
 
@@ -252,6 +253,50 @@ These are raw inputs. [LocationHistoryReader](../../Apple/Apps/Where/WhereCore/S
 Try storing the owner ID on each member. Query membership through the context. Observers must still see the new members. Test [explicit deletion of an owner](#what-did-the-traveler-delete) separately.
 
 In the [GPS example](WhereModel.swift), `@Owned(.appendOnly)` allows inserts and reads through the same `Members` API. A sample and a [correction](../../Apple/Apps/Where/WhereCore/Sources/DataResolution/SampleAttributionRevision.swift) have separate identities. Retry an identical insertion and require no change. Reject a different value under the same ID, even via a direct draft or import. Resetting a correction adds a new revision. Where computes the effective attribution when the sample and corrections are available. This rule concerns ordinary edits within a history. Physical retention and account erasure have separate rules. [Converting older GPS data](04-where.md#what-if-two-samples-have-one-id) must preserve ambiguous samples or stop before publication.
+
+### How long does a saved region live?
+
+A traveler makes France non-primary. The phone has no visits to France yet, but a tablet has a point in Paris awaiting upload. If the phone deleted the saved region, that point could show up as Other when the tablet reconnects.
+
+**A saved region lives with its account tree.** Its `RegionSettings` identity stays the same throughout this history. [The sketch](WhereModel.swift#L353-L366) already separates two relationships. `Regions.settings` owns the saved record. A link in `Regions.primary` says whether the region is primary. A second flag could disagree with that link.
+
+| Operation | Effect |
+| --- | --- |
+| Make France non-primary | Drop only its primary link. Keep its settings and [GPS attribution](#one-query-for-three-uses). |
+| Change France’s color, then make it primary again | Restore the link to the same record with its new color. |
+| Delete the settings or detach them from their owner | Reject the change. No region tombstone or partial save. |
+
+`Regions` is itself a required child with a stable identity. A caller cannot replace it to empty the collection. Reset or Replace retires the old tree. A late change cannot cross into the new generation.
+
+This rule governs deletion within a history. [Signing out](#discarding-an-accounts-local-copy) discards this installation’s copy without deleting the shared tree. A first selection that never reached another device or the service can still be lost on sign-out or [confirmed expiry](#replace-an-expired-copy).
+
+### Can the compiler prevent a direct delete?
+
+[Q-09](README.md#q-09) leaves the declaration open. A stay can be deleted directly. Region settings stay editable but cannot be deleted independently. A GPS sample also forbids edits. These are different permissions even though all three records have owners.
+
+```swift
+try await context.delete(stay)            // Should compile.
+try await context.delete(franceSettings)  // Should fail to compile.
+```
+
+Compare two approaches. The names are illustrative.
+
+- **On the relationship.** A declaration such as `@Owned(memberRemoval: .withOwnerOnly)` can protect one collection while another permits removal of the same type. For that mixed case a bare value cannot identify the permission. Try exposing removal through the permitted collection and verify the member belongs to it.
+- **On the type.** A protocol such as `DeletableWithOwnerOnly` can state a guarantee for every instance. Try making `delete` require a positive capability such as `IndependentlyDeletable`. A generic helper must also prove that capability.
+
+Also try combining the two without repeating the rule. A type can forbid independent deletion everywhere. An owner could restrict deletion further but could never relax that guarantee. If permission varies by owner, leave out the bare `delete` for that type. The compiler needs to see the permission in the collection’s type. Two identical `Members<Note>` values would not give it that information.
+
+Suppose a trip lets you delete individual notes and an account retains notes of the same type for its lifetime. Compare [the Swift type checks](README.md#q-09) with these proposed calls.
+
+| Call for the same `Note` type | Expected result |
+| --- | --- |
+| `delete(note)` or a helper accepting any model | Reject at compile time. The type alone cannot establish permission. |
+| `delete(note, from: account.notes)` | Reject at compile time. These notes live with the account. |
+| `delete(note, from: trip.notes)` | Allow the call. Reject the edit if the note belongs to the account or a different trip. |
+
+Check the effective rule at commit and import too. Try a bulk edit that deletes France’s settings and adds Spain. The count is unchanged, yet the whole edit must fail.
+
+A reference’s `onDelete` describes what happens if its target goes away. It grants no permission to delete that target. Only an allowed deletion can enter [conflict resolution](#what-did-the-traveler-delete). Check [older writers](04-where.md#when-to-freeze-the-model) before accepting their deletes.
 
 ### How many members can a relationship have?
 
@@ -608,7 +653,7 @@ In this sketch `Current.json` points to 002. A developer changing the model gene
 
 Include the model’s current declared data version in the snapshot. WhereCore owns that declaration, as it does today with [`DataModelVersion.current`](../../Apple/Apps/Where/WhereCore/Sources/Compatibility/DataModelVersion.swift#L9-L20). CloudSyncKit uses it as the [starting minimum](03-transport.md#which-data-version-starts-a-history) for a brand-new history. A compatible change can advance the schema revision and leave that number alone. There is no need to construct a historical model to create a fresh store.
 
-Include stable model and field IDs, encodings, defaults, stable relationship IDs, ownership, cardinality, deletion rules, compatibility requirements and the identities and versions of actions, merge policies, validators, failure policies and [migrations](#migrate-ordinary-domain-objects). Include each validator’s [declared inputs](#what-travels-with-an-edit) so a change to the required evidence gets a compatibility review. Record each group's effective [rule for hidden edits](#when-a-hidden-arrival-can-return), even when it uses the default. Retain retired IDs so an old device's field cannot acquire a new meaning. Omit incidental Swift names, declaration order and build metadata when they have no effect on stored data or behavior.
+Include stable model and field IDs, encodings, defaults, stable relationship IDs, ownership, cardinality, [member lifetime](#how-long-does-a-saved-region-live), deletion rules, compatibility requirements and the identities and versions of actions, merge policies, validators, failure policies and [migrations](#migrate-ordinary-domain-objects). Include each validator’s [declared inputs](#what-travels-with-an-edit) so a change to the required evidence gets a compatibility review. Record each group's effective [rule for hidden edits](#when-a-hidden-arrival-can-return), even when it uses the default. Retain retired IDs so an old device's field cannot acquire a new meaning. Omit incidental Swift names, declaration order and build metadata when they have no effect on stored data or behavior.
 
 Version [which changes compete](#which-changes-compete). Record the effective choice of whole object or independent fields, the fields in each group and how each to-many relationship resolves membership. For [linked actions](#which-fields-does-the-action-link), record the participant roles and stable field IDs in each declared link separately from the validation inputs. Resolve inherited defaults in the snapshot. A library upgrade can change the winner without changing a single Swift declaration.
 
@@ -937,7 +982,7 @@ These are requirements for CloudSyncKit. Today's [manual-day swipe](../2026-11-2
 | --- | --- |
 | [Delete the stay](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStayCoordinator.swift#L86-L92) | The tombstone for the old ID. A replacement with identical dates and a new ID remains visible. |
 | [Delete a manual entry](../2026-11-29-region-selection/06-delete-and-restore-gps.md) | Keep the underlying GPS observations and corrections. Restore to GPS is a separate command. |
-| [Remove a primary region](../2026-11-29-region-selection/02-retain-deselected-regions.md) | The phone removes France while the tablet adds Ontario. France leaves the primary list. Past and future visits to France still count, and Ontario stays on the list even after a retry. |
+| [Make a region non-primary](#how-long-does-a-saved-region-live) | The phone makes France non-primary while the tablet adds Ontario. Past and future visits to France still count, and Ontario stays on the list even after a retry. |
 
 Explicitly deleting an owner removes its owned descendants, including a child created offline before the tablet learned of the deletion. A reference into another branch gives no such authority. Use a synthetic trip that owns accommodations and references a region. Delete the trip on the phone and add an accommodation on the offline tablet. Neither the old trip nor the new accommodation may appear after both changes arrive. The region survives. Repeat after deleting just the last accommodation. The trip and the tablet’s addition must survive.
 
@@ -1095,7 +1140,7 @@ Let the consumer register an optional callback on the [store](#check-access-befo
 
 ## Refinement and resume point
 
-**Next design review.** Try [the sample and correction queries](#can-one-query-supply-the-ids-for-another) in all three roles. Can callers compose them without opening another read? Walk [the proposed editor](WhereModel.swift) from the first read through a delayed confirmation and cancellation. Compare [the two registration paths](#describe-the-sync-model) and decide what a caller must pass to a model method. No library work has started.
+**Next design review.** Try [the sample and correction queries](#can-one-query-supply-the-ids-for-another) in all three roles. Can callers compose them without opening another read? Check the [lifetime declaration](#how-long-does-a-saved-region-live) against a direct delete and a bulk replacement. Walk [the proposed editor](WhereModel.swift) from the first read through a delayed confirmation and cancellation. Compare [the two registration paths](#describe-the-sync-model) and decide what a caller must pass to a model method. No library work has started.
 
 **Before implementation.** Resolve the API choices that affect the first editor and identify what must survive a save under [Q-06](README.md#q-06). The three completed experiments supply test cases. None demonstrates durability. Agree on the expected results and useful latency and resource targets for [Q-12](README.md#q-12) before measuring either candidate.
 
