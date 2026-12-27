@@ -11,7 +11,8 @@ import tempfile
 
 import shapely
 
-from convert_boundaries import canonical, counts, digest, write_json
+from convert_boundaries import canonical, counts, write_json
+from source_cache import cached, digest, publish
 from tracking_accuracy import certify_tracking, decode_twkb
 
 TOOLS = Path(__file__).resolve().parent
@@ -77,7 +78,10 @@ def fetch(pin, cache):
                 raise ValueError(f"Unexpected Overture membership for {code}")
             if hashlib.sha256(data).hexdigest() != area["sha256"]:
                 raise ValueError(f"Changed publisher geometry for {code}")
-            (cache / area["sha256"]).write_bytes(data)
+            with tempfile.NamedTemporaryFile(dir=cache) as temp:
+                temp.write(data)
+                temp.flush()
+                publish(Path(temp.name), area["sha256"], code)
 
 
 def validate_tracking(shapes):
@@ -131,9 +135,7 @@ def build(pin, cache, out):
     for code, country in pin["countries"].items():
         entry = countries[code] = {"name": country["name"], "geometry": {}}
         for role, area in roles(country).items():
-            path = cache / area["sha256"]
-            if digest(path) != area["sha256"]:
-                raise ValueError(f"Changed {code} {role} input")
+            path = cached(cache, area["sha256"], f"{code} {role}")
             source = shapely.from_wkb(path.read_bytes())
             geometry = canonical(source)
             suffix = "both" if area["is_land"] and area["is_territorial"] else role
@@ -223,15 +225,29 @@ def main():
     parser.add_argument("--cache", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
+    if args.output.exists() or args.output.is_symlink():
+        parser.error("Use a new output directory")
+    output, cache = args.output.resolve(), args.cache.resolve()
+    if (
+        args.cache.is_symlink()
+        or output == cache
+        or output in cache.parents
+        or cache in output.parents
+        or any(
+            path == TOOLS.parent or TOOLS.parent in path.parents
+            for path in (cache, output)
+        )
+    ):
+        parser.error("Use separate cache and output directories outside RegionKit")
     pin = json.loads((TOOLS / "europe.json").read_text())
     if args.fetch:
         fetch(pin, args.cache)
-    if args.output.exists():
-        parser.error("Use a new output directory")
     with tempfile.TemporaryDirectory(dir=args.output.parent) as tmp:
         stage = Path(tmp) / "europe"
         stage.mkdir()
         build(pin, args.cache, stage)
+        if args.output.exists() or args.output.is_symlink():
+            parser.error("Use a new output directory")
         stage.rename(args.output)
 
 

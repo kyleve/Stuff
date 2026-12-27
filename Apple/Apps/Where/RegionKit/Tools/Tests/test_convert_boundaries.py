@@ -228,7 +228,7 @@ class BoundaryConversionTests(unittest.TestCase):
                     "bytes": 4,
                 }
             ]
-            cache = boundaries.SourceCache(root, pins)
+            cache = boundaries.Replay(root, pins)
             with patch(
                 "subprocess.run", side_effect=AssertionError("replay fetched a URL")
             ):

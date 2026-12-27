@@ -1,6 +1,6 @@
 # 06 · Build RegionKit’s catalog and outlines in Python
 
-- Status: ready
+- Status: executing
 - Depends on: [02 · Inventory and trials](02-boundary-trials.md), [04.2 · Python import checks](04.2-python-fixtures.md)
 - Shared context: [Overview](README.md)
 
@@ -300,18 +300,20 @@ December 26, 2026. The [first Python plan](https://github.com/kyleve/Stuff/blob/
 
 ## Progress and execution record
 
-- [ ] Make replay cache-only.
+- [x] Make replay cache-only.
 - [ ] Separate conversion and the GIS suite.
 - [ ] Reproduce the offline bundle in Python.
 - [ ] Switch to `./regions`, explicit recovery and the new tests.
 - [ ] Simplify Swift consumption and isolate drawing failures.
 - [ ] Enforce imports, verify acceptance, review and publish.
 
-No implementation started. [Temporary trials](README.md#can-one-python-writer-serve-both-builds) are planning evidence only.
+The owner authorized [revision `49379c92-62e4-42f2-8fec-a683269e5ccf`](https://github.com/kyleve/Stuff/blob/8053f2701614ee0ac438be9aabd6f51fd0686bd0/Plans/2026-12-23-repository-boundaries/06-region-release.md) in [#820](https://github.com/kyleve/Stuff/pull/820). On December 27 at 01:45 UTC that head was `8053f2701` on [#819](https://github.com/kyleve/Stuff/pull/819) at `d28bf7587`. Neither PR had outstanding comments, reviews or threads.
+
+**Step 1.** Hashed all 386 generated files (21,416,392 bytes), localization and four release files. `mise exec -- python3 -B -m Tools.Testing.tool_tests --group RegionKit` passed 17 Ruby cases with 639 assertions. The separate GIS runner passed 17 existing tests. With a matching toolchain and null pins, replay reached a recording `curl`. European fetch tried to load PyArrow before rejecting an occupied destination. We isolated acquisition from replay, checked paths first and published verified cache entries by link. The GIS runner passed 20 tests. European replay from 21 cached inputs matched all 23 outputs. None of the 47 original North American downloads were available.
 
 ## Refinement trigger and resume point
 
-Refined after [05.2](05.2-offline-assembly.md#outcome). Await authorization. Begin by recording the shipped files and reproducing the malformed replay with a stand-in downloader.
+Separate the converter modules and their GIS test directory.
 
 ## Outcome
 

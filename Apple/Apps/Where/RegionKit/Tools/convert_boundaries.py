@@ -4,15 +4,12 @@ import argparse
 from collections import defaultdict
 from dataclasses import dataclass
 import gzip
-import hashlib
 import importlib.metadata
 import io
 import json
 from pathlib import Path
 import platform
 import re
-import subprocess
-import tempfile
 import zlib
 from urllib.parse import urlencode
 from zipfile import ZipFile
@@ -23,6 +20,7 @@ import shapefile
 import shapely
 from shapely.geometry import MultiPolygon, shape
 
+from source_cache import Downloads, Replay, digest
 from statcan_topology import ring_topology
 from tracking_accuracy import (
     CAP_METRES,
@@ -125,11 +123,6 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def digest(path):
-    with path.open("rb") as file:
-        return hashlib.file_digest(file, "sha256").hexdigest()
-
-
 def write_json(path, value):
     path.write_text(
         json.dumps(value, ensure_ascii=False, sort_keys=True, indent=2) + "\n"
@@ -151,72 +144,6 @@ def toolchain():
         "projectionDatabaseSHA256": digest(database),
         "projectionNetworkEnabled": False,
     }
-
-
-class SourceCache:
-    def __init__(self, directory, replay=None):
-        self.directory = directory
-        self.directory.mkdir(parents=True, exist_ok=True)
-        self.inputs = []
-        self.pins = None if replay is None else {row["key"]: row for row in replay}
-        if replay is not None:
-            require(len(replay) == len(self.pins), "Duplicate input key in lock")
-
-    def get(self, key, url):
-        if self.pins is not None:
-            pin = self.pins[key]
-            require(
-                pin["url"] == url and re.fullmatch("[a-f0-9]{64}", pin["sha256"]),
-                f"Unexpected source pin for {key}",
-            )
-            path = self.directory / pin["sha256"]
-            require(
-                path.is_file()
-                and path.stat().st_size == pin["bytes"]
-                and digest(path) == pin["sha256"],
-                f"Missing or corrupt cached input {key}: {path}",
-            )
-        else:
-            with tempfile.NamedTemporaryFile(dir=self.directory) as incoming:
-                # A separate destination per request prevents interrupted downloads from entering the cache.
-                subprocess.run(
-                    [
-                        "curl",
-                        "--fail",
-                        "--silent",
-                        "--show-error",
-                        "--location",
-                        "--compressed",
-                        "--proto",
-                        "=https",
-                        "--retry",
-                        "3",
-                        "--connect-timeout",
-                        "20",
-                        "--max-time",
-                        "900",
-                        "--output",
-                        incoming.name,
-                        url,
-                    ],
-                    check=True,
-                )
-                incoming_path = Path(incoming.name)
-                checksum = digest(incoming_path)
-                path = self.directory / checksum
-                # link creates the immutable entry atomically and handles concurrent refreshes.
-                try:
-                    path.hardlink_to(incoming_path)
-                except FileExistsError:
-                    require(digest(path) == checksum, f"Corrupt cache entry: {path}")
-                pin = {
-                    "key": key,
-                    "url": url,
-                    "sha256": checksum,
-                    "bytes": path.stat().st_size,
-                }
-        self.inputs.append(pin)
-        return path
 
 
 @dataclass
@@ -1010,19 +937,22 @@ def main():
         )
         previous = json.loads(args.replay.read_text())
         require(
-            previous.get("version") == 4,
+            isinstance(previous, dict) and previous.get("version") == 4,
             "Unsupported release lock version; refresh with --us-year, --us-display-year and --ca-year to create a release with tracking certificates for every subdivision",
         )
         require(
-            previous["toolchain"] == toolchain(),
+            json.dumps(previous.get("toolchain"), sort_keys=True)
+            == json.dumps(toolchain(), sort_keys=True),
             "GIS toolchain differs from the frozen release",
         )
+        cache = Replay(args.cache, previous.get("inputs"))
         us_year, us_display_year, ca_year = (
             previous["usYear"],
             previous["usDisplayYear"],
             previous["caYear"],
         )
     else:
+        cache = Downloads(args.cache)
         us_year, us_display_year, ca_year = (
             args.us_year,
             args.us_display_year,
@@ -1037,11 +967,10 @@ def main():
     )
     args.output.mkdir(parents=True, exist_ok=True)
     require(not any(args.output.iterdir()), "Candidate output must be empty")
-    cache = SourceCache(args.cache, previous["inputs"] if previous else None)
     release = build_release(cache, args.output, us_year, us_display_year, ca_year)
     if previous is not None:
         require(
-            release == previous,
+            json.dumps(release, sort_keys=True) == json.dumps(previous, sort_keys=True),
             "Replayed input, options or output diverged from the frozen release",
         )
 

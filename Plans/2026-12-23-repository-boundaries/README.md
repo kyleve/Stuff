@@ -11,7 +11,7 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**[06 · RegionKit](06-region-release.md) is ready for discussion in [#820](https://github.com/kyleve/Stuff/pull/820).** December 26, 2026. The owner requested one local command and separate, simple recovery. [The launcher](#how-would-maintainers-run-regionkit) and [interruption trials](#what-can-recovery-throw-away) support restarting the approved update from scratch. [Review](#reviewing-the-regionkit-commands) closed [Q-49–50](#questions-and-resolutions). [05.2](05.2-offline-assembly.md#outcome) remains the latest implementation. [06 awaits authorization](06-region-release.md#refinement-trigger-and-resume-point).
+**Executing [06 · RegionKit](06-region-release.md) in [#820](https://github.com/kyleve/Stuff/pull/820).** December 26, 2026. The owner authorized the [reviewed plan](https://github.com/kyleve/Stuff/blob/8053f2701614ee0ac438be9aabd6f51fd0686bd0/Plans/2026-12-23-repository-boundaries/06-region-release.md). [02](02-boundary-trials.md) and [04.2](04.2-python-fixtures.md#outcome) are complete. [Step 1](06-region-release.md#progress-and-execution-record) is verified. Separate the converter modules and their GIS test directory. [06a](06a-command-ownership.md) remains an outline.
 
 ### Earlier checkpoints
 
@@ -611,7 +611,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 
 ## Execution order and planning horizon
 
-[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md#outcome) and [04a](04a-signing-and-publication.md#outcome) are also complete. [05](05-flyover-and-pages.md#outcome), [05.1](05.1-installer-and-editor.md#outcome) and [05.2](05.2-offline-assembly.md#outcome) complete the Pages work. [06](06-region-release.md) is ready. Four later phases remain outlines. [05a](05a-pages-deployment.md) is superseded.
+[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md#outcome) and [04a](04a-signing-and-publication.md#outcome) are also complete. [05](05-flyover-and-pages.md#outcome), [05.1](05.1-installer-and-editor.md#outcome) and [05.2](05.2-offline-assembly.md#outcome) complete the Pages work. [06](06-region-release.md) is executing. Four later phases remain outlines. [05a](05a-pages-deployment.md) is superseded.
 
 | Proposed order | Stopping point |
 | --- | --- |
