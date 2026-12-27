@@ -371,7 +371,9 @@ Wrap each device’s normal scheduling and publication dependencies in the world
 
 CloudSyncKit’s tests can use the same world with a small fixture independent of Where. Add helpers in the library test suite to inspect outgoing conditions, encoded parts and incoming results before the production code handles them.
 
-For example, let [Where’s test](04-where.md#test-a-linked-move-from-where) hold the second part of one large save on its way to the tablet. Select the part by its position in the manifest for the intended publication. A [conversion](#the-same-edit-on-either-side-of-an-upgrade) can share the original commit ID. The world must resolve the selection to one record or fail on ambiguity. There is no separate stay record to address. Require the hold to trigger so an unexpected one-part save fails the test. Only CloudSyncKit’s tests need to inspect the exact encoded record. [Q-03](README.md#q-03) still governs the live adapter.
+For a fixture with one CloudKit record per part, let [Where’s test](04-where.md#test-a-linked-move-from-where) hold the second part of one large save on its way to the tablet. Select the part by its position in the manifest for the intended publication. A [conversion](#the-same-edit-on-either-side-of-an-upgrade) can share the original commit ID. The world must resolve the selection to one record or fail on ambiguity. There is no separate stay record to address. Require the hold to trigger so an unexpected one-part save fails the test. Only CloudSyncKit’s tests need to inspect the exact encoded record. [Q-03](README.md#q-03) still governs the live adapter.
+
+If the [oversized part experiment](README.md#q-06) uses multiple records per part, target one fragment explicitly. Withhold the last fragment and deliver another twice. Restart before releasing it. The tablet must still show March 10 on both stays. Only after verifying the whole part and the rest of the commit can it show March 12 on both. A duplicate fragment cannot satisfy the manifest.
 
 ### A race the library must catch
 
@@ -513,7 +515,7 @@ Compare separate and combined transfers for [01's offline workloads](01-replay.m
 
 Test new readers against synthetic records encoded by previous writers. Freeze the inputs and expected outcomes independently of the current encoder. A rewritten old fixture could hide a regression. Start with standalone fixtures so this transport check can run independently of 02. [04](04-where.md#when-to-freeze-the-model) integrates the same cases with the model bundle.
 
-Run a new writer → supported older writer → new reader round trip. Give a stay a color, edit its departure on the older writer, restart and verify both the new date and the exact original color bytes and revision. Exercise an older writer creating a stay without a color too.
+Run a new writer → supported older writer → new reader round trip. Give a stay a color, edit its departure on the older writer, restart and verify both the new date and the exact original color bytes and revision. Exercise an older writer creating a stay without a color too. Then [update that older installation in place](README.md#q-19). Return no changes on the next pull. Compare the first color query with the fresh reader’s result.
 
 Read a pre-existing stay on the newer app, change only its departure and inspect the upload. The app must never write an inferred color or exclusion as a side effect. Delay a real color from a compatible newer writer and check that a value shown while reading old data cannot win against it. Separately retry a stale older writer's date patch after the newer writer changes the color or explicitly clears it. Verify the newer color or clear and its revision survive both consolidation and restart.
 
@@ -859,6 +861,14 @@ Simulate a compatible unknown field and an incompatible day-count rule. The latt
 | US-01, US-03 · R-04–06 | Check missing publications, concurrent creation, renewal with a pending upload, a lost receipt, [replacement during download](#when-a-download-outlives-its-commit) and a confirmed account change. |
 | US-03 · R-07, R-09–10 | Publish one verified baseline. Race an upgrade with recording. Replay the same edit on each side of the upgrade and a repair after a deliberate clear. |
 | US-04 · R-11 | Test lost requests and lost replies separately. Exercise the public controls in a standalone consumer. Check requests and queues in the library suite. |
+
+Compare [one published move with a lost reply](README.md#q-15) and [the same move rejected before publication](README.md#q-16). Keep GPS running in both cases. After a restart the move can look pending in either run. Recover the publication evidence. Clear the accepted save without resending it. Keep the rejected save pending until it can be published or an authorized retirement applies.
+
+Hold the [extension’s notification](README.md#q-17) and restart the host app with the shared evidence and a GPS fix queued. Redeliver both to a second device. It must show one evidence item and one fix even if the host never receives the original notification.
+
+Force [one stored part](README.md#q-06) to exceed the request limit even when sent alone. Can the transport divide and reassemble its bytes while preserving the original manifest and retry bytes? Test a delayed original attempt and a lost final reply. Repeat with the checkpoint’s own list of parts.
+
+Before automating [zone recovery](README.md#q-18), establish which reasons the adapter can verify. Once the policy is settled, extend the [handoff model](01a-compaction.md#verification-and-limits) to race an old upload with retirement and new setup. Run `./tla-check CloudSyncKitCompaction`. Require failures for importing an old trip into the new history and for treating an unexplained absence as permission to discard local work. Replay both orders through the adapter. The earlier checks do not cover zone loss.
 
 Before choosing a transport, review [#738’s automated and live cases](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Plans/2026-12-18-where-offline-compatibility/02-protocol-evidence.md#automated-findings) and [its compatibility models](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Where/Specifications/README.md#compatibility-verification). Check handoff, checkpoints and publication with independent evidence. Extend the [bounded publication model](#what-can-change-without-a-new-batch) for the selected design. Challenge cleanup of shared parts before any destructive trial.
 

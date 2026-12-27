@@ -10,6 +10,8 @@ WhereCore declares what changes mean and reads current values through a context.
 
 ## Review focus
 
+- [One move, two devices](#q-15) When can the phone tell the traveler the move reached iCloud? What if [the next upload is blocked](#q-16)?
+- [A missing CloudKit zone](#q-18) Could an automatic retry restore trips the traveler deleted in Settings? What if they were recovering the account instead?
 - [The API Where needs](02-local-contexts.md#design-the-public-api-first) Would moving a shared day or reading a day of GPS history look different to the caller if the database changed?
 - [One stay on two screens](04-where.md#two-forms-for-the-same-stay) Does choosing Spain update both labels immediately? Can a separate sheet cancel its own edit without disturbing either screen?
 - [A ready replacement](04-where.md#what-can-where-show-when-a-prompt-changes) The traveler changes March 12 to 13 and then 14. What prevents a delayed tap from accepting the 13th?
@@ -26,9 +28,9 @@ WhereCore declares what changes mean and reads current values through a context.
 
 ## Planning checkpoint
 
-**December 27, 2026 · Phase 02 design** · [STU-391](https://linear.app/kve/issue/STU-391) · [#754](https://github.com/kyleve/Stuff/pull/754). The owner asked to separate the public API from the choice of local storage. The [previous checkpoint](https://github.com/kyleve/Stuff/blob/9e3dd312ed9b0cb1f83254a7011358e04dfde741/Plans/2026-12-18-cloud-sync-kit/README.md#planning-checkpoint) and [plan review](#plan-review) record the completed experiments and their limits.
+**December 27, 2026 · Phase 02 design** · [STU-391](https://linear.app/kve/issue/STU-391) · [#754](https://github.com/kyleve/Stuff/pull/754). The owner asked for a [comparison with other sync libraries](#what-other-sync-libraries-put-to-the-test) before more API design. Five new questions are open. [Q-06](#q-06) and [Q-09](#q-09) gained new cases. The [prior checkpoint](https://github.com/kyleve/Stuff/blob/7d354585b00321967ef2b78720beff5943486d9f/Plans/2026-12-18-cloud-sync-kit/README.md#planning-checkpoint) records the editor decisions through [confirmation](04-where.md#what-can-where-show-when-a-prompt-changes).
 
-[Q-13](#q-13) settled relationship counts. Under [Q-09](#q-09) the owner chose [stable snapshots](02-local-contexts.md#when-does-a-snapshot-advance) and [comparison of edited fields in the editor](02-local-contexts.md#which-fields-should-the-editor-compare). [Equal assignments](02-local-contexts.md#when-does-an-assignment-create-an-edit) leave the value alone. [Observable lookups](02-local-contexts.md#what-should-a-swiftui-control-bind-to) share one instance per object in an edit context. Independent forms use children. [Reset](02-local-contexts.md#what-does-reset-restore) discards private input and leaves accepted work intact. Direct editor queries include unsaved changes. Ask for [editable copies](02-local-contexts.md#which-projection-should-the-caller-request) explicitly. Ordinary reads report [the first invalid match](02-local-contexts.md#which-errors-can-a-read-throw). The [editor’s reader](02-local-contexts.md#when-does-the-reader-advance) can keep a preview on the last valid revision. A [sheet opened from that reader](02-local-contexts.md#where-does-a-new-editor-save) can see valid private input and submit only its own edits. A relevant edit requires [fresh confirmation](02-local-contexts.md#what-if-the-prompt-is-out-of-date). The [review](04-where.md#what-can-where-show-when-a-prompt-changes) includes a valid replacement when possible. Next, discuss [retry identity](02-local-contexts.md#how-can-the-editor-recognize-a-retry) and [read-only rows](02-local-contexts.md#observe-a-result-across-types). [Q-14](#q-14) tracks when a saved answer is safe to reuse. Compare stores under [Q-12](#q-12) and settle [Q-11](#q-11) before choosing durable formats. No library implementation, personal export, live sync or rollout is authorized here.
+**Next discussion.** Start with [what one save can prove](#q-15) alongside [read-only rows and retry identity](#q-09). Resolve [loss of the iCloud zone](#q-18) before adopting recovery behavior. The public API still comes before the [local store comparison](#q-12). The [phase outlines](#execution-order-and-planning-horizon) remain under review. No library implementation, personal export, live sync or rollout is authorized here.
 
 ## Execution order and planning horizon
 
@@ -48,6 +50,11 @@ The current horizon is the **caller experience in 02 and 04**. The results of 01
 | Decision | What is still missing |
 | --- | --- |
 | [Q-09 · Public API](#q-09) | Settle observation recovery, retries, editor refresh, context access, lifetime declarations, query composition and model registration. |
+| [Q-15 · Publication status](#q-15) | Decide what the caller can learn about one save while GPS continues. |
+| [Q-16 · Rejected uploads](#q-16) | Decide what may pass a blocked save and how to recover it. |
+| [Q-17 · Shared store](#q-17) | Recover extension writes when the main app misses a notification. |
+| [Q-18 · Missing zone](#q-18) | Distinguish a purge in Settings, encrypted-data recovery and an unexplained absence. |
+| [Q-19 · Newly readable fields](#q-19) | Check a compatible in-place upgrade with no new server changes. |
 | [Q-14 · Saved calculations](#q-14) | Identify what lets a device trust a saved result after delayed delivery or restart. |
 | [Q-12 · Local persistence](#q-12) | Compare local-only SwiftData and direct SQLite against the same calls, recovery checks and workloads. |
 | [Q-06 · Complete delivery](#q-06) | Reconcile the [two stalls](03-transport.md#can-a-complete-set-of-commits-still-stall) and preserve decisions through checkpoint cleanup. |
@@ -380,6 +387,23 @@ Give CloudSyncKit’s own integration tests and consumer test suites a declarati
 - [SQLiteData 1.13.0](https://github.com/pointfreeco/sqlite-data/blob/1.13.0/Sources/SQLiteData/Documentation.docc/Articles/CloudKitSync.md#record-conflicts) resolves edits per column. [Figma](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/) orders property edits at its server. Where uses original edit times because connectivity can reverse arrival order.
 - [Couchbase Lite 4.0](https://docs.couchbase.com/couchbase-lite/current/swift/version-vectors.html) tracks the latest version per source. Measure cost by writer count as well as edits. [PowerSync](https://docs.powersync.com/sync/streams/prioritized-sync) can wait for a consistent checkpoint. We still need equivalent evidence for [CloudKit delivery](03-transport.md#what-must-the-receiver-know). These precedents establish no performance or delivery guarantee for Where.
 
+### What other sync libraries put to the test
+
+December 27 · The owner asked for a comparison before continuing the API design. We traced an offline save through local storage, upload, observation and recovery. These are observations from public source and documentation as of this review. The questions are proposals for Where. No library was installed or benchmarked.
+
+| Evidence | What to check in Where |
+| --- | --- |
+| [Firestore for Swift](https://firebase.google.com/docs/reference/swift/firebasefirestore/api/reference/Classes/SnapshotMetadata) reports cached data and pending writes separately. [Waiting for writes](https://firebase.google.com/docs/reference/swift/firebasefirestore/api/reference/Classes/Firestore) covers the writes outstanding at the call. Changing users interrupts the wait. | Can we explain an [incoming change of unknown scope](#q-09) and [one outgoing move](#q-15) without waiting for GPS to stop? |
+| [PowerSync](https://docs.powersync.com/handling-writes/write-path/concepts) documents how a failed transaction can block later uploads. [Automerge’s binary document format](https://automerge.org/automerge-binary-format-spec/) expects contiguous change sequences per actor within a document. | The proposed history has consecutive batches. One writer’s [published save numbers can have gaps](03-transport.md#which-commits-were-published). When may [one save pass another](#q-16)? |
+| [SyncKit at 97dcd91](https://github.com/mentrena/SyncKit/blob/97dcd919d0ab0d9ae903addb5c38cd71fa763ad9/SyncKit/Classes/QSSynchronizer/CloudKitSynchronizer+Sync.swift#L401-L441) responds to a limit error by [halving its batch size](https://github.com/mentrena/SyncKit/blob/97dcd919d0ab0d9ae903addb5c38cd71fa763ad9/SyncKit/Classes/QSSynchronizer/CloudKitSynchronizer+Sync.swift#L552-L559). [CKSyncEngine](https://developer.apple.com/documentation/cloudkit/cksyncengine-5sie5) can send several batches and report each separately. | A smaller request helps with many records. Can we still publish a [large manifest](#q-06) without splitting the atomic change to the history head? |
+| [GRDB 7.10.0](https://github.com/groue/GRDB.swift/blob/v7.10.0/GRDB/Documentation.docc/DatabaseSharing.md#L229-L249) cannot observe another process’s writes through its usual observers. [RxDB](https://rxdb.info/leader-election.html) describes how two instances can both think they lead. | How does [the host app](#q-17) recover a missed write? RxDB’s example concerns JavaScript runtimes. Test overlapping ownership separately on iOS. |
+| [SQLiteData 1.13.0](https://github.com/pointfreeco/sqlite-data/blob/1.13.0/Sources/SQLiteData/CloudKit/SyncEngine.swift#L1461-L1487) deletes tracked records for a purge and queues uploads after an encrypted-data reset. Its [failed save path](https://github.com/pointfreeco/sqlite-data/blob/1.13.0/Sources/SQLiteData/CloudKit/SyncEngine.swift#L1780-L1788) can retry with a new zone. | What happens if [the write fails before the reason for deletion arrives](#q-18)? |
+| [WatermelonDB’s migration sync](https://watermelondb.dev/docs/Sync/Backend) asks for records with nondefault values in newly added columns, even if the records otherwise haven’t changed. | Can a [new reader on the old installation](#q-19) build the right index from preserved fields without another download? |
+
+**What still holds.** A database observer can tell Where to reread a trip. It cannot tell us that iCloud published the trip. Likewise, receiving every change does not settle [the two replay failures](experiment-results.md#when-every-edit-has-arrived). Keep both as controls when comparing approaches.
+
+**Source check.** With the [project’s iOS 27.1 target](../../Tuist/ProjectDescriptionHelpers/ProjectSettings.swift#L4), Swift 6.4.2 and Xcode 27.2, a standalone type check confirmed that `CKSyncEngine.Event.FetchedDatabaseChanges.deletions` exposes `CKDatabase.DatabaseChange.Deletion.Reason`, including `.deleted`, `.purged` and `.encryptedDataReset`. That establishes which Swift type a caller sees. It does not settle [the conflicting recovery guidance](#q-18) or event ordering on a device.
+
 ## Questions and resolutions
 
 The dates below refer to the owner’s design discussions in December 2026 unless a test, source or review is named. The [shared decisions](#shared-decisions) describe the current behavior. The histories record earlier choices, including ones the owner changed.
@@ -532,6 +556,10 @@ December 26 · [Two further cases](experiment-results.md#when-every-edit-has-arr
 
 **Still open.** Verify [all parts of a retained commit](03-transport.md#send-one-outer-commit) and [the original inputs](03-transport.md#verify-the-original-dates) under reordering and retry. [After compaction](03-transport.md#retire-a-whole-commit-tree), verify [shared parts survive cleanup](03-transport.md#reuse-unchanged-checkpoint-parts) and check that a reader can still distinguish the two histories and recover surviving effects without fetching discarded parts. [Q-04](#q-04) governs the full history through a revision.
 
+December 27 · [Smaller batches](#what-other-sync-libraries-put-to-the-test) cannot fix a single oversized record. Apple says [request limits can change](https://developer.apple.com/documentation/cloudkit/ckerror/code/limitexceeded). Suppose a phone saves offline and one part later fails even when sent alone. [02 keeps the exact manifest and parts for retry](02-local-contexts.md#save-current-values-and-pending-work-together). Can the transport split the bytes below the manifest without changing them? If that is impossible, what evidence would permit a different layout for the same unpublished commit? Test a lost reply and a delayed attempt with the original layout. Never publish the save twice.
+
+Apply the same test to the [checkpoint’s own list of parts](03-transport.md#reuse-unchanged-checkpoint-parts). If the list itself grows too large, what must fit in the final conditional write? Try staging the list separately. Interrupt each batch, including after staging finishes but before publication. Only a fully verifiable checkpoint may replace the old one.
+
 <details>
 <summary>December 20–21 · Nested commits, validation, resolution and retention</summary>
 
@@ -645,6 +673,8 @@ December 27 · The owner chose [two trailing closures for Confirm](WhereModel.sw
 
 Can read-only rows use [observed query results](02-local-contexts.md#observe-a-result-across-types)? The remaining Swift spelling is open.
 
+December 27 · The [library comparison](#what-other-sync-libraries-put-to-the-test) exposed an assumption in [the pending calendar](02-local-contexts.md#observe-a-result-across-types). The example already knows which stays a partial move touches. Suppose only a published entry has arrived. Until the [manifest and document](03-transport.md#verify-the-published-manifest) identify the affected records, should the tablet show its last complete snapshot with a general download notice, or pause reports that need the latest data? Try revealing a GPS save in one run and the linked move in another. The two runs must look alike until the tablet has evidence to distinguish them. First launch still waits for the full baseline.
+
 December 27 · The owner confirmed that [assigning the current value](02-local-contexts.md#when-does-an-assignment-create-an-edit) to an `Equatable` field is a no-op. This preserves an existing edit. All ten ordinary fields in the Where sketch support equality. Should v1 require `Equatable` on those field values? The [local edit ID proposal](02-local-contexts.md#how-can-the-editor-recognize-a-retry) distinguishes a retry from a fresh choice without publishing the IDs.
 
 December 27 · The owner chose [comparison in the editor](02-local-contexts.md#which-fields-should-the-editor-compare). Submitting a second choice of France reverses Spain even if the traveler edited the copy before submitting Spain. An untouched departure must preserve the sheet’s move. The [Broadway trial](02-local-contexts.md#can-staging-refresh-the-callers-copy) showed why the result must be independent of whether copies still share storage.
@@ -710,6 +740,70 @@ With a local minimum of one, reject a local save that empties the list. Two vali
 What evidence about a [query’s inputs](02-local-contexts.md#which-changes-matter), including empty ranges and rule versions, lets a device trust a saved result without rereading all the source data? Try local verification that can be discarded and rebuilt. Require a safe read after interruption, history cleanup, replacement and a late write from an obsolete calculation.
 
 Use [#825’s flight arriving before its fixes](https://github.com/kyleve/Stuff/blob/3ae01dbab1d501bd032d7c73fee9fade2ad9d50b/Plans/2026-12-25-where-visit-flight-evidence/02-visit-presence.md#when-a-flight-syncs-before-its-fixes) and [#827’s Nevada correction](04-where.md#when-other-hides-a-changed-visit) as checks. The [completed models](#plan-review) cover neither race. Before choosing a protocol, compare its possible save and verification orders against recalculation from one snapshot.
+
+### Q-15
+
+#### How can Where tell whether one particular save reached iCloud while other work continues?
+
+**Open · R-03–06, R-11.** December 27 · [Firestore](#what-other-sync-libraries-put-to-the-test) lets callers wait for writes already outstanding. For [02’s public API](02-local-contexts.md#design-the-public-api-first), is a status for the whole store enough, or should a caller be able to follow one outer commit or wait for all saves up to a chosen point? Settle this before promising delivery in [Where’s status display](../../Apple/Apps/Where/WhereCore/Sources/Persistence/CloudSyncStatus.swift#L27-L45).
+
+**Illustrative move from March 10 to 12.** Both devices already have the trip. A newer GPS save stays queued after the phone saves the move. This example asks what the phone can prove.
+
+| Step | Phone calendar | Publication evidence on the phone | Tablet calendar |
+| --- | --- | --- | --- |
+| Sheet saves into its parent | March 10 | No outer save yet | March 10 |
+| Parent saves offline | March 12 | Queued | March 10 |
+| Service publishes the move. The phone loses the reply. | March 12 | Still uncertain | March 10 |
+| Tablet verifies and applies the move | March 12 | Still uncertain | March 12 |
+| Phone verifies the [published ID](03-transport.md#which-commits-were-published) | March 12 | Confirmed even with GPS pending | March 12 |
+
+Repeat with the tablet offline throughout. The phone has identical evidence. Publication alone cannot establish that the tablet has applied the move. Try restart, account switch and [expiry with a discarded save](03-transport.md#test-a-forced-resync). An empty queue after replacement cannot stand in for a receipt.
+
+### Q-16
+
+#### If CloudKit keeps rejecting one saved move, can the next GPS fix still sync? What about a second move that builds on the first?
+
+**Open · R-02–05, R-08, R-11.** December 27 · The [comparison](#what-other-sync-libraries-put-to-the-test) separates two questions. Must uploads stay in order? Can the receiver interpret a later change across a gap? Decide what [02 must retain at Save](02-local-contexts.md#save-current-values-and-pending-work-together) before choosing [03’s retry rules](03-transport.md#which-work-belongs-to-the-library).
+
+In the [simulated service](03-transport.md#simulate-sync-across-devices), reject P17 before publication. This phone saved P17 to move both stays from March 10 to 12, then P18 for an unrelated GPS fix, then P19 to move the same stays from 12 to 14. Keep refusing P17 alone. Compare these illustrative outcomes on a second device.
+
+| Which later saves can publish? | What the tablet can show | What the policy would have to justify |
+| --- | --- | --- |
+| Neither | March 10, no new fix | An unrelated fix could be stranded indefinitely. |
+| P18 only | March 10 and the fix | Can the declared inputs prove the fix is independent? |
+| P18 and P19 | The fix, and possibly March 14 | Can the receiver validate the move from 12 to 14 without seeing P17? Otherwise it must wait. |
+
+Restart and compact while P17 is still missing and [its starting revision remains supported](03-transport.md#which-commits-were-published). Verify exactly which saves were published. A later number alone cannot establish that P17 published. Then let the service accept the **unchanged** P17. Compare the final dates, fix, original authors and accepted IDs with uninterrupted delivery. If the traveler edits the move instead, that is a separate save.
+
+Contrast this with a [lost reply](03-transport.md#lose-a-request-or-its-reply) and a [full iCloud account](https://developer.apple.com/documentation/cloudkit/ckerror/code/quotaexceeded). Which failure needs user action? A [completed check-in](03-transport.md#when-can-a-device-edit-offline) still renews access while uploads wait. What evidence of continued eligibility would let that check finish while a save is blocked? None of these outcomes alone permits dropping an eligible save.
+
+### Q-17
+
+#### What must the share extension leave on disk so the app can publish its save even if the notification never arrives?
+
+**Open · R-03, R-05–06, R-11.** December 27 · [Cross-process observation](#what-other-sync-libraries-put-to-the-test) affects the [local store comparison](02-local-contexts.md#compare-local-stores) and [transport ownership](03-transport.md#which-work-belongs-to-the-library). Where’s [share extension](../../Apple/Apps/Where/WhereShareExtension/Sources/ShareViewController.swift#L22-L31) saves evidence in [the shared store](../../Apple/Apps/Where/WhereCore/Sources/Evidence/SharedEvidenceWriter.swift#L36-L53). It has [no iCloud entitlement](../../Apple/Apps/Where/WhereShareExtension/AGENTS.md#L32-L39). The host app publishes. Today the [same signal](../../Apple/Apps/Where/WhereCore/Sources/Persistence/StoreRemoteChangeSource.swift#L20-L37) can prompt a reread for either a sibling write or a CloudKit import. Only the sibling’s new local save needs publication.
+
+Can both processes use the [same local save transaction](02-local-contexts.md#save-current-values-and-pending-work-together) to allocate distinct commit IDs and enqueue exports? Race an extension save with GPS. If a [local write conflict](../../Apple/Apps/Where/WhereCore/Sources/Evidence/SharedEvidenceWriter.swift#L51-L58) prevents a save, retry with valid access. Once both commit, drop the notification and restart the app. It must discover and publish each save once. Redeliver an import and check for no echo. Delay a reply from an earlier host session until a new one takes over. Repeat with [the extension’s access revoked](04-where.md#switching-icloud-accounts) before the save commits. Require no evidence write or upload in that run.
+
+### Q-18
+
+#### What happens to the phone’s history and unsent edits when the CloudKit zone disappears but the traveler stays signed in?
+
+**Open · R-04–06, R-11.** December 27 · Settle this before choosing [recovery in 03](03-transport.md#establish-an-empty-history) or changing [Where’s access rules](04-where.md#use-the-existing-launch-gate). [SQLiteData’s two paths](#what-other-sync-libraries-put-to-the-test) illustrate the risk. Recreating a missing zone could put deleted trips back into iCloud. Clearing the device on every failed lookup could destroy the only copy.
+
+Apple’s [Swift event](https://developer.apple.com/documentation/cloudkit/cksyncengine-5sie5/event/fetcheddatabasechanges/deletions) distinguishes a [purge in Settings](https://developer.apple.com/documentation/cloudkit/ckdatabase/databasechange/deletion/reason-swift.enum/purged) from [encrypted-data recovery](https://developer.apple.com/documentation/cloudkit/ckdatabase/databasechange/deletion/reason-swift.enum/encrypteddatareset). A purge expresses the traveler’s intent to remove cached data too. Apple [directs apps to clear that cache and avoid resending it](https://developer.apple.com/documentation/cloudkit/cksyncenginezonedeletionreason/purged).
+
+For an encrypted-data reset, the Swift reference suggests considering re-upload. The [Objective-C event reference](https://developer.apple.com/documentation/cloudkit/cksyncenginezonedeletionreason/encrypteddatareset) says to delete the cache and avoid resending it. Verify the applicable behavior with Apple before relying on automatic recovery. A missing zone alone cannot establish intent.
+
+Queue the March 12 move offline. Deliver a failed write before the deletion reason, reverse the order, then repeat after restart with the reason unavailable. Which evidence can retire the old history, what happens to never-published edits, and who may start a new one? Race a late upload and a fresh installation against that decision. Preserve [R-05](#preserve-eligible-work-r-05) and [X-03](#exclusions) while the outcome is unknown. This is separate from sign-out and Where’s own Reset.
+
+### Q-19
+
+#### After an app update, how does a field the old app preserved become queryable if no new changes arrive?
+
+**Open · R-01, R-04–05, R-09, R-11.** December 27 · [WatermelonDB’s migration pull](#what-other-sync-libraries-put-to-the-test) exposes a gap between [preserving a field](02-local-contexts.md#adding-a-synced-field) and using it. Resolve it before accepting [compatible model upgrades](04-where.md#when-to-freeze-the-model). The [existing round trip](03-transport.md#replay-past-models) ends on a new reader. Here the same tablet upgrades in place.
+
+The old tablet stored a gold display color it couldn’t interpret, changed the departure and completed sync. Upgrade it offline while still authorized. Can its first query for gold stays use the retained bytes and revision, or must it wait for a rebuild or verified download? Interrupt index building, restart and compare with a fresh reader. Repeat with an explicit clear and with no field ever written. A fallback must not hide gold, invent an edit or turn a partial index into an empty answer.
 
 ## Plan review
 
@@ -783,6 +877,10 @@ An isolated Swift 6.4.2 trial ran the [UI handlers](https://github.com/kyleve/St
 December 27 · Reviewed [the two closures and replacement prompt](WhereModel.swift#L450-L502) from `48c187dd0`. A reader caught that dismissing the old prompt could discard the replacement. Technical review found that a queued review could reopen a dismissed dialog. The [revised example](04-where.md#what-can-where-show-when-a-prompt-changes) checks the active ID before awaiting dismissal and distinguishes edits during validation from edits after a prompt is ready.
 
 A separate Swift 6.4.2 consumer compiled the two trailing closures and failed to compile when either was missing. With a scripted sheet, observation and Confirm shared one replacement. Changing to March 14 during validation skipped the 13th. Changing it after validation required another review. Both runs used one preview request. A queued review could not reopen a dismissed prompt. Storage and access failures called neither handler. The trial supplied the timing and outcomes. Runtime validation and mounted presentation remain unverified.
+
+December 27 · Reviewed the [library comparison](#what-other-sync-libraries-put-to-the-test) and [new questions](#q-15) against `7d354585b`. Independent architecture review identified the missing case before a tablet knows which trip changed. A fresh reader distinguished the [unknown trip](02-local-contexts.md#observe-a-result-across-types) from a known pending move after revision. The [three upload choices](#q-16) now show what the tablet could actually display.
+
+Independent technical review caught the distinction between gaps in one writer’s saves and gaps in published batches. It also checked [renewal during a blocked upload](#q-16) and the [local-only share extension](#q-17). The [delivery example](03-transport.md#inject-the-connection-into-each-device) now separates a logical part from the records that might carry it. Both reviewers rechecked the revisions. The earlier simulations did not test these schedules. No new policy is settled here.
 
 ## Review and delivery
 

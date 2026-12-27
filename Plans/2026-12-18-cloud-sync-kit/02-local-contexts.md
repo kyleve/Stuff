@@ -1453,7 +1453,9 @@ A slow observer may skip superseded snapshots if it catches up to a complete one
 
 After the first sync, use typed references and declared requirements where Where needs them. A missing required member or dependency keeps a commit staged. Report what is pending, retain the last safe result when permitted and allow unrelated complete work. If a query has no safe result, report it as unavailable. Genuinely incompatible active data still triggers the existing lockout. An optional profile can arrive later without suppressing a valid GPS sample. Missing, explicitly cleared and deleted are distinct states.
 
-Illustrative delivery of the same linked move to two compatible devices. The returning tablet has a complete copy with both dates set to March 10. The new phone is downloading the account for the first time. In this example the receiver can already identify which stays are affected from verified evidence. Unidentified bytes alone cannot establish that a particular trip is pending.
+**What if the trip is still unknown?** A returning tablet sees that a new batch exists, but the verified information so far fits either a GPS fix or a move between stays. There is no basis for marking this particular trip pending yet. [Q-09](README.md#q-09) asks whether to show the last complete view with a general download notice or pause reports that depend on the missing information. [The phone’s upload status](README.md#q-15) answers a different question.
+
+**Once the tablet can identify the move**, it can warn about these stays. In this illustrative delivery, the returning tablet has a complete copy with both dates set to March 10. The new phone is downloading the account for the first time.
 
 | Received so far | Returning tablet | New phone |
 | --- | --- | --- |
@@ -1602,6 +1604,8 @@ Let the consumer register an optional callback on the [store](#check-access-befo
 **Next design review.** Review the [field constraint](#when-does-an-assignment-create-an-edit), [retry identity](#how-can-the-editor-recognize-a-retry) and [read-only rows](#observe-a-result-across-types). Walk [an editor with a pending sheet](#advance-an-editor-with-work-in-progress) through refresh, Undo and cancellation. Decide what a caller must pass to a model method. Try [the sample and correction queries](#can-one-query-supply-the-ids-for-another) in all three roles. Check the [lifetime declaration](#how-long-does-a-saved-region-live) against a direct delete and a bulk replacement. Compare [the two registration paths](#describe-the-sync-model). No library work has started.
 
 **Before implementation.** Resolve the API choices that affect the first editor and identify what must survive a save under [Q-06](README.md#q-06). The three completed experiments supply test cases. None demonstrates durability. Agree on the expected results and useful latency and resource targets for [Q-12](README.md#q-12) before measuring either candidate.
+
+Compare the same files after three interruptions. Reopen with [a rejected upload](README.md#q-16) followed by an independent GPS save. Miss [the share extension’s notification](README.md#q-17) after it commits. Upgrade the app with [an unfamiliar field already stored](README.md#q-19) and no incoming changes. Check what each store can recover locally and what it needs from the service.
 
 | Story and requirements | Evidence for refinement |
 | --- | --- |
