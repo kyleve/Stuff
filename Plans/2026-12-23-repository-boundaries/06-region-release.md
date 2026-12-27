@@ -190,7 +190,7 @@ Make the required views explicit in the Python builder. Each of the 77 loggable 
 Keep the [current framing and detail](https://github.com/kyleve/Stuff/blob/97d1f1811d549c1fe1b663efc6953e72995c306f/Apple/Apps/Where/RegionKit/Sources/RegionArtwork.swift#L9-L44). Account for the antimeridian. Use 1/600, 1/240 and 1/60 for medium, small and micro. The two scales serve different purposes.
 
 1. Use the longest projected side of the **original frame** to exclude tiny exterior parts. Keep this frame for the index and use it again to filter tiny holes after simplification.
-2. [Recompute the scale](../../Apple/Apps/Where/RegionKit/Sources/RegionGeometrySimplifier.swift#L17-L25) from the **surviving exteriors** to simplify each closed ring as two arcs. Keep winding, polygon membership and point order. Group sizes with equal original frames in the current order and retain unrounded frame values. [Using the original for both steps](README.md#can-python-generate-all-the-outlines) changed 32 files in the trial.
+2. [Recompute the scale](../../Apple/Apps/Where/RegionKit/Sources/RegionGeometrySimplifier.swift#L17-L25) from the **surviving exteriors** to simplify each closed ring as two arcs. Preserve polygon membership and source vertex order. A thin island that simplifies to a triangle can change signed area even in that order. Reversing the ring would change shipped bytes. Group sizes with equal original frames in the current order and retain unrounded frame values. [Using the original for both steps](README.md#can-python-generate-all-the-outlines) changed 32 files in the trial.
 
 **Validate what the app needs.** Derive the required names from the region and its supported views before generating any files. Check the staged index and files against those requirements. A loop over the files that happen to exist misses an absent file if its index entry is also gone. Reject missing, duplicate, unsafe or unexpected names, including `full` as a reduced name. Require one valid [projection](../../Apple/Apps/Where/RegionKit/Sources/RegionArtworkProjection.swift#L19-L33) per size and a readable, nonempty polygon file. Verify the exact inventory of the generated tree. Ignore unrelated installed resources such as `Localizable.xcstrings`. Fail before publishing a candidate or installing anything.
 
@@ -302,7 +302,7 @@ December 26, 2026. The [first Python plan](https://github.com/kyleve/Stuff/blob/
 
 - [x] Make replay cache-only.
 - [x] Separate conversion and the GIS suite.
-- [ ] Reproduce the offline bundle in Python.
+- [x] Reproduce the offline bundle in Python.
 - [ ] Switch to `./regions`, explicit recovery and the new tests.
 - [ ] Simplify Swift consumption and isolate drawing failures.
 - [ ] Enforce imports, verify acceptance, review and publish.
@@ -313,9 +313,11 @@ The owner authorized [revision `49379c92-62e4-42f2-8fec-a683269e5ccf`](https://g
 
 **Step 2.** Moved conversion into `Tools/gis` and kept the current entry points for the transition. `mise exec -- "$venv/bin/python" -B -m Tools.Testing.run_unittests Apple/Apps/Where/RegionKit/Tools/Tests/GIS` passed 20 tests. Ordinary discovery found only the two Ruby suites. The 13 workflow tests passed. European replay without the North American converter or Canadian topology reproduced all 23 files. Removing the shared geometry functions failed before publication.
 
+**Step 3.** The private build from `Tools/source` matched all 386 shipped files byte for byte on Python 3.12.16 and macOS Python 3.9.6. `diff -qr -x Localizable.xcstrings` found no differences. The size report matched Ruby’s for all 385 unique geometry files, including 234 reduced drawings. The reviewed European lock hash now lives in `Tools/europe.sha256` so a new vintage can update data separately from the reader. Ordinary discovery found seven passing Python cases alongside all 17 Ruby cases. Saved an interrupted Ruby adoption outside the checkout for the switch.
+
 ## Refinement trigger and resume point
 
-Port the offline builder and compare every generated file before replacing either entry point.
+Switch both conversion entry points and the installed writer to `./regions`. Verify recovery with the saved Ruby journal.
 
 ## Outcome
 
