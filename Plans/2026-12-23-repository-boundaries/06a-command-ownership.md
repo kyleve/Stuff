@@ -1,7 +1,7 @@
 # 06a · Make root commands thin and checks independently runnable
 
 - Status: outline
-- Depends on: [01 · Full validation and explicit scopes](01-run-every-test.md), [05 · Hosted Flyover recording](05-flyover-and-pages.md)
+- Depends on: [01 · Full validation and explicit scopes](01-run-every-test.md), [05 · Hosted Flyover recording](05-flyover-and-pages.md), [06 · Build RegionKit’s catalog and outlines in Python](06-region-release.md) for Ruby lint only.
 - Shared context: [Overview](README.md), [STU-407](https://linear.app/kve/issue/STU-407)
 
 ## Summary
@@ -11,6 +11,7 @@ One command that looks like a macro test also runs two unrelated Ruby suites, so
 1. **Keep `./test` as a thin public wrapper.** Delegate to private commands for models, architecture, host checks and native tests. Preserve full runs and explicit scopes. Decide what else a named bundle should run during refinement.
 2. **Let Flyover request a recording directly.** Testing and recording share Apple execution. Only Flyover decides what to export.
 3. **Give specialist tools a platform owner.** Start with `./profile` and `./flaky`. Share setup where it prevents mistakes and preserve each tool’s interpretation of a failed test.
+4. **Check literal Ruby imports across the repository.** Catch cycles even when a command loads a helper only for a rarely used option.
 
 ## What could a macro decision accidentally skip?
 
@@ -26,7 +27,7 @@ The [Flyover command test](../../Apple/Shared/Flyover/Tools/Tests/flyover_test.s
 
 **Keep all four in plain `./test` and full CI.** Have CI request attribution, backup upgrades and macros explicitly on the same Mac. The private backup command can run and report a failure on its own. Keep the Flyover command test and viewer units on the web worker. Keep the separate Mr Review host run when present.
 
-**Decide the focused shortcut in 06a.** Should a local request for macros keep the current grouping or run just the named bundle and its prerequisites? [Q-42](README.md#questions-and-resolutions) leaves that choice open. Either way, CI can request each check directly.
+**Decide the focused shortcut in 06a.** [Q-42](README.md#questions-and-resolutions) stays open. Keeping the current local grouping catches a broken backup before the requested macros start and keeps Node as a prerequisite. Running only the named bundle and its prerequisites could pass locally with that same backup bug. Plain `./test` and full CI would catch it either way.
 
 ## What belongs in a root command?
 
@@ -57,21 +58,31 @@ Two worktrees named `Stuff` currently share `./flaky` output because it uses jus
 
 Start with private Apple implementations under `Tools/Apple/` alongside [`Tools/Web/`](../../Tools/Web). Keep root launchers for existing users and automation. Confirm [test discovery](../../Tools/repository.py) and [import checks](../../.importlinter) still cover the moved code. Choose the exact paths after tracing the callers. No repository-wide move or new command framework is needed.
 
+## How will we check the remaining Ruby commands?
+
+[06](06-region-release.md) removes the only Ruby cycle we found. [The owner chose](README.md#questions-and-resolutions) to keep the **repository-wide** check here. Suppose a command loads a helper, and one option in that helper loads the command again. Lint should flag that cycle even when no test exercises the option.
+
+Use [the Prism and TSort trial](README.md#what-can-a-ruby-package-enforce) with the pinned Ruby. Add `Tools/Architecture/ruby_imports.rb` alongside [the Python check](../../Tools/Architecture/python_imports.py). Read tracked and unignored new files from the [checkout root](../../Tools/repository.rb). Include `.rb`, `.gemspec`, `Gemfile`, `Fastfile`, `Rakefile` and scripts with Ruby shebangs. Resolve literal `require_relative` calls, including guarded calls, `Kernel` receivers and paths with or without `.rb`. Report cycles and self-imports with file and line numbers. Reject invalid syntax and missing or unresolved relative targets.
+
+Make five fixed test imports relative in [Environments](../../Tools/Environments/Tests), [Icons](../../Tools/Icons/Tests/icon_catalog_test.rb) and [the transaction tests](../../Tools/Tests/file_transaction_test.rb). Recheck the three computed loads in the [test runner](../../Tools/Testing/tool_tests.rb), [agent test](../../Tools/Agents/Tests/sync_agents_test.rb) and [signing controller](../../Tools/InstallerKit/signing_preflight.rb). Record what remains invisible. This check covers literal file imports. [08](08-affected-checks.md) still needs to group uncertain consumers.
+
 ## Review focus
 
 - [The Mac step](#what-could-a-macro-decision-accidentally-skip) Can the backup regression still fail the job if no macro tests are requested?
 - [Flyover](#where-should-recording-start) Can a new app record without adding a branch to `./test` or dragging installer fixtures into its build?
 - [The two reports](#which-helpers-should-the-specialist-tools-share) Would sharing an exit policy turn a failed profile green or prevent a flakiness report?
+- [Ruby imports](#how-will-we-check-the-remaining-ruby-commands) Would a new helper that conditionally imports its caller fail lint? Such a cycle can stay dormant in ordinary tests.
 
 ## Refinement trigger and resume point
 
-Schedule this after 06. It needs no RegionKit changes. Before marking 06a ready, trace the callers of named bundles, compare the two local behaviors above and resolve [Q-42](README.md#questions-and-resolutions) with the owner. Start the extraction with a Where recording, then separate the host checks and apply the useful pieces to profiling and flakiness detection.
+The Apple command work can use 01 and 05 alone. Enable the repository-wide check after [06](06-region-release.md) removes the existing cycle. No temporary exemption is needed. Before marking 06a ready, trace the callers of named bundles, compare the two local behaviors above and resolve [Q-42](README.md#questions-and-resolutions) with the owner. Start the extraction with a Where recording, then separate the host checks and apply the useful pieces to profiling and flakiness detection.
 
 - Run a real capture without the root test wrapper, Node or the installer fixture producer. Reject an unregistered or missing method and an empty capture. Check that interrupting the process leaves no writer behind.
 - Compare plain `./test` and full CI against the current inventory, including the viewer units. Check focused runs against the agreed scope. Trace `--build-artifacts` through `--test-artifacts`, snapshot enumeration and shard results.
 - Update the [workflow test](../../Tools/CI/Tests/test_ci_workflows.py) that requires the macro invocation and its environment flag. Check the three host requests and the [web worker’s coverage](../../Tools/CI/Tests/test_web_worker.py). Break the backup test with macros absent. Require a visible failure both alone and in the full run. A macro invocation that reports zero tests must still fail.
 - Replay one failing test through both reporting tools and a failed build through each. Start two same-named worktrees and verify that each retains its own results. Compare discovered tool tests before and after any move.
+- Land the Ruby rule with [its catalog](../../Tools/README.md), mutation tests in `Tools/Architecture/Tests`, the [Lint & Formatting job](../../.github/workflows/ci.yml#L24-L42) that already installs Ruby and [workflow guard](../../Tools/CI/Tests/test_ci_workflows.py). Inject a guarded cycle, a self-import and a three-file cycle. Accept a one-way dependency and ignore comments and strings. Check that ordinary discovery runs the tests.
 
 Use [the trial rule](README.md#which-checks-should-survive-a-trial) to keep lasting coverage small. Keep the existing providers and run-all policy. [07](07-circleci-macos.md) compares ways to group the checks. [07a](07a-ci-migration.md) migrates the agreed jobs. [08](08-affected-checks.md) can estimate savings independently. No test or capture selection starts here.
 
-[US-01–03](README.md#user-stories) and [R-02, R-06–07, R-10, R-12, R-15–16](README.md#requirements) apply. Respect [X-01–03](README.md#not-required-and-explicitly-avoided). See [Q-03, Q-08–09 and Q-41–42](README.md#questions-and-resolutions).
+[US-01–03](README.md#user-stories) and [R-02, R-06–07, R-10, R-12, R-14, R-15–16](README.md#requirements) apply. Respect [X-01–03](README.md#not-required-and-explicitly-avoided). See [Q-03, Q-08–09, Q-27 and Q-41–42](README.md#questions-and-resolutions).
