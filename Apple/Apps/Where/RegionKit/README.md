@@ -41,7 +41,8 @@ into it for lookup. RegionKit depends only on
   tracked set, including water assigned to each jurisdiction. `.all` covers all 77 available regions. `.shared` tracks
   California and New York.
 - **`RegionArtwork.load(for:)`** supplies ordered rings and the projection for
-  a requested region, frame and resolution. Renderers cache their own paths.
+  a requested region, frame and resolution. Cancellation throws `CancellationError`.
+  Renderers cache their own successful paths and projections.
   See [precomputed artwork](#precomputed-artwork) for regeneration.
 - **`RegionGeometryCatalog`** supplies original shoreline geometry for rendering.
   `displayOutlines(for:)` loads one region on demand.
@@ -62,7 +63,7 @@ into it for lookup. RegionKit depends only on
   on its own — so a slow attributor build can be traced to the region
   responsible.
   Load failures carry restricted `LogError` snapshots from the original error.
-  These version-2 events retain their severity and external IDs. Diagnostic export applies the snapshot's field controls.
+  The region load fault includes the region’s external ID. Diagnostic export applies the snapshot’s field controls.
 
 ## Installation
 
@@ -170,8 +171,14 @@ precision as the full display file. Simplification can omit islands or extreme
 vertices. To keep visit dots aligned, each node's `artwork` groups file stems
 that share the same projection before simplification. The center longitude,
 midpoint latitude, width and height are in degrees. Longitude wraps at the
-antimeridian. A missing or unreadable drawing falls back to the original display
-geometry for that request.
+antimeridian. Swift reads only the requested drawing. An explicit `.full`
+request uses the original display polygons and their holes, with the preferred
+extent for Portugal and Spain.
+
+A missing file, corrupt polygon, invalid frame or duplicate size is an export
+error. On request, RegionKit logs a fault with restricted details and asserts
+in debug. Release builds omit just that decoration. An unavailable wide frame
+leaves the ordinary stamp, search and tracking usable.
 
 The [offline builder](Tools/bundle/) writes original boundaries in a fresh
 directory. It reads the staged display files to [frame and simplify each
@@ -283,7 +290,7 @@ Other readers can see individual replacements during installation.
 
 ## Adding a region
 
-Map the publisher ID to a stable app ID in the source adapter. Set the membership and order in [the release format](Tools/release_format.py) and update [app credit](Sources/RegionDataSource.swift). Assign the node's immediate parent, jurisdiction kind, tracking eligibility and both source products. Verify a known interior location, add the applicable membership check and update the compatibility gates before shipping a new writable ID. RegionKit resolves a display name from the optional localization key, the system country name for trackable countries, or the English manifest name.
+Map the publisher ID to a stable app ID in the source adapter. Set membership in [the release format](Tools/release_format.py) and update [app credit](Sources/RegionDataSource.swift). The [North American converter](Tools/gis/north_america.py) sorts subdivisions by name within each country. The catalog preserves their tracking order. For Europe, set the order explicitly in `EUROPE_IDS`. Assign the node's immediate parent, jurisdiction kind, tracking eligibility and both source products. Verify a known interior location, add the applicable membership check and update the compatibility gates before shipping a new writable ID. RegionKit resolves a display name from the optional localization key, the system country name for trackable countries, or the English manifest name.
 
 When adding a publisher source, pass its original coordinates and pinned input hashes to the shared tracking converter. Require an accuracy result for every encoded tracking region from that source. Display uses the cartographic detail appropriate to the app’s maps and artwork. Keep resource directories independent of grouping ancestry.
 
@@ -292,7 +299,7 @@ When adding a publisher source, pass its original coordinates and pinned input h
 Swift Testing in [`Tests/`](Tests), hosted in `StuffTestHost` (so
 `Bundle.module` resolves the generated files at runtime). Attribution, geometry
 (point-in-polygon, bounding box, longitude span), and the geometry catalog are
-covered here. internal types (`GeoJSON`, `GeoPolygon`, `RegionPolygons`) are
+covered here. Internal types (`GeoJSON`, `GeoPolygon`, `RegionPolygons`) are
 reached via `@testable import RegionKit`.
 
 The binary reader and writer are exercised with a shared, hand-checked delta stream and malformed inputs. The source-format tests verify membership, shape completeness and projection. The release CLI tests cover offline rebuild, drift and interrupted adoption.

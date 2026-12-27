@@ -64,6 +64,12 @@ This file complements the root [`AGENTS.md`](../../../../AGENTS.md) and the feat
 - **Missing or corrupt original geometry (or manifest) is a programmer error.**
   The loader logs a `fault` via `RegionLog` *and* `assertionFailure`s (debug).
   In release it degrades to `.other`/an empty catalog rather than crashing.
+- **Fixed drawings load independently.** Decode usable frames even when a sibling
+  is malformed. Treat missing, ambiguous or unreadable sizes as export errors
+  at lookup. Log the region load fault and assert in debug. In release omit
+  the decoration. Only explicit full detail reads original display geometry.
+  Keep interactive map simplification independent. Guard with `RegionArtworkTests`
+  and `RegionCatalogTests`.
 - **Logging goes through `RegionLog`.** That is RegionKit's own `"RegionKit"`
   root scope. Never use `WhereLog`, which it cannot see. Emit into the shared
   `Periscope.shared` so the app's sink still captures it. Span the bundled-data

@@ -304,7 +304,7 @@ December 26, 2026. The [first Python plan](https://github.com/kyleve/Stuff/blob/
 - [x] Separate conversion and the GIS suite.
 - [x] Reproduce the offline bundle in Python.
 - [x] Switch to `./regions`, explicit recovery and the new tests.
-- [ ] Simplify Swift consumption and isolate drawing failures.
+- [x] Simplify Swift consumption and isolate drawing failures.
 - [ ] Enforce imports, verify acceptance, review and publish.
 
 The owner authorized [revision `49379c92-62e4-42f2-8fec-a683269e5ccf`](https://github.com/kyleve/Stuff/blob/8053f2701614ee0ac438be9aabd6f51fd0686bd0/Plans/2026-12-23-repository-boundaries/06-region-release.md) in [#820](https://github.com/kyleve/Stuff/pull/820). On December 27 at 01:45 UTC that head was `8053f2701` on [#819](https://github.com/kyleve/Stuff/pull/819) at `d28bf7587`. Neither PR had outstanding comments, reviews or threads.
@@ -319,9 +319,13 @@ The owner authorized [revision `49379c92-62e4-42f2-8fec-a683269e5ccf`](https://g
 
 In disposable checkouts we stopped processes after moving the installed index or release aside, interrupted both retries and then verified all saved digests. Five cooperating operations waited on the same lock. Help and a check during paused conversion still ran. Python completed the interrupted Ruby adoption without the old candidate, GIS or the builder. The next recovery did nothing. A bad alias surfaced only on a separate generation. Review led to rejecting conflicting repeated options and unrecognized journal entries, checking directory identity on Macs with Data volume aliases, and pinning the exact European input bytes read before acquisition.
 
+**Step 5.** Swift now reads the indexed file on demand. `./ide --no-open`, architecture checks, SwiftFormat and `sync-agents` passed. On iPhone 17 with iOS 27.2, all 104 RegionKit tests, 44 focused packaging and Where UI tests and four picker, summary and welcome snapshots passed. The host backup suite passed all 37 cases.
+
+A disposable macOS build of the same loader and path cache tracked Lisbon and drew two dots for Lisbon and the Azores. Truncating Portugal’s wide file triggered the debug assertion on request. In release, a missing or truncated file produced one fault with restricted location and error fields. Only the wide path and its dots disappeared. Tracking, the stamp and the ordinary watermark still worked with full detail removed. Restoring the file brought both dots back through the same cache. Explicit full detail, cancellation and `.other` passed independently.
+
 ## Refinement trigger and resume point
 
-Make the app a reader of the staged drawings. Verify every required view and the failure policy independently.
+Enforce the import rules for both Python roots. Verify discovery, outputs and acceptance, then review and publish the phase.
 
 ## Outcome
 

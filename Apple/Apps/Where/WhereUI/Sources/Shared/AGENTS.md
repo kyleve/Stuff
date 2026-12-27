@@ -4,7 +4,9 @@ Read the [module contract](../../AGENTS.md) and [repository contract](../../../.
 
 ## Artwork and shared controls
 
-- Keep render-ready paths in the root-injected `RegionOutlinePathCache`; RegionKit owns source outlines and simplification.
+- Keep successful paths and their matching projections in the root-injected `RegionOutlinePathCache`.
+  RegionKit owns fixed drawings and original outlines. If a watermark is unavailable,
+  omit its dots too. Keep existing symbols for missing shapes.
   Use small paths for stamps and micro paths for repeated card/estimate borders.
   Project Locations-card points through the shared `RegionArtworkProjection`, never in a card's `body`.
 - Share regular/compact artwork treatment; compact dimensions belong to the compact style.

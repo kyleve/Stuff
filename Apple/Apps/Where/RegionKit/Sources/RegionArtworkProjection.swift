@@ -74,24 +74,4 @@ public struct RegionArtworkProjection: Hashable, Sendable, Codable {
             y: midLatitude - coordinate.latitude,
         )
     }
-
-    /// Stop as soon as this part reaches the drawing tolerance. Tiny islands
-    /// and lake holes can then be omitted before simplifying or building paths.
-    func reachesExtent(_ extent: CGFloat, ring: [Coordinate]) -> Bool {
-        guard extent > 0 else { return true }
-        guard let first = ring.first else { return false }
-        let origin = point(for: first)
-        var minX = origin.x, maxX = origin.x, minY = origin.y, maxY = origin.y
-        for vertex in ring.dropFirst() {
-            let point = point(for: vertex)
-            minX = min(minX, point.x)
-            maxX = max(maxX, point.x)
-            minY = min(minY, point.y)
-            maxY = max(maxY, point.y)
-            if maxX - minX >= extent || maxY - minY >= extent {
-                return true
-            }
-        }
-        return false
-    }
 }

@@ -3,56 +3,83 @@ import Foundation
 import Testing
 
 struct RegionArtworkTests {
-    @Test func bundledSizesAndFramesMatchDisplayGeometry() async throws {
-        var count = 0
+    @Test func everyRequestedDrawingUsesItsOriginalGeographicFrame() async throws {
+        let lisbon = Coordinate(latitude: 38.72, longitude: -9.14)
+        let azores = Coordinate(latitude: 37.78, longitude: -25.5)
         for region in RegionCatalog.shared.all {
-            let keys = RegionArtwork.Key.bundled(for: region)
-            let node = try #require(RegionCatalog.shared.node(for: region))
-            let artwork = try #require(node.artwork)
-            #expect(artwork.frames.flatMap(\.sizes).sorted() == keys.map(\.filename).sorted())
+            let picker = RegionArtwork.Key.picker(region)
+            let local = RegionArtwork.Key.watermark(region, including: [lisbon])
+            let distant = RegionArtwork.Key.watermark(region, including: [lisbon, azores])
+            let iberia = ["es", "pt"].contains(region.rawValue)
+            #expect(picker.source == .drawing(region.rawValue == "us-HI" ? .mainIslands : .small))
+            #expect(local.source == .drawing(.medium))
+            #expect(distant.source == .drawing(iberia ? .wide : .medium))
+
+            let keys: Set<RegionArtwork.Key> = [
+                .init(region: region, resolution: .micro),
+                .init(region: region, resolution: .small),
+                .init(region: region, resolution: .medium),
+                picker,
+                local,
+                distant,
+            ]
+            let outlines = await RegionGeometryCatalog.displayOutlines(for: region)
+            var requested: Set<String> = []
             for key in keys {
-                let source = try await RegionArtwork.fromSource(for: key)
-                let bundled = try RegionArtwork.bundled(for: key) { try Data(contentsOf: $0) }
-                try #require(bundled == source, "Wrong rings or projection for \(key)")
-                count += 1
+                guard case let .drawing(drawing) = key.source else {
+                    Issue.record("Expected a fixed drawing for \(key)")
+                    continue
+                }
+                requested.insert(drawing.rawValue)
+                let original: [RegionOutline] = if drawing == .mainIslands {
+                    outlines.filter { $0.coordinates.contains { $0.longitude >= -161 } }
+                } else if iberia, drawing != .wide {
+                    outlines.filter { $0.coordinates.contains { $0.longitude >= -11 } }
+                } else {
+                    outlines
+                }
+                let artwork = try #require(try await RegionArtwork.load(for: key))
+                #expect(!artwork.rings.isEmpty)
+                #expect(artwork.projection == RegionArtworkProjection(outlines: original), "\(key)")
+            }
+            let index = try #require(RegionCatalog.shared.node(for: region)?.artwork)
+            #expect(requested == Set(index.projections.keys), "\(region.rawValue)")
+        }
+    }
+
+    @Test func aBrokenDrawingFailsAtTheRequestedFile() {
+        #expect(throws: CocoaError.self) {
+            try RegionArtwork.bundled(.small, for: .california) { url in
+                #expect(url.path.hasSuffix("/Regions/us-CA/display/small.twkb"))
+                throw CocoaError(.fileNoSuchFile)
             }
         }
-        #expect(count == 234)
+        #expect(throws: CocoaError.self) {
+            try RegionArtwork.bundled(.small, for: .california) { _ in Data([0xE6, 0, 1]) }
+        }
     }
 
-    @Test func usesTheRequestedFileAndRecoversFromMissingOrDamagedArtwork() async throws {
-        let key = RegionArtwork.Key.picker(.california)
-        let source = try await RegionArtwork.fromSource(for: key)
-        // A different valid polygon proves that a successful read wins over recovery.
-        let other = RegionArtwork.Key.picker(.newYork)
-        let replacement = try RegionArtwork.bundled(for: other) { try Data(contentsOf: $0) }
-        let loaded = try await RegionArtwork.load(for: key) { url in
-            #expect(url.path.hasSuffix("/Regions/us-CA/display/small.twkb"))
-            let root = url.deletingLastPathComponent().deletingLastPathComponent()
-                .deletingLastPathComponent()
-            return try Data(contentsOf: root.appendingPathComponent("us-NY/display/small.twkb"))
+    @Test(arguments: ["us-CA", "pt", "es"])
+    func fullDetailRetainsOriginalRingsInThePreferredFrame(id: String) async throws {
+        let region = try #require(Region(rawValue: id))
+        let full = try #require(try await RegionArtwork.load(for: .init(
+            region: region,
+            resolution: .full,
+        )))
+        var outlines = await RegionGeometryCatalog.displayOutlines(for: region)
+        if id != "us-CA" {
+            outlines.removeAll { !$0.coordinates.contains { $0.longitude >= -11 } }
         }
-        #expect(loaded?.rings == replacement.rings)
-        #expect(loaded?.projection == source?.projection)
-        let missing = try await RegionArtwork
-            .load(for: key) { _ in throw CocoaError(.fileNoSuchFile) }
-        let damaged = try await RegionArtwork.load(for: key) { _ in Data([0xE6, 0, 1]) }
-        #expect(missing == source)
-        #expect(damaged == source)
+        #expect(full.projection == RegionArtworkProjection(outlines: outlines))
+        #expect(full.rings == outlines.flatMap { [$0.coordinates] + $0.holes })
     }
 
-    @Test func fullDetailAndOtherBypassReducedFiles() async throws {
-        @Sendable func unexpectedRead(_ url: URL) throws -> Data {
-            Issue.record("Unexpected artwork read at \(url)")
-            throw CocoaError(.fileReadUnknown)
+    @Test func otherAndCancellationAreOrdinaryCases() async throws {
+        #expect(try await RegionArtwork.load(for: .picker(.other)) == nil)
+        let cancelled = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await RegionArtwork.load(for: .picker(.newYork))
         }
-        let full = try await RegionArtwork.load(
-            for: .init(region: .california, resolution: .full),
-            read: unexpectedRead,
-        )
-        let outlines = await RegionGeometryCatalog.displayOutlines(for: .california)
-        #expect(full?.rings == outlines.flatMap { [$0.coordinates] + $0.holes })
-        let other = try await RegionArtwork.load(for: .picker(.other), read: unexpectedRead)
-        #expect(other == nil)
+        await #expect(throws: CancellationError.self) { try await cancelled.value }
     }
 }
