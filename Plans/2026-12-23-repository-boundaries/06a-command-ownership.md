@@ -1,6 +1,6 @@
 # 06a · Make root commands thin and checks independently runnable
 
-- Status: executing
+- Status: complete
 - Depends on: [01 · Full validation and explicit scopes](01-run-every-test.md), [05 · Hosted Flyover recording](05-flyover-and-pages.md), [05.1 · Production editor builder](05.1-installer-and-editor.md#outcome) for the web launcher rename, [06 · RegionKit](06-region-release.md#outcome) for Ruby lint only.
 - Shared context: [Overview](README.md), [STU-407](https://linear.app/kve/issue/STU-407)
 
@@ -332,10 +332,12 @@ Compared the inventory by file and test ID. The tool suites passed 712 Python an
 
 **Limits.** The runs above used a local Mac. No signing, release, Pages deployment, hosted daily recording, physical-device or LAN test ran.
 
+**Hosted checks.** [The upper-stack run](https://github.com/kyleve/Stuff/actions/runs/52068543862) at [`fa1aaae41`](https://github.com/kyleve/Stuff/commit/fa1aaae41f5a64d7c4c042c8c0db1284d51fe3a6) passed Lint & Formatting and the lint portion of Web Checks & Tests. [Plan distribution](https://github.com/kyleve/Stuff/actions/runs/52068540153) also passed. The [Mac log](https://github.com/kyleve/Stuff/actions/runs/52068543862/job/160997768695) confirmed 48 Ruby files, 50 relative imports and a successful SF Symbol scan with no missing commands. Seven jobs skipped under the existing policy. Full hosted validation applies on bottom PRs and `main`.
+
 ## Refinement trigger and resume point
 
-Publish the [verification](#acceptance-and-verification) in [#820](https://github.com/kyleve/Stuff/pull/820), then check the upper stack jobs and record the outcome.
+Delivered on [#820](https://github.com/kyleve/Stuff/pull/820). The next planned discussion is [06a.1 · The Fastlane gem](06a.1-fastlane-gem.md#refinement-trigger-and-resume-point). [06b · Web tooling](06b-web-tooling.md#refinement-trigger-and-resume-point) can proceed independently. Both await refinement and separate authorization. The [YAML question](README.md#questions-and-resolutions) stays in 06a.4.
 
 ## Outcome
 
-[Implementation and review fixes](https://github.com/kyleve/Stuff/compare/4b03dcda730edf6fcefa7fd72557b58997d14fcf...7422e6d817edc9e7d348d264485999701bf22f99) passed local verification. Publication and upper-stack checks are pending. [The review](README.md#reviewing-the-command-delivery) covers how to add another command or recording.
+[Phase 06a](https://github.com/kyleve/Stuff/compare/4b03dcda730edf6fcefa7fd72557b58997d14fcf...7422e6d817edc9e7d348d264485999701bf22f99) is available for review in [#820](https://github.com/kyleve/Stuff/pull/820). The root launchers delegate to their owners. Use `./lint` for source checks and `./test` for all models, host checks and native tests. A named request reaches just the requested tests. Flyover records through Apple tooling, and Station Type has its own managed preview commands. The [verification](#final-verification) and [review](README.md#reviewing-the-command-delivery) cover the changed behavior and the limits of the upper stack. No automatic test selection was enabled.

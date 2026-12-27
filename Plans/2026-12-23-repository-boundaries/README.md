@@ -11,7 +11,7 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**[06a · Command ownership](06a-command-ownership.md) is executing in [#820](https://github.com/kyleve/Stuff/pull/820).** December 27, 2026. The owner requested the eight steps after the [command review](#reviewing-the-command-split) and [Ruby review](#reviewing-the-ruby-boundary). All eight steps passed local verification. [Delivery review](#reviewing-the-command-delivery) and [the execution record](06a-command-ownership.md#progress-and-execution-record) cover the result. Next, publish the changes and [confirm upper-stack checks](06a-command-ownership.md#refinement-trigger-and-resume-point). The five migrations and [06b](06b-web-tooling.md) await separate refinement.
+**[06a · Command ownership](06a-command-ownership.md#outcome) is complete in [#820](https://github.com/kyleve/Stuff/pull/820).** December 27, 2026. The owner requested the eight steps after the [command](#reviewing-the-command-split) and [Ruby](#reviewing-the-ruby-boundary) reviews. [Delivery review](#reviewing-the-command-delivery) and [verification](06a-command-ownership.md#final-verification) cover the implementation. The stack remains open. [06a.1 · Fastlane](06a.1-fastlane-gem.md) is next for refinement. [06b · Web tooling](06b-web-tooling.md) can be refined independently. No later implementation has been requested.
 
 ### Earlier checkpoints
 
@@ -769,7 +769,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 
 ## Execution order and planning horizon
 
-[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md#outcome) and [04a](04a-signing-and-publication.md#outcome) are also complete. [05](05-flyover-and-pages.md#outcome), [05.1](05.1-installer-and-editor.md#outcome) and [05.2](05.2-offline-assembly.md#outcome) complete the Pages work. [06](06-region-release.md#outcome) completed the RegionKit work. [06a](06a-command-ownership.md) is executing. [06a.1–5](#where-should-ruby-stop), [06b](06b-web-tooling.md), 07, 07a and 08 remain outlines. [05a](05a-pages-deployment.md) is superseded.
+[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md#outcome) and [04a](04a-signing-and-publication.md#outcome) are also complete. [05](05-flyover-and-pages.md#outcome), [05.1](05.1-installer-and-editor.md#outcome) and [05.2](05.2-offline-assembly.md#outcome) complete the Pages work. [06](06-region-release.md#outcome) completed the RegionKit work. [06a](06a-command-ownership.md) completed the [command split](06a-command-ownership.md#outcome). [06a.1–5](#where-should-ruby-stop), [06b](06b-web-tooling.md), 07, 07a and 08 remain outlines. [05a](05a-pages-deployment.md) is superseded.
 
 | Proposed order | Stopping point |
 | --- | --- |
