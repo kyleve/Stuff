@@ -88,7 +88,7 @@ export function tileRelief(mosaic: Mosaic, view: View, width: number, height: nu
         data: new Uint8ClampedArray(width * height * 2),
         pitch: width / view.width,
         top: view.y + mosaic.inset,
-        reflectStrip: reflectsTube(mosaic),
+        reflectStrip: !wall || reflectsTube(mosaic),
         // A custom wallpaper can move the post away from the image center.
         post: wall && backgroundFor(mosaic.design) === 'woodside' ? mosaic.width / 2 - view.x : undefined,
     };
@@ -135,6 +135,14 @@ function paintTiles(
     const raised = !!mosaic.design.tablet || plaque || (wallVisible && !!mosaic.design.background);
     const ceramic = !!mosaic.design.tablet && mosaic.design.tablet !== 'broadway' && mosaic.design.tablet !== 'panel';
     const shadow = Math.max(1, Math.round(pitch * 0.48));
+    const { lighting = 'station' } = mosaic.design;
+    const strip = relief?.reflectStrip && (lighting === 'station' || lighting === 'night');
+    // At preview size a piece can be only three pixels wide. Broaden
+    // the reflected line as it shrinks, reducing its peak at the same time.
+    const blur = .14 + .45 / pitch;
+    const tube = strip ? (lighting === 'night' ? .22 : 1) * Math.sqrt(.14 / blur) : 0;
+    const glassLight = tube * (ind ? .5 : .26);
+    const borderLight = tube * (ind ? .36 : .16);
     for (let row = 0, i = 0; row < height; row++) {
         const y = view.y + (row + 0.5) * scale;
         const overhead = 1.01 - 0.0033 * min(25, max(-25, y - mosaic.height / 2));
@@ -165,10 +173,11 @@ function paintTiles(
             const fleck = noise(x * 17 + 19, y * 17 + 73);
             const offCenter = min(1.8, abs((x - lightCenter) * falloff));
             const chip = wear * max(0, rough + fleck - 0.39) * 0.29;
-            const joint = (large ? 0.06 : 0.03) + rough * 0.028 + fleck * 0.016 + cloud * 0.012 + chip;
+            const glass = !large && !cast;
+            const joint = (glass ? .044 : large ? .06 : .03) + rough * .028 + fleck * .016 + cloud * .012 + chip;
             const rim = d[i] * scale - joint;
             const amount = clamp(0.5 + rim * min(49, pitch * 1.03));
-            const edge = 1 - clamp(rim / (cast ? 0.25 : large ? 0.125 : 0.076));
+            const edge = 1 - clamp(rim / (cast ? 0.25 : large ? 0.125 : 0.065));
             let bevel = 0;
             if (edge > 0 && col > 0 && col + 1 < width && row > 0 && row + 1 < height) {
                 const normal = (d[i + width] - d[i - width]) * 0.51 + (d[i + 1] - d[i - 1]) * 0.21;
@@ -177,23 +186,35 @@ function paintTiles(
             if (finish?.(tile, i, x, y, edge, bevel, cloud, rough, fleck, dust, offCenter)) continue;
             const u = cast ? clamp((x - tile.x) / 24 + .5) - .5 : (x - tile.x) / (large ? 6 : 1);
             const v = cast ? clamp((y - tile.y) / 16 + .5) - .5 : (y - tile.y) / (large ? 4 : 1);
-            const light = overhead - 0.066 * offCenter ** 2 + 0.1 * noise(x * 0.078, y * 0.089);
+            const light = overhead - .06 * offCenter ** 2 + .071 * noise(x * 0.078, y * 0.089);
             const edgeDistance = max(-x, x - mosaic.width, -y, y - mosaic.height);
             const patina = clamp((noise(x * 0.22 - 21, y * 0.21) + 0.03) * 2) * wear;
-            let face = (u * tile.tiltX + v * tile.tiltY) * 15 + cloud * 10 + rough * 6;
-            let glaze = (1 - 0.65 * v + 0.2 * u) * (ind ? 0.31 : 0.2) * clamp((tile.gloss - 0.77) / 0.23) ** 4;
+            let face = (u * tile.tiltX + v * tile.tiltY) * 12 + cloud * 6 + rough * 3;
+            let glaze = (1 - 0.65 * v + 0.2 * u) * (glass ? .08 : .2) * clamp((tile.gloss - 0.77) / 0.23) ** 4;
             if (wall) {
                 // In 3D the reflected strip follows the actual surface normal.
                 const reflection =
                     y + mosaic.inset + 1.54 + 0.24 * cloud + 0.07 * rough + tile.tiltY * 0.82 + u * tile.tiltX;
                 face +=
                     (relief ? 0 : clamp((1.06 - abs(reflection)) / 0.56) * 44 * gloss) -
-                    10 -
+                    5 -
                     (tile.material === 'porcelain' ? 0 : 24 * clamp((mosaic.inset + 0.62 - edgeDistance) * 1.6));
             } else if (large) {
                 face -= 12 * clamp(1 - min(edgeDistance - mosaic.inset + 4, mosaic.inset - edgeDistance) * 1.7);
-            } else {
-                glaze += (ind ? 0.18 : 0.038) * clamp(1 - abs(y - 0.6 * rough - 2 * tile.tiltY - 1.8) * 0.35);
+                if (borderLight && y < 0) {
+                    const slope = v + .18 * tile.tiltY + .12 * u * tile.tiltX + .09 * cloud;
+                    glaze += borderLight * (.19 + tile.gloss) * clamp(1 - abs(slope - .41) * 2.6) ** 2 * (1 - edge);
+                }
+            } else if (glass && glassLight && y < 18) {
+                // Each small glass face is slightly convex. Where its slope
+                // reflects the tube it catches a short, broken ribbon of light.
+                // Evaluate it in tile space before a small preview loses the curve.
+                const skew = .54 * tile.tiltY + .26 * u * tile.tiltX + .042 * rough + .078 * u * u;
+                const ray = v + skew + .012 * (y + mosaic.inset + 1.8);
+                const line = clamp(1 - abs(ray) / blur);
+                const envelope = clamp(1 - abs(y + 1.2 * cloud - 2.4) * .065);
+                glaze += glassLight * envelope ** 2 * (.11 + 1.4 * tile.gloss ** 2)
+                    * (.055 + 1.65 * line) * (1 - .9 * edge);
             }
             if (raised && row >= shadow && col >= shadow / 3) {
                 // The same relief drives the 3D height map and casts a short
@@ -209,7 +230,7 @@ function paintTiles(
                 // wall tiles were added when framing the wallpaper.
                 const bed = noise(tile.x * 3.1, tile.y * 3.1);
                 const slope = (u * tile.tiltX + v * tile.tiltY) * (large ? 76 : 42);
-                const lip = 1 - clamp(rim / ((large ? .16 : .095) * (1 + .65 * bed)));
+                const lip = 1 - clamp(rim / ((large ? .16 : glass ? .058 : .095) * (1 + .65 * bed)));
                 const crown = 8 * (1 - min(1, u * u + v * v));
                 const level = cast ? 158 + 44 * tile.elevation : wall ? 159 : 206;
                 const surface = level + (cast ? 12 : 44) * bed + slope + crown - 147 * lip * lip + cloud * 5 + rough;
@@ -222,13 +243,13 @@ function paintTiles(
             glaze = min(0.92, glaze * gloss);
             const body = amount * (light * exposure * (1 - 0.14 * edge) - glaze);
             const shine = amount * (face + bevel + glaze * 250);
-            const grit = dust * (large ? 6 : 12) + fleck * 7;
+            const grit = dust * (large ? 4 : 7) + fleck * 5;
             const mortar = cloud * 29 + rough * 44 + fleck * 45 + dust * 28;
             const ground = light * (1 - amount);
             const common = shine + ground * mortar + grit;
             pixels[4 * i] = tile.rgb[0] * body + common + ground * red;
             pixels[4 * i + 1] = tile.rgb[1] * body + common + ground * green - patina * 4;
-            pixels[4 * i + 2] = tile.rgb[2] * body + common + ground * blue - patina * 14;
+            pixels[4 * i + 2] = tile.rgb[2] * body + common + ground * blue - patina * 14 + amount * glaze * 19;
             pixels[4 * i + 3] = 255;
         }
     }
