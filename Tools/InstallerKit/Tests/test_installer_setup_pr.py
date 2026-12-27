@@ -12,7 +12,7 @@ from Tools.InstallerKit.installer_setup_pr import (
     checkout,
     read_pull_request,
     recheck_pull_request,
-    request_publication,
+    publication_request,
 )
 
 
@@ -37,10 +37,12 @@ class InstallerSetupPRTests(unittest.TestCase):
             {"state": "closed"},
             {"mergeable": None},
             {"mergeable": False},
+            {"head": None},
             {"head": {"repo": None}},
             {"base": {"repo": {"full_name": "other/repo"}}},
             {"head": {"sha": "main", "repo": {"full_name": REPOSITORY}}},
             {"labels": None},
+            {"labels": [{}]},
         ):
             with self.subTest(changes=changes), self.assertRaises(ValueError):
                 read_pull_request(
@@ -65,7 +67,7 @@ class InstallerSetupPRTests(unittest.TestCase):
                 self.subTest(changes=changes),
                 self.assertRaisesRegex(ValueError, "changed"),
             ):
-                request_publication(pr, command)
+                publication_request(pr, command)
             self.assertEqual(
                 command.call_count, 1
             )  # Only the read; never label or dispatch.

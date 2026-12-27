@@ -22,6 +22,8 @@ class SigningWorkflowTest < Minitest::Test
       FileUtils.cp(File.join(__dir__, 'support/signing_tools.py'), path(tool))
       File.chmod(0o755, path(tool))
     end
+    # A regular package on PYTHONPATH can shadow the controller’s Tools namespace.
+    File.write(path('Tools/__init__.py'), 'raise RuntimeError("loaded caller package")')
     # The selected source contributes project files only.
     %w[Gemfile fastlane/Fastfile Tools/InstallerKit/signing_project.py .github/installer-signing-apps.json].each do |file|
       File.write(path(file), 'abort "used source controller"')
@@ -32,6 +34,7 @@ class SigningWorkflowTest < Minitest::Test
       'BUNDLE_FROZEN' => 'true', 'FASTLANE_SKIP_UPDATE_CHECK' => '1', 'FASTLANE_OPT_OUT_USAGE' => '1',
       'CI' => nil, 'CIRCLECI' => nil, 'MATCH_PASSWORD' => 'fixture', 'TUIST_DEVELOPMENT_TEAM' => 'TESTTEAM01',
       'INSTALLER_API_KEY_PATH' => path('key.json'), 'TUIST_WHERE_ADHOC_APP_PROFILE' => 'stale',
+      'INSTALLER_SIGNING_PYTHON' => 'python3', 'PYTHONPATH' => @source,
       'FIXTURE' => @source, 'EVENTS' => path('events'), 'FAIL' => nil, 'AUDIENCE' => nil
     }
   end
@@ -125,10 +128,14 @@ class SigningWorkflowTest < Minitest::Test
   end
 
   def test_failed_resolution_or_registration_stops_before_refresh
-    @env['AUDIENCE'] = 'production'
+    # Only the selected interpreter sees this invalid audience. A PATH lookup would sign.
+    python = path('controller python')
+    File.write(python, "#!/bin/bash\nexport AUDIENCE=production\nexec python3 \"$@\"\n")
+    File.chmod(0o755, python)
+    @env['INSTALLER_SIGNING_PYTHON'] = python
     run_lane('register_install_device', failure: 'WHERE_AUDIENCE')
     assert_empty @events
-    @env.merge!('AUDIENCE' => nil, 'FAIL' => 'register')
+    @env.merge!('INSTALLER_SIGNING_PYTHON' => 'python3', 'FAIL' => 'register')
     run_lane('register_install_device', failure: 'register failed')
     assert_equal ['register'], @events.keys
   end

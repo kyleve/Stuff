@@ -34,6 +34,10 @@ class InstallerApp:
     source_directory: Optional[str] = None
 
     @property
+    def enable_variable(self):
+        return f"{self.id.upper().replace('-', '_')}_DISTRIBUTION_ENABLED"
+
+    @property
     def metadata(self):
         return {
             "id": self.id,
@@ -135,8 +139,7 @@ def enabled_apps(variables, apps_path=REGISTRY, signing_path=SIGNING_REGISTRY):
     """The label opts into enabled registrations, never infers an app from PR text."""
     selected = []
     for app in load_apps(apps_path).values():
-        variable = f"{app.id.upper().replace('-', '_')}_DISTRIBUTION_ENABLED"
-        if variables.get(variable) == "true":
+        if variables.get(app.enable_variable) == "true":
             archive_product(app.id, apps_path, signing_path)
             selected.append(app.id)
     return selected

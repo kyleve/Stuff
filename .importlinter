@@ -56,6 +56,17 @@ forbidden_modules =
     Tools.InstallerKit.circleci_archive
     Tools.InstallerKit.signing_profiles
     Tools.InstallerKit.signing_project
+    Tools.InstallerKit.signing_command
+    Tools.InstallerKit.signing_lane
+
+[importlinter:contract:project-check]
+name = The project checker called by Fastlane must not load the signing commands
+type = forbidden
+source_modules =
+    Tools.InstallerKit.signing_project
+forbidden_modules =
+    Tools.InstallerKit.signing_command
+    Tools.InstallerKit.signing_lane
 
 [importlinter:contract:publication]
 name = Signing and download must not load setup or publication tools
@@ -63,6 +74,7 @@ type = forbidden
 source_modules =
     Tools.InstallerKit.circleci_archive
     Tools.InstallerKit.signing_project
+    Tools.InstallerKit.signing_lane
     Tools.InstallerKit.circleci_distribution
 forbidden_modules =
     Tools.InstallerKit.installer_setup

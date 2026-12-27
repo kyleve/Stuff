@@ -95,6 +95,9 @@ Each app has a separate GitHub artifact. All apps for one PR or main share a wor
 
 ### Automated signing setup
 
+All four `./signing` commands and [Where’s archive wrapper](../../Apple/Apps/Where/archive) require the controller’s [pinned Python](../../.mise.toml), including help and dry runs.
+Install mise and run `mise install python` in the trusted checkout. Help needs no Fastlane installation.
+
 Use the shared [Apple account and signing setup](../../Apple/Apps/Where/DISTRIBUTION.md#one-time-setup) first.
 Complete phase 1 for each new app, even when the team already distributes other apps.
 `./signing setup` creates or refreshes certificates and profiles through Match. It does not create Apple App IDs or configure capabilities.
@@ -142,17 +145,21 @@ For an existing source checkout, use:
 Omit both `--source` and `--pr` to use the current controller checkout.
 Without `--pr`, setup prepares profiles and enables distribution; it does not request publication.
 Do not combine `--source` and `--pr`.
-Setup checks that both app registrations match `main` before it refreshes signing.
-It delegates profile preparation to `./signing refresh`, using the controller's locked Fastlane dependencies.
-It checks `main` again after refresh, then sets `<APP_ID>_DISTRIBUTION_ENABLED=true` in the controller's GitHub repository.
+Setup compares both controller entries for the app with the same `main` commit before refreshing profiles.
+It uses the same [launcher](signing_lane.py) as `./signing refresh` and waits for the controller’s locked Fastlane lane.
+After refresh it compares both entries with `main` again before setting `<APP_ID>_DISTRIBUTION_ENABLED=true`.
+A change to the selected local entries during tool installation stops refresh. A change during refresh stops enablement.
+An unrelated app change can proceed.
+
+If an observed `installable` label disappears, setup stops. It leaves an already enabled app enabled.
+If a write was sent but its response was lost, check the variable, PR and Actions before retrying.
+The [command](signing_command.py) resolves `--source` and `--output` from the caller’s directory. The controller owns the bundle and the signing checks.
 The variable uses uppercase app IDs with hyphens replaced by underscores.
 Mr Review uses `MRREVIEW_DISTRIBUTION_ENABLED`, Throw uses `THROW_DISTRIBUTION_ENABLED` and Where uses `WHERE_DISTRIBUTION_ENABLED`.
 
 A failed refresh or changed registration leaves the enable variable unchanged.
 PR setup also checks the head, state, label, and mergeability again before refresh, enablement, and publication.
 If these checks fail, setup stops and reports the completed steps.
-If enabling fails after refresh, the command reports that signing completed. Correct GitHub access and rerun setup.
-If publication fails after enablement, signing and enablement remain complete. Check the PR and Actions before another request.
 The dry run checks registration and PR eligibility, then prints the plan.
 It does not prompt for credentials, create a checkout, install tools, change signing assets, or modify GitHub state.
 It does not validate Apple credentials, build integration, or device installation.
@@ -196,7 +203,7 @@ New apps reuse publication and update logic. They do not need another site or a 
 ## Website development
 
 [The Astro project](../../Web/InstallerKit/README.md) contains the Astro templates and local preview commands.
-From the root, run `mise install` and `mise exec -- npm ci`. The site needs the pinned Python, uv and Node. Signing and archive commands that start before mise import the shared definitions from the trusted checkout using system Python 3.9 or later.
+From the root, run `mise install` and `mise exec -- npm ci`. The site needs the pinned Python, uv and Node. The archive eligibility check starts before mise and imports the shared definitions from the trusted checkout with system Python 3.9 or later.
 
 [The launcher](installer_site_data.py) gives [the installed producer](Catalog/src/installer_catalog/__main__.py) local catalogs, a repository and feed URL, public registration fields and a root for artwork. Install the tools before building. The [local build command](../../Web/InstallerKit/README.md#production-build) takes a catalog file and needs no credentials.
 

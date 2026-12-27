@@ -70,7 +70,7 @@ class StuffSigning
 
   def project(command, *arguments, input: '')
     result, status = Open3.capture2(
-      'python3', '-B', '-m', 'Tools.InstallerKit.signing_project', command,
+      ENV.fetch('INSTALLER_SIGNING_PYTHON'), '-E', '-B', '-S', '-m', 'Tools.InstallerKit.signing_project', command,
       '--source', @source, '--app', @app, *arguments, chdir: @controller, stdin_data: input
     )
     raise SystemExit, (status.exitstatus || 1) unless status.success?

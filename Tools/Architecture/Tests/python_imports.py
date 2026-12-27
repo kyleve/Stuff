@@ -13,7 +13,8 @@ from Tools.repository import repository_root
 
 CHECKER = "Tools/Architecture/python_imports.py"
 REGIONKIT = "Apple.Apps.Where.RegionKit.Tools"
-SIGNING = ("circleci_archive", "signing_profiles", "signing_project")
+SIGNING_COMMANDS = ("signing_command", "signing_lane")
+SIGNING = ("circleci_archive", "signing_profiles", "signing_project", *SIGNING_COMMANDS)
 PUBLICATION = (
     "installer_setup",
     "installer_setup_credentials",
@@ -274,7 +275,12 @@ class PythonImportTests(unittest.TestCase):
     def test_signing_and_download_cannot_reach_setup_or_publication_through_a_helper(
         self,
     ):
-        callers = ("circleci_archive", "circleci_distribution", "signing_project")
+        callers = (
+            "circleci_archive",
+            "circleci_distribution",
+            "signing_project",
+            "signing_lane",
+        )
         for command in callers:
             self.write_installer_module(command, "archive_request")
         self.write_installer_module("archive_request", "ipa")
@@ -284,6 +290,21 @@ class PythonImportTests(unittest.TestCase):
             failure="Signing and download must not load setup or publication tools BROKEN"
         )
         for name in (*callers, "archive_request", *PUBLICATION):
+            self.assertIn(f"Tools.InstallerKit.{name}", report)
+
+    def test_project_check_cannot_reach_back_into_signing_commands(self):
+        self.write_installer_module(
+            "signing_command", "installer_setup", "signing_lane"
+        )
+        self.write_installer_module("installer_setup", "signing_lane")
+        self.write_installer_module("signing_project", "project_helper")
+        self.write_installer_module("project_helper", "signing_profiles")
+        self.lint()
+        self.write_installer_module("project_helper", *SIGNING_COMMANDS)
+        report = self.lint(
+            failure="The project checker called by Fastlane must not load the signing commands BROKEN"
+        )
+        for name in ("signing_project", "project_helper", *SIGNING_COMMANDS):
             self.assertIn(f"Tools.InstallerKit.{name}", report)
 
     def test_download_cannot_reach_signing_tools(self):
