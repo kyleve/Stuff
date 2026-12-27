@@ -11,6 +11,7 @@ WhereCore declares what changes mean and reads current values through a context.
 ## Review focus
 
 - [The API Where needs](02-local-contexts.md#design-the-public-api-first) Would moving a shared day or reading a day of GPS history look different to the caller if the database changed?
+- [A picker and a summary in two windows](04-where.md#two-forms-for-the-same-stay) Which controls share the traveler’s edit? Should accepting the sheet advance an untouched date on the form?
 - [A snapshot held across a sync](02-local-contexts.md#when-does-a-snapshot-advance) What should Show Latest Changes do with an accepted sheet? A new neighbor can change which stays a move would affect.
 - [Spain twice](02-local-contexts.md#how-can-the-editor-recognize-a-retry) Can the editor recognize a repeat submission after the traveler has picked France again?
 - [Returning to France](02-local-contexts.md#what-would-resetting-a-draft-do) Should resetting the form leave Spain staged? Both reset and choosing France put France back on screen.
@@ -24,7 +25,7 @@ WhereCore declares what changes mean and reads current values through a context.
 
 **December 27, 2026 · Phase 02 design** · [STU-391](https://linear.app/kve/issue/STU-391) · [#754](https://github.com/kyleve/Stuff/pull/754). The owner asked to separate the public API from the choice of local storage. The [previous checkpoint](https://github.com/kyleve/Stuff/blob/9e3dd312ed9b0cb1f83254a7011358e04dfde741/Plans/2026-12-18-cloud-sync-kit/README.md#planning-checkpoint) and [plan review](#plan-review) record the completed experiments and their limits.
 
-[Q-13](#q-13) settled relationship counts. Under [Q-09](#q-09) the owner chose [stable snapshots](02-local-contexts.md#when-does-a-snapshot-advance) and [comparison of edited fields in the editor](02-local-contexts.md#which-fields-should-the-editor-compare). [Equal assignments](02-local-contexts.md#when-does-an-assignment-create-an-edit) leave the draft alone. Next, review [retry identity](02-local-contexts.md#how-can-the-editor-recognize-a-retry), [reset](02-local-contexts.md#what-would-resetting-a-draft-do) and editor refresh. [Q-14](#q-14) tracks when a saved answer is safe to reuse. Compare stores under [Q-12](#q-12) and settle [Q-11](#q-11) before choosing durable formats. No library implementation, personal export, live sync or rollout is authorized here.
+[Q-13](#q-13) settled relationship counts. Under [Q-09](#q-09) the owner chose [stable snapshots](02-local-contexts.md#when-does-a-snapshot-advance) and [comparison of edited fields in the editor](02-local-contexts.md#which-fields-should-the-editor-compare). [Equal assignments](02-local-contexts.md#when-does-an-assignment-create-an-edit) leave the draft alone. Next, discuss [observable instances](02-local-contexts.md#what-should-a-swiftui-control-bind-to), [retry identity](02-local-contexts.md#how-can-the-editor-recognize-a-retry), [reset](02-local-contexts.md#what-would-resetting-a-draft-do) and editor refresh. [Q-14](#q-14) tracks when a saved answer is safe to reuse. Compare stores under [Q-12](#q-12) and settle [Q-11](#q-11) before choosing durable formats. No library implementation, personal export, live sync or rollout is authorized here.
 
 ## Execution order and planning horizon
 
@@ -43,7 +44,7 @@ The current horizon is the **caller experience in 02 and 04**. The results of 01
 
 | Decision | What is still missing |
 | --- | --- |
-| [Q-09 · Public API](#q-09) | Settle draft reset and retries, editor refresh, context access, lifetime declarations, query composition and model registration. |
+| [Q-09 · Public API](#q-09) | Settle observable form ownership, draft reset and retries, editor refresh, context access, lifetime declarations, query composition and model registration. |
 | [Q-14 · Saved calculations](#q-14) | Identify what lets a device trust a saved result after delayed delivery or restart. |
 | [Q-12 · Local persistence](#q-12) | Compare local-only SwiftData and direct SQLite against the same calls, recovery checks and workloads. |
 | [Q-06 · Complete delivery](#q-06) | Reconcile the [two stalls](03-transport.md#can-a-complete-set-of-commits-still-stall) and preserve decisions through checkpoint cleanup. |
@@ -231,6 +232,7 @@ Preserve Swift value semantics and the ability to create values without a databa
 | Commit | An identifiable unit applied atomically to one context. Only the saved outer tree is transferred. Its identity and authored content stay fixed across batching, retries and delivery in parts. |
 | ReadSnapshot | A [stable local view](02-local-contexts.md#when-does-a-snapshot-advance) tied to a read revision. Retain it for later lookups. A separate `Snapshot<PlannedStay>` carries one stay and its original revision for editing. Neither proves all remote history has arrived. |
 | Draft | A [detached editable value](02-local-contexts.md#when-does-the-editor-see-spain) with its starting values and revisions, current values and a record of which fields were edited. |
+| Observable draft | Proposed [reference to one editable instance](02-local-contexts.md#what-should-a-swiftui-control-bind-to). Controls sharing the instance see edits as they happen. Another instance can edit the same stay independently. |
 | Context | A scope for reading, observing and applying commits. An editor can undo its newest pending commit or discard all staged work. Only the outer save makes editing work durable and visible to root readers. An import context persists pending input separately. |
 
 ## What Where actually needs
@@ -252,7 +254,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 - **US-01** A traveler changes the destination on a phone and extends the stay on an offline tablet. They keep both independent changes when both devices can still sync incrementally.
 - **US-02** Someone editing linked stays can dismiss a sheet, undo pending commits newest first while preserving earlier work, or cancel the whole editor. Other screens see only complete saves. An unresolved trip cannot stop independent work.
 - **US-03** A traveler sets up a history online, adds regions on two devices and can finish on a tablet with recording off. They can defer a shared upgrade while the older phone keeps recording. A replacement phone waits for a complete history before offering setup. Returning devices follow the [offline access](#before-the-first-edit) and [account rules](#leaving-an-icloud-account).
-- **US-04** A Where developer can declare a rule once for saves, rollback and imports. They can reuse a query to read, observe and calculate a result. Before merging, they can see what changed in the sync model and how it affects older devices. They can describe how an upgrade handles both existing records and queued saves using the same domain types as their app. In their own tests they can check the trip each device shows after merging edits and reproduce sync failures.
+- **US-04** A Where developer can declare a rule once for saves, rollback and imports. They can bind controls to an editable instance generated from a model declaration. They can reuse a query to read, observe and calculate a result. Before merging, they can see what changed in the sync model and how it affects older devices. They can describe how an upgrade handles both existing records and queued saves using the same domain types as their app. In their own tests they can check the trip each device shows after merging edits and reproduce sync failures.
 
 ## Requirements
 
@@ -273,6 +275,8 @@ These examples constrain the design. The first experiment uses stays and synthet
 ### Declare the model (R-01)
 
 Preserve typed identity, Swift value semantics and a context API. Distinguish [ownership from references](02-local-contexts.md#who-owns-a-stay). Let a model remain editable while [preventing independent deletion](02-local-contexts.md#how-long-does-a-saved-region-live). Declare behavior and validation on models, owners and actions. Derive to-one bounds from optionality. Apply [collection limits](02-local-contexts.md#how-many-members-can-a-relationship-have) to local saves. Declare an owner validator for a count that must hold after merging.
+
+Generate an [observable instance type](02-local-contexts.md#what-should-a-swiftui-control-bind-to) from the editable model declaration. Controls reading and writing the same instance must see the same input. [Two independent forms](04-where.md#two-forms-for-the-same-stay) must be able to edit the same object without sharing unsaved input. Preserve the original snapshot and the existing boundaries for staging and saving.
 
 Compose standard and custom merge rules for objects, fields and groups. Let them reuse validators declared on the type. Require an explicit failure policy for each validator at compile time.
 
@@ -617,6 +621,8 @@ December 27 · The owner wants to avoid tying Where’s API to a persistence fra
 
 December 27 · The owner chose [queryable relationships](02-local-contexts.md#follow-a-relationship-without-loading-its-members) and [snapshots bound to a revision](02-local-contexts.md#when-does-a-snapshot-advance). Expect most readers to stay open for minutes or hours and some longer. Release old versions automatically. Where can follow updates or let the traveler choose Show Latest Changes. Review [Undo in a manually refreshed editor](02-local-contexts.md#rolling-back-a-child) and the exceptional cases that can invalidate a reader.
 
+December 27 · The owner asked for generated [observable instances](02-local-contexts.md#what-should-a-swiftui-control-bind-to) so controls can track and edit fields. Review [two windows on one stay](04-where.md#two-forms-for-the-same-stay). Should the form follow changes accepted by its editor? Can a read-only list keep using [observed query results](02-local-contexts.md#observe-a-result-across-types)? The proposed wrapper, its lifetime and its API remain open.
+
 December 27 · The owner confirmed that [assigning the current value](02-local-contexts.md#when-does-an-assignment-create-an-edit) to an `Equatable` field is a no-op. This preserves an existing edit. All ten ordinary fields in the Where sketch support equality. Should v1 require `Equatable` on those field values? The [local edit ID proposal](02-local-contexts.md#how-can-the-editor-recognize-a-retry) distinguishes a retry from a fresh choice without publishing the IDs.
 
 December 27 · The owner chose [comparison in the editor](02-local-contexts.md#which-fields-should-the-editor-compare). Submitting a second choice of France reverses Spain even if the traveler edited the copy before submitting Spain. An untouched departure must preserve the sheet’s move. The [Broadway trial](02-local-contexts.md#can-staging-refresh-the-callers-copy) showed why the result must be independent of whether copies still share storage.
@@ -715,6 +721,10 @@ Eight isolated Swift 6.4.2 cases used stand-in values to vary when the copy was 
 December 27 · Reviewed [equal assignments](02-local-contexts.md#when-does-an-assignment-create-an-edit) from `edf7262da` and rechecked [#754](https://github.com/kyleve/Stuff/pull/754) for new feedback at 20:27 UTC. Architecture review caught an accepted submission that matched the staged value. An independent reader rechecked when to skip [repeated edits](02-local-contexts.md#how-can-the-editor-recognize-a-retry). Technical review added the case where a new symbol arrives alongside a previously accepted color.
 
 Swift 6.4.2 checked the values of all ten `@Synced` fields against an `Equatable` constraint using isolated declarations from Where. A synthetic replay with labeled edits preserved a new symbol alongside a newer color. Remembering only submissions that changed the editor brought Spain back after France. Remembering both accepted Spain edits kept France. These checks exercise the proposed comparison rules. They leave generated setters, storage costs and integration open under [Q-09](#q-09).
+
+December 27 · Reviewed [observable instances](02-local-contexts.md#what-should-a-swiftui-control-bind-to) from `c1229ca76` and rechecked [#754](https://github.com/kyleve/Stuff/pull/754) for new feedback at 20:36 UTC. Architecture review distinguished sharing one form from reopening the same stay. An independent reader rechecked [the two refresh choices](04-where.md#two-forms-for-the-same-stay). Technical review added the generation requirement, separate tests for property tracking and mounted controls, and a destination-only submission after the sheet changes dates. Rechecked each against the existing Where editor.
+
+An isolated Swift 6.4.2 trial used real SwiftUI bindings, handwritten observable types, a stand-in editor and Where’s region, date window and boundary declarations. Per-field accessors isolated readers across fields and instances. Turning on Flexible Dates changed the control state while the date window remained equal. This checks the proposed interaction in isolation. Generated code, mounted screens, refresh and read-only rows remain unverified under [Q-09](#q-09).
 
 ## Review and delivery
 
