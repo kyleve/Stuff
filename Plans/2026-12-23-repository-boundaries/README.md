@@ -13,6 +13,8 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 **[06a.1 · Fastlane](06a.1-fastlane-gem.md) is ready for discussion in [#820](https://github.com/kyleve/Stuff/pull/820).** December 27, 2026. The owner requested prototypes and review, then discussion before implementation. [06a](06a-command-ownership.md#outcome) is complete. The [trials](#what-if-the-profile-and-project-agree-on-the-wrong-app) and [review](#reviewing-the-fastlane-proposal) support the [three proposed steps](06a.1-fastlane-gem.md#steps). No question blocks this phase. Implementation awaits a new request. [06a.2](06a.2-signing-operations.md) and later phases remain outlines.
 
+The [post-merge checklist](#post-merge-cleanup-and-verification) tracks what to verify and remove as the stack lands.
+
 ### Earlier checkpoints
 
 **[06a · Command ownership](06a-command-ownership.md#outcome) is complete in [#820](https://github.com/kyleve/Stuff/pull/820).** December 27, 2026. The owner requested the eight steps after the [command](#reviewing-the-command-split) and [Ruby](#reviewing-the-ruby-boundary) reviews. [Delivery review](#reviewing-the-command-delivery) and [verification](06a-command-ownership.md#final-verification) cover the implementation. The stack remains open. [06a.1 · Fastlane](https://github.com/kyleve/Stuff/blob/d1b5b3303b247f76fd61ac29af6bd5c50c7aa030/Plans/2026-12-23-repository-boundaries/06a.1-fastlane-gem.md) is next for refinement. [06b · Web tooling](06b-web-tooling.md) can be refined independently. No later implementation has been requested.
@@ -258,6 +260,18 @@ The [earlier proposal](https://github.com/kyleve/Stuff/blob/88141d4a5a834e6e50d9
 | Separate fixtures and check cycles | [04.2 · Python fixtures](04.2-python-fixtures.md) | Keep both generator commands and compare their outputs. Verify lint sees each Python file under Tools. |
 | Produce and publish the IPA | [04a · Signed builds](04a-signing-and-publication.md) | Verify the identity independently at staging, download and publication. Upload the checked bytes. Keep repository write access off the signer. |
 | Separate website builds | [05.1 · Installer and editor](05.1-installer-and-editor.md#which-output-does-each-product-own) and [05.2 · Assembly](05.2-offline-assembly.md) | The installer builds when Station Type is broken. Flyover can build without an installer directory. The [current deployment](../../.github/workflows/installer-pages.yml) still requires all sites. |
+
+### Post-merge cleanup and verification
+
+A phase can be complete on this stack while `main` still runs older code. On December 27, 2026, the owner asked to track those handoffs here.
+
+**Record the removal condition for every temporary compatibility measure in the change that introduces it.** Add an unchecked item here, link the owning phase and say what to remove. Check off each item with a link to the run or commit that verifies it.
+
+- [ ] **[#819](https://github.com/kyleve/Stuff/pull/819) merges.** Once [#820](https://github.com/kyleve/Stuff/pull/820) targets `main`, verify [fresh, full GitHub Actions and CircleCI results](07a-ci-migration.md#what-happens-when-a-pr-moves-down-the-stack) for its proposed merge. The earlier lint and guidance checks cover only the upper PR.
+- [ ] **#820 reaches `main`.** Verify [full validation](01-run-every-test.md#how-it-works) on that push. Confirm **App Dev Distribution** automatically produces a signed archive for each enabled app present at that revision. If a [newer build supersedes one](04a-signing-and-publication.md#when-does-the-publisher-skip-an-older-build), follow its replacement through publication.
+- [ ] **First Pages deployment after #820.** Confirm **App Install Site** built and deployed on `main` in the same attempt. Verify its run number exceeds every pre-switch run number so [old deploy-only retries skip](05-flyover-and-pages.md#how-should-pages-retry).
+- [ ] **[First Where capture](05-flyover-and-pages.md#what-happens-on-the-first-day).** Verify **Daily Flyover Atlases** published `capture.zip` on `flyover-capture-where-<full SHA>`. After the [next Pages refresh](05.2-offline-assembly.md#which-sites-go-into-the-deployment), follow the link from `/flyover/` to `/flyover/where/` and check the screenshots. Earlier deployments can omit Where.
+- [ ] **Ruby preflight cleanup, if [06a.1](06a.1-fastlane-gem.md#can-one-controller-hide-a-broken-one) adds the temporary branch.** Once [the controller on `main`](06a.5-ruby-scope.md#refinement-trigger-and-resume-point) successfully runs the Python preflight, remove the Ruby branch and its transition-only tests from CI. Keep both unsigned checks against the same source, one from `main` and one from the PR.
 
 ## Research and evidence
 
