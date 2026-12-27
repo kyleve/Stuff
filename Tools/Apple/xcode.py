@@ -172,9 +172,9 @@ class Session:
         return elapsed
 
     def generate(self) -> float:
-        print("==> Regenerating project (./ide --no-open)", flush=True)
+        print("==> Regenerating project (./xcode --no-open)", flush=True)
         return self.logged(
-            ["./ide", "--no-open"], self.work / "generate.log", "generate"
+            ["./xcode", "--no-open"], self.work / "generate.log", "generate"
         )
 
     def destination(self, simulator: Simulator = Simulator()) -> str:

@@ -19,7 +19,7 @@ def _arguments():
         prog="./Apple/Apps/Where/install",
         description=__doc__,
         allow_abbrev=False,
-        epilog="Requires macOS, the pinned Tuist and a signing team. Configure once with ./ide --team-id TEAM_ID.",
+        epilog="Requires macOS, the pinned Tuist and a signing team. Configure once with ./xcode --team-id TEAM_ID.",
     )
     parser.add_argument(
         "--device",
@@ -83,7 +83,7 @@ def _require_team():
     )
     if not team.strip():
         raise ValueError(
-            "No Apple Developer team configured. Run ./ide --team-id TEAM_ID once."
+            "No Apple Developer team configured. Run ./xcode --team-id TEAM_ID once."
         )
 
 
@@ -98,11 +98,11 @@ def _build(options, audience):
     app = derived / "Build/Products" / f"{options.configuration}-iphoneos" / "Where.app"
     description = f"{audience.scheme} ({options.configuration}{', optimized' if options.optimize else ''})"
     if options.dry_run:
-        print("==> Would run ./ide --no-open")
+        print("==> Would run ./xcode --no-open")
         print(f"==> Would build {description} for device")
         return app
-    print("==> ./ide --no-open", flush=True)
-    _run("./ide", "--no-open", stdout=subprocess.DEVNULL)
+    print("==> ./xcode --no-open", flush=True)
+    _run("./xcode", "--no-open", stdout=subprocess.DEVNULL)
     flags = []
     if options.optimize:
         flags.extend(["SWIFT_OPTIMIZATION_LEVEL=-O", "GCC_OPTIMIZATION_LEVEL=s"])

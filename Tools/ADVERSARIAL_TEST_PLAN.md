@@ -229,7 +229,7 @@ Then run the repository's full macOS gate:
 
 ```bash
 mise install
-./ide --no-open
+./xcode --no-open
 ./swiftformat --lint
 ./shellcheck
 ./test --everything

@@ -28,9 +28,7 @@ def resolve_mise():
     for candidate in candidates:
         if candidate.is_file() and os.access(candidate, os.X_OK):
             return str(candidate)
-    raise ValueError(
-        "mise is required to build static websites. Run ./ide --bootstrap --no-open."
-    )
+    raise ValueError("mise is required to build static websites. Run ./setup.")
 
 
 def build_environment():

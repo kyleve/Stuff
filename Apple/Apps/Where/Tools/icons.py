@@ -13,7 +13,7 @@ from Tools.repository import repository_root
 from .audiences import read_audiences
 
 
-REGENERATE = "Run ./ide --no-open to regenerate the project."
+REGENERATE = "Run ./xcode --no-open to regenerate the project."
 
 
 def _arguments():

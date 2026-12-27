@@ -276,7 +276,7 @@ class CIWorkflowTests(unittest.TestCase):
             self.assertNotIn("if", step)
             self.assertFalse(step.get("continue-on-error"))
         self.assertEqual(generate["working-directory"], "installer-source")
-        self.assertIn(["./ide", "--no-open"], command_lines(generate["run"]))
+        self.assertIn(["./xcode", "--no-open"], command_lines(generate["run"]))
 
         # Exercise the actual rollout scripts. Only an old deployed checkout
         # may run Ruby. A broken or missing candidate must always fail.

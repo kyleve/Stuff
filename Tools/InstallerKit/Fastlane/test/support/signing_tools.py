@@ -85,7 +85,7 @@ def profile(path):
 
 if __name__ == "__main__":
     tool = Path(sys.argv[0]).name
-    if tool == "ide":
+    if tool == "xcode":
         generate()
     elif tool == "mise":
         print(json.dumps(xcode(sys.argv[1:])))

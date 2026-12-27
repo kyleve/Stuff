@@ -16,8 +16,7 @@ permissions:
   contents: read
 
 env:
-  # CI installs tools only. Agent skills are local-development inputs, and mise
-  # otherwise runs the postinstall hook even when every tool is already cached.
+  # Keep hooks off even when installing tools from another revision.
   MISE_NO_HOOKS: "1"
 
 jobs:
@@ -179,7 +178,7 @@ jobs:
       - name: Build the shared Mr Review app for Mac Catalyst
         if: hashFiles('Apple/Apps/MrReview/Tools/test.rb') != ''
         run: |
-          ./ide --no-open
+          ./xcode --no-open
           mise exec -- tuist xcodebuild build -workspace StuffApps.xcworkspace -scheme MrReview \
             -destination 'generic/platform=macOS,variant=Mac Catalyst' CODE_SIGNING_ALLOWED=NO
       # Distribution runs main's controller against the exact source SHA.
@@ -200,7 +199,7 @@ jobs:
         run: |
           mise trust .mise.toml
           mise install
-          ./ide --no-open
+          ./xcode --no-open
       - name: Verify unsigned handoff with the deployed controller
         working-directory: installer-controller
         run: |

@@ -44,7 +44,7 @@ checks that the stylesheet follows the root's traits across the module boundary.
 [`Apps/Project.swift`](../../Apps/Project.swift) declares app-specific destinations such as Mac Catalyst for RegionViewer.
 The package also supports macOS for host-side tools and tests. To get the app onto a connected iPhone without the Xcode UI, use
 [`./Apple/Apps/Where/install`](../../Apple/Apps/Where/install). That macOS command needs the pinned Tuist and a signing team
-configured once via `./ide --team-id` (see
+configured once via `./xcode --team-id` (see
 [Where installation guidance](../../Apple/Apps/Where/Guidance/installation.md#installing-to-a-device)). Its `--dry-run`
 reads the Where settings and resolves the exact physical device without generating, building, installing or launching.
 For remote installs, [`./Apple/Apps/Where/archive`](../../Apple/Apps/Where/archive) exports a signed Where

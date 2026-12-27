@@ -186,7 +186,7 @@ def generate(source, project, team, profiles=None):
         else:
             env[key] = profiles[target].uuid
     subprocess.run(
-        ["./ide", "--no-open"], cwd=source, env=env, stdout=sys.stderr, check=True
+        ["./xcode", "--no-open"], cwd=source, env=env, stdout=sys.stderr, check=True
     )
     return inspect_project(source, project, env=env, team=team, profiles=profiles)
 
@@ -247,7 +247,7 @@ def execute(args):
     team = os.environ.get("TUIST_DEVELOPMENT_TEAM", "")
     if not re.fullmatch(r"[A-Z0-9]{10}", team):
         raise ValueError(
-            "Set a valid Apple Developer team with ./ide --team-id TEAM --no-open"
+            "Set a valid Apple Developer team with ./xcode --team-id TEAM --no-open"
         )
     if args.command == "resolve":
         return generate(source, project, team)

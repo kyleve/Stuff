@@ -6,14 +6,12 @@ Update deployment targets, simulator command defaults, CI Xcode selection, and
 snapshot runtime/renderer pins together. Review renderer changes before product
 changes. Validate both the iOS suites and the native-macOS suite after an Xcode upgrade.
 
-For a new workstation, use `./ide --bootstrap --no-open`; ordinary regeneration uses the root command contract.
-Bootstrap installs missing Homebrew/mise tools, Git LFS, external skills, locked site/Fastlane dependencies, and Git hooks.
-`./ide --install` also installs locked dependencies. After a site lockfile change, run `mise exec -- npm ci`.
+Run `./setup` on a new checkout and after dependency updates. On Mac it prepares the tools, Git LFS files, external skills, locked site and Fastlane dependencies, hooks and workspace. Use `./xcode --no-open` to refresh just the workspace and Tuist packages. After only a site lockfile change, run `mise exec -- npm ci`.
 Read [Tools ownership](../../Tools/AGENTS.md) before changing a command or its implementation.
 
 ### Managing app icons
 
-Use [`./icons`](../../Tools/README.md#where-icons) for changes and regenerate with `./ide --no-open`.
+Use [`./icons`](../../Tools/README.md#where-icons) for changes and regenerate with `./xcode --no-open`.
 The app catalog and picker previews may use different names. Each audience selects a primary
 in `Apps/Project.swift`. Change that setting before removing the asset.
 Even `./icons --remove <id> --dry-run` evaluates the pinned Tuist project to check all primaries.

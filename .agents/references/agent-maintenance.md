@@ -29,8 +29,9 @@ The generated marker identifies removable instruction copies. Skill copies must 
 Approved copy migrations commit before external installation. If a later fetch fails, the links remain valid for retry.
 The [tool contract](../../Tools/README.md#agent-guidance-tools) covers validation and rollback.
 
-`mise install` runs `--install` through its postinstall hook. `./ide` and the Claude `SessionStart` hook also run it.
-CI sets `MISE_NO_HOOKS=1` because CI does not use agent skills.
+Run `./setup` after cloning and before starting an agent. It installs skills explicitly and reports fetch failures.
+Sessions and workspace generation leave them alone. After changing branches, run `./sync-agents` for links or
+`./sync-agents --install` for newly required skills. CI skips skill installation.
 
 `.agents/external-skills.json` pins the **external** skills to a commit.
 Its optional `exclude` list removes relative packaging paths from the staged skill.
@@ -45,7 +46,7 @@ also an **attribution** input. After adding or updating one, re-run
 tooling changes.
 
 For canonical edits and link setup, read [guidance ownership](../AGENTS.md).
-A fresh clone carries only repo-owned skills. External skills arrive with the first `mise install`.
+A fresh clone carries only repo-owned skills. Setup fetches external skills at their pinned revisions.
 
 ## Periodic normalization
 

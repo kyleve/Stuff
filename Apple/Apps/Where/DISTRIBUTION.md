@@ -44,8 +44,8 @@ The IPA, manifest, commit notes, and build metadata are public.
 Apple's ad hoc profile still restricts installation to registered devices.
 The provisioning profile inside the IPA includes those device identifiers.
 
-1. Install the locked tools with `./ide --install --no-open`.
-   Set the Apple Developer team with `./ide --team-id TEAM --no-open`.
+1. Install the locked tools with `./setup`.
+   Set the Apple Developer team with `./xcode --team-id TEAM --no-open`.
 2. In the Apple Developer portal, create the explicit app IDs and enable these capabilities.
    [Project.swift](../../../Apps/Project.swift) owns the identifiers and entitlements.
    Fastlane creates certificates and profiles. It does not configure these capabilities.
@@ -305,10 +305,10 @@ It does not need an Apple API key. It cannot create or renew signing assets.
 For another registered app, use `./signing archive --app APP --output DIR`.
 
 The output directory must not exist.
-The command regenerates through `./ide --no-open`, archives optimized Debug, and exports `export/Where.ipa`.
+The command regenerates through `./xcode --no-open`, archives optimized Debug, and exports `export/Where.ipa`.
 Xcode logs remain under `logs/` in the output directory if the build fails.
 The command does not upload the IPA.
-Run `./ide --no-open` afterward to restore normal local signing settings.
+Run `./xcode --no-open` afterward to restore normal local signing settings.
 
 The importable policies live in [`Tools/`](../../../Tools/README.md).
 Their tests use fake processes and credentials. Complete the physical-device checks after configuring the signing secrets and Pages.

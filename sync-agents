@@ -13,7 +13,7 @@
 #   ./sync-agents --install              Fetch external skills listed in
 #                                        .agents/external-skills.json.
 #                                        Repairs invalid installations.
-#                                        Run automatically by ./ide.
+#                                        Run once by ./setup.
 #
 #   ./sync-agents --add <url> [name]     Add an external skill from a
 #                                        GitHub repo. Clones the repo,

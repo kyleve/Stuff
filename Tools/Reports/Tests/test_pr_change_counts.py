@@ -78,7 +78,7 @@ class ToolNameTests(unittest.TestCase):
     def test_labels_come_from_the_diff_path(self):
         for path, label in (
             ("Tools/Reports/pr_change_counts.py", "Reports"),
-            ("Tools/setup-linux.sh", "setup-linux"),
+            ("Tools/file_transaction.py", "file_transaction"),
             ("pr-change-counts", "pr-change-counts"),
             ("Apple/Apps/Where/RegionKit/Tools/source/data.json", "RegionKit"),
             (

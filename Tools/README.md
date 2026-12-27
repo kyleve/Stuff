@@ -233,7 +233,7 @@ checkout or use absolute image paths.
 ./icons --remove ocean --dry-run
 ```
 
-Each dry run validates the staged change. Omit `--dry-run` to install, then run `./ide --no-open`.
+Each dry run validates the staged change. Omit `--dry-run` to install, then run `./xcode --no-open`.
 Add and refresh use macOS `sips` to make 840 × 840 picker previews from 1024 × 1024 PNGs.
 Refresh reads the light and dark appearances declared in each app set’s `Contents.json`.
 If a declared image is missing, the previous previews stay in place. `--tinted` is for the app only.
@@ -259,11 +259,13 @@ does not give concurrent readers an atomic snapshot or recover from power loss.
 
 ### Workspace generation
 
-`./ide` generates `StuffApps.xcworkspace` at the repository root.
+[`./setup`](../setup) prepares a clone on Mac or Linux. [The setup script](Environments/setup.sh) owns machine tools, Git LFS, dependencies, agent installation and Git hooks. It stops on failure. Rerun it after correcting the issue. Mac setup finishes with `./xcode --no-open`.
+
+[`./xcode`](../xcode) generates `StuffApps.xcworkspace` at the repository root.
 Tuist already generates `Stuff.xcodeproj` there for the local Swift package.
 The app project therefore lives under `Apps/`. The separate project under `Tests/`
 owns the shared test host and the bundles that run inside it.
-`./ide` resolves the native package graph when the manifests or its lockfile change.
+[Workspace generation](Apple/workspace.sh) needs full Xcode, trusted mise configuration and pinned Tuist. Each generation runs `tuist install` first because a missing checkout can leave the lockfile unchanged. This command does not install agent skills or write Git configuration.
 `Tuist/Package.resolved` pins that graph. The root `Package.resolved` also includes
 the host-only architecture tooling. Update the shared dependency pins together.
 
@@ -277,7 +279,7 @@ Setup uses the conventional local API-key JSON path and prompts privately for a 
 Use `--dry-run` to check registration and PR eligibility without changing signing assets or GitHub state.
 `Apple/Apps/Where/archive` is its Where-specific convenience wrapper.
 CircleCI uses [the same Python pin](InstallerKit/signing-python.sh) for preparation. [Cleanup](InstallerKit/README.md#ci-cleanup-failures) must work with system Python alone.
-The [local gemspec](InstallerKit/Fastlane/stuff_signing.gemspec) pins Fastlane. `Gemfile.lock` records the resolved bundle, isolated in ignored `vendor/bundle/`. Run `./ide --install --no-open` to install them.
+The [local gemspec](InstallerKit/Fastlane/stuff_signing.gemspec) pins Fastlane. `Gemfile.lock` records the resolved bundle, isolated in ignored `vendor/bundle/`. Run `./setup` to install them.
 [`InstallerKit/`](InstallerKit/README.md) owns shared app registration, publication, build stamping, and install-site generation.
 Its private Python modules use qualified imports under `Tools.InstallerKit`.
 Run their commands from the repository root with `python3 -m Tools.InstallerKit.<module>`.

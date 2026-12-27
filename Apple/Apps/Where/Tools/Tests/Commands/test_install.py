@@ -58,7 +58,7 @@ if tool=="sh":
 elif tool=="tuist":
     assert args==["dump","--path","Apps"]
     print((work/"project").read_text())
-elif tool=="ide":
+elif tool=="xcode":
     assert args==["--no-open"]
 elif tool=="xcodebuild":
     config=args[args.index("-configuration")+1]
@@ -134,8 +134,8 @@ class InstallTests(unittest.TestCase):
             (destination / file).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(repo / file, destination / file)
         (destination / ".git").touch()
-        (destination / "ide").write_text(TOOLS)
-        (destination / "ide").chmod(0o755)
+        (destination / "xcode").write_text(TOOLS)
+        (destination / "xcode").chmod(0o755)
         return destination / WHERE / "install"
 
     def invoke(self, *args, command=None, **env):
@@ -181,7 +181,7 @@ class InstallTests(unittest.TestCase):
         commands = self.commands()
         self.assertEqual(
             [c[0] for c in commands],
-            ["sh", "tuist", "ide", "xcodebuild", "list", "install", "launch"],
+            ["sh", "tuist", "xcode", "xcodebuild", "list", "install", "launch"],
         )
         build = commands[3]
         self.assertIn("Dev Scheme", build)
@@ -308,7 +308,15 @@ class InstallTests(unittest.TestCase):
             self.assertNotIn("Traceback", result.stderr)
 
     def test_each_child_failure_keeps_its_status_and_stops(self):
-        for stage in ("sh", "tuist", "ide", "xcodebuild", "list", "install", "launch"):
+        for stage in (
+            "sh",
+            "tuist",
+            "xcode",
+            "xcodebuild",
+            "list",
+            "install",
+            "launch",
+        ):
             with self.subTest(stage=stage):
                 result = self.invoke(FAIL=stage)
                 self.assertEqual(result.returncode, 38, result.stderr)

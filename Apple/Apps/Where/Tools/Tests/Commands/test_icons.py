@@ -94,7 +94,7 @@ Path(sys.argv[5]).write_bytes(Path("small").read_bytes())
         text = self.invoke(
             "--add", self.light, "--dark", "dark.png", "--tinted", "tinted.png"
         )
-        self.assertIn("./ide --no-open", text)
+        self.assertIn("./xcode --no-open", text)
         self.assertEqual(
             self.invoke("--list").split(), ["nightsky", "NightSky", "AppIconNightSky"]
         )
@@ -133,7 +133,7 @@ Path(sys.argv[5]).write_bytes(Path("small").read_bytes())
                 (app / f"AppIconNightSky{suffix}.png").read_bytes(),
                 (self.repo / source).read_bytes(),
             )
-        self.assertIn("./ide --no-open", self.invoke("--refresh-previews"))
+        self.assertIn("./xcode --no-open", self.invoke("--refresh-previews"))
 
     def test_missing_declared_dark_artwork_preserves_the_previous_preview(self):
         self.invoke("--add", self.light, "--dark", "dark.png")
@@ -200,7 +200,7 @@ print(Path("dump.json").read_text())
         self.invoke("--remove", "sea", expected=48, FAIL_TUIST="1")
         self.assertIn("Would remove", self.invoke("--remove", "sea", "--dry-run"))
         self.assertEqual(self.manifest.read_bytes(), original)
-        self.assertIn("./ide --no-open", self.invoke("--remove", "sea"))
+        self.assertIn("./xcode --no-open", self.invoke("--remove", "sea"))
         self.assertEqual(
             json.loads(self.manifest.read_bytes()), {"version": 3, "icons": []}
         )

@@ -89,9 +89,7 @@ class AstroMiseResolutionTests(unittest.TestCase):
             with self.subTest(present=present):
                 if present:
                     self.install(self.home / ".local/share/mise/bin/mise").chmod(0o644)
-                with self.assertRaisesRegex(
-                    ValueError, r"mise is required.*\./ide --bootstrap --no-open"
-                ):
+                with self.assertRaisesRegex(ValueError, r"mise is required.*\./setup"):
                     resolve_mise()
 
 

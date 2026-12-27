@@ -62,6 +62,13 @@ sys.exit(42)
             text=True,
         )
 
+    def test_direct_refresh_rejects_a_linked_launcher_before_using_the_bundle(self):
+        (self.caller / "xcode").symlink_to(ROOT / "xcode")
+        result = self.command("refresh", "--app", "where", "--source", str(self.caller))
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("executable ./xcode", result.stderr)
+        self.assertFalse(self.log.exists())
+
     def test_archive_uses_controller_bundle_and_caller_paths(self):
         # A sibling of a symlinked working directory belongs to its physical parent.
         parent = self.caller / "physical"
@@ -72,7 +79,7 @@ sys.exit(42)
         (self.caller / "controller").mkdir()
         source = parent / "old source"
         source.mkdir()
-        (source / "ide").touch()
+        (source / "xcode").touch(mode=0o755)
         (self.caller / "Tools").mkdir()
         (self.caller / "Tools/__init__.py").write_text(
             "raise RuntimeError('wrong controller')"
@@ -159,5 +166,5 @@ sys.exit(42)
         args = ("refresh", "--app", "where")
         result = self.command(*args, CHECK_STATUS="47")
         self.assertEqual(result.returncode, 1)
-        self.assertIn("./ide --install --no-open", result.stderr)
+        self.assertIn("./setup", result.stderr)
         self.assertEqual(self.command(*args, TERMINATE="1").returncode, -15)

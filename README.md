@@ -10,40 +10,32 @@ Random apps and stuff.
 
 ## Getting started
 
-Install and select full Xcode first. Then run bootstrap.
+Run `./setup` once in each clone or worktree, including before starting an agent session.
+On Mac, install and select full Xcode first.
 
 ```bash
-./ide --bootstrap
+./setup
 ```
 
-Bootstrap installs Homebrew and mise if they are missing.
-Homebrew installs missing Git LFS, GitHub CLI, CircleCI CLI, `cloc`, and Linear CLI (`schpet/tap/linear`).
-Mise installs the tools pinned in [`.mise.toml`](.mise.toml).
-Bootstrap also installs locked Ruby and site dependencies, fetches Git LFS files, syncs agent skills, and generates the Xcode workspace.
+Setup installs mise, the [pinned tools](.mise.toml), Git LFS, site dependencies and agent skills. It enables the Git hooks after installation.
+Mac setup also installs missing Homebrew tools (Git LFS, GitHub CLI, CircleCI CLI, `cloc` and Linear CLI),
+hydrates LFS files, installs the locked Fastlane bundle and generates the workspace without opening Xcode.
+See [Linux support](.agents/references/environments.md#linux-cloud-instructions) for the smaller Linux environment.
 
-If the Homebrew installer prompts you, follow its instructions to finish installation and configure your shell.
-GitHub, CircleCI, and Linear CLI authentication is separate.
-Add `--install` to fetch Tuist package dependencies.
-For on-device signing, pass `--team-id` with your Apple Developer Team ID.
+Follow any Homebrew prompts. Authenticate GitHub, CircleCI and Linear separately.
+When Mac setup installs mise it adds activation to your zsh or bash configuration. Start a new terminal to pick it up.
+For other shells see the [mise guide](https://mise.jdx.dev/getting-started.html).
 
-When bootstrap installs `mise`, it also adds `mise activate` to your shell rc (zsh/bash).
-Then `mise` and the pinned tools are on `PATH` in new terminals.
-Restart your shell (or `source ~/.zshrc`) afterwards.
-On other shells, add activation manually per the [mise docs](https://mise.jdx.dev/getting-started.html).
-
-When `mise` is already installed, regenerate:
+If a step fails, correct the reported problem and rerun `./setup`. Rerun it after tool or dependency changes too.
+For workspace changes alone use the Mac command.
 
 ```bash
-# Generate the Xcode workspace (also sets Git hooks and runs sync-agents --install)
-./ide
-
-# Or install Tuist package dependencies first, then generate
-./ide -i
+./xcode             # Check Tuist packages, generate and open the workspace
+./xcode --no-open   # Generate without opening Xcode
 ```
 
-If `mise` is not found, `./ide` without `--bootstrap` fails fast and points you at `./ide --bootstrap`.
-If you manage `mise` yourself, run `brew install mise` (or the [official installer](https://mise.jdx.dev)).
-Then run `mise install`.
+Migrating from `./ide`? Replace `--bootstrap`, `--setup`, `--install` and `-i` with `./setup`.
+Use `./xcode` for generation and [team selection](#signing-for-on-device-builds).
 
 Run `./test` for all models, host checks, iOS units and image tests. The first iOS run creates a simulator for this checkout. Named bundles and `--only` requests run just the tests you name. Snapshots still need their build inputs, including the installer’s HTML fixtures.
 
@@ -76,8 +68,7 @@ Codex-managed worktrees use the checked-in local environment at `.codex/environm
 Setup fetches `origin/main` and warns without changing the checkout when its `HEAD` does not contain the latest main.
 The **Update to latest main** toolbar action safely fast-forwards a checkout directly behind main.
 It refuses divergent feature history.
-On macOS the environment also runs `./ide --bootstrap --no-open`.
-That hydrates the checkout's Git LFS snapshot references before generating the project.
+Both platforms run `./setup`. On Mac this hydrates Git LFS snapshot references before generation.
 It offers a full native and model test run and a formatting check.
 On cleanup, `./worktree --cleanup` removes that checkout's DerivedData and registered simulator.
 Xcode's `info.plist` identifies cache ownership. Shared caches and directories without ownership metadata remain untouched.
@@ -133,9 +124,9 @@ CI also rejects a snapshot worker that does not execute exactly its assigned sui
 Use the [`rebalance-snapshot-shards`](.agents/skills/rebalance-snapshot-shards/SKILL.md) skill for periodic maintenance.
 It selects successful CI samples, compares estimated shard loads, validates coverage, and opens a PR when a rebalance is warranted.
 
-The `./ide` script sets `core.hooksPath` to `.githooks`.
+The `./setup` script sets `core.hooksPath` to `.githooks`.
 The pre-commit hook formats staged Swift with SwiftFormat and runs `./sync-agents --git-add`.
-Generated Claude files stay in sync with `AGENTS.md`.
+Claude skill links point at the canonical installed skills.
 
 ## Signing for on-device builds
 
@@ -147,7 +138,7 @@ To build to a physical device, supply your Apple Developer Team ID.
 When `TUIST_DEVELOPMENT_TEAM` is set, [ProjectSettings.swift](Tuist/ProjectDescriptionHelpers/ProjectSettings.swift)
 applies it as `DEVELOPMENT_TEAM` to the app and test projects.
 The value lives in `.mise.local.toml`, a local, **gitignored** mise config.
-`mise exec -- tuist generate` (i.e. `./ide`) picks it up automatically.
+`./xcode` picks it up automatically.
 Your team survives every regeneration.
 When no team is set (CI, fresh clones), no `DEVELOPMENT_TEAM` is written.
 Xcode behaves as before.
@@ -156,7 +147,7 @@ Set it once:
 
 ```bash
 # Writes TUIST_DEVELOPMENT_TEAM to .mise.local.toml, then regenerates
-./ide --team-id ABCDE12345
+./xcode --team-id ABCDE12345
 ```
 
 Find your Team ID in Xcode › Settings › Accounts (the "Team ID" column) or at [developer.apple.com/account](https://developer.apple.com/account) under Membership details.
@@ -190,7 +181,8 @@ Tuist.swift         Tuist configuration
 .swiftformat        SwiftFormat rules
 .codex/             Codex managed-worktree setup, cleanup, and actions
 .worktreeinclude    Ignored local files copied into Codex-managed worktrees
-ide                 Dev script – bootstrap (mise + tools), hooks, sync-agents, tuist generate
+setup               Prepare a checkout on Mac or Linux
+xcode               Resolve Tuist packages and generate the workspace
 swiftformat         Run SwiftFormat via mise (default: format `.`)
 sync-agents         Link Claude skills to .agents/skills/; remove legacy instruction copies
 simulator           Resolve/create this checkout's simulator, boot it, print its UDID
@@ -207,7 +199,6 @@ FLAKY_TESTS.md      Flaky tests and their flake counts (generated by `./flaky`)
 BACKLOG.md          Linear STU backlog contract, intake, evidence, and agent access
 MODULE_AUDIT.md     Dated module inventory and themes — derived, carries no TODOs
 .githooks/          Git hooks (pre-commit)
-Tools/setup-linux.sh Linux cloud bootstrap, called by the Codex environment
 .agents/            Agent skills — repo-owned plus the external manifest
 AGENTS.md           Repository shape for AI agents
 Apple/Shared/       Shared Apple libraries, their tests and developer apps

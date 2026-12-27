@@ -44,10 +44,10 @@ class InstallerSetupTests(unittest.TestCase):
         )
         shutil.copytree(self.root / ".github", self.root / "main")
         (self.root / ".git").mkdir()
-        (self.root / "ide").touch()
+        (self.root / "xcode").touch(mode=0o755)
         self.source = self.root / "source checkout ü"
         self.source.mkdir()
-        (self.source / "ide").touch()
+        (self.source / "xcode").touch(mode=0o755)
         self.bin = self.root / "bin"
         self.bin.mkdir()
         (self.bin / "dirname").symlink_to("/usr/bin/dirname")
@@ -145,7 +145,7 @@ if os.environ.get('FAIL_GIT'):
 if args[0] == 'clone':
     source = pathlib.Path(args[-1])
     source.mkdir()
-    (source / 'ide').touch()
+    (source / 'xcode').touch(mode=0o755)
     (root / 'checkout-created').write_text(str(source))
 if 'rev-parse' in args:
     print(('c' if os.environ.get('WRONG_SHA') else 'b') * 40)
@@ -170,8 +170,8 @@ if args == ['install'] or 'refresh' in args:
     stage = 'install' if args == ['install'] else 'refresh'
     for change in (root / stage).glob('*.json'):
         change.replace(root / '.github' / change.name)
-if args == ['install'] and os.environ.get('REMOVE_IDE'):
-    (pathlib.Path.cwd() / 'ide').unlink()
+if args == ['install'] and os.environ.get('REMOVE_XCODE'):
+    (pathlib.Path.cwd() / 'xcode').unlink()
 if args == ['install'] and os.environ.get('FAIL_INSTALL'):
     sys.exit(45)
 if 'refresh' in args:
@@ -518,7 +518,7 @@ if sys.argv[1:4] != ['exec', '--', 'bundle']:
             ("FAIL_GIT", 46),
             ("WRONG_SHA", 1),
             ("FAIL_INSTALL", 45),
-            ("REMOVE_IDE", 1),
+            ("REMOVE_XCODE", 1),
             ("CHANGE_PR_AFTER_CHECKOUT", 1),
             ("FAIL_REFRESH", 42),
             ("KILL_REFRESH", 143),

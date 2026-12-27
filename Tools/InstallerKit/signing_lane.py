@@ -5,6 +5,8 @@ import os
 import subprocess
 import sys
 
+from Tools.InstallerKit.workspace import require_launcher
+
 
 def require_local():
     if "CI" in os.environ or "CIRCLECI" in os.environ:
@@ -15,8 +17,7 @@ def check_source(root, app_id, source):
     registry = json.loads((root / ".github/installer-signing-apps.json").read_text())
     if not isinstance(registry, dict) or not isinstance(registry.get(app_id), dict):
         raise ValueError("Select a registered app with --app")
-    if not (source / "ide").is_file():
-        raise ValueError("Source directory does not contain ide")
+    require_launcher(source)
 
 
 def lane_command(root, lane, app_id, source, environment, **options):
@@ -43,7 +44,7 @@ def lane_command(root, lane, app_id, source, environment, **options):
         )
     except (OSError, subprocess.CalledProcessError) as error:
         raise ValueError(
-            "Locked Fastlane dependencies are missing. Run ./ide --install --no-open."
+            "Locked Fastlane dependencies are missing. Run ./setup."
         ) from error
 
     return [

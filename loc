@@ -21,7 +21,8 @@ ROOT_SCRIPTS=(
     flaky
     flyover
     icons
-    ide
+    setup
+    xcode
     loc
     profile
     simulator

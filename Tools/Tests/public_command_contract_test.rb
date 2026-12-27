@@ -18,7 +18,8 @@ class PublicCommandContractTest < Minitest::Test
     Apple/Apps/Where/install
     Apple/Apps/Where/upgrade-backup
     tla-check
-    ide
+    setup
+    xcode
     swiftformat
     sf-symbols
     sync-agents
@@ -60,8 +61,9 @@ class PublicCommandContractTest < Minitest::Test
 
   def test_foundation_wrappers_reject_usage_errors_before_running_dependencies
     assertions = [
-      ["ide", ["--unknown"], "unknown option"],
-      ["ide", ["--team-id"], "requires a value"],
+      ["setup", ["--unknown"], "unknown option"],
+      ["xcode", ["--unknown"], "unknown option"],
+      ["xcode", ["--team-id"], "requires a value"],
       ["sync-agents", ["--unknown"], "unknown option"],
       ["sync-agents", ["--add"], "requires a GitHub URL"],
       ["shellcheck", ["--unknown"], "unknown option"],

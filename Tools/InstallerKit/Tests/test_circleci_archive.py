@@ -97,6 +97,14 @@ class CircleCIArchiveTests(unittest.TestCase):
         )
         with tempfile.TemporaryDirectory(prefix="archive ü ") as temporary:
             source = Path(temporary) / "source with spaces"
+
+            def create_source(args, **_):
+                if "checkout" in args:
+                    source.mkdir()
+                    (source / "xcode").touch(mode=0o755)
+                return run.return_value
+
+            run.side_effect = create_source
             code, error = self.prepare_pr(request, source, pull_request(), run)
             self.assertEqual(code, 0, error)
             commands = [call.args[0] for call in run.call_args_list]
@@ -106,6 +114,25 @@ class CircleCIArchiveTests(unittest.TestCase):
             self.assertEqual(commands[1][-2:], ["origin", request.sha])
             self.assertEqual(commands[2][-3:], ["checkout", "--detach", request.sha])
             self.assertIn("core.hooksPath=/dev/null", commands[2])
+
+    def test_archive_rejects_incompatible_source_during_checkout(self):
+        request = archive_request()
+        for launcher in ("ide", "xcode"):
+            with self.subTest(launcher=launcher), tempfile.TemporaryDirectory() as tmp:
+                source = Path(tmp) / "source"
+
+                def run(args, **_):
+                    if "checkout" in args:
+                        source.mkdir()
+                        (source / launcher).touch(
+                            mode=0o755 if launcher == "ide" else 0o644
+                        )
+                    return subprocess.CompletedProcess(args, 0, stdout=request.sha)
+
+                code, error = self.prepare_pr(request, source, pull_request(), run)
+                self.assertEqual(code, 1)
+                self.assertIn("executable ./xcode", error)
+                self.assertIn(str(source), error)
 
     def test_only_a_valid_different_main_sha_skips_checkout(self):
         request = replace(archive_request(), channel="main")

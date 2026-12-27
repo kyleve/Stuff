@@ -12,6 +12,7 @@ from Tools.InstallerKit.archive_request import ArchiveRequest
 from Tools.InstallerKit.distribution_checks import approved_state
 from Tools.InstallerKit.github_api import public_github_fetch
 from Tools.InstallerKit.signing_profiles import validate_icloud_environment
+from Tools.InstallerKit.workspace import require_launcher
 
 
 def stage(request, output):
@@ -75,6 +76,7 @@ def prepare(request, source, fetch=public_github_fetch, run=subprocess.run):
     ).stdout.strip()
     if revision != request.sha:
         raise ValueError("Checked-out commit does not match the archive request")
+    require_launcher(source)
     return True
 
 

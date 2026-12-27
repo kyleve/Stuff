@@ -83,9 +83,9 @@ class XcodeCommandFixture:
         (self.root / "Apple/Apps/MrReview/Tools/test.rb").write_text("# host suite\n")
         self._copy(".xcode-version")
         self._write_executable(
-            self.root / "ide",
+            self.root / "xcode",
             "#!/bin/bash\n"
-            'printf "ide %s\\n" "$*" >>"$TOOL_LOG"\n'
+            'printf "xcode %s\\n" "$*" >>"$TOOL_LOG"\n'
             'exec mise exec -- tuist generate "$@"\n',
         )
         self.expected_xcode_version = (self.root / ".xcode-version").read_text().strip()
@@ -891,7 +891,7 @@ class XcodeCommandContractTests(unittest.TestCase):
         self.assertEqual(65, result.returncode, result.stdout + result.stderr)
         log = fixture.command_log()
         self.assertIn("xcodebuild -version", log)
-        self.assertEqual(log.count("ide --no-open"), 1)
+        self.assertEqual(log.count("xcode --no-open"), 1)
         self.assertEqual(log.count("-scheme Flyover-MrReviewUISnapshotTests "), 2)
         self.assertEqual(log.count("-only-testing:"), 1)
         self.assertIn("-only-testing:" + method, log)
@@ -1339,7 +1339,7 @@ exec /usr/bin/python3 "$@"
             0, observations.returncode, observations.stdout + observations.stderr
         )
         self.assertIn("1 flaky test(s) detected", observations.stdout)
-        self.assertIn("ide --no-open", fixture.command_log().splitlines())
+        self.assertIn("xcode --no-open", fixture.command_log().splitlines())
         self.assertIn(
             "suite 1/2  tight 1/2  CoreTests/ValueTests/works()", observations.stdout
         )

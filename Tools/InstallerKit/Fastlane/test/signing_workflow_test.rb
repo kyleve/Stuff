@@ -18,7 +18,7 @@ class SigningWorkflowTest < Minitest::Test
     %w[Apps/Stuff.xcodeproj StuffApps.xcworkspace Apple/Apps/MrReview/App Throw .github fastlane Tools/InstallerKit].each do |dir|
       FileUtils.mkdir_p(path(dir))
     end
-    %w[ide mise security].each do |tool|
+    %w[xcode mise security].each do |tool|
       FileUtils.cp(File.join(__dir__, 'support/signing_tools.py'), path(tool))
       File.chmod(0o755, path(tool))
     end

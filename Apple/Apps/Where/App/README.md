@@ -84,7 +84,7 @@ Group, local storage or Development CloudKit), **Where Beta** (`Beta`, productio
 CloudKit), and **Where App Store** (`Release`, production identity and
 CloudKit). The manifest injects audience values into the app and extensions;
 only those host targets receive the matching `WHERE_*` compiler condition.
-Generate the workspace with `./ide --no-open`, or install to a connected iPhone
+Generate the workspace with `./xcode --no-open`, or install to a connected iPhone
 from the command line with [`./Apple/Apps/Where/install`](../install) (macOS only, needs a
 signing team — see [`Apple/Apps/Where/AGENTS.md`](../Guidance/installation.md#installing-to-a-device)).
 Use `./Apple/Apps/Where/install --dry-run` to resolve the exact paired physical device and

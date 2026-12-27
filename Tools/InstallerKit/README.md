@@ -110,8 +110,8 @@ Check that the team has registered each test device before profile creation.
 Xcode can [register connected devices automatically](https://developer.apple.com/help/account/devices/register-a-single-device/).
 Alternatively, use `./signing register-device --app <id> --name <name> --udid <udid>` after the App IDs exist.
 Authenticate `gh` with repository-variable write access. PR setup also needs label and Actions write access.
-Configure the controller checkout's Apple Developer team with `./ide --team-id TEAM --no-open`.
-Install its locked dependencies with `./ide --install --no-open`.
+Prepare the controller checkout with `./setup` and set its team with `./xcode --team-id TEAM --no-open`.
+The deployed controller on main and selected source must agree on the launcher. A PR that has switched to `xcode` must wait for main to switch. Afterward update any PR that still has only `ide` before signing. The two unsigned CI checks inspect an existing workspace and cannot detect this mismatch.
 Setup reads the Team API-key JSON from `INSTALLER_API_KEY_PATH`, or defaults to `~/.config/stuff/signing/app-store-connect.json`.
 If `MATCH_PASSWORD` is absent, setup prompts for the existing signing repository password in a terminal without echo.
 For noninteractive use, supply `MATCH_PASSWORD` through your existing credential setup. Setup does not store the password.
@@ -338,7 +338,7 @@ bundle or team before regeneration and checks the resulting manual signing setti
 Gym receives a temporary export plist path so Match cannot replace the checked UUIDs with
 profile names. A failed export keeps build diagnostics in the requested output directory.
 Choose a new output directory to retry. After interrupted generation, clear any profile overrides
-and run `./ide --no-open` in the source checkout to restore normal signing.
+and run `./xcode --no-open` in the source checkout to restore normal signing.
 For missing or expired profiles, run `./signing refresh --app APP --source DIR` locally
 from the controller. Use a checkout of the failed build’s source revision for `DIR`.
 

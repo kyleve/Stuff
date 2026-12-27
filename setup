@@ -1,0 +1,6 @@
+#!/bin/bash
+set -eu
+case "$0" in
+    */*) CDPATH='' cd -- "${0%/*}" ;;
+esac
+exec /bin/bash Tools/Environments/setup.sh "$@"

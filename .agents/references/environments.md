@@ -7,12 +7,7 @@ owns setup, cleanup, and toolbar actions for Codex-managed worktrees. Keep it
 idempotent. Regenerate it through the ChatGPT desktop app's local environment
 editor when changing its schema.
 
-- macOS setup runs `./ide --bootstrap --no-open`. Bootstrap trusts the new
-  checkout's `.mise.toml`, installs pinned tools, hydrates every Git LFS object
-  referenced by the checkout, syncs agent files, and generates without opening
-  Xcode.
-- Linux setup delegates to [`Tools/setup-linux.sh`](../../Tools/setup-linux.sh). It has the
-  same platform limits documented below.
+- Both platforms run [`./setup`](../../setup). On macOS it also hydrates this checkout’s Git LFS files, installs Fastlane and runs `./xcode --no-open`.
 - Setup first runs `./worktree --check-main`, which refreshes `origin/main` and
   warns without moving `HEAD` when the selected checkout does not contain it.
   An unavailable remote warns without blocking setup.
@@ -36,25 +31,24 @@ environment. Formatting and agent sync work on Linux. Builds, tests, and running
 
 ### Setup is committed
 
-[`Tools/setup-linux.sh`](../../Tools/setup-linux.sh) is the shared Linux bootstrap.
+[`./setup`](../../setup) uses [the same script](../../Tools/Environments/setup.sh) locally and on cloud agents.
 The Codex environment runs it after checkout. Other Linux environments can run it from the repository root.
 It installs `mise`, trusts the config, installs pinned tools and site dependencies, and configures Git LFS and hooks.
 Setup remains idempotent for cached environments.
 
 `git-lfs` is required on both platforms. The `.githooks/` LFS hooks fail when the binary is absent.
-Both bootstraps install it before setting `core.hooksPath`.
+Setup installs it before setting `core.hooksPath`.
 
 ### What works on Linux
 
 **Tuist is scoped to `os = ["macos"]`** in `.mise.toml`. Mise skips an
 OS-restricted tool entirely rather than failing on it. `mise install` and
 every `mise exec --` now succeed here instead of dying on `unsupported env:
-linux/amd64`. `mise install` also fires the `postinstall` hook that fetches the
-external agent skills. Those skills are gitignored and absent from a bare checkout.
+linux/amd64`. `./setup` installs external skills explicitly. They are gitignored and absent from a bare checkout.
 
 | Check | Command |
 |-------|---------|
-| Install the pinned tools | `mise install` (skips Tuist) |
+| Prepare a checkout | `./setup` (skips Tuist) |
 | Website type checks | `mise exec -- npm run check --workspaces --if-present` (install dependencies first) |
 | SwiftFormat lint | `./swiftformat --lint` |
 | Shell lint | `./shellcheck` |
@@ -75,7 +69,7 @@ only where the OS ships a system Ruby. And `sync-agents` is itself
 
 - **Where attribution without Swift.** Install Swift to run `./attribution --check` or regenerate Where’s report. SwiftPM evaluates any `swiftPackageManager` source. The portable CreditKit group, `--help`, `--list` and checks of other source types work with Python alone.
 
-- **Tuist** — `tuist test`, `tuist build`, and `./ide` (which generates the
+- **Tuist** — `tuist test`, `tuist build`, and `./xcode` (which generates the
   Xcode project)
 - iOS Simulator, and running the **Where** app
 - **Anything needing a Swift toolchain** — the VM ships none, so `swift run

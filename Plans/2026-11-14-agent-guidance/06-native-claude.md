@@ -41,6 +41,6 @@ The Ruby file inventory, Markdown, guidance, compatibility, skill, installer, sy
 
 ## The Linux setup script also had a retired owner
 
-In a [review comment](https://github.com/kyleve/Stuff/pull/499#discussion_r4576693763), the user pointed out that Cursor was no longer used. The separate rename moved the bootstrap to [Tools/setup-linux.sh](../../Tools/setup-linux.sh), updated the [Codex caller](../../.codex/environments/environment.toml), and removed the unused launcher. Source comparison confirmed the executable body and mode survived. Pinned ShellCheck and static inspection passed. This review did not execute the Linux bootstrap.
+In a [review comment](https://github.com/kyleve/Stuff/pull/499#discussion_r4576693763), the user pointed out that Cursor was no longer used. The separate rename moved the bootstrap to [Tools/setup-linux.sh](https://github.com/kyleve/Stuff/blob/49994d97a51af36668af7cd09c48fcbad21b74e1/Tools/setup-linux.sh), updated the [Codex caller](../../.codex/environments/environment.toml), and removed the unused launcher. Source comparison confirmed the executable body and mode survived. Pinned ShellCheck and static inspection passed. This review did not execute the Linux bootstrap.
 
 [PR #499](https://github.com/kyleve/Stuff/pull/499) merged the migration (`31e50ce0d`) and rename (`90fa9ea7c`). The [review reply](https://github.com/kyleve/Stuff/pull/499#discussion_r4576744748) records the rename. No implementation remains. An older checkout with generated files can use ordinary `./sync-agents` to migrate.

@@ -78,6 +78,27 @@ class InstallerSetupPRTests(unittest.TestCase):
             ).installable
         )
 
+    def test_incompatible_pr_stops_before_trusting_its_tools(self):
+        pr = PullRequest(REPOSITORY, 295, SHA, True)
+        for launcher in ("ide", "xcode"):
+
+            def command(args, cwd=None):
+                self.assertEqual(args[0], "git")
+                if args[1] == "clone":
+                    source = Path(args[-1])
+                    source.mkdir()
+                    (source / launcher).touch(
+                        mode=0o755 if launcher == "ide" else 0o644
+                    )
+                return SHA
+
+            with (
+                self.subTest(launcher=launcher),
+                self.assertRaisesRegex(ValueError, "executable ./xcode"),
+            ):
+                with checkout(Path("fixture"), pr, command):
+                    self.fail("unexpected handoff")
+
     def test_real_checkout_preserves_controller_and_cleans_up_on_failure(self):
         with tempfile.TemporaryDirectory(prefix="git source ü ") as directory:
             root = Path(directory)
@@ -91,9 +112,10 @@ class InstallerSetupPRTests(unittest.TestCase):
                 ).stdout.strip()
 
             git("init")
-            (root / "ide").write_text("fixture project entry point")
+            (root / "xcode").write_text("fixture project entry point")
             (root / ".mise.toml").write_text("")
-            git("add", "ide", ".mise.toml")
+            (root / "xcode").chmod(0o755)
+            git("add", "xcode", ".mise.toml")
             git(
                 "-c",
                 "user.name=Fixture",
@@ -129,7 +151,8 @@ class InstallerSetupPRTests(unittest.TestCase):
                     with checkout(root, pr, command) as source:
                         paths.append(source)
                         self.assertEqual(
-                            (source / "ide").read_text(), "fixture project entry point"
+                            (source / "xcode").read_text(),
+                            "fixture project entry point",
                         )
                         self.assertFalse((source / "user-untracked").exists())
                         if fail:

@@ -8,6 +8,7 @@ import re
 import tempfile
 
 from Tools.InstallerKit.distribution_policy import LABEL
+from Tools.InstallerKit.workspace import require_launcher
 
 
 @dataclass(frozen=True)
@@ -97,8 +98,9 @@ def checkout(root, pr, command):
             ]
         )
         actual = command(["git", "-C", str(source), "rev-parse", "HEAD"]).strip()
-        if actual != pr.sha or not (source / "ide").is_file():
+        if actual != pr.sha:
             raise ValueError("PR checkout does not match the requested source")
+        require_launcher(source)
         # Explicit --pr authorizes the selected source's tool configuration and build scripts.
         command(["mise", "trust", str(source / ".mise.toml")], cwd=source)
         command(["mise", "install"], cwd=source)

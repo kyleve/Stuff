@@ -3,7 +3,7 @@
 ## Installing to a device
 
 `./Apple/Apps/Where/install` builds, signs and installs Where on a connected iPhone or iPad.
-Use macOS with the pinned Tuist and configure a team once with `./ide --team-id <id>`.
+Use macOS with the pinned Tuist and configure a team once with `./xcode --team-id <id>`.
 The default Debug build uses the **Where Development** scheme with optimizations on, so
 developer features survive at near-Release speed. Pass `--configuration Beta` for the
 TestFlight-style identity or `--configuration Release` for the App Store audience.

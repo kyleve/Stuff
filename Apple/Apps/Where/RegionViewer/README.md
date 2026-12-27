@@ -21,7 +21,7 @@ The app is a Tuist target (`com.stuff.regionviewer`).
 Build and run from the generated Xcode project, or from the CLI:
 
 ```bash
-./ide --no-open
+./xcode --no-open
 mise exec -- tuist xcodebuild build -workspace StuffApps.xcworkspace -scheme RegionViewer \
   -destination 'generic/platform=macOS,variant=Mac Catalyst'
 ```
@@ -45,7 +45,7 @@ The newer Catalyst SDK records some UIKit font symbols (`_UIFontTextStyleCallout
 Fixes:
 
 - Running from the **Xcode GUI**: open the project in the matching stable Xcode (the GUI uses its *own* bundled SDK, regardless of `xcode-select`).
-- Running CLI builds (`tuist` / `./ide`): point the command-line tools at it — `sudo xcode-select -s /Applications/Xcode.app`.
+- Running CLI builds (`tuist` / `./xcode`): point the command-line tools at it — `sudo xcode-select -s /Applications/Xcode.app`.
 
 CI is unaffected.
 It runs the iOS-simulator `Stuff-iOS-FullTests` scheme on the `xcode-27` image and never launches the Catalyst app, so the build-SDK / running-OS skew above does not apply there.
