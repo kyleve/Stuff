@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="490" height="420" viewBox="0 0 490 420" role="img" aria-labelledby="title desc">
+  <title id="title">Flyover after a forced timeout</title>
+  <desc id="desc">In a disposable Mac checkout the worker stopped Playwright after the first page loaded. The separate server still accepted a connection 0.4 seconds after exit. With the listener inside Playwright, the port closed. The browser case and timeout were the same.</desc>
+  <rect width="490" height="420" fill="white"/>
+  <g font-family="Helvetica Neue, Arial, sans-serif" fill="#193149" font-size="18">
+    <text x="245" y="32" font-weight="bold" font-size="24" text-anchor="middle">Flyover after a forced timeout</text>
+    <text x="245" y="59" text-anchor="middle">The worker stops Playwright after the page loads.</text>
+    <g transform="translate(12 83)">
+      <text x="4" y="15" font-size="20" font-weight="bold">Current</text>
+      <text x="462" y="15" font-weight="bold" text-anchor="end" fill="#973809">Port still open</text>
+      <rect y="30" width="207" height="94" rx="12" fill="#eef4fc" stroke="#779dcd" stroke-width="1.6"/>
+      <rect x="259" y="30" width="207" height="94" rx="12" fill="#fef0e2" stroke="#ca7138" stroke-width="1.6"/>
+      <path d="M207 77h52" fill="none" stroke="#526b83" stroke-width="2" stroke-dasharray="5 4"/>
+      <g text-anchor="middle">
+        <text x="104" y="68" font-size="20" font-weight="bold">Playwright</text>
+        <text x="104" y="97">Process stopped</text>
+        <text x="362" y="68" font-size="20" font-weight="bold">Fixture server</text>
+        <text x="362" y="97">Separate process</text>
+      </g>
+    </g>
+    <g transform="translate(12 234)">
+      <text x="4" y="15" font-size="20" font-weight="bold">Prototype</text>
+      <text x="462" y="15" font-weight="bold" text-anchor="end" fill="#006757">Port closed</text>
+      <rect y="30" width="466" height="94" rx="12" fill="#eef4fc" stroke="#779dcd" stroke-width="1.6"/>
+      <rect x="261" y="39" width="195" height="76" rx="8" fill="#e0f4ed" stroke="#319980" stroke-width="1.6"/>
+      <g text-anchor="middle">
+        <text x="104" y="68" font-size="20" font-weight="bold">Playwright</text>
+        <text x="104" y="97">Process stopped</text>
+        <text x="358" y="68" font-size="20" font-weight="bold">Fixture server</text>
+        <text x="358" y="97">Same process</text>
+      </g>
+    </g>
+    <text x="245" y="388" font-size="17" text-anchor="middle">Local Mac trial with the same browser case.</text>
+    <text x="245" y="410" font-size="17" text-anchor="middle">We checked each port 0.4 seconds after exit.</text>
+  </g>
+</svg>

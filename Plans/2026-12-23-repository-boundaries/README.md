@@ -11,11 +11,13 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**[06a.5 · Ruby scope](06a.5-ruby-scope.md#outcome) is complete in [#820](https://github.com/kyleve/Stuff/pull/820).** December 27, 2026. [The general suite](06a.5-ruby-scope.md#4-fastlane-and-general-discovery) runs without Ruby on Mac and Linux. Ruby belongs to Fastlane, its checks and [main’s temporary preflight](06a.5-ruby-scope.md#when-can-the-ruby-preflight-go). Next, refine [06b · Web tooling](06b-web-tooling.md#refinement-trigger-and-resume-point) before comparing [CI layouts](07-circleci-macos.md).
+**[06b · Web tooling](06b-web-tooling.md) is reviewed for [#820](https://github.com/kyleve/Stuff/pull/820) and awaits [one decision](#q-59).** December 27, 2026. The owner requested refinement after [06a.5](06a.5-ruby-scope.md#outcome). [Disposable trials](#which-editor-did-the-test-open) reproduced the stale editor and server problems and matched all browser results. Discuss [the four proposed commits](06b-web-tooling.md#review-focus), then [record and recheck the local default](06b-web-tooling.md#refinement-trigger-and-resume-point). No implementation requested.
 
 The [post-merge checklist](#post-merge-cleanup-and-verification) tracks what to verify and remove as the stack lands.
 
 ### Earlier checkpoints
+
+**[06a.5 · Ruby scope](06a.5-ruby-scope.md#outcome) is complete in [#820](https://github.com/kyleve/Stuff/pull/820).** December 27, 2026. [The general suite](06a.5-ruby-scope.md#4-fastlane-and-general-discovery) runs without Ruby on Mac and Linux. Ruby belongs to Fastlane, its checks and [main’s temporary preflight](06a.5-ruby-scope.md#when-can-the-ruby-preflight-go). Next, refine [06b · Web tooling](06b-web-tooling.md#refinement-trigger-and-resume-point) before comparing [CI layouts](07-circleci-macos.md).
 
 **[06a.4 · Checkout setup and agent tools](06a.4-agent-bootstrap.md#outcome) is complete in [#820](https://github.com/kyleve/Stuff/pull/820).** December 27, 2026. The owner requested [both steps](#q-75) after [proposal review](#reviewing-checkout-setup-and-agent-tools). The [execution record](06a.4-agent-bootstrap.md#execution-record) covers both platforms, recovery and remaining Linux limits. The [delivery review](#reviewing-the-checkout-delivery) covers the handoffs. Refine [06a.5](06a.5-ruby-scope.md#refinement-trigger-and-resume-point) next. No later implementation was requested.
 
@@ -529,6 +531,60 @@ At [`40379338f`](https://github.com/kyleve/Stuff/tree/40379338fdb9f6f5a8de27a23e
 **Flyover.** In a disposable copy we removed only [the exporter](../../Tools/Flyover/flyover_export.py). Both `npm run dev -w Web/Flyover -- --help` and the corresponding `preview` request failed on [the CLI import](https://github.com/kyleve/Stuff/blob/40379338fdb9f6f5a8de27a23e9157b416749160/Tools/Flyover/flyover_cli.py#L8-L16). Calling [the viewer](../../Tools/Flyover/flyover_site.py) directly worked without the exporter, app registry or root launcher. With [a synthetic atlas](../../Tools/Flyover/Tests/Support/flyover_test_support.py) and a stand-in server, dev staged the same two files and preview the same six. Both excluded an extra file, rejected absent input, propagated exit 17 and removed temporary outputs. This did not test a live viewer. The direct call used a positional path and bypassed [public path handling](https://github.com/kyleve/Stuff/blob/4b03dcda730edf6fcefa7fd72557b58997d14fcf/Tools/Flyover/flyover_cli.py#L75-L125). [06b](06b-web-tooling.md) must preserve those checks.
 
 **Station Type.** [Playwright](../../Web/SubwayMosaic/playwright.config.ts) defaults to port 4397. [The CI worker](https://github.com/kyleve/Stuff/blob/4b03dcda730edf6fcefa7fd72557b58997d14fcf/Tools/CI/web_worker.py#L89-L115) builds and serves an isolated copy and overrides that address. [Flyover’s browser suite](../../Web/Flyover/playwright.config.ts) starts its own fixture server. That difference motivates a workspace-owned editor test in 06b. A combined build or shared catalog would add dependencies to both sites.
+
+### Which editor did the test open?
+
+On December 27 we copied the tracked inputs from [8ca8ff3f4](https://github.com/kyleve/Stuff/tree/8ca8ff3f4fd9f1c53c45850ec985f00fed106491) into disposable Mac checkouts with Node 24.22.0, npm 11.19.1, Astro 7.4.0 and Playwright 1.64.1. We used `npm ci --offline` and the installed Chromium and WebKit. These are local trials for [06b](06b-web-tooling.md). CI jobs, shipped sites and the current commands are unchanged.
+
+We built a working editor at `/`, served it on port 4397 and made the current [editor page](../../Web/SubwayMosaic/src/pages/index.astro) throw during the build. We ran [the direct sign link test](../../Web/SubwayMosaic/tests/browser/lightbox.spec.ts#L162-L178) with `mise exec -- npm run test:browser -w Web/SubwayMosaic -- --project=desktop -g 'a direct sign link defers'` and two workers, recording line and JSON results.
+
+| Source | Target selection | Requests to the old editor | Outcome |
+| --- | --- | ---: | --- |
+| Broken | Current local default | 4 | Passed |
+| Broken | Proposed fresh build | 0 | Failed at the build |
+| Broken | Fresh build with `CI=true` and an inherited `MOSAIC_URL` | 0 | Failed at the build |
+| Broken | Explicit local `MOSAIC_URL` | 4 | Passed against that URL |
+
+With a working build, we pointed both the local override and the worker’s internal address at the previous server. CI mode made zero requests to it. The explicit local run made four. Shutting down the chosen preview failed the test with a connection error.
+
+We alternated the same working test six times per option, reversing the order each pair. Median wall time on this Mac was 1.75 seconds fresh and 1.09 seconds with an explicit preview. The 0.66 second difference is a local observation. [Q-59](#q-59) controls the local default. The [published route](../../Tools/Pages/stage.py#L78-L102) remains Pages’ responsibility.
+
+### Can the web worker stop the test server?
+
+We paused one extra Chromium case after visiting each site. We triggered [the worker’s alarm](../../Tools/CI/web_worker.py#L26-L64) and tried [06a.5’s group cleanup](06a.5-ruby-scope.md#commit-2--stop-the-timed-command-and-its-writers) with a timed wait and with SIGTERM. We tried the existing Flyover server and a trial Station Type server launched through [Playwright’s `webServer` option](https://playwright.dev/docs/test-webserver), including graceful shutdown for the editor. A successful Flyover test also left a temporary viewer on disk.
+
+With the pinned launcher, each server ran in a separate process group. Both still accepted connections 0.4 seconds after the command returned in all three interruptions. We stopped the trial servers explicitly. [The current editor worker](../../Tools/CI/web_worker.py#L89-L115) already serves its own build in process. Moving the editor to another detached server would have introduced this failure there.
+
+We moved the listener into [Playwright global setup](https://playwright.dev/docs/test-global-setup-teardown) for each product. We read the small built sites into memory, removed the staging directories and listened on available loopback ports. All ten runs closed their ports. We checked success, an assertion failure, SIGTERM, a wait expiring after 5.5 seconds and the same forced alarm for each site. Both assertion failures retained JSON and a trace ZIP. These probes started after the page loaded. A forced kill during an earlier build can still leave scratch files.
+
+In a separate trial a successful leader’s child wrote a file after [the old worker](../../Tools/CI/web_worker.py#L49-L64) returned. [The shared owner](../../Tools/process_group.py) stopped it on exits 0 and 23. Two commands lasting 0.5 and 0.6 seconds exhausted one budget of 0.9 seconds with inherited or captured output. No third command started. This uses one owner for each command and the existing deadline mechanism. [The 13 models](../../Specifications/Where/README.md) cover other protocols. The stimulus and resulting socket, file and process states are directly testable here.
+
+### What stayed the same in both browser runs?
+
+We ran `mise exec -- npm run test:browser -w Web/Flyover` and the corresponding `Web/SubwayMosaic` command with the [worker’s reporter, output and two-worker options](../../Tools/CI/web_worker.py#L182-L201) and `CI=true`. The original editor used `mosaic_site`. The trial used the two in-process servers with [the editor’s GitHub download](../../Web/SubwayMosaic/tests/browser/renderings.spec.ts#L30-L38) removed. Each row matched by project, file, suite, case title, Playwright ID, expectation, result and retry. The existing verifier accepted all four reports.
+
+| Workspace | Projects | Current | Prototype |
+| --- | ---: | --- | --- |
+| Flyover | 6 | 199 passes, 5 skips | 199 passes, same 5 skips |
+| Station Type | 3 | 76 desktop, 76 phone, 8 rendering passes | 76 desktop, 76 phone, 8 rendering passes |
+
+Removing one project’s results failed each check. Removing Station Type’s `test:browser` script instead silently dropped the editor from [the existing list](../../Tools/CI/web_worker.py#L168-L182). [`npm query .workspace`](https://docs.npmjs.com/cli/v11/commands/npm-query/) gave us the installed workspaces’ locations and scripts in one call. Checking for a missing command beside the suite caught the omission. With Python unavailable, `--list` still found all 364 cases without building a site.
+
+We installed a fourth workspace, `@stuff/fourth`, in a separate copy of the npm workspace definitions. The same query identified all three browser suites. We ran only the new one. Its two Chromium projects passed and the existing verifier accepted the report. Adding a third configured project without any results made verification fail.
+
+In an isolated Git repository with local LFS objects, `mise exec -- npm run setup:browser --workspaces --if-present` restored a pointer to the exact BART lettering PNG and verified 52 tracked files. A failed fetch stopped setup. The validator rejected an unresolved pointer, a missing file, a symlink, non-PNG bytes and an empty inventory. The signature check says nothing about rendering accuracy. The eight rendering cases still compare the images.
+
+### What does a preview need to import?
+
+We removed the Flyover launcher, exporter, app lookup, registrations, publication module, recorder and Apple Xcode helper from the scratch checkout. We used [`write_capture`](../../Tools/Flyover/Tests/Support/flyover_test_support.py) for a second, unregistered app, added the local marker and built the viewer separately for `preview`. Both npm commands displayed Gallery and its image in Chromium. Restoring just the launcher let `./flyover` serve from an unrelated directory. We changed the original PNG after startup. All four servers kept the copied bytes and excluded an extra file.
+
+The npm preview refused a missing directory, the checkout root, a linked root, an unmarked directory, a nested link and a capture without the viewer. The proposed [import rule](06b-web-tooling.md#commit-1--open-a-capture-without-loading-the-recorder) passed in the [lint fixture](../../Tools/Architecture/Tests/python_imports.py) and failed when we put an exporter import inside a function in the shared Astro helper.
+
+An early trial returned status 2 for `--port -1` via npm and 1 via the launcher. Sharing the parser restored status 1. For six cases each in dev and preview, both commands agreed on status, standard output and final diagnostics. The npm usage line lists only its own commands. Restoring an eager export import prevented the launcher from reaching its path check while npm still worked. Both commands failed, but only npm reported the protected path. That is why [the launcher test](06b-web-tooling.md#commit-1--open-a-capture-without-loading-the-recorder) needs the diagnostic.
+
+With one foreground runner, InstallerKit’s `retired` dev and preview sessions served byte-identical feeds and six active manifests. We sent SIGINT and SIGTERM directly to the npm or root process across all six sessions. Using `exec` in npm scripts let the Python owner finish cleanup. We observed exits 130 and 143, closed ports and no remaining preview directories.
+
+We also injected [an unconfirmed stop](../../Tools/process_group.py#L17-L18) into both modes of both products. We made the installer preview self-contained before releasing the prepared catalog. All four cases raised the error, printed the retained path and kept the serving files intact. All four cleaned up on exit 17. We reran the six live sessions and the 13 managed prototype command tests after separating the foreground helper. These were separate trials of the proposed handoffs. We did not run a full hosted job or record an app.
 
 ### What belongs in the lint command?
 
@@ -1061,7 +1117,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 
 ## Execution order and planning horizon
 
-[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md#outcome) and [04a](04a-signing-and-publication.md#outcome) are also complete. [05](05-flyover-and-pages.md#outcome), [05.1](05.1-installer-and-editor.md#outcome) and [05.2](05.2-offline-assembly.md#outcome) complete the Pages work. [06](06-region-release.md#outcome) completed the RegionKit work. [06a](06a-command-ownership.md) completed the [command split](06a-command-ownership.md#outcome). [06a.1](06a.1-fastlane-gem.md#outcome) completed the Fastlane boundary. [06a.2](06a.2-signing-operations.md#outcome) completed the signing command and temporary keychain migration. [06a.3](06a.3-python-tools.md#outcome) completed the four tool migrations. [06a.4](06a.4-agent-bootstrap.md#outcome) separated setup from workspace generation and moved agent tools to Python. [06a.5](06a.5-ruby-scope.md#outcome) separated general tests from Fastlane. [06b](06b-web-tooling.md), 07, 07a and 08 remain outlines. [05a](05a-pages-deployment.md) is superseded.
+[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md#outcome) and [04a](04a-signing-and-publication.md#outcome) are also complete. [05](05-flyover-and-pages.md#outcome), [05.1](05.1-installer-and-editor.md#outcome) and [05.2](05.2-offline-assembly.md#outcome) complete the Pages work. [06](06-region-release.md#outcome) completed the RegionKit work. [06a](06a-command-ownership.md) completed the [command split](06a-command-ownership.md#outcome). [06a.1](06a.1-fastlane-gem.md#outcome) completed the Fastlane boundary. [06a.2](06a.2-signing-operations.md#outcome) completed the signing command and temporary keychain migration. [06a.3](06a.3-python-tools.md#outcome) completed the four tool migrations. [06a.4](06a.4-agent-bootstrap.md#outcome) separated setup from workspace generation and moved agent tools to Python. [06a.5](06a.5-ruby-scope.md#outcome) separated general tests from Fastlane. [06b](06b-web-tooling.md) is blocked on [the local editor default](#q-59). It defines the workspace commands before [07](07-circleci-macos.md) compares layouts. 07, 07a and 08 remain outlines. [05a](05a-pages-deployment.md) is superseded.
 
 | Proposed order | Stopping point |
 | --- | --- |
@@ -1082,7 +1138,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 | [06a.3 · Python tools](06a.3-python-tools.md) | Read real dependencies. Verify Where backups, isolate installs and protect icon changes. [All four steps](06a.3-python-tools.md#execution-record) retain independent checks. |
 | [06a.4 · Checkout setup and agent tools](06a.4-agent-bootstrap.md) | Setup and generation have separate commands. The [Python installer and guidance checks](06a.4-agent-bootstrap.md#2-python-installer-and-offline-checks) use the same environment in CI and locally. |
 | [06a.5 · Ruby scope](06a.5-ruby-scope.md) | Remove incidental Ruby from CI and verify the remaining Fastlane checks separately. |
-| [06b · Web tooling](06b-web-tooling.md) | Let each workspace prepare its own preview and checks. Remove native export dependencies from web-only work. Compare cleanup for temporary servers. |
+| [06b · Web tooling](06b-web-tooling.md) | Run each browser suite from its workspace. Check [server lifetimes](06b-web-tooling.md#what-should-the-sites-share), independent previews and complete reports. |
 | [07 · Design CI](07-circleci-macos.md) | Compare full validation layouts and recommend which checks should share jobs, machines and setup. |
 | [07a · Migrate CI](07a-ci-migration.md) | Implement the agreed layout. Verify coverage and reporting on CircleCI before retiring the old Mac checks. |
 | [08 · Affected checks](08-affected-checks.md) | Measure possible savings and [the cost of root command changes](08-affected-checks.md#what-if-a-root-command-changes). If worthwhile, compare predictions with forced results for one family. Keep all required checks running. |
@@ -1095,7 +1151,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 
 [06a.1](06a.1-fastlane-gem.md) adds package checks to 06a’s lint and uses [04a’s controller boundary](04a-signing-and-publication.md#outcome). [06a.2](06a.2-signing-operations.md) consumes the gem. [06a.3](06a.3-python-tools.md) uses 06a’s separate commands and 04.2’s checks. [06a.4](06a.4-agent-bootstrap.md) updates 06a.2’s signing controller and uses 06a.3’s file replacement code. [06a.5](06a.5-ruby-scope.md) needs both 06a.2 and 06a.4 to close out the general runner.
 
-[06b](06b-web-tooling.md) can proceed independently after 06a. [07](07-circleci-macos.md) compares jobs after **both 06a.5 and 06b**, once setup and test commands have settled. [07a](07a-ci-migration.md) uses that decision and the actual check results to verify the migration.
+We originally expected [06b](06b-web-tooling.md) to need only 06a. [The late writer](#can-a-successful-step-leave-a-writer) makes the worker depend directly on [06a.5](06a.5-ruby-scope.md#commit-2--stop-the-timed-command-and-its-writers) as well. [07](07-circleci-macos.md) compares jobs after **both 06a.5 and 06b**, once setup and test commands have settled. [07a](07a-ci-migration.md) uses that decision and the actual check results to verify the migration.
 
 Keep the original runs from 01 and the inventory from 02 for comparison. The first savings estimate in [08](08-affected-checks.md) needs neither live deployments nor completion of 04–07a. Include each new consumer once it exists. Keep inseparable checks together. Refresh the estimate against the full run after 07a so that a cheaper layout never counts as a saving from skipping tests.
 
@@ -1161,7 +1217,7 @@ Keep the original runs from 01 and the inventory from 02 for comparison. The fir
 | Q-56 | closed | Should Station Type keep a managed background preview? | R-15, R-18. Owner, December 26. [Keep the shared manager](06a-command-ownership.md#which-command-runs-web-prototypes) and give the editor its own workspace commands. [Live handoff](#can-a-product-share-the-server-without-using-the-prototype-command). |
 | Q-57 | closed | Should the prototype command reject shipping sites? | R-07, R-18. Owner, December 26. [Require a single explicit directory](06a-command-ownership.md#which-command-runs-web-prototypes). Keep valid paths usable anywhere and separate the callers by purpose. |
 | Q-58 | closed | How far should the web changes go in 06a? | R-06–07, R-15, R-18. Owner, December 26. Limit 06a to the launcher and managed editor previews. Add [06b](06b-web-tooling.md) before [07](07-circleci-macos.md) for [workspace and server ownership](#what-can-the-three-astro-sites-share). |
-| Q-59 | deferred | How should local Station Type browser tests choose a fresh build or an explicit running preview? | R-12, R-18. During [06b refinement](06b-web-tooling.md#refinement-trigger-and-resume-point) compare both on the same case with a stale server present. CI must always get a fresh build. The choice only affects 06b. |
+| Q-59 | open | How should local Station Type browser tests choose their target? | <a id="q-59"></a>R-12, R-18. Deferred to 06b on December 26. Reopened December 27 after [testing yesterday’s editor](#which-editor-did-the-test-open). [A fresh default with an explicit local override](06b-web-tooling.md#which-editor-should-the-browser-suite-test) is proposed. The owner’s choice blocks 06b readiness. CI always builds fresh. |
 | Q-60 | closed | How far should Python replace Ruby? | R-14, R-19. Owner, December 26. Use Ruby for Fastlane and its tests. Move the CLI, temporary keychain lifecycle and remaining tools to Python. Keep 06a focused and split the [migrations by owner](#where-should-ruby-stop). |
 | Q-61 | closed | When do we measure CI layouts? | R-16, R-19. Owner, December 26. Finish [the tool migrations](06a.5-ruby-scope.md) and [06b](06b-web-tooling.md) before [07’s comparison](07-circleci-macos.md#refinement-trigger-and-resume-point). Keep web work independent. |
 | Q-62 | closed | How does a fresh checkout get YAML without recursive installation? | R-07, R-19. Deferred until 06a.4, reopened December 27. [Q-71](#q-71) and [Q-72](#q-72) allow [locked preparation](#which-tools-need-the-parser) for 06a.4 and 06a.5. See [the comparison](#where-can-the-parser-live) and [review](#reviewing-checkout-setup-and-agent-tools). |
@@ -1595,6 +1651,14 @@ December 27, 2026. Reviewed the [four steps](06a.5-ruby-scope.md#execution-recor
 
 The [verification record](06a.5-ruby-scope.md#4-fastlane-and-general-discovery) distinguishes local runs from hosted jobs. No real signing, release, capture or Mr Review build ran.
 
+### Reviewing the web tooling proposal
+
+December 27, 2026. An independent architecture reviewer traced a new browser project, a second Flyover app and the current process groups at [`8ca8ff3f4`](https://github.com/kyleve/Stuff/tree/8ca8ff3f4fd9f1c53c45850ec985f00fed106491). The [server trials](#can-the-web-worker-stop-the-test-server) exposed a second group outside the worker’s control. The [proposal](06b-web-tooling.md#what-should-the-sites-share) keeps the browser listener with the test runner.
+
+An independent reader was unsure whether a fresh build would also download LFS files. The [target choice](06b-web-tooling.md#which-editor-should-the-browser-suite-test) now separates local builds from explicit reference setup and gives the measured cost. A second pass clarified the caller’s directory and when to remove retained inputs. The reader confirmed the revisions.
+
+A separate technical reviewer found that a usage error changed status, an eager launcher import could evade the lint rule and cleanup could delete inputs while Astro was still running. [Revised trials](#what-does-a-preview-need-to-import) exercised all three. The reviewer rechecked both commands, the failure evidence, [all 364 browser results](#what-stayed-the-same-in-both-browser-runs), the diagram at two widths and the 24-plan dependency graph. No hosted worker ran. [Q-59](#q-59) is the only decision blocking readiness.
+
 ## Review and delivery
 
 Revision `6f1f72e0-a81f-455c-9fd7-27ae8f5392a9` began in [the reviewed plan](https://github.com/kyleve/Stuff/commit/fcc478d6ba4799ba765a4ef4c7d57801a4627b0d). [PR #819](https://github.com/kyleve/Stuff/pull/819) delivers 01 and 02. The [first verified head](https://github.com/kyleve/Stuff/tree/95005b342c42ccafa4a69abc844c18e290f707e8) contains the reset and proposal. The PR stays open as a base for further work. [STU-407](https://linear.app/kve/issue/STU-407) remains In Review because selective execution is still an open problem.
@@ -1664,3 +1728,5 @@ Revision `1bca0be4-63dd-4b0f-bf09-97fd7263f1a7` in [#820](https://github.com/kyl
 Revision `2131b240-9946-427e-9671-ed8dbed52333` in [#820](https://github.com/kyleve/Stuff/pull/820) expands the [06a.5 outline](https://github.com/kyleve/Stuff/blob/327c8dbbcf9fcae218d3617305a2b00a1d9f1940/Plans/2026-12-23-repository-boundaries/06a.5-ruby-scope.md) into [four proposed commits](06a.5-ruby-scope.md#what-changes-for-a-contributor). The owner requested trials and [review](#reviewing-the-ruby-scope-proposal) for discussion. At 18:39 UTC on December 27, 2026, neither #819 nor #820 had comments, reviews or review threads at `d28bf7587` and `327c8dbbc` respectively.
 
 The owner then requested execution of [that revision](https://github.com/kyleve/Stuff/blob/b74b065ca224aa947a59c1d56c0d2c1efd3c1902/Plans/2026-12-23-repository-boundaries/06a.5-ruby-scope.md) in [#820](https://github.com/kyleve/Stuff/pull/820). [Workflow tests](https://github.com/kyleve/Stuff/commit/cd8eec766ff0485992d5bd5d02ec4812f96c76b1), [timeouts](https://github.com/kyleve/Stuff/commit/8bb75fdcbc23a328530a663e4fc2afc01d36b526), [command tests](https://github.com/kyleve/Stuff/commit/d2d285d1e569be7476eaa5354808ff45ad1ab76e) and [the Fastlane boundary](06a.5-ruby-scope.md#4-fastlane-and-general-discovery) complete 06a.5. See [delivery review](#reviewing-the-ruby-scope-delivery).
+
+Revision `a913d474-ae1a-4ac6-a645-22316e4a6a30` in [#820](https://github.com/kyleve/Stuff/pull/820) expands [the 06b outline](https://github.com/kyleve/Stuff/blob/8ca8ff3f4fd9f1c53c45850ec985f00fed106491/Plans/2026-12-23-repository-boundaries/06b-web-tooling.md) into a [web tooling proposal](06b-web-tooling.md#review-focus) for discussion. [06a.5](06a.5-ruby-scope.md#outcome) remains the latest implementation. [07](07-circleci-macos.md) still follows both.

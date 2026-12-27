@@ -1,41 +1,156 @@
 # 06b · Let each website own its preview and tests
 
-- Status: outline
-- Depends on: [06a · Managed previews and independent checks](06a-command-ownership.md#which-command-runs-web-prototypes)
+- Status: blocked
+- Depends on: [06a · Managed previews and independent checks](06a-command-ownership.md#which-command-runs-web-prototypes), [06a.5 · Supervised commands](06a.5-ruby-scope.md#commit-2--stop-the-timed-command-and-its-writers)
 - Shared context: [Overview](README.md), [STU-407](https://linear.app/kve/issue/STU-407)
 
 ## Summary
 
-In a [disposable copy](README.md#what-can-the-three-astro-sites-share), removing the native exporter broke even `npm run dev -w Web/Flyover -- --help`. The viewer alone staged the same synthetic files for a stand-in server. That shortcut bypassed the public path checks. It shows where the dependency can end. The real preview still needs those checks.
+A developer can get a green result against yesterday’s editor, while CI must know how to build and serve today’s copy.
 
-1. **Let a web developer run one workspace independently.** Keep Flyover’s viewer usable with an existing capture when native recording is unavailable.
-2. **Share the work of serving temporary files.** Keep the inputs and their validation with each product.
-3. **Give Station Type ownership of its browser setup.** Let CI request the suite and verify its results without knowing the editor’s route.
-
-## What should the sites share?
-
-All three products use the [same pinned Astro launcher](../../Tools/Web/astro_site.py) and already have `check` and `test:unit`. [06a](06a-command-ownership.md#which-command-runs-web-prototypes) gives Station Type the `dev` entry point the other two already have. Keep `test:browser` where a browser suite exists.
-
-| Existing owner | Input that must stay explicit | What to compare during refinement |
-| --- | --- | --- |
-| [Flyover](../../Web/Flyover/README.md#commands) | Dev uses current source with a validated capture. Preview serves an existing export. | Let npm and `./flyover` call the same private preview operation. Keep caller-relative `--output`, the default path, automatic port choice, path checks and private copy. |
-| [InstallerKit](../../Web/InstallerKit/README.md#local-development) | A fixture supplies the catalog, artwork and install manifests. | Compare [its foreground server](../../Tools/InstallerKit/installer_site_preview.py) with [Flyover’s](../../Tools/Flyover/flyover_site.py). Both need to keep temporary files until the child exits and clean up on interruption. |
-| [Station Type](../../Web/SubwayMosaic/README.md#github-pages) | Browser CI uses a fresh production build at `/Stuff/subway-tile/`. | Try a self-contained `test:browser`, following [Flyover’s example](../../Web/Flyover/playwright.config.ts). Keep the ability to target an explicit local preview. |
-
-The [managed previews in 06a](06a-command-ownership.md#which-command-runs-web-prototypes) can outlive the calling terminal because the project stays on disk. A background server reading a discarded temporary catalog would fail. Compare sharing only the wait, interruption and cleanup logic. Each product keeps its temporary files and environment. Preserve [InstallerKit’s restricted build environment](../../Tools/InstallerKit/installer_update_site.py#L23-L33).
+1. **Run the browser suite from its own workspace.** Station Type owns its production build and rendering inputs. CI always tests a fresh build. [The local default](#which-editor-should-the-browser-suite-test) awaits a decision.
+2. **Open an existing Flyover capture without the recorder.** Keep both `./flyover` and npm, the same path checks and a private copy for each server.
+3. **Stop serving when the owner exits.** A browser test, a terminal preview and a managed background preview have different lifetimes.
+4. **Give CI the same evidence for each workspace.** Keep one installation, all checks and the reports and traces people use to debug failures.
 
 ## Which editor should the browser suite test?
 
-A developer leaves yesterday’s editor running on port 4397. A test against that process can pass even when today’s editor fails to build. [CI](../../Tools/CI/web_worker.py#L89-L115) must always test a fresh production build from its checkout. For local runs, compare making a fresh build the default with retaining today’s preview default. Preserve explicit `MOSAIC_URL` for testing a chosen preview. [Q-59](README.md#questions-and-resolutions) leaves that local decision to refinement.
+Leave a working editor on port 4397, then break the current build. [Today’s local test](../../Web/SubwayMosaic/playwright.config.ts) still passes against the old editor. [The trial](README.md#which-editor-did-the-test-open) caught the break by building a private copy first.
 
-The [worker](../../Tools/CI/web_worker.py#L66-L86) and [GitHub-specific test setup](../../Web/SubwayMosaic/tests/browser/renderings.spec.ts#L30-L38) each name the same Git LFS files. Identify one owner for the editor’s rendering references. Keep downloads in CI setup and reject missing files or unresolved pointers. Local comparisons stay offline.
+**Proposed local default, pending [Q-59](README.md#q-59).** Build and serve a fresh copy for an ordinary run. Local tests stay offline with either choice. In [six runs per option](README.md#which-editor-did-the-test-open), one focused test on a Mac took a median of 1.75 seconds fresh and 1.09 seconds against a running preview. Point at that preview explicitly for quick reruns. Keeping today’s default would save the build but require someone to start the right server first. The choice affects only the first row.
+
+| From the repository root | Proposed behavior |
+| --- | --- |
+| `mise exec -- npm run test:browser -w Web/SubwayMosaic` | Build once from this checkout, serve at `/Stuff/subway-tile/` on a free loopback port and stop after the suite. |
+| `MOSAIC_URL=http://localhost:4397/ mise exec -- npm run test:browser -w Web/SubwayMosaic -- --project=phone` | Use the chosen preview locally. The caller owns its lifetime. A connection failure fails the run. |
+| Same tests with `CI=true` | Ignore an inherited preview address. A broken build must fail before the first test. |
+| `mise exec -- npm run dev -w Web/SubwayMosaic` | Keep [managed start, status, logs, stop and LAN access](../../Web/SubwayMosaic/README.md#run-locally). Closing a test never stops this server. |
+
+## What should the sites share?
+
+A test runner can host a small finished site. An Astro dev server also has to watch source files and rebuild them. A background editor must remain available after its launcher exits. Give the three lifetimes separate owners.
+
+| Owner | What it keeps alive | When it stops |
+| --- | --- | --- |
+| [Astro project manager](../../Tools/Web/astro_project.py) | Station Type or one explicitly named `./web-prototype` directory | Explicit stop after checking process ownership. Unchanged. |
+| [Foreground Python commands](#commit-2--keep-temporary-inputs-alive-for-astro) | Astro and one private workspace containing a copy of a capture or fixture inputs | Child exit or terminal interruption. Stop the process group before discarding inputs. |
+| Each workspace’s Playwright setup | One loopback listener in the runner and the small set of files for that suite | Suite teardown or runner exit. A real Flyover archive never enters this helper. |
+
+[The timeout trial](README.md#can-the-web-worker-stop-the-test-server) explains the last row. Simply copying [Flyover’s current Playwright setup](../../Web/Flyover/playwright.config.ts) into the editor would let a separate server survive a cancelled test.
+
+![After the same timeout a separate Flyover server still accepted connections. A listener inside the Playwright process closed when the runner stopped.](illustrations/web-server.svg)
+
+## Commit 1 · Open a capture without loading the recorder
+
+Today [npm](../../Web/Flyover/package.json) calls [the root launcher](../../flyover), which [imports the exporter and app registry](../../Tools/Flyover/flyover_cli.py#L8-L16) even for help. Calling [the site module](../../Tools/Flyover/flyover_site.py) directly takes a positional directory and bypasses [public path checks](../../Tools/Flyover/flyover_publication.py#L37-L51).
+
+Give `Tools.Flyover.flyover_preview` one set of `dev` and `preview` arguments and one operation both callers use. The [public CLI](../../Tools/Flyover/flyover_cli.py) still owns top-level help and routing. Reuse the preview parser and its subcommands there. Load recording code only for `capture` and `export`. Both callers keep the same help for `dev` and `preview` and report usage errors on stderr with `flyover:` and exit 1.
+
+The two npm scripts enter the checkout root and invoke the preview module directly. Keep the small [path resolver](../../Tools/Flyover/flyover_publication.py#L37-L51) with [artifact access](../../Tools/Flyover/flyover_artifact_access.py), shared by readers and writers.
+
+- Resolve `--output` or the default `.build/flyover/where` from the caller’s directory for `./flyover` and the checkout root for npm. Keep port 0 for automatic selection, explicit ports, loopback and the `--lan` warning.
+- Dev serves current viewer source with [validated capture data](../../Tools/Flyover/flyover_manifest.py). Preview serves the validated viewer that shipped with the local export. Keep [the pinned directory and allowlisted copy](../../Tools/Flyover/flyover_site.py#L64-L100). Neither command records an app.
+- Call the operation in process. Retire the private positional server modes, interpreter override and [shell checks of the second Python invocation](../../Apple/Shared/Flyover/Tools/Tests/flyover_test.sh#L259-L307). Keep `flyover_site build DIRECTORY`, `build_shell`, the real HTTP check and a public check of defaults from another directory.
+
+Move the [CLI](../../Tools/Flyover/Tests/test_flyover_cli.py), [site](../../Tools/Flyover/Tests/test_flyover_site.py) and [publication](../../Tools/Flyover/Tests/test_flyover_publication.py) tests to the new entry points in this commit. Exercise the real launcher with the recorder absent after the last export in [the shell suite’s checkout](../../Apple/Shared/Flyover/Tools/Tests/flyover_test.sh#L464-L512). Include the preview’s web and file helpers. Ask it to serve the checkout root and require the path diagnostic. An eager import in the launcher would fail before reaching this point.
+
+Add one [import contract](../../.importlinter) for the preview and site modules. Forbid reaching the aggregate CLI, recorder, app registration, exporter, publication and Apple tools, including through a helper. Include the new endpoints and one indirect mutation in [the rule tests](../../Tools/Architecture/Tests/python_imports.py). Update [the rule catalog](../../Tools/README.md#python-imports-under-tools-and-apple), [Flyover ownership](../../Apple/Shared/Flyover/AGENTS.md) and [commands](../../Web/Flyover/README.md#commands) together.
+
+## Commit 2 · Keep temporary inputs alive for Astro
+
+[Flyover](../../Tools/Flyover/flyover_site.py#L82-L150) manages signals itself. [InstallerKit](../../Tools/InstallerKit/installer_site_preview.py) waits for one process. Both automatically delete their temporary files on exit. If Astro’s child processes are still running, they can lose the files they are serving.
+
+Give `Tools.Web.astro_preview` the foreground lifetime. Allocate one private directory per invocation. Launch [the pinned Astro command](../../Tools/Web/astro_site.py) through [`Tools.process_group`](../../Tools/process_group.py) and preserve exit or signal status. Use `exec` in the npm shell so cancellation reaches Python. Clean up after a setup failure or confirmed shutdown. If [`UnconfirmedStop`](../../Tools/process_group.py#L17-L18) escapes, fail and print the retained path. An unconditional temporary directory cleanup would defeat this safeguard.
+
+Each caller supplies its files, environment and Astro arguments. InstallerKit reads its catalog and public files from [another temporary tree](../../Tools/InstallerKit/installer_site_data.py#L49-L65). Stage everything Astro needs under the preview directory before releasing that tree.
+
+Keep [the restricted environment](../../Tools/InstallerKit/installer_update_site.py#L23-L33), artwork, exact manifests, port range 1–65535 and default 4321. Leave the [production builders](05.1-installer-and-editor.md#outcome), generated caches, snapshot adapter and [managed previews](06a-command-ownership.md#which-command-runs-web-prototypes) independent.
+
+## Commit 3 · Run both browser suites without a CI server
+
+Keep `test:browser` as `playwright test`. Use the workspace’s [global setup](https://playwright.dev/docs/test-global-setup-teardown) to prepare its own files. Remove the worker’s [editor-specific server](../../Tools/CI/web_worker.py#L89-L115) in the same commit. Today’s worker would otherwise build the editor twice.
+
+1. **Station Type** calls [the production builder](../../Tools/SubwayMosaic/site.py) with `https://kyleve.github.io/Stuff/subway-tile/` and a fresh output path. Derive the test mount from this URL. [Pages](../../Tools/Pages/stage.py) still chooses the deployed mount and [checks it independently](../../Tools/Pages/Tests/test_stage.py#L175-L177). Preserve explicit local preview use and enforce the CI rule above.
+2. **Flyover** keeps [its viewer build, synthetic manifest and generated image responses](../../Web/Flyover/tests/browser/server.mjs) under `/atlas/`. Replace its fixed browser port and detached process. A full app capture, live network access and the app registry are unnecessary.
+3. **Shared test support** under `Tools/Web/Tests/` reads only a fresh build’s regular files into memory and removes its temporary output, including on a failed build. Bind an HTTP server in the Playwright process to `127.0.0.1` on port 0. Serve only the workspace’s mount, with correct media types. Close the listener on teardown. No server should start for `--list`.
+
+After listening, have setup write the URL to an environment variable for the workers, replacing any inherited value. The workers use this address as `baseURL`. Include the shared `.mjs` helper in [web lint](../../package.json) alongside the site scripts.
+
+### Who prepares the rendering references?
+
+[The worker](../../Tools/CI/web_worker.py#L66-L86) and [the rendering suite](../../Web/SubwayMosaic/tests/browser/renderings.spec.ts#L30-L38) each name the same Git LFS files. Move that list, pull and verification to `Tools.SubwayMosaic.references`, exposed by the editor’s `setup:browser`. Have CI run `mise exec -- npm run setup:browser --workspaces --if-present` after `npm ci`. Override [the checkout’s skip setting](../../.circleci/config.yml#L50-L52) with `GIT_LFS_SKIP_SMUDGE=0` for the targeted pull. Remove the GitHub hook in the tests.
+
+Fail setup on fetch failure, no tracked references, missing or linked files, pointers or bad PNG signatures. Local comparisons stay offline. Keep explicit [reference updates](../../Web/SubwayMosaic/README.md#rendering-snapshots) possible. Document setup, targeting and updates in the editor guide.
+
+## Commit 4 · Make CI responsible for execution and results
+
+The [current worker](../../Tools/CI/web_worker.py#L153-L201) already runs every workspace’s checks and units after one install. Keep those calls and [the separate Flyover command test](../../Apple/Shared/Flyover/Tools/Tests/flyover_test.sh). Two more gaps surfaced in the trials.
+
+**A suite can disappear.** Removing a `test:browser` script [silently removed a workspace](README.md#what-stayed-the-same-in-both-browser-runs). Use `npm query .workspace` after installation to read each workspace’s location, name and scripts. Run every declared browser command. If `tests/browser/` or `playwright.config.ts` is present, require a nonblank command. InstallerKit has neither. Reject an empty browser inventory. A [fourth workspace](README.md#what-stayed-the-same-in-both-browser-runs) or a project using an installed browser needs no worker edit. A new browser engine also needs installation.
+
+**A green command can leave a writer.** [06a.5](README.md#can-a-successful-step-leave-a-writer) fixed this for the outer timeout. The web worker starts a separate process group for each command. Supervise those through [`process_group.child`](../../Tools/process_group.py), including npm discovery. Drain captured output with `communicate`. Require confirmed shutdown before reading results or starting the next suite.
+
+Keep the [30-minute budget including checkout](../../.circleci/config.yml#L349-L362). Reject future or expired start times. Convert the remaining time once to a monotonic deadline. Check it before launch and after cleanup, and use the remaining seconds for each wait. This replaces the signal alarm that can interrupt startup or cleanup. Keep the outer CircleCI timeout and exit on failure, expiry, uncertain cleanup or cancellation.
+
+Preserve two workers, line and JSON reporters, distinct files and trace directories under the web artifact and [report verification](../../Tools/CI/web_worker.py#L118-L150). Reject colliding output names before running suites. Require a successful command, a readable fresh report and at least one pass in every configured project. Reject errors, duplicate cases, retries and failed results. An intact report cannot compensate for a failed command.
+
+## Review focus
+
+- [Editor default](#which-editor-should-the-browser-suite-test) Is the extra build worthwhile when a developer can explicitly reuse a preview?
+- [Server ownership](#what-should-the-sites-share) Could the next test still reach a previous run’s listener after a timeout?
+- [Flyover commands](#commit-1--open-a-capture-without-loading-the-recorder) Can a second app use the same viewer without adding its registration to web tooling?
+- [CI evidence](#commit-4--make-ci-responsible-for-execution-and-results) If an editor test command disappears, what still tells the worker to fail?
+
+## Acceptance and verification
+
+Start from a prepared Mac checkout. Use [the tool contract](../../Tools/AGENTS.md), [test guidance](../../.agents/skills/running-tests/SKILL.md) and the [Flyover](../../Web/Flyover/AGENTS.md), [InstallerKit](../../Web/InstallerKit/AGENTS.md) and [Station Type](../../Web/SubwayMosaic/AGENTS.md) rules. Run from the repository root. Use disposable copies for faults, removals, LFS changes and the full worker, which replaces `node_modules`.
+
+| Step | Stories | Requirements | What to demonstrate |
+| --- | --- | --- | --- |
+| 1 | US-01–03 | R-06–07, R-12, R-15, R-18 | Each caller serves only the right files with no recording dependency. |
+| 2 | US-01–03 | R-06, R-12, R-15, R-18 | Each foreground session owns its inputs until shutdown. |
+| 3 | US-01–03 | R-06–07, R-12, R-15, R-18 | Local and CI browser targets are deliberate, independently runnable and isolated. |
+| 4 | US-01–03 | R-01, R-07, R-12, R-15, R-18 | A missing suite, bad report or late writer cannot hide behind a green result. |
+
+### Preview commands
+
+1. Use [`write_capture`](../../Tools/Flyover/Tests/Support/flyover_test_support.py) with an unregistered app ID in `Data É`. Write `MARKER_CONTENT` to `.flyover-generated`. Copy the whole `Data É` directory to `.build/flyover/where` and run `python3 -B -m Tools.Flyover.flyover_site build .build/flyover/where` to [add the viewer](README.md#what-does-a-preview-need-to-import). Set `root="$PWD"` before changing directories.
+2. Remove recording modules and the root launcher. Run `mise exec -- npm run dev -w Web/Flyover -- --output "Data É"` and `mise exec -- npm run preview -w Web/Flyover`. Verify the loaded image and manifest, then replace the source and verify the private bytes stay unchanged.
+3. Restore the source data and launcher. Leave recording modules absent. Copy the export under an unrelated directory’s `.build/flyover/where`. From that directory repeat with `"$root/flyover" dev --output .build/flyover/where` and `"$root/flyover" preview`.
+4. Return with `cd "$root"`. Compare both callers’ help, usage errors (including `--port -1`), automatic port choice, unsafe path failures and LAN warning. Help must work without recording tools. Reject missing inputs, links and a capture without a viewer in preview mode. Restore the complete checkout. Run `bash Apple/Shared/Flyover/Tools/Tests/flyover_test.sh` and the import mutation through `mise exec -- npm run test:lint`.
+5. Run `mise exec -- npm run dev -w Web/InstallerKit -- --fixture retired` and repeat with `preview`. Compare the feed, active manifests and missing retired install. Retain the [credential, build failure and exit 17 checks](../../Tools/InstallerKit/Tests/test_installer_site_preview.py).
+6. Send INT and TERM to live commands. Check status 130 or 143, closed ports and discarded inputs. Run a managed editor preview alongside and check it still responds. Inject an unconfirmed stop into both products. Require a nonzero exit, a diagnostic and a retained directory with all serving inputs intact.
+
+### Browser commands and the worker
+
+1. Prepare Chromium and WebKit with `mise exec -- npx playwright install --only-shell chromium webkit`. Run `mise exec -- npm run setup:browser --workspaces --if-present`. Start with LFS pointers as on CircleCI. Verify restoration of a tracked PNG and rejection of a failed download. Verify local tests never pull, even with `GITHUB_ACTIONS=true`. Keep [rendering references](../../Web/SubwayMosaic/README.md#rendering-snapshots) unchanged.
+2. Run `mise exec -- npm run test:browser -w Web/Flyover` and the equivalent for `Web/SubwayMosaic`. Capture full reports with [the worker arguments](../../Tools/CI/web_worker.py#L186-L201). Compare [case identities, passes and skips](README.md#what-stayed-the-same-in-both-browser-runs) with the same revision before the change. Repeat [the stale editor test](README.md#which-editor-did-the-test-open) with the chosen local default and explicit URL. With `CI=true` and an inherited URL require the fresh mount and zero requests to the previous editor, even on build failure. Check `--list` with no Python.
+3. Run `python3 -B -m Tools.CI.web_worker` on a clean disposable checkout with mise and Git LFS. Require the full command sequence and all reports. Exercise a fourth workspace, colliding report paths, a missing script, invalid reports, an assertion failure with a trace and [the timeout cases](README.md#can-the-web-worker-stop-the-test-server). Verify live listeners by requesting a page before interrupting. Confirm the port closes, late writes fail and an expired run starts no more commands.
+4. Run `Tools/Python/.venv/bin/python -EsB -m Tools.Testing.tool_tests --group CI --group Web --group Flyover --group InstallerKit --group SubwayMosaic --group Pages`, `./lint` and `git diff --check`. After instruction changes run `./sync-agents` before lint, which checks the links and shell scripts.
+
+[Keep the smallest permanent checks](README.md#which-checks-should-survive-a-trial). Check the editor’s rendering inputs in its own tests. Exercise URL choice in workspace tests with HTTP, without requiring browsers in [GitHub’s tools job](../../.github/workflows/ci.yml#L82-L99). Keep the worker tests for discovery, deadlines and reports, and the existing shared process tests. The large removal trial, full side-by-side replay and timings are implementation evidence only.
+
+## Recovery and exclusions
+
+On failure keep diagnostics and traces. Shut down only owned servers. A matching port alone does not identify the owner. If termination is uncertain, fail and discard the CI worker. Locally identify the owner and confirm it and its children have stopped before deleting the retained directory. Rerun with a fresh output directory. Leave source captures, managed previews and published sites alone.
+
+Keep [US-01–03](README.md#user-stories), [requirements](README.md#requirements) and [X-01–03](README.md#not-required-and-explicitly-avoided) in force. No new site registry, server daemon, product builder, release format, snapshot refresh, job regrouping, provider change or test selection. Keep the existing [CI event policy](01-run-every-test.md#how-it-works). Upper-stack checks alone cannot verify the full worker.
+
+## Decisions and revisions
+
+The owner selected this work in [Q-56–58](README.md#questions-and-resolutions) on December 26, 2026. The December 27 request covers refinement and discussion. [The trials](README.md#which-editor-did-the-test-open) support sharing process management for temporary previews and hosting browser fixtures in Playwright. The proposed worker needs 06a.5’s cleanup guarantee. Leave [07](07-circleci-macos.md) to measure the final commands and [08](08-affected-checks.md) to consider selection.
+
+## Progress
+
+- [ ] Separate the Flyover preview and check its imports.
+- [ ] Share foreground supervision and verify the inputs.
+- [ ] Give the browser setup and rendering references to their workspaces.
+- [ ] Verify discovery, deadlines, reports and full coverage. Update [CI documentation](../../Tools/README.md#web-checks-on-circleci) and hand [07](07-circleci-macos.md#refinement-trigger-and-resume-point) the actual setup and results.
+
+## Execution record
+
+No implementation yet. [The disposable trials](README.md#which-editor-did-the-test-open) inform the proposal.
 
 ## Refinement trigger and resume point
 
-After 06a, compare current and proposed workspace commands on the same fixtures. Try a real Flyover preview without capture tools, missing and unsafe inputs and a stale editor on the default port. Test interruption, browser failure and a [CI timeout](../../Tools/CI/web_worker.py#L26-L64).
-
-Also try a successful browser command whose child keeps writing. The [06a.5 trial](README.md#can-a-successful-step-leave-a-writer) showed that the outer timeout cannot stop the web worker’s separate group. Check cleanup inside the worker before the next suite starts.
-
-Require unchanged inputs, no surviving test server and the same browser coverage, failures and reports. Give [07](07-circleci-macos.md) the verified commands and results.
-
-The owner selected this work on December 26 in [Q-58](README.md#questions-and-resolutions). The specific interfaces above are proposals. [US-01–03 and R-06–07, R-12, R-15, R-18](README.md#requirements) apply. Keep [the exclusions](README.md#not-required-and-explicitly-avoided), product builders, release formats, managed previews and current CI coverage. No job regrouping, provider change, test selection or new site registry here.
+Review is complete. [Q-59](README.md#q-59) blocks readiness. Record the owner’s local default, update [the command table](#which-editor-should-the-browser-suite-test) and [target checks](#browser-commands-and-the-worker), then recheck the affected decisions. Start commit 1 only on a separate implementation request.
