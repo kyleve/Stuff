@@ -26,4 +26,8 @@ export const canalStreet = [
         tablet: 'indCanalCaption', wear: .25, gloss: .71, light: .33, grout: '#8e847d',
         colors: { field: '#2d2929', letter: '#e1e0dd' },
     }), 'Here the exposed blue runs two full courses deep. The old N sits at the left edge of the gap, with a dark stain to the right of the L.', laterTilework),
+    study('A34', 'Canal St · Striped board in 2007', subwayPhoto(78009), ind('canalStriped', 'CANAL ST.', {
+        tablet: 'indCanalTrack', wear: .23, gloss: .64, light: .28, grout: '#7c7266',
+        colors: { field: '#342b41', outer: '#140f17', letter: '#e9dcc1' },
+    }), 'Four white courses fit above this tablet. Below it, red and white stripes run past the tile onto the concrete piers.', laterTilework),
 ];

@@ -29,9 +29,12 @@ export const canalWalls = {
             bounce: { x: -.94, y: -5, spreadX: 8, spreadY: 2.87, color: [.16, .145, .081] },
         },
     }),
-    canalExpress: band('Canal St · Express tracks', 'IND_Eighth_Canal_Street_Mosaic_Name_Tablet.jpg', '#14234a', 1, {
+    canalExpress: band('Canal St · Express tracks', 'IND_Eighth_Canal_Street_Mosaic_Name_Tablet.jpg', '#0b1736', 1, {
         rows: 3, beside: 0, edge: '#030203', bandSurface: 'glazed', glaze: '#e1e0dc',
-        sides: 3, above: 3.6, below: 4, tubeHeight: 2.9, reflection: {
+        sides: 3.8, above: 4.4, below: 4.6, tubeHeight: 2.9,
+        base: { kind: 'partition', frame: 'caption', courses: 3 },
+        vault: { height: 5.58, span: 14.37, offset: -.03, finish: 'iron' },
+        reflection: {
             target: 'platform', tint: [.78, .91, 1.15], diffuserHeight: 3.87,
             // The blue return at left reflects a pair of lamps. A much
             // narrower amber streak breaks over the white row below the S.
@@ -54,6 +57,30 @@ export const canalWalls = {
             ambient: .55,
             key: { x: 2.12, y: 4.53, spreadX: 14, spreadY: 4.32, color: [.57, .55, .47] },
             fill: { x: -1.9, y: -4.55, spreadX: 11.2, spreadY: 3.92, color: [.19, .084, 0] },
+            bounce: { x: 6.3, y: 23, spreadX: 18.71, spreadY: 6.57, color: [.44, .397, .21] },
+        },
+    }),
+    canalStriped: band('Canal St · Striped board in 2007', 'https://www.nycsubway.org/perl/show?78009', '#3b244b', 1, {
+        rows: 3, beside: 0, edge: '#050305', bandSurface: 'glazed', glaze: '#e3e2be',
+        sides: 10.4, above: 6.6, below: 14.6, tubeHeight: 4,
+        base: { kind: 'partition', frame: 'caption', courses: 4 },
+        vault: { height: 6.57, span: 14.37, offset: 0, finish: 'iron' },
+        reflection: {
+            target: 'platform', tint: [1.03, 1, .7], diffuserHeight: 1.45,
+            main: {
+                course: 6.04, power: 1.38, span: { center: 9.78, radius: .21 },
+                pairs: [{ top: [-2.88, -.63], bottom: [-2.12, .65], separation: 1, power: 1.05 }],
+            },
+            glassSpots: [
+                { center: -1.49, course: .75, spreadX: 1.08, spreadY: .67, power: 1.2 },
+                { center: 2.65, course: 1.58, spreadX: 1.29, spreadY: .58, power: .66 },
+                { center: 7.82, course: .74, spreadX: 1.21, spreadY: .52, power: .51 },
+            ],
+        },
+        illumination: {
+            ambient: .056,
+            key: { x: 5.62, y: 14.3, spreadX: 19, spreadY: 8.81, color: [1.04, 1.115, .932] },
+            fill: { x: -7.43, y: 6.88, spreadX: 12.88, spreadY: 5.73, color: [.23, .23, .072] },
         },
     }),
     canalUptown: band('Canal St · Uptown', 'https://www.nycsubway.org/perl/show?122210', '#211c30', 1, {

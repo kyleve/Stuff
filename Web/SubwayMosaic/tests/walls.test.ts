@@ -231,6 +231,27 @@ void test('full platforms keep the wall in view and preserve isolated artwork an
     }
 });
 
+void test('the Canal St partition widens around added directions and keeps the board below them in each crop', () => {
+    for (const background of ['canalExpress', 'canalStriped']) {
+        const { design } = stations.find(s => s.design.background === background)!;
+        const edit: Design = {
+            ...design, text: 'I', motif: 'monarch',
+            directions: [{ text: 'WASHINGTON SQUARE', arrow: 'left' }, { text: 'BROOKLYN', arrow: 'right' }],
+        };
+        const close = compose(edit, { margin: 0 });
+        const full = compose({ ...edit, fullPlatform: true }, { margin: 0 });
+        const board = (scene: typeof full) => scene.overhangs.find(o =>
+            o.shadow.kind === 'ledge' && o.shape[0][1] > scene.bounds.y)!.shape;
+        const { bounds } = full;
+        const stripe = board(full);
+        assert.ok(stripe.every(([, y]) => y > bounds.y + bounds.height));
+        assert.ok(stripe[0][0] < bounds.x && stripe[1][0] > bounds.x + bounds.width);
+        assert.deepEqual(board(close), stripe);
+        assert.deepEqual(board(compose(edit, { wallpaper: devices.phone })), stripe);
+        assert.ok(framing(full, true).y < framing(close, true).y);
+    }
+});
+
 void test('the Spring St name and underpass follow the wall without covering an edited destination', () => {
     const { design } = stations.find(s => s.design.background === 'springUptown')!;
     const custom: Design = {

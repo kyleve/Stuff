@@ -1,3 +1,4 @@
+import type { Partition } from './canal-partition.ts';
 import type { TrackBays } from './trackside.ts';
 import type { PlatformView } from './perspective.ts';
 import type { PlatformStone } from './stone.ts';
@@ -45,7 +46,7 @@ export function band(title: string, file: string, fill: string, palette: number,
     rows?: number; edge?: string | null; pitch?: number; grid?: 'square' | 'halfRow' | 'longBrick' | 'concourseBrick';
     sides?: number | { left: number; right: number }; above?: number; below?: number; halfTiles?: boolean; repeat?: CaptionBays;
     vault?: Vault; aboveBand?: { bond: UpperBond; gap?: number };
-    base?: Platform | TrackBays;
+    base?: Platform | TrackBays | Partition;
     step?: Step; reflection?: BandLight | PlatformLight; illumination?: WallLighting;
     repairs?: readonly Repair[];
     glaze?: string; tubeHeight?: number; surface?: 'track'; bandSurface?: 'glazed' | 'satin';

@@ -5,6 +5,7 @@ import { hospital, hospitalEdge } from './hospital.ts';
 import { trackBays, trackDetails, trackFoot, trackOpening } from './trackside.ts';
 import { pennConduit, pennNumbers, tubeRail } from './penn.ts';
 import { broadwayPipe } from './broadway-pipe.ts';
+import { canalPartition } from './canal-partition.ts';
 import { captionBays } from './caption-bays.ts';
 import { springGate } from './spring-gate.ts';
 import { springConduit, springNeighbor, springPoster, vandamRepairs } from './spring-street.ts';
@@ -56,7 +57,8 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
     const furniture = view && platform?.stairs ? underpass(view, platform.stairs, height, sign.width)
         : seat && benchFrame(seat, sign.x + sign.width / 2, paving, pitch, view);
     const tracks = base?.kind === 'track' ? trackBays(subject, base, curb) : undefined;
-    const horizon = tracks?.horizon ?? view?.horizon;
+    const partition = base?.kind === 'partition' ? canalPartition(subject, base) : undefined;
+    const horizon = partition?.horizon ?? tracks?.horizon ?? view?.horizon;
     const left = margin('left'), end = margin('right');
     const close = { x: bounds.x - left, y, width: right - bounds.x + (left + end), height: limit - y };
     const room = { ...close, height: Math.max(limit, paving + pitch) - y };
@@ -64,12 +66,15 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
     // room around each object that projects past it.
     let full = room;
     let far = right + end;
-    for (const part of [furniture, tracks?.extent, neighbor]) {
+    const parts: ({ x: number; width: number; top?: number; bottom?: number } | undefined)[] =
+        [furniture, tracks?.extent, neighbor, partition?.extent];
+    for (const part of parts) {
         if (!part) continue;
         const x = Math.min(full.x, part.x - pitch);
         far = Math.max(far, part.x + part.width + pitch);
-        const bottom = 'bottom' in part ? part.bottom : paving;
-        full = { x, y, width: far - x, height: Math.max(full.height, bottom + pitch - y) };
+        const bottom = part.bottom ?? paving;
+        const top = part.top === undefined ? full.y : Math.min(full.y, part.top - pitch);
+        full = { x, y: top, width: far - x, height: Math.max(full.y + full.height, bottom + pitch) - top };
     }
     const area = !base || base.frame === 'caption' ? close : base.frame === 'wall' ? room : full;
     return {
@@ -85,8 +90,10 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
             if (base?.kind === 'track' && base.detail) trackDetails[base.detail].wall(context);
             bays?.draw(context, curb);
             neighbor?.draw(context);
+            partition?.recess(context);
             drawWall(id, context, stripe.top, horizon);
-            if (tracks) tracks.draw(context);
+            if (partition) partition.draw(context);
+            else if (tracks) tracks.draw(context);
             else stoneBase(context, pitch, curb, platform?.stone, view);
             if (id === 'springGate' && view) springGate(context, paving, view);
             if (wall.vault) bays?.mountToVault?.(context, paving, wall.vault);
