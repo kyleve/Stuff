@@ -22,7 +22,12 @@ export function wooden(surface: WallSurface | undefined) {
     return surface === 'wood' || surface === 'matteWood' || surface === 'varnishedWood' || surface === 'uprightWood' || surface === 'rubbedWood' || surface === 'oak';
 }
 
-export type WallTile = (shape: Polygon, color: string, elevation?: number, surface?: WallSurface) => void;
+// Replacement tile can have fresh mortar next to the original,
+// blackened joints. Keep that distinction on the installed piece.
+export type WallTile = (
+    shape: Polygon, color: string, elevation?: number,
+    finish?: WallSurface | { surface: WallSurface; grout: readonly [number, number, number] },
+) => void;
 
 // Stencils multiply the color of the tile under them. This channel
 // value leaves it unchanged. Wear fades the pigment between flecks.

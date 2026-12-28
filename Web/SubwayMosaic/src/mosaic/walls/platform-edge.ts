@@ -13,7 +13,7 @@ const step = width / 20;
 // The yellow panels run lengthwise. Each has ten staggered rows
 // of truncated domes between the painted lip and the paving.
 // https://commons.wikimedia.org/wiki/File:W4_wall_corrosion.jpg
-export function platformEdge(view: Projection) {
+export function platformEdge(view: Projection, finish?: 'painted') {
     const { project, middle, distance, pitch } = view;
     const lip = project(0, platformHeight, edge)[1];
     return {
@@ -28,6 +28,7 @@ export function platformEdge(view: Projection) {
             for (let i = first; origin + i * scale * width < crop.x + crop.width; i++) {
                 const at = (u: number, z: number) => project(i * width + offset + u, platformHeight, edge + z);
                 tile([at(0, 0), at(width, 0), at(width, .32), at(0, .32)], '#ffcb3a', .67, 'plaster');
+                if (finish === 'painted') continue;
                 tile([at(0, .32), at(width, .32), at(width, depth), at(0, depth)], '#f2b444', .7, 'paving');
                 for (let row = 0; row < 10; row++) {
                     const z = edge + .55 + row * .515;
@@ -40,7 +41,10 @@ export function platformEdge(view: Projection) {
                     }
                 }
             }
-            pavingSlabs(context, view, edge + depth, platformHeight);
+            // In December 1971 only a narrow band of yellow paint
+            // separated the station paving from the drop.
+            // https://www.nycsubway.org/perl/show?5675
+            pavingSlabs(context, view, edge + (finish === 'painted' ? .32 : depth), platformHeight);
         },
     };
 }

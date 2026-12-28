@@ -26,6 +26,7 @@ export interface Tile {
     wallSurface?: WallSurface;
     glass?: Glass;
     ceramicJoint?: number;
+    grout?: Readonly<Tile['rgb']>;
     cast?: true;
     troweled?: true;
     x: number;
@@ -356,7 +357,11 @@ export function compose(design: Design, frame: ExportFrame = {}, includeWall = t
     const backdrop = placer(wall, colors, design, 'wall');
     layWall(pattern, design, {
         ...subject, fixture, solid: !tablet.beds, area: pattern.area, crop: wallCrop(mosaic), white: colors.wall,
-        tile: (shape, color, elevation, surface) => backdrop(shape, 'wall', elevation, undefined, { color, surface }),
+        tile(shape, color, elevation, finish) {
+            const surface = typeof finish === 'object' ? finish.surface : finish;
+            const piece = backdrop(shape, 'wall', elevation, undefined, { color, surface });
+            if (typeof finish === 'object') piece.grout = finish.grout;
+        },
         overhang(shape, color, elevation, shadow) {
             const piece = backdrop(shape, 'wall', elevation, undefined, { color, surface: 'plaster' });
             overhangs.push({ shape: piece.shape, shadow });

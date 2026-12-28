@@ -149,6 +149,12 @@ renderings('IND Chambers Street', {
     chambersTen: 'mosaic/Chambers St · Ten cars in 1998',
 });
 
+renderings('IND Hudson Terminal', {
+    hudsonTerminal: 'mosaic/World Trade Center · H and M in 1971',
+    hudsonPrune: 'mosaic/World Trade Center · H and M in 1997',
+    hudsonRetile: 'mosaic/World Trade Center · Retiling in 1998',
+});
+
 renderings('IND Penn Station', {
     penn: 'mosaic/34 St – Penn Station',
     pennLights: 'mosaic/34 St · Across the tracks',

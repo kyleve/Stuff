@@ -10,6 +10,7 @@ const foot = .81;
 
 export interface TrackBed extends Pick<PlatformView, 'distance' | 'paving'> {
     channel: 'wet' | 'dry';
+    edge?: 'painted';
     piers?: Piers;
 }
 
@@ -21,7 +22,7 @@ export function trackBed(subject: WallSubject, skirt: number, bed: TrackBed) {
     // The platform stands 10.5 courses above the bed. A standing
     // observer sees the opposite wall another 7.6 courses above it.
     const view = platformView(subject, floor, pitch, { ...bed, eyeHeight: platformHeight + 7.6 });
-    const platform = platformEdge(view);
+    const platform = platformEdge(view, bed.edge);
     const piers = bed.piers && platformPiers(subject, view, platformHeight, bed.piers);
     const rail = view.project(0, 0, nearRail + foot)[1];
     return {

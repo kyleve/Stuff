@@ -1,4 +1,5 @@
 import { rectangle, type Point, type Polygon } from '../../rendering/geometry.ts';
+import { chambersPlate } from './chambers-plate.ts';
 import { captionInk } from '../caption.ts';
 import { disc, type WallContext, type WallSubject } from './geometry.ts';
 import type { Projection } from './perspective.ts';
@@ -6,13 +7,14 @@ import type { Projection } from './perspective.ts';
 export interface Piers {
     depth: number;
     badge: string;
+    plate?: 'enamel';
 }
 
 // The wide face of each pier points towards the camera. Two rows
 // of rivets project from the brighter side facing into the bay.
 // https://commons.wikimedia.org/wiki/File:West_4_Street_NYC_Subway.jpg
 export function platformPiers(
-    { bounds, sign }: WallSubject, view: Projection, paving: number, { depth, badge }: Piers,
+    { bounds, sign }: WallSubject, view: Projection, paving: number, { depth, badge, plate: signPlate }: Piers,
 ) {
     const { project, middle, pitch, distance } = view;
     const back = depth - 2.32;
@@ -27,7 +29,8 @@ export function platformPiers(
     const scale = pitch * distance / (distance - depth);
     const height = (foot - sign.y + 18.36 * pitch) / scale;
 
-    function pier({ tile, overhang, badge: text }: WallContext, side: number) {
+    function pier(context: WallContext, side: number) {
+        const { tile, overhang, badge: text } = context;
         // The foot lies on the pavement, the head on the beam.
         // Interpolate along each vertical so the rivets still span
         // the side plate when a tall edit raises the ceiling.
@@ -50,7 +53,7 @@ export function platformPiers(
         // The shoe meets the paving slightly closer than the side
         // plate. The contact shadow follows the projecting foot.
         const toe = 2.19;
-        overhang([at(0, 0, 2.32), at(0, 0), at(width, 0), at(width, toe), at(0, toe), at(0, toe, 2.32)],
+        if (signPlate !== 'enamel') overhang([at(0, 0, 2.32), at(0, 0), at(width, 0), at(width, toe), at(0, toe), at(0, toe, 2.32)],
             '#0a1916', 1.1, { kind: 'ledge', reach: pitch * .27, floor: foot });
         const flank = side > 0 ? '#45695a' : '#4d695b';
         plate(0, 0, 2.32, height, '#122624');
@@ -58,6 +61,23 @@ export function platformPiers(
         plate(.1, 0, 2.1, toe + .17, '#204738');
         plate(.08, height - 5.47, 2.13, 5.45, '#67776d');
         plate(.07, .07, .09, height - .07, '#788b78');
+        // Both CHMBRS plates face the track. Their narrow black
+        // capitals sit between the two rows of rivets on gray steel.
+        if (signPlate === 'enamel') {
+            overhang([at(0, 0), at(width, 0), at(width, .17), at(0, .17)],
+                '#45414a', 1.1, { kind: 'ledge', reach: pitch * .43, floor: foot, light: 'diffuse' });
+            front(0, 0, width, height, '#747583');
+            front(.05, .04, width - .1, height - .04, '#bec1d8');
+            front(.022, .063, .055, height - .063, '#d1cfd9');
+            plate(0, 0, 2.32, height, side > 0 ? '#dddde8' : '#b0aeca');
+            for (let y = .53; y < height - .19; y += 1.08) {
+                for (const x of [.258, width - .258]) bolt(at(x, y), .089 * scale, '#7b8094');
+            }
+            const w = 2.14 * scale;
+            const x = at(width / 2, 0)[0] - w / 2;
+            chambersPlate(context, x, sign.y - 5.58 * pitch, w, text || badge);
+            return;
+        }
         // Looking into the channel we see the recessed web, a
         // shaded return and a bevel catching the overhead lamps.
         front(0, 0, width, height, '#28393b');

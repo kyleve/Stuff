@@ -1,7 +1,7 @@
 import { indFrame, isIndTablet, type IndTablet, type Spacing } from './ind/frames.ts';
 import { pairedLetters } from './eighth-letters.ts';
 import { classicGlyph } from './classic.ts';
-import { captionLetters } from './caption.ts';
+import { squareName } from './caption.ts';
 import { ribbonLine } from './ribbon-letters.ts';
 import { pierLine } from './pier-letters.ts';
 import { bandLine } from './ind-band.ts';
@@ -189,7 +189,7 @@ function measureRows(text: string, design: Lettering, layout: Design['layout']):
         case 'band': return { upper: bandLine(text) };
         case 'ribbon': return { upper: ribbonLine(text) };
         case 'marker': return { upper: markerLine(text) };
-        case 'squares': return { upper: captionLetters(text) };
+        case 'squares': return { upper: squareName(text, design.tablet) };
         case 'guide': return { upper: guideLine(text) };
         case 'museum': return { upper: museumLine(text) };
         case 'transfer': return transferRows(frame.setting, { text, line2: text, layout });
@@ -217,6 +217,8 @@ export function balanceLines(input: string, design: Lettering, layout: Design['l
     // keep the selected layout, which can use two distinct alphabets.
     const { upper, lower, reserve = 0, scale = 1 } = measureRows(normalized, design, layout);
     const { letters, width, target = width / 2 } = upper;
+    // The complete word AND can occupy a single glazed square.
+    if (letters.length === 1) return [text, ''];
     let split = Math.ceil(text.length / 2);
     let best = Infinity;
     let wordBreak = false;

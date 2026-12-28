@@ -29,7 +29,7 @@ export type Frame = {
     fieldFinish?: 'matte' | 'smooth';
     rimFinish?: 'satin';
     captionColors?: { field: string; ink: string };
-    captionFace?: 'eighth' | 'museum' | 'penn' | 'crosstown' | 'street' | 'canal' | 'chambers';
+    captionFace?: 'eighth' | 'museum' | 'penn' | 'crosstown' | 'street' | 'canal' | 'chambers' | 'hudson';
     exit?: 'double' | 'spaced' | 'smallC' | 'glass' | 'long' | 'low';
 } & (
     | {
@@ -134,6 +134,7 @@ const frames = {
     indCaption: { title: 'Tile caption', form: 'squares' },
     indCanalCaption: { title: 'Canal St · Small capitals', form: 'squares', captionFace: 'canal' },
     indChambers: { title: 'Chambers St · Block capitals', form: 'squares', captionFace: 'chambers' },
+    indHudson: { title: 'Hudson Terminal · Small AND', form: 'squares', captionFace: 'hudson' },
     indCrosstownCaption: { title: 'Crosstown caption', form: 'squares', captionFace: 'crosstown' },
     indNumber: { title: 'Eighth Avenue numerals', form: 'squares', captionFace: 'eighth' },
     indPennNumber: { title: 'Penn Station numerals', form: 'squares', captionFace: 'penn' },

@@ -142,10 +142,10 @@ export const collections: Collection[] = [
         includes: item => item.stop === 'A34',
     },
     {
-        name: 'Chambers St · Church Street',
-        note: 'A C · Compare the fresh tile in 1998 with the stepped band and reflected lights in 2024.',
+        name: 'Chambers St · World Trade Center',
+        note: 'A C E · Compare the CHAMBERS lettering with the old H and M signs on the E platform.',
         history: true,
-        includes: item => item.stop === 'A36',
+        includes: item => item.stop === 'A36' || item.stop === 'E01',
     },
     {
         name: '34 St · Penn Station',

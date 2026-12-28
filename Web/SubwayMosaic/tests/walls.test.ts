@@ -885,6 +885,25 @@ void test('old links keep their original tile and panel extensions, independentl
     }
 });
 
+void test('Hudson Terminal fits the word AND on one square and keeps the letters independently paintable', () => {
+    const preset = stations.find(s => s.design.background === 'hudsonTerminal')!.design;
+    const squares = (design: Design) => compose(design, {}, false).tiles.filter(t => t.material === 'caption');
+    assert.equal(squares(preset).length, 3);
+    assert.equal(squares({ ...preset, text: 'SAND' }).length, 4);
+    assert.equal(squares({ ...preset, tablet: 'indCaption' }).length, 7);
+
+    // Square 4 follows the H and its three strokes. Paint the first stroke of the A.
+    const link = editableLink({ ...preset, badge: 'WTC', paint: [{ tile: 5, color: '#dd9913' }] }, url);
+    const saved = readDesign(new URL(link).hash)!;
+    assert.equal(saved.badge, 'WTC');
+    const sign = compose(saved, {}, false);
+    assert.deepEqual(sign.tiles[5].rgb, [221, 153, 19]);
+    assert.notDeepEqual(sign.tiles[6].rgb, sign.tiles[5].rgb);
+    const retiled = compose({ ...saved, background: 'hudsonRetile' });
+    assert.equal(svg(retiled, framing(retiled, false), false), svg(sign, framing(sign, false), false));
+    assert.match(svg(retiled, framing(retiled, true), true), /stroke="#cdc7d6"/);
+});
+
 void test('unequal caption lines cover their full backing with aligned printable squares', () => {
     const sample = stations.find(s => s.name === 'Elmhurst Av · Tile caption')!.design;
     const mosaic = compose({ ...sample, line2: 'AVE' });

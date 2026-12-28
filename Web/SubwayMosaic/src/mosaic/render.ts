@@ -464,9 +464,9 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
             const r = printed ? pixels[4 * i] : rgb[0];
             const g = printed ? pixels[4 * i + 1] : rgb[1];
             const b = printed ? pixels[4 * i + 2] : rgb[2];
-            pixels[4 * i] = r * body + common + ground * red;
-            pixels[4 * i + 1] = g * body + common + ground * green - patina * 4;
-            pixels[4 * i + 2] = b * body + common + ground * blue - patina * 14 + amount * glaze * 19;
+            pixels[4 * i] = r * body + common + ground * (tile.grout?.[0] ?? red);
+            pixels[4 * i + 1] = g * body + common + ground * (tile.grout?.[1] ?? green) - patina * 4;
+            pixels[4 * i + 2] = b * body + common + ground * (tile.grout?.[2] ?? blue) - patina * 14 + amount * glaze * 19;
             pixels[4 * i + 3] = 255;
         }
     }

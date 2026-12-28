@@ -90,7 +90,7 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
         draw(context) {
             stripe.draw(context);
             // Additional captions are glazed squares over the setting bed.
-            if (base?.kind === 'track' && base.detail) trackDetails[base.detail].wall(context);
+            if (base?.kind === 'track' && base.detail) trackDetails[base.detail].wall(context, curb);
             bays?.draw(context, curb);
             neighbor?.draw(context);
             if (view) mezzanine?.draw(context, view);

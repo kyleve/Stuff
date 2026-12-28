@@ -1,12 +1,13 @@
 import { random, rectangle, type Point } from '../../rendering/geometry.ts';
 import { disc, indSquare as pitch, type Wall, type WallContext, type WallSubject } from './geometry.ts';
+import { hudsonPrune, hudsonRetile } from './hudson-terminal.ts';
 import { repeatCaption } from './caption-bays.ts';
 import { platformWeathering } from './west-platform.ts';
 import { lowerLoss, upperLoss } from './west-fourth.ts';
 import { trackBed, type TrackBed } from './track-bed.ts';
 import { stoneTop } from './stone.ts';
 
-export const trackDetails = { westUpper: upperLoss, westLower: lowerLoss, westPlatform: platformWeathering };
+export const trackDetails = { westUpper: upperLoss, westLower: lowerLoss, westPlatform: platformWeathering, hudsonPrune, hudsonRetile };
 
 // Count the squares on the back wall between the two returns.
 // At Bedford–Nostrand their spacing is independent of the shorter
@@ -24,8 +25,8 @@ export type TrackBays = {
 } & (
     // A dark opening has no tiled back to patch. Count the white
     // courses above the opening separately from its clear height.
-    | { opening: { gap: number; rows: number }; detail?: never; plates?: never }
-    | { opening?: never; detail?: keyof typeof trackDetails; plates?: 'patched' | 'alternate' }
+    | { opening: { gap: number; rows: number }; recess?: never; detail?: never; plates?: never }
+    | { opening?: never; recess?: { rows: number; paint?: string }; detail?: keyof typeof trackDetails; plates?: 'patched' | 'alternate' }
 );
 
 export function trackFoot({ sign, bounds }: WallSubject, { opening }: TrackBays) {
@@ -40,8 +41,6 @@ export interface Recess {
     right: number;
     back: (u: number, v: number) => Point;
 }
-
-const reveal = 8.25 * pitch;
 
 export function trackBays(subject: WallSubject, bays: TrackBays, bottom: number) {
     const bed = bays.bed && trackBed(subject, bottom, bays.bed);
@@ -67,7 +66,8 @@ function recesses(context: WallContext, bays: TrackBays, bottom: number, bed: nu
     const width = (bays.columns + (bays.opening ? 0 : .6)) * pitch;
     const floor = crop.y + crop.height;
     const first = Math.floor((crop.x - origin) / period - .5);
-    const top = bottom - (bays.opening ? bays.opening.rows * pitch : reveal);
+    const rows = bays.recess?.rows ?? 8;
+    const top = bottom - (bays.opening ? bays.opening.rows : rows + .25) * pitch;
     let featured: Recess | undefined;
     for (let i = first; origin + (i - .5) * period < crop.x + crop.width; i++) {
         const center = origin + i * period;
@@ -102,7 +102,7 @@ function recesses(context: WallContext, bays: TrackBays, bottom: number, bed: nu
             darkOpening(context, center, top, width, bottom);
             continue;
         }
-        const bay = opening(context, center, top, width, bays);
+        const bay = opening(context, center, top, width, bays, rows, bed);
         if (!i) featured = bay;
         if (bays.plates === 'patched') patch(context, bay, bays.columns, i);
     }
@@ -127,7 +127,10 @@ function darkOpening({ sign, tile, overhang }: WallContext, center: number, top:
         [left + Math.max(0, shift), top + .48 * pitch]], '#0f0d11', -.23, { kind: 'ledge', reach: .64 * pitch });
 }
 
-function opening(context: WallContext, center: number, top: number, width: number, bays: TrackBays): Recess {
+function opening(
+    context: WallContext, center: number, top: number, width: number, bays: TrackBays, rows: number, bed: number,
+): Recess {
+    const reveal = (rows + .25) * pitch;
     const { sign, tile, overhang, white } = context;
     const { columns } = bays;
     const x = center - width / 2;
@@ -138,11 +141,11 @@ function opening(context: WallContext, center: number, top: number, width: numbe
     const left = (.5 + shift) * pitch;
     const col = (width - pitch) / columns;
     const back = (u: number, v: number): Point => [x + left + u * col, top + (.26 + v * .941) * pitch];
-    for (let j = 0; j < 8; j++) {
+    for (let j = 0; j < rows; j++) {
         for (const side of [0, 1]) {
             const outer = x + side * width;
-            const y = top + j * reveal / 8;
-            tile([[outer, y], [outer, y + reveal / 8], back(columns * side, j + 1), back(columns * side, j)], '#a1938e', -.5);
+            const y = top + j * reveal / rows;
+            tile([[outer, y], [outer, y + reveal / rows], back(columns * side, j + 1), back(columns * side, j)], '#a1938e', -.5);
         }
         for (let k = 0; k < columns; k++) {
             tile([back(k, j), back(k + 1, j), back(k + 1, j + 1), back(k, j + 1)], white, -1, 'track');
@@ -150,7 +153,16 @@ function opening(context: WallContext, center: number, top: number, width: numbe
     }
     // Run the paint a little past the uneven edge of the skirt.
     const foot = top + reveal + .125 * pitch;
-    tile([back(0, 8), back(columns, 8), [x + width, foot], [x, foot]], bays.skirt, -.8, 'plaster');
+    const paint = bays.recess?.paint;
+    // The yellow paint turns into the bay and continues down to
+    // the track bed. Black paint elsewhere stops at the facing.
+    // https://www.nycsubway.org/perl/show?5673
+    const base = paint ? bed : foot;
+    tile([back(0, rows), back(columns, rows), [x + width, base], [x, base]], paint ?? bays.skirt, -.8, 'plaster');
+    if (paint) {
+        tile([[x, foot], back(0, rows), [x + left, bed], [x, bed]], paint, -.5, 'plaster');
+        tile([back(columns, rows), [x + width, foot], [x + width, bed], [x + left + columns * col, bed]], paint, -.5, 'plaster');
+    }
     overhang([[x, top], [x + width, top], back(columns, 0), back(0, 0)], '#271d18', .04, { kind: 'ledge', reach: .58 * pitch });
 
     return { back, top, right: x + width };

@@ -8,6 +8,7 @@ import { lowerExits } from './lower-level.ts';
 import { stairLine } from './ind-stairs.ts';
 import { indGlyph } from './ind.ts';
 import { canalInk } from './ind/canal-ink.ts';
+import { hudsonInk } from './ind/hudson-ink.ts';
 import { chambersInk } from './ind/chambers-ink.ts';
 import { crosstownInk } from './ind/crosstown-ink.ts';
 import { numberInk } from './ind-numbers.ts';
@@ -15,23 +16,31 @@ import { numberInk } from './ind-numbers.ts';
 // The black-and-white strip under the Lorimer tablet uses the same
 // individual glazed squares as the IND street captions. A space is a
 // blank tile. A suffix and its underline fit on a single tile together.
-export function captionLetters(text: string, keepSpace = false) {
-    const keys = ordinalKeys(text);
+export function captionLetters(text: string, format?: 'spaced' | 'hudson') {
+    // H AND M takes three squares. Preserve both spaces as possible
+    // line breaks and the length of each key in the original name.
+    const keys = format === 'hudson' ? text.split(/( )/).flatMap(word => word === 'AND' ? [word] : ordinalKeys(word))
+        : ordinalKeys(text);
     let width = 0;
     const letters = keys.map((key, index) => {
         const x = width;
         // Retain the position of a suppressed space for line balancing.
-        const blank = !keepSpace && key === ' ' && keys[index - 1]?.length === 2;
+        const blank = format !== 'spaced' && key === ' ' &&
+            (keys[index - 1]?.length === 2 || keys[index - 1] === 'AND' || keys[index + 1] === 'AND');
         if (!blank) width++;
         return { key, x, width: blank ? 0 : 1 };
     });
     return { letters, width };
 }
 
+export function squareName(text: string, tablet: Design['tablet']) {
+    return captionLetters(text, indFrame(tablet)?.captionFace === 'hudson' ? 'hudson' : undefined);
+}
+
 export function captionInk(key: string, design: Pick<Design, 'tablet' | 'style'>) {
     const face = indFrame(design.tablet)?.captionFace;
-    if (face === 'canal' || face === 'chambers') {
-        const marks = face === 'canal' ? canalInk(key) : chambersInk(key);
+    if (face === 'canal' || face === 'chambers' || face === 'hudson') {
+        const marks = face === 'canal' ? canalInk(key) : face === 'hudson' ? hudsonInk(key) : chambersInk(key);
         if (marks) return marks;
     }
     // The street exits at 167 and 170 St share the flared numbers
@@ -148,7 +157,7 @@ export function captionSquares(design: Pick<Design, 'style' | 'tablet' | 'direct
         if (double) squares.push(...end(cut(false), 'right'));
         // Grand and Elmhurst Avenues leave a black square
         // between TH and AVE. The shorter numbered streets close that gap.
-        const letters = captionLetters(text, exit === 'spaced').letters;
+        const letters = captionLetters(text, exit === 'spaced' ? 'spaced' : undefined).letters;
         for (const { key, width, x } of letters) {
             // The McClellan St exit gives the lowercase c its own square.
             const smallC = exit === 'smallC' && x === 1 && /^MC[A-Z]/.test(text);
@@ -164,7 +173,7 @@ export function captionName(design: Design, spaced: boolean, pitch: number, plac
     const text = design.line2 ? [design.text, design.line2] : [design.text];
     const lines = text.map(value => {
         const squares: Polygon[][] = [];
-        for (const { key, width } of captionLetters(value).letters) {
+        for (const { key, width } of squareName(value, design.tablet).letters) {
             if (!width) continue;
             if (spaced) squares.push([]);
             squares.push(captionInk(key, design));
