@@ -1,5 +1,5 @@
 import { random, rectangle, type Material, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
-import { trackPanelFrame, type CanarsieTablet, type Design, type Palette } from './design.ts';
+import { canarsieArrow, trackPanelFrame, type CanarsieTablet, type Design, type Palette } from './design.ts';
 import { nameLine, placeLine } from './lines.ts';
 import { trackPanel } from './canarsie-panel.ts';
 import { pierLine } from './pier-letters.ts';
@@ -74,7 +74,7 @@ function inlay(center: number, y: number, length: number, left: boolean, place: 
 export function canarsieTablet(frame: CanarsieTablet, design: Design, place: PlaceTile) {
     if (frame === 'mosaicPier') return pier(design, place);
     if (trackPanelFrame(frame)) return trackPanel(design, place);
-    const arrow = frame === 'arrowLeft' || frame === 'arrowRight';
+    const arrow = canarsieArrow(frame);
     const first = nameLine(design.text, design);
     const second = design.line2 ? nameLine(design.line2, design) : undefined;
     const scale = design.layout === 'subtitle' ? .65 : 1;

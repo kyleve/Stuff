@@ -62,6 +62,10 @@ export function isCanarsie(id?: Tablet): id is CanarsieTablet {
     return !!id && Object.hasOwn(canarsieTablets, id);
 }
 
+export function canarsieArrow(id?: Tablet) {
+    return id === 'arrowLeft' || id === 'arrowRight';
+}
+
 export function trackPanelFrame(frame?: Tablet) {
     return frame === 'trackside' || frame === 'ribbon' || frame === 'lozenges';
 }

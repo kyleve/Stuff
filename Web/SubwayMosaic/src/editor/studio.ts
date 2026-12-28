@@ -6,7 +6,7 @@ import type { BaySign } from '../signs/bay/bay-art.ts';
 import { setupBayControls, visibleBay } from './bay-controls.ts';
 import { bayLink, readBay, validateBay } from '../signs/bay/bay-links.ts';
 import { reflectsTube } from '../mosaic/walls/platform-depth.ts';
-import { borderless, colorsFor, finishKeys, groutColor, overheadLevel, initial, printed, isHistoricTablet, princeStreet, lettering, maxLength, maxPaint, panelName, styles, tablets, tabletStyle, type Design, type Direction, type Motif, type Style, type Tablet, type TileColor } from '../mosaic/design.ts';
+import { borderless, canarsieArrow, colorsFor, finishKeys, groutColor, overheadLevel, initial, printed, isHistoricTablet, princeStreet, lettering, maxLength, maxPaint, panelName, styles, tablets, tabletStyle, type Design, type Direction, type Motif, type Style, type Tablet, type TileColor } from '../mosaic/design.ts';
 import type { Painting } from '../rendering/paint.worker.ts';
 import { fullscreenFrame, setupFullscreen, shadePanel } from './fullscreen.ts';
 import { setupExport } from './export.ts';
@@ -147,9 +147,9 @@ function updatePalette() {
     const palette = colorsFor(design);
     for (const input of colors) {
         const key = input.dataset.color as TileColor | 'grout';
-        input.parentElement!.hidden = design.style === 'ind' && (['trim', 'rim'].includes(key)
-            || key === 'accent' && design.tablet !== 'indMixed'
-            || borderless(design.tablet) && key === 'outer');
+        input.parentElement!.hidden = key === 'outer'
+            ? borderless(design.tablet) || canarsieArrow(design.tablet)
+            : design.style === 'ind' && (['trim', 'rim'].includes(key) || key === 'accent' && design.tablet !== 'indMixed');
         input.value = key === 'grout' ? groutColor(design) : palette[key];
     }
     for (const key of finishKeys) {

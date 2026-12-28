@@ -5,7 +5,7 @@ import { pierLine } from './pier-letters.ts';
 import { markerLine } from './ind-marker.ts';
 import { guideLine } from './ind-guide.ts';
 import {
-    indForm, isCanarsie, isIndTablet, lettering, maxLength, trackPanelFrame,
+    canarsieArrow, indForm, isCanarsie, isIndTablet, lettering, maxLength, trackPanelFrame,
     type CanarsieTablet, type Design, type Style,
 } from './design.ts';
 import { rectangle, type Glyph, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
@@ -83,7 +83,7 @@ function canarsieLine(text: string, frame: CanarsieTablet) {
         if (letter.key !== ' ') continue;
         // First and Third Avenues omit the wedge. The arrows have a
         // gap after TO but retain the separator within the street name.
-        const gap = frame === 'openWords' || ((frame === 'arrowLeft' || frame === 'arrowRight') && i === text.indexOf(' '));
+        const gap = frame === 'openWords' || (canarsieArrow(frame) && i === text.indexOf(' '));
         const wedge = (pieces: Polygon[]) => gap ? [] : pieces.map(piece => piece.map(([x, y]): Point =>
             [3.25 + (x - 3.25) * .72, 8 + (y - 8) * .72]));
         letter.glyph.face = wedge(letter.glyph.face);
