@@ -4,7 +4,7 @@ import { hasRim, indFrame } from './ind/frames.ts';
 import type { Mosaic, View } from './layout.ts';
 import { isTrackWall } from './walls/canarsie-catalog.ts';
 import { backgroundFor, isExpressWall, wallInfo } from './walls/catalog.ts';
-import { overheadShade, softenDistance, stripHeight } from './walls/platform-depth.ts';
+import { overheadShade, softenDistance, stripHeight, wallLighting } from './walls/platform-depth.ts';
 import { indSquare, seamless, smaltiPitch } from './walls/geometry.ts';
 import { periodFinish } from './walls/period-finish.ts';
 import { noise } from '../rendering/noise.ts';
@@ -114,6 +114,7 @@ export function tileRelief(mosaic: Mosaic, view: View, width: number, height: nu
         data: new Uint8ClampedArray(width * height * 2),
         pitch: width / view.width,
         top: view.y + mosaic.inset,
+        illumination: wall ? wallLighting(mosaic, view) : undefined,
         stripHeight: heightAbove ?? 0,
         // The wall and glass shaders were calibrated at 35% power.
         // Changing the preset must not rescale manually chosen levels.
@@ -158,7 +159,7 @@ function paintTiles(
     // tablet's width, a long direction under a short name fades to black.
     const box = wallVisible ? mosaic.wallArea : mosaic.bounds;
     const lightCenter = box.x + box.width * 0.42;
-    const falloff = 2 / max(132, box.width);
+    const falloff = relief?.illumination ? 0 : 2 / max(132, box.width);
     const ind = style === 'ind';
     const profile = indFrame(mosaic.design.tablet);
     const museum = profile?.form === 'museum';
@@ -228,7 +229,8 @@ function paintTiles(
             const offCenter = min(1.8, abs((x - lightCenter) * falloff));
             const chip = wear * max(0, rough + fleck - 0.39) * 0.29;
             const glass = !large && !cast;
-            const joint = (flush ? .034 : glass ? .044 : large ? .06 : .03) + rough * .028 + fleck * .016 + cloud * .012 + chip;
+            const satin = tile.wallSurface === 'satin';
+            const joint = (satin ? .028 : flush ? .034 : glass ? .044 : large ? .06 : .03) + rough * .028 + fleck * .016 + cloud * .012 + chip;
             const unit = tile.glassPitch ?? (smalti ? smaltiPitch : 1);
             const bronze = tile.wallSurface === 'bronze';
             const plaster = tile.wallSurface === 'plaster';
@@ -246,7 +248,7 @@ function paintTiles(
             const dy = (y - tile.y) / (cast ? 16 : large ? 4 : unit);
             const u = cast || smalti ? clamp(dx + .5) - .5 : dx;
             const v = cast || smalti ? clamp(dy + .5) - .5 : dy;
-            const light = (overhead - .06 * offCenter ** 2 + .071 * noise(x * 0.078, y * 0.089))
+            const light = (overhead - .06 * offCenter ** 2 + (satin ? .036 : .071) * noise(x * 0.078, y * 0.089))
                 * (shade && !plaster ? shade(col, y) : 1);
             const edgeDistance = max(-x, x - mosaic.width, -y, y - mosaic.height);
             const patina = clamp((noise(x * 0.22 - 21, y * 0.21) + 0.03) * 2) * wear;
@@ -394,6 +396,12 @@ function paintTiles(
                 bevel = 0;
                 glaze = 0;
             }
+            if (satin) {
+                // The newer satin squares sit almost flush with their
+                // pale joints and have little color variation across a face.
+                face *= .45;
+                bevel *= .4;
+            }
             if (tile.wallSurface === 'granite') {
                 // Coarse mineral grains stay fixed to the stone as the crop grows.
                 face += 81 * fleck + 59 * rough + 18 * dust + 44 * max(0, cloud - .2);
@@ -406,7 +414,7 @@ function paintTiles(
                 // Anchor each piece to its position, independent of how many
                 // wall tiles were added when framing the wallpaper.
                 const bed = noise(tile.x * 3.1, tile.y * 3.1);
-                const slope = (u * tile.tiltX + v * tile.tiltY) * (large ? 76 : 42);
+                const slope = (u * tile.tiltX + v * tile.tiltY) * (satin ? 18 : large ? 76 : 42);
                 const lip = 1 - clamp(rim / ((large ? .16 : glass ? .058 : .095) * (1 + .65 * bed)));
                 const crown = 8 * (1 - min(1, u * u + v * v));
                 const level = cast ? 158 + 44 * tile.elevation : wall || flush ? 159 : 206;
@@ -414,7 +422,7 @@ function paintTiles(
                     ? 156 + 43 * tile.elevation + 24 * cloud + 8 * rough + 6 * fleck - (bronze ? 14 * edge : 0)
                     : level + (cast ? 12 : 44) * bed + slope + crown - 147 * lip * lip + cloud * 5 + rough;
                 const pore = max(0, rough + fleck - .28);
-                const mortar = 16 + 8 * cloud - 20 * pore;
+                const mortar = (satin ? 104 : 16) + 8 * cloud - 20 * pore;
                 // The ceiling girders are painted iron. Only the glass and
                 // porcelain below them can reflect the overhead tube.
                 const matte = plaster || (track && wall && cast) || tile.wallSurface === 'granite';

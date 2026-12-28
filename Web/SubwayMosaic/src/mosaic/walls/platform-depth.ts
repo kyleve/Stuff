@@ -1,5 +1,6 @@
+import type { LightPool } from './geometry.ts';
 import type { Design } from '../design.ts';
-import type { Mosaic } from '../layout.ts';
+import type { Mosaic, View } from '../layout.ts';
 import { backgroundFor, wallInfo } from './catalog.ts';
 
 export function reflectsTube(design: Design) {
@@ -12,6 +13,21 @@ export function stripHeight({ design, wallTile }: Mosaic) {
     const { tubeHeight } = wallInfo(design);
     if (tubeHeight === false) return;
     return tubeHeight === undefined ? 1.8 : tubeHeight * wallTile.width;
+}
+
+// Locate both pools in the full frame, before the WebGL exporter
+// divides it into sections. Keep a long custom name in the lit area.
+export function wallLighting(mosaic: Mosaic, view: View) {
+    const { illumination } = wallInfo(mosaic.design);
+    if (!illumination || (mosaic.design.lighting ?? 'station') !== 'station') return;
+    const w = Math.max(mosaic.wallTile.width, mosaic.bounds.width / 20);
+    const h = Math.max(mosaic.wallTile.height, mosaic.bounds.height / 10);
+    const project = (light: LightPool) => ({
+        x: mosaic.width / 2 - view.x + light.x * w,
+        y: mosaic.height / 2 - view.y + light.y * h,
+        spreadX: light.spreadX * w, spreadY: light.spreadY * h, color: light.color,
+    });
+    return { ambient: illumination.ambient, key: project(illumination.key), fill: project(illumination.fill) };
 }
 
 // Project the lower silhouette once per column, including beams that

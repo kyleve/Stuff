@@ -12,7 +12,7 @@ const avenue: Design = {
 };
 
 const ramp: Design = {
-    ...avenue, background: 'courtRamp', text: '45TH ROAD', wear: .17, gloss: .65,
+    ...avenue, tablet: 'indStreetLeft', background: 'courtRamp', text: '45TH ROAD', wear: .17, gloss: .65,
     colors: { field: '#1c3918', letter: '#e1dbcd' }, grout: '#969587',
 };
 
@@ -23,10 +23,13 @@ export const crosstown = [
         ...avenue, tablet: 'indStreetLeft', background: 'courtRoad', text: '45TH ROAD',
     }, 'Under the pipes, the arrow points left to 45th Road. A narrow black frame joins the tile stripe on either side.'),
     study('G22', 'Court Sq · 45 Road right', ['d6', 'Court_Sq_Subway_td_(2019-04-16)_20_-_IND_Crosstown_Mezzanine.jpg'], {
-        ...ramp, background: 'courtRoadRight',
+        ...ramp, tablet: 'indStreetRight', background: 'courtRoadRight',
     }, 'On the ramp the same words appear above a right arrow. The overhead light reflects in the upper rows of glass.'),
     study('G22', 'Court Sq · Ramp to the 7', ['d0', 'Court_Sq_Subway_td_(2019-04-16)_22_-_IND_Crosstown_Mezzanine.jpg'], ramp,
-        'Step back from the right arrow to see the black stripe climb the wall. It rises three squares on the left and one on the right.'),
+        'The 45th Road arrow points left on this side of the ramp. The black stripe rises three squares on the left and one on the right.'),
+    study('G22', 'Court Sq · Across the ramp', ['31', 'Court_Sq_Subway_td_(2019-04-16)_23_-_IND_Crosstown_Mezzanine,_IRT_Transfer.jpg'], {
+        ...ramp, tablet: 'indStreetRight', background: 'courtRampAcross',
+    }, 'At the left edge of the view from the escalator, the 45th Road arrow points right. On this wall each turn is two squares high.'),
     study('G24', '21 St · Street exit', ['41', 'IND_Crosstown_21st_Street-Van_Alst_Mosaic.jpg'], {
         ...nassau, tablet: 'indStreetLeft', text: '21ST ST.', background: 'vanAlstLanding',
         colors: { field: '#173a21', letter: '#eee5da' }, grout: '#9b927d',

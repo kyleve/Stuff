@@ -3,7 +3,7 @@ import type { View } from '../layout.ts';
 
 // All cuts share the tablet's coordinate system. The wall can extend beyond
 // the visible crop, but moving that crop must never shift the tile courses.
-export type WallSurface = 'smalti' | 'granite' | 'bronze' | 'plaster' | 'ink' | 'glazed' | 'track';
+export type WallSurface = 'smalti' | 'granite' | 'bronze' | 'plaster' | 'ink' | 'glazed' | 'track' | 'satin';
 
 // Pieces in these reliefs model changes of depth in a continuous surface.
 export function seamless(surface: WallSurface | undefined) {
@@ -17,6 +17,14 @@ export const smaltiPitch = .55;
 // platform signs. Match the cuts to their wall course at either scale.
 export const indSquare = 5.8;
 export const passagePitch = 9;
+
+// A patch of diffuse light falling on a wall, measured from the
+// tablet center in courses. Color is incident light in linear RGB.
+export interface LightPool {
+    x: number; y: number;
+    spreadX: number; spreadY: number;
+    color: readonly [number, number, number];
+}
 
 // Physical lights that can enter the crop. Distances use the same
 // coordinates as the tiles, relative to the center of the top edge.

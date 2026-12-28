@@ -94,6 +94,23 @@ void test('visible light fixtures stay on their mounts across crops and disappea
     }
 });
 
+void test('light on the ramp follows the wall through a crop and yields to the studio lights', () => {
+    const design = { ...initial, background: 'courtRamp' } as const;
+    const mosaic = compose(design);
+    const view = framing(mosaic, true, 'wide');
+    const shifted = { ...view, x: view.x + 11, y: view.y - 7 };
+    const original = tileRelief(mosaic, view, 870, 300).illumination;
+    const crop = tileRelief(mosaic, shifted, 1740, 600).illumination;
+    assert.ok(original && crop);
+    for (const lamp of ['key', 'fill'] as const) {
+        assert.ok(Math.abs(original[lamp].x - crop[lamp].x - 11) < 1e-6);
+        assert.ok(Math.abs(original[lamp].y - crop[lamp].y + 7) < 1e-6);
+    }
+    assert.equal(tileRelief(mosaic, view, 870, 300, false).illumination, undefined);
+    const studio = compose({ ...design, lighting: 'studio' });
+    assert.equal(tileRelief(studio, view, 870, 300).illumination, undefined);
+});
+
 void test('the outdoor sky has no fluorescent reflection or tile joints', () => {
     const mosaic = compose(woodside);
     const view = framing(mosaic, true, 'wide');

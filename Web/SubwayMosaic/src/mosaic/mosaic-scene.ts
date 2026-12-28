@@ -3,6 +3,7 @@ import { capture } from '../rendering/capture.ts';
 import type { Design } from './design.ts';
 import type { Painting } from '../rendering/paint.worker.ts';
 import { lampHeight, lampOffset } from './walls/vintage-catalog.ts';
+import type { LightPool } from './walls/geometry.ts';
 import type { TileRelief } from './render.ts';
 
 // Work in the full relief texture, including when capture renders a large
@@ -38,6 +39,14 @@ const ceramic = `
         float blur = roughnessFactor * .95;
         float band = 1. - smoothstep(.58 - blur, .58 + blur, distanceToTube);
         shine += vec3(.96, 1., 1.) * stripPower * band * (1. - smoothstep(.27, .51, roughnessFactor));
+    }
+    if (keyRegion.z > 0.) {
+        // Diffuse color receives the pooled light in linear space.
+        // The reflection comes from the tube itself, even in shadow.
+        vec2 at = vec2(uv.x, 1. - uv.y) * size / pitch;
+        vec2 key = (at - keyRegion.xy) / keyRegion.zw;
+        vec2 fill = (at - fillRegion.xy) / fillRegion.zw;
+        enamel *= wallAmbient + keyTint * exp(-.5 * dot(key, key)) + fillTint * exp(-.5 * dot(fill, fill));
     }
     outgoingLight = enamel * (1. - shadow) + shine * glaze;
     if (tubes.y > 0.) {
@@ -122,6 +131,14 @@ export function photographTiles(image: Painting, surface: TileRelief, design: De
             shader.uniforms.station = { value: station };
             shader.uniforms.pitch = { value: surface.pitch };
             shader.uniforms.wallTop = { value: surface.top };
+            const pools = surface.illumination;
+            const region = (light?: LightPool) =>
+                light ? new THREE.Vector4(light.x, light.y, light.spreadX, light.spreadY) : new THREE.Vector4();
+            shader.uniforms.wallAmbient = { value: pools?.ambient ?? 1 };
+            shader.uniforms.keyRegion = { value: region(pools?.key) };
+            shader.uniforms.fillRegion = { value: region(pools?.fill) };
+            shader.uniforms.keyTint = { value: new THREE.Vector3(...(pools?.key.color ?? [0, 0, 0])) };
+            shader.uniforms.fillTint = { value: new THREE.Vector3(...(pools?.fill.color ?? [0, 0, 0])) };
             const mount = surface.fixture;
             const tubes = mount?.kind === 'tubes' ? mount : undefined;
             shader.uniforms.fixtureCenter = { value: mount?.center ?? 0 };
@@ -136,7 +153,9 @@ export function photographTiles(image: Painting, surface: TileRelief, design: De
             shader.uniforms.stripPower = { value: surface.stripPower * (design.gloss ?? .5) * .54 };
             shader.fragmentShader = `
                 uniform bool station;
-                uniform vec4 tubes;
+                uniform vec4 tubes, keyRegion, fillRegion;
+                uniform vec3 keyTint, fillTint;
+                uniform float wallAmbient;
                 uniform float pitch, wallTop, stripHeight, stripPower, fixtureCenter, lampPower, halfSeparation;
             ` + shader.fragmentShader.replace('#include <opaque_fragment>', ceramic);
         };

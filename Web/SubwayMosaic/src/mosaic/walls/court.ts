@@ -5,31 +5,46 @@ import { miteredRim } from './landing-rim.ts';
 const black = '#101317';
 const edge = '#191719';
 
-// The ribbon follows the ramp in steps, three tiles at the first
-// turn and just one on the far side. Slim black caps line both edges.
+// The arrows face one another across the passage. Count from the
+// half tile against the rim to the vertical run at each corner.
 // https://commons.wikimedia.org/wiki/File:Court_Sq_Subway_td_(2019-04-16)_22_-_IND_Crosstown_Mezzanine.jpg
-function stripe(context: WallContext, stepped: boolean) {
+// https://commons.wikimedia.org/wiki/File:Court_Sq_Subway_td_(2019-04-16)_19_-_IND_Crosstown_Mezzanine.jpg
+// https://commons.wikimedia.org/wiki/File:Court_Sq_Subway_td_(2019-04-16)_23_-_IND_Crosstown_Mezzanine,_IRT_Transfer.jpg
+const turns = {
+    upRight: { left: { after: 10, drop: 3 }, right: { after: 11, drop: -1 } },
+    upLeft: { left: { after: 14, drop: -2 }, right: { after: 12, drop: 2 } },
+};
+type Incline = keyof typeof turns;
+
+function stripe(context: WallContext, incline?: Incline) {
     const { sign, crop, tile } = context;
     const middle = sign.y + (sign.height - pitch) / 2;
     const lip = .11 * pitch;
     for (const side of [-1, 1]) {
         const start = side < 0 ? sign.x : sign.x + sign.width;
         const length = side < 0 ? start - crop.x : crop.x + crop.width - start;
-        const turn = stepped ? side < 0 ? 10 : 11 : Infinity;
-        const drop = side < 0 ? 3 : -1;
-        for (let i = 0; i * pitch < length + lip; i++) {
-            const x = start + (side < 0 ? -i - 1 : i) * pitch;
-            const atTurn = i === turn;
-            const shift = atTurn ? Math.min(0, drop) : i < turn ? 0 : drop;
+        const turn = incline && turns[incline][side < 0 ? 'left' : 'right'];
+        const drop = turn?.drop ?? 0;
+        const corner = turn ? turn.after + 1 : Infinity;
+        for (let i = 0, run = 0; run < length + lip; i++) {
+            const w = turn && !i ? pitch / 2 : pitch;
+            const x = side < 0 ? start - run - w : start + run;
+            run += w;
+            const atTurn = i === corner;
+            const shift = atTurn ? Math.min(0, drop) : i < corner ? 0 : drop;
             const y = middle + shift * pitch;
             const rows = atTurn ? Math.abs(drop) + 1 : 1;
             for (let j = 0; j < rows; j++) {
                 const top = y + j * pitch;
-                tile(rectangle(x, top, pitch, pitch), black);
-                if (!j) tile(rectangle(x, top - lip, pitch, lip), edge);
-                if (j + 1 === rows) tile(rectangle(x, top + pitch, pitch, lip), edge);
-                if (atTurn && j + 1 < rows) tile(rectangle(x - lip, top, lip, pitch), edge);
-                if (atTurn && j) tile(rectangle(x + pitch, top, lip, pitch), edge);
+                tile(rectangle(x, top, w, pitch), black);
+                if (!j) tile(rectangle(x, top - lip, w, lip), edge);
+                if (j + 1 === rows) tile(rectangle(x, top + pitch, w, lip), edge);
+                if (atTurn) {
+                    // Cap only the exposed side at each end of the turn.
+                    const left = incline === 'upLeft' ? j : rows - 1 - j;
+                    if (left) tile(rectangle(x - lip, top, lip, pitch), edge);
+                    if (left + 1 < rows) tile(rectangle(x + w, top, lip, pitch), edge);
+                }
             }
         }
     }
@@ -40,7 +55,7 @@ function stripe(context: WallContext, stepped: boolean) {
 // https://commons.wikimedia.org/wiki/File:Court_Sq_Subway_td_(2019-04-11)_29_-_IND_Crosstown_Mezzanine.jpg
 // https://commons.wikimedia.org/wiki/File:Court_Sq_Subway_td_(2019-04-16)_16_-_IND_Crosstown_Mezzanine.jpg
 export function courtPassage(context: WallContext, exit: 'avenue' | 'road') {
-    stripe(context, false);
+    stripe(context);
     const { sign, tile, crop, overhang } = context;
     const road = exit === 'road';
     const center = sign.x + sign.width / 2;
@@ -80,17 +95,23 @@ export function courtPassage(context: WallContext, exit: 'avenue' | 'road') {
 
 // The railing climbs on round rosettes, then returns to the wall.
 // Leave any custom direction strip above it.
-function handrail({ bounds, sign, crop, tile, overhang }: WallContext) {
+function handrail({ bounds, sign, crop, tile, overhang }: WallContext, incline: Incline) {
+    const direction = incline === 'upRight' ? 1 : -1;
     const center = sign.x + sign.width / 2;
     const y = Math.max(sign.y + sign.height, bounds.y + bounds.height) + 9.6 * pitch;
-    const place = (shape: Polygon): Polygon =>
-        shape.map(([u, v]) => [center + u * pitch, y + v * pitch]);
-    const slope = (u: number) => -.067 * Math.max(-27, Math.min(17, u));
+    const pointX = (u: number) => center + direction * u * pitch;
+    const place = (shape: Polygon): Polygon => shape.map(([u, v]) => [pointX(u), y + v * pitch]);
+    const slope = (u: number) => {
+        const x = Math.max(-27, Math.min(17, u));
+        // A short level section interrupts the second handrail.
+        return incline === 'upRight' ? -.067 * x : -.087 * (x - Math.max(-3, Math.min(4, x)));
+    };
     const metal = (u: number, v: number, r: number, color: string, level: number) =>
-        tile(disc(center + u * pitch, y + v * pitch, r * pitch), color, level, 'plaster');
-    const sockets = [-18, -10.5, -3, 5.5, 12, 20];
-    const joints = [-27, 17, 20];
-    for (let u = -27; center + (u + .5) * pitch >= crop.x; u -= 9) {
+        tile(disc(pointX(u), y + v * pitch, r * pitch), color, level, 'plaster');
+    const sockets = incline === 'upRight' ? [-18, -10.5, -3, 5.5, 12, 20] : [-18, -10.5, -3, 4, 13, 20];
+    const joints = incline === 'upRight' ? [-27, 17, 20] : [-27, -3, 4, 17, 20];
+    const run = direction > 0 ? center - crop.x : crop.x + crop.width - center;
+    for (let u = -27; (u + .5) * pitch >= -run; u -= 9) {
         sockets.push(u);
         joints.unshift(u - 9);
     }
@@ -98,8 +119,8 @@ function handrail({ bounds, sign, crop, tile, overhang }: WallContext) {
         const v = slope(x) + (x === 20 ? 0 : .63);
         metal(x, v, .46, '#211f20', .4);
         metal(x, v - .031, .42, '#484a4e', .62);
-        metal(x, v - .09, .35, '#787a7d', .68);
-        metal(x, v + .044, .36, '#242224', .73);
+        metal(x, v - .09, .35, '#9a9eaa', .68);
+        metal(x, v + .044, .36, '#38383b', .73);
         metal(x, v, .19, '#545358', .77);
         if (x < 20) tile(place(rectangle(x - .135, slope(x), .27, .71)), '#141416', .98, 'plaster');
     }
@@ -115,13 +136,26 @@ function handrail({ bounds, sign, crop, tile, overhang }: WallContext) {
     }
 }
 
-export function courtRamp(context: WallContext) {
-    stripe(context, true);
-    handrail(context);
+// One pale expansion joint cuts through the black band itself.
+// On the opposite wall it is only one tile from the arrow.
+function expansionJoint({ sign, crop, tile }: WallContext, incline: Incline) {
+    const x = sign.x - (incline === 'upRight' ? 7 : 1) * pitch;
+    const start = sign.y + (sign.height - pitch) / 2;
+    for (let row = -2; start + row * pitch < crop.y + crop.height; row++) {
+        const y = start + row * pitch;
+        const color = row < 4 ? '#bcb6ab' : row < 7 ? '#a59b89' : '#8d816e';
+        tile(rectangle(x - .05 * pitch, y, .108 * pitch, pitch), color, .04, 'plaster');
+    }
+}
+
+export function courtRamp(context: WallContext, incline: Incline) {
+    stripe(context, incline);
+    expansionJoint(context, incline);
+    handrail(context, incline);
     // A closed metal tray hangs in front of the lights. The wall
     // still catches a long reflection below it.
     const { sign, crop, tile, overhang } = context;
-    const top = sign.y - 2.17 * pitch;
+    const top = sign.y - (incline === 'upRight' ? 2.17 : 2.35) * pitch;
     const origin = sign.x + sign.width / 2 + 4.4 * pitch;
     const span = 16;
     const first = Math.floor((crop.x - origin) / pitch / span);
@@ -139,6 +173,9 @@ export function courtRamp(context: WallContext) {
         }
         overhang(slab(0, -1.19, span, 1.28), '#141319', .73, { kind: 'soffit', reach: 1.85 * pitch });
         panel(.04, -1.09, span - .08, .83, '#32363b', .94);
+        if (incline === 'upLeft') {
+            for (const v of [-.73, -.43]) panel(0, v, span, .036, '#141315', 1);
+        }
         panel(.04, -.24, span - .08, .17, '#464545', 1.04);
     }
 }

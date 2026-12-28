@@ -117,8 +117,9 @@ function vanAlst({ sign, crop, tile, white }: WallContext) {
 const fittings: Record<LandingWall, Wall['draw']> = {
     courtAvenue: context => courtPassage(context, 'avenue'),
     courtRoad: context => courtPassage(context, 'road'),
-    courtRamp,
-    courtRoadRight: courtRamp,
+    courtRamp: context => courtRamp(context, 'upRight'),
+    courtRampAcross: context => courtRamp(context, 'upLeft'),
+    courtRoadRight: context => courtRamp(context, 'upLeft'),
     vanAlstLanding: vanAlst,
     greenpointLanding: greenpoint,
     nassauLanding: nassau,

@@ -4,7 +4,17 @@ const commons = 'https://commons.wikimedia.org/wiki/File:';
 
 const ramp = {
     glaze: '#d6d4d3', tubeHeight: .3, grid: 'halfRow',
-    reflection: { course: .86, falloff: 1.15, slope: .043 },
+    surface: 'satin',
+} as const;
+
+const opposite = {
+    ...ramp, glaze: '#e7dcd6',
+    reflection: { course: .79, falloff: 1.21, slope: -.054 },
+    illumination: {
+        ambient: .14,
+        key: { x: 4.2, y: 3, spreadX: 15, spreadY: 14, color: [.75, .69, .65] },
+        fill: { x: -22, y: 1.5, spreadX: 12, spreadY: 16, color: [.39, .47, .65] },
+    },
 } as const;
 
 export const landingWalls = {
@@ -17,12 +27,24 @@ export const landingWalls = {
         glaze: '#eae1d4', tubeHeight: 1.1, above: 2.45, below: 1.22, grid: 'halfRow',
     },
     courtRoadRight: {
-        ...ramp, title: 'Court Sq · 45 Rd on the ramp', above: 1.25, below: 1.2,
+        ...opposite, title: 'Court Sq · 45 Rd on the ramp', above: 1.25, below: 1.2,
         photo: commons + 'Court_Sq_Subway_td_(2019-04-16)_20_-_IND_Crosstown_Mezzanine.jpg',
     },
     courtRamp: {
         ...ramp, title: 'Court Sq · Ramp to the 7', above: 3.6, below: 13.45, sides: 13.3, followArtwork: true,
+        reflection: { course: .86, falloff: 1.15, slope: .043 },
+        // On the white courses a warm pool peaks to the left of the
+        // tablet. Cooler light enters from the stairs to the 7.
+        illumination: {
+            ambient: .06,
+            key: { x: -5.4, y: 2, spreadX: 9.1, spreadY: 7.6, color: [.85, .79, .72] },
+            fill: { x: 16.5, y: -4, spreadX: 14.3, spreadY: 13.5, color: [.60, .67, .76] },
+        },
         photo: commons + 'Court_Sq_Subway_td_(2019-04-16)_22_-_IND_Crosstown_Mezzanine.jpg',
+    },
+    courtRampAcross: {
+        ...opposite, title: 'Court Sq · Across the ramp', above: 3.6, below: 13.45, sides: 16.5, followArtwork: true,
+        photo: commons + 'Court_Sq_Subway_td_(2019-04-16)_23_-_IND_Crosstown_Mezzanine,_IRT_Transfer.jpg',
     },
     vanAlstLanding: {
         title: '21 St · Landing', photo: commons + '21st_St–Van_Alst_IND_td_(2019-04-16)_04.jpg',
