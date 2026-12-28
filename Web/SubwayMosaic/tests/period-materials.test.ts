@@ -205,6 +205,16 @@ void test('SVG measures glass joints on the field, letters and the smaller Museu
     }
 });
 
+void test('a ceramic plaque beside the Museum exit leaves the caption at the glass height', () => {
+    const scene = compose({ ...initial, style: 'ind', tablet: 'indMuseumGlass', motif: 'beaver',
+        directions: [{ text: 'MUSEUM', arrow: 'left' }] });
+    const exit = scene.tiles.find(t => t.glass && t.y > scene.height + scene.inset)!;
+    const view = { x: exit.x - 1, y: exit.y - 1, width: 2, height: 2 };
+    const { ids, relief } = render(scene, view, 60, false);
+    // The flat bed of a ceramic plaque is recessed below the glass.
+    assert.ok(ids.some((id, i) => scene.tiles[id]?.glass && relief.data[2 * i] > 210));
+});
+
 void test('a bright lamp and panel share the available reflection in proportion to their intensities', () => {
     const mosaic = compose({ ...initial, gloss: 1 });
     const light = {

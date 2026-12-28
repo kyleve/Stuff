@@ -25,6 +25,7 @@ export interface Tile {
     stencil?: true;
     wallSurface?: WallSurface;
     glass?: Glass;
+    cast?: true;
     x: number;
     y: number;
     rgb: [number, number, number];
@@ -181,8 +182,11 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
         if (wall?.surface) tile.wallSurface = wall.surface;
         if (backdrop && material === 'print') tile.stencil = true;
         tiles.push(tile);
-        if (face && 'glass' in face) tile.glass = face.glass;
-        else if (face?.print.length) fire(tiles, tile, face.print, colors.print);
+        if (face) {
+            if ('print' in face) fire(tiles, tile, face.print, colors.print);
+            else if ('glass' in face) tile.glass = face.glass;
+            else tile.cast = true;
+        }
         return tile;
     };
 }

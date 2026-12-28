@@ -122,7 +122,8 @@ export function placeExtras(design: Design, layout: TabletLayout, tile: PlaceTil
     const cx = width / 2, top = height + inset;
     const pitch = captionGrid?.width ?? 0;
     const band = captionGrid ? captionStrip(design, captionGrid) : strip(design, tabletWidth);
-    const size = design.motif === 'beaver' || design.motif === 'stockade' ? 48 : 32;
+    const plaque = design.motif === 'beaver' || design.motif === 'stockade';
+    const size = plaque ? 48 : 32;
     const gap = captionGrid?.gap ?? captionGrid?.height ?? 12;
     const cy = top + Math.max(design.motif ? size / 2 + 4 : 0, gap + (band?.height ?? 0) / 2);
     // Keep the wayfinding centered on long signs. If the artwork would
@@ -144,7 +145,10 @@ export function placeExtras(design: Design, layout: TabletLayout, tile: PlaceTil
     const stripBounds = band?.draw(cx - shift + align, cy, tile);
     if (design.motif) {
         const right = band ? Math.max(tabletWidth / 2 - size, band.width / 2 - shift + 8 + size / 2) : 0;
-        placeMotif(design.motif, cx + right, cy, size, tile, [design.text, design.line2].join(' '));
+        // The plaque can sit beside an exit of fired squares or glass.
+        // Only the cast panel and its relief get the wide ceramic bevel.
+        const artwork: PlaceTile = plaque ? (shape, color, level) => tile(shape, color, level, { cast: true }) : tile;
+        placeMotif(design.motif, cx + right, cy, size, artwork, [design.text, design.line2].join(' '));
     }
     return stripBounds;
 }

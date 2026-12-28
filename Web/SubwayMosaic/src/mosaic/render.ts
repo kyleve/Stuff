@@ -91,10 +91,9 @@ function paintTiles(
     const express = isExpressWall(backing);
     const stripe = inlaid ? profile.row : 0;
     const scale = 1 / pitch;
-    const plaque = mosaic.design.motif === 'beaver' || mosaic.design.motif === 'stockade';
     const track = wallVisible && isTrackWall(backing);
     const historic = isHistoricTablet(mosaic.design.tablet);
-    const raised = historic || plaque || (wallVisible && !!mosaic.design.background);
+    const raised = historic || (wallVisible && !!mosaic.design.background) || mosaic.tiles.some(tile => tile.cast);
     const ceramic = historic && mosaic.design.tablet !== 'broadway' && mosaic.design.tablet !== 'panel';
     const shadow = Math.max(1, Math.round(pitch * 0.48));
     // At preview size a piece can be only three pixels wide. Broaden
@@ -154,7 +153,7 @@ function paintTiles(
                 || (tile.material === 'rim' && ceramicRim);
             // A whole plaque can span dozens of ordinary tiles. Limit the
             // glaze gradient across a casting to keep both ends illuminated.
-            const cast = tile.elevation > 0 || (!wall && (ceramic || (plaque && y > mosaic.height + mosaic.inset)));
+            const cast = tile.elevation > 0 || tile.cast || (!wall && ceramic);
             const cloud = noise(x * 0.83, y * 0.83);
             const unit = tile.glass?.pitch ?? (smalti ? smaltiPitch : 1);
             const mix = sampleGlass && tile.glass ? glassMix(pitch * unit) : 0;
