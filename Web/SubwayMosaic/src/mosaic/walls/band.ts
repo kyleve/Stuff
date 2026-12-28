@@ -2,6 +2,7 @@ import type { TrackBays } from './trackside.ts';
 import type { PlatformView } from './perspective.ts';
 import type { PlatformStone } from './stone.ts';
 import type { Directory } from './directory.ts';
+import type { Underpass } from './underpass.ts';
 import type { Bench } from './bench.ts';
 import type { Vault } from './vault.ts';
 import type { CaptionBays } from './caption-bays.ts';
@@ -10,7 +11,7 @@ import { indSquare, type BandLight, type Column, type PlatformLight, type UpperB
 const commons = 'https://commons.wikimedia.org/wiki/File:';
 const black = '#17171a';
 
-interface Platform {
+type Platform = {
     kind: 'platform';
     courses: number;
     // Close views still need the platform at its measured depth
@@ -18,9 +19,10 @@ interface Platform {
     frame?: 'caption';
     stone?: PlatformStone;
     directory?: Directory;
-    bench?: Bench;
-    view?: PlatformView;
-}
+} & (
+    | { bench?: Bench; view?: PlatformView; stairs?: never }
+    | { stairs: Underpass; view: PlatformView; bench?: never }
+);
 
 export const polishedBand = { bandSurface: 'glazed', tubeHeight: 3.35 } as const;
 

@@ -1,5 +1,9 @@
 import { rectangle, type Point, type Polygon } from '../../rendering/geometry.ts';
-import { disc, indSquare as pitch, type WallContext } from './geometry.ts';
+import { captionSquares } from '../caption.ts';
+import { downtownTablet } from '../ind/downtown.ts';
+import { crossingName } from './spring-catalog.ts';
+import { firedNumber } from './eighth-marker.ts';
+import { disc, indSquare as pitch, type WallContext, type WallSubject } from './geometry.ts';
 
 // A bent conduit crosses the blue band immediately to the right of
 // the former exit. Its galvanized strap ends just above the black edge.
@@ -81,4 +85,43 @@ export function springPoster({ sign, tile, overhang }: WallContext) {
     overhang(box(0), '#46413c', .53, { kind: 'upright', reach: .4 * pitch });
     tile(box(.064), '#a7998b', .71, 'plaster');
     tile(box(.21), '#2e2438', .78, 'plaster');
+}
+
+// The name and its street arrow sit nine columns before the
+// underpass. The next short name is above the lower landing.
+// https://commons.wikimedia.org/wiki/File:Spring_St_IND_td_(2018-11-05)_04_-_Underpass.jpg
+// https://commons.wikimedia.org/wiki/File:Spring_St_IND_td_(2018-11-15)_22_-_Underpass.jpg
+export function springNeighbor({ sign, bounds, badge }: WallSubject) {
+    const name = badge || crossingName;
+    const tablet = downtownTablet({ text: name + ' ST.' }, { setting: 'spring' }, pitch);
+    const right = sign.x + Math.min(-9, Math.floor((bounds.x - sign.x) / pitch) - 2) * pitch;
+    const left = right - tablet.width - 2 * tablet.inset;
+    const top = sign.y - pitch;
+    const next = sign.x + (Math.ceil(sign.width / pitch - 1e-6) + 14) * pitch;
+    return {
+        left,
+        draw(context: WallContext) {
+            const { tile, crop, fired } = context;
+            if (next < crop.x + crop.width) {
+                const at = next + (Math.floor((crossingName.length - name.length) / 2) + name.length / 2) * pitch;
+                firedNumber(context, name, at, top, 'indCrosstownCaption');
+            }
+            if (right < crop.x - pitch || left > crop.x + crop.width + pitch) return;
+            const x0 = left + tablet.inset;
+            const startOfCrop = crop.x - pitch - x0;
+            tablet.draw((shape, material) => {
+                if (shape.every(([x]) => x < startOfCrop)) return;
+                const rim = material === 'outer';
+                const color = rim ? '#061f61' : material === 'letter' ? '#d6c9b1' : '#0d0c20';
+                tile(shape.map(([x, y]) => [x0 + x, top + tablet.inset + y]),
+                    color, 0, rim ? 'satin' : 'smalti');
+            });
+            const squares = captionSquares({ style: 'ind', tablet: 'indSpring', directions: [{ text: name, arrow: 'left' }] });
+            const start = left + Math.floor(((right - left) / pitch - squares.length) / 2 + .001) * pitch;
+            squares.forEach((marks, i) => {
+                if (Array.isArray(marks)) fired(rectangle(start + i * pitch, top + 6 * pitch, pitch, pitch),
+                    '#0e0c0e', [{ marks, color: '#ded6c1' }]);
+            });
+        },
+    };
 }

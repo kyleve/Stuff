@@ -3,7 +3,7 @@ import type { View } from '../layout.ts';
 
 // All cuts share the tablet's coordinate system. The wall can extend beyond
 // the visible crop, but moving that crop must never shift the tile courses.
-export type WallSurface = 'smalti' | 'granite' | 'paving' | 'curb' | 'bronze' | 'cement' | 'plaster' | 'vault' | 'ink' | 'glazed' | 'track' | 'satin' | 'wood' | 'matteWood' | 'uprightWood' | 'rubbedWood' | 'oak';
+export type WallSurface = 'smalti' | 'granite' | 'paving' | 'curb' | 'bronze' | 'cement' | 'plaster' | 'vault' | 'ink' | 'glazed' | 'track' | 'satin' | 'wood' | 'matteWood' | 'varnishedWood' | 'uprightWood' | 'rubbedWood' | 'oak';
 
 // Pieces in these reliefs model changes of depth in a continuous surface.
 export function seamless(surface: WallSurface | undefined) {
@@ -15,7 +15,7 @@ export function plastered(surface: WallSurface | undefined) {
 }
 
 export function wooden(surface: WallSurface | undefined) {
-    return surface === 'wood' || surface === 'matteWood' || surface === 'uprightWood' || surface === 'rubbedWood' || surface === 'oak';
+    return surface === 'wood' || surface === 'matteWood' || surface === 'varnishedWood' || surface === 'uprightWood' || surface === 'rubbedWood' || surface === 'oak';
 }
 
 export type WallTile = (shape: Polygon, color: string, elevation?: number, surface?: WallSurface) => void;

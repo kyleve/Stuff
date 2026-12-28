@@ -1,4 +1,5 @@
 import { noise } from '../../rendering/noise.ts';
+import type { Tile } from '../layout.ts';
 import { indSquare } from './geometry.ts';
 
 export const boards = {
@@ -17,6 +18,10 @@ export const boards = {
     rubbed: {
         backSurface: 'rubbedWood', seatSurface: 'wood',
         back: '#4d4035', top: '#a18e75', edge: '#423123', seat: '#87705b', lip: '#493a2d', rim: '#dac294',
+    },
+    chestnut: {
+        backSurface: 'varnishedWood', seatSurface: 'varnishedWood',
+        back: '#5e4026', top: '#cfb082', edge: '#392317', seat: '#69452c', lip: '#543520', rim: '#c8b597',
     },
     walnut: {
         backSurface: 'matteWood', seatSurface: 'matteWood',
@@ -81,4 +86,23 @@ export function oakGrain(x: number, y: number, pitch: number) {
     const energy = Math.min(1, Math.max(0, (pitch - 2.1) * .26));
     const ring = energy * (18 * Math.sin(ridge) + 7 * Math.cos(2 * ridge) * energy);
     return ring + 28 * noise(0, layer) + 36 * noise(.37 * u, 5 * y);
+}
+
+// Along the Spring Street bench the worn varnish at each seat
+// breaks up the reflected tube. Follow the projected edge of the
+// plank so those marks stay between the dividers at any depth.
+// https://commons.wikimedia.org/wiki/File:Spring_St_IND_td_(2018-11-15)_17_-_Underpass.jpg
+export function varnish({ shape }: Tile, x: number, y: number, wear: number, rim: number, pitch: number) {
+    const [a, b, c, d] = shape;
+    const t = Math.min(1, Math.max(0, (y - a[1]) / Math.max(.01, d[1] - a[1])));
+    const left = a[0] + (d[0] - a[0]) * t;
+    const width = b[0] + (c[0] - b[0]) * t - left;
+    const lip = Math.max(0, 1 - Math.abs(rim - .19) / (.22 + .56 / pitch));
+    const reflection = Math.max(0, .61 + .74 * noise(.093 * x, y) + .36 * noise(4 * x, y));
+    if (width < 4 * indSquare) return (.15 + 1.7 * lip ** 2) * reflection;
+    const u = 6 * (x - left) / width;
+    const contact = Math.max(0, 1 - 8 * (u - Math.floor(u) - .5) ** 2);
+    const scratch = noise(x * 1.8, y * 4.6) + .73 * noise(.1 * x, y * 1.6) + .48 * noise(.16 * x, y * 7);
+    const scuffs = Math.max(0, scratch + .29 * contact - .67);
+    return 1.28 * lip ** 2 * reflection + 33 * wear * scuffs + .18 * contact * reflection;
 }

@@ -7,10 +7,11 @@ import { pennConduit, pennNumbers, tubeRail } from './penn.ts';
 import { broadwayPipe } from './broadway-pipe.ts';
 import { captionBays } from './caption-bays.ts';
 import { springGate } from './spring-gate.ts';
-import { springConduit, springPoster, vandamRepairs } from './spring-street.ts';
+import { springConduit, springNeighbor, springPoster, vandamRepairs } from './spring-street.ts';
 import { steinwayExit } from './steinway.ts';
 import { directory } from './directory.ts';
 import { benchFrame, benchRise } from './bench.ts';
+import { guardHeight, underpass } from './underpass.ts';
 import { platformView } from './perspective.ts';
 import { vault } from './vault.ts';
 import { stripeLayout } from './stripe.ts';
@@ -24,6 +25,7 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
     const exit = id === 'steinwayRight' || id === 'steinwayLeft' ? steinwayExit(subject, id) : undefined;
     const panel = exit ?? (platform?.directory && directory(subject, platform.directory));
     const bounds = panel?.bounds ?? subject.bounds;
+    const neighbor = id === 'springUptown' ? springNeighbor(subject) : undefined;
     const stripe = stripeLayout(wall, sign);
     const bays = captionBays(subject, wall.repeat, stripe.foot);
     // A stairway can be much closer to one end than the other.
@@ -45,17 +47,22 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
     // the tablet. Leave a complete white course below any exit or motif.
     const seat = platform?.bench;
     const height = curbHeight(platform?.stone);
-    const clearance = seat ? benchRise(!!platform.view) + 1 - height : 2;
+    const rise = platform?.stairs ? guardHeight : seat ? benchRise(!!platform.view) : 0;
+    const clearance = rise ? rise + 1 - height : 2;
     const curb = base?.kind === 'track' ? trackFoot(subject)
         : Math.max(stoneTop({ ...subject, bounds }, pitch, platform?.courses, clearance), bays?.curb ?? -Infinity);
     const paving = curb + height * pitch;
     const view = platform?.view && platformView(subject, paving, pitch, platform.view);
-    const bench = seat && benchFrame(seat, sign.x + sign.width / 2, paving, pitch, view);
-    const left = margin('left'), end = margin('right');
-    const x = bench ? Math.min(bounds.x - left, bench.x - pitch) : bounds.x - left;
-    const width = bench ? Math.max(right + end, bench.x + bench.width + pitch) - x : right - bounds.x + (left + end);
+    const furniture = view && platform?.stairs ? underpass(view, platform.stairs, height)
+        : seat && benchFrame(seat, sign.x + sign.width / 2, paving, pitch, view);
+    // A close-up keeps its caption framing on both axes. A taller
+    // export can still reveal the full stairwell below the inscription.
     const frameBase = base && base.frame !== 'caption';
-    const floor = frameBase ? Math.max(limit, (bench?.bottom ?? paving) + pitch) : limit;
+    const fit = frameBase && furniture;
+    const left = margin('left'), end = margin('right');
+    const x = fit ? Math.min(bounds.x - left, fit.x - pitch) : bounds.x - left;
+    const width = fit ? Math.max(right + end, fit.x + fit.width + pitch) - x : right - bounds.x + (left + end);
+    const floor = frameBase ? Math.max(limit, (furniture?.bottom ?? paving) + pitch) : limit;
     return {
         pitch, grid, area: { x, y, width, height: floor - y },
         replacement: bays?.replacement ?? exit?.replacement,
@@ -68,13 +75,14 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
             // Additional captions are glazed squares over the setting bed.
             if (base?.kind === 'track' && base.detail) trackDetails[base.detail].wall(context);
             bays?.draw(context);
+            neighbor?.draw(context);
             drawWall(id, context, stripe.top);
             if (base?.kind === 'track') trackBays(context, base, curb);
             else stoneBase(context, pitch, curb, platform?.stone, view);
             if (id === 'springGate' && view) springGate(context, paving, view);
             if (wall.vault) bays?.mountToVault?.(context, paving, wall.vault);
             panel?.draw(context);
-            bench?.draw(context);
+            furniture?.draw(context);
         },
     };
 }

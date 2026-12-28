@@ -73,6 +73,15 @@ function pavingSlabs({ crop, tile }: WallContext, view: Projection, paving: numb
     }
 }
 
+// At Spring St the bored holes in the stone run up to the
+// landing. Continue away from the opening without crossing it.
+export function roundSockets({ crop, tile }: WallContext, pitch: number, floor: number, first: number, side: number) {
+    for (let x = first; side < 0 ? x > crop.x - pitch : x < crop.x + crop.width + pitch; x += side * 14 * pitch) {
+        tile(disc(x, floor - .86 * pitch, .24 * pitch), '#372d26', .94, 'plaster');
+        tile(disc(x, floor - .9 * pitch, .14 * pitch), '#0f0c0e', .99, 'plaster');
+    }
+}
+
 // A wide socket interrupts the granite every few slabs. The two
 // bright horizontal slots are visible even across the tracks.
 // https://commons.wikimedia.org/wiki/File:Clinton–Washington_Avenues_IND_Crosstown_1297.JPG

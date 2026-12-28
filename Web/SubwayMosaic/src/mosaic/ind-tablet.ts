@@ -43,7 +43,11 @@ export function indTablet(id: IndTablet, design: Design, place: PlaceTile) {
             captionGrid: design.line2 ? squares : wallTile({ grid: 'upright', pitch: indSquare }),
         };
         case 'passage': return { ...passage(design, frame, indSquare, place), captionGrid: squares };
-        case 'downtown': return { ...downtownTablet(design, frame, indSquare, place), captionGrid: squares };
+        case 'downtown': {
+            const { draw, ...tablet } = downtownTablet(design, frame, indSquare);
+            draw(place);
+            return { ...tablet, captionGrid: squares };
+        }
         case 'crosstown': return {
             ...crosstownTablet(design, frame, indSquare, place),
             captionGrid: frame.setting === 'south' ? {

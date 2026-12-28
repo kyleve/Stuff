@@ -10,7 +10,7 @@ import { backgroundFor, isExpressWall, wallInfo, type WallInfo } from './walls/c
 import { overheadShade, softenDistance, stripHeight, wallLighting } from './walls/platform-depth.ts';
 import { indSquare, plastered, seamless, smaltiPitch, wooden } from './walls/geometry.ts';
 import { limewash } from './walls/vault.ts';
-import { grain, oakGrain, rubbedVarnish } from './walls/wood.ts';
+import { grain, oakGrain, rubbedVarnish, varnish } from './walls/wood.ts';
 import { platformGlint, reflectionMap } from './walls/platform-light.ts';
 import { bandLight, reflectedStrip } from './walls/band-light.ts';
 import { periodFinish } from './walls/period-finish.ts';
@@ -197,6 +197,7 @@ function paintTiles(
             const bronze = tile.wallSurface === 'bronze';
             const plaster = plastered(tile.wallSurface);
             const wood = wooden(tile.wallSurface);
+            const polishedWood = tile.wallSurface === 'varnishedWood';
             const continuous = seamless(tile.wallSurface);
             const rim = d[i] * scale / unit - (continuous ? 0 : joint);
             const center = continuous ? 1 : clamp(0.5 + rim * min(49, pitch * unit * 1.03));
@@ -380,7 +381,10 @@ function paintTiles(
                 if (tile.wallSurface === 'oak') face += oakGrain(x - tile.x, y - tile.y, pitch);
                 if (tile.wallSurface === 'rubbedWood') face += rubbedVarnish(x - tile.x, y - tile.y, wear);
                 bevel *= .4;
-                glaze = 0;
+                if (polishedWood) {
+                    face *= .46;
+                    glaze = energy * varnish(tile, x, y, wear, rim, pitch);
+                } else glaze = 0;
             }
             if (unglazed) {
                 glaze = 0;
@@ -430,7 +434,9 @@ function paintTiles(
                 // porcelain below them can reflect the overhead tube.
                 const matte = unglazed || plaster || wood || (track && wall && cast) ||
                     paving || tile.wallSurface === 'granite' || tile.wallSurface === 'curb';
-                const roughness = matte ? .78 : bronze ? .69 - .15 * edge + .09 * cloud : .57 - .15 * gloss - .17 * tile.gloss + .09 * patina + .04 * rough;
+                const roughness = polishedWood ? .46 - .15 * gloss + .13 * wear + .04 * cloud
+                    : matte ? .78 : bronze ? .69 - .15 * edge + .09 * cloud
+                        : .57 - .15 * gloss - .17 * tile.gloss + .09 * patina + .04 * rough;
                 relief.data[2*i] = mortar + amount * max(0, surface - mortar);
                 relief.data[2*i+1] = 255 * ((.95 + .1 * fleck) * (1 - amount) + roughness * amount);
             }

@@ -115,6 +115,7 @@ export function closeBench({ project, pitch, light }: Projection, offset: number
             material(top(x - .18, seat + .07, .36, 1.24, 4.71), '#715438', 1.72, 'wood');
             return;
         }
+        const polished = wood.backSurface === 'varnishedWood';
         const w = end ? .91 : .58;
         const h = end ? 1.92 : 1.28;
         const z = end ? front : 4.94;
@@ -127,12 +128,16 @@ export function closeBench({ project, pitch, light }: Projection, offset: number
         material(side(inner, cap - .11, .11, 1.21, z), wood.lip, 1.85, 'wood');
         material(top(left, cap, w, 1.21, z), wood.back, 1.88, wood.backSurface);
         material(top(left, cap + .01, .054, 1.21, z), wood.top, 1.89, 'wood');
+        if (polished) {
+            material(top(left + w - .045, cap, .045, 1.25, z), '#806042', 1.9, 'wood');
+            material(top(left + .093, cap + .006, w - .18, z - .23, z), '#e9ddc7', 1.91, 'varnishedWood');
+        }
         const edge = .087;
         material([
             point(left, base, z), point(left, cap - edge, z), point(left + edge, cap, z),
             point(left + w - edge, cap, z), point(left + w, cap - edge, z), point(left + w, base, z),
         ], '#4b3926', 1.92, 'uprightWood');
-        material(face(left + edge, cap - .075, w - 2 * edge, .045, z), wood.rim, 1.96, 'wood');
+        material(face(left + edge, cap - .075, w - 2 * edge, .045, z), wood.rim, 1.96, polished ? 'varnishedWood' : 'wood');
         material(face(left + .035, base + .04, .04, h - .16, z), wood.lip, 1.99, 'uprightWood');
     }
 

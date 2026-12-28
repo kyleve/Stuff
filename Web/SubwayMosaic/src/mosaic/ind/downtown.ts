@@ -5,7 +5,7 @@ import { surround } from '../surround.ts';
 import { springOriginal, springReplacement } from './spring-letters.ts';
 import type { Frame } from './frames.ts';
 
-type Tablet = Extract<Frame, { form: 'downtown' }>;
+type Tablet = Pick<Extract<Frame, { form: 'downtown' }>, 'setting'>;
 type Copy = Pick<Design, 'text' | 'line2' | 'layout'>;
 
 // Measure the opening in wall tiles and the field inside it in glass
@@ -47,7 +47,7 @@ export function downtownRows({ text, line2, layout }: Copy, { setting }: Tablet)
     return { upper, lower };
 }
 
-export function downtownTablet(design: Design, frame: Tablet, pitch: number, tile: PlaceTile) {
+export function downtownTablet(design: Copy, frame: Tablet, pitch: number) {
     const { padding, across, columns, border } = tablets[frame.setting];
     const { upper, lower } = downtownRows(design, frame);
     const rows = upper.height + 4 + (lower ? lower.height + 3 : 0);
@@ -60,15 +60,17 @@ export function downtownTablet(design: Design, frame: Tablet, pitch: number, til
     const width = span * pitch - 2 * inset;
     const height = (lower ? lower.height < upper.height ? 7 : 8 : 5) * pitch - 2 * inset;
     const unit = height / rows;
-    const rimJoint = { ceramicJoint: inset * .068 };
-    surround(width, height, 0, inset, inset, 'outer', (shape, material) => tile(shape, material, 0, rimJoint));
-    const cut = glassGrid(cols, rows, width / cols, unit, tile);
-    // The original SPRING ST. leaves six clear columns on the
-    // left and nine after the period. The replacement is centered.
-    const offset = frame.setting === 'spring' ? 1.5 : 0;
-    const draw = inlay(cols, 1, cut, x => Math.round(x - offset));
-    draw(upper, 2);
-    if (lower) draw(lower, upper.height + 5);
     const joints = frame.setting === 'spring' ? { field: .075, letter: .061 } : { field: .073, letter: .059 };
-    return { width, height, inset, glass: { pitch: unit, joints } };
+    function draw(tile: PlaceTile) {
+        const rimJoint = { ceramicJoint: inset * .068 };
+        surround(width, height, 0, inset, inset, 'outer', (shape, material) => tile(shape, material, 0, rimJoint));
+        const cut = glassGrid(cols, rows, width / cols, unit, tile);
+        // The original SPRING ST. leaves six clear columns on the
+        // left and nine after the period. The replacement is centered.
+        const offset = frame.setting === 'spring' ? 1.5 : 0;
+        const write = inlay(cols, 1, cut, x => Math.round(x - offset));
+        write(upper, 2);
+        if (lower) write(lower, upper.height + 5);
+    }
+    return { width, height, inset, glass: { pitch: unit, joints }, draw };
 }

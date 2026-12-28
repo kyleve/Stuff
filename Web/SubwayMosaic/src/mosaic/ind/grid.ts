@@ -64,6 +64,13 @@ function fragments(shape: Polygon, place: Fragment) {
     if (size > .001) place(tile, size);
 }
 
+// The near lip of a stairwell hides the lower steps. Clip at
+// that fixed edge even if the user crops further down the platform.
+export function cutAbove(shape: Polygon, bottom: number, place: Fragment) {
+    const face = clip(shape, 1, bottom, -1);
+    if (face.length >= 3) fragments(face, place);
+}
+
 // The valleys of W and the apex of A also meet on vertical joints.
 // Trim the sloping glass at that seam without rotating its other edges.
 export function cutColumns(shape: Polygon, left: number, right: number, place: Fragment) {

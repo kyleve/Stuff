@@ -211,6 +211,26 @@ void test('a short sign leaves room for the bench and directory below an edited 
     }
 });
 
+void test('the Spring St name and underpass follow the wall without covering an edited destination', () => {
+    const { design } = stations.find(s => s.design.background === 'springUptown')!;
+    const custom: Design = {
+        ...design, text: 'I', motif: 'monarch', paint: [{ tile: 0, color: '#bb2288' }],
+        directions: [{ text: 'WASHINGTON SQUARE', arrow: 'left' }, { text: 'BROOKLYN', arrow: 'right' }],
+    };
+    const scene = compose(custom, { margin: 24 });
+    const renamed = compose({ ...custom, badge: 'HALE' }, { margin: 30 });
+    const neighbor = (m: typeof scene) => m.tiles.filter(t => t.wallSurface === 'smalti');
+    const original = neighbor(scene);
+    assert.ok(original.length && original.every(t => t.shape.every(([x]) => x < scene.bounds.x)));
+    assert.notEqual(neighbor(renamed).length, original.length);
+    const stair = (m: typeof scene) => m.overhangs.filter(o => o.shadow.kind === 'rail' || o.shadow.kind === 'ledge');
+    const rails = stair(scene);
+    assert.ok(rails.length && rails.every(t => t.shape.every(([, y]) => y > scene.bounds.y + scene.bounds.height)));
+    assert.deepEqual(stair(renamed), rails);
+    const isolated = (m: typeof scene) => svg(m, framing(m, false), false);
+    assert.equal(isolated(renamed), isolated(scene));
+});
+
 void test('a taller portrait keeps the same paving slabs in front of the bench', () => {
     const station = stations.find(s => s.design.background === 'concourseBench')!;
     const design = { ...station.design, text: 'W'.repeat(24) };

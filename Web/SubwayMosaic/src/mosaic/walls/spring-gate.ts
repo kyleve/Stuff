@@ -1,6 +1,7 @@
 import { rectangle, type Polygon } from '../../rendering/geometry.ts';
 import { cutColumns } from '../ind/grid.ts';
 import { disc, indSquare as pitch, type WallContext } from './geometry.ts';
+import { roundSockets } from './stone.ts';
 import type { Projection } from './perspective.ts';
 
 // Looking through the bars we see the return at the left jamb. Set
@@ -35,13 +36,9 @@ function passage({ tile }: WallContext, { middle, project }: Projection, x: numb
 // https://commons.wikimedia.org/wiki/File:Spring_St_IND_td_(2018-11-15)_18_-_Underpass.jpg
 export function springGate(context: WallContext, paving: number, view: Projection) {
     const { sign, bounds, crop, tile, overhang } = context;
-    for (const side of [-1, 1]) {
-        let x = sign.x + sign.width / 2 + (side < 0 ? -12.4 : .6) * pitch;
-        for (; side < 0 ? x > crop.x - pitch : x < crop.x + crop.width + pitch; x += side * 14 * pitch) {
-            tile(disc(x, paving - .86 * pitch, .24 * pitch), '#372d26', .94, 'plaster');
-            tile(disc(x, paving - .9 * pitch, .14 * pitch), '#0f0c0e', .99, 'plaster');
-        }
-    }
+    const center = sign.x + sign.width / 2;
+    roundSockets(context, pitch, paving, center - 12.4 * pitch, -1);
+    roundSockets(context, pitch, paving, center + .6 * pitch, 1);
     // The gate must clear both the small plaque and the longest exit.
     const right = sign.x + Math.min(-10, Math.floor((bounds.x - sign.x) / pitch) - 2) * pitch;
     if (right + 1.08 * pitch < crop.x) return;
