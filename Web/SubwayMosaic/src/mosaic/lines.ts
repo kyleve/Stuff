@@ -203,6 +203,7 @@ export function balanceLines(input: string, design: Lettering, layout: Design['l
     let best = Infinity;
     let wordBreak = false;
     let index = 0;
+    let upperEnd = 0;
     for (const [i, letter] of letters.entries()) {
         const { key, x } = letter;
         const advance = 'glyph' in letter ? letter.glyph.width : letter.width;
@@ -212,10 +213,10 @@ export function balanceLines(input: string, design: Lettering, layout: Design['l
             // Keep words and raised ordinals intact unless the line limit
             // leaves no such break, including a full 48-character name.
             const center = space ? x + advance / 2 : x;
-            // Spaces have no adjacent kerning on paired lines. Compare
-            // the street up to the break with the avenue after it.
+            // The break drops the kerning on either side of the
+            // space. At MT EDEN the T adds a column before it.
             const difference = lower
-                ? Math.abs(x + reserve - scale * (lower.width - lower.letters[i + Number(space)].x))
+                ? Math.abs(upperEnd + reserve - scale * (lower.width - lower.letters[i + Number(space)].x))
                 : Math.abs(center - target);
             // A long arrow can outweigh a short name. Never trade a
             // legal word break for a better match between line widths.
@@ -225,6 +226,7 @@ export function balanceLines(input: string, design: Lettering, layout: Design['l
                 best = difference;
             }
         }
+        upperEnd = x + advance;
         index += key.length;
     }
     return [text.slice(0, split).trimEnd(), text.slice(split).trimStart()];
