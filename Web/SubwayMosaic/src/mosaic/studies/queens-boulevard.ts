@@ -84,7 +84,7 @@ export const queensBoulevard = [
             colors: { field: '#2d2e2b', outer: '#42394c', letter: '#e6ddd4' } },
         'Here the arrow points right to 46th Street. The tiny underlined TH fits on one black tile.'),
     study('G18', '46 St · Patched exit', ['11', '46th_Street_Station_Mosaic_Tile_003.jpg'],
-        { ...fortySix, background: 'fortySixHigh', grout: '#9a9080', ...exit('46TH ST', 'right'), exitTiles: 'patch46',
+        { ...fortySix, background: 'fortySixHigh', grout: '#938574', ...exit('46TH ST', 'right'), exitTiles: 'patch46',
             colors: { field: '#28272a', outer: '#464352', letter: '#dfdacb' } },
         'Bare mortar fills the gap between the 6 and the T. Open Directions to put back the two missing tiles.'),
     study('G18', '46 St · Name tablet', ['53', '46th_Street_Station_Mosaic_Tile_001.jpg'],

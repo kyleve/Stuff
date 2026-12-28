@@ -27,6 +27,7 @@ export interface Tile {
     glass?: Glass;
     ceramicJoint?: number;
     cast?: true;
+    troweled?: true;
     x: number;
     y: number;
     rgb: [number, number, number];
@@ -187,6 +188,7 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
             if ('print' in face) fire(tiles, tile, face.print, colors.print);
             else if ('glass' in face) tile.glass = face.glass;
             else if ('ceramicJoint' in face) tile.ceramicJoint = face.ceramicJoint;
+            else if ('troweled' in face) tile.troweled = true;
             else tile.cast = true;
         }
         return tile;

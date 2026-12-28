@@ -218,7 +218,7 @@ function row(squares: Square[], { width: pitch, height: face, brickCourse }: Cap
             // Keep one continuous bed where the two black tiles were.
             const { first, count } = setting.patch;
             drawSquares(squares.slice(0, first), x, top, pitch, face, tile);
-            tile(rectangle(x + first * pitch, top, count * pitch, face), 'mortar');
+            tile(rectangle(x + first * pitch, top, count * pitch, face), 'mortar', 0, { troweled: true });
             drawSquares(squares.slice(first + count), x + (first + count) * pitch, top, pitch, face, tile);
         } else drawSquares(squares, x, top, pitch, face, tile);
         return { x, y, width, height };

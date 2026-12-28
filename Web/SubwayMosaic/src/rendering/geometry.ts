@@ -11,7 +11,7 @@ export function glassTile(pitch: number, joint = .088): Glass {
 }
 
 // Printed polygons use local coordinates from 0 to 1 on a four-corner face.
-export type TileFace = { print: Polygon[] } | { glass: Glass } | { cast: true } | { ceramicJoint: number };
+export type TileFace = { print: Polygon[] } | { glass: Glass } | { cast: true } | { ceramicJoint: number } | { troweled: true };
 export type PlaceTile = (shape: Polygon, material: Material, elevation?: number, face?: TileFace) => void;
 
 export interface Glyph {

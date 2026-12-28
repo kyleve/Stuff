@@ -1,3 +1,4 @@
+import { exposedBed } from './ind/exposed-bed.ts';
 import { glassTile, random } from '../rendering/geometry.ts';
 import { groutColor, isHistoricTablet, overheadLevel } from './design.ts';
 import { hasRim, indFrame } from './ind/frames.ts';
@@ -148,11 +149,12 @@ function paintTiles(
                 ids[i] = grout;
                 const sand = noise(x * 7.1, y * 7.1);
                 const grain = noise(x * .92, y * .92);
-                const value = 24 * grain + 21 * sand + dust * 28;
+                const bed = tile.troweled && exposedBed(x - tile.x, y - tile.y, pitch, d[i], grain, sand);
+                const value = bed ? bed.tint + dust * 10 : 24 * grain + 21 * sand + dust * 28;
                 for (let c = 0; c < 3; c++) pixels[4*i+c] = tile.rgb[c] * exposure + value;
                 pixels[4*i+3] = 255;
                 if (relief) {
-                    relief.data[2*i] = 94 + 21 * sand + 37 * grain;
+                    relief.data[2*i] = bed ? bed.height : 94 + 21 * sand + 37 * grain;
                     relief.data[2*i+1] = 255;
                 }
                 continue;
