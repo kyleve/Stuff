@@ -1,13 +1,18 @@
 import { rectangle, type Point, type Polygon } from '../../rendering/geometry.ts';
-import { passagePitch as pitch, type WallContext } from './geometry.ts';
+import { passagePitch as pitch, type WallContext, type WallSubject } from './geometry.ts';
+import { woodhavenRim } from './landing-catalog.ts';
 import { miteredRim } from './landing-rim.ts';
 
 // The covered patch appears in all three views. Keep it on the wall
 // and below the lowest exit even if the user adds a direction strip.
 // https://forgotten-ny.com/2024/03/ind-directional-sign/
 // https://www.flickr.com/photos/paul_lowry/54163796303/
+export function patchCenter(sign: WallSubject['sign']) {
+    return sign.x + .696 * sign.width;
+}
+
 function patch({ sign, bounds, tile }: WallContext) {
-    const left = sign.x + .696 * sign.width - 1.38 * pitch;
+    const left = patchCenter(sign) - 1.38 * pitch;
     const top = bounds.y + bounds.height + .22 * pitch;
     const cover = (points: Polygon, color: string, depth: number) =>
         tile(points.map(([x, y]) => [left + x * pitch, top + y * pitch]), color, depth, 'plaster');
@@ -29,7 +34,7 @@ function patch({ sign, bounds, tile }: WallContext) {
 
 export function woodhaven(context: WallContext) {
     const { sign, crop, overhang } = context;
-    miteredRim(context, pitch / 2, context.white);
+    miteredRim(context, woodhavenRim * pitch, context.white);
     patch(context);
     const points = (shape: Point[], color: string, depth: number) =>
         overhang(shape.map(([x, y]) => [sign.x + x * pitch, sign.y + y * pitch]), color, depth,

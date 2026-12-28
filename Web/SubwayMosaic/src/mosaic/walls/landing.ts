@@ -3,7 +3,7 @@ import { disc, passagePitch as pitch, type Wall, type WallContext, type WallSubj
 import { landingWalls, type LandingWall } from './landing-catalog.ts';
 import { courtPassage, courtRamp } from './court.ts';
 import { tubeBays } from './tubes.ts';
-import { woodhaven } from './woodhaven.ts';
+import { patchCenter, woodhaven } from './woodhaven.ts';
 
 // The running bond starts just above the first row of squares. The
 // short ceramic lamp holders descend from a continuous metal channel.
@@ -131,6 +131,13 @@ export function landingWall(id: LandingWall, { sign, bounds }: WallSubject): Wal
     const wall = landingWalls[id];
     const { above, below } = wall;
     const sides = 'sides' in wall ? wall.sides * pitch : 0;
+    let left = bounds.x - sides, right = bounds.x + bounds.width + sides;
+    // With a short caption the three-course patch can be wider than
+    // the entire sign, including the angled ends of the surround.
+    if (id === 'woodhavenLanding') {
+        left = Math.min(left, patchCenter(sign) - 1.5 * pitch);
+        right = Math.max(right, patchCenter(sign) + 1.5 * pitch);
+    }
     const y = Math.min(bounds.y, sign.y - above * pitch);
     // Keep the patch and handrail in the wide shots even if an
     // added direction or motif moves them farther down the wall.
@@ -138,7 +145,7 @@ export function landingWall(id: LandingWall, { sign, bounds }: WallSubject): Wal
     const bottom = 'followArtwork' in wall ? end + below * pitch : Math.max(end, sign.y + sign.height + below * pitch);
     return {
         grid: 'grid' in wall ? wall.grid : 'square', pitch,
-        area: { x: bounds.x - sides, y, width: bounds.width + 2 * sides, height: bottom - y },
+        area: { x: left, y, width: right - left, height: bottom - y },
         draw(context) {
             // A narrow seam of mortar closes the joint between the
             // outermost pieces of blue or green glass and the wall.

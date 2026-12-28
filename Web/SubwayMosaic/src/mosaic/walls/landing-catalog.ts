@@ -2,6 +2,10 @@ import { passagePitch as pitch } from './geometry.ts';
 
 const commons = 'https://commons.wikimedia.org/wiki/File:';
 
+// Installed frame widths count toward the tightest wall crop.
+export const courtRim = .155;
+export const woodhavenRim = .5;
+
 const ramp = {
     glaze: '#d6d4d3', tubeHeight: .3, grid: 'halfRow',
     surface: 'satin',
@@ -20,14 +24,14 @@ const opposite = {
 export const landingWalls = {
     courtAvenue: {
         title: 'Court Sq · 45 Av', photo: commons + 'Court_Sq_Subway_td_(2019-04-11)_29_-_IND_Crosstown_Mezzanine.jpg',
-        glaze: '#ece6dc', tubeHeight: .91, above: 1.87, below: 1.22, grid: 'halfRow',
+        glaze: '#ece6dc', tubeHeight: .91, above: 1.87, below: 1.22, sides: courtRim, grid: 'halfRow',
     },
     courtRoad: {
         title: 'Court Sq · 45 Rd exit', photo: commons + 'Court_Sq_Subway_td_(2019-04-16)_16_-_IND_Crosstown_Mezzanine.jpg',
-        glaze: '#eae1d4', tubeHeight: 1.1, above: 2.45, below: 1.22, grid: 'halfRow',
+        glaze: '#eae1d4', tubeHeight: 1.1, above: 2.45, below: 1.22, sides: courtRim, grid: 'halfRow',
     },
     courtRoadRight: {
-        ...opposite, title: 'Court Sq · 45 Rd on the ramp', above: 1.25, below: 1.2,
+        ...opposite, title: 'Court Sq · 45 Rd on the ramp', above: 1.25, below: 1.2, sides: courtRim,
         photo: commons + 'Court_Sq_Subway_td_(2019-04-16)_20_-_IND_Crosstown_Mezzanine.jpg',
     },
     courtRamp: {
@@ -60,7 +64,7 @@ export const landingWalls = {
     },
     woodhavenLanding: {
         title: 'Woodhaven Blvd · Under the stairs', photo: commons + '60th_Avenue_92nd_Street_Directional_Mosaic.jpg',
-        glaze: '#dfd4c1', tubeHeight: 1.17, above: 2.45, below: 2.14, followArtwork: true, grid: 'halfRow',
+        glaze: '#dfd4c1', tubeHeight: 1.17, above: 2.45, below: 2.14, sides: woodhavenRim, followArtwork: true, grid: 'halfRow',
     },
     greenpointLanding: {
         title: 'Greenpoint Av · Crossover', photo: commons + 'Greenpoint_Av_mezzanine_vc.jpg',

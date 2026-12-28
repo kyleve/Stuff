@@ -56,6 +56,25 @@ void test('cropping out a stairway leaves its shadow in place on the glass', () 
     assert.ok(detail(1, 1) < detail(1, mosaic.height));
 });
 
+void test('zero wall margin leaves both sides of a mitered exit frame in view', () => {
+    for (const id of ['woodhavenLanding', 'courtAvenue', 'courtRoad', 'courtRoadRight']) {
+        const { design } = stations.find(station => station.design.background === id)!;
+        const mosaic = compose(design, { margin: 0 });
+        const frame = framing(mosaic, true);
+        const rim = (id === 'woodhavenLanding' ? .5 : .155) * mosaic.wallTile.width;
+        assert.ok(frame.x <= -rim && frame.x + frame.width >= mosaic.width + rim, id);
+    }
+    const narrow = compose({
+        ...initial, style: 'ind', tablet: 'indCaption', text: 'I', background: 'woodhavenLanding',
+    }, { margin: 0 });
+    const frame = framing(narrow, true);
+    const patch = narrow.tiles.filter(tile => tile.wallSurface === 'plaster' && tile.y > narrow.height);
+    assert.ok(patch.length);
+    for (const tile of patch) {
+        assert.ok(tile.shape.every(([x]) => x >= frame.x && x <= frame.x + frame.width));
+    }
+});
+
 void test('the wide ramp keeps the handrail and its shadow below added artwork at zero margin', () => {
     for (const id of ['courtRamp', 'courtRampAcross']) {
         const { design } = stations.find(station => station.design.background === id)!;
@@ -73,6 +92,21 @@ void test('the wide ramp keeps the handrail and its shadow below added artwork a
             }
         }
     }
+});
+
+void test('changing the export width never makes a continuing rail cast an end shadow', () => {
+    const { design } = stations.find(station => station.design.background === 'courtRamp')!;
+    // These crops have the same vertical scale. One ends just before
+    // a socket and the other includes the next section of the railing.
+    function profile(width: number) {
+        const mosaic = compose(design, { margin: 1, exact: { width, height: 1000 } });
+        const view = framing(mosaic, true);
+        const shade = overheadShade(mosaic, view.x, width, width / view.width);
+        assert.ok(shade);
+        const col = (width - 2470) / 2;
+        return Array.from({ length: 1000 }, (_, row) => shade(col, view.y + (row + .5) * view.height / 1000));
+    }
+    assert.deepEqual(profile(2470), profile(2900));
 });
 
 void test('the pillar and steelwork stay fixed when the wallpaper reveals more platform', () => {

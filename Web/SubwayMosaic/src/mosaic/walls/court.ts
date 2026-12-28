@@ -1,5 +1,6 @@
 import { rectangle, type Polygon } from '../../rendering/geometry.ts';
 import { disc, passagePitch as pitch, type WallContext } from './geometry.ts';
+import { courtRim } from './landing-catalog.ts';
 import { miteredRim } from './landing-rim.ts';
 
 const black = '#101317';
@@ -48,7 +49,7 @@ function stripe(context: WallContext, incline?: Incline) {
             }
         }
     }
-    miteredRim(context, .155 * pitch, edge);
+    miteredRim(context, courtRim * pitch, edge);
 }
 
 // The two passages have different depths above the black molding.
@@ -111,9 +112,12 @@ function handrail({ bounds, sign, crop, tile, overhang }: WallContext, incline: 
     const sockets = incline === 'upRight' ? [-18, -10.5, -3, 5.5, 12, 20] : [-18, -10.5, -3, 4, 13, 20];
     const joints = incline === 'upRight' ? [-27, 17, 20] : [-27, -3, 4, 17, 20];
     const run = direction > 0 ? center - crop.x : crop.x + crop.width - center;
-    for (let u = -27; (u + .5) * pitch >= -run; u -= 9) {
+    // Continue one full bay outside the crop. Otherwise the shadow
+    // fades as if the metal returned to the wall at the picture edge.
+    const bay = 9;
+    for (let u = -27; (u + bay) * pitch >= -run; u -= bay) {
         sockets.push(u);
-        joints.unshift(u - 9);
+        joints.unshift(u - bay);
     }
     for (const x of sockets) {
         const v = slope(x) + (x === 20 ? 0 : .63);
