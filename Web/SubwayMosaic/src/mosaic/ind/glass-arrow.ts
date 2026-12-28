@@ -16,7 +16,7 @@ export function glassArrow(
 ) {
     const start = left + (direction === 'right' ? tail : point);
     const stop = right - (direction === 'left' ? tail : point);
-    for (let i = start; i < stop; i++) place(rectangle(i, y - .5, 1, 1));
+    for (let i = 0; i < Math.round(stop - start); i++) place(rectangle(start + i, y - .5, 1, 1));
     function tip(head: boolean, flip: boolean) {
         const end = head ? point : tail;
         if (!end) return;

@@ -6,8 +6,9 @@ import { diagonalCuts, type Cut } from './letter-tools.ts';
 // these sizes, shrinking the three-course platform alphabet can hide
 // whole pieces at a crossing. Work in stem widths, then cut each stem
 // into one or two lanes. The Garden's square joints come after layout.
-export function compactLetter(key: string, rows: 5 | 6 | 9 | 12) {
-    const grid = rows === 5;
+export function compactLetter(key: string, size: 5 | 6 | 9 | 12 | 'grid') {
+    const grid = size === 'grid';
+    const rows = grid ? 5 : size;
     const lanes = rows > 6 ? 2 : 1;
     const h = rows / lanes;
     const mid = h / 2;

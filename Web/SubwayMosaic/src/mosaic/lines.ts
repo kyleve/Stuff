@@ -7,6 +7,7 @@ import { pierLine } from './pier-letters.ts';
 import { bandLine } from './ind-band.ts';
 import { markerLine } from './ind-marker.ts';
 import { museumLine } from './museum-letters.ts';
+import { inlineLine, inlineRoom } from './ind/inline-letters.ts';
 import { transferLine } from './ind/transfer-letters.ts';
 import { stairLine } from './ind-stairs.ts';
 import { passageLine } from './ind/passage-letters.ts';
@@ -190,7 +191,13 @@ export function balanceLines(input: string, design: Lettering, layout: Design['l
     const text = original.length === normalized.length ? original : normalized;
     // The editor switches to equal lines when balancing. Library previews
     // keep the selected layout, which can use two distinct alphabets.
-    const paired = pairedLetters(indFrame(design.tablet), layout);
+    const frame = indFrame(design.tablet);
+    const inline = frame?.form === 'transfer' && frame.shaft === 'inline';
+    const paired = inline ? {
+        upper: (value: string) => inlineLine(value, 6),
+        lower: (value: string) => inlineLine(value, layout === 'subtitle' ? 5 : 6),
+    } : pairedLetters(frame, layout);
+    const reserve = inline ? inlineRoom : 0;
     const upper: Measure = paired?.upper(normalized) ?? measureLine(normalized, design);
     const lower = paired?.lower(normalized);
     const { letters, width, target = width / 2 } = upper;
@@ -209,7 +216,7 @@ export function balanceLines(input: string, design: Lettering, layout: Design['l
             // Spaces have no adjacent kerning on paired lines. Compare
             // the street up to the break with the avenue after it.
             const difference = lower
-                ? Math.abs(x - (lower.width - lower.letters[i + Number(space)].x))
+                ? Math.abs(x + reserve - (lower.width - lower.letters[i + Number(space)].x))
                 : Math.abs(center - target);
             const score = difference + (space ? 0 : width);
             if (score < best) {

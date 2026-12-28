@@ -114,6 +114,7 @@ renderings('IND Penn Station', {
 renderings('IND mezzanine arrows', {
     toManhattan: 'mosaic/65 St · Manhattan and Brooklyn',
     toBrooklyn: 'mosaic/Greenpoint Av · Brooklyn',
+    northSide: 'mosaic/Woodhaven Blvd · 60 Av and 92 St',
     toJamaica: 'mosaic/Nassau Av · Long Island City',
 });
 

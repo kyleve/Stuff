@@ -126,6 +126,14 @@ export const queensBoulevard = [
     study('G11', 'Woodhaven Blvd – Slattery Plaza', ['35', 'Woodhaven_Blvd_Mosaic_Tile.jpg'],
         ind('woodhaven', 'WOODHAVEN BLVD.', { line2: 'SLATTERY PLAZA', layout: 'subtitle' }),
         'An unusually long second line preserves the Slattery Plaza name inside a pale blue frame.'),
+    study('G11', 'Woodhaven Blvd · 60 Av and 92 St', {
+        source: 'https://www.flickr.com/photos/paul_lowry/54163796303/',
+        photoUrl: 'https://live.staticflickr.com/65535/54163796303_06647176bd_b.jpg',
+    }, {
+        style: 'ind', tablet: 'indInlineRight', background: 'stairHall', palette: 1, wear: .33, gloss: .47,
+        text: '60TH AVE.-92ND ST.', line2: 'NORTH SIDE QUEENS BLVD.', layout: 'subtitle',
+        colors: { field: '#162954', letter: '#e6d9ba' }, grout: '#9b8675',
+    }, 'The arrow shares a line with two numbered streets. On the next line, five rows of glass spell out which side of Queens Boulevard to take.'),
     study('G10', '63 Dr · Rego Park', ['26', 'IND_Queens_Boulevard_63rd_Drive_Mosaic.jpg'],
         ind('rego', '63RD DRIVE', exit('63RD DRIVE', 'left')),
         'DRIVE appears in full twice. The arrow lies a single course below the blue frame.'),

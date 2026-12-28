@@ -20,12 +20,13 @@ function platformSign(tablet: string | undefined) {
 function description(design: Artwork) {
     if (!('kind' in design)) {
         if (design.tablet === 'pillar') return 'Stacked enamel plate';
-        switch (indFrame(design.tablet)?.form) {
+        const frame = indFrame(design.tablet);
+        switch (frame?.form) {
             case 'guide': return 'Concourse arrow';
             case 'passage': return 'Platform arrow';
             case 'penn': return 'Penn Station tablet';
             case 'museum': return 'Museum tablet';
-            case 'transfer': return 'Mezzanine arrow';
+            case 'transfer': return frame.shaft === 'inline' ? 'Inline arrow' : 'Mezzanine arrow';
             case 'stair': return 'Stairway arrow';
             case 'ribbon': return 'Mixed-case ribbon';
             case 'lower': return 'Lower level tablet';

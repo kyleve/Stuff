@@ -113,7 +113,7 @@ function garden(key: string): { width: number; face: Polygon[] } {
             [3, 0], ...curve(3, 3, 3, 4.33, 1, 4.33, 1, 3), [1, 0],
         ]] };
         case ' ': return { width: 4, face: [] };
-        default: return compactLetter(key, 5) ?? gridLetter(key, 5);
+        default: return compactLetter(key, 'grid') ?? gridLetter(key, 5);
     }
 }
 

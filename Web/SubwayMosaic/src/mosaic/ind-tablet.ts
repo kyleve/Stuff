@@ -43,7 +43,7 @@ export function indTablet(id: IndTablet, design: Design, place: PlaceTile) {
         case 'penn': return { ...pennTablet(design, frame.border, indSquare, place), captionGrid: squares };
         case 'museum': return { ...museumTablet(design, indSquare, place), captionGrid: squares };
         case 'transfer': return {
-            ...transfer(design, frame.arrow, passagePitch, place),
+            ...transfer(design, frame, passagePitch, place),
             captionGrid: { width: passagePitch, height: passagePitch },
         };
         case 'stair': return {

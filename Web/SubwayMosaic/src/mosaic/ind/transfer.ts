@@ -1,6 +1,8 @@
 import type { PlaceTile } from '../../rendering/geometry.ts';
 import type { Design } from '../design.ts';
 import { glassGrid, inlay } from '../ind-cuts.ts';
+import type { Frame } from './frames.ts';
+import { inlineLine, inlineRoom } from './inline-letters.ts';
 import { glassArrow } from './glass-arrow.ts';
 import { transferLine } from './transfer-letters.ts';
 
@@ -8,19 +10,45 @@ import { transferLine } from './transfer-letters.ts';
 // rounds down and the vertical count rounds to the nearest course.
 // At 65 St the resulting 64 × 21 field sits in a 12 × 4 opening.
 // https://commons.wikimedia.org/wiki/File:Manhattan_%26_Brooklyn_Mosaic_at_65th_Street_Queens_Blvd-1.jpg
-export function transfer(design: Design, arrow: 'left' | 'right', pitch: number, tile: PlaceTile) {
+function panel(run: number, margin: number, courses: number, pitch: number, tile: PlaceTile) {
+    const across = Math.max(4, Math.round((run + margin) * 3 / 16));
+    const cols = Math.floor(across * 16 / 3);
+    const rows = Math.round(courses * 16 / 3);
+    const width = across * pitch;
+    const height = courses * pitch;
+    const unit = height / rows;
+    const cut = glassGrid(cols, rows, width / cols, unit, tile);
+    const bounds = { width, height, inset: 0, glass: { pitch: unit, variation: .12 } };
+    return { cols, cut, bounds };
+}
+
+function inline(design: Design, arrow: 'left' | 'right', pitch: number, tile: PlaceTile) {
+    const heading = inlineLine(design.text, 6);
+    const short = design.layout === 'subtitle';
+    const lower = design.line2 ? inlineLine(design.line2, short ? 5 : 6) : undefined;
+    const run = Math.max(heading.width + inlineRoom, lower?.width ?? 0);
+    const { cols, cut, bounds } = panel(run, 8, lower ? 3 : 2, pitch, tile);
+    const top = lower ? short ? 2 : 1.5 : 2.5;
+    // Center the street and its arrow as one unit. The line below
+    // can use the full width of the panel, even on a left turn.
+    const draw = inlay(cols - inlineRoom, 1, cut, x => Math.round(x) + (arrow === 'left' ? inlineRoom : 0));
+    const { left, right } = draw(heading, top);
+    const start = arrow === 'left' ? left - inlineRoom : right + 2;
+    glassArrow({ left: start, right: start + inlineRoom - 2, y: top + 3, point: 9, tail: 0 }, arrow, cut);
+    if (lower) inlay(cols, 1, cut, Math.round)(lower, short ? 9 : 8.5);
+    return bounds;
+}
+
+export function transfer(
+    design: Design, { arrow, shaft }: Extract<Frame, { form: 'transfer' }>, pitch: number, tile: PlaceTile,
+) {
+    if (shaft === 'inline') return inline(design, arrow, pitch, tile);
     // Single-line inscriptions fit a narrower A between adjacent capitals.
     const first = transferLine(design.text, !design.line2);
     const second = design.line2 ? transferLine(design.line2) : undefined;
     const scale = design.layout === 'subtitle' ? .8 : 1;
     const run = Math.max(first.width, (second?.width ?? 0) * scale);
-    const across = Math.max(4, Math.round((run + (second ? 12 : 9)) * 3 / 16));
-    const cols = Math.floor(across * 16 / 3);
-    const rows = second ? 21 : 11;
-    const width = across * pitch;
-    const height = (second ? 4 : 2) * pitch;
-    const unit = height / rows;
-    const cut = glassGrid(cols, rows, width / cols, unit, tile);
+    const { cols, cut, bounds } = panel(run, second ? 12 : 9, second ? 4 : 2, pitch, tile);
     // The inscription begins on a whole joint, a little to the left
     // of center. The arrow is centered independently of the lettering.
     const draw = inlay(cols, 1, cut, x => Math.ceil(x) - 1);
@@ -32,5 +60,5 @@ export function transfer(design: Design, arrow: 'left' | 'right', pitch: number,
         left: margin, right: cols - margin, y: second ? 18.5 : 9,
         point: second ? end + 1 : end, tail: second ? end - 1 : end,
     }, arrow, cut);
-    return { width, height, inset: 0, glass: { pitch: unit, variation: .12 } };
+    return bounds;
 }
