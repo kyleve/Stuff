@@ -294,9 +294,8 @@ def collect(end):
     ).strip()
     if not re.fullmatch(r"circleci/[\w-]+/[\w-]+", project):
         raise ValueError("Invalid INSTALLER_CIRCLECI_PROJECT")
-    workflows = list(ci_cost_circleci.workflows(start, end, project))
+    workflows, checks = ci_cost_circleci.collect(start, end, project)
     github = list(ci_cost_actions.workflows(start, end))
-    checks = ci_cost_circleci.pr_checks(start, end, project, workflows)
     return render(end, workflows, github, checks)
 
 

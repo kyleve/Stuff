@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="728" height="422" viewBox="0 0 728 422" role="img" aria-labelledby="title desc">
+<title id="title">Current checks  15:11   ·   Proposed check  15:32</title>
+<desc id="desc">From CircleCI receiving the PR event to each GitHub check finishing. The last of six existing requirements completed in 15:11. The single proposed requirement completed in 15:32. Both ran on the same proposed merge.</desc>
+<rect width="728" height="422" rx="14" fill="#f5f8fb"/>
+<g font-family="Helvetica Neue,Arial,sans-serif">
+<text x="23" y="35" fill="#102a43" font-size="23" font-weight="700" text-anchor="start">Current checks  15:11   ·   Proposed check  15:32</text>
+<text x="23" y="61" fill="#445e72" font-size="15" font-weight="400" text-anchor="start">#820   ·   Dec 28   ·   Same merge, measured from the PR webhook at 17:27:46 UTC</text>
+<path d="M224 101 V281 M224 327 V360" fill="none" stroke="#cddbe7"/>
+<text x="224" y="95" fill="#445e72" font-size="14" font-weight="500" text-anchor="middle">0</text>
+<path d="M352 101 V281 M352 327 V360" fill="none" stroke="#cddbe7"/>
+<text x="352" y="95" fill="#445e72" font-size="14" font-weight="500" text-anchor="middle">5</text>
+<path d="M479 101 V281 M479 327 V360" fill="none" stroke="#cddbe7"/>
+<text x="479" y="95" fill="#445e72" font-size="14" font-weight="500" text-anchor="middle">10</text>
+<path d="M606 101 V281 M606 327 V360" fill="none" stroke="#cddbe7"/>
+<text x="606" y="95" fill="#102a43" font-size="14" font-weight="700" text-anchor="middle">15 min</text>
+<text x="23" y="96" fill="#236297" font-size="16" font-weight="700" text-anchor="start">Six required checks</text>
+<text x="23" y="123" fill="#102a43" font-size="16" font-weight="500" text-anchor="start">Lint &amp; Formatting</text>
+<rect x="224" y="112" width="28.5" height="12" rx="4" fill="#236297"/>
+<text x="704" y="123" fill="#236297" font-size="16" font-weight="700" text-anchor="end">1:07</text>
+<text x="23" y="154" fill="#102a43" font-size="16" font-weight="500" text-anchor="start">Web Checks &amp; Tests</text>
+<rect x="224" y="143" width="60.8" height="12" rx="4" fill="#236297"/>
+<text x="704" y="154" fill="#236297" font-size="16" font-weight="700" text-anchor="end">2:23</text>
+<text x="23" y="185" fill="#102a43" font-size="16" font-weight="500" text-anchor="start">Bumper Bowling</text>
+<rect x="224" y="174" width="87.1" height="12" rx="4" fill="#236297"/>
+<text x="704" y="185" fill="#236297" font-size="16" font-weight="700" text-anchor="end">3:25</text>
+<text x="23" y="216" fill="#102a43" font-size="16" font-weight="500" text-anchor="start">Build &amp; Test (macOS)</text>
+<rect x="224" y="205" width="108.4" height="12" rx="4" fill="#236297"/>
+<text x="704" y="216" fill="#236297" font-size="16" font-weight="700" text-anchor="end">4:15</text>
+<text x="23" y="247" fill="#102a43" font-size="16" font-weight="500" text-anchor="start">Tool Tests</text>
+<rect x="224" y="236" width="252.0" height="12" rx="4" fill="#236297"/>
+<text x="704" y="247" fill="#236297" font-size="16" font-weight="700" text-anchor="end">9:53</text>
+<text x="23" y="278" fill="#102a43" font-size="16" font-weight="500" text-anchor="start">iOS CI</text>
+<rect x="224" y="267" width="387.2" height="12" rx="4" fill="#236297"/>
+<text x="704" y="278" fill="#236297" font-size="16" font-weight="700" text-anchor="end">15:11</text>
+<path d="M23 296 H704" stroke="#cddbe7"/>
+<text x="23" y="320" fill="#087b69" font-size="16" font-weight="700" text-anchor="start">One proposed check</text>
+<text x="23" y="349" fill="#102a43" font-size="16" font-weight="500" text-anchor="start">PR validation</text>
+<rect x="224" y="338" width="396.1" height="12" rx="4" fill="#087b69"/>
+<text x="704" y="349" fill="#087b69" font-size="16" font-weight="700" text-anchor="end">15:32</text>
+<text x="23" y="384" fill="#445e72" font-size="15" font-weight="400" text-anchor="start">Both layouts ran together. The last requirement determines the wait.</text>
+<text x="23" y="405" fill="#445e72" font-size="15" font-weight="400" text-anchor="start">The new check took 21 seconds longer here. One run cannot establish typical wait.</text>
+</g>
+</svg>

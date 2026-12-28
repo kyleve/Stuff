@@ -57,19 +57,23 @@ def _time(value):
     return datetime.strptime(value, fmt).astimezone(timezone.utc)
 
 
-def workflows(start, end, project):
+def _workflows(start, end, project, pipelines):
     """Yield (UTC creation date, workflow name, credits, status, ID) in [start, end)."""
-    if start >= end:
-        raise ValueError("Expected a nonempty CircleCI date range")
     path = f"api/v2/insights/{project}/workflows"
-    # The summary window moves with the query date. Use it only to discover
-    # names, including workflows that ran before a rename or removal.
+    # Insights can list charges before the summary learns a new name.
+    # Keep summary-only names too, to detect missing pipelines and old retries.
     names = set()
     for item in _items(path, {"reporting-window": "last-90-days"}):
         name = item["name"]
         if not isinstance(name, str) or not name.strip() or name in names:
             raise ValueError("Invalid or duplicate CircleCI workflow name")
         names.add(name)
+    for pipeline in pipelines:
+        for attempt in pipeline.attempts:
+            name = attempt["name"]
+            if not isinstance(name, str) or not name.strip():
+                raise ValueError(f"Invalid workflow name for {pipeline.id}")
+            names.add(name)
 
     has_validation = False
     seen = set()
@@ -161,6 +165,14 @@ class OutsideFull:
     credits: Optional[int]
 
 
+@dataclass(frozen=True)
+class _Pipeline:
+    id: str
+    event: dict
+    started: datetime
+    attempts: list
+
+
 def _runs(scope):
     def search(cursor):
         query = {
@@ -173,6 +185,7 @@ def _runs(scope):
         return _api("runs/search", "--data", json.dumps(query))
 
     seen = set()
+    start, end = _time(scope["from"]), _time(scope["to"])
     for run in _pages(search):
         pipeline = uuid(run["id"])
         event = run["references"]["event"]["attributes"]
@@ -182,20 +195,23 @@ def _runs(scope):
             run["references"]["project"]["id"] not in scope["project_ids"]
             or event["type"] not in ("pull_request", "push", "api", "schedule")
             or pipeline in seen
-            or not _time(scope["from"]) <= started < _time(scope["to"])
+            or not start <= started < end
         ):
             raise ValueError(f"Unexpected CircleCI pipeline {pipeline}")
         seen.add(pipeline)
-        yield run, event, started
+        if "workflows" not in attrs and attrs.get("current_outcome") == "not_run":
+            attempts = []
+        else:
+            attempts = [
+                item
+                for item in _pipeline_workflows(pipeline, attrs["workflows"])
+                if _time(item["created_at"]) < end
+            ]
+        yield _Pipeline(pipeline, event, started, attempts)
 
 
-def _charges(run, prices, end):
-    attrs = run["attributes"]
-    if "workflows" not in attrs and attrs.get("current_outcome") == "not_run":
-        return
-    for item in _pipeline_workflows(run["id"], attrs["workflows"]):
-        if _time(item["created_at"]).date() >= end:
-            continue
+def _charges(attempts, prices):
+    for item in attempts:
         key = uuid(item["id"])
         price = prices.pop(key, None)
         if price is None or price[0] != item["name"]:
@@ -255,14 +271,22 @@ def _check(started, number, charges):
     )
 
 
-def pr_checks(start, end, project, workflows):
-    """Charge all validation workflows once per PR pipeline, including retries."""
+def collect(start, end, project):
+    """Read one pipeline inventory for both total charges and PR attribution."""
+    if start >= end:
+        raise ValueError("Expected a nonempty CircleCI date range")
     project_id = uuid(_api(f"api/v2/project/{project}")["id"])
     scope = {
         "project_ids": [project_id],
         "from": f"{start}T00:00:00Z",
         "to": f"{end}T00:00:00Z",
     }
+    pipelines = list(_runs(scope))
+    workflows = list(_workflows(start, end, project, pipelines))
+    return workflows, list(_pr_checks(start, pipelines, workflows))
+
+
+def _pr_checks(start, pipelines, workflows):
     prices = {}
     for _, name, amount, status, key in workflows:
         if key in prices:
@@ -271,8 +295,9 @@ def pr_checks(start, end, project, workflows):
     # Historical controls were also used for main and manual requests.
     # Reconcile those attempts too. Otherwise a missing control
     # looks just like a successful trial after cutover.
-    for run, event, started in _runs(scope):
-        charges = list(_charges(run, prices, end))
+    for run in pipelines:
+        event, started = run.event, run.started
+        charges = list(_charges(run.attempts, prices))
         names = {item["name"] for item, _, _ in charges}
         for name in names & VALIDATION_EVENTS.keys():
             if VALIDATION_EVENTS[name] != event["type"]:
@@ -282,12 +307,10 @@ def pr_checks(start, end, project, workflows):
         [pr] = event["vcs"]["pull_requests"]
         number = pr["number"]
         if type(number) is not int or number < 1:
-            raise ValueError(f"Invalid PR for pipeline {run['id']}")
+            raise ValueError(f"Invalid PR for pipeline {run.id}")
         unknown = names - HISTORICAL - {FULL, UPPER}
         if unknown or (UPPER in names and len(names) > 1):
-            raise ValueError(
-                f"Unexpected PR workflows for {run['id']}: {sorted(names)}"
-            )
+            raise ValueError(f"Unexpected PR workflows for {run.id}: {sorted(names)}")
         if not charges:
             # Run search gives a PR number but no historical title or base.
             yield OutsideFull(started.date(), number, "No workflow evidence", None)
@@ -302,7 +325,7 @@ def pr_checks(start, end, project, workflows):
                 yield OutsideFull(started.date(), number, "Comparison", trial)
                 charges = [c for c in charges if c[0]["name"] != FULL]
             elif FULL in names and len(names) != 1:
-                raise ValueError(f"Missing comparison control for {run['id']}")
+                raise ValueError(f"Missing comparison control for {run.id}")
             yield _check(started, number, charges)
 
     # A retry may belong to a pipeline from before the reporting window.

@@ -187,20 +187,16 @@ class CommandTests(unittest.TestCase):
                 cost.subprocess, "check_output", return_value="circleci/org/repo\n"
             ),
             patch.object(
-                cost.ci_cost_circleci, "workflows", return_value=circle
-            ) as read,
-            patch.object(
                 cost.ci_cost_circleci,
-                "pr_checks",
-                return_value=[Check(START, 7, 1000, 240, 240)],
-            ) as checks,
+                "collect",
+                return_value=(circle, [Check(START, 7, 1000, 240, 240)]),
+            ) as read,
             patch.object(cost.ci_cost_actions, "workflows", return_value=actions),
         ):
             clock.now.return_value.date.return_value = date(2026, 12, 27)
             status, output, error = self.invoke()
             self.assertEqual((status, error), (0, ""))
             read.assert_called_once_with(START, END, "circleci/org/repo")
-            checks.assert_called_once_with(START, END, "circleci/org/repo", circle)
             self.assertIn("| 2026-11-16 | 1 | 1 | $0.60 |", output)
             self.assertEqual(self.path.read_text(), self.original)
             self.assertEqual(self.invoke("--write"), (0, "", ""))

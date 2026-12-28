@@ -28,7 +28,9 @@ class CircleCICostTests(unittest.TestCase):
     def read(self, *responses):
         with patch("subprocess.check_output", side_effect=responses) as command:
             runs = list(
-                ci_cost_circleci.workflows(self.start, self.end, "circleci/org/project")
+                ci_cost_circleci._workflows(
+                    self.start, self.end, "circleci/org/project", []
+                )
             )
         for call in command.call_args_list:
             self.assertEqual(call.args[0][:2], ["circleci", "api"])
@@ -172,14 +174,12 @@ class PullRequestCostTests(unittest.TestCase):
 
     def read(self, *pages):
         responses = [json.dumps(p) for p in (self.project, *pages)]
-        with patch("subprocess.check_output", side_effect=responses) as command:
-            rows = list(
-                ci_cost_circleci.pr_checks(
-                    self.start,
-                    self.end,
-                    "circleci/org/project",
-                    self.prices,
-                )
+        with (
+            patch("subprocess.check_output", side_effect=responses) as command,
+            patch.object(ci_cost_circleci, "_workflows", return_value=self.prices),
+        ):
+            _, rows = ci_cost_circleci.collect(
+                self.start, self.end, "circleci/org/project"
             )
         return rows, [call.args[0][2:] for call in command.call_args_list]
 
@@ -324,6 +324,46 @@ class PullRequestCostTests(unittest.TestCase):
         [check], _ = self.read({"data": [run]})
         self.assertIsNone(check.success)
         self.assertEqual(check.canceled, 11)
+
+    def test_new_workflow_has_charges_before_it_appears_in_insights_summary(self):
+        control = self.workflow(100, seconds=27)
+        trial = self.workflow(125, name="PR validation")
+        run = self.run_record(control, trial)
+
+        def charge(item, amount):
+            return page(
+                {
+                    **item,
+                    "credits_used": amount,
+                    "status": "success",
+                    "stopped_at": item["ended_at"],
+                }
+            )
+
+        with patch(
+            "subprocess.check_output",
+            side_effect=[
+                json.dumps(self.project),
+                json.dumps({"data": [run]}),
+                page({"name": "iOS CI"}),
+                charge(trial, 125),
+                charge(control, 100),
+            ],
+        ):
+            workflows, checks = ci_cost_circleci.collect(
+                self.start, self.end, "circleci/org/project"
+            )
+        self.assertEqual(
+            {name: credits for _, name, credits, _, _ in workflows},
+            {"iOS CI": 100, "PR validation": 125},
+        )
+        self.assertEqual(
+            checks,
+            [
+                OutsideFull(self.start, 806, "Comparison", 125),
+                Check(self.start, 806, 100, 27, 27),
+            ],
+        )
 
     def test_only_the_control_can_pass_until_the_switch(self):
         comparison = self.run_record(

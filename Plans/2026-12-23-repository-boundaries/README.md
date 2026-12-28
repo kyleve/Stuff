@@ -11,7 +11,7 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**Executing [07a · Full validation on CircleCI](07a-ci-migration.md).** December 28, 2026. The owner requested [the reviewed migration](https://github.com/kyleve/Stuff/blob/bf4089dbf289829bc2cc33369c0bf60bfdeacd80/Plans/2026-12-23-repository-boundaries/07a-ci-migration.md) in [#820](https://github.com/kyleve/Stuff/pull/820). Local checks and the [isolated rehearsal](07a-ci-migration.md#isolated-rehearsal) passed. Compare both layouts on the same PR merge before removing the controls. Keep [Q-87’s allowance](#q-87) and the six requirements. [The switch and merge](07a-ci-migration.md#how-do-we-switch-required-checks) remain with the owner. [08](08-affected-checks.md) remains an outline.
+**Executing [07a · Full validation on CircleCI](07a-ci-migration.md).** December 28, 2026. The owner requested the [reviewed migration](https://github.com/kyleve/Stuff/blob/bf4089dbf289829bc2cc33369c0bf60bfdeacd80/Plans/2026-12-23-repository-boundaries/07a-ci-migration.md) in [#820](https://github.com/kyleve/Stuff/pull/820). The [comparison](07a-ci-migration.md#comparison-on-820) passed. Next, verify the final PR and manual workflows on the same head within [Q-87’s allowance](#q-87). Keep the six requirements. [Switching them and merging](07a-ci-migration.md#how-do-we-switch-required-checks) remain with the owner. [08](08-affected-checks.md) remains an outline.
 
 The [post-merge checklist](#post-merge-cleanup-and-verification) tracks what to verify and remove as the stack lands.
 

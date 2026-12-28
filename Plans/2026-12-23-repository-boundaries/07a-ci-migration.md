@@ -213,7 +213,7 @@ December 28, 2026. The owner accepted [one Fast schedule](07-circleci-macos.md#o
 ## Progress
 
 - [x] Prove routing, coverage and reporting locally.
-- [ ] Run the bounded comparison and check the actual results on #820.
+- [x] Run the bounded comparison and check the actual results on #820.
 - [ ] Verify the final layout and hand the proposed switch to the owner.
 - [ ] Reconcile the attempts, publish the reviewed result and leave the [live observations and baseline](README.md#post-merge-cleanup-and-verification) on the checklist.
 
@@ -241,6 +241,34 @@ December 28. Ran `circleci config validate --org` before publishing disposable r
 
 **Why label individual jobs?** GitHub received one status per job in addition to the workflow check. Running a manual request on the same head could hide individual PR failures. [Use the event in the job name](https://github.com/kyleve/Stuff/commit/6ddf0418a28c220aa1cb2561dab1fd970a9c677d). The assignment still appears once. An offline review rejected 99 substitutions of wrong or missing event labels. CircleCI expanded all three full routes to 11 jobs and upper lint to two. Repeated 89 CI and reporting tests and 25 helper tests. Check actual names on #820 before switching.
 
+### Comparison on #820
+
+December 28. [GitHub Actions](https://github.com/kyleve/Stuff/actions/runs/52347586402), [iOS CI](https://app.circleci.com/workflow/1880a338-6397-4642-bdce-32b58e1df300) and [PR validation](https://app.circleci.com/workflow/4d830b48-3311-4bc3-ad9e-4f8ec6f748fe) passed on `11612c48a`. The ordered parents were main `459335479` and [head `41f78d45b`](https://github.com/kyleve/Stuff/commit/41f78d45bc2caea1a15b6f41d945058255276612). CircleCI used the head config. All 22 workers across the two workflows checked out the merge without release contexts. The Mac jobs also checked both unsigned controllers against the exact head.
+
+![Time to each passing GitHub check during the same PR event. The two layouts ran together.](illustrations/ci-07a-comparison.svg)
+
+| GitHub result | App ID | Elapsed |
+| --- | ---: | ---: |
+| [Lint & Formatting](https://github.com/kyleve/Stuff/actions/runs/52347586402/job/161906600137) | 15368 | 1:07 |
+| [Web Checks & Tests](https://github.com/kyleve/Stuff/actions/runs/52347586402/job/161906600192) | 15368 | 2:23 |
+| [Bumper Bowling](https://github.com/kyleve/Stuff/actions/runs/52347586402/job/161906600083) | 15368 | 3:25 |
+| [Build & Test (macOS)](https://github.com/kyleve/Stuff/actions/runs/52347586402/job/161906600151) | 15368 | 4:15 |
+| [Tool Tests](https://github.com/kyleve/Stuff/actions/runs/52347586402/job/161912519792) | 15368 | 9:53 |
+| [iOS CI - 5f599fdc](https://github.com/kyleve/Stuff/runs/161906593720) | 18001 | 15:11 |
+| [PR validation - 5f599fdc](https://github.com/kyleve/Stuff/runs/161906595233) | 18001 | 15:32 |
+
+Time runs from CircleCI receiving the webhook at 17:27:46 UTC to each check’s completion timestamp. The table puts the six requirements first and the candidate last. Both layouts ran concurrently. [Measure ordinary wait separately](#what-can-08-use).
+
+**What matched.** Downloaded reports agreed by case and outcome for 3,419 native tests (two skips) and 364 browser cases (five skips). The three populated assignment files matched the local plan exactly and the fourth worker reported zero suites. Both web jobs ran 145 unit tests. The old and new logs agreed on 892 Python tool cases, 24 Fastlane cases with 300 assertions, 10 installed catalog tests, 23 GIS checks, 25 CircleCI helper tests, 36 Bumper tests, 30 lint examples and 13 TLA+ specifications. Both Mac host jobs ran one CreditKit check, nine backup tests and 28 macro tests.
+
+The progress display counted 3,322 unit tests in the old worker and 3,323 in the new one. [It parses live log markers](../../Tools/Testing/test_runner.py). Both JUnit exports held the same 3,326 unit cases, including two skips. Use the exported reports for coverage.
+
+**What took longer?** The last snapshot workers finished within a second of each other. The new verifier took 31 seconds to attach the workspace against 15 for the old one. Its check, including the public job lookup, took less than a second. Keep the same full checkout and handoff for now.
+
+**What it cost.** [The audit](../../Tools/Reports/ci_cost_circleci.py) assigns 10,361 credits ($6.22) to the required CircleCI control and 12,331 ($7.40) to comparison. At [the planning rates](ci-layout-results.md#how-did-we-check-cost) 21 Mac and 7 Linux minutes would add $2.18 for Actions. The actual `xcode-27` rate is unknown.
+
+**Why read names from both APIs?** At 17:44 UTC the 90-day Insights summary contained no runs from December 28. It knew only the old name among our six attempts. Run search and the per-workflow Insights endpoints already had all six. Replaying the same PR data failed on the missing candidate charge. Read the pipeline list once and use its names alongside the summary’s. Keep the independent comparison by ID, including unrecognized failures and earlier retries. [The tests](../../Tools/Reports/Tests/test_ci_cost_circleci.py) cover both kinds of omission. The live reader reconciled all 35,475 credits ($21.29) across six attempts, including the failure and cancellations. Allow about $24.40 so far with Actions, storage and transfer.
+
 ## Refinement trigger and resume point
 
-Next, compare the control and candidate on #820. Keep all six requirements through the final and same-head manual checks. Then [hand off the switch](#how-do-we-switch-required-checks). [Q-13](README.md#questions-and-resolutions) remains open for [live observations](README.md#post-merge-cleanup-and-verification).
+Next, replace the two controls in the same commit as the contributor instructions. Keep all six requirements through the final and same-head manual checks. Then [hand off the switch](#how-do-we-switch-required-checks). [Q-13](README.md#questions-and-resolutions) remains open for [live observations](README.md#post-merge-cleanup-and-verification).
