@@ -3,7 +3,7 @@ import { groutColor, isHistoricTablet, overheadLevel } from './design.ts';
 import { hasRim, indFrame } from './ind/frames.ts';
 import type { Mosaic, View } from './layout.ts';
 import { isTrackWall } from './walls/canarsie-catalog.ts';
-import { backgroundFor, isExpressWall, wallInfo } from './walls/catalog.ts';
+import { backgroundFor, isExpressWall, wallInfo, type WallInfo } from './walls/catalog.ts';
 import { overheadShade, softenDistance, stripHeight, wallLighting } from './walls/platform-depth.ts';
 import { indSquare, plastered, seamless, smaltiPitch, wooden } from './walls/geometry.ts';
 import { limewash } from './walls/vault.ts';
@@ -111,19 +111,21 @@ function distances(ids: Uint32Array, width: number) {
 
 // The red channel drives displacement and bump shading. Green is the
 // roughness channel Three.js expects, so one texture can carry both.
-export function tileRelief(mosaic: Mosaic, view: View, width: number, height: number, wall = true) {
-    const heightAbove = wall ? stripHeight(mosaic) : 1.8;
+export function tileRelief(
+    mosaic: Mosaic, view: View, width: number, height: number, wall: WallInfo | null = wallInfo(mosaic.design),
+) {
+    const heightAbove = wall ? stripHeight(mosaic, wall) : 1.8;
     const fixture = wall ? mosaic.fixture : undefined;
     const power = heightAbove ? overheadLevel(mosaic.design) / .35 : 0;
-    const source = wall && power > 0 && mosaic.design.gloss !== 0 ? wallInfo(mosaic.design).reflection : undefined;
-    const platform = source?.target === 'platform' ? source : undefined;
-    const reflection = platform && reflectionMap(platform, width * height);
+    const source = wall?.reflection;
+    const reflection = source?.target === 'platform' && power > 0 && mosaic.design.gloss !== 0
+        ? reflectionMap(source, width * height) : undefined;
     return {
         data: new Uint8ClampedArray(width * height * 2),
         pitch: width / view.width,
         top: view.y + mosaic.inset,
-        illumination: wall ? wallLighting(mosaic, view) : undefined,
-        band: wall ? bandLight(mosaic, view) : undefined,
+        illumination: wall ? wallLighting(mosaic, view, wall) : undefined,
+        band: source?.target === 'band' ? bandLight(mosaic, view, source) : undefined,
         stripHeight: heightAbove ?? 0,
         // The wall and glass shaders were calibrated at 35% power.
         // Changing the preset must not rescale manually chosen levels.
@@ -140,17 +142,19 @@ export function render(
     mosaic: Mosaic, view: View, width: number, wallVisible = true,
     height = Math.round(view.height * width / view.width),
 ) {
-    const relief = tileRelief(mosaic, view, width, height, wallVisible);
-    return { ...paintTiles(mosaic, view, width, wallVisible, height, relief), relief };
+    const wall = wallVisible ? wallInfo(mosaic.design) : null;
+    const relief = tileRelief(mosaic, view, width, height, wall);
+    return { ...paintTiles(mosaic, view, width, wall, height, relief), relief };
 }
 
 export function renderProof(mosaic: Mosaic, view: View, width: number, wallVisible: boolean, height: number) {
-    return paintTiles(mosaic, view, width, wallVisible, height, undefined);
+    return paintTiles(mosaic, view, width, wallVisible ? wallInfo(mosaic.design) : null, height, undefined);
 }
 
 function paintTiles(
-    mosaic: Mosaic, view: View, width: number, wallVisible: boolean, height: number, relief: TileRelief | undefined,
+    mosaic: Mosaic, view: View, width: number, backdrop: WallInfo | null, height: number, relief: TileRelief | undefined,
 ) {
+    const wallVisible = backdrop !== null;
     const pitch = width / view.width;
     const { ids, d, stencil } = rasterize(mosaic, view, width, height, wallVisible);
     const pixels = new Uint8ClampedArray(width * height * 4);
@@ -195,10 +199,9 @@ function paintTiles(
     const fineGlass = profile?.finish === 'fine';
     const polished = fineGlass || profile?.finish === 'polished';
     const ceramicRim = hasRim(profile);
-    const backdrop = wallVisible ? wallInfo(mosaic.design) : undefined;
     const ceiling = backdrop?.vault && limewash(backdrop.vault, mosaic.width / 2, -mosaic.inset, wear);
     const source = backdrop?.reflection;
-    const rail = relief && source && 'course' in source ? source : undefined;
+    const rail = relief && source?.target === 'rail' ? source : undefined;
     const glints = relief?.reflection;
     const platform = glints && source?.target === 'platform' ? platformGlint(mosaic, source, energy, glints) : undefined;
     const strip = relief && reflectedStrip(mosaic, view, relief, energy);

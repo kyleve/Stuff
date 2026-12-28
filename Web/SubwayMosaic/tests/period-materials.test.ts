@@ -93,7 +93,7 @@ void test('visible light fixtures stay on their mounts across crops and disappea
             }
         }
         assert.equal(tileRelief(mosaic, shifted, 1740, 600).fixture?.center, fixture.center - 11);
-        assert.equal(tileRelief(mosaic, view, 870, 300, false).fixture, undefined);
+        assert.equal(tileRelief(mosaic, view, 870, 300, null).fixture, undefined);
     }
     const plain = compose(initial);
     assert.equal(tileRelief(plain, framing(plain, true), 870, 300).fixture, undefined);
@@ -111,7 +111,7 @@ void test('light on the ramp follows the wall through a crop and yields to the s
         assert.ok(Math.abs(original[lamp].x - crop[lamp].x - 11) < 1e-6);
         assert.ok(Math.abs(original[lamp].y - crop[lamp].y + 7) < 1e-6);
     }
-    assert.equal(tileRelief(mosaic, view, 870, 300, false).illumination, undefined);
+    assert.equal(tileRelief(mosaic, view, 870, 300, null).illumination, undefined);
     const studio = compose({ ...design, lighting: 'studio' });
     assert.equal(tileRelief(studio, view, 870, 300).illumination, undefined);
 });
@@ -128,7 +128,7 @@ void test('a slanted reflection keeps its position in wall squares across crops 
     assert.equal(full.band.spread, detail.band.spread);
     assert.equal(full.band.slope, detail.band.slope);
     assert.equal(detail.top - full.top, 13);
-    assert.equal(tileRelief(mosaic, view, 540, 300, false).band, undefined);
+    assert.equal(tileRelief(mosaic, view, 540, 300, null).band, undefined);
     const dark = compose({ ...design, overhead: 0 });
     assert.equal(tileRelief(dark, view, 540, 300).stripPower, 0);
 });
@@ -140,7 +140,7 @@ void test('opposite platform reflections need a visible wall, light and glossy g
     const lit = render(mosaic, view, 540, true, 186);
     assert.equal(lit.relief.reflection?.data.length, 540 * 186);
     assert.ok(lit.relief.reflection.data.some(value => value > 0));
-    assert.equal(tileRelief(mosaic, view, 540, 186, false).reflection, undefined);
+    assert.equal(tileRelief(mosaic, view, 540, 186, null).reflection, undefined);
     for (const change of [{ overhead: 0 }, { lighting: 'studio' }, { gloss: 0 }, { background: 'plain' }] as const) {
         const other = compose({ ...design, ...change });
         assert.equal(tileRelief(other, view, 540, 186).reflection, undefined);

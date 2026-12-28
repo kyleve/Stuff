@@ -70,7 +70,7 @@ export const backgrounds = {
 
 export type Background = keyof typeof backgrounds;
 
-interface WallInfo {
+export interface WallInfo {
     title: string;
     photo: string;
     glaze?: string;
@@ -82,7 +82,7 @@ interface WallInfo {
     vault?: Vault;
     // The reflection is measured on the wall, in tile courses. The
     // source itself may sit behind a cover or outside the picture.
-    reflection?: BandLight | PlatformLight | { target?: 'rail'; course: number; falloff: number; slope?: number };
+    reflection?: BandLight | PlatformLight | { target: 'rail'; course: number; falloff: number; slope?: number };
     // Wall tile widths above the tablet. Outdoor and distant walls can opt out.
     tubeHeight?: number | false;
 }

@@ -1,7 +1,7 @@
 import type { LightPool, Overhang } from './geometry.ts';
 import type { Design } from '../design.ts';
 import type { Mosaic, View } from '../layout.ts';
-import { backgroundFor, wallInfo } from './catalog.ts';
+import { backgroundFor, wallInfo, type WallInfo } from './catalog.ts';
 
 export function reflectsTube(design: Design) {
     return wallInfo(design).tubeHeight !== false;
@@ -9,16 +9,14 @@ export function reflectsTube(design: Design) {
 
 // Most walls catch the tube just above the frame. On track walls
 // it crosses the color band several courses above the small plate.
-export function stripHeight({ design, wallTile }: Mosaic) {
-    const { tubeHeight } = wallInfo(design);
+export function stripHeight({ wallTile }: Mosaic, { tubeHeight }: WallInfo) {
     if (tubeHeight === false) return;
     return tubeHeight === undefined ? 1.8 : tubeHeight * wallTile.width;
 }
 
 // Locate both pools in the full frame, before the WebGL exporter
 // divides it into sections. Keep a long custom name in the lit area.
-export function wallLighting(mosaic: Mosaic, view: View) {
-    const { illumination } = wallInfo(mosaic.design);
+export function wallLighting(mosaic: Mosaic, view: View, { illumination }: WallInfo) {
     if (!illumination || (mosaic.design.lighting ?? 'station') !== 'station') return;
     const w = Math.max(mosaic.wallTile.width, mosaic.bounds.width / 20);
     const h = Math.max(mosaic.wallTile.height, mosaic.bounds.height / 10);

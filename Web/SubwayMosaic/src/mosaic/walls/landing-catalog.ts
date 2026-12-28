@@ -13,7 +13,7 @@ const ramp = {
 
 const opposite = {
     ...ramp, glaze: '#e7dcd6',
-    reflection: { course: .79, falloff: 1.21, slope: -.054 },
+    reflection: { target: 'rail', course: .79, falloff: 1.21, slope: -.054 },
     illumination: {
         ambient: .14,
         key: { x: 4.2, y: 3, spreadX: 15, spreadY: 14, color: [.75, .69, .65] },
@@ -36,7 +36,7 @@ export const landingWalls = {
     },
     courtRamp: {
         ...ramp, title: 'Court Sq · Ramp to the 7', above: 3.6, below: 13.45, sides: 13.3, followArtwork: true,
-        reflection: { course: .86, falloff: 1.15, slope: .043 },
+        reflection: { target: 'rail', course: .86, falloff: 1.15, slope: .043 },
         // On the white courses a warm pool peaks to the left of the
         // tablet. Cooler light enters from the stairs to the 7.
         illumination: {
@@ -73,7 +73,7 @@ export const landingWalls = {
             kind: 'tubes', height: 1.86 * pitch, period: 11 * pitch, gap: 2.06 * pitch,
             radius: .114 * pitch, separation: .29 * pitch, offset: 3.54 * pitch,
         },
-        reflection: { course: .06, falloff: 2.6 },
+        reflection: { target: 'rail', course: .06, falloff: 2.6 },
     },
 } as const;
 

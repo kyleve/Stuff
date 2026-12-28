@@ -1,11 +1,9 @@
 import { noise } from '../../rendering/noise.ts';
 import type { Mosaic, Tile, View } from '../layout.ts';
-import { wallInfo } from './catalog.ts';
+import type { BandLight } from './geometry.ts';
 import type { TileRelief } from '../render.ts';
 
-export function bandLight(mosaic: Mosaic, view: View) {
-    const light = wallInfo(mosaic.design).reflection;
-    if (light?.target !== 'band') return;
+export function bandLight(mosaic: Mosaic, view: View, light: BandLight) {
     const pitch = mosaic.wallTile.width;
     return {
         center: mosaic.width / 2 + light.center * pitch - view.x,

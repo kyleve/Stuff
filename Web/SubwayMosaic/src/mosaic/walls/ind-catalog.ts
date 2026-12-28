@@ -22,7 +22,7 @@ export const indWalls = {
             kind: 'tubes' as const, height: 2.1 * indSquare, period: 23 * indSquare,
             gap: 1.2 * indSquare, radius: .22 * indSquare,
         },
-        reflection: { course: .8, falloff: .33 },
+        reflection: { target: 'rail' as const, course: .8, falloff: .33 },
     },
     pennPassage: band('34 St · Garden passage', '34_Street_IND_MSG_vc.jpg', '#572024', 3, {
         ...polishedBand, edge: '#100e0d', sides: 3, glaze: '#ece5da',
