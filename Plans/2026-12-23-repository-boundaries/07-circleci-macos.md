@@ -9,14 +9,14 @@
 Speeding up one expensive job may save money while leaving developers waiting just as long.
 
 1. **Find what delays a full PR.** [07.1](07.1-measure-ci.md) measures the whole wait and [07.2](07.2-test-performance.md) looks for a small, safe improvement in the tests themselves.
-2. **Reconsider every job boundary.** [07.3](07.3-ci-layouts.md) compares complete layouts. [07.4](07.4-ci-modes.md) asks whether a second, cheaper schedule earns its keep.
+2. **Reconsider every job boundary.** [07.3](07.3-ci-layouts.md) compares complete layouts. [07.4](07.4-ci-modes.md) asks whether using fewer machines to run the same checks could save money when several agents work at once.
 3. **Bring one recommendation to the owner.** Preserve the same coverage in every schedule. [07a](07a-ci-migration.md) handles rollout. [08](08-affected-checks.md) evaluates any further savings from test selection.
 
 ## What does a good result look like?
 
-For someone waiting on a bottom PR, aim for **under 15 minutes and usually under 10**. Prefer a simple design over extra machinery to hit the softer goal of $3 or less per run. Main and other nonblocking work can take longer. Measure whether they delay a contributor’s next PR.
+For someone waiting on a bottom PR, aim for **under 15 minutes and usually under 10**. Prefer a simple design over extra machinery to hit the softer goal of $3 or less per run. A contributor waiting to merge one PR might want the fastest result. Several agents working in parallel might accept a longer wait for lower cost. Main and other nonblocking work can take longer. Measure whether they delay a contributor’s next PR.
 
-CircleCI is the destination for the remaining Mac checks on GitHub. How to group them and when it is safe to move are open. The [four investigations](README.md#execution-order-and-planning-horizon) build the evidence for this decision. Start with [07.1](07.1-measure-ci.md#resume-point). The questions below apply across them.
+CircleCI is the destination for the remaining Mac checks on GitHub. How to group them and when it is safe to move are open. The [four investigations](README.md#execution-order-and-planning-horizon) build the evidence for this decision. [07.1](07.1-measure-ci.md#outcome) and [07.2](07.2-test-performance.md#outcome) measured the wait and kept the tests unchanged. [07.3](07.3-ci-layouts.md#what-is-open-to-change) compares layouts next.
 
 ## What does each event need?
 
@@ -31,6 +31,10 @@ Use the [event contract](01-run-every-test.md#how-it-works) as the baseline. For
 
 A PR title containing `NO-CI` opts out of validation at either position. When an upper PR becomes the bottom PR, require fresh full results even at the same head. Never use an earlier green PR to avoid validating a main push. A [possible Eco request](07.4-ci-modes.md) can change the schedule only. The event still determines which checks must run.
 
+## Which layouts will we time?
+
+Start with today’s jobs. Move Mac lint, repository tools, Bumper and Mac host tests to CircleCI. Keep the five test Macs that run after the iOS build. Then try [eight test Macs](07.3-ci-layouts.md#what-is-open-to-change), still with one build per run. Evaluate sharing installer pages and moving Linux validation separately so we can tell which change helped.
+
 ## Why does an iOS build install npm dependencies?
 
 The iOS builder runs Astro to generate pages for InstallerKit’s WebKit snapshots. Meanwhile the web worker is already setting up the same npm workspaces. Moving page generation there could shorten the Mac build, or leave it waiting behind browser setup.
@@ -44,7 +48,7 @@ These are the [four installations](README.md#what-do-the-four-web-installs-buy) 
 | CircleCI Mac · Web Checks & Tests | Workspace checks and unit tests, the Flyover command and browser projects. |
 | CircleCI Mac · Build iOS Tests | The test project generates 12 offline pages for WebKit from synthetic catalogs. |
 
-The [current contract](../../Tools/AGENTS.md#install-site-snapshots) requires fresh rendering locally and on the iOS builder. In an isolated comparison, have another worker in the same run generate the fixture from the same revision. Run the actual snapshot bundle with the iOS builder’s npm workspace install unavailable. Otherwise both jobs might silently generate the pages. Require identical HTML, inlined CSS, artwork and snapshot coverage. Break the handoff and reject a missing or stale fixture.
+The [current contract](../../Tools/AGENTS.md#install-site-snapshots) requires fresh rendering locally and on the iOS builder. Keep those installs constant in the three timed layouts. In [a separate probe](07.3-ci-layouts.md#1-replay-the-three-runs-locally), have another worker in the same run generate the fixture from the same revision. Run the actual snapshot bundle with the iOS builder’s npm workspace install unavailable. Otherwise both jobs might silently generate the pages. Require identical HTML, inlined CSS, artwork and snapshot coverage. Break the handoff and reject a missing or stale fixture.
 
 Count setup, transfer, time spent waiting and the cost of a retry. Keep rendering on the builder if sharing costs more or needs a second inventory of inputs. Release jobs must build from their own trusted inputs.
 
@@ -52,7 +56,7 @@ Count setup, transfer, time spent waiting and the cost of a retry. Keep renderin
 
 Use the [same inputs](07.3-ci-layouts.md#what-is-open-to-change) to distinguish the effect of moving Mac providers from the effect of changing the work split. Measure changes in setup, handoffs, retry scope, first useful failure and time to green. In [a previous comparison](../../CI_COST.md#snapshot-worker-reduction-on-november-20-2026) snapshots took 66 seconds longer but used 23.2% fewer credits. Unit tests finished last both times.
 
-Keep the full comparison open to a different native build, worker split or assignment strategy. Compare one schedule against [Fast and Eco](07.4-ci-modes.md) with the same verified work. Extra capacity helps only if the checks that people are waiting for finish sooner.
+Compare one schedule against [Fast and Eco](07.4-ci-modes.md) with the same verified work. Extra capacity helps only if the checks that people are waiting for finish sooner.
 
 ### Which checks actually require a Mac?
 
@@ -62,7 +66,7 @@ Test portable groups on Linux without Apple tools. Look at the GIS converter, Ci
 
 Before [06a](06a-command-ownership.md#what-could-a-macro-decision-accidentally-skip) three checks hid inside one macro invocation. They [now run independently](../../.github/workflows/ci.yml#L171-L178). For every layout map each result through the job to its required status. Use [the migrated Python commands](06a.3-python-tools.md) for the two former Ruby suites. Break CreditKit attribution, Where backup upgrades and Periscope macros one at a time. Keep the separate Mr Review checks when present. Break the [gem suite](06a.1-fastlane-gem.md#which-imports-can-cross-the-boundary) and each controller preflight independently.
 
-Today [`Tool Tests`](../../.github/workflows/ci.yml) reads the outcomes of two jobs in the same Actions workflow. Once repository tools move to CircleCI, the existing `needs.test-tools.result` cannot supply that result. Compare requiring both statuses directly with a single result that verifies both succeeded for the same revision. A passing tool suite cannot compensate for a missing model result or vice versa.
+Today [`Tool Tests`](../../.github/workflows/ci.yml) reads the outcomes of two jobs in the same Actions workflow. Once repository tools move to CircleCI, the existing `needs.test-tools.result` cannot supply that result. Compare one positive result per provider with [one full CircleCI workflow](07.3-ci-layouts.md#could-one-provider-simplify-the-checks) that also runs both Linux checks. Keep upper lint distinct so it cannot stand in for a full run. A passing tool suite cannot compensate for a missing model result or vice versa.
 
 ### What proves the web checks survived?
 

@@ -1,6 +1,6 @@
 # What ran during the CI survey?
 
-[The first full run of #820](#how-long-did-the-first-full-run-of-820-take) came after the [07.1 survey](07.1-measure-ci.md#outcome). [The repeat](#did-the-same-tests-finish-last-on-the-repeat) informs 07.2. The 26 earlier events below keep their original cutoff and totals. [Reproduction steps](#how-to-repeat-the-measurement) include the clock and provider records.
+[The first full run of #820](#how-long-did-the-first-full-run-of-820-take) came after the [07.1 survey](07.1-measure-ci.md#outcome). [The repeat](#did-the-same-tests-finish-last-on-the-repeat) informs 07.2. [A third full run](#what-fits-inside-ten-minutes) helps size 07.3. The 26 earlier events below keep their original cutoff and totals. [Reproduction steps](#how-to-repeat-the-measurement) include the clock and provider records.
 
 ## What would have to pass on #820?
 
@@ -259,6 +259,42 @@ At most **222 and 227** ordinary images could have matched exactly. The [phase t
 ### Could a queue change the answer?
 
 Yes. The eight GitHub `xcode-27` jobs on these two PR runs started 4–8 seconds after job creation. An [older Tool Tests job](https://github.com/kyleve/Stuff/actions/runs/51185826067/job/158092239116) on December 22 waited 5:55 to start and then ran for 13:53. Keep creation to start separate from execution. Both count toward the contributor’s wait. That older job is an example of a queue delay outside the two-run comparison.
+
+## What fits inside ten minutes?
+
+[07.3](07.3-ci-layouts.md#what-is-open-to-change) uses three pushes to size the experiment. These are three observations of the **current** layout. They do not measure the alternatives.
+
+After the [first two runs](#did-the-same-tests-finish-last-on-the-repeat), [only plan files changed](https://github.com/kyleve/Stuff/compare/277d5305d8a8daeb543dcfbb32e5c91a7d1d01aa...5ee167783b4585e56b8ddd625296e968c03e8a54). The [third push](https://github.com/kyleve/Stuff/actions/runs/52188766759) at 23:33:26 UTC on December 27, 2026 still targeted `459335479`. The iOS build finished at 4:35, site tests at 5:29, Tool Tests at 8:34, units at 13:04 and snapshots at 13:14. All six results were green at [13:47](https://app.circleci.com/workflow/53873ea7-b15e-41e3-8f39-5dec99d2b1b5).
+
+The fastest run also cost the most on CircleCI. The five jobs used 9,994 credits (about $6), including 5,716 for snapshots. The empty intake worker spent 225 seconds on checkout alone. From its first to last step that worker occupied a Mac for about 31, 30 and 250 seconds respectively. GitHub Mac starts took 4–9 seconds from job creation across the three pushes. Include [longer waits](#could-a-queue-change-the-answer) when testing the effect of overlapping PRs.
+
+### Which work could run in parallel?
+
+Each run had the same 3,326 unit cases across 24 logical bundles, including two skips. Sum the JUnit durations by the first component of `file`. One bundle, `WhereUITests`, took 52–53% of the total. A whole-bundle split could put the separate compiled inventory check on the lighter side.
+
+| Seconds | WhereUITests | Other units | Inventory step | All snapshot cases | Ideal fifth |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First | 167 | 151 | 34 | 1,144.1 | 228.8 |
+| Second | 182 | 162 | 39 | 1,098.0 | 219.6 |
+| Third | 158 | 145 | 38 | 1,101.5 | 220.3 |
+
+The same 93 snapshot cases passed in 85 suites on each push. Worker logs counted 367, 429 and 354 captures, 1,150 in total per run. These totals cannot prove individual capture identity. Divide the case seconds by five for the illustration. Real assignments must keep each suite together.
+
+### How much time is left on a snapshot worker?
+
+Take the first push. The shared build used 278 seconds from the push. The gap from the later native job to the required CircleCI result used 23 more. To finish in ten minutes, each worker would have **299 seconds** after the build. A perfect fifth uses about 229, leaving **70 seconds** for everything else.
+
+| Seconds from provider records | To build finish | Final gap | Available after build | Left after ideal fifth | Observed outside cases on active workers |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First | 278 | 23 | 299 | 70 | 144–184 |
+| Second | 283 | 31 | 286 | 66 | 179–192 |
+| Third | 275 | 33 | 292 | 72 | 120–161 |
+
+The [figure](07.3-ci-layouts.md#what-is-open-to-change) holds the build and final gap fixed. For each of today’s three active workers, subtract its assigned JUnit seconds from the elapsed time between build completion and that worker’s last recorded step. The range includes waiting, fetching products, simulator preparation, work outside the case timers and reporting. Timers can overlap. Treat these differences as a sizing estimate. Some of that work is essential.
+
+The first build finished 278.154 seconds after the push. Job 8654’s worker 0 ran from 326.597 to 822.365, including 360.485 seconds of cases. Of the 183.7 seconds outside the cases, 48.4 elapsed before the first step and 135.3 during the worker’s run. Use only the latter to estimate extra time on a Mac when [modeling a new queue](07.3-ci-layouts.md#1-replay-the-three-runs-locally).
+
+To reproduce, extend the [two-run queries](#how-to-repeat-the-measurement) through 23:50 UTC and add unit job 8663 and snapshot job 8665. Match file, class, name, outcome and number of occurrences across all three runs. Use `./snapshot-shards list N --total 4` for N from 1 to 4 at `5ee167783` to join each snapshot file to its worker. Use unrounded durations before rounding each reported result.
 
 ## How to repeat the measurement
 
