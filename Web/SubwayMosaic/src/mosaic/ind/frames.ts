@@ -1,6 +1,6 @@
 // A frame is the painted foreground. Its lettering, finish and exits
 // must survive a wall change, including in an older shared link.
-export type NameFace = 'tablet' | 'eighth' | 'harlem' | 'midtown' | 'fourteenth' | 'concourse' | 'brick' | 'tightBrick' | 'unruled';
+export type NameFace = 'tablet' | 'queens' | 'eighth' | 'harlem' | 'midtown' | 'fourteenth' | 'concourse' | 'brick' | 'tightBrick' | 'unruled';
 export type Spacing = NameFace | 'soldier' | 'lower';
 export type StairArrow = 'left' | 'right' | 'both' | 'compact';
 
@@ -51,6 +51,10 @@ const lower = { ...polished, form: 'lower', face: 'eighth', spacing: 'lower' } a
 // together so an added frame is also available to the editor.
 const frames = {
     indName: { ...standard, title: 'Name tablet' },
+    indQueens: {
+        ...standard, title: 'Queens Boulevard', face: 'queens', captionFace: 'street',
+        grid: { ...standard.grid, alignment: 'left' },
+    },
     indEighth: { ...eighth, title: 'Eighth Avenue', paired: 'avenue' },
     indLower: { ...lower, title: 'Lower level, paired exits', stacked: false },
     indLowerStack: { ...lower, title: 'Lower level, stacked exits', stacked: true },

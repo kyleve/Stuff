@@ -20,6 +20,19 @@ void test('editable links restore the whole wall without putting the name in the
     }
 });
 
+void test('a missing pair of exit tiles only belongs to the matching strip at 46 St', () => {
+    const edited: Design = {
+        ...initial, style: 'ind', tablet: 'indQueens', directions: [{ text: '46TH ST', arrow: 'right' }],
+        exitTiles: 'patch46',
+    };
+    const hash = new URL(editableLink(edited, address)).hash;
+    assert.deepEqual(readDesign(hash), edited);
+    for (const stale of [
+        hash + '&exit=patch46', hash.replace('patch46', 'unknown'), hash.replace('indQueens', 'indName'),
+        hash.replace('right', 'left'), hash.replace('46TH', '48TH'), hash + '&sign=TRAINS&arrow=left',
+    ]) assert.equal(readDesign(stale), undefined, stale);
+});
+
 void test('reject unknown, oversized and invalid settings before rendering', () => {
     const hash = new URL(editableLink(full, address)).hash;
     for (const [key, value] of Object.entries({

@@ -900,7 +900,8 @@ select {
     margin-top: 10px;
 }
 
-#tablet-picker:not([hidden]) {
+#exit-picker,
+#tablet-picker {
     display: flex;
     align-items: center;
     gap: 12px;
@@ -908,6 +909,7 @@ select {
     font-weight: bold;
 }
 
+#exit-tiles,
 #tablet {
     flex: 1;
     min-width: 0;

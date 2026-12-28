@@ -4,6 +4,7 @@ import { captionStrip } from '../src/mosaic/caption.ts';
 import { colorsFor, initial, type Design } from '../src/mosaic/design.ts';
 import { compose, framing, type Tile, type View } from '../src/mosaic/layout.ts';
 import { editableLink, readDesign } from '../src/mosaic/links.ts';
+import { grout } from '../src/mosaic/raster.ts';
 import { render } from '../src/mosaic/render.ts';
 import { stations } from '../src/mosaic/stations.ts';
 import { svg } from '../src/mosaic/svg.ts';
@@ -361,6 +362,31 @@ void test('a pixel mixes the visible parts of overlapping ink strokes and picks 
     assert.equal(top.ids[0], 0);
     const third = (first.pixels[0] - clear.pixels[0]) / 3;
     assert.ok(Math.abs(top.pixels[0] - clear.pixels[0] - third) <= 1);
+});
+
+void test('46 St exit tiles keep their joint and their gaps when only the wall changes', () => {
+    for (const [name, joint] of [
+        ['46 St', 4], ['46 St · 48 St right', 4], ['46 St · 46 St right', 4],
+        ['46 St · 46 St left', 3], ['46 St · 46 St in 2003', 2], ['46 St · Patched exit', 4],
+    ] as const) {
+        const { design } = stations.find(s => s.name === name)!;
+        const sign = compose(design);
+        const pitch = sign.wallTile.width;
+        const exit = sign.tiles.filter(t => t.material === 'caption' || t.material === 'mortar');
+        const swapped = compose({ ...design, background: 'plain' });
+        assert.deepEqual(swapped.tiles.filter(t => t.material === 'caption' || t.material === 'mortar'), exit);
+        assert.ok(Math.abs(exit[0].x + sign.inset - (joint + .5) * pitch) < .1, name);
+        assert.ok(Math.abs(exit.at(-1)!.x - exit[0].x - 8 * pitch) < .1, name);
+        if (design.exitTiles === 'patch46') {
+            assert.equal(exit.length, 8);
+            const patch = exit[4];
+            assert.equal(patch.material, 'mortar');
+            const view = { x: patch.x - .9 * pitch, y: patch.y - .4 * pitch, width: 1.8 * pitch, height: .8 * pitch };
+            const cutout = render(sign, view, 36, false);
+            assert.ok(cutout.ids.every(id => id === grout));
+            assert.ok(cutout.pixels.every((p, i) => i % 4 !== 3 || p === 255));
+        } else assert.equal(exit.length, 9);
+    }
 });
 
 void test('lower-level exits separate ordinary words but keep the compact 42nd Street tiles', () => {

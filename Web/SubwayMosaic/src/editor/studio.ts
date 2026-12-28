@@ -6,6 +6,7 @@ import type { BaySign } from '../signs/bay/bay-art.ts';
 import { setupBayControls, visibleBay } from './bay-controls.ts';
 import { bayLink, readBay, validateBay } from '../signs/bay/bay-links.ts';
 import { reflectsTube } from '../mosaic/walls/platform-depth.ts';
+import { exitChoices, exitTilesFor } from '../mosaic/ind/exit-tiles.ts';
 import { hasRim, indFrame } from '../mosaic/ind/frames.ts';
 import { borderless, canarsieArrow, colorsFor, finishKeys, groutColor, overheadLevel, initial, printed, isHistoricTablet, princeStreet, lettering, maxLength, maxPaint, panelName, styles, tablets, tabletStyle, type Design, type Direction, type Motif, type Style, type Tablet, type TileColor } from '../mosaic/design.ts';
 import type { Painting } from '../rendering/paint.worker.ts';
@@ -58,6 +59,7 @@ const exportButton = byId<HTMLButtonElement>('export-button');
 const guide = byId<HTMLDialogElement>('guide');
 const ordinals = byId<HTMLInputElement>('ordinals');
 const tablet = byId<HTMLSelectElement>('tablet');
+const exitTiles = byId<HTMLSelectElement>('exit-tiles');
 let frameStyle: Style | undefined;
 const swatches = document.querySelectorAll<HTMLInputElement>('input[name="palette"]');
 const eras = document.querySelectorAll<HTMLInputElement>('input[name="style"]');
@@ -87,7 +89,8 @@ function describe(current: Artwork) {
         const description = frame && frame !== 'panel' ? name + ', ' + tablets[frame]
             : name + ' in the ' + styles[current.style].title + ' style';
         const arrow = frame === 'inlaidArrow' || frame === 'inlaidSerif' ? 'arrow pointing left' : '';
-        return [description, arrow, ...signs, current.motif].filter(Boolean).join(', ');
+        const exit = exitTilesFor(current, current.exitTiles);
+        return [description, arrow, ...signs, exit?.title, current.motif].filter(Boolean).join(', ');
     }
     if (current.kind === 'street') {
         return ['San Francisco', streetEras[current.era], current.name, current.block && current.block + ' ' + current.arrow]
@@ -363,6 +366,15 @@ function edit(changes: Partial<Design> = {}) {
         layout: layout.hidden || layout.value !== 'subtitle' ? 'equal' : 'subtitle',
         directions, wear: slider.valueAsNumber / 100,
     };
+    const options = exitChoices(design);
+    byId('exit-picker').hidden = !options.length;
+    if (options.length) {
+        exitTiles.replaceChildren(new Option('Centered', ''), ...options.map(o => new Option(o.title, o.id)));
+    }
+    // An edit can take the strip to a different exit. It must never
+    // carry missing squares over to the new lettering or a shared link.
+    design.exitTiles = exitTilesFor(design, next.exitTiles)?.id;
+    exitTiles.value = design.exitTiles ?? '';
     byId('length').textContent = auto ? 'Auto · 2 lines' : name.value.length + ' / ' + name.maxLength;
     byId('wear-value').textContent = slider.value + '%';
     name.setAttribute('aria-invalid', String(!!error && !!name.value.trim() || auto && !!extra?.error));
@@ -652,6 +664,7 @@ function recut(changes: Partial<Design> = {}) {
 for (const field of [name, second, layout, ...labels.flatMap(d => [d.field, d.arrow])]) {
     field.oninput = () => recut();
 }
+exitTiles.onchange = () => recut({ exitTiles: exitTilesFor(design, exitTiles.value)?.id });
 slider.oninput = () => edit();
 function reframe() {
     // A different crop is still the same draft, including its validation

@@ -1,3 +1,4 @@
+import { exitTilesFor } from './ind/exit-tiles.ts';
 import { backgrounds, plaqueText } from './walls/catalog.ts';
 import { readLighting } from '../rendering/lighting.ts';
 import { arrows, finishKeys, lettering, maxLength, maxPaint, motifs, panelName, styles, tablets, tabletStyle, tileColors, type Design, type Direction, type TileColor } from './design.ts';
@@ -18,6 +19,7 @@ export function editableLink(design: Design, address: string) {
         fields.set('layout', design.layout ?? 'equal');
     }
     if (design.motif) fields.set('art', design.motif);
+    if (design.exitTiles) fields.set('exit', design.exitTiles);
     for (const { text, arrow } of design.directions ?? []) {
         fields.append('sign', text);
         fields.append('arrow', arrow);
@@ -104,6 +106,11 @@ export function readDesign(hash: string): Design | undefined {
         directions.push({ text: label, arrow });
     }
     if (directions.length) design.directions = directions;
+    if (fields.has('exit')) {
+        const exit = exitTilesFor(design, fields.get('exit'));
+        if (!exit || fields.getAll('exit').length !== 1) return;
+        design.exitTiles = exit.id;
+    }
     for (const key of [...Object.keys(tileColors) as TileColor[], 'grout'] as const) {
         const color = fields.get(key);
         if (color === null) continue;

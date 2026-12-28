@@ -22,6 +22,29 @@ test.beforeEach(async ({ page }, { tags }) => {
     } else await interactionPreview(page);
 });
 
+test('an exit repair follows the strip until the destination changes', async ({ page }) => {
+    await page.goto('./#v=1&name=QUEENS&style=ind&palette=0&wear=0.3&tablet=indQueens&sign=46TH+ST&arrow=right&exit=patch46');
+    await panel(page, 'Directions');
+    const setting = page.getByRole('combobox', { name: 'Exit tiles' });
+    await expect(setting).toHaveValue('patch46');
+    await setting.selectOption('');
+    await ready(page);
+    await expect(page.locator('#sign')).not.toHaveAttribute('aria-label', /Missing/);
+    await setting.selectOption('patch46');
+    await ready(page);
+    await expect(page.locator('#sign')).toHaveAttribute('aria-label', /Missing TH and S/);
+    await page.locator('#direction-0').fill('48th St');
+    await expect(setting).toBeHidden();
+    await page.locator('#direction-0').fill('46th St');
+    await expect(setting).toHaveValue('');
+    await page.locator('#arrow-0').selectOption('left');
+    await setting.selectOption('bench46');
+    await page.locator('#direction-1').fill('Trains');
+    await expect(setting).toBeHidden();
+    await page.locator('#direction-1').clear();
+    await expect(setting).toHaveValue('');
+});
+
 test('customize a station and restore the artwork, signs and finish on a second screen', async ({ page }) => {
     await page.addInitScript(() => {
         Object.defineProperty(navigator, 'clipboard', { value: undefined });

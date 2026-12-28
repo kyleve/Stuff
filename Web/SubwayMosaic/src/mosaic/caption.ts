@@ -1,6 +1,7 @@
 import { glassTile, rectangle, type PlaceTile, type Polygon } from '../rendering/geometry.ts';
 import type { Size } from '../rendering/size.ts';
 import { classicGlyph } from './classic.ts';
+import { exitTilesFor, type ExitTiles } from './ind/exit-tiles.ts';
 import { indFrame } from './ind/frames.ts';
 import { ordinalKeys, type Design } from './design.ts';
 import { lowerExits } from './lower-level.ts';
@@ -107,13 +108,13 @@ type Square = Polygon[] | { glass: string };
 export interface CaptionGrid extends Size {
     gap?: number;
     brickCourse?: number;
-    placement?: 'center' | 'leftOnTie' | 'rightOfCenter';
+    placement?: 'center' | 'leftOnTie' | 'rightOnTie' | 'rightOfCenter';
 }
 
 export function captionStrip(design: Design, grid: CaptionGrid) {
     const frame = indFrame(design.tablet);
     const squares = frame?.form === 'lower' ? lowerExits(design, frame.stacked) : captionSquares(design);
-    if (squares?.length) return row(squares, grid);
+    if (squares?.length) return row(squares, grid, exitTilesFor(design, design.exitTiles));
 }
 
 export function captionSquares(design: Pick<Design, 'style' | 'tablet' | 'directions'>) {
@@ -204,15 +205,22 @@ function drawSquares(squares: Square[], x: number, y: number, pitch: number, hei
     });
 }
 
-function row(squares: Square[], { width: pitch, height: face, brickCourse }: CaptionGrid) {
+function row(squares: Square[], { width: pitch, height: face, brickCourse }: CaptionGrid, setting?: ExitTiles) {
     const height = brickCourse ? 2 * brickCourse : face;
     const width = pitch * squares.length;
     function draw(cx: number, cy: number, tile: PlaceTile) {
-        const x = cx - width / 2, y = cy - height / 2;
+        const x = cx - width / 2 - (setting?.shift ?? 0) * pitch, y = cy - height / 2;
         // The black tiles at 170 St stay square. Mortar fills the
         // narrow ledges above and below them in two courses of brick.
         if (brickCourse) tile(rectangle(x, y, width, height), 'mortar');
-        drawSquares(squares, x, cy - face / 2, pitch, face, tile);
+        const top = cy - face / 2;
+        if (setting && 'patch' in setting) {
+            // Keep one continuous bed where the two black tiles were.
+            const { first, count } = setting.patch;
+            drawSquares(squares.slice(0, first), x, top, pitch, face, tile);
+            tile(rectangle(x + first * pitch, top, count * pitch, face), 'mortar');
+            drawSquares(squares.slice(first + count), x + (first + count) * pitch, top, pitch, face, tile);
+        } else drawSquares(squares, x, top, pitch, face, tile);
         return { x, y, width, height };
     }
     return { width, height, draw };

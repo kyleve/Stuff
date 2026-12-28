@@ -143,6 +143,10 @@ const tabs = [
     <div class="intro">
         <h3>Directional sign</h3>
         <p>Add up to two destinations below the name. Clear both to remove the sign.</p>
+        <label id="exit-picker" hidden>
+            Exit tiles
+            <select id="exit-tiles"></select>
+        </label>
     </div>
     {[0, 1].map(i => (
         <div class="destination">

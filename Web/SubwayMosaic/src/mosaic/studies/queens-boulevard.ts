@@ -21,6 +21,8 @@ const fifth = {
     colors: { field: '#972f2b', letter: '#e4d4d1' },
 } as const;
 
+const fortySix = ind('purple', '46TH ST.', { tablet: 'indQueens' });
+
 const grand = { line2: 'NEWTOWN', layout: 'subtitle', tablet: 'indOpen' } as const;
 
 export const queensBoulevard = [
@@ -62,19 +64,27 @@ export const queensBoulevard = [
         ind('purple', 'STEINWAY ST.'),
         'A dark violet border runs around the whole name with a separate stripe above it.'),
     study('G18', '46 St', ['a9', 'IND_Queens_Boulevard_46th_Street_Mosaic.jpg'],
-        ind('fortySixExit', '46TH ST.', {
-            ...exit('48TH ST', 'left'), colors: { field: '#18151c', outer: '#383453', letter: '#e8e4e0' },
-        }),
+        { ...fortySix, background: 'fortySixExit', ...exit('48TH ST', 'left'),
+            colors: { field: '#18151c', outer: '#383453', letter: '#e8e4e0' } },
         'The large mosaic says 46th Street. One white course down, nine black tiles point to 48th Street.'),
+    study('G18', '46 St · 48 St right', subwayPhoto(130052),
+        { ...fortySix, ...exit('48TH ST', 'right') },
+        'The 48th Street arrow in this 2011 photograph points the other way. Its tail starts at the same joint.'),
     study('G18', '46 St · 46 St left', ['16', '46th_St_IND_td_(2022-10-03)_07.jpg'],
-        ind('purple', '46TH ST.', exit('46TH ST', 'left')),
-        'Over a wooden bench, both the mosaic and the arrow give the same street number.'),
+        { ...fortySix, ...exit('46TH ST', 'left'), exitTiles: 'bench46' },
+        'Over the wooden bench, the arrowhead starts three tiles in from the edge of the violet frame.'),
+    study('G18', '46 St · 46 St in 2003', subwayPhoto(27769),
+        { ...fortySix, ...exit('46TH ST', 'left'), exitTiles: 'early46' },
+        'The left arrow sits one tile farther over than the example above the bench. Its tip lines up with the 4.'),
     study('G18', '46 St · 46 St right', ['f3', '46th_Street_Station_Mosaic_Tile.jpg'],
-        ind('purple', '46TH ST.', exit('46TH ST', 'right')),
+        { ...fortySix, ...exit('46TH ST', 'right') },
         'Here the arrow points right to 46th Street. The tiny underlined TH fits on one black tile.'),
+    study('G18', '46 St · Patched exit', ['11', '46th_Street_Station_Mosaic_Tile_003.jpg'],
+        { ...fortySix, ...exit('46TH ST', 'right'), exitTiles: 'patch46' },
+        'Bare mortar fills the gap between the 6 and the T. Open Directions to put back the two missing tiles.'),
     study('G18', '46 St · Name tablet', ['53', '46th_Street_Station_Mosaic_Tile_001.jpg'],
-        ind('purple', '46TH ST.'),
-        'A plain stretch of tile beneath the lettering leaves the period under the arm of the T easy to see.'),
+        fortySix,
+        'A close look along the glass reveals the rule under TH and the period below the arm of the T.'),
     study('G16', 'Northern Blvd', ['12', 'IND_Queens_Boulevard_Northern_Boulevard_Mosaic.jpg'],
         ind('northern', 'NORTHERN BLVD.'),
         'The dark violets west of here give way to dusty plum. The two words span a particularly wide black field.'),

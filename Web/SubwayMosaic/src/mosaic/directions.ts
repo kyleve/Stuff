@@ -136,8 +136,10 @@ export function placeExtras(design: Design, layout: TabletLayout, tile: PlaceTil
     const shift = Math.min(offset, (size + 8) / 2);
     // When an odd number of glazed squares sits below an even-width
     // tablet, leave the spare column on the side the arrow points to.
-    // At Fulton the spare is on the right even for a left arrow.
-    const left = captionGrid?.placement === 'leftOnTie' || design.directions?.[0]?.arrow === 'right';
+    // At Fulton the spare is on the right. Queens Boulevard
+    // measures its different installations from the right-hand joint.
+    const left = captionGrid?.placement === 'leftOnTie'
+        || (captionGrid?.placement !== 'rightOnTie' && design.directions?.[0]?.arrow === 'right');
     const square = isIndTablet(design.tablet) && band && !design.motif && captionGrid?.placement !== 'center'
         && Math.round((tabletWidth - band.width) / pitch) % 2;
     // On the two-line tablets at Cathedral Parkway and Amsterdam

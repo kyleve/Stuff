@@ -1,4 +1,5 @@
 import type { Glyph } from '../rendering/geometry.ts';
+import { queensLetter } from './ind/queens.ts';
 import { brickLetter } from './ind/brick.ts';
 import { avenueLetter } from './ind/avenue-letters.ts';
 import type { NameFace } from './ind/frames.ts';
@@ -14,6 +15,10 @@ export function indGlyph(ch: string, seed: number, face: Face = 'standard'): Gly
     const brick = face === 'brick' || face === 'tightBrick';
     const concourse = face === 'concourse' || brick;
     const tools = letterTools(seed, face === 'print' ? 'print' : concourse ? 'outlined' : 'glass');
+    if (face === 'queens') {
+        const specific = queensLetter(ch, tools);
+        if (specific) return specific;
+    }
     if (brick) {
         const specific = brickLetter(ch, face, tools);
         if (specific) return specific;
@@ -92,7 +97,7 @@ export function indGlyph(ch: string, seed: number, face: Face = 'standard'): Gly
         if (midtown && ch === 'TH') block(1, 9, 12, 2);
         else if (midtown && ch === 'RD') block(0, 10, 13, 2);
         else if (concourse || eighth) block(0, 9, 13, 2);
-        else if (face === 'tablet') block(1, 9, 12, 2);
+        else if (face === 'tablet' || face === 'queens') block(1, 9, 12, 2);
         else if (face !== 'unruled') block(0, 10, 13, 2);
         return finish(13);
     }
@@ -243,7 +248,7 @@ export function indGlyph(ch: string, seed: number, face: Face = 'standard'): Gly
                 block(0, 0, 3, 15);
                 return finish(3);
             }
-            if (face === 'tablet' || face === 'unruled') {
+            if (face === 'tablet' || face === 'queens' || face === 'unruled') {
                 // The narrow 1 at 169 St has just a nick at its top left.
                 block(1, 0, 3, 15);
                 pieces.push([[0, .8], [1, 0], [1, 3.3], [0, 3.3]]);
@@ -273,7 +278,7 @@ export function indGlyph(ch: string, seed: number, face: Face = 'standard'): Gly
             block(8, 12, 3, 3);
             return finish(13);
         case '5':
-            if (concourse || eighth || face === 'tablet' || face === 'unruled') {
+            if (concourse || eighth || face === 'tablet' || face === 'queens' || face === 'unruled') {
                 // 75 Av has a clipped top bar above a nearly circular bowl.
                 band(9, t => [1 + 9 * t, 0, 1 + 8.2 * t, 3]);
                 block(1, 3, 3, 3);

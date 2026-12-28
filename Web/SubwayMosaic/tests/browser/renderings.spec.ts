@@ -153,6 +153,7 @@ renderings('MTA mosaics and enamel plates', {
     panel: 'mosaic/72 St · Historic panel',
     bleecker: 'mosaic/Bleecker St',
     fortySix: 'mosaic/46 St',
+    patchedExit: 'mosaic/46 St · Patched exit',
     mcclellan: 'mosaic/167 St · McClellan St',
     concourseBench: 'mosaic/167 St · 167 St exit',
     concourseBrick: 'mosaic/170 St',

@@ -1,3 +1,4 @@
+import type { ExitTiles } from './ind/exit-tiles.ts';
 import { indFrame, indTablets, isIndTablet } from './ind/frames.ts';
 import { backgrounds, wallInfo, type Background } from './walls/catalog.ts';
 import type { Lighting } from '../rendering/lighting.ts';
@@ -121,6 +122,7 @@ export interface Design {
     line2?: string;
     layout?: 'equal' | 'subtitle';
     directions?: Direction[];
+    exitTiles?: ExitTiles['id'];
     motif?: Motif;
     colors?: Partial<Record<TileColor, string>>;
     grout?: string;

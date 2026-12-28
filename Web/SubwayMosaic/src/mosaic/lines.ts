@@ -37,6 +37,7 @@ function suffix(key: string, seed: number, cast: boolean, enamel: boolean): Glyp
 // 46 St the dot sits under the T's right arm. At Steinway the final
 // three diagonals nest before the wider space separating the two words.
 function stationGap(previous: string, key: string, spacing: Spacing) {
+    if (spacing === 'queens' && previous === '6' && key === 'TH') return 1;
     if (spacing === 'fourteenth') {
         if (previous.length === 2 && key === ' ') return 2;
         if (previous === 'S' && key === 'T') return 2;
