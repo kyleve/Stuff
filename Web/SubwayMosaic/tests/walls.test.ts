@@ -231,6 +231,14 @@ void test('full platforms keep the wall in view and preserve isolated artwork an
     }
 });
 
+void test('the Canal St mezzanine has seven courses below UPTOWN before the granite curb', () => {
+    const { design } = stations.find(s => s.design.background === 'canalUptown')!;
+    const wall = compose({ ...design, fullPlatform: true });
+    const curb = wall.tiles.find(t => t.wallSurface === 'curb')!;
+    const courses = (curb.shape[0][1] - wall.height - wall.inset) / wall.wallTile.height;
+    assert.equal(Math.round(courses), 7);
+});
+
 void test('the Canal St partition widens around added directions and keeps the board below them in each crop', () => {
     for (const background of ['canalExpress', 'canalStriped']) {
         const { design } = stations.find(s => s.design.background === background)!;

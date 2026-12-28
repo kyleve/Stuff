@@ -91,7 +91,7 @@ export const canalWalls = {
             fill: { x: -4.6, y: 1.62, spreadX: 8, spreadY: 4.17, color: [.14, .12, .1] },
         },
         base: {
-            kind: 'platform', frame: 'caption', courses: 6,
+            kind: 'platform', frame: 'caption', courses: 7,
             stone: { height: 2.22, granite: '#827865' },
             view: { distance: 39, paving: '#655740' },
         },

@@ -13,7 +13,9 @@ export interface PlatformStone {
 
 export function stoneTop({ sign, bounds }: WallSubject, pitch: number, courses = 8, clearance = 2) {
     const bottom = Math.max(sign.y + sign.height + courses * pitch, bounds.y + bounds.height + clearance * pitch);
-    return sign.y + Math.ceil((bottom - sign.y) / pitch) * pitch;
+    // Division can put a complete course just past its joint.
+    // Round up only when the artwork truly reaches the next row.
+    return sign.y + Math.ceil((bottom - sign.y) / pitch - 1e-6) * pitch;
 }
 
 // The slabs with the paired slots stand about half a course
