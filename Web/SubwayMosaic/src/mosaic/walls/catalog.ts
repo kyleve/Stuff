@@ -39,7 +39,7 @@ export const backgrounds = {
     lowerTrack42: { title: '42 St · Lower track wall', photo: subway + '26345', glaze: '#e1dcd2' },
     ...midtownWalls,
     ...indWalls,
-    stairHall: { title: 'IND · White stairwell', photo: commons + 'Bedford_Pk_Blvd_IND_td_(2019-03-29)_04.jpg' },
+    stairHall: { title: 'IND · White stairwell', alias: 'Grand Concourse', photo: commons + 'Bedford_Pk_Blvd_IND_td_(2019-03-29)_04.jpg' },
     fifthLower: { title: 'Fifth Avenue · White tile', photo: commons + '53rd_Street_(New_York,_New_York)_(46397989991).jpg' },
     fifthUpper: { title: 'Fifth Avenue · Red tile', photo: commons + '5_Av_53_St_camera_vc.jpg' },
     jamaicaPlatform: { title: '179 St · Platform', photo: 'https://forgotten-ny.com/wp-content/gallery/179/P1310425.jpg' },

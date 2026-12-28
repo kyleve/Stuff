@@ -2,7 +2,7 @@ import { colorsFor, initial, type Design, type Motif } from '../mosaic/design.ts
 import { placeMotif } from '../mosaic/motifs.ts';
 import { stations } from '../mosaic/stations.ts';
 import { backgroundFor, backgrounds, plaqueText } from '../mosaic/walls/catalog.ts';
-import { searchTerms } from './catalog.ts';
+import { matchesStation, stationWords } from '../archive/search.ts';
 import { previews } from './previews.ts';
 import { byId } from '../rendering/painting.ts';
 
@@ -71,14 +71,15 @@ export function setupPickers(getDesign: () => Design) {
         const examples = stations.filter(s => s.design.background === id);
         const thumbnail = examples.find(s => s.design.tablet !== 'panel');
         thumbs.watch(canvas, thumbnail?.design ?? initial);
-        const terms = searchTerms([backgrounds[id].title, canvas.dataset.stations, plaqueText(id)].join(' ')).split(' ');
+        const wall = backgrounds[id];
+        const terms = stationWords([wall.title, 'alias' in wall ? wall.alias : '', canvas.dataset.stations, plaqueText(id)].join(' '));
         return { label: canvas.closest('label')!, terms };
     });
     const filter = () => {
-        const words = searchTerms(search.value).split(' ');
+        const words = stationWords(search.value);
         let matches = 0;
         for (const { label, terms } of walls) {
-            label.hidden = !words.every(word => terms.some(term => term.startsWith(word)));
+            label.hidden = !matchesStation(terms, words);
             if (!label.hidden) matches++;
         }
         selectWall(backgroundFor(getDesign()));

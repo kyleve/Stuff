@@ -1,22 +1,19 @@
 ---
 import { finishKeys, overheadLevel, initial, styles, maxLength, motifs, tileColors, arrows } from '../mosaic/design.ts';
 import { backgrounds } from '../mosaic/walls/catalog.ts';
-import { stations } from '../mosaic/stations.ts';
-import { inventory } from '../archive/inventory.ts';
+import { stops, works } from '../archive/index.ts';
+import { stationAlias, stationWords } from '../archive/search.ts';
 
-// Study titles can mention a different street on an exit arrow. Associate
-// the wall with its actual stop and the name on its tablet. Resolve the
-// stop here so the browser can still load the full archive on demand.
-const stopNames = new Map(inventory.map(stop => [stop.gtfs, stop.name]));
-function wallNames(key: string) {
-    const names = new Set<string>();
-    for (const { design, stop, name } of stations) {
-        if (design.background !== key) continue;
-        names.add(stop ? stopNames.get(stop) ?? name : name);
-        names.add(design.text);
-        if (design.line2) names.add(design.line2);
-    }
-    return [...names].join(' ');
+// Resolve both the older mapped examples and the newer studies at
+// build time. The browser still loads the full archive on demand.
+const stopNames = new Map(stops.map(stop => [stop.gtfs, stop.name]));
+const wallNames = new Map<string, Set<string>>();
+for (const { entry, code } of works) {
+    const { design } = entry;
+    if ('kind' in design || !design.background) continue;
+    const terms = wallNames.get(design.background) ?? new Set<string>();
+    for (const word of stationWords([stopNames.get(code), stationAlias(entry)].join(' '))) terms.add(word);
+    wallNames.set(design.background, terms);
 }
 
 const finishLabels = { gloss: 'Gloss', light: 'Brightness', overhead: 'Overhead light' };
@@ -135,7 +132,7 @@ const tabs = [
             {Object.entries(backgrounds).map(([key, { title }]) => (
                 <label>
                     <input type="radio" name="background" value={key}/>
-                    <span class="sample"><canvas aria-hidden="true" data-wall={key} data-stations={wallNames(key)} width="400" height="160"></canvas></span>
+                    <span class="sample"><canvas aria-hidden="true" data-wall={key} data-stations={Array.from(wallNames.get(key) ?? []).join(' ')} width="400" height="160"></canvas></span>
                     <span>{title}</span>
                 </label>
             ))}

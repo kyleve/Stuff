@@ -1,4 +1,5 @@
 import { catalog, searchTerms, series, type Entry } from '../editor/catalog.ts';
+import { matchesStation, stationAlias, stationWords } from './search.ts';
 import { inventory, type SubwayStation } from './inventory.ts';
 
 // Separated from MTA stop IDs so a vanished platform cannot inflate today's coverage.
@@ -56,20 +57,11 @@ export const covered = new Set(byStop.keys());
 const stationIds = (rows: Stop[]) => new Set(rows.map(s => s.id));
 const modeled = stationIds(inventory.filter(s => covered.has(s.gtfs)));
 export const coverage = { modeled: modeled.size, total: stationIds(inventory).size };
-// The feed mixes abbreviations and full names, even across platforms
-// at one interchange. Normalize both sides before testing word prefixes.
-const abbreviations: Record<string, string> = {
-    square: 'sq', avenue: 'av', ave: 'av', boulevard: 'blvd', heights: 'hts',
-    road: 'rd', parkway: 'pkwy', park: 'pk', place: 'pl', center: 'ctr',
-    junction: 'jct', beach: 'bch',
-};
-function wordsOf(text: string) {
-    return searchTerms(text).split(' ').map(word => Object.hasOwn(abbreviations, word) ? abbreviations[word] : word);
-}
 
 const index = stops.map(stop => {
     const examples = byStop.get(stop.gtfs) ?? [];
-    const terms = wordsOf([stop.name, stop.borough, stop.division, stop.line, ...examples.map(w => w.entry.name)].join(' '));
+    const terms = stationWords([stop.name, stop.borough, stop.division, stop.line,
+        ...examples.map(w => stationAlias(w.entry))].join(' '));
     return { stop, examples, terms };
 }).sort((a, b) => a.stop.name.localeCompare(b.stop.name, 'en', { numeric: true }));
 
@@ -92,7 +84,7 @@ export function fits(work: Work, f: Filters) {
 }
 
 export function findStops(f: Filters) {
-    const words = wordsOf(f.query ?? '');
+    const words = stationWords(f.query ?? '');
     return index.filter(({ stop, terms, examples }) => {
         if (f.status === 'Closed' && !stop.closed) return false;
         if (f.status === 'With designs' && !examples.length) return false;
@@ -102,7 +94,7 @@ export function findStops(f: Filters) {
         if (f.route && !stop.routes.includes(f.route)) return false;
         if (f.year && stop.year !== Number(f.year)) return false;
         if ((f.era || f.designer || featured.includes(f.status ?? '')) && !examples.some(w => fits(w, f))) return false;
-        return words.every(word => terms.some(term => /^\d+$/.test(word) ? word === term : term.startsWith(word)));
+        return matchesStation(terms, words);
     }).map(({ stop }) => stop);
 }
 

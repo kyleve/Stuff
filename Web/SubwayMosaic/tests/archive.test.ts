@@ -61,6 +61,8 @@ void test('filters use stop service, platform dates and the same design for both
     assert.deepEqual(findStops({ query: '72', era: 'Modern signs', designer: 'Heins & LaFarge' }), []);
     assert.deepEqual(findStops({ query: '79 St', route: '3' }), []);
     assert.deepEqual(findStops({ query: 'Times Square', era: 'Early IRT' }).map(s => s.gtfs), ['902']);
+    assert.deepEqual(findStops({ query: '137th Street' }).map(s => s.name), ['137 St-City College']);
+    assert.ok(findStops({ query: '200th Street' }).some(s => s.name === 'Dyckman St'));
     assert.ok(findStops({ query: 'Jackson Heights' }).some(s => s.gtfs === 'G14'));
     assert.ok(findStops({ query: '5th Avenue' }).some(s => s.gtfs === 'F12'));
     assert.equal(findStops({ query: 'Columbus Circle', line: 'Broadway - 7Av' }).length, 1);

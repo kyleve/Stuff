@@ -326,6 +326,15 @@ test('find and apply a second wall at the same station without replacing the nam
     await expect(page.locator('#wall-count')).toHaveText('No matching walls');
     await search.fill('Steinway');
     await expect(page.getByRole('radio', { name: '46 St · Steinway St' })).toBeVisible();
+    await search.fill('Jackson Heights');
+    await expect(page.getByRole('radio', { name: 'Roosevelt Av', exact: true })).toBeVisible();
+    await search.fill('5th Avenue lower');
+    await expect(page.locator('[data-wall="fifthLower"]')).toBeVisible();
+    await search.fill('59 St');
+    await expect(page.getByRole('radio', { name: 'Columbus Circle', exact: true })).toBeVisible();
+    await search.fill('14 St');
+    await expect(page.getByRole('radio', { name: '14 St · Mezzanine' })).toBeVisible();
+    await expect(page.getByRole('radio', { name: /145 St/ })).toHaveCount(0);
     await search.fill('137th Street');
     await expect(page.locator('#wall-count')).toHaveText('2 walls');
     await search.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
