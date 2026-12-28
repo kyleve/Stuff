@@ -18,10 +18,16 @@ export const smaltiPitch = .55;
 export const indSquare = 5.8;
 export const passagePitch = 9;
 
+// Physical lights that can enter the crop. Distances use the same
+// coordinates as the tiles, relative to the center of the top edge.
+export type Fixture = { kind: 'post' } | {
+    kind: 'tubes'; height: number; period: number; gap: number; radius: number;
+};
+
 export interface Wall {
     area: View;
     pitch: number;
-    grid: 'square' | 'brick' | 'longBrick' | 'upright';
+    grid: 'square' | 'halfRow' | 'brick' | 'longBrick' | 'upright';
     draw?: (context: WallContext) => void;
 }
 
@@ -29,7 +35,7 @@ export interface Wall {
 // The staggered bricks below are shorter, even beside a full-height caption.
 export function wallTile({ grid, pitch }: Pick<Wall, 'grid' | 'pitch'>) {
     switch (grid) {
-        case 'square': return { width: pitch, height: pitch };
+        case 'square': case 'halfRow': return { width: pitch, height: pitch };
         case 'brick': return { width: 2 * pitch, height: pitch };
         case 'longBrick': return { width: 2 * pitch, height: .6 * pitch };
         case 'upright': return { width: pitch, height: 1.5 * pitch };

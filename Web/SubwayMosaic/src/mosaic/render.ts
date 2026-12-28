@@ -3,7 +3,7 @@ import { groutColor, isHistoricTablet, overheadLevel } from './design.ts';
 import { hasRim, indFrame } from './ind/frames.ts';
 import type { Mosaic, View } from './layout.ts';
 import { isTrackWall } from './walls/canarsie-catalog.ts';
-import { backgroundFor, isExpressWall } from './walls/catalog.ts';
+import { backgroundFor, isExpressWall, wallInfo } from './walls/catalog.ts';
 import { softenDistance, stripHeight } from './walls/platform-depth.ts';
 import { indSquare, seamless, smaltiPitch } from './walls/geometry.ts';
 import { periodFinish } from './walls/period-finish.ts';
@@ -109,6 +109,7 @@ function distances(ids: Uint32Array, width: number) {
 // roughness channel Three.js expects, so one texture can carry both.
 export function tileRelief(mosaic: Mosaic, view: View, width: number, height: number, wall = true) {
     const heightAbove = wall ? stripHeight(mosaic) : 1.8;
+    const fixture = wall ? wallInfo(mosaic.design).fixture : undefined;
     return {
         data: new Uint8ClampedArray(width * height * 2),
         pitch: width / view.width,
@@ -117,8 +118,9 @@ export function tileRelief(mosaic: Mosaic, view: View, width: number, height: nu
         // The wall and glass shaders were calibrated at 35% power.
         // Changing the preset must not rescale manually chosen levels.
         stripPower: heightAbove ? overheadLevel(mosaic.design) / .35 : 0,
-        // A custom wallpaper can move the post away from the image center.
-        post: wall && backgroundFor(mosaic.design) === 'woodside' ? mosaic.width / 2 - view.x : undefined,
+        // A wide direction strip or an export crop can move the
+        // center of the mounted light away from the image center.
+        fixture: fixture && { ...fixture, center: mosaic.width / 2 - view.x },
     };
 }
 
@@ -181,7 +183,8 @@ function paintTiles(
     const convex = profile?.finish === 'convex';
     const polished = profile?.finish === 'polished';
     const ceramicRim = hasRim(profile);
-    const reflectionCenter = mosaic.design.line2 ? .47 : .26;
+    const rowLight = relief?.fixture?.kind === 'tubes' ? energy / (.49 + energy) : 0;
+    const reflectionCenter = rowLight ? .16 : mosaic.design.line2 ? .47 : .26;
     const borderLight = energy * (ind ? .36 : .16);
     for (let row = 0, i = 0; row < height; row++) {
         const y = view.y + (row + 0.5) * scale;
@@ -344,6 +347,19 @@ function paintTiles(
                 const ray = v + tile.tiltY * .92 + u * tile.tiltX * .67 + .23 * rough;
                 const spot = clamp(1 - (11 * ray * ray + 2.8 * u * u));
                 glaze += band ** 2 * tile.gloss ** 2 * (.04 + .60 * spot ** 3) * (1 - edge);
+            }
+            if (rowLight && !cast && !caption) {
+                // The rail breaks into separate highlights over the top
+                // of the glass. A larger glazed square reflects a longer,
+                // rippled strip, with a sharp cutoff at the next joint.
+                // https://commons.wikimedia.org/wiki/File:34_Street_IND_wall_vc.jpg
+                const course = (y + mosaic.inset) / mosaic.wallTile.height;
+                const band = clamp(1.14 - .33 * abs(course - .8 + .52 * cloud));
+                const ripple = .17 * cloud + .077 * rough + .034 * fleck;
+                const ray = .77 * v + .87 * tile.tiltY + u * tile.tiltX * .3 + ripple + .13 * u * u;
+                const spot = clamp(1.1 - 9.3 * ray * ray - (glass ? 1.68 : .08) * u * u);
+                const strength = .08 + 1.42 * tile.gloss ** 2;
+                glaze += rowLight * band * strength * (glass ? .16 + .82 * spot ** 2 : .054 + 2.2 * spot ** 3) * (1 - .85 * edge);
             }
             if (raised && row >= shadow && col >= shadow / 3) {
                 // The same relief drives the 3D height map and casts a short

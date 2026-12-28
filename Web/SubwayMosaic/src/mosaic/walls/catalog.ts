@@ -2,6 +2,7 @@ import { canarsieWalls, trackWalls } from './canarsie-catalog.ts';
 import { eighthWalls } from './eighth-catalog.ts';
 import { midtownWalls } from './midtown-catalog.ts';
 import { museumWalls } from './museum-catalog.ts';
+import type { Fixture } from './geometry.ts';
 import { indWalls } from './ind-catalog.ts';
 import { vintageWalls } from './vintage-catalog.ts';
 import { lostWalls } from './lost-catalog.ts';
@@ -73,6 +74,7 @@ interface WallInfo {
     surface?: 'track';
     // Elevation below which background tiles are out of focus.
     depth?: number;
+    fixture?: Fixture;
     // Wall tile widths above the tablet. Outdoor and distant walls can opt out.
     tubeHeight?: number | false;
 }

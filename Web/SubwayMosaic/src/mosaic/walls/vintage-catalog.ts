@@ -32,7 +32,7 @@ export const vintageWalls = {
         photo: 'https://www.nytransitmuseum.org/vignelli/',
     },
     woodside: {
-        title: '61 St · Woodside', glaze: '#82b1d7', depth: .5, tubeHeight: false,
+        title: '61 St · Woodside', glaze: '#82b1d7', depth: .5, tubeHeight: false, fixture: { kind: 'post' },
         photo: forgotten + '2001/05/reliquaries-of-the-rails-more-subway-odds-and-ends-featuring-ancient-platform-lighting/',
     },
 } as const;

@@ -19,6 +19,11 @@ export const pennStation = [
     study('A28', '34 St – Penn Station', ['d1', '34th_Street_Penn_Station_Mosaic_Tile.jpg'], penn,
         'The glass 34 and STREET stand twelve rows high. A second, black border surrounds the older red tiles.',
         laterTilework),
+    study('A28', '34 St · Across the tracks', ['e6', '34_Street_IND_wall_vc.jpg'], {
+        ...penn, background: 'pennLights', gloss: .55, wear: .19, grout: '#d6b7a1',
+        colors: { ...penn.colors, field: '#782927', rim: '#802627', letter: '#f3ead7' },
+    }, 'The tubes meet over the name tablet. The little numbers to either side follow the black edge of the stripe.',
+    laterTilework),
     study('A28', '34 St · Penn in 1999', subwayPhoto(692), {
         ...penn, tablet: 'indPennEarly', background: 'pennEarly', wear: .37, gloss: .47,
         colors: { field: '#501c22', outer: '#641a24', letter: '#dedde1' },

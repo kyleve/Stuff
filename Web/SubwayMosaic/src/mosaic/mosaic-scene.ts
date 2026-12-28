@@ -40,11 +40,28 @@ const ceramic = `
         shine += vec3(.96, 1., 1.) * stripPower * band * (1. - smoothstep(.27, .51, roughnessFactor));
     }
     outgoingLight = enamel * (1. - shadow) + shine * glaze;
-    if (lampPower > 0.) {
+    if (tubes.y > 0.) {
+        // Measure to the nearest finite tube so each socket interrupts
+        // the light. The four dimensions are in the wall's coordinates.
+        float x = uv.x * size.x / pitch - fixtureCenter;
+        float drop = row + tubes.x;
+        float joint = abs(mod(x + .5 * tubes.y, tubes.y) - .5 * tubes.y);
+        float end = max(0., .5 * tubes.z - joint);
+        float radius = tubes.w;
+        float penumbra = max(.08, .62 / pitch);
+        float core = smoothstep(.5 * tubes.z - penumbra, .5 * tubes.z + penumbra, joint)
+            * (1. - smoothstep(radius - penumbra, radius + penumbra, abs(drop)));
+        float d2 = end * end + drop * drop;
+        float halo = .15 * exp(-d2 / 5.) + .025 * exp(-d2 / 42.);
+        float spill = smoothstep(3., 12., drop) * 20. / (80. + d2);
+        // The housing shades the first course of white tile.
+        outgoingLight *= .88 + .12 * smoothstep(3., 10., drop);
+        outgoingLight += vec3(1., .963, .884) * lampPower * (core + halo + spill * diffuseColor.rgb);
+    } else if (lampPower > 0.) {
         // Both shades are fixed to the post, not to the camera. The bulb
         // scatters a little light in the lens, but only the near hardware
         // and enamel receive the downward beam. Leave the skyline alone.
-        float x = uv.x * size.x / pitch - post;
+        float x = uv.x * size.x / pitch - fixtureCenter;
         float drop = row + ${lampHeight}.;
         for (int side = -1; side <= 1; side += 2) {
             float dx = x - float(side) * ${lampOffset}.;
@@ -99,14 +116,21 @@ export function photographTiles(image: Painting, surface: TileRelief, design: De
             shader.uniforms.station = { value: station };
             shader.uniforms.pitch = { value: surface.pitch };
             shader.uniforms.wallTop = { value: surface.top };
-            shader.uniforms.post = { value: surface.post ?? 0 };
-            const power = night ? 1.52 : sunset ? .54 : 0;
-            shader.uniforms.lampPower = { value: surface.post === undefined ? 0 : power };
+            const mount = surface.fixture;
+            const tubes = mount?.kind === 'tubes' ? mount : undefined;
+            shader.uniforms.fixtureCenter = { value: mount?.center ?? 0 };
+            shader.uniforms.tubes = { value: tubes
+                ? new THREE.Vector4(tubes.height, tubes.period, tubes.gap, tubes.radius) : new THREE.Vector4() };
+            // Gloss affects a reflected strip, never the light source.
+            const postPower = night ? 1.52 : sunset ? .54 : 0;
+            shader.uniforms.lampPower = { value: tubes ? 1.75 * Math.sqrt(surface.stripPower) :
+                mount?.kind === 'post' ? postPower : 0 };
             shader.uniforms.stripHeight = { value: surface.stripHeight };
             shader.uniforms.stripPower = { value: surface.stripPower * (design.gloss ?? .5) * .54 };
             shader.fragmentShader = `
                 uniform bool station;
-                uniform float pitch, wallTop, stripHeight, stripPower, post, lampPower;
+                uniform vec4 tubes;
+                uniform float pitch, wallTop, stripHeight, stripPower, fixtureCenter, lampPower;
             ` + shader.fragmentShader.replace('#include <opaque_fragment>', ceramic);
         };
         scene.add(new THREE.Mesh(shape, finish));

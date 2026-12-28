@@ -24,10 +24,13 @@ export function repeatCaption({ sign, crop, caption, fired }: WallContext, colum
     }
 }
 
-export function firedNumber({ fired }: WallContext, text: string, center: number, top: number) {
+export function firedNumber(
+    { fired }: WallContext, text: string, center: number, top: number,
+    tablet: 'indNumber' | 'indPennNumber' = 'indNumber',
+) {
     const left = center - text.length * pitch / 2;
     Array.from(text).forEach((key, i) => {
         const x = left + i * pitch;
-        fired(rectangle(x, top, pitch, pitch), '#100e10', captionInk(key, { style: 'ind', tablet: 'indNumber' }), '#ede7cf');
+        fired(rectangle(x, top, pitch, pitch), '#100e10', captionInk(key, { style: 'ind', tablet }), '#ede7cf');
     });
 }

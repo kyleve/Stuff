@@ -61,15 +61,19 @@ void test('enamel lettering shares its plate height and can still be individuall
     assert.ok(red > 100);
 });
 
-void test('the Woodside lamps stay on the post across crops and disappear without the wall', () => {
-    const mosaic = compose(woodside);
-    const view = framing(mosaic, true, 'wide');
-    const shifted = { ...view, x: view.x + 11 };
-    const surface = tileRelief(mosaic, view, 870, 300);
-    assert.equal(surface.post, mosaic.width / 2 - view.x);
-    assert.equal(tileRelief(mosaic, shifted, 1740, 600).post, surface.post - 11);
-    assert.equal(tileRelief(mosaic, view, 870, 300, false).post, undefined);
-    assert.equal(tileRelief(compose(initial), view, 870, 300).post, undefined);
+void test('visible light fixtures stay on their mounts across crops and disappear without the wall', () => {
+    const penn = { ...initial, background: 'pennLights' } as const;
+    for (const design of [woodside, penn]) {
+        const mosaic = compose(design);
+        const view = framing(mosaic, true, 'wide');
+        const shifted = { ...view, x: view.x + 11 };
+        const { fixture } = tileRelief(mosaic, view, 870, 300);
+        assert.equal(fixture?.kind, design === woodside ? 'post' : 'tubes');
+        assert.equal(fixture?.center, mosaic.width / 2 - view.x);
+        assert.equal(tileRelief(mosaic, shifted, 1740, 600).fixture?.center, fixture.center - 11);
+        assert.equal(tileRelief(mosaic, view, 870, 300, false).fixture, undefined);
+        assert.equal(tileRelief(compose(initial), view, 870, 300).fixture, undefined);
+    }
 });
 
 void test('the outdoor sky has no fluorescent reflection or tile joints', () => {

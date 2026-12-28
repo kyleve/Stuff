@@ -149,9 +149,12 @@ export function layWall(wall: Wall, design: Design, context: WallContext, place:
     // The Roman brick vault, elevated platform and period scenes each
     // draw their own surface to the edge of the crop.
     if (id !== 'city' && id !== 'viaduct' && id !== 'bushwickPier' && !isVintage(id)) {
-        for (let row = Math.floor((crop.y - sign.y) / h); row * h + sign.y < bottom; row++) {
+        // The stripe beside Penn starts halfway down a wall square.
+        // The white courses and the little 34s meet at its lower edge.
+        const origin = sign.y + (wall.grid === 'halfRow' ? h / 2 : 0);
+        for (let row = Math.floor((crop.y - origin) / h); row * h + origin < bottom; row++) {
             const start = sign.x - (staggered ? ((row & 1) * w) / 2 : 0);
-            const y = row * h + sign.y;
+            const y = row * h + origin;
             const behind = y >= sign.y && y + h <= sign.y + sign.height;
             if (extend && behind) continue;
             for (let col = Math.floor((crop.x - start) / w); col * w + start < right; col++) {

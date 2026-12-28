@@ -8,7 +8,7 @@ const polishedBand = { bandSurface: 'glazed', tubeHeight: 3.35 } as const;
 // Photographs show the glaze as installed, including later replacements.
 // https://www.nycsubway.org/wiki/IND_Station_Tile_Colors
 function band(title: string, file: string, fill: string, palette: number, options: {
-    rows?: number; edge?: string | null; pitch?: number; grid?: 'square' | 'longBrick';
+    rows?: number; edge?: string | null; pitch?: number; grid?: 'square' | 'halfRow' | 'longBrick';
     sides?: number; below?: number; halfTiles?: boolean; repeat?: number;
     glaze?: string; tubeHeight?: number; surface?: 'track'; bandSurface?: 'glazed';
 } & ({ gap?: number; beside?: never } | { beside: number; gap?: never }) = {}) {
@@ -32,6 +32,16 @@ export const indWalls = {
     pennClaret: band('34 St · Claret band in 2007', 'https://www.nycsubway.org/perl/show?67548', '#511924', 3, {
         ...polishedBand, sides: 15, below: 3, edge: '#120f11', glaze: '#e7e2d8', repeat: 14,
     }),
+    pennLights: {
+        ...band('34 St · Across the tracks', '34_Street_IND_wall_vc.jpg', '#53171e', 3, {
+            beside: 1.5, sides: 12, below: 3, grid: 'halfRow', edge: '#151215', glaze: '#f0e7df', tubeHeight: .65,
+        }),
+        badge: '34', badgeRow: 5.5,
+        fixture: {
+            kind: 'tubes' as const, height: 2.1 * indSquare, period: 23 * indSquare,
+            gap: 1.2 * indSquare, radius: .22 * indSquare,
+        },
+    },
     pennPassage: band('34 St · Garden passage', '34_Street_IND_MSG_vc.jpg', '#572024', 3, {
         ...polishedBand, edge: '#100e0d', sides: 3, glaze: '#ece5da',
     }),

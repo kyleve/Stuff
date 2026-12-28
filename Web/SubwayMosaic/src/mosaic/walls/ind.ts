@@ -4,7 +4,7 @@ import { stoneBase, stoneTop } from './stone.ts';
 import { wallTile, type WallContext, type WallSubject } from './geometry.ts';
 import { hospital, hospitalEdge } from './hospital.ts';
 import { trackOpening } from './trackside.ts';
-import { pennConduit } from './penn.ts';
+import { pennConduit, pennLights } from './penn.ts';
 import { repeatCaption } from './eighth-marker.ts';
 import { indWalls, type IndWall } from './ind-catalog.ts';
 
@@ -16,10 +16,14 @@ export function indArea(id: IndWall, subject: WallSubject): View {
     // the name on both sides, with one white course above the tablet.
     const spacing = gap * wallTile({ grid, pitch: 1 }).height;
     const courses = beside === undefined ? spacing + (rows + 2 * edgeHeight) : 1;
-    const y = sign.y - courses * pitch;
+    const wall = indWalls[id];
+    const headroom = 'fixture' in wall ? wall.fixture.height + pitch : courses * pitch;
+    const y = sign.y - headroom;
     const wallEnd = bounds.x + bounds.width;
     const floor = bounds.y + bounds.height;
-    const bottom = (id === 'elmhurstHospital' ? Math.max(floor, sign.y + 3 * pitch) : floor) + pitch;
+    // Short signs can end above the numbers or the low door jamb.
+    const minimum = 'badgeRow' in wall ? wall.badgeRow + 1 : id === 'elmhurstHospital' ? 3 : 0;
+    const bottom = Math.max(floor, sign.y + minimum * pitch) + pitch;
     const limit = Math.max(bottom, sign.y + sign.height + below * pitch);
     const right = id === 'elmhurstHospital' ? hospitalEdge(subject) + 15 * pitch : wallEnd;
     return { x: bounds.x - margin, y, width: right - bounds.x + margin * 2, height: limit - y };
@@ -74,6 +78,7 @@ export function indWall(id: IndWall, context: WallContext) {
     else band(id, context);
     if (repeat) repeatCaption(context, repeat);
     if (id === 'pennRed') pennConduit(context);
+    if (id === 'pennLights') pennLights(context);
     if (id === 'seventh') {
         // The lower wall opens up three white courses below the plaque.
         const x = sign.x + sign.width / 2 - 4 * pitch;
