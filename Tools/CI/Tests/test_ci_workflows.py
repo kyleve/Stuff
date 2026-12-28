@@ -133,6 +133,28 @@ class CIWorkflowTests(unittest.TestCase):
                         self.condition(lint_tests, values), enabled != basic
                     )
 
+    def test_required_web_check_protects_published_review_history(self):
+        job = self.github["jobs"]["test-web"]
+        checkout = job["steps"][0]
+        self.assertTrue(checkout["uses"].startswith("actions/checkout@"))
+        self.assertEqual(checkout["with"]["fetch-depth"], 0)
+        self.assertFalse(checkout["with"]["persist-credentials"])
+        self.assertEqual(job["permissions"]["pull-requests"], "read")
+        [check] = [
+            step
+            for step in job["steps"]
+            if "python3 -m Tools.CI.ci_review_history" in step.get("run", "")
+        ]
+        self.assertNotIn("if", check)
+        self.assertNotIn("continue-on-error", check)
+        self.assertEqual(check["env"]["REVIEW_FETCH_TOKEN"], "${{ github.token }}")
+        self.assertIn("--linux", check["run"])
+        self.assertIn("--test", check["run"])
+        self.assertEqual(
+            check["env"]["FULL_CHECK"],
+            "${{ github.event_name != 'pull_request' || github.event.pull_request.base.ref == 'main' }}",
+        )
+
     def test_only_new_pr_events_can_supersede_the_current_head(self):
         concurrency = self.github["concurrency"]
         group = concurrency["group"].split("-${{", 1)[1].removesuffix("}}")

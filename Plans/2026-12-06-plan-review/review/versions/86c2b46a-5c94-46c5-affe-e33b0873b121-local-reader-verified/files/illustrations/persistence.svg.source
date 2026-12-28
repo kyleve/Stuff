@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="574" viewBox="0 0 1200 574" role="img" aria-labelledby="title desc">
+  <title id="title">Where Mr Review saves a review</title>
+  <desc id="desc">Each iOS or Mac Catalyst installation has its own SwiftData store. Apps use REST to read and write through Hummingbird on the Mac mini. WebSocket hints prompt a refresh. The Mac keeps private receipts, activity and handoff state in SwiftData. Plan records live in the Git checkout. GitHub holds submitted code reviews. Credentials stay in Keychain. A queued plan comment becomes saved when the Mac writes its thread file.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#256496"/></marker>
+  </defs>
+  <style>
+    text { font: 19px Arial, sans-serif; fill: #193543 }
+    .title { font: bold 31px Georgia, serif }
+    .name { font-size: 22px; font-weight: bold }
+    .label { font-size: 15px; font-weight: bold; letter-spacing: 1.2px; fill: #506675 }
+    .small { font-size: 17px }
+    .link { font-size: 17px; fill: #195986; text-anchor: middle }
+    .line { fill: none; stroke: #256496; stroke-width: 2.3; marker-end: url(#arrow) }
+    .both { marker-start: url(#arrow) }
+  </style>
+  <rect width="1200" height="574" rx="16" fill="#eff4f7"/>
+  <text x="34" y="49" class="title">Where Mr Review saves your work</text>
+  <text x="1166" y="46" class="label" text-anchor="end">PROPOSED STORAGE</text>
+
+  <rect x="32" y="84" width="302" height="316" rx="12" fill="white" stroke="#c8d7df"/>
+  <text x="56" y="120" class="label">EACH INSTALLATION</text>
+  <text x="56" y="157" class="name">iOS or Mac Catalyst</text>
+  <text x="56" y="188">Swift app</text>
+  <rect x="48" y="217" width="270" height="161" rx="9" fill="#e7effb"/>
+  <text x="66" y="252" class="name">Local SwiftData</text>
+  <text x="66" y="285">Cached review content</text>
+  <text x="66" y="316">Last sync cursor</text>
+  <text x="66" y="347">Drafts and queued sends</text>
+
+  <text x="438" y="170" class="link" style="font-weight:bold">REST</text>
+  <text x="438" y="195" class="link">Read and write</text>
+  <path d="M342 210H534" class="line both"/>
+  <text x="438" y="278" class="link" style="font-weight:bold">WebSocket</text>
+  <text x="438" y="303" class="link">Refresh hint</text>
+  <path d="M534 318H342" class="line" stroke-dasharray="6 4"/>
+
+  <rect x="542" y="84" width="302" height="316" rx="12" fill="#193543"/>
+  <text x="566" y="120" class="label" style="fill:#bcd4df">MAC MINI</text>
+  <text x="566" y="157" class="name" style="fill:white">Hummingbird API</text>
+  <text x="566" y="188" style="fill:white">Swift service</text>
+  <rect x="558" y="217" width="270" height="161" rx="9" fill="#d8efe8"/>
+  <text x="576" y="252" class="name">Private SwiftData</text>
+  <text x="576" y="285">Operation receipts</text>
+  <text x="576" y="316">Activity and progress</text>
+  <text x="576" y="347">Shared drafts and handoff</text>
+
+  <path d="M852 159H900" class="line both"/><path d="M852 325H900" class="line both"/>
+  <rect x="908" y="84" width="260" height="150" rx="12" fill="white" stroke="#c8d7df"/>
+  <text x="930" y="122" class="name">Git checkout</text>
+  <text x="930" y="159">Plans and revisions</text>
+  <text x="930" y="189">Guidance and threads</text>
+  <rect x="908" y="250" width="260" height="150" rx="12" fill="white" stroke="#c8d7df"/>
+  <text x="930" y="288" class="name">GitHub</text>
+  <text x="930" y="325">Pull requests and</text>
+  <text x="930" y="355">submitted code reviews</text>
+
+  <path d="M38 434v-5a6 6 0 0 1 12 0v5 M35 434h18v14H35z" fill="none" stroke="#506675" stroke-width="2"/>
+  <text x="66" y="445" class="small">Each device keeps credentials in Keychain.</text>
+  <rect x="32" y="472" width="1136" height="76" rx="10" fill="white" stroke="#c8d7df"/>
+  <text x="53" y="517" class="label">PLAN COMMENT</text>
+  <text x="225" y="516">The phone queues it. The Mac saves it to the thread file. The phone can check the receipt after reconnecting.</text>
+</svg>

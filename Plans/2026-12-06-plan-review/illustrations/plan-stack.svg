@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="522" viewBox="0 0 640 522" role="img" aria-labelledby="title desc">
+<title id="title">One conversation across two proposals</title>
+<desc id="desc">Read the illustrative stack from top to bottom. Reader and rules implement proposal A. A later proposal B guides discussion code. All plan comments go to one registered checkout.</desc>
+<style>text{font:22px -apple-system,BlinkMacSystemFont,Arial,sans-serif;fill:#18344a}.bold{font-weight:650}.small{font-size:19px;fill:#41576a}.label{font-size:18px;letter-spacing:1px;font-weight:650}.blue{fill:#194d89}</style>
+<rect width="640" height="522" rx="20" fill="#f5f8fb"/>
+<text x="24" y="40" class="bold">Which proposal did the code implement?</text>
+<text x="24" y="71" class="small">Illustrative stack, earliest PR first</text>
+<text x="26" y="116" class="label">PULL REQUEST</text><text x="374" y="116" class="label">PLAN THAT OPENS</text>
+<g transform="translate(0 129)">
+<rect x="20" width="600" height="47" rx="8" fill="#d9eaff"/>
+<text x="34" y="31" class="bold blue">Plan · Reader and rules</text>
+<text x="374" y="31">Publish A</text></g>
+<g transform="translate(0 182)">
+<rect x="20" width="600" height="47" rx="8" fill="#fff"/>
+<text x="34" y="31">Code · Reader</text>
+<text x="374" y="31">A · Reader</text></g>
+<g transform="translate(0 235)">
+<rect x="20" width="600" height="47" rx="8" fill="#fff"/>
+<text x="34" y="31">Code · Rules</text>
+<text x="374" y="31">A · Rules</text></g>
+<g transform="translate(0 288)">
+<rect x="20" width="600" height="47" rx="8" fill="#d9eaff"/>
+<text x="34" y="31" class="bold blue">Plan · Discussion</text>
+<text x="374" y="31">Publish B</text></g>
+<g transform="translate(0 341)">
+<rect x="20" width="600" height="47" rx="8" fill="#fff"/>
+<text x="34" y="31">Code · Discussion</text>
+<text x="374" y="31">B · Discussion</text></g>
+<path d="M320 397v19m-7-7 7 7 7-7" stroke="#436378" stroke-width="2.5" fill="none"/>
+<rect x="20" y="426" width="600" height="78" rx="9" fill="#d9f1e8"/>
+<text x="320" y="456" text-anchor="middle" class="bold">One plan conversation on the mini</text>
+<text x="320" y="485" text-anchor="middle" class="small">Each comment keeps its original revision and passage.</text>
+</svg>

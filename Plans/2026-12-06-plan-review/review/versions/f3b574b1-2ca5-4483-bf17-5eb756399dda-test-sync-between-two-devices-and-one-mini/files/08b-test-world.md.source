@@ -1,0 +1,139 @@
+# 08b — Test a review on two devices and one mini
+
+You leave a comment on your phone. The Mac mini running Mr Review Server saves it, but its confirmation never reaches the phone. When the phone tries again, the reader on your laptop should show **one comment** and the phone should clear its pending change. We want to reproduce that exact sequence in a Swift test on a developer’s Mac, even on an airplane.
+
+- **Status** ready · first of two testing phases
+- **Builds on** the delivered [plan discussion](03-discussion.md), [PR catalog](04a-pr-reader.md) and [sync](SYNC.md) paths. The installed device trials can continue in parallel.
+- **Scope** [US-21](README.md#user-stories) · [R-40](README.md#requirements) · [X-08](README.md#not-required-and-explicitly-avoided) · [Q-59](README.md#questions-and-resolutions)
+- **Tracking** [Plan review](https://linear.app/kve/issue/STU-368) and [PR review](https://linear.app/kve/issue/STU-369)
+
+## Review focus
+
+- [Lose the reply](#lose-the-reply). Can you tell whether the mini actually saved the comment before the connection failed? Dropping the request would miss the duplicate risk.
+- [Miss a change notification](#miss-a-change-notification). Could a test pass because it quietly fetched fresh data inside an assertion? The phone must stay behind until its own poll runs.
+
+## Lose the reply
+
+Both Swift sketches are tests in the proposed `ReviewTestWorldTests` suite. `ReviewTestWorld.run` owns setup and cleanup. Each run creates a fresh checkout and starts the service in the test process. Both readers open the example plan. `settle()` finishes work already in motion and leaves future timers alone. Reading a device’s state only inspects what it has already received.
+
+```swift
+@Test func offlineCommentSyncsExactlyOnce() async throws {
+    try await ReviewTestWorld.run { world in
+        let phone = try await world.addDevice("iPhone")
+        let mac = try await world.addDevice("Mac")
+        let plan = try await world.createPlan()
+
+        await phone.goOffline()
+        let send = try await phone.comment("Use SwiftData", on: plan)
+        try await world.settle()
+        #expect(phone.pendingChanges.count == 1)
+        #expect(mac.comments(on: plan).isEmpty)
+
+        await world.network.dropNextAcknowledgement(for: send)
+        await phone.reconnect()
+        try await world.settle()
+        #expect(phone.pendingChanges.count == 1)
+        #expect(world.mini.savedComments(on: plan).count == 1)
+        #expect(mac.comments(on: plan).count == 1)
+
+        try await world.advanceToNextPoll(on: phone)
+        try await world.settle()
+
+        #expect(world.mini.attempts(for: send) == 2)
+        #expect(world.mini.savedComments(on: plan).count == 1)
+        #expect(mac.comments(on: plan).count == 1)
+        #expect(phone.receipt(for: send) != nil)
+        #expect(phone.pendingChanges.isEmpty)
+    }
+}
+```
+
+Both failures below can end with one comment. The check **before** retrying tells them apart.
+
+| What went missing | Phone still waiting | Comments saved before retry | Total attempts received by the mini, including the retry |
+| --- | --- | --- | --- |
+| The request | Yes | 0 | 1 |
+| The confirmation | Yes | 1 | 2 |
+
+In this illustrative sequence, A is the ID the phone reuses for the same comment. The Mac can learn about the comment before the phone knows it succeeded.
+
+```mermaid
+sequenceDiagram
+    participant P as Phone
+    participant S as Mini
+    participant M as Mac
+    P->>S: Send A
+    Note over S: Save A once
+    S--xP: Reply lost
+    S-->>M: Discussion changed
+    M->>S: Read discussion
+    S-->>M: One comment
+    P->>S: Retry A
+    S-->>P: Already saved
+```
+
+1. Block only the phone’s transport. Its session keeps the pairing and saves the pending change to disk. Finish the offline attempt before reconnecting. Calling `ReviewSession.disconnect()` would remove the pairing.
+2. Restore the connection and deliver the subscription’s first signal to trigger one check. Lose the first successful response for this send by returning a connection error after the write. Withhold later phone signals through the pending check after reconnecting. The Mac stays online. As the open reader does, observe the updated plan summary and call `session.discussion` to read the change. Verify the Mac saw it before any timer ran.
+3. Let the phone’s next scheduled check retry the queued send. Count both attempts by operation ID. Check the saved post independently on disk, the phone’s matching receipt and the same comment ID and text on both devices. A discarded queue entry cannot count as delivery.
+
+## Miss a change notification
+
+A contributor pushes a second commit. GitHub’s copy changes first. The mini discovers it on its next check and tells both devices to refresh. Only the Mac hears that signal. The phone should catch up on its next scheduled check while the review stays open.
+
+```swift
+@Test func pollingRecoversAMissedUpdate() async throws {
+    try await ReviewTestWorld.run { world in
+        let phone = try await world.addDevice("iPhone")
+        let mac = try await world.addDevice("Mac")
+        let pr = try await world.createPullRequest()
+
+        await phone.missChangeHints()
+        let next = try await world.github.pushCommit(to: pr)
+        try await world.mini.checkPullRequests()
+        try await world.settle()
+
+        #expect(mac.head(of: pr) == next)
+        #expect(phone.head(of: pr) == pr.originalHead)
+
+        try await world.advanceToNextPoll(on: phone)
+        try await world.settle()
+        #expect(phone.head(of: pr) == next)
+    }
+}
+```
+
+Start with both catalogs loaded, subscriptions established and initial notifications drained. Keep the phone connected for reads. Suppress its change signals and require at least one to have been dropped.
+
+The mini normally checks GitHub on a schedule. Call `observePulls(now:)` once with a time past the service’s next check, without advancing either device clock. Require a scripted GitHub read. An early check could skip that read and a global clock jump could let the phone poll too soon. A future webhook can drive the same scenario when a receiver exists.
+
+Each device helper observes `pullRefresh` and calls `pullListings()` only when that value changes, just as the window does. Trace the Mac’s version check back to the signal and the phone’s to its scheduled poll. Check the new **catalog** head without moving a pinned diff.
+
+## Connect the real pieces
+
+Build only what these two examples use. Keep the helper test-only in `MrReviewServiceCoreTests`. One world owns all its tasks and disposable files. Two worlds must run in parallel without sharing state.
+
+| Boundary | What runs in the test |
+| --- | --- |
+| Phone and Mac | Two real `ReviewSession` instances. Give each an independent on-disk SwiftData store, in-memory credential vault and distinct pairing through the mini. Use the injected session initializer. |
+| Between devices and mini | A test `ReviewTransport` sends typed operations to the same authenticated service handlers used by the listener. Route subscriptions through the service too. Preserve device identity, store generation, version checks and errors. |
+| Mini | One real `MrReviewServiceCore.Library` with temporary storage and an isolated Git repository. Read back saved files independently of either session. |
+| Outside the test | Inject scripted `GitHubPulls` and `GitHubDiscussion` clients and a local `PullGitTransfer`. The catalog fixture’s default transfer can reach GitHub. Disable real writes and agent execution. Fail unexpected calls with the operation name. Never open live credentials, the paired library or an external socket. |
+
+### Make time and failure explicit
+
+- Going offline stops delivery on that device. A lost reply happens **after** the service handled a particular write. Give each fault a precise target, a count and a check at teardown.
+- Inject a manually driven clock for polls and retry sleeps. Keep production defaults. Advancing to the next due poll runs all deadlines through that instant in order. Record which trigger led to each read.
+- `settle()` waits for work already triggered, including writes, notifications and any reads they schedule. Track outstanding work across task creation and delivery. Ignore idle subscriptions and future timers. Never advance time, force a refresh or use a sleep to guess that the test is done.
+- Stop a stalled run after a bounded number of steps, with a wall-clock watchdog as a backstop. Report device, operation ID, trigger, order, pending timers and held replies. Omit credentials and comment bodies. On success, cancellation or failure, release waits, finish streams, cancel and join tasks, then remove only that world’s files.
+
+## Build and verify
+
+Start at the repository root with the [client rules](../../MrReview/MrReviewCore/AGENTS.md), [service rules](../../MrReview/Tools/AGENTS.md) and [test selection guide](../../.agents/skills/running-tests/SKILL.md).
+
+1. **Prove that the targets can meet.** First compile a native macOS test with `@testable import` for both cores and create two sessions against one service. Account for the device already paired by the catalog fixture, or extract its unpaired setup. Try a local Swift package in `MrReview/MrReviewCore` using its existing sources and `../API`. Link it only to the Tools test target. Keep one copy of the API and storage types. Importing the entire root package would [duplicate the API](../../MrReview/Tools/README.md). Leave app credits and UIKit notification integration in the app build. Keep `NoticeCenter` and `InboxDelivery` available to the core without prompting for notification access. If platform isolation would require a second client implementation, stop and revisit the boundary.
+2. **Follow one write.** Reuse the session recovery and catalog fixtures linked in the [overview](README.md#test-a-review-across-devices). Share listener dispatch where necessary to keep authorization in production code. Add the first example and a control that drops the request before the write. Check zero saved events at that point. Keep the two failures distinguishable in the trace.
+3. **Follow one update.** Add the second example. Prove that normal notification delivery works before enabling the missed hint. Withhold the poll and confirm the stale state, then release it and verify recovery without a manual refresh.
+4. **Make the next test easy to write.** Document both runnable examples and the boundaries in the Tools test guide. Run `mise exec -- swift test --package-path MrReview/Tools --disable-automatic-resolution --filter ReviewTestWorldTests` repeatedly and in parallel. Confirm the filter actually ran both examples. Include a deliberately unused fault and a blocked delivery in tests of diagnostics and cleanup. Confirm no leaked tasks, stores or queued events.
+5. **Check integration.** Run `./test MrReviewHostTests` and `./test MrReviewCoreTests`. Use `./test --dry-run --base PARENT` with the actual parent to verify CI selection for both client and host edits, then run affected suites. Check the iOS and Catalyst builds after platform guards, package attribution if dependencies change and `./swiftformat --lint`. Retain the real transport smoke checks for wire encoding, TLS and WebSockets.
+
+Record the passing tests, failure controls, commands, source revision and limits here before expanding to [08c](08c-sync-coverage.md). If a helper changes shipping behavior, isolate and revert that change independently. Keep the existing suites running throughout. No service migration or installation is needed.

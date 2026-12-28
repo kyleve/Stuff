@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="666" viewBox="0 0 720 666" role="img" aria-labelledby="title desc">
+  <title id="title">Two changes return while you stay in file four</title>
+  <desc id="desc">Illustrative review of seven files. The blue pin stays on the second change in RetryPolicy.swift. After refresh, one reviewed change in file two and the skipped snapshot in file three have changed. Diamonds mark both. They are included in the ten remaining changes.</desc>
+  <style>
+    text { font: 23px Arial, sans-serif; fill: #203741 }
+    .heading { font: bold 30px Georgia, serif }
+    .file { font: bold 28px Arial, sans-serif }
+    .sub { fill: #475e6a }
+    .reviewed { fill: #12806d }
+    .remaining { fill: #cbd4dc }
+    .changed { fill: #ffcf73 }
+  </style>
+  <defs>
+    <pattern id="skip" width="12" height="12" patternUnits="userSpaceOnUse">
+      <rect width="12" height="12" fill="#e3e7ed"/>
+      <path d="M-3 3L3 -3 M0 12L12 0 M9 15L15 9" stroke="#637185" stroke-width="5"/>
+    </pattern>
+    <path id="diamond" d="M0 -7L7 0L0 7L-7 0Z" fill="#714000"/>
+    <!-- The seven files share 600 units of width. Six gaps separate files.
+         Within each file the example gives its changes equal weight. -->
+    <g id="common">
+      <rect x="18" y="0" width="684" height="193" rx="20" fill="white" stroke="#ccd7de"/>
+      <text class="file" x="360" y="44" text-anchor="middle">RetryPolicy.swift</text>
+      <text class="sub" x="360" y="78" text-anchor="middle">File 4 of 7 · Change 2 of 4</text>
+      <g transform="translate(0 110)">
+        <rect x="42" width="72" height="18" rx="3" class="reviewed"/>
+        <rect x="156" width="36" height="18" class="remaining"/>
+        <rect x="192" width="36" height="18" class="reviewed"/>
+        <rect x="288" y="-4" width="45" height="26" class="reviewed"/>
+        <rect x="333" y="-4" width="135" height="26" class="remaining"/>
+        <rect x="474" width="60" height="18" rx="3" class="reviewed"/>
+        <rect x="540" width="96" height="18" rx="3" class="remaining"/>
+        <rect x="642" width="36" height="18" rx="3" class="remaining"/>
+        <path d="M355.5 -14V31" stroke="white" stroke-width="10"/>
+        <path d="M355.5 -14V31" stroke="#075ec8" stroke-width="5"/>
+        <circle cx="355.5" cy="-13" r="7" fill="#075ec8" stroke="white" stroke-width="2"/>
+      </g>
+      <rect x="102" y="154" width="23" height="15" rx="2" class="reviewed"/>
+      <rect x="276" y="154" width="23" height="15" rx="2" fill="url(#skip)"/>
+      <rect x="438" y="154" width="23" height="15" rx="2" class="remaining"/>
+    </g>
+  </defs>
+  <rect width="720" height="666" rx="16" fill="#f1f5f7"/>
+  <text x="24" y="43" class="heading">Before the push</text>
+  <text x="696" y="42" class="sub" text-anchor="end">Illustrative review</text>
+  <g transform="translate(0 62)">
+    <use href="#common"/>
+    <rect x="120" y="110" width="36" height="18" class="reviewed"/>
+    <rect x="234" y="110" width="48" height="18" rx="3" fill="url(#skip)"/>
+    <text x="134" y="170">7 reviewed</text>
+    <text x="308" y="170">1 skipped</text>
+    <text x="470" y="170">8 remaining</text>
+  </g>
+  <text x="24" y="307" class="heading">After you refresh</text>
+  <g transform="translate(0 326)">
+    <use href="#common"/>
+    <rect x="120" y="110" width="36" height="18" class="changed"/>
+    <rect x="234" y="110" width="48" height="18" rx="3" class="changed"/>
+    <use href="#diamond" x="138" y="119"/>
+    <use href="#diamond" x="258" y="119"/>
+    <text x="134" y="170">6 reviewed</text>
+    <text x="308" y="170">0 skipped</text>
+    <text x="470" y="170">10 remaining</text>
+  </g>
+  <rect x="27" y="551" width="28" height="20" rx="3" class="changed"/>
+  <use href="#diamond" x="41" y="561"/>
+  <text x="70" y="569">Two of the ten remaining changes came back.</text>
+  <text x="70" y="601">One was reviewed. The other was a skipped snapshot.</text>
+  <path d="M41 626V646" stroke="#075ec8" stroke-width="5"/>
+  <circle cx="41" cy="625" r="6" fill="#075ec8"/>
+  <text x="70" y="643">You are still reading the same change in file four.</text>
+</svg>
