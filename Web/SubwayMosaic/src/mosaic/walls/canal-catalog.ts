@@ -32,7 +32,10 @@ export const canalWalls = {
     canalExpress: band('Canal St · Express tracks', 'IND_Eighth_Canal_Street_Mosaic_Name_Tablet.jpg', '#0b1736', 1, {
         rows: 3, beside: 0, edge: '#030203', bandSurface: 'glazed', glaze: '#e1e0dc',
         sides: 3.8, above: 4.4, below: 4.6, tubeHeight: 2.9,
-        base: { kind: 'partition', frame: 'caption', courses: 3 },
+        base: {
+            kind: 'partition', frame: 'caption', above: 3, below: 21, distance: 72.3, pier: '#464d50',
+            noticeHeight: 16.19, board: { height: 9.53, overlap: 6.24, repeat: 2.75, phase: -.37 },
+        },
         vault: { height: 5.58, span: 14.37, offset: -.03, finish: 'iron' },
         reflection: {
             target: 'platform', tint: [.78, .91, 1.15], diffuserHeight: 3.87,
@@ -63,7 +66,10 @@ export const canalWalls = {
     canalStriped: band('Canal St · Striped board in 2007', 'https://www.nycsubway.org/perl/show?78009', '#3b244b', 1, {
         rows: 3, beside: 0, edge: '#050305', bandSurface: 'glazed', glaze: '#e3e2be',
         sides: 10.4, above: 6.6, below: 14.6, tubeHeight: 4,
-        base: { kind: 'partition', frame: 'caption', courses: 4 },
+        base: {
+            kind: 'partition', frame: 'caption', above: 4, below: 19, distance: 50.5, pier: '#81715c',
+            noticeHeight: 13.54, board: { height: 8.63, overlap: 5.34, repeat: 2.7, phase: -.177 },
+        },
         vault: { height: 6.57, span: 14.37, offset: 0, finish: 'iron' },
         reflection: {
             target: 'platform', tint: [1.03, 1, .7], diffuserHeight: 1.45,

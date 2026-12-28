@@ -9,7 +9,14 @@ import { platformView, type Projection } from './perspective.ts';
 export interface Partition {
     kind: 'partition';
     frame: 'caption';
-    courses: 3 | 4;
+    above: number;
+    below: number;
+    distance: number;
+    pier: string;
+    // The notice and board are mounted at different heights above
+    // the plinth. The overlap and striped repeat are in wall squares.
+    noticeHeight: number;
+    board: { height: number; overlap: number; repeat: number; phase: number };
 }
 
 // The tablet is on a short partition between the express tracks.
@@ -18,19 +25,20 @@ export interface Partition {
 // https://www.nycsubway.org/perl/show?744
 // https://www.nycsubway.org/perl/show?97398
 // https://www.nycsubway.org/perl/show?78009
-export function canalPartition(subject: WallSubject, { courses }: Partition) {
+export function canalPartition(subject: WallSubject, partition: Partition) {
     const { sign, bounds } = subject;
-    const four = courses === 4;
+    const { above, below, distance, board } = partition;
+    const name = distantCaption(subject.text);
     const extra = (over: number) => Math.max(3, Math.ceil(over / pitch) + 1) * pitch;
     const end = sign.x + sign.width;
     const left = sign.x - extra(sign.x - bounds.x);
     const right = end + extra(bounds.x + bounds.width - end);
-    const top = sign.y - courses * pitch;
+    const top = sign.y - above * pitch;
     const rows = Math.round((bounds.y + bounds.height - sign.y) / pitch);
-    const foot = sign.y + (rows + (four ? 19 : 21)) * pitch;
+    const foot = sign.y + (rows + below) * pitch;
     const floor = foot + 6.9 * pitch;
     const view = platformView(subject, floor, pitch, {
-        distance: four ? 50.5 : 72.3, eyeHeight: platformHeight + 7.6, paving: '#958974',
+        distance, eyeHeight: platformHeight + 7.6, paving: '#958974',
     });
     const edge = platformEdge(view);
     const run = 14.37 * pitch;
@@ -53,9 +61,9 @@ export function canalPartition(subject: WallSubject, { courses }: Partition) {
             tile(rectangle(left - 7 * pitch, foot, right - left + 14 * pitch, 12 * pitch), '#171316', -.8, 'plaster');
             for (const side of [-1, 1]) {
                 const x = side < 0 ? left : right;
-                oppositePlatform(context, view, x, side, top);
+                oppositePlatform(context, view, x, side, top, name);
                 const pier = rectangle(side < 0 ? x - 7 * pitch : x, top, 7 * pitch, floor - top);
-                tile(pier, four ? '#81715c' : '#464d50', .45, 'plaster');
+                tile(pier, partition.pier, .45, 'plaster');
                 // The dark joint ends at the plinth, behind the board.
                 stencil(rectangle(x, top, -.093 * side * pitch, foot - top), '#868084');
                 stains(context, x, side, foot, floor);
@@ -64,10 +72,10 @@ export function canalPartition(subject: WallSubject, { courses }: Partition) {
             plinth(context, left, right, foot, floor);
             across(context, x => cables(context, x, top, run));
             looseWire(context, view.middle, top);
-            notice(context, right - 2.13 * pitch, foot - (four ? 13.54 : 16.19) * pitch);
-            const y = foot - (four ? 8.63 : 9.53) * pitch;
-            const overlap = (four ? 5.34 : 6.24) * pitch;
-            stripedBoard(context, left - overlap, y, right - left + 2 * overlap, four);
+            notice(context, right - 2.13 * pitch, foot - partition.noticeHeight * pitch);
+            const y = foot - board.height * pitch;
+            const overlap = board.overlap * pitch;
+            stripedBoard(context, left - overlap, y, right - left + 2 * overlap, board);
             if (edge.lip > floor - pitch) {
                 const rail = view.project(0, 1.46, 0)[1];
                 across(context, x => {
@@ -118,11 +126,27 @@ function stains({ stencil }: WallContext, x: number, side: number, foot: number,
     }
 }
 
+// Keep the lettering left-to-right on both sides of the partition.
+// Each bay repeats the same half-size caption three times.
+function distantCaption(text: string) {
+    const { letters, width } = captionLetters(text.replace(/ ST\.?$/, ''));
+    if (width > 11) return;
+    const marks: Polygon[] = [];
+    for (const letter of letters) {
+        if (!letter.width) continue;
+        for (const path of captionInk(letter.key, { style: 'ind' })) {
+            marks.push(path.map(([x, y]) => [(letter.x + x) * .5 * pitch, y * .5 * pitch]));
+        }
+    }
+    return { width: .5 * width, marks };
+}
+
 // Through the openings in the 1999 view the opposite platform has
 // three layers. Small captions follow the stripe on the far wall,
 // then blue columns stand by the paving and a rail crosses the track.
-function oppositePlatform(context: WallContext, view: Projection, x: number, side: number, top: number) {
-    const { crop, tile, text } = context;
+function oppositePlatform(
+    { crop, tile }: WallContext, view: Projection, x: number, side: number, top: number, name: ReturnType<typeof distantCaption>,
+) {
     const { project } = view;
     const lip = project(0, platformHeight, -34)[1];
     const sill = project(0, platformHeight, -64)[1];
@@ -133,7 +157,6 @@ function oppositePlatform(context: WallContext, view: Projection, x: number, sid
     const panel = (u: number, v: number, w: number, h: number, color: string) =>
         tile(rectangle(...at(u, v), side * w * pitch, h), color, -.73, 'plaster');
     const span = (side < 0 ? x - crop.x : crop.x + crop.width - x) / pitch;
-    const name = captionLetters(text.replace(/ ST\.?$/, ''));
     for (let j = 6; j <= span; j += 24) {
         panel(j, top, 24, rail - top + 12 * pitch, '#100e15');
         panel(j, top + 1.62 * pitch, 24, 4.5 * pitch, '#413c36');
@@ -146,17 +169,14 @@ function oppositePlatform(context: WallContext, view: Projection, x: number, sid
         panel(j, white, 24, sill - white, '#ead6ad');
         for (let i = 1; i < 48; i++) panel(j + .5 * i, white, .028, sill - white, '#b3a083');
         for (let y = white + .5 * pitch; y < sill; y += .5 * pitch) panel(j, y, 24, .028 * pitch, '#ad977a');
-        if (name.width <= 11) {
+        if (name) {
             for (const offset of [1.5, 8.5, 15.5]) {
                 const u = j + offset;
-                panel(u, white + .5 * pitch, name.width * .5, .5 * pitch, '#18121b');
-                for (const letter of name.letters) {
-                    if (!letter.width) continue;
-                    const index = side < 0 ? name.width - 1 - letter.x : letter.x;
-                    for (const mark of captionInk(letter.key, { style: 'ind' })) {
-                        tile(mark.map(([a, b]) => at(u + .5 * (index + (side < 0 ? 1 - a : a)),
-                            white + .5 * (1 + b) * pitch)), '#c0aa91', -.65, 'plaster');
-                    }
+                const left = at(side < 0 ? u + name.width : u, white)[0];
+                const y = white + .5 * pitch;
+                panel(u, y, name.width, .5 * pitch, '#18121b');
+                for (const path of name.marks) {
+                    tile(path.map(([a, b]) => [left + a, y + b]), '#c0aa91', -.65, 'plaster');
                 }
             }
         }
@@ -217,13 +237,15 @@ function looseWire({ tile, sign }: WallContext, center: number, y: number) {
     }
 }
 
-function stripedBoard({ overhang, fired, tile }: WallContext, x: number, y: number, width: number, four: boolean) {
+function stripedBoard(
+    { overhang, fired, tile }: WallContext, x: number, y: number, width: number, { repeat, phase }: Partition['board'],
+) {
     const height = 2.86 * pitch;
     const board = rectangle(x, y, width, height);
     overhang(board, '#3c3530', .61, { kind: 'ledge', reach: .52 * pitch });
     const marks: Polygon[] = [];
-    const step = (four ? 2.7 : 2.75) * pitch / width;
-    for (let a = (four ? -.177 : -.37) * step; a < 1 + step; a += step) {
+    const step = repeat * pitch / width;
+    for (let a = phase * step; a < 1 + step; a += step) {
         const b = a - .96 * step;
         cutColumns([[a, 0], [a + .495 * step, 0], [b + .495 * step, 1], [b, 1]], 0, 1, p => marks.push(p));
     }
