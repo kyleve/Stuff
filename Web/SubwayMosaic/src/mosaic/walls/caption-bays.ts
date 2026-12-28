@@ -2,6 +2,7 @@ import { rectangle, type Polygon } from '../../rendering/geometry.ts';
 import { captionInk, captionLetters } from '../caption.ts';
 import { accessCovers } from './access.ts';
 import { vaultJoint, type Vault } from './vault.ts';
+import { posterTrace, steinwayPosters } from './steinway-posters.ts';
 import { servicePipe } from './service-pipe.ts';
 import { firedNumber } from './eighth-marker.ts';
 import { column, disc, indSquare as pitch, type Column, type WallContext, type WallSubject } from './geometry.ts';
@@ -31,7 +32,7 @@ interface FlankingCaptions {
 
 interface StreetBays {
     streetGap: number;
-    posters: 'empty' | 'paired';
+    posters: 'empty' | 'steinway2009';
 }
 
 interface BrickNumbers {
@@ -157,7 +158,7 @@ function streetBays(
     const left = sign.x - span * pitch;
     const right = sign.x + (Math.round(sign.width / pitch) + streetGap) * pitch;
     const end = right + squares.length * pitch;
-    const paired = posters === 'paired';
+    const paired = posters === 'steinway2009';
     const start = Math.min(bounds.x - pitch, left + (paired ? .16 : .75) * pitch);
     const finish = Math.max(bounds.x + bounds.width + pitch, end - .16 * pitch);
     return {
@@ -167,12 +168,11 @@ function streetBays(
             for (const x of [left, right]) inscription(context, x, foot(x) + pitch, squares, '#100e10', '#ede7cf');
             const y = sign.y + 2.62 * pitch;
             if (!paired) return board(context, start - 15 * pitch, y, 15, 11);
-            for (const x of [start - 15 * pitch, finish]) {
+            posterTrace(context, start, finish);
+            for (const side of ['left', 'right'] as const) {
+                const x = side === 'left' ? start - 15 * pitch : finish;
                 board(context, x, y, 15, 11);
-                for (let i = 0; i < 2; i++) {
-                    const sheet = rectangle(x + (.14 + i * 7.41) * pitch, y + .14 * pitch, 7.34 * pitch, 10.68 * pitch);
-                    context.tile(sheet, i ? '#ada59e' : '#d4d0ce', .53, 'plaster');
-                }
+                steinwayPosters(context, x, y, side);
             }
         },
     };

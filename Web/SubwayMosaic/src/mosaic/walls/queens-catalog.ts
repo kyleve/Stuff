@@ -82,7 +82,7 @@ export const queensWalls = {
     steinwayPlatform: band('Steinway St · 2009 platform', 'https://www.nycsubway.org/perl/show?107681', '#393552', 0, {
         bandSurface: 'satin', edge: '#252437', glaze: '#f0e9e6', tubeHeight: 4.3,
         above: 11.1, aboveBand: { bond: 'running', gap: 1 },
-        repeat: { streetGap: 3, posters: 'paired' },
+        repeat: { streetGap: 3, posters: 'steinway2009' },
         vault: { height: 6.48, span: 14, offset: -.9, finish: 'smoke' },
         base: {
             kind: 'platform', courses: 12, view: { distance: 30, paving: '#563e36', light: 'diffuse' },
