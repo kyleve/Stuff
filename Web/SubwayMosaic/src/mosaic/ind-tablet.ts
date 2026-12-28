@@ -1,14 +1,16 @@
 import { random, rectangle, type PlaceTile } from '../rendering/geometry.ts';
 import { captionName } from './caption.ts';
-import { isCaption, isGuide, type Design, type IndTablet } from './design.ts';
-import { concourse } from './ind-guide.ts';
-import { ribbon } from './ribbon.ts';
+import { indForm, type Design, type IndTablet } from './design.ts';
+import { wallTile } from './walls/geometry.ts';
+import { concourse, passagePitch } from './ind-guide.ts';
+import { ribbon, ribbonPitch } from './ribbon.ts';
 import { marker } from './ind-marker.ts';
 import { indPitch } from './ind.ts';
 import { nameLine, placeLine } from './lines.ts';
 import { surround } from './surround.ts';
 
 export const indSquare = 5.8;
+const squares = { width: indSquare, height: indSquare };
 
 // The IND also identifies stops with small, single-tile letters below
 // the color band. Queens Plaza inserts a black square between letters.
@@ -16,14 +18,21 @@ function caption(design: Design, place: PlaceTile) {
     const { width, height } = captionName(design, indSquare, place);
     const inset = design.tablet === 'indFramed' ? indSquare / 2 : 0;
     if (inset) surround(width, height, 0, inset, indSquare, 'caption', place);
-    return { width, height, inset };
+    return { width, height, inset, captionGrid: squares };
 }
 
 export function indTablet(frame: IndTablet, design: Design, place: PlaceTile) {
-    if (frame === 'indRibbon') return ribbon(design, place);
-    if (frame === 'indMarker') return marker(design, indSquare, place);
-    if (isCaption(frame)) return caption(design, place);
-    if (isGuide(frame)) return concourse(design, place);
+    // Directions are part of the editable foreground. Select their
+    // grid with the tablet so switching walls never moves a painted cut.
+    switch (indForm(frame)) {
+        case 'ribbon': return { ...ribbon(design, place), captionGrid: { width: ribbonPitch, height: ribbonPitch } };
+        case 'marker': return {
+            ...marker(design, indSquare, place),
+            captionGrid: design.line2 ? squares : wallTile({ grid: 'upright', pitch: indSquare }),
+        };
+        case 'squares': return caption(design, place);
+        case 'guide': return { ...concourse(design, place), captionGrid: wallTile({ grid: 'upright', pitch: passagePitch }) };
+    }
     const first = nameLine(design.text, design);
     const second = design.line2 ? nameLine(design.line2, design) : undefined;
     const subtitle = second && design.layout === 'subtitle';
@@ -58,5 +67,5 @@ export function indTablet(frame: IndTablet, design: Design, place: PlaceTile) {
     }
     draw(first, cap, second ? 3 + cap / 2 : rows / 2);
     if (second) draw(second, lower, rows - 3 - lower / 2);
-    return { width, height, inset };
+    return { width, height, inset, captionGrid: squares };
 }

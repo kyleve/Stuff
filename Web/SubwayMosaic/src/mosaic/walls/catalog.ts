@@ -4,7 +4,7 @@ import { vintageWalls } from './vintage-catalog.ts';
 import { lostWalls } from './lost-catalog.ts';
 import { platformWalls } from './platform-catalog.ts';
 import { originalWalls } from './original-catalog.ts';
-import type { Design } from '../design.ts';
+import type { Design, HistoricTablet } from '../design.ts';
 
 const commons = 'https://commons.wikimedia.org/wiki/File:';
 const subway = 'https://www.nycsubway.org/perl/show?';
@@ -39,6 +39,15 @@ export const backgrounds = {
 };
 
 export type Background = keyof typeof backgrounds;
+
+// The original frame picker selects a matching wall. Adding another
+// photograph of an earlier station must not silently change that default.
+export const historicWalls: Record<HistoricTablet, Background> = {
+    panel: 'broadway', broadway: 'broadway', astor: 'astor', bleecker: 'bleecker', union: 'union1904',
+    city: 'city', stepped: 'irt28', mott: 'lostMott', inlaidArrow: 'lostCentral', inlaidSerif: 'lostVernon',
+    serifEnamel: 'westEnd', enamel: 'bergen', pillar: 'continental', stencil: 'lexington59', painted: 'pier23',
+    caravel: 'caravels', viaduct: 'viaduct',
+};
 
 export function plaqueText(id: Background) {
     const wall = backgrounds[id];

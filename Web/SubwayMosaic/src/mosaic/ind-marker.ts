@@ -17,6 +17,8 @@ function glyph(key: string) {
     return { width: width / 16, face: face.map(poly => poly.map(([x, y]): [number, number] => [x / 16, y / 16])) };
 }
 
+const mainCap = 1.12, smallCap = .48;
+
 export function markerLine(text: string) {
     let width = 0;
     const keys = text.match(/(?<=\d)(?:ST|ND|RD|TH)\b|./g) ?? [];
@@ -34,14 +36,15 @@ export function markerLine(text: string) {
         }
         return { key, x, width: width - x, face };
     });
-    return { letters, width };
+    // The second line is much smaller, so it can hold more text.
+    return { letters, width, target: width * smallCap / (mainCap + smallCap) };
 }
 
 export function marker(design: Design, pitch: number, place: PlaceTile) {
     const two = !!design.line2;
     const rows = two ? 2 : 1.5;
-    const lines = [{ ...markerLine(design.text), y: two ? .14 : .28, size: two ? 1.12 : .94 }];
-    if (design.line2) lines.push({ ...markerLine(design.line2), y: 1.36, size: .48 });
+    const lines = [{ ...markerLine(design.text), y: two ? .14 : .28, size: two ? mainCap : .94 }];
+    if (design.line2) lines.push({ ...markerLine(design.line2), y: 1.36, size: smallCap });
     const columns = Math.max(2, Math.round(.24 + Math.max(...lines.map(line => line.width * line.size))));
     const ink: Polygon[] = [];
     for (const { letters, width, y, size } of lines) {

@@ -1,4 +1,5 @@
 import { rectangle, type PlaceTile, type Polygon } from '../rendering/geometry.ts';
+import type { Size } from '../rendering/size.ts';
 import { classicGlyph } from './classic.ts';
 import type { Design } from './design.ts';
 import { indGlyph } from './ind.ts';
@@ -54,7 +55,7 @@ function end(head: boolean, right: boolean) {
     return halves.map(piece => [piece]);
 }
 
-export function captionStrip(design: Design, pitch: number) {
+export function captionStrip(design: Design, grid: Size) {
     const squares: Polygon[][] = [];
     const ind = design.style === 'ind';
     for (const { text, arrow } of design.directions ?? []) {
@@ -67,7 +68,7 @@ export function captionStrip(design: Design, pitch: number) {
         }
         if (arrow !== 'none') squares.push(...end(arrow !== 'left', true));
     }
-    if (squares.length) return row(squares, pitch);
+    if (squares.length) return row(squares, grid);
 }
 
 export function captionName(design: Design, pitch: number, place: PlaceTile) {
@@ -90,21 +91,21 @@ export function captionName(design: Design, pitch: number, place: PlaceTile) {
     lines.forEach((line, index) => {
         const first = Math.floor((columns - line.length) / 2);
         const padded = Array.from({ length: columns }, (_, i) => line[i - first] ?? []);
-        drawSquares(padded, 0, pitch * index, pitch, place);
+        drawSquares(padded, 0, pitch * index, pitch, pitch, place);
     });
     return { width, height: pitch * lines.length };
 }
 
-function drawSquares(squares: Polygon[][], x: number, y: number, pitch: number, tile: PlaceTile) {
-    squares.forEach((print, i) => tile(rectangle(x + i * pitch, y, pitch, pitch), 'caption', 0, print));
+function drawSquares(squares: Polygon[][], x: number, y: number, pitch: number, height: number, tile: PlaceTile) {
+    squares.forEach((print, i) => tile(rectangle(x + i * pitch, y, pitch, height), 'caption', 0, print));
 }
 
-function row(squares: Polygon[][], pitch: number) {
+function row(squares: Polygon[][], { width: pitch, height }: Size) {
     const width = pitch * squares.length;
     function draw(cx: number, cy: number, tile: PlaceTile) {
-        const x = cx - width / 2, y = cy - pitch / 2;
-        drawSquares(squares, x, y, pitch, tile);
-        return { x, y, width, height: pitch };
+        const x = cx - width / 2, y = cy - height / 2;
+        drawSquares(squares, x, y, pitch, height, tile);
+        return { x, y, width, height };
     }
-    return { width, height: pitch, draw };
+    return { width, height, draw };
 }

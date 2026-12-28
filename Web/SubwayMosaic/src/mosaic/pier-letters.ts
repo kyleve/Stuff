@@ -57,8 +57,13 @@ function glyph(char: string) {
 }
 
 export function pierLine(text: string) {
-    const letters = Array.from(text, glyph);
-    const width = letters.reduce((sum, letter) => sum + letter.width + 1.08, 0) - 1.08;
+    let width = 0;
+    const letters = Array.from(text, (key, index) => {
+        const x = width + (index ? 1.08 : 0);
+        const letter = glyph(key);
+        width = x + letter.width;
+        return { key, x, ...letter };
+    });
     function draw(cx: number, top: number, pitch: number, place: PlaceTile) {
         let x = cx - width * pitch / 2;
         for (const letter of letters) {
@@ -66,5 +71,5 @@ export function pierLine(text: string) {
             x += pitch * (letter.width + 1.08);
         }
     }
-    return { width, draw };
+    return { width, letters, draw };
 }

@@ -70,16 +70,27 @@ export function isIndTablet(id?: Tablet): id is IndTablet {
     return !!id && Object.hasOwn(indTablets, id);
 }
 
-export function isCaption(id?: Tablet) {
-    return id === 'indRibbon' || id === 'indCaption' || id === 'indMarker' || id === 'indFramed' || id === 'indSpaced';
+// Measurement, placement, color controls and the catalog all need the
+// same distinction. Several frames differ only in spacing or finish.
+export function indForm(id?: Tablet) {
+    if (!isIndTablet(id)) return;
+    switch (id) {
+        case 'indName': case 'indMixed': case 'indUnruled': case 'indOpen': return 'name';
+        case 'indCaption': case 'indFramed': case 'indSpaced': return 'squares';
+        case 'indMarker': return 'marker';
+        case 'indRibbon': return 'ribbon';
+        case 'indGuideLeft': case 'indGuideRight': return 'guide';
+        default: return id satisfies never;
+    }
 }
 
-export function isGuide(id?: Tablet) {
-    return id === 'indGuideLeft' || id === 'indGuideRight';
+export function printed(id?: Tablet) {
+    const form = indForm(id);
+    return form === 'squares' || form === 'marker' || form === 'ribbon';
 }
 
 export function borderless(id?: Tablet) {
-    return isCaption(id) || isGuide(id);
+    return printed(id) || indForm(id) === 'guide';
 }
 
 export function tabletStyle(id: Tablet): Style {
@@ -244,7 +255,7 @@ export function colorsFor(design: Design): Palette {
     // Use the selected band color on borderless designs unless the
     // design sets the field explicitly.
     if (borderless(design.tablet)) colors.field = design.colors?.field ?? base.outer;
-    if (isCaption(design.tablet)) {
+    if (printed(design.tablet)) {
         colors.caption = colors.field;
         colors.print = colors.letter;
     }

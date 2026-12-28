@@ -61,9 +61,9 @@ function guideGlyph(key: string) {
             slash(0, 0, 2.65, 3.8, 1.55);
             slash(5.5, 0, 2.65, 3.8, 1.55);
             return glyph(7.5);
-        case 'O': case 'U': case 'Q': case '0':
+        case 'O': case 'U': case 'Q':
             if (key !== 'U') end(true);
-            for (const x of [0, 4]) box(x, key === 'O' ? 2 : 0, 2, key === 'O' ? 4 : 6);
+            for (const x of [0, 4]) box(x, key === 'U' ? 0 : 2, 2, key === 'U' ? 6 : 4);
             end(false);
             if (key === 'Q') {
                 slash(3.05, 5.75, 5.4, 8.5, 1.3);

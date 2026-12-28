@@ -6,7 +6,7 @@ import type { BaySign } from '../signs/bay/bay-art.ts';
 import { setupBayControls, visibleBay } from './bay-controls.ts';
 import { bayLink, readBay, validateBay } from '../signs/bay/bay-links.ts';
 import { reflectsTube } from '../mosaic/walls/platform-depth.ts';
-import { borderless, colorsFor, finishKeys, groutColor, overheadLevel, initial, isCaption, isHistoricTablet, princeStreet, lettering, maxLength, maxPaint, panelName, styles, tablets, tabletStyle, type Design, type Direction, type Motif, type Style, type Tablet, type TileColor } from '../mosaic/design.ts';
+import { borderless, colorsFor, finishKeys, groutColor, overheadLevel, initial, printed, isHistoricTablet, princeStreet, lettering, maxLength, maxPaint, panelName, styles, tablets, tabletStyle, type Design, type Direction, type Motif, type Style, type Tablet, type TileColor } from '../mosaic/design.ts';
 import type { Painting } from '../rendering/paint.worker.ts';
 import { fullscreenFrame, setupFullscreen, shadePanel } from './fullscreen.ts';
 import { setupExport } from './export.ts';
@@ -19,8 +19,7 @@ import { readSign, signLink, validateSign } from '../signs/sign-links.ts';
 import { families, isFlat, placements, type Artwork, type TransitSign } from '../signs/signs.ts';
 import { draftPreview, previewLimit } from './previews.ts';
 import { setupLibrary } from './library.ts';
-import { stations } from '../mosaic/stations.ts';
-import { backgroundFor, backgrounds, plaqueText, type Background } from '../mosaic/walls/catalog.ts';
+import { backgroundFor, backgrounds, historicWalls, plaqueText, type Background } from '../mosaic/walls/catalog.ts';
 import { selectPanel, setupPickers, updateWall } from './pickers.ts';
 
 const second = byId<HTMLInputElement>('second');
@@ -341,7 +340,7 @@ function edit(changes: Partial<Design> = {}) {
     // it. The plain panel's links, initials and exports only use its own name.
     const panel = next.tablet === 'panel';
     const input = lettering(panel ? panelName : name.value, name.maxLength);
-    layout.hidden = secondWrap.hidden || isCaption(next.tablet);
+    layout.hidden = secondWrap.hidden || printed(next.tablet);
     const auto = secondWrap.hidden && input.text.length > maxLength;
     const [text, last] = auto ? balanceLines(input.text, next) : [input.text, panel ? '' : second.value];
     const { error } = input;
@@ -682,10 +681,10 @@ plaque.oninput = () => {
 };
 tablet.onchange = () => {
     const frame = tablet.value as Tablet | '';
-    // A named plaque has a matching setting. The same glass cuts,
-    // however, occur on many walls along a line.
-    const match = frame && isHistoricTablet(frame) ? stations.find(s => s.design.tablet === frame) : undefined;
-    recut({ tablet: frame || undefined, background: match?.design.background ?? design.background });
+    // A named plaque has a matching setting. Glass cuts shared by
+    // several stations keep the wall currently selected in the editor.
+    const background = frame && isHistoricTablet(frame) ? historicWalls[frame] : design.background;
+    recut({ tablet: frame || undefined, background });
 };
 byId('add-name').onclick = () => {
     recut({ tablet: 'broadway' });

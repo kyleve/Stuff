@@ -1,7 +1,7 @@
-import { isCanarsie, isIndTablet, type Design } from './design.ts';
+import type { Size } from '../rendering/size.ts';
+import { isIndTablet, type Design } from './design.ts';
 import { rectangle, type PlaceTile, type Polygon } from '../rendering/geometry.ts';
 import { placeLine, typeset } from './lines.ts';
-import { indSquare } from './ind-tablet.ts';
 import { captionStrip } from './caption.ts';
 import { placeMotif } from './motifs.ts';
 
@@ -99,11 +99,19 @@ function strip(design: Design, tabletWidth: number) {
     return { width, height, draw };
 }
 
-export function placeExtras(design: Design, cx: number, top: number, tabletWidth: number, tile: PlaceTile) {
-    const pitch = isCanarsie(design.tablet) ? 7 : isIndTablet(design.tablet) ? indSquare : 0;
-    const band = pitch ? captionStrip(design, pitch) : strip(design, tabletWidth);
+export interface TabletLayout extends Size {
+    inset: number;
+    directionWidth?: number;
+    captionGrid?: Size;
+}
+
+export function placeExtras(design: Design, layout: TabletLayout, tile: PlaceTile) {
+    const { width, height, inset, captionGrid, directionWidth: tabletWidth = width + 2 * inset } = layout;
+    const cx = width / 2, top = height + inset;
+    const pitch = captionGrid?.width ?? 0;
+    const band = captionGrid ? captionStrip(design, captionGrid) : strip(design, tabletWidth);
     const size = design.motif === 'beaver' || design.motif === 'stockade' ? 48 : 32;
-    const cy = top + Math.max(design.motif ? size / 2 + 4 : 0, (pitch || 12) + (band?.height ?? 0) / 2);
+    const cy = top + Math.max(design.motif ? size / 2 + 4 : 0, (captionGrid?.height ?? 12) + (band?.height ?? 0) / 2);
     // Keep the wayfinding centered on long signs. If the artwork would
     // interfere, center both pieces together and leave a gap between them.
     const offset = band && design.motif ? Math.max(0, (band.width + 2 * size + 16 - tabletWidth) / 2) : 0;

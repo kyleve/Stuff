@@ -3,7 +3,7 @@ import { layWall, stationWall } from './walls/wall.ts';
 import { stepInset } from './tablets.ts';
 import { historicTablet } from './heritage.ts';
 import { random, rectangle, type Material, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
-import { colorsFor, isCanarsie, isGuide, isHistoricTablet, paintFinish, type Design, type Palette } from './design.ts';
+import { colorsFor, isCanarsie, indForm, isHistoricTablet, paintFinish, type Design, type Palette } from './design.ts';
 import { noise } from '../rendering/noise.ts';
 import { indPitch } from './ind.ts';
 import { indTablet } from './ind-tablet.ts';
@@ -11,7 +11,7 @@ import { surround } from './surround.ts';
 import { canarsieTablet, mixedGlass } from './canarsie.ts';
 import { irtFrame, irtInset } from './irt-frame.ts';
 import { nameLine, placeLine } from './lines.ts';
-import { diamond, placeExtras } from './directions.ts';
+import { diamond, placeExtras, type TabletLayout } from './directions.ts';
 import type { Size } from '../rendering/size.ts';
 
 export { balanceLines } from './lines.ts';
@@ -135,7 +135,7 @@ function groutBed({ x, y, width, height }: View): View {
 function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 'paint' | 'wall') {
     const backdrop = layer === 'wall';
     const finish = random(156);
-    const fieldTint = isGuide(design.tablet) ? .42 : 1;
+    const fieldTint = indForm(design.tablet) === 'guide' ? .42 : 1;
     const irregularity = design.style === 'ind' ? 0.42 : 1;
     const batch = !backdrop && isCanarsie(design.tablet) ? mixedGlass(colors, design.tablet) : undefined;
     // Distorting shared corners in world space keeps adjacent pieces together.
@@ -235,10 +235,12 @@ function nameTablet(design: Design, place: PlaceTile) {
     return { width, height, inset };
 }
 
-function placeTablet(design: Design, place: PlaceTile): Pick<Mosaic, 'width' | 'height' | 'inset'> & { directionWidth?: number } {
+function placeTablet(design: Design, place: PlaceTile): TabletLayout {
     if (!design.tablet) return nameTablet(design, place);
     if (isHistoricTablet(design.tablet)) return historicTablet(design.tablet, design, place);
-    if (isCanarsie(design.tablet)) return canarsieTablet(design.tablet, design, place);
+    if (isCanarsie(design.tablet)) {
+        return { ...canarsieTablet(design.tablet, design, place), captionGrid: { width: 7, height: 7 } };
+    }
     return indTablet(design.tablet, design, place);
 }
 
@@ -248,8 +250,8 @@ export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
     const place = placer(tiles, colors, design, paintFinish(design.tablet) ? 'paint' : 'tile');
 
     const tablet = placeTablet(design, place);
-    const { width, height, inset, directionWidth = width + 2 * inset } = tablet;
-    const strip = placeExtras(design, width / 2, height + inset, directionWidth, place);
+    const { width, height, inset } = tablet;
+    const strip = placeExtras(design, tablet, place);
     // Indices count only the foreground. Wider wallpaper crops prepend
     // more wall tiles, but the same stroke must still land on the same cut.
     for (const { tile, color } of design.paint ?? []) {

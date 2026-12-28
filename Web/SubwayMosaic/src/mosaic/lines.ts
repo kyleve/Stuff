@@ -1,9 +1,10 @@
 import { classicGlyph } from './classic.ts';
 import { captionLetters } from './caption.ts';
 import { ribbonLine } from './ribbon-letters.ts';
+import { pierLine } from './pier-letters.ts';
 import { markerLine } from './ind-marker.ts';
 import { guideLine } from './ind-guide.ts';
-import { isCaption, isGuide, isIndTablet, lettering, maxLength, type Design, type Style } from './design.ts';
+import { indForm, isIndTablet, lettering, maxLength, type Design, type Style } from './design.ts';
 import { rectangle, type Glyph, type PlaceTile, type Polygon } from '../rendering/geometry.ts';
 import { indGlyph, indPitch } from './ind.ts';
 
@@ -69,6 +70,23 @@ export function nameLine(text: string, { style, tablet, ordinals }: Lettering) {
     return typeset(text, form, false, ordinals);
 }
 
+interface Measure {
+    width: number;
+    target?: number;
+    letters: ({ key: string; x: number } & ({ width: number } | { glyph: { width: number } }))[];
+}
+
+function measureLine(text: string, design: Lettering): Measure {
+    if (design.tablet === 'mosaicPier') return pierLine(text);
+    switch (indForm(design.tablet)) {
+        case 'ribbon': return ribbonLine(text);
+        case 'marker': return markerLine(text);
+        case 'squares': return captionLetters(text);
+        case 'guide': return guideLine(text);
+        default: return nameLine(text, design);
+    }
+}
+
 // A name with many narrow letters can look unbalanced even when each line
 // has the same character count. Find the space nearest the visual midpoint.
 export function balanceLines(input: string, design: Lettering): [string, string] {
@@ -78,10 +96,7 @@ export function balanceLines(input: string, design: Lettering): [string, string]
     const normalized = lettering(original, maxLength * 2 + 1).text;
     if (!normalized) return [original, ''];
     const text = original.length === normalized.length ? original : normalized;
-    const { letters, width } = design.tablet === 'indRibbon' ? ribbonLine(normalized)
-        : design.tablet === 'indMarker' ? markerLine(normalized)
-        : isCaption(design.tablet) ? captionLetters(normalized)
-        : isGuide(design.tablet) ? guideLine(normalized) : nameLine(normalized, design);
+    const { letters, width, target = width / 2 } = measureLine(normalized, design);
     let split = Math.ceil(text.length / 2);
     let best = Infinity;
     let index = 0;
@@ -94,7 +109,7 @@ export function balanceLines(input: string, design: Lettering): [string, string]
             // Keep words and raised ordinals intact unless the line limit
             // leaves no such break, including a full 48-character name.
             const center = space ? x + advance / 2 : x;
-            const score = Math.abs(center - width / 2) + (space ? 0 : width);
+            const score = Math.abs(center - target) + (space ? 0 : width);
             if (score < best) {
                 split = index;
                 best = score;
