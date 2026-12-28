@@ -8,15 +8,15 @@
 
 Speeding up one expensive job may save money while leaving developers waiting just as long.
 
-1. **Find what delays a full PR.** [07.1](07.1-measure-ci.md) measures the whole wait and [07.2](07.2-test-performance.md) looks for a small, safe improvement in the tests themselves.
-2. **Reconsider every job boundary.** [07.3](07.3-ci-layouts.md#outcome) compared complete layouts. [07.4](07.4-ci-modes.md) asks whether a cheaper schedule could work for everyone or just for background runs.
+1. **Find what delays a full PR.** [07.1](07.1-measure-ci.md#outcome) measured the whole wait. [07.2](07.2-test-performance.md#outcome) found no clear way to save 30 seconds in the tests themselves.
+2. **Reconsider every job boundary.** [07.3](07.3-ci-layouts.md#outcome) compared complete layouts. [07.4](07.4-ci-modes.md#outcome) recommends one schedule for all full runs.
 3. **Bring one recommendation to the owner.** Preserve the same coverage in every schedule. [07a](07a-ci-migration.md) handles rollout. [08](08-affected-checks.md) evaluates any further savings from test selection.
 
 ## What does a good result look like?
 
 For someone waiting on a bottom PR (one targeting `main`), aim for **under 15 minutes and usually under 10**. Prefer a simple design over extra machinery to hit the softer goal of $3 or less per run. A contributor waiting to merge one PR might want the fastest result. Several agents working in parallel might accept a longer wait for lower cost. Main and other nonblocking work can take longer. Measure whether they delay a contributor’s next PR.
 
-CircleCI is the destination for the remaining Mac checks on GitHub. How to group them and when it is safe to move are open. The [four investigations](README.md#execution-order-and-planning-horizon) build the evidence for this decision. [07.1](07.1-measure-ci.md#outcome) and [07.2](07.2-test-performance.md#outcome) measured the wait and kept the tests unchanged. [07.3](ci-layout-results.md) compared the same work on three layouts. [07.4](07.4-ci-modes.md) compares schedules using those measurements.
+CircleCI is the destination for the remaining Mac checks on GitHub. How to group them and when it is safe to move are open. The [four investigations](README.md#execution-order-and-planning-horizon) build the evidence for this decision. [07.1](07.1-measure-ci.md#outcome) and [07.2](07.2-test-performance.md#outcome) measured the wait and kept the tests unchanged. [07.3](ci-layout-results.md) compared the same work on three layouts. [07.4](ci-schedule-results.md) compared schedules using those measurements.
 
 ## What does each event need?
 
@@ -29,7 +29,7 @@ Use the [event contract](01-run-every-test.md#how-it-works) as the baseline. For
 | Push to `main` | Full checks on the pushed commit. Count time to green separately from release time. | Eligible app archives and a complete Pages refresh. |
 | Manual or scheduled | Run both providers on the same chosen revision for manual validation. | Keep daily audience builds and Flyover recording separate from PR validation. |
 
-A PR title containing `NO-CI` opts out of validation at either position. When an upper PR becomes the bottom PR, require fresh full results even at the same head. Never use an earlier green PR to avoid validating a main push. A [possible Eco request](07.4-ci-modes.md) can change the schedule only. The event still determines which checks must run.
+A PR title containing `NO-CI` opts out of validation at either position. When an upper PR becomes the bottom PR, require fresh full results even at the same head. Never use an earlier green PR to avoid validating a main push. The [single schedule proposal](07.4-ci-modes.md#outcome) keeps these rules intact.
 
 ## Which layouts will we time?
 
@@ -58,7 +58,7 @@ Use the [same inputs](07.3-ci-layouts.md#what-is-open-to-change) to distinguish 
 
 [Two slow Git transfers](ci-layout-results.md#why-did-git-delay-the-result-twice) delayed the current layout on different jobs. Keep checkout time visible when comparing schedules. Both checkout steps run on CircleCI in every layout.
 
-For [Fast and Eco](07.4-ci-modes.md), compare the [whole bill](ci-schedule-inputs.md#what-did-the-two-rounds-cost) and each blocking PR’s wait against giving everyone the direct move. If Eco preserves the same results and wait for less money, consider using it alone. Under [Q-85](README.md#q-85), a second schedule needs at least $1 saved per successful background run within 20 minutes, without slowing a waiting PR. [Paying extra for speed](README.md#q-84) cannot justify two schedules.
+[Fast and Eco](ci-schedule-results.md) found no reason to add a second schedule. Two active snapshot workers would slow waiting PRs. The projected saving of 24–26 cents per successful run falls short of [the $1 background target](README.md#q-85). Giving agents the slower schedule could [help or delay a waiting PR](ci-schedule-results.md#what-if-agents-opt-in). [Paying extra for speed](README.md#q-84) cannot justify two schedules.
 
 ### Which checks actually require a Mac?
 
@@ -84,6 +84,6 @@ Today [`Tool Tests`](../../.github/workflows/ci.yml) reads the outcomes of two j
 
 [06a.5](06a.5-ruby-scope.md#outcome) and [06b](06b-web-tooling.md#outcome) complete the prerequisites for [07.1](07.1-measure-ci.md). The [01 run](01-run-every-test.md#hosted-verification) and [02 inventory](inventory.md) are historical references. Preserve the [grouping rule](README.md#how-should-we-group-ci-checks) through all four investigations.
 
-After 07.4, summarize the results for the owner under [Q-44](README.md#questions-and-resolutions). This is the decision at the end of 07, with no further trial. Include a check-to-job map, timings, costs, failures and uncovered events. Recommend the simplest layout supported by comparable runs. Compare both single schedules before recommending a split. Prefer the direct move when regrouping adds no measured benefit. If evidence is incomplete or coverage differs, leave affected jobs in place and identify the gap. No provider, trigger, protection or selection change here.
+Use the [07.4 recommendation](07.4-ci-modes.md#outcome) and summarize the results for the owner under [Q-44](README.md#questions-and-resolutions). This is the decision at the end of 07, with no further trial. Include a check-to-job map, timings, costs, failures and uncovered events. Recommend the simplest layout supported by comparable runs. Start with the direct move and account for the [limits of the timing evidence](ci-schedule-results.md#how-close-was-the-replay). If evidence is incomplete or coverage differs, leave affected jobs in place and identify the gap. No provider, trigger, protection or selection change here.
 
 [US-01–05 and R-01, R-03, R-06, R-10, R-12, R-15–16, R-19 and R-21](README.md#requirements) apply. Respect [X-01–03](README.md#not-required-and-explicitly-avoided). [Q-13–14, Q-43–44, Q-61, Q-78–79 and Q-84–85](README.md#questions-and-resolutions) track the follow-up decisions.

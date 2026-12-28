@@ -8,7 +8,7 @@
 
 A provider move can turn a missing check into a green PR or make an expensive retry disappear from the weekly report.
 
-1. **Implement the full layout agreed in 07.** Move remaining Mac validation to CircleCI. Keep upper PR checks light and preserve full runs for bottom PRs and main. Start with one schedule unless the owner approved a second after [07.4](07.4-ci-modes.md).
+1. **Implement the full layout agreed in 07.** Move remaining Mac validation to CircleCI. Keep upper PR checks light and preserve full runs for bottom PRs and main. [07.4](07.4-ci-modes.md#outcome) recommends one schedule.
 2. **Prove the new jobs catch the same failures.** Run the replacements alongside the current checks before switching required results.
 3. **Verify reporting and recovery.** Count every validation attempt and show how to restore the previous gates before retiring them.
 
@@ -47,7 +47,7 @@ The [local verifier trial](ci-layout-results.md#why-did-git-delay-the-result-twi
 
 The [PR cost collector](../../Tools/Reports/ci_cost_circleci.py) recognizes specific CircleCI workflow names and requires `iOS CI` to record success. In a [synthetic replay](README.md#what-did-the-workflow-rename-hide), changing one workflow name made a failed attempt and its retry disappear from the PR totals.
 
-[07.3 replayed real workflow records](ci-layout-results.md#how-did-we-check-cost) as PR inputs. The collector ignored every trial name. Verify the chosen names against both old and new records before switching.
+[07.3 replayed real workflow records](ci-layout-results.md#how-did-we-check-cost) as PR inputs. The collector ignored every trial name. [07.4](ci-schedule-results.md#would-the-report-catch-a-missing-failure) found that renaming just the failed attempt can leave a plausible green row while hiding 11,516 credits. Compare each attempt’s ID, status and price with the original workflow records, including failures and cancellations. Check the expected list before filtering by name. Verify old and new names before switching.
 
 ![The same synthetic PR costs 120 credits and takes 50 seconds. An unrecognized workflow name hides both web attempts and yields 100 credits and 30 seconds in the report.](illustrations/ci-retry.svg)
 
