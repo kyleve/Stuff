@@ -1,3 +1,4 @@
+import { historicQueens } from './studies/queens-boulevard.ts';
 import { studies } from './stations.ts';
 
 // These are dates of a photograph, event or published account, not
@@ -8,9 +9,7 @@ const renamed = {
     'Pacific Street': 'Gold letters preserve the old BMT name at Atlantic Av–Barclays Center. The Fourth Avenue platforms opened in 1915.',
     'To Hudson Tubes': 'Cortlandt Street pointed to the Hudson & Manhattan Railroad. Hudson Terminal preceded today’s World Trade Center PATH station.',
     'To Vernon Avenue': 'The Flushing Line still pointed to Vernon Avenue after the street became Vernon Boulevard.',
-    '65 St · Rowan Street': 'Look below the tablet. The exit strip gives the older name of 65th Street in Woodside.',
-    '23 St · Ely Avenue': 'The two names at Court Square refer to one street. Ely Avenue became 23rd Street when Queens renumbered its roads.',
-    'Van Wyck Boulevard': 'The boulevard name predates the expressway. The smaller strip below gives the station’s current name, Briarwood.',
+    ...Object.fromEntries(historicQueens.map(entry => [entry.name, entry.note])),
 };
 
 const period = {

@@ -1,20 +1,30 @@
 import { rectangle, type PlaceTile, type Polygon } from '../rendering/geometry.ts';
 import { classicGlyph } from './classic.ts';
 import type { Design } from './design.ts';
+import { indGlyph } from './ind.ts';
 
 // The black-and-white strip under the Lorimer tablet uses the same
 // individual glazed squares as the IND street captions. A space is a
 // blank tile. A suffix and its underline fit on a single tile together.
-function inscription(text: string) {
+export function captionLetters(text: string, keepSpace = false) {
     const keys = text.match(/(?<=\d)(?:ST|ND|RD|TH)\b|./g) ?? [];
-    return keys.filter((key, index) => key !== ' ' || keys[index - 1]?.length !== 2);
+    let width = 0;
+    const letters = keys.map((key, index) => {
+        const x = width;
+        // Retain the position of a suppressed space for line balancing.
+        const blank = !keepSpace && key === ' ' && keys[index - 1]?.length === 2;
+        if (!blank) width++;
+        return { key, x, width: blank ? 0 : 1 };
+    });
+    return { letters, width };
 }
 
-function mark(key: string) {
+function mark(key: string, ind: boolean) {
     const ink: Polygon[] = [];
     function letter(ch: string, x: number, top: number, w: number, h: number) {
-        const { face, width } = classicGlyph(ch, true, 1, true);
-        for (const shape of face) ink.push(shape.map(([u, v]) => [x + u * w / width, top + v * h / 16]));
+        const { face, width } = ind ? indGlyph(ch, 0, 'print') : classicGlyph(ch, true, 1, true);
+        const cap = ch === ',' ? 18 : 16;
+        for (const shape of face) ink.push(shape.map(([u, v]) => [x + u * w / width, top + v * h / cap]));
     }
     if (key.length === 2) {
         letter(key[0], .14, .09, .32, .32);
@@ -46,17 +56,54 @@ function end(head: boolean, right: boolean) {
 
 export function captionStrip(design: Design, pitch: number) {
     const squares: Polygon[][] = [];
+    const ind = design.style === 'ind';
     for (const { text, arrow } of design.directions ?? []) {
         if (squares.length) squares.push([]);
         if (arrow !== 'none') squares.push(...end(arrow !== 'right', false));
-        squares.push(...inscription(text).map(mark));
+        // Grand and Elmhurst Avenues leave a black square
+        // between TH and AVE. The shorter numbered streets close that gap.
+        for (const { key, width } of captionLetters(text, design.tablet === 'indOpen').letters) {
+            if (width) squares.push(mark(key, ind));
+        }
         if (arrow !== 'none') squares.push(...end(arrow !== 'left', true));
     }
-    if (!squares.length) return;
+    if (squares.length) return row(squares, pitch);
+}
+
+export function captionName(design: Design, pitch: number, place: PlaceTile) {
+    const spaced = design.tablet === 'indSpaced';
+    const text = design.line2 ? [design.text, design.line2] : [design.text];
+    const lines = text.map(value => {
+        const squares: Polygon[][] = [];
+        for (const { key, width } of captionLetters(value).letters) {
+            if (!width) continue;
+            if (spaced) squares.push([]);
+            squares.push(mark(key, true));
+        }
+        if (spaced) squares.push([]);
+        return squares;
+    });
+    // Both lines cover the same rectangular bed. Use blank end tiles
+    // to keep their joints aligned, even when just one square is spare.
+    const columns = Math.max(...lines.map(line => line.length));
+    const width = columns * pitch;
+    lines.forEach((line, index) => {
+        const first = Math.floor((columns - line.length) / 2);
+        const padded = Array.from({ length: columns }, (_, i) => line[i - first] ?? []);
+        drawSquares(padded, 0, pitch * index, pitch, place);
+    });
+    return { width, height: pitch * lines.length };
+}
+
+function drawSquares(squares: Polygon[][], x: number, y: number, pitch: number, tile: PlaceTile) {
+    squares.forEach((print, i) => tile(rectangle(x + i * pitch, y, pitch, pitch), 'caption', 0, print));
+}
+
+function row(squares: Polygon[][], pitch: number) {
     const width = pitch * squares.length;
     function draw(cx: number, cy: number, tile: PlaceTile) {
         const x = cx - width / 2, y = cy - pitch / 2;
-        squares.forEach((print, i) => tile(rectangle(x + i * pitch, y, pitch, pitch), 'caption', 0, print));
+        drawSquares(squares, x, y, pitch, tile);
         return { x, y, width, height: pitch };
     }
     return { width, height: pitch, draw };

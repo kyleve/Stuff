@@ -6,7 +6,7 @@ import type { BaySign } from '../signs/bay/bay-art.ts';
 import { setupBayControls, visibleBay } from './bay-controls.ts';
 import { bayLink, readBay, validateBay } from '../signs/bay/bay-links.ts';
 import { reflectsTube } from '../mosaic/walls/platform-depth.ts';
-import { colorsFor, finishKeys, groutColor, overheadLevel, initial, isHistoricTablet, princeStreet, lettering, maxLength, maxPaint, panelName, styles, tablets, tabletStyle, type Design, type Direction, type Motif, type Style, type Tablet, type TileColor } from '../mosaic/design.ts';
+import { colorsFor, finishKeys, groutColor, overheadLevel, initial, isCaption, isHistoricTablet, princeStreet, lettering, maxLength, maxPaint, panelName, styles, tablets, tabletStyle, type Design, type Direction, type Motif, type Style, type Tablet, type TileColor } from '../mosaic/design.ts';
 import type { Painting } from '../rendering/paint.worker.ts';
 import { fullscreenFrame, setupFullscreen, shadePanel } from './fullscreen.ts';
 import { setupExport } from './export.ts';
@@ -25,6 +25,7 @@ import { selectPanel, setupPickers, updateWall } from './pickers.ts';
 
 const second = byId<HTMLInputElement>('second');
 const layout = byId<HTMLSelectElement>('layout');
+const secondWrap = byId('second-wrap');
 const labels = [0, 1].map(i => ({
     field: byId<HTMLInputElement>('direction-' + i),
     arrow: byId<HTMLSelectElement>('arrow-' + i),
@@ -122,7 +123,8 @@ function updatePalette() {
         const options = (Object.keys(tablets) as Tablet[])
             .filter(key => tabletStyle(key) === design.style)
             .map(key => new Option(tablets[key], key));
-        tablet.replaceChildren(new Option(design.style === 'irt' ? 'Woven border' : 'Standard border', ''), ...options);
+        if (design.style === 'ind') tablet.replaceChildren(...options, new Option('IND · Wide spacing', ''));
+        else tablet.replaceChildren(new Option(design.style === 'irt' ? 'Woven border' : 'Standard border', ''), ...options);
         frameStyle = design.style;
         byId('tablet-picker').hidden = !options.length;
     }
@@ -138,7 +140,7 @@ function updatePalette() {
         input.setAttribute('aria-label', p.name);
         const label = input.labels![0];
         label.title = p.name;
-        label.style.setProperty('--base', p.field);
+        label.style.setProperty('--base', isCaption(design.tablet) ? p.outer : p.field);
         label.style.setProperty('--stripe', design.style === 'ind' ? p.outer : p.trim);
         label.style.setProperty('--end', design.style === 'ind' ? p.letter : p.accent);
     });
@@ -146,7 +148,9 @@ function updatePalette() {
     const palette = colorsFor(design);
     for (const input of colors) {
         const key = input.dataset.color as TileColor | 'grout';
-        input.parentElement!.hidden = design.style === 'ind' && ['trim', 'rim', 'accent'].includes(key);
+        input.parentElement!.hidden = design.style === 'ind' && (['trim', 'rim'].includes(key)
+            || key === 'accent' && design.tablet !== 'indMixed'
+            || isCaption(design.tablet) && key === 'outer');
         input.value = key === 'grout' ? groutColor(design) : palette[key];
     }
     for (const key of finishKeys) {
@@ -324,7 +328,7 @@ async function refresh() {
 }
 
 function lines(enabled: boolean) {
-    byId('second-wrap').hidden = layout.hidden = !enabled;
+    secondWrap.hidden = !enabled;
     byId('add-line').hidden = enabled;
     name.maxLength = enabled ? maxLength : 2 * maxLength;
     if (!enabled) second.value = '';
@@ -337,8 +341,9 @@ function edit(changes: Partial<Design> = {}) {
     // it. The plain panel's links, initials and exports only use its own name.
     const panel = next.tablet === 'panel';
     const input = lettering(panel ? panelName : name.value, name.maxLength);
-    const auto = layout.hidden && input.text.length > maxLength;
-    const [text, last] = auto ? balanceLines(input.text, next.style, next.ordinals) : [input.text, panel ? '' : second.value];
+    layout.hidden = secondWrap.hidden || isCaption(next.tablet);
+    const auto = secondWrap.hidden && input.text.length > maxLength;
+    const [text, last] = auto ? balanceLines(input.text, next) : [input.text, panel ? '' : second.value];
     const { error } = input;
     const extra = last.trim() ? lettering(last) : undefined;
     let problem = name.value.trim() ? error : '';
@@ -352,7 +357,7 @@ function edit(changes: Partial<Design> = {}) {
     });
     design = {
         ...next, text: problem ? '' : text, line2: extra?.text,
-        layout: auto || layout.value !== 'subtitle' ? 'equal' : 'subtitle',
+        layout: layout.hidden || layout.value !== 'subtitle' ? 'equal' : 'subtitle',
         directions, wear: slider.valueAsNumber / 100,
     };
     byId('length').textContent = auto ? 'Auto · 2 lines' : name.value.length + ' / ' + name.maxLength;
@@ -659,7 +664,8 @@ compact.onchange = reframe;
 setupFullscreen(reframe);
 
 for (const input of eras) input.onchange = () => recut({
-    style: input.value as Style, palette: 0, colors: undefined, tablet: undefined, ordinals: undefined,
+    style: input.value as Style, palette: 0, colors: undefined, ordinals: undefined,
+    tablet: input.value === 'ind' ? 'indName' : undefined,
 });
 for (const input of document.querySelectorAll<HTMLInputElement>('[name="background"]')) {
     input.onchange = () => {
@@ -708,7 +714,7 @@ byId('remove-line').onclick = () => {
     recut();
 };
 function balance() {
-    const parts = balanceLines([name.value, second.value].join(' '), design.style, design.ordinals);
+    const parts = balanceLines([name.value, second.value].join(' '), design);
     lines(true);
     [name.value, second.value] = parts;
     layout.value = 'equal';
@@ -748,7 +754,7 @@ function beforeReset() {
     const wasEdited = changed.has(family);
     const address = location.href;
     const draft = drafts.get(family) ?? {
-        ...design, text: name.value, line2: layout.hidden ? undefined : second.value,
+        ...design, text: name.value, line2: secondWrap.hidden ? undefined : second.value,
         directions: labels.map(({ field, arrow }) => ({ text: field.value, arrow: arrow.value as Direction['arrow'] })),
     };
     const panel = document.querySelector('[role="tab"][aria-selected="true"]')!.getAttribute('aria-controls')!;

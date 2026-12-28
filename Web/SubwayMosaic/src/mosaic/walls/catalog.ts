@@ -1,4 +1,5 @@
 import { canarsieWalls, trackWalls } from './canarsie-catalog.ts';
+import { indWalls } from './ind-catalog.ts';
 import { vintageWalls } from './vintage-catalog.ts';
 import { lostWalls } from './lost-catalog.ts';
 import { platformWalls } from './platform-catalog.ts';
@@ -21,14 +22,7 @@ export const backgrounds = {
     ...canarsieWalls,
     bushwickPier: { title: 'Bushwick · Pillar', photo: commons + 'Bushwick_Avenue_Aberdeen_Street_Mosaic_Pillar.jpg' },
     cypress: { title: 'Cypress Av', photo: subway + '88860' },
-    museum: { title: '81 St · Museum', photo: commons + '81_Street_wall_vc.jpg' },
-    penn: { title: '34 St · Penn', photo: commons + '34_Street_IND_wall_vc.jpg' },
-    purple: { title: '46 St · Steinway St', photo: commons + 'IND_Queens_Boulevard_46th_Street_Mosaic.jpg' },
-    green: { title: 'Carroll St', photo: commons + 'IND_Carroll_Street_Mosaic.jpg' },
-    blue: { title: 'Grand Av', photo: commons + 'Grand_Av_wall_vc.jpg' },
-    woodhaven: { title: 'Woodhaven Blvd', photo: commons + 'Wood_haven_Blvd_Station_Mosaic_Tile.jpg' },
-    claret: { title: '182–183 Sts', photo: commons + 'IND_Concourse_182nd-183rd_Streets_Mosaic_Name_Tablet.jpg' },
-    maize: { title: 'Nostrand Av', photo: commons + 'IND_Fulton_Nostrand_Avenue_Mosaic_Name_Tablet.jpg' },
+    ...indWalls,
     ...originalWalls,
     caravels: { title: 'Columbus · Ships', photo: 'https://forgotten-ny.com/wp-content/gallery/original-28-2-columbus-tablets/columbusterracotta.jpg' },
     ...platformWalls,

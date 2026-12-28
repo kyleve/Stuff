@@ -15,12 +15,15 @@ const museum: Design = {
 };
 
 void test('balance favors word breaks nearest the measured center and respects both line limits', () => {
-    assert.deepEqual(balanceLines('WW I III IIII IIII', 'ind'), ['WW I', 'III IIII IIII']);
-    assert.deepEqual(balanceLines('81ST ST.·MUSEUM OF NATURAL HISTORY.', 'ind'), [museum.text, museum.line2]);
-    assert.deepEqual(balanceLines('  Coney   Island ', 'irt'), ['Coney', 'Island']);
-    assert.deepEqual(balanceLines('X', 'dual'), ['X', '']);
+    assert.deepEqual(balanceLines('WW I III IIII IIII', museum), ['WW I', 'III IIII IIII']);
+    for (const tablet of ['indCaption', 'indSpaced', 'indFramed'] as const) {
+        assert.deepEqual(balanceLines('WW I III IIII IIII', { style: 'ind', tablet }), ['WW I III', 'IIII IIII']);
+    }
+    assert.deepEqual(balanceLines('81ST ST.·MUSEUM OF NATURAL HISTORY.', museum), [museum.text, museum.line2]);
+    assert.deepEqual(balanceLines('  Coney   Island ', coney), ['Coney', 'Island']);
+    assert.deepEqual(balanceLines('X', initial), ['X', '']);
     const full = 'W'.repeat(maxLength) + 'I'.repeat(maxLength);
-    assert.deepEqual(balanceLines(full, 'dual'), ['W'.repeat(maxLength), 'I'.repeat(maxLength)]);
+    assert.deepEqual(balanceLines(full, initial), ['W'.repeat(maxLength), 'I'.repeat(maxLength)]);
 });
 
 void test('both lines can use the full cap height, or shrink only the subtitle', () => {

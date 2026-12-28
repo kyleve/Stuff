@@ -36,8 +36,6 @@ const commons: CommonsPhoto[] = [
     ...studies.map(item => item.photo),
     // Mosaics
     ['2d', 'Pacific_Street_BMT_4th_Avenue_Mosaics_One.jpg'],
-    ['ad', '23rd_Street_Ely_Avenue_Station_Mosaic_Tile.jpg'],
-    ['dc', 'Briarwood-Van_Wyck_Station_Mosaic_Tile.jpg'],
     ['3e', '81_Street_wall_vc.jpg'],
     ['d4', 'Prince_Street_BMT_002.JPG'],
     ['36', '72nd_Street_IRT_Broadway_001.JPG'],
@@ -46,9 +44,7 @@ const commons: CommonsPhoto[] = [
     ['5c', 'IND_Eighth_23rd_Street_Mosaic_Name_Tablet.jpg'],
     ['eb', '116th_Street_Columbia_University_Mosaic_Tile.jpg'],
     ['1a', 'Canal_Street_Mosaic_Tile.jpg'],
-    ['00', 'IND_Queens_Boulevard_Grand_Avenue-Newton_Mosaic.jpg'],
     ['1c', 'Wall_Street_Mosaic_Tile.jpg'],
-    ['a9', 'IND_Queens_Boulevard_46th_Street_Mosaic.jpg'],
     ['ec', 'Christopher_Street_Sheridan_Square_Mosaic_Tile.jpg'],
     ['d2', 'Spring_Street_Station_Mosaic_Tile_007.jpg'],
     ['e0', 'NYCS_IRT_LexAve_AstorPl_WallTiles01.jpg'],
@@ -66,8 +62,6 @@ const commons: CommonsPhoto[] = [
     ['66', 'Cypress_mosaic_straight_view.jpg'],
     ['d1', '34th_Street_Penn_Station_Mosaic_Tile.jpg'],
     ['b1', '50th_Street_Station_Mosaic_Tile.jpg'],
-    ['5b', 'IND_Queens_Boulevard_Steinway_Street_Mosaic.jpg'],
-    ['35', 'Woodhaven_Blvd_Mosaic_Tile.jpg'],
     ['06', 'IND_Carroll_Street_Mosaic.jpg'],
     ['eb', 'IND_Fulton_Nostrand_Avenue_Mosaic_Name_Tablet.jpg'],
     ['71', 'IND_Concourse_182nd-183rd_Streets_Mosaic_Name_Tablet.jpg'],
@@ -117,10 +111,8 @@ for (const [directory, file, width = 960, thumbnail] of commons) {
     photos['https://commons.wikimedia.org/wiki/File:' + file] = base + path;
 }
 
-for (const file of ['vernon.jpg', 'rowan.jpg']) {
-    const photo = 'https://forgotten-ny.com/wp-content/uploads/2012/01/' + file;
-    photos[photo] = photo;
-}
+const vernon = 'https://forgotten-ny.com/wp-content/uploads/2012/01/vernon.jpg';
+photos[vernon] = vernon;
 
 photos['https://www.nycsubway.org/perl/show?7911'] =
     'https://images.cf.nycsubway.org/images/i7000/img_7911.jpg';

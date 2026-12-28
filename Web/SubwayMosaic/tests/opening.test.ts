@@ -28,7 +28,7 @@ void test('the opening route has 28 distinct editable stops including the origin
 void test('plaques reletter only the wall and remain independent of ordinals and brush strokes', () => {
     const original = stations.find(s => s.design.background === 'eagle')!.design;
     assert.equal(plaqueText(original.background!), '33');
-    assert.deepEqual(balanceLines('33RD ST MTA', 'irt', true), ['33RD ST', 'MTA']);
+    assert.deepEqual(balanceLines('33RD ST MTA', { style: 'irt', ordinals: true }), ['33RD ST', 'MTA']);
     assert.ok(typeset(original.text, 'irt', false, original.ordinals).width < typeset(original.text, 'irt').width);
     const edited = { ...original, badge: 'K7', paint: [{ tile: 15, color: '#00ffcc' }] };
     const hash = new URL(editableLink(edited, 'https://example.org')).hash;

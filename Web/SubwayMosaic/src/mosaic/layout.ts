@@ -5,10 +5,11 @@ import { random, rectangle, type Material, type PlaceTile, type Point, type Poly
 import { colorsFor, isCanarsie, isHistoricTablet, paintFinish, type Design, type Palette } from './design.ts';
 import { noise } from '../rendering/noise.ts';
 import { indPitch } from './ind.ts';
+import { indTablet } from './ind-tablet.ts';
 import { surround } from './surround.ts';
 import { canarsieTablet, mixedGlass } from './canarsie.ts';
 import { irtFrame, irtInset } from './irt-frame.ts';
-import { placeLine, typeset } from './lines.ts';
+import { nameLine, placeLine } from './lines.ts';
 import { diamond, placeExtras } from './directions.ts';
 import type { Size } from '../rendering/size.ts';
 
@@ -17,6 +18,7 @@ export { balanceLines } from './lines.ts';
 export interface Tile {
     shape: Polygon;
     material: Material;
+    stencil?: true;
     x: number;
     y: number;
     rgb: [number, number, number];
@@ -156,6 +158,7 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
         const rgb: Tile['rgb'] = [(hex >> 16) + shade + hue, ((hex >> 8) & 255) + shade, (hex & 255) + shade - hue];
         const tile: Tile = { shape, material: backdrop ? 'wall' : material, x, y, rgb, elevation,
             tiltX: dice() - 0.5, tiltY: dice() - 0.5, gloss: dice() };
+        if (backdrop && material === 'print') tile.stencil = true;
         tiles.push(tile);
         if (print?.length) {
             // A fired letter can be repainted, but shares the square's
@@ -169,7 +172,8 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
                 return [at(0), at(1)];
             };
             for (const mark of print) {
-                tiles.push({ ...tile, shape: mark.map(onTile), material: 'print', rgb: [dye >> 16, (dye >> 8) & 255, dye & 255] });
+                tiles.push({ ...tile, shape: mark.map(onTile), material: 'print',
+                    rgb: [dye >> 16, (dye >> 8) & 255, dye & 255] });
             }
         }
     };
@@ -183,8 +187,8 @@ function nameTablet(design: Design, place: PlaceTile) {
     const early = style === 'irt';
     const pitch = ind ? indPitch : 1;
     const inset = ind ? 4 * pitch : early ? irtInset : 8;
-    const first = typeset(design.text, style, false, design.ordinals);
-    const second = design.line2 ? typeset(design.line2, style, false, design.ordinals) : undefined;
+    const first = nameLine(design.text, design);
+    const second = design.line2 ? nameLine(design.line2, design) : undefined;
     const subtitle = second && design.layout === 'subtitle';
     const scale = subtitle ? 10 * pitch / 16 : 1;
     const run = Math.max(first.width, (second?.width ?? 0) * scale);
@@ -232,7 +236,8 @@ function nameTablet(design: Design, place: PlaceTile) {
 function placeTablet(design: Design, place: PlaceTile): Pick<Mosaic, 'width' | 'height' | 'inset'> & { directionWidth?: number } {
     if (!design.tablet) return nameTablet(design, place);
     if (isHistoricTablet(design.tablet)) return historicTablet(design.tablet, design, place);
-    return canarsieTablet(design.tablet, design, place);
+    if (isCanarsie(design.tablet)) return canarsieTablet(design.tablet, design, place);
+    return indTablet(design.tablet, design, place);
 }
 
 export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
@@ -269,6 +274,7 @@ export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
     layWall(pattern, design, {
         ...subject, area: pattern.area, crop: wallCrop(mosaic), white: colors.wall,
         tile: (shape, color, elevation) => backdrop(shape, 'wall', elevation, undefined, color),
+        stencil: (shape, color) => backdrop(shape, 'print', 0, undefined, color),
     }, backdrop);
     mosaic.tiles = wall.concat(tiles);
     return mosaic;

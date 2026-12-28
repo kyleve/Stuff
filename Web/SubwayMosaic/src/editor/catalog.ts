@@ -1,9 +1,9 @@
 import { streetEras, validateStreet } from '../streets/street.ts';
 import { backgroundFor, plaqueText } from '../mosaic/walls/catalog.ts';
-import { canarsie } from '../mosaic/canarsie-stations.ts';
+import { routes } from '../mosaic/stations.ts';
 import { lostCollections } from '../mosaic/history.ts';
 import { openingStops } from '../mosaic/opening.ts';
-import { isHistoricTablet, trackPanelFrame, lettering, maxLength, styles } from '../mosaic/design.ts';
+import { isCaption, isHistoricTablet, trackPanelFrame, lettering, maxLength, styles } from '../mosaic/design.ts';
 import { balanceLines } from '../mosaic/lines.ts';
 import { systems, systemFor, allFamilies, bayStyle, examplesFor, familyKeys } from '../signs/agencies.ts';
 import { validateBay } from '../signs/bay/bay-links.ts';
@@ -18,6 +18,7 @@ function platformSign(tablet: string | undefined) {
 function description(design: Artwork) {
     if (!('kind' in design)) {
         if (design.tablet === 'pillar') return 'Stacked enamel plate';
+        if (isCaption(design.tablet)) return 'IND tile caption';
         if (trackPanelFrame(design.tablet)) return 'Trackside frieze';
         if (design.tablet === 'enamel' || design.tablet === 'serifEnamel') return 'Enamel plate';
         if (design.tablet === 'stencil') return 'Stencil';
@@ -129,12 +130,10 @@ export const series: Collection[] = [
         sequence: openingStops,
         includes: item => item.family === 'mosaic' && openingStops.includes(item.name),
     },
-    {
-        name: 'Canarsie Line',
-        note: 'Follow the L from Eighth Avenue to Bushwick. Compare the name tablets, exit arrows and pillar lettering.',
-        sequence: canarsie.map(entry => entry.name), history: true,
-        includes: item => item.family === 'mosaic' && canarsie.some(entry => entry.name === item.name),
-    },
+    ...routes.map(({ name, note, entries }) => ({
+        name, note, sequence: entries.map(entry => entry.name), history: true,
+        includes: (item: Example) => item.family === 'mosaic' && entries.some(entry => entry.name === item.name),
+    })),
     ...lostCollections.map(({ name, note, names }) => ({
         name, note, sequence: names, history: true,
         includes: (entry: Example) => entry.family === 'mosaic' && names.includes(entry.name),
@@ -204,7 +203,7 @@ export function tryText(design: Artwork, text: string): Artwork | undefined {
         const input = lettering(name, maxLength * 2);
         if (input.error) return;
         const wrap = input.text.length > maxLength || (design.line2 && input.text.includes(' '));
-        const [first, second] = wrap ? balanceLines(input.text, design.style, design.ordinals) : [input.text, ''];
+        const [first, second] = wrap ? balanceLines(input.text, design) : [input.text, ''];
         return {
             ...design, tablet: design.tablet === 'panel' ? 'broadway' : design.tablet,
             text: first, line2: second || undefined, layout: second ? design.layout ?? 'equal' : undefined,

@@ -65,6 +65,17 @@ void test('a fired caption has paintable strokes without changing the relief of 
     assert.notDeepEqual(printed.pixels, blank.pixels);
 });
 
+void test('a stenciled wall retains the relief of the tiles under the lettering', () => {
+    const sign = compose(stations.find(s => s.design.background === 'elmhurstHospital')!.design);
+    const view = framing(sign, true);
+    const plain = { ...sign, tiles: sign.tiles.filter(t => !t.stencil) };
+    const ink = render(sign, view, 460, true);
+    const blank = render(plain, view, 460, true);
+    assert.deepEqual(ink.relief.data, blank.relief.data);
+    assert.notDeepEqual(ink.pixels, blank.pixels);
+    assert.equal(svg(sign, view, false), svg(plain, view, false));
+});
+
 void test('swapping walls preserves the painted foreground, transparent PNG pixels and SVG paths', () => {
     const design: Design = {
         ...initial, text: 'I', directions: [{ text: 'CENTRAL PARK', arrow: 'right' }],
@@ -98,6 +109,29 @@ void test('old links keep their original tile and panel extensions, independentl
     for (const invalid of ['', 'other', 'constructor', 'plain&background=prince']) {
         assert.equal(readDesign(hash + '&background=' + invalid), undefined);
     }
+});
+
+void test('unequal caption lines cover their full backing with aligned printable squares', () => {
+    const sample = stations.find(s => s.name === 'Elmhurst Av · Tile caption')!.design;
+    const mosaic = compose({ ...sample, line2: 'AVE' });
+    const squares = mosaic.tiles.filter(t => t.material === 'caption');
+    const columns = squares.filter(t => t.y < mosaic.height / 2);
+    const lower = squares.filter(t => t.y >= mosaic.height / 2);
+    assert.equal(columns.length, 8);
+    assert.deepEqual(lower.map(t => t.shape[0]), columns.map(t => t.shape[3]));
+    assert.equal((svg(mosaic, framing(mosaic, false), false).match(/<polygon /g) ?? []).length,
+        mosaic.tiles.filter(t => t.material !== 'wall').length);
+});
+
+void test('a painted exit in an earlier shared link still lands on the original arrowhead', () => {
+    const link = '#v=1&name=46TH+ST.&style=ind&palette=0&wear=0.3&background=purple&sign=48TH+ST&arrow=left&outer=%2349436c&paint=1q3f80001';
+    const design = readDesign(link)!;
+    assert.equal(design.tablet, undefined);
+    const { tiles } = compose(design);
+    const stroke = tiles.filter(t => t.material !== 'wall')[2235];
+    assert.equal(stroke.material, 'ivory');
+    assert.deepEqual(stroke.rgb, [248, 0, 1]);
+    assert.equal(stroke.shape.length, 7);
 });
 
 void test('City Hall uses Roman brick across templates while honoring a custom wall color', () => {

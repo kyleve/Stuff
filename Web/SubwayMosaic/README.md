@@ -126,6 +126,14 @@ At Lorimer Street compare the [name tablet](https://commons.wikimedia.org/wiki/F
 
 Compare the [Montrose lettering](https://commons.wikimedia.org/wiki/File:Montrose_Avenue_Mosaic_Tile_005.jpg) with the [initial in the upper band](https://commons.wikimedia.org/wiki/File:Montrose_Av_mosaic_vc.jpg). **Wall → Plaque lettering** changes the initial separately. The [Bushwick pillar](https://commons.wikimedia.org/wiki/File:Bushwick-Aberdeen_Mosaic_Pillar-3.JPG) has a narrower alphabet than the two-line wall tablet. The platform around it is illustrative. [Leo Shirky’s walk along the line](https://secretsofthesubway.com/2020/08/19/l-bmt-canarsie-line/) shows how the frieze, name tablets and smaller exits vary within a stop.
 
+## Follow Queens Boulevard
+
+Choose **Queens Boulevard** in **Collections** or the NYC archive. At 46 St compare the [48th Street exit](https://commons.wikimedia.org/wiki/File:IND_Queens_Boulevard_46th_Street_Mosaic.jpg) with [46th Street in the other direction](https://commons.wikimedia.org/wiki/File:46th_Street_Station_Mosaic_Tile.jpg) and the [name alone](https://commons.wikimedia.org/wiki/File:46th_Street_Station_Mosaic_Tile_001.jpg). Change the destination and arrow under **Directions**.
+
+**Design → Frame** includes both the large name tablet and the small captions repeated along IND walls. At [Queens Plaza](https://commons.wikimedia.org/wiki/File:IND_Queens_Boulevard_Queens_Plaza_Tile_Caption.jpg), each letter is separated by a blank square. At [Elmhurst Avenue](https://commons.wikimedia.org/wiki/File:Elmhurst_Avenue_-_City_Hospital_Mosaic-2.jpg) the [hospital stencil](https://forgotten-ny.com/2015/12/elmhurst-hospital-subway-sign/) belongs to the wall beside the Britton Avenue exit. Choose the other Elmhurst wall for plain tile there.
+
+Earlier shared designs keep their original letter spacing and tile numbering so the brush still colors the same piece. Select **IND · Wide spacing** for that layout.
+
 ## Explore early New York tilework
 
 Choose **Collections** → **72 St · Broadway** for the 1, 2 and 3. Look for the decorative wall, an editable name, the column lettering and the stairs to the local and express tracks.

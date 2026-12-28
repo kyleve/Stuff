@@ -1,5 +1,6 @@
 import { classicGlyph } from './classic.ts';
-import { lettering, maxLength, type Style } from './design.ts';
+import { captionLetters } from './caption.ts';
+import { isCaption, isIndTablet, lettering, maxLength, type Design, type Style } from './design.ts';
 import { rectangle, type Glyph, type PlaceTile, type Polygon } from '../rendering/geometry.ts';
 import { indGlyph, indPitch } from './ind.ts';
 
@@ -17,22 +18,40 @@ function suffix(key: string, seed: number, cast: boolean, enamel: boolean): Glyp
     return { width, face, outline: [...half(a.outline, 0), ...half(b.outline, a.width / 2 + 1)] };
 }
 
-export function typeset(text: string, style: Style, cast = false, ordinals: boolean | 'enamel' = false) {
-    const ind = style === 'ind';
+// Count gaps in whole squares so letters stay on the field grid. At
+// 46 St the dot sits under the T's right arm. At Steinway the final
+// three diagonals nest before the wider space separating the two words.
+function stationGap(previous: string, key: string) {
+    if (key === ' ' && previous.length === 1) return 2;
+    if (key === ' ' || previous === ' ') return 0;
+    if (key.length === 2) return 2;
+    if (previous === 'T' && key === '.') return -1;
+    if (previous === 'S' && key === 'T') return 0;
+    if (['AV', 'VA', 'WA', 'AY', 'AT', 'TA'].includes(previous + key)) return -1;
+    return 1;
+}
+
+export function typeset(text: string, style: Style | 'indName' | 'indUnruled', cast = false, ordinals: boolean | 'enamel' = false) {
+    const name = style === 'indName' || style === 'indUnruled';
+    const ind = style === 'ind' || name;
     const early = style === 'irt';
     const gap = ind ? 2 * indPitch : early ? 2.15 : 2.86;
     const keys = ind || ordinals ? (text.match(/(?<=\d)(?:ST|ND|RD|TH)\b|./g) ?? []) : Array.from(text);
     let width = 0;
     const letters = keys.map((key, i) => {
         const seed = 7319 + 1337 * i + key.charCodeAt(0);
-        let glyph = ind ? indGlyph(key, seed) : key.length === 2 ? suffix(key, seed, cast, ordinals === 'enamel')
+        let glyph = ind ? indGlyph(key, seed, style === 'indUnruled' ? 'unruled' : name ? 'tablet' : 'standard')
+            : key.length === 2 ? suffix(key, seed, cast, ordinals === 'enamel')
             : classicGlyph(key, early, seed, cast);
         // The West End plate sets the period beside the raised suffix.
         if (ordinals === 'enamel' && key === '.' && keys[i - 1]?.length === 2) {
             const lift = (shapes: Polygon[]): Polygon[] => shapes.map(shape => shape.map(([x, y]) => [x, y - 8]));
             glyph = { width: glyph.width, face: lift(glyph.face), outline: lift(glyph.outline) };
         }
-        if (i > 0) width += !ind && '.,'.includes(key) ? 0.85 : gap;
+        if (i > 0) {
+            if (name) width += stationGap(keys[i - 1], key) * indPitch;
+            else width += !ind && '.,'.includes(key) ? .85 : gap;
+        }
         const x = width;
         width += glyph.width;
         return { key, glyph, x };
@@ -40,26 +59,36 @@ export function typeset(text: string, style: Style, cast = false, ordinals: bool
     return { letters, width };
 }
 
+type Lettering = Pick<Design, 'style' | 'tablet' | 'ordinals'>;
+
+export function nameLine(text: string, { style, tablet, ordinals }: Lettering) {
+    const form = isIndTablet(tablet) ? tablet === 'indUnruled' ? tablet : 'indName' : style;
+    return typeset(text, form, false, ordinals);
+}
+
 // A name with many narrow letters can look unbalanced even when each line
 // has the same character count. Find the space nearest the visual midpoint.
-export function balanceLines(input: string, style: Style, ordinals = false): [string, string] {
+export function balanceLines(input: string, design: Lettering): [string, string] {
     const original = input.trim().replace(/\s+/g, ' ');
     // An extra space can join two full lines. Measure only supported glyphs,
     // including normalized curly quotes and long dashes from pasted names.
     const normalized = lettering(original, maxLength * 2 + 1).text;
     if (!normalized) return [original, ''];
     const text = original.length === normalized.length ? original : normalized;
-    const { letters, width } = typeset(normalized, style, false, ordinals);
+    const { letters, width } = isCaption(design.tablet)
+        ? captionLetters(normalized) : nameLine(normalized, design);
     let split = Math.ceil(text.length / 2);
     let best = Infinity;
     let index = 0;
-    for (const { key, x, glyph } of letters) {
+    for (const letter of letters) {
+        const { key, x } = letter;
+        const advance = 'glyph' in letter ? letter.glyph.width : letter.width;
         const space = key === ' ';
         const remaining = text.length - index - Number(space);
         if (index > 0 && index <= maxLength && remaining <= maxLength) {
             // Keep words and raised ordinals intact unless the line limit
             // leaves no such break, including a full 48-character name.
-            const center = space ? x + glyph.width / 2 : x;
+            const center = space ? x + advance / 2 : x;
             const score = Math.abs(center - width / 2) + (space ? 0 : width);
             if (score < best) {
                 split = index;

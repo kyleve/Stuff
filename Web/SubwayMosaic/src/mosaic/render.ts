@@ -18,6 +18,13 @@ function rasterize(mosaic: Mosaic, view: View, width: number, height: number, wa
     const ids = new Uint32Array(width * height).fill(grout);
     const pitch = width / view.width;
     const hits: number[] = [];
+    // A stencil can span many tiles. Remember just the horizontal runs
+    // of pigment, leaving the wall's IDs, bevels and normals intact.
+    const stencil: [id: number, start: number, end: number][] = [];
+    function span(id: number, start: number, end: number) {
+        if (mosaic.tiles[id].stencil) stencil.push([id, start, end]);
+        else ids.fill(id, start, end);
+    }
     function fill(id: number) {
         const { shape } = mosaic.tiles[id];
         let top = height,
@@ -45,11 +52,11 @@ function rasterize(mosaic: Mosaic, view: View, width: number, height: number, wa
                 prev = pt;
             }
             if (hits.length === 2) {
-                ids.fill(id, row * width + min(hits[0], hits[1]), row * width + max(hits[0], hits[1]));
+                span(id, row * width + min(hits[0], hits[1]), row * width + max(hits[0], hits[1]));
             } else {
                 hits.sort((a, b) => a - b);
                 for (let j = 1; j < hits.length; j += 2)
-                    ids.fill(id, row * width + hits[j - 1], row * width + hits[j]);
+                    span(id, row * width + hits[j - 1], row * width + hits[j]);
             }
         }
     }
@@ -57,12 +64,13 @@ function rasterize(mosaic: Mosaic, view: View, width: number, height: number, wa
     // The same buffer then gives the brush a distinct ID for each stroke.
     const print: number[] = [];
     mosaic.tiles.forEach(({ material }, id) => {
+        if (!wall && material === 'wall') return;
         if (material === 'print') print.push(id);
-        else if (wall || material !== 'wall') fill(id);
+        else fill(id);
     });
     const d = distances(ids, width);
     for (const id of print) fill(id);
-    return { ids, d };
+    return { ids, d, stencil };
 }
 
 // A two-pass chamfer distance transform gives a height field for the grout
@@ -123,7 +131,7 @@ function paintTiles(
     mosaic: Mosaic, view: View, width: number, wallVisible: boolean, height: number, relief: TileRelief | undefined,
 ) {
     const pitch = width / view.width;
-    const { ids, d } = rasterize(mosaic, view, width, height, wallVisible);
+    const { ids, d, stencil } = rasterize(mosaic, view, width, height, wallVisible);
     const pixels = new Uint8ClampedArray(width * height * 4);
     // The vector file contains the colored polygons, without the
     // sunbeams and depth of field of the photographed platform.
@@ -264,6 +272,18 @@ function paintTiles(
             pixels[4 * i + 1] = tile.rgb[1] * body + common + ground * green - patina * 4;
             pixels[4 * i + 2] = tile.rgb[2] * body + common + ground * blue - patina * 14 + amount * glaze * 19;
             pixels[4 * i + 3] = 255;
+        }
+    }
+    for (const [id, first, end] of stencil) {
+        const pigment = mosaic.tiles[id].rgb;
+        for (let i = first; i < end; i++) {
+            if (mosaic.tiles[ids[i]]?.material !== 'wall') continue;
+            const x = view.x + (i % width + .5) * scale;
+            const y = view.y + (Math.floor(i / width) + .5) * scale;
+            const fleck = noise(x, y) + .62 * noise(x * 8, y * 8);
+            const fade = clamp(wear * (.45 + fleck + 8 * max(0, fleck - .35)));
+            const opacity = (1 - fade) * clamp((d[i] * scale - .05) * 9);
+            for (let c = 0; c < 3; c++) pixels[4*i+c] *= 1 - opacity * (1 - pigment[c] / 226);
         }
     }
     if (finish && wallVisible) softenDistance(mosaic, ids, pixels, width, height, pitch);

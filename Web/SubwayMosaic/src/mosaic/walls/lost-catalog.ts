@@ -1,6 +1,5 @@
 const commons = 'https://commons.wikimedia.org/wiki/File:';
 const forgotten = 'https://forgotten-ny.com/wp-content/uploads/2012/01/';
-const ind = { pitch: 5.8, square: true };
 
 export const lostWalls = {
     lostMott: {
@@ -22,15 +21,6 @@ export const lostWalls = {
     lostVernon: {
         title: 'Vernon Avenue', pitch: 9, square: true,
         photo: forgotten + 'vernon.jpg',
-    },
-    lostRowan: { title: 'Rowan Street', ...ind, photo: forgotten + 'rowan.jpg' },
-    lostEly: {
-        title: '23 St · Ely Avenue', ...ind,
-        photo: commons + '23rd_Street_Ely_Avenue_Station_Mosaic_Tile.jpg',
-    },
-    lostVan: {
-        title: 'Van Wyck Boulevard', ...ind,
-        photo: commons + 'Briarwood-Van_Wyck_Station_Mosaic_Tile.jpg',
     },
 };
 

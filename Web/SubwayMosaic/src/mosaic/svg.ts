@@ -27,7 +27,8 @@ function enamel(tile: Tile, { wear, gloss = 0.5, light = 0.5 }: Design) {
     const patina = Math.min(1, Math.max(0, (noise(x * 0.22 - 21, y * 0.21) + 0.03) * 2)) * wear;
     const shade = patina * (material === 'letter' || material === 'wall' ? 34 : 13);
     const glaze = gloss * 0.4 * Math.max(0, (tile.gloss - 0.77) / 0.23) ** 4;
-    const channel = (value: number) => value * (0.6 + light * 0.8) + (250 - value) * glaze - shade;
+    const fade = tile.stencil ? 84 * wear : 0;
+    const channel = (value: number) => fade + value * (0.6 + light * 0.8) + (250 - value) * glaze - shade;
     return hex(channel(r), channel(g) - patina * 4, channel(b) - patina * 14);
 }
 
@@ -60,7 +61,7 @@ export function svg(mosaic: Mosaic, view: View, wall: boolean): string {
     for (const tile of mosaic.tiles) {
         if (!wall && tile.material === 'wall') continue;
         const points = tile.shape.map(([x, y]) => `${round(x)},${round(y)}`).join(' ');
-        const stroke = tile.material === 'print' ? ' stroke="none"' : '';
+        const stroke = tile.material === 'print' || tile.stencil ? ' stroke="none"' : '';
         parts.push(`<polygon points="${points}" fill="${enamel(tile, mosaic.design)}"${stroke}/>`);
     }
     parts.push('</g>');

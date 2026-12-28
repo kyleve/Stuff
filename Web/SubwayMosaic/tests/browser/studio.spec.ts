@@ -56,7 +56,7 @@ test('quick edits, style, palette, weathering, zoom and reset', async ({ page })
     await zoom.press('Escape');
     await page.getByLabel('IND', { exact: true }).check();
     await ready(page);
-    await expect(sign).toHaveAttribute('aria-label', '3D scene, WASHINGTON HEIGHTS in the IND style');
+    await expect(sign).toHaveAttribute('aria-label', '3D scene, WASHINGTON HEIGHTS, IND · Name tablet');
     await page.getByRole('button', { name: 'Try another station' }).click();
     await expect(name).not.toHaveValue('Washington Heights');
     await page.getByRole('button', { name: 'Reset', exact: true }).click();

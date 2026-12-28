@@ -37,7 +37,17 @@ const canarsieTablets = {
     ribbon: 'Canarsie · Continuous frieze',
 };
 export type CanarsieTablet = keyof typeof canarsieTablets;
-export const tablets = { ...historicTablets, ...canarsieTablets };
+const indTablets = {
+    indName: 'IND · Name tablet',
+    indMixed: 'IND · Mixed glass',
+    indUnruled: 'IND · Suffix without rule',
+    indOpen: 'IND · Spaced exit words',
+    indCaption: 'IND · Tile caption',
+    indFramed: 'IND · Framed caption',
+    indSpaced: 'IND · Spaced caption',
+};
+export type IndTablet = keyof typeof indTablets;
+export const tablets = { ...historicTablets, ...canarsieTablets, ...indTablets };
 export type Tablet = keyof typeof tablets;
 
 export function isHistoricTablet(id?: Tablet): id is HistoricTablet {
@@ -52,9 +62,18 @@ export function trackPanelFrame(frame?: Tablet) {
     return frame === 'trackside' || frame === 'ribbon' || frame === 'lozenges';
 }
 
+export function isIndTablet(id?: Tablet): id is IndTablet {
+    return !!id && Object.hasOwn(indTablets, id);
+}
+
+export function isCaption(id?: Tablet) {
+    return id === 'indCaption' || id === 'indFramed' || id === 'indSpaced';
+}
+
 export function tabletStyle(id: Tablet): Style {
     if (isHistoricTablet(id)) return 'irt';
     if (isCanarsie(id)) return 'dual';
+    if (isIndTablet(id)) return 'ind';
     return id satisfies never;
 }
 
@@ -208,7 +227,14 @@ const wallGlazes: Partial<Record<Background, string>> = {
 export function colorsFor(design: Design): Palette {
     const base = styles[design.style].palettes[design.palette];
     const wall = design.colors?.wall ?? wallGlazes[design.background ?? 'plain'] ?? base.wall;
-    return { ...base, ...design.colors, wall, porcelain: design.colors?.wall ?? base.wall };
+    const colors = { ...base, ...design.colors, wall, porcelain: design.colors?.wall ?? base.wall };
+    // A caption has no separate border. Use the selected band color on
+    // the squares themselves, unless the design sets the field explicitly.
+    if (isCaption(design.tablet)) {
+        colors.field = colors.caption = design.colors?.field ?? base.outer;
+        colors.print = colors.letter;
+    }
+    return colors;
 }
 
 export function groutColor({ style, wear, grout }: Design) {

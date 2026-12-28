@@ -1,6 +1,7 @@
-import { isCanarsie, type Design } from './design.ts';
+import { isCanarsie, isIndTablet, type Design } from './design.ts';
 import { rectangle, type PlaceTile, type Polygon } from '../rendering/geometry.ts';
 import { placeLine, typeset } from './lines.ts';
+import { indSquare } from './ind-tablet.ts';
 import { captionStrip } from './caption.ts';
 import { placeMotif } from './motifs.ts';
 
@@ -99,14 +100,19 @@ function strip(design: Design, tabletWidth: number) {
 }
 
 export function placeExtras(design: Design, cx: number, top: number, tabletWidth: number, tile: PlaceTile) {
-    const band = isCanarsie(design.tablet) ? captionStrip(design, 7) : strip(design, tabletWidth);
+    const pitch = isCanarsie(design.tablet) ? 7 : isIndTablet(design.tablet) ? indSquare : 0;
+    const band = pitch ? captionStrip(design, pitch) : strip(design, tabletWidth);
     const size = design.motif === 'beaver' || design.motif === 'stockade' ? 48 : 32;
-    const cy = top + Math.max(design.motif ? size / 2 + 4 : 0, (isCanarsie(design.tablet) ? 7 : 12) + (band?.height ?? 0) / 2);
+    const cy = top + Math.max(design.motif ? size / 2 + 4 : 0, (pitch || 12) + (band?.height ?? 0) / 2);
     // Keep the wayfinding centered on long signs. If the artwork would
     // interfere, center both pieces together and leave a gap between them.
     const offset = band && design.motif ? Math.max(0, (band.width + 2 * size + 16 - tabletWidth) / 2) : 0;
     const shift = Math.min(offset, (size + 8) / 2);
-    const stripBounds = band?.draw(cx - shift, cy, tile);
+    // When an odd number of glazed squares sits below an even-width
+    // tablet, leave the spare column on the side the arrow points to.
+    const square = isIndTablet(design.tablet) && band && !design.motif && Math.round((tabletWidth - band.width) / pitch) % 2;
+    const align = square ? (design.directions?.[0]?.arrow === 'right' ? -.5 : .5) * pitch : 0;
+    const stripBounds = band?.draw(cx - shift + align, cy, tile);
     if (design.motif) {
         const right = band ? Math.max(tabletWidth / 2 - size, band.width / 2 - shift + 8 + size / 2) : 0;
         placeMotif(design.motif, cx + right, cy, size, tile, [design.text, design.line2].join(' '));

@@ -8,6 +8,7 @@ import { canarsieWall, trackWall } from './canarsie.ts';
 import { pierWall } from './bushwick.ts';
 import { dualArea, dualWall } from './dual.ts';
 import type { WallContext, WallSubject } from './geometry.ts';
+import { indSquare } from '../ind-tablet.ts';
 import { indArea, indWall } from './ind.ts';
 import { originalArea, originalWall } from './original.ts';
 import { vintageArea, vintageWall } from './vintage.ts';
@@ -62,7 +63,7 @@ export function stationWall(design: Design, subject: WallSubject): Wall {
         const ind = id === 'chelsea' || id === 'eighth50';
         const irt = id === 'bridge181' || id === 'ferry';
         return {
-            area: platformArea(id, subject), square: !irt, pitch: irt ? 4.5 : ind ? 5.8 : 9,
+            area: platformArea(id, subject), square: !irt, pitch: irt ? 4.5 : ind ? indSquare : 9,
             draw: context => platformWall(id, context),
         };
     }
@@ -76,7 +77,7 @@ export function stationWall(design: Design, subject: WallSubject): Wall {
         case 'viaduct':
             return { area: viaductArea(subject), square: false, pitch: 4.5, draw: viaductWall };
         case 'plain':
-            return { area: bounds, square: design.style === 'ind', pitch: design.style === 'ind' ? 5.8 : 4.5 };
+            return { area: bounds, square: design.style === 'ind', pitch: design.style === 'ind' ? indSquare : 4.5 };
         case 'broadway': {
             if (design.tablet === 'panel') return { area: bounds, square: false, pitch: 4.5 };
             // Fit both ornaments and the original 14- and 9-course bands.
@@ -97,7 +98,7 @@ export function stationWall(design: Design, subject: WallSubject): Wall {
                 draw: context => dualWall(id, context),
             };
         default:
-            return { area: indArea(id, subject), square: true, pitch: 5.8, draw: context => indWall(id, context) };
+            return { area: indArea(id, subject), square: true, pitch: indSquare, draw: context => indWall(id, context) };
     }
 }
 

@@ -1,4 +1,5 @@
 import { canarsie } from './canarsie-stations.ts';
+import { queensBoulevard } from './studies/queens-boulevard.ts';
 import { vintageExamples } from './vintage-stations.ts';
 import { lostExamples } from './lost-stations.ts';
 import { openingExamples } from './opening.ts';
@@ -14,7 +15,19 @@ export interface Station {
 // platform. The opposite platform may point to a different exit.
 const commons = 'https://commons.wikimedia.org/wiki/File:';
 
-export const studies = [...canarsie];
+export const routes = [
+    {
+        name: 'Canarsie Line',
+        note: 'Follow the L from Eighth Avenue to Bushwick. Compare the name tablets, exit arrows and pillar lettering.',
+        entries: canarsie,
+    },
+    {
+        name: 'Queens Boulevard',
+        note: 'Follow the colors from Court Square to 169 St. Look below the tablets for earlier street names and alternate exits.',
+        entries: queensBoulevard,
+    },
+];
+export const studies = routes.flatMap(route => route.entries);
 
 export const stations: Station[] = [
     {
@@ -95,33 +108,12 @@ export const stations: Station[] = [
         },
     },
     {
-        name: 'Grand Av – Newtown',
-        source: commons + 'IND_Queens_Boulevard_Grand_Avenue-Newton_Mosaic.jpg',
-        design: {
-            background: 'blue',
-            style: 'ind', palette: 1, wear: 0.25,
-            text: 'GRAND AVE.', line2: 'NEWTOWN', layout: 'subtitle',
-            directions: [{ text: '54TH AVE', arrow: 'left' }],
-            colors: { outer: '#427fb0' },
-        },
-    },
-    {
         name: 'Wall St',
         source: commons + 'Wall_Street_Mosaic_Tile.jpg',
         design: {
             background: 'stockade',
             style: 'irt', palette: 0, wear: 0.25, text: 'WALL ST',
             colors: { field: '#19152f', outer: '#9ea685', rim: '#8a9677', trim: '#354843', accent: '#d8ad63' },
-        },
-    },
-    {
-        name: '46 St',
-        source: commons + 'IND_Queens_Boulevard_46th_Street_Mosaic.jpg',
-        design: {
-            background: 'purple',
-            style: 'ind', palette: 0, wear: 0.3, text: '46TH ST.',
-            directions: [{ text: '48TH ST', arrow: 'left' }],
-            colors: { outer: '#49436c' },
         },
     },
     {
@@ -295,26 +287,6 @@ export const stations: Station[] = [
             style: 'ind', palette: 0, wear: 0.2, text: '50TH ST.',
             directions: [{ text: '49', arrow: 'right' }],
             colors: { field: '#40295c', outer: '#121118' },
-        },
-    },
-    {
-        name: 'Steinway St',
-        source: commons + 'IND_Queens_Boulevard_Steinway_Street_Mosaic.jpg',
-        design: {
-            background: 'purple',
-            style: 'ind', palette: 0, wear: 0.25, text: 'STEINWAY ST.',
-            directions: [{ text: 'BROADWAY', arrow: 'left' }],
-            colors: { outer: '#38345d' },
-        },
-    },
-    {
-        name: 'Woodhaven Blvd – Slattery Plaza',
-        source: commons + 'Woodhaven_Blvd_Mosaic_Tile.jpg',
-        design: {
-            background: 'woodhaven',
-            style: 'ind', palette: 1, wear: 0.2,
-            text: 'WOODHAVEN BLVD.', line2: 'SLATTERY PLAZA', layout: 'subtitle',
-            colors: { outer: '#89acc4' },
         },
     },
     {

@@ -17,6 +17,8 @@ export interface WallContext extends WallSubject {
     area: View;
     crop: View;
     tile: WallTile;
+    // Painted remnants continue over grout without a bevel of their own.
+    stencil: (shape: Polygon, color: string) => void;
     white: string;
 }
 

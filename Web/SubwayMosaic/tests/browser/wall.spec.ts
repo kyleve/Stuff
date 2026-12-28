@@ -125,6 +125,15 @@ test('manual and balanced name layouts reject invalid text on either line or dir
     await page.locator('#direction-0').clear();
     await ready(page);
     await expect(page.locator('#sign')).toHaveAttribute('aria-label', /MUSEUM OF \/ MUSEUM/);
+    await panel(page, 'Design');
+    await page.getByLabel('IND', { exact: true }).check();
+    await page.selectOption('#tablet', 'indCaption');
+    await expect(page.locator('#layout')).toBeHidden();
+    await page.locator('#reset').click();
+    await page.getByRole('button', { name: 'Undo reset' }).click();
+    await expect(page.locator('#second')).toHaveValue('Museum');
+    await page.selectOption('#tablet', 'indName');
+    await expect(page.locator('#layout')).toBeVisible();
 });
 
 test('copy link works from a selected example and after editing without changing the original', async ({ page }) => {

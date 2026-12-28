@@ -1,0 +1,56 @@
+import { random, rectangle, type PlaceTile } from '../rendering/geometry.ts';
+import { captionName } from './caption.ts';
+import { isCaption, type Design, type IndTablet } from './design.ts';
+import { indPitch } from './ind.ts';
+import { nameLine, placeLine } from './lines.ts';
+import { surround } from './surround.ts';
+
+export const indSquare = 5.8;
+
+// The IND also identifies stops with small, single-tile letters below
+// the color band. Queens Plaza inserts a black square between letters.
+function caption(design: Design, place: PlaceTile) {
+    const { width, height } = captionName(design, indSquare, place);
+    const inset = design.tablet === 'indFramed' ? indSquare / 2 : 0;
+    if (inset) surround(width, height, 0, inset, indSquare, 'caption', place);
+    return { width, height, inset };
+}
+
+export function indTablet(frame: IndTablet, design: Design, place: PlaceTile) {
+    if (isCaption(frame)) return caption(design, place);
+    const first = nameLine(design.text, design);
+    const second = design.line2 ? nameLine(design.line2, design) : undefined;
+    const subtitle = second && design.layout === 'subtitle';
+    // At 46 St a five-square-high panel encloses 19 rows of glass.
+    // Grand Av occupies seven wall rows and uses 12- and 10-row capitals.
+    const rows = !second ? 19 : subtitle ? 30 : 38;
+    const unit = indSquare * (second ? subtitle ? 7 : 8 : 5) / (rows + 8);
+    const inset = 4 * unit;
+    const cap = subtitle ? 12 : 15, lower = subtitle ? 10 : 15;
+    const run = Math.max(first.width * cap, (second?.width ?? 0) * lower) / 16;
+    const cols = Math.ceil(run - 1e-6) + (second ? 12 : 10);
+    const width = Math.round((cols + 8) * unit / indSquare) * indSquare - 2 * inset;
+    const height = rows * unit;
+    surround(width, height, 0, inset, inset, 'outer', place);
+    const across = Math.round(width / unit), step = width / across;
+    const mix = random(2309);
+    for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < across; x++) {
+            // Brown glass is scattered through the slate at Ely Avenue.
+            const fleck = frame === 'indMixed' && mix() < .165;
+            place(rectangle(x * step, y * unit, step, unit), fleck ? 'accent' : 'field');
+        }
+    }
+    // Snap both runs to a column. A one-column difference in their
+    // widths must not move a whole line half a square off the grid.
+    function draw(line: typeof first, size: number, center: number) {
+        const scale = size * unit / 16;
+        const length = line.width * size / (15 * indPitch);
+        const x = Math.round((across - length) / 2) * step;
+        placeLine(line, line.width * scale / 2, center * unit, scale, (shape, material) =>
+            place(shape.map(([u, v]) => [x + u * step / unit, v]), material));
+    }
+    draw(first, cap, second ? 3 + cap / 2 : rows / 2);
+    if (second) draw(second, lower, rows - 3 - lower / 2);
+    return { width, height, inset };
+}

@@ -12,7 +12,7 @@ function across([x, y, u, v]: Cut, t: number): Point {
     return [x + (u - x) * t, y + (v - y) * t];
 }
 
-export function indGlyph(ch: string, seed: number): Glyph {
+export function indGlyph(ch: string, seed: number, finishType: 'standard' | 'tablet' | 'unruled' | 'print' = 'standard'): Glyph {
     const pieces: Polygon[] = [];
     const roll = random(seed);
 
@@ -25,6 +25,10 @@ export function indGlyph(ch: string, seed: number): Glyph {
     }
 
     function block(x: number, y: number, width: number, height: number) {
+        if (finishType === 'print') {
+            pieces.push(rectangle(x, y, width, height));
+            return;
+        }
         for (let row = 0; row < height; row++) {
             for (let col = 0; col < width; col++) {
                 pieces.push(rectangle(x + col, y + row, 1, 1));
@@ -33,6 +37,19 @@ export function indGlyph(ch: string, seed: number): Glyph {
     }
 
     function band(count: number, cut: (t: number) => Cut, lanes = 3) {
+        // On black caption tiles each curved band is a single printed
+        // stroke. Follow the same two edges without joints down the middle.
+        if (finishType === 'print') {
+            const sections = Math.max(6, 2 * count);
+            const left: Point[] = [], right: Point[] = [];
+            for (let i = 0; i <= sections; i++) {
+                const [x, y, u, v] = cut(i / sections);
+                left.push([x, y]);
+                right.push([u, v]);
+            }
+            pieces.push([...left, ...right.reverse()]);
+            return;
+        }
         let previous = cut(0);
         for (let i = 1; i <= count; i++) {
             const next = cut(i === count ? 1 : (i + (roll() - 0.5) * 0.13) / count);
@@ -147,7 +164,10 @@ export function indGlyph(ch: string, seed: number): Glyph {
             block(11, 3, 2, 2);
             arc(10, 5, 3, 0, 90, 2);
         }
-        block(0, 10, 13, 2);
+        // The 46 St underline starts one square inside the T and sits
+        // close to the suffix. Preserve the older cuts in saved designs.
+        if (finishType === 'tablet') block(1, 9, 12, 2);
+        else if (finishType !== 'unruled') block(0, 10, 13, 2);
         return finish(13);
     }
 
@@ -318,6 +338,18 @@ export function indGlyph(ch: string, seed: number): Glyph {
             diagonal([7.6, 3, 11, 3], [1.4, 15, 4.8, 15]);
             return finish(11);
         case '8':
+            if (finishType === 'print') {
+                // The 8 on the 48 St caption has two open, flattened
+                // counters. Simply shrinking three-tile strokes closes them.
+                for (const [y, rx, ry] of [[3.95, 4.55, 3.95], [10.75, 5, 4.25]]) {
+                    band(19, t => {
+                        const a = 2 * Math.PI * t;
+                        const u = Math.cos(a), v = Math.sin(a);
+                        return [5 + rx * u, y + ry * v, 5 + (rx - 2.4) * u, y + (ry - 2.45) * v];
+                    });
+                }
+                return finish(10);
+            }
             arc(5, 4.5, 4.5, 0, 360);
             arc(5, 10, 5, 0, 360);
             return finish(10);

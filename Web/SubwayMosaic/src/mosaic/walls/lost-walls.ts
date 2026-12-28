@@ -1,11 +1,8 @@
 import { rectangle } from '../../rendering/geometry.ts';
 import type { View } from '../layout.ts';
 import type { WallContext, WallSubject, WallTile } from './geometry.ts';
-import { indArea, indWall } from './ind.ts';
 import type { LostWall } from './lost-catalog.ts';
 
-// The old names at 65 St, Court Sq and Briarwood survive on the
-// same standard IND bands as the rest of the Queens Boulevard line.
 const borders = {
     lostHudson: { top: 40, sides: 10 },
     lostVernon: { top: 27, sides: 10 },
@@ -15,7 +12,6 @@ const borders = {
 };
 
 export function lostArea(id: LostWall, subject: WallSubject): View {
-    if (id === 'lostEly' || id === 'lostVan' || id === 'lostRowan') return indArea(id, subject);
     const { top, sides } = borders[id];
     const { sign, bounds } = subject;
     const y = sign.y - top;
@@ -117,7 +113,6 @@ function frieze(context: WallContext, hudson: boolean) {
 
 export function lostWall(id: LostWall, context: WallContext) {
     switch (id) {
-        case 'lostEly': case 'lostVan': case 'lostRowan': return indWall(id, context);
         case 'lostPacific': return pacific(context);
         case 'lostHudson': case 'lostVernon': return frieze(context, id === 'lostHudson');
     }
