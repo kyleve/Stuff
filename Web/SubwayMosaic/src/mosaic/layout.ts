@@ -2,7 +2,7 @@ import { layWall, stationWall } from './walls/wall.ts';
 import { stepInset } from './tablets.ts';
 import { historicTablet } from './heritage.ts';
 import { random, rectangle, type Material, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
-import { colorsFor, isCanarsie, isHistoricTablet, paintFinish, type Design, type Palette } from './design.ts';
+import { colorsFor, isCanarsie, isGuide, isHistoricTablet, paintFinish, type Design, type Palette } from './design.ts';
 import { noise } from '../rendering/noise.ts';
 import { indPitch } from './ind.ts';
 import { indTablet } from './ind-tablet.ts';
@@ -134,6 +134,7 @@ function groutBed({ x, y, width, height }: View): View {
 function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 'paint' | 'wall') {
     const backdrop = layer === 'wall';
     const finish = random(156);
+    const fieldTint = isGuide(design.tablet) ? .42 : 1;
     const irregularity = design.style === 'ind' ? 0.42 : 1;
     const batch = !backdrop && isCanarsie(design.tablet) ? mixedGlass(colors, design.tablet) : undefined;
     // Distorting shared corners in world space keeps adjacent pieces together.
@@ -151,7 +152,7 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
         // Painted curves are made of several selectable strokes. Avoid
         // tinting each segment independently where two curves meet.
         const ink = layer === 'paint' && material === 'letter' && elevation > 0;
-        const tint = ink ? 0 : material === 'letter' || material === 'wall' || material === 'porcelain' ? 0.52 : 1;
+        const tint = ink ? 0 : material === 'field' ? fieldTint : material === 'letter' || material === 'wall' || material === 'porcelain' ? 0.52 : 1;
         const shade = (dice() + dice() - 1) * 19 * tint;
         const hue = (dice() - 0.5) * 13 * tint;
         const hex = parseInt(color.slice(1), 16);

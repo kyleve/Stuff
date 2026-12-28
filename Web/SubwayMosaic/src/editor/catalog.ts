@@ -3,7 +3,7 @@ import { backgroundFor, plaqueText } from '../mosaic/walls/catalog.ts';
 import { routes } from '../mosaic/stations.ts';
 import { lostCollections } from '../mosaic/history.ts';
 import { openingStops } from '../mosaic/opening.ts';
-import { isCaption, isHistoricTablet, trackPanelFrame, lettering, maxLength, styles } from '../mosaic/design.ts';
+import { isCaption, isGuide, isHistoricTablet, trackPanelFrame, lettering, maxLength, styles } from '../mosaic/design.ts';
 import { balanceLines } from '../mosaic/lines.ts';
 import { systems, systemFor, allFamilies, bayStyle, examplesFor, familyKeys } from '../signs/agencies.ts';
 import { validateBay } from '../signs/bay/bay-links.ts';
@@ -18,6 +18,7 @@ function platformSign(tablet: string | undefined) {
 function description(design: Artwork) {
     if (!('kind' in design)) {
         if (design.tablet === 'pillar') return 'Stacked enamel plate';
+        if (isGuide(design.tablet)) return 'Concourse arrow';
         if (isCaption(design.tablet)) return 'IND tile caption';
         if (trackPanelFrame(design.tablet)) return 'Trackside frieze';
         if (design.tablet === 'enamel' || design.tablet === 'serifEnamel') return 'Enamel plate';

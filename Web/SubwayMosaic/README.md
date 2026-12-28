@@ -132,6 +132,8 @@ Choose **Queens Boulevard** in **Collections** or the NYC archive. At 46 St comp
 
 **Design → Frame** includes both the large name tablet and the small captions repeated along IND walls. At [Queens Plaza](https://commons.wikimedia.org/wiki/File:IND_Queens_Boulevard_Queens_Plaza_Tile_Caption.jpg), each letter is separated by a blank square. At [Elmhurst Avenue](https://commons.wikimedia.org/wiki/File:Elmhurst_Avenue_-_City_Hospital_Mosaic-2.jpg) the [hospital stencil](https://forgotten-ny.com/2015/12/elmhurst-hospital-subway-sign/) belongs to the wall beside the Britton Avenue exit. Choose the other Elmhurst wall for plain tile there.
 
+At [Jamaica–179 St](https://forgotten-ny.com/2025/07/passionist-retreat-house-sign/) the concourse arrow and letters share one plum field. Use **Design → Frame** to reverse the arrow. The model extends the letter shapes visible in the photograph to the other capitals. Numerals and punctuation use the IND cuts.
+
 Earlier shared designs keep their original letter spacing and tile numbering so the brush still colors the same piece. Select **IND · Wide spacing** for that layout.
 
 ## Explore early New York tilework

@@ -5,6 +5,13 @@ import type { View } from '../layout.ts';
 // the visible crop, but moving that crop must never shift the tile courses.
 export type WallTile = (shape: Polygon, color: string, elevation?: number) => void;
 
+export interface Wall {
+    area: View;
+    pitch: number;
+    grid: 'square' | 'brick' | 'upright';
+    draw?: (context: WallContext) => void;
+}
+
 export interface WallSubject {
     sign: View;
     bounds: View;

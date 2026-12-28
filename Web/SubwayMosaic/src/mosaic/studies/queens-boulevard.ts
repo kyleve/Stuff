@@ -163,4 +163,12 @@ export const queensBoulevard = [
     study('F02', '169 St · Name tablet', ['09', '169th_Street_-_IND_Queens_Blvd_Mosaic.jpg'],
         ind('jamaica169', '169TH ST.'),
         'Just the large lettering appears here, with a very narrow 1 and a long bar beneath TH.'),
+    study('F01', '179 St · Monastery and Retreat House', {
+        source: 'https://forgotten-ny.com/2025/07/passionist-retreat-house-sign/',
+        photoUrl: 'https://forgotten-ny.com/wp-content/uploads/2025/07/monastery2.jpg',
+    }, {
+        style: 'ind', tablet: 'indGuideLeft', background: 'jamaicaPassage', wear: .31, palette: 0,
+        text: 'MONASTERY', line2: 'AND RETREAT HOUSE', layout: 'equal',
+        colors: { field: '#594d60', letter: '#ebe8df' },
+    }, 'In the concourse a long arrow points to the Passionist monastery. Fine white pieces form two lines inside the purple field.'),
 ];

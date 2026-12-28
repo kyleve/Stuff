@@ -24,7 +24,7 @@ export const routes = [
     },
     {
         name: 'Queens Boulevard',
-        note: 'Follow the colors from Court Square to 169 St. Look below the tablets for earlier street names and alternate exits.',
+        note: 'Follow the colors from Court Square to 179 St. Look below the tablets for earlier street names and alternate exits.',
         entries: queensBoulevard,
     },
 ];

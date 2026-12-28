@@ -2,7 +2,7 @@ import { random, rectangle, type Point, type Polygon } from '../../rendering/geo
 import { mixedGlass } from '../canarsie.ts';
 import { badge as placeBadge, shards } from '../canarsie-panel.ts';
 import { canarsieWalls, trackWalls, type CanarsieWall, type TrackWall } from './canarsie-catalog.ts';
-import { disc, type WallContext, type WallSubject, type WallTile } from './geometry.ts';
+import { disc, type Wall, type WallContext, type WallSubject, type WallTile } from './geometry.ts';
 
 type Glazes = typeof canarsieWalls[CanarsieWall];
 const ivory = '#eee2c6';
@@ -68,11 +68,11 @@ function band(id: CanarsieWall, { crop, sign, badge, tile, area, bounds }: WallC
     }
 }
 
-export function canarsieWall(id: CanarsieWall, { sign, bounds }: WallSubject) {
+export function canarsieWall(id: CanarsieWall, { sign, bounds }: WallSubject): Wall {
     const y = sign.y - 5 * pitch;
     return {
         area: { x: bounds.x - 2 * pitch, y, width: bounds.width + 4 * pitch, height: bounds.y + bounds.height + 2 * pitch - y },
-        square: true, pitch, draw: (context: WallContext) => band(id, context),
+        grid: 'square', pitch, draw: (context: WallContext) => band(id, context),
     };
 }
 
@@ -151,9 +151,9 @@ function trackBand(id: TrackWall, context: WallContext) {
     }
 }
 
-export function trackWall(id: TrackWall, { bounds }: WallSubject) {
+export function trackWall(id: TrackWall, { bounds }: WallSubject): Wall {
     return {
         area: { x: bounds.x - 16, y: bounds.y - 8, width: bounds.width + 32, height: bounds.height + 25 },
-        square: true, pitch: 6, draw: (context: WallContext) => trackBand(id, context),
+        grid: 'square', pitch: 6, draw: (context: WallContext) => trackBand(id, context),
     };
 }

@@ -6,7 +6,7 @@ import type { BaySign } from '../signs/bay/bay-art.ts';
 import { setupBayControls, visibleBay } from './bay-controls.ts';
 import { bayLink, readBay, validateBay } from '../signs/bay/bay-links.ts';
 import { reflectsTube } from '../mosaic/walls/platform-depth.ts';
-import { colorsFor, finishKeys, groutColor, overheadLevel, initial, isCaption, isHistoricTablet, princeStreet, lettering, maxLength, maxPaint, panelName, styles, tablets, tabletStyle, type Design, type Direction, type Motif, type Style, type Tablet, type TileColor } from '../mosaic/design.ts';
+import { borderless, colorsFor, finishKeys, groutColor, overheadLevel, initial, isCaption, isHistoricTablet, princeStreet, lettering, maxLength, maxPaint, panelName, styles, tablets, tabletStyle, type Design, type Direction, type Motif, type Style, type Tablet, type TileColor } from '../mosaic/design.ts';
 import type { Painting } from '../rendering/paint.worker.ts';
 import { fullscreenFrame, setupFullscreen, shadePanel } from './fullscreen.ts';
 import { setupExport } from './export.ts';
@@ -140,7 +140,7 @@ function updatePalette() {
         input.setAttribute('aria-label', p.name);
         const label = input.labels![0];
         label.title = p.name;
-        label.style.setProperty('--base', isCaption(design.tablet) ? p.outer : p.field);
+        label.style.setProperty('--base', borderless(design.tablet) ? p.outer : p.field);
         label.style.setProperty('--stripe', design.style === 'ind' ? p.outer : p.trim);
         label.style.setProperty('--end', design.style === 'ind' ? p.letter : p.accent);
     });
@@ -150,7 +150,7 @@ function updatePalette() {
         const key = input.dataset.color as TileColor | 'grout';
         input.parentElement!.hidden = design.style === 'ind' && (['trim', 'rim'].includes(key)
             || key === 'accent' && design.tablet !== 'indMixed'
-            || isCaption(design.tablet) && key === 'outer');
+            || borderless(design.tablet) && key === 'outer');
         input.value = key === 'grout' ? groutColor(design) : palette[key];
     }
     for (const key of finishKeys) {

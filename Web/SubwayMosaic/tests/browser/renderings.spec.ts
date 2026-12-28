@@ -84,6 +84,7 @@ renderings('MTA mosaics and enamel plates', {
     fortySix: 'mosaic/46 St',
     elmhurst: 'mosaic/Elmhurst Av · City Hospital',
     queensPlaza: 'mosaic/Queens Plaza',
+    monastery: 'mosaic/179 St · Monastery and Retreat House',
     museum: 'mosaic/81 St – Museum of Natural History',
     woodsideNight: { id: 'mosaic/61 St · Woodside', lighting: 'night' },
     enamel: 'mosaic/50 St · West End',

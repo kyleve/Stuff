@@ -45,6 +45,8 @@ const indTablets = {
     indCaption: 'IND · Tile caption',
     indFramed: 'IND · Framed caption',
     indSpaced: 'IND · Spaced caption',
+    indGuideLeft: 'IND · Concourse arrow left',
+    indGuideRight: 'IND · Concourse arrow right',
 };
 export type IndTablet = keyof typeof indTablets;
 export const tablets = { ...historicTablets, ...canarsieTablets, ...indTablets };
@@ -68,6 +70,14 @@ export function isIndTablet(id?: Tablet): id is IndTablet {
 
 export function isCaption(id?: Tablet) {
     return id === 'indCaption' || id === 'indFramed' || id === 'indSpaced';
+}
+
+export function isGuide(id?: Tablet) {
+    return id === 'indGuideLeft' || id === 'indGuideRight';
+}
+
+export function borderless(id?: Tablet) {
+    return isCaption(id) || isGuide(id);
 }
 
 export function tabletStyle(id: Tablet): Style {
@@ -218,7 +228,7 @@ export const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,'-&!/·";
 // Station glazes belong to the selected wall. Only a custom material
 // should follow the user from cream museum tile to City Hall brick.
 const wallGlazes: Partial<Record<Background, string>> = {
-    lostMott: '#dccdb2',
+    jamaicaPassage: '#d6c6b9', lostMott: '#dccdb2',
     westEnd: '#394034', woodside: '#82b1d7', bergen: '#5c5361', continental: '#39322d',
     lexington59: '#2c3232', westFourth: '#393933',
     city: '#b47b56', viaduct: '#d4d9d5', museum: '#efe9d9', bleecker: '#ece9dd',
@@ -228,10 +238,11 @@ export function colorsFor(design: Design): Palette {
     const base = styles[design.style].palettes[design.palette];
     const wall = design.colors?.wall ?? wallGlazes[design.background ?? 'plain'] ?? base.wall;
     const colors = { ...base, ...design.colors, wall, porcelain: design.colors?.wall ?? base.wall };
-    // A caption has no separate border. Use the selected band color on
-    // the squares themselves, unless the design sets the field explicitly.
+    // Use the selected band color on borderless designs unless the
+    // design sets the field explicitly.
+    if (borderless(design.tablet)) colors.field = design.colors?.field ?? base.outer;
     if (isCaption(design.tablet)) {
-        colors.field = colors.caption = design.colors?.field ?? base.outer;
+        colors.caption = colors.field;
         colors.print = colors.letter;
     }
     return colors;

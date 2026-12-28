@@ -1,6 +1,6 @@
 import { rectangle, type Point } from '../../rendering/geometry.ts';
 import { pierLine } from '../pier-letters.ts';
-import type { WallContext, WallSubject, WallTile } from './geometry.ts';
+import type { Wall, WallContext, WallSubject, WallTile } from './geometry.ts';
 
 // Between the tracks and the platform wall. In the photograph the near
 // pier is four porcelain squares wide. Everything behind it is measured
@@ -70,12 +70,12 @@ function platform(side: number, extent: number, top: number, bottom: number, til
 }
 
 // White return along one edge, galvanized angle along the other.
-export function pierWall({ bounds, sign }: WallSubject) {
+export function pierWall({ bounds, sign }: WallSubject): Wall {
     const columns = Math.max(4, Math.round(sign.width / 20));
     const pitch = sign.width / columns;
     const margin = pitch * .66;
     return {
-        square: true, pitch,
+        grid: 'square', pitch,
         area: { x: bounds.x - margin, y: bounds.y - margin, width: bounds.width + 2 * margin, height: bounds.height + 2 * margin },
         draw({ crop, tile, white, text, line2 }: WallContext) {
             const mid = sign.y + sign.height / 2;

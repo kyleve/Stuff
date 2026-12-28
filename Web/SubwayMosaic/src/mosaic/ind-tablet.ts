@@ -1,6 +1,7 @@
 import { random, rectangle, type PlaceTile } from '../rendering/geometry.ts';
 import { captionName } from './caption.ts';
-import { isCaption, type Design, type IndTablet } from './design.ts';
+import { isCaption, isGuide, type Design, type IndTablet } from './design.ts';
+import { concourse } from './ind-guide.ts';
 import { indPitch } from './ind.ts';
 import { nameLine, placeLine } from './lines.ts';
 import { surround } from './surround.ts';
@@ -18,6 +19,7 @@ function caption(design: Design, place: PlaceTile) {
 
 export function indTablet(frame: IndTablet, design: Design, place: PlaceTile) {
     if (isCaption(frame)) return caption(design, place);
+    if (isGuide(frame)) return concourse(design, place);
     const first = nameLine(design.text, design);
     const second = design.line2 ? nameLine(design.line2, design) : undefined;
     const subtitle = second && design.layout === 'subtitle';
