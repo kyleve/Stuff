@@ -20,6 +20,8 @@ The middle row saves $1.66 and $1.32 compared with two C runs. It adds exactly t
 
 [The figure](07.4-ci-modes.md#would-fewer-machines-suffice) uses the [two measured pairs](ci-layout-results.md#what-changed-the-wait) for the blue bars. Orange estimates changing just B’s active snapshot Macs. Every snapshot still runs. For illustration, let all active workers start immediately, divide case time perfectly and repeat the average amount of other work per active worker. Keep the intake worker and all other jobs unchanged.
 
+The green lines show [the background target](README.md#q-85). Allow 20 minutes from dispatch. Subtract $1 from each round’s direct-move price before rounding for display. At $0.0006 per credit, 11,518 and 11,653 credits give limits of $5.9108 and $5.9918. A layout intended for everyone still has to match B’s wait on a blocking PR.
+
 | Input in seconds | B1 | B2 |
 | --- | ---: | ---: |
 | Dispatch to build finish | 302 | 277 |
@@ -38,7 +40,7 @@ A smaller builder is another possible source of savings. The large Mac costs twi
 
 **Could both changes add up?** At the same builder speed, eliminating one active snapshot start and halving the price of the builder together would save $0.77 and $0.73. Eliminating two would save $1.01 and $0.98, with the wait already over 25 minutes. Those figures describe a favorable example. They give Eco credit for a cheaper build that might work for every PR.
 
-To try another target, take the occupied large builder seconds `L` and the desired additional saving `D` in dollars after reducing the worker count. A medium builder can occupy at most `2 × L − D / 0.002` seconds to save that much. Check the remaining time before the wait limit separately. If the result requires the smaller Mac to build faster, call out the missing evidence.
+To check the $1 target, take the occupied large builder seconds `L` and the desired additional saving `D` in dollars after reducing the worker count. A medium builder can occupy at most `2 × L − D / 0.002` seconds to save that much. Check the remaining time before the wait limit separately. If the result requires the smaller Mac to build faster, call out the missing evidence.
 
 ## What does a replay need?
 

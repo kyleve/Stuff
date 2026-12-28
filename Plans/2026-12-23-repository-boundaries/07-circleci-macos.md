@@ -9,12 +9,12 @@
 Speeding up one expensive job may save money while leaving developers waiting just as long.
 
 1. **Find what delays a full PR.** [07.1](07.1-measure-ci.md) measures the whole wait and [07.2](07.2-test-performance.md) looks for a small, safe improvement in the tests themselves.
-2. **Reconsider every job boundary.** [07.3](07.3-ci-layouts.md#outcome) compared complete layouts. [07.4](07.4-ci-modes.md) asks whether using fewer machines to run the same checks could save money when several agents work at once.
+2. **Reconsider every job boundary.** [07.3](07.3-ci-layouts.md#outcome) compared complete layouts. [07.4](07.4-ci-modes.md) asks whether a cheaper schedule could work for everyone or just for background runs.
 3. **Bring one recommendation to the owner.** Preserve the same coverage in every schedule. [07a](07a-ci-migration.md) handles rollout. [08](08-affected-checks.md) evaluates any further savings from test selection.
 
 ## What does a good result look like?
 
-For someone waiting on a bottom PR, aim for **under 15 minutes and usually under 10**. Prefer a simple design over extra machinery to hit the softer goal of $3 or less per run. A contributor waiting to merge one PR might want the fastest result. Several agents working in parallel might accept a longer wait for lower cost. Main and other nonblocking work can take longer. Measure whether they delay a contributor’s next PR.
+For someone waiting on a bottom PR (one targeting `main`), aim for **under 15 minutes and usually under 10**. Prefer a simple design over extra machinery to hit the softer goal of $3 or less per run. A contributor waiting to merge one PR might want the fastest result. Several agents working in parallel might accept a longer wait for lower cost. Main and other nonblocking work can take longer. Measure whether they delay a contributor’s next PR.
 
 CircleCI is the destination for the remaining Mac checks on GitHub. How to group them and when it is safe to move are open. The [four investigations](README.md#execution-order-and-planning-horizon) build the evidence for this decision. [07.1](07.1-measure-ci.md#outcome) and [07.2](07.2-test-performance.md#outcome) measured the wait and kept the tests unchanged. [07.3](ci-layout-results.md) compared the same work on three layouts. [07.4](07.4-ci-modes.md) compares schedules using those measurements.
 
@@ -33,7 +33,7 @@ A PR title containing `NO-CI` opts out of validation at either position. When an
 
 ## Which layouts will we time?
 
-[07.3](ci-layout-results.md) compared today’s jobs with moving Mac lint, repository tools, Bumper and Mac host tests to CircleCI. With that move in place, [eight test Macs instead of five](07.3-ci-layouts.md#what-is-open-to-change) finished 67 and 96 seconds sooner in two manual comparisons for $1.66 and $1.32 more. Both counts include intake for new snapshot suites. Each run used one build. We tested installer setup and Linux placement separately.
+[07.3](ci-layout-results.md) compared today’s jobs with moving Mac lint, repository tools, Bumper and Mac host tests to CircleCI. The direct move kept five test Macs after the build. This is the Fast baseline for 07.4. A separate [eight-Mac split](07.3-ci-layouts.md#what-is-open-to-change) finished 67 and 96 seconds sooner in two manual comparisons for $1.66 and $1.32 more. Both counts include intake for new snapshot suites. Each run used one build. We tested installer setup and Linux placement separately.
 
 ## Why does an iOS build install npm dependencies?
 
@@ -58,7 +58,7 @@ Use the [same inputs](07.3-ci-layouts.md#what-is-open-to-change) to distinguish 
 
 [Two slow Git transfers](ci-layout-results.md#why-did-git-delay-the-result-twice) delayed the current layout on different jobs. Keep checkout time visible when comparing schedules. Both checkout steps run on CircleCI in every layout.
 
-For [Fast and Eco](07.4-ci-modes.md), Fast means the direct move with five test Macs after the build. Compare the [whole bill](ci-schedule-inputs.md#what-did-the-two-rounds-cost) and each blocking PR’s wait against giving everyone the direct move. [Paying more for speed alone](README.md#q-84) cannot justify two schedules. Both must verify the same checks.
+For [Fast and Eco](07.4-ci-modes.md), compare the [whole bill](ci-schedule-inputs.md#what-did-the-two-rounds-cost) and each blocking PR’s wait against giving everyone the direct move. If Eco preserves the same results and wait for less money, consider using it alone. Under [Q-85](README.md#q-85), a second schedule needs at least $1 saved per successful background run within 20 minutes, without slowing a waiting PR. [Paying extra for speed](README.md#q-84) cannot justify two schedules.
 
 ### Which checks actually require a Mac?
 
@@ -84,6 +84,6 @@ Today [`Tool Tests`](../../.github/workflows/ci.yml) reads the outcomes of two j
 
 [06a.5](06a.5-ruby-scope.md#outcome) and [06b](06b-web-tooling.md#outcome) complete the prerequisites for [07.1](07.1-measure-ci.md). The [01 run](01-run-every-test.md#hosted-verification) and [02 inventory](inventory.md) are historical references. Preserve the [grouping rule](README.md#how-should-we-group-ci-checks) through all four investigations.
 
-After 07.4, summarize the results for the owner under [Q-44](README.md#questions-and-resolutions). This is the decision at the end of 07, with no further trial. Include a check-to-job map, timings, costs, failures and uncovered events. Recommend the simplest layout supported by comparable runs. Prefer the direct move when regrouping adds no measured benefit. Keep one schedule unless a second is worthwhile. If evidence is incomplete or coverage differs, leave affected jobs in place and identify the gap. No provider, trigger, protection or selection change here.
+After 07.4, summarize the results for the owner under [Q-44](README.md#questions-and-resolutions). This is the decision at the end of 07, with no further trial. Include a check-to-job map, timings, costs, failures and uncovered events. Recommend the simplest layout supported by comparable runs. Compare both single schedules before recommending a split. Prefer the direct move when regrouping adds no measured benefit. If evidence is incomplete or coverage differs, leave affected jobs in place and identify the gap. No provider, trigger, protection or selection change here.
 
 [US-01–05 and R-01, R-03, R-06, R-10, R-12, R-15–16, R-19 and R-21](README.md#requirements) apply. Respect [X-01–03](README.md#not-required-and-explicitly-avoided). [Q-13–14, Q-43–44, Q-61, Q-78–79 and Q-84–85](README.md#questions-and-resolutions) track the follow-up decisions.

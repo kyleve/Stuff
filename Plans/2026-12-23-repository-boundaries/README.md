@@ -11,7 +11,7 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**[07.4 · Fast and Eco](07.4-ci-modes.md) awaits [the background run target](#q-85).** December 28, 2026. The owner requested refinement on [#820](https://github.com/kyleve/Stuff/pull/820). [The comparison](#reviewing-the-ci-schedule-comparison) now tests for savings below the direct move under [Q-84](#q-84). Set the minimum saving and total wait, then [repeat the affected review](07.4-ci-modes.md#refinement-trigger-and-resume-point). Execution and additional paid trials are outside this request.
+**[07.4 · Fast and Eco](07.4-ci-modes.md) is ready.** December 28, 2026. The owner settled [the background target](#q-85) and asked us to consider using Eco for everyone. [Review](#reviewing-the-eco-decision) covered both single schedules and the proposed split on [#820](https://github.com/kyleve/Stuff/pull/820). The [local comparison](07.4-ci-modes.md#refinement-trigger-and-resume-point) awaits a separate execution request.
 
 The [post-merge checklist](#post-merge-cleanup-and-verification) tracks what to verify and remove as the stack lands.
 
@@ -203,7 +203,7 @@ On December 27 the owner opened the whole layout for reconsideration, including 
 
 [07.3](07.3-ci-layouts.md#outcome) compared [two worker splits after one build per run](#q-81) within the [trial budget](#q-82). Use the direct move as the [07.4 baseline](07.4-ci-modes.md#would-fewer-machines-suffice). The [Linux trial](ci-layout-results.md#can-one-result-cover-validation) kept [provider choice](#q-83) separate. Keep full results distinct from upper lint even at the same PR head.
 
-The event determines coverage. A schedule determines where and when to run that work. Consider [Fast and Eco](07.4-ci-modes.md) only if Eco saves money against [the direct move](#q-84). A label, title marker or branch convention could request Eco. Choose one only if it works reliably and the savings justify maintaining two schedules.
+The event determines coverage. A schedule determines where and when to run that work. Compare [the direct move](#q-84) and [the cheaper layout](07.4-ci-modes.md#what-decision-would-this-settle) as single schedules first. Using both adds routing and retry rules. Only consider that if [background savings](#q-85) justify the extra work.
 
 ### Which checks should survive a trial?
 
@@ -1201,7 +1201,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 | [07.1 · Measure CI](07.1-measure-ci.md) | [Required checks](ci-observations.md#what-would-have-to-pass-on-820), [observed times and costs](07.1-measure-ci.md#outcome) and the [first full #820 run](ci-observations.md#how-long-did-the-first-full-run-of-820-take). |
 | [07.2 · Test performance](07.2-test-performance.md) | [Keep the tests unchanged](07.2-test-performance.md#could-we-remove-enough-work-safely). No credible quick win met [the owner’s target](#q-80). |
 | [07.3 · Execution layout](07.3-ci-layouts.md) | [Two rounds](ci-layout-results.md) compared current jobs, a direct Mac move and three more test Macs. [One full result](ci-layout-results.md#can-one-result-cover-validation) still needs live verification. |
-| [07.4 · Fast and Eco](07.4-ci-modes.md) | Look for savings below the direct move. Check the wait for a blocking PR and the cost of maintaining a second schedule. |
+| [07.4 · Fast and Eco](07.4-ci-modes.md) | Compare the direct move and Eco as single schedules. Check whether a separate background schedule would be worthwhile. |
 | [07 · Owner decision](07-circleci-macos.md) | Review the four investigations together and agree what, if anything, to roll out. |
 | [07a · Migrate CI](07a-ci-migration.md) | Implement the agreed layout. Verify coverage and reporting on CircleCI before retiring the old Mac checks. |
 | [08 · Affected checks](08-affected-checks.md) | Measure possible savings and [the cost of root command changes](08-affected-checks.md#what-if-a-root-command-changes). If worthwhile, compare predictions with forced results for one family. Keep all required checks running. |
@@ -1381,7 +1381,7 @@ Keep the original runs from 01 and the inventory from 02 for comparison. The fir
 
 #### What minimum saving and maximum total wait would make Eco worthwhile?
 
-**Open.** R-16, R-21. December 28. Asked the owner to choose the saving and maximum wait per successful background run before [07.4](07.4-ci-modes.md#what-decision-would-this-settle) scores a schedule. Compare [the estimates](ci-schedule-inputs.md#what-if-we-cut-the-snapshot-worker-count-again) with a possible $1 saving within 20 minutes. Keep the [blocking PR goal](#how-should-we-group-ci-checks) separate. This blocks readiness. Integrate the answer and repeat the affected review. No additional paid trials are authorized.
+**Closed.** R-16, R-21. Owner, December 28. The [first draft](https://github.com/kyleve/Stuff/blob/4b9ae4381b9443acfa2dd70faa62a63a10b03830/Plans/2026-12-23-repository-boundaries/07.4-ci-modes.md#what-decision-would-this-settle) left the threshold open. The owner accepted at least $1 saved per successful background run within 20 minutes total, without delaying a waiting PR. Also consider [using the cheaper schedule for everyone](07.4-ci-modes.md#what-decision-would-this-settle) under the usual [blocking PR goal](#how-should-we-group-ci-checks). [Review](#reviewing-the-eco-decision) confirmed that each single schedule can qualify independently. Q-44 keeps adoption open.
 
 ## Plan review
 
@@ -1834,13 +1834,23 @@ We checked the chart against both rounds, the plan links and dependency order, a
 
 ### Reviewing the CI schedule comparison
 
-December 28, 2026. [07.4](07.4-ci-modes.md) refines the experiment on [#820](https://github.com/kyleve/Stuff/pull/820) from [`eb9466556`](https://github.com/kyleve/Stuff/tree/eb946655616552eed27b004e16631bc0e7b311b3). [Q-84](#q-84) changed which schedules merit comparison. [Q-85](#q-85) still blocks acceptance criteria.
+December 28, 2026. [07.4](07.4-ci-modes.md) refines the experiment on [#820](https://github.com/kyleve/Stuff/pull/820) from [`eb9466556`](https://github.com/kyleve/Stuff/tree/eb946655616552eed27b004e16631bc0e7b311b3). [Q-84](#q-84) changed which schedules merit comparison. [Q-85](#q-85) was open at this review.
 
 - **Architecture.** Holding the builder and other jobs fixed isolates the effect of the worker split. Two maintained partitions could drift when a suite is added. Only a promising comparison warrants testing [one source of assignments](07.4-ci-modes.md#can-both-schedules-follow-one-inventory).
 - **Readability.** An independent reader checked each numbered page and the [chart](illustrations/ci-schedule-cost.svg) at 360 and 636 pixels. We separated paid setup from queue time, named the direct move as Fast and made the example’s total wait explicit. The reader rechecked those changes.
 - **Technical review.** An independent reviewer checked all 36 jobs from [the four earlier workflows](ci-schedule-inputs.md#what-does-a-replay-need). The rounded inputs reproduced each finish within 0.3 seconds and each Mac total within 0.1 minute. We fixed the waiting PR comparison, specified the retry, preserved each round’s total case time when dividing work and required evidence of the selected schedule after promotion.
 
 We checked the chart values, local links and phase order. The smaller allocations are estimates. No new schedule ran. Actual trigger delivery, capacity and retry behavior still need [migration evidence](07a-ci-migration.md#what-has-to-fail-on-both-sides).
+
+### Reviewing the Eco decision
+
+December 28, 2026. [Q-85](#q-85) settled the limits left open in [the first draft](https://github.com/kyleve/Stuff/tree/4b9ae4381b9443acfa2dd70faa62a63a10b03830).
+
+- **Architecture.** Independent review found the draft required coverage evidence only if two schedules survived. [Verify a single replacement](07.4-ci-modes.md#can-both-schedules-follow-one-inventory) even if routing fails.
+- **Readability.** A separate reader initially took the eight-Mac trial for Fast. We named the five-Mac baseline up front and added [two examples](07.4-ci-modes.md#what-decision-would-this-settle). The reader rechecked the distinction, the cost allowance and the [chart](illustrations/ci-schedule-cost.svg) at 360 and 636 pixels.
+- **Technical review.** The technical reviewer found that alternating names could put the slowest suites on the same Mac. We switched the single replacement to the existing timing-based balancer. [Acceptance](07.4-ci-modes.md#acceptance-and-verification) now distinguishes a proven tie from an uncertain estimate. The reviewer rechecked both fixes, supporting inputs, links and dependency order.
+
+The chart compares estimates with earlier measurements. No new schedule was timed. [07](07-circleci-macos.md#refinement-trigger-and-resume-point) still owns the recommendation and owner decision.
 
 ## Review and delivery
 
@@ -1923,3 +1933,5 @@ Revision `e82c3e0e-694b-4332-affb-4cfdcd2ce6c1` in [#820](https://github.com/kyl
 Revision `eff03f9f-7609-4c96-be87-b4e6db21425f` in [#820](https://github.com/kyleve/Stuff/pull/820) expands the [07.3 outline](https://github.com/kyleve/Stuff/blob/5ee167783b4585e56b8ddd625296e968c03e8a54/Plans/2026-12-23-repository-boundaries/07.3-ci-layouts.md) into a [reviewed comparison plan](07.3-ci-layouts.md#review-focus). [Review and limits](#reviewing-the-ci-layout-comparison) cover the proposed assignments, evidence and trial budget. The owner requested execution under that revision. [The six runs](ci-layout-results.md) and [delivery review](#reviewing-the-measured-ci-layouts) complete 07.3 on [#820](https://github.com/kyleve/Stuff/pull/820). Production CI and settings stay unchanged.
 
 Revision `ea3d12d1-63ee-476b-8db5-cb783d41f7e3` in [#820](https://github.com/kyleve/Stuff/pull/820) expands the [07.4 outline](https://github.com/kyleve/Stuff/blob/eb946655616552eed27b004e16631bc0e7b311b3/Plans/2026-12-23-repository-boundaries/07.4-ci-modes.md) into a [local comparison](07.4-ci-modes.md) using [the recorded inputs](ci-schedule-inputs.md). [Review and open decision](#reviewing-the-ci-schedule-comparison) cover refinement only.
+
+Revision `25d7afc9-e0cc-44d4-bc41-4e853ce995dc` in [#820](https://github.com/kyleve/Stuff/pull/820) updates [the 07.4 draft](https://github.com/kyleve/Stuff/blob/4b9ae4381b9443acfa2dd70faa62a63a10b03830/Plans/2026-12-23-repository-boundaries/07.4-ci-modes.md) with [the agreed decision criteria](07.4-ci-modes.md#what-decision-would-this-settle). [Review](#reviewing-the-eco-decision) established readiness. Execution is separate.
