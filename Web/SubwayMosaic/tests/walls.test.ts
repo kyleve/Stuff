@@ -215,7 +215,7 @@ void test('full platforms keep the wall in view and preserve isolated artwork an
     for (const background of choices.filter(hasFullPlatform)) {
         const { design } = stations.find(s => s.design.background === background)!;
         const painted = { ...design, paint: [{ tile: 0, color: '#bb2288' }] };
-        const normal = compose(painted, { margin: 0 });
+        const normal = compose({ ...painted, fullPlatform: undefined }, { margin: 0 });
         const hash = new URL(editableLink({ ...painted, fullPlatform: true }, url)).hash;
         const saved = readDesign(hash);
         assert.ok(saved?.fullPlatform, background);
@@ -405,6 +405,13 @@ void test('a name edit follows the West 4 rise and leaves a blank square in the 
     ]);
     const full = compose({ ...design, text: 'I'.repeat(20) }, frame);
     assert.ok(!full.tiles.some(t => t.wallSurface === 'ink'));
+
+    // Across the platform the two intervals are 21 and 20. The W
+    // on the right falls exactly on the first raised white square.
+    const across = compose(stations.find(s => s.design.background === 'westPlatform')!.design);
+    const row = (col: number) => Math.floor(across.tiles.find(t =>
+        t.wallSurface === 'ink' && Math.floor(t.x / p) === col)!.y / p);
+    assert.deepEqual([row(-21), row(20)], [0, -1]);
 });
 
 void test('a wider name moves the break at West 4 and keeps the notice beside the original opening', () => {
@@ -425,6 +432,61 @@ void test('a wider name moves the break at West 4 and keeps the notice beside th
     const long = pieces('METROPOLITAN AVENUE', 'indSpaced');
     assert.ok(long.start > 39);
     assert.deepEqual(long.notice, original.notice);
+});
+
+void test('a taller tablet preserves the depth of the platform and its distance from the bottom of the name', () => {
+    const { design } = stations.find(s => s.design.background === 'westPlatform')!;
+    const panel = stations.find(s => s.design.tablet === 'panel')!.design;
+    function paving(d: Design) {
+        const m = compose(d, { margin: 0 });
+        const slab = m.tiles.find(t => t.wallSurface === 'paving')!;
+        const bottom = m.bounds.y + m.bounds.height;
+        return slab.shape.map(([, y]) => (y - bottom) / m.wallTile.height);
+    }
+    const standard = paving(design);
+    const tall = paving({ ...panel, background: design.background, fullPlatform: true });
+    for (const [i, y] of standard.entries()) assert.ok(Math.abs(tall[i] - y) < .05);
+});
+
+void test('the roof ribs and paving converge at the same height in a tall wallpaper', () => {
+    const panel = stations.find(s => s.design.tablet === 'panel')!.design;
+    const m = compose({ ...panel, background: 'westPlatform', fullPlatform: true }, { wallpaper: devices.phone });
+    // Extend a side of each projected plane to the center line.
+    // Pick a long diagonal so the irregular edges have little effect.
+    function intersection(polygons: Tile['shape'][]) {
+        const span = (p: Tile['shape']) => Math.abs(p[3][0] - p[0][0]);
+        const face = polygons.reduce((a, b) => span(a) > span(b) ? a : b);
+        const [x, y] = face[0], [u, v] = face[3];
+        return y + (m.width / 2 - x) * (v - y) / (u - x);
+    }
+    const roof = m.overhangs.filter(o => o.shadow.kind === 'soffit' && o.shape.length === 4);
+    const floor = m.tiles.filter(t => t.wallSurface === 'paving');
+    const gap = intersection(roof.map(o => o.shape)) - intersection(floor.map(t => t.shape));
+    assert.ok(Math.abs(gap) < .15 * m.wallTile.height);
+});
+
+void test('a shallow crop can show the yellow edge before any part of the track bed', () => {
+    const { design } = stations.find(s => s.design.background === 'westPlatform')!;
+    const close = compose({ ...design, fullPlatform: undefined }, { margin: 5 });
+    const full = compose(design);
+    const frame = framing(close, true);
+    const visible = (m: typeof close) => m.tiles.filter(t => t.wallSurface === 'paving' &&
+        t.shape.some(([x, y]) => x >= frame.x && x < frame.x + frame.width && y < frame.y + frame.height));
+    assert.ok(visible(close).length);
+    assert.deepEqual(visible(close), visible(full));
+});
+
+void test('the opening between the two columns widens around an edited tablet at zero margin', () => {
+    const astor = stations.find(s => s.design.tablet === 'astor')!.design;
+    const design = { ...astor, text: 'W'.repeat(24), badge: 'WEST', background: 'westPlatform', fullPlatform: true } as const;
+    const saved = readDesign(new URL(editableLink(design, url)).hash)!;
+    assert.equal(saved.badge, design.badge);
+    const mosaic = compose(saved, { margin: 0 });
+    const frame = framing(mosaic, true);
+    const center = mosaic.width / 2;
+    const { inner, outer } = mosaic.fixture!.mask!;
+    assert.ok(center - inner < mosaic.bounds.x && center + inner > mosaic.bounds.x + mosaic.bounds.width);
+    assert.ok(inner < outer && center - outer > frame.x && center + outer < frame.x + frame.width);
 });
 
 void test('extending the crop leaves the signal mounting, rails and ties in place', () => {

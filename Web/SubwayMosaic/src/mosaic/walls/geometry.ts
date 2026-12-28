@@ -128,7 +128,14 @@ export interface TubeRail {
 }
 
 export type Fixture = { kind: 'post' } | TubeRail;
-export type MountedFixture = Fixture & { center: number };
+// A pair of columns can interrupt the rail on either side of the
+// name. Measure both spans from the center of the inscription.
+interface TubeMask {
+    inner: number;
+    outer: number;
+}
+
+export type MountedFixture = Fixture & { center: number; mask?: TubeMask };
 
 // Count from the nearer end of the name. After an edit, a turn or
 // caption before the first letter stays put and one after the last follows it.
@@ -143,6 +150,8 @@ export type UpperBond = 'upright' | 'running';
 export interface Wall {
     area: View;
     platform?: View;
+    horizon?: number;
+    tubeMask?: TubeMask;
     pitch: number;
     grid: 'square' | 'halfRow' | 'brick' | 'longBrick' | 'concourseBrick' | 'upright';
     upperBrick?: { bond: UpperBond; bottom: number };

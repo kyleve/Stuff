@@ -1,11 +1,12 @@
 import { random, rectangle, type Point } from '../../rendering/geometry.ts';
 import { disc, indSquare as pitch, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 import { repeatCaption } from './caption-bays.ts';
+import { platformWeathering } from './west-platform.ts';
 import { lowerLoss, upperLoss } from './west-fourth.ts';
-import { trackBed } from './track-bed.ts';
+import { trackBed, type TrackBed } from './track-bed.ts';
 import { stoneTop } from './stone.ts';
 
-export const trackDetails = { westUpper: upperLoss, westLower: lowerLoss };
+export const trackDetails = { westUpper: upperLoss, westLower: lowerLoss, westPlatform: platformWeathering };
 
 // Count the squares on the back wall between the two returns.
 // At Bedford–Nostrand their spacing is independent of the shorter
@@ -18,7 +19,7 @@ export interface TrackBays {
     columns: number;
     interval: number;
     frame?: 'caption' | 'wall';
-    rails?: 'wet' | 'dry';
+    bed?: TrackBed;
     detail?: keyof typeof trackDetails;
     plates?: 'patched' | 'alternate';
     skirt: string;
@@ -40,12 +41,13 @@ export interface Recess {
 const reveal = 8.25 * pitch;
 
 export function trackBays(subject: WallSubject, bays: TrackBays, bottom: number) {
-    const bed = bays.rails && trackBed(subject, bottom, bays.rails);
+    const bed = bays.bed && trackBed(subject, bottom, bays.bed);
     // Six black squares can be the entire inscription. Show the
     // bay on either side of it when looking across both rails.
     const { sign } = subject;
-    const span = bays.interval * pitch;
+    const span = Math.max(bays.interval * pitch, (bed?.mask?.outer ?? 0) - sign.width / 2);
     return {
+        mask: bed?.mask, horizon: bed?.horizon,
         extent: bed && { x: sign.x - span, width: sign.width + 2 * span, bottom: bed.bottom },
         draw(context: WallContext) {
             const floor = context.crop.y + context.crop.height;
@@ -63,6 +65,7 @@ function recesses(context: WallContext, bays: TrackBays, bottom: number, bed: nu
     const floor = crop.y + crop.height;
     const first = Math.floor((crop.x - origin) / period - .5);
     const top = bottom - reveal;
+    let featured: Recess | undefined;
     for (let i = first; origin + (i - .5) * period < crop.x + crop.width; i++) {
         const center = origin + i * period;
         if (bottom < floor) {
@@ -93,10 +96,12 @@ function recesses(context: WallContext, bays: TrackBays, bottom: number, bed: nu
         }
         if (top >= floor) continue;
         const bay = opening(context, center, top, width, bays);
-        // The installation in the photographed bay occurs only once.
-        if (!i && bays.detail) trackDetails[bays.detail].inside(context, bay);
+        if (!i) featured = bay;
         if (bays.plates === 'patched') patch(context, bay, bays.columns, i);
     }
+    // Run the repairs across bay boundaries after painting all
+    // sections of the black base. Later bays can cover the streaks.
+    if (featured && bays.detail) trackDetails[bays.detail].inside(context, featured);
 }
 
 function opening(context: WallContext, center: number, top: number, width: number, bays: TrackBays): Recess {

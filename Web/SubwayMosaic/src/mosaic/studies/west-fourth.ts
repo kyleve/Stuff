@@ -28,4 +28,7 @@ export const lowerWestFourth = [
     study('D20', 'West 4 St · Lower recess', ['cd', 'West_4th_St_td_(2018-03-22)_03.jpg'], ind('westLowerBay', 'WEST 4', {
         ...caption, wear: .37, light: .42, gloss: .6, colors: { field: '#28232d', letter: '#efe9d8' },
     }), 'In this 2018 view a triangular patch of exposed cement reaches the foot of the W. The recess to its left is eight squares across.'),
+    study('D20', 'West 4 St · Across the platform', ['d9', 'West_4_Street_NYC_Subway.jpg'], ind('westPlatform', 'WEST 4', {
+        ...caption, fullPlatform: true, wear: .49, light: .38, colors: { field: '#262025', letter: '#fff6de' },
+    }), 'On the lower level in July 2018 the next name is 21 squares to the left and 20 to the right. The yellow edge hides the tracks.'),
 ];

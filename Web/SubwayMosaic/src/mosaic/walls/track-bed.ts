@@ -1,19 +1,38 @@
-import { random, type Point } from '../../rendering/geometry.ts';
+import { random } from '../../rendering/geometry.ts';
 import { noise } from '../../rendering/noise.ts';
 import { indSquare as pitch, type WallContext, type WallSubject } from './geometry.ts';
-import { platformView, type Projection } from './perspective.ts';
+import { platformView, type PlatformView, type Projection } from './perspective.ts';
+import { platformEdge, edge, platformHeight } from './platform-edge.ts';
+import { platformPiers, type Piers } from './platform-piers.ts';
 
 const nearRail = 20.8;
 const foot = .81;
 
-// Measure once for both framing and drawing. Include the entire
-// foot of the near rail. A taller frame reveals the platform edge.
-export function trackBed(subject: WallSubject, skirt: number, rails: 'wet' | 'dry') {
+export interface TrackBed extends Pick<PlatformView, 'distance' | 'paving'> {
+    channel: 'wet' | 'dry';
+    piers?: Piers;
+}
+
+// At the edge, look down past the foot of the near rail. Farther
+// back, the platform projects in front of it. Frame the pavement
+// instead. Use the same projection when extending a crop.
+export function trackBed(subject: WallSubject, skirt: number, bed: TrackBed) {
     const floor = skirt + 11.6 * pitch;
-    const view = platformView(subject, floor, pitch, { distance: 36.5, paving: '#8b7760' });
+    // The platform stands 10.5 courses above the bed. A standing
+    // observer sees the opposite wall another 7.6 courses above it.
+    const view = platformView(subject, floor, pitch, { ...bed, eyeHeight: platformHeight + 7.6 });
+    const platform = platformEdge(view);
+    const piers = bed.piers && platformPiers(subject, view, platformHeight, bed.piers);
+    const rail = view.project(0, 0, nearRail + foot)[1];
     return {
-        floor, bottom: view.project(0, 0, nearRail + foot)[1],
-        draw: (context: WallContext) => drawBed(context, view, rails),
+        floor, horizon: view.horizon, bottom: piers?.bottom ?? rail,
+        mask: piers && { inner: piers.inner, outer: piers.outer },
+        draw(context: WallContext) {
+            const end = Math.min(context.crop.y + context.crop.height, platform.lip);
+            if (view.project(0, 3.02, 1.6)[1] < end) drawBed(context, view, bed.channel, end);
+            platform.draw(context);
+            piers?.draw(context);
+        },
     };
 }
 
@@ -23,11 +42,8 @@ export function trackBed(subject: WallSubject, skirt: number, rails: 'wet' | 'dr
 // https://commons.wikimedia.org/wiki/File:West_4th_St_td_(2018-03-22)_03.jpg
 // https://commons.wikimedia.org/wiki/File:West_4th_Street_Station_View_013.jpg
 // https://commons.wikimedia.org/wiki/File:NYC,_W4_St_2.jpg
-function drawBed({ tile, crop }: WallContext, view: Projection, rails: 'wet' | 'dry') {
-    const { project, middle, distance, paving } = view;
-    const end = crop.y + crop.height;
-    if (project(0, 3.02, 1.6)[1] > end) return;
-
+function drawBed({ tile, crop }: WallContext, view: Projection, channel: TrackBed['channel'], end: number) {
+    const { project, middle, distance } = view;
     // Bound the visible part of each row back on the wall plane.
     // Keep whole lengths of rail so changing margins cannot move a joint.
     const left = (crop.x - middle) / pitch;
@@ -44,7 +60,6 @@ function drawBed({ tile, crop }: WallContext, view: Projection, rails: 'wet' | '
                 color, level, 'plaster');
         });
     }
-    const edge = 30.6;
     strip(0, 0, edge, 0, '#28211f', .02);
     strip(1.6, 3.02, 3.87, 3.02, '#352a24', .64);
     strip(3.87, 3.02, 3.87, 2.89, '#504039', .69);
@@ -56,7 +71,7 @@ function drawBed({ tile, crop }: WallContext, view: Projection, rails: 'wet' | '
     // station, standing water picks up the overhead fixtures.
     // https://commons.wikimedia.org/wiki/File:West_4th_Street_Station_View_010.jpg
     strip(11.32, 0, 17.17, 0, '#1c1918', .01);
-    if (rails === 'wet' && project(0, 0, 10.9)[1] < end) {
+    if (channel === 'wet' && project(0, 0, 10.9)[1] < end) {
         row(10.9, 9, x => {
             for (const [z, span, color] of [[14, 5.45, '#332e29'], [13.68, 3.8, '#463e34'],
                 [13.31, 2.53, '#5b554e'], [13, 1.61, '#666054'], [12.36, .72, '#6f685c']] as const) {
@@ -100,26 +115,4 @@ function drawBed({ tile, crop }: WallContext, view: Projection, rails: 'wet' | '
             }
         });
     }
-
-    // Only a very tall crop sees the tactile edge of the near platform.
-    const top = 10.5;
-    if (project(0, top, edge)[1] > end) return;
-    strip(edge, top, edge + .39, top, '#d6a534', .67);
-    const stop = distance * (1 - 1 / 128);
-    row(edge, 5.5, x => {
-        const at = (u: number, z: number) => project(x + u, top, z);
-        tile([at(0, edge + .39), at(5.5, edge + .39), at(5.5, edge + 5.5), at(0, edge + 5.5)], '#b27727', .7, 'paving');
-        for (let z = edge + .65; z < edge + 5.5 && at(0, z - .24)[1] < end; z += .55) {
-            for (let i = 0; i < 10; i++) {
-                const u = .275 + i * .55;
-                const bump = (d: number, r: number) => Array.from({ length: 10 }, (_, n): Point => {
-                    const angle = n * Math.PI / 5;
-                    return at(u + r * Math.cos(angle), d + r * Math.sin(angle));
-                });
-                tile(bump(z, .168), '#6b461e', .73, 'plaster');
-                tile(bump(z - .042, .14), '#c79643', .94, 'plaster');
-            }
-        }
-        tile([at(0, edge + 5.5), at(5.5, edge + 5.5), at(5.5, stop), at(0, stop)], paving, .68, 'paving');
-    });
 }

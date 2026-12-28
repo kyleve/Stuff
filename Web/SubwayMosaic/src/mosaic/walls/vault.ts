@@ -1,5 +1,6 @@
 import { rectangle, type Point, type Polygon } from '../../rendering/geometry.ts';
 import { noise } from '../../rendering/noise.ts';
+import type { Mosaic } from '../layout.ts';
 import { eye } from './perspective.ts';
 import { disc, indSquare as pitch, type WallContext } from './geometry.ts';
 
@@ -26,7 +27,7 @@ const finishes = {
     concrete: { wall: '#413437', reveal: '#817977', ceiling: '#b8b1af', rib: '#eee9e5', edge: '#fffaf3' },
 };
 
-function section({ height, span, offset, rib }: Vault, middle: number, top: number) {
+function section({ height, span, offset, rib }: Vault, middle: number, top: number, horizon = top + eye * pitch) {
     const foot = top - height * pitch;
     const width = span * pitch;
     const center = middle + offset * pitch;
@@ -39,7 +40,7 @@ function section({ height, span, offset, rib }: Vault, middle: number, top: numb
         const u = (x - center) / width;
         return joint(2 * (u - Math.round(u)));
     }
-    return { foot, width, center, rise, joint, jointAt, depth, side };
+    return { foot, width, center, rise, joint, jointAt, depth, side, horizon };
 }
 
 // An upright fixed beside the end of the inscription can meet
@@ -53,11 +54,11 @@ export function vaultJoint(roof: Vault, { sign }: WallContext, x: number) {
 // see the underside of each rib widen as it comes towards us.
 // https://www.nycsubway.org/perl/show?97213
 // https://www.nycsubway.org/perl/show?923
-export function vault(context: WallContext, roof: Vault) {
+export function vault(context: WallContext, roof: Vault, sightLine?: number) {
     const { sign, crop, overhang, tile } = context;
     const middle = sign.x + sign.width / 2;
-    const { foot, width, center, rise, joint, depth, side: radius } = section(roof, middle, sign.y);
-    const { height, tray } = roof;
+    const { foot, width, center, rise, joint, depth, side: radius, horizon } = section(roof, middle, sign.y, sightLine);
+    const { tray } = roof;
     const paint = finishes[roof.finish];
     const half = width / 2;
     const first = Math.floor((crop.x - center) / width) - 1;
@@ -80,9 +81,8 @@ export function vault(context: WallContext, roof: Vault) {
     // Intersect both edges of the rib with each transverse girder.
     // Their vanishing point stays at eye level when a portrait
     // wallpaper reveals a second or third stretch of ceiling.
-    const horizon = sign.y + eye * pitch;
     function at(x: number, y: number, depth = 0) {
-        return middle + (x - middle) * (horizon - y) / ((height + eye + depth) * pitch);
+        return middle + (x - middle) * (horizon - y) / (horizon - foot + depth * pitch);
     }
     const x0 = center + (first - .5) * width;
     const run = (last - first + 1) * width;
@@ -118,10 +118,10 @@ export function vault(context: WallContext, roof: Vault) {
 
 // Whitewash darkens into the crown's joint and flakes in irregular
 // patches. The same curve drives both the joint and contact shadow.
-export function limewash(roof: Vault, middle: number, top: number, wear: number) {
-    const { width, center, jointAt, depth: ribDepth } = section(roof, middle, top);
-    const horizon = top + eye * pitch;
-    const side = (roof.height + eye + ribDepth) * pitch;
+export function limewash(roof: Vault, mosaic: Pick<Mosaic, 'width' | 'inset' | 'horizon'>, wear: number) {
+    const middle = mosaic.width / 2;
+    const { width, center, jointAt, depth: ribDepth, foot, horizon } = section(roof, middle, -mosaic.inset, mosaic.horizon);
+    const side = horizon - foot + ribDepth * pitch;
     return (x: number, y: number, cloud: number, rough: number) => {
         const depth = Math.max(0, (jointAt(x) - y) / pitch);
         // Project back onto the wall to find the ribs on either side.

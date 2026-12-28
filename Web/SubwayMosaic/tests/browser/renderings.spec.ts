@@ -117,6 +117,7 @@ renderings('IND West 4 St', {
     westUpperRecess: 'mosaic/West 4 St · Upper recess',
     westStep: 'mosaic/West 4 St · Lower step',
     westLowerRecess: 'mosaic/West 4 St · Lower recess',
+    westPlatform: 'mosaic/West 4 St · Across the platform',
 });
 
 renderings('IND Spring Street', {

@@ -56,6 +56,7 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
     const furniture = view && platform?.stairs ? underpass(view, platform.stairs, height, sign.width)
         : seat && benchFrame(seat, sign.x + sign.width / 2, paving, pitch, view);
     const tracks = base?.kind === 'track' ? trackBays(subject, base, curb) : undefined;
+    const horizon = tracks?.horizon ?? view?.horizon;
     const left = margin('left'), end = margin('right');
     const close = { x: bounds.x - left, y, width: right - bounds.x + (left + end), height: limit - y };
     const room = { ...close, height: Math.max(limit, paving + pitch) - y };
@@ -72,7 +73,7 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
     }
     const area = !base || base.frame === 'caption' ? close : base.frame === 'wall' ? room : full;
     return {
-        pitch, grid, area, platform: base?.frame && full,
+        pitch, grid, area, horizon, platform: base?.frame && full, tubeMask: tracks?.mask,
         replacement: bays?.replacement ?? exit?.replacement,
         upperBrick: wall.aboveBand && {
             bond: wall.aboveBand.bond,
@@ -84,7 +85,7 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
             if (base?.kind === 'track' && base.detail) trackDetails[base.detail].wall(context);
             bays?.draw(context);
             neighbor?.draw(context);
-            drawWall(id, context, stripe.top);
+            drawWall(id, context, stripe.top, horizon);
             if (tracks) tracks.draw(context);
             else stoneBase(context, pitch, curb, platform?.stone, view);
             if (id === 'springGate' && view) springGate(context, paving, view);
@@ -95,14 +96,14 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
     };
 }
 
-function drawWall(id: IndWall, context: WallContext, top: number) {
+function drawWall(id: IndWall, context: WallContext, top: number, horizon?: number) {
     const { sign, tile } = context;
     const wall = indWalls[id];
     const { pitch } = wall;
     if (id === 'broadwayPipe' || id === 'broadwayFrames') broadwayPipe(context, top);
     if (id === 'pennRed') pennConduit(context, top);
     if ('fixture' in wall) tubeRail(context, pitch, !!wall.vault);
-    if (wall.vault) vault(context, wall.vault);
+    if (wall.vault) vault(context, wall.vault, horizon);
     if (id === 'springRight') springPoster(context);
     if (id === 'springVandam') vandamRepairs(context);
     if (id === 'springCharlton') springConduit(context, top);

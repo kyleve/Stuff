@@ -44,6 +44,7 @@ export interface Mosaic {
     inset: number;
     bounds: View;
     wallArea: View;
+    horizon?: number;
     platformArea?: View;
     wallTile: Size;
     fixture?: MountedFixture;
@@ -336,11 +337,11 @@ export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
         caption: tablet.caption && { squares: tablet.caption, field: colors.caption, ink: colors.print },
     };
     const pattern = stationWall(design, subject);
-    const fixture = mountFixture(design, width / 2);
+    const fixture = mountFixture(design, width / 2, pattern.tubeMask);
     const overhangs: Overhang[] = [];
     const mosaic = {
         overhangs, fixture, design, tiles, width, height, inset, bounds: subject.bounds, backing, frame,
-        wallArea: pattern.area, wallTile: wallTile(pattern),
+        wallArea: pattern.area, wallTile: wallTile(pattern), horizon: pattern.horizon,
         platformArea: design.fullPlatform ? pattern.platform : undefined,
     };
     const wall: Tile[] = [];

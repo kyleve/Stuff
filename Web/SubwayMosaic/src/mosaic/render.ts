@@ -111,7 +111,7 @@ function paintTiles(
     const fineGlass = profile?.finish === 'fine';
     const polished = fineGlass || profile?.finish === 'polished';
     const ceramicRim = hasRim(profile);
-    const ceiling = backdrop?.vault && limewash(backdrop.vault, mosaic.width / 2, -mosaic.inset, wear);
+    const ceiling = backdrop?.vault && limewash(backdrop.vault, mosaic, wear);
     const source = backdrop?.reflection;
     const rail = relief && source?.target === 'rail' ? source : undefined;
     const glints = relief?.reflection;

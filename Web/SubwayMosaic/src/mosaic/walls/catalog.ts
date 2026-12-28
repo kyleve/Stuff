@@ -93,11 +93,11 @@ export function wallInfo(design: Design): WallInfo {
 
 // Resolve the socket against the installed tablet once. Both the
 // housing and the WebGL lights need the same origin after cropping.
-export function mountFixture(design: Design, center: number): MountedFixture | undefined {
+export function mountFixture(design: Design, center: number, mask?: MountedFixture['mask']): MountedFixture | undefined {
     const { fixture } = wallInfo(design);
     if (!fixture) return;
     const offset = fixture.kind === 'tubes' ? fixture.offset ?? 0 : 0;
-    return { ...fixture, center: center + offset };
+    return { ...fixture, center: center + offset, mask };
 }
 
 // The original frame picker selects a matching wall. Adding another
@@ -119,6 +119,7 @@ export function hasFullPlatform(id: Background) {
 export function plaqueText(id: Background) {
     const wall = backgrounds[id];
     if ('badge' in wall) return wall.badge;
+    if ('base' in wall && typeof wall.base === 'object' && wall.base.kind === 'track') return wall.base.bed?.piers?.badge;
     if ('repeat' in wall && wall.repeat && 'badge' in wall.repeat) return wall.repeat.badge;
 }
 

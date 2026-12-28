@@ -99,6 +99,15 @@ const ceramic = `
         float spread = d2 / max(1., radius * radius * .75);
         float halo = .15 * exp(-spread / 5.) + .025 * exp(-spread / 42.);
         float spill = smoothstep(3., 12., drop) * 20. / (80. + d2);
+        // The posts stand in front of the lamp. Their projected
+        // flanges hide the emitter and most of its halo.
+        if (tubeMask.z > 0.) {
+            float fromCenter = abs(x + tubeMask.x);
+            float clear = max(tubeMask.y - fromCenter, fromCenter - tubeMask.z);
+            float visible = smoothstep(-.52, .52, clear * pitch);
+            core *= visible;
+            halo *= .07 + .93 * visible;
+        }
         // The housing shades the first course of white tile.
         outgoingLight *= .88 + .12 * smoothstep(3., 10., drop);
         outgoingLight += vec3(1., .963, .884) * lampPower * (core + halo + spill * diffuseColor.rgb);
@@ -183,6 +192,9 @@ export function photographTiles(image: Painting, surface: TileRelief, design: De
             const tubes = mount?.kind === 'tubes' ? mount : undefined;
             shader.uniforms.fixtureCenter = { value: mount?.center ?? 0 };
             shader.uniforms.halfSeparation = { value: (tubes?.separation ?? 0) / 2 };
+            const mask = tubes?.mask;
+            shader.uniforms.tubeMask = { value: mask
+                ? new THREE.Vector3(tubes.offset ?? 0, mask.inner, mask.outer) : new THREE.Vector3() };
             shader.uniforms.tubes = { value: tubes
                 ? new THREE.Vector4(tubes.height, tubes.period, tubes.gap, tubes.radius) : new THREE.Vector4() };
             // Gloss affects a reflected strip, never the light source.
@@ -197,7 +209,7 @@ export function photographTiles(image: Painting, surface: TileRelief, design: De
             shader.fragmentShader = `
                 uniform bool station;
                 uniform vec4 tubes, keyRegion, fillRegion, bounceRegion;
-                uniform vec3 keyTint, fillTint, bounceTint, reflectionTint, panelColor, bandExtent;
+                uniform vec3 keyTint, fillTint, bounceTint, reflectionTint, panelColor, bandExtent, tubeMask;
                 uniform float wallAmbient;
                 uniform float pitch, wallTop, stripHeight, stripPower, fixtureCenter, lampPower, halfSeparation;
             ` + shader.fragmentShader.replace('#include <opaque_fragment>', ceramic);

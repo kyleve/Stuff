@@ -43,25 +43,26 @@ export function stoneBase(
             tile(rectangle(x, y, width, width), '#71665a', .5);
         }
     }
-    if (view && floor > paving) pavingSlabs(context, view, paving);
+    if (view && floor > paving) pavingSlabs(context, view);
 }
 
-function pavingSlabs({ crop, tile }: WallContext, view: Projection, paving: number) {
+export function pavingSlabs({ crop, tile }: WallContext, view: Projection, start = 0, height = 0) {
     const { middle, horizon, pitch, project, distance } = view;
     const bottom = crop.y + crop.height;
     const width = 6 * pitch;
+    const paving = project(0, height, 0)[1];
     // Looking down, nearer slabs are wider. Work back to the wall
     // from each row to omit the slabs outside the two crop edges.
     const first = Math.floor((crop.x - middle) / width);
     const last = Math.ceil((crop.x + crop.width - middle) / width);
-    for (let row = 1, y = paving; y < bottom; row++) {
-        const depth = 6 * row;
+    for (let row = 1, y = project(0, height, start)[1]; y < bottom; row++) {
+        const depth = start + 6 * row;
         // A slab that crosses the eye plane recedes beyond the
         // image. Keep the same finite polygon in every crop so
         // its glaze and joints stay fixed when the margin changes.
         const end = depth >= distance
             ? Math.max(bottom, horizon + 128 * (paving - horizon))
-            : project(0, 0, depth)[1];
+            : project(0, height, depth)[1];
         const far = width * (y - horizon) / (paving - horizon);
         const near = width * (end - horizon) / (paving - horizon);
         for (let i = first; i < last; i++) {

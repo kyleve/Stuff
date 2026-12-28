@@ -8,6 +8,9 @@ export const eye = 7.5;
 export interface PlatformView {
     distance: number;
     paving: string;
+    // The near platform can hide the tracks. Keep the observer at
+    // standing height there when a taller sign moves the floor down.
+    eyeHeight?: number;
     light?: 'diffuse';
 }
 
@@ -15,7 +18,7 @@ export interface PlatformView {
 // and depth towards the viewer. All three are in wall squares.
 export function platformView({ sign }: WallSubject, floor: number, pitch: number, view: PlatformView) {
     const middle = sign.x + sign.width / 2;
-    const horizon = sign.y + eye * pitch;
+    const horizon = view.eyeHeight === undefined ? sign.y + eye * pitch : floor - view.eyeHeight * pitch;
     const { distance } = view;
     function project(x: number, height: number, depth: number): Point {
         const scale = distance / (distance - depth);

@@ -255,7 +255,10 @@ export function repeatCaption(context: WallContext, { columns, neighbor, alterna
     for (let i = first; sign.x + i * step - shift * pitch < crop.x + crop.width; i++) {
         if (!i) continue;
         const squares = other && (neighbor.pattern === 'all' || i % 2) ? other : caption.squares;
-        const x = sign.x + i * step + (i % 2 ? alternateOffset * pitch : 0);
+        // Add the half-course offset before scaling. At West 4 the
+        // next name starts exactly on the step. Rounding down even
+        // slightly would place it under the previous course.
+        const x = sign.x + (i * columns + (i % 2 ? alternateOffset : 0)) * pitch;
         plate(context, x, sign.y + (foot ? foot(x) - foot(sign.x) : 0), squares);
     }
 }

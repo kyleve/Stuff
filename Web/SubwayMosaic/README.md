@@ -247,9 +247,17 @@ Search for **West 4** under **Wall**. The [upper recess](https://commons.wikimed
 
 <img src="docs/screenshots/west-fourth-upper.jpg" width="410" alt="Upper recess with exposed mortar and the matching Wall choices"> <img src="docs/screenshots/west-fourth-phone.jpg" width="410" alt="Lower recess in a phone wallpaper with the signal post and rails visible">
 
-Turn on **Wall → Full platform view** on either level to see both rails. Try **Export → Wallpaper → Phone** for a taller view of the recess. The track depth is an estimate from [views along the platform](https://commons.wikimedia.org/wiki/File:West_4th_Street_Station_View_013.jpg). Choose **Plain tile** to keep the lettering on a simple wall. In **Export → Mosaic**, turn off **Include surrounding wall** for the lettering on its own.
+In **Upper recess** or **Lower recess**, turn on **Wall → Full platform view** to see both rails. Try **Export → Wallpaper → Phone** for a taller view of the recess. The track depth is an estimate from [views along the platform](https://commons.wikimedia.org/wiki/File:West_4th_Street_Station_View_013.jpg). Choose **Plain tile** to keep the lettering on a simple wall. In **Export → Mosaic**, turn off **Include surrounding wall** for the lettering on its own.
 
 ![Exporting the West 4 lower recess with the near rail inside the picture at one tile of wall margin](docs/screenshots/tracks-export.jpg)
+
+Open **Across the platform** to stand farther back on the lower level. In the [July 2018 photograph](https://commons.wikimedia.org/wiki/File:West_4_Street_NYC_Subway.jpg), the next WEST 4 begins 21 squares to the left and 20 to the right. The right one rises with the stripe. The yellow edge hides the rails. A [closer view of the paving](https://commons.wikimedia.org/wiki/File:W4_wall_corrosion.jpg) shows how the rows of raised dots alternate.
+
+![West 4 St collection with close views of the lower wall and the wider platform between two columns](docs/screenshots/west-platform-library.jpg)
+
+Change **Wall → Plaque lettering** to edit W4 on the left column. Clear **Full platform view** to keep that plate and the stepped band in a tighter crop. The posts move apart for a wide tablet. When you choose a taller tablet the camera keeps its height above the paving.
+
+<img src="docs/screenshots/west-platform.jpg" width="410" alt="Both columns, the tiled recess and the Wall controls with the W4 plaque field"> <img src="docs/screenshots/west-platform-export.jpg" width="410" alt="The export proof includes the yellow platform edge and paving under both columns">
 
 ## Compare the Spring Street tablets
 

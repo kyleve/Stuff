@@ -1,4 +1,5 @@
 import { band } from './band.ts';
+import { indSquare as pitch } from './geometry.ts';
 
 // At West 4 St the dark half tiles frame three full courses. There
 // is one row of white squares above the green and another below it.
@@ -10,8 +11,9 @@ const interval = 42;
 const green = {
     rows: 3, surface: 'track', bandSurface: 'glazed', aboveBand: { bond: 'running', gap: 1 },
 } as const;
-const upper = { kind: 'track', rails: 'dry', offset: 3, columns: 10, interval, skirt: '#110f14' } as const;
-const lower = { kind: 'track', rails: 'wet', offset: 3.35, columns: 8, interval, skirt: '#322523' } as const;
+const edge = { distance: 36.5, paving: '#8b7760' };
+const upper = { kind: 'track', bed: { ...edge, channel: 'dry' }, offset: 3, columns: 10, interval, skirt: '#110f14' } as const;
+const lower = { kind: 'track', bed: { ...edge, channel: 'wet' }, offset: 3.35, columns: 8, interval, skirt: '#322523' } as const;
 const close = {
     sides: 2, repeat: { columns: interval / 2, alternateOffset: -1 },
     illumination: {
@@ -93,4 +95,33 @@ export const westFourthWalls = {
         },
         vault: { height: 7.35, span: 14, offset: 0, finish: 'smoke', tray: { height: 8.4, drop: 1.14 } },
     }),
+    // In the July 2018 view the recess is directly under WEST 4 and
+    // the following name rises a course. The camera is back far enough
+    // to put the lip about 21 wall squares below the inscription.
+    westPlatform: {
+        ...band('West 4 St · Across the platform', 'West_4_Street_NYC_Subway.jpg', '#5d776b', 2, {
+            // The closer crop keeps the editable W4 plate in view.
+            ...green, repeat: { columns: 20.5, alternateOffset: -.5 }, sides: { left: 41, right: 21 },
+            base: {
+                ...lower, frame: 'wall', offset: 3, interval: 41, detail: 'westPlatform', skirt: '#3d322d',
+                bed: { channel: 'wet', distance: 68.5, paving: '#877867', piers: { depth: 42.32, badge: 'W4' } },
+            },
+            above: 16.72, edge: '#25332e', glaze: '#fcefd9', tubeHeight: 7.75,
+            step: { direction: 'up', after: 10, stagger: 4 },
+            vault: { height: 18.8, span: 34, offset: 0, finish: 'concrete' },
+            reflection: {
+                target: 'platform', tint: [1.06, 1, .94], main: { course: -7.04, power: 1.81, slope: .006 },
+                second: { course: -8.33, power: 2.8, span: { center: -1.4, radius: 9, separation: 23 } },
+            },
+            illumination: {
+                ambient: .65,
+                key: { x: -5, y: .2, spreadX: 57, spreadY: 22, color: [.47, .39, .25] },
+                fill: { x: 23, y: -4, spreadX: 12, spreadY: 5, color: [.17, .2, .28] },
+            },
+        }),
+        fixture: {
+            kind: 'tubes' as const, height: 15.06 * pitch, period: 26 * pitch,
+            gap: 2.23 * pitch, radius: .28 * pitch, offset: -1.74 * pitch,
+        },
+    },
 };
