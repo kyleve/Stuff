@@ -1,4 +1,4 @@
-import { rectangle, type PlaceTile, type Polygon } from '../rendering/geometry.ts';
+import { glassTile, rectangle, type PlaceTile, type Polygon } from '../rendering/geometry.ts';
 import type { Size } from '../rendering/size.ts';
 import { classicGlyph } from './classic.ts';
 import { indFrame } from './ind/frames.ts';
@@ -163,8 +163,9 @@ export function captionName(design: Design, spaced: boolean, pitch: number, plac
 // https://commons.wikimedia.org/wiki/File:81st_Street_Museum_of_Natural_History_Mosaic_Tile_005.jpg
 function glassSquare(key: string, x: number, y: number, pitch: number, tile: PlaceTile) {
     const unit = pitch / 5;
+    const field = { glass: glassTile(unit) };
     for (let i = 0; i < 5; i++) {
-        for (let j = 0; j < 5; j++) tile(rectangle(x + i * unit, y + j * unit, unit, unit), 'field');
+        for (let j = 0; j < 5; j++) tile(rectangle(x + i * unit, y + j * unit, unit, unit), 'field', 0, field);
     }
     const line = stairLine(key);
     const w = Math.min(.88 / line.width, .21);
@@ -174,12 +175,13 @@ function glassSquare(key: string, x: number, y: number, pitch: number, tile: Pla
     for (const { glyph } of line.letters) {
         for (const shape of glyph.face) for (const [, v] of shape) height = Math.max(height, v);
     }
+    const stroke = { glass: glassTile(.94 * pitch / height) };
     for (const letter of line.letters) {
         for (const shape of letter.glyph.face) {
             tile(shape.map(([u, v]) => [
                 x + pitch * (.5 + w * (letter.x + u - line.width / 2)),
                 y + pitch * (.03 + .94 * v / height),
-            ]), 'letter');
+            ]), 'letter', 0, stroke);
         }
     }
 }
@@ -187,7 +189,7 @@ function glassSquare(key: string, x: number, y: number, pitch: number, tile: Pla
 function drawSquares(squares: Square[], x: number, y: number, pitch: number, height: number, tile: PlaceTile) {
     squares.forEach((square, i) => {
         const left = x + i * pitch;
-        if (Array.isArray(square)) tile(rectangle(left, y, pitch, height), 'caption', 0, square);
+        if (Array.isArray(square)) tile(rectangle(left, y, pitch, height), 'caption', 0, { print: square });
         else glassSquare(square.glass, left, y, pitch, tile);
     });
 }

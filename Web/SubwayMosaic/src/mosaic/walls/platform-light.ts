@@ -17,18 +17,12 @@ export function reflectionMap({ tint, second }: PlatformLight, pixels: number) {
 // https://www.nycsubway.org/perl/show?161613
 export function platformGlint(
     mosaic: Mosaic, source: PlatformLight, energy: number, { data, panelColor }: ReturnType<typeof reflectionMap>,
-    footprint = 0,
 ) {
     const middle = mosaic.width / 2;
     const soft = source.diffuserHeight;
     const spread = soft ? 4 / (soft * soft) : 9.4;
     const porcelain = soft ? 2.7 : 23;
     const polished = source.polishedLetters;
-    // A single pixel can span both tubes. A squared parabola of
-    // radius r has variance r²/7. Add the variance of the pixel
-    // (a box measured in glass units) and reduce the peak to match.
-    const sharpness = 1 / (1 + 118 * 7 / 12 * footprint ** 2);
-    const peakScale = Math.sqrt(sharpness);
     const power = 2.1 * (mosaic.design.gloss ?? .5) * energy / (.51 + energy);
 
     function strip({ course, span, power: intensity, slope = 0 }: PlatformStrip) {
@@ -49,7 +43,7 @@ export function platformGlint(
     const second = source.second && strip(source.second);
     return (
         i: number, tile: Tile, x: number, y: number, u: number, v: number, cloud: number, rough: number,
-        glass: boolean, coverage: number,
+        glass: boolean, coverage: number, footprint = 0,
     ) => {
         const along = (x - middle) / mosaic.wallTile.width;
         const ripple = glass ? .22 * cloud + .34 * noise(x * .105, y * .2)
@@ -59,7 +53,7 @@ export function platformGlint(
         const first = main(along, level, glass);
         const light = first + (second ? second(along, level, glass) : 0);
         if (light < (soft ? .008 : .05)) return;
-        const hit = 255 * reflect(tile, u, v, cloud, rough, glass, light) * coverage;
+        const hit = 255 * reflect(tile, u, v, cloud, rough, glass, light, footprint) * coverage;
         if (panelColor) {
             // Saturate the combined light first. Clipping each lamp
             // separately would turn the brightest overlaps white.
@@ -69,7 +63,9 @@ export function platformGlint(
         } else data[i] = hit;
     };
 
-    function reflect(tile: Tile, u: number, v: number, cloud: number, rough: number, glass: boolean, light: number) {
+    function reflect(
+        tile: Tile, u: number, v: number, cloud: number, rough: number, glass: boolean, light: number, footprint: number,
+    ) {
         const shine = tile.gloss * tile.gloss;
         if (!glass) return power * light * (soft ? .46 + .88 * shine : .55 + 2.2 * shine);
         if (polished && tile.material === 'letter') {
@@ -102,13 +98,14 @@ export function platformGlint(
         // facets facing the platform pick up their bright cores.
         const ray = v + .87 * tile.tiltY + .32 * u * tile.tiltX + .083 * rough + .167 * u * u;
         const t = Math.abs(ray);
-        let spots: number;
-        if (footprint && tile.glassPitch) {
-            const shape = 1 - 1.68 * u * u;
-            const near = Math.max(0, shape - 118 * sharpness * (t - .084) ** 2);
-            const far = Math.max(0, shape - 118 * sharpness * (t + .084) ** 2);
-            spots = peakScale * (near * near + (1 - sharpness) * far * far);
-        } else spots = Math.max(0, 1 - 118 * (t - .084) ** 2 - 1.68 * u * u) ** 2;
+        // A single pixel can span both tubes. A squared parabola of
+        // radius r has variance r²/7. Add the variance of the pixel
+        // measured in this piece's glass units and reduce the peak.
+        const sharpness = 1 / (1 + 118 * 7 / 12 * footprint ** 2);
+        const shape = 1 - 1.68 * u * u;
+        const near = Math.max(0, shape - 118 * sharpness * (t - .084) ** 2);
+        const far = Math.max(0, shape - 118 * sharpness * (t + .084) ** 2);
+        const spots = Math.sqrt(sharpness) * (near * near + (1 - sharpness) * far * far);
         const facing = Math.max(0, tile.gloss + .43 * cloud - .36);
         // The much paler milk glass scatters more of the incident
         // light. A reflection on the dark ground is more distinct.

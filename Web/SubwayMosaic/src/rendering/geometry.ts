@@ -3,8 +3,15 @@ export type Polygon = Point[];
 export type Material =
     | 'wall' | 'outer' | 'rim' | 'trim' | 'accent' | 'field' | 'letter'
     | 'ink' | 'caption' | 'print' | 'ivory' | 'orange' | 'gold' | 'ocean' | 'sky' | 'leaf' | 'coral' | 'ochre' | 'umber' | 'porcelain';
+// Each glass joint spans a fraction of the distance between pieces.
 // Printed polygons use local coordinates from 0 to 1 on a four-corner face.
-export type PlaceTile = (shape: Polygon, material: Material, elevation?: number, print?: Polygon[]) => void;
+export type Glass = { pitch: number; joint: number };
+export function glassTile(pitch: number, joint = .088): Glass {
+    return { pitch, joint };
+}
+
+export type TileFace = { print: Polygon[] } | { glass: Glass };
+export type PlaceTile = (shape: Polygon, material: Material, elevation?: number, face?: TileFace) => void;
 
 export interface Glyph {
     width: number;

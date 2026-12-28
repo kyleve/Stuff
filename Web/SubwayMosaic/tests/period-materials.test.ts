@@ -151,13 +151,13 @@ void test('opposite platform reflections need a visible wall, light and glossy g
 void test('small glass keeps the same share of grout as the grid shrinks to one pixel per piece', () => {
     const scene = compose({ ...initial, style: 'ind', tablet: 'indName', text: '46TH ST.', wear: 0 });
     const tile = scene.tiles.find(t => t.material === 'field')!;
-    assert.ok(tile.glassPitch);
-    const unit = tile.glassPitch;
+    assert.ok(tile.glass);
+    const unit = tile.glass.pitch;
     // Compare light and dark grout on a regular grid. Each side gives
     // up 5% of its span to the joint, including both axes at a corner.
     const tiles = Array.from({ length: 16 * 16 }, (_, i) => {
         const x = (i % 16) * unit, y = Math.floor(i / 16) * unit;
-        return { ...tile, x: x + unit / 2, y: y + unit / 2, shape: rectangle(x, y, unit, unit), glassJoint: .1 };
+        return { ...tile, x: x + unit / 2, y: y + unit / 2, shape: rectangle(x, y, unit, unit), glass: { pitch: unit, joint: .1 } };
     });
     const view = { x: unit, y: unit, width: 14 * unit, height: 14 * unit };
     for (const width of [14, 37, 91]) {
@@ -171,18 +171,38 @@ void test('small glass keeps the same share of grout as the grid shrinks to one 
     }
 });
 
-void test('a glass sliver contributes color without taking the brush hit at the center of a crop', () => {
-    const scene = compose({ ...initial, style: 'ind', tablet: 'indName', text: 'A', wear: 0 });
-    const field = scene.tiles.find(t => t.material === 'field')!;
-    const letter = scene.tiles.find(t => t.material === 'letter')!;
-    const view = { x: 0, y: 0, width: 1, height: 1 };
-    const sample = (red: number) => renderProof({ ...scene, tiles: [
-        { ...field, x: .5, y: .5, shape: rectangle(-1, -1, 3, 3) },
-        { ...letter, x: .5, y: .5, shape: rectangle(-1, -1, 4 / 3, 3), rgb: [red, 0, 0] },
-    ] }, view, 1, false, 1);
-    const red = sample(240), black = sample(0);
-    assert.equal(red.ids[0], 0);
-    assert.ok(red.pixels[0] > black.pixels[0] + 40);
+void test('a narrow glass cut contributes color whether the brush hits it or the field', () => {
+    const mosaic = compose({ ...initial, style: 'ind', tablet: 'indName', text: 'A', wear: 0 });
+    const field = mosaic.tiles.find(t => t.material === 'field')!;
+    const letter = mosaic.tiles.find(t => t.material === 'letter')!;
+    // The first crop catches a sliver on the left. In the second the
+    // brush lands on a stroke between all four color samples.
+    for (const [size, x, width, hit] of [[1, -.6, .4, 0], [.25, -.025, .05, 1]]) {
+        const view = { x: -size / 2, y: -size / 2, width: size, height: size };
+        const sample = (red: number) => renderProof({ ...mosaic, tiles: [
+            { ...field, x: 0, y: 0, shape: rectangle(-1, -1, 2, 2) },
+            { ...letter, x: x + width / 2, y: 0, shape: rectangle(x, -1, width, 2), rgb: [red, 0, 0] },
+        ] }, view, 1, false, 1);
+        const red = sample(240), black = sample(0);
+        assert.equal(red.ids[0], hit);
+        assert.ok(red.pixels[0] > black.pixels[0] + 10);
+    }
+});
+
+void test('SVG measures glass joints on the field, letters and the smaller Museum exit', () => {
+    for (const [tablet, field, letter] of [
+        ['indGuideLeft', .119, .074], ['indCrosstown', .128, .058], ['indMuseumGlass', .102, .08],
+    ] as const) {
+        const scene = compose({ ...initial, style: 'ind', tablet, text: 'CLINTON-', line2: 'WASHINGTON AV.',
+            directions: [{ text: 'MUSEUM', arrow: 'left' }] });
+        const shapes = svg(scene, framing(scene, false), false).match(/<polygon[^>]*>/g)!;
+        const cuts = scene.tiles.filter(t => t.material !== 'wall');
+        for (const material of ['field', 'letter']) {
+            const i = cuts.findLastIndex(piece => piece.material === material);
+            const width = material === 'field' ? field : letter;
+            assert.ok(shapes[i].includes('stroke-width="' + width + '"'), tablet + ' ' + material);
+        }
+    }
 });
 
 void test('a bright lamp and panel share the available reflection in proportion to their intensities', () => {

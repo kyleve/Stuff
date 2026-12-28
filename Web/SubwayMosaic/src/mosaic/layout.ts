@@ -2,7 +2,9 @@ import { mountFixture } from './walls/catalog.ts';
 import { plastered, wallTile, type MountedFixture, type Overhang, type WallSurface } from './walls/geometry.ts';
 import { layWall, stationWall } from './walls/wall.ts';
 import { historicTablet } from './heritage.ts';
-import { random, rectangle, type Material, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
+import {
+    glassTile, random, rectangle, type Glass, type Material, type PlaceTile, type Point, type Polygon, type TileFace,
+} from '../rendering/geometry.ts';
 import { indFrame } from './ind/frames.ts';
 import { colorsFor, isCanarsie, isHistoricTablet, paintFinish, type Design, type Palette } from './design.ts';
 import { noise } from '../rendering/noise.ts';
@@ -22,8 +24,7 @@ export interface Tile {
     material: Material;
     stencil?: true;
     wallSurface?: WallSurface;
-    glassPitch?: number;
-    glassJoint?: number;
+    glass?: Glass;
     x: number;
     y: number;
     rgb: [number, number, number];
@@ -154,7 +155,7 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
         y + irregularity * (0.11 * noise(0.24 * x + 87, 0.41 * y) + 0.067 * noise(1.75 * x + 55, 1.3 * y)),
     ]);
     return (
-        points: Polygon, material: Material, elevation = 0, print?: Polygon[],
+        points: Polygon, material: Material, elevation = 0, face?: TileFace,
         wall?: { color: string; surface?: WallSurface },
     ) => {
         const color = wall?.color ?? batch?.(material) ?? colors[material];
@@ -180,7 +181,8 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
         if (wall?.surface) tile.wallSurface = wall.surface;
         if (backdrop && material === 'print') tile.stencil = true;
         tiles.push(tile);
-        if (print?.length) fire(tiles, tile, print, colors.print);
+        if (face && 'glass' in face) tile.glass = face.glass;
+        else if (face?.print.length) fire(tiles, tile, face.print, colors.print);
         return tile;
     };
 }
@@ -276,13 +278,14 @@ export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
     // Set the finish before appending those pieces or applying hand paint.
     if (tablet.glass) {
         const { pitch, variation, joints } = tablet.glass;
+        const glass = (layer: 'field' | 'letter') =>
+            glassTile(typeof pitch === 'number' ? pitch : pitch[layer], joints?.[layer]);
+        const letters = glass('letter'), field = glass('field');
         const dice = random(285);
         for (const tile of tiles) {
             // Ely Avenue scatters a second glass color through the field.
             if (tile.material !== 'field' && tile.material !== 'letter' && tile.material !== 'accent') continue;
-            const layer = tile.material === 'letter' ? 'letter' : 'field';
-            tile.glassPitch = typeof pitch === 'number' ? pitch : pitch[layer];
-            if (joints) tile.glassJoint = joints[layer];
+            tile.glass = tile.material === 'letter' ? letters : field;
             if (!variation || tile.material !== 'field') continue;
             const batch = noise(.081 * tile.x, .11 * tile.y);
             const shade = (94 * batch + 32 * (dice() + dice() - 1)) * variation;

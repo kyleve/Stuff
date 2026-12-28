@@ -1,8 +1,8 @@
-import { random } from '../rendering/geometry.ts';
+import { glassTile, random } from '../rendering/geometry.ts';
 import { groutColor, isHistoricTablet, overheadLevel } from './design.ts';
 import { hasRim, indFrame } from './ind/frames.ts';
 import type { Mosaic, View } from './layout.ts';
-import { glassCoverage, halfGlassJoint } from './glass-coverage.ts';
+import { glassCoverage, glassMix } from './glass-coverage.ts';
 import { grout, rasterize } from './raster.ts';
 import { isTrackWall } from './walls/canarsie-catalog.ts';
 import { backgroundFor, isExpressWall, wallInfo, type WallInfo } from './walls/catalog.ts';
@@ -16,6 +16,7 @@ import { periodFinish } from './walls/period-finish.ts';
 import { noise } from '../rendering/noise.ts';
 
 const { abs, min, max } = Math;
+const ordinary = glassTile(1);
 const clamp = (value: number) => min(1, max(0, value));
 
 // The red channel drives displacement and bump shading. Green is the
@@ -66,7 +67,7 @@ function paintTiles(
     const wallVisible = backdrop !== null;
     const pitch = width / view.width;
     const { ids, pixels, d, stencil } = rasterize(mosaic, view, width, height, wallVisible);
-    const coverage = glassCoverage(mosaic.tiles, view, width, height);
+    const sampleGlass = glassCoverage(mosaic.tiles, view, width, height);
     // The vector file contains the colored polygons, without the
     // sunbeams and depth of field of the photographed platform.
     const shade = relief && wallVisible && overheadShade(mosaic, view.x, width, pitch);
@@ -103,8 +104,7 @@ function paintTiles(
     const blur = blurAt(1);
     const energy = tube * Math.sqrt(.14 / blur);
     const grainRate = 6.74, poreRate = 17;
-    const grainStrength = (frequency: number) => 1 - (coverage?.mix ?? 0) * clamp(1 - pitch / frequency);
-    const texture = grainStrength(grainRate), pores = grainStrength(poreRate);
+    const grainLoss = clamp(1 - pitch / grainRate), poreLoss = clamp(1 - pitch / poreRate);
     const glassPower = ind ? .5 : .26;
     const polish = min(1, 1.6 * energy) * gloss ** 2;
     const convex = profile?.finish === 'convex';
@@ -116,7 +116,7 @@ function paintTiles(
     const rail = relief && source?.target === 'rail' ? source : undefined;
     const glints = relief?.reflection;
     const platform = glints && source?.target === 'platform'
-        ? platformGlint(mosaic, source, energy, glints, coverage?.footprint) : undefined;
+        ? platformGlint(mosaic, source, energy, glints) : undefined;
     const strip = relief && reflectedStrip(mosaic, view, relief, energy);
     // A close fitting concentrates its reflected light in a few rows
     // of glass. At Penn the same glow spreads across the whole border.
@@ -156,16 +156,18 @@ function paintTiles(
             // glaze gradient across a casting to keep both ends illuminated.
             const cast = tile.elevation > 0 || (!wall && (ceramic || (plaque && y > mosaic.height + mosaic.inset)));
             const cloud = noise(x * 0.83, y * 0.83);
-            const rough = noise(x * grainRate, y * grainRate) * (tile.glassPitch ? texture : 1);
-            const fleck = noise(x * poreRate + 19, y * poreRate + 73) * (tile.glassPitch ? pores : 1);
+            const unit = tile.glass?.pitch ?? (smalti ? smaltiPitch : 1);
+            const mix = sampleGlass && tile.glass ? glassMix(pitch * unit) : 0;
+            const pores = 1 - mix * poreLoss;
+            const rough = noise(x * grainRate, y * grainRate) * (1 - mix * grainLoss);
+            const fleck = noise(x * poreRate + 19, y * poreRate + 73) * pores;
             const offCenter = min(1.8, abs((x - lightCenter) * falloff));
             const chip = wear * max(0, rough + fleck - 0.39) * 0.29;
             const glass = !large && !cast;
             const satin = tile.wallSurface === 'satin';
-            const fine = fineGlass && !!tile.glassPitch;
+            const fine = fineGlass && !!tile.glass;
             const variation = rough * .028 + fleck * .016 + cloud * .012 + chip;
-            const joint = (satin ? .028 : flush ? .034 : glass ? halfGlassJoint(tile) : large ? .06 : .03) + variation;
-            const unit = tile.glassPitch ?? (smalti ? smaltiPitch : 1);
+            const joint = (satin ? .028 : flush ? .034 : glass ? (tile.glass ?? ordinary).joint / 2 : large ? .06 : .03) + variation;
             const bronze = tile.wallSurface === 'bronze';
             const plaster = plastered(tile.wallSurface);
             const wood = wooden(tile.wallSurface);
@@ -174,8 +176,9 @@ function paintTiles(
             const center = continuous ? 1 : clamp(0.5 + rim * min(49, pitch * unit * 1.03));
             const bevelWidth = cast ? 0.25 : large ? 0.125 : fine ? .045 : 0.065;
             const shoulder = 1 - clamp(rim / bevelWidth);
-            const sample = coverage && tile.glassPitch
-                ? coverage.at(col, row, tile, d[i], variation, center, shoulder, bevelWidth) : undefined;
+            const sample = sampleGlass && mix ? sampleGlass(col, row, tile, d[i], {
+                variation, amount: center, edge: shoulder, bevel: bevelWidth, mix,
+            }) : undefined;
             const amount = sample?.amount ?? center;
             const edge = sample?.edge ?? shoulder;
             let bevel = 0;
@@ -268,7 +271,7 @@ function paintTiles(
             if (platform && !cast) {
                 // Light from the far platform survives a shadow on
                 // the wall. Send it to the shader separately from the dye.
-                platform(i, tile, x, y, u, v, cloud, rough, glass, amount * (1 - .86 * edge));
+                platform(i, tile, x, y, u, v, cloud, rough, glass, amount * (1 - .86 * edge), mix / (pitch * unit));
             } else if (polished && polish && glass) {
                 // A second reflection breaks across the upper part of the
                 // polished glass. Each square catches its own strip of it.
@@ -278,7 +281,7 @@ function paintTiles(
                 const spot = clamp(1 - 7.2 * ray * ray - 1.92 * u * u);
                 glaze += polish * band * tile.gloss ** 2 * (.08 + 1.22 * spot ** 2) * (1 - .77 * edge);
             }
-            if (convex && polish && tile.glassPitch) {
+            if (convex && polish && tile.glass) {
                 // At Penn the opposite platform lights make little bowed
                 // streaks on the glass. Each piece reflects a different
                 // part of the same long light, fading towards either edge.
@@ -292,7 +295,7 @@ function paintTiles(
                 glaze += polish * band * length * (1 - .75 * edge)
                     * (.22 + tile.gloss * .16 + (.18 + 2.54 * tile.gloss ** 2) * spot ** 2);
             }
-            if (museum && tile.glassPitch) {
+            if (museum && tile.glass) {
                 // Across the middle of the polished navy tablet, individual
                 // pieces reflect the opposite platform. The glints follow
                 // their tilt and gloss, separately from the overhead tube.
@@ -399,7 +402,7 @@ function paintTiles(
             glaze = min(0.92, glaze * gloss);
             const body = amount * (light * exposure * (plaster ? 1 : 1 - 0.14 * edge) - glaze);
             const shine = amount * (face + bevel + glaze * 250);
-            const speck = tile.glassPitch ? dust * pores : dust;
+            const speck = dust * pores;
             const grit = speck * (large ? 4 : 7) + fleck * 5;
             const mortar = cloud * 29 + rough * 44 + fleck * 45 + speck * 28;
             const ground = light * (1 - amount);

@@ -26,8 +26,9 @@ export function ribbon(design: Design, place: PlaceTile) {
         }
         for (const letter of line.letters) {
             const tile = rectangle(margin + letter.x * scale, y, letter.width * scale, ribbonPitch);
-            place(tile, 'caption', 0, letter.face.map(poly => poly.map(([u, v]) =>
-                [(letter.bearing + u) / letter.width, (6 + v) / step])));
+            place(tile, 'caption', 0, {
+                print: letter.face.map(poly => poly.map(([u, v]) => [(letter.bearing + u) / letter.width, (6 + v) / step])),
+            });
         }
     });
     return { width, height: lines.length * ribbonPitch, inset: 0 };

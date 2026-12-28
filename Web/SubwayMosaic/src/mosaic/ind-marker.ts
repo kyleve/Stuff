@@ -55,6 +55,6 @@ export function marker(design: Design, pitch: number, place: PlaceTile) {
         }
     }
     const width = columns * pitch, height = rows * pitch;
-    place(rectangle(0, 0, width, height), 'caption', 0, ink);
+    place(rectangle(0, 0, width, height), 'caption', 0, { print: ink });
     return { width, height, inset: 0 };
 }

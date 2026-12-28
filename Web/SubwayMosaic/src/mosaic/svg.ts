@@ -45,7 +45,7 @@ const joint = .075;
 
 function outline(tile: Tile) {
     if (tile.material === 'print' || tile.stencil || tile.wallSurface === 'ink' || seamless(tile.wallSurface)) return ' stroke="none"';
-    if (tile.glassJoint && tile.glassPitch) return ` stroke-width="${round(tile.glassJoint * tile.glassPitch)}"`;
+    if (tile.glass) return ` stroke-width="${round(tile.glass.joint * tile.glass.pitch)}"`;
     if (tile.wallSurface === 'smalti') return ` stroke-width="${round(joint * smaltiPitch)}"`;
     return '';
 }
