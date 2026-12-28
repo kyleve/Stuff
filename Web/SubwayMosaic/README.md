@@ -153,6 +153,22 @@ In **NYC archive → Concourse Line**, select **174-175 Sts**. Both names stay o
 <img src="docs/screenshots/stairway.jpg" width="410" alt="170 St double arrow set into four courses of white brick with the glass finish controls open">
 <img src="docs/screenshots/concourse.jpg" width="410" alt="174-175 Sts in the archive with opposite arrows for the two exits">
 
+## Follow Eighth Avenue
+
+In **Station library → Eighth Avenue**, start with the [little 207](https://www.nycsubway.org/perl/show?115475) on white tile at Inwood. Follow the line downtown to the [recess at 190 St](https://commons.wikimedia.org/wiki/File:190th_Street_IND_Eighth_Avenue_1.JPG). Search for **190 St** under **Wall** to try the [Overlook Terrace setting](https://commons.wikimedia.org/wiki/File:190th_Street_IND_Eighth_Avenue_3.JPG). Change **Plaque lettering** to update just the numbers over the doors.
+
+<img src="docs/screenshots/eighth-library.jpg" width="410" alt="The north end of the Eighth Avenue collection, starting with the two 207s"> <img src="docs/screenshots/overlook-wall.jpg" width="410" alt="190 between arched recesses and two matching wall choices">
+
+Compare [163 Street and Amsterdam Avenue](https://commons.wikimedia.org/wiki/File:163rd_Street_Amsterdam_Avenue_Mosaic_Tile.jpg) with [110 Street and Cathedral Parkway](https://commons.wikimedia.org/wiki/File:110th_Street_Cathedral_Parkway_Mosaic_Tile.jpg). On these tablets the street stands twelve pieces high and the second line stands nine. **Try my text** measures both alphabets when it splits a name. In the editor, **Balance lines** switches to equal heights.
+
+![Editable two-line 163rd Street tablet and the row of grilles above it](docs/screenshots/amsterdam.jpg)
+
+Choose **NYC archive → Eighth Avenue → 42 St**. The [original number](https://www.nycsubway.org/perl/show?784) fits on two black tiles. The later white figures [interrupt the band](https://www.nycsubway.org/perl/show?50296) at different heights. Compare the arrows [side by side](https://www.nycsubway.org/perl/show?772) and [stacked](https://www.nycsubway.org/perl/show?95451) on the closed lower platform. Both destinations are editable in **Directions**.
+
+<img src="docs/screenshots/eighth-42.jpg" width="410" alt="42 St and the first two platform treatments in the archive"> <img src="docs/screenshots/lower-42.jpg" width="410" alt="Two exits on five upright tiles beneath 42nd Street">
+
+At [23 St](https://commons.wikimedia.org/wiki/File:23rd_St_IND_Eighth_Av_td_%282019-11-15%29_05.jpg) and [14 St](https://commons.wikimedia.org/wiki/File:14th_St–8th_Av_td_%282018-08-16%29_04_-_Mezzanine.jpg), look just below the tablet for a miniature of the sign. Change the name and the little copy follows. It belongs to the wall, so turning off **Include surrounding wall** leaves it out of the export.
+
 ## Visit both levels of 81 St
 
 Open **Station library → Collections → 81 St · Natural History**. On the [upper level](https://commons.wikimedia.org/wiki/File:81st_Street-Museum_of_Natural_History_station_mosaic,_New_York_City,_November_2024.jpg), look for a short underline beneath the raised ST and a separate 81 in the arrow. On the [lower level](https://commons.wikimedia.org/wiki/File:81st_Street_Museum_of_Natural_History_Mosaic_Tile_005.jpg), small pieces of glass spell MUSEUM between the black end tiles. Use **Directions** to edit either exit.
@@ -326,7 +342,7 @@ In **Collections → Columbus Circle**, compare the green mosaic with the [two-l
 
 ![The two Columbus Circle tablets above the entrance and exit signs](docs/screenshots/columbus.jpg)
 
-On Eighth Avenue, 23 St has a conduit in place of a colored stripe. The 50 St scene combines the [tablet](https://commons.wikimedia.org/wiki/File:50th_St_IND_8th_Av_04.jpg) with [details elsewhere on the platform](https://commons.wikimedia.org/wiki/File:50th_St_IND_8th_Av_15.jpg).
+The earlier 23 St wall on Eighth Avenue has a conduit in place of a colored stripe. The original 50 St example combines the [tablet](https://commons.wikimedia.org/wiki/File:50th_St_IND_8th_Av_04.jpg) with [details elsewhere on the platform](https://commons.wikimedia.org/wiki/File:50th_St_IND_8th_Av_15.jpg).
 
 Your words, directions, artwork and painted pieces stay in place when you change walls. Under **Materials**, the **Wall** color overrides the base tile or brick color. **Restore palette and finish** brings back the station colors for the wall. An editable link remembers your choice. Older links keep their original tile or Broadway panel.
 
@@ -521,7 +537,7 @@ The 180 × 50 arrival board uses the same letter layout as its SVG. Three.js dra
 
 Large downloads use adjacent sections of the same projection in a buffer of at most 2,048 × 2,048 pixels. The final PNG keeps the full requested dimensions. The plate texture is 2,624 × 432 pixels, so fine lettering has a limit at high magnification.
 
-The browser worker lays out tile polygons in world coordinates. Each capital is 16 units tall. IND capitals use 15 courses in that space. The renderer paints visible tile IDs and measures the distance to their boundaries to shade bevels and grout. Seeded color variation and shared corner offsets keep neighboring cuts aligned when the material changes. The SVG uses the same polygons. Some background pieces extend underneath the lettering.
+The browser worker lays out tile polygons in world coordinates. Standard IND capitals fit 15 courses of glass into 16 units. Smaller inscriptions use their own stroke widths and course counts. The [IND frame](src/mosaic/ind/frames.ts) selects the lettering, finish and exits independently of the [installed wall](src/mosaic/walls/catalog.ts). Changing that wall must preserve painted tile numbers. The renderer paints visible tile IDs and measures the distance to their boundaries to shade bevels and grout. Seeded color variation and shared corner offsets keep neighboring cuts aligned when the material changes. The SVG uses the same polygons. Some background pieces extend underneath the lettering.
 
 Mosaic names fit two lines of up to 24 characters each. Each destination also fits 24 characters. The app renders Latin A–Z, numerals, spaces and the marks `. , ' - & ! / ·`. Lowercase becomes uppercase, repeated spaces collapse and pasted curly apostrophes and long dashes become straight apostrophes and hyphens.
 
