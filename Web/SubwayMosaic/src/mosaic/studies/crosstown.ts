@@ -20,6 +20,11 @@ const nassauName = ind('nassauPlatform', 'NASSAU AVE.', {
     colors: { field: '#292622', outer: '#2f4c35', letter: '#ddd4c9' },
 });
 
+const metropolitan = ind('metropolitanEarly', 'METROPOLITAN AVE.', {
+    tablet: 'indMetropolitan', line2: 'GRAND STREET', layout: 'subtitle', wear: .15, gloss: .53, grout: '#959394',
+    colors: { field: '#13111b', outer: '#89ac9f', letter: '#f7f6f4' },
+});
+
 const nassau: Design = {
     style: 'ind', tablet: 'indTransferLeft', background: 'nassauLanding', palette: 2, wear: .27, gloss: .51,
     text: 'BROOKLYN', colors: { field: '#193919', letter: '#e6ddca' }, grout: '#887963',
@@ -94,4 +99,14 @@ export const crosstown = [
     study('G28', 'Nassau Av · Long Island City', ['e3', 'Long_Island_City_&_Jamaica_Directional_Tile.JPG'], {
         ...nassau, tablet: 'indTransferRight', text: 'L.I. CITY AND JAMAICA',
     }, 'The longer of the two green arrows points right. Notice the small AND between the two Queens destinations.'),
+    study('G29', 'Metropolitan Av · Grand Street', subwayPhoto(919), metropolitan,
+        'In this 1999 view a second line names Grand Street. The mint frame steps away from the stripe as its black borders rise on the right.'),
+    study('G29', 'Metropolitan Av · Left transfer', ['84', 'IND_Crosstown_Metropolitan_Avenue_Northbound_Platform.jpg'], {
+        ...metropolitan, background: 'metropolitanNorth', ...exit('TO STREET & TRANSFER', 'left'),
+        colors: { field: '#21150e', outer: '#7daa96', letter: '#fff7f2' }, grout: '#736150',
+    }, 'The arrow on the northbound platform points left. Each end of the arrow spans three black squares.'),
+    study('G29', 'Metropolitan Av · Right transfer', subwayPhoto(85986), {
+        ...metropolitan, background: 'metropolitanTubes', ...exit('TO STREET & TRANSFER', 'right'),
+        colors: { field: '#28271e', outer: '#709e72', letter: '#d9d9c4' }, grout: '#8a826b',
+    }, 'Across the tracks, TO STREET & TRANSFER points right. The stripe drops one course under the left light.'),
 ];

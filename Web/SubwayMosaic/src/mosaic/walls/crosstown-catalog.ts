@@ -1,3 +1,4 @@
+import { indSquare } from './geometry.ts';
 import { band, polishedBand } from './band.ts';
 
 const court = { ...polishedBand, glaze: '#d0ccb9', edge: '#131316', surface: 'track' } as const;
@@ -87,5 +88,49 @@ export const crosstownWalls = {
             target: 'platform' as const, main: { course: 1, power: 1.68, slope: .014 },
             second: { course: 3.43, power: .57 },
         },
+    },
+    metropolitanEarly: {
+        ...band('Metropolitan Av · 1999', 'https://www.nycsubway.org/perl/show?919', '#82a892', 2, {
+            ...hunter, sides: 8, tubeHeight: 4.55, glaze: '#efeaea', step: { direction: 'up', after: 3, stagger: 2 },
+        }),
+        reflection: { target: 'platform' as const, main: { course: .95, power: 1, slope: .004 } },
+        illumination: {
+            ambient: .27,
+            key: { x: -10, y: .5, spreadX: 13, spreadY: 10, color: [.94, .98, 1.25] },
+            fill: { x: 10, y: -1, spreadX: 7, spreadY: 5, color: [.29, .27, .18] },
+        } as const,
+    },
+    metropolitanNorth: {
+        ...band('Metropolitan Av · Northbound', 'IND_Crosstown_Metropolitan_Avenue_Northbound_Platform.jpg', '#413e28', 2, {
+            ...hunter, sides: 4, glaze: '#f9eae2', step: { direction: 'up', after: 0, stagger: 2 },
+        }),
+        reflection: {
+            target: 'platform' as const,
+            main: { course: -.42, power: 2.05, span: { center: -.7, separation: 20, radius: 9.4 } },
+        },
+        illumination: {
+            ambient: .23,
+            key: { x: -2, y: 2.8, spreadX: 19, spreadY: 3.25, color: [.88, .81, .82] },
+            fill: { x: 1, y: -3.6, spreadX: 16, spreadY: 2.12, color: [.54, .51, .48] },
+        } as const,
+    },
+    metropolitanTubes: {
+        ...band('Metropolitan Av · Platform lights', 'https://www.nycsubway.org/perl/show?85986', '#384d26', 2, {
+            ...hunter, step: { direction: 'down', before: 5, stagger: 2 }, gap: 2,
+            sides: 6, tubeHeight: 5.05, glaze: '#eee6cd', platform: { courses: 10 },
+        }),
+        fixture: {
+            kind: 'tubes' as const, height: 5.8 * indSquare, period: 28 * indSquare,
+            gap: 8.48 * indSquare, offset: -1.2 * indSquare, radius: .135 * indSquare,
+        },
+        reflection: {
+            target: 'platform' as const,
+            main: { course: -2.85, power: .94, span: { center: .2, separation: 21, radius: 6.8 } },
+        },
+        illumination: {
+            ambient: .2,
+            key: { x: -7, y: 3.2, spreadX: 16, spreadY: 5, color: [.48, .51, .5] },
+            fill: { x: 7, y: 5, spreadX: 13, spreadY: 5, color: [.43, .47, .45] },
+        } as const,
     },
 };

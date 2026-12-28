@@ -80,9 +80,10 @@ export function crosstownTablet(design: Design, frame: { setting: Setting }, pit
         square: !lower && (frame.setting === 'north' || frame.setting === 'south'),
         align: lower && !subtitle ? Math.floor : Math.round,
     }, pitch, place);
-    // The final period sits outside the centered AVE on the
-    // Greenpoint and Nassau tablets.
-    const dot = !lower && frame.setting === 'north' && design.text.endsWith('.') ? 2 : 0;
+    // At Greenpoint, Nassau and Metropolitan the final period
+    // sits outside the centered AVE on the first line.
+    const centerAve = (!lower && frame.setting === 'north') || (subtitle && frame.setting === 'metropolitan');
+    const dot = centerAve && design.text.endsWith('.') ? 2 : 0;
     draw({ ...upper, width: upper.width - hanging - dot }, subtitle ? 1.5 : 2);
     if (lower) draw(lower, subtitle ? 17.5 : 17);
     return { width, height, inset, glass: { pitch: unit, variation: .16 } };
