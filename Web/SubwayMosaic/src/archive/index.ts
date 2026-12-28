@@ -35,9 +35,6 @@ function tradition({ design }: Entry) {
     if (design.tablet === 'viaduct' || design.tablet === 'enamel' || design.tablet === 'serifEnamel' || design.tablet === 'pillar') {
         return { era: 'Platform enamel', designer: 'Unattributed' };
     }
-    if (design.tablet === 'indRibbon' || design.background === 'jamaicaPlatform' || design.background === 'jamaicaPassage') {
-        return { era: 'Later tilework', designer: 'Unattributed' };
-    }
     if (design.style === 'dual') return { era: 'Dual Contracts', designer: 'Squire Vickers' };
     if (design.style === 'ind') return { era: 'Independent Subway', designer: 'Squire Vickers' };
     return { era: 'Early IRT', designer: 'Heins & LaFarge' };
@@ -46,7 +43,7 @@ function tradition({ design }: Entry) {
 export const works = catalog.flatMap(entry => {
     const code = entry.stop ?? exampleStops[entry.family]?.[entry.name];
     if (!code) return [];
-    return [{ entry, code, ...tradition(entry) }];
+    return [{ entry, code, ...(entry.attribution ?? tradition(entry)) }];
 });
 
 export type Work = (typeof works)[number];

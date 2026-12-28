@@ -1,3 +1,4 @@
+import type { ArtworkExample } from '../signs/signs.ts';
 import type { Design } from './design.ts';
 
 // Keep the location, caption and exact photo of a particular installation
@@ -20,7 +21,14 @@ export function commonsPhoto([directory, file, width = 960, thumbnail]: CommonsP
     };
 }
 
-export function study(stop: string, name: string, photo: CommonsPhoto | Photo, design: Design, note: string) {
+// A replacement can reuse the older lettering and even the original wall.
+// Keep its attribution with the installation, outside the editable design.
+export const laterTilework = { era: 'Later tilework', designer: 'Unattributed' };
+
+export function study(
+    stop: string, name: string, photo: CommonsPhoto | Photo, design: Design, note: string,
+    attribution?: ArtworkExample['attribution'],
+) {
     const reference = Array.isArray(photo) ? commonsPhoto(photo) : photo;
-    return { stop, name, ...reference, design, note };
+    return { stop, name, ...reference, design, note, attribution };
 }

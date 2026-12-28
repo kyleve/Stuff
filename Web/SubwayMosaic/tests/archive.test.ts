@@ -53,6 +53,11 @@ void test('filters use stop service, platform dates and the same design for both
     const result = findStops({ query: '72nd Street', borough: 'Manhattan', route: '3', year: '1904', designer: 'Heins & LaFarge' });
     assert.deepEqual(result.map(s => s.gtfs), ['123']);
     assert.equal(atStop(result[0], { era: 'Early IRT' }).length, 2);
+    // Both 7 Av and 179 St use a small track marker. Only the latter
+    // belongs to the later installation.
+    const later = findStops({ status: 'Queens Boulevard', era: 'Later tilework', designer: 'Unattributed' });
+    assert.deepEqual(later.map(stop => stop.gtfs).sort(), ['F01', 'F12']);
+    assert.ok(findStops({ era: 'Independent Subway', designer: 'Squire Vickers' }).some(stop => stop.gtfs === 'D14'));
     assert.deepEqual(findStops({ query: '72', era: 'Modern signs', designer: 'Heins & LaFarge' }), []);
     assert.deepEqual(findStops({ query: '79 St', route: '3' }), []);
     assert.deepEqual(findStops({ query: 'Times Square', era: 'Early IRT' }).map(s => s.gtfs), ['902']);

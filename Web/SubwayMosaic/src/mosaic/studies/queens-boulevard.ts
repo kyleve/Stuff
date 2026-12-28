@@ -1,4 +1,4 @@
-import { study } from '../study.ts';
+import { laterTilework, study } from '../study.ts';
 import { exit, ind } from './ind.ts';
 
 const elyName = ind('lostEly', '23RD ST.- ELY AVE.', {
@@ -29,10 +29,10 @@ export const queensBoulevard = [
         'The TH sits low beside the curved 7. Both lines fit on a single black square two wall tiles wide.'),
     study('F12', '5 Av · 53 St lower platform', ['37', '5th_Avenue_-_53rd_Street_Station_002.jpg'],
         { ...fifth, light: .4, background: 'fifthLower' },
-        'On the Queens-bound platform, look for mixed-case letters on different widths of red tile. The i gets the narrowest piece.'),
+        'On the Queens-bound platform, look for mixed-case letters on different widths of red tile. The i gets the narrowest piece.', laterTilework),
     study('F12', '5 Av · 53 St upper platform', ['13', '5th_Av–53rd_St_IND_td_(2018-08-16)_15.jpg'],
         { ...fifth, light: .47, background: 'fifthUpper' },
-        'On the upper level, the same lettering appears on a full red wall with horizontal slats overhead.'),
+        'On the upper level, the same lettering appears on a full red wall with horizontal slats overhead.', laterTilework),
     ely,
     study('F09', '23 St · Ely Avenue right arrow', ['a1', '23rd_Street_Ely_Avenue_Mosaic_Tile.jpg'],
         { ...elyName, ...exit('23RD ST', 'right') },
@@ -183,7 +183,7 @@ export const queensBoulevard = [
     }, {
         style: 'ind', tablet: 'indMarker', background: 'jamaicaPlatform', wear: .25, palette: 1,
         text: '179', colors: { field: '#decfba', letter: '#201d20' },
-    }, 'Look across the tracks for a small black number on cream. The blue band weaves behind the orange band just above the plaque.'),
+    }, 'Look across the tracks for a small black number on cream. The blue band weaves behind the orange band just above the plaque.', laterTilework),
     study('F01', '179 St · Monastery and Retreat House', {
         source: 'https://forgotten-ny.com/2025/07/passionist-retreat-house-sign/',
         photoUrl: 'https://forgotten-ny.com/wp-content/uploads/2025/07/monastery2.jpg',
@@ -191,5 +191,5 @@ export const queensBoulevard = [
         style: 'ind', tablet: 'indGuideLeft', background: 'jamaicaPassage', wear: .31, palette: 0,
         text: 'MONASTERY', line2: 'AND RETREAT HOUSE', layout: 'equal',
         colors: { field: '#594d60', letter: '#ebe8df' },
-    }, 'In the concourse a long arrow points to the Passionist monastery. Fine white pieces form two lines inside the purple field.'),
+    }, 'In the concourse a long arrow points to the Passionist monastery. Fine white pieces form two lines inside the purple field.', laterTilework),
 ];

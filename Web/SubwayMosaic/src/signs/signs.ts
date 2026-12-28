@@ -58,6 +58,7 @@ export interface ArtworkExample<T = Artwork> {
     photoUrl?: string;
     stop?: string;
     note?: string;
+    attribution?: { era: string; designer: string };
 }
 
 export function isFlat(design: Artwork) {
