@@ -556,7 +556,9 @@ For a different kind of lettering, try **21 St · Stepped band**. Replace 21 wit
 
 <img src="docs/screenshots/painted-caption.jpg" width="410" alt="Example edit with a yellow top and turquoise bottom painted on the O in GO"> <img src="docs/screenshots/caption-export.jpg" width="410" alt="Export preview showing the two black squares and a 4,096 pixel transparent PNG setting">
 
-Use the magnifier to zoom, then drag to inspect the joints. The editor keeps the full mosaic ready for zoom and fits a copy to smaller screens so the fine joints and lettering stay visible. With the zoom button focused, use the arrow keys to pan and Escape to zoom out.
+Choose **Zoom** to look closely at the first editable name. In **Broadway–Nassau · At the corner in 1999**, that brings BWAY into view. To inspect NASSAU, tap it on the unzoomed wall with the brush off. Drag to follow the lettering. With the Zoom button focused, use the arrow keys to pan and Escape to zoom out.
+
+<img src="docs/screenshots/tablet-zoom.jpg" width="824" alt="Zoom on BWAY above the two editable captions for Broadway–Nassau">
 
 While an edit renders, the last finished mosaic stays in place. After 150 ms an **Updating mosaic…** indicator appears. It stays visible through consecutive edits until the newest design is ready. The indicator stays still when reduced motion is enabled.
 
@@ -735,7 +737,7 @@ The browser worker lays out tile polygons in world coordinates. Standard IND cap
 
 The worker lays out the name first, then fits the wall to the actual pixel grid of the editor, export preview or download. Even a slab just outside a small panorama can shade the last row. The [rasterizer](src/mosaic/raster.ts) scans those tiles for shadows and wear. The [camera](src/mosaic/camera.ts) keeps a smaller margin of color and relief for bevels, reflections and the blur behind a pillar. A frame that fills the GPU’s largest texture uses overlapping sections so both sides of every seam have the same lighting. The editor and the PNG show only the requested area. The brush reads that same area of the tile map.
 
-The [mosaic display](src/editor/mosaic-display.ts) fits the finished frame to the screen. When both dimensions exceed twice the physical display size, the editor filters a copy to two samples per display pixel in each direction. This keeps thin strokes from disappearing between the browser’s samples. Zoom restores the original pixels. The brush always reads the original tile map. While a new layout renders, the old image stays zoomable but its tile map no longer accepts paint.
+The [mosaic display](src/editor/mosaic-display.ts) fits the finished frame to the screen. When both dimensions exceed twice the physical display size, the editor filters a copy to two samples per display pixel in each direction. This keeps thin strokes from disappearing between the browser’s samples. The [zoom controls](src/editor/zoom.ts) restore the original pixels and keep the selected point in wall coordinates when the window changes shape. A replacement layout opens at full view. The brush always reads the original tile map. While a new layout renders, the old image stays zoomable but its tile map no longer accepts paint.
 
 At library size, a pixel can cover more than one piece of glass. The [glass renderer](src/mosaic/glass-coverage.ts) samples the visible cuts on a finer grid in strips. It measures the area occupied by each color, bevel and joint. The brush still uses the center of the pixel. When the finer grid misses a narrow cut under the brush, the center contributes to the color too. The SVG uses the joint width for each size of glass.
 

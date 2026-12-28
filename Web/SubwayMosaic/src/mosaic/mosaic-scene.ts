@@ -132,7 +132,7 @@ const ceramic = `
 `;
 
 export function photographTiles(image: Photograph, design: Design) {
-    const { width, height, aspect, pieces } = image;
+    const { width, height, aspect, tileMap } = image;
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
@@ -142,7 +142,7 @@ export function photographTiles(image: Photograph, design: Design) {
     }
     const pixels = target.getImageData(0, 0, width, height).data;
     canvas.width = 0;
-    return { pixels, width, height, aspect, pieces };
+    return { pixels, width, height, aspect, tileMap };
 }
 
 function photographPart(target: CanvasRenderingContext2D, image: Photograph['parts'][number], design: Design) {

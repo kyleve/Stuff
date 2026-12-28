@@ -172,8 +172,13 @@ test('switching to Flat before the mosaic worker returns skips the superseded GP
     await render.evaluate(r => r.started);
     await page.locator('[data-family=station]').click();
     await page.locator('#flat-mode').check();
+    // The previous mosaic stays zoomable while the replacement is pending.
+    // Its wall coordinates have no meaning on the station sign.
+    await page.locator('#sign').click();
+    await expect(page.locator('#zoom')).toHaveAttribute('aria-pressed', 'true');
     await render.evaluate(r => r.release());
     await ready(page);
+    await expect(page.locator('#zoom')).toHaveAttribute('aria-pressed', 'false');
     await expect(page.locator('body')).not.toHaveAttribute('data-captured', 'yes');
     await expect(page.locator('#flat-mode')).toBeChecked();
     await expect(page.locator('#notice')).toBeEmpty();

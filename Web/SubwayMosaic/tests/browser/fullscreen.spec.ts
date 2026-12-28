@@ -56,9 +56,17 @@ test('full screen fills the tab and preserves the draft without changing browser
     await expect(panel).toBeHidden();
     await expect(page.locator('#sign')).toHaveCSS('cursor', 'zoom-in');
     await framed(page);
-    expect((await page.locator('#wall').boundingBox())!.height).toBeGreaterThan(initial.height);
-    await page.locator('#sign').click();
+    const wall = (await page.locator('#wall').boundingBox())!;
+    expect(wall.height).toBeGreaterThan(initial.height);
+    // Tapping the artwork keeps that point under the finger. Only the
+    // toolbar button should jump to the primary name.
+    const x = Math.round(wall.x + wall.width * .75);
+    const y = Math.round(wall.y + wall.height * .4);
+    await page.mouse.click(x, y);
     await expect(page.locator('#zoom')).toHaveAttribute('aria-pressed', 'true');
+    const detail = (await page.locator('#sign').boundingBox())!;
+    expect(Math.abs(detail.x + (x - wall.x) * detail.width / wall.width - x)).toBeLessThan(2);
+    expect(Math.abs(detail.y + (y - wall.y) * detail.height / wall.height - y)).toBeLessThan(2);
     await page.locator('#zoom').click();
     await page.getByRole('button', { name: 'Show controls' }).click();
     await framed(page);

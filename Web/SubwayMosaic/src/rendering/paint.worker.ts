@@ -1,4 +1,4 @@
-import { compose, framing } from '../mosaic/layout.ts';
+import { compose, framing, type Origin, type View } from '../mosaic/layout.ts';
 import { frameRaster, renderForCamera, type FrameRequest } from '../mosaic/camera.ts';
 import { renderProof } from '../mosaic/render.ts';
 import { svg } from '../mosaic/svg.ts';
@@ -15,9 +15,16 @@ export type WorkerRequest = FrameRequest & (
     { format: 'svg' | 'proof' } | { format: 'raster'; textureLimit: number }
 );
 
+interface TileMap {
+    view: View;
+    tablet: Origin;
+    ids: Uint32Array<ArrayBuffer>;
+    first: number;
+}
+
 interface Framing {
     aspect: Size;
-    pieces?: { ids: Uint32Array<ArrayBuffer>; first: number };
+    tileMap?: TileMap;
 }
 
 export type Painting = Omit<ReturnType<typeof renderProof>, 'ids'> & Framing;
@@ -34,19 +41,21 @@ self.onmessage = ({ data }: MessageEvent<WorkerRequest>) => {
             const mosaic = compose(design, frame, wall);
             self.postMessage(svg(mosaic, framing(mosaic, wall, preview), wall));
         } else {
-            const { mosaic, grid, aspect } = frameRaster(data, format);
+            const { mosaic, grid, aspect, extent, focus } = frameRaster(data, format);
             const { ids, ...image } = data.format === 'raster'
                 ? renderForCamera(mosaic, grid, wall, data.textureLimit, !!preview)
                 : renderProof(mosaic, grid, wall);
-            const pieces = preview && ids ? { ids, first: mosaic.tiles.findIndex(t => t.material !== 'wall') } : undefined;
-            const transfer = pieces ? [pieces.ids.buffer] : [];
+            const tileMap = preview && ids ? {
+                ids, first: mosaic.tiles.findIndex(t => t.material !== 'wall'), view: extent, tablet: focus,
+            } : undefined;
+            const transfer = tileMap ? [tileMap.ids.buffer] : [];
             if ('parts' in image) {
                 for (const { pixels, relief } of image.parts) {
                     transfer.push(pixels.buffer, relief.data.buffer);
                     if (relief.reflection) transfer.push(relief.reflection.data.buffer);
                 }
             } else transfer.push(image.pixels.buffer);
-            self.postMessage({ ...image, aspect, pieces }, { transfer });
+            self.postMessage({ ...image, aspect, tileMap }, { transfer });
         }
     } catch (error) {
         console.error(error);

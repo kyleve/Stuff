@@ -104,6 +104,7 @@ function strip(design: Design, tabletWidth: number) {
 export interface TabletLayout extends Size {
     inset: number;
     // The wall shows through the parts outside a shaped sign's grout beds.
+    // Put the primary name first so Zoom can find it on a divided wall.
     beds?: View[];
     directionWidth?: number;
     // Joint widths are measured as a fraction of the glass pitch.

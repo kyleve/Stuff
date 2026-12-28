@@ -167,42 +167,11 @@ function updatePalette() {
     }
 }
 
-const clamp = (value: number) => Math.min(1, Math.max(0, value));
-let enlarged = false;
-const display = mosaicDisplay(sign, wall, () => enlarged);
-let focusX = 0.5,
-    focusY = 0.5;
-function position(x: number, y: number) {
-    focusX = clamp(x);
-    focusY = clamp(y);
-    sign.style.transformOrigin = 100 * focusX + '% ' + 100 * focusY + '%';
-    sign.style.transform = enlarged ? 'scale(3)' : '';
-}
-
-function setZoom(value: boolean, x = 0.5, y = 0.5) {
-    enlarged = value;
-    display.fit();
-    stage.classList.toggle('zoomed', value);
-    zoom.title = value ? 'Zoom out' : 'Zoom in';
-    zoom.setAttribute('aria-label', zoom.title);
-    zoom.querySelector('span')!.textContent = value ? 'Zoom out' : 'Zoom';
-    zoom.setAttribute('aria-pressed', String(value));
-    position(x, y);
-}
-
-zoom.onclick = () => setZoom(!enlarged);
-zoom.onkeydown = (event) => {
-    if (!enlarged) return;
-    const key = event.key;
-    if (key === 'Escape') setZoom(false);
-    if (!key.startsWith('Arrow')) return;
-    event.preventDefault();
-    position(
-        focusX + (key === 'ArrowRight' ? 0.1 : key === 'ArrowLeft' ? -0.1 : 0),
-        focusY + (key === 'ArrowDown' ? 0.1 : key === 'ArrowUp' ? -0.1 : 0),
-    );
-};
-let drag: { id: number; x: number; y: number; originX: number; originY: number } | undefined;
+const display = mosaicDisplay(sign, wall, (x, y) => {
+    if ('kind' in active || !paint.checked || byId('materials').hidden || byId('editor-panel').hidden) return false;
+    paintTile(x, y);
+    return true;
+});
 
 function paintTip() {
     const count = design.paint?.length ?? 0;
@@ -215,52 +184,24 @@ function paintTip() {
 
 function paintTile(x: number, y: number) {
     const frame = display.current;
-    if (!frame?.pieces || (design.paint?.length ?? 0) >= maxPaint) return;
-    const { pieces, width, height } = frame;
-    const rect = sign.getBoundingClientRect();
-    const column = Math.floor((x - rect.left) * width / rect.width);
-    const row = Math.floor((y - rect.top) * height / rect.height);
+    if (!frame?.tileMap || (design.paint?.length ?? 0) >= maxPaint) return;
+    const { width, height } = frame;
+    const { ids, first } = frame.tileMap;
+    const column = Math.floor(x * width);
+    const row = Math.floor(y * height);
     if (column < 0 || column >= width || row < 0 || row >= height) return;
-    const id = pieces.ids[row * width + column];
-    if (id === undefined || id === 0xffffffff || id < pieces.first) {
+    const id = ids[row * width + column];
+    if (id === undefined || id === 0xffffffff || id < first) {
         tip.textContent = 'Choose a tile on the sign or artwork. Use Wall to change the surrounding tiles.';
         return;
     }
-    const stroke = { tile: id - pieces.first, color: byId<HTMLInputElement>('brush').value };
+    const stroke = { tile: id - first, color: byId<HTMLInputElement>('brush').value };
     edit({ paint: [...(design.paint ?? []), stroke] });
 }
 
 paint.onchange = paintTip;
 undo.onclick = () => edit({ paint: design.paint?.slice(0, -1) });
 clear.onclick = () => edit({ paint: undefined });
-sign.onpointerdown = (event) => {
-    if (!event.isPrimary || event.button !== 0) return;
-    sign.setPointerCapture(event.pointerId);
-    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, originX: focusX, originY: focusY };
-};
-sign.onpointermove = (event) => {
-    if (!enlarged || !drag || drag.id !== event.pointerId) return;
-    position(
-        drag.originX - (event.clientX - drag.x) / (2 * wall.clientWidth),
-        drag.originY - (event.clientY - drag.y) / (2 * wall.clientHeight),
-    );
-};
-sign.onpointerup = (event) => {
-    if (!drag || drag.id !== event.pointerId) return;
-    if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 5) {
-        if (!('kind' in active) && paint.checked && !byId('materials').hidden && !byId('editor-panel').hidden) {
-            drag = undefined;
-            paintTile(event.clientX, event.clientY);
-            return;
-        }
-        const rect = wall.getBoundingClientRect();
-        setZoom(!enlarged, (event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height);
-    }
-    drag = undefined;
-};
-sign.onlostpointercapture = () => {
-    drag = undefined;
-};
 
 let samplesStarted = false;
 // Leave the shared worker free for direct sign links. Submit the style
@@ -301,7 +242,6 @@ async function refresh() {
             if (!image) {
                 const unavailable = current.view && !draftPreview && !modelSurface();
                 display.clear();
-                setZoom(false);
                 sign.hidden = true;
                 zoom.disabled = true;
                 exportButton.disabled = copy.disabled = !unavailable;
@@ -417,7 +357,6 @@ function edit(changes: Partial<Design> = {}) {
     byId('materials-tab').classList.toggle('used', !!design.colors || !!design.grout || finishKeys.some(key => design[key] !== undefined) || !!design.paint?.length);
     paintTip();
     updatePalette();
-    if (changes.background || changes.style || document.activeElement === name || !design.text) setZoom(false);
     queue(design, design.text ? undefined : problem || '');
 }
 
@@ -434,7 +373,6 @@ function queue(next: Artwork, problem?: string) {
     previewProgress(!!pending);
     if (!pending) {
         display.clear();
-        setZoom(false);
         sign.hidden = true;
         message.textContent = !problem ? 'Type a name to begin' : 'Check the text below';
         return;
@@ -562,8 +500,7 @@ function show(next: Artwork) {
     byId('bay-controls').hidden = !isBay(family);
     if (family !== 'mosaic') byId('sign-heading').textContent = street ? 'Street names' : isBay(family)
         ? systems[agency] + ' · ' + allFamilies[family] : headings[family];
-    display.discardPicks();
-    setZoom(false);
+    display.invalidate('layout');
 }
 
 function selectFamily(family: DesignFamily) {
@@ -690,7 +627,7 @@ function load(next: Artwork) {
 // Changing the geometry can give a tile's index to an entirely different
 // piece. Finish-only edits leave both the cut map and the paint intact.
 function recut(changes: Partial<Design> = {}) {
-    display.discardPicks();
+    display.invalidate('layout');
     edit({ ...changes, paint: undefined });
 }
 for (const field of [name, second, layout, ...labels.flatMap(d => [d.field, d.arrow])]) {
@@ -702,7 +639,7 @@ function reframe() {
     // A different crop is still the same draft, including its validation
     // and any pending opportunity to undo a reset.
     if (!validDraft) return;
-    display.discardPicks();
+    display.invalidate('crop');
     pending = active;
     stage.setAttribute('aria-busy', 'true');
     previewProgress(true);
@@ -717,21 +654,23 @@ for (const input of eras) input.onchange = () => recut({
 });
 for (const input of document.querySelectorAll<HTMLInputElement>('[name="background"]')) {
     input.onchange = () => {
-        display.discardPicks();
+        display.invalidate('layout');
         edit({ background: input.value as Background });
     };
 }
 ordinals.onchange = () => recut({ ordinals: ordinals.checked || undefined });
 const fullPlatform = byId<HTMLInputElement>('full-platform');
 fullPlatform.onchange = () => {
-    setZoom(false);
-    display.discardPicks();
+    display.invalidate('layout');
     edit({ fullPlatform: fullPlatform.checked || undefined });
 };
 const plaque = byId<HTMLInputElement>('plaque');
 plaque.oninput = () => {
     const text = plaque.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, plaque.maxLength);
     if (text !== plaque.value) plaque.value = text;
+    // The neighboring tablet at Spring St grows with its plaque. Keep the
+    // painted cuts but wait for the new crop before accepting another tap.
+    display.invalidate('crop');
     edit({ badge: text || undefined });
 };
 tablet.onchange = () => {
@@ -772,7 +711,6 @@ function balance() {
     lines(true);
     [name.value, second.value] = parts;
     layout.value = 'equal';
-    setZoom(false);
     recut();
 }
 byId('balance').onclick = balance;
@@ -789,7 +727,6 @@ byId('shuffle').onclick = () => {
     const examples = ['ASTOR PLACE', '23RD ST.', 'BROOKLYN', 'UNION SQ', 'CANAL ST', 'BOWERY', 'GRAND ST', 'BROADWAY', 'CITY HALL'];
     const options = examples.filter(s => s !== design.text);
     name.value = options[Math.floor(Math.random() * options.length)];
-    setZoom(false);
     recut();
 };
 function offerUndo(restore: (() => void) | undefined) {

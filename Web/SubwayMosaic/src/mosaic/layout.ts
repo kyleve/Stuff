@@ -349,6 +349,10 @@ export function prepareMosaic(design: Design, frame: ExportFrame = {}) {
         piece.rgb = [hex >> 16, (hex >> 8) & 255, hex & 255];
     }
     const sign = { x: -inset, y: -inset, width: width + 2 * inset, height: height + 2 * inset };
+    // The midpoint of a pair can be bare wall. Aim at the first name
+    // before adding an exit strip or allowing for the surrounding wall.
+    const primary = tablet.beds?.[0] ?? sign;
+    const focus = { x: primary.x + primary.width / 2, y: primary.y + primary.height / 2 };
     const backing = (tablet.beds ?? [sign]).map(groutBed);
     if (strip) backing.push(groutBed(strip));
     const subject = {
@@ -389,5 +393,5 @@ export function prepareMosaic(design: Design, frame: ExportFrame = {}) {
         }, backdrop);
         return { ...foreground, tiles: wall.concat(tiles), overhangs };
     }
-    return { foreground, withWall };
+    return { foreground, withWall, focus };
 }

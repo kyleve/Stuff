@@ -16,7 +16,7 @@ export interface FrameRequest {
 }
 
 export function frameRaster({ design, frame, preview, wall, width }: FrameRequest, format: 'raster' | 'proof') {
-    const { foreground, withWall } = prepareMosaic(design, frame);
+    const { foreground, withWall, focus } = prepareMosaic(design, frame);
     const view = framing(foreground, wall, preview);
     // Deriving a screen ratio from the crop can push a half pixel
     // across the rounding boundary as the wall margin changes.
@@ -25,7 +25,10 @@ export function frameRaster({ design, frame, preview, wall, width }: FrameReques
     const size = dimensions(aspect, width);
     const grid = pixelGrid(view, size.width, size.height);
     const mosaic = wall ? withWall(rasterCrop(grid, wallInfo(design), format)) : foreground;
-    return { mosaic, grid, aspect };
+    // The last row may have rounded up or down. Match a brush tap to
+    // the actual pixel extent rather than the ideal height of the crop.
+    const extent = { x: grid.x, y: grid.y, width: grid.columns / grid.pitch, height: grid.rows / grid.pitch };
+    return { mosaic, grid, aspect, extent, focus };
 }
 
 // The camera can see a sliver of glass at the very edge. Its bevel

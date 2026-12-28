@@ -245,6 +245,36 @@ test('history navigation dismisses an export for the previous wall', { tag: '@pn
     await expect(page.locator('#name')).toHaveValue('UNION SQ');
 });
 
+test('Zoom finds the first editable name on a split wall and follows a change of crop', async ({ page }) => {
+    await page.goto('./#v=1&name=BWAY&style=ind&palette=0&wear=0.16&background=nassauReturn&tablet=indBroadwayEnd&line=NASSAU&layout=equal');
+    await ready(page);
+    await panel(page, 'Materials');
+    await page.check('#paint');
+    await page.locator('#zoom').click();
+
+    const canvas = page.locator('#sign');
+    // The middle of the original view is blank tile. With the camera on
+    // BWAY, the brush should land on the W just left of the center.
+    const mark = async () => {
+        await page.evaluate(() => window.scrollTo(0, 0));
+        const box = (await page.locator('#wall').boundingBox())!;
+        const image = (await canvas.boundingBox())!;
+        // The corner puts BWAY just left of the image midpoint and NASSAU far to the right.
+        expect(box.x + box.width / 2).toBeLessThan(image.x + image.width / 2);
+        await page.mouse.click(box.x + box.width * .48, box.y + box.height / 2);
+        await ready(page);
+        await expect(page.locator('#undo')).toBeEnabled();
+        await page.locator('#undo').click();
+        await ready(page);
+    };
+    await mark();
+    const height = await canvas.getAttribute('height');
+    await page.setViewportSize({ width: page.viewportSize()!.width > 700 ? 390 : 1366, height: 844 });
+    await expect(canvas).not.toHaveAttribute('height', height!);
+    await ready(page);
+    await mark();
+});
+
 test('the reduced preview and the zoomed view paint the same tile and share its color', { tag: '@paint' }, async ({ page }) => {
     await page.setViewportSize({ width: 400, height: 844 });
     await page.addInitScript(() => {
@@ -259,8 +289,9 @@ test('the reduced preview and the zoomed view paint the same tile and share its 
     await page.locator('#brush').fill('#ff0077');
     const sign = page.locator('#sign');
     const zoom = page.locator('#zoom');
-    // Aim just left of center, at the same wall coordinates at each scale.
-    const x = 4 / 9;
+    // Column 400 is a joint. Aim inside the same piece even when a phone
+    // rounds a pointer event to the nearest screen pixel.
+    const x = 403 / 900;
     const tap = async () => {
         const box = (await sign.boundingBox())!;
         await page.mouse.click(box.x + box.width * x, box.y + box.height / 2);
