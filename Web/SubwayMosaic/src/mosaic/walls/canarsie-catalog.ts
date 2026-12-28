@@ -6,6 +6,34 @@ function wall(title: string, badge: string, file: string, border: string[], glas
     return { title, badge, photo: commons + file, border, glass, base };
 }
 
+export function glass(field: string, accent: string, outer: string, rim: string, trim: string) {
+    return { field, accent, outer, rim, trim, letter: '#f5ebd5' };
+}
+
+// Track walls have no separate plaque field. The character shown on the
+// face of the frieze is the editable name, including on a transparent export.
+export const trackWalls = {
+    eighthL: { title: '8 Av · L', photo: commons + '8_Avenue_end_vc.jpg', edge: '#173c35', side: '#5b2029',
+        colors: glass('#233334', '#4b684f', '#896343', '#c5a66e', '#c49558') },
+    sixthL: { title: '6 Av · L', photo: commons + '14th_St–6th_Av_td_(2022-01-31)_04_-_BMT.jpg',
+        edge: '#928261', side: '#453d34',
+        colors: glass('#314260', '#4b736c', '#65533b', '#c39948', '#a48c61') },
+    unionL: { title: 'Union Square · L', photo: commons + '14th_Street_Union_Square_BMT_Canarsie_004.jpg',
+        edge: '#8c957d', side: '#768078',
+        colors: glass('#302935', '#69847a', '#67513d', '#c3a041', '#c7ac6a') },
+    bedfordL: { title: 'Bedford Av · L', photo: commons + 'Bedford_Av_wall_vc.jpg',
+        edge: '#bd9566', side: '#453931',
+        colors: glass('#763a29', '#9a714b', '#605038', '#899263', '#a88055') },
+    myrtleL: { title: 'Myrtle–Wyckoff · L', photo: commons + 'NYC,_Myrtle_Wyckoff_Avs.jpg',
+        edge: '#542f22', side: '#122238',
+        colors: glass('#562e28', '#b59456', '#542e22', '#bda36d', '#bb8d56') },
+};
+export type TrackWall = keyof typeof trackWalls;
+
+export function isTrackWall(id: string): id is TrackWall {
+    return Object.hasOwn(trackWalls, id);
+}
+
 export const canarsieWalls = {
     third: wall('3 Av · L', '3', 'Third_Avenue_Mosaic_Tile.jpg',
         ['#564136', '#725444', '#caaa77', '#342722'], ['#976a49', '#544331', '#76928e', '#a59175', '#91a3a5'], '#302720'),

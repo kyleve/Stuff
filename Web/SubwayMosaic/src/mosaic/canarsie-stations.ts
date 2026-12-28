@@ -1,10 +1,6 @@
 import type { Design } from './design.ts';
 import { study } from './study.ts';
-import type { CanarsieWall } from './walls/canarsie-catalog.ts';
-
-function glass(field: string, accent: string, outer: string, rim: string, trim: string) {
-    return { field, accent, outer, rim, trim, letter: '#f5ebd5' };
-}
+import { glass, trackWalls, type CanarsieWall, type TrackWall } from './walls/canarsie-catalog.ts';
 
 // The accent is the contrasting glass scattered through the field. The
 // same blue family runs from Graham to DeKalb with different edge glazes.
@@ -27,7 +23,22 @@ function name(background: CanarsieWall, text: string, details?: Partial<Design>)
     return { background, style: 'dual', tablet: 'canarsie', palette: 0, wear: .35, text, colors: glazes[background], ...details };
 }
 
+function panel(background: TrackWall, text: string): Design {
+    const { colors } = trackWalls[background];
+    const tablet = background === 'myrtleL' ? 'ribbon' : background === 'unionL' ? 'lozenges' : 'trackside';
+    return { background, text, colors, tablet, style: 'dual', palette: 0, wear: background === 'eighthL' ? .2 : .52 };
+}
+
 export const canarsie = [
+    study('L01', '8 Av · L', ['78', '8th_Avenue_Station_003.jpg'],
+        panel('eighthL', '8'),
+        'The 8 sits in a teal hexagon between ochre panels. Narrow stripes of glossy green tile meet the red uprights.'),
+    study('L02', '6 Av · L', ['5f', '6th_Avenue_BMT_002.JPG'],
+        panel('sixthL', '6'),
+        'Look across the tracks for a 6 between the riveted beams. Smaller olive, blue and tan pieces meet along diagonal joints.'),
+    study('L03', 'Union Square · L', ['66', '14th_Street_Union_Square_BMT_Canarsie_004.jpg'],
+        panel('unionL', 'U'),
+        'The L uses a U flanked by two narrow panels of triangles. The other lines at Union Square have their own designs.'),
     study('L05', '3 Av · L', ['aa', 'Third_Avenue_Mosaic_Tile_001.jpg'],
         name('third', 'THIRD AVE', { tablet: 'openWords' }),
         'The name spells out THIRD. A numeral 3 sits in the frieze above the white platform tiles.'),
@@ -37,6 +48,9 @@ export const canarsie = [
     study('L06', '1 Av · To street', ['54', '1st_Avenue_BMT_IMG_9164.JPG'],
         name('first', 'TO STREET', { tablet: 'arrowLeft' }),
         'A small exit tablet fits beside the doorway. The white arrow runs beneath both words.'),
+    study('L08', 'Bedford Av · L', ['0a', 'Bedford_Av_wall_vc.jpg'],
+        panel('bedfordL', 'B'),
+        'One serif B sits in a field of brown and red glass. Olive lines run along the top and bottom of the frieze.'),
     study('L10', 'Lorimer St', ['5c', 'Lorimer_Street_BMT_IMG_9156.JPG'],
         name('lorimer', 'LORIMER ST.'),
         'Blue pieces punctuate the brown field. This section of wall has no transfer strip below the name.'),
@@ -67,6 +81,9 @@ export const canarsie = [
     study('L16', 'DeKalb Av · DeKalb Av exit', ['15', 'DeKalb_Avenue_L_DeKalb_Mosaic.JPG'],
         name('dekalb', 'TO DEKALB AVE.', { tablet: 'arrowRight' }),
         'The D in the frieze sits above an arrow pointing right. Narrow tiles form the shaft and the feathered end.'),
+    study('L17', 'Myrtle–Wyckoff Avs · L', ['86', 'NYC,_Myrtle_Wyckoff_Avs.jpg'],
+        panel('myrtleL', 'M'),
+        'An M sits between long panels of cream, ochre, blue and rust. The white tiles give way to dark blue near the tracks.'),
     study('L19', 'Halsey St · L', ['90', 'Halsey_BMT_tile_jeh.JPG'],
         name('halsey', 'HALSEY ST.'),
         'A thin yellow seam sits inside the green border. Irregular blue, buff and cream pieces fill the band above.'),

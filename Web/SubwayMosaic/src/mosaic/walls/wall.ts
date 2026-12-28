@@ -3,8 +3,8 @@ import { broadway, courses } from '../broadway.ts';
 import { broadway as broadwayDesign, colorsFor, type Design } from '../design.ts';
 import type { View } from '../layout.ts';
 import { backgroundFor } from './catalog.ts';
-import { isCanarsieWall } from './canarsie-catalog.ts';
-import { canarsieWall } from './canarsie.ts';
+import { isCanarsieWall, isTrackWall } from './canarsie-catalog.ts';
+import { canarsieWall, trackWall } from './canarsie.ts';
 import { pierWall } from './bushwick.ts';
 import { dualArea, dualWall } from './dual.ts';
 import type { WallContext, WallSubject } from './geometry.ts';
@@ -46,6 +46,7 @@ function isOriginal(id: string): id is OriginalWall {
 export function stationWall(design: Design, subject: WallSubject): Wall {
     const id = backgroundFor(design);
     const { bounds } = subject;
+    if (isTrackWall(id)) return trackWall(id, subject);
     if (isCanarsieWall(id)) return canarsieWall(id, subject);
     if (isOriginal(id)) {
         return { area: originalArea(id, subject), square: false, pitch: 4.5, draw: context => originalWall(id, context) };

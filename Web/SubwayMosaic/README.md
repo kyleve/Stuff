@@ -120,7 +120,9 @@ The route is from opening day. The editable illustrations use photographs from s
 
 ## Follow the Canarsie Line
 
-Open **Station library → Collections → Canarsie Line** or choose it in the NYC archive. At Lorimer Street compare the [name tablet](https://commons.wikimedia.org/wiki/File:Lorimer_Street_BMT_IMG_9156.JPG) with the [Crosstown transfer](https://commons.wikimedia.org/wiki/File:Lorimer_Street_BMT_Canarsie_Mosaic_to_IND_Crosstown.jpg). **Directions** edits those black and white squares. At DeKalb Avenue the arrows are part of the mosaic itself. Choose **Design → Frame** to reverse one.
+Open **Station library → Collections → Canarsie Line** or choose it in the NYC archive. It covers the 17 stops from Eighth Avenue to Bushwick–Aberdeen. Look for the [teal 8](https://commons.wikimedia.org/wiki/File:8th_Avenue_Station_003.jpg), the [U between diamonds](https://commons.wikimedia.org/wiki/File:14th_Street_Union_Square_BMT_Canarsie_004.jpg) and the [Bedford B](https://commons.wikimedia.org/wiki/File:Bedford_Av_wall_vc.jpg). Edit a single character or enter a name to widen the center panel.
+
+At Lorimer Street compare the [name tablet](https://commons.wikimedia.org/wiki/File:Lorimer_Street_BMT_IMG_9156.JPG) with the [Crosstown transfer](https://commons.wikimedia.org/wiki/File:Lorimer_Street_BMT_Canarsie_Mosaic_to_IND_Crosstown.jpg). **Directions** edits those black and white squares. At DeKalb Avenue the arrows are part of the mosaic itself. Choose **Design → Frame** to reverse one.
 
 Compare the [Montrose lettering](https://commons.wikimedia.org/wiki/File:Montrose_Avenue_Mosaic_Tile_005.jpg) with the [initial in the upper band](https://commons.wikimedia.org/wiki/File:Montrose_Av_mosaic_vc.jpg). **Wall → Plaque lettering** changes the initial separately. The [Bushwick pillar](https://commons.wikimedia.org/wiki/File:Bushwick-Aberdeen_Mosaic_Pillar-3.JPG) has a narrower alphabet than the two-line wall tablet. The platform around it is illustrative. [Leo Shirky’s walk along the line](https://secretsofthesubway.com/2020/08/19/l-bmt-canarsie-line/) shows how the frieze, name tablets and smaller exits vary within a stop.
 

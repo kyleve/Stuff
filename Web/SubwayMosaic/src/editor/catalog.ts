@@ -3,7 +3,7 @@ import { backgroundFor, plaqueText } from '../mosaic/walls/catalog.ts';
 import { canarsie } from '../mosaic/canarsie-stations.ts';
 import { lostCollections } from '../mosaic/history.ts';
 import { openingStops } from '../mosaic/opening.ts';
-import { isHistoricTablet, lettering, maxLength, styles } from '../mosaic/design.ts';
+import { isHistoricTablet, trackPanelFrame, lettering, maxLength, styles } from '../mosaic/design.ts';
 import { balanceLines } from '../mosaic/lines.ts';
 import { systems, systemFor, allFamilies, bayStyle, examplesFor, familyKeys } from '../signs/agencies.ts';
 import { validateBay } from '../signs/bay/bay-links.ts';
@@ -18,6 +18,7 @@ function platformSign(tablet: string | undefined) {
 function description(design: Artwork) {
     if (!('kind' in design)) {
         if (design.tablet === 'pillar') return 'Stacked enamel plate';
+        if (trackPanelFrame(design.tablet)) return 'Trackside frieze';
         if (design.tablet === 'enamel' || design.tablet === 'serifEnamel') return 'Enamel plate';
         if (design.tablet === 'stencil') return 'Stencil';
         if (design.tablet === 'painted') return 'Painted pier';
@@ -130,7 +131,7 @@ export const series: Collection[] = [
     },
     {
         name: 'Canarsie Line',
-        note: 'Follow the L from Third Avenue to Bushwick. Compare the name tablets, exit arrows and pillar lettering.',
+        note: 'Follow the L from Eighth Avenue to Bushwick. Compare the name tablets, exit arrows and pillar lettering.',
         sequence: canarsie.map(entry => entry.name), history: true,
         includes: item => item.family === 'mosaic' && canarsie.some(entry => entry.name === item.name),
     },

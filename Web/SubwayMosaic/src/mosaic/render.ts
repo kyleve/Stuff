@@ -1,6 +1,7 @@
 import { random } from '../rendering/geometry.ts';
 import { groutColor, isHistoricTablet, overheadLevel, stationOverhead } from './design.ts';
 import type { Mosaic, View } from './layout.ts';
+import { isTrackWall } from './walls/canarsie-catalog.ts';
 import { backgroundFor } from './walls/catalog.ts';
 import { reflectsTube, softenDistance } from './walls/platform-depth.ts';
 import { periodFinish } from './walls/period-finish.ts';
@@ -141,6 +142,7 @@ function paintTiles(
     const ind = style === 'ind';
     const scale = 1 / pitch;
     const plaque = mosaic.design.motif === 'beaver' || mosaic.design.motif === 'stockade';
+    const track = wallVisible && isTrackWall(backgroundFor(mosaic.design));
     const historic = isHistoricTablet(mosaic.design.tablet);
     const raised = historic || plaque || (wallVisible && !!mosaic.design.background);
     const ceramic = historic && mosaic.design.tablet !== 'broadway' && mosaic.design.tablet !== 'panel';
@@ -245,7 +247,9 @@ function paintTiles(
                 const surface = level + (cast ? 12 : 44) * bed + slope + crown - 147 * lip * lip + cloud * 5 + rough;
                 const pore = max(0, rough + fleck - .28);
                 const mortar = 16 + 8 * cloud - 20 * pore;
-                const roughness = .57 - .15 * gloss - .17 * tile.gloss + .09 * patina + .04 * rough;
+                // The ceiling girders are painted iron. Only the glass and
+                // porcelain below them can reflect the overhead tube.
+                const roughness = track && wall && cast ? .78 : .57 - .15 * gloss - .17 * tile.gloss + .09 * patina + .04 * rough;
                 relief.data[2*i] = mortar + amount * max(0, surface - mortar);
                 relief.data[2*i+1] = 255 * ((.95 + .1 * fleck) * (1 - amount) + roughness * amount);
             }

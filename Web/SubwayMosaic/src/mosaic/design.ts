@@ -32,6 +32,9 @@ const canarsieTablets = {
     arrowLeft: 'Canarsie · Arrow left',
     arrowRight: 'Canarsie · Arrow right',
     mosaicPier: 'Canarsie · Pillar',
+    trackside: 'Canarsie · Trackside panel',
+    lozenges: 'Canarsie · Diamond panel',
+    ribbon: 'Canarsie · Continuous frieze',
 };
 export type CanarsieTablet = keyof typeof canarsieTablets;
 export const tablets = { ...historicTablets, ...canarsieTablets };
@@ -43,6 +46,10 @@ export function isHistoricTablet(id?: Tablet): id is HistoricTablet {
 
 export function isCanarsie(id?: Tablet): id is CanarsieTablet {
     return !!id && Object.hasOwn(canarsieTablets, id);
+}
+
+export function trackPanelFrame(frame?: Tablet) {
+    return frame === 'trackside' || frame === 'ribbon' || frame === 'lozenges';
 }
 
 export function tabletStyle(id: Tablet): Style {

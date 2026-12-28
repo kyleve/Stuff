@@ -76,6 +76,7 @@ function renderings(title: string, examples: Record<string, Example>, mode: Mode
 
 renderings('MTA mosaics and enamel plates', {
     prince: 'mosaic/Prince St',
+    eighth: 'mosaic/8 Av · L',
     lorimer: 'mosaic/Lorimer St · Crosstown transfer',
     bushwick: 'mosaic/Bushwick Av · Pillar',
     panel: 'mosaic/72 St · Historic panel',
