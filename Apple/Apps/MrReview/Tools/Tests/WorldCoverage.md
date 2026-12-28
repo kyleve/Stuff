@@ -1,6 +1,6 @@
 # Shared review exchange checks
 
-Run `mise exec -- ruby Apple/Apps/MrReview/Tools/host_tests.rb` for the host suite. For the HTTP matrix alone use
+Run `./test MrReviewHostTests` for the host suite. For the HTTP matrix alone use
 `mise exec -- swift test --package-path Apple/Apps/MrReview/Tools --disable-automatic-resolution --filter ReviewTestWorldTestsCoverage`.
 The inventory lives in [WorldCoverage.swift](MrReviewServiceCoreTests/WorldCoverage.swift).
 Each row identifies a fixture in [exchanges](MrReviewServiceCoreTests/WorldCoverageTests.swift), the related [requirements](../../../../../Plans/2026-12-06-plan-review/README.md#requirements), route, result and permitted effect.

@@ -6,6 +6,10 @@
 
 Keep shared libraries and code used by builds, validation, publication or generated fixtures outside this directory. For example, the audit reads CircleCI data, but the shared CircleCI transport also serves publication and stays in `Tools/`.
 
+## Mr Review
+
+Use [Mr Review](../Apple/Apps/MrReview/README.md) to browse the checkout’s plans. The root `./mr-review` launcher delegates to `Apple/Apps/MrReview/Tools`. Run `./mr-review --help` for commands.
+
 ## Swift layout
 
 `./swiftformat` expands comma-separated enum cases and closure bodies passed to
@@ -150,6 +154,13 @@ On macOS, `./icons --add` makes 840 × 840 PNGs for Where’s in-app icon picker
 from the 1024 × 1024 system icon artwork. Run `./icons --refresh-previews`
 to regenerate the tracked picker images from the app catalog.
 
+For Mr Review, edit the layered `.icon` artwork in `Apple/Apps/MrReview/App/Resources` with
+Icon Composer. Set the primary and alternate names in `Apps/Project.swift`.
+Run `./icons --mr-review --refresh-previews` on macOS, then `./ide --no-open`.
+The command uses Xcode’s Icon Composer to render the shared square artwork for
+both appearances. It replaces the generated `IconPreviews` directory only
+after every icon exports. Use `--dry-run` to validate without replacing it.
+
 `./ide` generates `StuffApps.xcworkspace` at the repository root.
 Tuist already generates `Stuff.xcodeproj` there for the local Swift package.
 The app project therefore lives under `Apps/`. The separate project under `Tests/`
@@ -200,13 +211,24 @@ Every push to `main` and every PR directly targeting `main` runs all checks, inc
 | Required check | What must pass |
 | --- | --- |
 | Lint & Formatting | Guidance links, ShellCheck, SwiftFormat, SF Symbols, string catalogs and attribution on GitHub macOS |
-| Web Checks & Tests | Python, TypeScript and CSS lint and the lint regression tests on GitHub Linux |
+| Web Checks & Tests | Published review history, Python, TypeScript and CSS lint and the lint regression tests on GitHub Linux |
 | Tool Tests | All [tool groups](#testing), RegionKit GIS tests, CircleCI helper tests and the snapshot plan on GitHub macOS, plus every TLA+ concern on Linux |
 | Bumper Bowling | Configuration, rule tests and architecture lint on GitHub macOS |
-| Build & Test (macOS) | Host regressions, optional Mr Review host and Catalyst jobs, and both unsigned installer preflights on GitHub macOS |
+| Build & Test (macOS) | Host regressions, [Mr Review checks](../Apple/Apps/MrReview/Tools/test.rb), Catalyst and native Server builds, and both unsigned installer preflights on GitHub macOS |
 | iOS CI | Both iOS schemes, all [website checks](#web-checks-on-circleci) on CircleCI Macs and the Linux coverage check |
 
 [Actions](../.github/workflows/ci.yml) tests GitHub’s proposed merge. For unsigned installer preflights it checks out the exact PR head separately and tries both the controller on main and the proposed controller. No signing secrets enter validation. [CircleCI](../.circleci/config.yml) verifies the PR merge ref’s two parents against the event before checking out the code. A moved ref requires a new run against the current parents.
+
+### Mr Review history
+
+**Web Checks & Tests** [validates published review records](CI/ci_review_history.py) on Linux. It checks the Git parents and earlier PR heads, including displaced heads from the PR timeline. A pinned Swift image reconstructs the archive from Git blobs. Full runs also test the portable packages.
+Thread and guidance files may only grow by appending events. Evidence and named revisions are immutable. The check exports the committed blobs even when a plan has no named revision.
+
+The first discussion event, guidance event or decision record enables the completion guard for that series. Earlier completed pages keep their status. A new completion needs a matching record. The guard replays each new record against the tree that introduced it, including pinned governing sources. CI cannot establish live GitHub clearance or prove a push arrived. Use the [trusted review commands](../Apple/Apps/MrReview/Tools/Clearance.md) for those checks.
+
+A PR can reopen a discussion after a valid sign-off. To preserve that history across a squash, CI checks the original commits and verifies that the latest applicable receipt for each newly completed page still matches the proposed merge. On a single non-forced squash to main, CI recovers the original head from the merged PR in this repository. It checks the merge SHA, reproduces the landed tree with `git merge-tree` and replays the PR history, including displaced heads. Without a verified match, each new decision must validate against the commit that landed. If GitHub history is temporarily unavailable, rerun the check when the evidence is available.
+
+Before committing discussion changes or a [named revision](../Plans/README.md#name-a-review-revision), run `python3 -m Tools.CI.ci_review_history --staged` to check the index against HEAD and validate its contents locally.
 
 ### Native handoff on CircleCI
 
@@ -351,7 +373,7 @@ Valid existing installations are left alone by `--install`; `--update` explicitl
 
 Plain `./test` runs every [model](../Specifications/Where/README.md), architecture and host checks, then all native units and image snapshots. It works without a diff base. The first model run downloads about 350 MB. For one model without a simulator, run `./tla-check -- LaunchLifecycle`.
 
-Use `./test --all` for units, `./test --snapshots` for images and `./test --everything` for both. These explicit scopes, named bundles, `--only` filters, `--architecture-only` and artifact commands leave models to `./tla-check`. [Running tests](../.agents/skills/running-tests/SKILL.md) explains what each scope includes. Where present, `MrReviewHostTests` runs the standalone packages and renderer.
+Use `./test --all` for units, `./test --snapshots` for images and `./test --everything` for both. These explicit scopes, named bundles, `--only` filters, `--architecture-only` and artifact commands leave models to `./tla-check`. [Running tests](../.agents/skills/running-tests/SKILL.md) explains what each scope includes. After installing the locked npm dependencies, use `./test MrReviewHostTests` for the standalone packages, service and renderer. Name the Mr Review reader bundles explicitly to use the focused iOS schemes locally.
 
 Full units share a host across grouped library modules. Named bundles and `--only ModuleTests/Suite/test()` keep their logical names. The same identifiers work with `--test-artifacts` from a full build. Suite ownership in the build manifest lets the JUnit exporter and failure reports recover the original module.
 

@@ -209,6 +209,43 @@ class CIWorkflowTests(unittest.TestCase):
                 )
                 self.assertEqual(result.returncode == 0, models == tools == "success")
 
+    def test_mac_jobs_install_renderer_dependencies_run_host_and_load_updater(self):
+        steps = self.github["jobs"]["test-macos"]["steps"]
+        commands = [
+            s["run"]
+            for s in steps
+            if s.get("if") == "hashFiles('Apple/Apps/MrReview/Tools/test.rb') != ''"
+        ]
+        self.assertLess(
+            commands.index("mise exec -- npm ci --workspaces=false"),
+            commands.index("mise exec -- ruby Apple/Apps/MrReview/Tools/test.rb"),
+        )
+        runner = (
+            repository_root(__file__) / "Apple/Apps/MrReview/Tools/test.rb"
+        ).read_text()
+        for required in (
+            "Apple/Apps/MrReview/API",
+            "Apple/Apps/MrReview/Portable",
+            "Apple/Apps/MrReview/Tools",
+            "Render/render.test.mjs",
+            "Tests/command_test.rb",
+        ):
+            self.assertIn(required, runner)
+        catalyst = next(
+            command for command in commands if "-scheme MrReview " in command
+        )
+        self.assertIn(
+            "xcrun swift Apple/Apps/MrReview/Tools/MacUpdates/VerifyPlugin.swift",
+            catalyst,
+        )
+        self.assertIn("Debug-maccatalyst/MrReview.app", catalyst)
+        server = next(
+            command for command in commands if "-scheme MrReviewServer" in command
+        )
+        self.assertIn("platform=macOS,arch=arm64", server)
+        self.assertIn("CODE_SIGNING_ALLOWED=NO", server)
+        self.assertIn("ENABLE_DEBUG_DYLIB=NO", server)
+
     def test_full_checks_and_unsigned_preflight(self):
         jobs = self.github["jobs"]
         for job, commands in {

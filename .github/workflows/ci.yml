@@ -165,7 +165,7 @@ jobs:
     if: *full
     name: Build & Test (macOS)
     runs-on: xcode-27
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
@@ -176,6 +176,11 @@ jobs:
           FLYOVER_COMMAND_IN_WEB_JOB: "true"
           TEST_WORKDIR: ${{ github.workspace }}/test-output-host
         run: ./test --skip-architecture PeriscopeMacrosTests
+      # Mr Review's renderer invokes the locked Playwright installation.
+      # Web checks run on another machine, even for a full validation.
+      - name: Install Mr Review renderer dependencies
+        if: hashFiles('Apple/Apps/MrReview/Tools/test.rb') != ''
+        run: mise exec -- npm ci --workspaces=false
       - name: Test Mr Review on the Mac
         if: hashFiles('Apple/Apps/MrReview/Tools/test.rb') != ''
         run: mise exec -- ruby Apple/Apps/MrReview/Tools/test.rb
@@ -184,7 +189,16 @@ jobs:
         run: |
           ./ide --no-open
           mise exec -- tuist xcodebuild build -workspace StuffApps.xcworkspace -scheme MrReview \
+            -configuration Debug -derivedDataPath "$RUNNER_TEMP/mr-review-catalyst" \
             -destination 'generic/platform=macOS,variant=Mac Catalyst' CODE_SIGNING_ALLOWED=NO
+          xcrun swift Apple/Apps/MrReview/Tools/MacUpdates/VerifyPlugin.swift \
+            "$RUNNER_TEMP/mr-review-catalyst/Build/Products/Debug-maccatalyst/MrReview.app"
+      - name: Build Mr Review Server on the Mac
+        if: hashFiles('Apple/Apps/MrReview/Tools/test.rb') != ''
+        run: |
+          mise exec -- tuist xcodebuild build -workspace StuffApps.xcworkspace -scheme MrReviewServer \
+            -configuration Debug -derivedDataPath "$RUNNER_TEMP/mr-review-server" \
+            -destination 'platform=macOS,arch=arm64' CODE_SIGNING_ALLOWED=NO ENABLE_DEBUG_DYLIB=NO
       # Distribution runs main's controller against the exact source SHA.
       - name: Check out installer source
         uses: actions/checkout@v7

@@ -38,6 +38,9 @@ public let groupedLibraryTestNames: Set<String> = [
 public let groupedLibraryTargetName = "GroupedLibraryTests"
 
 public let ordinaryTests: [TargetReference] = [
+    sharedTarget("MrReviewCoreTests"),
+    sharedTarget("MrReviewUITests"),
+    appTarget("MrReviewTests"),
     sharedTarget("CreditKitTests"),
     sharedTarget("WhereCrashReportingTests"),
     sharedTarget("LifecycleKitTests"),

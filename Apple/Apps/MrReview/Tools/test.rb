@@ -4,7 +4,7 @@ require_relative '../../../../Tools/repository'
 require_relative 'Tests/world_checks'
 
 # The service exercises the real Apple transport against a disposable checkout.
-# Keep local affected runs and the required Mac job on the same package pins.
+# Keep local runs and the required Mac job on the same package pins.
 Dir.chdir(Repository.root(__FILE__))
 system('npx', '--no-install', 'playwright', 'install', '--only-shell', 'chromium', exception: true)
 # Chromium startup can push a cold Swift grammar past its per-line deadline
@@ -16,8 +16,6 @@ system('swift', 'test', '--package-path', 'Apple/Apps/MrReview/Portable', '--dis
 
 # The syntax worker has a three-second request deadline. On small runners,
 # concurrent Git tests can stall even a warm worker.
-# The CI dependency scanner treats words in %w lists as repository inputs.
-# Here 'test' is a Swift subcommand, independent of the repository test wrapper.
 tools = ['swift', 'test', '--package-path', 'Apple/Apps/MrReview/Tools', '--disable-automatic-resolution']
 live_syntax = 'SyntaxRendererTests|pullSyntax|progressSyntax'
 # Two worlds stalled during setup alongside the Git-heavy tests on the Mac

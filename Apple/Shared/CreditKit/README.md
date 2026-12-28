@@ -97,7 +97,9 @@ Use an empty `shippedFrom` when the entire package runs as a development tool ou
 Adding a dependency cannot quietly land under the wrong kind.
 
 When Tuist links a binary product directly into a platform-specific bundle, give that bundle its own report.
+For example, [Mr Review’s Mac plug-in](../../Apps/MrReview/Tools/MacUpdates/attribution-sources.json) lists the shipped package identity.
 The generator reads the version and notice from the pin in the shared lockfile.
+The iOS app ships only the common report.
 
 `developmentTools` entries may carry an optional `version` for display.
 When omitted, the pinned ref's short prefix is used (as for agent skills).
