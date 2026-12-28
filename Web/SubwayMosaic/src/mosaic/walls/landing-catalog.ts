@@ -74,15 +74,15 @@ export const landingWalls = {
     },
     steinwayJamaica: {
         title: 'Steinway St · Jamaica stairs', photo: 'https://www.nycsubway.org/perl/show?130080',
-        glaze: '#efdfc4', tubeHeight: 2.5, above: 2.8, below: 1, sides: 1,
+        glaze: '#efdfc4', surface: 'satin', tubeHeight: 2.5, above: 2.8, below: 1, sides: 1,
         reflection: {
             target: 'platform', tint: [1.08, .97, .77],
-            main: { course: -1.27, power: .92, slope: -.18, span: { center: -.6, radius: 5 } },
+            main: { course: -.94, power: .84, slope: -.208, span: { center: -2.2, radius: 6.1 } },
         },
         illumination: {
-            ambient: .105,
-            key: { x: 2.62, y: 5.45, spreadX: 9.8, spreadY: 3.16, color: [1.01, .99, .82] },
-            fill: { x: -5.9, y: 10.85, spreadX: 7.8, spreadY: 5.55, color: [.46, .54, .7] },
+            ambient: .052,
+            key: { x: 6.26, y: 4.8, spreadX: 8.22, spreadY: 3.4, color: [.905, .916, .811] },
+            fill: { x: 2.2, y: 15.5, spreadX: 24.6, spreadY: 6.9, color: [1.052, 1.129, 1.217] },
         },
     },
     nassauLanding: {

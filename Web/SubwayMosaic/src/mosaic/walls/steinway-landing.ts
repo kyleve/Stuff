@@ -1,5 +1,7 @@
 import { rectangle } from '../../rendering/geometry.ts';
 import { disc, passagePitch as pitch, type WallContext, type WallSubject } from './geometry.ts';
+import { eye } from './perspective.ts';
+import { landingPoster } from './steinway-posters.ts';
 
 // The photograph stops partway across the grille. Carry the four openings
 // back to a square frame, with the same rim at either side.
@@ -73,5 +75,41 @@ export function manhattanStairs(context: WallContext) {
         band(-1.91, .11, '#a7957b', .87);
         tile(rectangle(x - .085 * pitch, sign.y - 2 * pitch, .19 * pitch, .38 * pitch), '#544938', .92, 'plaster');
         tile(rectangle(x - .05 * pitch, sign.y - 2 * pitch, .074 * pitch, .3 * pitch), '#968875', 1.04, 'plaster');
+    }
+}
+
+// Two courses of square tile fit between JAMAICA and the concrete.
+// The beam over the first flight starts just above the last A.
+// https://www.nycsubway.org/perl/show?130080
+export function jamaicaStairs(context: WallContext) {
+    const { sign, bounds, crop, tile, overhang, fired } = context;
+    const right = sign.x + sign.width;
+    slabs(context, 2.26);
+    const beam = right - 1.4 * pitch;
+    const span = 16 * pitch;
+    const first = Math.floor((crop.x - beam) / span);
+    const edge = sign.y - 2 * pitch;
+    const top = Math.min(crop.y, edge - 16 * pitch);
+    const scale = 1 + (edge - top) / ((eye + 2) * pitch);
+    const center = sign.x + sign.width / 2;
+    for (let i = first; beam + i * span - .71 * pitch < crop.x + crop.width; i++) {
+        const x = beam + i * span;
+        overhang(rectangle(x, edge - .39 * pitch, span, .39 * pitch), '#827454', .42,
+            { kind: 'soffit', reach: .34 * pitch });
+        tile(rectangle(x, edge - .33 * pitch, span, .23 * pitch), '#ab9570', .56, 'plaster');
+        const rib = (offset: number, w: number, color: string, depth: number) => {
+            const a = x + offset * pitch, b = a + w * pitch;
+            tile([[a, edge], [b, edge], [center + scale * (b - center), top], [center + scale * (a - center), top]],
+                color, depth, 'plaster');
+        };
+        rib(-.71, 1.42, '#645441', .72);
+        rib(-.58, 1.06, '#94805e', .82);
+        rib(-.52, .77, '#c4ad82', .89);
+    }
+    const end = bounds.x - 3.66 * pitch;
+    if (crop.x < end) {
+        const x = end - 7.55 * pitch, y = sign.y + .56 * pitch;
+        tile(rectangle(x, y, 7.55 * pitch, 10.92 * pitch), '#655748', .23, 'plaster');
+        fired(rectangle(x + .1 * pitch, y + .1 * pitch, 7.35 * pitch, 10.72 * pitch), '#b58f4e', landingPoster(), .42);
     }
 }

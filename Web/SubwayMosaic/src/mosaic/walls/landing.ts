@@ -2,7 +2,7 @@ import { rectangle } from '../../rendering/geometry.ts';
 import { disc, passagePitch as pitch, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 import { landingWalls, type LandingWall } from './landing-catalog.ts';
 import { courtPassage, courtRamp } from './court.ts';
-import { grilleBounds, manhattanStairs } from './steinway-landing.ts';
+import { grilleBounds, jamaicaStairs, manhattanStairs } from './steinway-landing.ts';
 import { tubeBays } from './tubes.ts';
 import { patchCenter, woodhaven } from './woodhaven.ts';
 
@@ -127,7 +127,7 @@ const fittings: Record<LandingWall, Wall['draw']> = {
     woodhavenLanding: woodhaven,
     sixtyFifthLanding: undefined,
     steinwayManhattan: manhattanStairs,
-    steinwayJamaica: undefined,
+    steinwayJamaica: jamaicaStairs,
 };
 
 export function landingWall(id: LandingWall, subject: WallSubject): Wall {

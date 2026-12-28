@@ -124,3 +124,23 @@ function dance() {
             disc(8, 136, 2), rectangle(13, 135, 15, 2), rectangle(31, 135, 42, 1), rectangle(31, 139, 35, .76)),
     ];
 }
+
+// Only a little of this poster is in the photograph. Use the dark
+// upper field, pale circles and ochre footer for an original print.
+// https://www.nycsubway.org/perl/show?130080
+export function landingPoster() {
+    const roll = random(130080);
+    const stars = Array.from({ length: 46 }, () => disc(2 + 96 * roll(), 2 + 61 * roll(), .12 + roll() * .43));
+    const orbs = (size: number) => [disc(36, 48, 24 * size), disc(65, 76, 13 * size), disc(90, 91, 7 * size)];
+    return [
+        ink('#464132', rectangle(0, 0, 100, 104)),
+        ink('#1a2428', rectangle(0, 0, 100, 94)),
+        ink('#354044', [[0, 0], [24, 0], [100, 89], [100, 94], [15, 94]]),
+        ink('#615132', [[2, 52], [85, 78], [100, 103], [2, 97]], ...orbs(1.21)),
+        ink('#b08745', ...orbs(1.08), rectangle(0, 98, 100, 47)),
+        ink('#21242b', ...orbs(.97), rectangle(77, 107, 20, 6)),
+        ink('#e3d4aa', ...stars, ...orbs(.85), rectangle(3, 108, 61, 3), rectangle(81, 109, 12, 1.2),
+            rectangle(17, 123, 77, .84), rectangle(17, 126, 66, .84), rectangle(17, 129, 72, .84)),
+        ink('#584941', disc(30, 45, 17.5), disc(60, 74, 7), disc(87, 90, 1.93)),
+    ];
+}
