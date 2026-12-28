@@ -450,7 +450,9 @@ function paintTiles(
                 const slope = (u * tile.tiltX + v * tile.tiltY) * (satin || fine ? 18 : large ? 76 : 42);
                 const lip = 1 - clamp(rim / ((large ? .16 : fine ? .043 : glass ? .058 : .095) * (1 + .65 * bed)));
                 const crown = 8 * (1 - min(1, u * u + v * v));
-                const level = cast ? 158 + 44 * tile.elevation : wall || flush ? 159 : 206;
+                // The white squares at the back of a track recess
+                // keep their ceramic bevel even below the wall plane.
+                const level = (cast ? 158 : wall || flush ? 159 : 206) + 44 * tile.elevation;
                 const surface = continuous
                     ? 156 + 43 * tile.elevation + 24 * cloud + 8 * rough + 6 * fleck - (bronze ? 14 * edge : 0)
                     : level + (cast ? 12 : 44) * bed + slope + crown - 147 * lip * lip + cloud * 5 + rough;

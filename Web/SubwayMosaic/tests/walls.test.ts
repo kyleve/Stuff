@@ -217,6 +217,20 @@ void test('a one-letter edit keeps the three Flushing poster boards inside a tig
     assert.ok(boards.every(o => o.shape.every(([x]) => x >= frame.x && x <= frame.x + frame.width)));
 });
 
+void test('a tile set back into a track recess keeps its glaze below the wall plane', () => {
+    const scene = compose(stations.find(s => s.design.background === 'bridge175')!.design);
+    const tile = scene.tiles.find(t => t.material === 'wall' && t.elevation < 0)!;
+    const view = { x: tile.x - .5, y: tile.y - .5, width: 1, height: 1 };
+    function surface(elevation: number) {
+        const wall = { ...scene, tiles: [{ ...tile, elevation }] };
+        const { relief } = render(wall, view, 1, true, 1);
+        return { height: relief.data[0], roughness: relief.data[1] };
+    }
+    const front = surface(0), back = surface(tile.elevation);
+    assert.ok(back.height < front.height);
+    assert.equal(back.roughness, front.roughness);
+});
+
 void test('a fired caption has paintable strokes without changing the relief of its glazed squares', () => {
     const sample = stations.find(s => s.name === 'Myrtle–Wyckoff Avs · L')!.design;
     const sign = compose({ ...sample, directions: [{ text: 'TO CANARSIE TRAINS', arrow: 'right' }] });
