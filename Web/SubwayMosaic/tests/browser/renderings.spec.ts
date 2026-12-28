@@ -101,6 +101,11 @@ renderings('IND Eighth Avenue · Midtown', {
     track14: 'mosaic/14 St · Track wall',
 });
 
+renderings('IND Penn Station', {
+    penn: 'mosaic/34 St – Penn Station',
+    pennEarly: 'mosaic/34 St · Penn in 1999',
+});
+
 renderings('81 St Museum of Natural History', {
     museumStreet: 'mosaic/81 St · Street exit',
     museumExit: 'mosaic/81 St · Museum exit',

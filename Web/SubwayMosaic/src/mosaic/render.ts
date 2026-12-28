@@ -177,7 +177,10 @@ function paintTiles(
     const blur = blurAt(1);
     const energy = tube * Math.sqrt(.14 / blur);
     const glassPower = ind ? .5 : .26;
-    const polish = profile?.finish === 'polished' ? min(1, 1.6 * energy) * gloss ** 2 : 0;
+    const polish = min(1, 1.6 * energy) * gloss ** 2;
+    const convex = profile?.finish === 'convex';
+    const polished = profile?.finish === 'polished';
+    const ceramicRim = profile?.form === 'penn';
     const reflectionCenter = mosaic.design.line2 ? .47 : .26;
     const borderLight = energy * (ind ? .36 : .16);
     for (let row = 0, i = 0; row < height; row++) {
@@ -207,7 +210,8 @@ function paintTiles(
             const smalti = tile.wallSurface === 'smalti';
             const flush = inlaid && (tile.material === 'wall' ? express :
                 tile.material === 'field' || tile.material === 'outer' || tile.material === 'letter');
-            const large = caption || flush || (wall && !smalti) || (tile.material === 'outer' && style !== 'irt');
+            const large = caption || flush || (wall && !smalti) || (tile.material === 'outer' && style !== 'irt')
+                || (tile.material === 'rim' && ceramicRim);
             // A whole plaque can span dozens of ordinary tiles. Limit the
             // glaze gradient across a casting to keep both ends illuminated.
             const cast = tile.elevation > 0 || (!wall && (ceramic || (plaque && y > mosaic.height + mosaic.inset)));
@@ -309,7 +313,7 @@ function paintTiles(
                         (.16 + 1.83 * tile.gloss ** 2) * spot ** 3;
                 }
             }
-            if (polish && glass) {
+            if (polished && polish && glass) {
                 // A second reflection breaks across the upper part of the
                 // polished glass. Each square catches its own strip of it.
                 // https://commons.wikimedia.org/wiki/File:IND_96th_Street_Mosaic_Name_Tablet.jpg
@@ -317,6 +321,20 @@ function paintTiles(
                 const ray = v + tile.tiltY * .75 + u * tile.tiltX * .49 + .14 * rough;
                 const spot = clamp(1 - 7.2 * ray * ray - 1.92 * u * u);
                 glaze += polish * band * tile.gloss ** 2 * (.08 + 1.22 * spot ** 2) * (1 - .77 * edge);
+            }
+            if (convex && polish && tile.glassPitch) {
+                // At Penn the opposite platform lights make little bowed
+                // streaks on the glass. Each piece reflects a different
+                // part of the same long light, fading towards either edge.
+                // https://commons.wikimedia.org/wiki/File:34th_Street_Penn_Station_Mosaic_Tile_005.jpg
+                const across = x / mosaic.width - .48;
+                const angle = y / mosaic.height - reflectionCenter - .11 * across + .14 * cloud;
+                const band = clamp(1 - 3 * abs(angle));
+                const ray = v + .42 * tile.tiltY + u * tile.tiltX * .35 + .07 * rough + .28 * u * u;
+                const spot = clamp(1 - 12 * ray * ray - 1.84 * u * u);
+                const length = clamp(1.1 - 4 * across * across - .14 * noise(x * .11, y * .18));
+                glaze += polish * band * length * (1 - .75 * edge)
+                    * (.22 + tile.gloss * .16 + (.18 + 2.54 * tile.gloss ** 2) * spot ** 2);
             }
             if (museum && tile.glassPitch) {
                 // Across the middle of the polished navy tablet, individual

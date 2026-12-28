@@ -170,7 +170,7 @@ function measureLine(text: string, design: Lettering): Measure {
         case 'guide': return guideLine(text);
         case 'museum': return museumLine(text);
         case 'stair': return stairLine(text);
-        case 'lower': case 'name': case undefined: return nameLine(text, design);
+        case 'penn': case 'lower': case 'name': case undefined: return nameLine(text, design);
         default: return form satisfies never;
     }
 }

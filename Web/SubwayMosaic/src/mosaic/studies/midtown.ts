@@ -1,6 +1,7 @@
 import type { Design } from '../design.ts';
 import { laterTilework, study, subwayPhoto } from '../study.ts';
 import { exit, ind } from './ind.ts';
+import { pennStation } from './penn.ts';
 
 const caption = { tablet: 'indNumber', wear: .32, gloss: .35, grout: '#907f72' } as const;
 const circle: Design = {
@@ -75,6 +76,7 @@ export const midtown = [
         colors: { field: '#e1dcd2', letter: '#1f1c21' }, wear: .27, gloss: .29, grout: '#aea190',
     }, 'Across the track, the black 42 sits one white course below the band. The narrow purple tiles stand on end.',
     laterTilework),
+    ...pennStation,
     study('A30', '23 St · 23 Street exit', ['4f', 'Mosaic_at_23rd_Street_station_(8th_Ave),_June_12_2026.jpg'], { ...chelsea, ...exit('23', 'right') },
         'The field and border are both gold. The large numerals in glass repeat in white on the right arrow.'),
     study('A30', '23 St · 24 Street exit', ['09', '23rd_Street_Station_Mosaic.jpg'], { ...chelsea, ...exit('24', 'left') },

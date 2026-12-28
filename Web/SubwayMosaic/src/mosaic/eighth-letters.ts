@@ -2,6 +2,7 @@ import type { PlaceTile, Point } from '../rendering/geometry.ts';
 import type { Frame } from './ind/frames.ts';
 import { ordinalKeys, type Design } from './design.ts';
 import { glassField, pairedCuts } from './ind-cuts.ts';
+import { pennCapital, pennGap } from './ind/penn-letters.ts';
 import { indGlyph } from './ind.ts';
 
 // The street fills twelve rows. Below it the avenue fits into nine
@@ -9,7 +10,7 @@ import { indGlyph } from './ind.ts';
 // https://commons.wikimedia.org/wiki/File:163rd_Street_Amsterdam_Avenue_Station_Mosaic.jpg
 // https://www.nycsubway.org/perl/show?625
 function capital(key: string, height: 9 | 12) {
-    const { face, box, stroke, arc, diagonal, glyph } = pairedCuts();
+    const { face, box, stroke, arc, diagonal, join, glyph } = pairedCuts();
     const street = height === 12;
     if (street && (key === 'TH' || key === 'RD')) {
         // One-piece stems and a single row underneath the raised pair.
@@ -113,10 +114,9 @@ function capital(key: string, height: 9 | 12) {
         }
         case 'S': {
             const r = street ? 4 : 3.25;
-            const [, [a, b]] = arc(r, r - .8, r - .72, r - .8, -38, -224);
-            const [[c, d]] = arc(r, height - r + .34, r, r - .34, -45, 145);
-            const lerp = ([x, y]: Point, [u, v]: Point, t: number): Point => [x + (u - x) * t, y + (v - y) * t];
-            stroke(street ? 5 : 4, 2, t => [lerp(a, d, t), lerp(b, c, t)]);
+            const [, upper] = arc(r, r - .8, r - .72, r - .8, -38, -224);
+            const [lower] = arc(r, height - r + .34, r, r - .34, -45, 145);
+            join(street ? 5 : 4, upper, lower);
             return glyph(r * 2);
         }
         case 'T': {
@@ -174,12 +174,14 @@ function spacing(a: string, b: string, height: number) {
     return 1;
 }
 
-function streetLine(text: string, height: 9 | 12) {
+function streetLine(text: string, height: 9 | 12, face: 'avenue' | 'penn' = 'avenue') {
     const keys = ordinalKeys(text);
     let width = 0;
+    const gap = face === 'penn' ? pennGap : spacing;
     const letters = keys.map((key, i) => {
-        const glyph = capital(key, height);
-        const x = width + spacing(keys[i - 1], key, height);
+        const special = face === 'penn' ? pennCapital(key, height) : undefined;
+        const glyph = special ?? capital(key, height);
+        const x = width + gap(keys[i - 1], key, height);
         width = x + glyph.width;
         return { key, x, glyph };
     });
@@ -189,6 +191,7 @@ function streetLine(text: string, height: 9 | 12) {
 type Line = ReturnType<typeof streetLine>;
 
 export function pairedLetters(frame: Frame | undefined, layout: Design['layout']) {
+    if (frame?.form === 'penn') return pennLetters(layout);
     if (frame?.form === 'name' && frame.paired === 'avenue' && layout === 'subtitle') {
         return { upper: (text: string) => streetLine(text, 12), lower: (text: string) => streetLine(text, 9) };
     }
@@ -196,8 +199,32 @@ export function pairedLetters(frame: Frame | undefined, layout: Design['layout']
 
 export function streetAndAvenue(upper: Line, lower: Line, pitch: number, tile: PlaceTile) {
     const cols = Math.ceil(Math.max(upper.width, lower.width)) + 11;
-    const { width, height, inset, unit, draw } = glassField(cols, 30, pitch, tile);
+    const { width, height, inset, unit, draw } = glassField({ cols, rows: 30, courses: 7 }, pitch, tile);
     draw(upper, 3);
     draw(lower, 18);
+    return { width, height, inset, glass: { pitch: unit, variation: .12 } };
+}
+
+function pennLetters(layout: Design['layout']) {
+    return {
+        upper: (text: string) => streetLine(text, 12, 'penn'),
+        lower: (text: string) => streetLine(text, layout === 'subtitle' ? 9 : 12, 'penn'),
+    };
+}
+
+// The 1999 and current tablets have the same burgundy surround. The new
+// black edge adds half a wall tile all the way around the old glass.
+// https://www.nycsubway.org/perl/show?692
+// https://www.nycsubway.org/perl/show?144095
+export function pennTablet(design: Design, border: 'single' | 'double', pitch: number, tile: PlaceTile) {
+    const alphabet = pennLetters(design.layout);
+    const upper = alphabet.upper(design.text);
+    const lower = design.line2 ? alphabet.lower(design.line2) : undefined;
+    const rows = !lower ? 18 : design.layout === 'subtitle' ? 30 : 33;
+    const cols = Math.ceil(Math.max(upper.width, lower?.width ?? 0)) + 9;
+    const courses = !lower ? 5 : rows === 30 ? 7 : 8;
+    const { width, height, inset, unit, draw } = glassField({ cols, rows, courses, border, align: Math.round }, pitch, tile);
+    draw(upper, 3);
+    if (lower) draw(lower, 18);
     return { width, height, inset, glass: { pitch: unit, variation: .12 } };
 }

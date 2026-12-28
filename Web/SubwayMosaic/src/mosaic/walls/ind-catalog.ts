@@ -8,34 +8,40 @@ const polishedBand = { bandSurface: 'glazed', tubeHeight: 3.35 } as const;
 // Photographs show the glaze as installed, including later replacements.
 // https://www.nycsubway.org/wiki/IND_Station_Tile_Colors
 function band(title: string, file: string, fill: string, palette: number, options: {
-    rows?: number; gap?: number; edge?: string; pitch?: number; grid?: 'square' | 'longBrick';
+    rows?: number; edge?: string | null; pitch?: number; grid?: 'square' | 'longBrick';
+    sides?: number; below?: number; halfTiles?: boolean;
     glaze?: string; tubeHeight?: number; surface?: 'track'; bandSurface?: 'glazed';
-} = {}) {
+} & ({ gap?: number; beside?: never } | { beside: number; gap?: never }) = {}) {
     const photo = file.startsWith('https:') ? file : commons + file;
+    const { edge = black, ...details } = options;
     return {
-        title, photo, fill, palette, rows: 2, gap: 1, edge: black,
-        pitch: indSquare, grid: 'square' as const, ...options,
+        title, photo, fill, palette, rows: 2, sides: 1, below: 0,
+        pitch: indSquare, grid: 'square' as const, ...details,
+        edge: edge ?? black, edgeHeight: edge === null ? 0 : .5,
     };
 }
 
 export const indWalls = {
-    penn: band('34 St · Penn', '34_Street_IND_wall_vc.jpg', '#78282c', 3, { gap: 0 }),
+    penn: band('34 St · Penn', '34_Street_IND_wall_vc.jpg', '#78282c', 3, { beside: 1.5, sides: 6 }),
+    pennEarly: band('34 St · Penn in 1999', 'https://www.nycsubway.org/perl/show?692', '#68212c', 3, {
+        beside: 0, sides: 6, rows: 3, edge: null, glaze: '#e6e6ea',
+    }),
     green: band('Carroll St', 'IND_Carroll_Street_Mosaic.jpg', '#20532c', 2, { edge: '#0f341d' }),
     maize: band('Nostrand Av', 'IND_Fulton_Nostrand_Avenue_Mosaic_Name_Tablet.jpg', '#d99220', 4, { edge: '#743a23', rows: 3 }),
 
     // Eighth Avenue
-    inwoodBand: band('207 St · 1999', '207_Street_vc.jpg', '#6c2c29', 3, { edge: '#c8c7c2' }),
+    inwoodBand: band('207 St · 1999', '207_Street_vc.jpg', '#6c2c29', 3, { edge: '#c8c7c2', halfTiles: true, sides: 15, below: 3 }),
     heights168: band('168 St · Broadway', 'IND_Eighth_168th_Street_Tile_Caption.jpg', '#793b47', 3, {
         ...polishedBand, edge: '#111e26', glaze: '#eceadf',
     }),
     upper145: band('145 St · Upper level', '145th_Street_Station_001.jpg', '#8c5b2f', 4, {
-        ...polishedBand, edge: '#313236', glaze: '#b3b0a8', surface: 'track',
+        ...polishedBand, sides: 11, edge: '#313236', glaze: '#b3b0a8', surface: 'track',
     }),
     harlem125: band('125 St · St Nicholas Av', '125th_Street_Station_001.jpg', '#303b2a', 2, {
         ...polishedBand, edge: '#232522', glaze: '#dbceb9', surface: 'track',
     }),
-    circle59: band('59 St · Original blue', 'https://www.nycsubway.org/perl/show?709', '#172053', 1),
-    orchid42: band('42 St · Original orchid', 'https://www.nycsubway.org/perl/show?784', '#462856', 0),
+    circle59: band('59 St · Original blue', 'https://www.nycsubway.org/perl/show?709', '#172053', 1, { sides: 14, below: 4 }),
+    orchid42: band('42 St · Original orchid', 'https://www.nycsubway.org/perl/show?784', '#462856', 0, { sides: 14, below: 4 }),
 
     // Concourse
     lower145: band('145 St · Lower level', '145th_Street_-_Brooklyn_Bound_Lower_Level_Platform.jpg', '#ca8322', 4),
@@ -55,7 +61,7 @@ export const indWalls = {
     norwood: band('Norwood · 205 St', 'Norwood–205th_St_IND_td_(2019-03-29)_07.jpg', '#878b6b', 2, { edge: '#527c78' }),
 
     // Queens Boulevard
-    seventh: band('7 Av · 53 St', 'Seventh_Avenue_Mosaics-2.JPG', '#292642', 0, { rows: 3, tubeHeight: 3.2 }),
+    seventh: band('7 Av · 53 St', 'Seventh_Avenue_Mosaics-2.JPG', '#292642', 0, { rows: 3, tubeHeight: 3.2, halfTiles: true, sides: 6, below: 4 }),
     lostEly: band('23 St · Ely Avenue', 'Court_Square_NYC_Subway_Complex_-_014.jpg', '#98492b', 3, { edge: '#361e1a' }),
     queensPlaza: band('Queens Plaza', 'Queens_Plaza_Station_004.jpg', '#161327', 0, { rows: 3, gap: 2 }),
     purple: band('46 St · Steinway St', 'IND_Queens_Boulevard_46th_Street_Northbound_Platform.jpg', '#443d66', 0),

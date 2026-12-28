@@ -22,6 +22,7 @@ function description(design: Artwork) {
         if (design.tablet === 'pillar') return 'Stacked enamel plate';
         switch (indFrame(design.tablet)?.form) {
             case 'guide': return 'Concourse arrow';
+            case 'penn': return 'Penn Station tablet';
             case 'museum': return 'Museum tablet';
             case 'stair': return 'Stairway arrow';
             case 'ribbon': return 'Mixed-case ribbon';

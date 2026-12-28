@@ -62,7 +62,14 @@ export function pairedCuts() {
         return [cut(0), cut(1)];
     }
 
-    return { ...cuts, diagonal, arc };
+    // The two bowls of S turn in opposite directions. Connect the
+    // outside of the first bend to the inside of the second.
+    function join(steps: number, [a, b]: [Point, Point], [c, d]: [Point, Point]) {
+        const lerp = ([x, y]: Point, [u, v]: Point, t: number): Point => [x + (u - x) * t, y + (v - y) * t];
+        stroke(steps, 2, t => [lerp(a, d, t), lerp(b, c, t)]);
+    }
+
+    return { ...cuts, diagonal, arc, join };
 }
 
 interface Inscription {
@@ -70,9 +77,9 @@ interface Inscription {
     letters: { x: number; glyph: { face: Polygon[] } }[];
 }
 
-export function inlay(width: number, unit: number, place: PlaceTile) {
+export function inlay(width: number, unit: number, place: PlaceTile, align = (x: number) => x) {
     return function line({ letters, width: length }: Inscription, top: number, scale = 1) {
-        const left = (width - length * unit * scale) / 2;
+        const left = align((width - length * unit * scale) / 2);
         for (const { x, glyph } of letters) {
             for (const shape of glyph.face) {
                 place(shape.map(([u, v]) => [left + (x + u) * unit * scale, (top + v * scale) * unit]), 'letter');
@@ -81,18 +88,34 @@ export function inlay(width: number, unit: number, place: PlaceTile) {
     };
 }
 
-// Four rows of dark border surround the glass. Stretch the horizontal
-// pitch just enough to keep the outside joints on the white wall grid.
-export function glassField(cols: number, rows: 16 | 30, pitch: number, tile: PlaceTile) {
-    const unit = (rows === 30 ? 7 : 4) * pitch / (rows + 8);
-    const inset = 4 * unit;
-    const width = Math.round((cols + 8) * unit / pitch) * pitch - 2 * inset;
+interface Panel {
+    cols: number;
+    rows: number;
+    courses: number;
+    border?: 'single' | 'double';
+    align?: (x: number) => number;
+}
+
+// Four rows of border surround the glass. Stretch the horizontal pitch
+// just enough to keep the outside joints on the white wall grid. Penn’s
+// newer black edge adds half a wall tile outside the original surround.
+export function glassField({ cols, rows, courses, border, align }: Panel, pitch: number, tile: PlaceTile) {
+    const unit = courses * pitch / (rows + 8);
+    const rim = 4 * unit;
+    const width = Math.round((cols + 8) * unit / pitch) * pitch - 2 * rim;
     const height = rows * unit;
-    const step = width / cols;
-    surround(width, height, 0, inset, inset, 'outer', tile);
+    const edge = border === 'double' ? pitch / 2 : 0;
+    surround(width, height, 0, rim, rim, edge ? 'rim' : 'outer', tile);
+    if (edge) surround(width, height, rim, edge, pitch, 'outer', tile);
+    const draw = glassGrid(cols, rows, width / cols, unit, tile, align);
+    return { width, height, inset: rim + edge, unit, draw };
+}
+
+// Measure the inscription in pieces, then map the cuts to the actual
+// widths and heights of the installed glass, including the border joints.
+export function glassGrid(cols: number, rows: number, step: number, unit: number, tile: PlaceTile, align?: (x: number) => number) {
     for (let j = 0; j < rows; j++) {
         for (let i = 0; i < cols; i++) tile(rectangle(i * step, j * unit, step, unit), 'field');
     }
-    const draw = inlay(cols, 1, (shape, color) => tile(shape.map(([x, y]) => [x * step, y * unit]), color));
-    return { width, height, inset, unit, draw };
+    return inlay(cols, 1, (shape, color) => tile(shape.map(([x, y]) => [x * step, y * unit]), color), align);
 }

@@ -279,16 +279,6 @@ export const stations: Station[] = [
         },
     },
     {
-        name: '34 St – Penn Station',
-        source: commons + '34th_Street_Penn_Station_Mosaic_Tile.jpg',
-        design: {
-            background: 'penn',
-            style: 'ind', palette: 3, wear: 0.3,
-            text: '34TH STREET', line2: 'PENN. STATION', layout: 'equal',
-            colors: { field: '#78282c', outer: '#17171a', letter: '#f5edda' },
-        },
-    },
-    {
         name: '50 St – Eighth Av',
         source: commons + '50th_Street_Station_Mosaic_Tile.jpg',
         design: {

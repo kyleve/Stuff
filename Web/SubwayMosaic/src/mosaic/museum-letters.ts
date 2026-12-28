@@ -154,7 +154,7 @@ export function museumTablet(design: Design, pitch: number, tile: PlaceTile) {
     // around the edge, fit in seven courses of white wall tile.
     const rows = second ? 30 : 16;
     const cols = Math.ceil(Math.max(first.width, second ? second.width * lower : 0)) + 11;
-    const { width, height, inset, unit, draw } = glassField(cols, rows, pitch, tile);
+    const { width, height, inset, unit, draw } = glassField({ cols, rows, courses: second ? 7 : 4 }, pitch, tile);
     draw(first, second ? 2 : 2.5);
     if (second) draw(second, 16 + 5.5 * (1 - lower), lower);
     return { width, height, inset, glass: { pitch: unit, variation: .22 } };

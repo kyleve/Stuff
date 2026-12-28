@@ -58,7 +58,6 @@ const commons: CommonsPhoto[] = [
     ['0d', 'Eastern_Parkway_Brooklyn_Museum_Mosaic_Tile.jpg'],
     ['67', 'Vernon_Jackson_Mosaic_Tile.jpg'],
     ['66', 'Cypress_mosaic_straight_view.jpg'],
-    ['d1', '34th_Street_Penn_Station_Mosaic_Tile.jpg'],
     ['b1', '50th_Street_Station_Mosaic_Tile.jpg'],
     ['06', 'IND_Carroll_Street_Mosaic.jpg'],
     ['eb', 'IND_Fulton_Nostrand_Avenue_Mosaic_Name_Tablet.jpg'],

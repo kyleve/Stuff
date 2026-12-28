@@ -148,11 +148,12 @@ function updatePalette() {
     const palette = colorsFor(design);
     const frame = indFrame(design.tablet);
     const mixed = frame?.form === 'name' && frame.grid.mixed;
+    const rim = frame?.form === 'penn' && frame.border === 'double';
     for (const input of colors) {
         const key = input.dataset.color as TileColor | 'grout';
         input.parentElement!.hidden = key === 'outer'
             ? borderless(design.tablet) || canarsieArrow(design.tablet)
-            : design.style === 'ind' && (['trim', 'rim'].includes(key) || key === 'accent' && !mixed);
+            : design.style === 'ind' && (key === 'trim' || key === 'rim' && !rim || key === 'accent' && !mixed);
         input.value = key === 'grout' ? groutColor(design) : palette[key];
     }
     for (const key of finishKeys) {

@@ -188,6 +188,13 @@ void test('a painted exit in an earlier shared link still lands on the original 
     assert.equal(stroke.shape.length, 7);
 });
 
+void test('a painted Penn Station link keeps the lettering from before the library tablet changed', () => {
+    const design = readDesign('#v=1&name=34TH+STREET&style=ind&palette=3&wear=0.3&background=penn'
+        + '&line=PENN.+STATION&layout=equal&field=%2378282c&outer=%2317171a&letter=%23f5edda&paint=51se01784')!;
+    const firstLetter = compose(design).tiles.find(tile => tile.material === 'letter')!;
+    assert.deepEqual(firstLetter.rgb, [224, 23, 132]);
+});
+
 void test('City Hall uses Roman brick across templates while honoring a custom wall color', () => {
     for (const { design } of stations) {
         assert.equal(colorsFor({ ...design, background: 'city' }).wall, '#b47b56');

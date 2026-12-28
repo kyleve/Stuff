@@ -64,7 +64,7 @@ export function printed(id?: Tablet) {
 
 export function borderless(id?: Tablet) {
     const form = indFrame(id)?.form;
-    return !!form && form !== 'name' && form !== 'museum' && form !== 'band';
+    return !!form && form !== 'name' && form !== 'penn' && form !== 'museum' && form !== 'band';
 }
 
 export function tabletStyle(id: Tablet): Style {

@@ -19,11 +19,12 @@ interface Grid extends GlassField {
 
 export type Frame = {
     title: string;
-    finish?: 'polished' | 'uniform';
+    finish?: 'polished' | 'uniform' | 'convex';
     numerals?: 'eighth' | 'museum';
     exit?: 'double' | 'spaced' | 'smallC' | 'glass';
 } & (
     | { form: 'name'; face: NameFace; spacing?: Spacing; grid: Grid; paired?: 'avenue' }
+    | { form: 'penn'; border: 'double' | 'single' }
     | { form: 'lower'; face: 'eighth'; spacing: 'lower'; stacked: boolean }
     | { form: 'squares'; arrangement?: 'spaced' | 'framed' }
     | { form: 'band'; row: 0 | 1 | 2 }
@@ -35,6 +36,7 @@ export type Frame = {
 const standard = { form: 'name', face: 'tablet', grid: { rows: 19, padding: 10, alignment: 'center' } } as const;
 const polished = { finish: 'polished', numerals: 'eighth' } as const;
 const eighth = { ...polished, form: 'name', face: 'eighth', grid: { rows: 19, padding: 12, alignment: 'left' } } as const;
+const penn = { form: 'penn', finish: 'convex', numerals: 'eighth' } as const;
 const lower = { ...polished, form: 'lower', face: 'eighth', spacing: 'lower' } as const;
 
 // The keys are serialized in links. Keep labels and rendering choices
@@ -52,6 +54,8 @@ const frames = {
         ...eighth, title: '14 St replacement', face: 'fourteenth',
         grid: { rows: 20, padding: 20, alignment: 'right', extraColumn: true, capCenter: 9.5 },
     },
+    indPenn: { ...penn, title: 'Penn Station', border: 'double' },
+    indPennEarly: { ...penn, title: 'Penn Station, single border', border: 'single' },
     indHarlem: { ...eighth, title: 'Harlem wide spacing', face: 'harlem' },
     indConcourse: { ...standard, title: 'Concourse Line', face: 'concourse' },
     indMuseum: { title: 'Museum, tile exit', form: 'museum', numerals: 'museum' },
