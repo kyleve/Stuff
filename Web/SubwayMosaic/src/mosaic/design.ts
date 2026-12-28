@@ -1,5 +1,5 @@
 import { indFrame, indTablets, isIndTablet } from './ind/frames.ts';
-import { backgrounds, type Background } from './walls/catalog.ts';
+import { backgrounds, wallInfo, type Background } from './walls/catalog.ts';
 import type { Lighting } from '../rendering/lighting.ts';
 import type { Material } from '../rendering/geometry.ts';
 
@@ -211,23 +211,10 @@ export const princeStreet: Design = { ...initial, background: 'prince' };
 export const maxLength = 24;
 export const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,'-&!/·";
 
-// Station glazes belong to the selected wall. Only a custom material
-// should follow the user from cream museum tile to City Hall brick.
-const wallGlazes: Partial<Record<Background, string>> = {
-    upper145: '#b3b0a8', heights168: '#eceadf', harlem125: '#dbceb9',
-    stairHall: '#e7ddcc',
-    fifthLower: '#e6ddcf', fifthUpper: '#a6291f',
-    jamaicaPlatform: '#d1c2a7', jamaicaPassage: '#d6c6b9', lostMott: '#dccdb2',
-    westEnd: '#394034', woodside: '#82b1d7', bergen: '#5c5361', continental: '#39322d',
-    lexington59: '#2c3232', westFourth: '#393933',
-    city: '#b47b56', viaduct: '#d4d9d5', bleecker: '#ece9dd',
-};
-
 export function colorsFor(design: Design): Palette {
     const base = styles[design.style].palettes[design.palette];
-    const key = design.background ?? 'plain';
-    const backdrop = backgrounds[key];
-    const glaze = 'glaze' in backdrop ? backdrop.glaze : wallGlazes[key];
+    // Only a custom color follows the user from cream museum tile to City Hall brick.
+    const { glaze } = wallInfo(design);
     const wall = design.colors?.wall ?? glaze ?? base.wall;
     const colors = { ...base, ...design.colors, wall, porcelain: design.colors?.wall ?? base.wall };
     // Use the selected band color on borderless designs unless the

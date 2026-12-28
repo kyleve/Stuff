@@ -3,7 +3,7 @@ const forgotten = 'https://forgotten-ny.com/wp-content/uploads/2012/01/';
 
 export const lostWalls = {
     lostMott: {
-        title: 'Mott Avenue', pitch: 4.5, grid: 'brick',
+        title: 'Mott Avenue', glaze: '#dccdb2', pitch: 4.5, grid: 'brick',
         photo: 'https://www.nycsubway.org/perl/show?7911',
     },
     lostCentral: {

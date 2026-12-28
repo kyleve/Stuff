@@ -2,9 +2,8 @@ import { noise } from '../../rendering/noise.ts';
 import type { Mosaic, Tile } from '../layout.ts';
 import { colorsFor, groutColor, paintFinish } from '../design.ts';
 import type { TileRelief } from '../render.ts';
-import { backgroundFor } from './catalog.ts';
+import { backgroundFor, wallInfo } from './catalog.ts';
 import { westEndGlass, westEndReflection, woodsideBulb, woodsideSky } from './vintage-catalog.ts';
-import { platformDepth } from './platform-depth.ts';
 
 const { abs, exp, max, min, sin } = Math;
 const warm = [1, .89, .7], cool = [.83, .94, 1];
@@ -39,7 +38,7 @@ export function periodFinish(mosaic: Mosaic, pixels: Uint8ClampedArray, relief: 
     const finish = paintFinish(tablet);
     const plate = finish === 'enamel', painted = finish === 'painted', stencil = finish === 'stencil';
     const screen = background === 'westEnd', outside = background === 'woodside';
-    const depth = platformDepth(design);
+    const { depth } = wallInfo(design);
     if (!finish && !screen && !depth) return;
 
     const gloss = (design.gloss ?? .5) * 2;

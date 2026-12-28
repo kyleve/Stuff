@@ -1,7 +1,7 @@
 import { rectangle, type PlaceTile } from '../../rendering/geometry.ts';
 import { broadway, courses } from '../broadway.ts';
 import { broadway as broadwayDesign, colorsFor, type Design } from '../design.ts';
-import { backgroundFor } from './catalog.ts';
+import { backgroundFor, isExpressWall, wallInfo } from './catalog.ts';
 import { isCanarsieWall, isTrackWall } from './canarsie-catalog.ts';
 import { canarsieWall, trackWall } from './canarsie.ts';
 import { pierWall } from './bushwick.ts';
@@ -51,6 +51,7 @@ function isOriginal(id: string): id is OriginalWall {
 export function stationWall(design: Design, subject: WallSubject): Wall {
     const id = backgroundFor(design);
     const { bounds } = subject;
+    if (isExpressWall(id)) return expressWall(id, design, subject);
     if (isMidtownWall(id)) return midtownWall(id, design, subject);
     if (isEighthWall(id)) return eighthWall(id, subject);
     if (isMuseumWall(id)) return museumWall(id, subject);
@@ -76,7 +77,6 @@ export function stationWall(design: Design, subject: WallSubject): Wall {
     }
     switch (id) {
         case 'lower42': case 'lowerTrack42': return lowerLevel(id, subject);
-        case 'columbusCircle': case 'portAuthority': return expressWall(id, design, subject);
         case 'heightsGrilles': return ventilation(subject);
         case 'sugarHill': case 'parkWest': return localPlatform(subject);
         case 'uptownBrick': return { area: bounds, grid: 'longBrick', pitch: passagePitch / 1.2 };
@@ -144,7 +144,7 @@ export function layWall(wall: Wall, design: Design, context: WallContext, place:
     const bottom = crop.y + crop.height;
     const right = crop.x + crop.width;
     const id = backgroundFor(design);
-    const weathered = id === 'upper145' || id === 'bridge175' || id === 'harlem125';
+    const { surface } = wallInfo(design);
     const extend = id === 'broadway' && design.tablet === 'panel';
     // The Roman brick vault, elevated platform and period scenes each
     // draw their own surface to the edge of the crop.
@@ -157,7 +157,7 @@ export function layWall(wall: Wall, design: Design, context: WallContext, place:
             for (let col = Math.floor((crop.x - start) / w); col * w + start < right; col++) {
                 const x = col * w + start;
                 if (context.solid && behind && x >= sign.x && x + w <= sign.x + sign.width) continue;
-                tile(rectangle(x, y, w, h), white, 0, weathered ? 'track' : undefined);
+                tile(rectangle(x, y, w, h), white, 0, surface);
             }
         }
     }

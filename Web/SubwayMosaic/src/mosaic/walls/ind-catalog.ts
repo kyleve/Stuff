@@ -2,15 +2,20 @@ import { indSquare, passagePitch } from './geometry.ts';
 
 const commons = 'https://commons.wikimedia.org/wiki/File:';
 const black = '#17171a';
+const polishedBand = { bandSurface: 'glazed', tubeHeight: 3.35 } as const;
 
 // Count the solid courses separately from the two half-height edges.
 // Photographs show the glaze as installed, including later replacements.
 // https://www.nycsubway.org/wiki/IND_Station_Tile_Colors
 function band(title: string, file: string, fill: string, palette: number, options: {
-    glazed?: boolean; rows?: number; gap?: number; edge?: string; pitch?: number; grid?: 'square' | 'longBrick';
+    rows?: number; gap?: number; edge?: string; pitch?: number; grid?: 'square' | 'longBrick';
+    glaze?: string; tubeHeight?: number; surface?: 'track'; bandSurface?: 'glazed';
 } = {}) {
-    const { glazed = false, rows = 2, gap = 1, edge = black, pitch = indSquare, grid = 'square' } = options;
-    return { title, glazed, photo: file.startsWith('https:') ? file : commons + file, fill, palette, rows, gap, edge, grid, pitch };
+    const photo = file.startsWith('https:') ? file : commons + file;
+    return {
+        title, photo, fill, palette, rows: 2, gap: 1, edge: black,
+        pitch: indSquare, grid: 'square' as const, ...options,
+    };
 }
 
 export const indWalls = {
@@ -20,9 +25,15 @@ export const indWalls = {
 
     // Eighth Avenue
     inwoodBand: band('207 St · 1999', '207_Street_vc.jpg', '#6c2c29', 3, { edge: '#c8c7c2' }),
-    heights168: band('168 St · Broadway', 'IND_Eighth_168th_Street_Tile_Caption.jpg', '#793b47', 3, { edge: '#111e26', glazed: true }),
-    upper145: band('145 St · Upper level', '145th_Street_Station_001.jpg', '#8c5b2f', 4, { edge: '#313236', glazed: true }),
-    harlem125: band('125 St · St Nicholas Av', '125th_Street_Station_001.jpg', '#303b2a', 2, { edge: '#232522', glazed: true }),
+    heights168: band('168 St · Broadway', 'IND_Eighth_168th_Street_Tile_Caption.jpg', '#793b47', 3, {
+        ...polishedBand, edge: '#111e26', glaze: '#eceadf',
+    }),
+    upper145: band('145 St · Upper level', '145th_Street_Station_001.jpg', '#8c5b2f', 4, {
+        ...polishedBand, edge: '#313236', glaze: '#b3b0a8', surface: 'track',
+    }),
+    harlem125: band('125 St · St Nicholas Av', '125th_Street_Station_001.jpg', '#303b2a', 2, {
+        ...polishedBand, edge: '#232522', glaze: '#dbceb9', surface: 'track',
+    }),
     circle59: band('59 St · Original blue', 'https://www.nycsubway.org/perl/show?709', '#172053', 1),
     orchid42: band('42 St · Original orchid', 'https://www.nycsubway.org/perl/show?784', '#462856', 0),
 
@@ -44,7 +55,7 @@ export const indWalls = {
     norwood: band('Norwood · 205 St', 'Norwood–205th_St_IND_td_(2019-03-29)_07.jpg', '#878b6b', 2, { edge: '#527c78' }),
 
     // Queens Boulevard
-    seventh: band('7 Av · 53 St', 'Seventh_Avenue_Mosaics-2.JPG', '#292642', 0, { rows: 3 }),
+    seventh: band('7 Av · 53 St', 'Seventh_Avenue_Mosaics-2.JPG', '#292642', 0, { rows: 3, tubeHeight: 3.2 }),
     lostEly: band('23 St · Ely Avenue', 'Court_Square_NYC_Subway_Complex_-_014.jpg', '#98492b', 3, { edge: '#361e1a' }),
     queensPlaza: band('Queens Plaza', 'Queens_Plaza_Station_004.jpg', '#161327', 0, { rows: 3, gap: 2 }),
     purple: band('46 St · Steinway St', 'IND_Queens_Boulevard_46th_Street_Northbound_Platform.jpg', '#443d66', 0),

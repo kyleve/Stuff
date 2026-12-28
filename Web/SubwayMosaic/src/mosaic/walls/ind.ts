@@ -25,7 +25,7 @@ export function indArea(id: IndWall, subject: WallSubject): View {
 
 function band(id: IndWall, context: WallContext) {
     const { sign, area, crop, tile } = context;
-    const { rows, edge, fill, glazed, pitch } = indWalls[id];
+    const { rows, edge, fill, bandSurface, pitch } = indWalls[id];
     // At Penn the band meets the black frame on either side of the name.
     // https://commons.wikimedia.org/wiki/File:34_Street_IND_wall_vc.jpg
     const y = id === 'penn' ? sign.y + 1.5 * pitch : area.y;
@@ -38,7 +38,7 @@ function band(id: IndWall, context: WallContext) {
         const start = sign.x;
         const first = Math.floor((crop.x - start) / h);
         for (let i = first; start + i * h < crop.x + crop.width; i++) {
-            tile(rectangle(start + i * h, top, h, height), color, 0, glazed ? 'glazed' : undefined);
+            tile(rectangle(start + i * h, top, h, height), color, 0, bandSurface);
         }
     }
     const edgeHeight = pitch / 2;
@@ -51,20 +51,20 @@ function band(id: IndWall, context: WallContext) {
 // Between the steps the yellow field briefly grows to three courses.
 // https://commons.wikimedia.org/wiki/File:145th_Street_Station_001.jpg
 function steppedBand({ sign, area, crop, tile }: WallContext) {
-    const { pitch, edge, fill } = indWalls.upper145;
+    const { pitch, edge, fill, bandSurface } = indWalls.upper145;
     const first = Math.floor((crop.x - sign.x) / pitch);
     const corner = Math.round(sign.width / pitch) + 4;
     for (let i = first; sign.x + i * pitch < crop.x + crop.width; i++) {
         const x = sign.x + i * pitch;
         const upper = i < corner + 3 ? 0 : 1;
         const lower = i < corner ? 2 : 3;
-        const put = (y: number, h: number, color: string) => tile(rectangle(x, area.y + y * pitch, pitch, h * pitch), color, 0, 'glazed');
+        const put = (y: number, h: number, color: string) => tile(rectangle(x, area.y + y * pitch, pitch, h * pitch), color, 0, bandSurface);
         put(upper, .5, edge);
         put(lower + .5, .5, edge);
         for (let row = upper; row < lower; row++) put(row + .5, 1, fill);
     }
     for (const [x, y] of [[corner, 2.5], [corner + 3, 0]]) {
-        tile(rectangle(sign.x + x * pitch, area.y + y * pitch, pitch / 2, pitch), edge, 0, 'glazed');
+        tile(rectangle(sign.x + x * pitch, area.y + y * pitch, pitch / 2, pitch), edge, 0, bandSurface);
     }
 }
 

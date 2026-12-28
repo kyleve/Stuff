@@ -5,8 +5,7 @@ import { bandLine, bandStep, stripeCourses } from '../ind-band.ts';
 import { captionInk } from '../caption.ts';
 import { indSquare as pitch, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 import { stoneTop } from './stone.ts';
-
-type ExpressWall = 'columbusCircle' | 'portAuthority';
+import type { ExpressWall } from './catalog.ts';
 
 // The small black 59 uses the same round 5 and 9 as the large
 // inlay. The 42 is in the lettering of the older white-on-black tiles.

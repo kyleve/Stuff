@@ -3,7 +3,7 @@ import { groutColor, isHistoricTablet, overheadLevel } from './design.ts';
 import { indFrame } from './ind/frames.ts';
 import type { Mosaic, View } from './layout.ts';
 import { isTrackWall } from './walls/canarsie-catalog.ts';
-import { backgroundFor } from './walls/catalog.ts';
+import { backgroundFor, isExpressWall } from './walls/catalog.ts';
 import { softenDistance, stripHeight } from './walls/platform-depth.ts';
 import { indSquare, seamless, smaltiPitch } from './walls/geometry.ts';
 import { periodFinish } from './walls/period-finish.ts';
@@ -161,7 +161,7 @@ function paintTiles(
     const museum = profile?.form === 'museum';
     const inlaid = profile?.form === 'band';
     const backing = backgroundFor(mosaic.design);
-    const express = backing === 'columbusCircle' || backing === 'portAuthority';
+    const express = isExpressWall(backing);
     const stripe = inlaid ? profile.row : 0;
     const scale = 1 / pitch;
     const plaque = mosaic.design.motif === 'beaver' || mosaic.design.motif === 'stockade';

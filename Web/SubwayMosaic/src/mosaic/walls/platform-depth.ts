@@ -1,36 +1,17 @@
 import type { Design } from '../design.ts';
 import type { Mosaic } from '../layout.ts';
-import { backgroundFor, type Background } from './catalog.ts';
-
-// Most underground walls are flush with the tablet. The Bushwick pier
-// has a glazed face, with the opposite platform far behind it.
-const scenery: Partial<Record<Background, { depth: number; tube: boolean }>> = {
-    bushwickPier: { depth: .8, tube: true },
-    bergen: { depth: .8, tube: false },
-    continental: { depth: .8, tube: false },
-    westFourth: { depth: .8, tube: false },
-    lexington59: { depth: .8, tube: false },
-    woodside: { depth: .5, tube: false },
-    westEnd: { depth: 0, tube: false },
-    viaduct: { depth: 0, tube: false },
-};
-
-export function platformDepth(design: Design) {
-    return scenery[backgroundFor(design)]?.depth ?? 0;
-}
+import { backgroundFor, wallInfo } from './catalog.ts';
 
 export function reflectsTube(design: Design) {
-    return scenery[backgroundFor(design)]?.tube ?? true;
+    return wallInfo(design).tubeHeight !== false;
 }
 
-// Most walls catch the tube just above the frame. On these track
-// walls it crosses the color band several courses above the small plate.
+// Most walls catch the tube just above the frame. On track walls
+// it crosses the color band several courses above the small plate.
 export function stripHeight({ design, wallTile }: Mosaic) {
-    const id = backgroundFor(design);
-    if (id === 'upper145' || id === 'heights168' || id === 'harlem125') return 3.35 * wallTile.width;
-    if (id === 'seventh') return 3.2 * wallTile.width;
-    if (id === 'jamaicaPlatform') return 3.4 * wallTile.width;
-    if (reflectsTube(design)) return 1.8;
+    const { tubeHeight } = wallInfo(design);
+    if (tubeHeight === false) return;
+    return tubeHeight === undefined ? 1.8 : tubeHeight * wallTile.width;
 }
 
 // Blur one scanline at a time. Restrict each average to an uninterrupted
@@ -39,7 +20,7 @@ export function stripHeight({ design, wallTile }: Mosaic) {
 export function softenDistance(
     mosaic: Mosaic, ids: Uint32Array, pixels: Uint8ClampedArray, width: number, height: number, pitch: number,
 ) {
-    const depth = platformDepth(mosaic.design);
+    const { depth } = wallInfo(mosaic.design);
     if (!depth) return;
     const radius = Math.round(pitch * (backgroundFor(mosaic.design) === 'bushwickPier' ? .92 : .38));
     if (!radius) return;
