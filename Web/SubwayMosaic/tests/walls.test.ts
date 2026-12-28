@@ -53,11 +53,13 @@ void test('the pillar and steelwork stay fixed when the wallpaper reveals more p
 });
 
 void test('a fired caption has paintable strokes without changing the relief of its glazed squares', () => {
-    const design = stations.find(s => s.name === 'Lorimer St · Crosstown transfer')!.design;
-    const sign = compose(design);
-    const view = sign.backing[1];
-    const printed = render(sign, view, 768, false);
-    const blank = render({ ...sign, tiles: sign.tiles.filter(t => t.material !== 'print') }, view, 768, false);
+    const sample = stations.find(s => s.name === 'Myrtle–Wyckoff Avs · L')!.design;
+    const sign = compose({ ...sample, directions: [{ text: 'TO CANARSIE TRAINS', arrow: 'right' }] });
+    // Include both joints of the arrowhead at export resolution.
+    const strip = sign.backing[1];
+    const view = { ...strip, x: strip.x + strip.width - 24, width: 24 };
+    const printed = render(sign, view, 420, false);
+    const blank = render({ ...sign, tiles: sign.tiles.filter(t => t.material !== 'print') }, view, 420, false);
     assert.ok(printed.ids.some(id => sign.tiles[id]?.material === 'print'));
     assert.deepEqual(printed.relief.data, blank.relief.data);
     assert.notDeepEqual(printed.pixels, blank.pixels);

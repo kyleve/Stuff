@@ -161,8 +161,15 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
             // A fired letter can be repainted, but shares the square's
             // center, tilt and gloss right up to the edge of the ink.
             const dye = parseInt(colors.print.slice(1), 16);
+            // The arrowhead crosses two squares. Interpolate between the
+            // actual cut corners so its two halves stop at the same joint.
+            const [a, b, c, d] = shape;
+            const onTile = ([u, v]: Point): Point => {
+                const at = (i: number) => (1 - v) * (a[i] * (1 - u) + b[i] * u) + v * (d[i] * (1 - u) + c[i] * u);
+                return [at(0), at(1)];
+            };
             for (const mark of print) {
-                tiles.push({ ...tile, shape: cut(mark), material: 'print', rgb: [dye >> 16, (dye >> 8) & 255, dye & 255] });
+                tiles.push({ ...tile, shape: mark.map(onTile), material: 'print', rgb: [dye >> 16, (dye >> 8) & 255, dye & 255] });
             }
         }
     };

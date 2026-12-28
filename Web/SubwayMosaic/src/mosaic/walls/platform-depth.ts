@@ -1,24 +1,26 @@
 import type { Design } from '../design.ts';
 import type { Mosaic } from '../layout.ts';
-import { backgroundFor } from './catalog.ts';
+import { backgroundFor, type Background } from './catalog.ts';
 
-// The trains and the Woodside skyline sit behind the sharp plane of the
-// pillar. Stairs are in between. Only distant scenery falls out of focus.
+// Most underground walls are flush with the tablet. The Bushwick pier
+// has a glazed face, with the opposite platform far behind it.
+const scenery: Partial<Record<Background, { depth: number; tube: boolean }>> = {
+    bushwickPier: { depth: .8, tube: true },
+    bergen: { depth: .8, tube: false },
+    continental: { depth: .8, tube: false },
+    westFourth: { depth: .8, tube: false },
+    lexington59: { depth: .8, tube: false },
+    woodside: { depth: .5, tube: false },
+    westEnd: { depth: 0, tube: false },
+    viaduct: { depth: 0, tube: false },
+};
+
 export function platformDepth(design: Design) {
-    switch (backgroundFor(design)) {
-        case 'woodside': return .5;
-        case 'bushwickPier': case 'bergen': case 'continental': case 'westFourth': case 'lexington59': return .8;
-        default: return 0;
-    }
+    return scenery[backgroundFor(design)]?.depth ?? 0;
 }
 
 export function reflectsTube(design: Design) {
-    switch (backgroundFor(design)) {
-        case 'woodside': case 'westEnd': case 'viaduct':
-        case 'bergen': case 'continental': case 'westFourth': case 'lexington59':
-            return false;
-        default: return true;
-    }
+    return scenery[backgroundFor(design)]?.tube ?? true;
 }
 
 // Blur one scanline at a time. Restrict each average to an uninterrupted

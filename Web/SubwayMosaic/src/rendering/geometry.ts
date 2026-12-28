@@ -3,6 +3,7 @@ export type Polygon = Point[];
 export type Material =
     | 'wall' | 'outer' | 'rim' | 'trim' | 'accent' | 'field' | 'letter'
     | 'ink' | 'caption' | 'print' | 'ivory' | 'orange' | 'gold' | 'ocean' | 'sky' | 'leaf' | 'coral' | 'ochre' | 'umber' | 'porcelain';
+// Printed polygons use local coordinates from 0 to 1 on a four-corner face.
 export type PlaceTile = (shape: Polygon, material: Material, elevation?: number, print?: Polygon[]) => void;
 
 export interface Glyph {
