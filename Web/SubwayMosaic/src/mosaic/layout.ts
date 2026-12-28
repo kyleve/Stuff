@@ -155,7 +155,7 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
     ]);
     return (
         points: Polygon, material: Material, elevation = 0, print?: Polygon[],
-        wall?: { color: string; pigment?: string; surface?: WallSurface },
+        wall?: { color: string; surface?: WallSurface },
     ) => {
         const color = wall?.color ?? batch?.(material) ?? colors[material];
         const shape = cut(points);
@@ -180,27 +180,26 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
         if (wall?.surface) tile.wallSurface = wall.surface;
         if (backdrop && material === 'print') tile.stencil = true;
         tiles.push(tile);
-        if (print?.length) {
-            // A fired letter can be repainted, but shares the square's
-            // center, tilt and gloss right up to the edge of the ink.
-            const dye = parseInt((wall?.pigment ?? colors.print).slice(1), 16);
-            // The arrowhead crosses two squares. Interpolate between the
-            // actual cut corners so its two halves stop at the same joint.
-            const [a, b, c, d] = shape;
-            const onTile = ([u, v]: Point): Point => {
-                const at = (i: number) => (1 - v) * (a[i] * (1 - u) + b[i] * u) + v * (d[i] * (1 - u) + c[i] * u);
-                return [at(0), at(1)];
-            };
-            for (const mark of print) {
-                // The number on an adjacent bay is part of the wall. It
-                // disappears with that wall in transparent exports.
-                tiles.push({ ...tile, shape: mark.map(onTile), material: backdrop ? 'wall' : 'print',
-                    wallSurface: backdrop ? 'ink' : undefined,
-                    rgb: [dye >> 16, (dye >> 8) & 255, dye & 255] });
-            }
-        }
+        if (print?.length) fire(tiles, tile, print, colors.print);
         return tile;
     };
+}
+
+// Keep the marks immediately after their face so overlapping colors
+// share its tilt and gloss. Foreground strokes keep individual brush
+// IDs. Both halves of an arrow meet at the same irregular joint.
+function fire(tiles: Tile[], tile: Tile, marks: Polygon[], color: string) {
+    const wall = tile.material === 'wall';
+    const dye = parseInt(color.slice(1), 16);
+    const [a, b, c, d] = tile.shape;
+    const onTile = ([u, v]: Point): Point => {
+        const at = (i: number) => (1 - v) * (a[i] * (1 - u) + b[i] * u) + v * (d[i] * (1 - u) + c[i] * u);
+        return [at(0), at(1)];
+    };
+    for (const mark of marks) {
+        tiles.push({ ...tile, shape: mark.map(onTile), material: wall ? 'wall' : 'print',
+            wallSurface: wall ? 'ink' : undefined, rgb: [dye >> 16, (dye >> 8) & 255, dye & 255] });
+    }
 }
 
 // One unit is one ordinary Prince Street tessera. The IND grid is 15 rows
@@ -321,7 +320,10 @@ export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
             const piece = backdrop(shape, 'wall', elevation, undefined, { color, surface: 'plaster' });
             overhangs.push({ shape: piece.shape, shadow });
         },
-        fired: (shape, color, marks, pigment, level) => backdrop(shape, 'wall', level, marks, { color, pigment }),
+        fired(shape, color, layers, level) {
+            const face = backdrop(shape, 'wall', level, undefined, { color });
+            for (const layer of layers) fire(wall, face, layer.marks, layer.color);
+        },
         stencil: (shape, color) => backdrop(shape, 'print', 0, undefined, { color }),
     }, backdrop);
     mosaic.tiles = wall.concat(tiles);

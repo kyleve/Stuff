@@ -18,7 +18,7 @@ function number(context: WallContext, x: number, y: number, columbus: boolean) {
         const marks = columbus ? glyph.face.map(shape => shape.map(([u, v]): [number, number] =>
             [center + (u - glyph.width / 2) * .14, .08 + v * .14]))
             : captionInk(key, { style: 'ind', tablet: 'indNumber' });
-        fired(rectangle(left + i * pitch, y, pitch, pitch), white, marks, '#100e0d');
+        fired(rectangle(left + i * pitch, y, pitch, pitch), white, [{ marks, color: '#100e0d' }]);
     });
 }
 

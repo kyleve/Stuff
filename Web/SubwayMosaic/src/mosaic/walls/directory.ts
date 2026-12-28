@@ -24,7 +24,6 @@ export function directory({ sign, bounds }: WallSubject, { face, offset }: Direc
             const { overhang, fired, tile } = context;
             const cut = (u: number, v: number, w: number, h: number) =>
                 rectangle(center + u * pitch, top + v * pitch, w * pitch, h * pitch);
-            const red = '#960f1a';
             overhang(cut(-9, 0, 18, 4.52), '#171522', .34, { kind: 'ledge', reach: .28 * pitch });
             tile(cut(-8.96, .06, 17.92, .09), '#514357', .43, 'plaster');
             // Use a single printable enamel face. The lettering is
@@ -33,9 +32,7 @@ export function directory({ sign, bounds }: WallSubject, { face, offset }: Direc
             function line(text: string, u: number, v: number, length: number) {
                 const { letters, width } = markerLine(text);
                 for (const { face } of letters) {
-                    for (const mark of face) ink.push(mark.map(([a, b]) => [
-                        (8.43 + u + length * a / width) / 16.86, (v + .86 * b - .56) / 3.4,
-                    ]));
+                    for (const mark of face) ink.push(mark.map(([a, b]) => [u + length * a / width, v + .86 * b]));
                 }
             }
             line(face.left[0], -5.79, .77, 5.4);
@@ -44,14 +41,20 @@ export function directory({ sign, bounds }: WallSubject, { face, offset }: Direc
                 line(face.left[row], -8.13, .77 + row * 1.02, 7.85);
                 line(face.right[row], .34, .77 + row * 1.02, 7.72);
             }
-            fired(cut(-8.43, .56, 16.86, 3.4), '#eeeae3', ink, '#11101b', .48);
-            tile(cut(-.062, .76, .124, 2.95), red, .5, 'plaster');
+            // The arrows and rule are red ink on the same enamel as
+            // the names. Only the screws rise above the printed face.
+            const red: Polygon[] = [rectangle(-.062, .76, .124, 2.95)];
             for (const side of [-1, 1]) {
-                const tip = center + side * 8.23 * pitch;
-                const w = (side === -1 ? 2.22 : -1.83) * pitch;
-                const y = top + 1.19 * pitch;
-                tile([[tip, y], [tip + .64 * w, y - .2 * pitch], [tip + .64 * w, y + .2 * pitch]], red, .5, 'plaster');
-                tile(rectangle(tip + .61 * w, y - .084 * pitch, .39 * w, .168 * pitch), red, .5, 'plaster');
+                const tip = side * 8.23, w = side === -1 ? 2.22 : -1.83;
+                red.push([[tip, 1.19], [tip + .64 * w, .99], [tip + .64 * w, 1.39]],
+                    rectangle(tip + .61 * w, 1.106, .39 * w, .168));
+            }
+            const layer = (color: string, marks: Polygon[]) => ({
+                color,
+                marks: marks.map(mark => mark.map(([x, y]): Point => [(8.43 + x) / 16.86, (y - .56) / 3.4])),
+            });
+            fired(cut(-8.43, .56, 16.86, 3.4), '#eeeae3', [layer('#11101b', ink), layer('#960f1a', red)], .48);
+            for (const side of [-1, 1]) {
                 for (const y of [.52, 2.26, 4]) {
                     tile(disc(center + side * 8.73 * pitch, top + y * pitch, .043 * pitch), '#89777e', .54, 'plaster');
                 }

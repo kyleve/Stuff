@@ -22,7 +22,7 @@ export function miniature({ sign, fired, tile, text, line2 }: WallContext, desig
     const seams: Polygon[] = [];
     for (let i = 1; i < 16; i++) seams.push(rectangle(i / 16, 0, .005, 1));
     for (let j = 1; j < 5; j++) seams.push(rectangle(0, j / 5, 1, .016));
-    fired(box(0, y, 1, .313), mezzanine ? '#77301a' : '#bb4516', seams, '#994a21');
+    fired(box(0, y, 1, .313), mezzanine ? '#77301a' : '#bb4516', [{ marks: seams, color: '#994a21' }]);
 
     const ink: Polygon[] = [];
     const lines = line2 ? [text, line2] : [text];
@@ -34,7 +34,7 @@ export function miniature({ sign, fired, tile, text, line2 }: WallContext, desig
             if (material === 'letter') ink.push(shape.map(([u, v]) => [u / w, v / h]));
         });
     });
-    fired(box(.045, y + .046, w, h), mezzanine ? '#d47a21' : '#cb5018', ink, '#f4dcbb');
+    fired(box(.045, y + .046, w, h), mezzanine ? '#d47a21' : '#cb5018', [{ marks: ink, color: '#f4dcbb' }]);
 
     if (mezzanine) return;
     const squares = captionSquares({ style: 'ind', tablet, directions: design.directions });
@@ -46,6 +46,6 @@ export function miniature({ sign, fired, tile, text, line2 }: WallContext, desig
             }
         });
         const span = Math.min(.94, squares.length / 16);
-        fired(box(.5 - span / 2, .414, span, .065), '#190d0b', marks, '#f5ecd9');
+        fired(box(.5 - span / 2, .414, span, .065), '#190d0b', [{ marks, color: '#f5ecd9' }]);
     }
 }

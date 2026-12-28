@@ -14,6 +14,7 @@ export function firedNumber(
     const left = center - text.length * pitch / 2;
     Array.from(text).forEach((key, i) => {
         const x = left + i * pitch;
-        fired(rectangle(x, top, pitch, pitch), '#100e10', captionInk(key, { style: 'ind', tablet }), '#ede7cf');
+        const marks = captionInk(key, { style: 'ind', tablet });
+        fired(rectangle(x, top, pitch, pitch), '#100e10', [{ marks, color: '#ede7cf' }]);
     });
 }

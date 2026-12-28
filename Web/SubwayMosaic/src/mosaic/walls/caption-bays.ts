@@ -99,7 +99,7 @@ export function captionBays(
 function plate({ fired, caption }: WallContext, left: number, y: number, squares?: Polygon[][]) {
     if (!caption) return;
     (squares ?? caption.squares).forEach((marks, col) => {
-        fired(rectangle(left + col * pitch, y, pitch, pitch), caption.field, marks, caption.ink);
+        fired(rectangle(left + col * pitch, y, pitch, pitch), caption.field, [{ marks, color: caption.ink }]);
     });
 }
 

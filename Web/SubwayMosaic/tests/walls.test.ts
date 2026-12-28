@@ -165,7 +165,8 @@ void test('a short sign leaves room for the bench and directory below an edited 
             const panel = (mosaic: typeof sign) => mosaic.tiles.filter(t => t.wallSurface === 'ink');
             const top = Math.min(...bench.flatMap(board => board.shape.map(([, y]) => y)));
             const letters = panel(sign);
-            assert.ok(letters.length);
+            // Include the red arrows as well as the black text.
+            assert.equal(new Set(letters.map(t => t.rgb.join(','))).size, 2);
             assert.ok(letters.every(t => t.shape.every(([x, y]) => x >= frame.x && x <= frame.x + frame.width &&
                 y > sign.bounds.y + sign.bounds.height && y < top)));
             assert.deepEqual(panel(wallpaper), letters);
