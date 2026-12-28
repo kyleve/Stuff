@@ -149,6 +149,12 @@ export const collections: Collection[] = [
     },
 ];
 
+// The same pass through the mezzanines appears in the library
+// and on the map, including both walls of a single passage.
+function mezzanine({ design }: Example) {
+    return !('kind' in design) && indFrame(design.tablet)?.form === 'transfer';
+}
+
 export const series: Collection[] = [
     {
         name: 'Original 28',
@@ -160,6 +166,12 @@ export const series: Collection[] = [
         name, note, sequence: entries.map(entry => entry.name), history: true,
         includes: (item: Example) => item.family === 'mosaic' && entries.some(entry => entry.name === item.name),
     })),
+    {
+        name: 'IND mezzanines',
+        note: 'Follow the arrows to the platforms and street exits in Queens and Brooklyn. Compare the two walls on the Court Square ramp.',
+        history: true, sequence: entries.filter(mezzanine).map(entry => entry.name),
+        includes: mezzanine,
+    },
     ...lostCollections.map(({ name, note, names }) => ({
         name, note, sequence: names, history: true,
         includes: (entry: Example) => entry.family === 'mosaic' && names.includes(entry.name),
