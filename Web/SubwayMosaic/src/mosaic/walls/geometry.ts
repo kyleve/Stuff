@@ -54,6 +54,9 @@ export interface PlatformStrip {
 
 export interface PlatformLight {
     target: 'platform';
+    // A diffuse source fills individual faces. Bare tubes leave
+    // two sharp reflections across a small number of pieces.
+    profile?: 'soft';
     main: PlatformStrip;
     second?: PlatformStrip;
 }

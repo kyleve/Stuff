@@ -34,7 +34,7 @@ export function stripeLayout(band: Band, sign: WallSubject['sign']) {
         top, highest: turn?.up ? top - pitch : top, lowest: turn && !turn.up ? bottom + pitch : bottom,
         foot: (x: number) => turn ? bottom + turn.lower((x - sign.x) / pitch) * pitch : bottom,
         draw(context: WallContext) {
-            if (turn) steppedBand(band, context, top, turn);
+            if (turn || band.endGap !== undefined) borderedBand(band, context, top, turn);
             else levelBand(band, context, top);
         },
     };
@@ -59,21 +59,36 @@ function levelBand(band: Band, { sign, crop, tile }: WallContext, y: number) {
     for (let row = 0; row < count; row++) course(y + border + row * h, h, fill);
 }
 
-function steppedBand(band: Band, { sign, crop, tile }: WallContext, top: number, turn: ReturnType<typeof corners>) {
-    const { pitch, edge, fill, bandSurface, rows } = band;
+// The dark edges turn vertically one full wall square short of
+// the tablet at Myrtle–Willoughby. Keep the exposed wall tile
+// intact even when the edited inscription is only one row tall.
+// https://commons.wikimedia.org/wiki/File:IND_Crosstown_Myrtle-Willoughby_Avenues_Mosaic.jpg
+function borderedBand(band: Band, { sign, crop, tile }: WallContext, top: number, turn?: ReturnType<typeof corners>) {
+    const { pitch, edge, fill, bandSurface, rows, endGap } = band;
+    const left = endGap === undefined ? Infinity : -endGap;
+    const right = endGap === undefined ? -Infinity : Math.ceil(sign.width / pitch - 1e-6) + endGap;
     const first = Math.floor((crop.x - sign.x) / pitch);
     for (let i = first; sign.x + i * pitch < crop.x + crop.width; i++) {
+        if (i >= left && i < right) continue;
         const x = sign.x + i * pitch;
-        const upper = turn.upper(i);
-        const lower = rows + turn.lower(i);
-        const put = (y: number, h: number, color: string) => tile(rectangle(x, top + y * pitch, pitch, h * pitch), color, 0, bandSurface);
+        const upper = turn?.upper(i) ?? 0;
+        const lower = rows + (turn?.lower(i) ?? 0);
+        const put = (y: number, h: number, color: string, start = 0, width = 1) =>
+            tile(rectangle(x + start * pitch, top + y * pitch, width * pitch, h * pitch), color, 0, bandSurface);
         put(upper, .5, edge);
         put(lower + .5, .5, edge);
-        for (let row = upper; row < lower; row++) put(row + .5, 1, fill);
+        for (let row = upper; row < lower; row++) {
+            if (i === left - 1 || i === right) {
+                put(row + .5, 1, i === right ? edge : fill, 0, .5);
+                put(row + .5, 1, i === right ? fill : edge, .5, .5);
+            } else put(row + .5, 1, fill);
+        }
     }
+    if (!turn) return;
     const { foot, head, up } = turn;
     const ends = up ? [[foot, rows], [head - .5, -1]] : [[foot, rows + .5], [head, 0]];
     for (const [x, y] of ends) {
+        if (x >= left && x < right) continue;
         tile(rectangle(sign.x + x * pitch, top + y * pitch, pitch / 2, pitch), edge, 0, bandSurface);
     }
 }

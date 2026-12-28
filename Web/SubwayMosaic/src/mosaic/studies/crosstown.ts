@@ -30,6 +30,11 @@ const flushing = ind('flushingName', 'FLUSHING AVE.', {
     colors: { field: '#647865', letter: '#ded9cd', outer: '#899f80' },
 });
 
+const myrtle = ind('willoughby', 'MYRTLE-', {
+    tablet: 'indCrosstown', line2: 'WILLOUGHBY AV.', layout: 'equal', wear: .2, gloss: .61, grout: '#c3b79e',
+    colors: { field: '#296658', letter: '#e5dbd6', outer: '#8fa691' },
+});
+
 const nassau: Design = {
     style: 'ind', tablet: 'indTransferLeft', background: 'nassauLanding', palette: 2, wear: .27, gloss: .51,
     text: 'BROOKLYN', colors: { field: '#193919', letter: '#e6ddca' }, grout: '#887963',
@@ -144,4 +149,15 @@ export const crosstown = [
         ...flushing, background: 'flushingBench', ...exit('FLUSHING AVE', 'right'), grout: '#928d77', gloss: .68, wear: .49,
         colors: { field: '#91a598', letter: '#d8dbce', outer: '#93a48d' },
     }, 'On the Queens-bound platform a reflection crosses the foot of the letters. The wooden bench sits to the left of the exit strip.'),
+    study('G32', 'Myrtle–Willoughby · Left exit', ['66', 'IND_Crosstown_Myrtle-Willoughby_Avenues_Mosaic.jpg'], {
+        ...myrtle, ...exit('WILLOUGHBY AVE', 'left'),
+    }, 'A single white square separates each end of the stripe from the frame. The raised hyphen hangs to the right of the centered MYRTLE.'),
+    study('G32', 'Myrtle–Willoughby · Southbound', ['11', 'IND_Crosstown_Myrtle-Willougby_Avenues_Southbound_Platform.jpg'], {
+        ...myrtle, background: 'myrtleExit', ...exit('MYRTLE AVE', 'right'), wear: .26, grout: '#897960',
+        colors: { field: '#5c725a', letter: '#d1bcae', outer: '#839467' },
+    }, 'Above the railings, an arrow points right to Myrtle Avenue. A step brings the stripe down to the top of the frame.'),
+    study('G32', 'Myrtle–Willoughby · Queens-bound', ['1f', 'Myrtle–Willoughby_Avenues_-_Queens_Bound_Platform.jpg'], {
+        ...myrtle, background: 'willoughbyNorth', ...exit('WILLOUGHBY AVE', 'right'), gloss: .67, grout: '#a7987b',
+        colors: { field: '#709880', letter: '#fff9f2', outer: '#92b38e' },
+    }, 'Light catches the glass between the two street names. On this side the exit strip points right to Willoughby Avenue.'),
 ];

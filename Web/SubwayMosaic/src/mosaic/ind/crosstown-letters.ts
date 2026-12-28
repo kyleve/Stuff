@@ -30,8 +30,8 @@ function gap(left: string, right: string, next: string, h: Height, setting: Sett
         if (setting === 'metropolitan') return ['RO', 'OP', 'OL', 'E.'].includes(pair) ? 2 : 1;
         if (pair === 'V.') return -2;
         if (pair === 'AS') return 0;
-        if (['IN', 'HI', 'IL', 'NG', 'HB', 'ON'].includes(pair)) return 3;
-        return ['RT', 'LE', 'LO', 'WI', 'BY', 'TO', 'GT'].includes(pair) ? 1 : 2;
+        if (['IN', 'HI', 'IL', 'NG', 'HB', 'MY', 'ON'].includes(pair)) return 3;
+        return ['RT', 'LO', 'WI', 'BY', 'TO', 'GT'].includes(pair) ? 1 : 2;
     }
     if (setting === 'north') {
         if (pair === 'OI') return 4;
@@ -86,5 +86,8 @@ export function crosstownTablet(design: Design, frame: { setting: Setting }, pit
     const dot = centerAve && design.text.endsWith('.') ? 2 : 0;
     draw({ ...upper, width: upper.width - hanging - dot }, subtitle ? 1.5 : 2);
     if (lower) draw(lower, subtitle ? 17.5 : 17);
-    return { width, height, inset, glass: { pitch: unit, variation: .16 } };
+    // South of Broadway pale grout shows between the green squares.
+    // The lettering keeps the closer joints of the black tablets.
+    const joints = { field: frame.setting === 'south' ? .123 : .056, letter: .056 };
+    return { width, height, inset, glass: { pitch: unit, variation: .16, joints } };
 }

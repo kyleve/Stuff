@@ -23,6 +23,7 @@ export interface Tile {
     stencil?: true;
     wallSurface?: WallSurface;
     glassPitch?: number;
+    glassJoint?: number;
     x: number;
     y: number;
     rgb: [number, number, number];
@@ -275,11 +276,12 @@ export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
     // The tablet can have much coarser glass than the artwork below it.
     // Set the finish before appending those pieces or applying hand paint.
     if (tablet.glass) {
-        const { pitch, variation } = tablet.glass;
+        const { pitch, variation, joints } = tablet.glass;
         const dice = random(285);
         for (const tile of tiles) {
             if (tile.material !== 'field' && tile.material !== 'letter') continue;
             tile.glassPitch = pitch;
+            if (joints) tile.glassJoint = joints[tile.material];
             if (tile.material !== 'field') continue;
             const batch = noise(.081 * tile.x, .11 * tile.y);
             const shade = (94 * batch + 32 * (dice() + dice() - 1)) * variation;

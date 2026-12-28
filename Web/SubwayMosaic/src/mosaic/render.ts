@@ -243,7 +243,8 @@ function paintTiles(
             const glass = !large && !cast;
             const satin = tile.wallSurface === 'satin';
             const fine = fineGlass && !!tile.glassPitch;
-            const joint = (fine ? .028 : satin ? .028 : flush ? .034 : glass ? .044 : large ? .06 : .03) + rough * .028 + fleck * .016 + cloud * .012 + chip;
+            const joint = (tile.glassJoint !== undefined ? tile.glassJoint / 2 : satin ? .028 : flush ? .034 : glass ? .044 : large ? .06 : .03)
+                + rough * .028 + fleck * .016 + cloud * .012 + chip;
             const unit = tile.glassPitch ?? (smalti ? smaltiPitch : 1);
             const bronze = tile.wallSurface === 'bronze';
             const plaster = tile.wallSurface === 'plaster';

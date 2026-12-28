@@ -22,7 +22,7 @@ export function band(title: string, file: string, fill: string, palette: number,
     platform?: { courses: number; bench?: Bench };
     step?: Step; reflection?: BandLight;
     glaze?: string; tubeHeight?: number; surface?: 'track'; bandSurface?: 'glazed';
-} & ({ gap?: number; beside?: never } | { beside: number; gap?: never }) = {}) {
+} & ({ gap?: number; beside?: never; endGap?: never } | { beside: number; gap?: never; endGap?: number }) = {}) {
     const photo = file.startsWith('https:') ? file : commons + file;
     const { edge = black, ...details } = options;
     return {

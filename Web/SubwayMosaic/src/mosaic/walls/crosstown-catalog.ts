@@ -13,6 +13,8 @@ const posters = {
     ...hunter, gap: 0, sides: 7, tubeHeight: 3.7, repeat: { columns: 21, panel: 'posters' },
 } as const;
 
+const myrtle = { ...hunter, glaze: '#e7dcd9', edge: '#2e6864', beside: 0, endGap: 1, sides: 4 } as const;
+
 export const crosstownWalls = {
     courtTrack: {
         ...band('Court Sq · Track wall', 'Court_Square_NYC_Subway_IND_Crosstown_Line_Tiles.jpg', '#354c3e', 2, {
@@ -223,6 +225,45 @@ export const crosstownWalls = {
         }),
         reflection: {
             target: 'platform' as const, main: { course: 1.96, power: 2.36, slope: .008 },
+        },
+    },
+    willoughby: {
+        ...band('Myrtle–Willoughby · Left exit', 'IND_Crosstown_Myrtle-Willoughby_Avenues_Mosaic.jpg', '#779483', 2, myrtle),
+        reflection: {
+            target: 'platform' as const, profile: 'soft' as const,
+            main: { course: .68, power: .99, slope: .007, span: { center: .2, radius: 12.1 } },
+            second: { course: 1.62, power: .65, span: { center: 10.7, radius: 6.9 } },
+        },
+        illumination: {
+            ambient: .376,
+            key: { x: -6, y: -.3, spreadX: 11, spreadY: 2.36, color: [.55, .74, .48] },
+            fill: { x: 6.6, y: .65, spreadX: 11, spreadY: 3.8, color: [.47, .43, .67] },
+        } as const,
+    },
+    myrtleExit: {
+        ...band('Myrtle–Willoughby · Southbound', 'IND_Crosstown_Myrtle-Willougby_Avenues_Southbound_Platform.jpg', '#979e7a', 2, {
+            ...myrtle, beside: -1, edge: '#457363', glaze: '#e1c9be', sides: 12,
+            step: { direction: 'down', before: 10, stagger: 2 },
+        }),
+        reflection: {
+            target: 'platform' as const, profile: 'soft' as const,
+            main: { course: 1, power: .53, span: { center: 8, radius: 9 } },
+            second: { course: .58, power: .37, span: { center: -6, radius: 8 } },
+        },
+        illumination: {
+            ambient: .28,
+            key: { x: -6, y: .2, spreadX: 13, spreadY: 3.49, color: [.84, .6, .57] },
+            fill: { x: 8.2, y: 1.76, spreadX: 10, spreadY: 5.4, color: [.4, .38, .42] },
+        } as const,
+    },
+    willoughbyNorth: {
+        ...band('Myrtle–Willoughby · Queens-bound', 'Myrtle–Willoughby_Avenues_-_Queens_Bound_Platform.jpg', '#91ae8e', 2, {
+            ...myrtle, glaze: '#fffbee', edge: '#457566', sides: 3,
+        }),
+        reflection: {
+            target: 'platform' as const, profile: 'soft' as const,
+            main: { course: 3.27, power: .96, slope: -.012 },
+            second: { course: 4.04, power: .48, span: { center: -4, radius: 12 } },
         },
     },
 };

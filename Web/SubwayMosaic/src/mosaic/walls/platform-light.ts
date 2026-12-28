@@ -9,6 +9,9 @@ import type { PlatformLight, PlatformStrip } from './geometry.ts';
 // https://www.nycsubway.org/perl/show?161613
 export function platformGlint(mosaic: Mosaic, source: PlatformLight, energy: number) {
     const middle = mosaic.width / 2;
+    const soft = source.profile === 'soft';
+    const spread = soft ? .32 : 9.4;
+    const porcelain = soft ? 2.7 : 35;
     const power = 2.1 * (mosaic.design.gloss ?? .5) * energy / (.51 + energy);
 
     function strip({ course, span, power: intensity, slope = 0 }: PlatformStrip) {
@@ -18,7 +21,7 @@ export function platformGlint(mosaic: Mosaic, source: PlatformLight, energy: num
         return (x: number, y: number, glass: boolean) => {
             const d = (Math.abs(x - center) - offset) * scale;
             const angle = y - course - slope * x;
-            const falloff = 1 / (1 + angle * angle * (glass ? 9.4 : 35));
+            const falloff = 1 / (1 + angle * angle * (glass ? spread : porcelain));
             return intensity * Math.max(0, 1 - d * d) * (glass ? falloff : falloff ** 3);
         };
     }
@@ -29,9 +32,20 @@ export function platformGlint(mosaic: Mosaic, source: PlatformLight, energy: num
         const ripple = glass ? .22 * cloud + .34 * noise(x * .105, y * .2) : .042 * rough + .11 * u * tile.tiltX + .038 * cloud;
         const level = (y + mosaic.inset) / mosaic.wallTile.height + tile.tiltY * .46 + ripple;
         const light = main(along, level, glass) + (second ? second(along, level, glass) : 0);
-        if (light < .05) return 0;
+        if (light < (soft ? .008 : .05)) return 0;
         const shine = tile.gloss * tile.gloss;
-        if (!glass) return power * light * (.55 + 2.2 * shine);
+        if (!glass) return power * light * (soft ? .46 + .88 * shine : .55 + 2.2 * shine);
+        // At Myrtle–Willoughby the reflection spreads over several
+        // courses. Each tilted piece catches a patch of the source
+        // with its brightest part a little off center.
+        // https://commons.wikimedia.org/wiki/File:IND_Crosstown_Myrtle-Willoughby_Avenues_Mosaic.jpg
+        if (soft) {
+            const dx = u + .36 * tile.tiltX;
+            const dy = v + .47 * tile.tiltY + .23 * u * tile.tiltX;
+            const patch = Math.max(0, 1 - 1.7 * dx * dx - 2.6 * dy * dy + .19 * rough);
+            const milk = tile.material === 'letter' ? .26 : 1;
+            return power * light * milk * (.058 + (.38 + 1.32 * shine) * patch ** 2);
+        }
         // Two thin tubes can resolve within a single piece. Only
         // facets facing the platform pick up their bright cores.
         const ray = v + .87 * tile.tiltY + .32 * u * tile.tiltX + .083 * rough + .167 * u * u;
