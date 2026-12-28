@@ -59,6 +59,17 @@ void test('cropping out a stairway leaves its shadow in place on the glass', () 
     assert.ok(detail(1, 1) < detail(1, mosaic.height));
 });
 
+void test('a tilted upright casts its shadow from the near edge at each height', () => {
+    // The left edge moves from x = 2 at the top to x = 8 at the foot.
+    // At y = 6 the first shaded half unit belongs beside x = 6.5.
+    const shade = overheadShade({ overhangs: [{
+        shape: [[2, 0], [3, 0], [9, 8], [8, 8]], shadow: { kind: 'upright', reach: 1 },
+    }] }, 0, 20, 2)!;
+    assert.ok(shade(12, 6) < 1);
+    assert.equal(shade(3, 6), 1);
+    assert.equal(shade(6, 2), shade(12, 6));
+});
+
 void test('the channel and vaulted ceiling can both shade the top of a tablet', () => {
     const { design } = stations.find(station => station.design.background === 'willoughbyShadow')!;
     const mosaic = compose(design);

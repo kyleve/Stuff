@@ -31,7 +31,21 @@ export function wallLighting(mosaic: Mosaic, view: Origin, { illumination }: Wal
     };
 }
 
-export function overheadShade({ overhangs }: Mosaic, left: number, width: number, pitch: number) {
+// A tilted plate can move farther across the wall than the length
+// of its shadow. Find its outer edge where this scanline crosses it.
+// Extend the endpoints just far enough for the soft falloff at each end.
+function uprightEdge(shape: Overhang['shape'], row: number, direction: number) {
+    let side = -Infinity;
+    for (let i = 0; i < shape.length; i++) {
+        const [x, y] = shape[i], [u, v] = shape[(i + 1) % shape.length];
+        if (y === v || row < Math.min(y, v) || row > Math.max(y, v)) continue;
+        const at = x + (u - x) * ((row - y) / (v - y));
+        side = Math.max(side, at * direction);
+    }
+    return side;
+}
+
+export function overheadShade({ overhangs }: Pick<Mosaic, 'overhangs'>, left: number, width: number, pitch: number) {
     if (!overhangs.length) return;
     // A seat and its back cast shadows at different heights in
     // the same column. Preserve both edges, even in a narrow crop.
@@ -46,12 +60,21 @@ export function overheadShade({ overhangs }: Mosaic, left: number, width: number
         const bottom = Math.max(...shape.map(([x, y]) => upright ? direction * x : y));
         return [{
             center: (low + high) / 2, half: (high - low) / 2, reach: shadow.reach,
-            bottom, upright, direction, floor: upright ? undefined : shadow.floor, diffuse: !upright && shadow.light === 'diffuse',
+            bottom, upright, direction, shape, low, high, floor: upright ? undefined : shadow.floor, diffuse: !upright && shadow.light === 'diffuse',
         }];
     });
     const shade = projectedShade(overhangs.filter(o => o.shadow.kind === 'soffit' || o.shadow.kind === 'rail'), left, width, pitch);
     if (!edges.length) return shade;
+    const uprights = edges.filter(edge => edge.upright);
+    let lastRow: number;
     return (col: number, y: number) => {
+        if (uprights.length && lastRow !== y) {
+            for (const edge of uprights) {
+                const row = Math.max(edge.low, Math.min(y, edge.high));
+                edge.bottom = uprightEdge(edge.shape, row, edge.direction);
+            }
+            lastRow = y;
+        }
         let light = shade?.(col, y) ?? 1;
         const x = left + (col + .5) / pitch;
         for (const { center, half, reach, bottom, upright, direction, floor, diffuse } of edges) {
