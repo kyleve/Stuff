@@ -1,5 +1,7 @@
 # Shared test selection on macOS
 
+**Historical plan.** [Phase 03](03-verified-rollout.md#outcome) records the filtering that shipped before [#819](https://github.com/kyleve/Stuff/pull/819) restored full validation. See [full validation on CircleCI](../2026-12-23-repository-boundaries/07a-ci-migration.md#after-the-switch) for the current rollout.
+
 A change to the WhereUI demo tests in [#553](https://github.com/kyleve/Stuff/pull/553) needs one iOS bundle. Local `./test` finds it. The current version of [#799](https://github.com/kyleve/Stuff/pull/799) sends that change through every native test because only WhereCore has a dedicated shortcut. Extending the shortcut to another module would mean changing both CI configurations and the code that decides whether old runs count.
 
 The goal is to register a Swift module once in the normal build manifests. A developer can then preview which tests their change reaches, run them locally and read the same explanation in CI. Editing a TLA+ specification alongside that change should add a model check without changing which Swift tests run.
@@ -24,9 +26,17 @@ For example, [TestStore.swift](../../Where/WhereUI/Tests/Support/TestStore.swift
 
 ### Planning horizon
 
+This series has no active work.
+
+#### Original sequence
+
 Detail all three phases. The owners and execution interfaces already exist. The original sequence required each predecessor to pass acceptance before starting any later work. On December 21 a review of the actual controller confirmed that the nightly full gate can be prepared independently after publishing 02. It uses the existing unconditional manual route, even if no comparison is available. This lets both safeguards land together. The filtered workers, reuse and activation still depend on accepted 02 evidence. Recheck 03 against those results before enabling any skips. If the evidence contradicts an assumption, revise and review the affected steps first.
 
 ### Planning checkpoint
+
+**December 28, 2026.** At the owner’s request, [03](03-verified-rollout.md#resume-point) is superseded. Its first-week measurements required the old selector.
+
+#### Earlier checkpoints
 
 - Updated 2026-12-21 against `889850e40` on `ci/narrow-pr-test-selection`. The owner requested a plan on #799, including production changes, macOS selection, automatic model checks and a nightly full run on changed main.
 - The owner reviewed the proposal and requested execution of all three phases on #799. Rechecked the clean branch at `25db91dea`, PR discussions and dependencies on December 21. No pending feedback.
@@ -117,4 +127,4 @@ Initial proposal **Shared test selection on macOS** · `5dbfa397-0a07-4bba-9ae7-
 
 ## Outcome
 
-Local selection and a full hosted comparison passed on #799. The first full nightly passed. Main runs comparisons until a policy change lands. The policy can restore full coverage for production alone or for both classes during [verification](03-verified-rollout.md#resume-point).
+Local selection and a full hosted comparison passed on #799. The first full nightly passed. [Phase 03](03-verified-rollout.md#outcome) records which policies shipped and the limits of the evidence.

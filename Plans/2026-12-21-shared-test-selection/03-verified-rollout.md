@@ -1,15 +1,18 @@
 # 03 — Enable affected tests behind verified coverage
 
-- Status: executing
+- Status: superseded
 - Depends on: [02 · Compare on CI](02-compare-on-ci.md)
+- Replaced by: [01 · Run every test](../2026-12-23-repository-boundaries/01-run-every-test.md#summary)
 - Shared context: [Overview](README.md) · [R-05 to R-07](README.md#requirements) · [US-03](README.md#user-stories)
 
 ## Summary
 
+**December 28, 2026.** [#819](https://github.com/kyleve/Stuff/pull/819) removed automatic selection and reuse. Measuring the savings required a filtered run and a full run on the same revision. Ordinary bottom PRs now run the full suite. The steps below describe the retired rollout.
+
 A test-only change can still affect snapshots when both bundles compile the same helper.
 
 1. **Narrow PR runs only where the dependency graph and verified results support it.** Uncertain coverage keeps the full suite.
-2. **Show what actually ran and check changed main revisions in full overnight.** Rollout and cost verification remain in progress.
+2. **Show what actually ran and check changed main revisions in full overnight.**
 
 ## When a test edit still needs snapshots
 
@@ -101,7 +104,8 @@ Before any build, an unusable candidate chooses explicit full coverage. A broken
 - [x] Verify the four-job workflow and coverage artifact on CircleCI.
 - [x] Prepare the test-only switch in #801.
 - [x] Prepare the production switch for review above #801.
-- [ ] Verify each class on an ordinary PR with a full control and measure the first week.
+
+**Superseded before verification.** The [first-week comparison](#enable-one-class-at-a-time) for test-only and production changes was still outstanding when the selector was removed.
 
 ## Execution record
 
@@ -182,8 +186,8 @@ Local verification passed 186 CI tests and 202 related tests with overlap. The 6
 
 ## Resume point
 
-Check the full stack tip on both providers while the production PR targets #801. No merge is authorized. After each switch lands, record the first eligible PR, exact revisions, local preview, verified execution, full control and costs here. Follow [the measurement procedure](#enable-one-class-at-a-time) for each class. A policy rollback affects future runs. Always rerun the affected revision in full.
+No further sampling for this rollout. [Phase 08](../2026-12-23-repository-boundaries/08-affected-checks.md) outlines a separate trial that would predict affected checks while full validation continues.
 
 ## Outcome
 
-Main runs full comparisons. #801 enables test-only filtering. The next PR extends it to eligible production changes. Ordinary coverage, cost and latency effects remain unmeasured.
+[#799](https://github.com/kyleve/Stuff/pull/799) added full comparisons and nightly verification. [#801](https://github.com/kyleve/Stuff/pull/801) enabled test-only filtering and [#804](https://github.com/kyleve/Stuff/pull/804) extended it to eligible production changes. The [local replay](#production-switch-on-december-22) established which bundles each policy would run. It did not measure a week of ordinary PRs.
