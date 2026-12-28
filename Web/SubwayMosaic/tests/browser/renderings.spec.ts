@@ -89,6 +89,12 @@ renderings('IND Eighth Avenue', {
     fortWashington: 'mosaic/181 St · Fort Washington',
 });
 
+renderings('IND Eighth Avenue · Midtown', {
+    columbusCircle: 'mosaic/Columbus Circle · Inlaid 59',
+    portAuthority: 'mosaic/42 St · High inlay',
+    orchid: 'mosaic/42 St · Original orchid',
+});
+
 renderings('81 St Museum of Natural History', {
     museumStreet: 'mosaic/81 St · Street exit',
     museumExit: 'mosaic/81 St · Museum exit',

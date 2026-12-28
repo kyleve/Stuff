@@ -1,10 +1,11 @@
 import { random } from '../rendering/geometry.ts';
 import { eighthLettering, groutColor, indForm, isHistoricTablet, overheadLevel } from './design.ts';
+import { stripeRow } from './ind-band.ts';
 import type { Mosaic, View } from './layout.ts';
 import { isTrackWall } from './walls/canarsie-catalog.ts';
 import { backgroundFor } from './walls/catalog.ts';
 import { softenDistance, stripHeight } from './walls/platform-depth.ts';
-import { seamless, smaltiPitch } from './walls/geometry.ts';
+import { indSquare, seamless, smaltiPitch } from './walls/geometry.ts';
 import { periodFinish } from './walls/period-finish.ts';
 import { noise } from '../rendering/noise.ts';
 
@@ -152,10 +153,15 @@ function paintTiles(
     const lightCenter = box.x + box.width * 0.42;
     const falloff = 2 / max(132, box.width);
     const ind = style === 'ind';
-    const museum = indForm(mosaic.design.tablet) === 'museum';
+    const form = indForm(mosaic.design.tablet);
+    const museum = form === 'museum';
+    const inlaid = form === 'band';
+    const backing = backgroundFor(mosaic.design);
+    const express = backing === 'columbusCircle' || backing === 'portAuthority';
+    const stripe = inlaid ? stripeRow(mosaic.design.tablet) : 0;
     const scale = 1 / pitch;
     const plaque = mosaic.design.motif === 'beaver' || mosaic.design.motif === 'stockade';
-    const track = wallVisible && isTrackWall(backgroundFor(mosaic.design));
+    const track = wallVisible && isTrackWall(backing);
     const historic = isHistoricTablet(mosaic.design.tablet);
     const raised = historic || plaque || (wallVisible && !!mosaic.design.background);
     const ceramic = historic && mosaic.design.tablet !== 'broadway' && mosaic.design.tablet !== 'panel';
@@ -195,7 +201,9 @@ function paintTiles(
             // Smalti are small pieces of colored glass inset in the wall.
             // Give them a glass joint while keeping them on the wall layer.
             const smalti = tile.wallSurface === 'smalti';
-            const large = caption || (wall && !smalti) || (tile.material === 'outer' && style !== 'irt');
+            const flush = inlaid && (tile.material === 'wall' ? express :
+                tile.material === 'field' || tile.material === 'outer' || tile.material === 'letter');
+            const large = caption || flush || (wall && !smalti) || (tile.material === 'outer' && style !== 'irt');
             // A whole plaque can span dozens of ordinary tiles. Limit the
             // glaze gradient across a casting to keep both ends illuminated.
             const cast = tile.elevation > 0 || (!wall && (ceramic || (plaque && y > mosaic.height + mosaic.inset)));
@@ -205,7 +213,7 @@ function paintTiles(
             const offCenter = min(1.8, abs((x - lightCenter) * falloff));
             const chip = wear * max(0, rough + fleck - 0.39) * 0.29;
             const glass = !large && !cast;
-            const joint = (glass ? .044 : large ? .06 : .03) + rough * .028 + fleck * .016 + cloud * .012 + chip;
+            const joint = (flush ? .034 : glass ? .044 : large ? .06 : .03) + rough * .028 + fleck * .016 + cloud * .012 + chip;
             const unit = tile.glassPitch ?? (smalti ? smaltiPitch : 1);
             const bronze = tile.wallSurface === 'bronze';
             const plaster = tile.wallSurface === 'plaster';
@@ -228,7 +236,14 @@ function paintTiles(
             const patina = clamp((noise(x * 0.22 - 21, y * 0.21) + 0.03) * 2) * wear;
             let face = (u * tile.tiltX + v * tile.tiltY) * 12 + cloud * 6 + rough * 3;
             let glaze = (1 - 0.65 * v + 0.2 * u) * (glass ? .08 : .2) * clamp((tile.gloss - 0.77) / 0.23) ** 4;
-            if (wall) {
+            if (flush) {
+                // A narrow reflection crosses the cream squares above the
+                // stripe. Its height shifts a little with each tile's tilt.
+                // https://www.nycsubway.org/perl/show?50296
+                const ray = y / indSquare - stripe + .76 + .38 * tile.tiltY + .14 * u * tile.tiltX + .075 * cloud;
+                const hit = clamp(1 - 7.4 * abs(ray));
+                glaze += energy * (.12 + .84 * tile.gloss) * hit ** 2 * (1 - edge);
+            } else if (wall) {
                 if (tile.wallSurface === 'glazed') {
                     // Fine ripples in the fired glaze break up the reflection
                     // from across the tracks. Tilt shifts it on each square.
@@ -345,7 +360,7 @@ function paintTiles(
                 const slope = (u * tile.tiltX + v * tile.tiltY) * (large ? 76 : 42);
                 const lip = 1 - clamp(rim / ((large ? .16 : glass ? .058 : .095) * (1 + .65 * bed)));
                 const crown = 8 * (1 - min(1, u * u + v * v));
-                const level = cast ? 158 + 44 * tile.elevation : wall ? 159 : 206;
+                const level = cast ? 158 + 44 * tile.elevation : wall || flush ? 159 : 206;
                 const surface = continuous
                     ? 156 + 43 * tile.elevation + 24 * cloud + 8 * rough + 6 * fleck - (bronze ? 14 * edge : 0)
                     : level + (cast ? 12 : 44) * bed + slope + crown - 147 * lip * lip + cloud * 5 + rough;

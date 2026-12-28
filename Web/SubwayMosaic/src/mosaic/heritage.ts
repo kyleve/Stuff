@@ -8,7 +8,7 @@ import { caravel } from './caravel.ts';
 import { bleecker } from './bleecker.ts';
 import { broadway } from './broadway.ts';
 import { enamelBoard } from './walls/viaduct.ts';
-import { stepped, tabletFrame } from './tablets.ts';
+import { stepInset, stepped, tabletFrame } from './tablets.ts';
 
 // Measurements are relative to the same 16-unit capitals as the cut-tile
 // alphabet. Keep the ends intact when the name gets longer than the original.
@@ -80,5 +80,9 @@ export function historicTablet(tablet: HistoricTablet, design: Design, tile: Pla
     }
     // A pair of directions can borrow the width of the sign. Resizing
     // a number plate must not add or drop columns of paintable tiles below.
-    return { width, height, inset: 0, directionWidth: measured.width };
+    const beds = tablet === 'stepped' ? [
+        { x: stepInset, y: 0, width: width - 2 * stepInset, height },
+        { x: 0, y: stepInset, width, height: height - 2 * stepInset },
+    ] : undefined;
+    return { width, height, inset: 0, directionWidth: measured.width, beds };
 }

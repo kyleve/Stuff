@@ -51,6 +51,9 @@ const indTablets = {
     indCaption: 'IND · Tile caption',
     indNumber: 'IND · Eighth Avenue numerals',
     indMuseumNumber: 'IND · Museum numerals',
+    indInlay: 'IND · Inlaid band',
+    indHigh: 'IND · Raised inlay',
+    indLow: 'IND · Lowered inlay',
     indMarker: 'IND · Trackside plaque',
     indRibbon: 'IND · Mixed-case ribbon',
     indFramed: 'IND · Framed caption',
@@ -94,6 +97,7 @@ export function indForm(id?: Tablet) {
         case 'indName': case 'indEighth': case 'indHarlem': case 'indConcourse': case 'indSoldier': case 'indMixed': case 'indUnruled': case 'indOpen': return 'name';
         case 'indMuseum': case 'indMuseumGlass': return 'museum';
         case 'indCaption': case 'indNumber': case 'indMuseumNumber': case 'indFramed': case 'indSpaced': return 'squares';
+        case 'indInlay': case 'indHigh': case 'indLow': return 'band';
         case 'indMarker': return 'marker';
         case 'indRibbon': return 'ribbon';
         case 'indGuideLeft': case 'indGuideRight': return 'guide';
@@ -113,7 +117,7 @@ export function printed(id?: Tablet) {
 
 export function borderless(id?: Tablet) {
     const form = indForm(id);
-    return !!form && form !== 'name' && form !== 'museum';
+    return !!form && form !== 'name' && form !== 'museum' && form !== 'band';
 }
 
 export function tabletStyle(id: Tablet): Style {

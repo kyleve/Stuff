@@ -104,6 +104,19 @@ void test('the two signs have separate grout beds with transparent space between
     assert.equal(alpha(view.y + view.height - 3), 255);
 });
 
+void test('a transparent inlay keeps the parts of letters outside the stripe and leaves the wall behind', () => {
+    const design: Design = { ...initial, text: '59', style: 'ind', tablet: 'indInlay', background: 'columbusCircle' };
+    const sign = compose(design);
+    const view = framing(sign, false);
+    const { pixels, width } = render(sign, view, 240, false);
+    // At the crown of the 9 the cut extends past the band into open air.
+    const row = pixels.subarray(width * 4 * 8, width * 4 * 9);
+    const alpha = row.filter((_, index) => index % 4 === 3);
+    assert.ok(alpha.includes(255) && alpha.includes(0));
+    const swapped = compose({ ...design, background: 'city' });
+    assert.deepEqual(render(swapped, view, 240, false).pixels, pixels);
+});
+
 function fits(mosaic: Mosaic, view: View) {
     for (const tile of mosaic.tiles) {
         if (tile.material === 'wall') continue;

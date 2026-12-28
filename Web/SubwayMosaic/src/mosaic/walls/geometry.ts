@@ -45,6 +45,7 @@ export interface WallSubject {
 }
 
 export interface WallContext extends WallSubject {
+    solid: boolean;
     area: View;
     crop: View;
     tile: WallTile;

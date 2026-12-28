@@ -32,6 +32,8 @@ export const backgrounds = {
     uptownBrick: { title: '155 St · Brick stairwell', photo: subway + '70273', glaze: '#d0d4c5' },
     parkWest: { title: 'Central Park West', photo: commons + '103rd_Street_IND_8th_Avenue_Line_Mosaic_Name_Tablet.jpg', glaze: '#e9e3d8' },
     ...eighthWalls,
+    columbusCircle: { title: 'Columbus Circle · Inlaid band', photo: commons + '59th_Street_NYC_subway_tilework.jpg', glaze: '#f2e1c5' },
+    portAuthority: { title: '42 St · Inlaid band', photo: subway + '67546', glaze: '#e4dfd5' },
     ...indWalls,
     stairHall: { title: 'IND · White stairwell', photo: commons + 'Bedford_Pk_Blvd_IND_td_(2019-03-29)_04.jpg' },
     fifthLower: { title: 'Fifth Avenue · White tile', photo: commons + '53rd_Street_(New_York,_New_York)_(46397989991).jpg' },

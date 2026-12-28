@@ -1,3 +1,4 @@
+import type { View } from './layout.ts';
 import type { Size } from '../rendering/size.ts';
 import { isIndTablet, type Design } from './design.ts';
 import { rectangle, type PlaceTile, type Polygon } from '../rendering/geometry.ts';
@@ -101,6 +102,8 @@ function strip(design: Design, tabletWidth: number) {
 
 export interface TabletLayout extends Size {
     inset: number;
+    // The wall shows through the parts outside a shaped sign's grout beds.
+    beds?: View[];
     directionWidth?: number;
     glass?: { pitch: number; variation: number };
     captionGrid?: Size & { gap?: number; offset?: boolean };

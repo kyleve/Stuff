@@ -7,6 +7,7 @@ import { canarsieWall, trackWall } from './canarsie.ts';
 import { pierWall } from './bushwick.ts';
 import { dualArea, dualWall } from './dual.ts';
 import { indSquare, passagePitch, wallTile, type Wall, type WallContext, type WallSubject } from './geometry.ts';
+import { expressWall } from './express.ts';
 import { fifthAvenue } from './fifth.ts';
 import { isEighthWall } from './eighth-catalog.ts';
 import { eighthWall, localPlatform } from './eighth.ts';
@@ -70,6 +71,7 @@ export function stationWall(design: Design, subject: WallSubject): Wall {
         };
     }
     switch (id) {
+        case 'columbusCircle': case 'portAuthority': return expressWall(id, design, subject);
         case 'heightsGrilles': return ventilation(subject);
         case 'sugarHill': case 'parkWest': return localPlatform(subject);
         case 'uptownBrick': return { area: bounds, grid: 'longBrick', pitch: passagePitch / 1.2 };
@@ -149,7 +151,7 @@ export function layWall(wall: Wall, design: Design, context: WallContext, place:
             if (extend && behind) continue;
             for (let col = Math.floor((crop.x - start) / w); col * w + start < right; col++) {
                 const x = col * w + start;
-                if (design.tablet !== 'stepped' && behind && x >= sign.x && x + w <= sign.x + sign.width) continue;
+                if (context.solid && behind && x >= sign.x && x + w <= sign.x + sign.width) continue;
                 tile(rectangle(x, y, w, h), white, 0, weathered ? 'track' : undefined);
             }
         }

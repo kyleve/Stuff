@@ -9,14 +9,15 @@ import { indWalls, type IndWall } from './ind-catalog.ts';
 export function indArea(id: IndWall, subject: WallSubject): View {
     const { sign, bounds } = subject;
     const { rows, gap, grid, pitch } = indWalls[id];
-    const margin = (id === 'inwoodBand' ? 15 : id === 'upper145' ? 11 : id === 'penn' || id === 'seventh' ? 6 : 1) * pitch;
+    const track = id === 'circle59' || id === 'orchid42';
+    const margin = (track ? 14 : id === 'inwoodBand' ? 15 : id === 'upper145' ? 11 : id === 'penn' || id === 'seventh' ? 6 : 1) * pitch;
     const courses = id === 'penn' ? 1 : rows + 1;
     const spacing = gap * wallTile({ grid, pitch: 1 }).height;
     const y = sign.y - (spacing + courses) * pitch;
     const wallEnd = bounds.x + bounds.width;
     const floor = bounds.y + bounds.height;
     const bottom = (id === 'elmhurstHospital' ? Math.max(floor, sign.y + 3 * pitch) : floor) + pitch;
-    const below = id === 'seventh' ? 4 : id === 'inwoodBand' ? 3 : 0;
+    const below = track ? 4 : id === 'seventh' ? 4 : id === 'inwoodBand' ? 3 : 0;
     const limit = Math.max(bottom, sign.y + sign.height + below * pitch);
     const right = id === 'elmhurstHospital' ? hospitalEdge(subject) + 15 * pitch : wallEnd;
     return { x: bounds.x - margin, y, width: right - bounds.x + margin * 2, height: limit - y };
@@ -81,6 +82,7 @@ export function indWall(id: IndWall, context: WallContext) {
         tile(rectangle(x, top, 8 * pitch, .3 * pitch), '#08080a');
     }
     if (id === 'inwoodBand') trackOpening(context, false);
+    if (id === 'circle59' || id === 'orchid42') trackOpening(context, true);
     if (id === 'elmhurstHospital') hospital(context);
     stoneBase(context, pitch);
 }

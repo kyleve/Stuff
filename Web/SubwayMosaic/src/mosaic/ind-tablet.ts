@@ -7,6 +7,7 @@ import { ribbon, ribbonPitch } from './ribbon.ts';
 import { stairway } from './ind-stairs.ts';
 import { streetAndAvenue } from './eighth-letters.ts';
 import { museumTablet } from './museum-letters.ts';
+import { inlaidBand } from './ind-band.ts';
 import { marker } from './ind-marker.ts';
 import { indPitch } from './ind.ts';
 import { nameLine, placeLine } from './lines.ts';
@@ -29,6 +30,7 @@ export function indTablet(frame: IndTablet, design: Design, place: PlaceTile) {
     // grid with the tablet so switching walls never moves a painted cut.
     const form = indForm(frame);
     switch (form) {
+        case 'band': return { ...inlaidBand(design, indSquare, place), captionGrid: squares };
         case 'ribbon': return { ...ribbon(design, place), captionGrid: { width: ribbonPitch, height: ribbonPitch } };
         case 'marker': return {
             ...marker(design, indSquare, place),

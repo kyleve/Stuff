@@ -1,6 +1,5 @@
 import { wallTile, type WallSurface } from './walls/geometry.ts';
 import { layWall, stationWall } from './walls/wall.ts';
-import { stepInset } from './tablets.ts';
 import { historicTablet } from './heritage.ts';
 import { random, rectangle, type Material, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
 import { colorsFor, isCanarsie, eighthLettering, indForm, isHistoricTablet, paintFinish, type Design, type Palette } from './design.ts';
@@ -294,11 +293,7 @@ export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
         piece.rgb = [hex >> 16, (hex >> 8) & 255, hex & 255];
     }
     const sign = { x: -inset, y: -inset, width: width + 2 * inset, height: height + 2 * inset };
-    // Leave the four corner notches open to the wall or transparency.
-    const backing = design.tablet === 'stepped' ? [
-        groutBed({ ...sign, x: stepInset, width: width - 2 * stepInset }),
-        groutBed({ ...sign, y: stepInset, height: height - 2 * stepInset }),
-    ] : [groutBed(sign)];
+    const backing = (tablet.beds ?? [sign]).map(groutBed);
     if (strip) backing.push(groutBed(strip));
     const subject = { sign, bounds: bounds(tiles), text: design.text, line2: design.line2, badge: design.badge };
     const pattern = stationWall(design, subject);
@@ -309,7 +304,7 @@ export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
     const wall: Tile[] = [];
     const backdrop = placer(wall, colors, design, 'wall');
     layWall(pattern, design, {
-        ...subject, area: pattern.area, crop: wallCrop(mosaic), white: colors.wall,
+        ...subject, solid: !tablet.beds, area: pattern.area, crop: wallCrop(mosaic), white: colors.wall,
         tile: (shape, color, elevation, surface) => backdrop(shape, 'wall', elevation, undefined, { color, surface }),
         fired: (shape, color, marks, pigment) => backdrop(shape, 'wall', 0, marks, { color, pigment }),
         stencil: (shape, color) => backdrop(shape, 'print', 0, undefined, { color }),

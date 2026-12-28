@@ -2,6 +2,7 @@ import { classicGlyph } from './classic.ts';
 import { captionLetters } from './caption.ts';
 import { ribbonLine } from './ribbon-letters.ts';
 import { pierLine } from './pier-letters.ts';
+import { bandLine } from './ind-band.ts';
 import { markerLine } from './ind-marker.ts';
 import { museumLine } from './museum-letters.ts';
 import { stairLine } from './ind-stairs.ts';
@@ -144,6 +145,7 @@ function measureLine(text: string, design: Lettering): Measure {
     if (design.tablet === 'mosaicPier') return pierLine(text);
     const form = indForm(design.tablet);
     switch (form) {
+        case 'band': return bandLine(text);
         case 'ribbon': return ribbonLine(text);
         case 'marker': return markerLine(text);
         case 'squares': return captionLetters(text);

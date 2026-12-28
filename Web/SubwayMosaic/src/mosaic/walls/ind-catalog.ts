@@ -23,6 +23,8 @@ export const indWalls = {
     heights168: band('168 St · Broadway', 'IND_Eighth_168th_Street_Tile_Caption.jpg', '#793b47', 3, { edge: '#111e26', glazed: true }),
     upper145: band('145 St · Upper level', '145th_Street_Station_001.jpg', '#8c5b2f', 4, { edge: '#313236', glazed: true }),
     harlem125: band('125 St · St Nicholas Av', '125th_Street_Station_001.jpg', '#303b2a', 2, { edge: '#232522', glazed: true }),
+    circle59: band('59 St · Original blue', 'https://www.nycsubway.org/perl/show?709', '#172053', 1),
+    orchid42: band('42 St · Original orchid', 'https://www.nycsubway.org/perl/show?784', '#462856', 0),
 
     // Concourse
     lower145: band('145 St · Lower level', '145th_Street_-_Brooklyn_Bound_Lower_Level_Platform.jpg', '#ca8322', 4),

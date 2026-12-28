@@ -1,6 +1,7 @@
 import type { Design } from '../design.ts';
 import { laterTilework, study, subwayPhoto } from '../study.ts';
 import { exit, ind } from './ind.ts';
+import { midtown } from './midtown.ts';
 import { naturalHistory } from './natural-history.ts';
 
 function burgundy(background: Design['background'], text: string): Design {
@@ -162,4 +163,5 @@ export const eighthAvenue = [
         'In the other direction the feathers start on the left. The head of the arrow spans two squares on the right.'),
     study('A22', '72 St · Name tablet', subwayPhoto(716), west72,
         'Here white squares continue directly under the black frame. There is no arrow below the name.'),
+    ...midtown,
 ];
