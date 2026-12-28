@@ -5,6 +5,7 @@ import { compose, framing } from '../src/mosaic/layout.ts';
 import { render } from '../src/mosaic/render.ts';
 import { irtFrame, irtInset } from '../src/mosaic/irt-frame.ts';
 import { indGlyph, indPitch } from '../src/mosaic/ind.ts';
+import { cutSquares } from '../src/mosaic/ind/grid.ts';
 import { classicGlyph } from '../src/mosaic/classic.ts';
 
 void test('typing normalizes case and punctuation without silently dropping unsupported characters', () => {
@@ -13,6 +14,18 @@ void test('typing normalizes case and punctuation without silently dropping unsu
         assert.ok(lettering(input).error);
         assert.equal(lettering(input).text, '');
     }
+});
+
+void test('two strokes that separate inside one square can be painted independently', () => {
+    // A single contour turns around above the joint and crosses it four times.
+    const pieces: number[][] = [];
+    cutSquares([[0, 0], [1, 0], [1, 2], [.75, 2], [.75, .5], [.25, .5], [.25, 2], [0, 2]], tile => {
+        if (tile.every(([, y]) => y >= 1)) {
+            const xs = tile.map(([x]) => x);
+            pieces.push([Math.min(...xs), Math.max(...xs)]);
+        }
+    });
+    assert.deepEqual(pieces.sort(([a], [b]) => a - b), [[0, .25], [.75, 1]]);
 });
 
 for (const style of ['irt', 'dual', 'ind'] satisfies Style[]) {

@@ -1,6 +1,6 @@
-import { curve, rectangle, type PlaceTile, type Polygon } from '../rendering/geometry.ts';
+import { curve, rectangle, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
 import type { Design } from './design.ts';
-import { indGlyph } from './ind.ts';
+import { gridLetter, cutSquares } from './ind/grid.ts';
 
 // The figures are six tiles tall. The four-course band exposes different
 // parts of the same 42 as it passes the recesses along the track.
@@ -51,11 +51,7 @@ function figure(key: string): { width: number; face: Polygon[] } {
             ]];
             return { width: 4, face: key === '9' ? nine : nine.map(shape => shape.map(([x, y]) => [4 - x, 6 - y])) };
         }
-        default: {
-            const { face, width } = indGlyph(key, 0, 'print');
-            const span = Math.max(1, Math.round(width * 6 / 16));
-            return { width: span, face: face.map(shape => shape.map(([x, y]) => [span * x / width, 6 * y / 16])) };
-        }
+        default: return gridLetter(key, 6);
     }
 }
 
@@ -69,45 +65,6 @@ export function bandLine(text: string) {
         return { key, x, glyph };
     });
     return { letters, width };
-}
-
-// Keep the section of the contour on one side of a grout line.
-function clip(shape: Polygon, axis: 0 | 1, value: number, side: number) {
-    const out: Polygon = [];
-    let prev = shape[shape.length - 1];
-    for (const point of shape) {
-        const d = (point[axis] - value) * side;
-        const start = (prev[axis] - value) * side;
-        if (start * d < 0) {
-            const t = start / (start - d);
-            const i = 1 - axis;
-            const v = prev[i] + t * (point[i] - prev[i]);
-            out.push(axis === 0 ? [value, v] : [v, value]);
-        }
-        if (d >= 0) out.push(point);
-        prev = point;
-    }
-    return out;
-}
-
-// The cream tiles follow whole-square joints. The black edging is only
-// half a tile deep, so its joints stop where they meet a numeral.
-function cut(shape: Polygon, pitch: number, place: PlaceTile) {
-    const first = (axis: number) => Math.floor(Math.min(...shape.map(p => p[axis])));
-    const last = (axis: number) => Math.ceil(Math.max(...shape.map(p => p[axis])));
-    const left = first(0), right = last(0), bottom = last(1);
-    for (let y = first(1); y < bottom; y++) {
-        const row = clip(clip(shape, 1, y, 1), 1, y + 1, -1);
-        for (let x = left; x < right; x++) {
-            const tile = clip(clip(row, 0, x, 1), 0, x + 1, -1);
-            if (tile.length < 3) continue;
-            const area = tile.reduce((sum, [a, b], i) => {
-                const [u, v] = tile[(i + 1) % tile.length];
-                return sum + a * v - u * b;
-            }, 0);
-            if (Math.abs(area) > .001) place(tile.map(([a, b]) => [a * pitch, b * pitch]), 'letter');
-        }
-    }
 }
 
 export function inlaidBand(design: Design, top: 0 | 1 | 2, pitch: number, place: PlaceTile) {
@@ -125,7 +82,10 @@ export function inlaidBand(design: Design, top: 0 | 1 | 2, pitch: number, place:
         const start = (columns - width * scale) / 2;
         const dy = y + (scale < 1 ? top : 0);
         for (const { x, glyph } of letters) {
-            for (const poly of glyph.face) cut(poly.map(([u, v]) => [start + (x + u) * scale, dy + v * scale]), pitch, place);
+            for (const poly of glyph.face) {
+                const shape = poly.map(([u, v]): Point => [start + (x + u) * scale, dy + v * scale]);
+                cutSquares(shape, tile => place(tile.map(([a, b]) => [a * pitch, b * pitch]), 'letter'));
+            }
         }
     });
     // Transparent exports keep the cream overhangs of each digit.
