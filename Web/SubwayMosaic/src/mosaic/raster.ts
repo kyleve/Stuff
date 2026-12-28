@@ -29,22 +29,15 @@ function crossings(hits: number[], shape: Polygon, y: number, left: number, pitc
     } else if (hits.length > 2) hits.sort((a, b) => a - b);
 }
 
-// Scan the polygons back to front. Unlike a stroked grid, an ID buffer only
-// leaves a joint where two *visible* pieces meet, including around cut tiles.
-export function rasterize(mosaic: Mosaic, view: View, width: number, height: number, wall: boolean) {
-    // Two long lines, a sign strip and wallpaper can exceed 65,535 pieces.
-    const ids = new Uint32Array(width * height).fill(grout);
-    const pitch = width / view.width;
+// Use the same inside rule for the brush and the finer material samples.
+// The caller selects the pixel pitch and which pieces to project.
+export function scanlines(
+    tiles: Tile[], view: Pick<View, 'x' | 'y'>, pitch: number, width: number, height: number,
+    span: (id: number, start: number, end: number) => void,
+) {
     const hits: number[] = [];
-    // A stencil can span many tiles. Remember just the horizontal runs
-    // of pigment, leaving the wall's IDs, bevels and normals intact.
-    const stencil: [id: number, start: number, end: number][] = [];
-    function span(id: number, start: number, end: number) {
-        if (mosaic.tiles[id].stencil) stencil.push([id, start, end]);
-        else ids.fill(id, start, end);
-    }
-    function fill(id: number) {
-        const { shape } = mosaic.tiles[id];
+    return function fill(id: number) {
+        const { shape } = tiles[id];
         let top = height,
             bottom = 0,
             left = width,
@@ -68,7 +61,23 @@ export function rasterize(mosaic: Mosaic, view: View, width: number, height: num
                 span(id, row * width + ceil(hits[j - 1] - .5), row * width + ceil(hits[j] - .5));
             }
         }
+    };
+}
+
+// Scan the polygons back to front. Unlike a stroked grid, an ID buffer only
+// leaves a joint where two *visible* pieces meet, including around cut tiles.
+export function rasterize(mosaic: Mosaic, view: View, width: number, height: number, wall: boolean) {
+    // Two long lines, a sign strip and wallpaper can exceed 65,535 pieces.
+    const ids = new Uint32Array(width * height).fill(grout);
+    const pitch = width / view.width;
+    // A stencil can span many tiles. Remember just the horizontal runs
+    // of pigment, leaving the wall's IDs, bevels and normals intact.
+    const stencil: [id: number, start: number, end: number][] = [];
+    function span(id: number, start: number, end: number) {
+        if (mosaic.tiles[id].stencil) stencil.push([id, start, end]);
+        else ids.fill(id, start, end);
     }
+    const fill = scanlines(mosaic.tiles, view, pitch, width, height, span);
     const faces: number[] = [];
     mosaic.tiles.forEach((tile, id) => {
         if (printed(tile) || (!wall && tile.material === 'wall')) return;
