@@ -566,6 +566,8 @@ class CIWorkflowTests(unittest.TestCase):
                 ("pull_request", base, base, base, None),
                 ("pull_request", base, head, base, None),
                 ("push", "", "", base, base),
+                ("api", "", "", base, base),
+                ("api", "", "", head, None),
             ):
                 with self.subTest(
                     event=event, target=target, proposed=proposed, revision=revision
@@ -575,6 +577,9 @@ class CIWorkflowTests(unittest.TestCase):
                         os.environ,
                         REPOSITORY_URL=str(source),
                         CI_EVENT=event,
+                        CI_CONFIG_SHA=base,
+                        CI_MANUAL="true" if event == "api" else "false",
+                        CI_BASE_REF="main",
                         CI_BASE_SHA=target,
                         CI_HEAD_SHA=proposed,
                         CI_CHECKOUT_SHA=revision,

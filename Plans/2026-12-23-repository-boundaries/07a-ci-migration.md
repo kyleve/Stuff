@@ -221,6 +221,8 @@ December 28, 2026. The owner accepted [one Fast schedule](07-circleci-macos.md#o
 
 December 28. Started at [`bf4089dbf`](https://github.com/kyleve/Stuff/tree/bf4089dbf289829bc2cc33369c0bf60bfdeacd80). Checked #819 and #820, the six app-bound requirements, cleared dependencies and [the reviewed design](README.md#reviewing-the-migration). [Stack observations](README.md#what-actually-starts-a-promoted-pr) and [the stale report example](README.md#what-can-a-pr-job-verify-without-a-token) supply the first checks.
 
+**Groundwork.** The five completed weeks through December 27 included 620 PR pipelines with known workflows and 607 with no workflow evidence. The preview reconciled charges and kept the gaps out of both averages. All 42 reporting tests passed, including failure plus retry, overlap, promotion and rollback. The new checkout check matched [#836](https://github.com/kyleve/Stuff/pull/836) and [#851](https://github.com/kyleve/Stuff/pull/851) in a bare repository with two anonymous reads apiece. It verified 2 and 15 layers respectively. The CI and helper tests rejected stale or reordered parents and mismatched manual revisions. Use the CircleCI project’s organization UUID with `circleci config validate --org` here. Inferred organization lookup returned 403 even though validation with the organization ID succeeded.
+
 ## Refinement trigger and resume point
 
 Prove the proposal locally before any trials. Preserve the six requirements through comparison. [Q-13](README.md#questions-and-resolutions) needs full PR evidence for handoff and [live observations](README.md#post-merge-cleanup-and-verification) after the switch.

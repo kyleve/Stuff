@@ -68,6 +68,9 @@ commands:
             REPOSITORY_URL: << pipeline.git.repo_url >>
             CI_CHECKOUT_SHA: << pipeline.git.revision >>
             CI_EVENT: << pipeline.event.name >>
+            CI_CONFIG_SHA: << pipeline.config.sha >>
+            CI_BASE_REF: << pipeline.event.github.pull_request.base.ref >>
+            CI_MANUAL: << pipeline.parameters.manual_full_gate >>
             CI_BASE_SHA: << pipeline.event.github.pull_request.base.sha >>
             CI_HEAD_SHA: << pipeline.event.github.pull_request.head.sha >>
             CI_PR_NUMBER: "<< pipeline.event.github.pull_request.number >>"
@@ -81,15 +84,27 @@ commands:
                 exit 1
               fi
               git fetch --no-tags --filter=blob:none origin "refs/pull/$CI_PR_NUMBER/merge"
-              parents="$(git --no-replace-objects show -s --format=%P FETCH_HEAD --)"
-              if [[ "$parents" != "$CI_BASE_SHA $CI_HEAD_SHA" ]]; then
-                echo "PR merge moved. Expected $CI_BASE_SHA $CI_HEAD_SHA, found $parents" >&2
-                exit 1
+              if [[ "$CI_BASE_REF" == main ]]; then
+                parents="$(git --no-replace-objects show -s --format=%P FETCH_HEAD --)"
+                if [[ "$parents" != "$CI_BASE_SHA $CI_HEAD_SHA" ]]; then
+                  echo "PR merge moved. Expected $CI_BASE_SHA $CI_HEAD_SHA, found $parents" >&2
+                  exit 1
+                fi
+              else
+                # Upper merges have the preceding *merge* as their first parent.
+                # Read the checker from trusted main before checking out PR files.
+                git --no-replace-objects show refs/remotes/origin/main:.circleci/verify_stack.py | python3 -IS -
               fi
               git checkout --detach FETCH_HEAD
             else
+              if [[ "$CI_EVENT" == api && "$CI_MANUAL" == true && "$CI_CONFIG_SHA" != "$CI_CHECKOUT_SHA" ]]; then
+                echo "Manual validation requires the same config and checkout revision" >&2
+                exit 1
+              fi
               git checkout --detach "$CI_CHECKOUT_SHA"
             fi
+            echo "Event $CI_EVENT, PR $CI_PR_NUMBER, configuration $CI_CONFIG_SHA, checkout $CI_CHECKOUT_SHA"
+            git --no-replace-objects show -s --format='Tested %H with parents %P' HEAD --
 
   configure_test_workdir:
     parameters:
