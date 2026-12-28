@@ -7,6 +7,7 @@ import type { WallContext } from './geometry.ts';
 export interface Bench {
     offset: number;
     finish: keyof typeof boards;
+    timber?: 'divided' | 'open';
 }
 
 const backHeight = 6.5;
@@ -18,8 +19,8 @@ export function benchRise(nearby: boolean) {
 // view across the tracks the ends span about 30 wall squares.
 // https://wnyc.org/story/286491-buy-your-own-authentic-wooden-subway-benches
 // https://www.nycsubway.org/perl/show?97213
-export function benchFrame({ offset, finish }: Bench, middle: number, floor: number, pitch: number, view?: Projection) {
-    if (view) return closeBench(view, offset, boards[finish]);
+export function benchFrame({ offset, finish, timber }: Bench, middle: number, floor: number, pitch: number, view?: Projection) {
+    if (view) return closeBench(view, offset, boards[finish], timber);
     const center = middle + offset * pitch;
     const frame = { finish, x: center - 15 * pitch, y: floor - backHeight * pitch, width: 30 * pitch };
     return {

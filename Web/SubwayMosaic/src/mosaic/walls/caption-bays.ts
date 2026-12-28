@@ -1,6 +1,7 @@
 import { rectangle, type Polygon } from '../../rendering/geometry.ts';
-import { captionInk } from '../caption.ts';
+import { captionInk, captionLetters } from '../caption.ts';
 import { accessCovers } from './access.ts';
+import { servicePipe } from './service-pipe.ts';
 import { firedNumber } from './eighth-marker.ts';
 import { column, disc, indSquare as pitch, type Column, type WallContext, type WallSubject } from './geometry.ts';
 
@@ -32,13 +33,20 @@ interface BrickNumbers {
     centers: readonly Column[];
 }
 
-export type CaptionBays = BrickNumbers | RepeatedCaption | FlankingCaptions | GroupedPosters | CaptionPair;
+interface ServiceBay {
+    nameAfter: number;
+    spacing: number;
+    pipe: 'iron' | 'ivory';
+}
+
+export type CaptionBays = BrickNumbers | ServiceBay | RepeatedCaption | FlankingCaptions | GroupedPosters | CaptionPair;
 
 interface Layout {
     margin?: { left: number; right: number };
     preview?: number;
     curb?: number;
     draw(context: WallContext): void;
+    mount?(context: WallContext, paving: number): void;
 }
 
 type Foot = (x: number) => number;
@@ -48,6 +56,7 @@ export function captionBays(
 ): Layout | undefined {
     if (!bays) return;
     const { sign, bounds } = subject;
+    if ('pipe' in bays) return serviceBay(subject, bays, foot);
     if ('badge' in bays) {
         // At 167 St the second number follows the step down. Two
         // short courses intervene, then the number sits in the next
@@ -122,11 +131,54 @@ export function captionBays(
     };
 }
 
-function plate({ fired, caption }: WallContext, left: number, y: number, squares?: Polygon[][]) {
-    if (!caption) return;
-    (squares ?? caption.squares).forEach((marks, col) => {
-        fired(rectangle(left + col * pitch, y, pitch, pitch), caption.field, [{ marks, color: caption.ink }]);
+// The short label starts just below the step. Its ordinal
+// shares a square and the period on the main tablet is omitted.
+// Move the whole bay past an unusually long exit or motif.
+function serviceBay(
+    { sign, bounds, text, line2 }: WallSubject, { nameAfter, spacing, pipe }: ServiceBay, foot: Foot,
+): Layout {
+    const name = [text, line2].filter(Boolean).join(' ');
+    const { letters, width } = captionLetters(name.replace(/\.$/, '') || name);
+    const squares = letters.filter(l => l.width).map(l => captionInk(l.key, { style: 'ind', tablet: 'indQueens' }));
+    const edge = bounds.x + bounds.width;
+    const after = Math.round(sign.width / pitch) + nameAfter;
+    const start = Math.max(after, Math.ceil((edge - sign.x) / pitch) + 1);
+    const left = sign.x + start * pitch;
+    const y = foot(left + .5 * pitch) + pitch;
+    // A long replacement name can span two bays. Skip occupied
+    // bays so the next copy stays on the original centers.
+    const span = Math.ceil((width + 3) / spacing) * spacing * pitch;
+    return {
+        margin: { left: 0, right: left + (Math.max(3, width) + 1) * pitch - edge },
+        preview: y + 2 * pitch,
+        draw(context) {
+            for (const x of [left, left + span]) {
+                inscription(context, x, y, squares, '#100e10', '#ede7cf');
+            }
+            // Leave the poster paper bare. The 2007 view shows a
+            // second caption above a single 15-square-wide sheet.
+            const x = left + 6 * pitch, top = y + 2.68 * pitch;
+            board(context, x, top, 15, 10.5);
+            const sheet = rectangle(x + .09 * pitch, top + .09 * pitch, 14.82 * pitch, 10.32 * pitch);
+            context.tile(sheet, '#c7beb5', .53, 'plaster');
+        },
+        mount(context, paving) {
+            servicePipe(context, left + 2 * pitch, paving, pipe);
+        },
+    };
+}
+
+function inscription(
+    { fired }: WallContext, left: number, y: number, squares: Polygon[][], field: string, ink: string,
+) {
+    squares.forEach((marks, col) => {
+        fired(rectangle(left + col * pitch, y, pitch, pitch), field, [{ marks, color: ink }]);
     });
+}
+
+function plate(context: WallContext, left: number, y: number, squares?: Polygon[][]) {
+    const { caption } = context;
+    if (caption) inscription(context, left, y, squares ?? caption.squares, caption.field, caption.ink);
 }
 
 function lettering(text: string) {

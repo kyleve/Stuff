@@ -32,35 +32,44 @@ export function overheadShade({ overhangs }: Mosaic, left: number, width: number
     if (!overhangs.length) return;
     // A seat and its back cast shadows at different heights in
     // the same column. Preserve both edges, even in a narrow crop.
-    const ledges = overhangs.flatMap(({ shape, shadow }) => {
-        if (shadow.kind !== 'ledge') return [];
-        const xs = shape.map(([x]) => x);
-        const low = Math.min(...xs), high = Math.max(...xs);
-        const bottom = Math.max(...shape.map(([, y]) => y));
+    const edges = overhangs.flatMap(({ shape, shadow }) => {
+        if (shadow.kind !== 'ledge' && shadow.kind !== 'upright') return [];
+        // Rotate the coordinates for an upright. Its left edge
+        // projects across the wall just as a shelf casts down it.
+        const upright = shadow.kind === 'upright';
+        const across = shape.map(([x, y]) => upright ? y : x);
+        const low = Math.min(...across), high = Math.max(...across);
+        const bottom = Math.max(...shape.map(([x, y]) => upright ? -x : y));
         return [{
             center: (low + high) / 2, half: (high - low) / 2, reach: shadow.reach,
-            bottom, floor: shadow.floor,
+            bottom, upright, floor: upright ? undefined : shadow.floor, diffuse: !upright && shadow.light === 'diffuse',
         }];
     });
-    const shade = projectedShade(overhangs.filter(o => o.shadow.kind !== 'ledge'), left, width, pitch);
-    if (!ledges.length) return shade;
+    const shade = projectedShade(overhangs.filter(o => o.shadow.kind === 'soffit' || o.shadow.kind === 'rail'), left, width, pitch);
+    if (!edges.length) return shade;
     return (col: number, y: number) => {
         let light = shade?.(col, y) ?? 1;
         const x = left + (col + .5) / pitch;
-        for (const { center, half, reach, bottom, floor } of ledges) {
+        for (const { center, half, reach, bottom, upright, floor, diffuse } of edges) {
             // Beneath a deep seat the wall stays in shadow down
             // to the paving. The penumbra falls across the floor.
-            const distance = Math.max(0, y - (floor ?? bottom));
-            if (y < bottom || distance > reach) continue;
-            const side = Math.abs(x - center) - half;
+            const down = upright ? -x : y;
+            const distance = Math.max(0, down - (floor ?? bottom));
+            if (down < bottom || distance > reach) continue;
+            const side = Math.abs((upright ? y : x) - center) - half;
             // A long fluorescent tube softens the shadow at both
             // ends of the seat. Across its width the source is
             // much narrower, leaving a crisp line on the floor.
             const spread = floor === undefined ? .24 * reach + .27 * distance : 2.8 * reach;
             const u = Math.max(0, Math.min(1, .6 - side / spread));
             const v = distance / reach;
-            const falloff = floor === undefined ? (1 - v * v) ** 2 : Math.min(1, (1 - v) * 19);
-            light *= 1 - .67 * (u * u * (3 - 2 * u)) * falloff;
+            // With light arriving from across the tracks, the darkest
+            // part is at the foot of the wall. The floor brightens
+            // well before the front edge of the bench.
+            const falloff = diffuse ? (1 - v) ** 4 :
+                floor === undefined ? (1 - v * v) ** 2 : Math.min(1, (1 - v) * 19);
+            const opacity = upright ? .34 : diffuse ? .59 : .67;
+            light *= 1 - opacity * (u * u * (3 - 2 * u)) * falloff;
         }
         return light;
     };

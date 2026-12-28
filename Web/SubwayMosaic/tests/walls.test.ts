@@ -364,10 +364,34 @@ void test('a pixel mixes the visible parts of overlapping ink strokes and picks 
     assert.ok(Math.abs(top.pixels[0] - clear.pixels[0] - third) <= 1);
 });
 
+void test('the small names beside the 46 St bench clear an edited exit and stay on their wall joints', () => {
+    const { design } = stations.find(s => s.design.background === 'fortySixBench')!;
+    const short: Design = {
+        ...design, text: 'I', directions: [{ text: 'BROADWAY JUNCTION', arrow: 'left' }], exitTiles: undefined,
+    };
+    const long: Design = { ...short, text: 'MUSEUM OF', line2: 'NATURAL HISTORY', layout: 'equal' };
+    for (const edit of [short, long]) {
+        const sign = compose(edit, { margin: 0 });
+        const ink = (m: typeof sign) => m.tiles.filter(t => t.wallSurface === 'ink');
+        const labels = ink(sign);
+        assert.deepEqual(ink(compose(edit, { wallpaper: devices.phone })), labels);
+        const first = labels.slice(0, labels.length / 2), next = labels.slice(first.length);
+        assert.ok(first.length && next.length === first.length);
+        const end = sign.bounds.x + sign.bounds.width;
+        assert.ok(first.every(t => t.shape.every(([x]) => x > end && x < sign.wallArea.x + sign.wallArea.width)));
+        const pipe = sign.overhangs.find(o => o.shadow.kind === 'upright');
+        assert.ok(pipe && pipe.shape.every(([x]) => x > end));
+        // The two lines of the long name share a single caption.
+        // It needs two bays before the name can repeat.
+        const bays = (next[0].x - first[0].x) / (14 * sign.wallTile.width);
+        assert.ok(Math.abs(bays - (edit === short ? 1 : 2)) < .01);
+    }
+});
+
 void test('46 St exit tiles keep their joint and their gaps when only the wall changes', () => {
     for (const [name, joint] of [
         ['46 St', 4], ['46 St · 48 St right', 4], ['46 St · 46 St right', 4],
-        ['46 St · 46 St left', 3], ['46 St · 46 St in 2003', 2], ['46 St · Patched exit', 4],
+        ['46 St · 46 St left', 3], ['46 St · Bench in 2007', 3], ['46 St · 46 St in 2003', 2], ['46 St · Patched exit', 4],
     ] as const) {
         const { design } = stations.find(s => s.name === name)!;
         const sign = compose(design);

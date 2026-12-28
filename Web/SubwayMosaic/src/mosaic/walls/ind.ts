@@ -62,6 +62,7 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
             drawWall(id, context, stripe.top);
             if (base?.kind === 'track') trackBays(context, base, curb);
             else stoneBase(context, pitch, curb, platform?.stone, view);
+            bays?.mount?.(context, paving);
             panel?.draw(context);
             bench?.draw(context);
         },

@@ -71,7 +71,14 @@ export const queensWalls = {
     }),
     fortySixBench: band('46 St · Bench', '46th_St_IND_td_(2022-10-03)_07.jpg', '#393853', 0, {
         glaze: '#e8e4d7', edge: '#121214', tubeHeight: 4.35,
-        sides: { left: 10, right: 14 }, step: { after: 10, direction: 'down', stagger: 1 },
+        sides: { left: 10, right: 16 }, step: { after: 10, direction: 'down', stagger: 3 },
+        vault: { height: 5.43, span: 14, offset: -2, finish: 'concrete', rib: 'flush' },
+        repeat: { nameAfter: 10, spacing: 14, pipe: 'iron' },
+        base: {
+            kind: 'platform', courses: 12, view: { distance: 29, paving: '#807259', light: 'diffuse' },
+            bench: { offset: .79, finish: 'walnut', timber: 'divided' },
+            stone: { offset: -1.5, spacing: 14, height: 3, step: { after: 13, direction: 'down' }, granite: '#b29e7e' },
+        },
         reflection: {
             target: 'platform', nearTubeSeparation: .265, tint: [.99, 1.04, 1.14],
             main: { course: 2.89, power: 3.64, slope: .012 },
@@ -83,7 +90,27 @@ export const queensWalls = {
             fill: { x: 8.28, y: 8.44, spreadX: 13.77, spreadY: 6.57, color: [.404, .37, .355] },
         },
     }),
-
+    fortySixOpen: band('46 St · Bench in 2007', '46th_Street_Station_by_David_Shankbone.jpg', '#3e3647', 0, {
+        glaze: '#e5e2cc', edge: '#131318', tubeHeight: 4.9,
+        sides: { left: 9, right: 17 }, step: { after: 10, direction: 'down', stagger: 3 },
+        vault: { height: 5.43, span: 14, offset: -2, finish: 'concrete', rib: 'flush' },
+        repeat: { nameAfter: 10, spacing: 14, pipe: 'ivory' },
+        base: {
+            kind: 'platform', courses: 12, view: { distance: 27.9, paving: '#6a6459', light: 'diffuse' },
+            bench: { offset: 1.36, finish: 'stripped', timber: 'open' },
+            stone: { offset: -1.5, spacing: 14, step: { after: 13, direction: 'down' }, granite: '#d7ccc3' },
+        },
+        reflection: {
+            target: 'platform', nearTubeSeparation: .24, tint: [1.17, 1.04, .71],
+            main: { course: 1.28, power: .66, slope: .006 },
+            second: { course: 1.02, power: .35, span: { center: 21, radius: 11.1 } },
+        },
+        illumination: {
+            ambient: .22,
+            key: { x: -8.2, y: .9, spreadX: 13.1, spreadY: 8.7, color: [.52, .51, .47] },
+            fill: { x: 13.21, y: 4.8, spreadX: 10.4, spreadY: 10.5, color: [.27, .235, .18] },
+        },
+    }),
     northern: band('Northern Blvd', 'Northern_Blvd_Station_Mosaic_Tile_002.jpg', '#77566a', 0),
     lostRowan: band('Rowan Street', 'https://forgotten-ny.com/wp-content/uploads/2012/01/rowan.jpg', '#6a4f74', 0),
     roosevelt: band('Roosevelt Av', 'Roosevelt-74th_Mosaic.jpg', '#19395d', 1, { rows: 3, gap: 2 }),

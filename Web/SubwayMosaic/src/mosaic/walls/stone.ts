@@ -7,6 +7,7 @@ import { disc, type WallContext, type WallSubject } from './geometry.ts';
 export interface PlatformStone {
     offset: number;
     spacing: number;
+    height?: number;
     granite?: string;
     step?: { after: number; direction: 'up' | 'down' };
 }
@@ -19,7 +20,7 @@ export function stoneTop({ sign, bounds }: WallSubject, pitch: number, courses =
 // The slabs with the paired slots stand about half a course
 // taller than the plain base. Seats and stairs stand on the paving.
 export function curbHeight(stone?: PlatformStone) {
-    return stone ? 2.45 : 2;
+    return stone ? stone.height ?? 2.45 : 2;
 }
 
 // The wall ends on a stone curb. Tall wallpaper crops can also reveal

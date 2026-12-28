@@ -8,6 +8,7 @@ export const eye = 7.5;
 export interface PlatformView {
     distance: number;
     paving: string;
+    light?: 'diffuse';
 }
 
 // Measure columns from the tablet center, heights from the paving

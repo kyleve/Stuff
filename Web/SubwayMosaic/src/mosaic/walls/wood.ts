@@ -18,6 +18,14 @@ export const boards = {
         backSurface: 'rubbedWood', seatSurface: 'wood',
         back: '#4d4035', top: '#a18e75', edge: '#423123', seat: '#87705b', lip: '#493a2d', rim: '#dac294',
     },
+    walnut: {
+        backSurface: 'matteWood', seatSurface: 'matteWood',
+        back: '#695d4a', top: '#8e785b', edge: '#302013', seat: '#302517', lip: '#392611', rim: '#805332',
+    },
+    stripped: {
+        backSurface: 'matteWood', seatSurface: 'matteWood',
+        back: '#916e45', top: '#b38e61', edge: '#352416', seat: '#67503d', lip: '#966536', rim: '#bd8e60',
+    },
     amber: {
         backSurface: 'wood', seatSurface: 'wood',
         back: '#9c7e5e', top: '#b19173', edge: '#382518', seat: '#977954', lip: '#816644', rim: '#c6a884',

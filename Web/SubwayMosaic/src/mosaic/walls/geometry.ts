@@ -3,7 +3,7 @@ import type { View } from '../layout.ts';
 
 // All cuts share the tablet's coordinate system. The wall can extend beyond
 // the visible crop, but moving that crop must never shift the tile courses.
-export type WallSurface = 'smalti' | 'granite' | 'paving' | 'curb' | 'bronze' | 'plaster' | 'vault' | 'ink' | 'glazed' | 'track' | 'satin' | 'wood' | 'uprightWood' | 'rubbedWood' | 'oak';
+export type WallSurface = 'smalti' | 'granite' | 'paving' | 'curb' | 'bronze' | 'plaster' | 'vault' | 'ink' | 'glazed' | 'track' | 'satin' | 'wood' | 'matteWood' | 'uprightWood' | 'rubbedWood' | 'oak';
 
 // Pieces in these reliefs model changes of depth in a continuous surface.
 export function seamless(surface: WallSurface | undefined) {
@@ -15,7 +15,7 @@ export function plastered(surface: WallSurface | undefined) {
 }
 
 export function wooden(surface: WallSurface | undefined) {
-    return surface === 'wood' || surface === 'uprightWood' || surface === 'rubbedWood' || surface === 'oak';
+    return surface === 'wood' || surface === 'matteWood' || surface === 'uprightWood' || surface === 'rubbedWood' || surface === 'oak';
 }
 
 export type WallTile = (shape: Polygon, color: string, elevation?: number, surface?: WallSurface) => void;
@@ -153,10 +153,12 @@ export interface WallSubject {
 // A soffit cuts off the light from above. A rail stands clear
 // of the tiles, leaving a band of shadow lower down the wall.
 // A projecting ledge casts a soft shadow directly below its edge.
+// A vertical pipe casts the same soft shadow to its left.
 export type Shadow =
     | { kind: 'soffit'; reach: number }
     | { kind: 'rail'; drop: number }
-    | { kind: 'ledge'; reach: number; floor?: number };
+    | { kind: 'upright'; reach: number }
+    | { kind: 'ledge'; reach: number; floor?: number; light?: 'diffuse' };
 
 export interface Overhang {
     shape: Polygon;

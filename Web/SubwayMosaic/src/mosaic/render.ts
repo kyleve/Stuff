@@ -367,6 +367,7 @@ function paintTiles(
             if (wood) {
                 const upright = tile.wallSurface === 'uprightWood';
                 face = grain(upright ? y : x, upright ? x : y, wear, rim) + 8 * rough + 12 * dust;
+                if (tile.wallSurface === 'matteWood') face = .47 * face + 14 * fleck + 18 * dust;
                 if (tile.wallSurface === 'oak') face += oakGrain(x - tile.x, y - tile.y, pitch);
                 if (tile.wallSurface === 'rubbedWood') face += rubbedVarnish(x - tile.x, y - tile.y, wear);
                 bevel *= .4;

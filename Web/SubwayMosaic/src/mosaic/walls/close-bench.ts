@@ -1,3 +1,4 @@
+import type { Bench } from './bench.ts';
 import type { Boards } from './wood.ts';
 import type { Polygon } from '../../rendering/geometry.ts';
 import { disc, type Shadow, type WallContext, type WallSurface } from './geometry.ts';
@@ -15,7 +16,7 @@ type Part = { shape: Polygon; color: string; relief: number } & (
 // the wall. Measure the visible extent from the projected pieces,
 // including both foot plates, before fitting a crop to the wall.
 // https://commons.wikimedia.org/wiki/File:Reopening_of_167_St_on_the_B,_D_lines_(46701858381).jpg
-export function closeBench({ project, pitch }: Projection, offset: number, wood: Boards) {
+export function closeBench({ project, pitch, light }: Projection, offset: number, wood: Boards, timber?: Bench['timber']) {
     const parts: Part[] = [];
     const point = (x: number, h: number, distance: number) => project(offset + x, h, distance);
     const material = (shape: Polygon, color: string, relief: number, surface: WallSurface = 'plaster') =>
@@ -32,6 +33,10 @@ export function closeBench({ project, pitch }: Projection, offset: number, wood:
 
     // The feet are closer to the viewer than the wall-floor junction.
     for (const x of [-9.4, 9.4]) {
+        if (timber) {
+            timberFoot(x);
+            continue;
+        }
         parts.push({ shape: face(x - .54, 0, 1.08, .09, 3.65), color: '#201b18', relief: 1.02, shadow: { kind: 'ledge', reach: .33 * pitch } });
         material(top(x - .54, .09, 1.08, 1.53, 3.65), '#322a25', 1.08);
         for (const z of [1.76, 3.41]) {
@@ -43,6 +48,31 @@ export function closeBench({ project, pitch }: Projection, offset: number, wood:
         material(face(x - .32, .09, .044, 3.95, 3.39), '#5b514b', 1.21);
     }
 
+    // Both versions of the 46 St bench have thick wooden legs.
+    // A steel angle bolts each leg to the paving on the inside.
+    function timberFoot(x: number) {
+        const inner = x - .46 * Math.sign(x);
+        const angle = inner - Math.sign(x) * .94;
+        const left = Math.min(inner, angle);
+        parts.push({
+            shape: face(x - .48, 0, .96, .12, 4.38), color: '#171210', relief: 1.02,
+            shadow: { kind: 'ledge', reach: .38 * pitch },
+        });
+        material(side(inner, 0, 4.08, 1.21, 4.38), '#1e170e', 1.14, 'matteWood');
+        material(face(x - .46, 0, .92, 4.08, 4.38), '#382c1f', 1.28, 'uprightWood');
+        material(face(x - .46, 0, .06, 4.08, 4.38), '#544633', 1.31, 'uprightWood');
+        material(top(left, .05, .94, 1.36, 4.3), '#1c1919', 1.32);
+        material(side(inner, .05, .8, 1.36, 4.3), '#201d1e', 1.37);
+        material(side(inner, .8, .04, 1.36, 4.3), '#54483c', 1.39);
+        for (const z of [1.72, 3.91]) {
+            for (const [u, v] of [point((inner + angle) / 2, .085, z), point(inner, .44, z)]) {
+                material(disc(u, v, .114 * pitch), '#121015', 1.4);
+                material(disc(u, v, .075 * pitch), '#817663', 1.43);
+                material(disc(u, v - .031 * pitch, .042 * pitch), '#c5bda5', 1.46);
+            }
+        }
+    }
+
     // The back tilts away at the top. Both long edges cast a
     // continuous shadow across the brick joints behind the bench.
     const half = 14.06;
@@ -52,6 +82,11 @@ export function closeBench({ project, pitch }: Projection, offset: number, wood:
         return [edge(-half, a), edge(half, a), edge(half, b), edge(-half, b)];
     }
     parts.push({ shape: plank(low + .09, low), color: wood.edge, relief: 1, shadow: { kind: 'ledge', reach: 1.8 * pitch } });
+    if (timber === 'open') {
+        for (let i = -2; i <= 2; i++) {
+            material(face(i * 4.68 - .21, 4.18, .42, .91, 1.27), '#382419', 1.21, 'uprightWood');
+        }
+    }
     material(plank(high, low), wood.back, 1.29, wood.backSurface);
     material(plank(high, high - .071), wood.top, 1.32, 'wood');
     material(plank(low + .073, low), wood.edge, 1.36, 'wood');
@@ -63,16 +98,51 @@ export function closeBench({ project, pitch }: Projection, offset: number, wood:
     const shadowEnd = project(0, 0, front)[1];
     parts.push({
         shape: face(-14.7, seat - .63, 29.4, .3, 1.2), color: wood.edge, relief: 1.4,
-        shadow: { kind: 'ledge', floor, reach: shadowEnd - floor },
+        shadow: { kind: 'ledge', floor, reach: shadowEnd - floor, light },
     });
     material(top(-14.74, seat, 29.48, 1.19, front), wood.seat, 1.56, wood.seatSurface);
     material(face(-14.74, seat - .63, 29.48, .63, front), wood.lip, 1.73, wood.seatSurface);
     material(face(-14.74, seat - .12, 29.48, .12, front), wood.rim, 1.78, 'wood');
     material(face(-14.74, seat - .63, 29.48, .056, front), wood.edge, 1.8, 'wood');
 
+    // The black pipe at the right of the 2022 view also appears
+    // in a 2007 view with an open seat and only low battens.
+    // https://commons.wikimedia.org/wiki/File:46th_St_IND_td_(2022-10-03)_07.jpg
+    // https://commons.wikimedia.org/wiki/File:46th_Street_Station_by_David_Shankbone.jpg
+    function timberDivider(x: number, end: boolean) {
+        if (!end && timber === 'open') {
+            material(top(x - .24, seat, .48, 1.21, 4.78), wood.edge, 1.67, 'wood');
+            material(top(x - .18, seat + .07, .36, 1.24, 4.71), '#715438', 1.72, 'wood');
+            return;
+        }
+        const w = end ? .91 : .58;
+        const h = end ? 1.92 : 1.28;
+        const z = end ? front : 4.94;
+        const base = end ? seat - .66 : seat;
+        const left = x - w / 2;
+        const inner = x + w / 2 - (x + offset > 0 ? w : 0);
+        const cap = base + h;
+        material(top(left - .14, seat, w + .31, 1.31, z), '#342618', 1.7, 'wood');
+        material(side(inner, base, h, 1.21, z), '#312417', 1.81, 'matteWood');
+        material(side(inner, cap - .11, .11, 1.21, z), wood.lip, 1.85, 'wood');
+        material(top(left, cap, w, 1.21, z), wood.back, 1.88, wood.backSurface);
+        material(top(left, cap + .01, .054, 1.21, z), wood.top, 1.89, 'wood');
+        const edge = .087;
+        material([
+            point(left, base, z), point(left, cap - edge, z), point(left + edge, cap, z),
+            point(left + w - edge, cap, z), point(left + w, cap - edge, z), point(left + w, base, z),
+        ], '#4b3926', 1.92, 'uprightWood');
+        material(face(left + edge, cap - .075, w - 2 * edge, .045, z), wood.rim, 1.96, 'wood');
+        material(face(left + .035, base + .04, .04, h - .16, z), wood.lip, 1.99, 'uprightWood');
+    }
+
     for (let i = -3; i <= 3; i++) {
         const x = 4.68 * i;
         const end = Math.abs(i) === 3;
+        if (timber) {
+            timberDivider(x + (end ? .37 * Math.sign(i) : 0), end);
+            continue;
+        }
         const w = end ? .76 : .61;
         const h = end ? 1.26 : .68;
         const z = end ? 4.96 : 4.49;
