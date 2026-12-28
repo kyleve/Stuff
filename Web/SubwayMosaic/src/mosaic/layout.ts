@@ -135,7 +135,7 @@ function groutBed({ x, y, width, height }: View): View {
 function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 'paint' | 'wall') {
     const backdrop = layer === 'wall';
     const finish = random(156);
-    const fieldTint = indForm(design.tablet) === 'guide' ? .42 : 1;
+    const fieldTint = indForm(design.tablet) === 'guide' ? .42 : design.tablet === 'indSoldier' ? .58 : 1;
     const irregularity = design.style === 'ind' ? 0.42 : 1;
     const batch = !backdrop && isCanarsie(design.tablet) ? mixedGlass(colors, design.tablet) : undefined;
     // Distorting shared corners in world space keeps adjacent pieces together.

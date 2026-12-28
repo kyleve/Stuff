@@ -2,7 +2,7 @@ import { rectangle } from '../../rendering/geometry.ts';
 import { indSquare as pitch } from '../ind-tablet.ts';
 import type { View } from '../layout.ts';
 import { fossil } from './fossils.ts';
-import type { WallContext, WallSubject } from './geometry.ts';
+import { wallTile, type WallContext, type WallSubject } from './geometry.ts';
 import { hospital, hospitalEdge } from './hospital.ts';
 import { indWalls, type IndWall } from './ind-catalog.ts';
 
@@ -13,10 +13,11 @@ function stoneTop({ sign, bounds }: WallSubject) {
 
 export function indArea(id: IndWall, subject: WallSubject): View {
     const { sign, bounds } = subject;
-    const { rows, gap } = indWalls[id];
+    const { rows, gap, grid } = indWalls[id];
     const margin = (id === 'museum' ? 10 : id === 'penn' || id === 'seventh' ? 6 : 1) * pitch;
     const courses = id === 'museum' || id === 'penn' ? 1 : rows + 1;
-    const y = sign.y - (gap + courses) * pitch;
+    const spacing = gap * wallTile({ grid, pitch: 1 }).height;
+    const y = sign.y - (spacing + courses) * pitch;
     const wallEnd = bounds.x + bounds.width;
     const floor = bounds.y + bounds.height;
     const bottom = id === 'museum' ? stoneTop(subject) + 2 * pitch :

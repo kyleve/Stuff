@@ -11,6 +11,7 @@ import { fifthAvenue } from './fifth.ts';
 import { jamaica } from './jamaica.ts';
 import { passagePitch } from '../ind-guide.ts';
 import { indSquare } from '../ind-tablet.ts';
+import { indWalls } from './ind-catalog.ts';
 import { indArea, indWall } from './ind.ts';
 import { originalArea, originalWall } from './original.ts';
 import { vintageArea, vintageWall } from './vintage.ts';
@@ -96,7 +97,7 @@ export function stationWall(design: Design, subject: WallSubject): Wall {
                 draw: context => dualWall(id, context),
             };
         default:
-            return { area: indArea(id, subject), grid: 'square', pitch: indSquare, draw: context => indWall(id, context) };
+            return { area: indArea(id, subject), grid: indWalls[id].grid, pitch: indSquare, draw: context => indWall(id, context) };
     }
 }
 
@@ -117,7 +118,7 @@ function broadwayWall({ area, crop, tile, white }: WallContext) {
 
 export function layWall(wall: Wall, design: Design, context: WallContext, place: PlaceTile) {
     const { sign, crop, tile, white } = context;
-    const { grid } = wall;
+    const staggered = wall.grid === 'brick' || wall.grid === 'longBrick';
     const { width: w, height: h } = wallTile(wall);
     const bottom = crop.y + crop.height;
     const right = crop.x + crop.width;
@@ -127,7 +128,7 @@ export function layWall(wall: Wall, design: Design, context: WallContext, place:
     // draw their own surface to the edge of the crop.
     if (id !== 'city' && id !== 'viaduct' && id !== 'bushwickPier' && !isVintage(id)) {
         for (let row = Math.floor((crop.y - sign.y) / h); row * h + sign.y < bottom; row++) {
-            const start = sign.x - (grid === 'brick' ? ((row & 1) * w) / 2 : 0);
+            const start = sign.x - (staggered ? ((row & 1) * w) / 2 : 0);
             const y = row * h + sign.y;
             const behind = y >= sign.y && y + h <= sign.y + sign.height;
             if (extend && behind) continue;

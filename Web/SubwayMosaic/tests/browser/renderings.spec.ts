@@ -82,6 +82,7 @@ renderings('MTA mosaics and enamel plates', {
     panel: 'mosaic/72 St · Historic panel',
     bleecker: 'mosaic/Bleecker St',
     fortySix: 'mosaic/46 St',
+    mcclellan: 'mosaic/167 St · McClellan St',
     elmhurst: 'mosaic/Elmhurst Av · City Hospital',
     queensPlaza: 'mosaic/Queens Plaza',
     monastery: 'mosaic/179 St · Monastery and Retreat House',

@@ -6,7 +6,7 @@ import { markerLine } from './ind-marker.ts';
 import { guideLine } from './ind-guide.ts';
 import {
     canarsieArrow, indForm, isCanarsie, isIndTablet, lettering, maxLength, trackPanelFrame,
-    type CanarsieTablet, type Design, type Style,
+    type CanarsieTablet, type Design, type IndTablet, type Style,
 } from './design.ts';
 import { rectangle, type Glyph, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
 import { indGlyph, indPitch } from './ind.ts';
@@ -28,7 +28,20 @@ function suffix(key: string, seed: number, cast: boolean, enamel: boolean): Glyp
 // Count gaps in whole squares so letters stay on the field grid. At
 // 46 St the dot sits under the T's right arm. At Steinway the final
 // three diagonals nest before the wider space separating the two words.
-function stationGap(previous: string, key: string) {
+function stationGap(previous: string, key: string, frame: IndTablet) {
+    // The rebuilt white surrounds at 167 and 170 St have more space
+    // between the figures than the earlier colored frames at 174–175.
+    if (frame === 'indSoldier') {
+        if (previous === 'S' && key === 'T') return 2;
+        if (key.length === 2) return 3;
+        if (previous.length === 2 && key === ' ') return 2;
+        if (/^\d\d$/.test(previous + key)) return previous === '1' ? 4 : 3;
+    }
+    if (frame === 'indConcourse') {
+        if (key === '-' && previous === '.') return 4;
+        if (key === '-' || previous === '-') return previous === '-' && /[A-Z]/.test(key) ? 3 : 2;
+        if (previous === '1' || previous === '8') return 2;
+    }
     if (key === ' ' && previous.length === 1) return 2;
     if (key === ' ' || previous === ' ') return 0;
     if (key.length === 2) return 2;
@@ -38,16 +51,18 @@ function stationGap(previous: string, key: string) {
     return 1;
 }
 
-export function typeset(text: string, style: Style | 'indName' | 'indUnruled', cast = false, ordinals: boolean | 'enamel' = false) {
-    const name = style === 'indName' || style === 'indUnruled';
-    const ind = style === 'ind' || name;
+export function typeset(text: string, style: Style | IndTablet, cast = false, ordinals: boolean | 'enamel' = false) {
+    const ind = style !== 'irt' && style !== 'dual';
+    const name = ind && style !== 'ind';
+    const cut = style === 'indConcourse' || style === 'indSoldier' ? 'concourse'
+        : style === 'indUnruled' ? 'unruled' : name ? 'tablet' : 'standard';
     const early = style === 'irt';
     const gap = ind ? 2 * indPitch : early ? 2.15 : 2.86;
     const keys = ind || ordinals ? (text.match(/(?<=\d)(?:ST|ND|RD|TH)\b|./g) ?? []) : Array.from(text);
     let width = 0;
     const letters = keys.map((key, i) => {
         const seed = 7319 + 1337 * i + key.charCodeAt(0);
-        let glyph = ind ? indGlyph(key, seed, style === 'indUnruled' ? 'unruled' : name ? 'tablet' : 'standard')
+        let glyph = ind ? indGlyph(key, seed, cut)
             : key.length === 2 ? suffix(key, seed, cast, ordinals === 'enamel')
             : classicGlyph(key, early, seed, cast);
         // The West End plate sets the period beside the raised suffix.
@@ -59,7 +74,7 @@ export function typeset(text: string, style: Style | 'indName' | 'indUnruled', c
             // The triangles of AVE sit farther from TH on the 67 and
             // 75 Av tablets than the upright edge of ST on 46 St.
             const avenue = key === ' ' && keys[i - 1].length === 2 && keys[i + 1] === 'A';
-            if (name) width += (avenue ? 3 : stationGap(keys[i - 1], key)) * indPitch;
+            if (name) width += (avenue ? 3 : stationGap(keys[i - 1], key, style)) * indPitch;
             else width += !ind && '.,'.includes(key) ? .85 : gap;
         }
         const x = width;
@@ -96,7 +111,7 @@ type Lettering = Pick<Design, 'style' | 'tablet' | 'ordinals'>;
 
 export function nameLine(text: string, { style, tablet, ordinals }: Lettering) {
     if (isCanarsie(tablet) && !trackPanelFrame(tablet) && tablet !== 'mosaicPier') return canarsieLine(text, tablet);
-    const form = isIndTablet(tablet) ? tablet === 'indUnruled' ? tablet : 'indName' : style;
+    const form = isIndTablet(tablet) ? tablet : style;
     return typeset(text, form, false, ordinals);
 }
 

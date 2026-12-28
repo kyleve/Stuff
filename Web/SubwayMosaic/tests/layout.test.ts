@@ -149,11 +149,20 @@ void test('all crops include the sign, arrows and artwork even when directions o
     }
 });
 
+void test('an IND subtitle link keeps the original column count at a half-tile boundary', () => {
+    // The top row plus its borders measures exactly 59½ wall squares.
+    const mosaic = compose({
+        ...initial, style: 'ind', tablet: 'indName', text: 'E' + 'M'.repeat(23), line2: 'A', layout: 'subtitle',
+    });
+    assert.equal(mosaic.width + 2 * mosaic.inset, 60 * mosaic.wallTile.width);
+});
+
 void test('the wall margin adds tile heights on every side without recutting the design', () => {
     const samples: [Design, number][] = [
         [initial, 4.5], [coney, 4.5], [museum, 5.8],
         [{ ...museum, background: 'jamaicaPassage' }, 13.5],
         [{ ...museum, background: 'jamaicaPlatform' }, 8.7],
+        [{ ...museum, background: 'grandConcourse', tablet: 'indSoldier' }, .6 * 5.8],
     ];
     for (const [design, pitch] of samples) {
         const snug = compose(design, { margin: 0 });

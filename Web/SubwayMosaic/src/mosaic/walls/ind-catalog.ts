@@ -5,18 +5,29 @@ const black = '#17171a';
 // Photographs show the glaze as installed, including later replacements.
 // https://www.nycsubway.org/wiki/IND_Station_Tile_Colors
 function band(title: string, file: string, fill: string, palette: number, options: {
-    rows?: number; gap?: number; edge?: string;
+    rows?: number; gap?: number; edge?: string; grid?: 'square' | 'longBrick';
 } = {}) {
-    const { rows = 2, gap = 1, edge = black } = options;
-    return { title, photo: file.startsWith('https:') ? file : commons + file, fill, palette, rows, gap, edge };
+    const { rows = 2, gap = 1, edge = black, grid = 'square' } = options;
+    return { title, photo: file.startsWith('https:') ? file : commons + file, fill, palette, rows, gap, edge, grid };
 }
 
 export const indWalls = {
     museum: band('81 St · Museum', '81_Street_wall_vc.jpg', '#221f4b', 0, { rows: 1, gap: 3 }),
     penn: band('34 St · Penn', '34_Street_IND_wall_vc.jpg', '#78282c', 3, { gap: 0 }),
     green: band('Carroll St', 'IND_Carroll_Street_Mosaic.jpg', '#20532c', 2, { edge: '#0f341d' }),
-    claret: band('182–183 Sts', 'IND_Concourse_182nd-183rd_Streets_Mosaic_Name_Tablet.jpg', '#822533', 3),
     maize: band('Nostrand Av', 'IND_Fulton_Nostrand_Avenue_Mosaic_Name_Tablet.jpg', '#d99220', 4, { edge: '#743a23', rows: 3 }),
+
+    // Concourse
+    eighth155: band('155 St · Eighth Av', '155_plat_8th_Av_IND_jeh.JPG', '#b86e16', 4, { grid: 'longBrick', gap: 2 }),
+    river: band('161 St · River Av', '161st_Street_Mosaic_Tile.jpg', '#bb741a', 4),
+    grandConcourse: band('167 St · 170 St', 'IND_Concourse_Line_-_East_167th_Street_Station.jpg', '#be6824', 4, { grid: 'longBrick', gap: 2 }),
+    concourse174: band('174–175 Sts', '174th–175th_Streets_IND_Concourse_175th_Mosaics.jpg', '#c88423', 4),
+    tremont: band('Tremont Av', 'https://www.nycsubway.org/perl/show?159113', '#782930', 3, { rows: 3 }),
+    claret: band('182–183 Sts', 'IND_Concourse_182nd-183rd_Streets_Mosaic_Name_Tablet.jpg', '#822533', 3),
+    fordham: band('Fordham Rd', 'IND_Concourse_Fordham_Road_Mosaic_and_Stair.jpg', '#3d3252', 0, { rows: 3 }),
+    kingsbridge: band('Kingsbridge Rd', 'IND_Kingsbridge_Rd_11.JPG', '#303d84', 1, { edge: '#252442' }),
+    bedfordPark: band('Bedford Park Blvd', 'Bedford_Pk_Blvd_IND_td_(2019-03-29)_16.jpg', '#226043', 2, { rows: 3, edge: '#174239' }),
+    norwood: band('Norwood · 205 St', 'Norwood–205th_St_IND_td_(2019-03-29)_07.jpg', '#878b6b', 2, { edge: '#527c78' }),
 
     // Queens Boulevard
     seventh: band('7 Av · 53 St', 'Seventh_Avenue_Mosaics-2.JPG', '#292642', 0, { rows: 3 }),

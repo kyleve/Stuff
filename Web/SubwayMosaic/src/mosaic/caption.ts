@@ -31,6 +31,8 @@ function mark(key: string, ind: boolean) {
         letter(key[0], .14, .09, .32, .32);
         letter(key[1], .54, .09, .32, .32);
         ink.push(rectangle(.16, .51, .68, .06));
+    } else if (key === 'c') {
+        letter('C', .16, .35, .6, .55);
     } else if (key !== ' ') {
         const width = key === 'I' ? .17 : '1.,!'.includes(key) ? .37 : .84;
         letter(key, .5 - width / 2, .09, width, .82);
@@ -63,8 +65,11 @@ export function captionStrip(design: Design, grid: Size) {
         if (arrow !== 'none') squares.push(...end(arrow !== 'right', false));
         // Grand and Elmhurst Avenues leave a black square
         // between TH and AVE. The shorter numbered streets close that gap.
-        for (const { key, width } of captionLetters(text, design.tablet === 'indOpen').letters) {
-            if (width) squares.push(mark(key, ind));
+        const letters = captionLetters(text, design.tablet === 'indOpen').letters;
+        for (const { key, width, x } of letters) {
+            // The McClellan St exit gives the lowercase c its own square.
+            const smallC = design.tablet === 'indSoldier' && x === 1 && /^MC[A-Z]/.test(text);
+            if (width) squares.push(mark(smallC ? 'c' : key, ind));
         }
         if (arrow !== 'none') squares.push(...end(arrow !== 'left', true));
     }

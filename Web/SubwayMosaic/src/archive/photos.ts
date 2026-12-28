@@ -62,7 +62,6 @@ const commons: CommonsPhoto[] = [
     ['b1', '50th_Street_Station_Mosaic_Tile.jpg'],
     ['06', 'IND_Carroll_Street_Mosaic.jpg'],
     ['eb', 'IND_Fulton_Nostrand_Avenue_Mosaic_Name_Tablet.jpg'],
-    ['71', 'IND_Concourse_182nd-183rd_Streets_Mosaic_Name_Tablet.jpg'],
     ['f3', '125TH_STREET_ELEVATED_TRAIN_PLATFORM_-_NARA_-_548254.jpg'],
     // Station signs
     ['dd', '2024-05-24_18_00_29_Southern_entrance_to_the_81st_Street_%E2%80%93_Museum_of_Natural_History_station_on_the_IND_Eighth_Avenue_Line_in_Manhattan,_New_York_City,_New_York.jpg', 960, 'thumbnail.jpg'],

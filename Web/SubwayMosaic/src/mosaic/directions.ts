@@ -102,7 +102,7 @@ function strip(design: Design, tabletWidth: number) {
 export interface TabletLayout extends Size {
     inset: number;
     directionWidth?: number;
-    captionGrid?: Size;
+    captionGrid?: Size & { gap?: number };
 }
 
 export function placeExtras(design: Design, layout: TabletLayout, tile: PlaceTile) {
@@ -111,7 +111,8 @@ export function placeExtras(design: Design, layout: TabletLayout, tile: PlaceTil
     const pitch = captionGrid?.width ?? 0;
     const band = captionGrid ? captionStrip(design, captionGrid) : strip(design, tabletWidth);
     const size = design.motif === 'beaver' || design.motif === 'stockade' ? 48 : 32;
-    const cy = top + Math.max(design.motif ? size / 2 + 4 : 0, (captionGrid?.height ?? 12) + (band?.height ?? 0) / 2);
+    const gap = captionGrid?.gap ?? captionGrid?.height ?? 12;
+    const cy = top + Math.max(design.motif ? size / 2 + 4 : 0, gap + (band?.height ?? 0) / 2);
     // Keep the wayfinding centered on long signs. If the artwork would
     // interfere, center both pieces together and leave a gap between them.
     const offset = band && design.motif ? Math.max(0, (band.width + 2 * size + 16 - tabletWidth) / 2) : 0;

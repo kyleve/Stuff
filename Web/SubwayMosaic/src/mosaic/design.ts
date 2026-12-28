@@ -39,6 +39,8 @@ const canarsieTablets = {
 export type CanarsieTablet = keyof typeof canarsieTablets;
 const indTablets = {
     indName: 'IND · Name tablet',
+    indConcourse: 'IND · Concourse Line',
+    indSoldier: 'IND · White tile surround',
     indMixed: 'IND · Mixed glass',
     indUnruled: 'IND · Suffix without rule',
     indOpen: 'IND · Spaced exit words',
@@ -79,7 +81,7 @@ export function isIndTablet(id?: Tablet): id is IndTablet {
 export function indForm(id?: Tablet) {
     if (!isIndTablet(id)) return;
     switch (id) {
-        case 'indName': case 'indMixed': case 'indUnruled': case 'indOpen': return 'name';
+        case 'indName': case 'indConcourse': case 'indSoldier': case 'indMixed': case 'indUnruled': case 'indOpen': return 'name';
         case 'indCaption': case 'indFramed': case 'indSpaced': return 'squares';
         case 'indMarker': return 'marker';
         case 'indRibbon': return 'ribbon';

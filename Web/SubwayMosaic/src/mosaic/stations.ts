@@ -1,4 +1,5 @@
 import { canarsie } from './canarsie-stations.ts';
+import { concourseLine } from './studies/concourse.ts';
 import { queensBoulevard } from './studies/queens-boulevard.ts';
 import { vintageExamples } from './vintage-stations.ts';
 import { lostExamples } from './lost-stations.ts';
@@ -22,6 +23,11 @@ export const routes = [
         name: 'Queens Boulevard',
         note: 'Follow the colors from 53 Street to Jamaica. Look below the tablets for earlier street names and alternate exits.',
         entries: queensBoulevard,
+    },
+    {
+        name: 'Concourse Line',
+        note: 'From Eighth Avenue to Norwood, compare the name tablets, exits and smaller captions across the tracks.',
+        entries: concourseLine,
     },
 ];
 
@@ -302,16 +308,6 @@ export const stations: Station[] = [
             background: 'maize',
             style: 'ind', palette: 4, wear: 0.3, text: 'NOSTRAND AVE.',
             colors: { field: '#874123', outer: '#d99220' },
-        },
-    },
-    {
-        name: '182–183 Sts',
-        source: commons + 'IND_Concourse_182nd-183rd_Streets_Mosaic_Name_Tablet.jpg',
-        design: {
-            background: 'claret',
-            style: 'ind', palette: 3, wear: 0.25, text: '182ND-183RD ST.',
-            directions: [{ text: '182ND ST', arrow: 'right' }],
-            colors: { outer: '#822533' },
         },
     },
     ...openingExamples,

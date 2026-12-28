@@ -8,14 +8,19 @@ export type WallTile = (shape: Polygon, color: string, elevation?: number) => vo
 export interface Wall {
     area: View;
     pitch: number;
-    grid: 'square' | 'brick' | 'upright';
+    grid: 'square' | 'brick' | 'longBrick' | 'upright';
     draw?: (context: WallContext) => void;
 }
 
-// The pitch is the short edge. Export margins measure whole rows,
-// including the tall, narrow tiles in the 179 St passages.
+// On the Concourse Line the pitch follows the square tiles in the band.
+// The staggered bricks below are shorter, even beside a full-height caption.
 export function wallTile({ grid, pitch }: Pick<Wall, 'grid' | 'pitch'>) {
-    return { width: grid === 'brick' ? 2 * pitch : pitch, height: grid === 'upright' ? 1.5 * pitch : pitch };
+    switch (grid) {
+        case 'square': return { width: pitch, height: pitch };
+        case 'brick': return { width: 2 * pitch, height: pitch };
+        case 'longBrick': return { width: 2 * pitch, height: .6 * pitch };
+        case 'upright': return { width: pitch, height: 1.5 * pitch };
+    }
 }
 
 export interface WallSubject {

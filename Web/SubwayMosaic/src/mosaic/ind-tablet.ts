@@ -11,6 +11,7 @@ import { surround } from './surround.ts';
 
 export const indSquare = 5.8;
 const squares = { width: indSquare, height: indSquare };
+const shortEdge = wallTile({ grid: 'longBrick', pitch: indSquare }).height;
 
 // The IND also identifies stops with small, single-tile letters below
 // the color band. Queens Plaza inserts a black square between letters.
@@ -37,16 +38,21 @@ export function indTablet(frame: IndTablet, design: Design, place: PlaceTile) {
     const second = design.line2 ? nameLine(design.line2, design) : undefined;
     const subtitle = second && design.layout === 'subtitle';
     // At 46 St a five-square-high panel encloses 19 rows of glass.
-    // Grand Av occupies seven wall rows and uses 12- and 10-row capitals.
-    const rows = !second ? 19 : subtitle ? 30 : 38;
-    const unit = indSquare * (second ? subtitle ? 7 : 8 : 5) / (rows + 8);
-    const inset = 4 * unit;
+    // At 170 St the white tiles turn on end above and below 21 rows.
+    const soldier = frame === 'indSoldier';
+    const rows = second ? subtitle ? 30 : 38 : soldier ? 21 : 19;
+    const unit = soldier ? indSquare * (second ? subtitle ? 6 : 7 : 4) / rows
+        : indSquare * (second ? subtitle ? 7 : 8 : 5) / (rows + 8);
+    const inset = soldier ? indSquare : 4 * unit;
     const cap = subtitle ? 12 : 15, lower = subtitle ? 10 : 15;
     const run = Math.max(first.width * cap, (second?.width ?? 0) * lower) / 16;
     const cols = Math.ceil(run - 1e-6) + (second ? 12 : 10);
-    const width = Math.round((cols + 8) * unit / indSquare) * indSquare - 2 * inset;
+    // Round the original name frames in glass columns. At a half-square
+    // tie, rounding the border separately can move every saved paint index.
+    const span = soldier ? cols * unit + 2 * inset : (cols + 8) * unit;
+    const width = Math.round(span / indSquare) * indSquare - 2 * inset;
     const height = rows * unit;
-    surround(width, height, 0, inset, inset, 'outer', place);
+    surround(width, height, 0, inset, soldier ? shortEdge : inset, 'outer', place);
     const across = Math.round(width / unit), step = width / across;
     const mix = random(2309);
     for (let y = 0; y < rows; y++) {
@@ -67,5 +73,6 @@ export function indTablet(frame: IndTablet, design: Design, place: PlaceTile) {
     }
     draw(first, cap, second ? 3 + cap / 2 : rows / 2);
     if (second) draw(second, lower, rows - 3 - lower / 2);
-    return { width, height, inset, captionGrid: squares };
+    const captionGrid = soldier ? { ...squares, gap: shortEdge } : squares;
+    return { width, height, inset, captionGrid };
 }
