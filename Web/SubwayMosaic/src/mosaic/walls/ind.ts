@@ -14,15 +14,16 @@ function stoneTop({ sign, bounds }: WallSubject) {
 export function indArea(id: IndWall, subject: WallSubject): View {
     const { sign, bounds } = subject;
     const { rows, gap } = indWalls[id];
-    const margin = (id === 'museum' ? 10 : id === 'penn' ? 6 : 1) * pitch;
+    const margin = (id === 'museum' ? 10 : id === 'penn' || id === 'seventh' ? 6 : 1) * pitch;
     const courses = id === 'museum' || id === 'penn' ? 1 : rows + 1;
     const y = sign.y - (gap + courses) * pitch;
     const wallEnd = bounds.x + bounds.width;
     const floor = bounds.y + bounds.height;
     const bottom = id === 'museum' ? stoneTop(subject) + 2 * pitch :
         (id === 'elmhurstHospital' ? Math.max(floor, sign.y + 3 * pitch) : floor) + pitch;
+    const limit = id === 'seventh' ? Math.max(bottom, sign.y + sign.height + 4 * pitch) : bottom;
     const right = id === 'elmhurstHospital' ? hospitalEdge(subject) + 15 * pitch : wallEnd;
-    return { x: bounds.x - margin, y, width: right - bounds.x + margin * 2, height: bottom - y };
+    return { x: bounds.x - margin, y, width: right - bounds.x + margin * 2, height: limit - y };
 }
 
 export function indWall(id: IndWall, context: WallContext) {
@@ -31,19 +32,31 @@ export function indWall(id: IndWall, context: WallContext) {
     // At Penn the band meets the black frame on either side of the name.
     // https://commons.wikimedia.org/wiki/File:34_Street_IND_wall_vc.jpg
     const y = id === 'penn' ? sign.y + 1.5 * pitch : area.y;
-    const h = id === 'museum' ? pitch / 2 : pitch;
+    // At Seventh Avenue all eight courses, including the edges, are half-squares.
+    const h = id === 'museum' || id === 'seventh' ? pitch / 2 : pitch;
+    const count = id === 'seventh' ? 2 * rows : rows;
     function course(top: number, height: number, color: string, start = sign.x) {
-        const first = Math.floor((crop.x - start) / pitch);
-        for (let i = first; start + i * pitch < crop.x + crop.width; i++) {
-            tile(rectangle(start + i * pitch, top, pitch, height), color);
+        const step = id === 'seventh' ? h : pitch;
+        const first = Math.floor((crop.x - start) / step);
+        for (let i = first; start + i * step < crop.x + crop.width; i++) {
+            tile(rectangle(start + i * step, top, step, height), color);
         }
     }
-    course(y, h / 2, edge);
-    course(y + (rows + .5) * h, h / 2, edge);
+    const edgeHeight = id === 'museum' ? pitch / 4 : pitch / 2;
+    course(y, edgeHeight, edge);
+    course(y + edgeHeight + count * h, edgeHeight, edge);
     // The lower platform's blue tiles are offset by half a tile from the hairline borders.
     // https://commons.wikimedia.org/wiki/File:81st_Street_Museum_of_Natural_History_Mosaic_Tile_005.jpg
     const start = id === 'museum' ? sign.x + pitch / 2 : sign.x;
-    for (let row = 0; row < rows; row++) course(y + (row + .5) * h, h, fill, start);
+    for (let row = 0; row < count; row++) course(y + edgeHeight + row * h, h, fill, start);
+    if (id === 'seventh') {
+        // The lower wall opens up three white courses below the plaque.
+        const x = sign.x + sign.width / 2 - 4 * pitch;
+        const top = sign.y + sign.height + 3 * pitch;
+        const bottom = stoneTop(context);
+        tile(rectangle(x, top, 8 * pitch, bottom - top), '#161518', -1);
+        tile(rectangle(x, top, 8 * pitch, .3 * pitch), '#08080a');
+    }
     if (id === 'museum') {
         // Flank the entire composition. A long arrow strip can extend
         // well beyond both ends of a short tablet.

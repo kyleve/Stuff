@@ -23,6 +23,7 @@ export const backgrounds = {
     bushwickPier: { title: 'Bushwick · Pillar', photo: commons + 'Bushwick_Avenue_Aberdeen_Street_Mosaic_Pillar.jpg' },
     cypress: { title: 'Cypress Av', photo: subway + '88860' },
     ...indWalls,
+    jamaicaPlatform: { title: '179 St · Platform', photo: 'https://forgotten-ny.com/wp-content/gallery/179/P1310425.jpg' },
     jamaicaPassage: { title: '179 St · Concourse', photo: 'https://forgotten-ny.com/wp-content/uploads/2025/07/monastery1.jpg' },
     ...originalWalls,
     caravels: { title: 'Columbus · Ships', photo: 'https://forgotten-ny.com/wp-content/gallery/original-28-2-columbus-tablets/columbusterracotta.jpg' },

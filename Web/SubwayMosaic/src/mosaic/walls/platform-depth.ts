@@ -23,6 +23,15 @@ export function reflectsTube(design: Design) {
     return scenery[backgroundFor(design)]?.tube ?? true;
 }
 
+// Most walls catch the tube just above the frame. On these track
+// walls it crosses the color band several courses above the small plate.
+export function stripHeight({ design, wallPitch }: Mosaic) {
+    const id = backgroundFor(design);
+    if (id === 'seventh') return 3.2 * wallPitch;
+    if (id === 'jamaicaPlatform') return 3.4 * wallPitch;
+    if (reflectsTube(design)) return 1.8;
+}
+
 // Blur one scanline at a time. Restrict each average to an uninterrupted
 // run of distant pixels so lettering never bleeds onto the car behind it.
 // The picking map, foreground cuts and transparency remain untouched.

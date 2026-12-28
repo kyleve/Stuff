@@ -1,5 +1,6 @@
 import { classicGlyph } from './classic.ts';
 import { captionLetters } from './caption.ts';
+import { markerLine } from './ind-marker.ts';
 import { guideLine } from './ind-guide.ts';
 import { isCaption, isGuide, isIndTablet, lettering, maxLength, type Design, type Style } from './design.ts';
 import { rectangle, type Glyph, type PlaceTile, type Polygon } from '../rendering/geometry.ts';
@@ -76,7 +77,8 @@ export function balanceLines(input: string, design: Lettering): [string, string]
     const normalized = lettering(original, maxLength * 2 + 1).text;
     if (!normalized) return [original, ''];
     const text = original.length === normalized.length ? original : normalized;
-    const { letters, width } = isCaption(design.tablet) ? captionLetters(normalized)
+    const { letters, width } = design.tablet === 'indMarker' ? markerLine(normalized)
+        : isCaption(design.tablet) ? captionLetters(normalized)
         : isGuide(design.tablet) ? guideLine(normalized) : nameLine(normalized, design);
     let split = Math.ceil(text.length / 2);
     let best = Infinity;

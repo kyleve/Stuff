@@ -30,11 +30,11 @@ const ceramic = `
     vec3 shine = max(vec3(0.), totalSpecular - vec3(.045)) * .85;
     // Reflect the strip across the slope of the tile face. Sample across
     // the same span as the joint shadows so a tiny pore cannot bend a tube.
-    if (row < 0. && row > -3.6 && stripPower > 0.) {
+    if (abs(row + stripHeight) < 1.8 && stripPower > 0.) {
         float slope = (neighbors.z - neighbors.w) * bumpScale / (2. * reach.y * size.y);
         vec2 ray = reflect(vec2(0., -1.), normalize(vec2(-slope, 1.)));
-        // In mosaic tile widths the tube is 1.8 above the frame and 96 out from the wall.
-        float distanceToTube = abs(row + 1.8 - 96. * ray.x / max(ray.y, .5));
+        // In mosaic tile widths the tube is 96 out from the wall.
+        float distanceToTube = abs(row + stripHeight - 96. * ray.x / max(ray.y, .5));
         float blur = roughnessFactor * .95;
         float band = 1. - smoothstep(.58 - blur, .58 + blur, distanceToTube);
         shine += vec3(.96, 1., 1.) * stripPower * band * (1. - smoothstep(.27, .51, roughnessFactor));
@@ -102,10 +102,11 @@ export function photographTiles(image: Painting, surface: TileRelief, design: De
             shader.uniforms.post = { value: surface.post ?? 0 };
             const power = night ? 1.52 : sunset ? .54 : 0;
             shader.uniforms.lampPower = { value: surface.post === undefined ? 0 : power };
+            shader.uniforms.stripHeight = { value: surface.stripHeight };
             shader.uniforms.stripPower = { value: surface.stripPower * (design.gloss ?? .5) * .54 };
             shader.fragmentShader = `
                 uniform bool station;
-                uniform float pitch, wallTop, stripPower, post, lampPower;
+                uniform float pitch, wallTop, stripHeight, stripPower, post, lampPower;
             ` + shader.fragmentShader.replace('#include <opaque_fragment>', ceramic);
         };
         scene.add(new THREE.Mesh(shape, finish));

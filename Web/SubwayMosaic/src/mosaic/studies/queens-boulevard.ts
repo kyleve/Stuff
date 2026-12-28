@@ -19,6 +19,9 @@ export const historicQueens = [rowan, ely, vanWyck];
 const grand = { line2: 'NEWTOWN', layout: 'subtitle', tablet: 'indOpen' } as const;
 
 export const queensBoulevard = [
+    study('D14', '7 Av · 53 St', ['69', '7th_Avenue_53rd_Street_Station_001.jpg'],
+        ind('seventh', '7TH', { tablet: 'indMarker', line2: 'AVE', layout: 'subtitle' }),
+        'The TH sits low beside the curved 7. Both lines fit on a single black square two wall tiles wide.'),
     ely,
     study('F09', '23 St · Ely Avenue right arrow', ['a1', '23rd_Street_Ely_Avenue_Mosaic_Tile.jpg'],
         { ...elyName, ...exit('23RD ST', 'right') },
@@ -163,6 +166,13 @@ export const queensBoulevard = [
     study('F02', '169 St · Name tablet', ['09', '169th_Street_-_IND_Queens_Blvd_Mosaic.jpg'],
         ind('jamaica169', '169TH ST.'),
         'Just the large lettering appears here, with a very narrow 1 and a long bar beneath TH.'),
+    study('F01', '179 St · Platform ribbons', {
+        source: 'https://forgotten-ny.com/2025/07/passionist-retreat-house-sign/',
+        photoUrl: 'https://forgotten-ny.com/wp-content/gallery/179/P1310424.jpg',
+    }, {
+        style: 'ind', tablet: 'indMarker', background: 'jamaicaPlatform', wear: .25, palette: 1,
+        text: '179', colors: { field: '#decfba', letter: '#201d20' },
+    }, 'Look across the tracks for a small black number on cream. The blue band weaves behind the orange band just above the plaque.'),
     study('F01', '179 St · Monastery and Retreat House', {
         source: 'https://forgotten-ny.com/2025/07/passionist-retreat-house-sign/',
         photoUrl: 'https://forgotten-ny.com/wp-content/uploads/2025/07/monastery2.jpg',

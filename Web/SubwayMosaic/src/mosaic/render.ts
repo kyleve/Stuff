@@ -3,7 +3,7 @@ import { groutColor, isHistoricTablet, overheadLevel, stationOverhead } from './
 import type { Mosaic, View } from './layout.ts';
 import { isTrackWall } from './walls/canarsie-catalog.ts';
 import { backgroundFor } from './walls/catalog.ts';
-import { reflectsTube, softenDistance } from './walls/platform-depth.ts';
+import { softenDistance, stripHeight } from './walls/platform-depth.ts';
 import { periodFinish } from './walls/period-finish.ts';
 import { noise } from '../rendering/noise.ts';
 
@@ -102,12 +102,14 @@ function distances(ids: Uint32Array, width: number) {
 // The red channel drives displacement and bump shading. Green is the
 // roughness channel Three.js expects, so one texture can carry both.
 export function tileRelief(mosaic: Mosaic, view: View, width: number, height: number, wall = true) {
+    const heightAbove = wall ? stripHeight(mosaic) : 1.8;
     return {
         data: new Uint8ClampedArray(width * height * 2),
         pitch: width / view.width,
         top: view.y + mosaic.inset,
         // The material pass and wall shader share the same light source.
-        stripPower: !wall || reflectsTube(mosaic.design) ? overheadLevel(mosaic.design) / stationOverhead : 0,
+        stripHeight: heightAbove ?? 0,
+        stripPower: heightAbove ? overheadLevel(mosaic.design) / stationOverhead : 0,
         // A custom wallpaper can move the post away from the image center.
         post: wall && backgroundFor(mosaic.design) === 'woodside' ? mosaic.width / 2 - view.x : undefined,
     };
