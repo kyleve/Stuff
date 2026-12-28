@@ -1,5 +1,7 @@
 # Repository layout and test ownership
 
+**Historical plan.** [Phase 05](05-weekly-audit.md#outcome) records the earlier web and tool selection policy. See [Repository boundaries and test coverage](../2026-12-23-repository-boundaries/README.md#planning-checkpoint) for the current work.
+
 A stylesheet in the installer website can change an iOS snapshot. A stylesheet in Flyover’s website cannot. Putting both sites in `Web/` should make them easier to find while keeping that distinction visible to developers and CI.
 
 A contributor should be able to create a conventional module, register it with its build system and ask `./test` what will run. An unknown owner means a warning and full validation. If a proposed skip would omit a known consumer, the PR must stop even when the full suite passes. The weekly audit should show how often missing evidence forced broader runs, which omissions blocked PRs and which cases are worth fixing.
@@ -68,6 +70,10 @@ The classifier on #807 looked for a single category covering both edits. The pro
 - [Weekly reporting](05-weekly-audit.md#5-add-weekly-evidence-to-the-existing-tables) — Can retries, previews or a lost report inflate the apparent savings?
 
 ## Planning checkpoint
+
+**December 28, 2026.** At the owner’s request, [05](05-weekly-audit.md#resume-point) is superseded. [#819](https://github.com/kyleve/Stuff/pull/819) removed the selector that its remaining checks required. The later experiment in [#814](https://github.com/kyleve/Stuff/pull/814) closed without merging. Its [findings](https://github.com/kyleve/Stuff/blob/234062e862f356d2603dbcf98a566bffca14488d/Plans/2026-12-22-repository-ownership/LESSONS.md) remain available.
+
+### Earlier checkpoints
 
 **Phase 06** — On December 22 the owner requested a short follow-up and immediate execution after [#810](https://github.com/kyleve/Stuff/pull/810) fixed the main handoff and [#811](https://github.com/kyleve/Stuff/pull/811) cleaned up diagnostics. The lead owns review, integration, evidence and publication on `codex/ci-phase-6` in `8a1a/Stuff`, starting at `63f7d273f`. The lead integrates the [four steps](06-ci-and-distribution.md#steps) in order. Workers `retire06`, `speed06` and `graph06` return the CI cleanup, faster fixtures and native graph with focused results in that worktree. Leave the weekly audit unchanged.
 
@@ -199,7 +205,7 @@ How often would both browser suites run? Among the 24 most recent successful PR 
 
 ## Planning horizon
 
-Phase 06 is the current horizon. The five original phases have implementation detail. On December 22 the owner authorized the switch immediately after merging #808. Check the first ordinary PR, changed-main nightly and scheduled report on the new model as they arrive. The [phase 05 resume point](05-weekly-audit.md#resume-point) owns this follow-up.
+This series has no active work. [Phase 06](06-ci-and-distribution.md#outcome) shipped independently of the outstanding [phase 05 samples](05-weekly-audit.md#progress).
 
 ## Shared decisions
 
@@ -303,4 +309,4 @@ Initial proposal **Repository layout and test ownership** · `ea1f0eb1-19a9-4f72
 
 ## Outcome
 
-Phases 01–04 landed in [#808](https://github.com/kyleve/Stuff/pull/808). Use `./Apple/Apps/Where/install` and `./Apple/Apps/Where/archive` in private scripts. [Phase 05](05-weekly-audit.md#outcome) activates tool groups, site selection and the weekly investigation procedure. CircleCI runs hosted iOS and the selected web suites. GitHub verifies the web assignment, including an empty one.
+Phases 01–04 landed in [#808](https://github.com/kyleve/Stuff/pull/808). Use `./Apple/Apps/Where/install` and `./Apple/Apps/Where/archive` in private scripts. [Phase 05](05-weekly-audit.md#outcome) introduced tool groups, site selection and the weekly investigation procedure. [#812](https://github.com/kyleve/Stuff/pull/812) delivered the distribution follow-up.

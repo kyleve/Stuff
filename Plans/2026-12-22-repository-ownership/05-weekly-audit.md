@@ -1,15 +1,18 @@
 # 05 — Retire duplicated rules and investigate weekly fallbacks
 
-- Status: executing
+- Status: superseded
 - Depends on: [04 · Apple and specifications](04-apple-and-specifications.md) and the [01 evidence contract](01-explain-ownership.md)
+- Replaced by: [Full validation on CircleCI](../2026-12-23-repository-boundaries/07a-ci-migration.md#after-the-switch) and the [weekly CI cost audit](../../Tools/README.md#weekly-ci-cost-audit)
 - Shared context: [Overview](README.md)
 
 ## Summary
 
+**December 28, 2026.** [#819](https://github.com/kyleve/Stuff/pull/819) removed the selector and the nightly run that checked its decisions. The weekly cost audit still measures validation time and spend. The historical procedure below also called for counting skipped tests and explaining why the selector sometimes ran more tests.
+
 Duplicated CI rules can trigger unnecessary work or hide why a small change needed broad coverage.
 
 1. **Run the affected tool and web suites under existing required checks.** Uncertain ownership still calls for broader validation.
-2. **Show weekly costs, fallback reasons and missing evidence.** The first scheduled reports still need live inspection.
+2. **Show weekly costs, fallback reasons and missing evidence.**
 
 ## Which checks a Reports change should run
 
@@ -193,8 +196,8 @@ If a site exclusion loses coverage, restore all sites. If provider verification 
 - [x] Connect the selectors, one CircleCI Mac and the required GitHub verifier. Exercise mixed edits, retries, reuse and the nightly controller offline.
 - [x] Verify the merged collector, update the existing Tuesday audit and confirm its saved settings.
 - [x] Verify the combined provider check on [#809](https://github.com/kyleve/Stuff/pull/809) and reconcile the completed pipeline with the collector.
-- [ ] Check the next main push after the handoff fix and the first focused PRs, including an empty web assignment.
-- [ ] Check the next changed-main nightly and the first scheduled report against provider records.
+
+**Superseded before verification.** The outstanding comparisons covered the first main push after the fix, selected PRs with and without web tests, the next nightly run and the first scheduled report. The [cutover results](#cutover) cover a different sample.
 
 ## Execution record
 
@@ -245,8 +248,8 @@ The first [main push](https://github.com/kyleve/Stuff/actions/runs/51156819160) 
 
 ## Resume point
 
-Confirm both workers accept the next main push. Check an ordinary PR with no web work for a verified empty assignment, then check a selected site and the next changed-main nightly. Compare the first scheduled audit with the provider records and link any separate fixes. Keep [STU-407](https://linear.app/kve/issue/STU-407) in review until the outstanding evidence is recorded.
+No further samples for this policy. [STU-407](https://linear.app/kve/issue/STU-407) tracks the broader ownership and reporting goals. [Phase 08](../2026-12-23-repository-boundaries/08-affected-checks.md) remains an outline for discussion.
 
 ## Outcome
 
-The follow-up switches **Web Checks & Tests** to a Linux verifier. Zero or one CircleCI Mac executes the selected sites, and CircleCI retains all hosted iOS work. Tool Tests checks the required groups and their downstream consumers. The [manual full gate](../../Tools/README.md#manual-full-validation) starts on CircleCI and passes its pipeline ID to GitHub. Scheduled coverage and cost reports still need their first live inspection under this policy.
+[#809](https://github.com/kyleve/Stuff/pull/809) put selected sites on a shared CircleCI Mac and kept verification on GitHub. [#810](https://github.com/kyleve/Stuff/pull/810) fixed the [main push handoff](#main-push-handoff). The [cutover results](#cutover) document the checks completed under that policy. [#820](https://github.com/kyleve/Stuff/pull/820) later moved full validation to CircleCI.
