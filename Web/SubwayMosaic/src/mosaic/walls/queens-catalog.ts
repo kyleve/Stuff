@@ -23,7 +23,7 @@ export const queensWalls = {
         },
     }),
     steinwayUpper: band('Steinway St · Broadway in 2011', 'https://www.nycsubway.org/perl/show?130075', '#39353d', 0, {
-        bandSurface: 'satin', edge: '#241f26', glaze: '#e8e0d3', tubeHeight: 4.45, aboveBand: 'running', above: 5.3, below: 4,
+        bandSurface: 'satin', edge: '#241f26', glaze: '#e8e0d3', tubeHeight: 4.45, aboveBand: { bond: 'running' }, above: 5.3, below: 4,
         reflection: {
             target: 'platform', nearTubeSeparation: .297, tint: [1.02, .98, .97],
             main: { course: 1.86, power: 2.86, slope: -.007 },
@@ -58,6 +58,45 @@ export const queensWalls = {
             ambient: .22,
             key: { x: -6, y: 6.4, spreadX: 10.1, spreadY: 5.8, color: [.38, .39, .46] },
             fill: { x: .9, y: 2.7, spreadX: 9.5, spreadY: 5, color: [.28, .28, .23] },
+        },
+    }),
+    steinwayVault: band('Steinway St · 1998 vault', 'https://www.nycsubway.org/perl/show?1057', '#322f47', 0, {
+        bandSurface: 'satin', edge: '#1e1829', glaze: '#f3eeea', tubeHeight: 4.3,
+        above: 11.55, aboveBand: { bond: 'running', gap: 1 },
+        repeat: { streetGap: 5, posters: 'empty' },
+        vault: { height: 7.27, span: 14, offset: .18, finish: 'whitewash' },
+        base: {
+            kind: 'platform', courses: 12, view: { distance: 32, paving: '#7b7265', light: 'diffuse' },
+            stone: { granite: '#635d65' },
+        },
+        reflection: {
+            target: 'platform', nearTubeSeparation: .2, tint: [1, 1.02, 1.16],
+            main: { course: .49, power: 1.91, slope: -.021, span: { center: 2.1, radius: 9.15 } },
+        },
+        illumination: {
+            ambient: .35,
+            key: { x: 4.8, y: 4, spreadX: 10.6, spreadY: 14.2, color: [.69, .75, .84] },
+            fill: { x: -8.7, y: 1.4, spreadX: 6.9, spreadY: 12.2, color: [.31, .32, .28] },
+        },
+    }),
+    steinwayPlatform: band('Steinway St · 2009 platform', 'https://www.nycsubway.org/perl/show?107681', '#393552', 0, {
+        bandSurface: 'satin', edge: '#252437', glaze: '#f0e9e6', tubeHeight: 4.3,
+        above: 11.1, aboveBand: { bond: 'running', gap: 1 },
+        repeat: { streetGap: 3, posters: 'paired' },
+        vault: { height: 6.48, span: 14, offset: -.9, finish: 'smoke' },
+        base: {
+            kind: 'platform', courses: 12, view: { distance: 30, paving: '#563e36', light: 'diffuse' },
+            stone: { granite: '#897f83' },
+        },
+        reflection: {
+            target: 'platform', diffuserHeight: 2.34, tint: [.81, .98, 1.39],
+            main: { course: 2.4, power: 4.9, slope: -.004 },
+            second: { course: 2.49, power: 3.7, span: { center: 4.3, radius: 5.6, separation: 6.2 } },
+        },
+        illumination: {
+            ambient: .44,
+            key: { x: 2.6, y: 6.4, spreadX: 26.3, spreadY: 9.1, color: [.46, .54, .78] },
+            fill: { x: -17.1, y: 9.1, spreadX: 10.6, spreadY: 9.7, color: [.24, .25, .21] },
         },
     }),
     steinwayName: band('Steinway St · Name tablet', 'Steinway_Street_Station_Mosaic_Tile_004.jpg', '#413f4b', 0, {
@@ -145,7 +184,7 @@ export const queensWalls = {
         base: {
             kind: 'platform', courses: 12, view: { distance: 29, paving: '#807259', light: 'diffuse' },
             bench: { offset: .79, finish: 'walnut', timber: 'divided' },
-            stone: { offset: -1.5, spacing: 14, height: 3, step: { after: 13, direction: 'down' }, granite: '#b29e7e' },
+            stone: { sockets: { offset: -1.5, spacing: 14 }, height: 3, step: { after: 13, direction: 'down' }, granite: '#b29e7e' },
         },
         reflection: {
             target: 'platform', nearTubeSeparation: .265, tint: [.99, 1.04, 1.14],
@@ -166,7 +205,7 @@ export const queensWalls = {
         base: {
             kind: 'platform', courses: 12, view: { distance: 27.9, paving: '#6a6459', light: 'diffuse' },
             bench: { offset: 1.36, finish: 'stripped', timber: 'open' },
-            stone: { offset: -1.5, spacing: 14, step: { after: 13, direction: 'down' }, granite: '#d7ccc3' },
+            stone: { sockets: { offset: -1.5, spacing: 14 }, step: { after: 13, direction: 'down' }, granite: '#d7ccc3' },
         },
         reflection: {
             target: 'platform', nearTubeSeparation: .24, tint: [1.17, 1.04, .71],

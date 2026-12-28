@@ -5,8 +5,7 @@ import { disc, type WallContext, type WallSubject } from './geometry.ts';
 // Measure the nearest cover from the center of the tablet. The top
 // course can rise or drop under the stripe while the floor stays level.
 export interface PlatformStone {
-    offset: number;
-    spacing: number;
+    sockets?: { offset: number; spacing: number };
     height?: number;
     granite?: string;
     step?: { after: number; direction: 'up' | 'down' };
@@ -78,7 +77,7 @@ function pavingSlabs({ crop, tile }: WallContext, view: Projection, paving: numb
 // bright horizontal slots are visible even across the tracks.
 // https://commons.wikimedia.org/wiki/File:Clinton–Washington_Avenues_IND_Crosstown_1297.JPG
 function graniteCurb(
-    { sign, crop, tile }: WallContext, pitch: number, top: number, floor: number, { offset, spacing, step, granite }: PlatformStone,
+    { sign, crop, tile }: WallContext, pitch: number, top: number, floor: number, { sockets, step, granite }: PlatformStone,
 ) {
     const edge = sign.x + sign.width + (step?.after ?? 0) * pitch;
     const level = (x: number) => !step || x < edge ? top : top + (step.direction === 'up' ? -pitch : pitch);
@@ -91,6 +90,8 @@ function graniteCurb(
         tile(rectangle(x, y, width, floor - y), granite ?? '#978568', .76, 'curb');
         tile(rectangle(x, floor - .12 * pitch, width, .16 * pitch), '#382b20', .82, 'plaster');
     }
+    if (!sockets) return;
+    const { offset, spacing } = sockets;
     const period = spacing * pitch;
     const center = sign.x + sign.width / 2 + offset * pitch;
     const first = Math.ceil((crop.x - center - pitch) / period);

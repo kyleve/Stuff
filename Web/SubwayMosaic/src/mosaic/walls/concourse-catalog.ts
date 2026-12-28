@@ -2,11 +2,11 @@ import { band } from './band.ts';
 import { passagePitch } from './geometry.ts';
 
 const east167 = {
-    grid: 'concourseBrick', aboveBand: 'running', tubeHeight: 3, edge: '#121012',
+    grid: 'concourseBrick', aboveBand: { bond: 'running' }, tubeHeight: 3, edge: '#121012',
 } as const;
 
 const east170 = {
-    grid: 'concourseBrick', gap: 2, aboveBand: 'upright', edge: '#0c0f0e', tubeHeight: 2.3,
+    grid: 'concourseBrick', gap: 2, aboveBand: { bond: 'upright' }, edge: '#0c0f0e', tubeHeight: 2.3,
 } as const;
 
 export const concourseWalls = {
@@ -51,7 +51,7 @@ export const concourseWalls = {
         repeat: { badge: '167', centers: [{ before: 15.1 }] },
         base: {
             kind: 'platform', courses: 11, view: { distance: 27, paving: '#fff1dd' },
-            bench: { offset: .23, finish: 'oak' }, stone: { offset: -12.6, spacing: 31, granite: '#ad9f95' },
+            bench: { offset: .23, finish: 'oak' }, stone: { sockets: { offset: -12.6, spacing: 31 }, granite: '#ad9f95' },
         },
         reflection: {
             target: 'platform', nearTubeSeparation: .27, tint: [1.09, .98, .88],

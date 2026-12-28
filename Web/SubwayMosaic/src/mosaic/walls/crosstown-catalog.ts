@@ -434,7 +434,7 @@ export const crosstownWalls = {
             vault: { height: 6.2, span: 14, offset: 3.4, finish: 'iron' },
             base: {
                 kind: 'platform', courses: 10,
-                stone: { offset: -3, spacing: 14, step: { after: -1, direction: 'up' } },
+                stone: { sockets: { offset: -3, spacing: 14 }, step: { after: -1, direction: 'up' } },
             },
         }),
         reflection: {
@@ -471,7 +471,7 @@ export const crosstownWalls = {
             base: {
                 kind: 'platform', courses: 10, bench: { offset: -4.5, finish: 'amber' },
                 directory: { offset: 0, face: 'removed' },
-                stone: { offset: -3, spacing: 13.5, step: { direction: 'down', after: 4 } },
+                stone: { sockets: { offset: -3, spacing: 13.5 }, step: { direction: 'down', after: 4 } },
             },
         }),
         fixture: hangingTubes(5.68, 21, 7.55),
@@ -490,7 +490,7 @@ export const crosstownWalls = {
         ...band('Clinton–Washington · Clinton Av', 'Clinton_Washington_Crosstown_3_vc.jpg', '#a3ab87', 2, {
             ...hunter, edge: '#738368', glaze: '#f9e8d2', above: 12.5, sides: 5,
             vault: { height: 10.35, span: 17.65, offset: -1.9, finish: 'concrete' },
-            base: { kind: 'platform', courses: 10, stone: { offset: -1.5, spacing: 14 } },
+            base: { kind: 'platform', courses: 10, stone: { sockets: { offset: -1.5, spacing: 14 } } },
         }),
         fixture: hangingTubes(6.86, 22.1, 8.42),
         reflection: {
@@ -504,7 +504,7 @@ export const crosstownWalls = {
             ...hunter, edge: '#494832', glaze: '#e9ceb9',
             stop: { after: 4 }, above: 8.1, sides: { left: 3, right: 14 },
             vault: { height: 6.35, span: 14, offset: 3.5, finish: 'cream' },
-            base: { kind: 'platform', courses: 10, stone: { offset: 3, spacing: 14 } },
+            base: { kind: 'platform', courses: 10, stone: { sockets: { offset: 3, spacing: 14 } } },
         }),
         reflection: {
             target: 'platform' as const, diffuserHeight: 1.4,
@@ -529,7 +529,7 @@ export const crosstownWalls = {
                     // Retain the wide gaps in the shorter column.
                     right: ['WASHINGTON AV.', 'PRATT   INSTITUTE', 'ADELPHI  ACADEMY'],
                 } },
-                stone: { offset: -3, spacing: 13.5, step: { direction: 'down', after: 4 } },
+                stone: { sockets: { offset: -3, spacing: 13.5 }, step: { direction: 'down', after: 4 } },
             },
         }),
         illumination: {
@@ -542,7 +542,7 @@ export const crosstownWalls = {
         ...band('Clinton–Washington · Clinton', 'From_the_F_Train_td_(2019-10-23)_04_-_Clinton–Washington_Avenues.jpg', '#7f826d', 2, {
             ...hunter, edge: '#314e48', glaze: '#e0cfcb', sides: 4,
             repeat: { group: 'row', columns: 27.5, partner: { board: 'wide', text: 'WASHINGTON' } },
-            base: { kind: 'platform', courses: 15, stone: { offset: 7, spacing: 14 } },
+            base: { kind: 'platform', courses: 15, stone: { sockets: { offset: 7, spacing: 14 } } },
         }),
         reflection: {
             target: 'platform' as const,
@@ -559,7 +559,7 @@ export const crosstownWalls = {
         ...band('Clinton–Washington · Washington', 'From_the_F_Train_td_(2019-10-23)_05_-_Clinton–Washington_Avenues.jpg', '#707756', 2, {
             ...hunter, edge: '#314c40', glaze: '#bbaa98', above: 7.1,
             repeat: { group: 'row', columns: 27.5, partner: { board: 'narrow', text: 'CLINTON' } },
-            base: { kind: 'platform', courses: 15, stone: { offset: -6.5, spacing: 14 } },
+            base: { kind: 'platform', courses: 15, stone: { sockets: { offset: -6.5, spacing: 14 } } },
         }),
         reflection: {
             target: 'platform' as const,
@@ -613,7 +613,7 @@ export const crosstownWalls = {
     fultonPlain: {
         ...band('Fulton St · Name tablet', 'From_the_F_Train_td_(2019-10-23)_03_-_Fulton_Street.jpg', '#7b875b', 2, {
             ...hunter, edge: '#50634c', glaze: '#d7cfbc', above: 6.65, sides: 4,
-            base: { kind: 'platform', courses: 10, stone: { offset: .2, spacing: 13.9 } },
+            base: { kind: 'platform', courses: 10, stone: { sockets: { offset: .2, spacing: 13.9 } } },
         }),
         reflection: {
             target: 'platform' as const,
@@ -656,7 +656,7 @@ export const crosstownWalls = {
             step: { direction: 'down', after: 5, stagger: 3 },
             vault: { height: 5.64, span: 12.5, offset: 3.4, finish: 'concrete', rib: 'flush' },
             base: {
-                kind: 'platform', courses: 12, stone: { offset: -7.23, spacing: 14 },
+                kind: 'platform', courses: 12, stone: { sockets: { offset: -7.23, spacing: 14 } },
                 bench: { offset: 10.4, finish: 'rubbed' },
             },
             repeat: { group: 'four', name: 'FULTON', first: 24, columns: 26.5, spacing: 21 },

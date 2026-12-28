@@ -57,7 +57,8 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
         pitch, grid, area: { x, y, width, height: floor - y },
         replacement: exit?.replacement,
         upperBrick: wall.aboveBand && {
-            bond: wall.aboveBand, bottom: stripe.top + (wall.step?.direction === 'down' ? pitch : 0),
+            bond: wall.aboveBand.bond,
+            bottom: stripe.top + (wall.step?.direction === 'down' ? pitch : 0) - (wall.aboveBand.gap ?? 0) * pitch,
         },
         draw(context) {
             stripe.draw(context);

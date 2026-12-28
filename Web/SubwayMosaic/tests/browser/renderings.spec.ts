@@ -154,6 +154,7 @@ renderings('MTA mosaics and enamel plates', {
     bleecker: 'mosaic/Bleecker St',
     steinway: 'mosaic/Steinway St',
     conductorBoard: 'mosaic/Steinway St · 34 Av right',
+    steinwayPlatform: 'mosaic/Steinway St · 2009 platform',
     fortySix: 'mosaic/46 St',
     patchedExit: 'mosaic/46 St · Patched exit',
     queensBench: 'mosaic/46 St · 46 St left',

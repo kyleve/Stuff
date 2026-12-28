@@ -29,6 +29,11 @@ interface FlankingCaptions {
     gap: number;
 }
 
+interface StreetBays {
+    streetGap: number;
+    posters: 'empty' | 'paired';
+}
+
 interface BrickNumbers {
     badge: string;
     centers: readonly Column[];
@@ -40,7 +45,7 @@ interface ServiceBay {
     pipe: 'iron' | 'ivory';
 }
 
-export type CaptionBays = BrickNumbers | ServiceBay | RepeatedCaption | FlankingCaptions | GroupedPosters | CaptionPair;
+export type CaptionBays = BrickNumbers | ServiceBay | StreetBays | RepeatedCaption | FlankingCaptions | GroupedPosters | CaptionPair;
 
 interface Layout {
     margin?: { left: number; right: number };
@@ -58,6 +63,7 @@ export function captionBays(
     if (!bays) return;
     const { sign, bounds } = subject;
     if ('pipe' in bays) return serviceBay(subject, bays, foot);
+    if ('streetGap' in bays) return streetBays(subject, bays, foot);
     if ('badge' in bays) {
         // At 167 St the second number follows the step down. Two
         // short courses intervene, then the number sits in the next
@@ -132,6 +138,46 @@ export function captionBays(
     };
 }
 
+function streetSquares(name: string) {
+    return captionLetters(name).letters.filter(l => l.width)
+        .map(l => captionInk(l.key, { style: 'ind', tablet: 'indQueens' }));
+}
+
+// The small names beside the Steinway tablets omit ST. Leave one
+// course between the stripe and these captions. The posters end near
+// the outermost letter unless an added exit needs that space.
+// https://www.nycsubway.org/perl/show?1057
+// https://www.nycsubway.org/perl/show?107681
+function streetBays(
+    { sign, bounds, text, line2 }: WallSubject, { streetGap, posters }: StreetBays, foot: Foot,
+): Layout {
+    const name = [text, line2].filter(Boolean).join(' ');
+    const squares = streetSquares(name.replace(/ ST(?:REET)?\.?$/, ''));
+    const span = streetGap + squares.length;
+    const left = sign.x - span * pitch;
+    const right = sign.x + (Math.round(sign.width / pitch) + streetGap) * pitch;
+    const end = right + squares.length * pitch;
+    const paired = posters === 'paired';
+    const start = Math.min(bounds.x - pitch, left + (paired ? .16 : .75) * pitch);
+    const finish = Math.max(bounds.x + bounds.width + pitch, end - .16 * pitch);
+    return {
+        margin: { left: bounds.x - left + pitch, right: end + pitch - bounds.x - bounds.width },
+        curb: sign.y + 15 * pitch,
+        draw(context) {
+            for (const x of [left, right]) inscription(context, x, foot(x) + pitch, squares, '#100e10', '#ede7cf');
+            const y = sign.y + 2.62 * pitch;
+            if (!paired) return board(context, start - 15 * pitch, y, 15, 11);
+            for (const x of [start - 15 * pitch, finish]) {
+                board(context, x, y, 15, 11);
+                for (let i = 0; i < 2; i++) {
+                    const sheet = rectangle(x + (.14 + i * 7.41) * pitch, y + .14 * pitch, 7.34 * pitch, 10.68 * pitch);
+                    context.tile(sheet, i ? '#ada59e' : '#d4d0ce', .53, 'plaster');
+                }
+            }
+        },
+    };
+}
+
 // The short label starts just below the step. Its ordinal
 // shares a square and the period on the main tablet is omitted.
 // Move the whole bay past an unusually long exit or motif.
@@ -139,8 +185,8 @@ function serviceBay(
     { sign, bounds, text, line2 }: WallSubject, { nameAfter, spacing, pipe }: ServiceBay, foot: Foot,
 ): Layout {
     const name = [text, line2].filter(Boolean).join(' ');
-    const { letters, width } = captionLetters(name.replace(/\.$/, '') || name);
-    const squares = letters.filter(l => l.width).map(l => captionInk(l.key, { style: 'ind', tablet: 'indQueens' }));
+    const squares = streetSquares(name.replace(/\.$/, '') || name);
+    const width = squares.length;
     const edge = bounds.x + bounds.width;
     const after = Math.round(sign.width / pitch) + nameAfter;
     const start = Math.max(after, Math.ceil((edge - sign.x) / pitch) + 1);

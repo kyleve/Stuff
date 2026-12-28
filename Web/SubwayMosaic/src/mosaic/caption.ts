@@ -223,5 +223,5 @@ function row(squares: Square[], { width: pitch, height: face, brickCourse }: Cap
         } else drawSquares(squares, x, top, pitch, face, tile);
         return { x, y, width, height };
     }
-    return { width, height, draw, offset: -(setting?.shift ?? 0) * pitch };
+    return { width, height, draw, offset: (setting?.shift ?? 0) * pitch };
 }

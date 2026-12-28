@@ -7,19 +7,26 @@ import type { Design } from '../design.ts';
 // https://www.nycsubway.org/perl/show?27769
 // https://commons.wikimedia.org/wiki/File:46th_Street_Station_Mosaic_Tile_003.jpg
 const left = [
-    { id: 'bench46', title: 'One tile left', shift: 1 },
-    { id: 'early46', title: 'Two tiles left', shift: 2 },
+    { id: 'bench46', title: 'One tile left', shift: -1 },
+    { id: 'early46', title: 'Two tiles left', shift: -2 },
 ] as const;
 const right = [
     { id: 'patch46', title: 'Missing TH and S', shift: 0, patch: { first: 4, count: 2 } },
 ] as const;
 
-export type ExitTiles = (typeof left | typeof right)[number];
+// The left-pointing exit in the 2009 bay begins at the ninth joint,
+// one over from the left arrow under the 1998 tablet.
+// https://www.nycsubway.org/perl/show?107681
+const steinway = [{ id: 'offset34', title: 'One tile right', shift: 1 }] as const;
+
+export type ExitTiles = (typeof left | typeof right | typeof steinway)[number];
 type Subject = Pick<Design, 'tablet' | 'directions'>;
 
 export function exitChoices({ tablet, directions }: Subject): readonly ExitTiles[] {
-    if (tablet !== 'indQueens' || directions?.length !== 1 || directions[0].text !== '46TH ST') return [];
-    const arrow = directions[0].arrow;
+    if (directions?.length !== 1) return [];
+    const { arrow, text } = directions[0];
+    if (tablet === 'indSteinway' && text === '34TH AV' && arrow === 'left') return steinway;
+    if (tablet !== 'indQueens' || text !== '46TH ST') return [];
     return arrow === 'left' ? left : arrow === 'right' ? right : [];
 }
 

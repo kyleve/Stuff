@@ -39,7 +39,7 @@ type Repair = Column & (
 export function band(title: string, file: string, fill: string, palette: number, options: {
     rows?: number; edge?: string | null; pitch?: number; grid?: 'square' | 'halfRow' | 'longBrick' | 'concourseBrick';
     sides?: number | { left: number; right: number }; above?: number; below?: number; halfTiles?: boolean; repeat?: CaptionBays;
-    vault?: Vault; aboveBand?: UpperBond;
+    vault?: Vault; aboveBand?: { bond: UpperBond; gap?: number };
     base?: Platform | TrackBays;
     step?: Step; reflection?: BandLight | PlatformLight; illumination?: WallLighting;
     repairs?: readonly Repair[];

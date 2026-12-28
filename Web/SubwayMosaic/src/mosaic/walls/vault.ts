@@ -21,6 +21,8 @@ const finishes = {
     amber: { wall: '#43331c', reveal: '#80622a', ceiling: '#9c7c37', rib: '#a88941', edge: '#c49d55' },
     cream: { wall: '#41302a', reveal: '#6a5646', ceiling: '#98825f', rib: '#b39d78', edge: '#cbb391' },
     ivory: { wall: '#846045', reveal: '#a78970', ceiling: '#ddb998', rib: '#e2bd9c', edge: '#f2d2ad' },
+    whitewash: { wall: '#92887a', reveal: '#bfb3a6', ceiling: '#f2eaea', rib: '#cec5c2', edge: '#f2e8d7' },
+    smoke: { wall: '#22161b', reveal: '#372323', ceiling: '#615856', rib: '#564d4c', edge: '#8f8480' },
     concrete: { wall: '#413437', reveal: '#817977', ceiling: '#b8b1af', rib: '#eee9e5', edge: '#fffaf3' },
 };
 
