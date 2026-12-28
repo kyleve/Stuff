@@ -18,9 +18,9 @@ function row({ course, span, slope = 0, heightScale = 1, power }: PlatformStrip)
         const source = course + slope * x;
         const dy = y - source;
         const spread = 1 / (1 + .77 * dy * dy);
-        // The paired lamps stay distinct in the metal above the
-        // tiles. The broad wash from a strip would join them up.
-        if (steel && offset) {
+        // A pair of lamps narrower than a tile stays distinct in
+        // the steel. Wider banks of lights leave a broad wash.
+        if (steel && offset && scale > 1) {
             const dx = along + .88 * (level - y);
             return power * spread * spread / (1 + 1.84 * dx ** 2) ** 2;
         }
