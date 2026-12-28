@@ -248,5 +248,7 @@ export function stairway(design: Design, pitch: number, tile: PlaceTile) {
     if (second) line(second, 7.43 + 3 * (1 - lower), lower);
     arrow(cols, rows, design.tablet !== 'indStairRight', design.tablet !== 'indStairLeft', shape =>
         tile(shape.map(([x, y]) => [x * unit, y * unit]), 'letter'));
-    return { width, height: rows * unit, inset: 0, glassPitch: unit };
+    // Orange pieces in the double arrow range from brick red to amber.
+    // The brown, blue and green stairways have more uniform batches.
+    return { width, height: rows * unit, inset: 0, glass: { pitch: unit, variation: both ? 1 : .35 } };
 }

@@ -20,6 +20,7 @@ export interface Tile {
     shape: Polygon;
     material: Material;
     stencil?: true;
+    glassPitch?: number;
     x: number;
     y: number;
     rgb: [number, number, number];
@@ -37,7 +38,6 @@ export interface Mosaic {
     bounds: View;
     wallArea: View;
     wallTile: Size;
-    glassPitch: number;
     backing: View[];
     frame: ExportFrame;
 }
@@ -156,13 +156,7 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
         // tinting each segment independently where two curves meet.
         const ink = layer === 'paint' && material === 'letter' && elevation > 0;
         const tint = ink ? 0 : material === 'field' ? fieldTint : material === 'letter' || material === 'wall' || material === 'porcelain' ? 0.52 : 1;
-        // The orange double arrow has broad patches of light and dark
-        // glass. The darker station stairways have more uniform batches.
-        const variation = form === 'stair' && material === 'field'
-            ? design.tablet === 'indStairBoth' ? 1 : .35
-            : 0;
-        const batchShade = variation ? noise(.081 * x, .11 * y) * 94 * variation : 0;
-        const shade = batchShade + (dice() + dice() - 1) * (19 + 18 * variation) * tint;
+        const shade = (dice() + dice() - 1) * 19 * tint;
         const hue = (dice() - 0.5) * 13 * tint;
         const hex = parseInt(color.slice(1), 16);
         const rgb: Tile['rgb'] = [(hex >> 16) + shade + hue, ((hex >> 8) & 255) + shade, (hex & 255) + shade - hue];
@@ -259,6 +253,20 @@ export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
 
     const tablet = placeTablet(design, place);
     const { width, height, inset } = tablet;
+    // The tablet can have much coarser glass than the artwork below it.
+    // Set the finish before appending those pieces or applying hand paint.
+    if (tablet.glass) {
+        const { pitch, variation } = tablet.glass;
+        const dice = random(285);
+        for (const tile of tiles) {
+            tile.glassPitch = pitch;
+            if (tile.material !== 'field') continue;
+            const batch = noise(.081 * tile.x, .11 * tile.y);
+            const shade = (94 * batch + 32 * (dice() + dice() - 1)) * variation;
+            const [r, g, b] = tile.rgb;
+            tile.rgb = [r + shade, g + shade, b + shade];
+        }
+    }
     const strip = placeExtras(design, tablet, place);
     // Indices count only the foreground. Wider wallpaper crops prepend
     // more wall tiles, but the same stroke must still land on the same cut.
@@ -279,7 +287,7 @@ export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
     const pattern = stationWall(design, subject);
     const mosaic = {
         design, tiles, width, height, inset, bounds: subject.bounds, backing, frame,
-        wallArea: pattern.area, wallTile: wallTile(pattern), glassPitch: tablet.glassPitch ?? 1,
+        wallArea: pattern.area, wallTile: wallTile(pattern),
     };
     const wall: Tile[] = [];
     const backdrop = placer(wall, colors, design, 'wall');
