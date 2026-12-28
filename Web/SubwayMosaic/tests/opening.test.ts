@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { catalog, matches, searchTerms, series, tryText } from '../src/editor/catalog.ts';
+import { catalog, matches, searchTerms, series, previewLettering } from '../src/editor/catalog.ts';
 import { openingStops } from '../src/mosaic/opening.ts';
 import { compose, framing } from '../src/mosaic/layout.ts';
 import { render } from '../src/mosaic/render.ts';
@@ -16,8 +16,9 @@ void test('the opening route has 28 distinct editable stops including the origin
     assert.deepEqual(new Set(members.map(s => s.name)), new Set(openingStops));
     assert.equal(openingStops[17], '72 St · Historic panel');
     assert.equal(openingStops[25], '125 St · Viaduct');
+    const preview = previewLettering('Test 33rd St');
     const walls = new Set(members.map(entry => {
-        const sample = tryText(entry.design, 'Test 33rd St')!;
+        const sample = preview(entry.design)!;
         assert.ok(!('kind' in sample) && sample.background && entry.source);
         assert.ok(backgrounds[sample.background].photo.startsWith('https://'));
         return sample.background;

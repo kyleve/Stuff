@@ -2,7 +2,7 @@ import { previews } from './previews.ts';
 import { byId } from '../rendering/painting.ts';
 import { systems, renderExample, type DesignFamily, type Rendering } from '../signs/agencies.ts';
 import type { Artwork } from '../signs/signs.ts';
-import { catalog, collections, matches, searchTerms, series, tryText, type Entry } from './catalog.ts';
+import { catalog, collections, matches, searchTerms, series, previewLettering, type Entry } from './catalog.ts';
 
 const storageKey = 'station-type.favorites';
 
@@ -101,6 +101,7 @@ export function setupLibrary(
         const sequence = group?.sequence;
         if (sequence) filtered.sort((a, b) => sequence.indexOf(a.name) - sequence.indexOf(b.name));
         const lettering = custom.checked ? text.value.trim() : '';
+        const preview = previewLettering(lettering);
         const hasAdaptation = lettering && filtered.some(({ design }) =>
             !('kind' in design) && design.tablet === 'broadway');
         for (const entry of filtered) {
@@ -111,7 +112,7 @@ export function setupLibrary(
                 flatUnavailable = true;
                 continue;
             }
-            const design = tryText(entry.design, lettering);
+            const design = preview(entry.design);
             if (design) {
                 const node = card(entry, renderExample(design, mode.value as Rendering));
                 if (group?.history && entry.note) {

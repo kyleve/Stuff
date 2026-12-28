@@ -1,7 +1,7 @@
 import { readStreet, streetLink } from '../src/streets/street.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { catalog, collections, matches, searchTerms, series, tryText } from '../src/editor/catalog.ts';
+import { catalog, collections, matches, searchTerms, series, previewLettering } from '../src/editor/catalog.ts';
 import { editableLink, readDesign } from '../src/mosaic/links.ts';
 import { bayLink, readBay } from '../src/signs/bay/bay-links.ts';
 import { readSign, signLink } from '../src/signs/sign-links.ts';
@@ -35,13 +35,16 @@ void test('the Broadway and museum collections follow the station across sign fa
 
 void test('preview lettering fits editable links and leaves the original untouched', () => {
     const address = 'https://example.org/';
+    const preview = previewLettering('Sunset');
+    const tooLong = previewLettering('x'.repeat(80));
+    const empty = previewLettering('  ');
     for (const entry of catalog) {
         const original = structuredClone(entry.design);
-        const sample = tryText(entry.design, 'Sunset');
+        const sample = preview(entry.design);
         assert.ok(sample, entry.id);
         assert.deepEqual(entry.design, original);
-        assert.equal(tryText(entry.design, 'x'.repeat(80)), undefined);
-        assert.equal(tryText(entry.design, '  '), entry.design);
+        assert.equal(tooLong(entry.design), undefined);
+        assert.equal(empty(entry.design), entry.design);
         if (!('kind' in sample)) {
             assert.equal(readDesign(new URL(editableLink(sample, address)).hash)?.text, 'SUNSET');
         } else if (sample.kind === 'street') {

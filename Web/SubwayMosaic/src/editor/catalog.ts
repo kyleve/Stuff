@@ -4,7 +4,7 @@ import { exampleStops } from '../archive/mappings.ts';
 import { routes } from '../mosaic/stations.ts';
 import { histories, lostCollections } from '../mosaic/history.ts';
 import { openingStops } from '../mosaic/opening.ts';
-import { indForm, isHistoricTablet, trackPanelFrame, lettering, maxLength, styles } from '../mosaic/design.ts';
+import { indForm, isHistoricTablet, trackPanelFrame, lettering, maxLength, styles, type Design } from '../mosaic/design.ts';
 import { balanceLines } from '../mosaic/lines.ts';
 import { systems, systemFor, allFamilies, bayStyle, examplesFor, familyKeys } from '../signs/agencies.ts';
 import { validateBay } from '../signs/bay/bay-links.ts';
@@ -209,29 +209,43 @@ export function matches(entry: Entry, terms: string[]) {
 
 // Only the primary label changes. Keep station-specific hardware, arrows,
 // route discs and finishes, and never truncate a name to force a fit.
-export function tryText(design: Artwork, text: string): Artwork | undefined {
+export function previewLettering(text: string) {
     const name = text.trim();
-    if (!name) return design;
-    if (!('kind' in design)) {
-        const input = lettering(name, maxLength * 2);
-        if (input.error) return;
-        const wrap = input.text.length > maxLength || (design.line2 && input.text.includes(' '));
-        const [first, second] = wrap ? balanceLines(input.text, design) : [input.text, ''];
-        return {
-            ...design, tablet: design.tablet === 'panel' ? 'broadway' : design.tablet,
-            text: first, line2: second || undefined, layout: second ? design.layout ?? 'equal' : undefined,
-        };
+    const input = lettering(name, maxLength * 2);
+    // One keystroke can update hundreds of cards. Measure a given frame
+    // once for this name, without sharing the stations' colors or exits.
+    const splits = new Map<string, [string, string]>();
+    function split(design: Design) {
+        const key = [design.style, design.tablet, design.ordinals, design.layout].join('/');
+        let lines = splits.get(key);
+        if (!lines) {
+            lines = balanceLines(input.text, design);
+            splits.set(key, lines);
+        }
+        return lines;
     }
-    if (design.kind === 'street') {
-        const sample = { ...design, name };
-        return validateStreet(sample) ? undefined : sample;
-    }
-    if (design.kind === 'bay') {
-        const sample = { ...design, name };
-        return validateBay(sample) ? undefined : sample;
-    }
-    const sample = design.kind === 'wayfinding'
-        ? { ...design, rows: design.rows.map((row, i) => i === 0 ? { ...row, text: name } : row) }
-        : { ...design, name };
-    return validateSign(sample) ? undefined : sample;
+    return function preview(design: Artwork): Artwork | undefined {
+        if (!name) return design;
+        if (!('kind' in design)) {
+            if (input.error) return;
+            const wrap = input.text.length > maxLength || (design.line2 && input.text.includes(' '));
+            const [first, second] = wrap ? split(design) : [input.text, ''];
+            return {
+                ...design, tablet: design.tablet === 'panel' ? 'broadway' : design.tablet,
+                text: first, line2: second || undefined, layout: second ? design.layout ?? 'equal' : undefined,
+            };
+        }
+        if (design.kind === 'street') {
+            const sample = { ...design, name };
+            return validateStreet(sample) ? undefined : sample;
+        }
+        if (design.kind === 'bay') {
+            const sample = { ...design, name };
+            return validateBay(sample) ? undefined : sample;
+        }
+        const sample = design.kind === 'wayfinding'
+            ? { ...design, rows: design.rows.map((row, i) => i === 0 ? { ...row, text: name } : row) }
+            : { ...design, name };
+        return validateSign(sample) ? undefined : sample;
+    };
 }
