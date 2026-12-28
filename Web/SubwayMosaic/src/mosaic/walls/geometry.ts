@@ -64,6 +64,9 @@ export interface PlatformStrip {
     course: number;
     power: number;
     slope?: number;
+    // A narrow panel can reflect alongside a much taller diffuser.
+    // The scale applies to the height of its image on each material.
+    heightScale?: number;
     // Two groups of lamps can leave a dark gap over the name.
     span?: { center: number; radius: number; separation?: number };
 }
@@ -91,6 +94,9 @@ export interface Spot {
 
 export type StripLighting = {
     spot?: never;
+    // Focused lamp reflections on the glass can fall outside a
+    // broad strip. Each takes its own position and spread in courses.
+    glassSpots?: readonly Spot[];
     polishedLetters?: boolean;
     main: PlatformRow;
     // A second lamp shares the first one's tint. An opaque panel

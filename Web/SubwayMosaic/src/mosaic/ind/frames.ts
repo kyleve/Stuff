@@ -98,7 +98,8 @@ const frames = {
     indSpringAngled: { ...replacement, title: 'Spring St · Angled R', setting: 'charlton' },
     indCanal: { ...replacement, title: 'Canal St · Blue frame', setting: 'canal', fieldFinish: 'smooth' },
     indCanalTrack: {
-        ...replacement, title: 'Canal St · Black frame', setting: 'express', fieldFinish: 'smooth', finish: 'polished',
+        title: 'Canal St · Black frame', form: 'downtown', setting: 'express', captionFace: 'crosstown',
+        fieldFinish: 'smooth', finish: 'polished',
     },
     indPenn: { ...penn, title: 'Penn Station', border: 'double' },
     indPennEarly: { ...penn, title: 'Penn Station, single border', border: 'single' },

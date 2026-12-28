@@ -255,6 +255,27 @@ void test('an end-on lamp can reach the wall outside the horizontal strip withou
     assert.ok(map.data.subarray(1).every(value => !value));
 });
 
+void test('a lamp reflected on glass can fall outside the panel or share a piece with its colored image', () => {
+    const mosaic = compose({ ...initial, gloss: 1 });
+    const light = {
+        target: 'platform', diffuserHeight: 4, main: { course: -4, power: 1 },
+        second: { course: 3, power: 3, heightScale: .25, panelColor: [1, .49, .01] },
+        glassSpots: [{ center: 0, course: 3, spreadX: 1, spreadY: 2, power: 1 }],
+    } as const;
+    const map = reflectionMap(light, 3);
+    const glint = platformGlint(mosaic, light, 1, map);
+    const tile = { ...mosaic.tiles[0], material: 'field', gloss: 1, tiltX: 0, tiltY: 0 } as const;
+    const x = mosaic.width / 2;
+    const y = 3 * mosaic.wallTile.height - mosaic.inset;
+    glint(0, tile, x, y, 0, 0, 0, 0, true, 1);
+    glint(1, tile, x, y + mosaic.wallTile.height, 0, 0, 0, 0, true, 1);
+    glint(2, { ...tile, material: 'wall' }, x, y + mosaic.wallTile.height, 0, 0, 0, 0, false, 1);
+    const [lamp, panel, beyond, spill, porcelain, tint] = map.data;
+    assert.ok(lamp && panel && lamp + panel === 255);
+    assert.ok(beyond && !spill);
+    assert.equal(porcelain + tint, 0);
+});
+
 void test('a bright lamp and panel share the available reflection in proportion to their intensities', () => {
     const mosaic = compose({ ...initial, gloss: 1 });
     const light = {

@@ -21,7 +21,14 @@ export function platformGlint(
     const power = 2.1 * (mosaic.design.gloss ?? .5) * energy / (.51 + energy);
     if (!source.spot) return stripGlint(mosaic, source, power, map);
     const wall = source.porcelain && stripGlint(mosaic, { main: source.porcelain }, power, map);
-    return spotGlint(mosaic, source.spot, power, map.data, wall);
+    const lamp = spotLight(mosaic, source.spot);
+    return (
+        i: number, tile: Tile, x: number, y: number, u: number, v: number, cloud: number, rough: number,
+        glass: boolean, coverage: number, footprint = 0, rim = 0,
+    ) => {
+        if (wall && !glass) return wall(i, tile, x, y, u, v, cloud, rough, glass, coverage, footprint, rim);
+        map.data[i] = 255 * power * lamp(tile, x, y, u, v, cloud, rough, glass, footprint) * coverage;
+    };
 }
 
 function stripGlint(
@@ -43,16 +50,19 @@ function stripGlint(
     // using the combined peak so we can skip the normal and texture
     // samples for most of the surrounding wall and wallpaper.
     const peak = source.main.power + (source.second?.power ?? 0);
-    const halo = Math.sqrt(Math.max(0, Math.cbrt(peak / cutoff) - 1) / porcelain);
+    const tallest = Math.max(source.main.heightScale ?? 1, source.second?.heightScale ?? 1);
+    const halo = tallest * Math.sqrt(Math.max(0, Math.cbrt(peak / cutoff) - 1) / porcelain);
 
-    function strip({ course, span, power: intensity, slope = 0 }: PlatformStrip) {
+    function strip({ course, span, power: intensity, slope = 0, heightScale = 1 }: PlatformStrip) {
+        const glassFocus = spread / (heightScale * heightScale);
+        const wallFocus = porcelain / (heightScale * heightScale);
         const center = span?.center ?? 0;
         const offset = (span?.separation ?? 0) / 2;
         const scale = span ? 1 / span.radius : 0;
         return (x: number, y: number, glass: boolean) => {
             const d = (Math.abs(x - center) - offset) * scale;
             const angle = y - course - slope * x;
-            const reach = angle * angle * (glass ? spread : porcelain);
+            const reach = angle * angle * (glass ? glassFocus : wallFocus);
             // A finite panel ends above the shadow on the adjacent
             // courses. Only a bare tube leaves a long, faint tail.
             const falloff = glass && soft ? Math.max(0, 1 - reach) ** 2
@@ -60,6 +70,7 @@ function stripGlint(
             return intensity * Math.max(0, 1 - d * d) * (glass ? falloff : falloff * falloff * falloff);
         };
     }
+    const spots = source.glassSpots?.map(spot => spotLight(mosaic, spot));
     const pairs = source.main.pairs && reflectedPairs(source.main.pairs);
     const main = strip(source.main);
     const second = source.second && strip(source.second);
@@ -74,7 +85,10 @@ function stripGlint(
         const course = (y + mosaic.inset) / mosaic.wallTile.height;
         // Lamps across the platform can lie entirely outside the
         // horizontal strip. Cull each against its own bounds.
-        const overhead = pairs && !glass ? pairs(tile, along, course, u, v, cloud, rough, rim) : 0;
+        let overhead = pairs && !glass ? pairs(tile, along, course, u, v, cloud, rough, rim) : 0;
+        if (glass && spots) {
+            for (const lamp of spots) overhead += lamp(tile, x, y, u, v, cloud, rough, glass, footprint);
+        }
         if (!glass && !overhead) {
             // Tilt, surface ripple and cloud noise can each move a
             // highlight. The final term covers a sloped bank of lights.
@@ -234,26 +248,23 @@ function reflectedPairs(pairs: readonly TubePair[]) {
 // the TH. It spreads down the glossy exit tiles. On the curved
 // glass each facet catches a distinct, nearly round point.
 // https://www.nycsubway.org/perl/show?27769
-function spotGlint(
-    mosaic: Mosaic, spot: Spot, energy: number, data: Uint8ClampedArray, wall?: ReturnType<typeof stripGlint>,
-) {
+function spotLight(mosaic: Mosaic, spot: Spot) {
     const { width, height } = mosaic.wallTile;
     const cx = mosaic.width / 2 + spot.center * width;
     const cy = spot.course * height - mosaic.inset;
     const rx = width * spot.spreadX, ry = height * spot.spreadY;
     return (
-        i: number, tile: Tile, x: number, y: number, u: number, v: number, cloud: number, rough: number,
-        glass: boolean, coverage: number, footprint = 0, rim = 0,
+        tile: Tile, x: number, y: number, u: number, v: number, cloud: number, rough: number,
+        glass: boolean, footprint: number,
     ) => {
-        if (wall && !glass) return wall(i, tile, x, y, u, v, cloud, rough, glass, coverage, footprint, rim);
         const dx = (x - cx) / rx;
-        if (Math.abs(dx) > 3) return;
+        if (Math.abs(dx) > 3) return 0;
         const dy = (y - cy) / ry;
-        if (Math.abs(dy) > 3) return;
+        if (Math.abs(dy) > 3) return 0;
         const a = dx + .47 * tile.tiltX + .096 * cloud;
         const b = dy + .32 * tile.tiltY + .082 * rough;
         const falloff = Math.max(0, 1 / (1 + a * a + b * b) - .105);
-        if (!falloff) return;
+        if (!falloff) return 0;
         const shine = tile.gloss * tile.gloss;
         let strength: number;
         if (glass && spot.shape === 'strip') {
@@ -282,6 +293,6 @@ function spotGlint(
             const lobe = 1 / (1 + 12 * (u + .33 * tile.tiltX) ** 2 + 4 * (v + .7 * tile.tiltY) ** 2);
             strength = contrast * (.45 + .68 * shine + .17 * rough + .36 * cloud + .8 * lobe);
         }
-        data[i] = 255 * energy * spot.power * strength * coverage * falloff ** 2;
+        return spot.power * strength * falloff ** 2;
     };
 }

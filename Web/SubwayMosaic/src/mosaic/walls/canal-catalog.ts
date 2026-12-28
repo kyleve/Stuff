@@ -18,9 +18,23 @@ export const canalWalls = {
     canalExpress: band('Canal St · Express tracks', 'IND_Eighth_Canal_Street_Mosaic_Name_Tablet.jpg', '#14234a', 1, {
         rows: 3, beside: 0, edge: '#030203', bandSurface: 'glazed', glaze: '#e1e0dc',
         sides: 3, above: 3.6, below: 4, tubeHeight: 2.9, reflection: {
-            target: 'platform', tint: [.74, .84, 1.03], diffuserHeight: 3.22,
-            main: { course: 2, power: .76, slope: -.017, span: { center: -11.5, radius: 3.5 } },
-            second: { course: 5.15, power: .26, slope: -.042, span: { center: -.5, radius: 9.15, separation: 22.21 } },
+            target: 'platform', tint: [.78, .91, 1.15], diffuserHeight: 3.87,
+            // The blue return at left reflects a pair of lamps. A much
+            // narrower amber streak breaks over the white row below the S.
+            main: {
+                course: 5.56, power: .19, slope: -.021, span: { center: 5.68, radius: 8.5, separation: 12.67 },
+                pairs: [{ top: [-15.96, .87], bottom: [-12.88, 1.17], separation: 1.01, power: .62 }],
+            },
+            second: {
+                course: 7.32, power: 2.88, slope: -.13, span: { center: 7.72, radius: 1.51 },
+                heightScale: .312, panelColor: [1.15, .49, .013],
+            },
+            glassSpots: [
+                { center: -11.43, course: 2.22, spreadX: 1.62, spreadY: .81, power: .7 },
+                { center: -5.49, course: .84, spreadX: .84, spreadY: .4, power: .47 },
+                { center: -1.5, course: 1.52, spreadX: 1.92, spreadY: 1.27, power: .32, shape: 'strip' },
+                { center: 2.67, course: 2.54, spreadX: 1.36, spreadY: .176, power: .58, shape: 'strip' },
+            ],
         },
         illumination: {
             ambient: .55,
