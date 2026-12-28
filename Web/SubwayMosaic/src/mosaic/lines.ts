@@ -8,6 +8,7 @@ import { bandLine } from './ind-band.ts';
 import { markerLine } from './ind-marker.ts';
 import { museumLine } from './museum-letters.ts';
 import { stairLine } from './ind-stairs.ts';
+import { passageLine } from './ind/passage-letters.ts';
 import { guideLine } from './ind-guide.ts';
 import {
     canarsieArrow, isCanarsie, lettering, maxLength, ordinalKeys, trackPanelFrame,
@@ -161,8 +162,9 @@ interface Measure {
 
 function measureLine(text: string, design: Lettering): Measure {
     if (design.tablet === 'mosaicPier') return pierLine(text);
-    const form = indFrame(design.tablet)?.form;
-    switch (form) {
+    const frame = indFrame(design.tablet);
+    switch (frame?.form) {
+        case 'passage': return passageLine(text, frame.shaft);
         case 'band': return bandLine(text);
         case 'ribbon': return ribbonLine(text);
         case 'marker': return markerLine(text);
@@ -171,7 +173,7 @@ function measureLine(text: string, design: Lettering): Measure {
         case 'museum': return museumLine(text);
         case 'stair': return stairLine(text);
         case 'penn': case 'lower': case 'name': case undefined: return nameLine(text, design);
-        default: return form satisfies never;
+        default: return frame satisfies never;
     }
 }
 

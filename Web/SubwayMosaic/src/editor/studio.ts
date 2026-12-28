@@ -6,7 +6,7 @@ import type { BaySign } from '../signs/bay/bay-art.ts';
 import { setupBayControls, visibleBay } from './bay-controls.ts';
 import { bayLink, readBay, validateBay } from '../signs/bay/bay-links.ts';
 import { reflectsTube } from '../mosaic/walls/platform-depth.ts';
-import { indFrame } from '../mosaic/ind/frames.ts';
+import { hasRim, indFrame } from '../mosaic/ind/frames.ts';
 import { borderless, canarsieArrow, colorsFor, finishKeys, groutColor, overheadLevel, initial, printed, isHistoricTablet, princeStreet, lettering, maxLength, maxPaint, panelName, styles, tablets, tabletStyle, type Design, type Direction, type Motif, type Style, type Tablet, type TileColor } from '../mosaic/design.ts';
 import type { Painting } from '../rendering/paint.worker.ts';
 import { fullscreenFrame, setupFullscreen, shadePanel } from './fullscreen.ts';
@@ -148,7 +148,7 @@ function updatePalette() {
     const palette = colorsFor(design);
     const frame = indFrame(design.tablet);
     const mixed = frame?.form === 'name' && frame.grid.mixed;
-    const rim = frame?.form === 'penn' && frame.border === 'double';
+    const rim = hasRim(frame);
     for (const input of colors) {
         const key = input.dataset.color as TileColor | 'grout';
         input.parentElement!.hidden = key === 'outer'

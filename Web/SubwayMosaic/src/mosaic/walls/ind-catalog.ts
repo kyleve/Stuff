@@ -26,6 +26,9 @@ export const indWalls = {
     pennEarly: band('34 St · Penn in 1999', 'https://www.nycsubway.org/perl/show?692', '#68212c', 3, {
         beside: 0, sides: 6, rows: 3, edge: null, glaze: '#e6e6ea',
     }),
+    pennPassage: band('34 St · Garden passage', '34_Street_IND_MSG_vc.jpg', '#572024', 3, {
+        ...polishedBand, edge: '#100e0d', sides: 3, glaze: '#ece5da',
+    }),
     green: band('Carroll St', 'IND_Carroll_Street_Mosaic.jpg', '#20532c', 2, { edge: '#0f341d' }),
     maize: band('Nostrand Av', 'IND_Fulton_Nostrand_Avenue_Mosaic_Name_Tablet.jpg', '#d99220', 4, { edge: '#743a23', rows: 3 }),
 

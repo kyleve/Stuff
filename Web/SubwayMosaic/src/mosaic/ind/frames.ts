@@ -28,6 +28,7 @@ export type Frame = {
     | { form: 'lower'; face: 'eighth'; spacing: 'lower'; stacked: boolean }
     | { form: 'squares'; arrangement?: 'spaced' | 'framed' }
     | { form: 'band'; row: 0 | 1 | 2 }
+    | { form: 'passage'; shaft: 'split' | 'below'; arrow: 'left' | 'right' }
     | { form: 'guide'; arrow: 'left' | 'right' }
     | { form: 'stair'; arrow: StairArrow }
     | { form: 'museum' | 'marker' | 'ribbon' }
@@ -37,6 +38,7 @@ const standard = { form: 'name', face: 'tablet', grid: { rows: 19, padding: 10, 
 const polished = { finish: 'polished', numerals: 'eighth' } as const;
 const eighth = { ...polished, form: 'name', face: 'eighth', grid: { rows: 19, padding: 12, alignment: 'left' } } as const;
 const penn = { form: 'penn', finish: 'convex', numerals: 'eighth' } as const;
+const passage = { form: 'passage', finish: 'convex', numerals: 'eighth' } as const;
 const lower = { ...polished, form: 'lower', face: 'eighth', spacing: 'lower' } as const;
 
 // The keys are serialized in links. Keep labels and rendering choices
@@ -56,6 +58,10 @@ const frames = {
     },
     indPenn: { ...penn, title: 'Penn Station', border: 'double' },
     indPennEarly: { ...penn, title: 'Penn Station, single border', border: 'single' },
+    indGardenLeft: { ...passage, title: 'Garden arrow left', shaft: 'split', arrow: 'left' },
+    indGardenRight: { ...passage, title: 'Garden arrow right', shaft: 'split', arrow: 'right' },
+    indPennLeft: { ...passage, title: '33 St arrow left', shaft: 'below', arrow: 'left' },
+    indPennRight: { ...passage, title: '33 St arrow right', shaft: 'below', arrow: 'right' },
     indHarlem: { ...eighth, title: 'Harlem wide spacing', face: 'harlem' },
     indConcourse: { ...standard, title: 'Concourse Line', face: 'concourse' },
     indMuseum: { title: 'Museum, tile exit', form: 'museum', numerals: 'museum' },
@@ -89,6 +95,10 @@ export type IndTablet = keyof typeof frames;
 export const indTablets = Object.fromEntries(
     Object.entries(frames).map(([key, frame]) => [key, 'IND · ' + frame.title]),
 ) as Record<IndTablet, string>;
+
+export function hasRim(frame?: Frame) {
+    return frame?.form === 'penn' && frame.border === 'double' || frame?.form === 'passage' && frame.shaft === 'split';
+}
 
 export function isIndTablet(id?: string): id is IndTablet {
     return !!id && Object.hasOwn(frames, id);

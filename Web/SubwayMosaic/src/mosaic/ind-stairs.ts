@@ -7,7 +7,7 @@ import { indGlyph } from './ind.ts';
 // The small signs by the stairs span two courses of square wall tile.
 // One stroke is one piece thick, including the thin turns of O and S.
 // https://commons.wikimedia.org/wiki/File:170th_Street_Station_02.jpg
-function stairGlyph(key: string) {
+export function stairGlyph(key: string) {
     const { glyph, face, box, stroke, slash } = letterCuts();
     function arc(x: number, y: number, r: number, start: number, end: number) {
         // The bends use narrower wedges than the straight strokes.
@@ -198,11 +198,14 @@ export function stairLine(text: string) {
 
 // Each tip is two fans of glass. The tail is a notched rectangle
 // two pieces high, centered on the single-course shaft.
-function arrow(cols: number, rows: number, left: boolean, right: boolean, place: (shape: Polygon) => void) {
-    const margin = Math.max(3, Math.round(cols * (cols < 50 ? .108 : .09)));
-    const span = cols - 2 * margin;
-    const end = Math.min(8, Math.floor(span / 3));
-    const y = rows - (left && right ? 1.5 : 2);
+export function stairArrow(
+    cols: number, rows: number, direction: StairArrow, place: (shape: Polygon) => void,
+    ends?: { margin: number; length: number },
+) {
+    const margin = ends?.margin ?? Math.max(3, Math.round(cols * (cols < 50 ? .108 : .09)));
+    const end = ends?.length ?? Math.min(8, Math.floor((cols - 2 * margin) / 3));
+    const both = direction === 'both' || direction === 'compact';
+    const y = rows - (both ? 1.5 : 2);
     for (let i = margin + end; i < cols - margin - end; i++) place(rectangle(i, y - .5, 1, 1));
     function tip(head: boolean, flip: boolean) {
         const x = (t: number) => flip ? cols - margin - t : margin + t;
@@ -224,8 +227,8 @@ function arrow(cols: number, rows: number, left: boolean, right: boolean, place:
                 [x(end - .54), y + (head ? 1.14 : 1) * side], edge(end - 1, side)]);
         }
     }
-    tip(left, false);
-    tip(right, true);
+    tip(direction !== 'right', false);
+    tip(direction !== 'left', true);
 }
 
 export function stairway(design: Design, direction: StairArrow, pitch: number, tile: PlaceTile) {
@@ -248,7 +251,7 @@ export function stairway(design: Design, direction: StairArrow, pitch: number, t
     const line = inlay(width, unit, tile);
     line(first, second ? .66 : compact ? .88 : both ? 2 : 1.28);
     if (second) line(second, 7.43 + 3 * (1 - lower), lower);
-    arrow(cols, rows, direction !== 'right', direction !== 'left', shape =>
+    stairArrow(cols, rows, direction, shape =>
         tile(shape.map(([x, y]) => [x * unit, y * unit]), 'letter'));
     // Orange pieces in the double arrow range from brick red to amber.
     // The brown, blue and green stairways have more uniform batches.

@@ -85,6 +85,7 @@ export function inlay(width: number, unit: number, place: PlaceTile, align = (x:
                 place(shape.map(([u, v]) => [left + (x + u) * unit * scale, (top + v * scale) * unit]), 'letter');
             }
         }
+        return { left, right: left + length * unit * scale };
     };
 }
 
@@ -107,15 +108,15 @@ export function glassField({ cols, rows, courses, border, align }: Panel, pitch:
     const edge = border === 'double' ? pitch / 2 : 0;
     surround(width, height, 0, rim, rim, edge ? 'rim' : 'outer', tile);
     if (edge) surround(width, height, rim, edge, pitch, 'outer', tile);
-    const draw = glassGrid(cols, rows, width / cols, unit, tile, align);
+    const draw = inlay(cols, 1, glassGrid(cols, rows, width / cols, unit, tile), align);
     return { width, height, inset: rim + edge, unit, draw };
 }
 
 // Measure the inscription in pieces, then map the cuts to the actual
 // widths and heights of the installed glass, including the border joints.
-export function glassGrid(cols: number, rows: number, step: number, unit: number, tile: PlaceTile, align?: (x: number) => number) {
+export function glassGrid(cols: number, rows: number, step: number, unit: number, tile: PlaceTile) {
     for (let j = 0; j < rows; j++) {
         for (let i = 0; i < cols; i++) tile(rectangle(i * step, j * unit, step, unit), 'field');
     }
-    return inlay(cols, 1, (shape, color) => tile(shape.map(([x, y]) => [x * step, y * unit]), color), align);
+    return (shape: Polygon) => tile(shape.map(([x, y]) => [x * step, y * unit]), 'letter');
 }

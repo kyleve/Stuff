@@ -1,6 +1,6 @@
 import { random } from '../rendering/geometry.ts';
 import { groutColor, isHistoricTablet, overheadLevel } from './design.ts';
-import { indFrame } from './ind/frames.ts';
+import { hasRim, indFrame } from './ind/frames.ts';
 import type { Mosaic, View } from './layout.ts';
 import { isTrackWall } from './walls/canarsie-catalog.ts';
 import { backgroundFor, isExpressWall } from './walls/catalog.ts';
@@ -180,7 +180,7 @@ function paintTiles(
     const polish = min(1, 1.6 * energy) * gloss ** 2;
     const convex = profile?.finish === 'convex';
     const polished = profile?.finish === 'polished';
-    const ceramicRim = profile?.form === 'penn';
+    const ceramicRim = hasRim(profile);
     const reflectionCenter = mosaic.design.line2 ? .47 : .26;
     const borderLight = energy * (ind ? .36 : .16);
     for (let row = 0, i = 0; row < height; row++) {
