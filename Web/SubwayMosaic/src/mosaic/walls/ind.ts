@@ -8,32 +8,36 @@ import { pennConduit, pennNumbers, tubeRail } from './penn.ts';
 import { repeatCaption } from './eighth-marker.ts';
 import { indWalls, type IndWall } from './ind-catalog.ts';
 
+// A rail can extend the crop above the stripe. Measure the colored
+// courses from the sign so adding that headroom cannot move the band.
+function bandBounds(id: IndWall, signY: number) {
+    const { rows, edgeHeight, grid, gap = 1, beside, pitch } = indWalls[id];
+    const courses = rows + 2 * edgeHeight;
+    const spacing = gap * wallTile({ grid, pitch: 1 }).height;
+    const offset = beside ?? -(spacing + courses);
+    return { top: signY + offset * pitch, bottom: signY + (offset + courses) * pitch };
+}
+
 export function indArea(id: IndWall, subject: WallSubject): View {
     const { sign, bounds } = subject;
     const wall = indWalls[id];
-    const { rows, gap = 1, beside, grid, pitch, sides, below, edgeHeight } = wall;
+    const { pitch, sides, below } = wall;
     const margin = sides * pitch;
-    // Most bands sit above the sign. At Penn Station the stripe meets
-    // the name on both sides, with one white course above the tablet.
-    const spacing = gap * wallTile({ grid, pitch: 1 }).height;
-    const courses = beside === undefined ? spacing + (rows + 2 * edgeHeight) : 1;
-    const headroom = 'fixture' in wall ? wall.fixture.height + pitch : courses * pitch;
-    const y = sign.y - headroom;
+    const stripe = bandBounds(id, sign.y);
+    const rail = 'fixture' in wall ? wall.fixture.height : 0;
+    const y = Math.min(stripe.top, sign.y - (rail + pitch));
     const wallEnd = bounds.x + bounds.width;
     // Zero-margin exports must include the stripe and wall numbers
     // even when a single short caption replaces the name tablet.
-    const stripe = beside === undefined ? 0 : beside + rows + 2 * edgeHeight;
     const minimum = 'badgeRow' in wall ? wall.badgeRow + 1 : id === 'elmhurstHospital' ? 3 : 0;
-    const bottom = Math.max(bounds.y + bounds.height, sign.y + Math.max(stripe, minimum) * pitch) + pitch;
+    const bottom = Math.max(bounds.y + bounds.height, stripe.bottom, sign.y + minimum * pitch) + pitch;
     const limit = Math.max(bottom, sign.y + sign.height + below * pitch);
     const right = id === 'elmhurstHospital' ? hospitalEdge(subject) + 15 * pitch : wallEnd;
     return { x: bounds.x - margin, y, width: right - bounds.x + margin * 2, height: limit - y };
 }
 
-function band(id: IndWall, context: WallContext) {
-    const { sign, area, crop, tile } = context;
-    const { rows, edge, edgeHeight, fill, bandSurface, pitch, beside, halfTiles } = indWalls[id];
-    const y = beside === undefined ? area.y : sign.y + beside * pitch;
+function band(id: IndWall, { sign, crop, tile }: WallContext, y: number) {
+    const { rows, edge, edgeHeight, fill, bandSurface, pitch, halfTiles } = indWalls[id];
     const h = halfTiles ? pitch / 2 : pitch;
     const count = halfTiles ? 2 * rows : rows;
     function course(top: number, height: number, color: string) {
@@ -54,7 +58,7 @@ function band(id: IndWall, context: WallContext) {
 // The two borders step down independently on the upper level at 145 St.
 // Between the steps the yellow field briefly grows to three courses.
 // https://commons.wikimedia.org/wiki/File:145th_Street_Station_001.jpg
-function steppedBand({ sign, area, crop, tile }: WallContext) {
+function steppedBand({ sign, crop, tile }: WallContext, top: number) {
     const { pitch, edge, fill, bandSurface } = indWalls.upper145;
     const first = Math.floor((crop.x - sign.x) / pitch);
     const corner = Math.round(sign.width / pitch) + 4;
@@ -62,13 +66,13 @@ function steppedBand({ sign, area, crop, tile }: WallContext) {
         const x = sign.x + i * pitch;
         const upper = i < corner + 3 ? 0 : 1;
         const lower = i < corner ? 2 : 3;
-        const put = (y: number, h: number, color: string) => tile(rectangle(x, area.y + y * pitch, pitch, h * pitch), color, 0, bandSurface);
+        const put = (y: number, h: number, color: string) => tile(rectangle(x, top + y * pitch, pitch, h * pitch), color, 0, bandSurface);
         put(upper, .5, edge);
         put(lower + .5, .5, edge);
         for (let row = upper; row < lower; row++) put(row + .5, 1, fill);
     }
     for (const [x, y] of [[corner, 2.5], [corner + 3, 0]]) {
-        tile(rectangle(sign.x + x * pitch, area.y + y * pitch, pitch / 2, pitch), edge, 0, bandSurface);
+        tile(rectangle(sign.x + x * pitch, top + y * pitch, pitch / 2, pitch), edge, 0, bandSurface);
     }
 }
 
@@ -76,10 +80,11 @@ export function indWall(id: IndWall, context: WallContext) {
     const { sign, tile } = context;
     const wall = indWalls[id];
     const { pitch, repeat } = wall;
-    if (id === 'upper145') steppedBand(context);
-    else band(id, context);
+    const { top } = bandBounds(id, sign.y);
+    if (id === 'upper145') steppedBand(context, top);
+    else band(id, context, top);
     if (repeat) repeatCaption(context, repeat);
-    if (id === 'pennRed') pennConduit(context);
+    if (id === 'pennRed') pennConduit(context, top);
     if ('fixture' in wall) tubeRail(context, pitch, wall.fixture);
     if ('badge' in wall) pennNumbers(context, wall.badge, wall.badgeRow);
     if (id === 'seventh') {

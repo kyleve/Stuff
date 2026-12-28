@@ -5,8 +5,8 @@ import { disc, indSquare as pitch, type TubeRail, type WallContext } from './geo
 // In this section of the old wall the silver conduit crosses the first
 // red course. The clamps alternate above and below the pipe.
 // https://www.nycsubway.org/perl/show?693
-export function pennConduit({ sign, area, crop, tile }: WallContext) {
-    const y = area.y + .38 * pitch;
+export function pennConduit({ sign, crop, tile }: WallContext, bandTop: number) {
+    const y = bandTop + .38 * pitch;
     const step = 12 * pitch;
     const first = Math.floor((crop.x - sign.x) / step);
     for (let n = first; sign.x + n * step < crop.x + crop.width; n++) {
