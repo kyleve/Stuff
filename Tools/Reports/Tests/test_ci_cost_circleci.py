@@ -348,8 +348,9 @@ class PullRequestCostTests(unittest.TestCase):
             ],
         )
 
-    def test_only_a_retry_from_before_the_window_can_lack_a_pr_pipeline(self):
-        lost = self.workflow(40, name="PR validation", status="failed")
+    def test_only_a_retry_from_before_the_window_can_lack_a_pipeline(self):
+        # A renamed attempt may disappear from search as well as the job map.
+        lost = self.workflow(11516, name="Renamed", status="failed")
         run = self.run_record(self.workflow(100, name="PR validation"))
         responses = [{"data": [run]}, {"pipeline_id": run["id"]}]
         with self.assertRaisesRegex(ValueError, lost["id"]):
@@ -361,6 +362,18 @@ class PullRequestCostTests(unittest.TestCase):
             {"id": previous, "created_at": "2026-11-15T23:59:59Z"},
         )
         self.assertEqual(rows, [Check(self.start, 806, 100, 30, 30)])
+
+    def test_a_success_on_another_trigger_cannot_count_as_validation(self):
+        for name, event in (
+            ("PR validation", "api"),
+            ("Upper lint", "push"),
+            ("Manual validation", "push"),
+            ("Main validation", "api"),
+        ):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, name):
+                self.prices.clear()
+                run = self.run_record(self.workflow(20, name=name), event=event)
+                self.read({"data": [run]})
 
     def test_a_missing_control_cannot_pass_as_a_new_only_pr(self):
         control = self.workflow(11516, status="failed")

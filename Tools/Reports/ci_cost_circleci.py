@@ -14,6 +14,12 @@ from Tools.circleci_pipeline import uuid
 NATIVE = "iOS CI"
 FULL = "PR validation"
 UPPER = "Upper lint"
+VALIDATION_EVENTS = {
+    FULL: "pull_request",
+    UPPER: "pull_request",
+    "Main validation": "push",
+    "Manual validation": "api",
+}
 # A single reporting window can include all three layouts and a rollback.
 HISTORICAL = {NATIVE, "Select workflows", "Web CI"}
 
@@ -268,9 +274,10 @@ def pr_checks(start, end, project, workflows):
     for run, event, started in _runs(scope):
         charges = list(_charges(run, prices, end))
         names = {item["name"] for item, _, _ in charges}
+        for name in names & VALIDATION_EVENTS.keys():
+            if VALIDATION_EVENTS[name] != event["type"]:
+                raise ValueError(f"{name} reported for {event['type']}")
         if event["type"] != "pull_request":
-            if names & {FULL, UPPER}:
-                raise ValueError(f"PR validation reported for {event['type']}")
             continue
         [pr] = event["vcs"]["pull_requests"]
         number = pr["number"]
@@ -298,11 +305,10 @@ def pr_checks(start, end, project, workflows):
                 raise ValueError(f"Missing comparison control for {run['id']}")
             yield _check(started, number, charges)
 
-    # A retry can be in this Insights window while its original pipeline
-    # predates run search. Check this only for unclaimed validation IDs.
+    # A retry may belong to a pipeline from before the reporting window.
+    # Check every leftover ID. A missing attempt may also have changed names.
     for key, (name, _, _) in prices.items():
-        if name in HISTORICAL | {FULL, UPPER}:
-            pipeline = uuid(_api(f"api/v2/workflow/{key}")["pipeline_id"])
-            owner = _api(f"api/v2/pipeline/{pipeline}")
-            if owner["id"] != pipeline or _time(owner["created_at"]).date() >= start:
-                raise ValueError(f"Missing pipeline attempt for {name} charge {key}")
+        pipeline = uuid(_api(f"api/v2/workflow/{key}")["pipeline_id"])
+        owner = _api(f"api/v2/pipeline/{pipeline}")
+        if owner["id"] != pipeline or _time(owner["created_at"]).date() >= start:
+            raise ValueError(f"Missing pipeline attempt for {name} charge {key}")
