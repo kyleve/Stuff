@@ -6,7 +6,7 @@ import { isCanarsieWall, isTrackWall } from './canarsie-catalog.ts';
 import { canarsieWall, trackWall } from './canarsie.ts';
 import { pierWall } from './bushwick.ts';
 import { dualArea, dualWall } from './dual.ts';
-import { brickCourse, concourseBrick, indSquare, passagePitch, wallTile, type Wall, type WallContext, type WallSubject } from './geometry.ts';
+import { brickCourse, concourseBrick, indSquare, passagePitch, columnOrigin, wallTile, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 import { isMidtownWall } from './midtown-catalog.ts';
 import { midtownWall } from './midtown.ts';
 import { lowerLevel } from './lower-level.ts';
@@ -177,10 +177,11 @@ export function layWall(wall: Wall, design: Design, context: WallContext, place:
     if (id !== 'city' && id !== 'viaduct' && id !== 'bushwickPier' && !isVintage(id)) {
         // The stripe beside Penn starts halfway down a wall square.
         // The white courses and the little 34s meet at its lower edge.
+        const left = columnOrigin(sign.x, wall);
         const origin = sign.y + (wall.grid === 'halfRow' ? h / 2 : 0);
         const top = Math.max(wall.upperBrick?.bottom ?? crop.y, crop.y);
         for (let row = Math.floor((top - origin) / h); row * h + origin < bottom; row++) {
-            const start = sign.x - ((row & 1) === stagger ? w / 2 : 0);
+            const start = left - ((row & 1) === stagger ? w / 2 : 0);
             const y = row * h + origin;
             const behind = y >= sign.y && y + h <= sign.y + sign.height;
             if (extend && behind) continue;

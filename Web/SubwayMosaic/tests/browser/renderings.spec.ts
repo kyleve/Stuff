@@ -143,6 +143,12 @@ renderings('IND Canal Street', {
     canalStriped: 'mosaic/Canal St · Striped board in 2007',
 });
 
+renderings('IND Chambers Street', {
+    chambersLights: 'mosaic/Chambers St · Platform lights',
+    chambersStep: 'mosaic/Chambers St · Red reflection',
+    chambersTen: 'mosaic/Chambers St · Ten cars in 1998',
+});
+
 renderings('IND Penn Station', {
     penn: 'mosaic/34 St – Penn Station',
     pennLights: 'mosaic/34 St · Across the tracks',

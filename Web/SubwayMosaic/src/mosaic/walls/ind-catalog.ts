@@ -1,5 +1,6 @@
 import { indSquare } from './geometry.ts';
 import { band, polishedBand } from './band.ts';
+import { chambersWalls } from './chambers-catalog.ts';
 import { canalWalls } from './canal-catalog.ts';
 import { springWalls } from './spring-catalog.ts';
 import { westFourthWalls } from './west-fourth-catalog.ts';
@@ -53,6 +54,7 @@ export const indWalls = {
     ...westFourthWalls,
     ...springWalls,
     ...canalWalls,
+    ...chambersWalls,
     ...concourseWalls,
     ...crosstownWalls,
 

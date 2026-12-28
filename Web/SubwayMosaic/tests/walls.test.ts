@@ -414,6 +414,18 @@ void test('wall repeats follow the edited caption and palette at each platformâ€
     assert.ok(!long.tiles.some(tile => tile.wallSurface === 'ink'));
 });
 
+void test('a long Chambers edit moves the post beside the name and leaves space before the next copy', () => {
+    const preset = stations.find(s => s.design.background === 'chambersStep')!.design;
+    const text = 'STATEN ISLAND';
+    const wall = compose({ ...preset, text, fullPlatform: true });
+    const pitch = wall.wallTile.width;
+    const posts = wall.tiles.filter(t => t.wallSurface === 'steel' && t.x > 0);
+    const first = Math.min(...posts.flatMap(t => t.shape.map(([x]) => x)));
+    const next = Math.min(...wall.tiles.filter(t => t.wallSurface === 'ink' && t.x > 0).map(t => t.x));
+    assert.ok(first > wall.width && first < wall.width + 3 * pitch);
+    assert.equal(Math.floor(next / pitch), 42);
+});
+
 void test('the old Canal St layer shows the last three occupied squares, including a whole ordinal', () => {
     for (const background of ['canalLayers', 'canalSeam'] as const) {
         const preset = stations.find(s => s.design.background === background)!.design;

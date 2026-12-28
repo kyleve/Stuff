@@ -43,13 +43,13 @@ type Repair = Column & (
 // Photographs show the glaze as installed, including later replacements.
 // https://www.nycsubway.org/wiki/IND_Station_Tile_Colors
 export function band(title: string, file: string, fill: string, palette: number, options: {
-    rows?: number; edge?: string | null; pitch?: number; grid?: 'square' | 'halfRow' | 'longBrick' | 'concourseBrick';
+    rows?: number; edge?: string | null; pitch?: number; grid?: 'square' | 'halfRow' | 'halfColumn' | 'longBrick' | 'concourseBrick';
     sides?: number | { left: number; right: number }; above?: number; below?: number; halfTiles?: boolean; repeat?: CaptionBays;
     vault?: Vault; aboveBand?: { bond: UpperBond; gap?: number };
     base?: Platform | TrackBays | Partition;
     step?: Step; reflection?: BandLight | PlatformLight; illumination?: WallLighting;
     repairs?: readonly Repair[];
-    glaze?: string; tubeHeight?: number; surface?: 'track'; bandSurface?: 'glazed' | 'satin';
+    glaze?: string; tubeHeight?: number; surface?: 'track' | 'satin'; bandSurface?: 'glazed' | 'satin';
 } & (
     | { gap?: number; beside?: never; endGap?: never; stop?: Column }
     | { beside: number; gap?: never; endGap?: number; stop?: never }

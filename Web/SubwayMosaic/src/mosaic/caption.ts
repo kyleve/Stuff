@@ -8,6 +8,7 @@ import { lowerExits } from './lower-level.ts';
 import { stairLine } from './ind-stairs.ts';
 import { indGlyph } from './ind.ts';
 import { canalInk } from './ind/canal-ink.ts';
+import { chambersInk } from './ind/chambers-ink.ts';
 import { crosstownInk } from './ind/crosstown-ink.ts';
 import { numberInk } from './ind-numbers.ts';
 
@@ -29,8 +30,8 @@ export function captionLetters(text: string, keepSpace = false) {
 
 export function captionInk(key: string, design: Pick<Design, 'tablet' | 'style'>) {
     const face = indFrame(design.tablet)?.captionFace;
-    if (face === 'canal') {
-        const marks = canalInk(key);
+    if (face === 'canal' || face === 'chambers') {
+        const marks = face === 'canal' ? canalInk(key) : chambersInk(key);
         if (marks) return marks;
     }
     // The street exits at 167 and 170 St share the flared numbers

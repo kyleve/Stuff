@@ -3,7 +3,7 @@ import type { View } from '../layout.ts';
 
 // All cuts share the tablet's coordinate system. The wall can extend beyond
 // the visible crop, but moving that crop must never shift the tile courses.
-export type WallSurface = 'smalti' | 'granite' | 'paving' | 'curb' | 'bronze' | 'cement' | 'plaster' | 'vault' | 'ink' | 'glazed' | 'track' | 'satin' | 'wood' | 'matteWood' | 'varnishedWood' | 'uprightWood' | 'rubbedWood' | 'oak';
+export type WallSurface = 'smalti' | 'granite' | 'paving' | 'curb' | 'bronze' | 'cement' | 'steel' | 'plaster' | 'vault' | 'ink' | 'glazed' | 'track' | 'satin' | 'wood' | 'matteWood' | 'varnishedWood' | 'uprightWood' | 'rubbedWood' | 'oak';
 
 // Maximum distance, in drawing units, that the ceramic shader
 // samples the relief map on either side of the current pixel.
@@ -11,7 +11,7 @@ export const reliefReach = .4;
 
 // Pieces in these reliefs model changes of depth in a continuous surface.
 export function seamless(surface: WallSurface | undefined) {
-    return plastered(surface) || surface === 'cement' || surface === 'bronze' || wooden(surface);
+    return plastered(surface) || surface === 'cement' || surface === 'steel' || surface === 'bronze' || wooden(surface);
 }
 
 export function plastered(surface: WallSurface | undefined) {
@@ -118,11 +118,28 @@ export type StripLighting = {
     | { diffuserHeight?: never; nearTubeSeparation?: number }
 );
 
+// Broad sheets of pressed tile show separate images on the face
+// and on the rounded edges at the joints. A train across the track
+// can add a second color, measured from the right of the name.
+export interface CabLights {
+    route: Readonly<Point>;
+    tail: Readonly<Point>;
+    post: Readonly<Point>;
+}
+
+export interface RolledLighting {
+    rolled: PlatformStrip;
+    second?: (PlatformStrip & { panelColor?: never }) | {
+        panelColor: LightPool['color'];
+        cab: CabLights;
+    };
+}
+
 export type PlatformLight = {
     target: 'platform';
     // Linear RGB, independent of the room light.
     tint?: LightPool['color'];
-} & (StripLighting | {
+} & (StripLighting | RolledLighting | {
     spot: Spot;
     // A separate lamp can reflect in the surrounding porcelain
     // while the glass catches the spot.
@@ -168,18 +185,25 @@ export interface Wall {
     horizon?: number;
     tubeMask?: TubeMask;
     pitch: number;
-    grid: 'square' | 'halfRow' | 'brick' | 'longBrick' | 'concourseBrick' | 'upright';
+    grid: 'square' | 'halfRow' | 'halfColumn' | 'brick' | 'longBrick' | 'concourseBrick' | 'upright';
     upperBrick?: { bond: UpperBond; bottom: number };
     // Replaced tiles occupy the original grid and share its joints.
     replacement?: (column: number, row: number) => { color: string; surface: WallSurface } | undefined;
     draw?: (context: WallContext) => void;
 }
 
+// Chambers' caption starts halfway across the white tile above it.
+// The name and the purple stripe each keep their own vertical joints.
+// https://commons.wikimedia.org/wiki/File:R179_C_Train_011.jpg
+export function columnOrigin(x: number, { pitch, grid }: Pick<Wall, 'grid' | 'pitch'>) {
+    return grid === 'halfColumn' ? x - pitch / 2 : x;
+}
+
 // On the Concourse Line the pitch follows the square tiles in the band.
 // The staggered bricks below are shorter, even beside a full-height caption.
 export function wallTile({ grid, pitch }: Pick<Wall, 'grid' | 'pitch'>) {
     switch (grid) {
-        case 'square': case 'halfRow': return { width: pitch, height: pitch };
+        case 'square': case 'halfRow': case 'halfColumn': return { width: pitch, height: pitch };
         case 'brick': return { width: 2 * pitch, height: pitch };
         case 'longBrick': return { width: 2 * pitch, height: .6 * pitch };
         // At 170 St nineteen squares in the band line up with

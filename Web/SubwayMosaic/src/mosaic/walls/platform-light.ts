@@ -1,3 +1,4 @@
+import { rolledGlint } from './rolled-light.ts';
 import { noise } from '../../rendering/noise.ts';
 import type { Mosaic, Tile } from '../layout.ts';
 import type { PlatformLight, PlatformStrip, Spot, StripLighting, TubePair } from './geometry.ts';
@@ -19,6 +20,7 @@ export function platformGlint(
     mosaic: Mosaic, source: PlatformLight, energy: number, map: ReturnType<typeof reflectionMap>,
 ) {
     const power = 2.1 * (mosaic.design.gloss ?? .5) * energy / (.51 + energy);
+    if ('rolled' in source) return rolledGlint(mosaic, source, power, map.data);
     if (!source.spot) return stripGlint(mosaic, source, power, map);
     const wall = source.porcelain && stripGlint(mosaic, { main: source.porcelain }, power, map);
     const lamp = spotLight(mosaic, source.spot);

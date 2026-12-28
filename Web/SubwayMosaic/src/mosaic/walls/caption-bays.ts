@@ -1,5 +1,6 @@
 import { rectangle, type Polygon } from '../../rendering/geometry.ts';
 import { captionInk, captionLetters } from '../caption.ts';
+import { chambersBays, type ChambersBay } from './chambers.ts';
 import { canalJoint, canalPosts } from './canal-wall.ts';
 import { accessCovers } from './access.ts';
 import { vaultJoint, type Vault } from './vault.ts';
@@ -51,7 +52,7 @@ interface ServiceBay {
     pipe: 'iron' | 'ivory';
 }
 
-export type CaptionBays = { canal: 1999 | 2011 | 2013 } | SquarePlaques | BrickNumbers | ServiceBay | StreetBays | RepeatedCaption | FlankingCaptions | GroupedPosters | CaptionPair;
+export type CaptionBays = { chambers: ChambersBay } | { canal: 1999 | 2011 | 2013 } | SquarePlaques | BrickNumbers | ServiceBay | StreetBays | RepeatedCaption | FlankingCaptions | GroupedPosters | CaptionPair;
 
 interface Layout {
     replacement?: Wall['replacement'];
@@ -67,6 +68,11 @@ type Foot = (x: number) => number;
 export function captionBays(subject: WallSubject, bays: CaptionBays | undefined, foot: Foot): Layout | undefined {
     if (!bays) return;
     const { sign, bounds } = subject;
+    if ('chambers' in bays) return {
+        draw(context, bottom) {
+            repeatCaption(context, chambersBays(context, bottom, bays.chambers));
+        },
+    };
     if ('canal' in bays) {
         if (bays.canal === 1999) return {
             draw(context, bottom) {
@@ -265,7 +271,10 @@ function lettering(text: string) {
 // edit. A suffix may share one square and a space may occupy a whole one.
 // The neighboring ink and ground follow the palette, but only the central
 // inscription is paintable and belongs in the transparent export.
-export function repeatCaption(context: WallContext, { columns, neighbor, alternateOffset = 0 }: RepeatedCaption, foot?: Foot) {
+export function repeatCaption(
+    context: WallContext, { columns, neighbor, preceding, alternateOffset = 0 }: RepeatedCaption & { preceding?: Polygon[][] },
+    foot?: Foot,
+) {
     const { sign, crop, caption } = context;
     const shift = Math.abs(alternateOffset);
     if (!caption || caption.squares.length >= columns - shift) return;
@@ -277,7 +286,8 @@ export function repeatCaption(context: WallContext, { columns, neighbor, alterna
     const first = Math.ceil((crop.x - sign.x - width - shift * pitch) / step);
     for (let i = first; sign.x + i * step - shift * pitch < crop.x + crop.width; i++) {
         if (!i) continue;
-        const squares = other && (neighbor.pattern === 'all' || i % 2) ? other : caption.squares;
+        const squares = preceding && i === -1 ? preceding
+            : other && (neighbor.pattern === 'all' || i % 2) ? other : caption.squares;
         // Add the half-course offset before scaling. At West 4 the
         // next name starts exactly on the step. Rounding down even
         // slightly would place it under the previous course.

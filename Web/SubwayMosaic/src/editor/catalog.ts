@@ -142,6 +142,12 @@ export const collections: Collection[] = [
         includes: item => item.stop === 'A34',
     },
     {
+        name: 'Chambers St · Church Street',
+        note: 'A C · Compare the fresh tile in 1998 with the stepped band and reflected lights in 2024.',
+        history: true,
+        includes: item => item.stop === 'A36',
+    },
+    {
         name: '34 St · Penn Station',
         note: 'Eighth Avenue · Compare the two name tablets, the little 34s and the arrows to Madison Square Garden.',
         history: true,

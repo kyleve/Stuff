@@ -117,6 +117,7 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
     const ceiling = backdrop?.vault && limewash(backdrop.vault, mosaic, wear);
     const source = backdrop?.reflection;
     const rail = relief && source?.target === 'rail' ? source : undefined;
+    const rolled = source?.target === 'platform' && 'rolled' in source;
     const glints = relief?.reflection;
     const platform = glints && source?.target === 'platform'
         ? platformGlint(mosaic, source, energy, glints) : undefined;
@@ -197,6 +198,7 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
             const variation = rough * .028 + fleck * .016 + cloud * .012 + chip;
             const joint = variation + (satin ? .028 : flush ? .034 : glass ? (tile.glass ?? ordinary).joint / 2
                 : large ? (tile.ceramicJoint ?? .12) / 2 : .03);
+            const steel = tile.wallSurface === 'steel';
             const bronze = tile.wallSurface === 'bronze';
             const plaster = plastered(tile.wallSurface);
             const wood = wooden(tile.wallSurface);
@@ -298,11 +300,11 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
                         (.16 + 1.83 * tile.gloss ** 2) * spot ** 3;
                 }
             }
-            if (platform && !cast && !unglazed) {
+            if (platform && (!cast || steel) && !unglazed) {
                 // Light from the far platform survives a shadow on
                 // the wall. Send it to the shader separately from the dye.
                 platform(i, tile, x, y, u, v, cloud, rough, glass,
-                    amount * (1 - .86 * edge), mix / (pitch * unit), rim);
+                    amount * (1 - .86 * edge), (rolled ? 1 : mix) / (pitch * unit), rim);
             } else if (polished && polish && glass) {
                 // A second reflection breaks across the upper part of the
                 // polished glass. Each square catches its own strip of it.
@@ -360,6 +362,11 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
                 const above = layer[k - shadowOffset];
                 if (above !== grout) face -= 19 * max(0, mosaic.tiles[above].elevation - tile.elevation);
             }
+            if (steel) {
+                // The brushing runs the length of the metal cover.
+                face = 6 * rough + 19 * noise(3.1 * x, .055 * y) + 8 * dust;
+                glaze = bevel = 0;
+            }
             if (bronze) {
                 const grain = 21 * rough + 18 * fleck + 20 * cloud + 12 * dust;
                 const oxide = clamp((cloud + fleck - .35) * 3) * wear;
@@ -395,6 +402,7 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
                 face *= .56;
             } else if (fine) bevel *= .54;
             if (satin) {
+                if (rolled) glaze = 0;
                 // The newer satin squares sit almost flush with their
                 // pale joints and have little color variation across a face.
                 face *= .45;
@@ -438,7 +446,7 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
                 const matte = unglazed || plaster || wood || (track && wall && cast) ||
                     paving || tile.wallSurface === 'granite' || tile.wallSurface === 'curb';
                 const roughness = polishedWood ? .46 - .15 * gloss + .13 * wear + .04 * cloud
-                    : matte ? .78 : bronze ? .69 - .15 * edge + .09 * cloud
+                    : steel ? .396 + .059 * cloud : matte ? .78 : bronze ? .69 - .15 * edge + .09 * cloud
                         : .57 - .15 * gloss - .17 * tile.gloss + .09 * patina + .04 * rough;
                 relief.data[2*i] = mortar + amount * max(0, surface - mortar);
                 relief.data[2*i+1] = 255 * ((.95 + .1 * fleck) * (1 - amount) + roughness * amount);

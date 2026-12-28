@@ -1,7 +1,7 @@
 import { rectangle } from '../../rendering/geometry.ts';
 import type { Step } from './band.ts';
 import type { indWalls, IndWall } from './ind-catalog.ts';
-import { column, wallTile, type WallContext, type WallSubject } from './geometry.ts';
+import { column, columnOrigin, wallTile, type WallContext, type WallSubject } from './geometry.ts';
 
 type Band = (typeof indWalls)[IndWall];
 
@@ -24,6 +24,7 @@ function corners(step: Step, columns: number) {
 // band, or the small captions that follow its lower edge.
 export function stripeLayout(band: Band, sign: WallSubject['sign']) {
     const { rows, edgeHeight, grid, gap = 1, beside, pitch, step } = band;
+    const origin = columnOrigin(sign.x, band);
     const courses = rows + 2 * edgeHeight;
     const spacing = gap * wallTile({ grid, pitch: 1 }).height;
     const offset = beside ?? -(spacing + courses);
@@ -32,7 +33,7 @@ export function stripeLayout(band: Band, sign: WallSubject['sign']) {
     const turn = step && corners(step, Math.round(sign.width / pitch));
     return {
         top, highest: turn?.up ? top - pitch : top, lowest: turn && !turn.up ? bottom + pitch : bottom,
-        foot: (x: number) => turn ? bottom + turn.lower((x - sign.x) / pitch) * pitch : bottom,
+        foot: (x: number) => turn ? bottom + turn.lower((x - origin) / pitch) * pitch : bottom,
         draw(context: WallContext) {
             if (turn || band.endGap !== undefined || band.stop || band.repairs) borderedBand(band, context, top, turn);
             else levelBand(band, context, top);
@@ -45,7 +46,7 @@ function levelBand(band: Band, { sign, crop, tile }: WallContext, y: number) {
     const h = halfTiles ? pitch / 2 : pitch;
     const count = halfTiles ? 2 * rows : rows;
     function course(top: number, height: number, color: string) {
-        const start = sign.x;
+        const start = columnOrigin(sign.x, band);
         const first = Math.floor((crop.x - start) / h);
         for (let i = first; start + i * h < crop.x + crop.width; i++) {
             tile(rectangle(start + i * h, top, h, height), color, 0, bandSurface);
@@ -86,10 +87,11 @@ function borderedBand(band: Band, { sign, crop, tile }: WallContext, top: number
     function color(x: number, course: 'top' | 'bottom' | number) {
         return replacement(x, course) ?? (typeof course === 'number' ? band.fill : band.edge);
     }
-    const first = Math.floor((crop.x - sign.x) / pitch);
-    for (let i = first; sign.x + i * pitch < crop.x + crop.width; i++) {
+    const origin = columnOrigin(sign.x, band);
+    const first = Math.floor((crop.x - origin) / pitch);
+    for (let i = first; origin + i * pitch < crop.x + crop.width; i++) {
         if (i >= left && i < right) continue;
-        const x = sign.x + i * pitch;
+        const x = origin + i * pitch;
         const upper = turn?.upper(i) ?? 0;
         const lower = rows + (turn?.lower(i) ?? 0);
         const put = (y: number, h: number, color: string, start = 0, width = 1) =>
@@ -120,6 +122,6 @@ function borderedBand(band: Band, { sign, crop, tile }: WallContext, top: number
     const ends = up ? [[foot, rows], [head - .5, -1]] : [[foot, rows + .5], [head, 0]];
     for (const [x, y] of ends) {
         if (x >= left && x < right) continue;
-        tile(rectangle(sign.x + x * pitch, top + y * pitch, pitch / 2, pitch), color(x, x === foot ? 'bottom' : 'top'), 0, bandSurface);
+        tile(rectangle(origin + x * pitch, top + y * pitch, pitch / 2, pitch), color(x, x === foot ? 'bottom' : 'top'), 0, bandSurface);
     }
 }
