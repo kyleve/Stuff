@@ -17,8 +17,7 @@ export interface TrackBays {
     offset: number;
     columns: number;
     interval: number;
-    // A close-up still needs the recesses if a wallpaper exposes them.
-    frame?: 'caption';
+    frame?: 'caption' | 'wall';
     rails?: 'wet' | 'dry';
     detail?: keyof typeof trackDetails;
     plates?: 'patched' | 'alternate';
@@ -40,15 +39,28 @@ export interface Recess {
 
 const reveal = 8.25 * pitch;
 
-export function trackBays(context: WallContext, bays: TrackBays, bottom: number) {
+export function trackBays(subject: WallSubject, bays: TrackBays, bottom: number) {
+    const bed = bays.rails && trackBed(subject, bottom, bays.rails);
+    // Six black squares can be the entire inscription. Show the
+    // bay on either side of it when looking across both rails.
+    const { sign } = subject;
+    const span = bays.interval * pitch;
+    return {
+        extent: bed && { x: sign.x - span, width: sign.width + 2 * span, bottom: bed.bottom },
+        draw(context: WallContext) {
+            const floor = context.crop.y + context.crop.height;
+            recesses(context, bays, bottom, bed?.floor ?? floor);
+            bed?.draw(context);
+        },
+    };
+}
+
+function recesses(context: WallContext, bays: TrackBays, bottom: number, bed: number) {
     const { sign, crop, tile, overhang } = context;
     const origin = sign.x + bays.offset * pitch;
     const period = bays.interval * pitch;
     const width = (bays.columns + .6) * pitch;
     const floor = crop.y + crop.height;
-    // The top of the skirt and its foot must stay put when the crop
-    // grows to show the tracks. Draw the rails in front of the plinth.
-    const bed = bays.rails ? bottom + 11.6 * pitch : floor;
     const first = Math.floor((crop.x - origin) / period - .5);
     const top = bottom - reveal;
     for (let i = first; origin + (i - .5) * period < crop.x + crop.width; i++) {
@@ -85,7 +97,6 @@ export function trackBays(context: WallContext, bays: TrackBays, bottom: number)
         if (!i && bays.detail) trackDetails[bays.detail].inside(context, bay);
         if (bays.plates === 'patched') patch(context, bay, bays.columns, i);
     }
-    if (bays.rails && floor > bottom) trackBed(context, bed, bays.rails);
 }
 
 function opening(context: WallContext, center: number, top: number, width: number, bays: TrackBays): Recess {

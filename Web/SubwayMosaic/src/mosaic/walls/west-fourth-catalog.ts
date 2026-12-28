@@ -35,7 +35,7 @@ export const westFourthWalls = {
         },
     }),
     westUpperBay: band('West 4 St · Upper recess', 'West_4th_Street_Station_View_009.jpg', '#395041', 2, {
-        ...green, repeat: { columns: interval / 2 }, base: { ...upper, detail: 'westUpper' }, sides: { left: 11, right: 22 },
+        ...green, repeat: { columns: interval / 2 }, base: { ...upper, frame: 'wall', detail: 'westUpper' }, sides: { left: 11, right: 22 },
         glaze: '#ece1d8', edge: '#192921', above: 11.5, tubeHeight: 4.03,
         repairs: [
             { before: 2, course: 0, count: 1, color: '#212c29' },
@@ -79,7 +79,7 @@ export const westFourthWalls = {
     }),
     westLowerBay: band('West 4 St · Lower recess', 'West_4th_St_td_(2018-03-22)_03.jpg', '#557669', 2, {
         ...green, repeat: { columns: interval / 2, alternateOffset: -1 },
-        base: { ...lower, offset: -18.03, detail: 'westLower' }, sides: { left: 24, right: 6 }, edge: '#1b3229', glaze: '#e5d7c7',
+        base: { ...lower, frame: 'wall', offset: -18.03, detail: 'westLower' }, sides: { left: 24, right: 6 }, edge: '#1b3229', glaze: '#e5d7c7',
         above: 8.1, tubeHeight: 4.16,
         reflection: {
             target: 'platform', diffuserHeight: 1.04, tint: [1, 1.03, 1.08],

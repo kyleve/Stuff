@@ -323,7 +323,8 @@ async function refresh() {
                 const id = backgroundFor(current);
                 const badge = current.badge ?? plaqueText(id);
                 const detail = badge ? ', plaque ' + badge : '';
-                sign.setAttribute('aria-description', 'Station wall, ' + backgrounds[id].title + detail);
+                const description = current.fullPlatform ? 'Full platform view, ' : 'Station wall, ';
+                sign.setAttribute('aria-description', description + backgrounds[id].title + detail);
             }
             sign.setAttribute('aria-label', (current.view === 'model' ? '3D scene, ' : '') + describe(current));
             exportButton.disabled = zoom.disabled = copy.disabled = false;
@@ -345,7 +346,10 @@ function lines(enabled: boolean) {
 
 function edit(changes: Partial<Design> = {}) {
     const next: Design = { ...design, ...changes, view: 'model' };
-    if (backgroundFor(next) !== backgroundFor(design)) next.badge = undefined;
+    if (backgroundFor(next) !== backgroundFor(design)) {
+        next.badge = undefined;
+        next.fullPlatform = undefined;
+    }
     // Keep unpublished lettering in the controls so Add lettering can restore
     // it. The plain panel's links, initials and exports only use its own name.
     const panel = next.tablet === 'panel';
@@ -695,6 +699,12 @@ for (const input of document.querySelectorAll<HTMLInputElement>('[name="backgrou
     };
 }
 ordinals.onchange = () => recut({ ordinals: ordinals.checked || undefined });
+const fullPlatform = byId<HTMLInputElement>('full-platform');
+fullPlatform.onchange = () => {
+    setZoom(false);
+    display.discardPicks();
+    edit({ fullPlatform: fullPlatform.checked || undefined });
+};
 const plaque = byId<HTMLInputElement>('plaque');
 plaque.oninput = () => {
     const text = plaque.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, plaque.maxLength);

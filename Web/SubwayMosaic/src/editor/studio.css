@@ -892,7 +892,8 @@ select {
     font-size: 14px;
 }
 
-#ordinal-picker {
+#ordinal-picker,
+#platform-picker {
     display: flex;
     align-items: center;
     gap: 6px;
@@ -981,6 +982,13 @@ select {
     color: var(--quiet);
     font-size: 15px;
     max-width: 38ch;
+}
+
+#platform-picker {
+    margin: -4px 0 16px;
+    width: fit-content;
+    min-height: 36px;
+    font-weight: 600;
 }
 
 #plaque-tools {

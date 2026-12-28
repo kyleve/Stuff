@@ -25,8 +25,8 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
     const exit = id === 'steinwayRight' || id === 'steinwayLeft' ? steinwayExit(subject, id) : undefined;
     const panel = exit ?? (platform?.directory && directory(subject, platform.directory));
     const bounds = panel?.bounds ?? subject.bounds;
-    const neighbor = id === 'springUptown' ? springNeighbor(subject) : undefined;
     const stripe = stripeLayout(wall, sign);
+    const neighbor = id === 'springUptown' ? springNeighbor(subject, stripe.foot) : undefined;
     const bays = captionBays(subject, wall.repeat, stripe.foot);
     // A stairway can be much closer to one end than the other.
     // Extra space belongs to that end, even if the exit is wider.
@@ -53,18 +53,26 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
         : Math.max(stoneTop({ ...subject, bounds }, pitch, platform?.courses, clearance), bays?.curb ?? -Infinity);
     const paving = curb + height * pitch;
     const view = platform?.view && platformView(subject, paving, pitch, platform.view);
-    const furniture = view && platform?.stairs ? underpass(view, platform.stairs, height)
+    const furniture = view && platform?.stairs ? underpass(view, platform.stairs, height, sign.width)
         : seat && benchFrame(seat, sign.x + sign.width / 2, paving, pitch, view);
-    // A close-up keeps its caption framing on both axes. A taller
-    // export can still reveal the full stairwell below the inscription.
-    const frameBase = base && base.frame !== 'caption';
-    const fit = frameBase && furniture;
+    const tracks = base?.kind === 'track' ? trackBays(subject, base, curb) : undefined;
     const left = margin('left'), end = margin('right');
-    const x = fit ? Math.min(bounds.x - left, fit.x - pitch) : bounds.x - left;
-    const width = fit ? Math.max(right + end, fit.x + fit.width + pitch) - x : right - bounds.x + (left + end);
-    const floor = frameBase ? Math.max(limit, (furniture?.bottom ?? paving) + pitch) : limit;
+    const close = { x: bounds.x - left, y, width: right - bounds.x + (left + end), height: limit - y };
+    const room = { ...close, height: Math.max(limit, paving + pitch) - y };
+    // The painted wall ends at the paving. Add a tile of breathing
+    // room around each object that projects past it.
+    let full = room;
+    let far = right + end;
+    for (const part of [furniture, tracks?.extent, neighbor]) {
+        if (!part) continue;
+        const x = Math.min(full.x, part.x - pitch);
+        far = Math.max(far, part.x + part.width + pitch);
+        const bottom = 'bottom' in part ? part.bottom : paving;
+        full = { x, y, width: far - x, height: Math.max(full.height, bottom + pitch - y) };
+    }
+    const area = !base || base.frame === 'caption' ? close : base.frame === 'wall' ? room : full;
     return {
-        pitch, grid, area: { x, y, width, height: floor - y },
+        pitch, grid, area, platform: base?.frame && full,
         replacement: bays?.replacement ?? exit?.replacement,
         upperBrick: wall.aboveBand && {
             bond: wall.aboveBand.bond,
@@ -77,7 +85,7 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
             bays?.draw(context);
             neighbor?.draw(context);
             drawWall(id, context, stripe.top);
-            if (base?.kind === 'track') trackBays(context, base, curb);
+            if (tracks) tracks.draw(context);
             else stoneBase(context, pitch, curb, platform?.stone, view);
             if (id === 'springGate' && view) springGate(context, paving, view);
             if (wall.vault) bays?.mountToVault?.(context, paving, wall.vault);

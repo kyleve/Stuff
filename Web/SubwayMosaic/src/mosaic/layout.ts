@@ -44,6 +44,7 @@ export interface Mosaic {
     inset: number;
     bounds: View;
     wallArea: View;
+    platformArea?: View;
     wallTile: Size;
     fixture?: MountedFixture;
     overhangs: Overhang[];
@@ -63,7 +64,9 @@ export interface ExportFrame {
 }
 
 export function framing(mosaic: Mosaic, wall: boolean, preview?: Preview): View {
-    const box = wall ? mosaic.wallArea : mosaic.bounds;
+    // Only the crop changes. Use the original wall area for
+    // illumination and the positions of the wall's fixtures.
+    const box = wall ? mosaic.platformArea ?? mosaic.wallArea : mosaic.bounds;
     const cx = box.x + box.width / 2;
     const cy = box.y + box.height / 2;
     if (preview && !mosaic.frame.exact) {
@@ -338,6 +341,7 @@ export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
     const mosaic = {
         overhangs, fixture, design, tiles, width, height, inset, bounds: subject.bounds, backing, frame,
         wallArea: pattern.area, wallTile: wallTile(pattern),
+        platformArea: design.fullPlatform ? pattern.platform : undefined,
     };
     const wall: Tile[] = [];
     const backdrop = placer(wall, colors, design, 'wall');

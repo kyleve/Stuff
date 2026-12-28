@@ -17,10 +17,14 @@ export interface Underpass {
 // https://commons.wikimedia.org/wiki/File:Spring_St_IND_td_(2018-11-05)_04_-_Underpass.jpg
 // https://commons.wikimedia.org/wiki/File:Spring_St_IND_td_(2018-11-15)_22_-_Underpass.jpg
 const depth = 13.8;
+const guardPlane = depth + .33;
+const footing = guardPlane + .57;
+const lipEnd = .55;
 const length = 32;
 const first = -4;
-const run = 2.24;
-const rise = 1.51;
+const steps = 14;
+const run = length / steps;
+const rise = 1.54;
 const slope = rise / run;
 export const guardHeight = 10.79;
 
@@ -28,20 +32,28 @@ type Project = Projection['project'];
 
 // A standing view looks across the near lip of the opening. The
 // bench, its floor shadow and the balustrade stand in front of it.
-export function underpass(view: Projection, { down, seat }: Underpass, curb: number) {
+export function underpass(view: Projection, { down, seat }: Underpass, curb: number, signWidth: number) {
     const side = down === 'left' ? -1 : 1;
     const { project, pitch } = view;
-    const at: Project = (x, h, z) => project(side * (first + x), h, z);
+    // The camera looks at the center of the sign. Odd-width names
+    // put that axis through a tile, but stairs start on a joint.
+    const column = signWidth / (2 * pitch);
+    const start = Math.round(column + side * first) - column;
+    const at: Project = (x, h, z) => project(start + side * x, h, z);
     const lip = at(0, 0, depth)[1];
-    const top = at(0, guardHeight, depth)[1];
+    // With a tall tablet the rear handrail can enter the picture
+    // before the taller post at the front. Bound both depths.
+    const top = Math.min(at(0, guardHeight, 0)[1], at(0, guardHeight, depth)[1]);
     const bench = seat && closeBench({
         ...view, project: (x, h, z) => project(x, h, depth + .51 + z),
-    }, side * (first + length / 2), boards[seat], 'divided');
-    const front = [at(-.61, 0, depth)[0], at(length + .61, 0, depth)[0]];
+    }, start + side * length / 2, boards[seat], 'divided');
+    // The coping conceals the treads. Its base projects farther
+    // toward us and can extend below the opening on tall designs.
+    const front = [at(-lipEnd, 0, footing)[0], at(length + lipEnd, 0, footing)[0]];
     const x = Math.min(...front, bench?.x ?? Infinity);
     const right = Math.max(...front, bench ? bench.x + bench.width : -Infinity);
     return {
-        x, width: right - x, bottom: bench?.bottom ?? lip,
+        x, width: right - x, bottom: Math.max(bench?.bottom ?? lip, at(0, 0, footing)[1]),
         draw(context: WallContext) {
             const { crop } = context;
             if (crop.y + crop.height < top - pitch) return;
@@ -78,7 +90,7 @@ function stairwell(context: WallContext, at: Project, curb: number, lip: number)
     const trim = (x: number, y: number) => at(x, curb + y - x * slope, 0);
     const width = 1 / Math.hypot(1, slope);
     for (let x = 0; x < length && trim(x, 1)[1] < lip; x += width) {
-        const next = x + width;
+        const next = Math.min(x + width, length);
         cut([trim(x, 0), trim(next, 0), trim(next, -4), trim(x, -4)], '#6a5a49', .31, 'granite');
         cut([trim(x, 1), trim(next, 1), trim(next, 0), trim(x, 0)], white, 0);
     }
@@ -86,7 +98,7 @@ function stairwell(context: WallContext, at: Project, curb: number, lip: number)
     // The feature nearest the viewer is the yellow-ended landing
     // plate. The risers below it disappear behind the near coping.
     const visible = (lip - at(0, 0, 0)[1]) / (at(0, -rise, 0)[1] - at(0, 0, 0)[1]);
-    for (let n = Math.min(Math.ceil(length / run), Math.floor(visible)); n >= 0; n--) {
+    for (let n = Math.min(steps - 1, Math.floor(visible)); n >= 0; n--) {
         const x = n * run;
         const h = -n * rise;
         function tread(l: number, r: number, back: number, front: number, color: string, level: number) {
@@ -168,7 +180,7 @@ function handrails({ tile, overhang }: WallContext, at: Project, lip: number) {
 // https://commons.wikimedia.org/wiki/File:Spring_St_IND_td_(2018-11-15)_17_-_Underpass.jpg
 function guard({ tile, overhang }: WallContext, at: Project) {
     const cap = 9.68;
-    const z = depth + .33;
+    const z = guardPlane;
     function face(x: number, y: number, w: number, h: number, d = z): Polygon {
         return [at(x, y + h, d), at(x + w, y + h, d), at(x + w, y, d), at(x, y, d)];
     }
@@ -185,8 +197,8 @@ function guard({ tile, overhang }: WallContext, at: Project) {
         }
     }
     const unit = at(0, 0, z)[1] - at(0, 1, z)[1];
-    overhang(face(-.55, 0, length + 1.1, .53, z + .57), '#0d0c10', 1.35, { kind: 'ledge', reach: .68 * unit });
-    metal(top(-.55, .53, length + 1.1, depth, z + .57), '#252323', 1.45);
+    overhang(face(-lipEnd, 0, length + 2 * lipEnd, .53, footing), '#0d0c10', 1.35, { kind: 'ledge', reach: .68 * unit });
+    metal(top(-lipEnd, .53, length + 2 * lipEnd, depth, footing), '#252323', 1.45);
     metal(face(0, cap - .13, length, .21, z + .11), '#0c0a0f', 1.49);
     tile(top(0, cap + .4, length, depth, z + .31), '#d7bd8c', 1.56, 'wood');
     tile(face(0, cap, length, .4, z + .31), '#9b754b', 1.62, 'wood');

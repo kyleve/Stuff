@@ -8,7 +8,7 @@ import { grout } from '../src/mosaic/raster.ts';
 import { render } from '../src/mosaic/render.ts';
 import { stations } from '../src/mosaic/stations.ts';
 import { svg } from '../src/mosaic/svg.ts';
-import { backgroundFor, backgrounds, type Background } from '../src/mosaic/walls/catalog.ts';
+import { backgroundFor, backgrounds, hasFullPlatform, type Background } from '../src/mosaic/walls/catalog.ts';
 import { wooden } from '../src/mosaic/walls/geometry.ts';
 import { overheadShade } from '../src/mosaic/walls/platform-depth.ts';
 import { indWalls } from '../src/mosaic/walls/ind-catalog.ts';
@@ -211,6 +211,24 @@ void test('a short sign leaves room for the bench and directory below an edited 
     }
 });
 
+void test('full platforms keep the wall in view and preserve isolated artwork and saved paint', () => {
+    for (const background of choices.filter(hasFullPlatform)) {
+        const { design } = stations.find(s => s.design.background === background)!;
+        const painted = { ...design, paint: [{ tile: 0, color: '#bb2288' }] };
+        const normal = compose(painted, { margin: 0 });
+        const hash = new URL(editableLink({ ...painted, fullPlatform: true }, url)).hash;
+        const saved = readDesign(hash);
+        assert.ok(saved?.fullPlatform, background);
+        assert.equal(readDesign(hash + '&platform=1'), undefined);
+        assert.equal(readDesign(hash.replace(background, 'plain')), undefined);
+        const full = compose(saved, { margin: 0 });
+        const frame = framing(full, true);
+        assert.ok(surrounds(frame, normal.wallArea) && frame.height > normal.wallArea.height, background);
+        for (const mode of ['wide', 'compact'] as const) assert.ok(surrounds(framing(full, true, mode), frame), background);
+        assert.equal(svg(normal, framing(normal, false), false), svg(full, framing(full, false), false), background);
+    }
+});
+
 void test('the Spring St name and underpass follow the wall without covering an edited destination', () => {
     const { design } = stations.find(s => s.design.background === 'springUptown')!;
     const custom: Design = {
@@ -229,6 +247,42 @@ void test('the Spring St name and underpass follow the wall without covering an 
     assert.deepEqual(stair(renamed), rails);
     const isolated = (m: typeof scene) => svg(m, framing(m, false), false);
     assert.equal(isolated(renamed), isolated(scene));
+});
+
+void test('underpass joints continue across the curb when the destination spans an odd number of squares', () => {
+    for (const background of ['springUptown', 'springDowntown']) {
+        const { design } = stations.find(s => s.design.background === background)!;
+        const sign = compose({ ...design, text: 'QUEENS', fullPlatform: true });
+        const pitch = sign.wallTile.width;
+        const top = sign.tiles.find(t => t.wallSurface === 'curb')!.shape[0][1];
+        const row = sign.tiles.filter(t => t.material === 'wall' && !t.wallSurface &&
+            Math.abs(t.y - top - .5 * pitch) < .1 * pitch);
+        assert.ok(row.length);
+        for (const { shape } of row) {
+            const column = (shape[0][0] + sign.inset) / pitch;
+            assert.ok(Math.abs(column - Math.round(column)) < .03, background);
+        }
+    }
+});
+
+void test('a tall pillar fits the projecting base of the stair guard at zero margin', () => {
+    const pillar = stations.find(s => s.design.tablet === 'pillar')!.design;
+    const text = 'W 4 ST 6 AV A C E B D F';
+    const m = compose({ ...pillar, text, line2: text, background: 'springDowntown', fullPlatform: true }, { margin: 0 });
+    const frame = framing(m, true);
+    const guard = m.overhangs.find(o => o.shadow.kind === 'ledge')!;
+    assert.ok(guard.shape.every(([x, y]) => x >= frame.x && x <= frame.x + frame.width && y <= frame.y + frame.height));
+});
+
+void test('a tall tablet can reveal the rear handrail before the front guard enters the crop', () => {
+    const panel = stations.find(s => s.design.tablet === 'panel')!.design;
+    const design = { ...panel, background: 'springUptown' } as const;
+    const crop = compose(design, { margin: 6 });
+    const tall = compose(design, { margin: 6, exact: { width: 500, height: 1000 } });
+    const rails = (m: typeof crop) => m.overhangs.filter(o => o.shadow.kind === 'rail');
+    const frame = framing(crop, true);
+    assert.ok(rails(tall).some(o => o.shape.some(([, y]) => y < frame.y + frame.height)));
+    assert.deepEqual(rails(crop), rails(tall));
 });
 
 void test('a taller portrait keeps the same paving slabs in front of the bench', () => {

@@ -1,7 +1,7 @@
 import { colorsFor, initial, type Design, type Motif } from '../mosaic/design.ts';
 import { placeMotif } from '../mosaic/motifs.ts';
 import { stations } from '../mosaic/stations.ts';
-import { backgroundFor, backgrounds, plaqueLimit, plaqueText } from '../mosaic/walls/catalog.ts';
+import { backgroundFor, backgrounds, hasFullPlatform, plaqueLimit, plaqueText } from '../mosaic/walls/catalog.ts';
 import { matchesStation, stationTerms, stationWords } from '../archive/search.ts';
 import { previews } from './previews.ts';
 import { byId } from '../rendering/painting.ts';
@@ -17,6 +17,8 @@ function selectWall(key: keyof typeof backgrounds) {
 export function updateWall(design: Design) {
     const key = backgroundFor(design);
     const { title, photo } = backgrounds[key];
+    byId('platform-picker').hidden = !hasFullPlatform(key);
+    byId<HTMLInputElement>('full-platform').checked = !!design.fullPlatform;
     const badge = plaqueText(key);
     byId('plaque-tools').hidden = !badge;
     const field = byId<HTMLInputElement>('plaque');

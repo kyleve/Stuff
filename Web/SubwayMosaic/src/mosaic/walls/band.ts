@@ -14,9 +14,9 @@ const black = '#17171a';
 type Platform = {
     kind: 'platform';
     courses: number;
-    // Close views still need the platform at its measured depth
-    // if a wider wallpaper crop reveals the foot of the wall.
-    frame?: 'caption';
+    // Keep the usual crop on the caption or the foot of the wall
+    // until the full platform is selected.
+    frame?: 'caption' | 'wall';
     stone?: PlatformStone;
     directory?: Directory;
 } & (

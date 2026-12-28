@@ -1,5 +1,5 @@
 import { exitTilesFor } from './ind/exit-tiles.ts';
-import { backgrounds, plaqueLimit } from './walls/catalog.ts';
+import { backgrounds, hasFullPlatform, plaqueLimit } from './walls/catalog.ts';
 import { readLighting } from '../rendering/lighting.ts';
 import { arrows, finishKeys, lettering, maxLength, maxPaint, motifs, panelName, styles, tablets, tabletStyle, tileColors, type Design, type Direction, type TileColor } from './design.ts';
 
@@ -9,6 +9,7 @@ export function editableLink(design: Design, address: string) {
         v: '1', name: design.text, style: design.style, palette: String(design.palette), wear: String(design.wear),
     });
     if (design.background) fields.set('background', design.background);
+    if (design.fullPlatform) fields.set('platform', '1');
     if (design.ordinals) fields.set('ordinals', '1');
     if (design.badge) fields.set('badge', design.badge);
     if (design.tablet) fields.set('tablet', design.tablet);
@@ -62,6 +63,11 @@ export function readDesign(hash: string): Design | undefined {
         const background = fields.get('background');
         if (fields.getAll('background').length !== 1 || !member(backgrounds, background)) return;
         design.background = background;
+    }
+    if (fields.has('platform')) {
+        if (fields.getAll('platform').length !== 1 || fields.get('platform') !== '1' ||
+            !design.background || !hasFullPlatform(design.background)) return;
+        design.fullPlatform = true;
     }
     if (fields.has('ordinals')) {
         if (style !== 'irt' || fields.get('ordinals') !== '1' || fields.getAll('ordinals').length !== 1) return;

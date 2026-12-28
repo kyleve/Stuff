@@ -2,7 +2,7 @@ import { rectangle, type Point, type Polygon } from '../../rendering/geometry.ts
 import { captionSquares } from '../caption.ts';
 import { downtownTablet } from '../ind/downtown.ts';
 import { crossingName } from './spring-catalog.ts';
-import { firedNumber } from './eighth-marker.ts';
+import { squarePlaques } from './square-plaques.ts';
 import { disc, indSquare as pitch, type WallContext, type WallSubject } from './geometry.ts';
 
 // A bent conduit crosses the blue band immediately to the right of
@@ -91,21 +91,19 @@ export function springPoster({ sign, tile, overhang }: WallContext) {
 // underpass. The next short name is above the lower landing.
 // https://commons.wikimedia.org/wiki/File:Spring_St_IND_td_(2018-11-05)_04_-_Underpass.jpg
 // https://commons.wikimedia.org/wiki/File:Spring_St_IND_td_(2018-11-15)_22_-_Underpass.jpg
-export function springNeighbor({ sign, bounds, badge }: WallSubject) {
+export function springNeighbor(subject: WallSubject, foot: (x: number) => number) {
+    const { sign, bounds, badge } = subject;
     const name = badge || crossingName;
     const tablet = downtownTablet({ text: name + ' ST.' }, { setting: 'spring' }, pitch);
     const right = sign.x + Math.min(-9, Math.floor((bounds.x - sign.x) / pitch) - 2) * pitch;
     const left = right - tablet.width - 2 * tablet.inset;
     const top = sign.y - pitch;
-    const next = sign.x + (Math.ceil(sign.width / pitch - 1e-6) + 14) * pitch;
+    const next = squarePlaques(subject, { badge: crossingName, plaques: [{ at: { after: 14 } }] }, foot);
     return {
-        left,
+        x: left, width: next.right - left,
         draw(context: WallContext) {
             const { tile, crop, fired } = context;
-            if (next < crop.x + crop.width) {
-                const at = next + (Math.floor((crossingName.length - name.length) / 2) + name.length / 2) * pitch;
-                firedNumber(context, name, at, top, 'indCrosstownCaption');
-            }
+            if (next.left < crop.x + crop.width) next.draw(context);
             if (right < crop.x - pitch || left > crop.x + crop.width + pitch) return;
             const x0 = left + tablet.inset;
             const startOfCrop = crop.x - pitch - x0;

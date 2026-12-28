@@ -1,7 +1,21 @@
 import { random, type Point } from '../../rendering/geometry.ts';
 import { noise } from '../../rendering/noise.ts';
-import { indSquare as pitch, type WallContext } from './geometry.ts';
-import { platformView } from './perspective.ts';
+import { indSquare as pitch, type WallContext, type WallSubject } from './geometry.ts';
+import { platformView, type Projection } from './perspective.ts';
+
+const nearRail = 20.8;
+const foot = .81;
+
+// Measure once for both framing and drawing. Include the entire
+// foot of the near rail. A taller frame reveals the platform edge.
+export function trackBed(subject: WallSubject, skirt: number, rails: 'wet' | 'dry') {
+    const floor = skirt + 11.6 * pitch;
+    const view = platformView(subject, floor, pitch, { distance: 36.5, paving: '#8b7760' });
+    return {
+        floor, bottom: view.project(0, 0, nearRail + foot)[1],
+        draw: (context: WallContext) => drawBed(context, view, rails),
+    };
+}
 
 // The dark cover in front of the signal stands higher than the two
 // running rails. Use the views along the tracks to extend the close
@@ -9,11 +23,8 @@ import { platformView } from './perspective.ts';
 // https://commons.wikimedia.org/wiki/File:West_4th_St_td_(2018-03-22)_03.jpg
 // https://commons.wikimedia.org/wiki/File:West_4th_Street_Station_View_013.jpg
 // https://commons.wikimedia.org/wiki/File:NYC,_W4_St_2.jpg
-export function trackBed(context: WallContext, floor: number, rails: 'wet' | 'dry') {
-    const { tile, crop } = context;
-    const { project, middle, distance, paving } = platformView(context, floor, pitch, {
-        distance: 36.5, paving: '#8b7760',
-    });
+function drawBed({ tile, crop }: WallContext, view: Projection, rails: 'wet' | 'dry') {
+    const { project, middle, distance, paving } = view;
     const end = crop.y + crop.height;
     if (project(0, 3.02, 1.6)[1] > end) return;
 
@@ -58,7 +69,7 @@ export function trackBed(context: WallContext, floor: number, rails: 'wet' | 'dr
             }
         });
     }
-    for (const z of [7.26, 20.8]) {
+    for (const z of [7.26, nearRail]) {
         // The far tips of the ties can enter a portrait before the
         // rail head. Test the farthest depth at the greatest height.
         const far = z - 3.6;
@@ -75,8 +86,8 @@ export function trackBed(context: WallContext, floor: number, rails: 'wet' | 'dr
             board(a, .14, -3.36, 6.87, .39, '#43362d', .36);
             board(a + .08, 2, -1.84, 3.73, .43, '#1d1717', .38);
         });
-        strip(z - .81, .58, z + .81, .58, '#332b28', .53);
-        strip(z + .81, .58, z + .81, .35, '#130f10', .55);
+        strip(z - foot, .58, z + foot, .58, '#332b28', .53);
+        strip(z + foot, .58, z + foot, .35, '#130f10', .55);
         strip(z + .08, 1.84, z + .08, .58, '#1f181a', .64);
         strip(z - .32, 1.98, z + .32, 1.98, '#544943', .84);
         strip(z - .24, 2, z + .01, 2, '#b3a99d', .86);

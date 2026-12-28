@@ -31,10 +31,13 @@ export function squarePlaques(
         return repair.missing.map(i => ({ at: column + i, first: row - repair.above, last: row, stock }));
     });
     const starts = positions.map(p => p.left);
+    const left = Math.min(...starts);
+    const right = Math.max(...starts) + span * pitch;
     return {
+        left, right,
         margin: {
-            left: bounds.x - Math.min(...starts) + pitch,
-            right: Math.max(...starts) + (span + 1) * pitch - bounds.x - bounds.width,
+            left: bounds.x - left + pitch,
+            right: right + pitch - bounds.x - bounds.width,
         },
         replacement: patches.length ? (x: number, y: number) =>
             patches.find(p => p.at === x && y >= p.first && y <= p.last)?.stock : undefined,

@@ -115,6 +115,7 @@ export interface Design {
     style: Style;
     tablet?: Tablet;
     background?: Background;
+    fullPlatform?: true;
     badge?: string;
     ordinals?: true;
     palette: number;

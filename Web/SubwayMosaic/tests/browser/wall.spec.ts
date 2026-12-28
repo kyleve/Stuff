@@ -20,6 +20,23 @@ test.beforeEach(async ({ page }, { tags }) => {
     await interactionPreview(page, { width: tags.includes('@paint') ? 900 : undefined });
 });
 
+test('a saved platform view follows edits and resets with the station wall', async ({ page }) => {
+    await page.goto('./#v=1&name=QUEENS&style=ind&palette=1&wear=0.3&background=springUptown&tablet=indUnderpassRight&platform=1');
+    await panel(page, 'Wall');
+    const platform = page.getByRole('checkbox', { name: 'Full platform view' });
+    await expect(platform).toBeChecked();
+    await page.locator('#plaque').fill('HALE');
+    const sign = page.locator('#sign');
+    await expect(sign).toHaveAttribute('aria-description', /Full platform view.*HALE/);
+    await platform.uncheck();
+    await expect(sign).toHaveAttribute('aria-description', /Station wall.*HALE/);
+    await platform.check();
+    await page.check('[name=background][value=westLower]');
+    await expect(platform).not.toBeChecked();
+    await page.check('[name=background][value=plain]');
+    await expect(page.locator('#full-platform')).toBeHidden();
+});
+
 test('an exit repair follows the strip until the destination changes', async ({ page }) => {
     await page.goto('./#v=1&name=QUEENS&style=ind&palette=0&wear=0.3&tablet=indQueens&sign=46TH+ST&arrow=right&exit=patch46');
     await panel(page, 'Directions');

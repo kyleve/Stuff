@@ -247,7 +247,9 @@ Search for **West 4** under **Wall**. The [upper recess](https://commons.wikimed
 
 <img src="docs/screenshots/west-fourth-upper.jpg" width="410" alt="Upper recess with exposed mortar and the matching Wall choices"> <img src="docs/screenshots/west-fourth-phone.jpg" width="410" alt="Lower recess in a phone wallpaper with the signal post and rails visible">
 
-Try **Export → Wallpaper → Phone** on either recess. The track depth is an estimate from [views along the platform](https://commons.wikimedia.org/wiki/File:West_4th_Street_Station_View_013.jpg). Choose **Plain tile** to keep the lettering on a simple wall. In **Export → Mosaic**, turn off **Include surrounding wall** for the lettering on its own.
+Turn on **Wall → Full platform view** on either level to see both rails. Try **Export → Wallpaper → Phone** for a taller view of the recess. The track depth is an estimate from [views along the platform](https://commons.wikimedia.org/wiki/File:West_4th_Street_Station_View_013.jpg). Choose **Plain tile** to keep the lettering on a simple wall. In **Export → Mosaic**, turn off **Include surrounding wall** for the lettering on its own.
+
+![Exporting the West 4 lower recess with the near rail inside the picture at one tile of wall margin](docs/screenshots/tracks-export.jpg)
 
 ## Compare the Spring Street tablets
 
@@ -260,6 +262,14 @@ Open **Vandam in 2007**. White squares fill [three gaps on the left and the tip 
 At the underpass, the arrow and its destination share a sheet of blue glass. Edit the words in **Design**. Use **Frame** to switch between the [right arrow to uptown trains](https://commons.wikimedia.org/wiki/File:Spring_St_IND_td_%282018-11-15%29_19_-_Uptown_Trains.jpg) and the [left arrow to downtown trains](https://commons.wikimedia.org/wiki/File:Spring_St_IND_td_%282018-11-15%29_28_-_Downtown_Trains.jpg). The little SPRING above either arrow belongs to the wall.
 
 <img src="docs/screenshots/spring-repair.jpg" width="410" alt="Vandam Street exit with a white tile instead of the arrow point"> <img src="docs/screenshots/spring-uptown.jpg" width="410" alt="Uptown trains arrow below six editable SPRING tiles">
+
+Search for **underpass** in the library and choose **Platform underpass**. The [bench and railing](https://commons.wikimedia.org/wiki/File:Spring_St_IND_td_%282018-11-15%29_17_-_Underpass.jpg) stand in front of the stairs to uptown trains. Nine white tiles separate the [original name and the destination](https://commons.wikimedia.org/wiki/File:Spring_St_IND_td_%282018-11-05%29_04_-_Underpass.jpg). Try **Wall → Plaque lettering** to change the street name on the large tablet, the arrow beneath it and both small plaques. The opposite landing under **Downtown trains** is an estimate based on the [reverse view of the stairs](https://commons.wikimedia.org/wiki/File:Spring_St_IND_td_%282018-11-15%29_22_-_Underpass.jpg).
+
+![Underpass search results for the two arrows and the wider view](docs/screenshots/platform-library.jpg)
+
+Clear **Full platform view** to frame the destination again. This choice travels with a copied link and applies to exports that include the wall. Switching walls resets the framing. Your painted pieces stay on the lettering.
+
+![The Spring Street underpass and its bench with Full platform view selected](docs/screenshots/spring-platform.jpg)
 
 In **Twin lights**, lower **Materials → Overhead light** to zero to see the blue band without the [diagonal reflections](https://commons.wikimedia.org/wiki/File:Spring_St_IND_td_%282018-11-05%29_03.jpg). To see more of the station, try **Gate in 2009 → Export → Wallpaper → Phone**. The threshold and the floor beyond it extend the [photographed entrance](https://www.nycsubway.org/perl/show?99850). The depth is an estimate.
 

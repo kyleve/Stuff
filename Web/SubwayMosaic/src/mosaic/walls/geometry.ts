@@ -142,6 +142,7 @@ export type UpperBond = 'upright' | 'running';
 
 export interface Wall {
     area: View;
+    platform?: View;
     pitch: number;
     grid: 'square' | 'halfRow' | 'brick' | 'longBrick' | 'concourseBrick' | 'upright';
     upperBrick?: { bond: UpperBond; bottom: number };

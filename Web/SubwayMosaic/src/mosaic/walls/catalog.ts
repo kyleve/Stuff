@@ -109,6 +109,13 @@ export const historicWalls: Record<HistoricTablet, Background> = {
     caravel: 'caravels', viaduct: 'viaduct',
 };
 
+// Some walls normally stop at the inscription or the foot of
+// the wall, but have a measured platform or tracks beyond it.
+export function hasFullPlatform(id: Background) {
+    const wall = backgrounds[id];
+    return 'base' in wall && typeof wall.base === 'object' && !!wall.base.frame;
+}
+
 export function plaqueText(id: Background) {
     const wall = backgrounds[id];
     if ('badge' in wall) return wall.badge;

@@ -129,6 +129,7 @@ renderings('IND Spring Street', {
     springUptown: 'mosaic/Spring St · Uptown trains',
     springDowntown: 'mosaic/Spring St · Downtown trains',
     springPairs: 'mosaic/Spring St · Twin lights',
+    springPlatform: 'mosaic/Spring St · Platform underpass',
 });
 
 renderings('IND Penn Station', {
