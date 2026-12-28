@@ -33,12 +33,21 @@ function suffix(key: string, seed: number, cast: boolean, enamel: boolean): Glyp
 function stationGap(previous: string, key: string, frame: IndTablet) {
     // The rebuilt white surrounds at 167 and 170 St have more space
     // between the figures than the earlier colored frames at 174–175.
+    if (frame === 'indHarlem') {
+        // At 116 St there are six clear columns beside each narrow 1.
+        // The small TH has its own broad rule and a ten-column word space.
+        if (/^\d\d$/.test(previous + key)) return previous === '1' && (key === '1' || key === '6') ? 6 : 3;
+        if (key.length === 2) return 3;
+        if (previous.length === 2 && key === ' ') return 5;
+        if (previous === 'S' && key === 'T') return 2;
+    }
     if (frame === 'indEighth') {
         // Two joints between the figures in 190, with more air on
         // either side of the broad 8 in the next station's 181.
         if (previous + key === '18' || previous + key === '81') return previous === '1' ? 5 : 4;
         if (previous === '1' || (previous === '9' && key === '0')) return 2;
         if (previous === '-' || key === '-') return 3;
+        if (key === 'ND' || (previous === '6' && key === 'TH')) return 2;
         if (key.length === 2) return 1;
     }
     if (frame === 'indSoldier') {
@@ -65,7 +74,7 @@ export function typeset(text: string, style: Style | IndTablet, cast = false, or
     const ind = style !== 'irt' && style !== 'dual';
     const name = ind && style !== 'ind';
     const cut = style === 'indConcourse' || style === 'indSoldier' ? 'concourse'
-        : style === 'indEighth' ? 'eighth' : style === 'indUnruled' ? 'unruled' : name ? 'tablet' : 'standard';
+        : style === 'indHarlem' ? 'harlem' : style === 'indEighth' ? 'eighth' : style === 'indUnruled' ? 'unruled' : name ? 'tablet' : 'standard';
     const early = style === 'irt';
     const gap = ind ? 2 * indPitch : early ? 2.15 : 2.86;
     const keys = ind || ordinals ? (text.match(/(?<=\d)(?:ST|ND|RD|TH)\b|./g) ?? []) : Array.from(text);

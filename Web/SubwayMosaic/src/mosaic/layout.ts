@@ -3,7 +3,7 @@ import { layWall, stationWall } from './walls/wall.ts';
 import { stepInset } from './tablets.ts';
 import { historicTablet } from './heritage.ts';
 import { random, rectangle, type Material, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
-import { colorsFor, isCanarsie, indForm, isHistoricTablet, paintFinish, type Design, type Palette } from './design.ts';
+import { colorsFor, isCanarsie, eighthLettering, indForm, isHistoricTablet, paintFinish, type Design, type Palette } from './design.ts';
 import { noise } from '../rendering/noise.ts';
 import { indPitch } from './ind.ts';
 import { indTablet } from './ind-tablet.ts';
@@ -141,7 +141,7 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
     const backdrop = layer === 'wall';
     const finish = random(156);
     const form = indForm(design.tablet);
-    const uniform = design.tablet === 'indSoldier' || design.tablet === 'indEighth';
+    const uniform = design.tablet === 'indSoldier' || eighthLettering(design.tablet);
     const fieldTint = form === 'guide' ? .42 : uniform ? .58 : 1;
     const irregularity = design.style === 'ind' ? 0.42 : 1;
     const batch = !backdrop && isCanarsie(design.tablet) ? mixedGlass(colors, design.tablet) : undefined;

@@ -40,6 +40,7 @@ export type CanarsieTablet = keyof typeof canarsieTablets;
 const indTablets = {
     indName: 'IND · Name tablet',
     indEighth: 'IND · Eighth Avenue',
+    indHarlem: 'IND · Harlem wide spacing',
     indConcourse: 'IND · Concourse Line',
     indMuseum: 'IND · Museum, tile exit',
     indMuseumGlass: 'IND · Museum, glass exit',
@@ -89,7 +90,7 @@ export function isIndTablet(id?: Tablet): id is IndTablet {
 export function indForm(id?: Tablet) {
     if (!isIndTablet(id)) return;
     switch (id) {
-        case 'indName': case 'indEighth': case 'indConcourse': case 'indSoldier': case 'indMixed': case 'indUnruled': case 'indOpen': return 'name';
+        case 'indName': case 'indEighth': case 'indHarlem': case 'indConcourse': case 'indSoldier': case 'indMixed': case 'indUnruled': case 'indOpen': return 'name';
         case 'indMuseum': case 'indMuseumGlass': return 'museum';
         case 'indCaption': case 'indNumber': case 'indMuseumNumber': case 'indFramed': case 'indSpaced': return 'squares';
         case 'indMarker': return 'marker';
@@ -98,6 +99,10 @@ export function indForm(id?: Tablet) {
         case 'indStairLeft': case 'indStairRight': case 'indStairBoth': return 'stair';
         default: return id satisfies never;
     }
+}
+
+export function eighthLettering(frame?: Tablet) {
+    return frame === 'indEighth' || frame === 'indHarlem';
 }
 
 export function printed(id?: Tablet) {

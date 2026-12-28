@@ -4,6 +4,12 @@ import { marker } from './eighth-marker.ts';
 import { indSquare as pitch, type Wall, type WallSubject } from './geometry.ts';
 import { stoneBase } from './stone.ts';
 
+// These side platforms have no colored stripe. The only trim is
+// the black frame around each tablet, five wall squares high.
+export function localPlatform({ bounds }: WallSubject): Wall {
+    return { area: bounds, grid: 'square', pitch, draw: context => stoneBase(context, pitch) };
+}
+
 export function eighthWall(id: EighthWall, subject: WallSubject): Wall {
     if (id === 'overlookArch' || id === 'fortWashington' || id === 'heightsExit') return recess(subject, id);
     const { bounds, sign } = subject;

@@ -1,5 +1,5 @@
 import type { Design } from '../design.ts';
-import { laterTilework, study } from '../study.ts';
+import { laterTilework, study, subwayPhoto } from '../study.ts';
 import { exit, ind } from './ind.ts';
 
 const name = { tablet: 'indConcourse' } as const;
@@ -88,10 +88,7 @@ export const concourseLine = [
     study('D08', '174–175 Sts · West side', ['35', '174th–175th_Streets_IND_Concourse;_West_Side_Mosaic.jpg'],
         stair('stairs174', 'WEST SIDE OF CONCOURSE', 'left'),
         'In another part of the mezzanine, white tile surrounds the brown glass. The west side arrow points left.'),
-    study('D07', 'Tremont Av', {
-        source: 'https://www.nycsubway.org/perl/show?870',
-        photoUrl: 'https://images.cf.nycsubway.org/images/i1/img_870.jpg',
-    }, ind('tremont', 'TREMONT', caption),
+    study('D07', 'Tremont Av', subwayPhoto(870), ind('tremont', 'TREMONT', caption),
         'Across the tracks, seven white letters repeat beneath three rows of maroon tile. Narrow black courses edge the stripe.'),
     study('D06', '182–183 Sts', ['71', 'IND_Concourse_182nd-183rd_Streets_Mosaic_Name_Tablet.jpg'],
         ind('claret', '182ND-183RD ST.', { ...name, ...exit('182ND ST', 'right') }),

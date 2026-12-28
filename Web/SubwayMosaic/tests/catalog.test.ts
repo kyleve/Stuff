@@ -24,6 +24,11 @@ void test('the Broadway and museum collections follow the station across sign fa
         const group = collections.find(c => c.name === name)!;
         const members = catalog.filter(group.includes);
         assert.deepEqual(members, catalog.filter(entry => entry.stop === stop));
+        if (stop === '123') {
+            const park = catalog.find(entry => entry.stop === 'A22')!;
+            assert.ok(!group.includes(park));
+            assert.ok(matches(park, searchTerms('72nd Street').split(' ')));
+        }
         assert.deepEqual(new Set(members.map(entry => entry.family)), new Set(['mosaic', 'wayfinding', 'station']));
     }
 });

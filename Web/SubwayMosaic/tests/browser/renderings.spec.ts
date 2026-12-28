@@ -81,6 +81,8 @@ function renderings(title: string, examples: Record<string, Example>, mode: Mode
 renderings('IND Eighth Avenue', {
     inwood: 'mosaic/Inwood · 207 after 1999',
     upper145: 'mosaic/145 St · Upper level',
+    harlem: 'mosaic/135 St · 137 Street left',
+    centralPark: 'mosaic/96 St · 97 Street exit',
     overlook: 'mosaic/190 St · Arched recess',
     fortWashington: 'mosaic/181 St · Fort Washington',
 });

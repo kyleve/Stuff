@@ -21,6 +21,16 @@ export function commonsPhoto([directory, file, width = 960, thumbnail]: CommonsP
     };
 }
 
+// The archive stores photos in directories of a thousand images.
+// Its first directory starts with photo 1.
+export function subwayPhoto(id: number): Photo {
+    const directory = Math.max(1, Math.floor(id / 1000) * 1000);
+    return {
+        source: 'https://www.nycsubway.org/perl/show?' + id,
+        photoUrl: 'https://images.cf.nycsubway.org/images/i' + directory + '/img_' + id + '.jpg',
+    };
+}
+
 // A replacement can reuse the older lettering and even the original wall.
 // Keep its attribution with the installation, outside the editable design.
 export const laterTilework = { era: 'Later tilework', designer: 'Unattributed' };

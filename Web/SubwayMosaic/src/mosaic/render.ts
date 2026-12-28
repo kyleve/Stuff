@@ -1,5 +1,5 @@
 import { random } from '../rendering/geometry.ts';
-import { groutColor, indForm, isHistoricTablet, overheadLevel } from './design.ts';
+import { eighthLettering, groutColor, indForm, isHistoricTablet, overheadLevel } from './design.ts';
 import type { Mosaic, View } from './layout.ts';
 import { isTrackWall } from './walls/canarsie-catalog.ts';
 import { backgroundFor } from './walls/catalog.ts';
@@ -167,6 +167,7 @@ function paintTiles(
     const blur = blurAt(1);
     const energy = tube * Math.sqrt(.14 / blur);
     const glassPower = ind ? .5 : .26;
+    const polish = eighthLettering(mosaic.design.tablet) ? min(1, 1.6 * energy) * gloss ** 2 : 0;
     const borderLight = energy * (ind ? .36 : .16);
     for (let row = 0, i = 0; row < height; row++) {
         const y = view.y + (row + 0.5) * scale;
@@ -287,6 +288,15 @@ function paintTiles(
                     glaze += glassLight * (unit - 1) * (1 - edge) *
                         (.16 + 1.83 * tile.gloss ** 2) * spot ** 3;
                 }
+            }
+            if (polish && glass) {
+                // A second reflection breaks across the upper part of the
+                // polished glass. Each square catches its own strip of it.
+                // https://commons.wikimedia.org/wiki/File:IND_96th_Street_Mosaic_Name_Tablet.jpg
+                const band = clamp(1 - 3 * abs(y / mosaic.height - .26 + cloud * .17));
+                const ray = v + tile.tiltY * .75 + u * tile.tiltX * .49 + .14 * rough;
+                const spot = clamp(1 - 7.2 * ray * ray - 1.92 * u * u);
+                glaze += polish * band * tile.gloss ** 2 * (.08 + 1.22 * spot ** 2) * (1 - .77 * edge);
             }
             if (museum && tile.glassPitch) {
                 // Across the middle of the polished navy tablet, individual

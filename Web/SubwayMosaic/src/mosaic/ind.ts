@@ -47,8 +47,8 @@ function fitsSurround(shape: Polygon) {
     return turns.every(cross => cross > .04) || turns.every(cross => cross < -.04);
 }
 
-export function indGlyph(ch: string, seed: number, finishType: 'standard' | 'eighth' | 'concourse' | 'tablet' | 'unruled' | 'print' = 'standard'): Glyph {
-    const eighth = finishType === 'eighth';
+export function indGlyph(ch: string, seed: number, finishType: 'standard' | 'eighth' | 'harlem' | 'concourse' | 'tablet' | 'unruled' | 'print' = 'standard'): Glyph {
+    const eighth = finishType === 'eighth' || finishType === 'harlem';
     const concourse = finishType === 'concourse';
     const pieces: Polygon[] = [];
     const surround: Polygon[] = [];
@@ -194,6 +194,16 @@ export function indGlyph(ch: string, seed: number, finishType: 'standard' | 'eig
             bend(5, [4, 5.7, 6, 5.7], [4, 6.4, 6, 7.6], [2.8, 6.4, 3, 8.8], [1, 5.5, 0, 7.2], 2);
             block(7, 0, 6, 2);
             block(9, 2, 2, 6);
+        } else if (ch === 'TH' && finishType === 'harlem') {
+            // The 116 and 135 Street underlines run across sixteen
+            // pieces. Both verticals of H stay two pieces thick.
+            block(0, 0, 7, 2);
+            block(2.5, 2, 2, 6);
+            block(9, 0, 2, 8);
+            block(11, 3, 3, 2);
+            block(14, 0, 2, 8);
+            block(0, 9, 16, 2);
+            return finish(16);
         } else if (ch === 'TH') {
             block(0, 0, 6, 2);
             block(2, 2, 2, 6);
@@ -386,9 +396,9 @@ export function indGlyph(ch: string, seed: number, finishType: 'standard' | 'eig
             bend(10, [0, 2, 1.9, 4.4], [4.8, -1.8, 4.6, 2.1], [10, 0.4, 7, 3], [10, 4.3, 7, 4.3]);
             bend(10, [10, 4.3, 7, 4.3], [10, 8.8, 7, 6.1], [3, 8.9, 0, 6.5], [3, 11.5, 0, 11.5]);
             block(0, 11, 3, 1);
-            if (concourse) band(10, t => [11 * t, 12, 9.8 * t, 15]);
+            if (concourse || eighth) band(10, t => [11 * t, 12, 9.8 * t, 15]);
             else block(0, 12, 10, 3);
-            return finish(concourse ? 11 : 10);
+            return finish(concourse || eighth ? 11 : 10);
         case '3':
             bend(8, [0.7, 1.6, 2.4, 4], [4.8, -1.3, 4.4, 2.5], [9.5, 0, 6.5, 2.8], [9.5, 4.5, 6.5, 4.5]);
             arc(5, 4.5, 4.5, 0, 90);
@@ -427,6 +437,23 @@ export function indGlyph(ch: string, seed: number, finishType: 'standard' | 'eig
                 bend(9, [10, 8, 7, 8], [10, 12.4, 7, 11], [8, 15, 6.4, 12], [4.5, 15, 4.5, 12]);
                 bend(4, [4.5, 15, 4.5, 12], [2.7, 15, 3.8, 12], [.95, 14.3, 2.8, 11.5], [0, 13, 2, 10.86]);
                 return finish(10);
+            }
+            if (eighth) {
+                // At 116 and 96 the outside edge of the 6 makes one
+                // continuous sweep. Close its eye against the left stem.
+                bend(6, [10.9, 2.04, 8.96, 4.35], [9.82, .83, 8.24, 3.38],
+                    [8.76, 0, 7.42, 3], [6.33, 0, 6.26, 3]);
+                bend(10, [6.33, 0, 6.26, 3], [2.45, 0, 4.31, 3],
+                    [0, 3.62, 3, 4.98], [0, 8.14, 3, 8.14]);
+                bend(7, [0, 8.14, 3, 8.14], [0, 12.57, 3, 10.93],
+                    [2.18, 15, 4.04, 12], [5.84, 15, 5.84, 12]);
+                bend(6, [5.84, 15, 5.84, 12], [8.88, 15, 7.25, 12],
+                    [11, 12.85, 8, 11.08], [11, 10.08, 8, 10.08]);
+                bend(6, [11, 10.08, 8, 10.08], [11, 7.17, 8, 8.92],
+                    [8.82, 5.12, 7.15, 8.13], [6.15, 5.12, 6.15, 8.13]);
+                bend(4, [6.15, 5.12, 6.15, 8.13], [4.97, 5.12, 5, 8.13],
+                    [3.91, 5.38, 4.33, 8.41], [3.03, 6, 3.04, 9.37]);
+                return finish(11);
             }
             arc(5.5, 10, 5, -145, 180);
             bend(6, [0.5, 10, 3.5, 10], [0, 7, 3, 7], [0.2, 5, 3, 5.5], [1, 3.6, 3.7, 4.9]);

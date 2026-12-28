@@ -1,5 +1,5 @@
 import type { Point, Polygon } from '../rendering/geometry.ts';
-import type { Tablet } from './design.ts';
+import { eighthLettering, type Tablet } from './design.ts';
 
 // Each side of a counter is one selectable stroke. Keep the old museum
 // figures on their own proportions, including the broader foot of the 1.
@@ -32,7 +32,7 @@ export function numberInk(key: string, tablet?: Tablet): Polygon[] | undefined {
         ]];
         if (key === '8') return [...bowl(.3, .36, .25, .39), ...bowl(.665, .4, .28, .42)];
     }
-    if (tablet !== 'indNumber' && tablet !== 'indEighth') return;
+    if (tablet !== 'indNumber' && !eighthLettering(tablet)) return;
     switch (key) {
         case '0': return bowl(.5, .42, .438, .56, .58);
         case '1': return [[
@@ -45,6 +45,16 @@ export function numberInk(key: string, tablet?: Tablet): Polygon[] | undefined {
             [.916, .744], [.883, .922], [.10, .922],
             ...curve([.10, .922], [.105, .53], [.687, .472], [.674, .307]),
             ...curve([.674, .307], [.664, .185], [.383, .206], [.247, .38]),
+        ]];
+        case '3': return [[
+            ...curve([.161, .17], [.424, -.06], [.86, .053], [.86, .298]),
+            ...curve([.86, .298], [.86, .37], [.82, .418], [.78, .445]),
+            ...curve([.78, .445], [.89, .492], [.922, .58], [.922, .664]),
+            ...curve([.922, .664], [.925, .928], [.422, 1.095], [.096, .719]),
+            ...curve([.232, .569], [.302, .83], [.75, .783], [.734, .596]),
+            ...curve([.734, .596], [.724, .526], [.647, .494], [.564, .513]), [.506, .397],
+            ...curve([.506, .397], [.751, .378], [.731, .218], [.495, .212]),
+            ...curve([.495, .212], [.39, .212], [.316, .246], [.291, .301]),
         ]];
         case '4': return [
             [[.09, .596], [.655, .055], [.757, .055], [.594, .317], [.385, .54], [.09, .692]],

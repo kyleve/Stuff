@@ -9,7 +9,7 @@ import { dualArea, dualWall } from './dual.ts';
 import { indSquare, passagePitch, wallTile, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 import { fifthAvenue } from './fifth.ts';
 import { isEighthWall } from './eighth-catalog.ts';
-import { eighthWall } from './eighth.ts';
+import { eighthWall, localPlatform } from './eighth.ts';
 import { isMuseumWall } from './museum-catalog.ts';
 import { museumWall } from './museum.ts';
 import { jamaica } from './jamaica.ts';
@@ -69,6 +69,8 @@ export function stationWall(design: Design, subject: WallSubject): Wall {
         };
     }
     switch (id) {
+        case 'sugarHill': case 'parkWest': return localPlatform(subject);
+        case 'uptownBrick': return { area: bounds, grid: 'longBrick', pitch: passagePitch / 1.2 };
         case 'inwood': case 'bridge175': return trackside(id, subject);
         case 'fifthLower': case 'fifthUpper': return fifthAvenue(design, subject);
         case 'jamaicaPlatform': return jamaica(subject);

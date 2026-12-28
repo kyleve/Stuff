@@ -1,5 +1,5 @@
 import type { Design } from '../design.ts';
-import { laterTilework, study } from '../study.ts';
+import { laterTilework, study, subwayPhoto } from '../study.ts';
 import { exit, ind } from './ind.ts';
 import { naturalHistory } from './natural-history.ts';
 
@@ -19,6 +19,22 @@ const trackNumber = {
     colors: { field: '#101116', letter: '#e6e0d3' },
 } as const;
 
+function platform(text: string, field: string, palette = 1, gloss = .52): Design {
+    return {
+        text, style: 'ind', tablet: 'indEighth', background: palette === 1 ? 'parkWest' : 'sugarHill',
+        palette, wear: .34, gloss, colors: { field, letter: '#d4d4cc', outer: '#090a0b' },
+        grout: '#9e9388',
+    };
+}
+
+const sugarHill = platform('155TH ST.', '#945312', 4);
+const harlem = { ...platform('135TH ST.', '#103711', 2, .48), tablet: 'indHarlem' } as const;
+const morningside = { ...platform('116TH ST.', '#0b2542', 1, .43), tablet: 'indHarlem' } as const;
+const west103 = platform('103RD ST.', '#101631', 1, .61);
+const west96 = platform('96TH ST.', '#061132', 1, .66);
+const west86 = platform('86TH ST.', '#10102d');
+const west72 = platform('72ND ST.', '#0d1e37', 1, .39);
+
 function downtown(color: 'blue' | 'red'): Design {
     const blue = color === 'blue';
     return {
@@ -28,10 +44,8 @@ function downtown(color: 'blue' | 'red'): Design {
 }
 
 export const eighthAvenue = [
-    study('A02', 'Inwood · Original 207', {
-        source: 'https://www.nycsubway.org/perl/show?115475',
-        photoUrl: 'https://images.cf.nycsubway.org/images/i115000/img_115475.jpg',
-    }, { ...trackNumber, background: 'inwood', text: '207' },
+    study('A02', 'Inwood · Original 207', subwayPhoto(115475),
+        { ...trackNumber, background: 'inwood', text: '207' },
         'In a photograph from the 1980s, the three black squares are the only break in the white tile behind the train.'),
     study('A02', 'Inwood · 207 after 1999', ['56', '207_Street_vc.jpg'],
         ind('inwoodBand', '207', { ...number, grout: '#c5bfb1', wear: .16 }),
@@ -60,17 +74,60 @@ export const eighthAvenue = [
             ...number, gloss: .64, colors: { field: '#111d26', letter: '#eceae2' },
         }),
         'The foot of the 1 flares a little. The two openings in the 8 are flattened ovals, narrower at the top.'),
+    study('A11', '155 St · 153 Street exit', ['d2', '155th_Street_-_Brooklyn_Bound_Platform.jpg'],
+        { ...sugarHill, ...exit('153', 'left') },
+        'The large amber tablet says 155TH. Read the arrow below it for the exit two streets south.'),
+    study('A11', '155 St · 155 Street exit', subwayPhoto(108828),
+        { ...sugarHill, ...exit('155', 'right') },
+        'Another tablet has a right arrow to 155 Street. Across town on the Concourse Line, the 155 St tablet adds Eighth Avenue.'),
+    study('A11', '155 St · Uptown', subwayPhoto(70273), {
+        text: 'UPTOWN', style: 'ind', tablet: 'indStairRight', background: 'uptownBrick', palette: 4,
+        wear: .33, gloss: .32, colors: { field: '#7c3916', letter: '#dddac7' },
+    }, 'Four courses of long, staggered white bricks flank the orange glass at this stairway.'),
     study('A12', '145 St · Upper level', ['1c', '145th_Street_Station_001.jpg'],
         ind('upper145', '145', {
             ...number, wear: .55, colors: { field: '#313133', letter: '#afada5' }, grout: '#776b62',
         }),
         'Follow the black edges to the right of the number. The lower one drops first, widening the amber stripe by one tile.'),
+    study('A14', '135 St · 137 Street left', ['7c', 'IND_135th_Street_Mosaic_Name_Tablet.jpg'], { ...harlem, ...exit('137', 'left') },
+        'Count the sixteen pieces across the line under TH. A broad field of green separates the suffix from ST.'),
+    study('A14', '135 St · 137 Street right', subwayPhoto(108820),
+        { ...harlem, ...exit('137', 'right') },
+        'Find the same 137 Street exit in the opposite direction. There is no matching color band on this wall.'),
+    study('A14', '135 St · 135 Street exit', ['1e', '135th_Street_Mosaic_Tile_001.jpg'], { ...harlem, ...exit('135', 'right') },
+        'Look below the tablet for 135. The 3 on the black square is much wider than the one in the glass.'),
     study('A15', '125 St · St Nicholas Av', ['4e', '125th_Street_Station_001.jpg'],
         ind('harlem125', '125', {
             ...number, gloss: .31, colors: { field: '#26231d', letter: '#d8cab4' },
         }),
         'Look at the slanted end of the 2 and the curved top bar on the 5. One white row separates them from the green band.'),
+    study('A16', '116 St · Name tablet', ['94', 'IND_116th_Street_Mosaic_Name_Tablet.jpg'], morningside,
+        'Six columns of blue glass separate the two strokes of 11. The raised TH has the same wide rule as 135 Street.'),
+    study('A16', '116 St · 116 Street exit', ['55', '116th_Street_Station_Mosaic_Tile.jpg'], { ...morningside, ...exit('116', 'left') },
+        'A white row separates the blue name tablet from this arrow. Compare the wide spacing above with the three small digits below.'),
+    study('A18', '103 St · 102 Street exit', ['2b', '103rd_Street_IND_IMG_9258.JPG'], { ...west103, ...exit('102', 'left') },
+        'The narrow 1, flat-sided 0 and curved 3 leave space for a raised RD. The arrow below points to 102 Street.'),
+    study('A18', '103 St · 103 Street exit', ['9f', '103rd_Street_IND_8th_Avenue_Line_Mosaic_Name_Tablet.jpg'], { ...west103, ...exit('103', 'right') },
+        'The right arrow is seven tiles long. Each of the middle three carries a single white numeral.'),
+    study('A19', '96 St · 95 Street exit', subwayPhoto(77561), { ...west96, ...exit('95', 'left') },
+        'The left arrow here reads 95. Other signs on these platforms point to 96 and 97 Street.'),
+    study('A19', '96 St · 96 Street exit', ['e7', '96_Street_wall_vc.jpg'], { ...west96, ...exit('96', 'left') },
+        'Where the exit and station numbers agree, compare the curved figures in the glass with the ones on black tile.'),
+    study('A19', '96 St · 97 Street exit', ['08', '96th_St_(38176869261).jpg'], { ...west96, ...exit('97', 'right') },
+        'The right arrow points one street north. The 7 has a square top and a curved downstroke.'),
     study('A19', '96 St · Downtown', ['d2', '96th_St_IND_8th_Av_td_(2019-04-18)_08.jpg'], downtown('blue'),
         'On the stairs the downtown arrow and lettering sit on dark blue glass. Compare the burgundy sign at Dyckman Street.'),
+    study('A20', '86 St · 86 Street left', ['5e', 'NYC,_86_St.jpg'], { ...west86, ...exit('86', 'left') },
+        'Each end of the left arrow takes up two squares, the same width as the 86 in the middle.'),
+    study('A20', '86 St · 86 Street right', subwayPhoto(161576), { ...west86, ...exit('86', 'right') },
+        'The broad lower half of the 8 reaches close to the 6. Below it the arrow to 86 Street points right.'),
+    study('A20', '86 St · 87 Street exit', subwayPhoto(724), { ...west86, ...exit('87', 'left') },
+        'In this earlier photograph the left arrow gives another exit, at 87 Street.'),
     ...naturalHistory,
+    study('A22', '72 St · Central Park West', ['7b', '72nd_Street_IND_8th_Avenue_Line_0627.JPG'], { ...west72, ...exit('72', 'left') },
+        'The foot of the 2 ends on a slant. A white bar the width of both letters sits under the raised ND.'),
+    study('A22', '72 St · 72 Street right', subwayPhoto(714), { ...west72, ...exit('72', 'right') },
+        'In the other direction the feathers start on the left. The head of the arrow spans two squares on the right.'),
+    study('A22', '72 St · Name tablet', subwayPhoto(716), west72,
+        'Here white squares continue directly under the black frame. There is no arrow below the name.'),
 ];
