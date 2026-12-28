@@ -200,6 +200,7 @@ class PullRequestCostTests(unittest.TestCase):
                 ended_at="2026-12-21T00:00:30Z",
             ),
         )
+        self.prices.pop()  # The last attempt starts after the Insights cutoff.
         rows, (lookup, first, second) = self.read(
             {"data": [skipped], "page": {"next": "more"}}, {"data": [run]}
         )
@@ -229,7 +230,7 @@ class PullRequestCostTests(unittest.TestCase):
                 "to": "2026-12-21T00:00:00Z",
             },
         )
-        self.assertEqual(query["filter"], 'pipeline.event.name == "pull_request"')
+        self.assertNotIn("filter", query)
         self.assertEqual(query["include"], ["workflows"])
         self.assertEqual(json.loads(second[2])["page"]["cursor"], "more")
 
@@ -293,7 +294,7 @@ class PullRequestCostTests(unittest.TestCase):
         setup = self.setup_workflow()
         for run in [
             self.run_record(setup, number=True),
-            self.run_record(setup, event="push"),
+            self.run_record(setup, event="unknown"),
             self.run_record(setup, setup),
             self.run_record(dict(setup, ended_at="2026-11-15T23:59:59Z")),
             self.run_record(dict(setup, name="iOS CI")),
@@ -305,12 +306,13 @@ class PullRequestCostTests(unittest.TestCase):
     def test_prior_workflows_include_web_failures_and_retries(self):
         native = self.workflow(2, seconds=5)
         first = self.workflow(100, name="Web CI", status="failed", seconds=20)
-        second = self.workflow(80, name="Web CI", seconds=42)
-        run = self.run_record(self.setup_workflow(), native, first)
+        setup = self.setup_workflow()
+        run = self.run_record(setup, native, first)
         [check], _ = self.read({"data": [run]})
         self.assertIsNone(check.success)
         self.assertEqual((check.credits, check.failed), (103, 100))
-        run = self.run_record(self.setup_workflow(), native, first, second)
+        second = self.workflow(80, name="Web CI", seconds=42)
+        run = self.run_record(setup, native, first, second)
         [check], _ = self.read({"data": [run]})
         self.assertEqual((check.success, check.credits), (42, 183))
 
@@ -359,6 +361,29 @@ class PullRequestCostTests(unittest.TestCase):
             {"id": previous, "created_at": "2026-11-15T23:59:59Z"},
         )
         self.assertEqual(rows, [Check(self.start, 806, 100, 30, 30)])
+
+    def test_a_missing_control_cannot_pass_as_a_new_only_pr(self):
+        control = self.workflow(11516, status="failed")
+        trial = self.run_record(self.workflow(100, name="PR validation"))
+        main = self.run_record(self.workflow(7), event="push")
+        manual = self.run_record(self.workflow(11), event="api")
+        with self.assertRaisesRegex(ValueError, control["id"]):
+            self.read(
+                {"data": [trial, main, manual]},
+                {"pipeline_id": trial["id"]},
+                {"id": trial["id"], "created_at": self.created},
+            )
+        trial["attributes"]["workflows"].update(
+            items=[control, *trial["attributes"]["workflows"]["items"]], total_count=2
+        )
+        rows, _ = self.read({"data": [trial, main, manual]})
+        self.assertEqual(
+            rows,
+            [
+                OutsideFull(self.start, 806, "Comparison", 100),
+                Check(self.start, 806, 11516, 30, None, failed=11516),
+            ],
+        )
 
     def test_renamed_failure_cannot_disappear_behind_green_retry(self):
         run = self.run_record(

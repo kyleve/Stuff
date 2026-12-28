@@ -94,7 +94,8 @@ def workflows(start, end, project):
 def _pages(fetch):
     cursor = None
     seen = set()
-    for _ in range(100):
+    # Five busy weeks already span more than a hundred 20-item run pages.
+    for _ in range(500):
         page = fetch(cursor)
         if not isinstance(page["data"], list):
             raise ValueError("Invalid CircleCI run search")
@@ -158,7 +159,6 @@ def _runs(scope):
     def search(cursor):
         query = {
             "scope": scope,
-            "filter": 'pipeline.event.name == "pull_request"',
             "include": ["workflows"],
             "page": {"limit": 20},
         }
@@ -174,13 +174,13 @@ def _runs(scope):
         started = _time(attrs["created_at"])
         if (
             run["references"]["project"]["id"] not in scope["project_ids"]
-            or event["type"] != "pull_request"
+            or event["type"] not in ("pull_request", "push", "api", "schedule")
             or pipeline in seen
             or not _time(scope["from"]) <= started < _time(scope["to"])
         ):
-            raise ValueError(f"Unexpected CircleCI PR pipeline {pipeline}")
+            raise ValueError(f"Unexpected CircleCI pipeline {pipeline}")
         seen.add(pipeline)
-        yield run, event["vcs"], started
+        yield run, event, started
 
 
 def _charges(run, prices, end):
@@ -262,15 +262,20 @@ def pr_checks(start, end, project, workflows):
         if key in prices:
             raise ValueError(f"Duplicate CircleCI charge for {key}")
         prices[key] = (name, amount, status)
-    for run, vcs, started in _runs(scope):
-        [pr] = vcs["pull_requests"]
+    # Historical controls were also used for main and manual requests.
+    # Reconcile those attempts too. Otherwise a missing control
+    # looks just like a successful trial after cutover.
+    for run, event, started in _runs(scope):
+        charges = list(_charges(run, prices, end))
+        names = {item["name"] for item, _, _ in charges}
+        if event["type"] != "pull_request":
+            if names & {FULL, UPPER}:
+                raise ValueError(f"PR validation reported for {event['type']}")
+            continue
+        [pr] = event["vcs"]["pull_requests"]
         number = pr["number"]
         if type(number) is not int or number < 1:
             raise ValueError(f"Invalid PR for pipeline {run['id']}")
-        charges = list(_charges(run, prices, end))
-        # Reconcile IDs *before* looking at names. A renamed failed attempt
-        # would otherwise vanish behind a successful retry under the old name.
-        names = {item["name"] for item, _, _ in charges}
         unknown = names - HISTORICAL - {FULL, UPPER}
         if unknown or (UPPER in names and len(names) > 1):
             raise ValueError(
@@ -293,11 +298,11 @@ def pr_checks(start, end, project, workflows):
                 raise ValueError(f"Missing comparison control for {run['id']}")
             yield _check(started, number, charges)
 
-    # Only the new names are exclusive to PRs. A retry can be in this
-    # Insights window while its original pipeline predates run search.
+    # A retry can be in this Insights window while its original pipeline
+    # predates run search. Check this only for unclaimed validation IDs.
     for key, (name, _, _) in prices.items():
-        if name in (FULL, UPPER):
+        if name in HISTORICAL | {FULL, UPPER}:
             pipeline = uuid(_api(f"api/v2/workflow/{key}")["pipeline_id"])
             owner = _api(f"api/v2/pipeline/{pipeline}")
             if owner["id"] != pipeline or _time(owner["created_at"]).date() >= start:
-                raise ValueError(f"Missing PR attempt for {name} charge {key}")
+                raise ValueError(f"Missing pipeline attempt for {name} charge {key}")
