@@ -25,10 +25,10 @@ export function reflectsTube(design: Design) {
 
 // Most walls catch the tube just above the frame. On these track
 // walls it crosses the color band several courses above the small plate.
-export function stripHeight({ design, wallPitch }: Mosaic) {
+export function stripHeight({ design, wallTile }: Mosaic) {
     const id = backgroundFor(design);
-    if (id === 'seventh') return 3.2 * wallPitch;
-    if (id === 'jamaicaPlatform') return 3.4 * wallPitch;
+    if (id === 'seventh') return 3.2 * wallTile.width;
+    if (id === 'jamaicaPlatform') return 3.4 * wallTile.width;
     if (reflectsTube(design)) return 1.8;
 }
 

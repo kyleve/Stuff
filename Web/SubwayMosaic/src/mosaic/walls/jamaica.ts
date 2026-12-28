@@ -1,8 +1,9 @@
 import { rectangle, type Point } from '../../rendering/geometry.ts';
 import { indSquare as pitch } from '../ind-tablet.ts';
-import type { Wall, WallContext, WallSubject } from './geometry.ts';
+import { wallTile, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 
-const row = pitch * 1.5;
+const grid = { grid: 'upright', pitch } as const;
+const row = wallTile(grid).height;
 
 export function jamaica({ sign, bounds }: WallSubject): Wall {
     const y = sign.y - 4 * row;
@@ -10,7 +11,7 @@ export function jamaica({ sign, bounds }: WallSubject): Wall {
     const x = Math.min(bounds.x, cx - 9 * pitch);
     const right = Math.max(bounds.x + bounds.width, cx + 9 * pitch);
     const area = { x, y, width: right - x, height: bounds.y + bounds.height + row - y };
-    return { area, grid: 'upright', pitch, draw: ribbons };
+    return { area, ...grid, draw: ribbons };
 }
 
 // Keep the crossing fixed to the plaque as a wallpaper reveals more bays.

@@ -56,7 +56,9 @@ export function svg(mosaic: Mosaic, view: View, wall: boolean): string {
             '<stop offset=".42" stop-opacity="0"/>' +
             '<stop offset="1" stop-opacity=".075"/></linearGradient></defs>',
         ...backing.map(bed => `<rect ${extent(bed)} fill="${grout}"/>`),
-        `<g stroke="${grout}" stroke-width=".075" stroke-linejoin="round">`,
+        // Use the same pairs of crossings as the PNG scanline painter.
+        // A lowercase a on a red tile has a second loop inside its bowl.
+        `<g fill-rule="evenodd" stroke="${grout}" stroke-width=".075" stroke-linejoin="round">`,
     ];
     for (const tile of mosaic.tiles) {
         if (!wall && tile.material === 'wall') continue;

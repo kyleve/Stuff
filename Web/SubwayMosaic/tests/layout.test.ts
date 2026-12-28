@@ -147,18 +147,22 @@ void test('all crops include the sign, arrows and artwork even when directions o
 });
 
 void test('the wall margin adds tile heights on every side without recutting the design', () => {
-    for (const design of [initial, coney, museum]) {
+    const samples: [Design, number][] = [
+        [initial, 4.5], [coney, 4.5], [museum, 5.8],
+        [{ ...museum, background: 'jamaicaPassage' }, 13.5],
+        [{ ...museum, background: 'jamaicaPlatform' }, 8.7],
+    ];
+    for (const [design, pitch] of samples) {
         const snug = compose(design, { margin: 0 });
         const roomy = compose(design, { margin: 3.5 });
         const crop = framing(roomy, true);
-        const pitch = design.style === 'ind' ? 5.8 : 4.5;
-        assert.deepEqual(framing(snug, true), snug.bounds);
+        assert.deepEqual(framing(snug, true), snug.wallArea);
         assert.deepEqual(framing(roomy, false), snug.bounds);
         assert.deepEqual(framing(snug, true, 'compact'), framing(roomy, true, 'compact'));
-        assert.equal(crop.x, snug.bounds.x - 3.5 * pitch);
-        assert.equal(crop.y, snug.bounds.y - 3.5 * pitch);
-        assert.equal(crop.width, snug.bounds.width + 7 * pitch);
-        assert.equal(crop.height, snug.bounds.height + 7 * pitch);
+        assert.equal(crop.x, snug.wallArea.x - 3.5 * pitch);
+        assert.equal(crop.y, snug.wallArea.y - 3.5 * pitch);
+        assert.equal(crop.width, snug.wallArea.width + 7 * pitch);
+        assert.equal(crop.height, snug.wallArea.height + 7 * pitch);
         const foreground = (sign: Mosaic) => sign.tiles.filter(t => t.material !== 'wall');
         assert.deepEqual(foreground(snug), foreground(roomy));
     }

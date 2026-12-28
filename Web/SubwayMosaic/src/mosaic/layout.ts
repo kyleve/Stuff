@@ -1,3 +1,4 @@
+import { wallTile } from './walls/geometry.ts';
 import { layWall, stationWall } from './walls/wall.ts';
 import { stepInset } from './tablets.ts';
 import { historicTablet } from './heritage.ts';
@@ -35,7 +36,7 @@ export interface Mosaic {
     inset: number;
     bounds: View;
     wallArea: View;
-    wallPitch: number;
+    wallTile: Size;
     backing: View[];
     frame: ExportFrame;
 }
@@ -62,7 +63,7 @@ export function framing(mosaic: Mosaic, wall: boolean, preview?: Preview): View 
         const height = width / aspect;
         return { x: cx - width / 2, y: cy - height / 2, width, height };
     }
-    return exportFrame(box, wall, mosaic.frame, mosaic.wallPitch);
+    return exportFrame(box, wall, mosaic.frame, mosaic.wallTile.height);
 }
 
 export function exportFrame(box: View, wall: boolean, frame: ExportFrame, pitch: number): View {
@@ -268,7 +269,7 @@ export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
     const pattern = stationWall(design, subject);
     const mosaic = {
         design, tiles, width, height, inset, bounds: subject.bounds, backing, frame,
-        wallArea: pattern.area, wallPitch: pattern.pitch,
+        wallArea: pattern.area, wallTile: wallTile(pattern),
     };
     const wall: Tile[] = [];
     const backdrop = placer(wall, colors, design, 'wall');

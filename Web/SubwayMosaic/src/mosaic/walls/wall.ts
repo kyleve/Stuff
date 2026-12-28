@@ -6,7 +6,7 @@ import { isCanarsieWall, isTrackWall } from './canarsie-catalog.ts';
 import { canarsieWall, trackWall } from './canarsie.ts';
 import { pierWall } from './bushwick.ts';
 import { dualArea, dualWall } from './dual.ts';
-import type { Wall, WallContext, WallSubject } from './geometry.ts';
+import { wallTile, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 import { fifthAvenue } from './fifth.ts';
 import { jamaica } from './jamaica.ts';
 import { passagePitch } from '../ind-guide.ts';
@@ -117,9 +117,8 @@ function broadwayWall({ area, crop, tile, white }: WallContext) {
 
 export function layWall(wall: Wall, design: Design, context: WallContext, place: PlaceTile) {
     const { sign, crop, tile, white } = context;
-    const { pitch, grid } = wall;
-    const w = grid === 'brick' ? 2 * pitch : pitch;
-    const h = grid === 'upright' ? 1.5 * pitch : pitch;
+    const { grid } = wall;
+    const { width: w, height: h } = wallTile(wall);
     const bottom = crop.y + crop.height;
     const right = crop.x + crop.width;
     const id = backgroundFor(design);

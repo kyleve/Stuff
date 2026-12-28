@@ -12,6 +12,12 @@ export interface Wall {
     draw?: (context: WallContext) => void;
 }
 
+// The pitch is the short edge. Export margins measure whole rows,
+// including the tall, narrow tiles in the 179 St passages.
+export function wallTile({ grid, pitch }: Pick<Wall, 'grid' | 'pitch'>) {
+    return { width: grid === 'brick' ? 2 * pitch : pitch, height: grid === 'upright' ? 1.5 * pitch : pitch };
+}
+
 export interface WallSubject {
     sign: View;
     bounds: View;
