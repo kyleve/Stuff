@@ -84,6 +84,7 @@ class VerificationTests(unittest.TestCase):
                 CIRCLE_WORKFLOW_ID="workflow",
                 CIRCLE_WORKFLOW_JOB_ID="verifier",
                 VALIDATION_CONFIG_SHA="config",
+                VALIDATION_EVENT="pull_request",
             ),
             patch.object(
                 coverage,

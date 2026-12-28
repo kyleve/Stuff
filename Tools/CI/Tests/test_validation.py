@@ -16,7 +16,7 @@ class ValidationTests(unittest.TestCase):
         self.directory = Path(temp.name)
         ids = {name: str(uuid4()) for name in validation.JOBS}
         self.items = {
-            name: {"name": name, "id": job, "status": "success"}
+            name: {"name": f"{name} (pull_request)", "id": job, "status": "success"}
             for name, job in ids.items()
         }
         self.items[validation.VERIFIER]["status"] = "running"
@@ -40,6 +40,7 @@ class ValidationTests(unittest.TestCase):
             verifier=self.verifier,
             commit="merge",
             config="config",
+            event="pull_request",
         )
 
     def test_current_verifier_and_successful_predecessors_across_pages(self):
@@ -65,12 +66,12 @@ class ValidationTests(unittest.TestCase):
             ("snapshot", {"id": str(uuid4())}),
             ("models", {"id": str(uuid4())}),
             (validation.VERIFIER, {"id": str(uuid4())}),
-            ("architecture", {"name": "unexpected"}),
+            ("architecture", {"name": "architecture (api)"}),
         ):
             with self.subTest(name), self.assertRaises(ValueError):
                 self.verify(
                     [
-                        dict(item, **changes) if item["name"] == name else item
+                        dict(item, **changes) if item == self.items[name] else item
                         for item in items
                     ]
                 )

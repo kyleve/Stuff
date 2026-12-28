@@ -434,22 +434,28 @@ class CIWorkflowTests(unittest.TestCase):
         config = self.circle
         jobs = config["jobs"]
         full = config["workflows"]["PR validation"]["jobs"]
-        entries = {}
+        labels = {
+            name: f"{name} (<< pipeline.event.name >>)" for name in validation.JOBS
+        }
+        dependencies = {}
         for item in full:
-            if isinstance(item, str):
-                name, options = item, {}
-            else:
-                ((name, options),) = item.items()
-            self.assertNotIn(name, entries)
-            self.assertTrue(set(options) <= {"requires"}, name)
-            entries[name] = options.get("requires", [])
-        self.assertEqual(set(entries), validation.JOBS)
+            ((name, options),) = item.items()
+            self.assertNotIn(name, dependencies)
+            self.assertTrue(set(options) <= {"name", "requires"}, name)
+            self.assertEqual(options["name"], labels[name])
+            dependencies[name] = options.get("requires", [])
+        self.assertEqual(set(dependencies), validation.JOBS)
         self.assertCountEqual(
-            entries[validation.VERIFIER], validation.JOBS - {validation.VERIFIER}
+            dependencies[validation.VERIFIER],
+            [label for role, label in labels.items() if role != validation.VERIFIER],
         )
         for worker in ("test-ios", "snapshot"):
-            self.assertEqual(entries[worker], ["build-ios-tests"])
+            self.assertEqual(dependencies[worker], [labels["build-ios-tests"]])
             self.assertIn("publish_results", json.dumps(jobs[worker]))
+        self.assertEqual(
+            jobs[validation.VERIFIER]["environment"]["VALIDATION_EVENT"],
+            "<< pipeline.event.name >>",
+        )
         for name in ("test-tools", validation.VERIFIER):
             self.assertEqual(
                 jobs[name]["environment"]["VALIDATION_CONFIG_SHA"],

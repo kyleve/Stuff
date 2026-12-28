@@ -55,13 +55,17 @@ def jobs(workflow, fetch=read):
         page = fetch(f"{url}?{urlencode({'page-token': token})}")
 
 
-def job_ids(items, verifier):
+def job_ids(items, verifier, event):
+    # GitHub receives per-job statuses as well as the workflow check.
+    # A manual run on a PR head needs its own set of status names.
+    roles = {f"{name} ({event})": name for name in JOBS}
     ids = {}
     for item in items:
-        name = item["name"]
+        label = item["name"]
+        name = roles.get(label)
         job = uuid(item["id"])
-        if name not in JOBS or name in ids or job in ids.values():
-            raise ValueError(f"Unexpected or duplicate CircleCI job {name} ({job})")
+        if name is None or name in ids or job in ids.values():
+            raise ValueError(f"Unexpected or duplicate CircleCI job {label} ({job})")
         if name == VERIFIER:
             if job != verifier or item["status"] != "running":
                 raise ValueError(f"Expected the current running verifier {verifier}")
@@ -73,8 +77,8 @@ def job_ids(items, verifier):
     return ids
 
 
-def verify(directory, items, native, *, workflow, verifier, commit, config):
-    ids = job_ids(items, verifier)
+def verify(directory, items, native, *, workflow, verifier, commit, config, event):
+    ids = job_ids(items, verifier, event)
     if native != {"units": ids["test-ios"], "snapshots": ids["snapshot"]}:
         raise ValueError("Native reports do not belong to this workflow's jobs")
 

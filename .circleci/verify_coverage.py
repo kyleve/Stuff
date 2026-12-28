@@ -144,6 +144,7 @@ def main():
                 verifier=os.environ["CIRCLE_WORKFLOW_JOB_ID"],
                 commit=commit,
                 config=os.environ["VALIDATION_CONFIG_SHA"],
+                event=os.environ["VALIDATION_EVENT"],
             )
         return
     job = os.environ["CIRCLE_WORKFLOW_JOB_ID"]

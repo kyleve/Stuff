@@ -629,6 +629,7 @@ jobs:
   verify-validation:
     executor: linux
     environment:
+      VALIDATION_EVENT: << pipeline.event.name >>
       GIT_LFS_SKIP_SMUDGE: "1"
       MISE_NO_HOOKS: "1"
       VALIDATION_CONFIG_SHA: << pipeline.config.sha >>
@@ -945,31 +946,44 @@ workflows:
       pipeline.git.branch == "codex/normalize-app-and-test-layout" and
       pipeline.event.github.pull_request.base.ref == "main" and
       not (pipeline.event.github.pull_request.title matches /.*[Nn][Oo]-[Cc][Ii].*/)
+    # GitHub also receives a status per job. Manual and PR runs can
+    # share a commit, so include the event in each display name.
     jobs: &full
-      - lint-mac
-      - lint-web
-      - models
-      - architecture
-      - test-tools
-      - test-macos
-      - test-web
-      - build-ios-tests
+      - lint-mac:
+          name: &lint-mac "lint-mac (<< pipeline.event.name >>)"
+      - lint-web:
+          name: &lint-web "lint-web (<< pipeline.event.name >>)"
+      - models:
+          name: &models "models (<< pipeline.event.name >>)"
+      - architecture:
+          name: &architecture "architecture (<< pipeline.event.name >>)"
+      - test-tools:
+          name: &test-tools "test-tools (<< pipeline.event.name >>)"
+      - test-macos:
+          name: &test-macos "test-macos (<< pipeline.event.name >>)"
+      - test-web:
+          name: &test-web "test-web (<< pipeline.event.name >>)"
+      - build-ios-tests:
+          name: &build-ios-tests "build-ios-tests (<< pipeline.event.name >>)"
       - test-ios:
-          requires: [build-ios-tests]
+          name: &test-ios "test-ios (<< pipeline.event.name >>)"
+          requires: [*build-ios-tests]
       - snapshot:
-          requires: [build-ios-tests]
+          name: &snapshot "snapshot (<< pipeline.event.name >>)"
+          requires: [*build-ios-tests]
       - verify-validation:
+          name: "verify-validation (<< pipeline.event.name >>)"
           requires:
-            - lint-mac
-            - lint-web
-            - models
-            - architecture
-            - test-tools
-            - test-macos
-            - test-web
-            - build-ios-tests
-            - test-ios
-            - snapshot
+            - *lint-mac
+            - *lint-web
+            - *models
+            - *architecture
+            - *test-tools
+            - *test-macos
+            - *test-web
+            - *build-ios-tests
+            - *test-ios
+            - *snapshot
 
   "Daily Where Audiences":
     when: >-
