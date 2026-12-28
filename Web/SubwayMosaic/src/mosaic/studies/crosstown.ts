@@ -8,8 +8,8 @@ const nassau: Design = {
 
 export const crosstown = [
     study('G26', 'Greenpoint Av · Brooklyn', ['77', 'Greenpoint_Av_mezzanine_vc.jpg'], {
-        ...nassau, tablet: 'indTransferRight', wear: .21,
-        colors: { field: '#253914', letter: '#fff0e1' }, grout: '#c4ab85',
+        ...nassau, tablet: 'indTransferRight', background: 'greenpointLanding', wear: .21, gloss: .5,
+        colors: { field: '#2d4214', letter: '#fff0e1' }, grout: '#c4ab85',
     }, 'Below the fluorescent lights a green panel points right toward the Brooklyn platform. Compare the left arrow at Nassau Avenue.'),
     study('G28', 'Nassau Av · Brooklyn', ['5d', 'Brooklyn_Directional_Tile.JPG'], nassau,
         'The long arrow points left beneath BROOKLYN. Its tail has a notch cut into two rows of white glass.'),

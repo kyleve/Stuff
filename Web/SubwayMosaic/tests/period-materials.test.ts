@@ -5,7 +5,7 @@ import { render, renderProof, tileRelief } from '../src/mosaic/render.ts';
 import { svg } from '../src/mosaic/svg.ts';
 import { vintageExamples } from '../src/mosaic/vintage-stations.ts';
 import { softenDistance } from '../src/mosaic/walls/platform-depth.ts';
-import { initial } from '../src/mosaic/design.ts';
+import { initial, type Design } from '../src/mosaic/design.ts';
 
 const end = vintageExamples.find(s => s.design.background === 'westEnd')!.design;
 const woodside = vintageExamples.find(s => s.design.background === 'woodside')!.design;
@@ -63,20 +63,29 @@ void test('enamel lettering shares its plate height and can still be individuall
 
 void test('visible light fixtures stay on their mounts across crops and disappear without the wall', () => {
     const penn = { ...initial, background: 'pennLights' } as const;
-    for (const design of [woodside, penn]) {
+    const greenpoint: Design = {
+        ...initial, background: 'greenpointLanding', text: 'I', directions: [{ text: 'CENTRAL PARK', arrow: 'right' }],
+    };
+    for (const design of [woodside, penn, greenpoint]) {
         const mosaic = compose(design);
         const view = framing(mosaic, true, 'wide');
         const shifted = { ...view, x: view.x + 11 };
         const { fixture } = tileRelief(mosaic, view, 870, 300);
         assert.equal(fixture?.kind, design === woodside ? 'post' : 'tubes');
-        assert.equal(fixture?.center, mosaic.width / 2 - view.x);
+        const center = mosaic.width / 2 - view.x;
+        if (design === greenpoint) assert.ok(fixture.center > center);
+        else assert.equal(fixture.center, center);
         if (fixture.kind === 'tubes') {
             // Each source should line up with a tube, even after
             // allowing for the slight irregularity of the cut corners.
+            const separation = fixture.separation ?? 0;
+            assert.equal(separation > 0, design === greenpoint);
             for (const side of [-1, 1]) {
                 const x = view.x + fixture.center + side * fixture.period / 2;
-                const y = -mosaic.inset - fixture.height;
-                assert.ok(mosaic.tiles.some(t => t.wallSurface === 'plaster' && Math.hypot(t.x - x, t.y - y) < .15));
+                for (const offset of separation ? [-separation / 2, separation / 2] : [0]) {
+                    const y = -mosaic.inset - fixture.height + offset;
+                    assert.ok(mosaic.tiles.some(t => t.wallSurface === 'plaster' && Math.hypot(t.x - x, t.y - y) < .15));
+                }
             }
         }
         assert.equal(tileRelief(mosaic, shifted, 1740, 600).fixture?.center, fixture.center - 11);

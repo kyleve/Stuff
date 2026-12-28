@@ -26,9 +26,14 @@ export interface TubeRail {
     period: number;
     gap: number;
     radius: number;
+    offset?: number;
+    separation?: number;
+    // Projected center and falloff in courses of the installed wall.
+    reflection: { course: number; falloff: number };
 }
 
 export type Fixture = { kind: 'post' } | TubeRail;
+export type MountedFixture = Fixture & { center: number };
 
 export interface Wall {
     area: View;
@@ -57,6 +62,7 @@ export interface WallSubject {
 }
 
 export interface WallContext extends WallSubject {
+    fixture?: MountedFixture;
     solid: boolean;
     caption?: { squares: Polygon[][]; field: string; ink: string };
     area: View;

@@ -85,7 +85,7 @@ export function indWall(id: IndWall, context: WallContext) {
     else band(id, context, top);
     if (repeat) repeatCaption(context, repeat);
     if (id === 'pennRed') pennConduit(context, top);
-    if ('fixture' in wall) tubeRail(context, pitch, wall.fixture);
+    if ('fixture' in wall) tubeRail(context, pitch);
     if ('badge' in wall) pennNumbers(context, wall.badge, wall.badgeRow);
     if (id === 'seventh') {
         // The lower wall opens up three white courses below the plaque.

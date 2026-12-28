@@ -47,11 +47,17 @@ const ceramic = `
         float drop = row + tubes.x;
         float joint = abs(mod(x + .5 * tubes.y, tubes.y) - .5 * tubes.y);
         float end = max(0., .5 * tubes.z - joint);
+        // A pair shares a socket and runs parallel on either side
+        // of the rail. With zero separation this is a single tube.
+        float dy = abs(abs(drop) - halfSeparation);
         float radius = tubes.w;
         float penumbra = max(.08, .62 / pitch);
         float core = smoothstep(.5 * tubes.z - penumbra, .5 * tubes.z + penumbra, joint)
-            * (1. - smoothstep(radius - penumbra, radius + penumbra, abs(drop)));
-        float d2 = end * end + drop * drop;
+            * (1. - smoothstep(radius - penumbra, radius + penumbra, dy));
+        // In a close view the separate cylinders roll into shadow
+        // at the edges facing the channel between them.
+        if (halfSeparation > 0.) core *= 1. - .72 * smoothstep(.24, 1.04, dy / radius);
+        float d2 = end * end + dy * dy;
         float halo = .15 * exp(-d2 / 5.) + .025 * exp(-d2 / 42.);
         float spill = smoothstep(3., 12., drop) * 20. / (80. + d2);
         // The housing shades the first course of white tile.
@@ -119,6 +125,7 @@ export function photographTiles(image: Painting, surface: TileRelief, design: De
             const mount = surface.fixture;
             const tubes = mount?.kind === 'tubes' ? mount : undefined;
             shader.uniforms.fixtureCenter = { value: mount?.center ?? 0 };
+            shader.uniforms.halfSeparation = { value: (tubes?.separation ?? 0) / 2 };
             shader.uniforms.tubes = { value: tubes
                 ? new THREE.Vector4(tubes.height, tubes.period, tubes.gap, tubes.radius) : new THREE.Vector4() };
             // Gloss affects a reflected strip, never the light source.
@@ -130,7 +137,7 @@ export function photographTiles(image: Painting, surface: TileRelief, design: De
             shader.fragmentShader = `
                 uniform bool station;
                 uniform vec4 tubes;
-                uniform float pitch, wallTop, stripHeight, stripPower, fixtureCenter, lampPower;
+                uniform float pitch, wallTop, stripHeight, stripPower, fixtureCenter, lampPower, halfSeparation;
             ` + shader.fragmentShader.replace('#include <opaque_fragment>', ceramic);
         };
         scene.add(new THREE.Mesh(shape, finish));

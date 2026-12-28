@@ -18,6 +18,8 @@ import { isMuseumWall } from './museum-catalog.ts';
 import { museumWall } from './museum.ts';
 import { jamaica } from './jamaica.ts';
 import { trackside } from './trackside.ts';
+import { isLandingWall } from './landing-catalog.ts';
+import { landingWall } from './landing.ts';
 import { indWalls } from './ind-catalog.ts';
 import { indArea, indWall } from './ind.ts';
 import { originalArea, originalWall } from './original.ts';
@@ -54,6 +56,7 @@ export function stationWall(design: Design, subject: WallSubject): Wall {
     if (isExpressWall(id)) return expressWall(id, design, subject);
     if (isMidtownWall(id)) return midtownWall(id, design, subject);
     if (isEighthWall(id)) return eighthWall(id, subject);
+    if (isLandingWall(id)) return landingWall(id, subject);
     if (isMuseumWall(id)) return museumWall(id, subject);
     if (isTrackWall(id)) return trackWall(id, subject);
     if (isCanarsieWall(id)) return canarsieWall(id, subject);

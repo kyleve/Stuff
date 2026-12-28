@@ -1,4 +1,5 @@
-import { wallTile, type WallSurface } from './walls/geometry.ts';
+import { mountFixture } from './walls/catalog.ts';
+import { wallTile, type MountedFixture, type WallSurface } from './walls/geometry.ts';
 import { layWall, stationWall } from './walls/wall.ts';
 import { historicTablet } from './heritage.ts';
 import { random, rectangle, type Material, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
@@ -39,6 +40,7 @@ export interface Mosaic {
     bounds: View;
     wallArea: View;
     wallTile: Size;
+    fixture?: MountedFixture;
     backing: View[];
     frame: ExportFrame;
 }
@@ -297,14 +299,15 @@ export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
     if (strip) backing.push(groutBed(strip));
     const subject = { sign, bounds: bounds(tiles), text: design.text, line2: design.line2, badge: design.badge };
     const pattern = stationWall(design, subject);
+    const fixture = mountFixture(design, width / 2);
     const mosaic = {
-        design, tiles, width, height, inset, bounds: subject.bounds, backing, frame,
+        fixture, design, tiles, width, height, inset, bounds: subject.bounds, backing, frame,
         wallArea: pattern.area, wallTile: wallTile(pattern),
     };
     const wall: Tile[] = [];
     const backdrop = placer(wall, colors, design, 'wall');
     layWall(pattern, design, {
-        ...subject, solid: !tablet.beds, area: pattern.area, crop: wallCrop(mosaic), white: colors.wall,
+        ...subject, fixture, solid: !tablet.beds, area: pattern.area, crop: wallCrop(mosaic), white: colors.wall,
         caption: tablet.caption && { squares: tablet.caption, field: colors.caption, ink: colors.print },
         tile: (shape, color, elevation, surface) => backdrop(shape, 'wall', elevation, undefined, { color, surface }),
         fired: (shape, color, marks, pigment) => backdrop(shape, 'wall', 0, marks, { color, pigment }),

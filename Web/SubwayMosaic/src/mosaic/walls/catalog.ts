@@ -2,7 +2,8 @@ import { canarsieWalls, trackWalls } from './canarsie-catalog.ts';
 import { eighthWalls } from './eighth-catalog.ts';
 import { midtownWalls } from './midtown-catalog.ts';
 import { museumWalls } from './museum-catalog.ts';
-import type { Fixture } from './geometry.ts';
+import type { Fixture, MountedFixture } from './geometry.ts';
+import { landingWalls } from './landing-catalog.ts';
 import { indWalls } from './ind-catalog.ts';
 import { vintageWalls } from './vintage-catalog.ts';
 import { lostWalls } from './lost-catalog.ts';
@@ -49,6 +50,7 @@ export const backgrounds = {
     lowerTrack42: { title: '42 St · Lower track wall', photo: subway + '26345', glaze: '#e1dcd2' },
     ...midtownWalls,
     ...indWalls,
+    ...landingWalls,
     stairHall: { title: 'IND · White stairwell', glaze: '#e7ddcc', alias: 'Grand Concourse', photo: commons + 'Bedford_Pk_Blvd_IND_td_(2019-03-29)_04.jpg' },
     fifthLower: { title: 'Fifth Avenue · White tile', glaze: '#e6ddcf', photo: commons + '53rd_Street_(New_York,_New_York)_(46397989991).jpg' },
     fifthUpper: { title: 'Fifth Avenue · Red tile', glaze: '#a6291f', photo: commons + '5_Av_53_St_camera_vc.jpg' },
@@ -81,6 +83,15 @@ interface WallInfo {
 
 export function wallInfo(design: Design): WallInfo {
     return backgrounds[backgroundFor(design)];
+}
+
+// Resolve the socket against the installed tablet once. Both the
+// housing and the WebGL lights need the same origin after cropping.
+export function mountFixture(design: Design, center: number): MountedFixture | undefined {
+    const { fixture } = wallInfo(design);
+    if (!fixture) return;
+    const offset = fixture.kind === 'tubes' ? fixture.offset ?? 0 : 0;
+    return { ...fixture, center: center + offset };
 }
 
 // The original frame picker selects a matching wall. Adding another

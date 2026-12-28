@@ -1,6 +1,7 @@
 import { rectangle } from '../../rendering/geometry.ts';
 import { firedNumber } from './eighth-marker.ts';
-import { disc, indSquare as pitch, type TubeRail, type WallContext } from './geometry.ts';
+import { tubeBays } from './tubes.ts';
+import { disc, indSquare as pitch, type WallContext } from './geometry.ts';
 
 // In this section of the old wall the silver conduit crosses the first
 // red course. The clamps alternate above and below the pipe.
@@ -36,13 +37,9 @@ export function pennConduit({ sign, crop, tile }: WallContext, bandTop: number) 
 // The fitting joins directly above the tablet. Each dark socket covers
 // the ends of two tubes and the concrete soffit continues above the rail.
 // https://commons.wikimedia.org/wiki/File:34_Street_IND_wall_vc.jpg
-export function tubeRail({ sign, crop, tile }: WallContext, pitch: number, fixture: TubeRail) {
-    const { height, period, gap, radius } = fixture;
-    const center = sign.x + sign.width / 2;
-    const top = sign.y - height;
-    const first = Math.floor((crop.x - center - gap / 2) / period);
-    for (let i = first; center + i * period - gap / 2 < crop.x + crop.width; i++) {
-        const x = center + i * period;
+export function tubeRail(context: WallContext, pitch: number) {
+    const { crop, tile } = context;
+    for (const { x, top, period, gap, radius } of tubeBays(context)) {
         const panel = (u: number, v: number, w: number, h: number, color: string, depth: number) =>
             tile(rectangle(x + u, top + v, w, h), color, depth, 'plaster');
         const soffit = top - crop.y;

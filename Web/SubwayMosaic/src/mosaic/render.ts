@@ -3,7 +3,7 @@ import { groutColor, isHistoricTablet, overheadLevel } from './design.ts';
 import { hasRim, indFrame } from './ind/frames.ts';
 import type { Mosaic, View } from './layout.ts';
 import { isTrackWall } from './walls/canarsie-catalog.ts';
-import { backgroundFor, isExpressWall, wallInfo } from './walls/catalog.ts';
+import { backgroundFor, isExpressWall } from './walls/catalog.ts';
 import { softenDistance, stripHeight } from './walls/platform-depth.ts';
 import { indSquare, seamless, smaltiPitch } from './walls/geometry.ts';
 import { periodFinish } from './walls/period-finish.ts';
@@ -109,7 +109,7 @@ function distances(ids: Uint32Array, width: number) {
 // roughness channel Three.js expects, so one texture can carry both.
 export function tileRelief(mosaic: Mosaic, view: View, width: number, height: number, wall = true) {
     const heightAbove = wall ? stripHeight(mosaic) : 1.8;
-    const fixture = wall ? wallInfo(mosaic.design).fixture : undefined;
+    const fixture = wall ? mosaic.fixture : undefined;
     return {
         data: new Uint8ClampedArray(width * height * 2),
         pitch: width / view.width,
@@ -120,7 +120,7 @@ export function tileRelief(mosaic: Mosaic, view: View, width: number, height: nu
         stripPower: heightAbove ? overheadLevel(mosaic.design) / .35 : 0,
         // A wide direction strip or an export crop can move the
         // center of the mounted light away from the image center.
-        fixture: fixture && { ...fixture, center: mosaic.width / 2 - view.x },
+        fixture: fixture && { ...fixture, center: fixture.center - view.x },
     };
 }
 
@@ -183,7 +183,10 @@ function paintTiles(
     const convex = profile?.finish === 'convex';
     const polished = profile?.finish === 'polished';
     const ceramicRim = hasRim(profile);
-    const rowLight = relief?.fixture?.kind === 'tubes' ? energy / (.49 + energy) : 0;
+    const rail = relief?.fixture?.kind === 'tubes' ? relief.fixture.reflection : undefined;
+    // A close fitting concentrates its reflected light in a few rows
+    // of glass. At Penn the same glow spreads across the whole border.
+    const rowLight = rail ? energy / (.49 + energy) * Math.sqrt(rail.falloff / .33) : 0;
     const reflectionCenter = rowLight ? .16 : mosaic.design.line2 ? .47 : .26;
     const borderLight = energy * (ind ? .36 : .16);
     for (let row = 0, i = 0; row < height; row++) {
@@ -348,13 +351,13 @@ function paintTiles(
                 const spot = clamp(1 - (11 * ray * ray + 2.8 * u * u));
                 glaze += band ** 2 * tile.gloss ** 2 * (.04 + .60 * spot ** 3) * (1 - edge);
             }
-            if (rowLight && !cast && !caption) {
+            if (rail && rowLight && !cast && !caption) {
                 // The rail breaks into separate highlights over the top
                 // of the glass. A larger glazed square reflects a longer,
                 // rippled strip, with a sharp cutoff at the next joint.
                 // https://commons.wikimedia.org/wiki/File:34_Street_IND_wall_vc.jpg
                 const course = (y + mosaic.inset) / mosaic.wallTile.height;
-                const band = clamp(1.14 - .33 * abs(course - .8 + .52 * cloud));
+                const band = clamp(1.14 - rail.falloff * abs(course - rail.course + .52 * cloud));
                 const ripple = .17 * cloud + .077 * rough + .034 * fleck;
                 const ray = .77 * v + .87 * tile.tiltY + u * tile.tiltX * .3 + ripple + .13 * u * u;
                 const spot = clamp(1.1 - 9.3 * ray * ray - (glass ? 1.68 : .08) * u * u);
