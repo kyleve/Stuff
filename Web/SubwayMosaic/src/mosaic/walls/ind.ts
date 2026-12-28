@@ -17,7 +17,11 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
     const { pitch, sides, below, grid, base } = wall;
     const stripe = stripeLayout(wall, sign);
     const bays = captionBays(subject, wall.repeat, stripe.foot);
-    const margin = Math.max(sides * pitch, bays?.margin ?? 0);
+    // A stairway can be much closer to one end than the other.
+    // Extra space belongs to that end, even if the exit is wider.
+    const margin = (edge: 'left' | 'right') => Math.max(
+        (typeof sides === 'number' ? sides : sides[edge]) * pitch, bays?.margin ?? 0,
+    );
     const rail = 'fixture' in wall ? wall.fixture.height : 0;
     const headroom = Math.max(rail + pitch, (wall.above ?? 0) * pitch);
     const y = Math.min(stripe.highest, sign.y - headroom);
@@ -35,8 +39,9 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
     const curb = base?.kind === 'track' ? trackFoot(subject)
         : Math.max(stoneTop(subject, pitch, platform?.courses, seat ? 6 : 2), bays?.curb ?? -Infinity);
     const bench = seat && benchFrame(seat, sign.x + sign.width / 2, curb, pitch);
-    const x = bench ? Math.min(bounds.x - margin, bench.x - pitch) : bounds.x - margin;
-    const width = bench ? Math.max(right + margin, bench.x + bench.width + pitch) - x : right - bounds.x + 2 * margin;
+    const left = margin('left'), end = margin('right');
+    const x = bench ? Math.min(bounds.x - left, bench.x - pitch) : bounds.x - left;
+    const width = bench ? Math.max(right + end, bench.x + bench.width + pitch) - x : right - bounds.x + (left + end);
     const floor = base ? Math.max(limit, curb + 3 * pitch) : limit;
     return {
         pitch, grid, area: { x, y, width, height: floor - y },

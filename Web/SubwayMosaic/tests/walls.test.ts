@@ -208,13 +208,18 @@ void test('shortening the editable Broadway caption keeps both full neighbors at
     assert.ok(marks.every(t => t.shape.every(([x]) => x >= frame.x && x <= frame.x + frame.width)));
 });
 
-void test('a one-letter edit keeps the three Flushing poster boards inside a tight export', () => {
-    const design = stations.find(s => s.design.background === 'flushingBoards')!.design;
-    const sign = compose({ ...design, text: 'I' }, { margin: 0 });
-    const frame = framing(sign, true);
-    const boards = sign.overhangs.filter(o => o.shadow.kind === 'ledge');
-    assert.equal(boards.length, 3);
-    assert.ok(boards.every(o => o.shape.every(([x]) => x >= frame.x && x <= frame.x + frame.width)));
+void test('a one-letter edit keeps the full group of poster boards inside a tight export', () => {
+    for (const background of ['flushingBoards', 'classonBoards']) {
+        const design = stations.find(s => s.design.background === background)!.design;
+        const sign = compose({ ...design, text: 'I' }, { margin: 0 });
+        const frame = framing(sign, true);
+        const boards = sign.overhangs.filter(o => o.shadow.kind === 'ledge');
+        assert.equal(boards.length, 3);
+        for (const { shape } of boards) {
+            assert.ok(shape.every(([x, y]) => x >= frame.x && x <= frame.x + frame.width &&
+                y >= frame.y && y <= frame.y + frame.height), background);
+        }
+    }
 });
 
 void test('a tile set back into a track recess keeps its glaze below the wall plane', () => {

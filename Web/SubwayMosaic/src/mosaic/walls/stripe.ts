@@ -1,14 +1,18 @@
 import { rectangle } from '../../rendering/geometry.ts';
-import type { Step } from './band.ts';
+import type { Column, Step } from './band.ts';
 import type { indWalls, IndWall } from './ind-catalog.ts';
 import { wallTile, type WallContext, type WallSubject } from './geometry.ts';
 
 type Band = (typeof indWalls)[IndWall];
 
+function column(at: Column, width: number) {
+    return 'before' in at ? -at.before : width + at.after;
+}
+
 // At 145 St the foot drops before the top. At 21 St the top
 // rises first. In both cases the gap briefly holds an extra course.
 function corners(step: Step, columns: number) {
-    const start = 'before' in step ? -step.before : columns + step.after;
+    const start = column(step, columns);
     const up = step.direction === 'up';
     const change = up ? -1 : 1;
     const head = start + (up ? 0 : step.stagger);
@@ -34,7 +38,7 @@ export function stripeLayout(band: Band, sign: WallSubject['sign']) {
         top, highest: turn?.up ? top - pitch : top, lowest: turn && !turn.up ? bottom + pitch : bottom,
         foot: (x: number) => turn ? bottom + turn.lower((x - sign.x) / pitch) * pitch : bottom,
         draw(context: WallContext) {
-            if (turn || band.endGap !== undefined) borderedBand(band, context, top, turn);
+            if (turn || band.endGap !== undefined || band.stop || band.replacement) borderedBand(band, context, top, turn);
             else levelBand(band, context, top);
         },
     };
@@ -64,13 +68,19 @@ function levelBand(band: Band, { sign, crop, tile }: WallContext, y: number) {
 // intact even when the edited inscription is only one row tall.
 // https://commons.wikimedia.org/wiki/File:IND_Crosstown_Myrtle-Willoughby_Avenues_Mosaic.jpg
 function borderedBand(band: Band, { sign, crop, tile }: WallContext, top: number, turn?: ReturnType<typeof corners>) {
-    const { pitch, edge, fill, bandSurface, rows, endGap } = band;
-    const left = endGap === undefined ? Infinity : -endGap;
-    const right = endGap === undefined ? -Infinity : Math.ceil(sign.width / pitch - 1e-6) + endGap;
+    const { pitch, bandSurface, rows, endGap, stop, replacement } = band;
+    const columns = Math.ceil(sign.width / pitch - 1e-6);
+    // At the stairs the same vertical trim closes the band for good.
+    // At Myrtle it resumes on the other side of the name.
+    const left = endGap !== undefined ? -endGap : stop ? column(stop, columns) : Infinity;
+    const right = endGap === undefined ? Infinity : columns + endGap;
+    const change = replacement ? column(replacement, columns) : Infinity;
+    const colors = (x: number) => replacement && x >= change ? replacement : band;
     const first = Math.floor((crop.x - sign.x) / pitch);
     for (let i = first; sign.x + i * pitch < crop.x + crop.width; i++) {
         if (i >= left && i < right) continue;
         const x = sign.x + i * pitch;
+        const { fill, edge } = colors(i);
         const upper = turn?.upper(i) ?? 0;
         const lower = rows + (turn?.lower(i) ?? 0);
         const put = (y: number, h: number, color: string, start = 0, width = 1) =>
@@ -89,6 +99,6 @@ function borderedBand(band: Band, { sign, crop, tile }: WallContext, top: number
     const ends = up ? [[foot, rows], [head - .5, -1]] : [[foot, rows + .5], [head, 0]];
     for (const [x, y] of ends) {
         if (x >= left && x < right) continue;
-        tile(rectangle(sign.x + x * pitch, top + y * pitch, pitch / 2, pitch), edge, 0, bandSurface);
+        tile(rectangle(sign.x + x * pitch, top + y * pitch, pitch / 2, pitch), colors(x).edge, 0, bandSurface);
     }
 }

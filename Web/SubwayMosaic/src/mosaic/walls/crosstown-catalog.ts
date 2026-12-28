@@ -381,4 +381,41 @@ export const crosstownWalls = {
             fill: { x: 27, y: -1.8, spreadX: 17, spreadY: 8, color: [.319, .24, .108] },
         } as const,
     },
+    classonExit: {
+        ...band('Classon Av · Queens-bound', 'Classon_Avenue_-_Queens_Bound_Platform.jpg', '#829a77', 2, {
+            ...hunter, glaze: '#d9d6ce', edge: '#4c7c71', above: 9.15, sides: { left: 44, right: 4 },
+            gap: 0, step: { direction: 'up', before: 39, stagger: 2 },
+            repeat: { ...classonLeft, middle: 'covers' },
+            replacement: { after: -9, fill: '#7e9f85', edge: '#203c27' },
+            vault: { height: 7.12, span: 14, offset: -4.1, finish: 'concrete', tray: { height: 6.4, drop: .5 } },
+            base: { kind: 'platform', courses: 12 },
+        }),
+        reflection: {
+            target: 'platform' as const, diffuserHeight: 2.8,
+            main: { course: 2.52, power: 2.49, slope: .002 },
+            second: { course: 6.91, power: 1.57, span: { center: 2, radius: 7.5 } },
+        },
+        illumination: {
+            ambient: .449,
+            key: { x: 1, y: 3, spreadX: 17, spreadY: 9, color: [.413, .442, .514] },
+            fill: { x: -24, y: 1, spreadX: 22, spreadY: 9, color: [.29, .28, .27] },
+        } as const,
+    },
+    classonStairs: {
+        ...band('Classon Av · Stairs', 'From_the_F_Train_td_(2019-10-23)_06_-_Classon_Avenue.jpg', '#939779', 2, {
+            ...hunter, edge: '#647f72', glaze: '#e6d9cb', above: 9.5, sides: { left: 5, right: 15 },
+            stop: { after: 3 }, repeat: classonLeft,
+            vault: { height: 7.3, span: 14, offset: -7, finish: 'cream' },
+            base: { kind: 'platform', courses: 12 },
+        }),
+        reflection: {
+            target: 'platform' as const,
+            main: { course: -.31, power: 2.34, slope: -.006, span: { center: 0, radius: 27 } },
+        },
+        illumination: {
+            ambient: .275,
+            key: { x: -6, y: .24, spreadX: 16, spreadY: 9, color: [.38, .354, .263] },
+            fill: { x: 12.2, y: -5, spreadX: 6.6, spreadY: 5, color: [1.135, 1.04, 1.19] },
+        } as const,
+    },
 };

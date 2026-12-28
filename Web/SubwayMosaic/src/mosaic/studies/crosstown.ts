@@ -188,4 +188,12 @@ export const crosstown = [
     study('G34', 'Classon Av · Short caption', ['49', 'Classon_Av_IND_SB_plat_jeh.jpg'], caption('classonBoards', 'CLASSON', {
         colors: { field: '#655336', letter: '#fff8e9' }, wear: .24, gloss: .65, grout: '#c6b496',
     }), 'The white reflection crosses CLASSON over the double poster board. The next caption sits above a single board.'),
+    study('G34', 'Classon Av · Queens-bound', ['19', 'Classon_Avenue_-_Queens_Bound_Platform.jpg'], {
+        ...classon, ...exit('CLASSON AVE', 'left'), background: 'classonExit', gloss: .65, wear: .13,
+        colors: { field: '#7b9385', letter: '#cdd6cf', outer: '#97b29e' }, grout: '#cdcfc1',
+    }, 'Above the last nine squares of the frame, a darker border meets the older green stripe. The arrow points left.'),
+    study('G34', 'Classon Av · By the stairs', ['63', 'From_the_F_Train_td_(2019-10-23)_06_-_Classon_Avenue.jpg'], {
+        ...classon, background: 'classonStairs', grout: '#9e8e7f', wear: .24,
+        colors: { field: '#667f6a', letter: '#e1d9c9', outer: '#9ea481' },
+    }, 'The dark border turns down three wall tiles past the end of the tablet. There is no arrow below the name.'),
 ];

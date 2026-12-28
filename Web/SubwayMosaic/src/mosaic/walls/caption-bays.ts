@@ -1,5 +1,6 @@
 import { rectangle, type Polygon } from '../../rendering/geometry.ts';
 import { captionInk } from '../caption.ts';
+import { accessCovers } from './access.ts';
 import { firedNumber } from './eighth-marker.ts';
 import { disc, indSquare as pitch, type WallContext, type WallSubject } from './geometry.ts';
 
@@ -11,7 +12,7 @@ interface RepeatedCaption {
 
 type GroupedPosters = { columns: number } & (
     | { group: 'row' }
-    | { group: 'sides' | 'left'; name: string; first: number }
+    | { group: 'sides' | 'left'; name: string; first: number; middle?: 'covers' }
 );
 
 export type CaptionBays = RepeatedCaption | 'greenpointPair' | GroupedPosters;
@@ -129,7 +130,9 @@ function posterGroup(
             const x = center + offset;
             const left = x - cols * pitch / 2;
             const top = label(x);
-            if (left < crop.x + crop.width && left + cols * pitch > crop.x) {
+            if (!offset && bays.group !== 'row' && bays.middle === 'covers') {
+                accessCovers(context, x, top - .45 * pitch, 12);
+            } else if (left < crop.x + crop.width && left + cols * pitch > crop.x) {
                 board(context, left, top, cols, rows);
             }
         }
@@ -138,7 +141,8 @@ function posterGroup(
         const top = bottom + 1.5 * pitch;
         return {
             margin: half + pitch - sign.width / 2,
-            preview: top + rows * pitch,
+            // Leave room for the uneven lower edge and its shadow at zero margin.
+            preview: top + (rows + 1) * pitch,
             curb: top + (rows + 4) * pitch,
             draw(context) {
                 const { crop, caption } = context;

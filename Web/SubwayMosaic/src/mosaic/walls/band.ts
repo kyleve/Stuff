@@ -10,22 +10,28 @@ export const polishedBand = { bandSurface: 'glazed', tubeHeight: 3.35 } as const
 
 // Count from the nearer end of the name. As the user edits it, a
 // turn before the first letter stays put and one after the last follows it.
-export type Step = {
+export type Column = { before: number } | { after: number };
+
+export type Step = Column & {
     direction: 'up' | 'down';
     stagger: number;
-} & ({ before: number } | { after: number });
+};
 
 // Count the solid courses separately from the two half-height edges.
 // Photographs show the glaze as installed, including later replacements.
 // https://www.nycsubway.org/wiki/IND_Station_Tile_Colors
 export function band(title: string, file: string, fill: string, palette: number, options: {
     rows?: number; edge?: string | null; pitch?: number; grid?: 'square' | 'halfRow' | 'longBrick';
-    sides?: number; above?: number; below?: number; halfTiles?: boolean; repeat?: CaptionBays;
+    sides?: number | { left: number; right: number }; above?: number; below?: number; halfTiles?: boolean; repeat?: CaptionBays;
     vault?: Vault;
     base?: { kind: 'platform'; courses: number; bench?: Bench } | TrackBays;
     step?: Step; reflection?: BandLight;
+    replacement?: Column & { edge: string; fill: string };
     glaze?: string; tubeHeight?: number; surface?: 'track'; bandSurface?: 'glazed';
-} & ({ gap?: number; beside?: never; endGap?: never } | { beside: number; gap?: never; endGap?: number }) = {}) {
+} & (
+    | { gap?: number; beside?: never; endGap?: never; stop?: Column }
+    | { beside: number; gap?: never; endGap?: number; stop?: never }
+) = {}) {
     const photo = file.startsWith('https:') ? file : commons + file;
     const { edge = black, ...details } = options;
     return {
