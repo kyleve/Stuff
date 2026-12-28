@@ -1,0 +1,97 @@
+{
+  "source": "pluscal",
+  "module": "EditorDurability.tla",
+  "cases": [
+    {
+      "name": "MountAtLiveDepth",
+      "config": "MountAtLiveDepth.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant BackCanReachEditor is violated."
+    },
+    {
+      "name": "MountWitness",
+      "config": "MountWitness.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoLateRegistrationWitness is violated."
+    },
+    {
+      "name": "MountByPage",
+      "config": "MountByPage.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "LegacyLoss",
+      "config": "LegacyLoss.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoLostText is violated."
+    },
+    {
+      "name": "PanelOnlyLoss",
+      "config": "PanelOnlyLoss.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoLostText is violated."
+    },
+    {
+      "name": "PathOnlyLoss",
+      "config": "PathOnlyLoss.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoLostText is violated."
+    },
+    {
+      "name": "PendingClose",
+      "config": "PendingClose.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoUnfinishedExit is violated."
+    },
+    {
+      "name": "LateAck",
+      "config": "LateAck.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant CommittedChildrenRemain is violated."
+    },
+    {
+      "name": "ReplaceSiblings",
+      "config": "ReplaceSiblings.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant CommittedChildrenRemain is violated."
+    },
+    {
+      "name": "StaleDiscard",
+      "config": "StaleDiscard.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoUnfinishedExit is violated."
+    },
+    {
+      "name": "RecoveryWitness",
+      "config": "RecoveryWitness.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoRecoveryWitness is violated."
+    },
+    {
+      "name": "DiscardWitness",
+      "config": "DiscardWitness.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoDiscardWitness is violated."
+    },
+    {
+      "name": "OneWindow",
+      "config": "OneWindow.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "Coalesced",
+      "config": "Coalesced.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "TwoWindows",
+      "config": "TwoWindows.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "ConcurrentEdits",
+      "config": "ConcurrentEdits.cfg",
+      "expect": "pass"
+    }
+  ]
+}
