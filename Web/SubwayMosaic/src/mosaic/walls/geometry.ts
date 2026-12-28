@@ -36,6 +36,22 @@ export interface BandLight {
     slope: number;
 }
 
+// A row of lamps on the opposite platform may reflect in the
+// inscription as well as in the larger tiles beside it. Measure the
+// row down from the frame top and its run from the tablet center.
+export interface PlatformStrip {
+    course: number;
+    power: number;
+    slope?: number;
+    span?: { center: number; radius: number };
+}
+
+export interface PlatformLight {
+    target: 'platform';
+    main: PlatformStrip;
+    second?: PlatformStrip;
+}
+
 // Physical lights that can enter the crop. Distances use the same
 // coordinates as the tiles, relative to the center of the top edge.
 export interface TubeRail {

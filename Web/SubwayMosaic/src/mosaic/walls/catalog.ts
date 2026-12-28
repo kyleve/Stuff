@@ -2,7 +2,7 @@ import { canarsieWalls, trackWalls } from './canarsie-catalog.ts';
 import { eighthWalls } from './eighth-catalog.ts';
 import { midtownWalls } from './midtown-catalog.ts';
 import { museumWalls } from './museum-catalog.ts';
-import type { BandLight, Fixture, LightPool, MountedFixture } from './geometry.ts';
+import type { BandLight, Fixture, LightPool, MountedFixture, PlatformLight } from './geometry.ts';
 import { landingWalls } from './landing-catalog.ts';
 import { indWalls } from './ind-catalog.ts';
 import { vintageWalls } from './vintage-catalog.ts';
@@ -80,7 +80,7 @@ interface WallInfo {
     fixture?: Fixture;
     // The reflection is measured on the wall, in tile courses. The
     // source itself may sit behind a cover or outside the picture.
-    reflection?: BandLight | { target?: 'rail'; course: number; falloff: number; slope?: number };
+    reflection?: BandLight | PlatformLight | { target?: 'rail'; course: number; falloff: number; slope?: number };
     // Wall tile widths above the tablet. Outdoor and distant walls can opt out.
     tubeHeight?: number | false;
 }

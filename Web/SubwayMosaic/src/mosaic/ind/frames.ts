@@ -19,7 +19,7 @@ interface Grid extends GlassField {
 
 export type Frame = {
     title: string;
-    finish?: 'polished' | 'uniform' | 'convex';
+    finish?: 'polished' | 'fine' | 'uniform' | 'convex';
     captionFace?: 'eighth' | 'museum' | 'penn' | 'crosstown';
     exit?: 'double' | 'spaced' | 'smallC' | 'glass' | 'long';
 } & (
@@ -39,7 +39,7 @@ export type Frame = {
 const standard = { form: 'name', face: 'tablet', grid: { rows: 19, padding: 10, alignment: 'center' } } as const;
 const polished = { finish: 'polished', captionFace: 'eighth' } as const;
 const eighth = { ...polished, form: 'name', face: 'eighth', grid: { rows: 19, padding: 12, alignment: 'left' } } as const;
-const crosstown = { form: 'crosstown', finish: 'polished', captionFace: 'crosstown' } as const;
+const crosstown = { form: 'crosstown', finish: 'fine', captionFace: 'crosstown' } as const;
 const penn = { form: 'penn', finish: 'convex', captionFace: 'eighth' } as const;
 const passage = { form: 'passage', finish: 'convex', captionFace: 'eighth' } as const;
 const lower = { ...polished, form: 'lower', face: 'eighth', spacing: 'lower' } as const;

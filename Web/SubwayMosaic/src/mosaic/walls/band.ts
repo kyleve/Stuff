@@ -4,13 +4,12 @@ const commons = 'https://commons.wikimedia.org/wiki/File:';
 const black = '#17171a';
 export const polishedBand = { bandSurface: 'glazed', tubeHeight: 3.35 } as const;
 
-// Measure the first turn from the right edge of the name. The
-// opposite border follows several full columns later.
-export interface Step {
+// Count from the nearer end of the name. As the user edits it, a
+// turn before the first letter stays put and one after the last follows it.
+export type Step = {
     direction: 'up' | 'down';
-    after: number;
     stagger: number;
-}
+} & ({ before: number } | { after: number });
 
 // Count the solid courses separately from the two half-height edges.
 // Photographs show the glaze as installed, including later replacements.

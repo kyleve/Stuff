@@ -45,6 +45,7 @@ self.onmessage = ({ data }: MessageEvent<PaintRequest>) => {
             const transfer = [image.pixels.buffer];
             if (pieces) transfer.push(ids.buffer);
             if (painting.relief) transfer.push(painting.relief.data.buffer);
+            if (painting.relief?.reflection) transfer.push(painting.relief.reflection.buffer);
             self.postMessage(painting, { transfer });
         }
     } catch (error) {

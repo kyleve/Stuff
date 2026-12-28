@@ -132,6 +132,19 @@ void test('a slanted reflection keeps its position in wall squares across crops 
     assert.equal(tileRelief(dark, view, 540, 300).stripPower, 0);
 });
 
+void test('opposite platform reflections need a visible wall, light and glossy glass', () => {
+    const design = { ...initial, style: 'ind', background: 'greenpointPlatform', tablet: 'indGreenpoint' } as const;
+    const mosaic = compose(design);
+    const view = framing(mosaic, true, 'wide');
+    const lit = render(mosaic, view, 540, true, 186);
+    assert.ok(lit.relief.reflection?.some(value => value > 0));
+    assert.equal(tileRelief(mosaic, view, 540, 186, false).reflection, undefined);
+    for (const change of [{ overhead: 0 }, { lighting: 'studio' }, { gloss: 0 }, { background: 'plain' }] as const) {
+        const other = compose({ ...design, ...change });
+        assert.equal(tileRelief(other, view, 540, 186).reflection, undefined);
+    }
+});
+
 void test('the outdoor sky has no fluorescent reflection or tile joints', () => {
     const mosaic = compose(woodside);
     const view = framing(mosaic, true, 'wide');

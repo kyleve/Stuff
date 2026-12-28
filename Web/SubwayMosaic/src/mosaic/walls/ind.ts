@@ -63,7 +63,7 @@ function band(id: IndWall, { sign, crop, tile }: WallContext, y: number) {
 function steppedBand(id: IndWall, { sign, crop, tile }: WallContext, top: number, step: Step) {
     const { pitch, edge, fill, bandSurface, rows } = indWalls[id];
     const first = Math.floor((crop.x - sign.x) / pitch);
-    const corner = Math.round(sign.width / pitch) + step.after;
+    const corner = 'before' in step ? -step.before : Math.round(sign.width / pitch) + step.after;
     const up = step.direction === 'up';
     const change = up ? -1 : 1;
     const head = corner + (up ? 0 : step.stagger);

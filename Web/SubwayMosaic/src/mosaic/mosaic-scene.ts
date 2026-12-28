@@ -59,6 +59,11 @@ const ceramic = `
         enamel *= wallAmbient + keyTint * exp(-.5 * dot(key, key)) + fillTint * exp(-.5 * dot(fill, fill));
     }
     outgoingLight = enamel * (1. - shadow) + shine * glaze;
+    #ifdef USE_EMISSIVEMAP
+        // The red channel holds the reflected platform lamps. Keep
+        // them separate from the warm pool of light on the wall.
+        outgoingLight += vec3(.83, .94, 1.1) * emissiveColor.r * glaze;
+    #endif
     if (tubes.y > 0.) {
         // Measure to the nearest finite tube so each socket interrupts
         // the light. The four dimensions are in the wall's coordinates.
@@ -118,7 +123,13 @@ export function photographTiles(image: Painting, surface: TileRelief, design: De
         const face = new THREE.DataTexture(new Uint8Array(image.pixels.buffer), width, height);
         face.colorSpace = THREE.SRGBColorSpace;
         const relief = new THREE.DataTexture(new Uint8Array(surface.data.buffer), width, height, THREE.RGFormat);
-        for (const map of [face, relief]) {
+        // Removing a material map changes the shader program. A
+        // one-pixel black map keeps the warm program when a slider
+        // hits zero or the next wall has no opposite platform.
+        const reflection = surface.reflection
+            ? new THREE.DataTexture(new Uint8Array(surface.reflection.buffer), width, height, THREE.RedFormat)
+            : new THREE.DataTexture(new Uint8Array(1), 1, 1, THREE.RedFormat);
+        for (const map of [face, relief, reflection]) {
             map.flipY = true;
             map.magFilter = map.minFilter = THREE.LinearFilter;
             map.needsUpdate = true;
@@ -129,7 +140,7 @@ export function photographTiles(image: Painting, surface: TileRelief, design: De
         const shape = new THREE.PlaneGeometry(2 * ratio, 2, Math.ceil(width / step), Math.ceil(height / step));
         const depth = surface.pitch * .08;
         const finish = new THREE.MeshStandardMaterial({
-            map: face, alphaTest: .5, displacementMap: relief, displacementScale: 2 * depth / height,
+            map: face, emissiveMap: reflection, alphaTest: .5, displacementMap: relief, displacementScale: 2 * depth / height,
             bumpMap: relief, bumpScale: depth, roughnessMap: relief,
         });
         const station = (design.lighting ?? 'station') === 'station';

@@ -1,6 +1,6 @@
 import type { Design } from '../design.ts';
 import { study, subwayPhoto } from '../study.ts';
-import { ind } from './ind.ts';
+import { exit, ind } from './ind.ts';
 import type { IndWall } from '../walls/ind-catalog.ts';
 
 function caption(wall: IndWall, text: string, settings?: Partial<Design>) {
@@ -9,6 +9,16 @@ function caption(wall: IndWall, text: string, settings?: Partial<Design>) {
         colors: { field: '#101014', letter: '#eee9da' }, ...settings,
     });
 }
+
+const greenpoint = ind('greenpointExit', 'GREENPOINT AVE.', {
+    tablet: 'indGreenpoint', wear: .21, gloss: .62, grout: '#958574',
+    colors: { field: '#10141c', outer: '#1c5d44', letter: '#f9eee8' },
+});
+
+const nassauName = ind('nassauPlatform', 'NASSAU AVE.', {
+    tablet: 'indGreenpoint', wear: .28, gloss: .65, grout: '#94856d',
+    colors: { field: '#292622', outer: '#2f4c35', letter: '#ddd4c9' },
+});
 
 const nassau: Design = {
     style: 'ind', tablet: 'indTransferLeft', background: 'nassauLanding', palette: 2, wear: .27, gloss: .51,
@@ -51,10 +61,26 @@ export const crosstown = [
         ...nassau, tablet: 'indStreetLeft', text: '21ST ST.', background: 'vanAlstLanding',
         colors: { field: '#173a21', letter: '#eee5da' }, grout: '#9b927d',
     }, 'The small raised ST ends the number. The larger ST. beside it spells out the street abbreviation again.'),
+    study('G26', 'Greenpoint Av · North end', ['00', 'IND_Crosstown_Greenpoint_Avenue_Mosaic.jpg'], {
+        ...greenpoint, background: 'greenpointPlatform', ...exit('INDIA ST', 'left'),
+        colors: { field: '#101a27', outer: '#1a794e', letter: '#f0e3dc' },
+    }, 'One white course separates the name from INDIA ST. The arrowhead fills most of two black squares on the left.'),
+    study('G26', 'Greenpoint Av · Left exit', subwayPhoto(100317), {
+        ...greenpoint, ...exit('GREENPOINT AVE', 'left'),
+    }, 'The period after AVE belongs to the glass name. The smaller letters below it stop at the arrow tail.'),
+    study('G26', 'Greenpoint Av · Right exit', ['85', 'Greenpoint_Avenue_-_Queens_Bound_Platform.jpg'], {
+        ...greenpoint, ...exit('GREENPOINT AVE', 'right'),
+    }, 'On the Queens-bound platform the exit strip repeats the full name and points right.'),
     study('G26', 'Greenpoint Av · Brooklyn', ['77', 'Greenpoint_Av_mezzanine_vc.jpg'], {
         ...nassau, tablet: 'indTransferRight', background: 'greenpointLanding', wear: .21, gloss: .5,
         colors: { field: '#2d4214', letter: '#fff0e1' }, grout: '#c4ab85',
     }, 'Below the fluorescent lights a green panel points right toward the Brooklyn platform. Compare the left arrow at Nassau Avenue.'),
+    study('G28', 'Nassau Av · Name tablet', ['c0', 'Nassau_Avenue_Station_Mosaic_Tile.jpg'], nassauName,
+        'The two S curves turn through the dark field side by side. A pair of green rows runs above the name.'),
+    study('G28', 'Nassau Av · Stepped band', subwayPhoto(161613), {
+        ...nassauName, background: 'nassauStep', ...exit('NASSAU AVE', 'right'),
+        colors: { field: '#0b090d', outer: '#213d24', letter: '#cfc4b5' }, gloss: .52, grout: '#75685d',
+    }, 'At the left of the tablet, the lower black edge drops first. A third green square fills the gap until the upper edge follows.'),
     study('G28', 'Nassau Av · Brooklyn', ['5d', 'Brooklyn_Directional_Tile.JPG'], nassau,
         'The long arrow points left beneath BROOKLYN. Its tail has a notch cut into two rows of white glass.'),
     study('G28', 'Nassau Av · Long Island City', ['e3', 'Long_Island_City_&_Jamaica_Directional_Tile.JPG'], {

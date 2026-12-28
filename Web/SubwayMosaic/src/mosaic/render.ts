@@ -6,6 +6,7 @@ import { isTrackWall } from './walls/canarsie-catalog.ts';
 import { backgroundFor, isExpressWall, wallInfo } from './walls/catalog.ts';
 import { overheadShade, softenDistance, stripHeight, wallLighting } from './walls/platform-depth.ts';
 import { indSquare, seamless, smaltiPitch } from './walls/geometry.ts';
+import { platformGlint } from './walls/platform-light.ts';
 import { bandLight, reflectedStrip } from './walls/band-light.ts';
 import { periodFinish } from './walls/period-finish.ts';
 import { noise } from '../rendering/noise.ts';
@@ -111,6 +112,9 @@ function distances(ids: Uint32Array, width: number) {
 export function tileRelief(mosaic: Mosaic, view: View, width: number, height: number, wall = true) {
     const heightAbove = wall ? stripHeight(mosaic) : 1.8;
     const fixture = wall ? mosaic.fixture : undefined;
+    const power = heightAbove ? overheadLevel(mosaic.design) / .35 : 0;
+    const reflection = wall && power > 0 && mosaic.design.gloss !== 0 && wallInfo(mosaic.design).reflection?.target === 'platform'
+        ? new Uint8ClampedArray(width * height) : undefined;
     return {
         data: new Uint8ClampedArray(width * height * 2),
         pitch: width / view.width,
@@ -120,7 +124,7 @@ export function tileRelief(mosaic: Mosaic, view: View, width: number, height: nu
         stripHeight: heightAbove ?? 0,
         // The wall and glass shaders were calibrated at 35% power.
         // Changing the preset must not rescale manually chosen levels.
-        stripPower: heightAbove ? overheadLevel(mosaic.design) / .35 : 0,
+        stripPower: power, reflection,
         // A wide direction strip or an export crop can move the
         // center of the mounted light away from the image center.
         fixture: fixture && { ...fixture, center: fixture.center - view.x },
@@ -185,10 +189,13 @@ function paintTiles(
     const glassPower = ind ? .5 : .26;
     const polish = min(1, 1.6 * energy) * gloss ** 2;
     const convex = profile?.finish === 'convex';
-    const polished = profile?.finish === 'polished';
+    const fineGlass = profile?.finish === 'fine';
+    const polished = fineGlass || profile?.finish === 'polished';
     const ceramicRim = hasRim(profile);
     const source = wallVisible ? wallInfo(mosaic.design).reflection : undefined;
-    const rail = relief && source?.target !== 'band' ? source : undefined;
+    const rail = relief && source && 'course' in source ? source : undefined;
+    const glints = relief?.reflection;
+    const platform = glints && source?.target === 'platform' ? platformGlint(mosaic, source, energy) : undefined;
     const strip = relief && reflectedStrip(mosaic, view, relief, energy);
     // A close fitting concentrates its reflected light in a few rows
     // of glass. At Penn the same glow spreads across the whole border.
@@ -234,14 +241,15 @@ function paintTiles(
             const chip = wear * max(0, rough + fleck - 0.39) * 0.29;
             const glass = !large && !cast;
             const satin = tile.wallSurface === 'satin';
-            const joint = (satin ? .028 : flush ? .034 : glass ? .044 : large ? .06 : .03) + rough * .028 + fleck * .016 + cloud * .012 + chip;
+            const fine = fineGlass && !!tile.glassPitch;
+            const joint = (fine ? .028 : satin ? .028 : flush ? .034 : glass ? .044 : large ? .06 : .03) + rough * .028 + fleck * .016 + cloud * .012 + chip;
             const unit = tile.glassPitch ?? (smalti ? smaltiPitch : 1);
             const bronze = tile.wallSurface === 'bronze';
             const plaster = tile.wallSurface === 'plaster';
             const continuous = seamless(tile.wallSurface);
             const rim = d[i] * scale / unit - (continuous ? 0 : joint);
             const amount = continuous ? 1 : clamp(0.5 + rim * min(49, pitch * unit * 1.03));
-            const edge = 1 - clamp(rim / (cast ? 0.25 : large ? 0.125 : 0.065));
+            const edge = 1 - clamp(rim / (cast ? 0.25 : large ? 0.125 : fine ? .045 : 0.065));
             let bevel = 0;
             if (edge > 0 && col > 0 && col + 1 < width && row > 0 && row + 1 < height) {
                 const normal = (d[i + width] - d[i - width]) * 0.51 + (d[i + 1] - d[i - 1]) * 0.21;
@@ -300,11 +308,11 @@ function paintTiles(
                     (tile.material === 'porcelain' ? 0 : 24 * clamp((mosaic.inset + 0.62 - edgeDistance) * 1.6));
             } else if (large && !caption) {
                 face -= 12 * clamp(1 - min(edgeDistance - mosaic.inset + 4, mosaic.inset - edgeDistance) * 1.7);
-                if (borderLight && y < 0) {
+                if (!platform && borderLight && y < 0) {
                     const slope = v + .18 * tile.tiltY + .12 * u * tile.tiltX + .09 * cloud;
                     glaze += borderLight * (.19 + tile.gloss) * clamp(1 - abs(slope - .41) * 2.6) ** 2 * (1 - edge);
                 }
-            } else if (glass && tube && y < 18 * unit) {
+            } else if (!platform && glass && tube && y < 18 * unit) {
                 // Each small glass face is slightly convex. Where its slope
                 // reflects the tube it catches a short, broken ribbon of light.
                 // Evaluate it in tile space before a small preview loses the curve.
@@ -329,7 +337,12 @@ function paintTiles(
                         (.16 + 1.83 * tile.gloss ** 2) * spot ** 3;
                 }
             }
-            if (polished && polish && glass) {
+            if (platform && glints && !caption && !cast) {
+                // Light from the far platform survives a shadow on
+                // the wall. Send it to the shader separately from the dye.
+                const hit = platform(tile, x, y, u, v, cloud, rough, glass);
+                glints[i] = 255 * hit * amount * (1 - .86 * edge);
+            } else if (polished && polish && glass) {
                 // A second reflection breaks across the upper part of the
                 // polished glass. Each square catches its own strip of it.
                 // https://commons.wikimedia.org/wiki/File:IND_96th_Street_Mosaic_Name_Tablet.jpg
@@ -402,6 +415,7 @@ function paintTiles(
                 bevel = 0;
                 glaze = 0;
             }
+            if (fine) bevel *= .54;
             if (satin) {
                 // The newer satin squares sit almost flush with their
                 // pale joints and have little color variation across a face.
@@ -420,15 +434,15 @@ function paintTiles(
                 // Anchor each piece to its position, independent of how many
                 // wall tiles were added when framing the wallpaper.
                 const bed = noise(tile.x * 3.1, tile.y * 3.1);
-                const slope = (u * tile.tiltX + v * tile.tiltY) * (satin ? 18 : large ? 76 : 42);
-                const lip = 1 - clamp(rim / ((large ? .16 : glass ? .058 : .095) * (1 + .65 * bed)));
+                const slope = (u * tile.tiltX + v * tile.tiltY) * (satin || fine ? 18 : large ? 76 : 42);
+                const lip = 1 - clamp(rim / ((large ? .16 : fine ? .043 : glass ? .058 : .095) * (1 + .65 * bed)));
                 const crown = 8 * (1 - min(1, u * u + v * v));
                 const level = cast ? 158 + 44 * tile.elevation : wall || flush ? 159 : 206;
                 const surface = continuous
                     ? 156 + 43 * tile.elevation + 24 * cloud + 8 * rough + 6 * fleck - (bronze ? 14 * edge : 0)
                     : level + (cast ? 12 : 44) * bed + slope + crown - 147 * lip * lip + cloud * 5 + rough;
                 const pore = max(0, rough + fleck - .28);
-                const mortar = (satin ? 104 : 16) + 8 * cloud - 20 * pore;
+                const mortar = (satin || fine ? 104 : 16) + 8 * cloud - 20 * pore;
                 // The ceiling girders are painted iron. Only the glass and
                 // porcelain below them can reflect the overhead tube.
                 const matte = plaster || (track && wall && cast) || tile.wallSurface === 'granite';

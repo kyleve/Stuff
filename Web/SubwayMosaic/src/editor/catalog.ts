@@ -25,6 +25,7 @@ function description(design: Artwork) {
             case 'guide': return 'Concourse arrow';
             case 'passage': return 'Platform arrow';
             case 'penn': return 'Penn Station tablet';
+            case 'crosstown': return 'Crosstown tablet';
             case 'museum': return 'Museum tablet';
             case 'transfer':
                 if (frame.shaft === 'inline') return 'Inline arrow';
