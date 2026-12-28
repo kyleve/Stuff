@@ -28,4 +28,9 @@ export const naturalHistory = [
         'Look closely at the left arrow. Six small mosaic letters fill the gap between the black tiles at either end.'),
     study('A21', '81 St · Lizard', ['8c', 'For_Want_of_a_Nail_155.jpg'], { ...number, background: 'museumLizard', light: .36 },
         'Two fired number tiles sit in the loop of a glass tail. Follow the yellow stripe from the eye around the 81.', art),
+    study('A21', '81 St · Coelophysis', {
+        source: 'https://www.amnh.org/explore/news-blogs/coelophysis-subway-display',
+        photoUrl: 'https://www.amnh.org/var/ezflow_site/storage/images/media/amnh/images/coelophysis-cast/1995370-1-eng-US/coelophysis-cast_full_495.jpg',
+    }, { ...number, background: 'museumCast' },
+    'On the downtown platform, look just below 81. The long curl of the tail belongs to a bronze cast of Coelophysis bauri.', art),
 ];

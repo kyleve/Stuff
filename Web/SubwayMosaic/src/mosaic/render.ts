@@ -204,7 +204,10 @@ function paintTiles(
             const glass = !large && !cast;
             const joint = (glass ? .044 : large ? .06 : .03) + rough * .028 + fleck * .016 + cloud * .012 + chip;
             const unit = tile.glassPitch ?? (smalti ? .55 : 1);
-            const rim = d[i] * scale / unit - joint;
+            // The bones and surrounding rock were cast in one piece.
+            // Their contours change the relief without exposing mortar.
+            const bronze = tile.wallSurface === 'bronze';
+            const rim = d[i] * scale / unit - (bronze ? 0 : joint);
             const amount = clamp(0.5 + rim * min(49, pitch * unit * 1.03));
             const edge = 1 - clamp(rim / (cast ? 0.25 : large ? 0.125 : 0.065));
             let bevel = 0;
@@ -277,6 +280,13 @@ function paintTiles(
                 const above = ids[i - width * shadow - Math.floor(shadow / 3)];
                 if (above !== grout) face -= 19 * max(0, mosaic.tiles[above].elevation - tile.elevation);
             }
+            if (bronze) {
+                const grain = 21 * rough + 18 * fleck + 20 * cloud + 12 * dust;
+                const oxide = clamp((cloud + fleck - .35) * 3) * wear;
+                face = grain + 24 * noise(1.7 * x, 1.7 * y) + 14 * noise(.34 * x, .34 * y) - oxide * 24;
+                bevel *= .77;
+                glaze = .075 * max(0, grain * .045 + edge - .28);
+            }
             if (tile.wallSurface === 'granite') {
                 // Coarse mineral grains stay fixed to the stone as the crop grows.
                 face += 81 * fleck + 59 * rough + 18 * dust + 44 * max(0, cloud - .2);
@@ -293,12 +303,15 @@ function paintTiles(
                 const lip = 1 - clamp(rim / ((large ? .16 : glass ? .058 : .095) * (1 + .65 * bed)));
                 const crown = 8 * (1 - min(1, u * u + v * v));
                 const level = cast ? 158 + 44 * tile.elevation : wall ? 159 : 206;
-                const surface = level + (cast ? 12 : 44) * bed + slope + crown - 147 * lip * lip + cloud * 5 + rough;
+                const surface = bronze
+                    ? 156 + 43 * tile.elevation + 24 * cloud + 8 * rough + 6 * fleck - 14 * edge
+                    : level + (cast ? 12 : 44) * bed + slope + crown - 147 * lip * lip + cloud * 5 + rough;
                 const pore = max(0, rough + fleck - .28);
                 const mortar = 16 + 8 * cloud - 20 * pore;
                 // The ceiling girders are painted iron. Only the glass and
                 // porcelain below them can reflect the overhead tube.
-                const roughness = (track && wall && cast) || tile.wallSurface === 'granite' ? .78 : .57 - .15 * gloss - .17 * tile.gloss + .09 * patina + .04 * rough;
+                const matte = (track && wall && cast) || tile.wallSurface === 'granite';
+                const roughness = matte ? .78 : bronze ? .69 - .15 * edge + .09 * cloud : .57 - .15 * gloss - .17 * tile.gloss + .09 * patina + .04 * rough;
                 relief.data[2*i] = mortar + amount * max(0, surface - mortar);
                 relief.data[2*i+1] = 255 * ((.95 + .1 * fleck) * (1 - amount) + roughness * amount);
             }

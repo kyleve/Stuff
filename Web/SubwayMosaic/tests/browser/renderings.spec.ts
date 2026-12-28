@@ -76,6 +76,7 @@ function renderings(title: string, examples: Record<string, Example>, mode: Mode
 
 renderings('81 St Museum of Natural History', {
     museumStreet: 'mosaic/81 St · Street exit',
+    coelophysis: 'mosaic/81 St · Coelophysis',
     museumExit: 'mosaic/81 St · Museum exit',
     lizard: 'mosaic/81 St · Lizard',
 });
