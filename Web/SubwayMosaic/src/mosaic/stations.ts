@@ -1,5 +1,5 @@
 import { canarsie } from './canarsie-stations.ts';
-import { naturalHistory } from './studies/natural-history.ts';
+import { eighthAvenue } from './studies/eighth-avenue.ts';
 import { concourseLine } from './studies/concourse.ts';
 import { queensBoulevard } from './studies/queens-boulevard.ts';
 import { vintageExamples } from './vintage-stations.ts';
@@ -29,6 +29,11 @@ export const routes = [
         name: 'Concourse Line',
         note: 'From the lower level at 145 St to Norwood, compare stairways, exits and trackside captions.',
         entries: concourseLine,
+    },
+    {
+        name: 'Eighth Avenue',
+        note: 'On the original IND line, compare the numbers under the arches with the full street names.',
+        entries: eighthAvenue,
     },
 ];
 
@@ -312,7 +317,6 @@ export const stations: Station[] = [
             colors: { field: '#874123', outer: '#d99220' },
         },
     },
-    ...naturalHistory,
     ...openingExamples,
     ...lostExamples,
     ...vintageExamples,

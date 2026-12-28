@@ -1,5 +1,5 @@
 import type { Mosaic, Tile, View } from './layout.ts';
-import { smaltiPitch } from './walls/geometry.ts';
+import { seamless, smaltiPitch } from './walls/geometry.ts';
 import { noise } from '../rendering/noise.ts';
 import { groutColor, type Design } from './design.ts';
 
@@ -44,7 +44,7 @@ function extent({ x, y, width, height }: View) {
 const joint = .075;
 
 function outline(tile: Tile) {
-    if (tile.material === 'print' || tile.stencil || tile.wallSurface === 'bronze') return ' stroke="none"';
+    if (tile.material === 'print' || tile.stencil || tile.wallSurface === 'ink' || seamless(tile.wallSurface)) return ' stroke="none"';
     if (tile.wallSurface === 'smalti') return ` stroke-width="${round(joint * smaltiPitch)}"`;
     return '';
 }

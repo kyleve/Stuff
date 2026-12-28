@@ -1,4 +1,5 @@
 import { canarsieWalls, trackWalls } from './canarsie-catalog.ts';
+import { eighthWalls } from './eighth-catalog.ts';
 import { museumWalls } from './museum-catalog.ts';
 import { indWalls } from './ind-catalog.ts';
 import { vintageWalls } from './vintage-catalog.ts';
@@ -24,6 +25,7 @@ export const backgrounds = {
     bushwickPier: { title: 'Bushwick · Pillar', photo: commons + 'Bushwick_Avenue_Aberdeen_Street_Mosaic_Pillar.jpg' },
     cypress: { title: 'Cypress Av', photo: subway + '88860' },
     ...museumWalls,
+    ...eighthWalls,
     ...indWalls,
     stairHall: { title: 'Grand Concourse · Stairwell', photo: commons + 'Bedford_Pk_Blvd_IND_td_(2019-03-29)_04.jpg' },
     fifthLower: { title: 'Fifth Avenue · White tile', photo: commons + '53rd_Street_(New_York,_New_York)_(46397989991).jpg' },

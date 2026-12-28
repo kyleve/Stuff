@@ -36,8 +36,9 @@ void test('station examples cover every wall and keep the full composition in bo
             assert.ok(surrounds(framing(mosaic, true, mode), mosaic.wallArea), id);
         }
         const wall = mosaic.tiles.filter(t => t.material === 'wall');
-        assert.ok(wall.every(t => t.shape.length >= 3 && Number.isFinite(t.x + t.y + t.elevation)), id);
-        if (id !== 'plain') assert.ok(wall.some(t => Math.max(...t.rgb) - Math.min(...t.rgb) > 30), id);
+        // Several Eighth Avenue walls consist entirely of neutral glazes.
+        assert.ok(wall.length, id);
+        assert.ok(wall.every(t => t.shape.length >= 3 && Number.isFinite(t.x + t.y + t.elevation) && t.rgb.every(Number.isFinite)), id);
     }
 });
 
@@ -51,6 +52,15 @@ void test('the pillar and steelwork stay fixed when the wallpaper reveals more p
     for (const frame of [{ wallpaper: devices.phone }, { margin: 6 }]) {
         assert.deepEqual(steel(compose(design, frame)), pieces);
     }
+});
+
+void test('the small numbers on adjacent arches belong to the wall, even after a plaque edit', () => {
+    const design = stations.find(s => s.design.background === 'overlookArch')!.design;
+    const original = compose(design);
+    const edited = compose({ ...design, badge: '14' });
+    const artwork = (m: typeof original) => svg(m, framing(m, false), false);
+    assert.notEqual(svg(edited, edited.wallArea, true), svg(original, original.wallArea, true));
+    assert.equal(artwork(edited), artwork(original));
 });
 
 void test('a fired caption has paintable strokes without changing the relief of its glazed squares', () => {

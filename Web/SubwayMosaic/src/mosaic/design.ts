@@ -1,5 +1,4 @@
-import { isMuseumWall, museumWalls } from './walls/museum-catalog.ts';
-import type { Background } from './walls/catalog.ts';
+import { backgrounds, type Background } from './walls/catalog.ts';
 import type { Lighting } from '../rendering/lighting.ts';
 import type { Material } from '../rendering/geometry.ts';
 
@@ -40,6 +39,7 @@ const canarsieTablets = {
 export type CanarsieTablet = keyof typeof canarsieTablets;
 const indTablets = {
     indName: 'IND · Name tablet',
+    indEighth: 'IND · Eighth Avenue',
     indConcourse: 'IND · Concourse Line',
     indMuseum: 'IND · Museum, tile exit',
     indMuseumGlass: 'IND · Museum, glass exit',
@@ -88,7 +88,7 @@ export function isIndTablet(id?: Tablet): id is IndTablet {
 export function indForm(id?: Tablet) {
     if (!isIndTablet(id)) return;
     switch (id) {
-        case 'indName': case 'indConcourse': case 'indSoldier': case 'indMixed': case 'indUnruled': case 'indOpen': return 'name';
+        case 'indName': case 'indEighth': case 'indConcourse': case 'indSoldier': case 'indMixed': case 'indUnruled': case 'indOpen': return 'name';
         case 'indMuseum': case 'indMuseumGlass': return 'museum';
         case 'indCaption': case 'indMuseumNumber': case 'indFramed': case 'indSpaced': return 'squares';
         case 'indMarker': return 'marker';
@@ -267,7 +267,8 @@ const wallGlazes: Partial<Record<Background, string>> = {
 export function colorsFor(design: Design): Palette {
     const base = styles[design.style].palettes[design.palette];
     const key = design.background ?? 'plain';
-    const glaze = isMuseumWall(key) ? museumWalls[key].glaze : wallGlazes[key];
+    const backdrop = backgrounds[key];
+    const glaze = 'glaze' in backdrop ? backdrop.glaze : wallGlazes[key];
     const wall = design.colors?.wall ?? glaze ?? base.wall;
     const colors = { ...base, ...design.colors, wall, porcelain: design.colors?.wall ?? base.wall };
     // Use the selected band color on borderless designs unless the

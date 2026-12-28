@@ -40,7 +40,7 @@ function museumNumber(key: string): Polygon[] | undefined {
     return [...bowl(.3, .36, .25, .39), ...bowl(.665, .4, .28, .42)];
 }
 
-function mark(key: string, design: Design) {
+export function captionInk(key: string, design: Pick<Design, 'tablet' | 'style'>) {
     if (design.tablet === 'indMuseum' || design.tablet === 'indMuseumNumber') {
         const numeral = museumNumber(key);
         if (numeral) return numeral;
@@ -95,7 +95,7 @@ export function captionStrip(design: Design, grid: Size) {
         for (const { key, width, x } of letters) {
             // The McClellan St exit gives the lowercase c its own square.
             const smallC = design.tablet === 'indSoldier' && x === 1 && /^MC[A-Z]/.test(text);
-            if (width) squares.push(design.tablet === 'indMuseumGlass' ? { glass: key } : mark(smallC ? 'c' : key, design));
+            if (width) squares.push(design.tablet === 'indMuseumGlass' ? { glass: key } : captionInk(smallC ? 'c' : key, design));
         }
         if (arrow !== 'none') squares.push(...end(arrow !== 'left', true));
     }
@@ -110,7 +110,7 @@ export function captionName(design: Design, pitch: number, place: PlaceTile) {
         for (const { key, width } of captionLetters(value).letters) {
             if (!width) continue;
             if (spaced) squares.push([]);
-            squares.push(mark(key, design));
+            squares.push(captionInk(key, design));
         }
         if (spaced) squares.push([]);
         return squares;

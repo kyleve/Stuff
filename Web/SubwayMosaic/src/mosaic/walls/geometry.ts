@@ -3,7 +3,12 @@ import type { View } from '../layout.ts';
 
 // All cuts share the tablet's coordinate system. The wall can extend beyond
 // the visible crop, but moving that crop must never shift the tile courses.
-export type WallSurface = 'smalti' | 'granite' | 'bronze';
+export type WallSurface = 'smalti' | 'granite' | 'bronze' | 'plaster' | 'ink';
+
+// Pieces in these reliefs model changes of depth in a continuous surface.
+export function seamless(surface: WallSurface | undefined) {
+    return surface === 'plaster' || surface === 'bronze';
+}
 export type WallTile = (shape: Polygon, color: string, elevation?: number, surface?: WallSurface) => void;
 
 export const smaltiPitch = .55;
@@ -43,6 +48,7 @@ export interface WallContext extends WallSubject {
     area: View;
     crop: View;
     tile: WallTile;
+    fired: (shape: Polygon, color: string, marks: Polygon[], ink: string) => void;
     // Painted remnants continue over grout without a bevel of their own.
     stencil: (shape: Polygon, color: string) => void;
     white: string;

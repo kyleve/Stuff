@@ -141,7 +141,8 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
     const backdrop = layer === 'wall';
     const finish = random(156);
     const form = indForm(design.tablet);
-    const fieldTint = form === 'guide' ? .42 : design.tablet === 'indSoldier' ? .58 : 1;
+    const uniform = design.tablet === 'indSoldier' || design.tablet === 'indEighth';
+    const fieldTint = form === 'guide' ? .42 : uniform ? .58 : 1;
     const irregularity = design.style === 'ind' ? 0.42 : 1;
     const batch = !backdrop && isCanarsie(design.tablet) ? mixedGlass(colors, design.tablet) : undefined;
     // Distorting shared corners in world space keeps adjacent pieces together.
@@ -149,7 +150,11 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
         x + irregularity * (0.16 * noise(0.36 * x, 0.27 * y) + 0.078 * noise(2 * x, 1.4 * y)),
         y + irregularity * (0.11 * noise(0.24 * x + 87, 0.41 * y) + 0.067 * noise(1.75 * x + 55, 1.3 * y)),
     ]);
-    return (points: Polygon, material: Material, elevation = 0, print?: Polygon[], color = batch?.(material) ?? colors[material]) => {
+    return (
+        points: Polygon, material: Material, elevation = 0, print?: Polygon[],
+        wall?: { color: string; pigment?: string; surface?: WallSurface },
+    ) => {
+        const color = wall?.color ?? batch?.(material) ?? colors[material];
         const shape = cut(points);
         const x = shape.reduce((sum, p) => sum + p[0], 0) / shape.length;
         const y = shape.reduce((sum, p) => sum + p[1], 0) / shape.length;
@@ -159,19 +164,22 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
         // Painted curves are made of several selectable strokes. Avoid
         // tinting each segment independently where two curves meet.
         const ink = layer === 'paint' && material === 'letter' && elevation > 0;
-        const tint = ink ? 0 : material === 'field' ? fieldTint : material === 'letter' || material === 'wall' || material === 'porcelain' ? 0.52 : 1;
+        // A single coat of paint spans many piers. Its texture comes
+        // from the plaster beneath, without tile-by-tile tint changes.
+        const tint = ink || wall?.surface === 'plaster' ? 0 : material === 'field' ? fieldTint : material === 'letter' || material === 'wall' || material === 'porcelain' ? 0.52 : 1;
         const shade = (dice() + dice() - 1) * 19 * tint;
         const hue = (dice() - 0.5) * 13 * tint;
         const hex = parseInt(color.slice(1), 16);
         const rgb: Tile['rgb'] = [(hex >> 16) + shade + hue, ((hex >> 8) & 255) + shade, (hex & 255) + shade - hue];
         const tile: Tile = { shape, material: backdrop ? 'wall' : material, x, y, rgb, elevation,
             tiltX: dice() - 0.5, tiltY: dice() - 0.5, gloss: dice() };
+        if (wall?.surface) tile.wallSurface = wall.surface;
         if (backdrop && material === 'print') tile.stencil = true;
         tiles.push(tile);
         if (print?.length) {
             // A fired letter can be repainted, but shares the square's
             // center, tilt and gloss right up to the edge of the ink.
-            const dye = parseInt(colors.print.slice(1), 16);
+            const dye = parseInt((wall?.pigment ?? colors.print).slice(1), 16);
             // The arrowhead crosses two squares. Interpolate between the
             // actual cut corners so its two halves stop at the same joint.
             const [a, b, c, d] = shape;
@@ -180,7 +188,10 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
                 return [at(0), at(1)];
             };
             for (const mark of print) {
-                tiles.push({ ...tile, shape: mark.map(onTile), material: 'print',
+                // The number on an adjacent bay is part of the wall. It
+                // disappears with that wall in transparent exports.
+                tiles.push({ ...tile, shape: mark.map(onTile), material: backdrop ? 'wall' : 'print',
+                    wallSurface: backdrop ? 'ink' : undefined,
                     rgb: [dye >> 16, (dye >> 8) & 255, dye & 255] });
             }
         }
@@ -299,11 +310,9 @@ export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
     const backdrop = placer(wall, colors, design, 'wall');
     layWall(pattern, design, {
         ...subject, area: pattern.area, crop: wallCrop(mosaic), white: colors.wall,
-        tile: (shape, color, elevation, surface) => {
-            const piece = backdrop(shape, 'wall', elevation, undefined, color);
-            if (surface) piece.wallSurface = surface;
-        },
-        stencil: (shape, color) => backdrop(shape, 'print', 0, undefined, color),
+        tile: (shape, color, elevation, surface) => backdrop(shape, 'wall', elevation, undefined, { color, surface }),
+        fired: (shape, color, marks, pigment) => backdrop(shape, 'wall', 0, marks, { color, pigment }),
+        stencil: (shape, color) => backdrop(shape, 'print', 0, undefined, { color }),
     }, backdrop);
     mosaic.tiles = wall.concat(tiles);
     return mosaic;

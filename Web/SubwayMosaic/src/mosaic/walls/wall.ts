@@ -8,6 +8,8 @@ import { pierWall } from './bushwick.ts';
 import { dualArea, dualWall } from './dual.ts';
 import { indSquare, passagePitch, wallTile, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 import { fifthAvenue } from './fifth.ts';
+import { isEighthWall } from './eighth-catalog.ts';
+import { eighthWall } from './eighth.ts';
 import { isMuseumWall } from './museum-catalog.ts';
 import { museumWall } from './museum.ts';
 import { jamaica } from './jamaica.ts';
@@ -43,6 +45,7 @@ function isOriginal(id: string): id is OriginalWall {
 export function stationWall(design: Design, subject: WallSubject): Wall {
     const id = backgroundFor(design);
     const { bounds } = subject;
+    if (isEighthWall(id)) return eighthWall(id, subject);
     if (isMuseumWall(id)) return museumWall(id, subject);
     if (isTrackWall(id)) return trackWall(id, subject);
     if (isCanarsieWall(id)) return canarsieWall(id, subject);

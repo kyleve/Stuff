@@ -47,7 +47,8 @@ function fitsSurround(shape: Polygon) {
     return turns.every(cross => cross > .04) || turns.every(cross => cross < -.04);
 }
 
-export function indGlyph(ch: string, seed: number, finishType: 'standard' | 'concourse' | 'tablet' | 'unruled' | 'print' = 'standard'): Glyph {
+export function indGlyph(ch: string, seed: number, finishType: 'standard' | 'eighth' | 'concourse' | 'tablet' | 'unruled' | 'print' = 'standard'): Glyph {
+    const eighth = finishType === 'eighth';
     const concourse = finishType === 'concourse';
     const pieces: Polygon[] = [];
     const surround: Polygon[] = [];
@@ -157,6 +158,27 @@ export function indGlyph(ch: string, seed: number, finishType: 'standard' | 'con
     }
 
     function roundLetter() {
+        if (eighth) {
+            // At 190 St the zeros have flat tops, seven-piece uprights
+            // and a tighter inside bend than the usual IND capitals.
+            for (const [x, side] of [[4, -1], [7, 1]]) {
+                for (const [y, up] of [[4, -1], [11, 1]]) {
+                    band(6, t => {
+                        const a = Math.PI * t / 2;
+                        const u = side * Math.cos(a), v = up * Math.sin(a);
+                        // Ease the inside turn. Its flat sections are shorter
+                        // than those on the outside edge of the same stroke.
+                        return [x + 4 * u, y + 4 * v, x - .62 * side + 1.62 * u, y + v];
+                    });
+                }
+            }
+            for (const y of [0, 12]) {
+                const inner = y === 0 ? 3 : 12, outer = y === 0 ? 0 : 15;
+                band(3, t => [4 + t * 3, outer, 4.62 + t * 1.76, inner]);
+            }
+            for (const x of [0, 8]) block(x, 4, 3, 7);
+            return;
+        }
         arc(6, 6, 6, 180, 360);
         block(0, 6, 3, 3);
         block(9, 6, 3, 3);
@@ -199,7 +221,7 @@ export function indGlyph(ch: string, seed: number, finishType: 'standard' | 'con
         }
         // The 46 St underline starts one square inside the T and sits
         // close to the suffix. Preserve the older cuts in saved designs.
-        if (concourse) block(0, 9, 13, 2);
+        if (concourse || eighth) block(0, 9, 13, 2);
         else if (finishType === 'tablet') block(1, 9, 12, 2);
         else if (finishType !== 'unruled') block(0, 10, 13, 2);
         return finish(13);
@@ -276,14 +298,14 @@ export function indGlyph(ch: string, seed: number, finishType: 'standard' | 'con
         case 'O': case 'Q':
             roundLetter();
             if (ch === 'Q') diagonal([5, 10, 8.6, 10], [9, 16, 12.6, 16]);
-            return finish(12);
+            return finish(eighth && ch === 'O' ? 11 : 12);
         case 'P': case 'R':
             block(0, 0, 3, 15);
             if (ch === 'R') diagonal([4, 9, 7.5, 9], [8, 15, 11.5, 15]);
             bowl(0, 10);
             return finish(ch === 'P' ? 11 : 12);
         case 'S':
-            if (concourse) {
+            if (concourse || eighth) {
                 // The S at 170 St has a small upper eye. Its individually
                 // cut wedges turn into a straight diagonal across the waist.
                 stroke(
@@ -345,9 +367,9 @@ export function indGlyph(ch: string, seed: number, finishType: 'standard' | 'con
             return finish(11);
         case '0':
             roundLetter();
-            return finish(12);
+            return finish(eighth ? 11 : 12);
         case '1':
-            if (concourse) {
+            if (concourse || eighth) {
                 block(0, 0, 3, 15);
                 return finish(3);
             }
@@ -380,7 +402,7 @@ export function indGlyph(ch: string, seed: number, finishType: 'standard' | 'con
             block(8, 12, 3, 3);
             return finish(13);
         case '5':
-            if (concourse || finishType === 'tablet' || finishType === 'unruled') {
+            if (concourse || eighth || finishType === 'tablet' || finishType === 'unruled') {
                 // 75 Av has a clipped top bar above a nearly circular bowl.
                 band(9, t => [1 + 9 * t, 0, 1 + 8.2 * t, 3]);
                 block(1, 3, 3, 3);
@@ -395,6 +417,17 @@ export function indGlyph(ch: string, seed: number, finishType: 'standard' | 'con
             bend(5, [5, 15, 5, 12], [3, 15, 4, 12], [1.3, 14.2, 3, 11.8], [0, 13, 2, 10.7]);
             return finish(10);
         case '6': case '9':
+            if (ch === '9' && eighth) {
+                // End the loop against the straight stem, then turn the
+                // right-hand courses into the tail without a second joint.
+                arc(5, 5, 5, 180, 360);
+                bend(5, [0, 5, 3, 5], [0, 8, 3, 6.5], [2, 9.7, 3.6, 6.8], [5, 9.7, 5, 6.8]);
+                bend(2, [5, 9.7, 5, 6.8], [5.8, 9.7, 5.8, 6.8], [6.6, 9.6, 6.6, 6.6], [7, 9.3, 7, 6.35]);
+                block(7, 5, 3, 3);
+                bend(9, [10, 8, 7, 8], [10, 12.4, 7, 11], [8, 15, 6.4, 12], [4.5, 15, 4.5, 12]);
+                bend(4, [4.5, 15, 4.5, 12], [2.7, 15, 3.8, 12], [.95, 14.3, 2.8, 11.5], [0, 13, 2, 10.86]);
+                return finish(10);
+            }
             arc(5.5, 10, 5, -145, 180);
             bend(6, [0.5, 10, 3.5, 10], [0, 7, 3, 7], [0.2, 5, 3, 5.5], [1, 3.6, 3.7, 4.9]);
             bend(10, [1, 3.6, 3.7, 4.9], [2.7, -0.3, 4.4, 2.8], [7.8, -1.2, 6.2, 2], [11, 2.1, 9, 4.4]);
@@ -419,7 +452,7 @@ export function indGlyph(ch: string, seed: number, finishType: 'standard' | 'con
             else bend(14, [7.2, 3, 11, 2.4], [4.5, 6.6, 7.7, 6.4], [2.7, 11.2, 5.7, 11.1], [2.7, 15, 5.7, 15]);
             return finish(11);
         case '8':
-            if (concourse) {
+            if (concourse || eighth) {
                 // On the 182–183 Sts tablet the lower bowl is one piece
                 // wider on each side and both loops meet at a broad waist.
                 for (const [y, rx, ry] of [[4.2, 4.5, 4.2], [10.2, 5.5, 4.8]]) {
@@ -459,7 +492,7 @@ export function indGlyph(ch: string, seed: number, finishType: 'standard' | 'con
             diagonal([6, 0, 9, 0], [0, 15, 3, 15]);
             return finish(9);
         case '-':
-            if (concourse) {
+            if (concourse || eighth) {
                 block(0, 6, 5, 3);
                 return finish(5);
             }

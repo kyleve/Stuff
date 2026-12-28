@@ -4,7 +4,7 @@ import type { Mosaic, View } from './layout.ts';
 import { isTrackWall } from './walls/canarsie-catalog.ts';
 import { backgroundFor } from './walls/catalog.ts';
 import { softenDistance, stripHeight } from './walls/platform-depth.ts';
-import { smaltiPitch } from './walls/geometry.ts';
+import { seamless, smaltiPitch } from './walls/geometry.ts';
 import { periodFinish } from './walls/period-finish.ts';
 import { noise } from '../rendering/noise.ts';
 
@@ -64,9 +64,9 @@ function rasterize(mosaic: Mosaic, view: View, width: number, height: number, wa
     // Fire lettering onto the glazed squares after finding their joints.
     // The same buffer then gives the brush a distinct ID for each stroke.
     const print: number[] = [];
-    mosaic.tiles.forEach(({ material }, id) => {
+    mosaic.tiles.forEach(({ material, wallSurface }, id) => {
         if (!wall && material === 'wall') return;
-        if (material === 'print') print.push(id);
+        if (material === 'print' || wallSurface === 'ink') print.push(id);
         else fill(id);
     });
     const d = distances(ids, width);
@@ -205,11 +205,11 @@ function paintTiles(
             const glass = !large && !cast;
             const joint = (glass ? .044 : large ? .06 : .03) + rough * .028 + fleck * .016 + cloud * .012 + chip;
             const unit = tile.glassPitch ?? (smalti ? smaltiPitch : 1);
-            // The bones and surrounding rock were cast in one piece.
-            // Their contours change the relief without exposing mortar.
             const bronze = tile.wallSurface === 'bronze';
-            const rim = d[i] * scale / unit - (bronze ? 0 : joint);
-            const amount = bronze ? 1 : clamp(0.5 + rim * min(49, pitch * unit * 1.03));
+            const plaster = tile.wallSurface === 'plaster';
+            const continuous = seamless(tile.wallSurface);
+            const rim = d[i] * scale / unit - (continuous ? 0 : joint);
+            const amount = continuous ? 1 : clamp(0.5 + rim * min(49, pitch * unit * 1.03));
             const edge = 1 - clamp(rim / (cast ? 0.25 : large ? 0.125 : 0.065));
             let bevel = 0;
             if (edge > 0 && col > 0 && col + 1 < width && row > 0 && row + 1 < height) {
@@ -294,6 +294,15 @@ function paintTiles(
                 bevel *= .77;
                 glaze = .075 * max(0, grain * .045 + edge - .28);
             }
+            if (plaster) {
+                // Paint on the tunnel piers has a grain even on the broad
+                // flat faces. Small pits show through the upper coat.
+                face = 12 * dust + 9 * rough + 11 * cloud + 13 * noise(.13 * x, .13 * y)
+                    - wear * 136 * max(0, rough + cloud - .34)
+                    - wear * 115 * max(0, noise(x * 1.4, y * 15) + noise(x * .29, y * .81) - .5);
+                bevel = 0;
+                glaze = 0;
+            }
             if (tile.wallSurface === 'granite') {
                 // Coarse mineral grains stay fixed to the stone as the crop grows.
                 face += 81 * fleck + 59 * rough + 18 * dust + 44 * max(0, cloud - .2);
@@ -310,20 +319,20 @@ function paintTiles(
                 const lip = 1 - clamp(rim / ((large ? .16 : glass ? .058 : .095) * (1 + .65 * bed)));
                 const crown = 8 * (1 - min(1, u * u + v * v));
                 const level = cast ? 158 + 44 * tile.elevation : wall ? 159 : 206;
-                const surface = bronze
-                    ? 156 + 43 * tile.elevation + 24 * cloud + 8 * rough + 6 * fleck - 14 * edge
+                const surface = continuous
+                    ? 156 + 43 * tile.elevation + 24 * cloud + 8 * rough + 6 * fleck - (bronze ? 14 * edge : 0)
                     : level + (cast ? 12 : 44) * bed + slope + crown - 147 * lip * lip + cloud * 5 + rough;
                 const pore = max(0, rough + fleck - .28);
                 const mortar = 16 + 8 * cloud - 20 * pore;
                 // The ceiling girders are painted iron. Only the glass and
                 // porcelain below them can reflect the overhead tube.
-                const matte = (track && wall && cast) || tile.wallSurface === 'granite';
+                const matte = plaster || (track && wall && cast) || tile.wallSurface === 'granite';
                 const roughness = matte ? .78 : bronze ? .69 - .15 * edge + .09 * cloud : .57 - .15 * gloss - .17 * tile.gloss + .09 * patina + .04 * rough;
                 relief.data[2*i] = mortar + amount * max(0, surface - mortar);
                 relief.data[2*i+1] = 255 * ((.95 + .1 * fleck) * (1 - amount) + roughness * amount);
             }
             glaze = min(0.92, glaze * gloss);
-            const body = amount * (light * exposure * (1 - 0.14 * edge) - glaze);
+            const body = amount * (light * exposure * (plaster ? 1 : 1 - 0.14 * edge) - glaze);
             const shine = amount * (face + bevel + glaze * 250);
             const grit = dust * (large ? 4 : 7) + fleck * 5;
             const mortar = cloud * 29 + rough * 44 + fleck * 45 + dust * 28;

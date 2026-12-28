@@ -55,7 +55,8 @@ export function indTablet(frame: IndTablet, design: Design, place: PlaceTile) {
     const inset = soldier ? indSquare : 4 * unit;
     const cap = subtitle ? 12 : 15, lower = subtitle ? 10 : 15;
     const run = Math.max(first.width * cap, (second?.width ?? 0) * lower) / 16;
-    const cols = Math.ceil(run - 1e-6) + (second ? 12 : 10);
+    // The 190 tablet spans nine square wall tiles, including its black frame.
+    const cols = Math.ceil(run - 1e-6) + (second || frame === 'indEighth' ? 12 : 10);
     // Round the original name frames in glass columns. At a half-square
     // tie, rounding the border separately can move every saved paint index.
     const span = soldier ? cols * unit + 2 * inset : (cols + 8) * unit;
@@ -76,7 +77,8 @@ export function indTablet(frame: IndTablet, design: Design, place: PlaceTile) {
     function draw(line: typeof first, size: number, center: number) {
         const scale = size * unit / 16;
         const length = line.width * size / (15 * indPitch);
-        const x = Math.round((across - length) / 2) * step;
+        const margin = (across - length) / 2;
+        const x = (frame === 'indEighth' ? Math.floor(margin + 1e-6) : Math.round(margin)) * step;
         placeLine(line, line.width * scale / 2, center * unit, scale, (shape, material) =>
             place(shape.map(([u, v]) => [x + u * step / unit, v]), material));
     }
