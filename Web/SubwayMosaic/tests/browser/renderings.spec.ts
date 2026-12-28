@@ -178,6 +178,19 @@ renderings('IND Fulton St porcelain', {
     fultonBrace: 'mosaic/Fulton St · Wall bracket in 2025',
 });
 
+renderings('IND High St platform', {
+    highBand: 'mosaic/High St · Purple band in 1999',
+    highTubes: 'mosaic/High St · Lamps in 2007',
+    highBracket: 'mosaic/High St · Track bracket in 2009',
+    highClose: 'mosaic/High St · Close-up in 2021',
+});
+
+renderings('IND High St track markers', {
+    high819: 'mosaic/High St · 819+00 in 2012',
+    high818: 'mosaic/High St · 818+50 in 2024',
+    high820: 'mosaic/High St · 820+00 in 2026',
+});
+
 renderings('IND Penn Station', {
     penn: 'mosaic/34 St – Penn Station',
     pennLights: 'mosaic/34 St · Across the tracks',

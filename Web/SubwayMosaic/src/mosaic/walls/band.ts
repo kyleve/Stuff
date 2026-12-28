@@ -51,7 +51,7 @@ export function band(title: string, file: string, fill: string, palette: number,
     base?: Platform | TrackBays | Partition;
     step?: Step; reflection?: BandLight | PlatformLight; illumination?: WallLighting;
     repairs?: readonly Repair[];
-    glaze?: string; tubeHeight?: number; surface?: WallFinish<'track' | 'satin' | 'streaked'>; bandSurface?: 'glazed' | 'satin' | 'streaked';
+    glaze?: string; tubeHeight?: number; surface?: WallFinish<'track' | 'satin' | 'streaked'>; bandSurface?: WallFinish<'glazed' | 'satin' | 'streaked'>;
 } & (
     | { gap?: number; beside?: never; endGap?: never; stop?: Column }
     | { beside: number; gap?: never; endGap?: number; stop?: never }

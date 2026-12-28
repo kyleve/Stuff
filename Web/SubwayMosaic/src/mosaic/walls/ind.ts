@@ -2,6 +2,7 @@ import { rectangle } from '../../rendering/geometry.ts';
 import { curbHeight, stoneBase, stoneTop } from './stone.ts';
 import { disc, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 import { hospital, hospitalEdge } from './hospital.ts';
+import { tunnelLip } from './bore.ts';
 import { trackBays, trackDetails, trackFoot, trackOpening } from './trackside.ts';
 import { churchPassage } from './church-passage.ts';
 import { pennConduit, pennNumbers } from './penn.ts';
@@ -44,8 +45,6 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
     // even when a single short caption replaces the name tablet.
     const minimum = 'badgeRow' in wall ? wall.badgeRow + 1 : id === 'elmhurstHospital' ? 3 : 0;
     const bottom = Math.max(bounds.y + bounds.height, stripe.lowest, sign.y + minimum * pitch) + pitch;
-    const limit = Math.max(bottom, sign.y + sign.height + below * pitch, bays?.preview ?? bottom);
-    const right = id === 'elmhurstHospital' ? hospitalEdge(subject) + 15 * pitch : wallEnd;
     // The bench has a fixed size even when a different name fills
     // the tablet. Leave a complete white course below any exit or motif.
     const seat = platform?.bench;
@@ -62,6 +61,10 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
     const furniture = view && platform?.stairs ? underpass(view, platform.stairs, height, sign.width)
         : seat && benchFrame(seat, sign.x + sign.width / 2, paving, pitch, view);
     const tracks = base?.kind === 'track' ? trackBays(subject, base, curb) : undefined;
+    const foot = tracks?.mounts?.bottom ?? sign.y + sign.height;
+    const limit = Math.max(bottom, foot + below * pitch, bays?.preview ?? bottom);
+    const right = id === 'elmhurstHospital' ? hospitalEdge(subject) + 15 * pitch
+        : Math.max(wallEnd, tracks?.mounts?.right ?? wallEnd);
     const partition = base?.kind === 'partition' ? canalPartition(subject, base) : undefined;
     const horizon = partition?.horizon ?? tracks?.horizon ?? view?.horizon;
     const left = margin('left'), end = margin('right');
@@ -116,9 +119,9 @@ function drawWall(id: IndWall, context: WallContext, top: number, horizon?: numb
     const { pitch } = wall;
     if (id === 'broadwayPipe' || id === 'broadwayFrames') broadwayPipe(context, top);
     if (id === 'pennRed') pennConduit(context, top);
-    // In a round tunnel the track wall mounts its rail over the lining.
-    const tunnel = wall.base?.kind === 'track' && 'bore' in wall.base;
-    if ('fixture' in wall && !tunnel) tubeRail(context, pitch, !!wall.vault);
+    // Ceiling fixtures sit in front of the tunnel lining.
+    if (wall.base?.kind === 'track' && 'bore' in wall.base) tunnelLip(context, wall.base.bore);
+    if ('fixture' in wall) tubeRail(context, pitch, !!wall.vault);
     if (wall.vault) vault(context, wall.vault, horizon);
     if (id === 'springRight') springPoster(context);
     if (id === 'springVandam') vandamRepairs(context);

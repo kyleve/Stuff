@@ -462,6 +462,26 @@ void test('extending the wall leaves the shaded edges of arches and steelwork in
     }
 });
 
+void test('a short name or added art keeps the High St fittings inside a zero-margin export', () => {
+    for (const background of ['highTubes', 'highBracket', 'high818', 'high819', 'high820']) {
+        const { design } = stations.find(s => s.design.background === background)!;
+        for (const edit of [{ text: 'I' }, { motif: 'beaver' }] as const) {
+            const wall = compose({ ...design, ...edit }, { margin: 0 });
+            const frame = framing(wall, true);
+            // The last fixing hole is beyond the edge of the red notice.
+            // Elsewhere the uprights mark the ends of the metal brackets.
+            const mounts = background === 'highTubes'
+                ? wall.tiles.filter(t => t.wallSurface === 'plaster' && t.y > wall.height && t.elevation < 0)
+                : wall.overhangs.filter(o => o.shadow.kind === 'upright');
+            assert.ok(mounts.length, background);
+            for (const { shape } of mounts) {
+                assert.ok(shape.every(([x, y]) => x >= frame.x && x <= frame.x + frame.width
+                    && y >= frame.y && y <= frame.y + frame.height), background);
+            }
+        }
+    }
+});
+
 void test('enlarging the crop keeps the curve, ceiling and reflected lamp in place at Fulton St', () => {
     const design = stations.find(s => s.design.background === 'fultonTail')!.design;
     const close = compose(design, { margin: 0 });

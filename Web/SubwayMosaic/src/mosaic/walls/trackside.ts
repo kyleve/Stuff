@@ -4,8 +4,7 @@ import { hudsonPrune, hudsonRetile } from './hudson-terminal.ts';
 import { repeatCaption } from './caption-bays.ts';
 import { platformWeathering } from './west-platform.ts';
 import { lowerLoss, upperLoss } from './west-fourth.ts';
-import { boreWall, tunnelLip, type Bore } from './bore.ts';
-import { tubeRail } from './tubes.ts';
+import { boreWall, type Bore } from './bore.ts';
 import { trackBed, type TrackBed } from './track-bed.ts';
 import { stoneTop } from './stone.ts';
 
@@ -41,6 +40,9 @@ export type TrackBays = Recesses | (Track & {
     span: number;
     bed: TrackBed;
     bore: Bore;
+    // Fixed fittings are positioned from the first square and the foot
+    // of the wall. Reserve the photographed caption width for that span.
+    fixedColumns?: number;
     // Pipes follow the tunnel. A projecting partition has its own
     // flat face in front of that curve.
     draw: (face: WallContext, bottom: number, front: WallContext) => void;
@@ -71,6 +73,9 @@ export function trackBays(subject: WallSubject, bays: TrackBays, bottom: number)
     const top = continuous ? sign.y - (bays.bore.above + 4.5) * pitch : undefined;
     const span = Math.max(side * pitch, (bed?.mask?.outer ?? 0) - sign.width / 2);
     return {
+        mounts: continuous && bays.fixedColumns !== undefined ? {
+            right: sign.x + bays.fixedColumns * pitch, bottom: bottom - bays.below * pitch,
+        } : undefined,
         tiledFace: continuous && bed ? boreWall(bays.bore, bed.view) : undefined,
         mask: bed?.mask, horizon: bed?.view.horizon,
         extent: bed && { x: sign.x - span, width: sign.width + 2 * span, top, bottom: bed.bottom },
@@ -83,8 +88,6 @@ export function trackBays(subject: WallSubject, bays: TrackBays, bottom: number)
                 for (let i = first; sign.x + i * period < crop.x + crop.width; i++) {
                     skirt(context, sign.x + (i + .5) * period, period, i, bottom, floor, bays);
                 }
-                tunnelLip(context, bays.bore);
-                if (context.fixture) tubeRail(context, pitch, false);
                 bays.draw(face, bottom, context);
             } else recesses(context, bays, bottom, floor);
             bed?.draw(context);

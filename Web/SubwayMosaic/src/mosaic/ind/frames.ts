@@ -34,7 +34,7 @@ export type Frame = {
     fieldFinish?: 'matte' | 'smooth';
     rimFinish?: 'satin';
     captionColors?: { field: string; ink: string };
-    captionFace?: 'eighth' | 'museum' | 'penn' | 'crosstown' | 'street' | 'canal' | 'chambers' | 'hudson' | 'nassau' | 'fulton';
+    captionFace?: 'eighth' | 'museum' | 'penn' | 'crosstown' | 'street' | 'canal' | 'chambers' | 'hudson' | 'nassau' | 'fulton' | 'highStreet';
     exit?: 'double' | 'spaced' | 'smallC' | 'glass' | 'long' | 'low';
 } & (
     | {
@@ -151,6 +151,7 @@ const frames = {
     indFulton: {
         title: 'Fulton St · Flared T', form: 'squares', finish: 'uniform', captionFace: 'fulton', arrangement: { gap: 1 },
     },
+    indHighStreet: { title: 'High St · Short bar on G', form: 'squares', finish: 'uniform', captionFace: 'highStreet' },
     indCrosstownCaption: { title: 'Crosstown caption', form: 'squares', captionFace: 'crosstown' },
     indNumber: { title: 'Eighth Avenue numerals', form: 'squares', captionFace: 'eighth' },
     indPennNumber: { title: 'Penn Station numerals', form: 'squares', captionFace: 'penn' },

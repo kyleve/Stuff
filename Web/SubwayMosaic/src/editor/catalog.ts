@@ -160,6 +160,12 @@ export const collections: Collection[] = [
         includes: item => item.stop === 'G36',
     },
     {
+        name: 'High St · Brooklyn Bridge',
+        note: 'A C · Find the short crossbar on the G, the lamps above the tracks and the yellow markers on the wall.',
+        history: true,
+        includes: item => item.stop === 'A40',
+    },
+    {
         name: '34 St · Penn Station',
         note: 'Eighth Avenue · Compare the two name tablets, the little 34s and the arrows to Madison Square Garden.',
         history: true,

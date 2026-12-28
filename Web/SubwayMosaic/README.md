@@ -335,6 +335,22 @@ Zoom in on the [2024 close-up](https://commons.wikimedia.org/wiki/File:Fulton_St
 
 <img src="docs/screenshots/broadway-amber.jpg" width="270" alt="BWAY and NASSAU beneath a dark strip in the 1990 view on a phone"> <img src="docs/screenshots/fulton-close.jpg" width="270" alt="FULTON on six black tiles below a lilac band in the 2024 view on a phone">
 
+## Read the wall at High Street
+
+Choose **Station library → Collections → High St · Brooklyn Bridge** for the A and C in Brooklyn. Start with the [purple band in 1999](https://www.nycsubway.org/perl/show?748). A row of white squares separates HIGH from two purple courses edged with half-height black tiles. Look for the little red notice below the [2007 lamps](https://www.nycsubway.org/perl/show?74756) and the metal bracket under the last H in the [2009 view](https://www.nycsubway.org/perl/show?97202).
+
+![High St library with the purple band, lamps, bracket and yellow 819+00 marker](docs/screenshots/high-library.jpg)
+
+In [Close-up in 2021](https://commons.wikimedia.org/wiki/File:IND_High_Street_Tile_Caption.jpg), choose **Zoom** to see how the I flares at each end. The short bar on the G stops before the center of its tile. Choose **Wall → Full platform view** to see how the name repeats. With HIGH, ten white squares separate the names. A second line or a name at least fourteen squares wide appears once.
+
+<img src="docs/screenshots/high-zoom-phone.jpg" width="270" alt="The four HIGH tiles filling the zoomed phone preview">
+
+Compare the yellow A3 marker at [819+00 in 2012](https://commons.wikimedia.org/wiki/File:High_St_wall_vc.jpg) with the dark blue plate at [818+50 in 2024](https://commons.wikimedia.org/wiki/File:High_Street_Brooklyn_Bridge_Station_004.jpg) and the brighter blue at [820+00 in 2026](https://commons.wikimedia.org/wiki/File:High_Street_Brooklyn_Bridge_Station_014.jpg). These are different stretches of wall. The dates identify the photos. The curve, track bed and fittings outside each photograph are estimates.
+
+Try **DUMBO** in **Station name**. Each copy follows your text. Paint applies only to the central name, which you can export on its own by turning off the wall.
+
+![DUMBO repeating along the 820+00 wall in the editor](docs/screenshots/high-edit.jpg)
+
 ## Compare Penn Station across the years
 
 Choose **Station library → Collections → 34 St · Penn Station**. The [1999 tablet](https://www.nycsubway.org/perl/show?692) has a single red border. On the [later tablet](https://commons.wikimedia.org/wiki/File:34th_Street_Penn_Station_Mosaic_Tile.jpg) a second black frame wraps around the red. Use **NYC archive → Eighth Avenue → 34 St-Penn Station** to compare each design with its photo.

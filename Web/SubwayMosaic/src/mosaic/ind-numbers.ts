@@ -36,7 +36,7 @@ export function numberInk(key: string, numerals: Frame['captionFace']): Polygon[
             [[.063, .585], [.932, .585], [.932, .742], [.063, .742]],
         ];
     }
-    if (numerals !== 'eighth' && numerals !== 'penn' && numerals !== 'crosstown') return;
+    if (numerals !== 'eighth' && numerals !== 'penn' && numerals !== 'crosstown' && numerals !== 'highStreet') return;
     switch (key) {
         case '0': return bowl(.5, .42, .438, .56, .58);
         case '1': return [[

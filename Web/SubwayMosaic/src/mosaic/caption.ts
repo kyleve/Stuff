@@ -9,6 +9,7 @@ import { stairLine } from './ind-stairs.ts';
 import { indGlyph } from './ind.ts';
 import { canalInk } from './ind/canal-ink.ts';
 import { fultonInk, nassauInk } from './ind/fulton-ink.ts';
+import { highStreetInk } from './ind/high-street-ink.ts';
 import { hudsonInk } from './ind/hudson-ink.ts';
 import { chambersInk } from './ind/chambers-ink.ts';
 import { crosstownInk } from './ind/crosstown-ink.ts';
@@ -40,7 +41,7 @@ export function squareName(text: string, tablet: Design['tablet']) {
 
 const alphabets: Partial<Record<NonNullable<Frame['captionFace']>, typeof crosstownInk>> = {
     canal: canalInk, chambers: chambersInk, hudson: hudsonInk, nassau: nassauInk, fulton: fultonInk,
-    crosstown: crosstownInk,
+    crosstown: crosstownInk, highStreet: highStreetInk,
 };
 
 export function captionInk(key: string, design: Pick<Design, 'tablet' | 'style'>) {

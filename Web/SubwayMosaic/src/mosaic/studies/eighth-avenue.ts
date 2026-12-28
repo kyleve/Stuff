@@ -2,6 +2,7 @@ import type { Design } from '../design.ts';
 import { laterTilework, study, subwayPhoto } from '../study.ts';
 import { exit, ind } from './ind.ts';
 import { broadwayNassau } from './broadway-nassau.ts';
+import { highStreet } from './high-street.ts';
 import { chambersStreet } from './chambers-street.ts';
 import { canalStreet } from './canal-street.ts';
 import { springStreet } from './spring-street.ts';
@@ -174,4 +175,5 @@ export const eighthAvenue = [
     ...canalStreet,
     ...chambersStreet,
     ...broadwayNassau,
+    ...highStreet,
 ];

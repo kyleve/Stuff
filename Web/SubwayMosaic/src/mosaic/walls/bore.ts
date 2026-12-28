@@ -2,6 +2,11 @@ import { rectangle, type Point } from '../../rendering/geometry.ts';
 import { disc, indSquare as pitch, type WallContext } from './geometry.ts';
 import type { Projection } from './perspective.ts';
 
+export interface TunnelEdge {
+    paint: string;
+    draw: (front: WallContext, left: number, join: number, span: number) => void;
+}
+
 // The tunnel runs along the platform. A course near the spring line
 // is farther from the viewer than the lettering or the top of the wall.
 // Measure depth along a circular section in units of one fired square.
@@ -12,6 +17,7 @@ export interface Bore {
     center: number;
     above: number;
     lining?: 'steel' | 'plaster';
+    edge?: TunnelEdge;
 }
 
 export function boreWall({ radius, center }: Bore, { distance, middle: axis }: Projection) {
@@ -51,7 +57,9 @@ export function boreWall({ radius, center }: Bore, { distance, middle: axis }: P
 // The vault here runs parallel to the track. A narrow cable hangs
 // along the dark lip above the last white course.
 // https://commons.wikimedia.org/wiki/File:Fulton_St_tunnel_vc.jpg
-export function tunnelLip({ sign, crop, tile, overhang }: WallContext, { above, lining = 'plaster' }: Bore) {
+export function tunnelLip(context: WallContext, { above, lining = 'plaster', edge }: Bore) {
+    const { sign, crop, tile, overhang } = context;
+    const paint = edge?.paint ?? '#1c191e';
     const y = sign.y - (above + .2) * pitch;
     if (crop.y > y + 2 * pitch) return;
     const span = 14 * pitch;
@@ -65,7 +73,11 @@ export function tunnelLip({ sign, crop, tile, overhang }: WallContext, { above, 
         const left = center + i * span, mount = left + span / 2;
         const rail = (top: number, height: number) => rectangle(left, y + top * pitch, span, height * pitch);
         for (let row = 1; row <= rows; row++) {
-            tile(rectangle(left, y - row * span, span, span), '#1c191e', .04, lining);
+            tile(rectangle(left, y - row * span, span, span), paint, .04, lining);
+        }
+        if (edge) {
+            edge.draw(context, left, y, span);
+            continue;
         }
         tile(rail(-2.15, .081), '#211d21', .1, 'plaster');
         overhang(rail(-.28, .59), '#19151a', .59, { kind: 'soffit', reach: 1.64 * pitch });
