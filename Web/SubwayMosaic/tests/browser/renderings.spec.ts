@@ -121,6 +121,21 @@ renderings('IND mezzanine arrows', {
     toJamaica: 'mosaic/Nassau Av · Long Island City',
 });
 
+renderings('IND Crosstown platforms', {
+    crosstown21: 'mosaic/21 St · Stepped band',
+    greenpoint: 'mosaic/Greenpoint Av · North end',
+    metropolitanTransfer: 'mosaic/Metropolitan Av · Right transfer',
+    broadwayExit: 'mosaic/Broadway · Platform exit',
+    broadwayFrames: 'mosaic/Broadway · Transposed letters',
+    myrtleShadow: 'mosaic/Myrtle–Willoughby · Channel shadow',
+    bedford: 'mosaic/Bedford–Nostrand · Bedford',
+    classonSeat: 'mosaic/Classon Av · Wood bench',
+    clintonDirectory: 'mosaic/Clinton–Washington · Schools in 1999',
+    fultonPanel: 'mosaic/Fulton St · Low exit',
+    fultonCaptions: 'mosaic/Fulton St · Short captions',
+    fultonBench: 'mosaic/Fulton St · Queens-bound',
+});
+
 renderings('81 St Museum of Natural History', {
     museumStreet: 'mosaic/81 St · Street exit',
     museumExit: 'mosaic/81 St · Museum exit',

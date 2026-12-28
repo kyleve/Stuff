@@ -42,6 +42,9 @@ void test('route collections reach the same examples in the library and the arch
         const works = findStops(filters).flatMap(stop => atStop(stop, filters));
         assert.deepEqual(works.map(work => work.entry.name).sort(), [...group.sequence].sort(), group.name);
     }
+    // The G also runs on the Culver Line. This collection covers
+    // the original Crosstown platforms from Court Square to Fulton.
+    assert.deepEqual(findStops({ status: 'Crosstown Line' }), findStops({ line: 'Crosstown' }));
     const filters = { status: 'Canarsie Line', query: 'Lorimer' };
     const [lorimer] = findStops(filters);
     assert.equal(lorimer.gtfs, 'L10');

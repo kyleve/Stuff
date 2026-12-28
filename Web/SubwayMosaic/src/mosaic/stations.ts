@@ -38,7 +38,7 @@ export const routes = [
     },
     {
         name: 'Crosstown Line',
-        note: 'Follow the green tile bands and compare the two directions across the mezzanines.',
+        note: 'From Court Square to Fulton Street, compare the mezzanine arrows, glass tablets and small names below the green bands.',
         entries: crosstown,
     },
 ];

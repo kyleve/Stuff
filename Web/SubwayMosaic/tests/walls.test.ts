@@ -222,6 +222,25 @@ void test('shortening the editable Broadway caption keeps both full neighbors at
     assert.ok(marks.every(t => t.shape.every(([x]) => x >= frame.x && x <= frame.x + frame.width)));
 });
 
+void test('neighboring captions alternate across the tracks and fit in the export after an edit', () => {
+    const design = stations.find(s => s.design.background === 'bedfordRecess')!.design;
+    const wall = compose({ ...design, text: 'I' }, { exact: { width: 3000, height: 300 } });
+    const p = wall.wallTile.width;
+    const columns = new Set(wall.tiles.filter(t => t.wallSurface === 'ink').map(t => Math.floor(t.x / p)));
+    // The next bay keeps NOSTRAND. Two bays away the edited I returns.
+    for (const side of [-1, 1]) {
+        const start = 27 * side;
+        for (let i = 0; i < 8; i++) assert.ok(columns.has(start + i));
+        assert.ok(columns.has(2 * start) && !columns.has(2 * start + 1));
+    }
+
+    const pair = compose({ ...design, text: 'FORT HAMILTON', background: 'fultonCovers' }, { margin: 0 });
+    const frame = framing(pair, true);
+    const lower = pair.tiles.filter(t => t.wallSurface === 'ink');
+    assert.ok(lower.length && lower.every(t => t.shape.every(([x, y]) =>
+        x > pair.width && x <= frame.x + frame.width && y >= pair.height && y < pair.height + p)));
+});
+
 void test('a one-letter edit keeps the full group of poster boards inside a tight export', () => {
     for (const background of ['flushingBoards', 'classonBoards']) {
         const design = stations.find(s => s.design.background === background)!.design;
