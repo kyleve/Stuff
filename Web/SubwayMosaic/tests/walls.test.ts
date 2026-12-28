@@ -305,7 +305,13 @@ void test('a pixel mixes the visible parts of overlapping ink strokes and picks 
         const expected = .25 * first.pixels[c] + .75 * last.pixels[c];
         assert.ok(Math.abs(mixed.pixels[c] - expected) <= 1);
     }
-    assert.deepEqual(sample(square, a, b, square).pixels, sample(square).pixels);
+    const clear = sample(square);
+    assert.deepEqual(sample(square, a, b, square).pixels, clear.pixels);
+    // A horizontal stroke can miss the center entirely and still be visible.
+    const top = sample(square, { ...red, shape: rectangle(1, 2, 3, 1 / 3) });
+    assert.equal(top.ids[0], 0);
+    const third = (first.pixels[0] - clear.pixels[0]) / 3;
+    assert.ok(Math.abs(top.pixels[0] - clear.pixels[0] - third) <= 1);
 });
 
 void test('lower-level exits separate ordinary words but keep the compact 42nd Street tiles', () => {
@@ -328,6 +334,30 @@ void test('editing a glass exit keeps punctuation and descenders on its backing'
         if (material === 'letter') points.push(...shape.map(([, y]) => y));
     });
     assert.ok(points.length && Math.min(...points) >= 0 && Math.max(...points) <= 1);
+});
+
+void test('a comma in a miniature stays on the face used by the preview and SVG', () => {
+    for (const background of ['mini14', 'mini23']) {
+        const original = stations.find(s => s.design.background === background)!.design;
+        const { tiles } = compose({ ...original, text: 'A,' }, { margin: 0 });
+        let face: Tile | undefined;
+        for (const tile of tiles) {
+            if (tile.wallSurface !== 'ink') {
+                face = tile;
+                continue;
+            }
+            // The miniature is fired onto a slightly irregular quadrilateral.
+            // Check each edge so no part of the comma needs clipping.
+            assert.ok(face);
+            for (const [i, [x, y]] of face.shape.entries()) {
+                const [a, b] = face.shape[(i + 1) % 4];
+                assert.ok(tile.shape.every(([u, v]) => (a - x) * (v - y) >= (b - y) * (u - x) - 1e-8), background);
+            }
+        }
+        const without = compose({ ...original, text: 'A' }, { margin: 0 });
+        const marks = (pieces: Tile[]) => pieces.filter(t => t.wallSurface === 'ink').length;
+        assert.ok(marks(tiles) > marks(without.tiles), background);
+    }
 });
 
 void test('SVG keeps wood and bronze free of grout while outlining surrounding squares', () => {

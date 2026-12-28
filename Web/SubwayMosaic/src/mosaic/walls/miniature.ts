@@ -29,7 +29,13 @@ export function miniature({ sign, fired, tile, text, line2 }: WallContext, desig
     const w = .91, h = .221;
     lines.forEach((value, i) => {
         const line = nameLine(value, { style: 'ind', tablet });
-        const scale = Math.min(w * .89 / line.width, h * .8 / (16 * lines.length));
+        // The normal 16-unit capital has two units clear on either side.
+        // Keep at least one unit below a low comma in the printed copy.
+        let halfHeight = 10;
+        for (const { glyph } of line.letters) {
+            for (const shape of glyph.face) for (const [, v] of shape) halfHeight = Math.max(halfHeight, Math.abs(v - 8) + 1);
+        }
+        const scale = Math.min(w * .89 / line.width, h / (2 * halfHeight * lines.length));
         placeLine(line, w / 2, h * (i + .5) / lines.length, scale, (shape, material) => {
             if (material === 'letter') ink.push(shape.map(([u, v]) => [u / w, v / h]));
         });
