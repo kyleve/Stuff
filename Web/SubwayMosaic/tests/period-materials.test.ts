@@ -115,6 +115,23 @@ void test('light on the ramp follows the wall through a crop and yields to the s
     assert.equal(tileRelief(studio, view, 870, 300).illumination, undefined);
 });
 
+void test('a slanted reflection keeps its position in wall squares across crops and resolutions', () => {
+    const design = { ...initial, style: 'ind', tablet: 'indCrosstownCaption', background: 'vanAlst', text: '21' } as const;
+    const mosaic = compose(design);
+    const view = framing(mosaic, true, 'compact');
+    const crop = { ...view, x: view.x + 8, y: view.y + 13 };
+    const full = tileRelief(mosaic, view, 540, 300);
+    const detail = tileRelief(mosaic, crop, 1080, 600);
+    assert.ok(full.band && detail.band);
+    assert.ok(Math.abs(full.band.center - detail.band.center - 8) < 1e-6);
+    assert.equal(full.band.spread, detail.band.spread);
+    assert.equal(full.band.slope, detail.band.slope);
+    assert.equal(detail.top - full.top, 13);
+    assert.equal(tileRelief(mosaic, view, 540, 300, false).band, undefined);
+    const dark = compose({ ...design, overhead: 0 });
+    assert.equal(tileRelief(dark, view, 540, 300).stripPower, 0);
+});
+
 void test('the outdoor sky has no fluorescent reflection or tile joints', () => {
     const mosaic = compose(woodside);
     const view = framing(mosaic, true, 'wide');

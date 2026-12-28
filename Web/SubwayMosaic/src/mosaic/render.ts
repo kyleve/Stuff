@@ -6,6 +6,7 @@ import { isTrackWall } from './walls/canarsie-catalog.ts';
 import { backgroundFor, isExpressWall, wallInfo } from './walls/catalog.ts';
 import { overheadShade, softenDistance, stripHeight, wallLighting } from './walls/platform-depth.ts';
 import { indSquare, seamless, smaltiPitch } from './walls/geometry.ts';
+import { bandLight, reflectedStrip } from './walls/band-light.ts';
 import { periodFinish } from './walls/period-finish.ts';
 import { noise } from '../rendering/noise.ts';
 
@@ -115,6 +116,7 @@ export function tileRelief(mosaic: Mosaic, view: View, width: number, height: nu
         pitch: width / view.width,
         top: view.y + mosaic.inset,
         illumination: wall ? wallLighting(mosaic, view) : undefined,
+        band: wall ? bandLight(mosaic, view) : undefined,
         stripHeight: heightAbove ?? 0,
         // The wall and glass shaders were calibrated at 35% power.
         // Changing the preset must not rescale manually chosen levels.
@@ -185,7 +187,9 @@ function paintTiles(
     const convex = profile?.finish === 'convex';
     const polished = profile?.finish === 'polished';
     const ceramicRim = hasRim(profile);
-    const rail = relief && wallVisible ? wallInfo(mosaic.design).reflection : undefined;
+    const source = wallVisible ? wallInfo(mosaic.design).reflection : undefined;
+    const rail = relief && source?.target !== 'band' ? source : undefined;
+    const strip = relief && reflectedStrip(mosaic, view, relief, energy);
     // A close fitting concentrates its reflected light in a few rows
     // of glass. At Penn the same glow spreads across the whole border.
     const rowLight = rail ? energy / (.49 + energy) * Math.sqrt(rail.falloff / .33) : 0;
@@ -262,7 +266,9 @@ function paintTiles(
                 const hit = clamp(1 - 7.4 * abs(ray));
                 glaze += energy * (.12 + .84 * tile.gloss) * hit ** 2 * (1 - edge);
             } else if (wall) {
-                if (tile.wallSurface === 'glazed') {
+                if (strip && (tile.wallSurface === 'glazed' || tile.wallSurface === 'track')) {
+                    glaze += strip(tile, x, y, cloud, rough) * (1 - edge);
+                } else if (tile.wallSurface === 'glazed' && source?.target !== 'band') {
                     // Fine ripples in the fired glaze break up the reflection
                     // from across the tracks. Tilt shifts it on each square.
                     // https://commons.wikimedia.org/wiki/File:145th_Street_Station_001.jpg

@@ -1,4 +1,4 @@
-import { indSquare } from './geometry.ts';
+import { indSquare, type BandLight } from './geometry.ts';
 
 const commons = 'https://commons.wikimedia.org/wiki/File:';
 const black = '#17171a';
@@ -18,7 +18,7 @@ export interface Step {
 export function band(title: string, file: string, fill: string, palette: number, options: {
     rows?: number; edge?: string | null; pitch?: number; grid?: 'square' | 'halfRow' | 'longBrick';
     sides?: number; below?: number; halfTiles?: boolean; repeat?: number;
-    step?: Step;
+    step?: Step; reflection?: BandLight;
     glaze?: string; tubeHeight?: number; surface?: 'track'; bandSurface?: 'glazed';
 } & ({ gap?: number; beside?: never } | { beside: number; gap?: never }) = {}) {
     const photo = file.startsWith('https:') ? file : commons + file;

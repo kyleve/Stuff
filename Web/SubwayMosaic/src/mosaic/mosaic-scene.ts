@@ -31,14 +31,24 @@ const ceramic = `
     vec3 shine = max(vec3(0.), totalSpecular - vec3(.045)) * .85;
     // Reflect the strip across the slope of the tile face. Sample across
     // the same span as the joint shadows so a tiny pore cannot bend a tube.
-    if (abs(row + stripHeight) < 1.8 && stripPower > 0.) {
+    float stripRow = row + stripHeight;
+    float stripExposure = stripPower;
+    if (bandExtent.y > 0.) {
+        float along = uv.x * size.x / pitch - bandExtent.x;
+        stripRow -= along * bandExtent.z;
+        float end = along / bandExtent.y;
+        // The color map resolves most of the band reflection
+        // already. Keep the long, softer streak over the tile crowns.
+        stripExposure *= .46 * max(0., 1. - .48 * end * end);
+    }
+    if (abs(stripRow) < 1.8 && stripExposure > 0.) {
         float slope = (neighbors.z - neighbors.w) * bumpScale / (2. * reach.y * size.y);
         vec2 ray = reflect(vec2(0., -1.), normalize(vec2(-slope, 1.)));
         // In mosaic tile widths the tube is 96 out from the wall.
-        float distanceToTube = abs(row + stripHeight - 96. * ray.x / max(ray.y, .5));
+        float distanceToTube = abs(stripRow - 96. * ray.x / max(ray.y, .5));
         float blur = roughnessFactor * .95;
         float band = 1. - smoothstep(.58 - blur, .58 + blur, distanceToTube);
-        shine += vec3(.96, 1., 1.) * stripPower * band * (1. - smoothstep(.27, .51, roughnessFactor));
+        shine += vec3(.96, 1., 1.) * stripExposure * band * (1. - smoothstep(.27, .51, roughnessFactor));
     }
     if (keyRegion.z > 0.) {
         // Diffuse color receives the pooled light in linear space.
@@ -149,12 +159,15 @@ export function photographTiles(image: Painting, surface: TileRelief, design: De
             const postPower = night ? 1.52 : sunset ? .54 : 0;
             shader.uniforms.lampPower = { value: tubes ? 1.75 * Math.sqrt(surface.stripPower) :
                 mount?.kind === 'post' ? postPower : 0 };
+            const band = surface.band;
+            shader.uniforms.bandExtent = { value: band
+                ? new THREE.Vector3(band.center, band.spread, band.slope) : new THREE.Vector3() };
             shader.uniforms.stripHeight = { value: surface.stripHeight };
             shader.uniforms.stripPower = { value: surface.stripPower * (design.gloss ?? .5) * .54 };
             shader.fragmentShader = `
                 uniform bool station;
                 uniform vec4 tubes, keyRegion, fillRegion;
-                uniform vec3 keyTint, fillTint;
+                uniform vec3 keyTint, fillTint, bandExtent;
                 uniform float wallAmbient;
                 uniform float pitch, wallTop, stripHeight, stripPower, fixtureCenter, lampPower, halfSeparation;
             ` + shader.fragmentShader.replace('#include <opaque_fragment>', ceramic);

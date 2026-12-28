@@ -26,6 +26,16 @@ export interface LightPool {
     color: readonly [number, number, number];
 }
 
+// On glazed color bands, only part of the opposite platform's
+// light is visible. The center and spread are in wall squares
+// relative to the middle of the sign. Height comes from the tube.
+export interface BandLight {
+    target: 'band';
+    center: number;
+    spread: number;
+    slope: number;
+}
+
 // Physical lights that can enter the crop. Distances use the same
 // coordinates as the tiles, relative to the center of the top edge.
 export interface TubeRail {
