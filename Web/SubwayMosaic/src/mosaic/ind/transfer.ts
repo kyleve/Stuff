@@ -2,7 +2,7 @@ import type { PlaceTile } from '../../rendering/geometry.ts';
 import type { Design } from '../design.ts';
 import { glassGrid, inlay } from '../ind-cuts.ts';
 import type { Frame } from './frames.ts';
-import { inlineLine, inlineRoom } from './inline-letters.ts';
+import { inlineLetters } from './inline-letters.ts';
 import { glassArrow } from './glass-arrow.ts';
 import { transferLine } from './transfer-letters.ts';
 
@@ -23,18 +23,19 @@ function panel(run: number, margin: number, courses: number, pitch: number, tile
 }
 
 function inline(design: Design, arrow: 'left' | 'right', pitch: number, tile: PlaceTile) {
-    const heading = inlineLine(design.text, 6);
+    const { upper, lower: subtitle, reserve } = inlineLetters(design.layout);
+    const heading = upper(design.text);
     const short = design.layout === 'subtitle';
-    const lower = design.line2 ? inlineLine(design.line2, short ? 5 : 6) : undefined;
-    const run = Math.max(heading.width + inlineRoom, lower?.width ?? 0);
+    const lower = design.line2 ? subtitle(design.line2) : undefined;
+    const run = Math.max(heading.width + reserve, lower?.width ?? 0);
     const { cols, cut, bounds } = panel(run, 8, lower ? 3 : 2, pitch, tile);
     const top = lower ? short ? 2 : 1.5 : 2.5;
     // Center the street and its arrow as one unit. The line below
     // can use the full width of the panel, even on a left turn.
-    const draw = inlay(cols - inlineRoom, 1, cut, x => Math.round(x) + (arrow === 'left' ? inlineRoom : 0));
+    const draw = inlay(cols - reserve, 1, cut, x => Math.round(x) + (arrow === 'left' ? reserve : 0));
     const { left, right } = draw(heading, top);
-    const start = arrow === 'left' ? left - inlineRoom : right + 2;
-    glassArrow({ left: start, right: start + inlineRoom - 2, y: top + 3, point: 9, tail: 0 }, arrow, cut);
+    const start = arrow === 'left' ? left - reserve : right + 2;
+    glassArrow({ left: start, right: start + reserve - 2, y: top + 3, point: 9, tail: 0 }, arrow, cut);
     if (lower) inlay(cols, 1, cut, Math.round)(lower, short ? 9 : 8.5);
     return bounds;
 }

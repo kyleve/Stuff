@@ -2,7 +2,7 @@ import type { Point } from '../../rendering/geometry.ts';
 import { ordinalKeys } from '../design.ts';
 import { letterCuts } from '../ind-cuts.ts';
 import { inlineLetter } from './inline-letters.ts';
-import { apex, fourRowLetter } from './short-letters.ts';
+import { apex, exitSuffix, fourRowLetter } from './short-letters.ts';
 
 // The conjunction sits one course below the six-course capitals.
 // https://commons.wikimedia.org/wiki/File:Manhattan_%26_Brooklyn_Mosaic_at_65th_Street_Queens_Blvd-2.jpg
@@ -98,29 +98,7 @@ function capital(key: string, narrow: boolean) {
             turn(1, [4, 4, 3, 4], [3.8, 5, 2.88, 4.42], [3.02, 5.75, 2.49, 4.85],
                 [2, 6, 2, 5], [.91, 5.76, 1.55, 4.84], [.21, 5.06, 1.14, 4.52], [0, 4, 1, 4]);
             return glyph(4);
-        // Three rows for a raised suffix, then one clear course
-        // above the underline. Compare the taller TH at Woodhaven.
-        // https://commons.wikimedia.org/wiki/File:IND_Crosstown_21st_Street-Van_Alst_Mosaic.jpg
-        case 'ST':
-            box(0, 4, 6, 1);
-            box(3, 0, 3, 1);
-            box(4, 1, 1, 2);
-            box(1.18, 0, 1.52, .56);
-            box(0, 2, .99, 1);
-            face.push([[.99, 2], [1.64, 2], [1.79, 2.44], [1.52, 3], [.99, 3]]);
-            // Each pair goes from the outer edge of the upper turn
-            // to the inside one, then changes sides at the waist.
-            turn(1, [.25, 0, 1.18, 0], [.2, .46, 1.18, .56], [.36, 1.07, 1.32, .76],
-                [1, 1.6, 2, 1.01], [1.53, 1.86, 2.35, 1.31], [1.64, 2, 2.62, 1.72],
-                [1.79, 2.44, 2.82, 2.13], [1.52, 3, 2.64, 3]);
-            return glyph(6);
-        case 'TH':
-            box(0, 4, 7, 1);
-            box(0, 0, 3, 1);
-            box(1, 1, 1, 2);
-            for (const x of [4, 6]) box(x, 0, 1, 3);
-            box(5, 1, 1, 1);
-            return glyph(7);
+        case 'ST': case 'TH': case 'ND': case 'RD': return exitSuffix(key, 'street');
         // The 4 at Court Square projects half a square past its stem.
         // The 5 shares the straight top and turns around a flat shoulder.
         // https://commons.wikimedia.org/wiki/File:Court_Sq_Subway_td_(2019-04-11)_29_-_IND_Crosstown_Mezzanine.jpg
@@ -175,8 +153,9 @@ export function transferLine(text: string, face: 'street' | 'wide' | 'narrow') {
         if (previous) {
             // The diagonal A tucks in beside the TH at the Avenue
             // exit. The wall pointing to Road leaves room for a full R.
-            const gap = small || previous === 'AND' ? 2 :
-                /[0-9]TH$/.test(previous) ? word.startsWith('A') ? 2 : 5 : 3;
+            const numbered = previous.length === 2;
+            const gap = small || previous === 'AND' || numbered && word.startsWith('A') ? 2 :
+                numbered && word.startsWith('R') ? 5 : 3;
             letters.push({ key: ' ', x: width, glyph: { width: gap, face: [] } });
             width += gap;
         }
@@ -188,7 +167,7 @@ export function transferLine(text: string, face: 'street' | 'wide' | 'narrow') {
             letters.push({ key, x: width, glyph });
             width += glyph.width;
         }
-        previous = word;
+        previous = small ? word : keys[keys.length - 1];
     }
     return { width, letters };
 }

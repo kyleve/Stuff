@@ -24,6 +24,9 @@ void test('balance favors word breaks nearest the measured center and respects b
     assert.deepEqual(balanceLines('MADISON SQUARE GARDEN', { style: 'ind', tablet: 'indGardenLeft' }), ['MADISON SQUARE', 'GARDEN']);
     // An inline arrow takes the room of a short word on the first line.
     assert.deepEqual(balanceLines('WEST FOURTH STREET', { style: 'ind', tablet: 'indInlineRight' }), ['WEST', 'FOURTH STREET']);
+    for (const layout of ['equal', 'subtitle'] as const) {
+        assert.deepEqual(balanceLines('AVENUE X', { style: 'ind', tablet: 'indInlineRight' }, layout), ['AVENUE', 'X']);
+    }
     assert.deepEqual(balanceLines('WORLD TRADE CENTER', { style: 'ind', tablet: 'indMarker' }), ['WORLD', 'TRADE CENTER']);
     assert.deepEqual(balanceLines('81ST ST.·MUSEUM OF NATURAL HISTORY.', museum), [museum.text, museum.line2]);
     assert.deepEqual(balanceLines('  Coney   Island ', coney), ['Coney', 'Island']);

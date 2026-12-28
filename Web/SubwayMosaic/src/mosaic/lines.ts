@@ -7,7 +7,7 @@ import { pierLine } from './pier-letters.ts';
 import { bandLine } from './ind-band.ts';
 import { markerLine } from './ind-marker.ts';
 import { museumLine } from './museum-letters.ts';
-import { inlineLine, inlineRoom } from './ind/inline-letters.ts';
+import { inlineLetters } from './ind/inline-letters.ts';
 import { transferLine } from './ind/transfer-letters.ts';
 import { stairLine } from './ind-stairs.ts';
 import { passageLine } from './ind/passage-letters.ts';
@@ -192,17 +192,15 @@ export function balanceLines(input: string, design: Lettering, layout: Design['l
     // The editor switches to equal lines when balancing. Library previews
     // keep the selected layout, which can use two distinct alphabets.
     const frame = indFrame(design.tablet);
-    const inline = frame?.form === 'transfer' && frame.shaft === 'inline';
-    const paired = inline ? {
-        upper: (value: string) => inlineLine(value, 6),
-        lower: (value: string) => inlineLine(value, layout === 'subtitle' ? 5 : 6),
-    } : pairedLetters(frame, layout);
-    const reserve = inline ? inlineRoom : 0;
+    const inline = frame?.form === 'transfer' && frame.shaft === 'inline' ? inlineLetters(layout) : undefined;
+    const paired = inline ?? pairedLetters(frame, layout);
+    const reserve = inline?.reserve ?? 0;
     const upper: Measure = paired?.upper(normalized) ?? measureLine(normalized, design);
     const lower = paired?.lower(normalized);
     const { letters, width, target = width / 2 } = upper;
     let split = Math.ceil(text.length / 2);
     let best = Infinity;
+    let wordBreak = false;
     let index = 0;
     for (const [i, letter] of letters.entries()) {
         const { key, x } = letter;
@@ -218,10 +216,12 @@ export function balanceLines(input: string, design: Lettering, layout: Design['l
             const difference = lower
                 ? Math.abs(x + reserve - (lower.width - lower.letters[i + Number(space)].x))
                 : Math.abs(center - target);
-            const score = difference + (space ? 0 : width);
-            if (score < best) {
+            // A long arrow can outweigh a short name. Never trade a
+            // legal word break for a better match between line widths.
+            if (space === wordBreak ? difference < best : space) {
                 split = index;
-                best = score;
+                wordBreak = space;
+                best = difference;
             }
         }
         index += key.length;

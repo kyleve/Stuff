@@ -1,13 +1,21 @@
 import type { Point } from '../../rendering/geometry.ts';
-import { ordinalKeys } from '../design.ts';
+import { ordinalKeys, type Design } from '../design.ts';
 import { letterCuts } from '../ind-cuts.ts';
 import { stairGlyph } from '../ind-stairs.ts';
 import { compactLetter } from './compact-letters.ts';
 import type { Cut } from './letter-tools.ts';
-import { apex, fourRowLetter } from './short-letters.ts';
+import { apex, exitSuffix } from './short-letters.ts';
 
 // Allow two clear joints between the street and the eighteen-piece arrow.
-export const inlineRoom = 20;
+const inlineRoom = 20;
+
+export function inlineLetters(layout: Design['layout']) {
+    return {
+        reserve: inlineRoom,
+        upper: (value: string) => inlineLine(value, 6),
+        lower: (value: string) => inlineLine(value, layout === 'subtitle' ? 5 : 6),
+    };
+}
 
 // Both rows use one-piece stems. In the five-course line the Q has
 // a small spur below the baseline and the R turns a course earlier.
@@ -17,24 +25,7 @@ export function inlineLetter(key: string, h: 5 | 6) {
     const { box, glyph, turn, face, stroke } = letterCuts();
     const mid = h / 2;
     switch (key) {
-        case 'TH': case 'ND': {
-            const rise = h - 2;
-            box(0, rise + .5, 7, 1);
-            if (key === 'TH') {
-                box(0, 0, 3, 1);
-                box(1, 1, 1, rise - 1);
-                for (const x of [4, 6]) box(x, 0, 1, rise);
-                box(5, rise / 2 - .5, 1, 1);
-            } else {
-                for (const ch of ['N', 'D'] as const) {
-                    const offset = ch === 'D' ? 4 : 0;
-                    for (const piece of fourRowLetter(ch).face) {
-                        face.push(piece.map(([x, y]) => [x + offset, y * rise / 4]));
-                    }
-                }
-            }
-            return glyph(7);
-        }
+        case 'ST': case 'TH': case 'ND': case 'RD': return exitSuffix(key, h);
         case '2':
             if (h === 5) break;
             turn(1, [.27, .7, .96, 1.44], [1.25, .12, 1.51, 1.11], [2.22, 0, 2.15, 1.01],
@@ -145,14 +136,15 @@ function gap(a: string, b: string) {
     }
 }
 
-export function inlineLine(text: string, rows: 5 | 6) {
+function inlineLine(text: string, rows: 5 | 6) {
     let width = 0;
     const keys = ordinalKeys(text);
     const letters = keys.map((key, i) => {
         const previous = keys[i - 1];
         if (i) width += gap(previous, key);
         const x = width;
-        const glyph = key === ' ' ? { width: previous === 'TH' ? 2 : 4, face: [] } : inlineLetter(key, rows);
+        const close = previous?.length === 2 && keys[i + 1] === 'A';
+        const glyph = key === ' ' ? { width: close ? 2 : 4, face: [] } : inlineLetter(key, rows);
         width += glyph.width;
         return { key, x, glyph };
     });
