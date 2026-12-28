@@ -149,8 +149,8 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
     const backdrop = layer === 'wall';
     const finish = random(156);
     const frame = indFrame(design.tablet);
-    const fieldTint = frame?.form === 'guide' ? .42 : frame?.finish ? .58 : 1;
-    const satin = frame?.form === 'name' && frame.rimFinish === 'satin';
+    const fieldTint = frame?.fieldFinish === 'matte' ? .19 : frame?.form === 'guide' ? .42 : frame?.finish ? .58 : 1;
+    const satin = frame?.rimFinish === 'satin';
     const irregularity = design.style === 'ind' ? 0.42 : 1;
     const batch = !backdrop && isCanarsie(design.tablet) ? mixedGlass(colors, design.tablet) : undefined;
     // Distorting shared corners in world space keeps adjacent pieces together.
@@ -188,6 +188,13 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
         if (satinRim) {
             tile.gloss = .33 + .42 * tile.gloss;
             tile.tiltY *= .6;
+        }
+        // The navy glass at Spring Street catches a pair of tubes
+        // continuously across several pieces. The white strokes reflect
+        // only a few patches, even when the whole row faces the light.
+        if (material === 'field' && frame?.fieldFinish === 'smooth') {
+            tile.gloss = .29 + .63 * tile.gloss;
+            tile.tiltY *= .76;
         }
         if (wall?.surface) tile.wallSurface = wall.surface;
         if (backdrop && material === 'print') tile.stencil = true;

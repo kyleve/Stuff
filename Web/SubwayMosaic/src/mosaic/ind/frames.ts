@@ -24,14 +24,17 @@ export type ExitPlacement = 'rightOnTie' | 'towardArrow';
 export type Frame = {
     title: string;
     finish?: 'polished' | 'fine' | 'uniform' | 'convex';
+    fieldFinish?: 'matte' | 'smooth';
+    rimFinish?: 'satin';
     captionColors?: { field: string; ink: string };
     captionFace?: 'eighth' | 'museum' | 'penn' | 'crosstown' | 'street';
     exit?: 'double' | 'spaced' | 'smallC' | 'glass' | 'long' | 'low';
 } & (
     | {
         form: 'name'; face: NameFace; spacing?: Spacing; grid: Grid;
-        rimFinish?: 'satin'; paired?: 'avenue'; exitPlacement?: ExitPlacement;
+        paired?: 'avenue'; exitPlacement?: ExitPlacement;
     }
+    | { form: 'downtown'; setting: 'spring' | 'prince' }
     | { form: 'crosstown'; setting: 'north' | 'broadway' | 'south' | 'metropolitan' }
     | { form: 'penn'; border: 'double' | 'single' }
     | { form: 'lower'; face: 'eighth'; spacing: 'lower'; stacked: boolean }
@@ -81,6 +84,14 @@ const frames = {
     indFourteenth: {
         ...eighth, title: '14 St replacement', face: 'fourteenth',
         grid: { rows: 20, padding: 20, alignment: 'right', extraColumn: true, capCenter: 9.5 },
+    },
+    indSpring: {
+        title: 'Spring St · South end', form: 'downtown', setting: 'spring',
+        fieldFinish: 'smooth', finish: 'polished', rimFinish: 'satin', captionFace: 'crosstown',
+    },
+    indSpringNorth: {
+        title: 'Spring St · North end', form: 'downtown', setting: 'prince',
+        fieldFinish: 'matte', finish: 'uniform', rimFinish: 'satin', captionFace: 'crosstown',
     },
     indPenn: { ...penn, title: 'Penn Station', border: 'double' },
     indPennEarly: { ...penn, title: 'Penn Station, single border', border: 'single' },

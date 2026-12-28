@@ -119,6 +119,11 @@ renderings('IND West 4 St', {
     westLowerRecess: 'mosaic/West 4 St · Lower recess',
 });
 
+renderings('IND Spring Street', {
+    springSouth: 'mosaic/Spring St · South end · Original',
+    springNorth: 'mosaic/Spring St · North end · Replacement',
+});
+
 renderings('IND Penn Station', {
     penn: 'mosaic/34 St – Penn Station',
     pennLights: 'mosaic/34 St · Across the tracks',

@@ -128,6 +128,12 @@ export const collections: Collection[] = [
         includes: item => item.stop === 'A32' || item.stop === 'D20',
     },
     {
+        name: 'Spring St · Sixth Avenue',
+        note: 'C E · Compare the blue frames and the lettering at opposite ends of the same station.',
+        history: true,
+        includes: item => item.stop === 'A33',
+    },
+    {
         name: '34 St · Penn Station',
         note: 'Eighth Avenue · Compare the two name tablets, the little 34s and the arrows to Madison Square Garden.',
         history: true,

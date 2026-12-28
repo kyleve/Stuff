@@ -107,6 +107,7 @@ function paintTiles(
     const glassPower = ind ? .5 : .26;
     const polish = min(1, 1.6 * energy) * gloss ** 2;
     const convex = profile?.finish === 'convex';
+    const matteField = profile?.fieldFinish === 'matte';
     const fineGlass = profile?.finish === 'fine';
     const polished = fineGlass || profile?.finish === 'polished';
     const ceramicRim = hasRim(profile);
@@ -185,7 +186,11 @@ function paintTiles(
             const chip = wear * max(0, rough + fleck - 0.39) * 0.29;
             const glass = !large && !cast;
             const satin = tile.wallSurface === 'satin';
-            const fine = fineGlass && !!tile.glass;
+            // At the former Prince Street exit the lamp runs across
+            // the white letters and rim. The blue field scatters it.
+            // https://commons.wikimedia.org/wiki/File:Spring_Street_Station_Mosaic_Tile_006.jpg
+            const unglazed = matteField && tile.material === 'field';
+            const fine = unglazed || fineGlass && !!tile.glass;
             const variation = rough * .028 + fleck * .016 + cloud * .012 + chip;
             const joint = variation + (satin ? .028 : flush ? .034 : glass ? (tile.glass ?? ordinary).joint / 2
                 : large ? (tile.ceramicJoint ?? .12) / 2 : .03);
@@ -264,7 +269,7 @@ function paintTiles(
                     const slope = v + .18 * tile.tiltY + .12 * u * tile.tiltX + .09 * cloud;
                     glaze += borderLight * (.19 + tile.gloss) * clamp(1 - abs(slope - .41) * 2.6) ** 2 * (1 - edge);
                 }
-            } else if (!platform && glass && tube && y < 18 * unit) {
+            } else if (!platform && !unglazed && glass && tube && y < 18 * unit) {
                 // Each small glass face is slightly convex. Where its slope
                 // reflects the tube it catches a short, broken ribbon of light.
                 // Evaluate it in tile space before a small preview loses the curve.
@@ -289,7 +294,7 @@ function paintTiles(
                         (.16 + 1.83 * tile.gloss ** 2) * spot ** 3;
                 }
             }
-            if (platform && !cast) {
+            if (platform && !cast && !unglazed) {
                 // Light from the far platform survives a shadow on
                 // the wall. Send it to the shader separately from the dye.
                 platform(i, tile, x, y, u, v, cloud, rough, glass,
@@ -377,7 +382,11 @@ function paintTiles(
                 bevel *= .4;
                 glaze = 0;
             }
-            if (fine) bevel *= .54;
+            if (unglazed) {
+                glaze = 0;
+                bevel *= .25;
+                face *= .56;
+            } else if (fine) bevel *= .54;
             if (satin) {
                 // The newer satin squares sit almost flush with their
                 // pale joints and have little color variation across a face.
@@ -419,7 +428,7 @@ function paintTiles(
                 const mortar = (satin || fine ? 104 : 16) + 8 * cloud - 20 * pore;
                 // The ceiling girders are painted iron. Only the glass and
                 // porcelain below them can reflect the overhead tube.
-                const matte = plaster || wood || (track && wall && cast) ||
+                const matte = unglazed || plaster || wood || (track && wall && cast) ||
                     paving || tile.wallSurface === 'granite' || tile.wallSurface === 'curb';
                 const roughness = matte ? .78 : bronze ? .69 - .15 * edge + .09 * cloud : .57 - .15 * gloss - .17 * tile.gloss + .09 * patina + .04 * rough;
                 relief.data[2*i] = mortar + amount * max(0, surface - mortar);
@@ -430,7 +439,7 @@ function paintTiles(
             const shine = amount * (face + bevel + glaze * 250);
             const speck = dust * pores;
             const grit = speck * (large ? 4 : 7) + fleck * 5;
-            const mortar = cloud * 29 + rough * 44 + fleck * 45 + speck * 28;
+            const mortar = (cloud * 29 + rough * 44 + fleck * 45 + speck * 28) * (unglazed ? .35 : 1);
             const ground = light * (1 - amount);
             const common = shine + ground * mortar + grit;
             const rgb = sample?.rgb ?? tile.rgb;

@@ -1,5 +1,9 @@
 import type { Polygon } from '../../rendering/geometry.ts';
 
+// A small curved fragment can be entirely grout after beveling.
+// Pass the measured area to faces that use a wider joint.
+type Fragment = (tile: Polygon, area: number) => void;
+
 // Keep the section of the contour on one side of a grout line.
 function clip(shape: Polygon, axis: 0 | 1, value: number, side: number) {
     const out: Polygon = [];
@@ -22,7 +26,7 @@ function clip(shape: Polygon, axis: 0 | 1, value: number, side: number) {
 // A concave letter can enter one square twice. The clipping boundary
 // then runs back over itself. Split at that contact before the renderer
 // nudges each corner, or the return path can cross the face of the tile.
-function fragments(shape: Polygon, place: (tile: Polygon) => void) {
+function fragments(shape: Polygon, place: Fragment) {
     const near = (a: number, b: number) => Math.abs(a - b) < 1e-8;
     const tile = [...shape];
     // Clipping can leave a point twice or a spur that doubles back
@@ -56,19 +60,20 @@ function fragments(shape: Polygon, place: (tile: Polygon) => void) {
     }
     // Anything smaller than a thousandth of a square disappears
     // under the joint. Don't make that sliver a separate paint target.
-    if (Math.abs(area) / 2 > .001) place(tile);
+    const size = Math.abs(area) / 2;
+    if (size > .001) place(tile, size);
 }
 
 // The valleys of W and the apex of A also meet on vertical joints.
 // Trim the sloping glass at that seam without rotating its other edges.
-export function cutColumns(shape: Polygon, left: number, right: number, place: (tile: Polygon) => void) {
+export function cutColumns(shape: Polygon, left: number, right: number, place: Fragment) {
     const tile = clip(clip(shape, 0, left, 1), 0, right, -1);
     if (tile.length >= 3) fragments(tile, place);
 }
 
 // A square grid runs through both the letters and the field. Cut after
 // positioning the lettering so a scaled subtitle keeps the same joints.
-export function cutSquares(contour: Polygon, place: (tile: Polygon) => void, tolerance = .004) {
+export function cutSquares(contour: Polygon, place: Fragment, tolerance = .004) {
     // Treat a curve that grazes the edge within a small fraction of
     // a grout joint as a contact, avoiding hairline slivers at tangents.
     const snap = (x: number) => Math.abs(x - Math.round(x)) < tolerance ? Math.round(x) : x;

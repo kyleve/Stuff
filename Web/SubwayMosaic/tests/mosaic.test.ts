@@ -34,6 +34,7 @@ void test('the brush reaches every letter piece at platform joins and crossings'
     const examples = [
         { tablet: 'indPenn', text: '38 STREET', line2: '8 AV & BWAY', layout: 'subtitle' },
         { tablet: 'indBroadway', text: 'BROADWAY' },
+        { tablet: 'indSpringNorth', text: 'SPRING ST.', line2: '2ND & CANAL', layout: 'subtitle' },
         { tablet: 'indMetropolitan', text: 'GREENPOINT', line2: 'BY 89TH & X', layout: 'subtitle' },
     ] as const;
     for (const example of examples) {

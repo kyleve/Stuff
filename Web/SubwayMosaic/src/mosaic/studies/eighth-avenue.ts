@@ -1,6 +1,7 @@
 import type { Design } from '../design.ts';
 import { laterTilework, study, subwayPhoto } from '../study.ts';
 import { exit, ind } from './ind.ts';
+import { springStreet } from './spring-street.ts';
 import { upperWestFourth } from './west-fourth.ts';
 import { midtown } from './midtown.ts';
 import { naturalHistory } from './natural-history.ts';
@@ -166,4 +167,5 @@ export const eighthAvenue = [
         'Here white squares continue directly under the black frame. There is no arrow below the name.'),
     ...midtown,
     ...upperWestFourth,
+    ...springStreet,
 ];

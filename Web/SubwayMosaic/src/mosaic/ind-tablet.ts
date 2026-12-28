@@ -4,6 +4,7 @@ import { indFrame, type GlassField, type IndTablet } from './ind/frames.ts';
 import type { Design } from './design.ts';
 import { indSquare, passagePitch, wallTile } from './walls/geometry.ts';
 import { brickSurround } from './ind/brick.ts';
+import { downtownTablet } from './ind/downtown.ts';
 import { crosstownTablet } from './ind/crosstown-letters.ts';
 import { transfer } from './ind/transfer.ts';
 import { passage } from './ind/passage.ts';
@@ -42,6 +43,7 @@ export function indTablet(id: IndTablet, design: Design, place: PlaceTile) {
             captionGrid: design.line2 ? squares : wallTile({ grid: 'upright', pitch: indSquare }),
         };
         case 'passage': return { ...passage(design, frame, indSquare, place), captionGrid: squares };
+        case 'downtown': return { ...downtownTablet(design, frame, indSquare, place), captionGrid: squares };
         case 'crosstown': return {
             ...crosstownTablet(design, frame, indSquare, place),
             captionGrid: frame.setting === 'south' ? {

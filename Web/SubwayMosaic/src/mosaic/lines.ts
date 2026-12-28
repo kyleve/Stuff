@@ -8,6 +8,7 @@ import { bandLine } from './ind-band.ts';
 import { markerLine } from './ind-marker.ts';
 import { museumLine } from './museum-letters.ts';
 import { transferRows } from './ind/transfer-letters.ts';
+import { downtownRows } from './ind/downtown.ts';
 import { crosstownRows } from './ind/crosstown-letters.ts';
 import { stairLine } from './ind-stairs.ts';
 import { passageLine } from './ind/passage-letters.ts';
@@ -192,6 +193,7 @@ function measureRows(text: string, design: Lettering, layout: Design['layout']):
         case 'guide': return { upper: guideLine(text) };
         case 'museum': return { upper: museumLine(text) };
         case 'transfer': return transferRows(frame.setting, { text, line2: text, layout });
+        case 'downtown': return downtownRows({ text, line2: text, layout }, frame);
         case 'crosstown': return crosstownRows({ text, line2: text, layout }, frame);
         case 'stair': return { upper: stairLine(text) };
         case 'penn': case 'name': case 'lower': case undefined: {

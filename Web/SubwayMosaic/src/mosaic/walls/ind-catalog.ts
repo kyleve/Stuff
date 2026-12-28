@@ -1,5 +1,6 @@
 import { indSquare } from './geometry.ts';
 import { band, polishedBand } from './band.ts';
+import { springWalls } from './spring-catalog.ts';
 import { westFourthWalls } from './west-fourth-catalog.ts';
 import { concourseWalls } from './concourse-catalog.ts';
 import { queensWalls } from './queens-catalog.ts';
@@ -49,6 +50,7 @@ export const indWalls = {
     orchid42: band('42 St · Original orchid', 'https://www.nycsubway.org/perl/show?784', '#462856', 0, { sides: 14, below: 4 }),
 
     ...westFourthWalls,
+    ...springWalls,
     ...concourseWalls,
     ...crosstownWalls,
 
