@@ -149,7 +149,7 @@ void test('a short sign leaves room for the bench and directory below an edited 
         { text: 'QUEENS PLAZA', arrow: 'left' }, { text: 'NEW YORK', arrow: 'right' },
     ] };
     const directory: Design = { ...design, background: 'clintonDirectory' };
-    const nearby: Design = { ...extras, line2: 'UPTOWN', background: 'concourseBench' };
+    const nearby: Design = { ...extras, tablet: 'indTightBrick', line2: 'UPTOWN', background: 'concourseBench' };
     for (const edit of [design, extras, directory, { ...extras, background: directory.background }, nearby]) {
         const sign = compose(edit, { margin: 0 });
         const frame = framing(sign, true);
@@ -167,6 +167,11 @@ void test('a short sign leaves room for the bench and directory below an edited 
         }
         const wallpaper = compose(edit, { wallpaper: devices.phone });
         assert.deepEqual(furniture(wallpaper), bench);
+        for (const { shadow } of sign.overhangs) {
+            if (shadow.kind === 'ledge' && shadow.floor !== undefined) {
+                assert.ok(shadow.floor + shadow.reach <= frame.y + frame.height);
+            }
+        }
         if (edit.background === 'clintonDirectory') {
             const panel = (mosaic: typeof sign) => mosaic.tiles.filter(t => t.wallSurface === 'ink');
             const top = Math.min(...boards(sign).flatMap(board => board.shape.map(([, y]) => y)));
@@ -203,8 +208,10 @@ void test('the small numbers on adjacent arches belong to the wall, even after a
 });
 
 void test('both plaque edits at 167 St follow the stripe past a shortened tablet', () => {
-    const original = stations.find(s => s.design.background === 'east167')!.design;
-    const shortened = { ...original, text: 'I' };
+    // A single row leaves less space below the stripe than a name
+    // tablet. The lower plaque still belongs inside the wall crop.
+    const original = stations.find(s => s.design.background === 'grandConcourse' && s.design.tablet === 'indNumber')!.design;
+    const shortened = { ...original, background: 'east167' as const, text: 'I' };
     const edited = { ...shortened, badge: '2026' };
     const saved = readDesign(new URL(editableLink(edited, url)).hash)!;
     assert.equal(saved.badge, edited.badge);
@@ -214,7 +221,8 @@ void test('both plaque edits at 167 St follow the stripe past a shortened tablet
     const left = ink.filter(t => t.x < 0);
     const right = ink.filter(t => t.x > sign.width);
     assert.ok(left.length && right.length === left.length);
-    assert.ok(ink.every(t => t.shape.every(([x]) => x >= frame.x && x <= frame.x + frame.width)));
+    assert.ok(ink.every(t => t.shape.every(([x, y]) => x >= frame.x && x <= frame.x + frame.width &&
+        y >= frame.y && y <= frame.y + frame.height)));
     // The right plaque drops one band square. Both sit in two
     // courses of brick, a different height from the stripe tiles.
     const pitch = indWalls.east167.pitch;
@@ -423,6 +431,19 @@ void test('a stenciled wall retains the relief of the tiles under the lettering'
     assert.deepEqual(ink.relief.data, blank.relief.data);
     assert.notDeepEqual(ink.pixels, blank.pixels);
     assert.equal(svg(sign, view, false), svg(plain, view, false));
+});
+
+void test('the Concourse exit stays in two complete courses when the main lettering wraps', () => {
+    const design = stations.find(s => s.design.tablet === 'indBrick' && s.design.directions)!.design;
+    for (const edit of [design, { ...design, line2: 'UPTOWN' }, { ...design, line2: 'UPTOWN', layout: 'subtitle' as const },
+        { ...design, motif: 'beaver' as const }]) {
+        const sign = compose(edit);
+        const bed = sign.tiles.find(t => t.material === 'mortar')!;
+        const courses = bed.shape.map(([, y]) => (y + sign.inset) / sign.wallTile.height);
+        // Allow for the irregular hand-cut edge at each corner.
+        assert.ok(courses.every(c => Math.abs(c - Math.round(c)) < .03));
+        assert.equal(Math.round(Math.max(...courses) - Math.min(...courses)), 2);
+    }
 });
 
 void test('wall lettering stays behind a low exit strip when the tablet and wall come from different stations', () => {

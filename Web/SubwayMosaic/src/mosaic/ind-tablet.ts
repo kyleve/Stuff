@@ -97,8 +97,13 @@ export function indTablet(id: IndTablet, design: Design, place: PlaceTile) {
     const soldier = !!grid.surround;
     const brick = grid.surround === 'brick';
     const rows = second ? subtitle ? 30 : 38 : grid.rows;
-    const unit = soldier ? indSquare * (second ? subtitle ? 6 : 7 : 4) / rows
-        : indSquare * (second ? subtitle ? 7 : 8 : 5) / (rows + 8);
+    // The short bricks fit ten courses around a single line
+    // and fifteen around two equal lines. A subtitle needs thirteen
+    // complete courses, including the square corners, so the exit
+    // below it still starts and ends on horizontal joints.
+    const field = indSquare * (subtitle ? 6 : second ? 7 : 4);
+    const unit = brick && subtitle ? (13 * shortEdge - 2 * indSquare) / rows
+        : soldier ? field / rows : indSquare * (subtitle ? 7 : second ? 8 : 5) / (rows + 8);
     const inset = soldier ? indSquare : 4 * unit;
     const cap = subtitle ? 12 : 15, lower = subtitle ? 10 : 15;
     const run = Math.max(first.width * cap, (second?.width ?? 0) * lower) / 16;
@@ -110,7 +115,7 @@ export function indTablet(id: IndTablet, design: Design, place: PlaceTile) {
     // The two white surrounds span seventeen squares of wall tile
     // between the uprights. Count five rows of glass per wall square,
     // with 90 columns across the field at 170 St and 88 at 167 St.
-    const column = brick ? unit * (17 * 5 / grid.columns) : unit;
+    const column = brick ? field / rows * (17 * 5 / grid.columns) : unit;
     const span = soldier ? cols * column + 2 * inset : (cols + 8) * unit;
     const width = Math.round(span / indSquare) * indSquare - 2 * inset;
     const height = rows * unit;
@@ -120,7 +125,7 @@ export function indTablet(id: IndTablet, design: Design, place: PlaceTile) {
     draw(first, cap, second ? 3 + cap / 2 : grid.capCenter ?? rows / 2);
     if (second) draw(second, lower, rows - 3 - lower / 2);
     // On the Concourse the centered strip fills two brick courses.
-    const captionGrid = brick ? { ...squares, bedHeight: 2 * shortEdge, gap: shortEdge, placement: 'center' as const }
+    const captionGrid = brick ? { ...squares, brickCourse: shortEdge, placement: 'center' as const }
         : soldier ? { ...squares, gap: shortEdge } : squares;
     return { width, height, inset, captionGrid, glass: { pitch: unit } };
 }

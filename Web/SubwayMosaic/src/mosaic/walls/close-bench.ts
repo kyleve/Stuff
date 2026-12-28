@@ -61,9 +61,10 @@ export function closeBench({ project, pitch }: Projection, offset: number, wood:
     // Project the shadow from the rear edge onto the wall. It
     // extends past the feet to the front edge of the seat.
     const floor = project(0, 0, 0)[1];
+    const shadowEnd = project(0, 0, front)[1];
     parts.push({
         shape: face(-14.7, seat - .63, 29.4, .3, 1.2), color: wood.edge, relief: 1.4,
-        shadow: { kind: 'ledge', floor, reach: project(0, 0, front)[1] - floor },
+        shadow: { kind: 'ledge', floor, reach: shadowEnd - floor },
     });
     material(top(-14.74, seat, 29.48, 1.19, front), wood.seat, 1.56, 'oak');
     material(face(-14.74, seat - .63, 29.48, .63, front), wood.lip, 1.73, 'oak');
@@ -100,7 +101,7 @@ export function closeBench({ project, pitch }: Projection, offset: number, wood:
     const xs = points.map(([x]) => x);
     const x = Math.min(...xs);
     return {
-        x, width: Math.max(...xs) - x, bottom: Math.max(...points.map(([, y]) => y)),
+        x, width: Math.max(...xs) - x, bottom: Math.max(shadowEnd, ...points.map(([, y]) => y)),
         draw({ overhang, tile }: WallContext) {
             for (const piece of parts) {
                 const { shape, color, relief } = piece;

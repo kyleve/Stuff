@@ -27,7 +27,7 @@ export function captionLetters(text: string, keepSpace = false) {
 
 export function captionInk(key: string, design: Pick<Design, 'tablet' | 'style'>) {
     const face = indFrame(design.tablet)?.captionFace;
-    // The street exits at 46 and 170 St share the flared numbers
+    // The street exits at 167 and 170 St share the flared numbers
     // of Eighth Avenue and the curved letterforms of the Crosstown.
     const fired = face === 'street' ? numberInk(key, 'eighth') ?? crosstownInk(key)
         : (face === 'crosstown' ? crosstownInk(key) : undefined) ?? numberInk(key, face);
@@ -106,7 +106,7 @@ type Square = Polygon[] | { glass: string };
 
 export interface CaptionGrid extends Size {
     gap?: number;
-    bedHeight?: number;
+    brickCourse?: number;
     placement?: 'center' | 'leftOnTie' | 'rightOfCenter';
 }
 
@@ -204,14 +204,14 @@ function drawSquares(squares: Square[], x: number, y: number, pitch: number, hei
     });
 }
 
-function row(squares: Square[], { width: pitch, height: face, bedHeight }: CaptionGrid) {
-    const height = bedHeight ?? face;
+function row(squares: Square[], { width: pitch, height: face, brickCourse }: CaptionGrid) {
+    const height = brickCourse ? 2 * brickCourse : face;
     const width = pitch * squares.length;
     function draw(cx: number, cy: number, tile: PlaceTile) {
         const x = cx - width / 2, y = cy - height / 2;
         // The black tiles at 170 St stay square. Mortar fills the
         // narrow ledges above and below them in two courses of brick.
-        if (bedHeight) tile(rectangle(x, y, width, height), 'mortar');
+        if (brickCourse) tile(rectangle(x, y, width, height), 'mortar');
         drawSquares(squares, x, cy - face / 2, pitch, face, tile);
         return { x, y, width, height };
     }

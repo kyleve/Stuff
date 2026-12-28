@@ -53,14 +53,19 @@ export function captionBays(
         // short courses intervene, then the number sits in the next
         // pair. Reserve a white tile beyond the longest plaque edit.
         // https://www.nycsubway.org/perl/show?835
-        const centers = bays.centers.map(at => sign.x + column(at, sign.width / pitch) * pitch);
+        const plaques = bays.centers.map(at => {
+            const x = sign.x + column(at, sign.width / pitch) * pitch;
+            return { x, top: foot(x) + 1.3 * pitch };
+        });
+        const centers = plaques.map(p => p.x);
         return {
             margin: {
                 left: bounds.x - Math.min(...centers) + 3 * pitch,
                 right: Math.max(...centers) + 3 * pitch - bounds.x - bounds.width,
             },
+            preview: Math.max(...plaques.map(p => p.top)) + 2 * pitch,
             draw(context) {
-                for (const x of centers) firedNumber(context, context.badge || bays.badge, x, foot(x) + 1.3 * pitch);
+                for (const { x, top } of plaques) firedNumber(context, context.badge || bays.badge, x, top);
             },
         };
     }

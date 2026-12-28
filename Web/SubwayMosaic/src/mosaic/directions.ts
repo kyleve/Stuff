@@ -124,8 +124,12 @@ export function placeExtras(design: Design, layout: TabletLayout, tile: PlaceTil
     const band = captionGrid ? captionStrip(design, captionGrid) : strip(design, tabletWidth);
     const plaque = design.motif === 'beaver' || design.motif === 'stockade';
     const size = plaque ? 48 : 32;
-    const gap = captionGrid?.gap ?? captionGrid?.height ?? 12;
-    const cy = top + Math.max(design.motif ? size / 2 + 4 : 0, gap + (band?.height ?? 0) / 2);
+    const course = band && captionGrid?.brickCourse;
+    const gap = course ?? captionGrid?.gap ?? captionGrid?.height ?? 12;
+    const below = Math.max(design.motif ? size / 2 + 4 : 0, gap + (band?.height ?? 0) / 2);
+    // An ornament can push the exit down. Its two-course bed
+    // still straddles a brick joint through the center of the row.
+    const cy = top + (course ? Math.ceil(below / course) * course : below);
     // Keep the wayfinding centered on long signs. If the artwork would
     // interfere, center both pieces together and leave a gap between them.
     const offset = band && design.motif ? Math.max(0, (band.width + 2 * size + 16 - tabletWidth) / 2) : 0;
