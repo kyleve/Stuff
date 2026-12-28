@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { catalog, matches, searchTerms, series, previewLettering } from '../src/editor/catalog.ts';
+import { searchTerms } from '../src/archive/search.ts';
+import { catalog, matches, series, previewLettering } from '../src/editor/catalog.ts';
 import { openingStops } from '../src/mosaic/opening.ts';
 import { compose, framing } from '../src/mosaic/layout.ts';
 import { render } from '../src/mosaic/render.ts';

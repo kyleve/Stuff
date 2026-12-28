@@ -51,6 +51,17 @@ void test('route collections reach the same examples in the library and the arch
     assert.deepEqual(atStop(lorimer, filters).map(work => work.entry.name), ['Lorimer St', 'Lorimer St · Crosstown transfer']);
 });
 
+void test('station names precede descriptive hits and open a modeled platform when available', () => {
+    const high = findStops({ query: 'High Street' });
+    assert.equal(high[0].gtfs, 'A40');
+    assert.ok(high.some(stop => stop.gtfs === 'A27')); // 42 St · High inlay
+    const wall = findStops({ query: 'Wall St' });
+    assert.deepEqual(wall.slice(0, 2).map(stop => stop.gtfs), ['419', '230']);
+    assert.ok(wall.some(stop => stop.gtfs === 'A31')); // 14 St · White wall
+    assert.equal(findStops({ query: 'Wall St', route: '2' })[0].gtfs, '230');
+    assert.deepEqual(findStops({ query: 'Woodhaven Boulevard' }), findStops({ query: 'Woodhaven Blvd' }));
+});
+
 void test('filters use stop service, platform dates and the same design for both era and designer', () => {
     assert.equal(findStops({ status: 'Closed' }).length, 5);
     const result = findStops({ query: '72nd Street', borough: 'Manhattan', route: '3', year: '1904', designer: 'Heins & LaFarge' });

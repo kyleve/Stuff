@@ -1,7 +1,8 @@
 import { readStreet, streetLink } from '../src/streets/street.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { catalog, collections, matches, searchTerms, series, previewLettering } from '../src/editor/catalog.ts';
+import { searchTerms } from '../src/archive/search.ts';
+import { catalog, collections, matches, series, previewLettering } from '../src/editor/catalog.ts';
 import { editableLink, readDesign } from '../src/mosaic/links.ts';
 import { bayLink, readBay } from '../src/signs/bay/bay-links.ts';
 import { readSign, signLink } from '../src/signs/sign-links.ts';
@@ -17,6 +18,14 @@ void test('every collection has multiple designs and every favorite has a unique
     assert.equal(searchTerms('72nd Street'), searchTerms('72 St'));
     assert.equal(searchTerms('VAN NÉSS'), 'van ness');
     assert.ok(catalog.some(item => item.family === 'wayfinding' && matches(item, searchTerms('72nd St 1/2/3').split(' '))));
+});
+
+void test('full and partially typed street names keep the abbreviated library titles', () => {
+    const results = (query: string) => catalog.filter(item => matches(item, searchTerms(query).split(' ')));
+    const high = catalog.find(item => item.stop === 'A40')!;
+    for (const text of ['High St', 'High Str', 'High Stree', 'High Street']) assert.ok(results(text).includes(high));
+    assert.ok(results('Court Square').some(item => item.name.startsWith('Court Sq')));
+    assert.ok(!results('Avenue M').some(item => item.name === 'Cypress Av'));
 });
 
 void test('the Broadway and museum collections follow the station across sign families and alternative names', () => {

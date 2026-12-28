@@ -1,5 +1,6 @@
 import { streetEras, validateStreet } from '../streets/street.ts';
 import { backgroundFor, plaqueText } from '../mosaic/walls/catalog.ts';
+import { nameMatch, searchTerms } from '../archive/search.ts';
 import { exampleStops } from '../archive/mappings.ts';
 import { routes } from '../mosaic/stations.ts';
 import { histories, lostCollections } from '../mosaic/history.ts';
@@ -62,12 +63,6 @@ function wording(design: Artwork) {
         case 'station': return [design.name, design.detail, design.routes, ...design.routes];
         default: return [design.name, design.left, design.right];
     }
-}
-
-export function searchTerms(text: string) {
-    return text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
-        .replace(/(\d+)(?:st|nd|rd|th)\b/g, '$1').replace(/\bstreet\b/g, 'st')
-        .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 
 const entries = familyKeys.flatMap(family => examplesFor(family).map(example => {
@@ -274,8 +269,12 @@ export function matches(entry: Entry, terms: string[]) {
     // "Original 28" to find the route and "28" to find the single stop.
     const query = terms.join(' ');
     const text = [entry.terms, ...entry.topics.filter(topic => query.includes(topic))].join(' ');
+    // Keep High St visible while typing High Str. Expand street
+    // abbreviations only within the name, so Avenue M cannot match
+    // the Av in Cypress Av together with the M in MTA.
     return terms.every(term => /^\d+$/.test(term)
-        ? text.split(' ').includes(term) : text.includes(term) || entry.topics.some(topic => topic.includes(term)));
+        ? text.split(' ').includes(term) : text.includes(term) || entry.topics.some(topic => topic.includes(term)))
+        || !!nameMatch(entry.name, terms);
 }
 
 // Only the primary label changes. Keep station-specific hardware, arrows,

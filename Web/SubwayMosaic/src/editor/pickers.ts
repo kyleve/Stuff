@@ -2,15 +2,13 @@ import { colorsFor, initial, type Design, type Motif } from '../mosaic/design.ts
 import { placeMotif } from '../mosaic/motifs.ts';
 import { stations } from '../mosaic/stations.ts';
 import { backgroundFor, backgrounds, hasFullPlatform, plaqueLimit, plaqueText } from '../mosaic/walls/catalog.ts';
-import { matchesStation, stationTerms, stationWords } from '../archive/search.ts';
+import { matchesStation, namesFirst, stationTerms, stationWords } from '../archive/search.ts';
 import { previews } from './previews.ts';
 import { byId } from '../rendering/painting.ts';
 
 function selectWall(key: keyof typeof backgrounds) {
-    // WebKit skips the entire radio group when its checked item is hidden.
-    // Keep the wall on the design and restore its check when it is visible.
     for (const radio of document.querySelectorAll<HTMLInputElement>('[name="background"]')) {
-        radio.checked = radio.value === key && !radio.closest('label')!.hidden;
+        radio.checked = radio.value === key;
     }
 }
 
@@ -77,15 +75,17 @@ export function setupPickers(getDesign: () => Design) {
         thumbs.watch(canvas, thumbnail?.design ?? initial);
         const wall = backgrounds[id];
         const terms = stationTerms([wall.title, 'alias' in wall ? wall.alias : '', canvas.dataset.stations, plaqueText(id)].join(' '));
-        return { label: canvas.closest('label')!, terms };
+        return { name: wall.title, label: canvas.closest('label')!, terms };
     });
+    const choices = byId('walls').querySelector('.choices')!;
     const filter = () => {
         const words = stationWords(search.value);
-        let matches = 0;
-        for (const { label, terms } of walls) {
-            label.hidden = !matchesStation(terms, words);
-            if (!label.hidden) matches++;
-        }
+        const results = namesFirst(walls.filter(wall => matchesStation(wall.terms, words)), words);
+        // Browsers can skip the entire radio group when a previously
+        // focused wall is hidden. Keep only the matching labels in the
+        // group, in reading order, and reuse their canvases.
+        choices.replaceChildren(...results.map(wall => wall.label));
+        const matches = results.length;
         selectWall(backgroundFor(getDesign()));
         byId('wall-count').textContent = matches === 0 ? 'No matching walls' : matches === 1 ? '1 wall' : matches + ' walls';
     };

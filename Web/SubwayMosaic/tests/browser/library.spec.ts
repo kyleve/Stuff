@@ -49,6 +49,9 @@ test('search, preview and cancel leave the original name untouched', async ({ pa
     const name = page.locator('#name');
     await name.fill('Park');
     await page.locator('#library-button').click();
+    await page.fill('#library-query', 'High St');
+    await expect(page.locator('.station-choice').first()).toHaveText(/^High St ·/);
+    await expect(page.getByRole('button', { name: /Use 42 St · High inlay/ })).toBeAttached();
     await page.fill('#library-query', '72nd Street');
     await expect(page.locator('.station-choice')).toContainText(['72 St · Broadway', '72 St · Local & Express']);
     await page.fill('#library-query', 'Bleecker');
@@ -143,6 +146,12 @@ test('closed stops, list navigation and returning to the library keep separate s
     await page.locator('#library-button').click();
     await page.fill('#library-query', 'Steinway');
     await page.locator('#archive-toggle').click();
+    // Both searches match 42 St, but only the second names High St.
+    await page.fill('#station-query', 'High inlay');
+    await expect(page.locator('#archive-detail h3')).toContainText('42 St');
+    await page.fill('#station-query', 'High Street');
+    await expect(page.locator('#archive-detail h3')).toHaveText('High St');
+    await page.fill('#station-query', '');
     await page.selectOption('#archive-status', 'Closed');
     await expect(page.locator('#archive-list button')).toHaveCount(5);
     const toggle = page.locator('#archive-list-toggle');

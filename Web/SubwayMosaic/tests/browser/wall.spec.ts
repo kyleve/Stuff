@@ -416,6 +416,10 @@ test('find and apply a second wall at the same station without replacing the nam
     const search = page.getByRole('searchbox', { name: 'Find a wall' });
     await search.fill('nothing here');
     await expect(page.locator('#wall-count')).toHaveText('No matching walls');
+    await search.fill('High St');
+    await search.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+    await expect(page.getByRole('radio', { name: /^High St ·/ }).first()).toBeFocused();
+    await expect(page.getByRole('radio', { name: '42 St · Inlaid band' })).toBeVisible();
     await search.fill('Steinway');
     await expect(page.getByRole('radio', { name: 'Steinway St · Broadway', exact: true })).toBeVisible();
     await search.fill('Jackson Heights');

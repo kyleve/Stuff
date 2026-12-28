@@ -1,5 +1,5 @@
-import { catalog, searchTerms, series, type Entry } from '../editor/catalog.ts';
-import { matchesStation, stationAlias, stationTerms, stationWords } from './search.ts';
+import { catalog, series, type Entry } from '../editor/catalog.ts';
+import { matchesStation, namesFirst, searchTerms, stationAlias, stationTerms, stationWords } from './search.ts';
 import { inventory, type SubwayStation } from './inventory.ts';
 
 // Separated from MTA stop IDs so a vanished platform cannot inflate today's coverage.
@@ -85,7 +85,7 @@ export function fits(work: Work, f: Filters) {
 
 export function findStops(f: Filters) {
     const words = stationWords(f.query ?? '');
-    return index.filter(({ stop, terms, examples }) => {
+    const results = index.filter(({ stop, terms, examples }) => {
         if (f.status === 'Closed' && !stop.closed) return false;
         if (f.status === 'With designs' && !examples.length) return false;
         if (f.status === 'Still to model' && (stop.closed || modeled.has(stop.id))) return false;
@@ -96,6 +96,7 @@ export function findStops(f: Filters) {
         if ((f.era || f.designer || featured.includes(f.status ?? '')) && !examples.some(w => fits(w, f))) return false;
         return matchesStation(terms, words);
     }).map(({ stop }) => stop);
+    return namesFirst(results, words, stop => covered.has(stop.gtfs));
 }
 
 export function atStop(stop: Stop, filters: Filters) {

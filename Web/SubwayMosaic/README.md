@@ -68,6 +68,10 @@ Turn on **Try my text** and type a name to see it across the collection. The pre
 
 ![Powell Street collection with a Muni boarding wall and BART platform, lightbox and suspended signs](docs/screenshots/library.jpg)
 
+Search for **High St**. The Brooklyn designs come first. Scroll down to see other matches such as **42 St · High inlay**. To keep your lettering while trying those walls, search in **Wall** and move between the results with the arrow keys.
+
+<img src="docs/screenshots/search-library.jpg" width="416" alt="High St in the station library ahead of the 42 St high inlay"> <img src="docs/screenshots/search-walls.jpg" width="416" alt="High St walls first, with the close-up selected and 42 St at the end">
+
 ## Browse the NYC archive
 
 Open **Station library → NYC archive**. Select a point or choose a row with the arrow keys. On a phone, switch between **Map** and **List**. **Fit** brings the filtered stops back into view. Select **Still to model** to find gaps, or **Closed** for the former platforms at Old City Hall, Worth St, 18 St, 91 St and South Ferry.
@@ -75,6 +79,10 @@ Open **Station library → NYC archive**. Select a point or choose a row with th
 ![Queens Boulevard in the NYC archive, with both 48th Street arrows at 46 St beside the map](docs/screenshots/archive.jpg)
 
 <img src="docs/screenshots/archive-phone.jpg" width="260" alt="Columbus Circle station search and its route circles on a phone">
+
+Search for **Wall Street** to compare the two stops with that name. The archive opens the Lexington Avenue platform with its mosaic. Choose the **2 3** row to see the other station or **Filters → Route** to narrow the results.
+
+<img src="docs/screenshots/search-wall-st.jpg" width="620" alt="Two Wall St stations above the results for wall details, with the 4 and 5 station selected">
 
 Try **Filters → Opened in… → 1904** and choose **Heins & LaFarge**. The year belongs to the platform, even when a photo shows later work. The designers describe [tilework traditions](https://www.nytransitmuseum.org/wp-content/uploads/2019/12/Miles-of-TilesPreandPost_COMBINED.pdf) and the [origins of standardized signage](https://www.nytransitmuseum.org/vignelli/). Individual replacement tablets and modern signs can have different makers.
 

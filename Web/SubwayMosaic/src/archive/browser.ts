@@ -220,7 +220,12 @@ export function openArchive(load: (design: Artwork) => void, mode: Rendering) {
         showList(false);
         update();
     }
-    query.oninput = update;
+    query.oninput = () => {
+        // A previous selection can still match through a note or alias.
+        // Follow the new first result only when entering a search.
+        if (query.value.trim()) selected = undefined;
+        update();
+    };
     list.onkeydown = event => {
         if (!selected) return;
         const index = visible.indexOf(selected);
