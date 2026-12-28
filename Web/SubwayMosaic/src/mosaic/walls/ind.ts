@@ -5,7 +5,6 @@ import { hospital, hospitalEdge } from './hospital.ts';
 import { trackBays, trackDetails, trackFoot, trackOpening } from './trackside.ts';
 import { pennConduit, pennNumbers, tubeRail } from './penn.ts';
 import { broadwayPipe } from './broadway-pipe.ts';
-import { canalPosts } from './canal-wall.ts';
 import { captionBays } from './caption-bays.ts';
 import { springGate } from './spring-gate.ts';
 import { springConduit, springNeighbor, springPoster, vandamRepairs } from './spring-street.ts';
@@ -84,8 +83,7 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
             stripe.draw(context);
             // Additional captions are glazed squares over the setting bed.
             if (base?.kind === 'track' && base.detail) trackDetails[base.detail].wall(context);
-            if (id === 'canalStep') canalPosts(context, curb);
-            bays?.draw(context);
+            bays?.draw(context, curb);
             neighbor?.draw(context);
             drawWall(id, context, stripe.top, horizon);
             if (tracks) tracks.draw(context);

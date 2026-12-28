@@ -1,5 +1,6 @@
 import { rectangle, type Polygon } from '../../rendering/geometry.ts';
 import { captionInk, captionLetters } from '../caption.ts';
+import { canalJoint, canalPosts } from './canal-wall.ts';
 import { accessCovers } from './access.ts';
 import { vaultJoint, type Vault } from './vault.ts';
 import { posterTrace, steinwayPosters } from './steinway-posters.ts';
@@ -50,14 +51,14 @@ interface ServiceBay {
     pipe: 'iron' | 'ivory';
 }
 
-export type CaptionBays = SquarePlaques | BrickNumbers | ServiceBay | StreetBays | RepeatedCaption | FlankingCaptions | GroupedPosters | CaptionPair;
+export type CaptionBays = { canal: 1999 | 2011 | 2013 } | SquarePlaques | BrickNumbers | ServiceBay | StreetBays | RepeatedCaption | FlankingCaptions | GroupedPosters | CaptionPair;
 
 interface Layout {
     replacement?: Wall['replacement'];
     margin?: { left: number; right: number };
     preview?: number;
     curb?: number;
-    draw(context: WallContext): void;
+    draw(context: WallContext, bottom: number): void;
     mountToVault?(context: WallContext, paving: number, roof: Vault): void;
 }
 
@@ -66,6 +67,28 @@ type Foot = (x: number) => number;
 export function captionBays(subject: WallSubject, bays: CaptionBays | undefined, foot: Foot): Layout | undefined {
     if (!bays) return;
     const { sign, bounds } = subject;
+    if ('canal' in bays) {
+        if (bays.canal === 1999) return {
+            draw(context, bottom) {
+                canalPosts(context, bottom);
+                repeatCaption(context, { columns: 14 }, foot);
+            },
+        };
+        const joint = canalJoint(subject, bays.canal);
+        return {
+            margin: joint.margin,
+            draw(context, bottom) {
+                joint.draw(context, bottom);
+                if (!context.caption) return;
+                // Beyond the repair, names recur every 14 squares.
+                // Skip occupied bays for a long replacement name.
+                const period = Math.ceil((context.caption.squares.length + 1) / 14) * 14 * pitch;
+                const { crop } = context;
+                for (let x = sign.x - period; x + sign.width > crop.x; x -= period) plate(context, x, sign.y);
+                for (let x = joint.next; x < crop.x + crop.width; x += period) plate(context, x, sign.y);
+            },
+        };
+    }
     if ('plaques' in bays) return squarePlaques(subject, bays, foot);
     if ('pipe' in bays) return serviceBay(subject, bays, foot);
     if ('streetGap' in bays) return streetBays(subject, bays, foot);

@@ -18,4 +18,12 @@ export const canalStreet = [
         tablet: 'indCanalCaption', wear: .05, gloss: .77, light: .26, grout: '#cec3c6',
         colors: { field: '#201423', letter: '#fffbf3' },
     }), 'Five small capitals sit below the step. The bottom of the blue band drops four squares before the top. On the full platform, every third name sits over a dark opening.', laterTilework),
+    study('A34', 'Canal St · Two layers in 2013', subwayPhoto(140376), ind('canalLayers', 'CANAL', {
+        tablet: 'indCanalCaption', wear: .18, gloss: .7, light: .31, grout: '#797471',
+        colors: { field: '#292627', letter: '#d2cfc8' },
+    }), 'Between two small CANAL signs, three heavier letters from the older wall show through one course lower. Edit the name to see its last three squares in the opening.', laterTilework),
+    study('A34', 'Canal St · Open joint in 2011', subwayPhoto(119031), ind('canalSeam', 'CANAL', {
+        tablet: 'indCanalCaption', wear: .25, gloss: .71, light: .33, grout: '#8e847d',
+        colors: { field: '#2d2929', letter: '#e1e0dd' },
+    }), 'Here the exposed blue runs two full courses deep. The old N sits at the left edge of the gap, with a dark stain to the right of the L.', laterTilework),
 ];

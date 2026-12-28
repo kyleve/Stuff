@@ -365,6 +365,24 @@ void test('wall repeats follow the edited caption and palette at each platformâ€
     assert.ok(!long.tiles.some(tile => tile.wallSurface === 'ink'));
 });
 
+void test('the old Canal St layer shows the last three occupied squares, including a whole ordinal', () => {
+    for (const background of ['canalLayers', 'canalSeam'] as const) {
+        const preset = stations.find(s => s.design.background === background)!.design;
+        const exposed = (text: string, fullPlatform?: true) => {
+            const mosaic = compose({ ...preset, text, fullPlatform }, { margin: 0 });
+            const frame = framing(mosaic, true);
+            const ink = mosaic.tiles.filter(t => t.wallSurface === 'ink' && t.y > mosaic.height);
+            assert.ok(ink.length && ink.every(t => t.shape.every(([x, y]) =>
+                x >= frame.x && x <= frame.x + frame.width && y >= frame.y && y <= frame.y + frame.height)), background);
+            return ink;
+        };
+        // With RD on a single tile, 03RD stays visible. Changing
+        // the hundreds digit is hidden and changing the tens is visible.
+        assert.deepEqual(exposed('103RD'), exposed('203RD', true));
+        assert.notDeepEqual(exposed('103RD'), exposed('123RD'));
+    }
+});
+
 void test('shortening the editable Broadway caption keeps both full neighbors at zero margin', () => {
     const design = stations.find(s => s.design.background === 'broadwayFrames')!.design;
     const sign = compose({ ...design, text: 'I' }, { margin: 0 });

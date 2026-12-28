@@ -138,6 +138,8 @@ renderings('IND Canal Street', {
     canalExpress: 'mosaic/Canal St · Between the tracks',
     canalUptown: 'mosaic/Canal St · Uptown',
     canalStep: 'mosaic/Canal St · Step in 1999',
+    canalLayers: 'mosaic/Canal St · Two layers in 2013',
+    canalSeam: 'mosaic/Canal St · Open joint in 2011',
 });
 
 renderings('IND Penn Station', {

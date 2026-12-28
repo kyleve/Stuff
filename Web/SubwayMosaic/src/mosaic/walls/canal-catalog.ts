@@ -9,6 +9,11 @@ const local = {
     bed: { distance: 41, paving: '#827562', channel: 'dry' }, skirt: '#151217', frame: 'caption',
 } as const;
 
+const recovered = {
+    edge: '#0a080c', rows: 3, glaze: '#e2e2dc', tubeHeight: 7.69,
+    vault: { height: 8.83, span: 14, offset: -.27, finish: 'iron', rib: 'flush' },
+} as const;
+
 export const canalWalls = {
     canalBlue: band('Canal St · Below the stripe', 'Canal_Street_Mosaic_Tile_001.jpg', '#2a2c40', 1, {
         rows: 1, edge: null, bandSurface: 'satin', glaze: '#ebdfc4', sides: 3, above: 3.7, below: 3,
@@ -66,7 +71,7 @@ export const canalWalls = {
     }),
     canalStep: band('Canal St · Step in 1999', 'https://www.nycsubway.org/perl/show?742', '#231f50', 1, {
         rows: 3, gap: 2, edge: '#100818', glaze: '#f8efed',
-        step: { direction: 'down', before: 4, stagger: 4 }, repeat: { columns: 14 },
+        step: { direction: 'down', before: 4, stagger: 4 }, repeat: { canal: 1999 },
         sides: 7, above: 7, below: 3, tubeHeight: 4.75,
         base: { ...local, offset: 16.38 },
         vault: { height: 8.84, span: 14, offset: .2, finish: 'iron', rib: 'flush' },
@@ -89,6 +94,37 @@ export const canalWalls = {
             key: { x: -6.2, y: 2.78, spreadX: 25, spreadY: 19, color: [.526, .542, .715] },
             fill: { x: 19, y: 6.13, spreadX: 23, spreadY: 9.03, color: [.29, .277, .191] },
             bounce: { x: 5.53, y: .16, spreadX: 6.21, spreadY: 3.53, color: [.109, .12, .105] },
+        },
+    }),
+    canalLayers: band('Canal St · Two layers in 2013', 'https://www.nycsubway.org/perl/show?140376', '#181b2d', 1, {
+        ...recovered, sides: 1.5, above: 5.2, below: 4.54, repeat: { canal: 2013 },
+        base: { ...local, offset: 16 },
+        reflection: {
+            target: 'platform', tint: [1, .999, 1.112], diffuserHeight: .95,
+            main: { course: -4.04, power: 14.8, slope: .003, heightScale: .713, span: { center: 17.5, radius: 4.88 } },
+            second: { course: -3.82, power: .14, slope: -.005, heightScale: .25, span: { center: 1.94, radius: 1.82 } },
+        },
+        illumination: {
+            ambient: .535,
+            key: { x: 17.7, y: 1.84, spreadX: 8.76, spreadY: 14, color: [.528, .509, .562] },
+            fill: { x: -4.74, y: 8.6, spreadX: 10, spreadY: 6.74, color: [.13, .129, .129] },
+        },
+    }),
+    canalSeam: band('Canal St · Open joint in 2011', 'https://www.nycsubway.org/perl/show?119031', '#1b1e31', 1, {
+        ...recovered, bandSurface: 'glazed', sides: 2, above: 6.6, below: 7.64, repeat: { canal: 2011 },
+        base: { ...local, offset: 30.52 },
+        reflection: {
+            target: 'platform', tint: [.956, .969, 1.14], diffuserHeight: .87,
+            main: {
+                course: -4.41, power: 5.8, slope: .004, heightScale: .82,
+                span: { center: 0, radius: 5.27, separation: 54.5 },
+            },
+            second: { course: -4.06, power: .74, slope: -.01, heightScale: .48, span: { center: 11.1, radius: 2.63 } },
+        },
+        illumination: {
+            ambient: .424,
+            key: { x: 20.9, y: -1.34, spreadX: 13.15, spreadY: 16.4, color: [.65, .67, .795] },
+            fill: { x: 2.78, y: 9.76, spreadX: 23, spreadY: 6.33, color: [.244, .227, .22] },
         },
     }),
 };
