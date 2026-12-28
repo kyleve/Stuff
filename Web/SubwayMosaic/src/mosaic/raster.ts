@@ -57,8 +57,11 @@ export function rasterize(mosaic: Mosaic, view: View, width: number, height: num
             left = min(left, u);
             right = max(right, u);
         }
-        if (left >= right || top >= bottom) return;
-        for (let row = max(0, ceil(top - 0.5)); row < bottom - 0.5; row++) {
+        // A transparent export can leave entire boards and benches
+        // outside the crop. Avoid scanning rows past the last pixel.
+        if (right <= 0 || left >= width || left >= right) return;
+        const end = min(height, bottom - .5);
+        for (let row = max(0, ceil(top - .5)); row < end; row++) {
             const y = view.y + (row + 0.5) / pitch;
             crossings(hits, shape, y, view.x, pitch, width);
             for (let j = 1; j < hits.length; j += 2) {
