@@ -6,6 +6,7 @@ import { trackBays, trackDetails, trackFoot, trackOpening } from './trackside.ts
 import { pennConduit, pennNumbers, tubeRail } from './penn.ts';
 import { broadwayPipe } from './broadway-pipe.ts';
 import { captionBays } from './caption-bays.ts';
+import { springConduit } from './spring-street.ts';
 import { steinwayExit } from './steinway.ts';
 import { directory } from './directory.ts';
 import { benchFrame, benchRise } from './bench.ts';
@@ -84,6 +85,7 @@ function drawWall(id: IndWall, context: WallContext, top: number) {
     if (id === 'pennRed') pennConduit(context, top);
     if ('fixture' in wall) tubeRail(context, pitch, !!wall.vault);
     if (wall.vault) vault(context, wall.vault);
+    if (id === 'springCharlton') springConduit(context, top);
     if ('badge' in wall) pennNumbers(context, wall.badge, wall.badgeRow);
     if (id === 'seventh') {
         // The lower wall opens up three white courses below the plaque.

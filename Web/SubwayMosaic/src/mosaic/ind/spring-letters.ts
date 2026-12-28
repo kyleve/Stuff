@@ -1,4 +1,5 @@
 import { rectangle, type Point, type Polygon } from '../../rendering/geometry.ts';
+import { letterCuts } from '../ind-cuts.ts';
 import { gridLetter } from '../ind.ts';
 import { compactLetter } from './compact-letters.ts';
 import { crosstownCapital } from './crosstown-capitals.ts';
@@ -107,25 +108,35 @@ export function springOriginal(key: string, seed: number, height: number) {
 // At the closed Prince Street exit the grid runs through the curves.
 // The inside corners of each bowl are single diagonal cuts.
 // https://commons.wikimedia.org/wiki/File:Spring_Street_Station_Mosaic_Tile_006.jpg
-function replacementOutline(key: string): Letter | undefined {
+type Leg = 'grid' | 'angled';
+
+function replacementOutline(key: string, leg: Leg): Letter | undefined {
     const face: Polygon[] = [];
     switch (key) {
         case 'A': {
             const left: Polygon = [[0, 11], [4, 0], [5, 0], [5, 4], [4, 7], [5, 7], [5, 9], [3.27, 9], [2.56, 11]];
             return { width: 10, face: [left, left.map(([x, y]) => [10 - x, y])] };
         }
-        case 'S':
-            face.push([[6, .95], [4.79, 2.22], [3, 1.5], [2.35, 2], [2.92, 3], [4.43, 3.96],
+        case 'S': {
+            const tip: Polygon = leg === 'angled' ? [[6, 1.14], [5, 2.46]] : [[6, .95], [4.79, 2.22]];
+            face.push([...tip, [3, 1.5], [2.35, 2], [2.92, 3], [4.43, 3.96],
                 [5.83, 5.12], [6.74, 6.11], [7, 6.85], [7, 8.06], [6.78, 9], [6, 10],
                 [5.44, 10.45], [4.2, 11], [2.52, 11], [1.16, 10.6], [0, 9.77], [0, 8], [1.25, 8],
                 [3.09, 8.71], [4, 8.71], [4.65, 8], [4.65, 7.14], [3.88, 6.35], [1, 4],
                 [.25, 3.34], [0, 2.75], [0, 1.43], [.57, .68], [1.45, 0], [4.13, 0]]);
             return { width: 7, face };
+        }
         case 'P': case 'R':
-            face.push(rectangle(0, 0, 2, 11), [[2, 0], [4.25, 0], [5.15, .25], [6, 1],
-                [6.74, 2], [7, 2.95], [7, 4.1], [6.83, 5], [6, 6], [5.16, 6.7], [4.25, 7],
-                [2, 7], [2, 5], [4, 5], [5, 4.25], [5, 3], [4, 2], [2, 2]]);
-            if (key === 'R') face.push([[2, 7], [4.38, 7], [7, 11], [5, 11]]);
+            face.push(rectangle(0, 0, 2, 11));
+            if (leg === 'angled') {
+                face.push([[2, 0], [5, 0], [6, 1], [7, 2], [7, 4.24], [6.79, 5.07], [6, 6],
+                    [5.21, 6.7], [4.38, 7], [2, 7], [2, 5], [4, 5], [5, 4], [5, 3], [4, 2], [2, 2]]);
+            } else {
+                face.push([[2, 0], [4.25, 0], [5.15, .25], [6, 1],
+                    [6.74, 2], [7, 2.95], [7, 4.1], [6.83, 5], [6, 6], [5.16, 6.7], [4.25, 7],
+                    [2, 7], [2, 5], [4, 5], [5, 4.25], [5, 3], [4, 2], [2, 2]]);
+                if (key === 'R') face.push([[2, 7], [4.38, 7], [7, 11], [5, 11]]);
+            }
             return { width: 7, face };
         case 'G':
             face.push([[0, 2.4], [.34, 1.29], [1.2, .45], [2.12, 0], [4.35, 0], [5.32, .31],
@@ -146,9 +157,9 @@ function otherOutline(key: string, height: number) {
     return compact ? fit(compact, 5, height) : gridLetter(key, height);
 }
 
-export function springReplacement(key: string, seed: number, height: number) {
+function replacementCapital(key: string, seed: number, height: number, leg: Leg) {
     if (key === 'N') return slopingN(2, height, letterTools(seed, 'glass'));
-    const outline = replacementOutline(key);
+    const outline = replacementOutline(key, leg);
     const { width, face } = outline ? fit(outline, 11, height) : otherOutline(key, height);
     const pieces: Polygon[] = [];
     // Fit the outline before cutting. A smaller subtitle still shares
@@ -158,5 +169,18 @@ export function springReplacement(key: string, seed: number, height: number) {
     for (const shape of face) cutSquares(shape, (tile, area) => {
         if (area > (measured ? .052 : .112)) pieces.push(tile);
     }, measured ? .03 : .21);
+    if (key === 'R' && leg === 'angled') {
+        // On the downtown platform two lanes turn with the leg. The
+        // first and last joints meet the grid of the bowl and baseline.
+        // https://commons.wikimedia.org/wiki/File:Spring_St_IND_td_(2018-11-07)_09.jpg
+        const cuts = letterCuts();
+        cuts.turn(2, [2, 7, 4.38, 7], [2.63, 7.91, 4.52, 7.19], [3.18, 8.79, 5.09, 8.05],
+            [3.7, 9.58, 5.65, 8.9], [4.2, 10.39, 6.24, 9.8], [4.67, 11, 7, 11]);
+        pieces.push(...fit(cuts.glyph(7), 11, height).face);
+    }
     return { width, face: pieces };
+}
+
+export function springReplacement(leg: Leg) {
+    return (key: string, seed: number, height: number) => replacementCapital(key, seed, height, leg);
 }

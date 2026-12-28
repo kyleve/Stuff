@@ -34,7 +34,7 @@ export type Frame = {
         form: 'name'; face: NameFace; spacing?: Spacing; grid: Grid;
         paired?: 'avenue'; exitPlacement?: ExitPlacement;
     }
-    | { form: 'downtown'; setting: 'spring' | 'prince' }
+    | { form: 'downtown'; setting: 'spring' | 'prince' | 'charlton' }
     | { form: 'crosstown'; setting: 'north' | 'broadway' | 'south' | 'metropolitan' }
     | { form: 'penn'; border: 'double' | 'single' }
     | { form: 'lower'; face: 'eighth'; spacing: 'lower'; stacked: boolean }
@@ -54,6 +54,9 @@ const queens = {
 const polished = { finish: 'polished', captionFace: 'eighth' } as const;
 const eighth = { ...polished, form: 'name', face: 'eighth', grid: { rows: 19, padding: 12, alignment: 'left' } } as const;
 const crosstown = { form: 'crosstown', finish: 'fine', captionFace: 'crosstown' } as const;
+const replacement = {
+    form: 'downtown', fieldFinish: 'matte', finish: 'uniform', rimFinish: 'satin', captionFace: 'crosstown',
+} as const;
 const penn = { form: 'penn', finish: 'convex', captionFace: 'eighth' } as const;
 const passage = { form: 'passage', finish: 'convex', captionFace: 'eighth' } as const;
 const brick = {
@@ -89,10 +92,8 @@ const frames = {
         title: 'Spring St · South end', form: 'downtown', setting: 'spring',
         fieldFinish: 'smooth', finish: 'polished', rimFinish: 'satin', captionFace: 'crosstown',
     },
-    indSpringNorth: {
-        title: 'Spring St · North end', form: 'downtown', setting: 'prince',
-        fieldFinish: 'matte', finish: 'uniform', rimFinish: 'satin', captionFace: 'crosstown',
-    },
+    indSpringNorth: { ...replacement, title: 'Spring St · North end', setting: 'prince' },
+    indSpringAngled: { ...replacement, title: 'Spring St · Angled R', setting: 'charlton' },
     indPenn: { ...penn, title: 'Penn Station', border: 'double' },
     indPennEarly: { ...penn, title: 'Penn Station, single border', border: 'single' },
     indGardenLeft: { ...passage, title: 'Garden arrow left', shaft: 'split', arrow: 'left' },

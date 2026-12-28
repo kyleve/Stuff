@@ -10,9 +10,11 @@ type Copy = Pick<Design, 'text' | 'line2' | 'layout'>;
 
 // Measure the opening in wall tiles and the field inside it in glass
 // pieces. The replacement has fewer, larger pieces on the same wall.
+const replacement = { height: 11, across: 22, columns: 88, padding: 10 };
 const tablets = {
-    spring: { capital: springOriginal, height: 14, across: 22, columns: 111, padding: 15 },
-    prince: { capital: springReplacement, height: 11, across: 21, columns: 88, padding: 10 },
+    spring: { capital: springOriginal, height: 14, across: 22, columns: 111, padding: 15, border: 30 },
+    prince: { ...replacement, capital: springReplacement('grid'), border: 29 },
+    charlton: { ...replacement, capital: springReplacement('angled'), border: 30 },
 };
 
 function gap(left: string, right: string, setting: Tablet['setting']) {
@@ -46,13 +48,13 @@ export function downtownRows({ text, line2, layout }: Copy, { setting }: Tablet)
 }
 
 export function downtownTablet(design: Design, frame: Tablet, pitch: number, tile: PlaceTile) {
-    const { padding, across, columns } = tablets[frame.setting];
+    const { padding, across, columns, border } = tablets[frame.setting];
     const { upper, lower } = downtownRows(design, frame);
     const rows = upper.height + 4 + (lower ? lower.height + 3 : 0);
     const cols = Math.max(upper.width, lower?.width ?? 0) + padding;
-    // Both rims have five squares down each side between the corners.
+    // The two replacements fill the same opening with different rim counts.
     // Keep the outside edges on wall joints as the inscription grows.
-    const rim = .73;
+    const rim = across / border;
     const span = Math.round((across - 2 * rim) * cols / columns + 2 * rim);
     const inset = pitch * rim;
     const width = span * pitch - 2 * inset;
@@ -67,6 +69,6 @@ export function downtownTablet(design: Design, frame: Tablet, pitch: number, til
     const draw = inlay(cols, 1, cut, x => Math.round(x - offset));
     draw(upper, 2);
     if (lower) draw(lower, upper.height + 5);
-    const joints = frame.setting === 'prince' ? { field: .073, letter: .059 } : { field: .075, letter: .061 };
+    const joints = frame.setting === 'spring' ? { field: .075, letter: .061 } : { field: .073, letter: .059 };
     return { width, height, inset, glass: { pitch: unit, joints } };
 }

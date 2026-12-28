@@ -122,6 +122,7 @@ renderings('IND West 4 St', {
 renderings('IND Spring Street', {
     springSouth: 'mosaic/Spring St · South end · Original',
     springNorth: 'mosaic/Spring St · North end · Replacement',
+    springCharlton: 'mosaic/Spring St · Downtown in 2018',
 });
 
 renderings('IND Penn Station', {
