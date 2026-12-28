@@ -1,4 +1,5 @@
-import type { Glyph } from '../rendering/geometry.ts';
+import type { Glyph, Point } from '../rendering/geometry.ts';
+import { steinwayLetter } from './ind/steinway.ts';
 import { queensLetter } from './ind/queens.ts';
 import { brickLetter } from './ind/brick.ts';
 import { avenueLetter } from './ind/avenue-letters.ts';
@@ -7,16 +8,28 @@ import { letterTools } from './ind/letter-tools.ts';
 
 export { indPitch } from './ind/letter-tools.ts';
 
+export function gridLetter(key: string, height: number) {
+    const { face, width } = indGlyph(key, 0, 'print');
+    const span = Math.max(1, Math.round(width * height / 16));
+    const shapes = face.map(shape => shape.map(([x, y]): Point => [span * x / width, height * y / 16]));
+    return { width: span, face: shapes };
+}
+
 type Face = 'standard' | NameFace | 'print';
 
 export function indGlyph(ch: string, seed: number, family: Face = 'standard'): Glyph {
-    const face = family === 'queens' ? 'tablet' : family;
+    const queens = family === 'queens' || family === 'steinway';
+    const face = queens ? 'tablet' : family;
     const midtown = face === 'midtown';
     const eighth = face === 'eighth' || face === 'harlem' || midtown || face === 'fourteenth';
     const brick = face === 'brick' || face === 'tightBrick';
     const concourse = face === 'concourse' || brick;
     const tools = letterTools(seed, face === 'print' ? 'print' : concourse ? 'outlined' : 'glass');
-    if (family === 'queens') {
+    if (family === 'steinway') {
+        const specific = steinwayLetter(ch, tools);
+        if (specific) return specific;
+    }
+    if (queens) {
         const specific = queensLetter(ch, tools);
         if (specific) return specific;
     }

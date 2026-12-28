@@ -36,7 +36,21 @@ function suffix(key: string, seed: number, cast: boolean, enamel: boolean): Glyp
 // Count gaps in whole squares so letters stay on the field grid. At
 // 46 St the dot sits under the T's right arm. At Steinway the final
 // three diagonals nest before the wider space separating the two words.
-function stationGap(previous: string, key: string, spacing: Spacing) {
+function stationGap(keys: string[], i: number, spacing: Spacing) {
+    const previous = keys[i - 1], key = keys[i];
+    // The triangles of AVE sit farther from TH on the 67 and
+    // 75 Av tablets than the upright edge of ST on 46 St.
+    if (key === ' ' && previous.length === 2 && keys[i + 1] === 'A') return 3;
+    if (spacing === 'steinway') {
+        // The last T tucks closer to S in the abbreviation ST.
+        if (previous === 'S' && key === 'T' && keys[i + 1] === '.') return -1;
+        switch (previous + key) {
+            case 'TE': case 'EI': case 'NW': return 2;
+            case 'IN': return 3;
+            case 'WA': return -2;
+            case 'AY': return -3;
+        }
+    }
     if (spacing === 'queens' && previous === '6' && key === 'TH') return 1;
     if (spacing === 'fourteenth') {
         if (previous.length === 2 && key === ' ') return 2;
@@ -117,10 +131,7 @@ export function typeset(text: string, style: Style | IndTablet, cast = false, or
             glyph = { width: glyph.width, face: lift(glyph.face), outline: lift(glyph.outline) };
         }
         if (i > 0) {
-            // The triangles of AVE sit farther from TH on the 67 and
-            // 75 Av tablets than the upright edge of ST on 46 St.
-            const avenue = key === ' ' && keys[i - 1].length === 2 && keys[i + 1] === 'A';
-            if (frame) width += (avenue ? 3 : stationGap(keys[i - 1], key, spacing)) * indPitch;
+            if (frame) width += stationGap(keys, i, spacing) * indPitch;
             else width += !ind && '.,'.includes(key) ? .85 : gap;
         }
         const x = width;

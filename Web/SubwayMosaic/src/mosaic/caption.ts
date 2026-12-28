@@ -2,7 +2,7 @@ import { glassTile, rectangle, type PlaceTile, type Polygon } from '../rendering
 import type { Size } from '../rendering/size.ts';
 import { classicGlyph } from './classic.ts';
 import { exitTilesFor, type ExitTiles } from './ind/exit-tiles.ts';
-import { indFrame } from './ind/frames.ts';
+import { indFrame, type ExitPlacement } from './ind/frames.ts';
 import { ordinalKeys, type Design } from './design.ts';
 import { lowerExits } from './lower-level.ts';
 import { stairLine } from './ind-stairs.ts';
@@ -108,7 +108,7 @@ type Square = Polygon[] | { glass: string };
 export interface CaptionGrid extends Size {
     gap?: number;
     brickCourse?: number;
-    placement?: 'center' | 'leftOnTie' | 'rightOnTie' | 'rightOfCenter';
+    placement?: 'center' | 'leftOnTie' | 'rightOfCenter' | ExitPlacement;
 }
 
 export function captionStrip(design: Design, grid: CaptionGrid) {

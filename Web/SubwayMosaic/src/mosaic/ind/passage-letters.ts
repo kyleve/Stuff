@@ -1,6 +1,6 @@
 import { curve, rectangle, type Polygon } from '../../rendering/geometry.ts';
 import { compactLetter } from './compact-letters.ts';
-import { gridLetter } from './grid.ts';
+import { gridLetter } from '../ind.ts';
 import { ordinalKeys } from '../design.ts';
 import { letterCuts } from '../ind-cuts.ts';
 import { stairGlyph } from '../ind-stairs.ts';

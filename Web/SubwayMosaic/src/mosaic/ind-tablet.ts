@@ -134,7 +134,7 @@ export function indTablet(id: IndTablet, design: Design, place: PlaceTile) {
 function glassGrid(
     { alignment, extraColumn, mixed }: GlassField, place: PlaceTile, width: number, rows: number, unit: number, pitch = unit,
 ) {
-    // Midtown panels squeeze in an extra column beside ST.
+    // Midtown and Steinway panels squeeze in an extra column beside ST.
     const across = Math.round(width / pitch) + (extraColumn ? 1 : 0), step = width / across;
     const mix = random(2309);
     for (let y = 0; y < rows; y++) {

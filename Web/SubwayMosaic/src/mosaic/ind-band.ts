@@ -1,6 +1,7 @@
 import { curve, rectangle, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
 import type { Design } from './design.ts';
-import { gridLetter, cutSquares } from './ind/grid.ts';
+import { gridLetter } from './ind.ts';
+import { cutSquares } from './ind/grid.ts';
 
 // The figures are six tiles tall. The four-course band exposes different
 // parts of the same 42 as it passes the recesses along the track.

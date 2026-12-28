@@ -1,12 +1,4 @@
-import type { Point, Polygon } from '../../rendering/geometry.ts';
-import { indGlyph } from '../ind.ts';
-
-export function gridLetter(key: string, height: number) {
-    const { face, width } = indGlyph(key, 0, 'print');
-    const span = Math.max(1, Math.round(width * height / 16));
-    const shapes = face.map(shape => shape.map(([x, y]): Point => [span * x / width, height * y / 16]));
-    return { width: span, face: shapes };
-}
+import type { Polygon } from '../../rendering/geometry.ts';
 
 // Keep the section of the contour on one side of a grout line.
 function clip(shape: Polygon, axis: 0 | 1, value: number, side: number) {
@@ -67,6 +59,13 @@ function fragments(shape: Polygon, place: (tile: Polygon) => void) {
     if (Math.abs(area) / 2 > .001) place(tile);
 }
 
+// The valleys of W and the apex of A also meet on vertical joints.
+// Trim the sloping glass at that seam without rotating its other edges.
+export function cutColumns(shape: Polygon, left: number, right: number, place: (tile: Polygon) => void) {
+    const tile = clip(clip(shape, 0, left, 1), 0, right, -1);
+    if (tile.length >= 3) fragments(tile, place);
+}
+
 // A square grid runs through both the letters and the field. Cut after
 // positioning the lettering so a scaled subtitle keeps the same joints.
 export function cutSquares(contour: Polygon, place: (tile: Polygon) => void, tolerance = .004) {
@@ -79,10 +78,6 @@ export function cutSquares(contour: Polygon, place: (tile: Polygon) => void, tol
     const left = first(0), right = last(0), bottom = last(1);
     for (let y = first(1); y < bottom; y++) {
         const row = clip(clip(shape, 1, y, 1), 1, y + 1, -1);
-        for (let x = left; x < right; x++) {
-            const tile = clip(clip(row, 0, x, 1), 0, x + 1, -1);
-            if (tile.length < 3) continue;
-            fragments(tile, place);
-        }
+        for (let x = left; x < right; x++) cutColumns(row, x, x + 1, place);
     }
 }

@@ -117,18 +117,24 @@ export interface TabletLayout extends Size {
     captionGrid?: CaptionGrid;
 }
 
+function followsJoints(placement: CaptionGrid['placement']) {
+    return placement === 'rightOnTie' || placement === 'towardArrow';
+}
+
 // Return the horizontal offset from the center of the tablet.
-// For a tie on Queens Boulevard, the reference is the joint to
-// the right, even after the artwork has pushed the strip aside.
 function exitCenter(
     design: Design, grid: CaptionGrid | undefined, tabletWidth: number, width: number, shift: number,
 ) {
     if (!grid || !isIndTablet(design.tablet)) return -shift;
     const { width: pitch, placement } = grid;
     const spare = Math.round((tabletWidth - width) / pitch);
-    if (placement === 'rightOnTie') {
+    if (followsJoints(placement)) {
+        // On the 34 Av exits the arrowhead is eight squares from the
+        // frame and the tail is nine. At 46 St both arrows round right.
         const margin = spare / 2;
-        return (Math.round(margin - shift / pitch) - margin) * pitch;
+        const left = placement === 'towardArrow' && design.directions?.[0]?.arrow === 'left';
+        const position = margin - shift / pitch;
+        return ((left ? -Math.round(-position) : Math.round(position)) - margin) * pitch;
     }
     if (design.motif || placement === 'center') return -shift;
     // On the two-line tablets at Cathedral Parkway and Amsterdam
@@ -157,7 +163,7 @@ export function placeExtras(design: Design, layout: TabletLayout, tile: PlaceTil
     // the top and bottom of the square tiles follow the joints.
     let cy = top + below;
     if (course) cy = top + Math.ceil(below / course) * course;
-    else if (band && design.motif && captionGrid?.placement === 'rightOnTie') {
+    else if (band && design.motif && captionGrid && followsJoints(captionGrid.placement)) {
         const rows = Math.ceil((below - band.height / 2) / captionGrid.height);
         cy = top + rows * captionGrid.height + band.height / 2;
     }

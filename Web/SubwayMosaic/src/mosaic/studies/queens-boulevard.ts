@@ -21,6 +21,8 @@ const fifth = {
     colors: { field: '#972f2b', letter: '#e4d4d1' },
 } as const;
 
+const steinway = ind('purple', 'STEINWAY ST.', { tablet: 'indSteinway' });
+
 const fortySix = { text: '46TH ST.', style: 'ind', tablet: 'indQueens', palette: 0, wear: .3 } as const;
 
 const grand = { line2: 'NEWTOWN', layout: 'subtitle', tablet: 'indOpen' } as const;
@@ -52,16 +54,16 @@ export const queensBoulevard = [
         ind('purple', '36TH ST.'),
         'The white wall tiles continue below this tablet. The TH shares one underline above the baseline.'),
     study('G19', 'Steinway St', ['5b', 'IND_Queens_Boulevard_Steinway_Street_Mosaic.jpg'],
-        ind('purple', 'STEINWAY ST.', exit('BROADWAY', 'left')),
+        { ...steinway, ...exit('BROADWAY', 'left') },
         'The narrow I leaves room for three wide diagonals in WAY. The exit strip points left to Broadway.'),
     study('G19', 'Steinway St · 34 Av right', ['47', 'Steinway_Street_Mosaic_Tile.jpg'],
-        ind('purple', 'STEINWAY ST.', exit('34TH AV', 'right')),
+        { ...steinway, ...exit('34TH AV', 'right') },
         'The exit uses the two-letter AV. Its arrow points to the right along the platform.'),
     study('G19', 'Steinway St · 34 Av left', ['cf', 'Steinway_Street_Station_Mosaic_Tile_002.jpg'],
-        ind('purple', 'STEINWAY ST.', exit('34TH AV', 'left')),
+        { ...steinway, ...exit('34TH AV', 'left') },
         'The arrowhead and notched tail trade ends under another Steinway tablet.'),
     study('G19', 'Steinway St · Name tablet', ['44', 'Steinway_Street_Station_Mosaic_Tile_004.jpg'],
-        ind('purple', 'STEINWAY ST.'),
+        steinway,
         'A dark violet border runs around the whole name with a separate stripe above it.'),
     study('G18', '46 St', ['a9', 'IND_Queens_Boulevard_46th_Street_Mosaic.jpg'],
         { ...fortySix, background: 'fortySixExit', ...exit('48TH ST', 'left'),

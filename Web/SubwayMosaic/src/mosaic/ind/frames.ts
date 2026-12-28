@@ -1,6 +1,6 @@
 // A frame is the painted foreground. Its lettering, finish and exits
 // must survive a wall change, including in an older shared link.
-export type NameFace = 'tablet' | 'queens' | 'eighth' | 'harlem' | 'midtown' | 'fourteenth' | 'concourse' | 'brick' | 'tightBrick' | 'unruled';
+export type NameFace = 'tablet' | 'queens' | 'steinway' | 'eighth' | 'harlem' | 'midtown' | 'fourteenth' | 'concourse' | 'brick' | 'tightBrick' | 'unruled';
 export type Spacing = NameFace | 'soldier' | 'lower';
 export type StairArrow = 'left' | 'right' | 'both' | 'compact';
 
@@ -19,6 +19,8 @@ type Grid = GlassField & {
     | { surround: 'brick'; columns: number }
 );
 
+export type ExitPlacement = 'rightOnTie' | 'towardArrow';
+
 export type Frame = {
     title: string;
     finish?: 'polished' | 'fine' | 'uniform' | 'convex';
@@ -26,7 +28,7 @@ export type Frame = {
     captionFace?: 'eighth' | 'museum' | 'penn' | 'crosstown' | 'street';
     exit?: 'double' | 'spaced' | 'smallC' | 'glass' | 'long' | 'low';
 } & (
-    | { form: 'name'; face: NameFace; spacing?: Spacing; grid: Grid; paired?: 'avenue'; exitPlacement?: 'rightOnTie' }
+    | { form: 'name'; face: NameFace; spacing?: Spacing; grid: Grid; paired?: 'avenue'; exitPlacement?: ExitPlacement }
     | { form: 'crosstown'; setting: 'north' | 'broadway' | 'south' | 'metropolitan' }
     | { form: 'penn'; border: 'double' | 'single' }
     | { form: 'lower'; face: 'eighth'; spacing: 'lower'; stacked: boolean }
@@ -40,6 +42,9 @@ export type Frame = {
 );
 
 const standard = { form: 'name', face: 'tablet', grid: { rows: 19, padding: 10, alignment: 'center' } } as const;
+const queens = {
+    ...standard, captionFace: 'street', finish: 'uniform', captionColors: { field: '#161515', ink: '#ece6d9' },
+} as const;
 const polished = { finish: 'polished', captionFace: 'eighth' } as const;
 const eighth = { ...polished, form: 'name', face: 'eighth', grid: { rows: 19, padding: 12, alignment: 'left' } } as const;
 const crosstown = { form: 'crosstown', finish: 'fine', captionFace: 'crosstown' } as const;
@@ -56,9 +61,12 @@ const lower = { ...polished, form: 'lower', face: 'eighth', spacing: 'lower' } a
 const frames = {
     indName: { ...standard, title: 'Name tablet' },
     indQueens: {
-        ...standard, title: 'Queens Boulevard', face: 'queens', captionFace: 'street', finish: 'uniform',
-        captionColors: { field: '#161515', ink: '#ece6d9' }, exitPlacement: 'rightOnTie',
+        ...queens, title: 'Queens Boulevard', face: 'queens', exitPlacement: 'rightOnTie',
         grid: { ...standard.grid, alignment: 'left' },
+    },
+    indSteinway: {
+        ...queens, title: 'Steinway Street', face: 'steinway', exitPlacement: 'towardArrow',
+        grid: { ...standard.grid, padding: 12, alignment: 'left', extraColumn: true },
     },
     indEighth: { ...eighth, title: 'Eighth Avenue', paired: 'avenue' },
     indLower: { ...lower, title: 'Lower level, paired exits', stacked: false },
