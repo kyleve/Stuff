@@ -1,5 +1,4 @@
-import { noise } from '../../rendering/noise.ts';
-import type { Boards } from './bench.ts';
+import type { Boards } from './wood.ts';
 import type { Polygon } from '../../rendering/geometry.ts';
 import { disc, type Shadow, type WallContext, type WallSurface } from './geometry.ts';
 import type { Projection } from './perspective.ts';
@@ -53,7 +52,7 @@ export function closeBench({ project, pitch }: Projection, offset: number, wood:
         return [edge(-half, a), edge(half, a), edge(half, b), edge(-half, b)];
     }
     parts.push({ shape: plank(low + .09, low), color: wood.edge, relief: 1, shadow: { kind: 'ledge', reach: 1.8 * pitch } });
-    material(plank(high, low), wood.back, 1.29, 'oak');
+    material(plank(high, low), wood.back, 1.29, wood.backSurface);
     material(plank(high, high - .071), wood.top, 1.32, 'wood');
     material(plank(low + .073, low), wood.edge, 1.36, 'wood');
 
@@ -66,8 +65,8 @@ export function closeBench({ project, pitch }: Projection, offset: number, wood:
         shape: face(-14.7, seat - .63, 29.4, .3, 1.2), color: wood.edge, relief: 1.4,
         shadow: { kind: 'ledge', floor, reach: shadowEnd - floor },
     });
-    material(top(-14.74, seat, 29.48, 1.19, front), wood.seat, 1.56, 'oak');
-    material(face(-14.74, seat - .63, 29.48, .63, front), wood.lip, 1.73, 'oak');
+    material(top(-14.74, seat, 29.48, 1.19, front), wood.seat, 1.56, wood.seatSurface);
+    material(face(-14.74, seat - .63, 29.48, .63, front), wood.lip, 1.73, wood.seatSurface);
     material(face(-14.74, seat - .12, 29.48, .12, front), wood.rim, 1.78, 'wood');
     material(face(-14.74, seat - .63, 29.48, .056, front), wood.edge, 1.8, 'wood');
 
@@ -110,16 +109,4 @@ export function closeBench({ project, pitch }: Projection, offset: number, wood:
             }
         },
     };
-}
-
-// The boards are laminated from narrower strips. Each has its
-// own growth rings. Fade the fine lines below two pixels per ring.
-export function oakGrain(x: number, y: number, pitch: number) {
-    const layer = Math.floor(.36 * y);
-    const u = x + layer * 47;
-    const turn = .49 * noise(.084 * u, .15 * y) + .23 * noise(.14 * u, .36 * y);
-    const ridge = 12.24 * (y + turn) + 2 * noise(.18 * u, y);
-    const energy = Math.min(1, Math.max(0, (pitch - 2.1) * .26));
-    const ring = energy * (18 * Math.sin(ridge) + 7 * Math.cos(2 * ridge) * energy);
-    return ring + 28 * noise(0, layer) + 36 * noise(.37 * u, 5 * y);
 }

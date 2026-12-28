@@ -9,8 +9,7 @@ import { backgroundFor, isExpressWall, wallInfo, type WallInfo } from './walls/c
 import { overheadShade, softenDistance, stripHeight, wallLighting } from './walls/platform-depth.ts';
 import { indSquare, plastered, seamless, smaltiPitch, wooden } from './walls/geometry.ts';
 import { limewash } from './walls/vault.ts';
-import { oakGrain } from './walls/close-bench.ts';
-import { grain, rubbedVarnish } from './walls/bench.ts';
+import { grain, oakGrain, rubbedVarnish } from './walls/wood.ts';
 import { platformGlint, reflectionMap } from './walls/platform-light.ts';
 import { bandLight, reflectedStrip } from './walls/band-light.ts';
 import { periodFinish } from './walls/period-finish.ts';
