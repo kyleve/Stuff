@@ -132,50 +132,36 @@ class CIWorkflowTests(unittest.TestCase):
         deployed = checks["deployed-controller"]
         proposed = checks["proposed-controller"]
 
-        # Exercise the actual rollout scripts. Only an old deployed checkout
-        # may run Ruby. A broken or missing candidate must always fail.
         with tempfile.TemporaryDirectory(prefix="controller checks ") as directory:
             root = Path(directory).resolve()
             source = root / "installer-source"
             main = root / "installer-controller"
-            # Capture the legacy command without requiring Ruby in this suite.
-            mise = root / "mise"
-            mise.write_text(
-                '#!/bin/sh\nif [ "$1" = trust ]; then exit 0; fi\nprintf "%s\\n" "$PWD" "$@"\n'
-            )
-            mise.chmod(0o755)
-            python = Path("Tools/InstallerKit/signing_project.py")
-            ruby = Path("Tools/InstallerKit/signing_preflight.rb")
+            module = Path("Tools/InstallerKit/signing_project.py")
+            probe = "import sys\nprint(*sys.argv, sep='\\n')\n"
             for checkout in (source, main):
-                (checkout / ruby).parent.mkdir(parents=True)
-                (checkout / ruby).touch()
+                (checkout / module).parent.mkdir(parents=True)
+                (checkout / module).write_text(probe)
 
-            def run(step, *expected, success=True):
-                result = subprocess.run(
+            def run(step):
+                return subprocess.run(
                     ["bash", "-eo", "pipefail", "-c", step],
                     cwd=root,
-                    env={
-                        "HOME": str(root),
-                        "PATH": f"{root}:{os.defpath}",
-                    },
+                    env={"HOME": str(root), "PATH": os.defpath},
                     capture_output=True,
                     text=True,
                 )
-                self.assertEqual(result.returncode == 0, success, result.stderr)
-                self.assertEqual(result.stdout.splitlines(), list(expected))
 
-            run(deployed, str(main), "exec", "--", "ruby", str(ruby), ".", str(source))
-            run(proposed, success=False)
-            for checkout in (main, source):
-                (checkout / python).write_text(
-                    "import os, sys\nprint(os.getcwd(), *sys.argv[1:], sep='\\n')\n"
-                )
-            run(deployed, str(main), "check", "--source", str(source))
-            run(proposed, str(source), "check", "--source", str(source))
-            (main / python).write_text("raise ImportError('broken main')\n")
-            run(deployed, success=False)
-            (source / python).write_text("raise SystemExit(1)\n")
-            run(proposed, success=False)
+            for step, checkout in ((deployed, main), (proposed, source)):
+                with self.subTest(controller=checkout.name):
+                    result = run(step)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(
+                        result.stdout.splitlines(),
+                        [str(checkout / module), "check", "--source", str(source)],
+                    )
+                    (checkout / module).write_text("raise SystemExit(1)\n")
+                    self.assertNotEqual(run(step).returncode, 0)
+                    (checkout / module).write_text(probe)
 
     def assert_validation_environment(self):
         jobs = self.circle["jobs"]
@@ -510,7 +496,7 @@ class CIWorkflowTests(unittest.TestCase):
         )
         self.assert_circle_command("snapshot", "./test", "--snapshots", "--only-file")
         self.assertEqual(jobs["build-where-audiences"]["parallelism"], 2)
-        for name in ("build-ios-tests", "build-where-audiences"):
+        for name in ("build-ios-tests", "build-where-audiences", "test-macos"):
             self.assertIn(
                 "ruby", jobs[name]["environment"]["MISE_DISABLE_TOOLS"].split(",")
             )
