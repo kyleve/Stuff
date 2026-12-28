@@ -469,6 +469,7 @@ export const crosstownWalls = {
             vault: { height: 10.28, span: 17.65, offset: .65, finish: 'concrete' },
             base: {
                 kind: 'platform', courses: 10, bench: { offset: -4.5, finish: 'amber' },
+                directory: { offset: 0, face: 'removed' },
                 stone: { offset: -3, spacing: 13.5, step: { direction: 'down', after: 4 } },
             },
         }),
@@ -513,6 +514,27 @@ export const crosstownWalls = {
             ambient: .683,
             key: { x: 12, y: -1.7, spreadX: 8.7, spreadY: 6.3, color: [.62, .593, .611] },
             fill: { x: -7.6, y: 8.38, spreadX: 17.4, spreadY: 5.7, color: [.51, .46, .47] },
+        } as const,
+    },
+    clintonDirectory: {
+        ...band('Clinton–Washington · Schools', 'https://www.nycsubway.org/perl/show?899', '#818578', 2, {
+            ...hunter, edge: '#415660', glaze: '#e7e3e1', above: 10.7, sides: 4,
+            step: { direction: 'down', after: 4, stagger: 3 },
+            vault: { height: 6.1, span: 17.65, offset: 1, finish: 'concrete' },
+            base: {
+                kind: 'platform', courses: 10, bench: { offset: -4.8, finish: 'dark' },
+                directory: { offset: -.84, face: {
+                    left: ['CLINTON AV.', "ST. JOSEPH'S COLLEGE", 'BISHOP LOUGHLIN H.S.'],
+                    // Retain the wide gaps in the shorter column.
+                    right: ['WASHINGTON AV.', 'PRATT   INSTITUTE', 'ADELPHI  ACADEMY'],
+                } },
+                stone: { offset: -3, spacing: 13.5, step: { direction: 'down', after: 4 } },
+            },
+        }),
+        illumination: {
+            ambient: .302,
+            key: { x: -11.3, y: 4.6, spreadX: 8.2, spreadY: 9.2, color: [.421, .329, .204] },
+            fill: { x: 12.3, y: -.27, spreadX: 10.6, spreadY: 8.4, color: [1.203, 1.343, 1.70] },
         } as const,
     },
 };

@@ -128,7 +128,7 @@ export interface WallContext extends WallSubject {
     tile: WallTile;
     // Use the final edge of the mounted piece to cast its shadow.
     overhang: (shape: Polygon, color: string, elevation: number, shadow: Shadow) => void;
-    fired: (shape: Polygon, color: string, marks: Polygon[], ink: string) => void;
+    fired: (shape: Polygon, color: string, marks: Polygon[], ink: string, elevation?: number) => void;
     // Painted remnants continue over grout without a bevel of their own.
     stencil: (shape: Polygon, color: string) => void;
     white: string;

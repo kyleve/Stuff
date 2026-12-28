@@ -13,13 +13,15 @@ export interface Bench {
     finish: keyof typeof boards;
 }
 
+export const backHeight = 6.5;
+
 // The MTA's six-seat bench is 127 by 20 by 31 inches. In the
 // view across the tracks the ends span about 30 wall squares.
 // https://wnyc.org/story/286491-buy-your-own-authentic-wooden-subway-benches
 // https://www.nycsubway.org/perl/show?97213
 export function benchFrame({ offset, finish }: Bench, middle: number, floor: number, pitch: number) {
     const center = middle + offset * pitch;
-    return { finish, x: center - 15 * pitch, y: floor - 6.5 * pitch, width: 30 * pitch };
+    return { finish, x: center - 15 * pitch, y: floor - backHeight * pitch, width: 30 * pitch };
 }
 
 export function woodenBench({ tile, overhang }: WallContext, frame: ReturnType<typeof benchFrame>) {

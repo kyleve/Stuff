@@ -210,7 +210,7 @@ export const crosstown = [
     study('G35', 'Clinton–Washington · Bench bay', ['d1', 'Clinton_Washington_Crosstown_2_vc.jpg'], {
         ...clinton, background: 'clintonBench', wear: .42, gloss: .53, grout: '#b19b89',
         colors: { field: '#557659', letter: '#f3e5cf', outer: '#96aa84' },
-    }, 'The bench sits to the left of center. The curb and the green band both drop a course beyond the right edge.'),
+    }, 'Ten fixing holes and a faint outline remain above the bench. The curb and the green band drop together on the right.'),
     study('G35', 'Clinton–Washington · Clinton Av', ['1c', 'Clinton_Washington_Crosstown_3_vc.jpg'], {
         ...clinton, ...exit('CLINTON AVE', 'right'), background: 'clintonExit', grout: '#a39575',
         colors: { field: '#87a487', letter: '#f1e7d4', outer: '#a0aa7d' },
@@ -219,4 +219,8 @@ export const crosstown = [
         ...clinton, background: 'clintonStairs', wear: .17, gloss: .58, grout: '#90725a',
         colors: { field: '#657256', letter: '#e6d6b2', outer: '#918953' },
     }, 'At the foot of the stairs the green band turns down and ends four tiles beyond the name. This tablet has no exit arrow.'),
+    study('G35', 'Clinton–Washington · Schools in 1999', subwayPhoto(899), {
+        ...clinton, background: 'clintonDirectory', wear: .22, gloss: .45, grout: '#c8bab4',
+        colors: { field: '#57736e', letter: '#dfd0cd', outer: '#9da699' },
+    }, 'Red arrows point to two schools at each exit. The directory belongs to the wall and keeps its wording when you edit the tablet.'),
 ];

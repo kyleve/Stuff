@@ -141,10 +141,13 @@ void test('the pillar and steelwork stay fixed when the wallpaper reveals more p
     }
 });
 
-void test('a short sign keeps the whole bench in frame and clear of the artwork', () => {
+void test('a short sign leaves room for the bench and directory below an edited exit', () => {
     const design: Design = { ...initial, style: 'ind', tablet: 'indCrosstownCaption', text: 'I', background: 'greenpointBench' };
-    const extras: Design = { ...design, motif: 'monarch', directions: [{ text: 'QUEENS PLAZA', arrow: 'left' }] };
-    for (const edit of [design, extras]) {
+    const extras: Design = { ...design, motif: 'monarch', directions: [
+        { text: 'QUEENS PLAZA', arrow: 'left' }, { text: 'NEW YORK', arrow: 'right' },
+    ] };
+    const directory: Design = { ...design, background: 'clintonDirectory' };
+    for (const edit of [design, extras, directory, { ...extras, background: directory.background }]) {
         const sign = compose(edit, { margin: 0 });
         const frame = framing(sign, true);
         const boards = (mosaic: typeof sign) => mosaic.tiles.filter(t => t.wallSurface === 'wood' || t.wallSurface === 'uprightWood');
@@ -154,7 +157,17 @@ void test('a short sign keeps the whole bench in frame and clear of the artwork'
             assert.ok(board.shape.every(([x, y]) => x >= frame.x && x <= frame.x + frame.width &&
                 y > sign.bounds.y + sign.bounds.height && y <= frame.y + frame.height));
         }
-        assert.deepEqual(boards(compose(edit, { wallpaper: devices.phone })), bench);
+        const wallpaper = compose(edit, { wallpaper: devices.phone });
+        assert.deepEqual(boards(wallpaper), bench);
+        if (edit.background === 'clintonDirectory') {
+            const panel = (mosaic: typeof sign) => mosaic.tiles.filter(t => t.wallSurface === 'ink');
+            const top = Math.min(...bench.flatMap(board => board.shape.map(([, y]) => y)));
+            const letters = panel(sign);
+            assert.ok(letters.length);
+            assert.ok(letters.every(t => t.shape.every(([x, y]) => x >= frame.x && x <= frame.x + frame.width &&
+                y > sign.bounds.y + sign.bounds.height && y < top)));
+            assert.deepEqual(panel(wallpaper), letters);
+        }
     }
 });
 

@@ -16,8 +16,8 @@ export function stoneTop({ sign, bounds }: WallSubject, pitch: number, courses =
 
 // The slabs with the paired slots stand about half a course
 // taller than the plain base. Seats and stairs stand on the paving.
-export function platformFloor(curb: number, pitch: number, stone?: PlatformStone) {
-    return curb + (stone ? 2.45 : 2) * pitch;
+export function curbHeight(stone?: PlatformStone) {
+    return stone ? 2.45 : 2;
 }
 
 // The wall ends on a stone curb. Tall wallpaper crops can also reveal
@@ -26,7 +26,7 @@ export function stoneBase(context: WallContext, pitch: number, top = stoneTop(co
     const { crop, sign, tile } = context;
     const floor = crop.y + crop.height;
     if (top - pitch >= floor) return;
-    const paving = platformFloor(top, pitch, stone);
+    const paving = top + curbHeight(stone) * pitch;
     if (stone) graniteCurb(context, pitch, top, paving, stone);
     if (top >= floor) return;
     const width = 6 * pitch;

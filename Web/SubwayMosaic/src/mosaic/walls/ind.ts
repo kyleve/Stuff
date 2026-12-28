@@ -1,20 +1,24 @@
 import { rectangle } from '../../rendering/geometry.ts';
-import { platformFloor, stoneBase, stoneTop } from './stone.ts';
+import { curbHeight, stoneBase, stoneTop } from './stone.ts';
 import { disc, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 import { hospital, hospitalEdge } from './hospital.ts';
 import { trackBays, trackFoot, trackOpening } from './trackside.ts';
 import { pennConduit, pennNumbers, tubeRail } from './penn.ts';
 import { broadwayPipe } from './broadway-pipe.ts';
 import { captionBays } from './caption-bays.ts';
-import { benchFrame, woodenBench } from './bench.ts';
+import { directory } from './directory.ts';
+import { backHeight, benchFrame, woodenBench } from './bench.ts';
 import { vault } from './vault.ts';
 import { stripeLayout } from './stripe.ts';
 import { indWalls, type IndWall } from './ind-catalog.ts';
 
 export function indWall(id: IndWall, subject: WallSubject): Wall {
-    const { sign, bounds } = subject;
+    const { sign } = subject;
     const wall = indWalls[id];
     const { pitch, sides, below, grid, base } = wall;
+    const platform = base?.kind === 'platform' ? base : undefined;
+    const panel = platform?.directory && directory(subject, platform.directory);
+    const bounds = panel?.bounds ?? subject.bounds;
     const stripe = stripeLayout(wall, sign);
     const bays = captionBays(subject, wall.repeat, stripe.foot);
     // A stairway can be much closer to one end than the other.
@@ -34,11 +38,12 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
     const right = id === 'elmhurstHospital' ? hospitalEdge(subject) + 15 * pitch : wallEnd;
     // The bench has a fixed size even when a different name fills
     // the tablet. Leave a complete white course below any exit or motif.
-    const platform = base?.kind === 'platform' ? base : undefined;
     const seat = platform?.bench;
+    const height = curbHeight(platform?.stone);
+    const clearance = seat ? backHeight + 1 - height : 2;
     const curb = base?.kind === 'track' ? trackFoot(subject)
-        : Math.max(stoneTop(subject, pitch, platform?.courses, seat ? 6 : 2), bays?.curb ?? -Infinity);
-    const paving = platformFloor(curb, pitch, platform?.stone);
+        : Math.max(stoneTop({ ...subject, bounds }, pitch, platform?.courses, clearance), bays?.curb ?? -Infinity);
+    const paving = curb + height * pitch;
     const bench = seat && benchFrame(seat, sign.x + sign.width / 2, paving, pitch);
     const left = margin('left'), end = margin('right');
     const x = bench ? Math.min(bounds.x - left, bench.x - pitch) : bounds.x - left;
@@ -52,6 +57,7 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
             drawWall(id, context, stripe.top);
             if (base?.kind === 'track') trackBays(context, base, curb);
             else stoneBase(context, pitch, curb, platform?.stone);
+            panel?.draw(context);
             if (bench) woodenBench(context, bench);
         },
     };

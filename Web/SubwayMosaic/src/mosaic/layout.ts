@@ -319,7 +319,7 @@ export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
             const piece = backdrop(shape, 'wall', elevation, undefined, { color, surface: 'plaster' });
             overhangs.push({ shape: piece.shape, shadow });
         },
-        fired: (shape, color, marks, pigment) => backdrop(shape, 'wall', 0, marks, { color, pigment }),
+        fired: (shape, color, marks, pigment, level) => backdrop(shape, 'wall', level, marks, { color, pigment }),
         stencil: (shape, color) => backdrop(shape, 'print', 0, undefined, { color }),
     }, backdrop);
     mosaic.tiles = wall.concat(tiles);
