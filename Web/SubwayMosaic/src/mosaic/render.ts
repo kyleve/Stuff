@@ -343,7 +343,7 @@ function paintTiles(
                         (.16 + 1.83 * tile.gloss ** 2) * spot ** 3;
                 }
             }
-            if (platform && glints && !caption && !cast) {
+            if (platform && glints && !cast) {
                 // Light from the far platform survives a shadow on
                 // the wall. Send it to the shader separately from the dye.
                 const hit = platform(tile, x, y, u, v, cloud, rough, glass);

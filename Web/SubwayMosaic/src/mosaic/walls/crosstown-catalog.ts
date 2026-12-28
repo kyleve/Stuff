@@ -13,6 +13,9 @@ const posters = {
     ...hunter, gap: 0, sides: 7, tubeHeight: 3.7, repeat: { columns: 21, panel: 'posters' },
 } as const;
 
+const flushingSides = { columns: 28, group: 'sides', name: 'FLUSHING', first: 19 } as const;
+const classonLeft = { columns: 27, group: 'left', name: 'CLASSON', first: 22.5 } as const;
+
 const myrtle = { ...hunter, glaze: '#e7dcd9', edge: '#2e6864', beside: 0, endGap: 1, sides: 4 } as const;
 
 export const crosstownWalls = {
@@ -183,7 +186,7 @@ export const crosstownWalls = {
     },
     flushingName: {
         ...band('Flushing Av · Name tablet', 'Flushing_Avenue_Station_Mosaic_Tile.jpg', '#728265', 2, {
-            ...hunter, edge: '#305746', glaze: '#e9ddd6', sides: 2, below: 4, repeat: 'flushingSides',
+            ...hunter, edge: '#305746', glaze: '#e9ddd6', sides: 2, below: 4, repeat: flushingSides,
             vault: { height: 5.55, span: 14, offset: -.8, finish: 'cream' },
         }),
         reflection: {
@@ -194,7 +197,7 @@ export const crosstownWalls = {
     },
     flushingStep: {
         ...band('Flushing Av · 1999', 'https://www.nycsubway.org/perl/show?904', '#748372', 2, {
-            ...hunter, sides: 8, edge: '#202f3a', glaze: '#f8eeef', repeat: 'flushingSides',
+            ...hunter, sides: 8, edge: '#202f3a', glaze: '#f8eeef', repeat: flushingSides,
             vault: { height: 6.1, span: 14, offset: 1.1, finish: 'concrete' }, above: 8.65,
             step: { after: 2, direction: 'up', stagger: 2 },
         }),
@@ -209,7 +212,7 @@ export const crosstownWalls = {
     },
     flushingBench: {
         ...band('Flushing Av · Queens-bound', 'Flushing_Avenue_-_Queens_Bound_Platform.jpg', '#546043', 2, {
-            ...hunter, edge: '#547469', glaze: '#e5ded2', sides: 2, repeat: 'flushingSides',
+            ...hunter, edge: '#547469', glaze: '#e5ded2', sides: 2, repeat: flushingSides,
             base: { kind: 'platform', courses: 13, bench: { offset: -9, finish: 'worn' } },
             vault: { height: 5.54, span: 14, offset: 4, finish: 'cream' },
         }),
@@ -226,7 +229,7 @@ export const crosstownWalls = {
     flushingBoards: {
         ...band('Flushing Av · Poster boards', 'https://www.nycsubway.org/perl/show?24269', '#92a359', 2, {
             ...hunter, sides: 33, edge: '#335e4a', tubeHeight: 3.7, glaze: '#f1ebdb',
-            repeat: 'flushingRow',
+            repeat: { columns: 28, group: 'row' },
         }),
         reflection: {
             target: 'platform' as const, main: { course: 1.96, power: 2.36, slope: .008 },
@@ -332,7 +335,7 @@ export const crosstownWalls = {
     },
     classonEarly: {
         ...band('Classon Av · 1999', 'https://www.nycsubway.org/perl/show?897', '#72887d', 2, {
-            ...hunter, glaze: '#f5f2f7', edge: '#1e3c45', above: 8.2, sides: 6,
+            ...hunter, glaze: '#f5f2f7', edge: '#1e3c45', above: 8.2, sides: 6, repeat: classonLeft,
             vault: { height: 5.6, span: 14, offset: -.9, finish: 'concrete' },
         }),
         reflection: {
@@ -360,6 +363,22 @@ export const crosstownWalls = {
             ambient: .192,
             key: { x: -8, y: 2.6, spreadX: 10, spreadY: 6.6, color: [.43, .31, .28] },
             fill: { x: 8.2, y: .1, spreadX: 12, spreadY: 7.8, color: [.21, .13, .16] },
+        } as const,
+    },
+    classonBoards: {
+        ...band('Classon Av · Poster boards', 'Classon_Av_IND_SB_plat_jeh.jpg', '#908e54', 2, {
+            ...hunter, sides: 32, above: 9.55, edge: '#556137', tubeHeight: 7.48, glaze: '#e2d1b3',
+            repeat: { columns: 27, group: 'row' },
+            vault: { height: 7.6, span: 14, offset: 6.85, finish: 'amber' },
+        }),
+        reflection: {
+            target: 'platform' as const, main: { course: .151, power: 3.87, slope: .012, span: { center: -.33, radius: 15.02 } },
+            second: { course: .58, power: 4.28, slope: -.029, span: { center: 27.1, radius: 9.79 } },
+        },
+        illumination: {
+            ambient: .164,
+            key: { x: -7.2, y: -.28, spreadX: 27, spreadY: 7.2, color: [.371, .287, .13] },
+            fill: { x: 27, y: -1.8, spreadX: 17, spreadY: 8, color: [.319, .24, .108] },
         } as const,
     },
 };

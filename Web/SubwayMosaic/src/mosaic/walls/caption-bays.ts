@@ -9,7 +9,12 @@ interface RepeatedCaption {
     panel?: 'posters' | 'inset';
 }
 
-export type CaptionBays = RepeatedCaption | 'greenpointPair' | 'flushingRow' | 'flushingSides';
+type GroupedPosters = { columns: number } & (
+    | { group: 'row' }
+    | { group: 'sides' | 'left'; name: string; first: number }
+);
+
+export type CaptionBays = RepeatedCaption | 'greenpointPair' | GroupedPosters;
 
 interface Layout {
     margin?: number;
@@ -21,9 +26,10 @@ interface Layout {
 type Foot = (x: number) => number;
 
 export function captionBays(
-    { sign, bounds }: WallSubject, bays: CaptionBays | undefined, foot: Foot,
+    subject: WallSubject, bays: CaptionBays | undefined, foot: Foot,
 ): Layout | undefined {
     if (!bays) return;
+    const { sign, bounds } = subject;
     if (bays === 'greenpointPair') {
         // In the bench bay only the left caption sits above the step.
         return {
@@ -37,8 +43,7 @@ export function captionBays(
     // Leave a clear course between any added exit strip and the
     // posters. Keep the boards on the original joints after an edit.
     const bottom = sign.y + Math.round((bounds.y + bounds.height - sign.y) / pitch) * pitch;
-    if (bays === 'flushingRow') return flushingRow(sign, bottom);
-    if (bays === 'flushingSides') return flushingSides(sign, bounds, foot);
+    if ('group' in bays) return posterGroup(subject, bays, bottom, foot);
     const { panel, columns, neighbor } = bays;
     const boards = panel === 'posters' ? posterBoards(sign.x, bottom + 3 * pitch, columns)
         : panel === 'inset' ? framedPanels(sign.x, bottom + 1.5 * pitch, columns) : undefined;
@@ -105,63 +110,67 @@ function posterBoards(left: number, top: number, columns: number) {
     };
 }
 
-// The middle board spans two poster widths. The short captions sit
-// above the three centers. The fourth space is for a full-size tablet.
+// The wide board sits between two single ones. The fourth space
+// holds a full-size name tablet. Flushing uses 28 columns between
+// centers and Classon uses 27.
 // https://www.nycsubway.org/perl/show?24269
-// https://commons.wikimedia.org/wiki/File:Flushing_Avenue_-_Queens_Bound_Platform.jpg
-const span = 28 * pitch;
-const period = 4 * span;
-const rows = 10.5;
-const half = span + 7.5 * pitch;
-
-function flushingGroup(context: WallContext, center: number, top: number, label: (x: number) => void) {
-    const { crop } = context;
-    for (const offset of [-span, 0, span]) {
-        const cols = offset ? 15 : 31;
-        const x = center + offset;
-        const left = x - cols * pitch / 2;
-        if (left < crop.x + crop.width && left + cols * pitch > crop.x) {
-            board(context, left, top, cols, rows);
-        }
-        label(x);
-    }
-}
-
-function flushingRow(sign: WallSubject['sign'], bottom: number): Layout {
-    const top = bottom + 1.5 * pitch;
-    return {
-        margin: half + pitch - sign.width / 2,
-        preview: top + rows * pitch,
-        curb: top + (rows + 4) * pitch,
-        draw(context) {
-            const { crop, caption } = context;
-            const center = sign.x + sign.width / 2;
-            const first = Math.floor((crop.x - center + period / 2) / period);
-            for (let i = first; center + (i - .5) * period < crop.x + crop.width; i++) {
-                flushingGroup(context, center + i * period, top, cx => {
-                    if (Math.abs(cx - center) < pitch || !caption || sign.width >= span) return;
-                    plate(context, cx - sign.width / 2, sign.y);
-                });
+// https://commons.wikimedia.org/wiki/File:Classon_Av_IND_SB_plat_jeh.jpg
+function posterGroup(
+    { sign, bounds }: WallSubject, bays: GroupedPosters, bottom: number, foot: Foot,
+): Layout {
+    const span = bays.columns * pitch;
+    const period = 4 * span;
+    const half = span + 7.5 * pitch;
+    const rows = 10.5;
+    function group(context: WallContext, center: number, label: (x: number) => number) {
+        const { crop } = context;
+        for (const offset of [-span, 0, span]) {
+            const cols = offset ? 15 : 31;
+            const x = center + offset;
+            const left = x - cols * pitch / 2;
+            const top = label(x);
+            if (left < crop.x + crop.width && left + cols * pitch > crop.x) {
+                board(context, left, top, cols, rows);
             }
-        },
-    };
-}
-
-function flushingSides(sign: WallSubject['sign'], bounds: WallSubject['bounds'], foot: Foot): Layout {
+        }
+    }
+    if (bays.group === 'row') {
+        const top = bottom + 1.5 * pitch;
+        return {
+            margin: half + pitch - sign.width / 2,
+            preview: top + rows * pitch,
+            curb: top + (rows + 4) * pitch,
+            draw(context) {
+                const { crop, caption } = context;
+                const center = sign.x + sign.width / 2;
+                const first = Math.floor((crop.x - center + period / 2) / period);
+                for (let i = first; center + (i - .5) * period < crop.x + crop.width; i++) {
+                    group(context, center + i * period, x => {
+                        if (Math.abs(x - center) >= pitch && caption && sign.width < span) {
+                            plate(context, x - sign.width / 2, sign.y);
+                        }
+                        return top;
+                    });
+                }
+            },
+        };
+    }
+    // A full-size tablet may have a long exit under it. Measure
+    // from the outer edge of both, aligned to the original wall grid.
     const left = sign.x + Math.round((bounds.x - sign.x) / pitch) * pitch;
     const end = sign.x + Math.round((bounds.x + bounds.width - sign.x) / pitch) * pitch;
     return {
         curb: sign.y + 17 * pitch,
         draw(context) {
             const { crop } = context;
-            for (const side of [-1, 1]) {
+            for (const side of bays.group === 'left' ? [-1] : [-1, 1]) {
                 const edge = side < 0 ? left : end;
                 const distance = side < 0 ? edge - crop.x : crop.x + crop.width - edge;
-                for (let d = span + 19 * pitch; d - half < distance; d += period) {
-                    const center = edge + side * d;
-                    const y = foot(center) + pitch;
-                    flushingGroup(context, center, y + 2.5 * pitch, cx => {
-                        firedNumber(context, 'FLUSHING', cx, y, 'indCrosstownCaption');
+                for (let d = span + bays.first * pitch; d - half < distance; d += period) {
+                    group(context, edge + side * d, x => {
+                        const y = foot(x) + pitch;
+                        firedNumber(context, bays.name, x, y, 'indCrosstownCaption');
+                        return y + 2.5 * pitch;
                     });
                 }
             }

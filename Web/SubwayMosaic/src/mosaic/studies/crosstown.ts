@@ -185,4 +185,7 @@ export const crosstown = [
         ...classon, background: 'classonBench', wear: .32, gloss: .48, grout: '#5c4f48',
         colors: { field: '#63796c', letter: '#c3b5ae', outer: '#87956d' },
     }, 'The warm light in a 2009 view catches the upper edges of the letters above a wooden bench.'),
+    study('G34', 'Classon Av · Short caption', ['49', 'Classon_Av_IND_SB_plat_jeh.jpg'], caption('classonBoards', 'CLASSON', {
+        colors: { field: '#655336', letter: '#fff8e9' }, wear: .24, gloss: .65, grout: '#c6b496',
+    }), 'The white reflection crosses CLASSON over the double poster board. The next caption sits above a single board.'),
 ];

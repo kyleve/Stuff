@@ -11,7 +11,7 @@ export function platformGlint(mosaic: Mosaic, source: PlatformLight, energy: num
     const middle = mosaic.width / 2;
     const soft = source.diffuserHeight;
     const spread = soft ? 4 / (soft * soft) : 9.4;
-    const porcelain = soft ? 2.7 : 35;
+    const porcelain = soft ? 2.7 : 23;
     const polished = source.polishedLetters;
     const power = 2.1 * (mosaic.design.gloss ?? .5) * energy / (.51 + energy);
 
@@ -35,7 +35,7 @@ export function platformGlint(mosaic: Mosaic, source: PlatformLight, energy: num
         const along = (x - middle) / mosaic.wallTile.width;
         const ripple = glass ? .22 * cloud + .34 * noise(x * .105, y * .2)
             : soft ? .1 * rough + .24 * u * tile.tiltX + .18 * cloud + .104 * noise(.76 * x, 2.13 * y)
-                : .042 * rough + .11 * u * tile.tiltX + .038 * cloud;
+                : .095 * rough + .187 * u * tile.tiltX + .065 * cloud + .115 * noise(.88 * x, 1.6 * y);
         const level = (y + mosaic.inset) / mosaic.wallTile.height + tile.tiltY * .46 + ripple;
         const light = main(along, level, glass) + (second ? second(along, level, glass) : 0);
         if (light < (soft ? .008 : .05)) return 0;
