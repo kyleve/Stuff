@@ -2,7 +2,7 @@ import { canarsieWalls, trackWalls } from './canarsie-catalog.ts';
 import { eighthWalls } from './eighth-catalog.ts';
 import { midtownWalls } from './midtown-catalog.ts';
 import { museumWalls } from './museum-catalog.ts';
-import type { BandLight, Fixture, MountedFixture, PlatformLight, WallLighting } from './geometry.ts';
+import type { BandLight, Fixture, MountedFixture, PlatformLight, WallFinish, WallLighting } from './geometry.ts';
 import type { Vault } from './vault.ts';
 import { landingWalls } from './landing-catalog.ts';
 import { indWalls } from './ind-catalog.ts';
@@ -74,7 +74,7 @@ export interface WallInfo {
     title: string;
     photo: string;
     glaze?: string;
-    surface?: 'track' | 'satin';
+    surface?: WallFinish<'track' | 'satin'>;
     illumination?: WallLighting;
     // Blur the wall below this elevation. The radius in drawing
     // units determines how much of the scene a crop must retain.

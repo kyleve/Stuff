@@ -4,6 +4,7 @@ import type { DowntownSetting } from './downtown.ts';
 // must survive a wall change, including in an older shared link.
 export type NameFace = 'tablet' | 'queens' | 'steinway' | 'eighth' | 'harlem' | 'midtown' | 'fourteenth' | 'concourse' | 'brick' | 'tightBrick' | 'unruled';
 export type Spacing = NameFace | 'soldier' | 'lower';
+export type PassageSetting = 'garden' | 'street' | 'church';
 export type StairArrow = 'left' | 'right' | 'both' | 'compact';
 
 export interface GlassField {
@@ -42,7 +43,7 @@ export type Frame = {
     | { form: 'lower'; face: 'eighth'; spacing: 'lower'; stacked: boolean }
     | { form: 'squares'; arrangement?: 'spaced' | 'framed' }
     | { form: 'band'; row: 0 | 1 | 2 }
-    | { form: 'passage'; shaft: 'split' | 'below'; arrow: 'left' | 'right' }
+    | { form: 'passage'; setting: PassageSetting; arrow: 'left' | 'right' }
     | { form: 'guide'; arrow: 'left' | 'right' }
     | { form: 'stair'; arrow: StairArrow }
     | { form: 'transfer'; setting: 'below' | 'street' | 'inline' | 'steinway' | 'underpass'; arrow: 'left' | 'right' }
@@ -103,10 +104,12 @@ const frames = {
     },
     indPenn: { ...penn, title: 'Penn Station', border: 'double' },
     indPennEarly: { ...penn, title: 'Penn Station, single border', border: 'single' },
-    indGardenLeft: { ...passage, title: 'Garden arrow left', shaft: 'split', arrow: 'left' },
-    indGardenRight: { ...passage, title: 'Garden arrow right', shaft: 'split', arrow: 'right' },
-    indPennLeft: { ...passage, title: '33 St arrow left', shaft: 'below', arrow: 'left' },
-    indPennRight: { ...passage, title: '33 St arrow right', shaft: 'below', arrow: 'right' },
+    indGardenLeft: { ...passage, title: 'Garden arrow left', setting: 'garden', arrow: 'left' },
+    indGardenRight: { ...passage, title: 'Garden arrow right', setting: 'garden', arrow: 'right' },
+    indChurchLeft: { ...passage, finish: 'fine', title: 'St Pauls Church arrow left', setting: 'church', arrow: 'left' },
+    indChurchRight: { ...passage, finish: 'fine', title: 'St Pauls Church arrow right', setting: 'church', arrow: 'right' },
+    indPennLeft: { ...passage, title: '33 St arrow left', setting: 'street', arrow: 'left' },
+    indPennRight: { ...passage, title: '33 St arrow right', setting: 'street', arrow: 'right' },
     indHarlem: { ...eighth, title: 'Harlem wide spacing', face: 'harlem' },
     indGreenpoint: { ...crosstown, title: 'Crosstown, northern section', setting: 'north' },
     indMetropolitan: { ...crosstown, title: 'Metropolitan Avenue', setting: 'metropolitan', exit: 'long' },
@@ -170,7 +173,7 @@ export const indTablets = Object.fromEntries(
 ) as Record<IndTablet, string>;
 
 export function hasRim(frame?: Frame) {
-    return frame?.form === 'penn' && frame.border === 'double' || frame?.form === 'passage' && frame.shaft === 'split';
+    return frame?.form === 'penn' && frame.border === 'double' || frame?.form === 'passage' && frame.setting === 'garden';
 }
 
 export function isIndTablet(id?: string): id is IndTablet {

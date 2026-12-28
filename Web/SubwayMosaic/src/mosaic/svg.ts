@@ -56,11 +56,11 @@ const joint = .075;
 
 function outline(tile: Tile) {
     if (tile.material === 'print' || tile.material === 'mortar' || tile.stencil || tile.wallSurface === 'ink' || seamless(tile.wallSurface)) return ' stroke="none"';
-    if (tile.grout) return ' stroke="' + hex(...tile.grout) + '"';
     if (tile.ceramicJoint) return ` stroke-width="${round(tile.ceramicJoint)}"`;
     if (tile.glass) return ` stroke-width="${round(tile.glass.joint * tile.glass.pitch)}"`;
-    if (tile.wallSurface === 'smalti') return ` stroke-width="${round(joint * smaltiPitch)}"`;
-    return '';
+    const color = tile.grout ? ' stroke="' + hex(...tile.grout) + '"' : '';
+    if (tile.wallSurface === 'smalti') return color + ` stroke-width="${round(joint * smaltiPitch)}"`;
+    return color;
 }
 
 export function svg(mosaic: Mosaic, view: View, wall: boolean): string {

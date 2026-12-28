@@ -3,6 +3,7 @@ import { curbHeight, stoneBase, stoneTop } from './stone.ts';
 import { disc, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 import { hospital, hospitalEdge } from './hospital.ts';
 import { trackBays, trackDetails, trackFoot, trackOpening } from './trackside.ts';
+import { churchPassage } from './church-passage.ts';
 import { pennConduit, pennNumbers, tubeRail } from './penn.ts';
 import { broadwayPipe } from './broadway-pipe.ts';
 import { canalMezzanine } from './canal-mezzanine.ts';
@@ -115,6 +116,7 @@ function drawWall(id: IndWall, context: WallContext, top: number, horizon?: numb
     if (id === 'pennRed') pennConduit(context, top);
     if ('fixture' in wall) tubeRail(context, pitch, !!wall.vault);
     if (wall.vault) vault(context, wall.vault, horizon);
+    if (id === 'churchWire' || id === 'churchEyes') churchPassage(context, id === 'churchWire');
     if (id === 'springRight') springPoster(context);
     if (id === 'springVandam') vandamRepairs(context);
     if (id === 'springCharlton') springConduit(context, top);

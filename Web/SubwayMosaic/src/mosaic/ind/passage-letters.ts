@@ -1,4 +1,6 @@
 import { curve, rectangle, type Polygon } from '../../rendering/geometry.ts';
+import { churchLetter } from './church-letters.ts';
+import type { PassageSetting } from './frames.ts';
 import { compactLetter } from './compact-letters.ts';
 import { gridLetter } from '../ind.ts';
 import { ordinalKeys } from '../design.ts';
@@ -117,7 +119,9 @@ function garden(key: string): { width: number; face: Polygon[] } {
     }
 }
 
-function gap(a: string, b: string, split: boolean) {
+function gap(a: string, b: string, setting: PassageSetting) {
+    const split = setting === 'garden';
+    if (setting === 'church' && (a + b === 'PA' || a + b === 'AU')) return 0;
     if (!a || a === ' ' || b === ' ') return 0;
     if (!split && (b === '.' || a + b === 'ST')) return 0;
     if (split && ['MA', 'AD', 'GA', 'AR', 'UA'].includes(a + b)) return 0;
@@ -127,13 +131,15 @@ function gap(a: string, b: string, split: boolean) {
 // Total clearance in columns, split between the two ends of each line.
 export const gardenClearance = { upper: 12, shaft: 28 };
 
-export function passageLine(text: string, shaft: 'below' | 'split') {
-    const split = shaft === 'split';
+export function passageLine(text: string, setting: PassageSetting) {
+    const split = setting === 'garden';
     const keys = ordinalKeys(text);
     let width = 0;
     const letters = keys.map((key, i) => {
-        const x = width + gap(keys[i - 1], key, split);
-        const glyph = split ? garden(key) : street(key);
+        const x = width + gap(keys[i - 1], key, setting);
+        const glyph = split ? garden(key)
+            : setting === 'church' ? churchLetter(key, keys[i - 1], keys[i + 1]) ?? street(key)
+                : street(key);
         width = x + glyph.width;
         return { key, x, glyph };
     });

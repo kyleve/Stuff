@@ -155,6 +155,11 @@ renderings('IND Hudson Terminal', {
     hudsonRetile: 'mosaic/World Trade Center · Retiling in 1998',
 });
 
+renderings('IND Church passage', {
+    churchWire: 'mosaic/World Trade Center · St Pauls Church in 1998',
+    churchEyes: 'mosaic/World Trade Center · St Pauls Church in 1999',
+});
+
 renderings('IND Penn Station', {
     penn: 'mosaic/34 St – Penn Station',
     pennLights: 'mosaic/34 St · Across the tracks',

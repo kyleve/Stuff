@@ -185,7 +185,7 @@ function measureRows(text: string, design: Lettering, layout: Design['layout']):
     if (design.tablet === 'mosaicPier') return { upper: pierLine(text) };
     const frame = indFrame(design.tablet);
     switch (frame?.form) {
-        case 'passage': return { upper: passageLine(text, frame.shaft) };
+        case 'passage': return { upper: passageLine(text, frame.setting) };
         case 'band': return { upper: bandLine(text) };
         case 'ribbon': return { upper: ribbonLine(text) };
         case 'marker': return { upper: markerLine(text) };

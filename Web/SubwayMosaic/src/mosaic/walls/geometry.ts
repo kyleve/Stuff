@@ -24,9 +24,16 @@ export function wooden(surface: WallSurface | undefined) {
 
 // Replacement tile can have fresh mortar next to the original,
 // blackened joints. Keep that distinction on the installed piece.
+// Newly installed porcelain can have much paler grout than the
+// older name beside it. Otherwise use the editor's grout choice.
+export type WallFinish<T extends WallSurface = WallSurface> = T | {
+    surface: T;
+    grout: readonly [number, number, number];
+};
+
 export type WallTile = (
     shape: Polygon, color: string, elevation?: number,
-    finish?: WallSurface | { surface: WallSurface; grout: readonly [number, number, number] },
+    finish?: WallFinish,
 ) => void;
 
 // Stencils multiply the color of the tile under them. This channel

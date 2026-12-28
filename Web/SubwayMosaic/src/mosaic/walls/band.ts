@@ -7,7 +7,7 @@ import type { Underpass } from './underpass.ts';
 import type { Bench } from './bench.ts';
 import type { Vault } from './vault.ts';
 import type { CaptionBays } from './caption-bays.ts';
-import { indSquare, type BandLight, type Column, type PlatformLight, type UpperBond, type WallLighting } from './geometry.ts';
+import { indSquare, type BandLight, type Column, type PlatformLight, type UpperBond, type WallFinish, type WallLighting } from './geometry.ts';
 
 const commons = 'https://commons.wikimedia.org/wiki/File:';
 const black = '#17171a';
@@ -49,7 +49,7 @@ export function band(title: string, file: string, fill: string, palette: number,
     base?: Platform | TrackBays | Partition;
     step?: Step; reflection?: BandLight | PlatformLight; illumination?: WallLighting;
     repairs?: readonly Repair[];
-    glaze?: string; tubeHeight?: number; surface?: 'track' | 'satin'; bandSurface?: 'glazed' | 'satin';
+    glaze?: string; tubeHeight?: number; surface?: WallFinish<'track' | 'satin'>; bandSurface?: 'glazed' | 'satin';
 } & (
     | { gap?: number; beside?: never; endGap?: never; stop?: Column }
     | { beside: number; gap?: never; endGap?: number; stop?: never }

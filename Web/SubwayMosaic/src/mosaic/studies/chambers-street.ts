@@ -26,4 +26,12 @@ export const chambersStreet = [
         tablet: 'indHudson', wear: .28, light: .31, gloss: .58, grout: '#493c43',
         colors: { field: '#120d18', letter: '#e7e1e4' },
     }), 'New blue-purple tile meets the original prune band. The utility box sits just left of the name here so you can edit the H it hides in the photograph.'),
+    study('E01', 'World Trade Center · St Pauls Church in 1998', subwayPhoto(760), ind('churchWire', 'ST PAULS CHURCH', {
+        tablet: 'indChurchLeft', wear: .08, light: .31, gloss: .62, grout: '#bbafb1',
+        colors: { field: '#28182a', letter: '#e8e1da', outer: '#201827' },
+    }), 'The arrow points left in the corridor next to the E platform. A silver conduit crosses the wall above it. Look for a red patch beside the sign.'),
+    study('E01', 'World Trade Center · St Pauls Church in 1999', subwayPhoto(813), ind('churchEyes', 'ST PAULS CHURCH', {
+        tablet: 'indChurchLeft', wear: .08, light: .34, gloss: .55, grout: '#786576',
+        colors: { field: '#1d1426', letter: '#dfd7ce', outer: '#21162a' },
+    }), 'Two eyes flank the same arrow seven months later. The eyes here are original studies of Oculus by Kristin Jones and Andrew Ginzel.'),
 ];
