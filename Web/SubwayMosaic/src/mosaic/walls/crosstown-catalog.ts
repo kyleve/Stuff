@@ -5,6 +5,7 @@ const court = { ...polishedBand, glaze: '#d0ccb9', edge: '#131316', surface: 'tr
 const alst = { ...court, glaze: '#e6e3e1', edge: '#151e25' };
 
 const hunter = { tubeHeight: 4.1, edge: '#121419', glaze: '#f5f1ec', surface: 'track' } as const;
+const twins = { left: 'GREENPT', right: 'GREENPT', gap: 1 };
 const nassau = { ...hunter, glaze: '#d4cdbf', tubeHeight: 4.5 };
 
 // At Greenpoint and Nassau the small inscriptions touch the
@@ -69,8 +70,8 @@ export const crosstownWalls = {
     },
     greenpointBench: {
         ...band('Greenpoint Av · Wood bench', 'https://www.nycsubway.org/perl/show?97213', '#213f1c', 2, {
-            ...hunter, glaze: '#e3d6ab', gap: 2, sides: 9, step: { before: 1, direction: 'down', stagger: 3 },
-            base: { kind: 'platform', courses: 12, bench: { offset: -1, finish: 'dark' } }, repeat: 'greenpointPair',
+            ...hunter, glaze: '#e3d6ab', gap: 2, step: { before: 1, direction: 'down', stagger: 3 },
+            base: { kind: 'platform', courses: 12, bench: { offset: -1, finish: 'dark' } }, repeat: twins,
             vault: { height: 6.55, span: 14.5, offset: -.7, finish: 'amber' }, above: 9.6,
         }),
         reflection: {
@@ -86,7 +87,7 @@ export const crosstownWalls = {
     },
     greenpointPair: {
         ...band('Greenpoint Av · Twin captions', 'https://www.nycsubway.org/perl/show?122265', '#43695e', 2, {
-            ...hunter, glaze: '#ccc9bd', edge: '#242733', sides: 9, base: { kind: 'platform', courses: 12 }, repeat: 'greenpointPair',
+            ...hunter, glaze: '#ccc9bd', edge: '#242733', base: { kind: 'platform', courses: 12 }, repeat: twins,
         }),
         reflection: {
             target: 'platform' as const, main: { course: -1.14, power: 2.62, slope: .009 },

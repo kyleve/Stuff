@@ -21,7 +21,13 @@ interface CaptionPair {
     covers: { center: number; spacing: number };
 }
 
-export type CaptionBays = RepeatedCaption | 'greenpointPair' | GroupedPosters | CaptionPair;
+interface FlankingCaptions {
+    left: string;
+    right: string;
+    gap: number;
+}
+
+export type CaptionBays = RepeatedCaption | FlankingCaptions | GroupedPosters | CaptionPair;
 
 interface Layout {
     margin?: { left: number; right: number };
@@ -37,13 +43,17 @@ export function captionBays(
 ): Layout | undefined {
     if (!bays) return;
     const { sign, bounds } = subject;
-    if (bays === 'greenpointPair') {
-        // In the bench bay only the left caption sits above the step.
+    if ('left' in bays) {
+        // Only the left caption at the Greenpoint bench sits above
+        // the step. Leave one white square past each inscription.
+        const { left, right, gap } = bays;
+        const a = sign.x - (gap + left.length / 2) * pitch;
+        const b = sign.x + sign.width + (gap + right.length / 2) * pitch;
         return {
+            margin: { left: (gap + left.length + 1) * pitch, right: (gap + right.length + 1) * pitch },
             draw(context) {
-                for (const x of [sign.x - 4.5 * pitch, sign.x + sign.width + 4.5 * pitch]) {
-                    firedNumber(context, 'GREENPT', x, foot(x), 'indCrosstownCaption');
-                }
+                firedNumber(context, left, a, foot(a), 'indCrosstownCaption');
+                firedNumber(context, right, b, foot(b), 'indCrosstownCaption');
             },
         };
     }
