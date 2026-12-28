@@ -316,6 +316,26 @@ void test('a tall tablet can reveal the rear handrail before the front guard ent
     assert.deepEqual(rails(crop), rails(tall));
 });
 
+void test('a single caption on the Canal St mezzanine leaves the poster above the curb', () => {
+    const { design } = stations.find(s => s.design.background === 'canalStep')!;
+    const wall = compose({ ...design, background: 'canalUptown', fullPlatform: true });
+    const poster = wall.overhangs.find(o => o.shadow.kind === 'upright')!;
+    const curb = wall.tiles.find(t => t.wallSurface === 'curb')!;
+    assert.ok(poster.shape.every(([, y]) => y < curb.shape[0][1]));
+});
+
+void test('the paving reaches both edges when the mezzanine vanishing point falls outside a portrait crop', () => {
+    const { design } = stations.find(s => s.design.background === 'canalUptown')!;
+    for (const fullPlatform of [undefined, true] as const) {
+        const m = compose({ ...design, text: 'I', fullPlatform }, { margin: 0, exact: { width: 512, height: 2048 } });
+        const frame = framing(m, true);
+        const height = frame.width / 48;
+        const bottom = { ...frame, y: frame.y + frame.height - height, height };
+        const { ids } = render(m, bottom, 48, true);
+        assert.ok(ids.every(id => m.tiles[id]?.wallSurface === 'paving'));
+    }
+});
+
 void test('a taller portrait keeps the same paving slabs in front of the bench', () => {
     const station = stations.find(s => s.design.background === 'concourseBench')!;
     const design = { ...station.design, text: 'W'.repeat(24) };

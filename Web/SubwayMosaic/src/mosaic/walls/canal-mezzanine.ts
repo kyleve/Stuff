@@ -2,19 +2,24 @@ import { random, rectangle, type Point, type Polygon } from '../../rendering/geo
 import { disc, indSquare as pitch, type WallContext, type WallSubject } from './geometry.ts';
 import type { Projection } from './perspective.ts';
 
+const caseHeight = 10.85 * pitch;
+
 // Seven white squares fit below UPTOWN. At the top the cinder
 // block starts behind the indicator, five courses above the name.
 // https://www.nycsubway.org/perl/show?122210
 // https://commons.wikimedia.org/wiki/File:Canal_St_IND_mezzanine_vc.jpg
-export function canalMezzanine({ sign, bounds }: WallSubject, view: Projection) {
+export function canalMezzanine({ sign, bounds }: WallSubject) {
     const right = Math.min(sign.x - 4.93 * pitch, bounds.x - 1.5 * pitch);
     const left = right - 14.7 * pitch;
+    const top = sign.y - pitch;
     return {
         x: left, width: sign.x + sign.width - left, top: sign.y - 11.21 * pitch,
-        draw(context: WallContext) {
+        // Even a one-row caption needs a whole course under the case.
+        curb: top + (Math.ceil(caseHeight / pitch) + 1) * pitch,
+        draw(context: WallContext, view: Projection) {
             beams(context, view);
             indicator(context);
-            if (context.crop.x < right + pitch) poster(context, left, right);
+            if (context.crop.x < right + pitch) poster(context, left, right, top);
         },
     };
 }
@@ -157,10 +162,9 @@ function indicator({ tile, sign, overhang }: WallContext) {
 
 // Keep the dimensions of the dark advertising case. The artwork
 // inside is an illustration of a skyline.
-function poster({ tile, overhang, sign }: WallContext, left: number, right: number) {
-    const top = sign.y - pitch;
+function poster({ tile, overhang }: WallContext, left: number, right: number, top: number) {
     const width = right - left;
-    const frame = (v: number) => rectangle(left + v, top + v, width - 2 * v, 10.85 * pitch - 2 * v);
+    const frame = (v: number) => rectangle(left + v, top + v, width - 2 * v, caseHeight - 2 * v);
     overhang(frame(0), '#1b1510', .54, { kind: 'upright', side: 'right', reach: .44 * pitch });
     tile(frame(.073 * pitch), '#787064', .58, 'plaster');
     tile(frame(.156 * pitch), '#202027', .64, 'plaster');

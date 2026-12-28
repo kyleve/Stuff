@@ -50,12 +50,13 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
     const height = curbHeight(platform?.stone);
     const rise = platform?.stairs ? guardHeight : seat ? benchRise(!!platform.view) : 0;
     const clearance = rise ? rise + 1 - height : 2;
+    const mezzanine = id === 'canalUptown' ? canalMezzanine(subject) : undefined;
     const curb = base?.kind === 'track' ? trackFoot(subject, base)
-        : Math.max(stoneTop({ ...subject, bounds }, pitch, platform?.courses, clearance), bays?.curb ?? -Infinity);
+        : Math.max(stoneTop({ ...subject, bounds }, pitch, platform?.courses, clearance),
+            bays?.curb ?? -Infinity, mezzanine?.curb ?? -Infinity);
     const paving = curb + height * pitch;
     const view = platform?.view && platformView(subject, paving, pitch, platform.view);
-    const neighbor = id === 'springUptown' ? springNeighbor(subject, stripe.foot)
-        : id === 'canalUptown' && view ? canalMezzanine(subject, view) : undefined;
+    const neighbor = id === 'springUptown' ? springNeighbor(subject, stripe.foot) : undefined;
     const furniture = view && platform?.stairs ? underpass(view, platform.stairs, height, sign.width)
         : seat && benchFrame(seat, sign.x + sign.width / 2, paving, pitch, view);
     const tracks = base?.kind === 'track' ? trackBays(subject, base, curb) : undefined;
@@ -69,7 +70,7 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
     let full = room;
     let far = right + end;
     const parts: ({ x: number; width: number; top?: number; bottom?: number } | undefined)[] =
-        [furniture, tracks?.extent, neighbor, partition?.extent];
+        [furniture, tracks?.extent, neighbor, mezzanine, partition?.extent];
     for (const part of parts) {
         if (!part) continue;
         const x = Math.min(full.x, part.x - pitch);
@@ -92,6 +93,7 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
             if (base?.kind === 'track' && base.detail) trackDetails[base.detail].wall(context);
             bays?.draw(context, curb);
             neighbor?.draw(context);
+            if (view) mezzanine?.draw(context, view);
             partition?.recess(context);
             drawWall(id, context, stripe.top, horizon);
             if (partition) partition.draw(context);

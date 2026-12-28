@@ -53,10 +53,7 @@ export function pavingSlabs({ crop, tile }: WallContext, view: Projection, start
     const bottom = crop.y + crop.height;
     const width = 6 * pitch;
     const paving = project(0, height, 0)[1];
-    // Looking down, nearer slabs are wider. Work back to the wall
-    // from each row to omit the slabs outside the two crop edges.
-    const first = Math.floor((crop.x - middle) / width);
-    const last = Math.ceil((crop.x + crop.width - middle) / width);
+    const left = crop.x - middle, right = left + crop.width;
     for (let row = 1, y = project(0, height, start)[1]; y < bottom; row++) {
         const depth = start + 6 * row;
         // A slab that crosses the eye plane recedes beyond the
@@ -67,9 +64,13 @@ export function pavingSlabs({ crop, tile }: WallContext, view: Projection, start
             : project(0, height, depth)[1];
         const far = width * (y - horizon) / (paving - horizon);
         const near = width * (end - horizon) / (paving - horizon);
+        // A narrow portrait can put the vanishing point outside
+        // the frame. A slab can enter the crop at its near edge even
+        // when the whole far edge lies beyond the right or left side.
+        const first = Math.floor(Math.min(left / far, left / near));
+        const last = Math.ceil(Math.max(right / far, right / near));
         for (let i = first; i < last; i++) {
             const x = middle + i * far, u = middle + i * near;
-            if (x > crop.x + crop.width || x + far < crop.x) continue;
             tile([[x, y], [x + far, y], [u + near, end], [u, end]], view.paving, .5, 'paving');
         }
         y = end;
