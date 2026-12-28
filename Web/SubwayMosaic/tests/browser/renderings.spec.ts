@@ -133,6 +133,12 @@ renderings('IND Spring Street', {
     springPlatform: 'mosaic/Spring St · Platform underpass',
 });
 
+renderings('IND Canal Street', {
+    canalBlue: 'mosaic/Canal St · Blue frame',
+    canalExpress: 'mosaic/Canal St · Between the tracks',
+    canalUptown: 'mosaic/Canal St · Uptown',
+});
+
 renderings('IND Penn Station', {
     penn: 'mosaic/34 St – Penn Station',
     pennLights: 'mosaic/34 St · Across the tracks',

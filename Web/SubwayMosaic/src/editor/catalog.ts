@@ -136,6 +136,12 @@ export const collections: Collection[] = [
         includes: item => item.stop === 'A33',
     },
     {
+        name: 'Canal St · Sixth Avenue',
+        note: 'A C E · Look for the blue frame on white tile and the black frame between the express tracks.',
+        history: true,
+        includes: item => item.stop === 'A34',
+    },
+    {
         name: '34 St · Penn Station',
         note: 'Eighth Avenue · Compare the two name tablets, the little 34s and the arrows to Madison Square Garden.',
         history: true,

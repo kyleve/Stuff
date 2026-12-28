@@ -1,21 +1,9 @@
 import { rectangle, type Point, type Polygon } from '../../rendering/geometry.ts';
 import { letterCuts } from '../ind-cuts.ts';
-import { gridLetter } from '../ind.ts';
-import { compactLetter } from './compact-letters.ts';
 import { crosstownCapital } from './crosstown-capitals.ts';
-import { cutColumns, cutSquares } from './grid.ts';
+import { cutColumns } from './grid.ts';
+import { fit, gridCapital, type Letter } from './grid-capital.ts';
 import { letterTools, type LetterTools } from './letter-tools.ts';
-
-interface Letter {
-    width: number;
-    face: Polygon[];
-}
-
-function fit({ width, face }: Letter, from: number, height: number): Letter {
-    const span = Math.round(width * height / from);
-    if (height === from && width === span) return { width, face };
-    return { width: span, face: face.map(p => p.map(([x, y]): Point => [x * span / width, y * height / from])) };
-}
 
 // On both Spring Street tablets the diagonal meets the inside edges of
 // two square uprights. Even on the replacement it has its own joints.
@@ -152,23 +140,10 @@ function replacementOutline(key: string, leg: Leg): Letter | undefined {
     }
 }
 
-function otherOutline(key: string, height: number) {
-    const compact = compactLetter(key, 'grid');
-    return compact ? fit(compact, 5, height) : gridLetter(key, height);
-}
-
 function replacementCapital(key: string, seed: number, height: number, leg: Leg) {
     if (key === 'N') return slopingN(2, height, letterTools(seed, 'glass'));
     const outline = replacementOutline(key, leg);
-    const { width, face } = outline ? fit(outline, 11, height) : otherOutline(key, height);
-    const pieces: Polygon[] = [];
-    // Fit the outline before cutting. A smaller subtitle still shares
-    // its joints with the field. Snap narrow strips in the resized
-    // lettering back to the nearest course.
-    const measured = outline && height === 11;
-    for (const shape of face) cutSquares(shape, (tile, area) => {
-        if (area > (measured ? .052 : .112)) pieces.push(tile);
-    }, measured ? .03 : .21);
+    const { width, face } = gridCapital(key, outline, 11, height);
     if (key === 'R' && leg === 'angled') {
         // On the downtown platform two lanes turn with the leg. The
         // first and last joints meet the grid of the bowl and baseline.
@@ -176,9 +151,9 @@ function replacementCapital(key: string, seed: number, height: number, leg: Leg)
         const cuts = letterCuts();
         cuts.turn(2, [2, 7, 4.38, 7], [2.63, 7.91, 4.52, 7.19], [3.18, 8.79, 5.09, 8.05],
             [3.7, 9.58, 5.65, 8.9], [4.2, 10.39, 6.24, 9.8], [4.67, 11, 7, 11]);
-        pieces.push(...fit(cuts.glyph(7), 11, height).face);
+        face.push(...fit(cuts.glyph(7), 11, height).face);
     }
-    return { width, face: pieces };
+    return { width, face };
 }
 
 export function springReplacement(leg: Leg) {

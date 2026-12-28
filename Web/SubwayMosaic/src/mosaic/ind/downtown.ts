@@ -2,24 +2,45 @@ import type { PlaceTile } from '../../rendering/geometry.ts';
 import { ordinalKeys, type Design } from '../design.ts';
 import { glassGrid, inlay } from '../ind-cuts.ts';
 import { surround } from '../surround.ts';
+import { canalCapital } from './canal-letters.ts';
 import { springOriginal, springReplacement } from './spring-letters.ts';
-import type { Frame } from './frames.ts';
 
-type Tablet = Pick<Extract<Frame, { form: 'downtown' }>, 'setting'>;
 type Copy = Pick<Design, 'text' | 'line2' | 'layout'>;
 
 // Measure the opening in wall tiles and the field inside it in glass
-// pieces. The replacement has fewer, larger pieces on the same wall.
-const replacement = { height: 11, across: 22, columns: 88, padding: 10 };
+// pieces. The two Spring Street replacements fill the same opening
+// with different rim counts.
+const spring = { across: 22, courses: 5, top: 2, bottom: 2, rim: 'square' } as const;
+const replacement = {
+    ...spring, height: 11, columns: 88, padding: 10, shift: 0, joints: { field: .073, letter: .059 },
+};
+const canal = {
+    across: 26, courses: 6, height: 14, columns: 108, top: 3, bottom: 4, padding: 18, shift: .5,
+    joints: { field: .14, letter: .099 },
+};
 const tablets = {
-    spring: { capital: springOriginal, height: 14, across: 22, columns: 111, padding: 15, border: 30 },
+    spring: {
+        ...spring, capital: springOriginal, height: 14, columns: 111, padding: 15,
+        // Six clear columns on the left and nine after the period.
+        shift: 1.5, border: 30, joints: { field: .075, letter: .061 },
+    },
     prince: { ...replacement, capital: springReplacement('grid'), border: 29 },
     charlton: { ...replacement, capital: springReplacement('angled'), border: 30 },
-};
+    canal: { ...canal, capital: canalCapital(false), border: 38, rim: 'square' },
+    express: { ...canal, capital: canalCapital(true), border: 26, rim: 'half' },
+} as const;
 
-function gap(left: string, right: string, setting: Tablet['setting']) {
+export type DowntownSetting = keyof typeof tablets;
+type Tablet = { setting: DowntownSetting };
+
+function gap(left: string, right: string, setting: DowntownSetting) {
     if (!left || left === ' ' || right === ' ') return 0;
     const pair = left + right;
+    if (setting === 'canal' || setting === 'express') {
+        if (pair === 'UP' || pair === 'WN') return 2;
+        if (pair === 'ST' || pair === 'PT' || pair === 'TO' || pair === 'OW') return 0;
+        return pair === 'T.' ? -1 : 1;
+    }
     if (setting === 'spring') {
         if (pair === 'RI') return 3;
         if (pair === 'ST') return 1;
@@ -28,7 +49,7 @@ function gap(left: string, right: string, setting: Tablet['setting']) {
     return pair === 'T.' ? -1 : 2;
 }
 
-function line(text: string, setting: Tablet['setting'], height: number) {
+function line(text: string, setting: DowntownSetting, height: number) {
     const { capital } = tablets[setting];
     let width = 0;
     const letters = ordinalKeys(text).map((key, i, keys) => {
@@ -48,29 +69,31 @@ export function downtownRows({ text, line2, layout }: Copy, { setting }: Tablet)
 }
 
 export function downtownTablet(design: Copy, frame: Tablet, pitch: number) {
-    const { padding, across, columns, border } = tablets[frame.setting];
+    const { padding, across, columns, border, courses, top, bottom, shift, rim, joints } = tablets[frame.setting];
     const { upper, lower } = downtownRows(design, frame);
-    const rows = upper.height + 4 + (lower ? lower.height + 3 : 0);
-    const cols = Math.max(upper.width, lower?.width ?? 0) + padding;
-    // The two replacements fill the same opening with different rim counts.
-    // Keep the outside edges on wall joints as the inscription grows.
-    const rim = across / border;
-    const span = Math.round((across - 2 * rim) * cols / columns + 2 * rim);
-    const inset = pitch * rim;
+    const rows = upper.height + top + bottom + (lower ? lower.height + 3 : 0);
+    const length = Math.max(upper.width, lower?.width ?? 0);
+    // The Canal Street wall leaves 18 columns around CANAL ST. and
+    // 15 around UPTOWN. Keep a margin on very short custom names.
+    const extra = frame.setting === 'canal' ? Math.max(12, Math.min(padding, Math.round(length / 5))) : padding;
+    const cols = length + extra;
+    // Between the express tracks each black rim piece spans a full
+    // wall square but covers only half its height.
+    const piece = across / border;
+    const edge = rim === 'half' ? piece / 2 : piece;
+    const span = Math.round((across - 2 * edge) * cols / columns + 2 * edge);
+    const inset = pitch * edge;
     const width = span * pitch - 2 * inset;
-    const height = (lower ? lower.height < upper.height ? 7 : 8 : 5) * pitch - 2 * inset;
+    const tall = courses + (lower ? lower.height < upper.height ? 2 : 3 : 0);
+    const height = tall * pitch - 2 * inset;
     const unit = height / rows;
-    const joints = frame.setting === 'spring' ? { field: .075, letter: .061 } : { field: .073, letter: .059 };
     function draw(tile: PlaceTile) {
         const rimJoint = { ceramicJoint: inset * .068 };
-        surround(width, height, 0, inset, inset, 'outer', (shape, material) => tile(shape, material, 0, rimJoint));
+        surround(width, height, 0, inset, pitch * piece, 'outer', (shape, material) => tile(shape, material, 0, rimJoint));
         const cut = glassGrid(cols, rows, width / cols, unit, tile);
-        // The original SPRING ST. leaves six clear columns on the
-        // left and nine after the period. The replacement is centered.
-        const offset = frame.setting === 'spring' ? 1.5 : 0;
-        const write = inlay(cols, 1, cut, x => Math.round(x - offset));
-        write(upper, 2);
-        if (lower) write(lower, upper.height + 5);
+        const write = inlay(cols, 1, cut, x => Math.round(x - shift));
+        write(upper, top);
+        if (lower) write(lower, upper.height + top + 3);
     }
     return { width, height, inset, glass: { pitch: unit, joints }, draw };
 }

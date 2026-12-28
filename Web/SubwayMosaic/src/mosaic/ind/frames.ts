@@ -1,3 +1,5 @@
+import type { DowntownSetting } from './downtown.ts';
+
 // A frame is the painted foreground. Its lettering, finish and exits
 // must survive a wall change, including in an older shared link.
 export type NameFace = 'tablet' | 'queens' | 'steinway' | 'eighth' | 'harlem' | 'midtown' | 'fourteenth' | 'concourse' | 'brick' | 'tightBrick' | 'unruled';
@@ -34,7 +36,7 @@ export type Frame = {
         form: 'name'; face: NameFace; spacing?: Spacing; grid: Grid;
         paired?: 'avenue'; exitPlacement?: ExitPlacement;
     }
-    | { form: 'downtown'; setting: 'spring' | 'prince' | 'charlton' }
+    | { form: 'downtown'; setting: DowntownSetting }
     | { form: 'crosstown'; setting: 'north' | 'broadway' | 'south' | 'metropolitan' }
     | { form: 'penn'; border: 'double' | 'single' }
     | { form: 'lower'; face: 'eighth'; spacing: 'lower'; stacked: boolean }
@@ -94,6 +96,10 @@ const frames = {
     },
     indSpringNorth: { ...replacement, title: 'Spring St · North end', setting: 'prince' },
     indSpringAngled: { ...replacement, title: 'Spring St · Angled R', setting: 'charlton' },
+    indCanal: { ...replacement, title: 'Canal St · Blue frame', setting: 'canal', fieldFinish: 'smooth' },
+    indCanalTrack: {
+        ...replacement, title: 'Canal St · Black frame', setting: 'express', fieldFinish: 'smooth', finish: 'polished',
+    },
     indPenn: { ...penn, title: 'Penn Station', border: 'double' },
     indPennEarly: { ...penn, title: 'Penn Station, single border', border: 'single' },
     indGardenLeft: { ...passage, title: 'Garden arrow left', shaft: 'split', arrow: 'left' },
