@@ -199,5 +199,5 @@ export function concourse(design: Design, direction: 'left' | 'right', place: Pl
             for (const lane of [0, .5]) mark([edge(x, lane), edge(x + 1, lane), edge(x + 1, lane + .5), edge(x, lane + .5)]);
         }
     }
-    return { width, height, inset: 0 };
+    return { width, height, inset: 0, glass: { pitch: { field: height / 20, letter: unit } } };
 }

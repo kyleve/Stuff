@@ -2,6 +2,7 @@ import { random } from '../rendering/geometry.ts';
 import { groutColor, isHistoricTablet, overheadLevel } from './design.ts';
 import { hasRim, indFrame } from './ind/frames.ts';
 import type { Mosaic, View } from './layout.ts';
+import { glassCoverage, halfGlassJoint } from './glass-coverage.ts';
 import { grout, rasterize } from './raster.ts';
 import { isTrackWall } from './walls/canarsie-catalog.ts';
 import { backgroundFor, isExpressWall, wallInfo, type WallInfo } from './walls/catalog.ts';
@@ -65,6 +66,7 @@ function paintTiles(
     const wallVisible = backdrop !== null;
     const pitch = width / view.width;
     const { ids, pixels, d, stencil } = rasterize(mosaic, view, width, height, wallVisible);
+    const coverage = glassCoverage(mosaic.tiles, view, width, height);
     // The vector file contains the colored polygons, without the
     // sunbeams and depth of field of the photographed platform.
     const shade = relief && wallVisible && overheadShade(mosaic, view.x, width, pitch);
@@ -100,6 +102,9 @@ function paintTiles(
     const tube = relief?.stripPower ?? 0;
     const blur = blurAt(1);
     const energy = tube * Math.sqrt(.14 / blur);
+    const grainRate = 6.74, poreRate = 17;
+    const grainStrength = (frequency: number) => 1 - (coverage?.mix ?? 0) * clamp(1 - pitch / frequency);
+    const texture = grainStrength(grainRate), pores = grainStrength(poreRate);
     const glassPower = ind ? .5 : .26;
     const polish = min(1, 1.6 * energy) * gloss ** 2;
     const convex = profile?.finish === 'convex';
@@ -110,7 +115,8 @@ function paintTiles(
     const source = backdrop?.reflection;
     const rail = relief && source?.target === 'rail' ? source : undefined;
     const glints = relief?.reflection;
-    const platform = glints && source?.target === 'platform' ? platformGlint(mosaic, source, energy, glints) : undefined;
+    const platform = glints && source?.target === 'platform'
+        ? platformGlint(mosaic, source, energy, glints, coverage?.footprint) : undefined;
     const strip = relief && reflectedStrip(mosaic, view, relief, energy);
     // A close fitting concentrates its reflected light in a few rows
     // of glass. At Penn the same glow spreads across the whole border.
@@ -150,23 +156,28 @@ function paintTiles(
             // glaze gradient across a casting to keep both ends illuminated.
             const cast = tile.elevation > 0 || (!wall && (ceramic || (plaque && y > mosaic.height + mosaic.inset)));
             const cloud = noise(x * 0.83, y * 0.83);
-            const rough = noise(x * 6.74, y * 6.74);
-            const fleck = noise(x * 17 + 19, y * 17 + 73);
+            const rough = noise(x * grainRate, y * grainRate) * (tile.glassPitch ? texture : 1);
+            const fleck = noise(x * poreRate + 19, y * poreRate + 73) * (tile.glassPitch ? pores : 1);
             const offCenter = min(1.8, abs((x - lightCenter) * falloff));
             const chip = wear * max(0, rough + fleck - 0.39) * 0.29;
             const glass = !large && !cast;
             const satin = tile.wallSurface === 'satin';
             const fine = fineGlass && !!tile.glassPitch;
-            const joint = (tile.glassJoint !== undefined ? tile.glassJoint / 2 : satin ? .028 : flush ? .034 : glass ? .044 : large ? .06 : .03)
-                + rough * .028 + fleck * .016 + cloud * .012 + chip;
+            const variation = rough * .028 + fleck * .016 + cloud * .012 + chip;
+            const joint = (satin ? .028 : flush ? .034 : glass ? halfGlassJoint(tile) : large ? .06 : .03) + variation;
             const unit = tile.glassPitch ?? (smalti ? smaltiPitch : 1);
             const bronze = tile.wallSurface === 'bronze';
             const plaster = plastered(tile.wallSurface);
             const wood = wooden(tile.wallSurface);
             const continuous = seamless(tile.wallSurface);
             const rim = d[i] * scale / unit - (continuous ? 0 : joint);
-            const amount = continuous ? 1 : clamp(0.5 + rim * min(49, pitch * unit * 1.03));
-            const edge = 1 - clamp(rim / (cast ? 0.25 : large ? 0.125 : fine ? .045 : 0.065));
+            const center = continuous ? 1 : clamp(0.5 + rim * min(49, pitch * unit * 1.03));
+            const bevelWidth = cast ? 0.25 : large ? 0.125 : fine ? .045 : 0.065;
+            const shoulder = 1 - clamp(rim / bevelWidth);
+            const sample = coverage && tile.glassPitch
+                ? coverage.at(col, row, tile, d[i], variation, center, shoulder, bevelWidth) : undefined;
+            const amount = sample?.amount ?? center;
+            const edge = sample?.edge ?? shoulder;
             let bevel = 0;
             if (edge > 0 && col > 0 && col + 1 < width && row > 0 && row + 1 < height) {
                 const normal = (d[i + width] - d[i - width]) * 0.51 + (d[i + 1] - d[i - 1]) * 0.21;
@@ -388,14 +399,16 @@ function paintTiles(
             glaze = min(0.92, glaze * gloss);
             const body = amount * (light * exposure * (plaster ? 1 : 1 - 0.14 * edge) - glaze);
             const shine = amount * (face + bevel + glaze * 250);
-            const grit = dust * (large ? 4 : 7) + fleck * 5;
-            const mortar = cloud * 29 + rough * 44 + fleck * 45 + dust * 28;
+            const speck = tile.glassPitch ? dust * pores : dust;
+            const grit = speck * (large ? 4 : 7) + fleck * 5;
+            const mortar = cloud * 29 + rough * 44 + fleck * 45 + speck * 28;
             const ground = light * (1 - amount);
             const common = shine + ground * mortar + grit;
+            const rgb = sample?.rgb ?? tile.rgb;
             const printed = pixels[4 * i + 3];
-            const r = printed ? pixels[4 * i] : tile.rgb[0];
-            const g = printed ? pixels[4 * i + 1] : tile.rgb[1];
-            const b = printed ? pixels[4 * i + 2] : tile.rgb[2];
+            const r = printed ? pixels[4 * i] : rgb[0];
+            const g = printed ? pixels[4 * i + 1] : rgb[1];
+            const b = printed ? pixels[4 * i + 2] : rgb[2];
             pixels[4 * i] = r * body + common + ground * red;
             pixels[4 * i + 1] = g * body + common + ground * green - patina * 4;
             pixels[4 * i + 2] = b * body + common + ground * blue - patina * 14 + amount * glaze * 19;

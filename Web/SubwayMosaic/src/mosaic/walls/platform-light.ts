@@ -17,12 +17,18 @@ export function reflectionMap({ tint, second }: PlatformLight, pixels: number) {
 // https://www.nycsubway.org/perl/show?161613
 export function platformGlint(
     mosaic: Mosaic, source: PlatformLight, energy: number, { data, panelColor }: ReturnType<typeof reflectionMap>,
+    footprint = 0,
 ) {
     const middle = mosaic.width / 2;
     const soft = source.diffuserHeight;
     const spread = soft ? 4 / (soft * soft) : 9.4;
     const porcelain = soft ? 2.7 : 23;
     const polished = source.polishedLetters;
+    // A single pixel can span both tubes. A squared parabola of
+    // radius r has variance r²/7. Add the variance of the pixel
+    // (a box measured in glass units) and reduce the peak to match.
+    const sharpness = 1 / (1 + 118 * 7 / 12 * footprint ** 2);
+    const peakScale = Math.sqrt(sharpness);
     const power = 2.1 * (mosaic.design.gloss ?? .5) * energy / (.51 + energy);
 
     function strip({ course, span, power: intensity, slope = 0 }: PlatformStrip) {
@@ -95,11 +101,18 @@ export function platformGlint(
         // Two thin tubes can resolve within a single piece. Only
         // facets facing the platform pick up their bright cores.
         const ray = v + .87 * tile.tiltY + .32 * u * tile.tiltX + .083 * rough + .167 * u * u;
-        const spot = Math.max(0, 1 - 118 * (Math.abs(ray) - .084) ** 2 - 1.68 * u * u);
+        const t = Math.abs(ray);
+        let spots: number;
+        if (footprint && tile.glassPitch) {
+            const shape = 1 - 1.68 * u * u;
+            const near = Math.max(0, shape - 118 * sharpness * (t - .084) ** 2);
+            const far = Math.max(0, shape - 118 * sharpness * (t + .084) ** 2);
+            spots = peakScale * (near * near + (1 - sharpness) * far * far);
+        } else spots = Math.max(0, 1 - 118 * (t - .084) ** 2 - 1.68 * u * u) ** 2;
         const facing = Math.max(0, tile.gloss + .43 * cloud - .36);
         // The much paler milk glass scatters more of the incident
         // light. A reflection on the dark ground is more distinct.
         const peak = polished ? 8 : tile.material === 'letter' ? 5.2 : 20;
-        return power * light * (.024 + .045 * shine + peak * facing ** 2 * spot ** 2);
+        return power * light * (.024 + .045 * shine + peak * facing ** 2 * spots);
     }
 }

@@ -107,7 +107,11 @@ export interface TabletLayout extends Size {
     beds?: View[];
     directionWidth?: number;
     // Joint widths are measured as a fraction of the glass pitch.
-    glass?: { pitch: number; variation: number; joints?: { field: number; letter: number } };
+    glass?: {
+        pitch: number | { field: number; letter: number };
+        variation?: number;
+        joints?: { field: number; letter: number };
+    };
     // A wall can repeat the marks on a single row of printed squares.
     caption?: Polygon[][];
     captionGrid?: Size & { gap?: number; placement?: 'leftOnTie' | 'rightOfCenter' };

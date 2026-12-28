@@ -7,6 +7,7 @@ import { vintageExamples } from '../src/mosaic/vintage-stations.ts';
 import { backgrounds, wallInfo, type Background } from '../src/mosaic/walls/catalog.ts';
 import { softenDistance } from '../src/mosaic/walls/platform-depth.ts';
 import { platformGlint, reflectionMap } from '../src/mosaic/walls/platform-light.ts';
+import { rectangle } from '../src/rendering/geometry.ts';
 import { initial, type Design } from '../src/mosaic/design.ts';
 
 const end = vintageExamples.find(s => s.design.background === 'westEnd')!.design;
@@ -145,6 +146,43 @@ void test('opposite platform reflections need a visible wall, light and glossy g
         const other = compose({ ...design, ...change });
         assert.equal(tileRelief(other, view, 540, 186).reflection, undefined);
     }
+});
+
+void test('small glass keeps the same share of grout as the grid shrinks to one pixel per piece', () => {
+    const scene = compose({ ...initial, style: 'ind', tablet: 'indName', text: '46TH ST.', wear: 0 });
+    const tile = scene.tiles.find(t => t.material === 'field')!;
+    assert.ok(tile.glassPitch);
+    const unit = tile.glassPitch;
+    // Compare light and dark grout on a regular grid. Each side gives
+    // up 5% of its span to the joint, including both axes at a corner.
+    const tiles = Array.from({ length: 16 * 16 }, (_, i) => {
+        const x = (i % 16) * unit, y = Math.floor(i / 16) * unit;
+        return { ...tile, x: x + unit / 2, y: y + unit / 2, shape: rectangle(x, y, unit, unit), glassJoint: .1 };
+    });
+    const view = { x: unit, y: unit, width: 14 * unit, height: 14 * unit };
+    for (const width of [14, 37, 91]) {
+        const grid = (grout: string) =>
+            renderProof({ ...scene, tiles, design: { ...scene.design, grout } }, view, width, false, width);
+        const white = grid('#e00000'), black = grid('#100000');
+        let response = 0;
+        for (let i = 0; i < white.pixels.length; i += 4) response += white.pixels[i] - black.pixels[i];
+        const area = response / (width * width * (0xe0 - 0x10));
+        assert.ok(Math.abs(area - (1 - .9 ** 2)) < .02, String(area));
+    }
+});
+
+void test('a glass sliver contributes color without taking the brush hit at the center of a crop', () => {
+    const scene = compose({ ...initial, style: 'ind', tablet: 'indName', text: 'A', wear: 0 });
+    const field = scene.tiles.find(t => t.material === 'field')!;
+    const letter = scene.tiles.find(t => t.material === 'letter')!;
+    const view = { x: 0, y: 0, width: 1, height: 1 };
+    const sample = (red: number) => renderProof({ ...scene, tiles: [
+        { ...field, x: .5, y: .5, shape: rectangle(-1, -1, 3, 3) },
+        { ...letter, x: .5, y: .5, shape: rectangle(-1, -1, 4 / 3, 3), rgb: [red, 0, 0] },
+    ] }, view, 1, false, 1);
+    const red = sample(240), black = sample(0);
+    assert.equal(red.ids[0], 0);
+    assert.ok(red.pixels[0] > black.pixels[0] + 40);
 });
 
 void test('a bright lamp and panel share the available reflection in proportion to their intensities', () => {

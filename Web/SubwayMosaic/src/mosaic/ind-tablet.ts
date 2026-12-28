@@ -113,7 +113,7 @@ export function indTablet(id: IndTablet, design: Design, place: PlaceTile) {
     draw(first, cap, second ? 3 + cap / 2 : grid.capCenter ?? rows / 2);
     if (second) draw(second, lower, rows - 3 - lower / 2);
     const captionGrid = soldier ? { ...squares, gap: shortEdge } : squares;
-    return { width, height, inset, captionGrid };
+    return { width, height, inset, captionGrid, glass: { pitch: unit } };
 }
 
 function glassGrid({ alignment, extraColumn, mixed }: GlassField, place: PlaceTile, width: number, rows: number, unit: number) {

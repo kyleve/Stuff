@@ -253,7 +253,7 @@ function nameTablet(design: Design, place: PlaceTile) {
         }
         placeLine(second, center(second.width * scale), cy, scale, place);
     }
-    return { width, height, inset };
+    return { width, height, inset, glass: ind ? { pitch } : undefined };
 }
 
 function placeTablet(design: Design, place: PlaceTile): TabletLayout {
@@ -278,10 +278,12 @@ export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
         const { pitch, variation, joints } = tablet.glass;
         const dice = random(285);
         for (const tile of tiles) {
-            if (tile.material !== 'field' && tile.material !== 'letter') continue;
-            tile.glassPitch = pitch;
-            if (joints) tile.glassJoint = joints[tile.material];
-            if (tile.material !== 'field') continue;
+            // Ely Avenue scatters a second glass color through the field.
+            if (tile.material !== 'field' && tile.material !== 'letter' && tile.material !== 'accent') continue;
+            const layer = tile.material === 'letter' ? 'letter' : 'field';
+            tile.glassPitch = typeof pitch === 'number' ? pitch : pitch[layer];
+            if (joints) tile.glassJoint = joints[layer];
+            if (!variation || tile.material !== 'field') continue;
             const batch = noise(.081 * tile.x, .11 * tile.y);
             const shade = (94 * batch + 32 * (dice() + dice() - 1)) * variation;
             const [r, g, b] = tile.rgb;
