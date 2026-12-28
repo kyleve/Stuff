@@ -209,27 +209,29 @@ function printed(tile: Tile) {
     return tile.material === 'print' || tile.wallSurface === 'ink';
 }
 
-// A two-pass chamfer distance transform gives a height field for the grout
-// and beveled edges. Distances beyond the bevel don't affect the shading.
+// A chamfer pass in each direction follows only visible joints.
+// Scan by row so the first and last column never wrap to a neighbor.
 function distances(ids: Uint32Array, width: number) {
     const d = new Float32Array(ids.length);
-    d.fill(64);
     for (const direction of [1, -1]) {
         const step = direction * width;
-        for (let i = direction === 1 ? 0 : ids.length - 1; i >= 0 && i < ids.length; i += direction) {
-            const id = ids[i];
-            const x = i % width;
-            const before = x - direction >= 0 && x - direction < width;
-            const after = x + direction >= 0 && x + direction < width;
-            let v = d[i];
-            if (before) v = min(v, id === ids[i - direction] ? d[i - direction] + 1 : 0.5);
-            const adjacent = i - step;
-            if (adjacent >= 0 && adjacent < ids.length) {
-                v = min(v, id === ids[adjacent] ? d[adjacent] + 1 : 0.5);
-                if (before) v = min(v, id === ids[adjacent - direction] ? d[adjacent - direction] + 1.414 : 0.707);
-                if (after) v = min(v, id === ids[adjacent + direction] ? d[adjacent + direction] + 1.414 : 0.707);
+        for (let first = direction === 1 ? 0 : ids.length - 1; first >= 0 && first < ids.length; first += step) {
+            const last = first + step - direction;
+            const other = first - step;
+            const adjacent = other >= 0 && other < ids.length;
+            for (let i = first; i !== first + step; i += direction) {
+                const id = ids[i];
+                const prev = i - direction;
+                let v = direction === 1 ? 64 : d[i];
+                if (i !== first) v = min(v, id === ids[prev] ? d[prev] + 1 : 0.5);
+                if (adjacent) {
+                    const j = i - step;
+                    v = min(v, id === ids[j] ? d[j] + 1 : 0.5);
+                    if (i !== first) v = min(v, id === ids[j - direction] ? d[j - direction] + 1.414 : 0.707);
+                    if (i !== last) v = min(v, id === ids[j + direction] ? d[j + direction] + 1.414 : 0.707);
+                }
+                d[i] = v;
             }
-            d[i] = v;
         }
     }
     return d;
