@@ -225,7 +225,9 @@ void test('full platforms keep the wall in view and preserve isolated artwork an
         const frame = framing(full, true);
         assert.ok(surrounds(frame, normal.wallArea) && frame.height > normal.wallArea.height, background);
         for (const mode of ['wide', 'compact'] as const) assert.ok(surrounds(framing(full, true, mode), frame), background);
-        assert.equal(svg(normal, framing(normal, false), false), svg(full, framing(full, false), false), background);
+        const isolated = compose(saved, { margin: 0 }, false);
+        assert.deepEqual(isolated.tiles, full.tiles.filter(t => t.material !== 'wall'), background);
+        assert.equal(svg(normal, framing(normal, false), false), svg(isolated, framing(isolated, false), false), background);
     }
 });
 

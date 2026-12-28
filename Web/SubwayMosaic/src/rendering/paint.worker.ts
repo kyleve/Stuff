@@ -26,7 +26,7 @@ self.onmessage = ({ data }: MessageEvent<PaintRequest>) => {
         const { design, wall, width, format, preview, frame } = data;
         const exact = frame?.exact;
         if (exact && !validDimensions(exact)) throw new Error('Invalid image dimensions');
-        const mosaic = compose(design, frame);
+        const mosaic = compose(design, frame, wall);
         const view = framing(mosaic, wall, preview);
         if (format === 'svg') {
             self.postMessage(svg(mosaic, view, wall));

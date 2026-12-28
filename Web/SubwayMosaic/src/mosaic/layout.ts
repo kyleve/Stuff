@@ -294,7 +294,7 @@ function placeTablet(design: Design, place: PlaceTile): TabletLayout {
     return indTablet(design.tablet, design, place);
 }
 
-export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
+export function compose(design: Design, frame: ExportFrame = {}, includeWall = true): Mosaic {
     const colors = colorsFor(design);
     const tiles: Tile[] = [];
     const place = placer(tiles, colors, design, paintFinish(design.tablet) ? 'paint' : 'tile');
@@ -344,6 +344,10 @@ export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
         wallArea: pattern.area, wallTile: wallTile(pattern), horizon: pattern.horizon,
         platformArea: design.fullPlatform ? pattern.platform : undefined,
     };
+    // Keep wall measurements available without building thousands of
+    // pieces that a transparent export would discard.
+    if (!includeWall) return mosaic;
+
     const wall: Tile[] = [];
     const backdrop = placer(wall, colors, design, 'wall');
     layWall(pattern, design, {
