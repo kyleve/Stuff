@@ -40,7 +40,9 @@ export type TrackBays = Recesses | (Track & {
     span: number;
     bed: TrackBed;
     bore?: Bore;
-    draw: (context: WallContext, bottom: number) => void;
+    // Pipes follow the tunnel. A projecting partition has its own
+    // flat face in front of that curve.
+    draw: (face: WallContext, bottom: number, front: WallContext) => void;
     detail?: never;
 });
 
@@ -80,7 +82,7 @@ export function trackBays(subject: WallSubject, bays: TrackBays, bottom: number)
                     skirt(context, sign.x + (i + .5) * period, period, i, bottom, floor, bays.skirt);
                 }
                 if (bays.bore) tunnelLip(context, bays.bore);
-                bays.draw(face, bottom);
+                bays.draw(face, bottom, context);
             } else recesses(context, bays, bottom, floor);
             bed?.draw(context);
         },

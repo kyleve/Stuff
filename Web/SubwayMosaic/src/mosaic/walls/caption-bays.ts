@@ -1,5 +1,6 @@
 import { rectangle } from '../../rendering/geometry.ts';
 import { captionInk, captionLetters, type CaptionLine } from '../caption.ts';
+import { inscription, plate } from './markings.ts';
 import { chambersBays, type ChambersBay } from './chambers.ts';
 import { canalJoint, canalPosts } from './canal-wall.ts';
 import { accessCovers } from './access.ts';
@@ -248,19 +249,6 @@ function serviceBay(
             servicePipe(context, center, vaultJoint(roof, context, center), paving, pipe);
         },
     };
-}
-
-function inscription(
-    { fired }: WallContext, left: number, y: number, squares: CaptionLine['squares'], field: string, ink: string,
-) {
-    squares.forEach((marks, col) => {
-        if (marks) fired(rectangle(left + col * pitch, y, pitch, pitch), field, [{ marks, color: ink }]);
-    });
-}
-
-function plate(context: WallContext, left: number, y: number, squares?: CaptionLine['squares']) {
-    const { caption } = context;
-    if (caption) inscription(context, left, y, squares ?? caption.squares, caption.field, caption.ink);
 }
 
 function lettering(text: string) {

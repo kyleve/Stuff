@@ -1,7 +1,7 @@
 import { random, rectangle, type Point, type Polygon } from '../../rendering/geometry.ts';
 import { noise } from '../../rendering/noise.ts';
 import { captionInk, captionLetters } from '../caption.ts';
-import { cutColumns } from '../ind/grid.ts';
+import { warningStripes } from './markings.ts';
 import { disc, indSquare as pitch, type WallContext, type WallSubject } from './geometry.ts';
 import { platformEdge, platformHeight } from './platform-edge.ts';
 import { platformView, type Projection } from './perspective.ts';
@@ -243,12 +243,7 @@ function stripedBoard(
     const height = 2.86 * pitch;
     const board = rectangle(x, y, width, height);
     overhang(board, '#3c3530', .61, { kind: 'ledge', reach: .52 * pitch });
-    const marks: Polygon[] = [];
-    const step = repeat * pitch / width;
-    for (let a = phase * step; a < 1 + step; a += step) {
-        const b = a - .96 * step;
-        cutColumns([[a, 0], [a + .495 * step, 0], [b + .495 * step, 1], [b, 1]], 0, 1, p => marks.push(p));
-    }
+    const marks = warningStripes(width, repeat, phase);
     fired(board, '#d2c891', [{ marks, color: '#bb3723' }], .77);
     for (const u of [x + .32 * pitch, x + width - .32 * pitch]) {
         for (const v of [y + .31 * pitch, y + height - .31 * pitch]) {

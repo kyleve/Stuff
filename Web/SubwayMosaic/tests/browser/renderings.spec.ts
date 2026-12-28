@@ -162,11 +162,14 @@ renderings('IND Church passage', {
 
 renderings('IND Broadway–Nassau', {
     nassauAmber: 'mosaic/Broadway–Nassau · Train shadow in 1990',
+    nassauReturn: 'mosaic/Broadway–Nassau · At the corner in 1999',
     nassauLong: 'mosaic/Broadway–Nassau · Long wall in 2009',
 });
 
 renderings('IND Fulton St retile', {
     fultonTail: 'mosaic/Fulton St · Tail light in August 2010',
+    fultonReturn: 'mosaic/Fulton St · New tiles in December 2010',
+    fultonRecess: 'mosaic/Fulton St · Striped wall in 2019',
 });
 
 renderings('IND Fulton St porcelain', {

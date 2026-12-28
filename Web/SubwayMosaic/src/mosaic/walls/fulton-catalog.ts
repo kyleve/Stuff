@@ -1,4 +1,5 @@
 import { band } from './band.ts';
+import { fultonPartition } from './fulton-partition.ts';
 import { fultonPipes } from './fulton-pipes.ts';
 
 const track = {
@@ -29,6 +30,21 @@ export const fultonWalls = {
             key: { x: -4.16, y: 8.46, spreadX: 4.57, spreadY: 10.36, color: [.622, .51, .181] },
             fill: { x: 10.09, y: 9.6, spreadX: 9.09, spreadY: 12.57, color: [1.294, 1.157, .364] },
             bounce: { x: -11.27, y: 14.97, spreadX: 3.93, spreadY: 4.87, color: [.475, .412, .177] },
+        },
+    }),
+    nassauReturn: band('Broadway–Nassau · At the corner in 1999', 'https://www.nycsubway.org/perl/show?733', '#52405d', 0, {
+        ...curved, edge: '#171223', glaze: '#e6dfe1',
+        sides: { left: 22.74, right: 3 }, above: 5.76, below: 17.27,
+        base: { ...track, below: 14, draw: fultonPartition('nassau') },
+        reflection: {
+            target: 'platform', rolled: { course: -1.46, power: .79, heightScale: .77, span: { center: -21, radius: 6.42 } },
+            second: { course: -.39, power: .983, heightScale: .79, span: { center: -20.45, radius: 4.15 } },
+        },
+        illumination: {
+            ambient: .316,
+            key: { x: 1.51, y: -5.35, spreadX: 9.56, spreadY: 16.63, color: [.798, .896, 1.034] },
+            fill: { x: .31, y: 6.35, spreadX: 11.94, spreadY: 3.49, color: [.568, .652, .664] },
+            bounce: { x: -17.3, y: 15.09, spreadX: 11.62, spreadY: 15.5, color: [.612, .679, .754] },
         },
     }),
     nassauLong: band('Broadway–Nassau · Long wall in 2009', 'https://www.nycsubway.org/perl/show?98431', '#54526a', 0, {
@@ -64,6 +80,20 @@ export const fultonWalls = {
             bounce: { x: 5.33, y: 3.08, spreadX: 9.96, spreadY: 3.85, color: [.255, .201, .125] },
         },
     }),
+    fultonReturn: band('Fulton St · New tiles in December 2010', 'https://www.nycsubway.org/perl/show?116078', '#565367', 0, {
+        ...curved, edge: '#27262d', glaze: '#e5dfdf',
+        sides: { left: 24.46, right: 5.2 }, above: 5.19, below: 17.72,
+        base: { ...track, draw: fultonPartition('corner') },
+        reflection: {
+            target: 'platform', rolled: { course: -1.02, power: .47, heightScale: .9, span: { center: -32, radius: 7, separation: 9.1 } },
+        },
+        illumination: {
+            ambient: .326,
+            key: { x: .22, y: 5.85, spreadX: 33.29, spreadY: 10.7, color: [.554, .615, .562] },
+            fill: { x: -38.54, y: 8.59, spreadX: 11.91, spreadY: 11.53, color: [.532, .563, .626] },
+            bounce: { x: -5.4, y: 8.01, spreadX: 27.35, spreadY: 3.66, color: [.476, .516, .529] },
+        },
+    }),
     fultonHook: band('Fulton St · Yellow pipe in 2015', 'Fulton_St_wall_vc.jpg', '#645b79', 0, {
         ...curved, edge: '#1a192b', glaze: '#e6e0d3', repeat: { columns: 21 },
         sides: { left: 5.6, right: 26.6 }, above: 4.66, below: 11.84,
@@ -76,6 +106,25 @@ export const fultonWalls = {
             key: { x: 12.16, y: 8.75, spreadX: 32.6, spreadY: 8.42, color: [1.28, 1.262, 1.156] },
             fill: { x: 2.84, y: -4.79, spreadX: 23.05, spreadY: 1.85, color: [.798, .653, .389] },
             bounce: { x: 12.4, y: 8.07, spreadX: 22.35, spreadY: 3.66, color: [.231, .325, .519] },
+        },
+    }),
+    fultonRecess: band('Fulton St · Striped wall in 2019', 'Fulton_Street_(49038688513).jpg', '#382639', 0, {
+        ...curved, edge: '#110e14', glaze: '#e6dcd1',
+        sides: { left: 46, right: 49 }, above: 5.33, below: 18.23,
+        repairs: [
+            { before: 29, course: 1, count: 4, color: '#443139' },
+            { after: 25, course: 1, count: 5, color: '#544046' },
+            { after: 30, course: 1, count: 4, color: '#694e44' },
+        ],
+        base: { ...track, span: 49, draw: fultonPartition('front') },
+        reflection: {
+            target: 'platform', rolled: { course: -.95, power: .281, heightScale: 1.36, span: { center: -.45, radius: 22.44, separation: 48.26 } },
+        },
+        illumination: {
+            ambient: .385,
+            key: { x: 6.65, y: 9.52, spreadX: 49.67, spreadY: 9.35, color: [.851, .889, .813] },
+            fill: { x: -27.88, y: 11.39, spreadX: 26.4, spreadY: 5.15, color: [.327, .364, .443] },
+            bounce: { x: 39.68, y: 13.38, spreadX: 23.77, spreadY: 10.53, color: [.262, .246, .338] },
         },
     }),
     fultonLilac: band('Fulton St · Lilac band in 2024', 'Fulton_Street_NYC_Subway_IND_8th_Avenue_Line_Tiles.jpg', '#665b6b', 0, {
