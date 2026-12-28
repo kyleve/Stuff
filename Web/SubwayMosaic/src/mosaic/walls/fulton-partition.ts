@@ -1,6 +1,6 @@
 import { random, rectangle, type Point, type Polygon } from '../../rendering/geometry.ts';
 import { numberInk } from '../ind-numbers.ts';
-import { conduit } from './fulton-pipes.ts';
+import { conduit } from './track-pipe.ts';
 import { disc, indSquare as pitch, type WallContext } from './geometry.ts';
 import { plate, warningStripes } from './markings.ts';
 

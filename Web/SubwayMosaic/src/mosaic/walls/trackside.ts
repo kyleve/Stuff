@@ -5,6 +5,7 @@ import { repeatCaption } from './caption-bays.ts';
 import { platformWeathering } from './west-platform.ts';
 import { lowerLoss, upperLoss } from './west-fourth.ts';
 import { boreWall, tunnelLip, type Bore } from './bore.ts';
+import { tubeRail } from './tubes.ts';
 import { trackBed, type TrackBed } from './track-bed.ts';
 import { stoneTop } from './stone.ts';
 
@@ -83,6 +84,7 @@ export function trackBays(subject: WallSubject, bays: TrackBays, bottom: number)
                     skirt(context, sign.x + (i + .5) * period, period, i, bottom, floor, bays);
                 }
                 tunnelLip(context, bays.bore);
+                if (context.fixture) tubeRail(context, pitch, false);
                 bays.draw(face, bottom, context);
             } else recesses(context, bays, bottom, floor);
             bed?.draw(context);

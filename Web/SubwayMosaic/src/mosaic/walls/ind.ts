@@ -4,7 +4,8 @@ import { disc, type Wall, type WallContext, type WallSubject } from './geometry.
 import { hospital, hospitalEdge } from './hospital.ts';
 import { trackBays, trackDetails, trackFoot, trackOpening } from './trackside.ts';
 import { churchPassage } from './church-passage.ts';
-import { pennConduit, pennNumbers, tubeRail } from './penn.ts';
+import { pennConduit, pennNumbers } from './penn.ts';
+import { tubeRail } from './tubes.ts';
 import { broadwayPipe } from './broadway-pipe.ts';
 import { canalMezzanine } from './canal-mezzanine.ts';
 import { canalPartition } from './canal-partition.ts';
@@ -115,7 +116,9 @@ function drawWall(id: IndWall, context: WallContext, top: number, horizon?: numb
     const { pitch } = wall;
     if (id === 'broadwayPipe' || id === 'broadwayFrames') broadwayPipe(context, top);
     if (id === 'pennRed') pennConduit(context, top);
-    if ('fixture' in wall) tubeRail(context, pitch, !!wall.vault);
+    // In a round tunnel the track wall mounts its rail over the lining.
+    const tunnel = wall.base?.kind === 'track' && 'bore' in wall.base;
+    if ('fixture' in wall && !tunnel) tubeRail(context, pitch, !!wall.vault);
     if (wall.vault) vault(context, wall.vault, horizon);
     if (id === 'springRight') springPoster(context);
     if (id === 'springVandam') vandamRepairs(context);
