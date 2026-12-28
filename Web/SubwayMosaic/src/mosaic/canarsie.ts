@@ -1,6 +1,6 @@
 import { random, rectangle, type Material, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
 import { trackPanelFrame, type CanarsieTablet, type Design, type Palette } from './design.ts';
-import { placeLine, typeset } from './lines.ts';
+import { nameLine, placeLine } from './lines.ts';
 import { trackPanel } from './canarsie-panel.ts';
 import { pierLine } from './pier-letters.ts';
 import { surround } from './surround.ts';
@@ -71,35 +71,12 @@ function inlay(center: number, y: number, length: number, left: boolean, place: 
     }
 }
 
-function inscription(text: string, frame: CanarsieTablet) {
-    const line = typeset(text, 'dual');
-    // At Montrose the A and V nest. The flared tips of V and E
-    // almost touch. The rest of the name keeps its usual spacing.
-    let kern = 0;
-    for (const [i, letter] of line.letters.entries()) {
-        const pair = text.slice(i - 1, i + 1);
-        if (pair === 'AV') kern += frame === 'interlocked' ? 8.2 : 4;
-        if (pair === 'VE') kern += frame === 'interlocked' ? 2.8 : 1.4;
-        if (pair === 'ST') kern += 1.25;
-        letter.x -= kern;
-        if (letter.key !== ' ') continue;
-        // First and Third Avenues omit the wedge. The arrows have a
-        // gap after TO but retain the separator within the street name.
-        const gap = frame === 'openWords' || ((frame === 'arrowLeft' || frame === 'arrowRight') && i === text.indexOf(' '));
-        const wedge = (pieces: Polygon[]) => gap ? [] : pieces.map(piece => piece.map(([x, y]): Point =>
-            [3.25 + (x - 3.25) * .72, 8 + (y - 8) * .72]));
-        letter.glyph.face = wedge(letter.glyph.face);
-        letter.glyph.outline = wedge(letter.glyph.outline);
-    }
-    return { ...line, width: line.width - kern };
-}
-
 export function canarsieTablet(frame: CanarsieTablet, design: Design, place: PlaceTile) {
     if (frame === 'mosaicPier') return pier(design, place);
     if (trackPanelFrame(frame)) return trackPanel(design, place);
     const arrow = frame === 'arrowLeft' || frame === 'arrowRight';
-    const first = inscription(design.text, frame);
-    const second = design.line2 ? inscription(design.line2, frame) : undefined;
+    const first = nameLine(design.text, design);
+    const second = design.line2 ? nameLine(design.line2, design) : undefined;
     const scale = design.layout === 'subtitle' ? .65 : 1;
     const stretch = second ? 1.39 : frame === 'interlocked' ? 1.07 : 1.06;
     const run = Math.max(first.width, (second?.width ?? 0) * scale);

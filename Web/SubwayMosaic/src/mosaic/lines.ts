@@ -4,8 +4,11 @@ import { ribbonLine } from './ribbon-letters.ts';
 import { pierLine } from './pier-letters.ts';
 import { markerLine } from './ind-marker.ts';
 import { guideLine } from './ind-guide.ts';
-import { indForm, isIndTablet, lettering, maxLength, type Design, type Style } from './design.ts';
-import { rectangle, type Glyph, type PlaceTile, type Polygon } from '../rendering/geometry.ts';
+import {
+    indForm, isCanarsie, isIndTablet, lettering, maxLength, trackPanelFrame,
+    type CanarsieTablet, type Design, type Style,
+} from './design.ts';
+import { rectangle, type Glyph, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
 import { indGlyph, indPitch } from './ind.ts';
 
 // Several early IRT tablets raise and underline the suffix. Treat it
@@ -66,9 +69,33 @@ export function typeset(text: string, style: Style | 'indName' | 'indUnruled', c
     return { letters, width };
 }
 
+function canarsieLine(text: string, frame: CanarsieTablet) {
+    const line = typeset(text, 'dual');
+    // At Montrose the A and V nest. The flared tips of V and E
+    // almost touch. The rest of the name keeps its usual spacing.
+    let kern = 0;
+    for (const [i, letter] of line.letters.entries()) {
+        const pair = text.slice(i - 1, i + 1);
+        if (pair === 'AV') kern += frame === 'interlocked' ? 8.2 : 4;
+        if (pair === 'VE') kern += frame === 'interlocked' ? 2.8 : 1.4;
+        if (pair === 'ST') kern += 1.25;
+        letter.x -= kern;
+        if (letter.key !== ' ') continue;
+        // First and Third Avenues omit the wedge. The arrows have a
+        // gap after TO but retain the separator within the street name.
+        const gap = frame === 'openWords' || ((frame === 'arrowLeft' || frame === 'arrowRight') && i === text.indexOf(' '));
+        const wedge = (pieces: Polygon[]) => gap ? [] : pieces.map(piece => piece.map(([x, y]): Point =>
+            [3.25 + (x - 3.25) * .72, 8 + (y - 8) * .72]));
+        letter.glyph.face = wedge(letter.glyph.face);
+        letter.glyph.outline = wedge(letter.glyph.outline);
+    }
+    return { ...line, width: line.width - kern };
+}
+
 type Lettering = Pick<Design, 'style' | 'tablet' | 'ordinals'>;
 
 export function nameLine(text: string, { style, tablet, ordinals }: Lettering) {
+    if (isCanarsie(tablet) && !trackPanelFrame(tablet) && tablet !== 'mosaicPier') return canarsieLine(text, tablet);
     const form = isIndTablet(tablet) ? tablet === 'indUnruled' ? tablet : 'indName' : style;
     return typeset(text, form, false, ordinals);
 }

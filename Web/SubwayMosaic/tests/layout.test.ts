@@ -19,6 +19,8 @@ void test('balance favors word breaks nearest the measured center and respects b
     for (const tablet of ['indCaption', 'indSpaced', 'indFramed'] as const) {
         assert.deepEqual(balanceLines('WW I III IIII IIII', { style: 'ind', tablet }), ['WW I III', 'IIII IIII']);
     }
+    assert.deepEqual(balanceLines('BAY RIDGE AVE', { style: 'dual', tablet: 'interlocked' }), ['BAY', 'RIDGE AVE']);
+    assert.deepEqual(balanceLines('BAY RIDGE AVE', { style: 'dual', tablet: 'trackside' }), ['BAY RIDGE', 'AVE']);
     assert.deepEqual(balanceLines('WORLD TRADE CENTER', { style: 'ind', tablet: 'indMarker' }), ['WORLD', 'TRADE CENTER']);
     assert.deepEqual(balanceLines('81ST ST.·MUSEUM OF NATURAL HISTORY.', museum), [museum.text, museum.line2]);
     assert.deepEqual(balanceLines('  Coney   Island ', coney), ['Coney', 'Island']);
