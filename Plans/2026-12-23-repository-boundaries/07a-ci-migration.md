@@ -18,6 +18,8 @@ Suppose A targets `main` and B targets A. B gets guidance and lint. Once B direc
 
 An installable build uses B’s exact head. Run the unsigned installation checks on that source with both the controller on `main` and B’s proposed controller. Keep signing credentials out of validation. Use main’s controller for distribution. Never reuse PR tools, caches or validation artifacts in privileged jobs. Keep [Flyover’s published captures](../../.circleci/config.yml) isolated from PR caches even though the recorder is unsigned.
 
+The two [upper merges in 07.3](ci-layout-results.md#what-could-incorrectly-turn-a-check-green) had a different first parent from the base supplied to CircleCI. Verify the relationship on a real upper PR before moving lint. Keep upper and full results distinct and preserve the parent check.
+
 ## What has to fail on both sides?
 
 Compare old and new runs on the same revision and [event](07-circleci-macos.md#what-does-each-event-need).
@@ -26,20 +28,26 @@ Compare old and new runs on the same revision and [event](07-circleci-macos.md#w
 | --- | --- |
 | Malformed Apple string catalog on an upper PR | Lint fails without starting a simulator. Check the actual trigger, immediate base and provider identity. |
 | Broken link from a new site to the app library | The individual builders pass. [05.2](05.2-offline-assembly.md#how-can-ci-check-the-whole-site) fails by itself and in full validation on the tested revision. No Pages upload occurs in validation. |
+| Mac host test failure | Download the host log, Xcode result, Tuist session and crash reports. Keep [the full directory copy](ci-layout-results.md#what-could-incorrectly-turn-a-check-green). Include an `xctest` report and a nested file. An unverified checkout must supply nothing. |
 | Failing backup upgrade | [The migrated backup check](06a.3-python-tools.md#what-can-move-independently) fails even if the worker never requests macros. |
-| Missing gem tests or a broken controller | [The packaged suite and both unsigned probes](06a.1-fastlane-gem.md) need separate evidence. Break each independently. The Python tools passing cannot supply a missing result. |
-| Missing model result or canceled tool job | Require positive results for both tools and models on the same revision. A green result from one provider cannot stand in for the other. |
-| Missing snapshot report or mixed retry attempts | Native verification rejects the run, even for an empty assignment. |
+| Missing gem tests or a broken controller | [The packaged suite and both unsigned probes](06a.1-fastlane-gem.md) need separate evidence. Break each independently. Then omit a controller command and leave its job green. Full validation must stay incomplete. |
+| Missing model result or canceled tool job | Require positive results for both tools and models. Reject model evidence from a previous attempt on the same revision. |
+| Missing snapshot report or mixed retry attempts | Reject a missing result, even for empty intake. Also substitute a whole job from a prior attempt on the same build. Compare with [the provider’s job IDs](ci-layout-results.md#can-the-split-preserve-coverage). |
+| Removed or filtered final verifier | An independent workflow check catches the omission. The required result must stay incomplete. |
 
 Compare actual case identities, skips, artifacts and diagnostics across all groups. Include Bumper rule failures, optional Mr Review host and Catalyst checks, both controller preflights and every browser project. Prove each proposed Linux group works without Apple tools. If parity fails, keep the group together on a CircleCI Mac.
 
-If the [fixture trial](07-circleci-macos.md#why-does-an-ios-build-install-npm-dependencies) justifies a handoff, update the [project build step](../../Tests/Project.swift), [snapshot contract](../../Tools/AGENTS.md#install-site-snapshots) and CI together. Retain fresh local rendering. In CI verify the real bundle consumes the tested revision’s pages without a second render. Otherwise leave the builder intact.
+Keep fresh rendering in the [project build step](../../Tests/Project.swift) under the existing [snapshot contract](../../Tools/AGENTS.md#install-site-snapshots). The [handoff trial](ci-layout-results.md#can-the-installer-pages-move-off-the-builder) proved correctness but left the cost of earlier delivery unresolved.
 
-Revisit [the workflow tests](../../Tools/CI/Tests/test_ci_workflows.py) and [native verifier](../../.circleci/verify_coverage.py) together. The verifier currently expects separate unit and snapshot jobs and a single job identity across snapshot workers. If that arrangement changes, preserve detection of missing, duplicated, stale and mixed results.
+Revisit [the workflow tests](../../Tools/CI/Tests/test_ci_workflows.py) and [native verifier](../../.circleci/verify_coverage.py) together. The verifier expects a single unit report. If the split wins, require both unit reports, keep grouped tests together and check that assignments cover the full inventory exactly once. All workers in each job must agree on its identity. Check each job against the provider record for the current attempt.
+
+The [local verifier trial](ci-layout-results.md#why-did-git-delay-the-result-twice) suggests a smaller checkout. If the migration tries it, compare the independently discovered inventory with full checkout on the same merge, including a new suite in intake. Missing source, attribution to another workflow or missing results must still fail. Retain the full checkout until that holds on hosted jobs.
 
 ## Would the weekly report notice a lost job?
 
 The [PR cost collector](../../Tools/Reports/ci_cost_circleci.py) recognizes specific CircleCI workflow names and requires `iOS CI` to record success. In a [synthetic replay](README.md#what-did-the-workflow-rename-hide), changing one workflow name made a failed attempt and its retry disappear from the PR totals.
+
+[07.3 replayed real workflow records](ci-layout-results.md#how-did-we-check-cost) as PR inputs. The collector ignored every trial name. Verify the chosen names against both old and new records before switching.
 
 ![The same synthetic PR costs 120 credits and takes 50 seconds. An unrecognized workflow name hides both web attempts and yields 100 credits and 30 seconds in the report.](illustrations/ci-retry.svg)
 
