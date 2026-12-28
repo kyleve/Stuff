@@ -233,10 +233,13 @@ export function colorsFor(design: Design): Palette {
     // Use the selected band color on borderless designs unless the
     // design sets the field explicitly.
     if (borderless(design.tablet)) colors.field = design.colors?.field ?? base.outer;
-    const lower = indFrame(design.tablet)?.form === 'lower';
-    if (printed(design.tablet) || lower) {
-        colors.caption = lower
-            ? design.colors?.wall ?? backgrounds.lower42.glaze : colors.field;
+    if (indFrame(design.tablet)?.form === 'lower') {
+        // These exits are fired on pale uprights even when the selected
+        // palette pairs a dark name tablet with light lettering.
+        colors.caption = design.colors?.wall ?? backgrounds.lower42.glaze;
+        colors.print = design.colors?.letter ?? colors.ink;
+    } else if (printed(design.tablet)) {
+        colors.caption = colors.field;
         colors.print = colors.letter;
     }
     return colors;

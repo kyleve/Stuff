@@ -10,6 +10,11 @@ export const stripeCourses = [
     [0, .5, 'outer'], [.5, 1, 'field'], [1.5, 1, 'field'], [2.5, 1, 'field'], [3.5, .5, 'outer'],
 ] as const;
 
+// Q and the comma extend below the six-course capitals. Leave one
+// full course before the next line, including where the band continues
+// along the wall on either side of the lettering.
+export const bandStep = 7;
+
 function figure(key: string): { width: number; face: Polygon[] } {
     switch (key) {
         case '4': return { width: 5, face: [
@@ -111,7 +116,7 @@ export function inlaidBand(design: Design, top: 0 | 1 | 2, pitch: number, place:
     const subtitle = design.layout === 'subtitle';
     const columns = 2 + Math.max(lines[0].width, Math.ceil((lines[1]?.width ?? 0) * (subtitle ? 2 / 3 : 1)));
     lines.forEach(({ width, letters }, index) => {
-        const y = 6 * index;
+        const y = bandStep * index;
         for (let col = 0; col < columns; col++) {
             const box = (row: number, h: number) => rectangle(col * pitch, (y + row) * pitch, pitch, h * pitch);
             for (const [row, h, material] of stripeCourses) place(box(top + row, h), material);
@@ -126,6 +131,6 @@ export function inlaidBand(design: Design, top: 0 | 1 | 2, pitch: number, place:
     // Transparent exports keep the cream overhangs of each digit.
     // The wall visible through their counters belongs to the backdrop.
     const width = columns * pitch;
-    const beds = lines.map((_, i) => ({ x: 0, y: (6 * i + top) * pitch, width, height: 4 * pitch }));
-    return { width, height: 6 * lines.length * pitch, inset: 0, beds };
+    const beds = lines.map((_, i) => ({ x: 0, y: (bandStep * i + top) * pitch, width, height: 4 * pitch }));
+    return { width, height: (6 + bandStep * (lines.length - 1)) * pitch, inset: 0, beds };
 }

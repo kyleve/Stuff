@@ -104,6 +104,15 @@ void test('the two signs have separate grout beds with transparent space between
     assert.equal(alpha(view.y + view.height - 3), 255);
 });
 
+void test('the second inlaid stripe clears the first line’s descenders', () => {
+    const design: Design = { ...initial, text: 'QUEENS,', style: 'ind', tablet: 'indLow', background: 'portAuthority' };
+    const first = compose(design).tiles.filter(t => t.material === 'letter');
+    const bottom = Math.max(...first.flatMap(t => t.shape.map(([, y]) => y)));
+    const sign = compose({ ...design, line2: 'QUEENS,', layout: 'equal' });
+    assert.ok(bottom < sign.backing[1].y);
+    assert.deepEqual(sign.tiles.filter(t => t.material === 'letter').slice(0, first.length), first);
+});
+
 void test('a transparent inlay keeps the parts of letters outside the stripe and leaves the wall behind', () => {
     const design: Design = { ...initial, text: '59', style: 'ind', tablet: 'indInlay', background: 'columbusCircle' };
     const sign = compose(design);

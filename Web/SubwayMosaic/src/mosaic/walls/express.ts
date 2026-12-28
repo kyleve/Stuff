@@ -1,7 +1,7 @@
 import { rectangle } from '../../rendering/geometry.ts';
 import { indFrame } from '../ind/frames.ts';
 import { colorsFor, type Design } from '../design.ts';
-import { bandLine, stripeCourses } from '../ind-band.ts';
+import { bandLine, bandStep, stripeCourses } from '../ind-band.ts';
 import { captionInk } from '../caption.ts';
 import { indSquare as pitch, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 import { stoneTop } from './stone.ts';
@@ -83,7 +83,7 @@ export function expressWall(id: ExpressWall, design: Design, { sign, bounds }: W
             const start = Math.floor((crop.x - sign.x) / pitch);
             const lines = inlaid && design.line2 ? 2 : 1;
             for (let line = 0; line < lines; line++) {
-                const y = stripe + 6 * pitch * line;
+                const y = stripe + bandStep * pitch * line;
                 for (let i = start; sign.x + i * pitch < crop.x + crop.width; i++) {
                     const x = sign.x + i * pitch;
                     if (inlaid && i >= 0 && i < Math.round(sign.width / pitch)) continue;
@@ -92,7 +92,7 @@ export function expressWall(id: ExpressWall, design: Design, { sign, bounds }: W
                     }
                 }
             }
-            const baseline = stripe + ((lines - 1) * 6 + 4) * pitch;
+            const baseline = stripe + ((lines - 1) * bandStep + 4) * pitch;
             const below = bounds.y + bounds.height;
             openings(id, context, inlaid ? Math.max(baseline, below - 2 * pitch) : below);
         },

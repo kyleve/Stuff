@@ -76,6 +76,18 @@ void test('a fired caption has paintable strokes without changing the relief of 
     assert.notDeepEqual(printed.pixels, blank.pixels);
 });
 
+void test('lower-level exits separate ordinary words but keep the compact 42nd Street tiles', () => {
+    const sample = stations.find(s => s.design.tablet === 'indLower')!.design;
+    const width = (text: string) => captionStrip(
+        { ...sample, directions: [{ text, arrow: 'none' }] }, { width: 1, height: 1.5 },
+    )!.width;
+    assert.equal(width('42ND ST.'), 3);
+    assert.equal(width('TO TRAINS'), width('TOTRAINS') + 1);
+    const restored = colorsFor({ ...sample, colors: undefined });
+    assert.equal(restored.print, restored.ink);
+    assert.equal(colorsFor(sample).print, sample.colors!.letter);
+});
+
 void test('editing a glass exit keeps punctuation and descenders on its backing', () => {
     const exit = stations.find(s => s.design.tablet === 'indMuseumGlass')!.design;
     const strip = captionStrip({ ...exit, directions: [{ text: 'QUEENS, NY', arrow: 'left' }] }, { width: 1, height: 1 })!;

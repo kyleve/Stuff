@@ -6,7 +6,14 @@ import { indGlyph } from './ind.ts';
 // street abbreviation each have their own tile beside it.
 function words(text: string) {
     const tiles: Polygon[][] = [];
-    for (const [word, suffix] of text.matchAll(/\d+|(?<=\d)(ST|ND|RD|TH)\b|[^\s\d]+/g)) {
+    let afterOrdinal = false;
+    for (const match of text.matchAll(/\d+|(?<=\d)(ST|ND|RD|TH)\b|[^\s\d]+/g)) {
+        const [word, suffix] = match;
+        // 42 / ND / ST. occupy adjacent tiles. Leave a blank upright
+        // between other words so TO TRAINS stays distinct from TOTRAINS.
+        const compact = afterOrdinal && /^ST\.?$/.test(word);
+        if (text[match.index - 1] === ' ' && !compact) tiles.push([]);
+        afterOrdinal = !!suffix;
         for (const pair of word.match(/..\.?|./g) ?? []) {
             const marks: Polygon[] = [];
             const advance = suffix ? .25 : .38;
