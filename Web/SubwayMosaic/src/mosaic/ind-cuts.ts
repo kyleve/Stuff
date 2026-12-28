@@ -105,13 +105,14 @@ interface Panel {
     rows: number;
     courses: number;
     border?: 'single' | 'double';
+    square?: boolean;
     align?: (x: number) => number;
 }
 
 // Four rows of border surround the glass. Stretch the horizontal pitch
 // just enough to keep the outside joints on the white wall grid. Penn’s
 // newer black edge adds half a wall tile outside the original surround.
-export function glassField({ cols, rows, courses, border, align }: Panel, pitch: number, tile: PlaceTile) {
+export function glassField({ cols, rows, courses, border, align, square }: Panel, pitch: number, tile: PlaceTile) {
     const unit = courses * pitch / (rows + 8);
     const rim = 4 * unit;
     const width = Math.round((cols + 8) * unit / pitch) * pitch - 2 * rim;
@@ -119,7 +120,10 @@ export function glassField({ cols, rows, courses, border, align }: Panel, pitch:
     const edge = border === 'double' ? pitch / 2 : 0;
     surround(width, height, 0, rim, rim, edge ? 'rim' : 'outer', tile);
     if (edge) surround(width, height, rim, edge, pitch, 'outer', tile);
-    const draw = inlay(cols, 1, glassGrid(cols, rows, width / cols, unit, tile), align);
+    // Some single-line panels fill the rounded span with whole
+    // squares. Others retain the planned cuts and stretch each joint.
+    const across = square ? Math.round(width / unit) : cols;
+    const draw = inlay(across, 1, glassGrid(across, rows, width / across, unit, tile), align);
     return { width, height, inset: rim + edge, unit, draw };
 }
 

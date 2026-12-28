@@ -3,6 +3,7 @@ import { captionName } from './caption.ts';
 import { indFrame, type GlassField, type IndTablet } from './ind/frames.ts';
 import type { Design } from './design.ts';
 import { indSquare, passagePitch, wallTile } from './walls/geometry.ts';
+import { crosstownTablet } from './ind/crosstown-letters.ts';
 import { transfer } from './ind/transfer.ts';
 import { passage } from './ind/passage.ts';
 import { concourse } from './ind-guide.ts';
@@ -40,6 +41,7 @@ export function indTablet(id: IndTablet, design: Design, place: PlaceTile) {
             captionGrid: design.line2 ? squares : wallTile({ grid: 'upright', pitch: indSquare }),
         };
         case 'passage': return { ...passage(design, frame, indSquare, place), captionGrid: squares };
+        case 'crosstown': return { ...crosstownTablet(design, frame, indSquare, place), captionGrid: squares };
         case 'penn': return { ...pennTablet(design, frame.border, indSquare, place), captionGrid: squares };
         case 'museum': return { ...museumTablet(design, indSquare, place), captionGrid: squares };
         case 'transfer': return {

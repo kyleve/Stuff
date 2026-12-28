@@ -83,6 +83,22 @@ function crosstownEnd(head: boolean): Polygon[] {
     ];
 }
 
+// At Metropolitan Avenue a third tile carries the end of each
+// shaft. The tail has a square shoulder and the tip is rounded.
+// https://commons.wikimedia.org/wiki/File:Metropolitan_Avenue_Grand_Street_Mosaic_Tile.jpg
+function longEnd(head: boolean): Polygon[] {
+    const shaft = rectangle(.01, .37, .54, .26);
+    return head ? [
+        [[.055, .46], [.1, .411], [.99, .228], [.99, .772], [.1, .589], [.055, .54]],
+        [[.01, .228], [.16, .2], [.16, .37], [.99, .37], [.99, .63], [.16, .63], [.16, .8], [.01, .772]],
+        shaft,
+    ] : [
+        [[.145, .257], [.21, .22], [.99, .22], [.99, .78], [.21, .78], [.145, .743], [.191, .5]],
+        [[.01, .22], [.31, .22], [.31, .37], [.99, .37], [.99, .63], [.31, .63], [.31, .78], [.01, .78]],
+        shaft,
+    ];
+}
+
 type Square = Polygon[] | { glass: string };
 
 export function captionStrip(design: Design, grid: Size) {
@@ -94,7 +110,7 @@ export function captionStrip(design: Design, grid: Size) {
 export function captionSquares(design: Pick<Design, 'style' | 'tablet' | 'directions'>) {
     const frame = indFrame(design.tablet);
     const exit = frame?.exit;
-    const cut = frame?.captionFace === 'crosstown' ? crosstownEnd : arrowEnd;
+    const cut = exit === 'long' ? longEnd : frame?.captionFace === 'crosstown' ? crosstownEnd : arrowEnd;
     const squares: Square[] = [];
     for (const { text, arrow } of design.directions ?? []) {
         if (squares.length) squares.push([]);

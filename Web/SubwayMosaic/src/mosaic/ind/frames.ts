@@ -21,9 +21,10 @@ export type Frame = {
     title: string;
     finish?: 'polished' | 'uniform' | 'convex';
     captionFace?: 'eighth' | 'museum' | 'penn' | 'crosstown';
-    exit?: 'double' | 'spaced' | 'smallC' | 'glass';
+    exit?: 'double' | 'spaced' | 'smallC' | 'glass' | 'long';
 } & (
     | { form: 'name'; face: NameFace; spacing?: Spacing; grid: Grid; paired?: 'avenue' }
+    | { form: 'crosstown'; setting: 'north' | 'broadway' | 'south' | 'metropolitan' }
     | { form: 'penn'; border: 'double' | 'single' }
     | { form: 'lower'; face: 'eighth'; spacing: 'lower'; stacked: boolean }
     | { form: 'squares'; arrangement?: 'spaced' | 'framed' }
@@ -38,6 +39,7 @@ export type Frame = {
 const standard = { form: 'name', face: 'tablet', grid: { rows: 19, padding: 10, alignment: 'center' } } as const;
 const polished = { finish: 'polished', captionFace: 'eighth' } as const;
 const eighth = { ...polished, form: 'name', face: 'eighth', grid: { rows: 19, padding: 12, alignment: 'left' } } as const;
+const crosstown = { form: 'crosstown', finish: 'polished', captionFace: 'crosstown' } as const;
 const penn = { form: 'penn', finish: 'convex', captionFace: 'eighth' } as const;
 const passage = { form: 'passage', finish: 'convex', captionFace: 'eighth' } as const;
 const lower = { ...polished, form: 'lower', face: 'eighth', spacing: 'lower' } as const;
@@ -64,6 +66,10 @@ const frames = {
     indPennLeft: { ...passage, title: '33 St arrow left', shaft: 'below', arrow: 'left' },
     indPennRight: { ...passage, title: '33 St arrow right', shaft: 'below', arrow: 'right' },
     indHarlem: { ...eighth, title: 'Harlem wide spacing', face: 'harlem' },
+    indGreenpoint: { ...crosstown, title: 'Crosstown, northern section', setting: 'north' },
+    indMetropolitan: { ...crosstown, title: 'Metropolitan Avenue', setting: 'metropolitan', exit: 'long' },
+    indBroadway: { ...crosstown, title: 'Broadway, wide margins', setting: 'broadway' },
+    indCrosstown: { ...crosstown, title: 'Crosstown, southern section', setting: 'south' },
     indConcourse: { ...standard, title: 'Concourse Line', face: 'concourse' },
     indMuseum: { title: 'Museum, tile exit', form: 'museum', captionFace: 'museum' },
     indMuseumGlass: { title: 'Museum, glass exit', form: 'museum', exit: 'glass' },
