@@ -58,7 +58,7 @@ export const crosstownWalls = {
     greenpointBench: {
         ...band('Greenpoint Av · Wood bench', 'https://www.nycsubway.org/perl/show?97213', '#213f1c', 2, {
             ...hunter, glaze: '#e3d6ab', gap: 2, sides: 9, step: { before: 1, direction: 'down', stagger: 3 },
-            platform: { courses: 12, benchOffset: -1 },
+            platform: { courses: 12, bench: { offset: -1, finish: 'dark' } }, repeat: 'greenpointPair',
         }),
         reflection: {
             target: 'platform' as const,
@@ -73,7 +73,7 @@ export const crosstownWalls = {
     },
     greenpointPair: {
         ...band('Greenpoint Av · Twin captions', 'https://www.nycsubway.org/perl/show?122265', '#43695e', 2, {
-            ...hunter, glaze: '#ccc9bd', edge: '#242733', sides: 9, platform: { courses: 12 },
+            ...hunter, glaze: '#ccc9bd', edge: '#242733', sides: 9, platform: { courses: 12 }, repeat: 'greenpointPair',
         }),
         reflection: {
             target: 'platform' as const, main: { course: -1.14, power: 2.62, slope: .009 },
@@ -177,5 +177,52 @@ export const crosstownWalls = {
             key: { x: 10, y: 6.3, spreadX: 17, spreadY: 10, color: [.26, .24, .17] },
             fill: { x: -9, y: 3, spreadX: 17, spreadY: 10, color: [.24, .24, .19] },
         } as const,
+    },
+    flushingName: {
+        ...band('Flushing Av · Name tablet', 'Flushing_Avenue_Station_Mosaic_Tile.jpg', '#728265', 2, {
+            ...hunter, edge: '#305746', glaze: '#e9ddd6', sides: 2, below: 4, repeat: 'flushingSides',
+        }),
+        reflection: {
+            target: 'platform' as const, main: { course: 2.46, power: .35, slope: -.017, span: { center: -4, radius: 12, separation: 18 } },
+            second: { course: 3.79, power: .18, slope: .017 },
+        },
+    },
+    flushingStep: {
+        ...band('Flushing Av · 1999', 'https://www.nycsubway.org/perl/show?904', '#748372', 2, {
+            ...hunter, sides: 8, edge: '#202f3a', glaze: '#f8eeef', repeat: 'flushingSides',
+            step: { after: 2, direction: 'up', stagger: 2 },
+        }),
+        reflection: {
+            target: 'platform' as const, main: { course: 1.65, power: .34, slope: -.013 },
+        },
+        illumination: {
+            ambient: .083,
+            key: { x: 11.5, y: 1.2, spreadX: 7.1, spreadY: 7, color: [.8, .86, 1.21] },
+            fill: { x: .6, y: 2.5, spreadX: 7.2, spreadY: 6, color: [.37, .29, .213] },
+        } as const,
+    },
+    flushingBench: {
+        ...band('Flushing Av · Queens-bound', 'Flushing_Avenue_-_Queens_Bound_Platform.jpg', '#546043', 2, {
+            ...hunter, edge: '#547469', glaze: '#e5ded2', sides: 2, repeat: 'flushingSides',
+            platform: { courses: 13, bench: { offset: -9, finish: 'worn' } },
+        }),
+        reflection: {
+            target: 'platform' as const, main: { course: 3.56, power: 3.3, slope: -.008 },
+            second: { course: 5.21, power: .78, span: { center: -16, radius: 13 } },
+        },
+        illumination: {
+            ambient: .385,
+            key: { x: 5, y: 3.4, spreadX: 11, spreadY: 5.5, color: [.465, .483, .5] },
+            fill: { x: -8, y: 2.7, spreadX: 14, spreadY: 4.5, color: [.273, .285, .27] },
+        } as const,
+    },
+    flushingBoards: {
+        ...band('Flushing Av · Poster boards', 'https://www.nycsubway.org/perl/show?24269', '#92a359', 2, {
+            ...hunter, sides: 33, edge: '#335e4a', tubeHeight: 3.7, glaze: '#f1ebdb',
+            repeat: 'flushingRow',
+        }),
+        reflection: {
+            target: 'platform' as const, main: { course: 1.96, power: 2.36, slope: .008 },
+        },
     },
 };

@@ -1,0 +1,79 @@
+import { rectangle } from '../../rendering/geometry.ts';
+import type { Step } from './band.ts';
+import type { indWalls, IndWall } from './ind-catalog.ts';
+import { wallTile, type WallContext, type WallSubject } from './geometry.ts';
+
+type Band = (typeof indWalls)[IndWall];
+
+// At 145 St the foot drops before the top. At 21 St the top
+// rises first. In both cases the gap briefly holds an extra course.
+function corners(step: Step, columns: number) {
+    const start = 'before' in step ? -step.before : columns + step.after;
+    const up = step.direction === 'up';
+    const change = up ? -1 : 1;
+    const head = start + (up ? 0 : step.stagger);
+    const foot = start + (up ? step.stagger : 0);
+    return {
+        up, head, foot,
+        upper: (column: number) => column < head ? 0 : change,
+        lower: (column: number) => column < foot ? 0 : change,
+    };
+}
+
+// Measure once from the sign. A change of crop must not shift the
+// band, or the small captions that follow its lower edge.
+export function stripeLayout(band: Band, sign: WallSubject['sign']) {
+    const { rows, edgeHeight, grid, gap = 1, beside, pitch, step } = band;
+    const courses = rows + 2 * edgeHeight;
+    const spacing = gap * wallTile({ grid, pitch: 1 }).height;
+    const offset = beside ?? -(spacing + courses);
+    const top = sign.y + offset * pitch;
+    const bottom = sign.y + (offset + courses) * pitch;
+    const turn = step && corners(step, Math.round(sign.width / pitch));
+    return {
+        top, highest: turn?.up ? top - pitch : top, lowest: turn && !turn.up ? bottom + pitch : bottom,
+        foot: (x: number) => turn ? bottom + turn.lower((x - sign.x) / pitch) * pitch : bottom,
+        draw(context: WallContext) {
+            if (turn) steppedBand(band, context, top, turn);
+            else levelBand(band, context, top);
+        },
+    };
+}
+
+function levelBand(band: Band, { sign, crop, tile }: WallContext, y: number) {
+    const { rows, edge, edgeHeight, fill, bandSurface, pitch, halfTiles } = band;
+    const h = halfTiles ? pitch / 2 : pitch;
+    const count = halfTiles ? 2 * rows : rows;
+    function course(top: number, height: number, color: string) {
+        const start = sign.x;
+        const first = Math.floor((crop.x - start) / h);
+        for (let i = first; start + i * h < crop.x + crop.width; i++) {
+            tile(rectangle(start + i * h, top, h, height), color, 0, bandSurface);
+        }
+    }
+    const border = edgeHeight * pitch;
+    if (border) {
+        course(y, border, edge);
+        course(y + border + count * h, border, edge);
+    }
+    for (let row = 0; row < count; row++) course(y + border + row * h, h, fill);
+}
+
+function steppedBand(band: Band, { sign, crop, tile }: WallContext, top: number, turn: ReturnType<typeof corners>) {
+    const { pitch, edge, fill, bandSurface, rows } = band;
+    const first = Math.floor((crop.x - sign.x) / pitch);
+    for (let i = first; sign.x + i * pitch < crop.x + crop.width; i++) {
+        const x = sign.x + i * pitch;
+        const upper = turn.upper(i);
+        const lower = rows + turn.lower(i);
+        const put = (y: number, h: number, color: string) => tile(rectangle(x, top + y * pitch, pitch, h * pitch), color, 0, bandSurface);
+        put(upper, .5, edge);
+        put(lower + .5, .5, edge);
+        for (let row = upper; row < lower; row++) put(row + .5, 1, fill);
+    }
+    const { foot, head, up } = turn;
+    const ends = up ? [[foot, rows], [head - .5, -1]] : [[foot, rows + .5], [head, 0]];
+    for (const [x, y] of ends) {
+        tile(rectangle(sign.x + x * pitch, top + y * pitch, pitch / 2, pitch), edge, 0, bandSurface);
+    }
+}

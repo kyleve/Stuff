@@ -1,3 +1,4 @@
+import type { Bench } from './bench.ts';
 import type { CaptionBays } from './caption-bays.ts';
 import { indSquare, type BandLight } from './geometry.ts';
 
@@ -18,7 +19,7 @@ export type Step = {
 export function band(title: string, file: string, fill: string, palette: number, options: {
     rows?: number; edge?: string | null; pitch?: number; grid?: 'square' | 'halfRow' | 'longBrick';
     sides?: number; below?: number; halfTiles?: boolean; repeat?: CaptionBays;
-    platform?: { courses: number; benchOffset?: number };
+    platform?: { courses: number; bench?: Bench };
     step?: Step; reflection?: BandLight;
     glaze?: string; tubeHeight?: number; surface?: 'track'; bandSurface?: 'glazed';
 } & ({ gap?: number; beside?: never } | { beside: number; gap?: never }) = {}) {

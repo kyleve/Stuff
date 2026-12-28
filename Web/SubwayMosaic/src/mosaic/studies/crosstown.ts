@@ -25,6 +25,11 @@ const metropolitan = ind('metropolitanEarly', 'METROPOLITAN AVE.', {
     colors: { field: '#13111b', outer: '#89ac9f', letter: '#f7f6f4' },
 });
 
+const flushing = ind('flushingName', 'FLUSHING AVE.', {
+    tablet: 'indCrosstown', wear: .22, gloss: .56, grout: '#9b9783',
+    colors: { field: '#647865', letter: '#ded9cd', outer: '#899f80' },
+});
+
 const nassau: Design = {
     style: 'ind', tablet: 'indTransferLeft', background: 'nassauLanding', palette: 2, wear: .27, gloss: .51,
     text: 'BROOKLYN', colors: { field: '#193919', letter: '#e6ddca' }, grout: '#887963',
@@ -126,4 +131,17 @@ export const crosstown = [
     study('G30', 'Broadway · Transposed letters', ['46', 'Broadway_Brodaway_IND_Crosstown.jpg'], caption('broadwayFrames', 'BRODAWAY', {
         colors: { field: '#171610', letter: '#eeeadd' }, grout: '#7b715c', wear: .31,
     }), 'A January 2010 photograph of the northbound platform shows BROADWAY and BRODAWAY side by side. In the second caption the D comes before the A.'),
+    study('G31', 'Flushing Av · Short caption', subwayPhoto(24269), caption('flushingBoards', 'FLUSHING', {
+        colors: { field: '#201d13', letter: '#fff9ea' }, grout: '#afa588',
+    }), 'In this 2003 photograph the eight-letter captions line up over three empty poster boards. The middle board has room for two posters.'),
+    study('G31', 'Flushing Av · Name tablet', ['9b', 'Flushing_Avenue_Station_Mosaic_Tile.jpg'], flushing,
+        'Two rows of mounting holes remain below the name. Dark green edges frame the sage stripe above it.'),
+    study('G31', 'Flushing Av · Stepped band', subwayPhoto(904), {
+        ...flushing, background: 'flushingStep', ...exit('FLUSHING AVE', 'right'), grout: '#807567',
+        colors: { field: '#273334', letter: '#fcf7f2', outer: '#778d73' },
+    }, 'A 1999 view looking down the platform shows the step just past the period. FLUSHING AVE appears again on the right arrow.'),
+    study('G31', 'Flushing Av · Wood bench', ['1b', 'Flushing_Avenue_-_Queens_Bound_Platform.jpg'], {
+        ...flushing, background: 'flushingBench', ...exit('FLUSHING AVE', 'right'), grout: '#928d77', gloss: .68, wear: .49,
+        colors: { field: '#91a598', letter: '#d8dbce', outer: '#93a48d' },
+    }, 'On the Queens-bound platform a reflection crosses the foot of the letters. The wooden bench sits to the left of the exit strip.'),
 ];

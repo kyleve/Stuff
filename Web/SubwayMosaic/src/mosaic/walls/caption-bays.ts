@@ -1,18 +1,72 @@
-import { rectangle } from '../../rendering/geometry.ts';
+import { rectangle, type Polygon } from '../../rendering/geometry.ts';
 import { captionInk } from '../caption.ts';
+import { firedNumber } from './eighth-marker.ts';
 import { disc, indSquare as pitch, type WallContext, type WallSubject } from './geometry.ts';
 
-export interface CaptionBays {
+interface RepeatedCaption {
     columns: number;
     neighbor?: { text: string; pattern: 'all' | 'alternate' };
     panel?: 'posters' | 'inset';
+}
+
+export type CaptionBays = RepeatedCaption | 'greenpointPair' | 'flushingRow' | 'flushingSides';
+
+interface Layout {
+    margin?: number;
+    preview?: number;
+    curb?: number;
+    draw(context: WallContext): void;
+}
+
+type Foot = (x: number) => number;
+
+export function captionBays(
+    { sign, bounds }: WallSubject, bays: CaptionBays | undefined, foot: Foot,
+): Layout | undefined {
+    if (!bays) return;
+    if (bays === 'greenpointPair') {
+        // In the bench bay only the left caption sits above the step.
+        return {
+            draw(context) {
+                for (const x of [sign.x - 4.5 * pitch, sign.x + sign.width + 4.5 * pitch]) {
+                    firedNumber(context, 'GREENPT', x, foot(x), 'indCrosstownCaption');
+                }
+            },
+        };
+    }
+    // Leave a clear course between any added exit strip and the
+    // posters. Keep the boards on the original joints after an edit.
+    const bottom = sign.y + Math.round((bounds.y + bounds.height - sign.y) / pitch) * pitch;
+    if (bays === 'flushingRow') return flushingRow(sign, bottom);
+    if (bays === 'flushingSides') return flushingSides(sign, bounds, foot);
+    const { panel, columns, neighbor } = bays;
+    const boards = panel === 'posters' ? posterBoards(sign.x, bottom + 3 * pitch, columns)
+        : panel === 'inset' ? framedPanels(sign.x, bottom + 1.5 * pitch, columns) : undefined;
+    return {
+        // A neighboring name can be longer than the edited one.
+        margin: neighbor ? (columns + neighbor.text.length + 1) * pitch - sign.width : 0,
+        preview: boards?.preview,
+        curb: boards?.curb,
+        draw(context) {
+            repeatCaption(context, bays);
+            boards?.draw(context);
+        },
+    };
+}
+
+function plate({ fired, caption }: WallContext, left: number, y: number, squares?: Polygon[][]) {
+    if (!caption) return;
+    (squares ?? caption.squares).forEach((marks, col) => {
+        fired(rectangle(left + col * pitch, y, pitch, pitch), caption.field, marks, caption.ink);
+    });
 }
 
 // Keep the neighbors on the same wall joints through a crop or text
 // edit. A suffix may share one square and a space may occupy a whole one.
 // The neighboring ink and ground follow the palette, but only the central
 // inscription is paintable and belongs in the transparent export.
-export function repeatCaption({ sign, crop, caption, fired }: WallContext, { columns, neighbor }: CaptionBays) {
+export function repeatCaption(context: WallContext, { columns, neighbor }: RepeatedCaption) {
+    const { sign, crop, caption } = context;
     if (!caption || caption.squares.length >= columns) return;
     const step = columns * pitch;
     // Bedford and Nostrand alternate. At Broadway the transposition
@@ -23,23 +77,7 @@ export function repeatCaption({ sign, crop, caption, fired }: WallContext, { col
     for (let i = first; sign.x + i * step < crop.x + crop.width; i++) {
         if (!i) continue;
         const squares = other && (neighbor.pattern === 'all' || i % 2) ? other : caption.squares;
-        squares.forEach((marks, col) => {
-            const x = sign.x + i * step + col * pitch;
-            fired(rectangle(x, sign.y, pitch, pitch), caption.field, marks, caption.ink);
-        });
-    }
-}
-
-// Match the depth of the cutout to the actual artwork. Even a
-// multi-line name or a new direction strip should leave white tile
-// between the lowermost piece and the first poster.
-export function panels({ sign, bounds }: WallSubject, bays?: CaptionBays) {
-    if (!bays?.panel) return;
-    const row = Math.round((bounds.y + bounds.height - sign.y) / pitch);
-    const bottom = sign.y + row * pitch;
-    switch (bays.panel) {
-        case 'posters': return posterBoards(sign.x, bottom + 3 * pitch, bays.columns);
-        case 'inset': return framedPanels(sign.x, bottom + 1.5 * pitch, bays.columns);
+        plate(context, sign.x + i * step, sign.y, squares);
     }
 }
 
@@ -67,14 +105,78 @@ function posterBoards(left: number, top: number, columns: number) {
     };
 }
 
-function board({ tile, overhang }: WallContext, x: number, y: number, cols: number) {
+// The middle board spans two poster widths. The short captions sit
+// above the three centers. The fourth space is for a full-size tablet.
+// https://www.nycsubway.org/perl/show?24269
+// https://commons.wikimedia.org/wiki/File:Flushing_Avenue_-_Queens_Bound_Platform.jpg
+const span = 28 * pitch;
+const period = 4 * span;
+const rows = 10.5;
+const half = span + 7.5 * pitch;
+
+function flushingGroup(context: WallContext, center: number, top: number, label: (x: number) => void) {
+    const { crop } = context;
+    for (const offset of [-span, 0, span]) {
+        const cols = offset ? 15 : 31;
+        const x = center + offset;
+        const left = x - cols * pitch / 2;
+        if (left < crop.x + crop.width && left + cols * pitch > crop.x) {
+            board(context, left, top, cols, rows);
+        }
+        label(x);
+    }
+}
+
+function flushingRow(sign: WallSubject['sign'], bottom: number): Layout {
+    const top = bottom + 1.5 * pitch;
+    return {
+        margin: half + pitch - sign.width / 2,
+        preview: top + rows * pitch,
+        curb: top + (rows + 4) * pitch,
+        draw(context) {
+            const { crop, caption } = context;
+            const center = sign.x + sign.width / 2;
+            const first = Math.floor((crop.x - center + period / 2) / period);
+            for (let i = first; center + (i - .5) * period < crop.x + crop.width; i++) {
+                flushingGroup(context, center + i * period, top, cx => {
+                    if (Math.abs(cx - center) < pitch || !caption || sign.width >= span) return;
+                    plate(context, cx - sign.width / 2, sign.y);
+                });
+            }
+        },
+    };
+}
+
+function flushingSides(sign: WallSubject['sign'], bounds: WallSubject['bounds'], foot: Foot): Layout {
+    const left = sign.x + Math.round((bounds.x - sign.x) / pitch) * pitch;
+    const end = sign.x + Math.round((bounds.x + bounds.width - sign.x) / pitch) * pitch;
+    return {
+        curb: sign.y + 17 * pitch,
+        draw(context) {
+            const { crop } = context;
+            for (const side of [-1, 1]) {
+                const edge = side < 0 ? left : end;
+                const distance = side < 0 ? edge - crop.x : crop.x + crop.width - edge;
+                for (let d = span + 19 * pitch; d - half < distance; d += period) {
+                    const center = edge + side * d;
+                    const y = foot(center) + pitch;
+                    flushingGroup(context, center, y + 2.5 * pitch, cx => {
+                        firedNumber(context, 'FLUSHING', cx, y, 'indCrosstownCaption');
+                    });
+                }
+            }
+        },
+    };
+}
+
+function board({ tile, overhang }: WallContext, x: number, y: number, cols: number, rows = 13) {
     const width = cols * pitch;
-    const height = 13 * pitch;
+    const height = rows * pitch;
     overhang(rectangle(x, y, width, height), '#17131f', .45, { kind: 'ledge', reach: .38 * pitch });
     tile(rectangle(x, y, width, .065 * pitch), '#52484e', .48, 'plaster');
     tile(rectangle(x, y, .055 * pitch, height), '#352832', .49, 'plaster');
     tile(rectangle(x + width - .065 * pitch, y, .065 * pitch, height), '#0d0b0f', .48, 'plaster');
-    for (const row of [.14, 12.86]) {
+    for (const row of [.14, rows - .14]) {
         for (let col = .16; col < cols; col += 5) {
             tile(disc(x + col * pitch, y + row * pitch, .042 * pitch), '#72686c', .61, 'plaster');
         }
