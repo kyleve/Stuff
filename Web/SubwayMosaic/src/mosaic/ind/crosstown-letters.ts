@@ -22,7 +22,9 @@ function gap(left: string, right: string, next: string, h: Height, setting: Sett
     if (h === 12 && setting === 'south' && pair === 'AV') return -1.5;
     if (pair === 'AV' || pair === 'TA') return -2;
     if (pair === 'WA') return -1;
-    if (pair === 'AY') return -3;
+    // The fork of a nine-row Y starts half a piece inside the
+    // right stroke of A at the spacing used on the taller panels.
+    if (pair === 'AY') return h === 9 ? -2 : -3;
     if (pair === 'AT' || pair === 'VA') return -1;
     if (right === '-' || left === '-') return 3;
     if (h === 9) {

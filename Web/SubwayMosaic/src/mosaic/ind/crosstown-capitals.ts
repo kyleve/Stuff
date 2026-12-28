@@ -211,7 +211,7 @@ export function crosstownCapital(key: string, h: Height, seed: number, narrow: b
             return glyph(w);
         }
         case 'S':
-            if (!small && tall && !narrow) return standard('eighth');
+            if (tall && !narrow) return standard('eighth');
             bend(8, [width - 1, 1.7, width - 2.8, 1.7 + .81 * t],
                 [width * .55, -1.2, width * .57, t - .2], [.82, .03, t + .82, t], [.82, h * .28, t + .82, h * .28], t);
             bend(9, [.82, h * .28, t + .82, h * .28], [.82, h * .62, t + .82, h * .42],
