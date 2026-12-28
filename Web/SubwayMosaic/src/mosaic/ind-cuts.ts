@@ -1,5 +1,5 @@
 import { rectangle, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
-import { diagonalCuts, type Cut } from './ind.ts';
+import { diagonalCuts, type Cut } from './ind/letter-tools.ts';
 import { surround } from './surround.ts';
 
 // Inlaid arrows use one- or two-piece strokes. Each lettering style

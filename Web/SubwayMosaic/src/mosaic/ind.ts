@@ -1,125 +1,22 @@
+import type { Glyph } from '../rendering/geometry.ts';
+import { avenueLetter } from './ind/avenue-letters.ts';
 import type { NameFace } from './ind/frames.ts';
-import { type Glyph, type Point, type Polygon, random, rectangle } from '../rendering/geometry.ts';
+import { letterTools } from './ind/letter-tools.ts';
 
-// On the IND 23rd and 46th Street tablets the large letters stand fifteen
-// squares tall. Three squares usually span a stroke, even as it bends.
-export const indPitch = 16 / 15;
+export { indPitch } from './ind/letter-tools.ts';
 
-// A cut connects the two edges of a stroke. The cells between successive
-// cuts share the same joints, including the wedges on the inside of a bend.
-export type Cut = [number, number, number, number];
+type Face = 'standard' | NameFace | 'print';
 
-function across([x, y, u, v]: Cut, t: number): Point {
-    return [x + (u - x) * t, y + (v - y) * t];
-}
-
-export function diagonalCuts(start: Cut, end: Cut) {
-    const [x, y] = across(start, 0.5);
-    const [u, v] = across(end, 0.5);
-    const length = Math.hypot(u - x, v - y);
-    // Keep the end cuts flush with the cap and baseline. Swing intermediate
-    // cuts toward the normal so they run across rather than along the stroke.
-    const skew = (cut: Cut) =>
-        ((cut[2] - cut[0]) * (u - x) + (cut[3] - cut[1]) * (v - y)) / (2 * length * length);
-    const cut = (t: number): Cut => {
-        const limit = Math.min(t, 1 - t) * 0.65;
-        const offset = Math.max(-limit, Math.min(limit, skew(start) * (1 - t) + skew(end) * t));
-        return [
-            start[0] + (end[0] - start[0]) * (t + offset),
-            start[1] + (end[1] - start[1]) * (t + offset),
-            start[2] + (end[2] - start[2]) * (t - offset),
-            start[3] + (end[3] - start[3]) * (t - offset),
-        ];
-    };
-    return { steps: Math.round(length), cut };
-}
-
-// On the inside of a tight turn the outer ends of two cuts can cross.
-// Leave that sliver to the glass field beneath the lettering. A folded
-// quadrilateral would produce two disconnected pieces with one paint ID.
-function fitsSurround(shape: Polygon) {
-    // Sloping strokes such as W can end on an oblique cut several
-    // squares long. Stop the surround at the two-course field margin.
-    if (shape.some(([, y]) => y < -2 || y > 17)) return false;
-    const turns = shape.map(([x, y], i) => {
-        const [a, b] = shape[(i + 1) % 4], [u, v] = shape[(i + 3) % 4];
-        return (a - x) * (v - y) - (b - y) * (u - x);
-    });
-    return turns.every(cross => cross > .04) || turns.every(cross => cross < -.04);
-}
-
-type Finish = 'standard' | NameFace | 'print';
-
-export function indGlyph(ch: string, seed: number, finishType: Finish = 'standard'): Glyph {
-    const midtown = finishType === 'midtown';
-    const fourteenth = finishType === 'fourteenth';
-    const eighth = finishType === 'eighth' || finishType === 'harlem' || midtown || fourteenth;
-    const concourse = finishType === 'concourse';
-    const pieces: Polygon[] = [];
-    const surround: Polygon[] = [];
-    const roll = random(seed);
-
-    function finish(width: number): Glyph {
-        const scale = (shape: Polygon): Polygon => shape.map(([x, y]) => [x * indPitch, y * indPitch]);
-        return { width: width * indPitch, face: pieces.map(scale), outline: surround.map(scale) };
+export function indGlyph(ch: string, seed: number, face: Face = 'standard'): Glyph {
+    const midtown = face === 'midtown';
+    const eighth = face === 'eighth' || face === 'harlem' || midtown || face === 'fourteenth';
+    const concourse = face === 'concourse';
+    const tools = letterTools(seed, face === 'print' ? 'print' : concourse ? 'outlined' : 'glass');
+    if (eighth) {
+        const specific = avenueLetter(ch, face, tools);
+        if (specific) return specific;
     }
-
-    function block(x: number, y: number, width: number, height: number) {
-        if (finishType === 'print') {
-            pieces.push(rectangle(x, y, width, height));
-            return;
-        }
-        for (let row = 0; row < height; row++) {
-            for (let col = 0; col < width; col++) {
-                pieces.push(rectangle(x + col, y + row, 1, 1));
-            }
-        }
-    }
-
-    function band(count: number, cut: (t: number) => Cut, lanes = 3) {
-        // On black caption tiles each curved band is a single printed
-        // stroke. Follow the same two edges without joints down the middle.
-        if (finishType === 'print') {
-            const sections = Math.max(6, 2 * count);
-            const left: Point[] = [], right: Point[] = [];
-            for (let i = 0; i <= sections; i++) {
-                const [x, y, u, v] = cut(i / sections);
-                left.push([x, y]);
-                right.push([u, v]);
-            }
-            pieces.push([...left, ...right.reverse()]);
-            return;
-        }
-        let previous = cut(0);
-        for (let i = 1; i <= count; i++) {
-            const next = cut(i === count ? 1 : (i + (roll() - 0.5) * 0.13) / count);
-            bridge(previous, next, lanes);
-            previous = next;
-        }
-    }
-
-    // On the Concourse a row of dark pieces turns with each stroke.
-    // Lay it under the face so tight counters stay open.
-    // https://commons.wikimedia.org/wiki/File:IND_170th_Street_Mosaic.jpg
-    function bridge(previous: Cut, next: Cut, lanes: number) {
-        const border = concourse ? 1 : 0;
-        for (let j = -border; j < lanes + border; j++) {
-            const a = j / lanes;
-            const b = (j + 1) / lanes;
-            const shape = [across(previous, a), across(next, a), across(next, b), across(previous, b)];
-            if (j >= 0 && j < lanes) pieces.push(shape);
-            else if (fitsSurround(shape)) surround.push(shape);
-        }
-    }
-
-    function stroke(...cuts: Cut[]) {
-        for (let i = 1; i < cuts.length; i++) bridge(cuts[i - 1], cuts[i], 3);
-    }
-
-    function diagonal(start: Cut, end: Cut, lanes = 3) {
-        const { steps, cut } = diagonalCuts(start, end);
-        band(steps, cut, lanes);
-    }
+    const { pieces, surround, finish, block, band, stroke, diagonal, arc, bend } = tools;
 
     // The A and V join over a narrow, flat-ended cap. Building both slopes
     // one course at a time lets their joints meet on the central seam.
@@ -136,25 +33,6 @@ export function indGlyph(ch: string, seed: number, finishType: Finish = 'standar
         pieces.push([[5.85, up ? 0 : 15], [7.15, up ? 0 : 15], [6.5, up ? 2.1 : 12.9]]);
     }
 
-    function arc(x: number, y: number, r: number, from: number, to: number, lanes = 3) {
-        const radians = Math.PI / 180;
-        const length = Math.abs(to - from) * radians * (r - lanes / 2);
-        band(Math.round(length), t => {
-            const angle = (from + (to - from) * t) * radians;
-            const dx = Math.cos(angle);
-            const dy = Math.sin(angle);
-            return [x + r * dx, y + r * dy, x + (r - lanes) * dx, y + (r - lanes) * dy];
-        }, lanes);
-    }
-
-    function bend(count: number, a: Cut, b: Cut, c: Cut, d: Cut, lanes = 3) {
-        band(count, t => {
-            const s = 1 - t;
-            const v = (i: number) => s ** 3 * a[i] + 3 * s * s * t * b[i] + 3 * s * t * t * c[i] + t ** 3 * d[i];
-            return [v(0), v(1), v(2), v(3)];
-        }, lanes);
-    }
-
     function bowl(top: number, bottom: number, x = 6) {
         const r = (bottom - top) / 2;
         block(3, top, x - 3, 3);
@@ -163,27 +41,6 @@ export function indGlyph(ch: string, seed: number, finishType: Finish = 'standar
     }
 
     function roundLetter() {
-        if (eighth) {
-            // At 190 St the zeros have flat tops, seven-piece uprights
-            // and a tighter inside bend than the usual IND capitals.
-            for (const [x, side] of [[4, -1], [7, 1]]) {
-                for (const [y, up] of [[4, -1], [11, 1]]) {
-                    band(6, t => {
-                        const a = Math.PI * t / 2;
-                        const u = side * Math.cos(a), v = up * Math.sin(a);
-                        // Ease the inside turn. Its flat sections are shorter
-                        // than those on the outside edge of the same stroke.
-                        return [x + 4 * u, y + 4 * v, x - .62 * side + 1.62 * u, y + v];
-                    });
-                }
-            }
-            for (const y of [0, 12]) {
-                const inner = y === 0 ? 3 : 12, outer = y === 0 ? 0 : 15;
-                band(3, t => [4 + t * 3, outer, 4.62 + t * 1.76, inner]);
-            }
-            for (const x of [0, 8]) block(x, 4, 3, 7);
-            return;
-        }
         arc(6, 6, 6, 180, 360);
         block(0, 6, 3, 3);
         block(9, 6, 3, 3);
@@ -199,24 +56,6 @@ export function indGlyph(ch: string, seed: number, finishType: Finish = 'standar
             bend(5, [4, 5.7, 6, 5.7], [4, 6.4, 6, 7.6], [2.8, 6.4, 3, 8.8], [1, 5.5, 0, 7.2], 2);
             block(7, 0, 6, 2);
             block(9, 2, 2, 6);
-        } else if (ch === 'TH' && fourteenth) {
-            block(0, 0, 6, 2);
-            block(2, 2, 2, 4);
-            block(7, 0, 2, 6);
-            block(9, 2, 1, 2);
-            block(10, 0, 2, 6);
-            block(0, 7, 12, 2);
-            return finish(12);
-        } else if (ch === 'TH' && finishType === 'harlem') {
-            // The 116 and 135 Street underlines run across sixteen
-            // pieces. Both verticals of H stay two pieces thick.
-            block(0, 0, 7, 2);
-            block(2.5, 2, 2, 6);
-            block(9, 0, 2, 8);
-            block(11, 3, 3, 2);
-            block(14, 0, 2, 8);
-            block(0, 9, 16, 2);
-            return finish(16);
         } else if (ch === 'TH') {
             block(0, 0, 6, 2);
             block(2, 2, 2, 6);
@@ -247,8 +86,8 @@ export function indGlyph(ch: string, seed: number, finishType: Finish = 'standar
         if (midtown && ch === 'TH') block(1, 9, 12, 2);
         else if (midtown && ch === 'RD') block(0, 10, 13, 2);
         else if (concourse || eighth) block(0, 9, 13, 2);
-        else if (finishType === 'tablet') block(1, 9, 12, 2);
-        else if (finishType !== 'unruled') block(0, 10, 13, 2);
+        else if (face === 'tablet') block(1, 9, 12, 2);
+        else if (face !== 'unruled') block(0, 10, 13, 2);
         return finish(13);
     }
 
@@ -323,31 +162,13 @@ export function indGlyph(ch: string, seed: number, finishType: Finish = 'standar
         case 'O': case 'Q':
             roundLetter();
             if (ch === 'Q') diagonal([5, 10, 8.6, 10], [9, 16, 12.6, 16]);
-            return finish(eighth && ch === 'O' ? 11 : 12);
+            return finish(12);
         case 'P': case 'R':
             block(0, 0, 3, 15);
             if (ch === 'R') diagonal([4, 9, 7.5, 9], [8, 15, 11.5, 15]);
             bowl(0, 10);
             return finish(ch === 'P' ? 11 : 12);
         case 'S':
-            if (fourteenth) {
-                // Two nearly circular turns share the middle three tiles.
-                // https://commons.wikimedia.org/wiki/File:14th_St–8th_Av_td_(2022-01-31)_03_-_IND.jpg
-                arc(5.5, 4.2, 4.8, -23, -270);
-                arc(5.5, 10.8, 4.8, -90, 148);
-                return finish(10);
-            }
-            if (midtown) {
-                // The top terminal is almost upright on the 50 and 23
-                // tablets. A much longer cut finishes the lower curve.
-                bend(10, [8.6, .65, 7.65, 3.55], [5.2, -1.13, 5.94, 2.43],
-                    [1, .25, 4, 2.91], [1, 4.1, 4, 4.1]);
-                bend(9, [1, 4.1, 4, 4.1], [1, 7.9, 4, 5.83],
-                    [6.74, 8.61, 9.74, 6.07], [6.74, 10.87, 9.74, 10.87]);
-                bend(10, [6.74, 10.87, 9.74, 10.87], [6.74, 12.53, 9.74, 15.44],
-                    [4.07, 12.32, 4.98, 16.22], [1.31, 10.66, 0, 13.26]);
-                return finish(10);
-            }
             if (concourse || eighth) {
                 // The S at 170 St has a small upper eye. Its individually
                 // cut wedges turn into a straight diagonal across the waist.
@@ -410,22 +231,13 @@ export function indGlyph(ch: string, seed: number, finishType: Finish = 'standar
             return finish(11);
         case '0':
             roundLetter();
-            return finish(eighth ? 11 : 12);
+            return finish(12);
         case '1':
-            if (fourteenth) {
-                block(3, 0, 3, 15);
-                block(0, 3, 3, 2);
-                pieces.push([[0, 3], [1, 2.42], [1, 3]]);
-                pieces.push([[1, 2.42], [2, 1.6], [2, 3], [1, 3]]);
-                pieces.push([[2, 1.6], [3, 0], [3, 1.5], [2, 2.55]]);
-                pieces.push([[2, 2.55], [3, 1.5], [3, 3], [2, 3]]);
-                return finish(6);
-            }
             if (concourse || eighth) {
                 block(0, 0, 3, 15);
                 return finish(3);
             }
-            if (finishType === 'tablet' || finishType === 'unruled') {
+            if (face === 'tablet' || face === 'unruled') {
                 // The narrow 1 at 169 St has just a nick at its top left.
                 block(1, 0, 3, 15);
                 pieces.push([[0, .8], [1, 0], [1, 3.3], [0, 3.3]]);
@@ -443,53 +255,19 @@ export function indGlyph(ch: string, seed: number, finishType: Finish = 'standar
             else block(0, 12, 10, 3);
             return finish(concourse || (eighth && !midtown) ? 11 : 10);
         case '3':
-            if (midtown) {
-                // The two lobes at 23 Street meet above the midline.
-                // https://commons.wikimedia.org/wiki/File:23rd_Street_Mosaic_Tile_001.jpg
-                bend(10, [.62, 1.75, 2.19, 4.1], [4.5, -1.36, 4.05, 2.25],
-                    [9.35, -.28, 6.35, 2.71], [9.35, 4.07, 6.35, 4.07]);
-                bend(3, [9.35, 4.07, 6.35, 4.07], [9.35, 5.26, 6.35, 4.62],
-                    [8.99, 5.8, 5.81, 5.17], [8.51, 6.44, 5, 5.57]);
-                stroke([8.51, 6.44, 5, 5.57], [8.73, 6.61, 5, 6.62], [8.96, 6.83, 5, 7.6]);
-                bend(5, [8.96, 6.83, 5, 7.6], [10.02, 7.72, 6.5, 7.8],
-                    [10.43, 8.98, 7.43, 8.65], [10.43, 10.07, 7.43, 10.07]);
-                bend(10, [10.43, 10.07, 7.43, 10.07], [10.43, 14.75, 7.43, 12.43],
-                    [5.43, 16.84, 4.84, 12.86], [-.48, 12.96, 1.32, 10.46]);
-                return finish(10);
-            }
             bend(8, [0.7, 1.6, 2.4, 4], [4.8, -1.3, 4.4, 2.5], [9.5, 0, 6.5, 2.8], [9.5, 4.5, 6.5, 4.5]);
             arc(5, 4.5, 4.5, 0, 90);
             arc(5, 10.5, 4.5, -90, 0);
             bend(9, [9.5, 10.5, 6.5, 10.5], [9.5, 15.2, 6.5, 12.4], [4.1, 16.6, 4.3, 12.2], [0, 13, 1.9, 10.6]);
             return finish(10);
         case '4':
-            if (fourteenth) {
-                block(6, 0, 3, 9);
-                diagonal([7, 0, 6, 5], [0, 9, 3.5, 9]);
-                block(0, 9, 11, 3);
-                block(6, 12, 3, 3);
-                return finish(11);
-            }
             block(8, 0, 3, 9);
             diagonal([8, 0, 8, 4.8], [0, 9, 4.2, 9]);
             block(0, 9, 13, 3);
             block(8, 12, 3, 3);
             return finish(13);
         case '5':
-            if (midtown) {
-                // The upper bar is square and the bowl reaches a row
-                // higher than the one on the other Eighth Avenue tablets.
-                block(1, 0, 8, 3);
-                block(1, 3, 3, 1);
-                pieces.push([[1, 4], [2, 4], [2, 5.32], [1, 6.72]]);
-                pieces.push([[2, 4], [3, 4], [3, 4.48], [2, 5.32]]);
-                pieces.push([[3, 4], [4, 4], [3, 4.48]]);
-                bend(4, [1, 6.72, 2.46, 7.89], [1.8, 4.85, 3.3, 7.21],
-                    [3.18, 3.99, 4.12, 6.92], [5.08, 3.99, 5.08, 6.92]);
-                arc(5.08, 9.6, 5.61, -90, 143);
-                return finish(10);
-            }
-            if (concourse || eighth || finishType === 'tablet' || finishType === 'unruled') {
+            if (concourse || eighth || face === 'tablet' || face === 'unruled') {
                 // 75 Av has a clipped top bar above a nearly circular bowl.
                 band(9, t => [1 + 9 * t, 0, 1 + 8.2 * t, 3]);
                 block(1, 3, 3, 3);
@@ -504,34 +282,6 @@ export function indGlyph(ch: string, seed: number, finishType: Finish = 'standar
             bend(5, [5, 15, 5, 12], [3, 15, 4, 12], [1.3, 14.2, 3, 11.8], [0, 13, 2, 10.7]);
             return finish(10);
         case '6': case '9':
-            if (ch === '9' && eighth) {
-                // End the loop against the straight stem, then turn the
-                // right-hand courses into the tail without a second joint.
-                arc(5, 5, 5, 180, 360);
-                bend(5, [0, 5, 3, 5], [0, 8, 3, 6.5], [2, 9.7, 3.6, 6.8], [5, 9.7, 5, 6.8]);
-                bend(2, [5, 9.7, 5, 6.8], [5.8, 9.7, 5.8, 6.8], [6.6, 9.6, 6.6, 6.6], [7, 9.3, 7, 6.35]);
-                block(7, 5, 3, 3);
-                bend(9, [10, 8, 7, 8], [10, 12.4, 7, 11], [8, 15, 6.4, 12], [4.5, 15, 4.5, 12]);
-                bend(4, [4.5, 15, 4.5, 12], [2.7, 15, 3.8, 12], [.95, 14.3, 2.8, 11.5], [0, 13, 2, 10.86]);
-                return finish(10);
-            }
-            if (eighth) {
-                // At 116 and 96 the outside edge of the 6 makes one
-                // continuous sweep. Close its eye against the left stem.
-                bend(6, [10.9, 2.04, 8.96, 4.35], [9.82, .83, 8.24, 3.38],
-                    [8.76, 0, 7.42, 3], [6.33, 0, 6.26, 3]);
-                bend(10, [6.33, 0, 6.26, 3], [2.45, 0, 4.31, 3],
-                    [0, 3.62, 3, 4.98], [0, 8.14, 3, 8.14]);
-                bend(7, [0, 8.14, 3, 8.14], [0, 12.57, 3, 10.93],
-                    [2.18, 15, 4.04, 12], [5.84, 15, 5.84, 12]);
-                bend(6, [5.84, 15, 5.84, 12], [8.88, 15, 7.25, 12],
-                    [11, 12.85, 8, 11.08], [11, 10.08, 8, 10.08]);
-                bend(6, [11, 10.08, 8, 10.08], [11, 7.17, 8, 8.92],
-                    [8.82, 5.12, 7.15, 8.13], [6.15, 5.12, 6.15, 8.13]);
-                bend(4, [6.15, 5.12, 6.15, 8.13], [4.97, 5.12, 5, 8.13],
-                    [3.91, 5.38, 4.33, 8.41], [3.03, 6, 3.04, 9.37]);
-                return finish(11);
-            }
             arc(5.5, 10, 5, -145, 180);
             bend(6, [0.5, 10, 3.5, 10], [0, 7, 3, 7], [0.2, 5, 3, 5.5], [1, 3.6, 3.7, 4.9]);
             bend(10, [1, 3.6, 3.7, 4.9], [2.7, -0.3, 4.4, 2.8], [7.8, -1.2, 6.2, 2], [11, 2.1, 9, 4.4]);
@@ -552,7 +302,7 @@ export function indGlyph(ch: string, seed: number, finishType: Finish = 'standar
                     [2.09, 11.08, 5.02, 11.82], [2, 12.13, 5, 12.43], [2, 13.13, 5, 13.13],
                     [2, 14.04, 5, 14.04], [2, 15, 5, 15],
                 );
-            } else if (finishType === 'standard') diagonal([7.6, 3, 11, 3], [1.4, 15, 4.8, 15]);
+            } else if (face === 'standard') diagonal([7.6, 3, 11, 3], [1.4, 15, 4.8, 15]);
             else bend(14, [7.2, 3, 11, 2.4], [4.5, 6.6, 7.7, 6.4], [2.7, 11.2, 5.7, 11.1], [2.7, 15, 5.7, 15]);
             return finish(11);
         case '8':
@@ -567,7 +317,7 @@ export function indGlyph(ch: string, seed: number, finishType: Finish = 'standar
                 }
                 return finish(11);
             }
-            if (finishType === 'print') {
+            if (face === 'print') {
                 // The 8 on the 48 St caption has two open, flattened
                 // counters. Simply shrinking three-tile strokes closes them.
                 for (const [y, rx, ry] of [[3.95, 4.55, 3.95], [10.75, 5, 4.25]]) {
