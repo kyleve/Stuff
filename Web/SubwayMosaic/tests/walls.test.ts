@@ -8,6 +8,7 @@ import { render } from '../src/mosaic/render.ts';
 import { stations } from '../src/mosaic/stations.ts';
 import { svg } from '../src/mosaic/svg.ts';
 import { backgroundFor, backgrounds, type Background } from '../src/mosaic/walls/catalog.ts';
+import { wooden } from '../src/mosaic/walls/geometry.ts';
 import { overheadShade } from '../src/mosaic/walls/platform-depth.ts';
 import { indWalls } from '../src/mosaic/walls/ind-catalog.ts';
 import { devices } from '../src/rendering/size.ts';
@@ -150,7 +151,7 @@ void test('a short sign leaves room for the bench and directory below an edited 
     for (const edit of [design, extras, directory, { ...extras, background: directory.background }]) {
         const sign = compose(edit, { margin: 0 });
         const frame = framing(sign, true);
-        const boards = (mosaic: typeof sign) => mosaic.tiles.filter(t => t.wallSurface === 'wood' || t.wallSurface === 'uprightWood');
+        const boards = (mosaic: typeof sign) => mosaic.tiles.filter(t => wooden(t.wallSurface));
         const bench = boards(sign);
         assert.ok(bench.length);
         for (const board of bench) {
@@ -285,14 +286,14 @@ void test('editing a glass exit keeps punctuation and descenders on its backing'
 });
 
 void test('SVG keeps wood and bronze free of grout while outlining surrounding squares', () => {
-    for (const background of ['museumCast', 'greenpointBench']) {
+    for (const background of ['museumCast', 'greenpointBench', 'fultonBench']) {
         const design = stations.find(s => s.design.background === background)!.design;
         const mosaic = compose({ ...design, grout: '#ed147c' });
         const vector = svg(mosaic, framing(mosaic, true), true);
         assert.match(vector, /stroke="#ed147c"/);
         const polygons = vector.match(/<polygon [^>]+>/g)!;
         const parts = mosaic.tiles.flatMap(({ wallSurface }, i) =>
-            wallSurface === 'bronze' || wallSurface === 'wood' || wallSurface === 'uprightWood' ? [polygons[i]] : []);
+            wallSurface === 'bronze' || wooden(wallSurface) ? [polygons[i]] : []);
         assert.ok(parts.length && parts.every(piece => piece.includes('stroke="none"')));
     }
 });

@@ -649,4 +649,26 @@ export const crosstownWalls = {
             second: { course: 2.24, power: 1.75, span: { center: 24.36, radius: 10.65 } },
         },
     },
+    fultonBench: {
+        ...band('Fulton St · Queens-bound', 'Fulton_Street_-_Crosstown_Queens_Bound_Platform.jpg', '#899780', 2, {
+            ...hunter, edge: '#477069', glaze: '#eeeae3', sides: { left: 6, right: 33 }, above: 8.4,
+            step: { direction: 'down', after: 5, stagger: 3 },
+            vault: { height: 5.64, span: 12.5, offset: 3.4, finish: 'concrete', rib: 'flush' },
+            base: {
+                kind: 'platform', courses: 12, stone: { offset: -7.23, spacing: 14 },
+                bench: { offset: 10.4, finish: 'rubbed' },
+            },
+            repeat: { group: 'four', name: 'FULTON', first: 24, columns: 26.5, spacing: 21 },
+        }),
+        reflection: {
+            target: 'platform' as const, diffuserHeight: 1.18, polishedLetters: true, tint: [1.07, 1.09, 1.12] as const,
+            main: { course: 2.75, power: 3.52, slope: -.002, span: { center: 1, radius: 25 } },
+            second: { course: 1.37, power: .427, span: { center: 16, radius: 11.9 } },
+        },
+        illumination: {
+            ambient: .365,
+            key: { x: -5.2, y: 5.61, spreadX: 12.13, spreadY: 7.32, color: [.61, .626, .59] },
+            fill: { x: 18.74, y: 1.63, spreadX: 14.73, spreadY: 10.74, color: [.53, .593, .552] },
+        } as const,
+    },
 };

@@ -13,6 +13,7 @@ interface RepeatedCaption {
 type GroupedPosters = { columns: number } & (
     | { group: 'row'; partner?: { text: string; board: 'wide' | 'narrow' } }
     | { group: 'sides' | 'left'; name: string; first: number; middle?: 'covers' }
+    | { group: 'four'; name: string; first: number; spacing: number }
 );
 
 interface CaptionPair {
@@ -149,9 +150,9 @@ function posterGroup(
     { sign, bounds }: WallSubject, bays: GroupedPosters, bottom: number, foot: Foot,
 ): Layout {
     const span = bays.columns * pitch;
-    const period = 4 * span;
+    const period = bays.group === 'four' ? 6 * bays.spacing * pitch : 4 * span;
     const partner = bays.group === 'row' ? bays.partner : undefined;
-    const narrow = partner ? 15.6 : 15;
+    const narrow = partner || bays.group === 'four' ? 15.6 : 15;
     const half = span + narrow * pitch / 2;
     const rows = 10.5;
     function group(context: WallContext, center: number, label: (x: number, wide: boolean) => number) {
@@ -161,7 +162,7 @@ function posterGroup(
             const x = center + offset;
             const left = x - cols * pitch / 2;
             const top = label(x, !offset);
-            if (!offset && bays.group !== 'row' && bays.middle === 'covers') {
+            if (!offset && 'middle' in bays && bays.middle === 'covers') {
                 accessCovers(context, x, top - .45 * pitch, 12);
             } else if (left < crop.x + crop.width && left + cols * pitch > crop.x) {
                 board(context, left, top, cols, rows);
@@ -213,7 +214,20 @@ function posterGroup(
                 const edge = side < 0 ? left : end;
                 const distance = side < 0 ? edge - crop.x : crop.x + crop.width - edge;
                 for (let d = span + bays.first * pitch; d - half < distance; d += period) {
-                    group(context, edge + side * d, x => {
+                    const center = edge + side * d;
+                    if (bays.group === 'four') {
+                        // At Fulton four labels span three boards. The
+                        // central pair straddles the wide one. The next
+                        // group follows a full-size tablet two bays wide.
+                        // https://commons.wikimedia.org/wiki/File:Fulton_Street_-_Crosstown_Queens_Bound_Platform.jpg
+                        for (const i of [-1.5, -.5, .5, 1.5]) {
+                            const x = center + i * bays.spacing * pitch;
+                            firedNumber(context, bays.name, x, foot(x) + pitch, 'indCrosstownCaption');
+                        }
+                        group(context, center, x => foot(x) + 3.5 * pitch);
+                        continue;
+                    }
+                    group(context, center, x => {
                         const y = foot(x) + pitch;
                         firedNumber(context, bays.name, x, y, 'indCrosstownCaption');
                         return y + 2.5 * pitch;

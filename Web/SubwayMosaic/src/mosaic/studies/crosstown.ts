@@ -248,4 +248,8 @@ export const crosstown = [
     study('G36', 'Fulton St · Short captions', subwayPhoto(911), caption('fultonCovers', 'FULTON', {
         wear: .16, gloss: .62, colors: { field: '#140e19', letter: '#fffbf6' }, grout: '#807984',
     }), 'In 1999 the second FULTON sat one row lower than the first. The paired metal doors below them stay level.'),
+    study('G36', 'Fulton St · Queens-bound', ['20', 'Fulton_Street_-_Crosstown_Queens_Bound_Platform.jpg'], {
+        ...fulton, ...exit('SO PORTLAND AVE', 'left'), background: 'fultonBench', gloss: .57, wear: .28, grout: '#c6c0ac',
+        colors: { field: '#839f96', outer: '#879a88', letter: '#dcd9d6' },
+    }, 'The bench sits to the right of the arrow. In the next bay four small FULTON signs share three poster boards.'),
 ];
