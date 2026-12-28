@@ -5,7 +5,7 @@ import { indSquare, passagePitch, wallTile } from './walls/geometry.ts';
 import { concourse } from './ind-guide.ts';
 import { ribbon, ribbonPitch } from './ribbon.ts';
 import { stairway } from './ind-stairs.ts';
-import { streetAndAvenue } from './eighth-letters.ts';
+import { pairedLetters, streetAndAvenue } from './eighth-letters.ts';
 import { museumTablet } from './museum-letters.ts';
 import { inlaidBand } from './ind-band.ts';
 import { marker } from './ind-marker.ts';
@@ -46,9 +46,10 @@ export function indTablet(frame: IndTablet, design: Design, place: PlaceTile) {
         case 'lower': case 'name': case undefined: break;
         default: return form satisfies never;
     }
-    if (frame === 'indEighth' && design.line2 && design.layout === 'subtitle') {
+    const paired = pairedLetters(frame, design.layout);
+    if (paired && design.line2) {
         return {
-            ...streetAndAvenue(design.text, design.line2, indSquare, place),
+            ...streetAndAvenue(paired.upper(design.text), paired.lower(design.line2), indSquare, place),
             captionGrid: { ...squares, offset: true },
         };
     }

@@ -1,4 +1,5 @@
 import type { PlaceTile, Point } from '../rendering/geometry.ts';
+import { ordinalKeys, type Design, type Tablet } from './design.ts';
 import { glassField, pairedCuts } from './ind-cuts.ts';
 import { indGlyph } from './ind.ts';
 
@@ -172,8 +173,8 @@ function spacing(a: string, b: string, height: number) {
     return 1;
 }
 
-export function streetLine(text: string, height: 9 | 12) {
-    const keys = text.match(/(?<=\d)(?:ST|ND|RD|TH)\b|./g) ?? [];
+function streetLine(text: string, height: 9 | 12) {
+    const keys = ordinalKeys(text);
     let width = 0;
     const letters = keys.map((key, i) => {
         const glyph = capital(key, height);
@@ -184,9 +185,15 @@ export function streetLine(text: string, height: 9 | 12) {
     return { width, letters };
 }
 
-export function streetAndAvenue(street: string, avenue: string, pitch: number, tile: PlaceTile) {
-    const upper = streetLine(street, 12);
-    const lower = streetLine(avenue, 9);
+type Line = ReturnType<typeof streetLine>;
+
+export function pairedLetters(frame: Tablet | undefined, layout: Design['layout']) {
+    if (frame === 'indEighth' && layout === 'subtitle') {
+        return { upper: (text: string) => streetLine(text, 12), lower: (text: string) => streetLine(text, 9) };
+    }
+}
+
+export function streetAndAvenue(upper: Line, lower: Line, pitch: number, tile: PlaceTile) {
     const cols = Math.ceil(Math.max(upper.width, lower.width)) + 11;
     const { width, height, inset, unit, draw } = glassField(cols, 30, pitch, tile);
     draw(upper, 3);

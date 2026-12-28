@@ -1,5 +1,5 @@
 import { rectangle, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
-import type { Design } from './design.ts';
+import { ordinalKeys, type Design } from './design.ts';
 import { inlay, letterCuts } from './ind-cuts.ts';
 import { indGlyph } from './ind.ts';
 
@@ -184,7 +184,7 @@ function prefix(key: string) {
 }
 
 export function stairLine(text: string) {
-    const keys = text.match(/(?<=\d)(?:ST|ND|RD|TH)\b|./g) ?? [];
+    const keys = ordinalKeys(text);
     let width = 0;
     const letters = keys.map((key, index) => {
         const glyph = index < 2 && text.startsWith('TO ') ? prefix(key) : stairGlyph(key);

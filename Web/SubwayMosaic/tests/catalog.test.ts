@@ -33,6 +33,17 @@ void test('the Broadway and museum collections follow the station across sign fa
     }
 });
 
+void test('Try my text balances the two lettering sizes independently of the equal-height preview', () => {
+    const preview = previewLettering('125TH STREET ST NICHOLAS AVE');
+    const original = catalog.find(item => item.stop === 'A10' && !('kind' in item.design) && item.design.line2)!.design;
+    assert.ok(!('kind' in original));
+    const equal = preview({ ...original, layout: 'equal' });
+    const paired = preview(original);
+    assert.ok(equal && !('kind' in equal) && paired && !('kind' in paired));
+    assert.deepEqual([equal.text, equal.line2], ['125TH STREET ST', 'NICHOLAS AVE']);
+    assert.deepEqual([paired.text, paired.line2], ['125TH STREET', 'ST NICHOLAS AVE']);
+});
+
 void test('preview lettering fits editable links and leaves the original untouched', () => {
     const address = 'https://example.org/';
     const preview = previewLettering('Sunset');

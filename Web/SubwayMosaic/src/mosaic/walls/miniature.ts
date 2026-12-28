@@ -1,5 +1,5 @@
 import { rectangle, type Polygon } from '../../rendering/geometry.ts';
-import { captionStrip } from '../caption.ts';
+import { captionSquares } from '../caption.ts';
 import type { Design } from '../design.ts';
 import { nameLine, placeLine } from '../lines.ts';
 import { indSquare as pitch, type WallContext } from './geometry.ts';
@@ -36,13 +36,16 @@ export function miniature({ sign, fired, tile, text, line2 }: WallContext, desig
     });
     fired(box(.045, y + .046, w, h), mezzanine ? '#d47a21' : '#cb5018', ink, '#f4dcbb');
 
-    const strip = !mezzanine && captionStrip({ ...design, tablet }, { width: 1, height: 1 });
-    if (strip) {
+    if (mezzanine) return;
+    const squares = captionSquares({ style: 'ind', tablet, directions: design.directions });
+    if (squares.length) {
         const marks: Polygon[] = [];
-        strip.draw(strip.width / 2, .5, (square, _color, _height, print) => {
-            for (const shape of print ?? []) marks.push(shape.map(([u, v]) => [(u + square[0][0]) / strip.width, v]));
+        squares.forEach((square, i) => {
+            if (Array.isArray(square)) {
+                for (const shape of square) marks.push(shape.map(([u, v]) => [(u + i) / squares.length, v]));
+            }
         });
-        const span = Math.min(.94, strip.width / 16);
+        const span = Math.min(.94, squares.length / 16);
         fired(box(.5 - span / 2, .414, span, .065), '#190d0b', marks, '#f5ecd9');
     }
 }

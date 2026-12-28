@@ -219,7 +219,7 @@ export function previewLettering(text: string) {
         const key = [design.style, design.tablet, design.ordinals, design.layout].join('/');
         let lines = splits.get(key);
         if (!lines) {
-            lines = balanceLines(input.text, design);
+            lines = balanceLines(input.text, design, design.layout);
             splits.set(key, lines);
         }
         return lines;

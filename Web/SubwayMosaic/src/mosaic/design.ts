@@ -307,6 +307,12 @@ export function groutColor({ style, wear, grout }: Design) {
     return '#' + [base + 6, base + 2, base - 8].map(n => n.toString(16).padStart(2, '0')).join('');
 }
 
+// A raised suffix occupies a single position in both the measured
+// line and the installed lettering, including when a name wraps.
+export function ordinalKeys(text: string) {
+    return text.match(/(?<=\d)(?:ST|ND|RD|TH)\b|./g) ?? [];
+}
+
 /** Never silently omit characters from someone's sign. */
 export function lettering(input: string, limit = maxLength): { text: string; error?: string } {
     const text = input.trim().replace(/\s+/g, ' ').replace(/[‘’]/g, "'").replace(/[–—]/g, '-').toUpperCase();

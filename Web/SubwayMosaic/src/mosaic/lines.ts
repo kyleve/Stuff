@@ -1,3 +1,4 @@
+import { pairedLetters } from './eighth-letters.ts';
 import { classicGlyph } from './classic.ts';
 import { captionLetters } from './caption.ts';
 import { ribbonLine } from './ribbon-letters.ts';
@@ -8,7 +9,7 @@ import { museumLine } from './museum-letters.ts';
 import { stairLine } from './ind-stairs.ts';
 import { guideLine } from './ind-guide.ts';
 import {
-    canarsieArrow, eighthLettering, indForm, isCanarsie, isIndTablet, lettering, maxLength, trackPanelFrame,
+    canarsieArrow, eighthLettering, indForm, isCanarsie, isIndTablet, lettering, maxLength, ordinalKeys, trackPanelFrame,
     type CanarsieTablet, type Design, type IndTablet, type Style,
 } from './design.ts';
 import { rectangle, type Glyph, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
@@ -103,7 +104,7 @@ export function typeset(text: string, style: Style | IndTablet, cast = false, or
     const cut = name ? letterCut(style) : 'standard';
     const early = style === 'irt';
     const gap = ind ? 2 * indPitch : early ? 2.15 : 2.86;
-    const keys = ind || ordinals ? (text.match(/(?<=\d)(?:ST|ND|RD|TH)\b|./g) ?? []) : Array.from(text);
+    const keys = ind || ordinals ? ordinalKeys(text) : Array.from(text);
     let width = 0;
     const letters = keys.map((key, i) => {
         const seed = 7319 + 1337 * i + key.charCodeAt(0);
@@ -184,18 +185,23 @@ function measureLine(text: string, design: Lettering): Measure {
 
 // A name with many narrow letters can look unbalanced even when each line
 // has the same character count. Find the space nearest the visual midpoint.
-export function balanceLines(input: string, design: Lettering): [string, string] {
+export function balanceLines(input: string, design: Lettering, layout: Design['layout'] = 'equal'): [string, string] {
     const original = input.trim().replace(/\s+/g, ' ');
     // An extra space can join two full lines. Measure only supported glyphs,
     // including normalized curly quotes and long dashes from pasted names.
     const normalized = lettering(original, maxLength * 2 + 1).text;
     if (!normalized) return [original, ''];
     const text = original.length === normalized.length ? original : normalized;
-    const { letters, width, target = width / 2 } = measureLine(normalized, design);
+    // The editor switches to equal lines when balancing. Library previews
+    // keep the selected layout, which can use two distinct alphabets.
+    const paired = pairedLetters(design.tablet, layout);
+    const upper: Measure = paired?.upper(normalized) ?? measureLine(normalized, design);
+    const lower = paired?.lower(normalized);
+    const { letters, width, target = width / 2 } = upper;
     let split = Math.ceil(text.length / 2);
     let best = Infinity;
     let index = 0;
-    for (const letter of letters) {
+    for (const [i, letter] of letters.entries()) {
         const { key, x } = letter;
         const advance = 'glyph' in letter ? letter.glyph.width : letter.width;
         const space = key === ' ';
@@ -204,7 +210,12 @@ export function balanceLines(input: string, design: Lettering): [string, string]
             // Keep words and raised ordinals intact unless the line limit
             // leaves no such break, including a full 48-character name.
             const center = space ? x + advance / 2 : x;
-            const score = Math.abs(center - target) + (space ? 0 : width);
+            // Spaces have no adjacent kerning on paired lines. Compare
+            // the street up to the break with the avenue after it.
+            const difference = lower
+                ? Math.abs(x - (lower.width - lower.letters[i + Number(space)].x))
+                : Math.abs(center - target);
+            const score = difference + (space ? 0 : width);
             if (score < best) {
                 split = index;
                 best = score;

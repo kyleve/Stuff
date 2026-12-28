@@ -1,7 +1,7 @@
 import { rectangle, type PlaceTile, type Polygon } from '../rendering/geometry.ts';
 import type { Size } from '../rendering/size.ts';
 import { classicGlyph } from './classic.ts';
-import { indForm, type Design } from './design.ts';
+import { indForm, ordinalKeys, type Design } from './design.ts';
 import { lowerExits } from './lower-level.ts';
 import { stairLine } from './ind-stairs.ts';
 import { indGlyph } from './ind.ts';
@@ -11,7 +11,7 @@ import { numberInk } from './ind-numbers.ts';
 // individual glazed squares as the IND street captions. A space is a
 // blank tile. A suffix and its underline fit on a single tile together.
 export function captionLetters(text: string, keepSpace = false) {
-    const keys = text.match(/(?<=\d)(?:ST|ND|RD|TH)\b|./g) ?? [];
+    const keys = ordinalKeys(text);
     let width = 0;
     const letters = keys.map((key, index) => {
         const x = width;
@@ -66,10 +66,11 @@ function end(head: boolean, right: boolean) {
 type Square = Polygon[] | { glass: string };
 
 export function captionStrip(design: Design, grid: Size) {
-    if (indForm(design.tablet) === 'lower') {
-        const tiles = lowerExits(design);
-        return tiles && row(tiles, grid);
-    }
+    const squares = indForm(design.tablet) === 'lower' ? lowerExits(design) : captionSquares(design);
+    if (squares?.length) return row(squares, grid);
+}
+
+export function captionSquares(design: Pick<Design, 'style' | 'tablet' | 'directions'>) {
     const squares: Square[] = [];
     for (const { text, arrow } of design.directions ?? []) {
         if (squares.length) squares.push([]);
@@ -90,7 +91,7 @@ export function captionStrip(design: Design, grid: Size) {
         if (double) squares.push(...end(false, false));
         if (arrow !== 'none') squares.push(...end(arrow !== 'left', true));
     }
-    if (squares.length) return row(squares, grid);
+    return squares;
 }
 
 export function captionName(design: Design, pitch: number, place: PlaceTile) {

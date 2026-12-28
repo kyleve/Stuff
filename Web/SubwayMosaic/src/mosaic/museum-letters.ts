@@ -1,5 +1,5 @@
 import type { PlaceTile, Point } from '../rendering/geometry.ts';
-import type { Design } from './design.ts';
+import { ordinalKeys, type Design } from './design.ts';
 import { glassField, pairedCuts } from './ind-cuts.ts';
 import { stairLine } from './ind-stairs.ts';
 import { indGlyph } from './ind.ts';
@@ -134,7 +134,7 @@ function gap(left: string, right: string) {
 }
 
 export function museumLine(text: string) {
-    const keys = text.match(/(?<=\d)(?:ST|ND|RD|TH)\b|./g) ?? [];
+    const keys = ordinalKeys(text);
     let width = 0;
     const letters = keys.map((key, i) => {
         const previous = keys[i - 1] ?? '';

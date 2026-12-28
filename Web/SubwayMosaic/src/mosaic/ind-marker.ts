@@ -1,5 +1,5 @@
 import { rectangle, type PlaceTile, type Polygon } from '../rendering/geometry.ts';
-import type { Design } from './design.ts';
+import { ordinalKeys, type Design } from './design.ts';
 import { indGlyph } from './ind.ts';
 
 // Both 7 Av at 53 St and the rebuilt 179 St track wall print the
@@ -21,7 +21,7 @@ const mainCap = 1.12, smallCap = .48;
 
 export function markerLine(text: string) {
     let width = 0;
-    const keys = text.match(/(?<=\d)(?:ST|ND|RD|TH)\b|./g) ?? [];
+    const keys = ordinalKeys(text);
     const letters = keys.map((key, i) => {
         // At 7 Av the small TH sits beside the stem, low on the plate.
         const scale = key.length === 2 ? .32 : 1;
