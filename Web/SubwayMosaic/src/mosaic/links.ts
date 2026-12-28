@@ -1,6 +1,6 @@
 import { backgrounds, plaqueText } from './walls/catalog.ts';
 import { readLighting } from '../rendering/lighting.ts';
-import { arrows, lettering, maxLength, maxPaint, motifs, panelName, styles, tablets, tileColors, type Design, type Direction, type TileColor } from './design.ts';
+import { arrows, finishKeys, lettering, maxLength, maxPaint, motifs, panelName, styles, tablets, tileColors, type Design, type Direction, type TileColor } from './design.ts';
 
 export function editableLink(design: Design, address: string) {
     const url = new URL(address);
@@ -24,8 +24,9 @@ export function editableLink(design: Design, address: string) {
     }
     for (const [key, value] of Object.entries(design.colors ?? {})) fields.set(key, value);
     if (design.grout) fields.set('grout', design.grout);
-    if (design.light !== undefined) fields.set('light', String(design.light));
-    if (design.gloss !== undefined) fields.set('gloss', String(design.gloss));
+    for (const key of finishKeys) {
+        if (design[key] !== undefined) fields.set(key, String(design[key]));
+    }
     if (design.paint?.length) {
         fields.set('paint', design.paint.map(p => p.tile.toString(36) + p.color.slice(1)).join('.'));
     }
@@ -110,9 +111,11 @@ export function readDesign(hash: string): Design | undefined {
         if (key === 'grout') design.grout = color;
         else (design.colors ??= {})[key] = color;
     }
-    for (const key of ['gloss', 'light'] as const) {
+    for (const key of finishKeys) {
         if (!fields.has(key)) continue;
-        const amount = Number(fields.get(key));
+        const value = fields.get(key);
+        if (!value?.trim() || fields.getAll(key).length !== 1) return;
+        const amount = Number(value);
         if (!(amount >= 0 && amount <= 1)) return;
         design[key] = amount;
     }

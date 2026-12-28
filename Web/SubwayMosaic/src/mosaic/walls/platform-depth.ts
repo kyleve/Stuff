@@ -1,14 +1,19 @@
+import type { Design } from '../design.ts';
 import type { Mosaic } from '../layout.ts';
 import { backgroundFor } from './catalog.ts';
 
 // The trains and the Woodside skyline sit behind the sharp plane of the
 // pillar. Stairs are in between. Only distant scenery falls out of focus.
-export function platformDepth(mosaic: Mosaic) {
-    switch (backgroundFor(mosaic.design)) {
+export function platformDepth(design: Design) {
+    switch (backgroundFor(design)) {
         case 'woodside': return .5;
         case 'bergen': case 'continental': case 'westFourth': case 'lexington59': return .8;
         default: return 0;
     }
+}
+
+export function reflectsTube(design: Design) {
+    return !platformDepth(design) && backgroundFor(design) !== 'westEnd';
 }
 
 // Blur one scanline at a time. Restrict each average to an uninterrupted
@@ -17,7 +22,7 @@ export function platformDepth(mosaic: Mosaic) {
 export function softenDistance(
     mosaic: Mosaic, ids: Uint32Array, pixels: Uint8ClampedArray, width: number, height: number, pitch: number,
 ) {
-    const depth = platformDepth(mosaic);
+    const depth = platformDepth(mosaic.design);
     if (!depth) return;
     const radius = Math.round(pitch * .38);
     if (!radius) return;

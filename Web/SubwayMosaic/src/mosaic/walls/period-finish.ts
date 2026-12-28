@@ -29,10 +29,6 @@ function blockSeam(blocks: Tile[], width: number, x: number, y: number) {
     );
 }
 
-export function reflectsTube(mosaic: Mosaic) {
-    return !platformDepth(mosaic) && backgroundFor(mosaic.design) !== 'westEnd';
-}
-
 // The same upright polygons that describe ceramic cuts can also describe
 // paint on a steel plate. Keep their IDs for repainting, but light the
 // inscription and the enamel beneath it as one uninterrupted surface.
@@ -43,7 +39,7 @@ export function periodFinish(mosaic: Mosaic, pixels: Uint8ClampedArray, relief: 
     const finish = paintFinish(tablet);
     const plate = finish === 'enamel', painted = finish === 'painted', stencil = finish === 'stencil';
     const screen = background === 'westEnd', outside = background === 'woodside';
-    const depth = platformDepth(mosaic);
+    const depth = platformDepth(design);
     if (!finish && !screen && !depth) return;
 
     const gloss = (design.gloss ?? .5) * 2;

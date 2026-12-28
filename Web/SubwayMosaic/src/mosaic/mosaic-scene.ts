@@ -102,7 +102,7 @@ export function photographTiles(image: Painting, surface: TileRelief, design: De
             shader.uniforms.post = { value: surface.post ?? 0 };
             const power = night ? 1.52 : sunset ? .54 : 0;
             shader.uniforms.lampPower = { value: surface.post === undefined ? 0 : power };
-            shader.uniforms.stripPower = { value: surface.reflectStrip ? (design.gloss ?? .5) * (station ? .54 : night ? .2 : 0) : 0 };
+            shader.uniforms.stripPower = { value: surface.stripPower * (design.gloss ?? .5) * .54 };
             shader.fragmentShader = `
                 uniform bool station;
                 uniform float pitch, wallTop, stripPower, post, lampPower;

@@ -1,9 +1,9 @@
 import { random } from '../rendering/geometry.ts';
-import { groutColor } from './design.ts';
+import { groutColor, overheadLevel, stationOverhead } from './design.ts';
 import type { Mosaic, View } from './layout.ts';
 import { backgroundFor } from './walls/catalog.ts';
-import { softenDistance } from './walls/platform-depth.ts';
-import { periodFinish, reflectsTube } from './walls/period-finish.ts';
+import { reflectsTube, softenDistance } from './walls/platform-depth.ts';
+import { periodFinish } from './walls/period-finish.ts';
 import { noise } from '../rendering/noise.ts';
 
 const { abs, min, max, ceil } = Math;
@@ -88,7 +88,8 @@ export function tileRelief(mosaic: Mosaic, view: View, width: number, height: nu
         data: new Uint8ClampedArray(width * height * 2),
         pitch: width / view.width,
         top: view.y + mosaic.inset,
-        reflectStrip: !wall || reflectsTube(mosaic),
+        // The material pass and wall shader share the same light source.
+        stripPower: !wall || reflectsTube(mosaic.design) ? overheadLevel(mosaic.design) / stationOverhead : 0,
         // A custom wallpaper can move the post away from the image center.
         post: wall && backgroundFor(mosaic.design) === 'woodside' ? mosaic.width / 2 - view.x : undefined,
     };
@@ -135,12 +136,10 @@ function paintTiles(
     const raised = !!mosaic.design.tablet || plaque || (wallVisible && !!mosaic.design.background);
     const ceramic = !!mosaic.design.tablet && mosaic.design.tablet !== 'broadway' && mosaic.design.tablet !== 'panel';
     const shadow = Math.max(1, Math.round(pitch * 0.48));
-    const { lighting = 'station' } = mosaic.design;
-    const strip = relief?.reflectStrip && (lighting === 'station' || lighting === 'night');
     // At preview size a piece can be only three pixels wide. Broaden
     // the reflected line as it shrinks, reducing its peak at the same time.
     const blur = .14 + .45 / pitch;
-    const tube = strip ? (lighting === 'night' ? .22 : 1) * Math.sqrt(.14 / blur) : 0;
+    const tube = (relief?.stripPower ?? 0) * Math.sqrt(.14 / blur);
     const glassLight = tube * (ind ? .5 : .26);
     const borderLight = tube * (ind ? .36 : .16);
     for (let row = 0, i = 0; row < height; row++) {

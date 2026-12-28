@@ -50,6 +50,8 @@ Use the sun menu below the preview. In **Flat** mode the artwork has no lighting
 
 ![The same K Ingleside destination and crop in Station light, Daylight, Golden hour and Night. Daylight reflects the platform across the glass and Night leaves the illuminated letters bright.](docs/screenshots/lighting.jpg)
 
+For indoor mosaics, open **Materials**. **Overhead light** controls the strip reflected in the glass and wall tiles. Try **0%** for a diffuse finish or **35%** for the usual station lighting. **Gloss** changes the surface and **Brightness** adjusts the whole design. A manual overhead level follows the draft between lighting presets. **Restore palette and finish** resets it.
+
 Choose PNG to keep the lighting, reflections and glow. The SVG preview on signs shows the editable vector artwork. Both formats use the same letter positions, including the segmented Breda display.
 
 Try **Night** on 61 St · Woodside to see both lamps spill across the enamel plate. At Castro, the platform edge and rails reflect in the steel around the orange letters. On San Francisco street signs the older enamel catches narrow reflections, while the newer white backgrounds return more light toward the viewer. The [street sign field guide](https://www.fogcitytype.com/stories/sf-street-sign-field-guide) describes the transition to reflective sheeting. The strength of the reflections is illustrative.

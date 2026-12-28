@@ -5,7 +5,8 @@ import { systems, systemFor, allFamilies, bayExample, bayStyle, examplesFor, fam
 import type { BaySign } from '../signs/bay/bay-art.ts';
 import { setupBayControls, visibleBay } from './bay-controls.ts';
 import { bayLink, readBay, validateBay } from '../signs/bay/bay-links.ts';
-import { colorsFor, groutColor, initial, princeStreet, lettering, maxLength, maxPaint, panelName, styles, tablets, type Design, type Direction, type Motif, type Style, type Tablet, type TileColor } from '../mosaic/design.ts';
+import { reflectsTube } from '../mosaic/walls/platform-depth.ts';
+import { colorsFor, finishKeys, groutColor, overheadLevel, initial, princeStreet, lettering, maxLength, maxPaint, panelName, styles, tablets, type Design, type Direction, type Motif, type Style, type Tablet, type TileColor } from '../mosaic/design.ts';
 import type { Painting } from '../rendering/paint.worker.ts';
 import { fullscreenFrame, setupFullscreen, shadePanel } from './fullscreen.ts';
 import { setupExport } from './export.ts';
@@ -40,7 +41,6 @@ const clear = byId<HTMLButtonElement>('clear-paint');
 let pieces: Painting['pieces'];
 const colors = document.querySelectorAll<HTMLInputElement>('[data-color]');
 const artwork = document.querySelectorAll<HTMLInputElement>('[name="motif"]');
-const finish = ['gloss', 'light'] as const;
 const name = byId<HTMLInputElement>('name');
 const mode = byId<HTMLFieldSetElement>('sign-mode');
 const modelMode = byId<HTMLInputElement>('mode-3d');
@@ -141,9 +141,11 @@ function updatePalette() {
         input.parentElement!.hidden = design.style === 'ind' && ['trim', 'rim', 'accent'].includes(key);
         input.value = key === 'grout' ? groutColor(design) : palette[key];
     }
-    for (const key of finish) {
+    for (const key of finishKeys) {
         const range = byId<HTMLInputElement>(key);
-        range.value = String(Math.round(100 * (design[key] ?? 0.5)));
+        if (key === 'overhead') range.parentElement!.hidden = !reflectsTube(design);
+        const value = key === 'overhead' ? overheadLevel(design) : design[key] ?? .5;
+        range.value = String(Math.round(100 * value));
         byId('materials').querySelector('output[for="' + key + '"]')!.textContent = range.value + '%';
     }
 }
@@ -353,7 +355,7 @@ function edit(changes: Partial<Design> = {}) {
     byId<HTMLButtonElement>('add-line').disabled = !!error && name.value.length > maxLength;
     byId('directions-tab').classList.toggle('used', !!directions.length);
     byId('art-tab').classList.toggle('used', !!design.motif);
-    byId('materials-tab').classList.toggle('used', !!design.colors || !!design.grout || design.light !== undefined || design.gloss !== undefined || !!design.paint?.length);
+    byId('materials-tab').classList.toggle('used', !!design.colors || !!design.grout || finishKeys.some(key => design[key] !== undefined) || !!design.paint?.length);
     paintTip();
     updatePalette();
     if (changes.background || changes.style || document.activeElement === name || !design.text) setZoom(false);
@@ -682,13 +684,13 @@ for (const input of colors) {
         edit(key === 'grout' ? { grout: input.value } : { colors: { ...design.colors, [key]: input.value } });
     };
 }
-for (const key of finish) {
+for (const key of finishKeys) {
     const range = byId<HTMLInputElement>(key);
     range.oninput = () => edit({ [key]: range.valueAsNumber / 100 });
 }
 byId('restore').onclick = () => {
     tileLight.value = 'station';
-    edit({ colors: undefined, grout: undefined, gloss: undefined, light: undefined, lighting: undefined });
+    edit({ colors: undefined, grout: undefined, gloss: undefined, light: undefined, overhead: undefined, lighting: undefined });
 };
 byId('remove-line').onclick = () => {
     lines(false);

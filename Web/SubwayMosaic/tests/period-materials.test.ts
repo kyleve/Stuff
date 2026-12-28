@@ -76,8 +76,8 @@ void test('the outdoor sky has no fluorescent reflection or tile joints', () => 
     const mosaic = compose(woodside);
     const view = framing(mosaic, true, 'wide');
     const { pixels, relief } = render(mosaic, view, 870, true, 300);
-    assert.equal(relief.reflectStrip, false);
-    assert.equal(tileRelief(compose(initial), view, 870, 300).reflectStrip, true);
+    assert.equal(relief.stripPower, 0);
+    assert.ok(tileRelief(compose(initial), view, 870, 300).stripPower > 0);
     const pink = compose({ ...woodside, colors: { ...woodside.colors, wall: '#ff7799' } });
     const tinted = render(pink, view, 870, true, 300);
     // Sample the uninterrupted sky to the left of the lamp post.

@@ -53,6 +53,7 @@ test('customize a station and restore the artwork, signs and finish on a second 
     await page.locator('input[data-color="grout"]').fill('#234567');
     await page.locator('#gloss').fill('77');
     await page.locator('#light').fill('33');
+    await page.getByLabel('Overhead light', { exact: true }).fill('68');
     await ready(page);
     await page.locator('#copy-link').click();
     const url = new URL(await page.locator('#manual-link').inputValue());
@@ -60,7 +61,7 @@ test('customize a station and restore the artwork, signs and finish on a second 
     expect(readDesign(url.hash)).toMatchObject({
         text: 'SEA & SKY', line2: "CHILDREN'S MUSEUM", layout: 'subtitle', style: 'ind', motif: 'whale', background: 'canal',
         directions: [{ text: 'MUSEUM', arrow: 'both' }, { text: 'PLANETARIUM', arrow: 'right' }],
-        colors: { letter: '#edcba9', field: '#221f4b' }, grout: '#234567', light: 0.33, gloss: 0.77,
+        colors: { letter: '#edcba9', field: '#221f4b' }, grout: '#234567', light: 0.33, gloss: 0.77, overhead: 0.68,
     });
     const other = await page.context().newPage();
     await interactionPreview(other);
@@ -73,7 +74,10 @@ test('customize a station and restore the artwork, signs and finish on a second 
     await expect(other.getByRole('radio', { name: 'Canal St', exact: true })).toBeChecked();
     await panel(other, 'Materials');
     await expect(other.locator('#light')).toHaveValue('33');
+    await expect(other.locator('#overhead')).toHaveValue('68');
     await expect(other.locator('input[data-color="grout"]')).toHaveValue('#234567');
+    await other.locator('#restore').click();
+    await expect(other.locator('#overhead')).toHaveValue('35');
     await other.locator('#reset').click();
     await ready(other);
     expect(new URL(other.url()).hash).toBe('');

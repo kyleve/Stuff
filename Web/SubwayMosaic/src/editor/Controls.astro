@@ -1,6 +1,7 @@
 ---
-import { initial, styles, tablets, maxLength, motifs, tileColors, arrows } from '../mosaic/design.ts';
+import { finishKeys, overheadLevel, initial, styles, tablets, maxLength, motifs, tileColors, arrows } from '../mosaic/design.ts';
 import { backgrounds } from '../mosaic/walls/catalog.ts';
+const finishLabels = { gloss: 'Gloss', light: 'Brightness', overhead: 'Overhead light' };
 const tabs = [
     ['design', 'Design', 'M4 6V4h16v2M12 4v16M8 20h8'],
     ['walls', 'Wall', 'M2 3h20v18H2zM2 9h20M2 15h20M12 3v6M7 9v6M17 9v6M12 15v6'],
@@ -174,12 +175,13 @@ const tabs = [
         </div>
     </fieldset>
     <div class="finish">
-        {['Gloss', 'Lighting'].map((label,i) => (
-            <div>
-                <div class="caption"><label for={i ? 'light':'gloss'}>{label}</label><output for={i ? 'light':'gloss'}>50%</output></div>
-                <input id={i ? 'light':'gloss'} type="range" value="50" min="0" max="100"/>
-            </div>
-        ))}
+        {finishKeys.map(key => {
+            const level = key === 'overhead' ? Math.round(100 * overheadLevel(initial)) : 50;
+            return <div>
+                <div class="caption"><label for={key}>{finishLabels[key]}</label><output for={key}>{level}%</output></div>
+                <input id={key} type="range" value={level} min="0" max="100"/>
+            </div>;
+        })}
         <button id="restore">Restore palette and finish</button>
     </div>
     <div class="paint-tools">

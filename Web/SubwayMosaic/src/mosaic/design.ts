@@ -77,7 +77,17 @@ export interface Design {
     grout?: string;
     gloss?: number;
     light?: number;
+    overhead?: number;
     paint?: { tile: number; color: string }[];
+}
+
+export const finishKeys = ['gloss', 'light', 'overhead'] as const;
+export const stationOverhead = .35;
+
+// A manual level follows the draft between environments. Otherwise a
+// studio or daylight exposure starts without a fluorescent reflection.
+export function overheadLevel({ overhead, lighting = 'station' }: Design) {
+    return overhead ?? (lighting === 'station' ? stationOverhead : lighting === 'night' ? .08 : 0);
 }
 
 const enamel = {
