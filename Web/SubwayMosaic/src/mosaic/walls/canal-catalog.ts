@@ -84,16 +84,22 @@ export const canalWalls = {
         },
     }),
     canalUptown: band('Canal St · Uptown', 'https://www.nycsubway.org/perl/show?122210', '#211c30', 1, {
-        rows: 1, edge: null, bandSurface: 'satin', glaze: '#e7dfd3', sides: 4, above: 4.5, below: 4,
-        tubeHeight: 3.9, illumination: {
+        rows: 1, edge: null, bandSurface: 'satin', glaze: '#ece0cb', sides: 4, above: 5.83, below: 4,
+        tubeHeight: 3.9,
+        reflection: {
+            target: 'platform', tint: [1, .976, .943], diffuserHeight: .85,
+            main: { course: -4.22, power: 2.39, span: { center: 13.02, radius: .32 } },
+        },
+        illumination: {
             ambient: .726,
             key: { x: 8.2, y: -1, spreadX: 9.98, spreadY: 13, color: [.18, .22, .25] },
             fill: { x: -4.6, y: 1.62, spreadX: 8, spreadY: 4.17, color: [.14, .12, .1] },
+            bounce: { x: -.23, y: -12.75, spreadX: 26, spreadY: 2.5, color: [.9, .91, .94] },
         },
         base: {
             kind: 'platform', frame: 'caption', courses: 7,
-            stone: { height: 2.22, granite: '#827865' },
-            view: { distance: 39, paving: '#655740' },
+            stone: { height: 2.22, granite: '#998c75' },
+            view: { distance: 39, paving: '#847766', sight: { across: 13.38, down: 2.41 } },
         },
     }),
     canalStep: band('Canal St · Step in 1999', 'https://www.nycsubway.org/perl/show?742', '#231f50', 1, {

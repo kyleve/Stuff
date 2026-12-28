@@ -5,6 +5,7 @@ import { hospital, hospitalEdge } from './hospital.ts';
 import { trackBays, trackDetails, trackFoot, trackOpening } from './trackside.ts';
 import { pennConduit, pennNumbers, tubeRail } from './penn.ts';
 import { broadwayPipe } from './broadway-pipe.ts';
+import { canalMezzanine } from './canal-mezzanine.ts';
 import { canalPartition } from './canal-partition.ts';
 import { captionBays } from './caption-bays.ts';
 import { springGate } from './spring-gate.ts';
@@ -27,7 +28,6 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
     const panel = exit ?? (platform?.directory && directory(subject, platform.directory));
     const bounds = panel?.bounds ?? subject.bounds;
     const stripe = stripeLayout(wall, sign);
-    const neighbor = id === 'springUptown' ? springNeighbor(subject, stripe.foot) : undefined;
     const bays = captionBays(subject, wall.repeat, stripe.foot);
     // A stairway can be much closer to one end than the other.
     // Extra space belongs to that end, even if the exit is wider.
@@ -54,6 +54,8 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
         : Math.max(stoneTop({ ...subject, bounds }, pitch, platform?.courses, clearance), bays?.curb ?? -Infinity);
     const paving = curb + height * pitch;
     const view = platform?.view && platformView(subject, paving, pitch, platform.view);
+    const neighbor = id === 'springUptown' ? springNeighbor(subject, stripe.foot)
+        : id === 'canalUptown' && view ? canalMezzanine(subject, view) : undefined;
     const furniture = view && platform?.stairs ? underpass(view, platform.stairs, height, sign.width)
         : seat && benchFrame(seat, sign.x + sign.width / 2, paving, pitch, view);
     const tracks = base?.kind === 'track' ? trackBays(subject, base, curb) : undefined;
