@@ -6,7 +6,7 @@
 
 ## Summary
 
-**[Implementation and evidence](#outcome).** The [comparison](#comparison-on-820) identified `PR validation - 5f599fdc` from CircleCI app `18001`. Check [the #820 handoff](https://github.com/kyleve/Stuff/pull/820) for the final PR and manual runs on the same head. Only the owner changes the requirements or merges.
+**[Implementation and evidence](#outcome).** The [comparison](#comparison-on-820) identified `PR validation - 5f599fdc` from CircleCI app `18001`. It became the sole requirement before [#820](https://github.com/kyleve/Stuff/pull/820) merged. The [rollout](#after-the-switch) covers main, the first ordinary PR and the first updated stack.
 
 A passing manual run can share a commit with a PR that has never tested its proposed merge.
 
@@ -77,7 +77,7 @@ Use the [07 command map](07-circleci-macos.md#where-does-each-required-check-go)
 
 Keep both Linux jobs independent and the [four npm installs](07-circleci-macos.md#why-does-an-ios-build-install-npm-dependencies). Preserve tool and browser coverage on Mac, one iOS build, grouped bundles, the compiled inventory comparison and four snapshot workers including empty intake. Keep the full verifier checkout and the [12 fresh fixture pages](../../Tools/AGENTS.md#install-site-snapshots). Exclude checkout optimization, reassignment and test selection.
 
-Run the host suites on the merge. Generate the unsigned project from a separate exact head. Run the [deployed and proposed controllers](https://github.com/kyleve/Stuff/blob/39338bebf47b0b0d2fac86980e85782188283977/.github/workflows/ci.yml#L190-L219) against that same source. Record both controller revisions. Keep the temporary Ruby path until [main has the Python controller](README.md#post-merge-cleanup-and-verification). Main and manual runs use the pushed or selected commit as source.
+Run the host suites on the merge. Generate the unsigned project from a separate exact head. Run the [deployed and proposed controllers](../../.circleci/config.yml) against that same source. Record both controller revisions. [Both checks now use Python](06a.5-ruby-scope.md#retiring-the-ruby-fallback). Main and manual runs use the pushed or selected commit as source.
 
 ### Make an incomplete run fail
 
@@ -285,8 +285,18 @@ December 28. Removed the two control workflows and temporary branch filters toge
 
 [PR #820](https://github.com/kyleve/Stuff/pull/820) delivers [one full assignment](07-circleci-macos.md#where-does-each-required-check-go) and [two independent checks on coverage](#make-an-incomplete-run-fail). Bottom PRs and main still run all tests. The explicit `NO-CI` opt-out applies only to PRs. [Upper lint and manual validation](../../Tools/README.md#continuous-integration) cannot supply the PR check. The [weekly audit](../../CI_COST.md) preserves old workflows and accounts separately for attempts outside the full PR average.
 
-Keep the final run links, revisions, charges and check IDs in [the PR description](https://github.com/kyleve/Stuff/pull/820). Recording them in another commit would change the head they prove. Require a successful PR workflow on the current proposed merge and a separate manual success on that head with the original PR result intact. Until the owner verifies both, keep all six requirements.
+The [final PR run](https://github.com/kyleve/Stuff/runs/161926354636) tested merge `e5405de9d` with parents `459335479` and `99ed67050`. The separate [manual run](https://github.com/kyleve/Stuff/runs/161935483439) passed on that head without replacing the PR result. [#820](https://github.com/kyleve/Stuff/pull/820) records the switch from six required checks to one, the unchanged `strict: false` setting and the rehearsal costs.
+
+### After the switch
+
+December 28, 2026. The [first main run](https://app.circleci.com/workflow/f7469b1a-ed14-4eda-a12b-0abe61bea04b) passed all 11 jobs on `940f7d1ae`. The push took 15:42 to reach GitHub success, including 15:37 in CircleCI. The 12,383 credits ($7.43) cover validation alone. [Where distribution](https://github.com/kyleve/Stuff/actions/runs/52361638473) passed separately. [Pages failed](https://github.com/kyleve/Stuff/actions/runs/52362825586) until [#855](https://github.com/kyleve/Stuff/pull/855) made mise trust persist across the offline build.
+
+**First ordinary bottom PR.** [#855’s measurement](https://github.com/kyleve/Stuff/pull/855) records queue and run times, job charges and all four npm installs. [Full validation](https://app.circleci.com/workflow/99e56cfe-6f2b-4840-9787-dc6f6165e11d) ran once on `7f292242d`, with parents `940f7d1ae` and `0bae4b7b2`. The [required check](https://github.com/kyleve/Stuff/runs/161962533613) passed 14:40 after the successful push began, 14:07 after the PR opened. The 11 jobs used 14 workers and 52.6 Mac minutes. CircleCI charged 11,289 compute credits ($6.77). The run met the 15-minute target and exceeded the $3 preference. One PR cannot establish typical performance.
+
+iOS units finished 3.3 seconds after the last snapshot worker. Finishing units a minute sooner would have saved about three seconds on this PR. Both suites waited on the same build. The [next main run](https://app.circleci.com/workflow/26918005-7055-4839-a3e8-a2a6dcdbf8b6) took 14:01 and 11,461 credits ($6.88). All three runs reported the same 3,419 native cases and outcomes.
+
+**First updated stack.** On December 28 from 19:20:19 to 19:23:33 UTC, [#836’s Mac and Linux lint jobs](https://app.circleci.com/workflow/3f9926a0-9d03-47f3-a56e-3948e11cce50) both tested `b0789211c`. Its parents were [#835’s proposed merge](https://github.com/kyleve/Stuff/pull/835) `1797361b7` (main `29e3a1a29` plus `bee391d8d`) and [#836’s head](https://github.com/kyleve/Stuff/pull/836) `914e326d0`. GitHub kept #836 blocked after [Upper lint passed](https://github.com/kyleve/Stuff/runs/161974392990).
 
 ## Refinement trigger and resume point
 
-Next, the owner [switches once](#how-do-we-switch-required-checks) and rechecks #820. The repository settings and provider triggers are unchanged. [Q-13](README.md#questions-and-resolutions) stays open until the [first main push and real promotion](README.md#post-merge-cleanup-and-verification). Record an ordinary bottom PR separately before evaluating [08](08-affected-checks.md#would-a-smaller-run-help).
+[Q-13](README.md#questions-and-resolutions) stays open. Check that a manual pass still leaves an upper PR blocked. On [promotion](#what-if-promotion-changes-no-code), compare the new full result with the current merge and both parents. Record whether a fresh push was needed. [08](08-affected-checks.md) awaits discussion.
