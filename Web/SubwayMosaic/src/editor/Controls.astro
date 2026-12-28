@@ -48,7 +48,7 @@ const tabs = [
 <section id="design" role="tabpanel" aria-labelledby="design-tab" class="controls">
     <div class="text-controls" id="lettering">
         <div class="caption">
-            <label for="name">Station name</label>
+            <label id="name-label" for="name">Station name</label>
             <span id="length"></span>
         </div>
         <div class="input-wrap">
@@ -57,9 +57,15 @@ const tabs = [
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h2c5 0 7 12 12 12h3m-3-3 3 3-3 3M4 18h2c2 0 3-1 5-3m2-6c2-2 3-3 5-3h3m-3-3 3 3-3 3"/></svg>
             </button>
         </div>
-        <div class="input-wrap" id="second-wrap" hidden>
-            <input id="second" maxlength={maxLength} autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Second line" placeholder="Second line" aria-describedby="validation" />
-            <button id="remove-line" title="Remove second line" aria-label="Remove second line">×</button>
+        <div id="second-wrap" hidden>
+            <div class="caption" id="second-caption" hidden>
+                <label for="second">Right caption</label>
+                <small id="second-length"></small>
+            </div>
+            <div class="input-wrap">
+                <input id="second" maxlength={maxLength} autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Second line" placeholder="Second line" aria-describedby="validation" />
+                <button id="remove-line" title="Remove second line" aria-label="Remove second line">×</button>
+            </div>
         </div>
         <div class="line-options">
             <button id="add-line">+ Add a line</button>

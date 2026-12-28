@@ -168,8 +168,15 @@ test('manual and balanced name layouts reject invalid text on either line or dir
     await page.selectOption('#tablet', 'indBroadwayNassau');
     await expect(page.getByLabel('Left caption')).toHaveValue('81ST ST.·MUSEUM OF');
     await expect(page.getByRole('textbox', { name: 'Right caption' })).toHaveValue('Museum');
+    await expect(page.locator('#second-caption')).toContainText('Right caption');
+    await expect(page.locator('#second-length')).toHaveText('6 / 24');
+    await page.getByRole('button', { name: 'Remove right caption' }).click();
+    await expect(page.getByRole('textbox', { name: 'Caption', exact: true })).toHaveValue('81ST ST.·MUSEUM OF');
+    await page.getByRole('button', { name: '+ Add caption' }).click();
+    await page.getByRole('textbox', { name: 'Right caption' }).fill('Museum');
     await page.selectOption('#tablet', 'indCaption');
     await expect(page.getByRole('textbox', { name: 'Second line' })).toHaveValue('Museum');
+    await expect(page.locator('#second-caption')).toBeHidden();
     await expect(page.locator('#layout')).toBeHidden();
     await page.locator('#reset').click();
     await page.getByRole('button', { name: 'Undo reset' }).click();

@@ -346,8 +346,11 @@ function lines(enabled: boolean) {
 
 function captionLabels(paired: boolean) {
     const label = paired ? 'Right caption' : 'Second line';
+    const pair = paired && !secondWrap.hidden;
+    byId('name-label').textContent = pair ? 'Left caption' : paired ? 'Caption' : 'Station name';
+    byId('second-caption').hidden = !pair;
+    if (pair) byId('second-length').textContent = second.value.length + ' / ' + second.maxLength;
     if (second.placeholder !== label) {
-        name.labels![0].textContent = paired ? 'Left caption' : 'Station name';
         second.placeholder = label;
         second.setAttribute('aria-label', label);
         const remove = byId('remove-line');
