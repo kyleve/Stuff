@@ -128,6 +128,7 @@ renderings('IND Spring Street', {
     springGate: 'mosaic/Spring St · Gate in 2009',
     springUptown: 'mosaic/Spring St · Uptown trains',
     springDowntown: 'mosaic/Spring St · Downtown trains',
+    springPairs: 'mosaic/Spring St · Twin lights',
 });
 
 renderings('IND Penn Station', {

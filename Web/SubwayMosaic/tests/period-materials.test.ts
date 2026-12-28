@@ -234,6 +234,27 @@ void test('a ceramic plaque beside the Museum exit leaves the caption at the gla
     assert.ok(ids.some((id, i) => scene.tiles[id]?.glass && relief.data[2 * i] > 210));
 });
 
+void test('an end-on lamp can reach the wall outside the horizontal strip without lighting the stencil or panel', () => {
+    const mosaic = compose({ ...initial, gloss: 1 });
+    const light = {
+        target: 'platform', main: {
+            course: 2, power: 1, span: { center: 6, radius: 3 },
+            pairs: [{ top: [0, -5], bottom: [0, -3], separation: .6, power: 1 }],
+        },
+        second: { course: 2, power: 1, span: { center: 5, radius: 1 }, panelColor: [.2, .8, 1] },
+    } as const;
+    const map = reflectionMap(light, 3);
+    const glint = platformGlint(mosaic, light, 1, map);
+    const tile = { ...mosaic.tiles[0], material: 'wall', gloss: 1, tiltX: 0, tiltY: 0 } as const;
+    const x = mosaic.width / 2;
+    const y = -mosaic.inset - 4 * mosaic.wallTile.height;
+    glint(0, tile, x, y, 0, 0, 0, 0, false, 1);
+    glint(1, { ...tile, stencil: true }, x, y, 0, 0, 0, 0, false, 1);
+    glint(2, tile, x, y - 2 * mosaic.wallTile.height, 0, 0, 0, 0, false, 1);
+    assert.ok(map.data[0] > 0);
+    assert.ok(map.data.subarray(1).every(value => !value));
+});
+
 void test('a bright lamp and panel share the available reflection in proportion to their intensities', () => {
     const mosaic = compose({ ...initial, gloss: 1 });
     const light = {

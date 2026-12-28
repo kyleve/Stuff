@@ -1,6 +1,6 @@
 import { noise } from '../../rendering/noise.ts';
 import type { Mosaic, Tile } from '../layout.ts';
-import type { PlatformLight, PlatformStrip, Spot, StripLighting } from './geometry.ts';
+import type { PlatformLight, PlatformStrip, Spot, StripLighting, TubePair } from './geometry.ts';
 
 export function reflectionMap({ tint, second }: PlatformLight, pixels: number) {
     return {
@@ -60,6 +60,7 @@ function stripGlint(
             return intensity * Math.max(0, 1 - d * d) * (glass ? falloff : falloff * falloff * falloff);
         };
     }
+    const pairs = source.main.pairs && reflectedPairs(source.main.pairs);
     const main = strip(source.main);
     const second = source.second && strip(source.second);
     const start = Math.min(source.main.course, source.second?.course ?? Infinity) - halo;
@@ -71,7 +72,10 @@ function stripGlint(
     ) => {
         const along = (x - middle) / mosaic.wallTile.width;
         const course = (y + mosaic.inset) / mosaic.wallTile.height;
-        if (!glass) {
+        // Lamps across the platform can lie entirely outside the
+        // horizontal strip. Cull each against its own bounds.
+        const overhead = pairs && !glass ? pairs(tile, along, course, u, v, cloud, rough, rim) : 0;
+        if (!glass && !overhead) {
             // Tilt, surface ripple and cloud noise can each move a
             // highlight. The final term covers a sloped bank of lights.
             const padding = (tile.wallSurface === 'glazed' ? 1.7 : .55) + .12 * Math.abs(u) + Math.abs(along) * slope;
@@ -96,13 +100,19 @@ function stripGlint(
         }
         const first = main(along, level, glass);
         const light = first + (second ? second(along, level, glass) : 0);
-        if (light < (tile.wallSurface === 'glazed' ? .00045 : cutoff)) return;
-        const hit = 255 * reflect(tile, u, v, cloud, rough, glass, light, footprint, rim) * coverage;
+        if (light < (tile.wallSurface === 'glazed' ? .00045 : cutoff)) {
+            if (overhead) data[panelColor ? 2 * i : i] = 255 * power * overhead * coverage;
+            return;
+        }
+        const reflected = reflect(tile, u, v, cloud, rough, glass, light, footprint, rim);
+        const lamps = power * overhead;
+        const hit = 255 * (reflected + lamps) * coverage;
         if (panelColor) {
             // Saturate the combined light first. Clipping each lamp
             // separately would turn the brightest overlaps white.
             const total = Math.min(255, hit);
-            data[2 * i] = total * first / light;
+            data[2 * i] = lamps ? total * (lamps + reflected * first / light) / (reflected + lamps)
+                : total * first / light;
             data[2 * i + 1] = total - data[2 * i];
         } else data[i] = hit;
     };
@@ -185,6 +195,41 @@ function stripGlint(
     }
 }
 
+// Looking across the tracks, the same fixture can appear nearly
+// vertical or slope from one tile onto the next. Each tube narrows
+// toward its far end. The white reflector between them is dimmer.
+// https://commons.wikimedia.org/wiki/File:Spring_St_IND_td_(2018-11-15)_19_-_Uptown_Trains.jpg
+// https://commons.wikimedia.org/wiki/File:Spring_St_IND_td_(2018-11-15)_28_-_Downtown_Trains.jpg
+function reflectedPairs(pairs: readonly TubePair[]) {
+    const lamps = pairs.map(({ top: [x, y], bottom: [endX, endY], separation, power }) => ({
+        left: Math.min(x, endX) - 2 * separation,
+        right: Math.max(x, endX) + 2 * separation,
+        top: y - .6, bottom: endY + .6,
+        x, y, run: endX - x, scale: 1 / (endY - y), spacing: 1 / separation, power,
+    }));
+    return (tile: Tile, x: number, y: number, u: number, v: number, cloud: number, rough: number, rim: number) => {
+        if (tile.material !== 'wall' || tile.stencil || tile.wallSurface && tile.wallSurface !== 'glazed') return 0;
+        let energy = 0;
+        for (const lamp of lamps) {
+            if (x < lamp.left || x > lamp.right || y < lamp.top || y > lamp.bottom) continue;
+            // Preserve a jump at each joint and a smaller ripple within
+            // each face, even where the reflection crosses a color band.
+            const lip = Math.max(0, 1 - Math.max(0, rim) / .61) ** 2;
+            const dy = .36 * tile.tiltY + .12 * cloud + .086 * rough + .79 * lip * v;
+            const t = (y - lamp.y + dy) * lamp.scale;
+            const end = Math.max(0, -t, t - 1);
+            if (end > .2) continue;
+            const dx = .234 * tile.tiltX - .4 * u * v + .089 * cloud + .067 * rough + .47 * lip * u;
+            const column = x + dx - lamp.x - t * lamp.run;
+            const d = Math.abs(column) * lamp.spacing / (1 - .2 * t);
+            const tube = 1 / (1 + (4.28 * (d - .5)) ** 6);
+            const reflector = 1 / (1 + d ** 24);
+            energy += lamp.power * (.52 * tube + .61 * reflector) / (1 + (17 * end) ** 6);
+        }
+        return energy * (.95 + .112 * tile.gloss);
+    };
+}
+
 // In the 2003 view of 46 St a small light is reflected under
 // the TH. It spreads down the glossy exit tiles. On the curved
 // glass each facet catches a distinct, nearly round point.
@@ -198,9 +243,9 @@ function spotGlint(
     const rx = width * spot.spreadX, ry = height * spot.spreadY;
     return (
         i: number, tile: Tile, x: number, y: number, u: number, v: number, cloud: number, rough: number,
-        glass: boolean, coverage: number, footprint = 0,
+        glass: boolean, coverage: number, footprint = 0, rim = 0,
     ) => {
-        if (wall && !glass) return wall(i, tile, x, y, u, v, cloud, rough, glass, coverage);
+        if (wall && !glass) return wall(i, tile, x, y, u, v, cloud, rough, glass, coverage, footprint, rim);
         const dx = (x - cx) / rx;
         if (Math.abs(dx) > 3) return;
         const dy = (y - cy) / ry;

@@ -34,10 +34,15 @@ export const springStreet = [
     }, 'Three white tiles separate the tablet and the plaque beside the gate. The arrow points left. A taller crop reveals the threshold and the round holes in the stone base.'),
     study('A33', 'Spring St · Uptown trains', ['c0', 'Spring_St_IND_td_(2018-11-15)_19_-_Uptown_Trains.jpg'], ind('springUptown', 'UPTOWN TRAINS', {
         tablet: 'indUnderpassRight', wear: .16, gloss: .5, light: .24, grout: '#7b7572',
-        colors: { field: '#030934', letter: '#d2ccbe' },
+        colors: { field: '#03092f', letter: '#d4d0bf' },
     }), 'On the downtown platform, this arrow points right toward the stairs under the tracks. Twelve wall tiles span the opening. The SPRING plaque sits directly above it.'),
     study('A33', 'Spring St · Downtown trains', ['6a', 'Spring_St_IND_td_(2018-11-15)_28_-_Downtown_Trains.jpg'], ind('springDowntown', 'DOWNTOWN TRAINS', {
         tablet: 'indUnderpassLeft', wear: .17, gloss: .49, light: .28, grout: '#84745f',
-        colors: { field: '#020930', letter: '#d4cebb' },
+        colors: { field: '#01062b', letter: '#d8d3bf' },
     }), 'Across the tracks, the name of the destination needs two more squares. The arrow points left and the blue band stops above the last letter of SPRING.'),
+    study('A33', 'Spring St · Twin lights', ['03', 'Spring_St_IND_td_(2018-11-05)_03.jpg'], {
+        ...original, background: 'springPairs', ...exit('SPRING', 'left'),
+        wear: .19, grout: '#655a4b', gloss: .6, light: .3,
+        colors: { field: '#070c2c', outer: '#0e2578', letter: '#d9d1bb' },
+    }, 'A pair of lamps on either side of the arch casts diagonal reflections across the blue band. A third streak of light crosses the middle of the tablet and continues onto the white wall.'),
 ];

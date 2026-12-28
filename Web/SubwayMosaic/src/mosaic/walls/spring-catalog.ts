@@ -4,7 +4,7 @@ const crossing = {
     gap: 2, sides: 4, above: 6.9, below: 3,
     aboveBand: { bond: 'running', gap: 1 },
     repeat: { badge: 'SPRING', plaques: [{ at: 'center' }] },
-    edge: '#0b0f20', bandSurface: 'glazed', tubeHeight: 3.58,
+    edge: '#0b0f20', bandSurface: 'glazed',
 } as const;
 
 export const springWalls = {
@@ -87,31 +87,60 @@ export const springWalls = {
             bounce: { x: -7, y: 12.8, spreadX: 20, spreadY: 6.9, color: [.168, .166, .179] },
         },
     }),
+    // At the underpass the horizontal streak runs below the top of
+    // the sign. The remaining tubes are visible end-on in the band.
     springUptown: band('Spring St · To uptown trains', 'Spring_St_IND_td_(2018-11-15)_19_-_Uptown_Trains.jpg', '#001867', 1, {
-        ...crossing, glaze: '#d9cfc3',
+        ...crossing, glaze: '#e4d9ca', tubeHeight: -1.64,
         vault: { height: 6, span: 14, offset: 0, finish: 'smoke' },
         reflection: {
             target: 'platform', tint: [.94, .96, 1.1],
-            main: { course: 1.68, power: 1.65, slope: -.014 },
+            main: {
+                course: 1.64, power: 1.91, slope: 0,
+                pairs: [{ top: [.92, -4.31], bottom: [.67, -2.44], separation: .84, power: 2.54 }],
+            },
         },
         illumination: {
             ambient: .29,
-            key: { x: .8, y: -.8, spreadX: 9, spreadY: 5, color: [.55, .57, .58] },
+            key: { x: 1.91, y: -.8, spreadX: 8.4, spreadY: 5, color: [.516, .56, .55] },
             fill: { x: 4.1, y: 1.8, spreadX: 8.7, spreadY: 6.5, color: [.083, .078, .069] },
         },
     }),
     springDowntown: band('Spring St · To downtown trains', 'Spring_St_IND_td_(2018-11-15)_28_-_Downtown_Trains.jpg', '#001e8b', 1, {
-        ...crossing, glaze: '#eadfcb', stop: { after: -4 },
+        ...crossing, glaze: '#e4d8c8', edge: '#07164a', tubeHeight: -2.09, stop: { after: -4 },
         vault: { height: 6, span: 14, offset: -.88, finish: 'smoke' },
         reflection: {
             target: 'platform', tint: [.93, .95, 1.04],
             spot: { center: 4.32, course: 2.1, spreadX: 3.38, spreadY: .38, power: 1.32 },
-            porcelain: { course: 2.15, power: 2.35, slope: .004 },
+            porcelain: {
+                course: 2.09, power: .62, slope: .004,
+                pairs: [{ top: [-3.88, -4.26], bottom: [-2.44, -2.56], separation: .84, power: 2.18 }],
+            },
         },
         illumination: {
             ambient: .127,
             key: { x: -5.35, y: .5, spreadX: 7.1, spreadY: 6.1, color: [.76, .81, .84] },
             fill: { x: -12.1, y: 1.2, spreadX: 4.3, spreadY: 5.8, color: [.21, .2, .22] },
+        },
+    }),
+    springPairs: band('Spring St · Twin lights', 'Spring_St_IND_td_(2018-11-05)_03.jpg', '#06236d', 1, {
+        edge: '#0b1233', bandSurface: 'glazed', glaze: '#eee5d0', sides: 4, above: 8.2, below: 3,
+        aboveBand: { bond: 'running', gap: 1 },
+        vault: { height: 5, span: 14, offset: -.19, finish: 'amber' },
+        tubeHeight: -2.51, reflection: {
+            target: 'platform', tint: [1, .992, 1.057],
+            main: {
+                course: 2.54, power: 1.45, slope: -.005, span: { center: .34, radius: 10.23, separation: 12.84 },
+                pairs: [
+                    { top: [-9.46, -2.09], bottom: [-7.52, -.05], separation: .81, power: 2.16 },
+                    { top: [10.8, -1.98], bottom: [9.06, -.12], separation: .82, power: 2.36 },
+                ],
+            },
+            second: { course: 3.9, power: .67, slope: -.032, span: { center: 3, radius: 13 } },
+        },
+        illumination: {
+            ambient: .007,
+            key: { x: .4, y: 2.39, spreadX: 28, spreadY: 4.03, color: [1.31, 1.36, 1.34] },
+            fill: { x: 0, y: -6.6, spreadX: 24, spreadY: 2.52, color: [.086, .034, .002] },
         },
     }),
 };

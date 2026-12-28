@@ -68,6 +68,18 @@ export interface PlatformStrip {
     span?: { center: number; radius: number; separation?: number };
 }
 
+// Lamps running across the platform appear end-on in the porcelain.
+// Measure the center of each end from the middle of the tablet top.
+// Separation is the projected gap between tube axes at the upper end.
+export interface TubePair {
+    top: Readonly<Point>;
+    bottom: Readonly<Point>;
+    separation: number;
+    power: number;
+}
+
+type PlatformRow = PlatformStrip & { pairs?: readonly TubePair[] };
+
 export interface Spot {
     center: number;
     course: number;
@@ -80,7 +92,7 @@ export interface Spot {
 export type StripLighting = {
     spot?: never;
     polishedLetters?: boolean;
-    main: PlatformStrip;
+    main: PlatformRow;
     // A second lamp shares the first one's tint. An opaque panel
     // reflected beside it has its own linear RGB image instead.
     second?: PlatformStrip & { panelColor?: LightPool['color'] };
@@ -99,7 +111,7 @@ export type PlatformLight = {
     spot: Spot;
     // A separate lamp can reflect in the surrounding porcelain
     // while the glass catches the spot.
-    porcelain?: PlatformStrip;
+    porcelain?: PlatformRow;
     second?: never;
 });
 
