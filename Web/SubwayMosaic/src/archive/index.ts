@@ -1,5 +1,5 @@
 import { catalog, searchTerms, series, type Entry } from '../editor/catalog.ts';
-import { matchesStation, stationAlias, stationWords } from './search.ts';
+import { matchesStation, stationAlias, stationTerms, stationWords } from './search.ts';
 import { inventory, type SubwayStation } from './inventory.ts';
 
 // Separated from MTA stop IDs so a vanished platform cannot inflate today's coverage.
@@ -60,7 +60,7 @@ export const coverage = { modeled: modeled.size, total: stationIds(inventory).si
 
 const index = stops.map(stop => {
     const examples = byStop.get(stop.gtfs) ?? [];
-    const terms = stationWords([stop.name, stop.borough, stop.division, stop.line,
+    const terms = stationTerms([stop.name, stop.borough, stop.division, stop.line,
         ...examples.map(w => stationAlias(w.entry))].join(' '));
     return { stop, examples, terms };
 }).sort((a, b) => a.stop.name.localeCompare(b.stop.name, 'en', { numeric: true }));

@@ -1,22 +1,33 @@
 import { searchTerms, type Entry } from '../editor/catalog.ts';
 
-// The feed mixes abbreviations and full names, even across platforms
-// at one interchange. Normalize both sides before testing word prefixes.
-const abbreviations: Record<string, string> = {
-    square: 'sq', avenue: 'av', ave: 'av', boulevard: 'blvd', heights: 'hts',
-    road: 'rd', parkway: 'pkwy', park: 'pk', place: 'pl', center: 'ctr',
-    junction: 'jct', beach: 'bch',
-};
 export function stationWords(text: string) {
-    return searchTerms(text).split(' ').map(word => Object.hasOwn(abbreviations, word) ? abbreviations[word] : word);
+    return searchTerms(text).split(' ');
 }
 
-// Study titles can mention an exit on a different street. Keep words
-// like Fort Washington and lower platform. Take street numbers from
-// the stop and its inscription, including the old 200 at Dyckman.
+// Expand the index, keeping both forms so partial queries such as
+// Jackson Heigh and Jackson Ht both find Jackson Heights.
+const variants = [
+    ['st', 'street'], ['sq', 'square'], ['av', 'ave', 'avenue'], ['blvd', 'boulevard'],
+    ['hts', 'heights'], ['rd', 'road'], ['pkwy', 'parkway'], ['pk', 'park'],
+    ['pl', 'place'], ['ctr', 'center'], ['jct', 'junction'], ['bch', 'beach'],
+];
+
+export function stationTerms(text: string) {
+    const terms = new Set(stationWords(text));
+    for (const forms of variants) {
+        if (forms.some(word => terms.has(word))) {
+            for (const form of forms) terms.add(form);
+        }
+    }
+    return [...terms];
+}
+
+// The 53 in 7 Av · 53 St locates the station. The 137 in the title
+// of a 135 St exit is a destination. Index numbers on the station
+// tablet itself even when the current name omits one, as at Dyckman.
 export function stationAlias({ name, design }: Entry) {
     if ('kind' in design) return name;
-    const description = searchTerms(name).replace(/\b\d+\b/g, '');
+    const description = design.directions?.length ? searchTerms(name).replace(/\b\d+\b/g, '') : name;
     return [description, design.text, design.line2].join(' ');
 }
 
