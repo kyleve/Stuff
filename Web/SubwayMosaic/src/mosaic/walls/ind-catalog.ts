@@ -8,10 +8,10 @@ export const indWalls = {
         beside: 0, sides: 6, rows: 3, edge: null, glaze: '#e6e6ea',
     }),
     pennRed: band('34 St · Red band in 1999', 'https://www.nycsubway.org/perl/show?693', '#681a24', 3, {
-        rows: 3, edge: null, sides: 14, below: 3, glaze: '#e0e0ea', repeat: 13,
+        rows: 3, edge: null, sides: 14, below: 3, glaze: '#e0e0ea', repeat: { columns: 13 },
     }),
     pennClaret: band('34 St · Claret band in 2007', 'https://www.nycsubway.org/perl/show?67548', '#511924', 3, {
-        ...polishedBand, sides: 15, below: 3, edge: '#120f11', glaze: '#e7e2d8', repeat: 14,
+        ...polishedBand, sides: 15, below: 3, edge: '#120f11', glaze: '#e7e2d8', repeat: { columns: 14 },
     }),
     pennLights: {
         ...band('34 St · Across the tracks', '34_Street_IND_wall_vc.jpg', '#53171e', 3, {

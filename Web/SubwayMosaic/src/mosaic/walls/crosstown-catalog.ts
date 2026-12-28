@@ -7,10 +7,16 @@ const alst = { ...court, glaze: '#e6e3e1', edge: '#151e25' };
 const hunter = { tubeHeight: 4.1, edge: '#121419', glaze: '#f5f1ec', surface: 'track' } as const;
 const nassau = { ...hunter, glaze: '#d4cdbf', tubeHeight: 4.5 };
 
+// At Greenpoint and Nassau the small inscriptions touch the
+// black border with no white course between them.
+const posters = {
+    ...hunter, gap: 0, sides: 7, tubeHeight: 3.7, repeat: { columns: 21, panel: 'posters' },
+} as const;
+
 export const crosstownWalls = {
     courtTrack: {
         ...band('Court Sq · Track wall', 'Court_Square_NYC_Subway_IND_Crosstown_Line_Tiles.jpg', '#354c3e', 2, {
-            ...court, repeat: 22, sides: 2, tubeHeight: 2.83,
+            ...court, repeat: { columns: 22 }, sides: 2, tubeHeight: 2.83,
             reflection: { target: 'band', center: -.65, spread: 7.8, slope: -.015 },
         }),
         illumination: {
@@ -25,8 +31,11 @@ export const crosstownWalls = {
         step: { direction: 'up', after: -2, stagger: 2 },
     }),
     vanAlstTrack: band('21 St · Across the tracks', 'https://www.nycsubway.org/perl/show?933', '#143a32', 2, {
-        ...alst, sides: 18, below: 4, repeat: 14, tubeHeight: 3.46,
+        ...alst, sides: 18, below: 4, repeat: { columns: 14 }, tubeHeight: 3.46,
         reflection: { target: 'band', center: 7, spread: 16, slope: -.022 },
+    }),
+    greenpointCaption: band('Greenpoint Av · Poster boards', 'https://www.nycsubway.org/perl/show?914', '#40675c', 2, {
+        ...posters, glaze: '#fff7f6', edge: '#140c1b',
     }),
     greenpointPlatform: {
         ...band('Greenpoint Av · North end', 'IND_Crosstown_Greenpoint_Avenue_Mosaic.jpg', '#28612a', 2, hunter),
@@ -76,6 +85,9 @@ export const crosstownWalls = {
             fill: { x: 8, y: 2.5, spreadX: 16, spreadY: 9, color: [.18, .21, .24] },
         } as const,
     },
+    nassauCaption: band('Nassau Av · Poster boards', 'https://www.nycsubway.org/perl/show?925', '#537970', 2, {
+        ...posters, glaze: '#fef5f4', edge: '#160d22',
+    }),
     nassauPlatform: {
         ...band('Nassau Av · Name tablet', 'Nassau_Avenue_Station_Mosaic_Tile.jpg', '#2c4c35', 2, { ...nassau, glaze: '#e8dcca' }),
         reflection: { target: 'platform' as const, main: { course: 1.25, power: 1.08, slope: -.012 } },
@@ -131,6 +143,39 @@ export const crosstownWalls = {
             ambient: .2,
             key: { x: -7, y: 3.2, spreadX: 16, spreadY: 5, color: [.48, .51, .5] },
             fill: { x: 7, y: 5, spreadX: 13, spreadY: 5, color: [.43, .47, .45] },
+        } as const,
+    },
+    broadwayEarly: {
+        ...band('Broadway · 1999', 'https://www.nycsubway.org/perl/show?888', '#587b66', 2, {
+            ...hunter, glaze: '#eff1f5', sides: 7, step: { direction: 'up', before: 6, stagger: 2 },
+        }),
+        illumination: {
+            ambient: .26,
+            key: { x: 2, y: 3.3, spreadX: 10, spreadY: 9, color: [.68, .76, .91] },
+            fill: { x: 11, y: -1, spreadX: 7, spreadY: 8, color: [.28, .25, .24] },
+        } as const,
+    },
+    broadwayPipe: {
+        ...band('Broadway · Platform pipe', 'IND_Crosstown_Broadway_Mosaic.jpg', '#5b9670', 2, {
+            ...hunter, sides: 2, glaze: '#f7f2ee', edge: '#24303a', tubeHeight: 4.45,
+        }),
+        reflection: {
+            target: 'platform' as const, main: { course: 1.33, power: .75, slope: -.024 },
+            second: { course: 2.1, power: .65, slope: -.022 },
+        },
+    },
+    broadwayFrames: {
+        ...band('Broadway · Inset panels', 'Broadway_Brodaway_IND_Crosstown.jpg', '#6e8856', 2, {
+            ...hunter, sides: 28, glaze: '#e1dfd4', tubeHeight: 4.6,
+            repeat: { columns: 27, panel: 'inset', neighbor: { text: 'BROADWAY', pattern: 'all' } },
+        }),
+        reflection: {
+            target: 'platform' as const, main: { course: 2.69, power: .84 }, second: { course: 4.79, power: .98 },
+        },
+        illumination: {
+            ambient: .21,
+            key: { x: 10, y: 6.3, spreadX: 17, spreadY: 10, color: [.26, .24, .17] },
+            fill: { x: -9, y: 3, spreadX: 17, spreadY: 10, color: [.24, .24, .19] },
         } as const,
     },
 };

@@ -66,6 +66,9 @@ export const crosstown = [
         ...nassau, tablet: 'indStreetLeft', text: '21ST ST.', background: 'vanAlstLanding',
         colors: { field: '#173a21', letter: '#eee5da' }, grout: '#9b927d',
     }, 'The small raised ST ends the number. The larger ST. beside it spells out the street abbreviation again.'),
+    study('G26', 'Greenpoint Av · Short caption', subwayPhoto(914), caption('greenpointCaption', 'GREENPT', {
+        colors: { field: '#1d121c', letter: '#fff5f7' }, grout: '#b9a9a6', wear: .23,
+    }), 'One white letter occupies each of seven black squares. At Greenpoint the two letters PT stand in for POINT.'),
     study('G26', 'Greenpoint Av · North end', ['00', 'IND_Crosstown_Greenpoint_Avenue_Mosaic.jpg'], {
         ...greenpoint, background: 'greenpointPlatform', ...exit('INDIA ST', 'left'),
         colors: { field: '#101a27', outer: '#1a794e', letter: '#f0e3dc' },
@@ -88,6 +91,9 @@ export const crosstown = [
         ...nassau, tablet: 'indTransferRight', background: 'greenpointLanding', wear: .21, gloss: .5,
         colors: { field: '#2d4214', letter: '#fff0e1' }, grout: '#c4ab85',
     }, 'Below the fluorescent lights a green panel points right toward the Brooklyn platform. Compare the left arrow at Nassau Avenue.'),
+    study('G28', 'Nassau Av · Short caption', subwayPhoto(925), caption('nassauCaption', 'NASSAU', {
+        colors: { field: '#241b28', letter: '#fff7f4' }, grout: '#b7aaa6',
+    }), 'The six black squares touch the foot of the stripe. Three courses of white tile run between the letters and the poster boards.'),
     study('G28', 'Nassau Av · Name tablet', ['c0', 'Nassau_Avenue_Station_Mosaic_Tile.jpg'], nassauName,
         'The two S curves turn through the dark field side by side. A pair of green rows runs above the name.'),
     study('G28', 'Nassau Av · Stepped band', subwayPhoto(161613), {
@@ -109,4 +115,15 @@ export const crosstown = [
         ...metropolitan, background: 'metropolitanTubes', ...exit('TO STREET & TRANSFER', 'right'),
         colors: { field: '#28271e', outer: '#709e72', letter: '#d9d9c4' }, grout: '#8a826b',
     }, 'Across the tracks, TO STREET & TRANSFER points right. The stripe drops one course under the left light.'),
+    study('G30', 'Broadway · Name tablet', subwayPhoto(888), ind('broadwayEarly', 'BROADWAY', {
+        tablet: 'indBroadway', colors: { field: '#0d0912', outer: '#829f8c', letter: '#f5eff8' },
+        grout: '#766879', wear: .17,
+    }), 'The dark field leaves several columns of glass at each end. In this 1999 photograph the stripe steps up to the left of the name.'),
+    study('G30', 'Broadway · Platform exit', ['38', 'IND_Crosstown_Broadway_Mosaic.jpg'], ind('broadwayPipe', 'BROADWAY', {
+        tablet: 'indBroadway', ...exit('BROADWAY', 'right'), wear: .24, gloss: .62,
+        colors: { field: '#060a14', outer: '#78a681', letter: '#f4f4f3' }, grout: '#857b75',
+    }), 'The pipe crosses the top green row. Below the glass letters, a short tiled strip points right to Broadway.'),
+    study('G30', 'Broadway · Transposed letters', ['46', 'Broadway_Brodaway_IND_Crosstown.jpg'], caption('broadwayFrames', 'BRODAWAY', {
+        colors: { field: '#171610', letter: '#eeeadd' }, grout: '#7b715c', wear: .31,
+    }), 'A January 2010 photograph of the northbound platform shows BROADWAY and BRODAWAY side by side. In the second caption the D comes before the A.'),
 ];

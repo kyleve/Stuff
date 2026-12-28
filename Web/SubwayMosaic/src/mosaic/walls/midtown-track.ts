@@ -1,5 +1,5 @@
 import { rectangle } from '../../rendering/geometry.ts';
-import { repeatCaption } from './eighth-marker.ts';
+import { repeatCaption } from './caption-bays.ts';
 import { indSquare as p, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 import { stoneTop } from './stone.ts';
 import { trackOpening } from './trackside.ts';
@@ -11,7 +11,7 @@ function beams(context: WallContext) {
     const { sign, crop, tile } = context;
     const center = sign.x + sign.width / 2;
     const columns = Math.max(12, Math.ceil(sign.width / p) + 4);
-    repeatCaption(context, columns);
+    repeatCaption(context, { columns });
     const step = columns * p;
     const first = Math.floor((crop.x - center) / step - .5);
     const end = crop.y + crop.height;

@@ -178,6 +178,16 @@ void test('wall repeats follow the edited caption and palette at each platform�
     assert.ok(!long.tiles.some(tile => tile.wallSurface === 'ink'));
 });
 
+void test('shortening the editable Broadway caption keeps both full neighbors at zero margin', () => {
+    const design = stations.find(s => s.design.background === 'broadwayFrames')!.design;
+    const sign = compose({ ...design, text: 'I' }, { margin: 0 });
+    const frame = framing(sign, true);
+    const marks = sign.tiles.filter(t => t.wallSurface === 'ink');
+    const columns = new Set(marks.map(t => Math.floor(t.x / sign.wallTile.width)));
+    assert.equal(columns.size, 2 * 'BROADWAY'.length);
+    assert.ok(marks.every(t => t.shape.every(([x]) => x >= frame.x && x <= frame.x + frame.width)));
+});
+
 void test('a fired caption has paintable strokes without changing the relief of its glazed squares', () => {
     const sample = stations.find(s => s.name === 'Myrtle–Wyckoff Avs · L')!.design;
     const sign = compose({ ...sample, directions: [{ text: 'TO CANARSIE TRAINS', arrow: 'right' }] });

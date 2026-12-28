@@ -1,3 +1,4 @@
+import type { CaptionBays } from './caption-bays.ts';
 import { indSquare, type BandLight } from './geometry.ts';
 
 const commons = 'https://commons.wikimedia.org/wiki/File:';
@@ -16,7 +17,7 @@ export type Step = {
 // https://www.nycsubway.org/wiki/IND_Station_Tile_Colors
 export function band(title: string, file: string, fill: string, palette: number, options: {
     rows?: number; edge?: string | null; pitch?: number; grid?: 'square' | 'halfRow' | 'longBrick';
-    sides?: number; below?: number; halfTiles?: boolean; repeat?: number;
+    sides?: number; below?: number; halfTiles?: boolean; repeat?: CaptionBays;
     platform?: { courses: number; benchOffset?: number };
     step?: Step; reflection?: BandLight;
     glaze?: string; tubeHeight?: number; surface?: 'track'; bandSurface?: 'glazed';

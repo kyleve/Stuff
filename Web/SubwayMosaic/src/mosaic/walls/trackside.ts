@@ -1,6 +1,6 @@
 import { rectangle } from '../../rendering/geometry.ts';
 import { indSquare as pitch, type Wall, type WallContext, type WallSubject } from './geometry.ts';
-import { repeatCaption } from './eighth-marker.ts';
+import { repeatCaption } from './caption-bays.ts';
 import { stoneTop } from './stone.ts';
 
 // Beyond the rails at 175 Street, the wall turns into the openings and
@@ -14,7 +14,7 @@ export function trackOpening(context: WallContext, tiled: boolean) {
     // Two captions fit between the openings on these walls.
     const columns = tiled ? 12 : 14;
     const period = 2 * columns * pitch;
-    repeatCaption(context, columns);
+    repeatCaption(context, { columns });
     const first = Math.floor((crop.x - start) / period);
     for (let i = first; start + i * period < crop.x + crop.width; i++) {
         const x = start + i * period;

@@ -4,8 +4,10 @@ import { wallTile, type Wall, type WallContext, type WallSubject } from './geome
 import { hospital, hospitalEdge } from './hospital.ts';
 import { trackOpening } from './trackside.ts';
 import { pennConduit, pennNumbers, tubeRail } from './penn.ts';
+import { broadwayPipe } from './broadway-pipe.ts';
+import { panels, repeatCaption } from './caption-bays.ts';
 import { benchFrame, woodenBench } from './bench.ts';
-import { firedNumber, repeatCaption } from './eighth-marker.ts';
+import { firedNumber } from './eighth-marker.ts';
 import type { Step } from './band.ts';
 import { indWalls, type IndWall } from './ind-catalog.ts';
 
@@ -23,7 +25,11 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
     const { sign, bounds } = subject;
     const wall = indWalls[id];
     const { pitch, sides, below, grid, platform } = wall;
-    const margin = sides * pitch;
+    // Neighboring plates can be longer than the edited name.
+    // Leave space for their last square in a zero-margin export.
+    const pair = wall.repeat;
+    const adjacent = pair?.neighbor ? (pair.columns + pair.neighbor.text.length + 1) * pitch - sign.width : 0;
+    const margin = Math.max(sides * pitch, adjacent);
     const stripe = bandBounds(id, sign.y);
     const rail = 'fixture' in wall ? wall.fixture.height : 0;
     const rise = wall.step?.direction === 'up' ? pitch : 0;
@@ -34,12 +40,13 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
     const minimum = 'badgeRow' in wall ? wall.badgeRow + 1 : id === 'elmhurstHospital' ? 3 : 0;
     const drop = wall.step?.direction === 'down' ? pitch : 0;
     const bottom = Math.max(bounds.y + bounds.height, stripe.bottom + drop, sign.y + minimum * pitch) + pitch;
-    const limit = Math.max(bottom, sign.y + sign.height + below * pitch);
+    const boards = panels(subject, wall.repeat);
+    const limit = Math.max(bottom, sign.y + sign.height + below * pitch, boards?.preview ?? bottom);
     const right = id === 'elmhurstHospital' ? hospitalEdge(subject) + 15 * pitch : wallEnd;
     // The bench has a fixed size even when a different name fills
     // the tablet. Leave a complete white course below any exit or motif.
     const offset = platform?.benchOffset;
-    const curb = stoneTop(subject, pitch, platform?.courses, offset === undefined ? 2 : 6);
+    const curb = boards?.curb ?? stoneTop(subject, pitch, platform?.courses, offset === undefined ? 2 : 6);
     const bench = offset === undefined ? undefined : benchFrame(sign.x + sign.width / 2 + offset * pitch, curb, pitch);
     const x = bench ? Math.min(bounds.x - margin, bench.x - pitch) : bounds.x - margin;
     const width = bench ? Math.max(right + margin, bench.x + bench.width + pitch) - x : right - bounds.x + 2 * margin;
@@ -48,6 +55,7 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
         pitch, grid, area: { x, y, width, height: floor - y },
         draw(context) {
             drawWall(id, context, stripe.top);
+            boards?.draw(context);
             stoneBase(context, pitch, curb);
             if (bench) woodenBench(context, bench);
         },
@@ -105,6 +113,7 @@ function drawWall(id: IndWall, context: WallContext, top: number) {
     if (wall.step) steppedBand(id, context, top, wall.step);
     else band(id, context, top);
     if (repeat) repeatCaption(context, repeat);
+    if (id === 'broadwayPipe' || id === 'broadwayFrames') broadwayPipe(context, top);
     if (id === 'pennRed') pennConduit(context, top);
     if ('fixture' in wall) tubeRail(context, pitch);
     if ('badge' in wall) pennNumbers(context, wall.badge, wall.badgeRow);
