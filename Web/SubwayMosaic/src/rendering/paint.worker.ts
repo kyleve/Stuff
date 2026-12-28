@@ -1,6 +1,8 @@
 import type { Design } from '../mosaic/design.ts';
 import { compose, framing, type ExportFrame, type Preview } from '../mosaic/layout.ts';
-import { render, renderProof, type TileRelief } from '../mosaic/render.ts';
+import { renderForCamera } from '../mosaic/camera.ts';
+import { pixelGrid } from '../mosaic/raster.ts';
+import { renderProof } from '../mosaic/render.ts';
 import { svg } from '../mosaic/svg.ts';
 import { dimensions, validDimensions, validSize, type Size } from './size.ts';
 
@@ -14,14 +16,23 @@ export interface PaintRequest {
     format: 'raster' | 'svg';
 }
 
-export type Painting = Omit<ReturnType<typeof renderProof>, 'ids'> & {
-    aspect: Size;
-    relief?: TileRelief;
-    pieces?: { ids: Uint32Array; first: number };
-};
-export type PaintResult = Painting | string | null;
+// Only physical mosaics have a GPU texture to fit. The proof and
+// vector paths can run without opening a WebGL context.
+export type WorkerRequest = Omit<PaintRequest, 'format' | 'vectorProof'> & (
+    { format: 'svg' | 'proof' } | { format: 'raster'; textureLimit: number }
+);
 
-self.onmessage = ({ data }: MessageEvent<PaintRequest>) => {
+interface Framing {
+    aspect: Size;
+    pieces?: { ids: Uint32Array<ArrayBuffer>; first: number };
+}
+
+export type Painting = Omit<ReturnType<typeof renderProof>, 'ids'> & Framing;
+export type Photograph = Omit<ReturnType<typeof renderForCamera>, 'ids'> & Framing;
+export type PaintResult = Painting | string | null;
+export type WorkerResult = PaintResult | Photograph;
+
+self.onmessage = ({ data }: MessageEvent<WorkerRequest>) => {
     try {
         const { design, wall, width, format, preview, frame } = data;
         const exact = frame?.exact;
@@ -36,17 +47,18 @@ self.onmessage = ({ data }: MessageEvent<PaintRequest>) => {
             const aspect = exact ?? frame?.wallpaper ?? view;
             if (!validSize(aspect, width)) throw new Error('Invalid image size');
             const size = dimensions(aspect, width);
-            const paint = data.vectorProof ? renderProof : render;
-            const { ids, ...image } = paint(mosaic, view, size.width, wall, size.height);
-            // Reuse the rasterizer's topmost tile IDs for accurate picking,
-            // including zoomed views and the cuts inside letter shapes.
-            const pieces = preview ? { ids, first: mosaic.tiles.findIndex(t => t.material !== 'wall') } : undefined;
-            const painting: Painting = { ...image, aspect, pieces };
-            const transfer = [image.pixels.buffer];
-            if (pieces) transfer.push(ids.buffer);
-            if (painting.relief) transfer.push(painting.relief.data.buffer);
-            if (painting.relief?.reflection) transfer.push(painting.relief.reflection.data.buffer);
-            self.postMessage(painting, { transfer });
+            const { ids, ...image } = data.format === 'raster'
+                ? renderForCamera(mosaic, pixelGrid(view, size.width, size.height), wall, data.textureLimit, !!preview)
+                : renderProof(mosaic, view, size.width, wall, size.height);
+            const pieces = preview && ids ? { ids, first: mosaic.tiles.findIndex(t => t.material !== 'wall') } : undefined;
+            const transfer = pieces ? [pieces.ids.buffer] : [];
+            if ('parts' in image) {
+                for (const { pixels, relief } of image.parts) {
+                    transfer.push(pixels.buffer, relief.data.buffer);
+                    if (relief.reflection) transfer.push(relief.reflection.data.buffer);
+                }
+            } else transfer.push(image.pixels.buffer);
+            self.postMessage({ ...image, aspect, pieces }, { transfer });
         }
     } catch (error) {
         console.error(error);

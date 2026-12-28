@@ -542,6 +542,10 @@ Mosaics use version 1 links and modern New York signs use version 2. Muni and BA
 
 For a specific screen, choose **Custom** and **Exact dimensions** in PNG. Picking a screen preset again returns to long-edge sizing. With a fixed frame, the margin is a minimum. The wall extends along the other axis to fill the screen without stretching the sign. Tap the preview to enlarge it and tap again to return to the controls.
 
+Try **Bushwick Av · Pillar** at **8,192 × 1,680** with **Wall margin** set to zero. The train and the far wall stay soft all the way out to the edges. The letters on the pillar stay sharp, even where the browser joins sections of a large download.
+
+<img src="docs/screenshots/pillar-size.jpg" width="660" alt="Bushwick Avenue pillar in a wide custom PNG with zero rows of extra wall">
+
 <img src="docs/screenshots/preview.jpg" width="240" alt="Enlarged phone preview of the Museum wall, with tile above the sign for the clock">
 
 ### File formats
@@ -692,6 +696,8 @@ The 180 × 50 arrival board uses the same letter layout as its SVG. Three.js dra
 Large downloads use adjacent sections of the same projection in a buffer of at most 2,048 × 2,048 pixels. The final PNG keeps the full requested dimensions. The plate texture is 2,624 × 432 pixels, so fine lettering has a limit at high magnification.
 
 The browser worker lays out tile polygons in world coordinates. Standard IND capitals fit 15 courses of glass into 16 units. Smaller inscriptions use their own stroke widths and course counts. The [IND frame](src/mosaic/ind/frames.ts) selects the lettering, finish and exits independently of the [installed wall](src/mosaic/walls/catalog.ts). Changing that wall must preserve painted tile numbers. The renderer paints visible tile IDs and measures the distance to their boundaries to shade bevels and grout. Seeded color variation and shared corner offsets keep neighboring cuts aligned when the material changes. The SVG uses the same polygons. Some background pieces extend underneath the lettering.
+
+When the camera crops a wall, it still needs the joints just outside the frame. The [rasterizer](src/mosaic/raster.ts) scans those tiles for shadows and wear. The [camera](src/mosaic/camera.ts) keeps a smaller margin of color and relief for bevels, reflections and the blur behind a pillar. A frame that fills the GPU’s largest texture uses overlapping sections so both sides of every seam have the same lighting. The editor and the PNG show only the requested area. The brush reads that same area of the tile map.
 
 The [mosaic display](src/editor/mosaic-display.ts) fits the finished frame to the screen. When both dimensions exceed twice the physical display size, the editor filters a copy to two samples per display pixel in each direction. This keeps thin strokes from disappearing between the browser’s samples. Zoom restores the original pixels. The brush always reads the original tile map. While a new layout renders, the old image stays zoomable but its tile map no longer accepts paint.
 

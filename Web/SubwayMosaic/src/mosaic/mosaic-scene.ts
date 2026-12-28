@@ -1,10 +1,9 @@
 import * as THREE from 'three';
 import { capture } from '../rendering/capture.ts';
 import type { Design } from './design.ts';
-import type { Painting } from '../rendering/paint.worker.ts';
+import type { Photograph } from '../rendering/paint.worker.ts';
 import { lampHeight, lampOffset } from './walls/vintage-catalog.ts';
-import type { LightPool } from './walls/geometry.ts';
-import type { TileRelief } from './render.ts';
+import { reliefReach, type LightPool } from './walls/geometry.ts';
 
 // Work in the full relief texture, including when capture renders a large
 // export in sections. The wall coordinates stay fixed across crop changes.
@@ -12,7 +11,7 @@ const ceramic = `
     vec2 size = vec2(textureSize(bumpMap, 0));
     vec2 uv = vBumpMapUv;
     float row = wallTop + (1. - uv.y) * size.y / pitch;
-    vec2 reach = max(1., (row < 0. ? .4 : .18) * pitch) / size;
+    vec2 reach = max(1., (row < 0. ? ${reliefReach} : .18) * pitch) / size;
     float level = texture2D(bumpMap, uv).r;
     // Raised neighbors block ambient light in a joint or beside the frame.
     vec4 neighbors = vec4(
@@ -132,27 +131,38 @@ const ceramic = `
     #include <opaque_fragment>
 `;
 
-export function photographTiles(image: Painting, surface: TileRelief, design: Design) {
+export function photographTiles(image: Photograph, design: Design) {
     const { width, height, aspect, pieces } = image;
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
     const target = canvas.getContext('2d')!;
+    for (const part of image.parts) {
+        if (!photographPart(target, part, design)) return null;
+    }
+    const pixels = target.getImageData(0, 0, width, height).data;
+    canvas.width = 0;
+    return { pixels, width, height, aspect, pieces };
+}
+
+function photographPart(target: CanvasRenderingContext2D, image: Photograph['parts'][number], design: Design) {
+    const { width: columns, height: rows, relief: surface, left, top, step } = image;
+    const { width, height } = image.target;
     // An orthographic lens keeps the projected cuts on exactly the pixels
     // the worker recorded for the paintbrush, regardless of tile thickness.
     const ratio = width / height;
     const camera = new THREE.OrthographicCamera(-ratio, ratio, 1, -1, .1, 80);
     camera.position.z = 5;
-    const rendered = capture(target, camera, false, scene => {
-        const face = new THREE.DataTexture(new Uint8Array(image.pixels.buffer), width, height);
+    return capture(target, camera, false, scene => {
+        const face = new THREE.DataTexture(new Uint8Array(image.pixels.buffer), columns, rows);
         face.colorSpace = THREE.SRGBColorSpace;
-        const relief = new THREE.DataTexture(new Uint8Array(surface.data.buffer), width, height, THREE.RGFormat);
+        const relief = new THREE.DataTexture(new Uint8Array(surface.data.buffer), columns, rows, THREE.RGFormat);
         // Removing a material map changes the shader program. A
         // one-pixel black map keeps the warm program when a slider
         // hits zero or the next wall has no opposite platform.
         const lamps = surface.reflection;
         const reflection = lamps
-            ? new THREE.DataTexture(new Uint8Array(lamps.data.buffer), width, height, lamps.panelColor ? THREE.RGFormat : THREE.RedFormat)
+            ? new THREE.DataTexture(new Uint8Array(lamps.data.buffer), columns, rows, lamps.panelColor ? THREE.RGFormat : THREE.RedFormat)
             : new THREE.DataTexture(new Uint8Array(1), 1, 1, THREE.RedFormat);
         for (const map of [face, relief, reflection]) {
             map.flipY = true;
@@ -161,8 +171,7 @@ export function photographTiles(image: Painting, surface: TileRelief, design: De
         }
         // Displace a bounded mesh for the large courses. Use the same
         // full-resolution relief for bevels narrower than the mesh spacing.
-        const step = Math.max(2, Math.max(width, height) / 768);
-        const shape = new THREE.PlaneGeometry(2 * ratio, 2, Math.ceil(width / step), Math.ceil(height / step));
+        const shape = new THREE.PlaneGeometry(2 * columns / height, 2 * rows / height, columns / step, rows / step);
         const depth = surface.pitch * .08;
         const finish = new THREE.MeshStandardMaterial({
             map: face, emissiveMap: reflection, alphaTest: .5, displacementMap: relief, displacementScale: 2 * depth / height,
@@ -214,7 +223,11 @@ export function photographTiles(image: Painting, surface: TileRelief, design: De
                 uniform float pitch, wallTop, stripHeight, stripPower, fixtureCenter, lampPower, halfSeparation;
             ` + shader.fragmentShader.replace('#include <opaque_fragment>', ceramic);
         };
-        scene.add(new THREE.Mesh(shape, finish));
+        // Align the plane with the cropped camera even when one
+        // margin needs an extra pixel to reach the next vertex.
+        const tiles = new THREE.Mesh(shape, finish);
+        tiles.position.set((columns - width - 2 * left) / height, (height + 2 * top - rows) / height, 0);
+        scene.add(tiles);
         const day = design.lighting === 'daylight';
         const sunset = design.lighting === 'sunset';
         const studio = design.lighting === 'studio';
@@ -227,9 +240,5 @@ export function photographTiles(image: Painting, surface: TileRelief, design: De
         // would slide a bright spot along the tiles. Keep this warm fill
         // diffuse and let the wall fixtures supply their own reflections.
         if (!studio) scene.add(new THREE.AmbientLight(night ? 0xffcc92 : 0xfff2d5, night ? .10 : .15));
-    });
-    if (!rendered) return null;
-    const pixels = target.getImageData(0, 0, width, height).data;
-    canvas.width = 0;
-    return { pixels, width, height, aspect, pieces };
+    }, image.target);
 }

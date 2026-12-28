@@ -1,8 +1,22 @@
 import type { Point, Polygon } from '../rendering/geometry.ts';
-import type { Mosaic, Tile, View } from './layout.ts';
+import type { Mosaic, Origin, Tile, View } from './layout.ts';
 
 const { min, max, ceil } = Math;
+const distanceLimit = 64;
 export const grout = 0xffffffff;
+
+// A larger texture moves the origin by whole pixels. Carry the
+// original pitch through every pass. Recomputing it after padding
+// can move a half-pixel shadow or a blur radius across a rounding tie.
+export function pixelGrid({ x, y, width }: View, columns: number, rows: number) {
+    // Aspect-ratio math can differ by a few last-place bits even
+    // when two exports have the same scale. Keep subpixel precision
+    // while making discrete choices stable at their thresholds.
+    const pitch = Number((columns / width).toPrecision(13));
+    return { x, y, columns, rows, pitch };
+}
+
+export type PixelGrid = ReturnType<typeof pixelGrid>;
 
 function crossing(a: Point, b: Point, y: number, left: number, pitch: number, width: number) {
     const x = a[0] + ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]);
@@ -32,7 +46,7 @@ function crossings(hits: number[], shape: Polygon, y: number, left: number, pitc
 // Use the same inside rule for the brush and the finer material samples.
 // The caller selects the pixel pitch and which pieces to project.
 export function scanlines(
-    tiles: Tile[], view: Pick<View, 'x' | 'y'>, pitch: number, width: number, height: number,
+    tiles: Tile[], view: Origin, pitch: number, width: number, height: number,
     span: (id: number, start: number, end: number) => void,
 ) {
     const hits: number[] = [];
@@ -66,30 +80,54 @@ export function scanlines(
 
 // Scan the polygons back to front. Unlike a stroked grid, an ID buffer only
 // leaves a joint where two *visible* pieces meet, including around cut tiles.
-export function rasterize(mosaic: Mosaic, view: View, width: number, height: number, wall: boolean) {
+export function rasterize(mosaic: Mosaic, view: PixelGrid, wall: boolean, shadow: number) {
+    const { columns: width, rows: height, pitch } = view;
+    // A crop through a tile can hide the joint that shades its edge.
+    // Even the broad wear on the benches falls off within four units.
+    // Normals sample one pixel farther. A raised piece can cast a
+    // shadow beyond the reach of the distance transform at high zoom.
+    const pad = max(shadow, min(distanceLimit, ceil(4 * pitch)) + 1);
+    const stride = width + 2 * pad;
+    const first = pad * (stride + 1);
+    const origin = { x: view.x - pad / pitch, y: view.y - pad / pitch };
     // Two long lines, a sign strip and wallpaper can exceed 65,535 pieces.
-    const ids = new Uint32Array(width * height).fill(grout);
-    const pitch = width / view.width;
-    // A stencil can span many tiles. Remember just the horizontal runs
-    // of pigment, leaving the wall's IDs, bevels and normals intact.
+    const ids = new Uint32Array(stride * (height + 2 * pad)).fill(grout);
+    const fill = scanlines(mosaic.tiles, origin, pitch, stride, height + 2 * pad,
+        (id, start, end) => ids.fill(id, start, end));
+    // Pigment leaves the wall's IDs, bevels and normals intact. We
+    // only need its horizontal runs inside the visible rectangle.
     const stencil: [id: number, start: number, end: number][] = [];
-    function span(id: number, start: number, end: number) {
-        if (mosaic.tiles[id].stencil) stencil.push([id, start, end]);
-        else ids.fill(id, start, end);
-    }
-    const fill = scanlines(mosaic.tiles, view, pitch, width, height, span);
+    const mark = scanlines(mosaic.tiles, view, pitch, width, height, (id, start, end) => stencil.push([id, start, end]));
     const faces: number[] = [];
     mosaic.tiles.forEach((tile, id) => {
         if (printed(tile) || (!wall && tile.material === 'wall')) return;
-        fill(id);
+        if (tile.stencil) mark(id);
+        else fill(id);
         if (id + 1 < mosaic.tiles.length && printed(mosaic.tiles[id + 1])) faces.push(id);
     });
-    const d = distances(ids, width);
+    const d = distances(ids, stride);
     // An opaque pixel holds a mixture of pigment and the glaze below
     // it. The lighting pass fills the remaining pixels from tile RGB.
     const pixels = new Uint8ClampedArray(width * height * 4);
-    if (faces.length) printInk(mosaic, view, width, height, ids, pixels, faces);
-    return { ids, pixels, d, stencil };
+    const field = { ids, first, stride };
+    if (faces.length) printInk(mosaic, view, field, pixels, faces);
+    return { field, pixels, d, stencil };
+}
+
+interface PieceMap {
+    ids: Uint32Array<ArrayBuffer>;
+    stride: number;
+    first: number;
+}
+
+// Pack only after shading has read the neighboring IDs. A second
+// full pick map would cost 64 MiB for a 4096-square export.
+export function packIDs({ ids, first, stride }: PieceMap, width: number, height: number) {
+    for (let row = 0; row < height; row++) {
+        const start = first + row * stride;
+        ids.copyWithin(row * width, start, start + width);
+    }
+    return ids.subarray(0, width * height);
 }
 
 // An enamel plate can contain hundreds of paths. Keep only the
@@ -136,10 +174,10 @@ function inscription(tiles: Tile[], face: number) {
 const samples = 9;
 
 function printInk(
-    { tiles }: Mosaic, view: View, width: number, height: number,
-    ids: Uint32Array, pixels: Uint8ClampedArray, faces: number[],
+    { tiles }: Mosaic, view: PixelGrid,
+    field: PieceMap, pixels: Uint8ClampedArray, faces: number[],
 ) {
-    const pitch = width / view.width;
+    const { columns: width, rows: height, pitch } = view;
     const sums = new Float64Array((width + 2) * 3);
     const inside = new Set<number>();
 
@@ -150,6 +188,7 @@ function printInk(
         const startRow = max(0, Math.floor((top - view.y) * pitch));
         const stop = min(height, (bottom - view.y) * pitch);
         for (let row = startRow; row < stop; row++) {
+            const base = field.first + row * field.stride;
             sums.fill(0, 3 * first, 3 * (last + 1));
             for (let sy = 0; sy < samples; sy++) {
                 const y = view.y + (row + (sy + .5) / samples) / pitch;
@@ -166,9 +205,9 @@ function printInk(
                     // Record only the center sample for the brush. A later
                     // course or a new foreground can hide this printed face.
                     if (sy === (samples - 1) / 2 && under !== face) {
-                        const until = row * width + ceil(x - .5);
-                        for (let i = row * width + ceil(start - .5); i < until; i++) {
-                            if (ids[i] === face) ids[i] = under;
+                        const until = base + ceil(x - .5);
+                        for (let i = base + ceil(start - .5); i < until; i++) {
+                            if (field.ids[i] === face) field.ids[i] = under;
                         }
                     }
                     start = x;
@@ -190,10 +229,11 @@ function printInk(
                 r += sums[3 * col];
                 g += sums[3 * col + 1];
                 b += sums[3 * col + 2];
-                if (ids[i] < face || ids[i] >= end) continue;
+                const id = field.ids[base + col];
+                if (id < face || id >= end) continue;
                 // Leave unprinted pixels in the original floating-point
                 // glaze. A change smaller than half a level rounds away.
-                if (ids[i] === face && max(Math.abs(r), Math.abs(g), Math.abs(b)) < samples / 2) continue;
+                if (id === face && max(Math.abs(r), Math.abs(g), Math.abs(b)) < samples / 2) continue;
                 // Borrow the destination pixel until the lighting pass.
                 // A second set of colors at 4096 square would cost 64 MiB.
                 pixels[4 * i] = red + r / samples;
@@ -222,7 +262,7 @@ function distances(ids: Uint32Array, width: number) {
             for (let i = first; i !== first + step; i += direction) {
                 const id = ids[i];
                 const prev = i - direction;
-                let v = direction === 1 ? 64 : d[i];
+                let v = direction === 1 ? distanceLimit : d[i];
                 if (i !== first) v = min(v, id === ids[prev] ? d[prev] + 1 : 0.5);
                 if (adjacent) {
                     const j = i - step;

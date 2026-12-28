@@ -36,7 +36,7 @@ export const backgrounds = {
     canal: { title: 'Canal St', photo: subway + '1662' },
     ...trackWalls,
     ...canarsieWalls,
-    bushwickPier: { title: 'Bushwick · Pillar', depth: .8, photo: commons + 'Bushwick_Avenue_Aberdeen_Street_Mosaic_Pillar.jpg' },
+    bushwickPier: { title: 'Bushwick · Pillar', blur: { below: .8, radius: .92 }, photo: commons + 'Bushwick_Avenue_Aberdeen_Street_Mosaic_Pillar.jpg' },
     cypress: { title: 'Cypress Av', photo: subway + '88860' },
     ...museumWalls,
     inwood: { title: '207 St · Before renovation', photo: subway + '115475', glaze: '#d5d3cc' },
@@ -76,8 +76,9 @@ export interface WallInfo {
     glaze?: string;
     surface?: 'track' | 'satin';
     illumination?: WallLighting;
-    // Elevation below which background tiles are out of focus.
-    depth?: number;
+    // Blur the wall below this elevation. The radius in drawing
+    // units determines how much of the scene a crop must retain.
+    blur?: { below: number; radius: number };
     fixture?: Fixture;
     vault?: Vault;
     // The reflection is measured on the wall, in tile courses. The

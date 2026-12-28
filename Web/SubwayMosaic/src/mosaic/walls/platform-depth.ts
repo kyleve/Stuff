@@ -1,7 +1,7 @@
 import type { LightPool, Overhang } from './geometry.ts';
 import type { Design } from '../design.ts';
-import type { Mosaic, View } from '../layout.ts';
-import { backgroundFor, wallInfo, type WallInfo } from './catalog.ts';
+import type { Mosaic, Origin } from '../layout.ts';
+import { wallInfo, type WallInfo } from './catalog.ts';
 
 export function reflectsTube(design: Design) {
     return wallInfo(design).tubeHeight !== false;
@@ -16,7 +16,7 @@ export function stripHeight({ wallTile }: Mosaic, { tubeHeight }: WallInfo) {
 
 // Locate the pools in the full frame, before the WebGL exporter
 // divides it into sections. Keep a long custom name in the lit area.
-export function wallLighting(mosaic: Mosaic, view: View, { illumination }: WallInfo) {
+export function wallLighting(mosaic: Mosaic, view: Origin, { illumination }: WallInfo) {
     if (!illumination || (mosaic.design.lighting ?? 'station') !== 'station') return;
     const w = Math.max(mosaic.wallTile.width, mosaic.bounds.width / 20);
     const h = Math.max(mosaic.wallTile.height, mosaic.bounds.height / 10);
@@ -167,17 +167,21 @@ function projectedShade(overhangs: Overhang[], left: number, width: number, pitc
     };
 }
 
+export function blurRadius({ blur }: WallInfo, pitch: number) {
+    return Math.round(pitch * (blur?.radius ?? 0));
+}
+
 // Blur one scanline at a time. Restrict each average to an uninterrupted
 // run of distant pixels so lettering never bleeds onto the car behind it.
 // The picking map, foreground cuts and transparency remain untouched.
 export function softenDistance(
     mosaic: Mosaic, ids: Uint32Array, pixels: Uint8ClampedArray, width: number, height: number, pitch: number,
 ) {
-    const { depth } = wallInfo(mosaic.design);
-    if (!depth) return;
-    const radius = Math.round(pitch * (backgroundFor(mosaic.design) === 'bushwickPier' ? .92 : .38));
-    if (!radius) return;
-    const far = mosaic.tiles.map(tile => tile.material === 'wall' && tile.elevation < depth);
+    const wall = wallInfo(mosaic.design);
+    const radius = blurRadius(wall, pitch);
+    if (!wall.blur || !radius) return;
+    const { below } = wall.blur;
+    const far = mosaic.tiles.map(tile => tile.material === 'wall' && tile.elevation < below);
     const sums = new Uint32Array((Math.max(width, height) + 1) * 3);
     function line(start: number, count: number, step: number) {
         let i = 0;

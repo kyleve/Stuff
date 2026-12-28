@@ -4,7 +4,7 @@ import { groutColor, isHistoricTablet, overheadLevel } from './design.ts';
 import { hasRim, indFrame } from './ind/frames.ts';
 import type { Mosaic, View } from './layout.ts';
 import { glassCoverage, glassMix } from './glass-coverage.ts';
-import { grout, rasterize } from './raster.ts';
+import { grout, packIDs, pixelGrid, rasterize, type PixelGrid } from './raster.ts';
 import { isTrackWall } from './walls/canarsie-catalog.ts';
 import { backgroundFor, isExpressWall, wallInfo, type WallInfo } from './walls/catalog.ts';
 import { overheadShade, softenDistance, stripHeight, wallLighting } from './walls/platform-depth.ts';
@@ -23,17 +23,17 @@ const clamp = (value: number) => min(1, max(0, value));
 // The red channel drives displacement and bump shading. Green is the
 // roughness channel Three.js expects, so one texture can carry both.
 export function tileRelief(
-    mosaic: Mosaic, view: View, width: number, height: number, wall: WallInfo | null = wallInfo(mosaic.design),
+    mosaic: Mosaic, view: PixelGrid, wall: WallInfo | null = wallInfo(mosaic.design),
 ) {
     const heightAbove = wall ? stripHeight(mosaic, wall) : 1.8;
     const fixture = wall ? mosaic.fixture : undefined;
     const power = heightAbove ? overheadLevel(mosaic.design) / .35 : 0;
     const source = wall?.reflection;
     const reflection = source?.target === 'platform' && power > 0 && mosaic.design.gloss !== 0
-        ? reflectionMap(source, width * height) : undefined;
+        ? reflectionMap(source, view.columns * view.rows) : undefined;
     return {
-        data: new Uint8ClampedArray(width * height * 2),
-        pitch: width / view.width,
+        data: new Uint8ClampedArray(view.columns * view.rows * 2),
+        pitch: view.pitch,
         top: view.y + mosaic.inset,
         illumination: wall ? wallLighting(mosaic, view, wall) : undefined,
         band: source?.target === 'band' ? bandLight(mosaic, view, source) : undefined,
@@ -53,22 +53,25 @@ export function render(
     mosaic: Mosaic, view: View, width: number, wallVisible = true,
     height = Math.round(view.height * width / view.width),
 ) {
-    const wall = wallVisible ? wallInfo(mosaic.design) : null;
-    const relief = tileRelief(mosaic, view, width, height, wall);
-    return { ...paintTiles(mosaic, view, width, wall, height, relief), relief };
+    return renderSurface(mosaic, pixelGrid(view, width, height), wallVisible ? wallInfo(mosaic.design) : null);
+}
+
+export function renderSurface(mosaic: Mosaic, view: PixelGrid, wall: WallInfo | null) {
+    const relief = tileRelief(mosaic, view, wall);
+    return { ...paintTiles(mosaic, view, wall, relief), relief };
 }
 
 export function renderProof(mosaic: Mosaic, view: View, width: number, wallVisible: boolean, height: number) {
-    return paintTiles(mosaic, view, width, wallVisible ? wallInfo(mosaic.design) : null, height, undefined);
+    return paintTiles(mosaic, pixelGrid(view, width, height), wallVisible ? wallInfo(mosaic.design) : null, undefined);
 }
 
-function paintTiles(
-    mosaic: Mosaic, view: View, width: number, backdrop: WallInfo | null, height: number, relief: TileRelief | undefined,
-) {
+function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, relief: TileRelief | undefined) {
     const wallVisible = backdrop !== null;
-    const pitch = width / view.width;
-    const { ids, pixels, d, stencil } = rasterize(mosaic, view, width, height, wallVisible);
-    const sampleGlass = glassCoverage(mosaic.tiles, view, width, height);
+    const { columns: width, rows: height, pitch } = view;
+    const shadow = Math.max(1, Math.round(pitch * 0.48));
+    const { field, pixels, d, stencil } = rasterize(mosaic, view, wallVisible, shadow);
+    const { ids: layer, first: origin, stride } = field;
+    const sampleGlass = glassCoverage(mosaic.tiles, view);
     // The vector file contains the colored polygons, without the
     // sunbeams and depth of field of the photographed platform.
     const shade = relief && wallVisible && overheadShade(mosaic, view.x, width, pitch);
@@ -94,8 +97,8 @@ function paintTiles(
     const track = wallVisible && isTrackWall(backing);
     const historic = isHistoricTablet(mosaic.design.tablet);
     const raised = historic || (wallVisible && !!mosaic.design.background) || mosaic.tiles.some(tile => tile.cast);
+    const shadowOffset = stride * shadow + Math.floor(shadow / 3);
     const ceramic = historic && mosaic.design.tablet !== 'broadway' && mosaic.design.tablet !== 'panel';
-    const shadow = Math.max(1, Math.round(pitch * 0.48));
     // At preview size a piece can be only three pixels wide. Broaden
     // the reflected line as it shrinks, reducing its peak at the same time.
     const blurAt = (unit: number) => .14 + .45 / (pitch * unit);
@@ -126,7 +129,7 @@ function paintTiles(
     for (let row = 0, i = 0; row < height; row++) {
         const y = view.y + (row + 0.5) * scale;
         const overhead = 1.01 - 0.0033 * min(25, max(-25, y - mosaic.height / 2));
-        for (let col = 0; col < width; col++, i++) {
+        for (let col = 0, k = origin + row * stride; col < width; col++, i++, k++) {
             const x = view.x + (col + 0.5) * scale;
             // Keep the fine grain on the wall when a crop adds rows above
             // it. Turn the noise grid about 22° off the tile courses and
@@ -134,7 +137,7 @@ function paintTiles(
             const dust = noise(41 * x + 17 * y, 41 * y - 17 * x) * 1.5;
             // Uneven cuts can leave a gap between courses. No tile, including
             // the first wall tile, should contribute its glaze to that gap.
-            if (ids[i] === grout) {
+            if (layer[k] === grout) {
                 if (!wallVisible && !mosaic.backing.some(bed =>
                     x >= bed.x && x <= bed.x + bed.width && y >= bed.y && y <= bed.y + bed.height
                 )) continue;
@@ -145,16 +148,16 @@ function paintTiles(
                 if (relief) relief.data[2*i+1] = 255;
                 continue;
             }
-            const tile = mosaic.tiles[ids[i]];
+            const tile = mosaic.tiles[layer[k]];
             if (tile.material === 'mortar' || tile.wallSurface === 'cement') {
                 // Missing foreground squares have no brush ID. An
                 // exposed wall still belongs to the removable backdrop.
-                if (tile.material === 'mortar') ids[i] = grout;
+                if (tile.material === 'mortar') layer[k] = grout;
                 const sand = noise(x * 7.1, y * 7.1);
                 const grain = noise(x * .92, y * .92);
                 const bed = tile.wallSurface === 'cement'
-                    ? cement(x, y, tile.elevation, pitch, d[i], grain, sand)
-                    : tile.troweled && exposedBed(x - tile.x, y - tile.y, pitch, d[i], grain, sand);
+                    ? cement(x, y, tile.elevation, pitch, d[k], grain, sand)
+                    : tile.troweled && exposedBed(x - tile.x, y - tile.y, pitch, d[k], grain, sand);
                 const value = bed ? bed.tint + dust * 10 : 24 * grain + 21 * sand + dust * 28;
                 for (let c = 0; c < 3; c++) pixels[4*i+c] = tile.rgb[c] * exposure + value;
                 pixels[4*i+3] = 255;
@@ -199,18 +202,18 @@ function paintTiles(
             const wood = wooden(tile.wallSurface);
             const polishedWood = tile.wallSurface === 'varnishedWood';
             const continuous = seamless(tile.wallSurface);
-            const rim = d[i] * scale / unit - (continuous ? 0 : joint);
+            const rim = d[k] * scale / unit - (continuous ? 0 : joint);
             const center = continuous ? 1 : clamp(0.5 + rim * min(49, pitch * unit * 1.03));
             const bevelWidth = cast ? 0.25 : large ? 0.125 : fine ? .045 : 0.065;
             const shoulder = 1 - clamp(rim / bevelWidth);
-            const sample = sampleGlass && mix ? sampleGlass(col, row, tile, d[i], {
+            const sample = sampleGlass && mix ? sampleGlass(col, row, tile, d[k], {
                 variation, amount: center, edge: shoulder, bevel: bevelWidth, mix,
             }) : undefined;
             const amount = sample?.amount ?? center;
             const edge = sample?.edge ?? shoulder;
             let bevel = 0;
-            if (edge > 0 && col > 0 && col + 1 < width && row > 0 && row + 1 < height) {
-                const normal = (d[i + width] - d[i - width]) * 0.51 + (d[i + 1] - d[i - 1]) * 0.21;
+            if (edge > 0) {
+                const normal = (d[k + stride] - d[k - stride]) * 0.51 + (d[k + 1] - d[k - 1]) * 0.21;
                 bevel = edge * (normal * (normal > 0 ? 67 : 30) - 16);
             }
             if (finish?.(tile, i, x, y, edge, bevel, cloud, rough, fleck, dust, offCenter)) continue;
@@ -351,10 +354,10 @@ function paintTiles(
                 const strength = streak ? .32 + .32 * tile.gloss : .08 + 1.42 * tile.gloss ** 2;
                 glaze += rowLight * band * strength * (glass ? .16 + .82 * spot ** 2 : .054 + 2.2 * spot ** 3) * (1 - .85 * edge);
             }
-            if (raised && row >= shadow && col >= shadow / 3) {
+            if (raised) {
                 // The same relief drives the 3D height map and casts a short
                 // shadow away from the overhead light in the color pass.
-                const above = ids[i - width * shadow - Math.floor(shadow / 3)];
+                const above = layer[k - shadowOffset];
                 if (above !== grout) face -= 19 * max(0, mosaic.tiles[above].elevation - tile.elevation);
             }
             if (bronze) {
@@ -461,19 +464,21 @@ function paintTiles(
     }
     for (const [id, first, end] of stencil) {
         const pigment = mosaic.tiles[id].rgb;
-        for (let i = first; i < end; i++) {
+        const start = origin + Math.floor(first / width) * stride + first % width;
+        for (let i = first, k = start; i < end; i++, k++) {
             // Stencils leave the original surface ID in place. A
             // higher ID belongs to a later piece, like the bench
             // in front of a stain running down the wall at 46 St.
-            if (ids[i] > id || mosaic.tiles[ids[i]]?.material !== 'wall') continue;
+            if (layer[k] > id || mosaic.tiles[layer[k]]?.material !== 'wall') continue;
             const x = view.x + (i % width + .5) * scale;
             const y = view.y + (Math.floor(i / width) + .5) * scale;
             const fleck = noise(x, y) + .62 * noise(x * 8, y * 8);
             const fade = clamp(wear * (stencilWear + fleck + 8 * max(0, fleck - .35)));
-            const opacity = (1 - fade) * clamp((d[i] * scale - .05) * 9);
+            const opacity = (1 - fade) * clamp((d[k] * scale - .05) * 9);
             for (let c = 0; c < 3; c++) pixels[4*i+c] *= 1 - opacity * (1 - pigment[c] / clearPigment);
         }
     }
+    const ids = packIDs(field, width, height);
     if (finish && wallVisible) softenDistance(mosaic, ids, pixels, width, height, pitch);
     return { pixels, width, height, ids };
 }

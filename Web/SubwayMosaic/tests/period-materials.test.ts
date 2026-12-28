@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { canarsie } from '../src/mosaic/canarsie-stations.ts';
 import { compose, framing } from '../src/mosaic/layout.ts';
+import { renderForCamera } from '../src/mosaic/camera.ts';
+import { pixelGrid } from '../src/mosaic/raster.ts';
 import { render, renderProof, tileRelief } from '../src/mosaic/render.ts';
+import { canalStreet } from '../src/mosaic/studies/canal-street.ts';
 import { svg } from '../src/mosaic/svg.ts';
 import { vintageExamples } from '../src/mosaic/vintage-stations.ts';
 import { backgrounds, wallInfo, type Background } from '../src/mosaic/walls/catalog.ts';
@@ -76,7 +80,7 @@ void test('visible light fixtures stay on their mounts across crops and disappea
         const mosaic = compose(design);
         const view = framing(mosaic, true, 'wide');
         const shifted = { ...view, x: view.x + 11 };
-        const { fixture } = tileRelief(mosaic, view, 870, 300);
+        const { fixture } = tileRelief(mosaic, pixelGrid(view, 870, 300));
         assert.equal(fixture?.kind, source.kind, background);
         const offset = source.kind === 'tubes' ? source.offset ?? 0 : 0;
         assert.equal(fixture.center, mosaic.width / 2 + offset - view.x, background);
@@ -93,11 +97,11 @@ void test('visible light fixtures stay on their mounts across crops and disappea
                 }
             }
         }
-        assert.equal(tileRelief(mosaic, shifted, 1740, 600).fixture?.center, fixture.center - 11);
-        assert.equal(tileRelief(mosaic, view, 870, 300, null).fixture, undefined);
+        assert.equal(tileRelief(mosaic, pixelGrid(shifted, 1740, 600)).fixture?.center, fixture.center - 11);
+        assert.equal(tileRelief(mosaic, pixelGrid(view, 870, 300), null).fixture, undefined);
     }
     const plain = compose(initial);
-    assert.equal(tileRelief(plain, framing(plain, true), 870, 300).fixture, undefined);
+    assert.equal(tileRelief(plain, pixelGrid(framing(plain, true), 870, 300)).fixture, undefined);
 });
 
 void test('station lighting follows a crop and yields to the studio lights', () => {
@@ -106,8 +110,8 @@ void test('station lighting follows a crop and yields to the studio lights', () 
         const mosaic = compose(design);
         const view = framing(mosaic, true, 'wide');
         const shifted = { ...view, x: view.x + 11, y: view.y - 7 };
-        const original = tileRelief(mosaic, view, 870, 300).illumination;
-        const crop = tileRelief(mosaic, shifted, 1740, 600).illumination;
+        const original = tileRelief(mosaic, pixelGrid(view, 870, 300)).illumination;
+        const crop = tileRelief(mosaic, pixelGrid(shifted, 1740, 600)).illumination;
         assert.ok(original && crop);
         const lamps = background === 'courtRamp' ? ['key', 'fill'] as const : ['key', 'fill', 'bounce'] as const;
         for (const lamp of lamps) {
@@ -116,24 +120,70 @@ void test('station lighting follows a crop and yields to the studio lights', () 
             assert.ok(Math.abs(before.x - after.x - 11) < 1e-6);
             assert.ok(Math.abs(before.y - after.y + 7) < 1e-6);
         }
-        assert.equal(tileRelief(mosaic, view, 870, 300, null).illumination, undefined);
+        assert.equal(tileRelief(mosaic, pixelGrid(view, 870, 300), null).illumination, undefined);
         const studio = compose({ ...design, lighting: 'studio' });
-        assert.equal(tileRelief(studio, view, 870, 300).illumination, undefined);
+        assert.equal(tileRelief(studio, pixelGrid(view, 870, 300)).illumination, undefined);
     }
 });
 
-void test('changing the export height keeps the same grain on the wall and glass', () => {
-    const mosaic = compose({ ...initial, text: 'STEINWAY ST.', style: 'ind', tablet: 'indSteinway', background: 'steinwayLeft' });
-    const strip = (height: number) => {
-        const width = 192;
-        const view = { x: -12, y: -height / 2, width: 48, height };
-        const image = render(mosaic, view, width);
-        // Both views have four pixels per wall unit. Compare the same
-        // twelve units across the top edge of the tablet, clear of the crop.
-        const center = image.height / 2;
-        return image.pixels.subarray((center - 24) * width * 4, (center + 24) * width * 4);
-    };
-    assert.deepEqual(strip(32), strip(48));
+void test('a tight crop preserves the grain, bevels and reflections right up to its edges', () => {
+    const mosaic = compose({ ...initial, text: 'SPRING ST.', style: 'ind', tablet: 'indSpring', background: 'springSouth' });
+    // Both views use four pixels per wall unit. The wider image sees
+    // the neighbors above the stripe and beside the left edge of the S.
+    const tight = render(mosaic, { x: -12, y: -16, width: 48, height: 32 }, 192);
+    const wide = render(mosaic, { x: -17, y: -21, width: 58, height: 42 }, 232);
+    function compare(rows: Uint8ClampedArray | Uint32Array, reference: Uint8ClampedArray | Uint32Array) {
+        const channels = rows.length / (tight.width * tight.height);
+        for (let y = 0; y < tight.height; y++) {
+            const start = (y + 20) * wide.width + 20;
+            assert.deepEqual(
+                rows.subarray(y * tight.width * channels, (y + 1) * tight.width * channels),
+                reference.subarray(start * channels, (start + tight.width) * channels),
+            );
+        }
+    }
+    compare(tight.ids, wide.ids);
+    compare(tight.pixels, wide.pixels);
+    compare(tight.relief.data, wide.relief.data);
+    assert.ok(tight.relief.reflection && wide.relief.reflection);
+    compare(tight.relief.reflection.data, wide.relief.reflection.data);
+});
+
+void test('an image split across textures preserves the blur behind the Bushwick pillar and every brush target', () => {
+    const mosaic = compose(canarsie.find(s => s.design.background === 'bushwickPier')!.design);
+    const grid = pixelGrid({ x: -16, y: -22, width: 32.25, height: 40.75 }, 129, 163);
+    const photo = renderForCamera(mosaic, grid, true, 128, true);
+    const wide = render(mosaic, { x: -20, y: -26, width: 40.25, height: 48.75 }, 161);
+    const visible = new Uint8ClampedArray(photo.width * photo.height * 4);
+    for (const { width, height, pixels, target, left, top } of photo.parts) {
+        assert.ok(width <= 128 && height <= 128);
+        for (let row = 0; row < target.height; row++) {
+            const start = 4 * ((row + top) * width + left);
+            visible.set(pixels.subarray(start, start + target.width * 4), 4 * ((row + target.y) * photo.width + target.x));
+        }
+    }
+    for (let row = 0; row < 163; row++) {
+        const start = row * 129, reference = (16 + row) * wide.width + 16;
+        assert.deepEqual(visible.subarray(4 * start, 4 * (start + 129)), wide.pixels.subarray(4 * reference, 4 * (reference + 129)));
+        assert.deepEqual(photo.ids?.subarray(start, start + 129), wide.ids.subarray(reference, reference + 129));
+    }
+});
+
+void test('widening a Canal Street export keeps the same fine glass samples at fractional scale', () => {
+    const design = canalStreet.find(s => s.design.background === 'canalExpress')!.design;
+    // Both frames fit the height exactly. This puts the narrowest
+    // pieces on the boundary between two sampling densities.
+    function exposure(width: number) {
+        const mosaic = compose(design, { exact: { width, height: 294 }, margin: 2.5 });
+        const grid = pixelGrid(framing(mosaic, true), width, 294);
+        return renderForCamera(mosaic, grid, true, 2048).parts[0];
+    }
+    const tight = exposure(568), wide = exposure(572);
+    for (let row = 0; row < 294; row++) {
+        const start = 4 * ((tight.top + row) * tight.width + tight.left);
+        const reference = 4 * ((wide.top + row) * wide.width + wide.left + 2);
+        assert.deepEqual(tight.pixels.subarray(start, start + 568 * 4), wide.pixels.subarray(reference, reference + 568 * 4));
+    }
 });
 
 void test('a slanted reflection keeps its position in wall squares across crops and resolutions', () => {
@@ -141,16 +191,16 @@ void test('a slanted reflection keeps its position in wall squares across crops 
     const mosaic = compose(design);
     const view = framing(mosaic, true, 'compact');
     const crop = { ...view, x: view.x + 8, y: view.y + 13 };
-    const full = tileRelief(mosaic, view, 540, 300);
-    const detail = tileRelief(mosaic, crop, 1080, 600);
+    const full = tileRelief(mosaic, pixelGrid(view, 540, 300));
+    const detail = tileRelief(mosaic, pixelGrid(crop, 1080, 600));
     assert.ok(full.band && detail.band);
     assert.ok(Math.abs(full.band.center - detail.band.center - 8) < 1e-6);
     assert.equal(full.band.spread, detail.band.spread);
     assert.equal(full.band.slope, detail.band.slope);
     assert.equal(detail.top - full.top, 13);
-    assert.equal(tileRelief(mosaic, view, 540, 300, null).band, undefined);
+    assert.equal(tileRelief(mosaic, pixelGrid(view, 540, 300), null).band, undefined);
     const dark = compose({ ...design, overhead: 0 });
-    assert.equal(tileRelief(dark, view, 540, 300).stripPower, 0);
+    assert.equal(tileRelief(dark, pixelGrid(view, 540, 300)).stripPower, 0);
 });
 
 void test('opposite platform reflections need a visible wall, light and glossy glass', () => {
@@ -160,10 +210,10 @@ void test('opposite platform reflections need a visible wall, light and glossy g
     const lit = render(mosaic, view, 540, true, 186);
     assert.equal(lit.relief.reflection?.data.length, 540 * 186);
     assert.ok(lit.relief.reflection.data.some(value => value > 0));
-    assert.equal(tileRelief(mosaic, view, 540, 186, null).reflection, undefined);
+    assert.equal(tileRelief(mosaic, pixelGrid(view, 540, 186), null).reflection, undefined);
     for (const change of [{ overhead: 0 }, { lighting: 'studio' }, { gloss: 0 }, { background: 'plain' }] as const) {
         const other = compose({ ...design, ...change });
-        assert.equal(tileRelief(other, view, 540, 186).reflection, undefined);
+        assert.equal(tileRelief(other, pixelGrid(view, 540, 186)).reflection, undefined);
     }
 });
 
@@ -294,7 +344,7 @@ void test('the outdoor sky has no fluorescent reflection or tile joints', () => 
     const view = framing(mosaic, true, 'wide');
     const { pixels, relief } = render(mosaic, view, 870, true, 300);
     assert.equal(relief.stripPower, 0);
-    assert.ok(tileRelief(compose(initial), view, 870, 300).stripPower > 0);
+    assert.ok(tileRelief(compose(initial), pixelGrid(view, 870, 300)).stripPower > 0);
     const pink = compose({ ...woodside, colors: { ...woodside.colors, wall: '#ff7799' } });
     const tinted = render(pink, view, 870, true, 300);
     // Sample the uninterrupted sky to the left of the lamp post.

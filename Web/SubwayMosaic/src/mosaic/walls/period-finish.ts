@@ -38,8 +38,8 @@ export function periodFinish(mosaic: Mosaic, pixels: Uint8ClampedArray, relief: 
     const finish = paintFinish(tablet);
     const plate = finish === 'enamel', painted = finish === 'painted', stencil = finish === 'stencil';
     const screen = background === 'westEnd', outside = background === 'woodside';
-    const { depth } = wallInfo(design);
-    if (!finish && !screen && !depth) return;
+    const { blur } = wallInfo(design);
+    if (!finish && !screen && !blur) return;
 
     const gloss = (design.gloss ?? .5) * 2;
     const exposure = .6 + (design.light ?? .5) * .8;
@@ -138,11 +138,11 @@ export function periodFinish(mosaic: Mosaic, pixels: Uint8ClampedArray, relief: 
             }
             level = sky ? 40 : elevation < .5 ? 59 : 122 + elevation * 30 - edge * 18;
             matte = elevation < .5 ? 1 : .64 - .1 * gloss;
-        } else if (depth) {
+        } else if (blur) {
             // The tiled face belongs to the same plane as the lettering.
             // The platform beyond it uses the softer light across the tracks.
             if (background === 'bushwickPier' && elevation === 1) return false;
-            const distant = elevation < depth;
+            const distant = elevation < blur.below;
             const column = elevation >= 1;
             const lateral = abs(x - center);
             const steel = background === 'continental' || background === 'westFourth' || background === 'bushwickPier';

@@ -1,9 +1,9 @@
 import { noise } from '../../rendering/noise.ts';
-import type { Mosaic, Tile, View } from '../layout.ts';
+import type { Mosaic, Tile, Origin } from '../layout.ts';
 import type { BandLight } from './geometry.ts';
 import type { TileRelief } from '../render.ts';
 
-export function bandLight(mosaic: Mosaic, view: View, light: BandLight) {
+export function bandLight(mosaic: Mosaic, view: Origin, light: BandLight) {
     const pitch = mosaic.wallTile.width;
     return {
         center: mosaic.width / 2 + light.center * pitch - view.x,
@@ -14,7 +14,7 @@ export function bandLight(mosaic: Mosaic, view: View, light: BandLight) {
 // At Court Square the reflection stretches along the upper green
 // course. At 21 St only a short diagonal catches in the right turn.
 // Keep its coordinates fixed on the wall through a wallpaper crop.
-export function reflectedStrip(mosaic: Mosaic, view: View, relief: TileRelief, energy: number) {
+export function reflectedStrip(mosaic: Mosaic, view: Origin, relief: TileRelief, energy: number) {
     const { band: light, stripHeight } = relief;
     if (!light) return;
     const pitch = mosaic.wallTile.width;

@@ -5,6 +5,10 @@ import type { View } from '../layout.ts';
 // the visible crop, but moving that crop must never shift the tile courses.
 export type WallSurface = 'smalti' | 'granite' | 'paving' | 'curb' | 'bronze' | 'cement' | 'plaster' | 'vault' | 'ink' | 'glazed' | 'track' | 'satin' | 'wood' | 'matteWood' | 'varnishedWood' | 'uprightWood' | 'rubbedWood' | 'oak';
 
+// Maximum distance, in drawing units, that the ceramic shader
+// samples the relief map on either side of the current pixel.
+export const reliefReach = .4;
+
 // Pieces in these reliefs model changes of depth in a continuous surface.
 export function seamless(surface: WallSurface | undefined) {
     return plastered(surface) || surface === 'cement' || surface === 'bronze' || wooden(surface);

@@ -1,4 +1,4 @@
-import { mountFixture } from './walls/catalog.ts';
+import { mountFixture, wallInfo } from './walls/catalog.ts';
 import { plastered, wallTile, type MountedFixture, type Overhang, type WallSurface } from './walls/geometry.ts';
 import { layWall, stationWall } from './walls/wall.ts';
 import { historicTablet } from './heritage.ts';
@@ -53,7 +53,8 @@ export interface Mosaic {
     frame: ExportFrame;
 }
 
-export type View = { x: number; y: number; width: number; height: number };
+export type Origin = { x: number; y: number };
+export type View = Origin & Size;
 
 // All measurements are relative to the upper-left corner of the colored field.
 export type Preview = 'compact' | 'wide';
@@ -120,10 +121,13 @@ function dualFrame(width: number, height: number, tile: PlaceTile) {
 
 function wallCrop(mosaic: Mosaic): View {
     const frames = [framing(mosaic, true), framing(mosaic, true, 'wide'), framing(mosaic, true, 'compact')];
-    const top = Math.min(...frames.map(view => view.y)) - 1;
-    const bottom = Math.max(...frames.map(view => view.y + view.height)) + 1;
-    const left = Math.min(...frames.map(view => view.x)) - 1;
-    const right = Math.max(...frames.map(view => view.x + view.width)) + 1;
+    // Keep the cut edges outside the frame, including the strip of
+    // out-of-focus wall that contributes to the last visible pixels.
+    const pad = 1 + (wallInfo(mosaic.design).blur?.radius ?? 0);
+    const top = Math.min(...frames.map(view => view.y)) - pad;
+    const bottom = Math.max(...frames.map(view => view.y + view.height)) + pad;
+    const left = Math.min(...frames.map(view => view.x)) - pad;
+    const right = Math.max(...frames.map(view => view.x + view.width)) + pad;
     return { x: left, y: top, width: right - left, height: bottom - top };
 }
 

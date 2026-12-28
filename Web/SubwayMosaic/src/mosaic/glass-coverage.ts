@@ -1,5 +1,5 @@
-import type { Tile, View } from './layout.ts';
-import { grout, scanlines } from './raster.ts';
+import type { Tile } from './layout.ts';
+import { grout, scanlines, type PixelGrid } from './raster.ts';
 
 const { max, min, floor, ceil } = Math;
 const padding = 3;
@@ -23,8 +23,8 @@ interface CenterSample {
 // When a glass piece spans only a few pixels, one sample can hide
 // the middle of an A or a whole joint. Project just the glass at a
 // finer pitch. Keep the original center sample for the brush and tilt.
-export function glassCoverage(tiles: Tile[], view: View, width: number, height: number) {
-    const pitch = width / view.width;
+export function glassCoverage(tiles: Tile[], view: PixelGrid) {
+    const { columns: width, rows: height, pitch } = view;
     // The Monastery panel at 179 St uses smaller glass in the letters.
     // Resolve the finest cuts and measure each joint in its own material.
     let size = Infinity;
@@ -80,9 +80,8 @@ export function glassCoverage(tiles: Tile[], view: View, width: number, height: 
         col: number, row: number, tile: Tile, distanceToEdge: number,
         { variation, amount, edge: shoulder, bevel, mix }: CenterSample,
     ) {
-        // The center samples miss thin cuts on small pieces and
-        // neighbors just outside a crop. Check those pixels too.
-        if (samples === 2 && distanceToEdge >= 1.5 && col > 0 && row > 0 && col + 1 < width && row + 1 < height) return;
+        // The center samples can miss thin cuts on small pieces.
+        if (samples === 2 && distanceToEdge >= 1.5) return;
         if (row < start || row >= start + rows) project(row);
         let red = 0, green = 0, blue = 0, area = 0, flat = 0;
         let seen = false;
