@@ -12,8 +12,10 @@ from Tools.circleci_pipeline import uuid
 
 
 NATIVE = "iOS CI"
-# The five-week window also includes attempts made before the workflows merged.
-PR_WORKFLOWS = {NATIVE, "Select workflows", "Web CI"}
+FULL = "PR validation"
+UPPER = "Upper lint"
+# A single reporting window can include all three layouts and a rollback.
+HISTORICAL = {NATIVE, "Select workflows", "Web CI"}
 
 
 def _api(path, *options):
@@ -63,7 +65,7 @@ def workflows(start, end, project):
             raise ValueError("Invalid or duplicate CircleCI workflow name")
         names.add(name)
 
-    required = {NATIVE}
+    has_validation = False
     seen = set()
     dates = {"start-date": f"{start}T00:00:00Z", "end-date": f"{end}T00:00:00Z"}
     for name in sorted(names):
@@ -83,10 +85,10 @@ def workflows(start, end, project):
             ):
                 raise ValueError(f"Invalid CircleCI workflow run {run_id}")
             seen.add(run_id)
-            required.discard(name)
+            has_validation |= name in (NATIVE, FULL)
             yield created.date(), name, credits, status, run_id
-    if required:
-        raise ValueError(f"Missing CircleCI workflow history for {sorted(required)}")
+    if not has_validation:
+        raise ValueError("Missing CircleCI validation history")
 
 
 def _pages(fetch):
@@ -142,6 +144,16 @@ class Check:
     failed: int = 0
 
 
+@dataclass(frozen=True)
+class OutsideFull:
+    """A separate charge or an event whose intended work is unknown."""
+
+    day: date
+    number: int
+    kind: str
+    credits: Optional[int]
+
+
 def _runs(scope):
     def search(cursor):
         query = {
@@ -168,33 +180,35 @@ def _runs(scope):
         ):
             raise ValueError(f"Unexpected CircleCI PR pipeline {pipeline}")
         seen.add(pipeline)
-        if attrs.get("current_outcome") == "not_run" and "workflows" not in attrs:
-            continue
         yield run, event["vcs"], started
 
 
 def _charges(run, prices, end):
-    group = run["attributes"]["workflows"]
-    for item in _pipeline_workflows(run["id"], group):
-        if item["name"] not in PR_WORKFLOWS or _time(item["created_at"]).date() >= end:
+    attrs = run["attributes"]
+    if "workflows" not in attrs and attrs.get("current_outcome") == "not_run":
+        return
+    for item in _pipeline_workflows(run["id"], attrs["workflows"]):
+        if _time(item["created_at"]).date() >= end:
             continue
         key = uuid(item["id"])
         price = prices.pop(key, None)
         if price is None or price[0] != item["name"]:
             raise ValueError(f"Missing or duplicate CircleCI charge for {key}")
+        if _time(item["ended_at"]) < _time(item["created_at"]):
+            raise ValueError(f"CircleCI workflow {key} finished before it was created")
         yield item, price[1], price[2]
 
 
 def _first_success(charges, started):
-    required = {NATIVE} | {item["name"] for item, _, _ in charges}
+    required = {item["name"] for item, _, _ in charges}
+    if FULL not in required:
+        required.add(NATIVE)
     # A web retry may supersede a previous green job while native is still
     # running. Count only a set that was simultaneously successful.
     events = []
     for workflow, _, status in charges:
         begin = _time(workflow["created_at"])
         stop = _time(workflow["ended_at"])
-        if stop < begin:
-            raise ValueError("CircleCI workflow finished before it was created")
         name = workflow["name"]
         events.append((begin, False, name, begin, status))
         events.append((stop, True, name, begin, status))
@@ -254,5 +268,27 @@ def pr_checks(start, end, project, workflows):
         if type(number) is not int or number < 1:
             raise ValueError(f"Invalid PR for pipeline {run['id']}")
         charges = list(_charges(run, prices, end))
-        if charges:
+        # Reconcile IDs *before* looking at names. A renamed failed attempt
+        # would otherwise vanish behind a successful retry under the old name.
+        names = {item["name"] for item, _, _ in charges}
+        unknown = names - HISTORICAL - {FULL, UPPER}
+        if unknown or (UPPER in names and len(names) > 1):
+            raise ValueError(
+                f"Unexpected PR workflows for {run['id']}: {sorted(names)}"
+            )
+        if not charges:
+            # Run search gives a PR number but no historical title or base.
+            yield OutsideFull(started.date(), number, "No workflow evidence", None)
+        elif UPPER in names:
+            yield OutsideFull(
+                started.date(), number, UPPER, sum(c for _, c, _ in charges)
+            )
+        else:
+            if FULL in names and NATIVE in names:
+                # Only the control was required during the side-by-side run.
+                trial = sum(c for item, c, _ in charges if item["name"] == FULL)
+                yield OutsideFull(started.date(), number, "Comparison", trial)
+                charges = [c for c in charges if c[0]["name"] != FULL]
+            elif FULL in names and len(names) != 1:
+                raise ValueError(f"Missing comparison control for {run['id']}")
             yield _check(started, number, charges)

@@ -11,7 +11,7 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**[07a · Move validation to CircleCI](07a-ci-migration.md) is ready for discussion.** December 28, 2026. The owner requested refinement on [#820](https://github.com/kyleve/Stuff/pull/820). [Review](#reviewing-the-migration) incorporated [one switch on #820’s evidence](#q-86) and [the budget](#q-87). On a separate request, start [local verification](07a-ci-migration.md#acceptance-and-verification). [Q-13](#questions-and-resolutions) needs live results during execution and [after the switch](#post-merge-cleanup-and-verification). [08](08-affected-checks.md) remains an outline. No migration, trial dispatch, settings change or merge requested.
+**Executing [07a · Full validation on CircleCI](07a-ci-migration.md).** December 28, 2026. The owner requested execution of [the reviewed plan](https://github.com/kyleve/Stuff/blob/bf4089dbf289829bc2cc33369c0bf60bfdeacd80/Plans/2026-12-23-repository-boundaries/07a-ci-migration.md) on [#820](https://github.com/kyleve/Stuff/pull/820). Start locally, then compare the current requirements with the proposed workflow within [Q-87’s allowance](#q-87). Verify the final layout and hand off to the owner. [The switch and merge](07a-ci-migration.md#how-do-we-switch-required-checks) remain with the owner. [08](08-affected-checks.md) remains an outline.
 
 The [post-merge checklist](#post-merge-cleanup-and-verification) tracks what to verify and remove as the stack lands.
 

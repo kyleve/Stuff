@@ -147,8 +147,12 @@ def _pr_means(week):
 def pr_summary(start, checks):
     weeks = [Week() for _ in range(5)]
     groups = [[] for _ in weeks]
+    outside = {}
     for check in checks:
         index = (check.day - start) // WEEK
+        if isinstance(check, ci_cost_circleci.OutsideFull):
+            outside.setdefault((index, check.kind), []).append(check.credits)
+            continue
         groups[index].append(check)
         weeks[index].add(check.number, check.credits)
 
@@ -197,6 +201,17 @@ def pr_summary(start, checks):
                 for n in top
             ),
         ]
+    if outside:
+        rows += [
+            "",
+            "| Week starting | Outside full PR averages | Pipelines | Estimate |",
+            "| --- | --- | ---: | ---: |",
+        ]
+        for (index, kind), credits in sorted(outside.items(), reverse=True):
+            amount = "—" if None in credits else dollars(sum(credits))
+            rows.append(
+                f"| {start + index * WEEK} | {kind} | {len(credits):,} | {amount} |"
+            )
     return [*rows, "", *_pr_details(start, weeks, groups)]
 
 

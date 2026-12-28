@@ -1,6 +1,6 @@
 # 07a · Move validation to CircleCI and verify every result
 
-- Status: ready
+- Status: executing
 - Depends on: [07 · Agreed layout](07-circleci-macos.md#outcome), [05.2 · Offline site check](05.2-offline-assembly.md#outcome), [06a · Independent commands](06a-command-ownership.md#outcome)
 - Shared context: [Overview](README.md), [STU-407](https://linear.app/kve/issue/STU-407)
 
@@ -219,8 +219,8 @@ December 28, 2026. The owner accepted [one Fast schedule](07-circleci-macos.md#o
 
 ## Execution record
 
-No implementation yet. [Stack observations](README.md#what-actually-starts-a-promoted-pr) and [a local replay of stale reports](README.md#what-can-a-pr-job-verify-without-a-token) informed this proposal.
+December 28. Started at [`bf4089dbf`](https://github.com/kyleve/Stuff/tree/bf4089dbf289829bc2cc33369c0bf60bfdeacd80). Checked #819 and #820, the six app-bound requirements, cleared dependencies and [the reviewed design](README.md#reviewing-the-migration). [Stack observations](README.md#what-actually-starts-a-promoted-pr) and [the stale report example](README.md#what-can-a-pr-job-verify-without-a-token) supply the first checks.
 
 ## Refinement trigger and resume point
 
-[Reviewed](README.md#reviewing-the-migration) and ready for discussion. Implementation awaits a separate request. [Q-13](README.md#questions-and-resolutions) is an output of execution. The deliverable on #820 is a verified replacement ready for the owner to switch. Missing full PR proof blocks that handoff. Close Q-13 only after [the live observations](README.md#post-merge-cleanup-and-verification). A request to implement would start with the local checks. It would not authorize changing settings or merging.
+Prove the proposal locally before any trials. Preserve the six requirements through comparison. [Q-13](README.md#questions-and-resolutions) needs full PR evidence for handoff and [live observations](README.md#post-merge-cleanup-and-verification) after the switch.

@@ -12,7 +12,7 @@ import unittest
 from unittest.mock import patch
 
 from Tools.Reports import ci_cost as cost
-from Tools.Reports.ci_cost_circleci import Check
+from Tools.Reports.ci_cost_circleci import Check, OutsideFull
 from Tools.repository import repository_root
 
 
@@ -28,6 +28,24 @@ def fixtures():
 
 
 class CostTests(unittest.TestCase):
+    def test_separate_comparison_lint_and_unknown_events_from_full_checks(self):
+        day = END - cost.WEEK
+        report = "\n".join(
+            cost.pr_summary(
+                START,
+                [
+                    Check(day, 1, 10000, 600, 600),
+                    OutsideFull(day, 1, "Comparison", 12000),
+                    OutsideFull(day, 2, "Upper lint", 100),
+                    OutsideFull(day, 3, "No workflow evidence", None),
+                ],
+            )
+        )
+        self.assertIn("**$6.00 per PR check** and **$6.00 per active PR**", report)
+        self.assertIn("| Comparison | 1 | $7.20 |", report)
+        self.assertIn("| Upper lint | 1 | $0.06 |", report)
+        self.assertIn("| No workflow evidence | 1 | — |", report)
+
     def test_totals_means_volume_and_non_successful_runs(self):
         circle, actions = fixtures()
         sunday = date(2026, 12, 20)

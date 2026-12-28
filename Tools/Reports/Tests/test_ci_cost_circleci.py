@@ -7,7 +7,7 @@ from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
 from Tools.Reports import ci_cost_circleci
-from Tools.Reports.ci_cost_circleci import Check
+from Tools.Reports.ci_cost_circleci import Check, OutsideFull
 
 
 def page(*items, token=None):
@@ -80,8 +80,9 @@ class CircleCICostTests(unittest.TestCase):
             self.assertEqual(parse_qs(url.query)["end-date"], ["2026-12-21T00:00:00Z"])
 
     def test_history_after_workflow_consolidation(self):
-        rows, _ = self.read(page({"name": "iOS CI"}), page(self.setup))
-        self.assertEqual(rows[0][1], "iOS CI")
+        for name in ("iOS CI", "PR validation"):
+            rows, _ = self.read(page({"name": name}), page(self.setup))
+            self.assertEqual(rows[0][1], name)
 
     def test_terminal_provider_errors_still_count(self):
         for status in ("error", "unauthorized"):
@@ -193,7 +194,6 @@ class PullRequestCostTests(unittest.TestCase):
             self.workflow(43, status="failed", seconds=15),
             self.workflow(8, status="canceled", seconds=40),
             self.workflow(17),
-            self.workflow(500, name="Archive", seconds=55),
             dict(
                 self.workflow(30),
                 created_at="2026-12-21T00:00:00Z",
@@ -206,6 +206,7 @@ class PullRequestCostTests(unittest.TestCase):
         self.assertEqual(
             rows,
             [
+                OutsideFull(self.start, 806, "No workflow evidence", None),
                 Check(
                     self.start,
                     806,
@@ -214,7 +215,7 @@ class PullRequestCostTests(unittest.TestCase):
                     30,
                     canceled=8,
                     failed=43,
-                )
+                ),
             ],
         )
         self.assertEqual(lookup, ["api/v2/project/circleci/org/project"])
@@ -321,6 +322,37 @@ class PullRequestCostTests(unittest.TestCase):
         [check], _ = self.read({"data": [run]})
         self.assertIsNone(check.success)
         self.assertEqual(check.canceled, 11)
+
+    def test_only_the_control_can_pass_until_the_switch(self):
+        comparison = self.run_record(
+            self.workflow(8, status="failed"),
+            self.workflow(7, name="PR validation"),
+        )
+        upper = self.run_record(self.workflow(1, name="Upper lint"))
+        promoted = self.run_record(
+            self.workflow(2, name="PR validation", status="canceled", seconds=9),
+            self.workflow(6, name="PR validation"),
+        )
+        reverted = self.run_record(self.workflow(10))
+        rows, _ = self.read({"data": [comparison, upper, promoted, reverted]})
+        self.assertEqual(
+            rows,
+            [
+                OutsideFull(self.start, 806, "Comparison", 7),
+                Check(self.start, 806, 8, 30, None, failed=8),
+                OutsideFull(self.start, 806, "Upper lint", 1),
+                Check(self.start, 806, 8, 30, 30, canceled=2),
+                Check(self.start, 806, 10, 30, 30),
+            ],
+        )
+
+    def test_renamed_failure_cannot_disappear_behind_green_retry(self):
+        run = self.run_record(
+            self.workflow(100, name="Renamed", status="failed"),
+            self.workflow(2, name="PR validation"),
+        )
+        with self.assertRaisesRegex(ValueError, "Renamed"):
+            self.read({"data": [run]})
 
     def test_duplicate_charge_does_not_disappear_from_lookup(self):
         setup = self.setup_workflow()
