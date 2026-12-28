@@ -537,4 +537,38 @@ export const crosstownWalls = {
             fill: { x: 12.3, y: -.27, spreadX: 10.6, spreadY: 8.4, color: [1.203, 1.343, 1.70] },
         } as const,
     },
+    clintonCaption: {
+        ...band('Clinton–Washington · Clinton', 'From_the_F_Train_td_(2019-10-23)_04_-_Clinton–Washington_Avenues.jpg', '#7f826d', 2, {
+            ...hunter, edge: '#314e48', glaze: '#e0cfcb', sides: 4,
+            repeat: { group: 'row', columns: 27.5, partner: { board: 'wide', text: 'WASHINGTON' } },
+            base: { kind: 'platform', courses: 15, stone: { offset: 7, spacing: 14 } },
+        }),
+        reflection: {
+            target: 'platform' as const,
+            main: { course: -.319, power: 1.45, slope: .006, span: { center: 0, separation: 7.2, radius: 3.1 } },
+            second: { course: -1.21, power: .178 },
+        },
+        illumination: {
+            ambient: .298,
+            key: { x: -2, y: 1.36, spreadX: 24, spreadY: 3.2, color: [.406, .413, .439] },
+            fill: { x: .3, y: -3.2, spreadX: 9, spreadY: 1.53, color: [.16, .19, .223] },
+        } as const,
+    },
+    washingtonCaption: {
+        ...band('Clinton–Washington · Washington', 'From_the_F_Train_td_(2019-10-23)_05_-_Clinton–Washington_Avenues.jpg', '#707756', 2, {
+            ...hunter, edge: '#314c40', glaze: '#bbaa98', above: 7.1,
+            repeat: { group: 'row', columns: 27.5, partner: { board: 'narrow', text: 'CLINTON' } },
+            base: { kind: 'platform', courses: 15, stone: { offset: -6.5, spacing: 14 } },
+        }),
+        reflection: {
+            target: 'platform' as const,
+            main: { course: -.64, power: 1.18, span: { center: -11.65, radius: 26 } },
+            second: { course: -1.23, power: .153 },
+        },
+        illumination: {
+            ambient: .32,
+            key: { x: -12.4, y: 1.35, spreadX: 14.8, spreadY: 4.9, color: [.659, .608, .494] },
+            fill: { x: 5.4, y: 1.4, spreadX: 7.7, spreadY: 6.6, color: [.143, .121, .311] },
+        } as const,
+    },
 };

@@ -223,4 +223,10 @@ export const crosstown = [
         ...clinton, background: 'clintonDirectory', wear: .22, gloss: .45, grout: '#c8bab4',
         colors: { field: '#57736e', letter: '#dfd0cd', outer: '#9da699' },
     }, 'Red arrows point to two schools at each exit. The directory belongs to the wall and keeps its wording when you edit the tablet.'),
+    study('G35', 'Clinton–Washington · Clinton caption', ['09', 'From_the_F_Train_td_(2019-10-23)_04_-_Clinton–Washington_Avenues.jpg'], caption('clintonCaption', 'CLINTON', {
+        colors: { field: '#221d2c', letter: '#dccdc9' }, grout: '#706160', gloss: .59,
+    }), 'One black square carries each letter. The reflection in the white row above the C is broken into two bright streaks.'),
+    study('G35', 'Clinton–Washington · Washington caption', ['a3', 'From_the_F_Train_td_(2019-10-23)_05_-_Clinton–Washington_Avenues.jpg'], caption('washingtonCaption', 'WASHINGTON', {
+        colors: { field: '#140e13', letter: '#bbac98' }, grout: '#716050',
+    }), 'WASHINGTON sits above a wide poster board. Look for CLINTON above the smaller board to the left.'),
 ];

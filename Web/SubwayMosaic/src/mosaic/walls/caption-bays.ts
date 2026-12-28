@@ -11,7 +11,7 @@ interface RepeatedCaption {
 }
 
 type GroupedPosters = { columns: number } & (
-    | { group: 'row' }
+    | { group: 'row'; partner?: { text: string; board: 'wide' | 'narrow' } }
     | { group: 'sides' | 'left'; name: string; first: number; middle?: 'covers' }
 );
 
@@ -67,6 +67,10 @@ function plate({ fired, caption }: WallContext, left: number, y: number, squares
     });
 }
 
+function lettering(text: string) {
+    return Array.from(text, key => captionInk(key, { style: 'ind', tablet: 'indCrosstownCaption' }));
+}
+
 // Keep the neighbors on the same wall joints through a crop or text
 // edit. A suffix may share one square and a space may occupy a whole one.
 // The neighboring ink and ground follow the palette, but only the central
@@ -77,7 +81,7 @@ export function repeatCaption(context: WallContext, { columns, neighbor }: Repea
     const step = columns * pitch;
     // Bedford and Nostrand alternate. At Broadway the transposition
     // is confined to one caption, even on a very wide wall.
-    const other = neighbor && Array.from(neighbor.text, key => captionInk(key, { style: 'ind', tablet: 'indCrosstownCaption' }));
+    const other = neighbor && lettering(neighbor.text);
     const width = Math.max(sign.width, (other?.length ?? 0) * pitch);
     const first = Math.ceil((crop.x - sign.x - width) / step);
     for (let i = first; sign.x + i * step < crop.x + crop.width; i++) {
@@ -121,15 +125,17 @@ function posterGroup(
 ): Layout {
     const span = bays.columns * pitch;
     const period = 4 * span;
-    const half = span + 7.5 * pitch;
+    const partner = bays.group === 'row' ? bays.partner : undefined;
+    const narrow = partner ? 15.6 : 15;
+    const half = span + narrow * pitch / 2;
     const rows = 10.5;
-    function group(context: WallContext, center: number, label: (x: number) => number) {
+    function group(context: WallContext, center: number, label: (x: number, wide: boolean) => number) {
         const { crop } = context;
         for (const offset of [-span, 0, span]) {
-            const cols = offset ? 15 : 31;
+            const cols = offset ? narrow : 31;
             const x = center + offset;
             const left = x - cols * pitch / 2;
-            const top = label(x);
+            const top = label(x, !offset);
             if (!offset && bays.group !== 'row' && bays.middle === 'covers') {
                 accessCovers(context, x, top - .45 * pitch, 12);
             } else if (left < crop.x + crop.width && left + cols * pitch > crop.x) {
@@ -138,20 +144,30 @@ function posterGroup(
         }
     }
     if (bays.group === 'row') {
-        const top = bottom + 1.5 * pitch;
+        // Each name has one letter per tile. At Clinton–Washington
+        // the first letters are 26 columns apart, placing the centers
+        // of the seven- and ten-letter captions 27½ squares apart.
+        // https://commons.wikimedia.org/wiki/File:From_the_F_Train_td_(2019-10-23)_05_-_Clinton–Washington_Avenues.jpg
+        const top = bottom + (partner ? 1.62 : 1.5) * pitch;
+        const sideView = partner?.board === 'wide';
+        const anchor = sign.x + sign.width / 2;
+        const center = sideView ? anchor + span : anchor;
+        const other = partner && lettering(partner.text);
         return {
-            margin: half + pitch - sign.width / 2,
-            // Leave room for the uneven lower edge and its shadow at zero margin.
-            preview: top + (rows + 1) * pitch,
+            margin: sideView ? 0 : half + pitch - sign.width / 2,
+            // A close view of the first name includes just the top
+            // of its board. Wider crops still reveal the whole group.
+            preview: top + (sideView ? 2 : rows + 1) * pitch,
             curb: top + (rows + 4) * pitch,
             draw(context) {
                 const { crop, caption } = context;
-                const center = sign.x + sign.width / 2;
                 const first = Math.floor((crop.x - center + period / 2) / period);
                 for (let i = first; center + (i - .5) * period < crop.x + crop.width; i++) {
-                    group(context, center + i * period, x => {
-                        if (Math.abs(x - center) >= pitch && caption && sign.width < span) {
-                            plate(context, x - sign.width / 2, sign.y);
+                    group(context, center + i * period, (x, wide) => {
+                        if (Math.abs(x - anchor) >= pitch && caption && sign.width < span) {
+                            const letters = wide === sideView && other ? other : caption.squares;
+                            const start = Math.round((x - sign.x) / pitch - letters.length / 2);
+                            plate(context, sign.x + start * pitch, sign.y, letters);
                         }
                         return top;
                     });
