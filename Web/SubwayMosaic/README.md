@@ -140,6 +140,22 @@ At [Jamaica–179 St](https://forgotten-ny.com/2025/07/passionist-retreat-house-
 
 Earlier shared designs keep their original letter spacing and tile numbering so the brush still colors the same piece. Select **IND · Wide spacing** for that layout.
 
+## Find the IND mezzanine arrows
+
+Choose **IND mezzanines** in the station library or the NYC archive. At [65 St](https://commons.wikimedia.org/wiki/File:Manhattan_%26_Brooklyn_Mosaic_at_65th_Street_Queens_Blvd-2.jpg), four rows of glass spell AND beside the six-row BROOKLYN. On the [other panel](https://www.nycsubway.org/perl/show?1015), AND ends the first line. Searching the library for **Brooklyn** finds the arrow. The archive lists the installation at 65 St in Queens.
+
+<img src="docs/screenshots/mezzanine-library.jpg" width="410" alt="Two directions at 65 St, the Woodhaven exit and three green street arrows"> <img src="docs/screenshots/court-archive.jpg" width="410" alt="Court Square selected among six stops in the IND mezzanines archive">
+
+The [Woodhaven arrow](https://www.flickr.com/photos/paul_lowry/54163796303/) shares the top line with two streets. Edit the subtitle to fill the width below it. At [Greenpoint Avenue](https://commons.wikimedia.org/wiki/File:Greenpoint_Av_mezzanine_vc.jpg), move **Materials → Overhead light** to see the twin tubes and their reflections change together.
+
+<img src="docs/screenshots/woodhaven-blvd.jpg" width="410" alt="Two editable lines and an inline arrow under the stairs at Woodhaven"> <img src="docs/screenshots/greenpoint-lights.jpg" width="410" alt="Greenpoint Avenue crossover with two fluorescent tubes above BROOKLYN">
+
+Look down from the [escalator at Court Square](https://commons.wikimedia.org/wiki/File:Court_Sq_Subway_td_(2019-04-16)_23_-_IND_Crosstown_Mezzanine,_IRT_Transfer.jpg) to see two 45th Road tablets facing each other. In **Ramp to the 7**, the [black stripe](https://commons.wikimedia.org/wiki/File:Court_Sq_Subway_td_(2019-04-16)_22_-_IND_Crosstown_Mezzanine.jpg) rises three tiles, then one. **Across the ramp** combines the [right arrow](https://commons.wikimedia.org/wiki/File:Court_Sq_Subway_td_(2019-04-16)_20_-_IND_Crosstown_Mezzanine.jpg) with the [other handrail](https://commons.wikimedia.org/wiki/File:Court_Sq_Subway_td_(2019-04-16)_19_-_IND_Crosstown_Mezzanine.jpg). Both turns on that wall are two tiles high.
+
+![Court Square ramp with a left arrow and the Wall choices filtered to Court Sq](docs/screenshots/court-walls.jpg)
+
+Use **Wall** to change the setting while keeping your lettering. **Design → Frame** changes the arrow itself. Station lighting uses the warm and cool areas of the white tile as a guide. Studio lighting lets you compare the tile colors under an even light.
+
 ## Follow the Concourse Line
 
 Open **Collections → Concourse Line**. Start on the [lower level at 145 St](https://commons.wikimedia.org/wiki/File:145th_Street_Southbound_IND_Concourse_Line_Platform,_December_2026.jpg). Look across the tracks for the repeated three-tile number. At 161 St the [platform name](https://commons.wikimedia.org/wiki/File:161st_St_Yankee_Stadium_td_%282019-01-24%29_15_-_IND.jpg) includes River Avenue. The smaller brown mosaics direct passengers to the trains and the street. Their letters stand six pieces high, with a smaller TO above the arrow.
