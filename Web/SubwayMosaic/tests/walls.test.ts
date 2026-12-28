@@ -56,6 +56,26 @@ void test('cropping out a stairway leaves its shadow in place on the glass', () 
     assert.ok(detail(1, 1) < detail(1, mosaic.height));
 });
 
+void test('the channel and vaulted ceiling can both shade the top of a tablet', () => {
+    const { design } = stations.find(station => station.design.background === 'willoughbyShadow')!;
+    const mosaic = compose(design);
+    const across = Math.round(mosaic.width);
+    const top = -mosaic.inset;
+    const shade = overheadShade(mosaic, 0, 2 * across, 2)!;
+    for (const kind of ['rail', 'soffit']) {
+        const overhangs = mosaic.overhangs.filter(o => o.shadow.kind === kind);
+        const alone = overheadShade({ ...mosaic, overhangs }, 0, 2 * across, 2)!;
+        assert.ok(shade(across, top) < alone(across, top));
+    }
+    // The edges of a rendered section need the same penumbra as
+    // the full image, even with both obstructions outside that section.
+    const wide = compose(design, { exact: { width: 4096, height: 512 } });
+    const detail = overheadShade(wide, across / 2, 80, 2)!;
+    for (let i = 0; i < 80; i++) {
+        assert.equal(shade(across + i, top), detail(i, top));
+    }
+});
+
 void test('zero wall margin leaves both sides of a mitered exit frame in view', () => {
     for (const id of ['woodhavenLanding', 'courtAvenue', 'courtRoad', 'courtRoadRight']) {
         const { design } = stations.find(station => station.design.background === id)!;

@@ -61,6 +61,7 @@ export const crosstownWalls = {
         ...band('Greenpoint Av · Wood bench', 'https://www.nycsubway.org/perl/show?97213', '#213f1c', 2, {
             ...hunter, glaze: '#e3d6ab', gap: 2, sides: 9, step: { before: 1, direction: 'down', stagger: 3 },
             platform: { courses: 12, bench: { offset: -1, finish: 'dark' } }, repeat: 'greenpointPair',
+            vault: { height: 6.55, span: 14.5, offset: -.7, finish: 'amber' }, above: 9.6,
         }),
         reflection: {
             target: 'platform' as const,
@@ -183,6 +184,7 @@ export const crosstownWalls = {
     flushingName: {
         ...band('Flushing Av · Name tablet', 'Flushing_Avenue_Station_Mosaic_Tile.jpg', '#728265', 2, {
             ...hunter, edge: '#305746', glaze: '#e9ddd6', sides: 2, below: 4, repeat: 'flushingSides',
+            vault: { height: 5.55, span: 14, offset: -.8, finish: 'cream' },
         }),
         reflection: {
             target: 'platform' as const, main: { course: 2.46, power: .35, slope: -.017, span: { center: -4, radius: 12, separation: 18 } },
@@ -192,6 +194,7 @@ export const crosstownWalls = {
     flushingStep: {
         ...band('Flushing Av · 1999', 'https://www.nycsubway.org/perl/show?904', '#748372', 2, {
             ...hunter, sides: 8, edge: '#202f3a', glaze: '#f8eeef', repeat: 'flushingSides',
+            vault: { height: 6.1, span: 14, offset: 1.1, finish: 'concrete' }, above: 8.65,
             step: { after: 2, direction: 'up', stagger: 2 },
         }),
         reflection: {
@@ -207,6 +210,7 @@ export const crosstownWalls = {
         ...band('Flushing Av · Queens-bound', 'Flushing_Avenue_-_Queens_Bound_Platform.jpg', '#546043', 2, {
             ...hunter, edge: '#547469', glaze: '#e5ded2', sides: 2, repeat: 'flushingSides',
             platform: { courses: 13, bench: { offset: -9, finish: 'worn' } },
+            vault: { height: 5.54, span: 14, offset: 4, finish: 'cream' },
         }),
         reflection: {
             target: 'platform' as const, main: { course: 3.56, power: 3.3, slope: -.008 },
@@ -230,9 +234,9 @@ export const crosstownWalls = {
     willoughby: {
         ...band('Myrtle–Willoughby · Left exit', 'IND_Crosstown_Myrtle-Willoughby_Avenues_Mosaic.jpg', '#779483', 2, myrtle),
         reflection: {
-            target: 'platform' as const, profile: 'soft' as const,
-            main: { course: .68, power: .99, slope: .007, span: { center: .2, radius: 12.1 } },
-            second: { course: 1.62, power: .65, span: { center: 10.7, radius: 6.9 } },
+            target: 'platform' as const, diffuserHeight: 7.7,
+            main: { course: .68, power: .84, slope: .007, span: { center: .2, radius: 12.1 } },
+            second: { course: 1.62, power: .52, span: { center: 10.7, radius: 6.9 } },
         },
         illumination: {
             ambient: .376,
@@ -244,9 +248,10 @@ export const crosstownWalls = {
         ...band('Myrtle–Willoughby · Southbound', 'IND_Crosstown_Myrtle-Willougby_Avenues_Southbound_Platform.jpg', '#979e7a', 2, {
             ...myrtle, beside: -1, edge: '#457363', glaze: '#e1c9be', sides: 12,
             step: { direction: 'down', before: 10, stagger: 2 },
+            vault: { height: 3.62, span: 14, offset: -.9, finish: 'cream', tray: { height: 2.41, drop: 1.44 } }, above: 5.8,
         }),
         reflection: {
-            target: 'platform' as const, profile: 'soft' as const,
+            target: 'platform' as const, diffuserHeight: 7.7,
             main: { course: 1, power: .53, span: { center: 8, radius: 9 } },
             second: { course: .58, power: .37, span: { center: -6, radius: 8 } },
         },
@@ -261,9 +266,25 @@ export const crosstownWalls = {
             ...myrtle, glaze: '#fffbee', edge: '#457566', sides: 3,
         }),
         reflection: {
-            target: 'platform' as const, profile: 'soft' as const,
+            target: 'platform' as const, diffuserHeight: 7.7,
             main: { course: 3.27, power: .96, slope: -.012 },
             second: { course: 4.04, power: .48, span: { center: -4, radius: 12 } },
         },
+    },
+    willoughbyShadow: {
+        ...band('Myrtle–Willoughby · Under the channel', 'Myrtle_Willoughby_Avenue_Mosaic_Tile.jpg', '#808660', 2, {
+            ...myrtle, sides: 3, edge: '#304d43', glaze: '#eedfd4', above: 5.45,
+            vault: { height: 3.3, span: 14, offset: 2, finish: 'cream', tray: { height: 1.87, drop: 2.91 } },
+        }),
+        reflection: {
+            target: 'platform' as const, diffuserHeight: 4.38,
+            main: { course: 3.76, power: 1.5, span: { center: -13, radius: 11 } },
+            second: { course: 3.55, power: .43, span: { center: 0, radius: 16 } },
+        },
+        illumination: {
+            ambient: .16,
+            key: { x: -4, y: 3.3, spreadX: 15, spreadY: 3.47, color: [.84, .79, .75] },
+            fill: { x: 7.5, y: 2.77, spreadX: 13, spreadY: 3.1, color: [.42, .48, .39] },
+        } as const,
     },
 };

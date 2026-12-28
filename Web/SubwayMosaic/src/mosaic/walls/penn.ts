@@ -37,13 +37,12 @@ export function pennConduit({ sign, crop, tile }: WallContext, bandTop: number) 
 // The fitting joins directly above the tablet. Each dark socket covers
 // the ends of two tubes and the concrete soffit continues above the rail.
 // https://commons.wikimedia.org/wiki/File:34_Street_IND_wall_vc.jpg
-export function tubeRail(context: WallContext, pitch: number) {
+export function tubeRail(context: WallContext, pitch: number, soffit = true) {
     const { crop, tile } = context;
     for (const { x, top, period, gap, radius } of tubeBays(context)) {
         const panel = (u: number, v: number, w: number, h: number, color: string, depth: number) =>
             tile(rectangle(x + u, top + v, w, h), color, depth, 'plaster');
-        const soffit = top - crop.y;
-        panel(0, -soffit, period, soffit, '#141216', -.4);
+        if (soffit) panel(0, crop.y - top, period, top - crop.y, '#141216', -.4);
         panel(0, -pitch, period, .31 * pitch, '#302929', -.2);
         panel(0, -.69 * pitch, period, .31 * pitch, '#201c1e', .1);
         panel(0, -.43 * pitch, period, 1.04 * pitch, '#696057', .7);

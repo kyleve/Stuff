@@ -9,8 +9,8 @@ import type { PlatformLight, PlatformStrip } from './geometry.ts';
 // https://www.nycsubway.org/perl/show?161613
 export function platformGlint(mosaic: Mosaic, source: PlatformLight, energy: number) {
     const middle = mosaic.width / 2;
-    const soft = source.profile === 'soft';
-    const spread = soft ? .32 : 9.4;
+    const soft = source.diffuserHeight;
+    const spread = soft ? 4 / (soft * soft) : 9.4;
     const porcelain = soft ? 2.7 : 35;
     const power = 2.1 * (mosaic.design.gloss ?? .5) * energy / (.51 + energy);
 
@@ -21,7 +21,10 @@ export function platformGlint(mosaic: Mosaic, source: PlatformLight, energy: num
         return (x: number, y: number, glass: boolean) => {
             const d = (Math.abs(x - center) - offset) * scale;
             const angle = y - course - slope * x;
-            const falloff = 1 / (1 + angle * angle * (glass ? spread : porcelain));
+            const reach = angle * angle * (glass ? spread : porcelain);
+            // A finite panel ends above the shadow on the adjacent
+            // courses. Only a bare tube leaves a long, faint tail.
+            const falloff = glass && soft ? Math.max(0, 1 - reach) ** 2 : 1 / (1 + reach);
             return intensity * Math.max(0, 1 - d * d) * (glass ? falloff : falloff ** 3);
         };
     }
@@ -44,7 +47,7 @@ export function platformGlint(mosaic: Mosaic, source: PlatformLight, energy: num
             const dy = v + .47 * tile.tiltY + .23 * u * tile.tiltX;
             const patch = Math.max(0, 1 - 1.7 * dx * dx - 2.6 * dy * dy + .19 * rough);
             const milk = tile.material === 'letter' ? .26 : 1;
-            return power * light * milk * (.058 + (.38 + 1.32 * shine) * patch ** 2);
+            return power * light * milk * (.09 + (.31 + 1.22 * shine) * patch ** 2);
         }
         // Two thin tubes can resolve within a single piece. Only
         // facets facing the platform pick up their bright cores.

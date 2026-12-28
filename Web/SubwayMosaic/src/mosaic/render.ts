@@ -5,7 +5,8 @@ import type { Mosaic, View } from './layout.ts';
 import { isTrackWall } from './walls/canarsie-catalog.ts';
 import { backgroundFor, isExpressWall, wallInfo } from './walls/catalog.ts';
 import { overheadShade, softenDistance, stripHeight, wallLighting } from './walls/platform-depth.ts';
-import { indSquare, seamless, smaltiPitch, wooden } from './walls/geometry.ts';
+import { indSquare, plastered, seamless, smaltiPitch, wooden } from './walls/geometry.ts';
+import { limewash } from './walls/vault.ts';
 import { grain } from './walls/bench.ts';
 import { platformGlint } from './walls/platform-light.ts';
 import { bandLight, reflectedStrip } from './walls/band-light.ts';
@@ -193,7 +194,9 @@ function paintTiles(
     const fineGlass = profile?.finish === 'fine';
     const polished = fineGlass || profile?.finish === 'polished';
     const ceramicRim = hasRim(profile);
-    const source = wallVisible ? wallInfo(mosaic.design).reflection : undefined;
+    const backdrop = wallVisible ? wallInfo(mosaic.design) : undefined;
+    const ceiling = backdrop?.vault && limewash(backdrop.vault, mosaic.width / 2, -mosaic.inset, wear);
+    const source = backdrop?.reflection;
     const rail = relief && source && 'course' in source ? source : undefined;
     const glints = relief?.reflection;
     const platform = glints && source?.target === 'platform' ? platformGlint(mosaic, source, energy) : undefined;
@@ -247,7 +250,7 @@ function paintTiles(
                 + rough * .028 + fleck * .016 + cloud * .012 + chip;
             const unit = tile.glassPitch ?? (smalti ? smaltiPitch : 1);
             const bronze = tile.wallSurface === 'bronze';
-            const plaster = tile.wallSurface === 'plaster';
+            const plaster = plastered(tile.wallSurface);
             const wood = wooden(tile.wallSurface);
             const continuous = seamless(tile.wallSurface);
             const rim = d[i] * scale / unit - (continuous ? 0 : joint);
@@ -415,6 +418,7 @@ function paintTiles(
                 face = 12 * dust + 9 * rough + 11 * cloud + 13 * noise(.13 * x, .13 * y)
                     - wear * 136 * max(0, rough + cloud - .34)
                     - wear * 115 * max(0, noise(x * 1.4, y * 15) + noise(x * .29, y * .81) - .5);
+                if (ceiling && tile.wallSurface === 'vault') face += ceiling(x, y, cloud, rough);
                 bevel = 0;
                 glaze = 0;
             }

@@ -123,6 +123,9 @@ function projectedShade(overhangs: Overhang[], left: number, width: number, pitc
     }
     return (x: number, y: number) => {
         const col = x + margin;
+        // A suspended channel and the vault behind it can both
+        // shade the same tile. Keep the ceiling through the penumbra.
+        let transmission = 1;
         if (rail?.depth[col] && opacity) {
             const d = rail.depth[col];
             const distance = Math.abs(y - rail.edge[col] - d);
@@ -130,13 +133,13 @@ function projectedShade(overhangs: Overhang[], left: number, width: number, pitc
             // A larger projected shadow also has a wider soft edge.
             const softness = Math.max(.5 / pitch, d * .09);
             const t = Math.max(0, Math.min(1, .5 + (.41 * d - distance) / (2 * softness)));
-            if (t) return 1 - .36 * t * t * (3 - 2 * t) * opacity[col];
+            if (t) transmission -= .36 * t * t * (3 - 2 * t) * opacity[col];
         }
         const gap = Math.max(0, y - edge[col]);
         // A short penumbra outside the lip, fading toward the floor.
-        if (gap > 3 * reach[col]) return 1;
+        if (gap > 3 * reach[col]) return transmission;
         const t = gap / reach[col];
-        return 1 - .32 * ((1 - t / 3) ** 2 / (1 + .36 * t * t));
+        return transmission * (1 - .32 * ((1 - t / 3) ** 2 / (1 + .36 * t * t)));
     };
 }
 

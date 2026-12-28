@@ -1,5 +1,5 @@
 import { mountFixture } from './walls/catalog.ts';
-import { wallTile, type MountedFixture, type Overhang, type WallSurface } from './walls/geometry.ts';
+import { plastered, wallTile, type MountedFixture, type Overhang, type WallSurface } from './walls/geometry.ts';
 import { layWall, stationWall } from './walls/wall.ts';
 import { historicTablet } from './heritage.ts';
 import { random, rectangle, type Material, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
@@ -169,7 +169,7 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
         const ink = layer === 'paint' && material === 'letter' && elevation > 0;
         // A single coat of paint spans many piers. Its texture comes
         // from the plaster beneath, without tile-by-tile tint changes.
-        const tint = ink || wall?.surface === 'plaster' ? 0 : wall?.surface === 'satin' ? .16 :
+        const tint = ink || plastered(wall?.surface) ? 0 : wall?.surface === 'satin' ? .16 :
             material === 'field' ? fieldTint : material === 'letter' || material === 'wall' || material === 'porcelain' ? .52 : 1;
         const shade = (dice() + dice() - 1) * 19 * tint;
         const hue = (dice() - 0.5) * 13 * tint;

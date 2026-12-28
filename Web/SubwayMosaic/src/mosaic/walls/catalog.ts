@@ -3,6 +3,7 @@ import { eighthWalls } from './eighth-catalog.ts';
 import { midtownWalls } from './midtown-catalog.ts';
 import { museumWalls } from './museum-catalog.ts';
 import type { BandLight, Fixture, LightPool, MountedFixture, PlatformLight } from './geometry.ts';
+import type { Vault } from './vault.ts';
 import { landingWalls } from './landing-catalog.ts';
 import { indWalls } from './ind-catalog.ts';
 import { vintageWalls } from './vintage-catalog.ts';
@@ -78,6 +79,7 @@ interface WallInfo {
     // Elevation below which background tiles are out of focus.
     depth?: number;
     fixture?: Fixture;
+    vault?: Vault;
     // The reflection is measured on the wall, in tile courses. The
     // source itself may sit behind a cover or outside the picture.
     reflection?: BandLight | PlatformLight | { target?: 'rail'; course: number; falloff: number; slope?: number };

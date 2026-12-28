@@ -3,11 +3,15 @@ import type { View } from '../layout.ts';
 
 // All cuts share the tablet's coordinate system. The wall can extend beyond
 // the visible crop, but moving that crop must never shift the tile courses.
-export type WallSurface = 'smalti' | 'granite' | 'bronze' | 'plaster' | 'ink' | 'glazed' | 'track' | 'satin' | 'wood' | 'uprightWood';
+export type WallSurface = 'smalti' | 'granite' | 'bronze' | 'plaster' | 'vault' | 'ink' | 'glazed' | 'track' | 'satin' | 'wood' | 'uprightWood';
 
 // Pieces in these reliefs model changes of depth in a continuous surface.
 export function seamless(surface: WallSurface | undefined) {
-    return surface === 'plaster' || surface === 'bronze' || wooden(surface);
+    return plastered(surface) || surface === 'bronze' || wooden(surface);
+}
+
+export function plastered(surface: WallSurface | undefined) {
+    return surface === 'plaster' || surface === 'vault';
 }
 
 export function wooden(surface: WallSurface | undefined) {
@@ -54,9 +58,9 @@ export interface PlatformStrip {
 
 export interface PlatformLight {
     target: 'platform';
-    // A diffuse source fills individual faces. Bare tubes leave
-    // two sharp reflections across a small number of pieces.
-    profile?: 'soft';
+    // Apparent height of a diffuse source in wall courses. An
+    // exposed pair of tubes has two sharp cores instead.
+    diffuserHeight?: number;
     main: PlatformStrip;
     second?: PlatformStrip;
 }

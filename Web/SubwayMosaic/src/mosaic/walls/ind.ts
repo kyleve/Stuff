@@ -7,6 +7,7 @@ import { pennConduit, pennNumbers, tubeRail } from './penn.ts';
 import { broadwayPipe } from './broadway-pipe.ts';
 import { captionBays } from './caption-bays.ts';
 import { benchFrame, woodenBench } from './bench.ts';
+import { vault } from './vault.ts';
 import { stripeLayout } from './stripe.ts';
 import { indWalls, type IndWall } from './ind-catalog.ts';
 
@@ -18,7 +19,8 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
     const bays = captionBays(subject, wall.repeat, stripe.foot);
     const margin = Math.max(sides * pitch, bays?.margin ?? 0);
     const rail = 'fixture' in wall ? wall.fixture.height : 0;
-    const y = Math.min(stripe.highest, sign.y - (rail + pitch));
+    const headroom = Math.max(rail + pitch, (wall.above ?? 0) * pitch);
+    const y = Math.min(stripe.highest, sign.y - headroom);
     const wallEnd = bounds.x + bounds.width;
     // Zero-margin exports must include the stripe and wall numbers
     // even when a single short caption replaces the name tablet.
@@ -51,7 +53,8 @@ function drawWall(id: IndWall, context: WallContext, top: number) {
     const { pitch } = wall;
     if (id === 'broadwayPipe' || id === 'broadwayFrames') broadwayPipe(context, top);
     if (id === 'pennRed') pennConduit(context, top);
-    if ('fixture' in wall) tubeRail(context, pitch);
+    if (wall.vault) vault(context, wall.vault);
+    if ('fixture' in wall) tubeRail(context, pitch, !wall.vault);
     if ('badge' in wall) pennNumbers(context, wall.badge, wall.badgeRow);
     if (id === 'seventh') {
         // The lower wall opens up three white courses below the plaque.

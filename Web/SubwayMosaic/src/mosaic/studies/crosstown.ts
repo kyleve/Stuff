@@ -160,4 +160,8 @@ export const crosstown = [
         ...myrtle, background: 'willoughbyNorth', ...exit('WILLOUGHBY AVE', 'right'), gloss: .67, grout: '#a7987b',
         colors: { field: '#709880', letter: '#fff9f2', outer: '#92b38e' },
     }, 'Light catches the glass between the two street names. On this side the exit strip points right to Willoughby Avenue.'),
+    study('G32', 'Myrtle–Willoughby · Channel shadow', ['a0', 'Myrtle_Willoughby_Avenue_Mosaic_Tile.jpg'], {
+        ...myrtle, background: 'willoughbyShadow', ...exit('WILLOUGHBY AVE', 'right'), gloss: .64, grout: '#a59f88',
+        colors: { field: '#3d6755', letter: '#c8c0ba', outer: '#809775' },
+    }, 'The suspended metal channel casts a shadow across MYRTLE. Reflected light picks out individual glass squares above the W.'),
 ];

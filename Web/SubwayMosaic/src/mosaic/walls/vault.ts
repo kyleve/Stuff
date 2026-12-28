@@ -1,0 +1,143 @@
+import { rectangle, type Point, type Polygon } from '../../rendering/geometry.ts';
+import { noise } from '../../rendering/noise.ts';
+import { disc, indSquare as pitch, type WallContext } from './geometry.ts';
+
+// Distances are in wall squares. Height is the clearance above
+// the name and offset places the center of the nearest arch.
+export interface Vault {
+    height: number;
+    span: number;
+    offset: number;
+    finish: 'amber' | 'cream' | 'concrete';
+    tray?: { height: number; drop: number };
+}
+
+const finishes = {
+    amber: { wall: '#43331c', reveal: '#80622a', ceiling: '#9c7c37', rib: '#a88941', edge: '#c49d55' },
+    cream: { wall: '#41302a', reveal: '#6a5646', ceiling: '#98825f', rib: '#b39d78', edge: '#cbb391' },
+    concrete: { wall: '#413437', reveal: '#817977', ceiling: '#b8b1af', rib: '#eee9e5', edge: '#fffaf3' },
+};
+
+const eye = 7.5;
+
+function section({ height, span, offset }: Vault, middle: number, top: number) {
+    const foot = top - height * pitch;
+    const width = span * pitch;
+    const center = middle + offset * pitch;
+    const rise = .14 * width;
+    const joint = (t: number) => foot - .32 * pitch - rise * (1 - t * t);
+    return { foot, width, center, rise, joint };
+}
+
+// The crown meets the tile a little over two courses above the ribs.
+// Keep that joint on the wall plane. Looking up from the platform we
+// see the underside of each rib widen as it comes towards us.
+// https://www.nycsubway.org/perl/show?97213
+// https://www.nycsubway.org/perl/show?923
+export function vault(context: WallContext, roof: Vault) {
+    const { sign, crop, overhang, tile } = context;
+    const middle = sign.x + sign.width / 2;
+    const { foot, width, center, rise, joint } = section(roof, middle, sign.y);
+    const { height, tray } = roof;
+    const paint = finishes[roof.finish];
+    const half = width / 2;
+    const first = Math.floor((crop.x - center) / width) - 1;
+    const last = Math.ceil((crop.x + crop.width - center) / width) + 1;
+    const plaster = (shape: Polygon, color: string, depth: number) => tile(shape, color, depth, 'plaster');
+    const beam = foot - 4.6 * pitch;
+    for (let i = first; i <= last; i++) {
+        const x = center + i * width;
+        function underside(inset: number) {
+            const curve = Array.from({ length: 23 }, (_, j): Point => {
+                const t = j / 11 - 1;
+                return [x + t * half, joint(t) - inset * pitch];
+            });
+            return [...curve, [x + half, beam], [x - half, beam]] satisfies Polygon;
+        }
+        overhang(underside(0), paint.wall, .2, { kind: 'soffit', reach: 2.63 * pitch });
+        plaster(underside(.105), paint.reveal, .28);
+        tile(underside(.21), paint.ceiling, .34, 'vault');
+    }
+    // Intersect both edges of the rib with each transverse girder.
+    // Their vanishing point stays at eye level when a portrait
+    // wallpaper reveals a second or third stretch of ceiling.
+    const horizon = sign.y + eye * pitch;
+    function at(x: number, y: number, depth = 0) {
+        return middle + (x - middle) * (horizon - y) / ((height + eye + depth) * pitch);
+    }
+    const x0 = center + (first - .5) * width;
+    const run = (last - first + 1) * width;
+    let start = foot, end = beam;
+    do {
+        const lower = start === foot;
+        if (!lower) tile(rectangle(x0, end, run, start - end), paint.ceiling, .34, 'vault');
+        for (let i = first; i <= last; i++) {
+            const x = center + (i - .5) * width;
+            const a = x - .78 * pitch, b = x + .78 * pitch;
+            const face = (left: number, right: number): Polygon => [
+                [at(left, start), start], [at(right, start), start], [at(right, end), end], [at(left, end), end],
+            ];
+            const side = x < middle ? b : a;
+            const inner = lower ? foot - .94 * pitch : start;
+            plaster([[at(side, start), start], [at(side, inner, .94), inner],
+                [at(side, end, .94), end], [at(side, end), end]], paint.reveal, .63);
+            if (lower) overhang(face(a, b), paint.rib, .94, { kind: 'soffit', reach: 1.67 * pitch });
+            else plaster(face(a, b), paint.rib, .94);
+            plaster(face(a + .042 * pitch, a + .117 * pitch), paint.edge, .98);
+        }
+        start = end;
+        end -= .8 * (horizon - end);
+    } while (start > crop.y);
+    for (let y = beam; y + .09 * (horizon - y) > crop.y; y -= .8 * (horizon - y)) {
+        const step = horizon - y;
+        plaster(rectangle(x0, y - .025 * step, run, .115 * step), paint.wall, 1);
+        plaster(rectangle(x0, y - .013 * step, run, .091 * step), paint.rib, 1.08);
+        plaster(rectangle(x0, y + .071 * step, run, .008 * step), paint.edge, 1.11);
+    }
+    if (tray) wireway(context, tray, width, center, foot - rise - .54 * pitch);
+}
+
+// Whitewash darkens into the crown's joint and flakes in irregular
+// patches. The same curve drives both the joint and contact shadow.
+export function limewash(roof: Vault, middle: number, top: number, wear: number) {
+    const { width, center, joint } = section(roof, middle, top);
+    const horizon = top + eye * pitch;
+    const side = (roof.height + eye + .94) * pitch;
+    return (x: number, y: number, cloud: number, rough: number) => {
+        const u = (x - center) / width;
+        const depth = Math.max(0, (joint(2 * (u - Math.round(u))) - y) / pitch);
+        // Project back onto the wall to find the ribs on either side.
+        // The arc catches less light near the spring of the arch.
+        const v = (middle - center + (x - middle) * Math.min(1, side / (horizon - y))) / width;
+        const t = 2 * (v - Math.round(v));
+        const stain = noise(.194 * x, .42 * y) + .48 * noise(.11 * x, .064 * y);
+        const flake = Math.max(0, 1.25 * stain + cloud + .39 * rough - .56);
+        return 12 - 56 * t ** 4 - 70 / (1 + 3 * depth) + wear * (52 * stain - 540 * flake);
+    };
+}
+
+// A narrow channel hangs on rods below the ribs. Its shadow crosses
+// the top line of glass several courses below the channel itself.
+// https://commons.wikimedia.org/wiki/File:Myrtle_Willoughby_Avenue_Mosaic_Tile.jpg
+function wireway(
+    { crop, sign, tile, overhang }: WallContext, { height, drop }: NonNullable<Vault['tray']>,
+    period: number, center: number, ceiling: number,
+) {
+    const y = sign.y - height * pitch;
+    const first = Math.floor((crop.x - center) / period) - 1;
+    for (let i = first; center + i * period < crop.x + crop.width + period; i++) {
+        const x = center + i * period;
+        const metal = (u: number, v: number, w: number, h: number, color: string, depth: number) =>
+            tile(rectangle(x + u, y + v, w, h), color, depth, 'plaster');
+        for (const u of [.061, .16]) {
+            metal(u * pitch, ceiling - y, .055 * pitch, y - ceiling - .8 * pitch, '#766452', .97);
+        }
+        overhang(rectangle(x, y - 1.06 * pitch, period, 1.06 * pitch), '#2f2319', 1.04, { kind: 'rail', drop: drop * pitch });
+        for (let j = 0; j < 3; j++) {
+            const top = (.32 * j - 1.01) * pitch;
+            metal(0, top, period, .28 * pitch, '#83786a', 1.22);
+            metal(0, top, period, .033 * pitch, '#bbab99', 1.35);
+            tile(disc(x + .12 * pitch, y + top + .18 * pitch, .047 * pitch), '#362e2a', 1.43, 'plaster');
+        }
+    }
+}

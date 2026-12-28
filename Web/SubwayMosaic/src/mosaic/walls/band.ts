@@ -1,4 +1,5 @@
 import type { Bench } from './bench.ts';
+import type { Vault } from './vault.ts';
 import type { CaptionBays } from './caption-bays.ts';
 import { indSquare, type BandLight } from './geometry.ts';
 
@@ -18,7 +19,8 @@ export type Step = {
 // https://www.nycsubway.org/wiki/IND_Station_Tile_Colors
 export function band(title: string, file: string, fill: string, palette: number, options: {
     rows?: number; edge?: string | null; pitch?: number; grid?: 'square' | 'halfRow' | 'longBrick';
-    sides?: number; below?: number; halfTiles?: boolean; repeat?: CaptionBays;
+    sides?: number; above?: number; below?: number; halfTiles?: boolean; repeat?: CaptionBays;
+    vault?: Vault;
     platform?: { courses: number; bench?: Bench };
     step?: Step; reflection?: BandLight;
     glaze?: string; tubeHeight?: number; surface?: 'track'; bandSurface?: 'glazed';
