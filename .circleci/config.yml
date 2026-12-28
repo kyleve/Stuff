@@ -112,7 +112,8 @@ commands:
               git checkout --detach "$CI_CHECKOUT_SHA"
             fi
             echo "Event $CI_EVENT, PR $CI_PR_NUMBER, configuration $CI_CONFIG_SHA, checkout $CI_CHECKOUT_SHA"
-            git --no-replace-objects show -s --format='Tested %H with parents %P' HEAD --
+            # The Mac executor allocates a terminal. A pager would wait for input.
+            git --no-pager --no-replace-objects show -s --format='Tested %H with parents %P' HEAD --
 
   prepare_mac_checks:
     steps:
@@ -586,9 +587,9 @@ jobs:
             unset BASH_ENV
             git worktree add --detach "$HOME/installer-source" "$SOURCE_SHA"
             git worktree add --detach "$HOME/installer-controller" refs/remotes/origin/main
-            git -C "$HOME/installer-controller" show -s --format='Deployed controller %H'
+            git --no-pager -C "$HOME/installer-controller" show -s --format='Deployed controller %H'
             cd "$HOME/installer-source"
-            git show -s --format='Source and proposed controller %H'
+            git --no-pager show -s --format='Source and proposed controller %H'
             test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
             mise trust .mise.toml
             mise install
