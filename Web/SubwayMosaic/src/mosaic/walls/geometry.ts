@@ -43,6 +43,7 @@ export interface WallLighting {
     ambient: number;
     key: LightPool;
     fill: LightPool;
+    bounce?: LightPool;
 }
 
 // On glazed color bands, only part of the opposite platform's
@@ -166,7 +167,7 @@ export interface WallSubject {
 // A vertical pipe casts the same soft shadow to its left.
 export type Shadow =
     | { kind: 'soffit'; reach: number }
-    | { kind: 'rail'; drop: number }
+    | { kind: 'rail'; drop: number; penumbra?: number }
     | { kind: 'upright'; reach: number }
     | { kind: 'ledge'; reach: number; floor?: number; light?: 'diffuse' };
 

@@ -56,7 +56,12 @@ const ceramic = `
         vec2 at = vec2(uv.x, 1. - uv.y) * size / pitch;
         vec2 key = (at - keyRegion.xy) / keyRegion.zw;
         vec2 fill = (at - fillRegion.xy) / fillRegion.zw;
-        enamel *= wallAmbient + keyTint * exp(-.5 * dot(key, key)) + fillTint * exp(-.5 * dot(fill, fill));
+        vec3 light = wallAmbient + keyTint * exp(-.5 * dot(key, key)) + fillTint * exp(-.5 * dot(fill, fill));
+        if (bounceRegion.z > 0.) {
+            vec2 bounce = (at - bounceRegion.xy) / bounceRegion.zw;
+            light += bounceTint * exp(-.5 * dot(bounce, bounce));
+        }
+        enamel *= light;
     }
     outgoingLight = enamel * (1. - shadow) + shine * glaze;
     #ifdef USE_EMISSIVEMAP
@@ -167,10 +172,11 @@ export function photographTiles(image: Painting, surface: TileRelief, design: De
             const region = (light?: LightPool) =>
                 light ? new THREE.Vector4(light.x, light.y, light.spreadX, light.spreadY) : new THREE.Vector4();
             shader.uniforms.wallAmbient = { value: pools?.ambient ?? 1 };
-            shader.uniforms.keyRegion = { value: region(pools?.key) };
-            shader.uniforms.fillRegion = { value: region(pools?.fill) };
-            shader.uniforms.keyTint = { value: new THREE.Vector3(...(pools?.key.color ?? [0, 0, 0])) };
-            shader.uniforms.fillTint = { value: new THREE.Vector3(...(pools?.fill.color ?? [0, 0, 0])) };
+            for (const name of ['key', 'fill', 'bounce'] as const) {
+                const pool = pools?.[name];
+                shader.uniforms[name + 'Region'] = { value: region(pool) };
+                shader.uniforms[name + 'Tint'] = { value: new THREE.Vector3(...(pool?.color ?? [0, 0, 0])) };
+            }
             shader.uniforms.reflectionTint = { value: new THREE.Vector3(...(lamps?.tint ?? [0, 0, 0])) };
             shader.uniforms.panelColor = { value: new THREE.Vector3(...(lamps?.panelColor ?? [0, 0, 0])) };
             const mount = surface.fixture;
@@ -190,8 +196,8 @@ export function photographTiles(image: Painting, surface: TileRelief, design: De
             shader.uniforms.stripPower = { value: surface.stripPower * (design.gloss ?? .5) * .54 };
             shader.fragmentShader = `
                 uniform bool station;
-                uniform vec4 tubes, keyRegion, fillRegion;
-                uniform vec3 keyTint, fillTint, reflectionTint, panelColor, bandExtent;
+                uniform vec4 tubes, keyRegion, fillRegion, bounceRegion;
+                uniform vec3 keyTint, fillTint, bounceTint, reflectionTint, panelColor, bandExtent;
                 uniform float wallAmbient;
                 uniform float pitch, wallTop, stripHeight, stripPower, fixtureCenter, lampPower, halfSeparation;
             ` + shader.fragmentShader.replace('#include <opaque_fragment>', ceramic);

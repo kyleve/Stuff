@@ -14,7 +14,7 @@ export function stripHeight({ wallTile }: Mosaic, { tubeHeight }: WallInfo) {
     return tubeHeight === undefined ? 1.8 : tubeHeight * wallTile.width;
 }
 
-// Locate both pools in the full frame, before the WebGL exporter
+// Locate the pools in the full frame, before the WebGL exporter
 // divides it into sections. Keep a long custom name in the lit area.
 export function wallLighting(mosaic: Mosaic, view: View, { illumination }: WallInfo) {
     if (!illumination || (mosaic.design.lighting ?? 'station') !== 'station') return;
@@ -25,7 +25,10 @@ export function wallLighting(mosaic: Mosaic, view: View, { illumination }: WallI
         y: mosaic.height / 2 - view.y + light.y * h,
         spreadX: light.spreadX * w, spreadY: light.spreadY * h, color: light.color,
     });
-    return { ambient: illumination.ambient, key: project(illumination.key), fill: project(illumination.fill) };
+    return {
+        ambient: illumination.ambient, key: project(illumination.key), fill: project(illumination.fill),
+        bounce: illumination.bounce && project(illumination.bounce),
+    };
 }
 
 export function overheadShade({ overhangs }: Mosaic, left: number, width: number, pitch: number) {
@@ -95,9 +98,12 @@ function projectedShade(overhangs: Overhang[], left: number, width: number, pitc
     // A handrail needs a separate silhouette. Its low edge must
     // never extend the shadow of the ceiling down to waist height.
     let rail: ReturnType<typeof silhouette> | undefined;
+    let penumbra: Float32Array | undefined;
     for (const { shape, shadow } of overhangs) {
         const profile = shadow.kind === 'rail' ? rail ??= silhouette() : ceiling;
         const depth = shadow.kind === 'rail' ? shadow.drop : shadow.reach;
+        const blur = shadow.kind === 'rail' ? shadow.penumbra : undefined;
+        if (blur) penumbra ??= new Float32Array(count);
         for (let i = 0; i < shape.length; i++) {
             const [x, y] = shape[i], [u, v] = shape[(i + 1) % shape.length];
             if (x === u) continue;
@@ -109,6 +115,7 @@ function projectedShade(overhangs: Overhang[], left: number, width: number, pitc
                 if (bottom > profile.edge[col]) {
                     profile.edge[col] = bottom;
                     profile.depth[col] = depth;
+                    if (penumbra && profile === rail) penumbra[col] = blur ?? 0;
                 }
             }
         }
@@ -143,11 +150,13 @@ function projectedShade(overhangs: Overhang[], left: number, width: number, pitc
         if (rail?.depth[col] && opacity) {
             const d = rail.depth[col];
             const distance = Math.abs(y - rail.edge[col] - d);
-            // The shaft blocks the middle of the tube completely.
-            // A larger projected shadow also has a wider soft edge.
-            const softness = Math.max(.5 / pitch, d * .09);
+            // At the landing the reflected source is broader than
+            // the shaft. Light reaches it from both sides, even in
+            // the middle of the shadow.
+            const softness = Math.max(.5 / pitch, penumbra?.[col] || d * .09);
             const t = Math.max(0, Math.min(1, .5 + (.41 * d - distance) / (2 * softness)));
-            if (t) transmission -= .36 * t * t * (3 - 2 * t) * opacity[col];
+            const opposite = penumbra?.[col] ? Math.max(0, .5 - (.41 * d + distance) / (2 * softness)) : 0;
+            if (t) transmission -= .36 * (t * t * (3 - 2 * t) - opposite * opposite * (3 - 2 * opposite)) * opacity[col];
         }
         const gap = Math.max(0, y - edge[col]);
         // A short penumbra outside the lip, fading toward the floor.

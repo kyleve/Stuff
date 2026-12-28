@@ -78,6 +78,8 @@ export function manhattanStairs(context: WallContext) {
     }
 }
 
+export const posterInset = 3.66 + 7.55;
+
 // Two courses of square tile fit between JAMAICA and the concrete.
 // The beam over the first flight starts just above the last A.
 // https://www.nycsubway.org/perl/show?130080
@@ -106,9 +108,9 @@ export function jamaicaStairs(context: WallContext) {
         rib(-.58, 1.06, '#94805e', .82);
         rib(-.52, .77, '#c4ad82', .89);
     }
-    const end = bounds.x - 3.66 * pitch;
-    if (crop.x < end) {
-        const x = end - 7.55 * pitch, y = sign.y + .56 * pitch;
+    const x = bounds.x - posterInset * pitch;
+    if (crop.x < x + 7.55 * pitch) {
+        const y = sign.y + .56 * pitch;
         tile(rectangle(x, y, 7.55 * pitch, 10.92 * pitch), '#655748', .23, 'plaster');
         fired(rectangle(x + .1 * pitch, y + .1 * pitch, 7.35 * pitch, 10.72 * pitch), '#b58f4e', landingPoster(), .42);
     }

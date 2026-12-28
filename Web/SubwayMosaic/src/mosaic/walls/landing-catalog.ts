@@ -21,6 +21,23 @@ const opposite = {
     },
 } as const;
 
+const jamaica = {
+    photo: 'https://www.nycsubway.org/perl/show?130080',
+    glaze: '#efdfc4', surface: 'satin', tubeHeight: 2.5, above: 2.8, below: 1, sides: 1,
+    reflection: {
+        target: 'platform', tint: [1.08, .97, .77],
+        main: { course: -.94, power: .84, slope: -.208, span: { center: -2.2, radius: 6.1 } },
+    },
+    illumination: {
+        ambient: .046,
+        key: { x: 6.3, y: 4.45, spreadX: 8.4, spreadY: 3.26, color: [.85, .87, .78] },
+        fill: { x: 4.3, y: 13.5, spreadX: 20, spreadY: 5.95, color: [1.037, 1.125, 1.194] },
+        // The floor is darkest where it meets the wall. A second
+        // pool of light catches the yellow paint at the first post.
+        bounce: { x: 1, y: 24.7, spreadX: 12.7, spreadY: 3.66, color: [2.03, 2.16, 2.21] },
+    },
+} as const;
+
 export const landingWalls = {
     courtAvenue: {
         title: 'Court Sq · 45 Av', photo: commons + 'Court_Sq_Subway_td_(2019-04-11)_29_-_IND_Crosstown_Mezzanine.jpg',
@@ -72,19 +89,8 @@ export const landingWalls = {
             fill: { x: 2, y: 7.6, spreadX: 9.2, spreadY: 3.54, color: [.37, .45, .64] },
         },
     },
-    steinwayJamaica: {
-        title: 'Steinway St · Jamaica stairs', photo: 'https://www.nycsubway.org/perl/show?130080',
-        glaze: '#efdfc4', surface: 'satin', tubeHeight: 2.5, above: 2.8, below: 1, sides: 1,
-        reflection: {
-            target: 'platform', tint: [1.08, .97, .77],
-            main: { course: -.94, power: .84, slope: -.208, span: { center: -2.2, radius: 6.1 } },
-        },
-        illumination: {
-            ambient: .052,
-            key: { x: 6.26, y: 4.8, spreadX: 8.22, spreadY: 3.4, color: [.905, .916, .811] },
-            fill: { x: 2.2, y: 15.5, spreadX: 24.6, spreadY: 6.9, color: [1.052, 1.129, 1.217] },
-        },
-    },
+    steinwayJamaica: { ...jamaica, title: 'Steinway St · Jamaica close-up', stairs: 'close' },
+    steinwayStairwell: { ...jamaica, title: 'Steinway St · Jamaica stairwell', stairs: 'full' },
     nassauLanding: {
         title: 'Nassau Av · Conduit', photo: commons + 'Brooklyn_Directional_Tile.JPG',
         glaze: '#e4dbc6', tubeHeight: .37, above: 2, below: .85,

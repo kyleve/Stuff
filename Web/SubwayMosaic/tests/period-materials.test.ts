@@ -100,21 +100,26 @@ void test('visible light fixtures stay on their mounts across crops and disappea
     assert.equal(tileRelief(plain, framing(plain, true), 870, 300).fixture, undefined);
 });
 
-void test('light on the ramp follows the wall through a crop and yields to the studio lights', () => {
-    const design = { ...initial, background: 'courtRamp' } as const;
-    const mosaic = compose(design);
-    const view = framing(mosaic, true, 'wide');
-    const shifted = { ...view, x: view.x + 11, y: view.y - 7 };
-    const original = tileRelief(mosaic, view, 870, 300).illumination;
-    const crop = tileRelief(mosaic, shifted, 1740, 600).illumination;
-    assert.ok(original && crop);
-    for (const lamp of ['key', 'fill'] as const) {
-        assert.ok(Math.abs(original[lamp].x - crop[lamp].x - 11) < 1e-6);
-        assert.ok(Math.abs(original[lamp].y - crop[lamp].y + 7) < 1e-6);
+void test('station lighting follows a crop and yields to the studio lights', () => {
+    for (const background of ['courtRamp', 'steinwayStairwell'] as const) {
+        const design = { ...initial, background };
+        const mosaic = compose(design);
+        const view = framing(mosaic, true, 'wide');
+        const shifted = { ...view, x: view.x + 11, y: view.y - 7 };
+        const original = tileRelief(mosaic, view, 870, 300).illumination;
+        const crop = tileRelief(mosaic, shifted, 1740, 600).illumination;
+        assert.ok(original && crop);
+        const lamps = background === 'courtRamp' ? ['key', 'fill'] as const : ['key', 'fill', 'bounce'] as const;
+        for (const lamp of lamps) {
+            const before = original[lamp], after = crop[lamp];
+            assert.ok(before && after);
+            assert.ok(Math.abs(before.x - after.x - 11) < 1e-6);
+            assert.ok(Math.abs(before.y - after.y + 7) < 1e-6);
+        }
+        assert.equal(tileRelief(mosaic, view, 870, 300, null).illumination, undefined);
+        const studio = compose({ ...design, lighting: 'studio' });
+        assert.equal(tileRelief(studio, view, 870, 300).illumination, undefined);
     }
-    assert.equal(tileRelief(mosaic, view, 870, 300, null).illumination, undefined);
-    const studio = compose({ ...design, lighting: 'studio' });
-    assert.equal(tileRelief(studio, view, 870, 300).illumination, undefined);
 });
 
 void test('a slanted reflection keeps its position in wall squares across crops and resolutions', () => {

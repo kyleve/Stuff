@@ -1,8 +1,9 @@
 import { rectangle } from '../../rendering/geometry.ts';
 import { disc, passagePitch as pitch, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 import { landingWalls, type LandingWall } from './landing-catalog.ts';
+import { jamaicaLanding } from './jamaica-landing.ts';
 import { courtPassage, courtRamp } from './court.ts';
-import { grilleBounds, jamaicaStairs, manhattanStairs } from './steinway-landing.ts';
+import { grilleBounds, jamaicaStairs, manhattanStairs, posterInset } from './steinway-landing.ts';
 import { tubeBays } from './tubes.ts';
 import { patchCenter, woodhaven } from './woodhaven.ts';
 
@@ -128,11 +129,14 @@ const fittings: Record<LandingWall, Wall['draw']> = {
     sixtyFifthLanding: undefined,
     steinwayManhattan: manhattanStairs,
     steinwayJamaica: jamaicaStairs,
+    steinwayStairwell: jamaicaStairs,
 };
 
 export function landingWall(id: LandingWall, subject: WallSubject): Wall {
     const { sign, bounds } = subject;
     const wall = landingWalls[id];
+    const framing = 'stairs' in wall ? wall.stairs : undefined;
+    const stairs = framing && jamaicaLanding(subject);
     const { above, below } = wall;
     const sides = 'sides' in wall ? wall.sides * pitch : 0;
     let left = bounds.x - sides, right = bounds.x + bounds.width + sides;
@@ -153,13 +157,19 @@ export function landingWall(id: LandingWall, subject: WallSubject): Wall {
         left = vent.x - .15 * pitch;
         bottom = Math.max(bottom, vent.y + vent.size + .15 * pitch);
     }
+    if (stairs && framing === 'full') {
+        left = Math.min(left, bounds.x - (posterInset + .5) * pitch);
+        right = Math.max(right, stairs.right);
+        bottom = Math.max(bottom, stairs.bottom);
+    }
     return {
         grid: 'grid' in wall ? wall.grid : 'square', pitch,
         area: { x: left, y, width: right - left, height: bottom - y },
         draw(context) {
+            fittings[id]?.(context);
+            stairs?.draw(context);
             // A narrow seam of mortar closes the joint between the
             // outermost pieces of blue or green glass and the wall.
-            fittings[id]?.(context);
             if (context.solid) {
                 const rim = pitch * .048;
                 context.tile(rectangle(sign.x - rim, sign.y - rim, sign.width + 2 * rim, sign.height + 2 * rim),

@@ -99,6 +99,25 @@ void test('zero wall margin keeps the exit frame and nearby fittings in view', (
     }
 });
 
+void test('the two Jamaica views frame the same flight after a caption edit', () => {
+    const close = stations.find(s => s.design.background === 'steinwayJamaica')!.design;
+    const wide = stations.find(s => s.design.background === 'steinwayStairwell')!.design;
+    const edit = { text: 'I', motif: 'monarch', directions: [{ text: 'QUEENS PLAZA', arrow: 'left' }] } satisfies Partial<Design>;
+    const narrow = compose({ ...close, ...edit }, { margin: 0 });
+    const room = compose({ ...wide, ...edit }, { margin: 0 });
+    const frame = framing(room, true);
+    assert.ok(surrounds(frame, framing(narrow, true)));
+    assert.equal(svg(narrow, framing(narrow, false), false), svg(room, framing(room, false), false));
+    const rails = (m: typeof room) => m.overhangs.filter(o => o.shadow.kind === 'rail');
+    const bars = rails(room);
+    assert.ok(bars.length);
+    const head = Math.min(...bars.flatMap(o => o.shape.map(([, y]) => y)));
+    assert.ok(head > narrow.wallArea.y + narrow.wallArea.height && head < frame.y + frame.height);
+    // Opening up the close view should reveal the very same handrail.
+    const expanded = compose({ ...close, ...edit }, { margin: 24 });
+    assert.deepEqual(rails(expanded), bars);
+});
+
 void test('the wide ramp keeps the handrail and its shadow below added artwork at zero margin', () => {
     for (const id of ['courtRamp', 'courtRampAcross']) {
         const { design } = stations.find(station => station.design.background === id)!;

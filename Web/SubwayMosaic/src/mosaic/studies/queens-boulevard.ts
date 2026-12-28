@@ -23,6 +23,11 @@ const fifth = {
 
 const steinway = { text: 'STEINWAY ST.', style: 'ind', tablet: 'indSteinway', palette: 0, wear: .28 } as const;
 
+const jamaica = {
+    style: 'ind', tablet: 'indSteinwayRight', background: 'steinwayJamaica', palette: 1, wear: .2, gloss: .36,
+    text: 'JAMAICA', colors: { field: '#473e37', letter: '#d3c8b6' }, grout: '#77695e',
+} as const;
+
 const fortySix = { text: '46TH ST.', style: 'ind', tablet: 'indQueens', palette: 0, wear: .3 } as const;
 
 const grand = { line2: 'NEWTOWN', layout: 'subtitle', tablet: 'indOpen' } as const;
@@ -90,10 +95,11 @@ export const queensBoulevard = [
         text: 'MANHATTAN', line2: 'AND BROOKLYN', layout: 'equal',
         colors: { field: '#463e38', letter: '#f3e0b9' }, grout: '#ad976f',
     }, 'Compare 65 St. The same words fit the same twelve wall squares, but here the M stops short and the two Ts touch.'),
-    study('G19', 'Steinway St · Jamaica', subwayPhoto(130080), {
-        style: 'ind', tablet: 'indSteinwayRight', background: 'steinwayJamaica', palette: 1, wear: .2, gloss: .36,
-        text: 'JAMAICA', colors: { field: '#473e37', letter: '#d3c8b6' }, grout: '#77695e',
-    }, 'The mosaic at the head of the stairs says JAMAICA. The hanging sign farther down adds Forest Hills.'),
+    study('G19', 'Steinway St · Jamaica', subwayPhoto(130080), jamaica,
+        'The mosaic at the head of the stairs says JAMAICA. The hanging sign farther down adds Forest Hills.'),
+    study('G19', 'Steinway St · Jamaica stairwell', subwayPhoto(130080),
+        { ...jamaica, background: 'steinwayStairwell' },
+        'Follow the arrow down the stairs. The diagonal course of white tile drops two rows for every three squares across.'),
     study('G18', '46 St', ['a9', 'IND_Queens_Boulevard_46th_Street_Mosaic.jpg'],
         { ...fortySix, background: 'fortySixExit', ...exit('48TH ST', 'left'),
             colors: { field: '#18151c', outer: '#383453', letter: '#e8e4e0' } },
