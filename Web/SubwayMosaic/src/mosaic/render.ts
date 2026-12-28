@@ -189,6 +189,10 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
             const offCenter = min(1.8, abs((x - lightCenter) * falloff));
             const chip = wear * max(0, rough + fleck - 0.39) * 0.29;
             const glass = !large && !cast;
+            // The rolled edges belong to the large porcelain squares.
+            // If a glass tablet replaces CHAMBERS, its smaller pieces
+            // still catch the overhead tube independently.
+            const reflected = rolled && glass ? undefined : platform;
             const satin = tile.wallSurface === 'satin';
             // At the former Prince Street exit the lamp runs across
             // the white letters and rim. The blue field scatters it.
@@ -271,11 +275,11 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
                     (tile.material === 'porcelain' ? 0 : 24 * clamp((mosaic.inset + 0.62 - edgeDistance) * 1.6));
             } else if (large && !caption) {
                 face -= 12 * clamp(1 - min(edgeDistance - mosaic.inset + 4, mosaic.inset - edgeDistance) * 1.7);
-                if (!platform && borderLight && y < 0) {
+                if (!reflected && borderLight && y < 0) {
                     const slope = v + .18 * tile.tiltY + .12 * u * tile.tiltX + .09 * cloud;
                     glaze += borderLight * (.19 + tile.gloss) * clamp(1 - abs(slope - .41) * 2.6) ** 2 * (1 - edge);
                 }
-            } else if (!platform && !unglazed && glass && tube && y < 18 * unit) {
+            } else if (!reflected && !unglazed && glass && tube && y < 18 * unit) {
                 // Each small glass face is slightly convex. Where its slope
                 // reflects the tube it catches a short, broken ribbon of light.
                 // Evaluate it in tile space before a small preview loses the curve.
@@ -300,10 +304,10 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
                         (.16 + 1.83 * tile.gloss ** 2) * spot ** 3;
                 }
             }
-            if (platform && (!cast || steel) && !unglazed) {
+            if (reflected && (!cast || steel) && !unglazed) {
                 // Light from the far platform survives a shadow on
                 // the wall. Send it to the shader separately from the dye.
-                platform(i, tile, x, y, u, v, cloud, rough, glass,
+                reflected(i, tile, x, y, u, v, cloud, rough, glass,
                     amount * (1 - .86 * edge), (rolled ? 1 : mix) / (pitch * unit), rim);
             } else if (polished && polish && glass) {
                 // A second reflection breaks across the upper part of the

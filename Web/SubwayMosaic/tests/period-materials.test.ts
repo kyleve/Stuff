@@ -217,6 +217,17 @@ void test('opposite platform reflections need a visible wall, light and glossy g
     }
 });
 
+void test('a glass sign on a Chambers wall still responds to the overhead slider', () => {
+    const mosaic = compose({ ...initial, style: 'ind', background: 'chambersStep', tablet: 'indChurchLeft', text: 'CHURCH' });
+    // Exclude both porcelain sides so a reflection on the wall alone cannot pass.
+    const view = { x: mosaic.inset, y: 0, width: mosaic.width - 2 * mosaic.inset, height: mosaic.height };
+    const light = (overhead: number) =>
+        render({ ...mosaic, design: { ...mosaic.design, overhead } }, view, 192, true);
+    const dark = light(0);
+    const lit = light(1);
+    assert.ok(lit.pixels.some((value, i) => value > dark.pixels[i]) || lit.relief.reflection?.data.some(Boolean));
+});
+
 void test('small glass keeps the same share of grout as the grid shrinks to one pixel per piece', () => {
     const scene = compose({ ...initial, style: 'ind', tablet: 'indName', text: '46TH ST.', wear: 0 });
     const tile = scene.tiles.find(t => t.material === 'field')!;

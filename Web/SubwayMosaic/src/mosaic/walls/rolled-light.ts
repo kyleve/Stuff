@@ -64,9 +64,9 @@ export function rolledGlint(
     const middle = mosaic.width / 2;
     return (
         i: number, tile: Tile, x: number, y: number, u: number, v: number, cloud: number, rough: number,
-        glass: boolean, coverage: number, footprint = 0, rim = 0,
+        _glass: boolean, coverage: number, footprint = 0, rim = 0,
     ) => {
-        if (!coverage || glass) return;
+        if (!coverage) return;
         const steel = tile.wallSurface === 'steel';
         const across = (x - middle) / pitch;
         const course = (y + mosaic.inset) / pitch;
