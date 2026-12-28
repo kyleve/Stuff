@@ -29,7 +29,7 @@ export const broadwayNassau = [
     study('A38', 'Fulton St · Striped wall in 2019', ['cc', 'Fulton_Street_(49038688513).jpg'], ind('fultonRecess', 'FULTON', {
         tablet: 'indFulton', wear: .08, light: .34, gloss: .64, grout: '#9c8c7a',
         colors: { field: '#141218', letter: '#fff5ee' },
-    }), 'The recess ends one white square before the middle F. Edit the middle name to change all five on the striped wall.', laterTilework),
+    }), 'The recess ends one white square before the middle F. Names up to 20 tiles long repeat across all five positions.', laterTilework),
     study('A38', 'Fulton St · Lilac band in 2024', ['1e', 'Fulton_Street_NYC_Subway_IND_8th_Avenue_Line_Tiles.jpg'], ind('fultonLilac', 'FULTON', {
         tablet: 'indFulton', wear: .06, light: .34, gloss: .48, grout: '#362c2a',
         colors: { field: '#0d0d0e', letter: '#fffefd' },

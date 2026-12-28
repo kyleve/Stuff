@@ -317,6 +317,24 @@ The [September 1998](https://www.nycsubway.org/perl/show?760) and [April 1999](h
 
 <img src="docs/screenshots/chambers-retile.jpg" width="300" alt="1998 utility box, old dark grout and new white tile on the E platform"> <img src="docs/screenshots/chambers-eyes-phone.jpg" width="300" alt="Left arrow beneath ST PAULS CHURCH with the two eyes in the 1999 passage">
 
+## Compare Broadway–Nassau and Fulton Street
+
+Choose **Station library → Collections → Fulton St · Broadway–Nassau** for the A and C in Manhattan. **Fulton St · Crosstown** opens the G stop in Brooklyn.
+
+![The first four of nine Manhattan views, from two black captions in 1990 to FULTON ST in 2010](docs/screenshots/broadway-library.jpg)
+
+Look for BWAY and NASSAU in the [1990 train shadow](https://www.nycsubway.org/perl/show?108105). The names are fifteen white squares apart at the [1999 corner](https://www.nycsubway.org/perl/show?733) and sixteen apart on the [2009 long wall](https://www.nycsubway.org/perl/show?98431). Try BEDFORD and NOSTRAND in **Left caption** and **Right caption**. Remove the right caption to use a single name.
+
+![An example edit spelling BEDFORD and NOSTRAND on the two sides of the 1999 gap](docs/screenshots/broadway-pair.jpg)
+
+In [August 2010](https://www.nycsubway.org/perl/show?114078), two black squares spell ST after FULTON. Follow the red reflection from a C train into the band above the name. The [December photo](https://www.nycsubway.org/perl/show?116078) shows FULTON on its own. In the [2015 view](https://commons.wikimedia.org/wiki/File:Fulton_St_wall_vc.jpg), the vertical joints bend with the tunnel. On the flat [2019 partition](https://commons.wikimedia.org/wiki/File:Fulton_Street_(49038688513).jpg), the names start 21 squares apart. Type PARK PL to change all five. Names wider than 20 squares appear only once.
+
+![Five FULTON captions above the red and white safety stripes, with the middle one beside the recess](docs/screenshots/fulton-stripes.jpg)
+
+Zoom in on the [2024 close-up](https://commons.wikimedia.org/wiki/File:Fulton_Street_NYC_Subway_IND_8th_Avenue_Line_Tiles.jpg) to see the flared T and the slightly raised O. In [Wall bracket in 2025](https://commons.wikimedia.org/wiki/File:Fulton_Street_Station_January_2025_001.jpg), choose **Wall → Full platform view** to see the second pipe below the iron one. The pipe positions beyond each photo, the tunnel depth and the track bed are estimates.
+
+<img src="docs/screenshots/broadway-amber.jpg" width="270" alt="BWAY and NASSAU beneath a dark strip in the 1990 view on a phone"> <img src="docs/screenshots/fulton-close.jpg" width="270" alt="FULTON on six black tiles below a lilac band in the 2024 view on a phone">
+
 ## Compare Penn Station across the years
 
 Choose **Station library → Collections → 34 St · Penn Station**. The [1999 tablet](https://www.nycsubway.org/perl/show?692) has a single red border. On the [later tablet](https://commons.wikimedia.org/wiki/File:34th_Street_Penn_Station_Mosaic_Tile.jpg) a second black frame wraps around the red. Use **NYC archive → Eighth Avenue → 34 St-Penn Station** to compare each design with its photo.

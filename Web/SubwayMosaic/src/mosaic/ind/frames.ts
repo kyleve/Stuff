@@ -143,13 +143,13 @@ const frames = {
     indChambers: { title: 'Chambers St · Block capitals', form: 'squares', captionFace: 'chambers' },
     indHudson: { title: 'Hudson Terminal · Small AND', form: 'squares', captionFace: 'hudson' },
     indBroadwayEnd: {
-        title: 'Broadway–Nassau · 15 tiles apart', form: 'squares', captionFace: 'nassau', arrangement: { gap: 15 },
+        title: 'BWAY · 15-tile gap', form: 'squares', captionFace: 'nassau', arrangement: { gap: 15 },
     },
     indBroadwayNassau: {
-        title: 'Broadway–Nassau · 16 tiles apart', form: 'squares', captionFace: 'nassau', arrangement: { gap: 16 },
+        title: 'BWAY · 16-tile gap', form: 'squares', captionFace: 'nassau', arrangement: { gap: 16 },
     },
     indFulton: {
-        title: 'Fulton St · Flared capitals', form: 'squares', finish: 'uniform', captionFace: 'fulton', arrangement: { gap: 1 },
+        title: 'Fulton St · Flared T', form: 'squares', finish: 'uniform', captionFace: 'fulton', arrangement: { gap: 1 },
     },
     indCrosstownCaption: { title: 'Crosstown caption', form: 'squares', captionFace: 'crosstown' },
     indNumber: { title: 'Eighth Avenue numerals', form: 'squares', captionFace: 'eighth' },
