@@ -3,15 +3,17 @@ import { disc, indSquare as pitch, type Wall, type WallContext, type WallSubject
 import { repeatCaption } from './caption-bays.ts';
 import { stoneTop } from './stone.ts';
 
-// The openings at Bedford–Nostrand are about ten tiles wide, with a
-// narrow return at the near edge. Their spacing is independent of
-// the shorter interval between the alternating street names.
+// Count the squares on the back wall between the two returns.
+// At Bedford–Nostrand their spacing is independent of the shorter
+// interval between the alternating street names.
 // https://commons.wikimedia.org/wiki/File:Bedford_Nostrand_Avenue_Station.jpg
 // https://www.nycsubway.org/perl/show?881
 export interface TrackBays {
     kind: 'track';
     offset: number;
-    finish: 'patched' | 'clean';
+    columns: number;
+    interval: number;
+    plates?: 'patched' | 'alternate';
     skirt: string;
 }
 
@@ -27,7 +29,8 @@ const reveal = 8.25 * pitch;
 export function trackBays(context: WallContext, bays: TrackBays, bottom: number) {
     const { sign, crop, tile, overhang } = context;
     const origin = sign.x + bays.offset * pitch;
-    const period = 41 * pitch;
+    const period = bays.interval * pitch;
+    const width = (bays.columns + .6) * pitch;
     const floor = crop.y + crop.height;
     const first = Math.floor((crop.x - origin) / period - .5);
     const top = bottom - reveal;
@@ -42,8 +45,8 @@ export function trackBays(context: WallContext, bays: TrackBays, bottom: number)
             ]);
             tile([...edge, [center + period / 2, floor], [center - period / 2, floor]], bays.skirt, .04, 'plaster');
         }
-        if (center + 5 * pitch < crop.x || center - 5 * pitch > crop.x + crop.width) continue;
-        if (bays.finish === 'patched' || i % 2) {
+        if (center + width / 2 < crop.x || center - width / 2 > crop.x + crop.width) continue;
+        if (bays.plates === 'patched' || (bays.plates === 'alternate' && i % 2)) {
             const u = center - .84 * pitch;
             const v = top - 4 * pitch;
             const plate = (inset: number) => {
@@ -59,36 +62,38 @@ export function trackBays(context: WallContext, bays: TrackBays, bottom: number)
                 tile(disc(x, v + .096 * pitch, .038 * pitch), '#332721', .39, 'plaster');
             }
         }
-        if (top < floor) opening(context, center, top, bays, i);
+        if (top < floor) opening(context, center, top, width, bays, i);
     }
 }
 
-function opening({ sign, tile, overhang, white, stencil }: WallContext, center: number, top: number, bays: TrackBays, index: number) {
-    const width = 9.6 * pitch;
+function opening(
+    { sign, tile, overhang, white, stencil }: WallContext, center: number, top: number, width: number, bays: TrackBays, index: number,
+) {
+    const { columns } = bays;
     const x = center - width / 2;
     const eye = sign.x + sign.width / 2;
     // Foreshorten the side returns toward a fixed point on the
     // platform. An export can reveal either side without moving it.
     const shift = Math.max(-.39, Math.min(.39, (eye - center) / (40 * pitch) + .31));
     const left = (.5 + shift) * pitch;
-    const col = (width - pitch) / 9;
+    const col = (width - pitch) / columns;
     const back = (u: number, v: number): Point => [x + left + u * col, top + (.26 + v * .941) * pitch];
     for (let j = 0; j < 8; j++) {
         for (const side of [0, 1]) {
             const outer = x + side * width;
             const y = top + j * reveal / 8;
-            tile([[outer, y], [outer, y + reveal / 8], back(9 * side, j + 1), back(9 * side, j)], '#a1938e', -.5);
+            tile([[outer, y], [outer, y + reveal / 8], back(columns * side, j + 1), back(columns * side, j)], '#a1938e', -.5);
         }
-        for (let k = 0; k < 9; k++) {
+        for (let k = 0; k < columns; k++) {
             tile([back(k, j), back(k + 1, j), back(k + 1, j + 1), back(k, j + 1)], white, -1, 'track');
         }
     }
     // Run the paint a little past the uneven edge of the skirt.
     const foot = top + reveal + .125 * pitch;
-    tile([back(0, 8), back(9, 8), [x + width, foot], [x, foot]], bays.skirt, -.8, 'plaster');
-    overhang([[x, top], [x + width, top], back(9, 0), back(0, 0)], '#271d18', .04, { kind: 'ledge', reach: .58 * pitch });
+    tile([back(0, 8), back(columns, 8), [x + width, foot], [x, foot]], bays.skirt, -.8, 'plaster');
+    overhang([[x, top], [x + width, top], back(columns, 0), back(0, 0)], '#271d18', .04, { kind: 'ledge', reach: .58 * pitch });
 
-    if (bays.finish !== 'patched') return;
+    if (bays.plates !== 'patched') return;
     // The outline left on one square is broken. A darker patch
     // remains in the next bay with narrow streaks below both.
     const roll = random(916 + 73 * index);

@@ -9,6 +9,9 @@ import { column, disc, indSquare as pitch, type Column, type WallContext, type W
 
 interface RepeatedCaption {
     columns: number;
+    // Across the tracks at West 4 St, the two inscriptions in a
+    // 42-square bay can be 22 squares apart, then 20.
+    alternateOffset?: number;
     neighbor?: { text: string; pattern: 'all' | 'alternate' };
     panel?: 'posters' | 'inset' | 'steinway';
 }
@@ -134,7 +137,7 @@ export function captionBays(
         preview: boards?.preview,
         curb: boards?.curb,
         draw(context) {
-            repeatCaption(context, bays);
+            repeatCaption(context, bays, foot);
             boards?.draw(context);
         },
     };
@@ -238,19 +241,21 @@ function lettering(text: string) {
 // edit. A suffix may share one square and a space may occupy a whole one.
 // The neighboring ink and ground follow the palette, but only the central
 // inscription is paintable and belongs in the transparent export.
-export function repeatCaption(context: WallContext, { columns, neighbor }: RepeatedCaption) {
+export function repeatCaption(context: WallContext, { columns, neighbor, alternateOffset = 0 }: RepeatedCaption, foot?: Foot) {
     const { sign, crop, caption } = context;
-    if (!caption || caption.squares.length >= columns) return;
+    const shift = Math.abs(alternateOffset);
+    if (!caption || caption.squares.length >= columns - shift) return;
     const step = columns * pitch;
     // Bedford and Nostrand alternate. At Broadway the transposition
     // is confined to one caption, even on a very wide wall.
     const other = neighbor && lettering(neighbor.text);
     const width = Math.max(sign.width, (other?.length ?? 0) * pitch);
-    const first = Math.ceil((crop.x - sign.x - width) / step);
-    for (let i = first; sign.x + i * step < crop.x + crop.width; i++) {
+    const first = Math.ceil((crop.x - sign.x - width - shift * pitch) / step);
+    for (let i = first; sign.x + i * step - shift * pitch < crop.x + crop.width; i++) {
         if (!i) continue;
         const squares = other && (neighbor.pattern === 'all' || i % 2) ? other : caption.squares;
-        plate(context, sign.x + i * step, sign.y, squares);
+        const x = sign.x + i * step + (i % 2 ? alternateOffset * pitch : 0);
+        plate(context, x, sign.y + (foot ? foot(x) - foot(sign.x) : 0), squares);
     }
 }
 

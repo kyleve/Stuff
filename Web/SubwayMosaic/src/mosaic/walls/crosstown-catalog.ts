@@ -304,7 +304,7 @@ export const crosstownWalls = {
             glaze: '#d2cac6', edge: '#5d7472', above: 8, sides: 29, surface: 'track', tubeHeight: 4.56,
             vault: { height: 10.3, span: 14, offset: -2, finish: 'iron' },
             repeat: { columns: 27, neighbor: { text: 'NOSTRAND', pattern: 'alternate' } },
-            base: { kind: 'track', offset: 3.5, finish: 'patched', skirt: '#1c1c20' },
+            base: { kind: 'track', offset: 3.5, columns: 9, interval: 41, plates: 'patched', skirt: '#1c1c20' },
         }),
         reflection: {
             target: 'platform' as const, diffuserHeight: 1.78,
@@ -322,7 +322,7 @@ export const crosstownWalls = {
             ...polishedBand, glaze: '#ebe5ef', edge: '#809392', above: 12, sides: 29, surface: 'track',
             tubeHeight: 3.59, reflection: { target: 'band', center: 22, spread: 17, slope: .016 },
             repeat: { columns: 27, neighbor: { text: 'BEDFORD', pattern: 'alternate' } },
-            base: { kind: 'track', offset: -10.5, finish: 'clean', skirt: '#2f1a28' },
+            base: { kind: 'track', offset: -10.5, columns: 9, interval: 41, plates: 'alternate', skirt: '#2f1a28' },
             vault: { height: 10.3, span: 14, offset: -.2, finish: 'iron' },
         }),
         illumination: {
