@@ -65,10 +65,9 @@ export function pierLine(text: string) {
         return { key, x, ...letter };
     });
     function draw(cx: number, top: number, pitch: number, place: PlaceTile) {
-        let x = cx - width * pitch / 2;
-        for (const letter of letters) {
-            for (const piece of letter.face) place(piece.map(([u, v]) => [x + u * pitch, top + v * pitch]), 'letter');
-            x += pitch * (letter.width + 1.08);
+        const left = cx - width * pitch / 2;
+        for (const { face, x } of letters) {
+            for (const piece of face) place(piece.map(([u, v]) => [left + (x + u) * pitch, top + v * pitch]), 'letter');
         }
     }
     return { width, letters, draw };

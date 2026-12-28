@@ -19,7 +19,8 @@ const glazes = {
     bushwick: glass('#493639', '#70513d', '#855c3d', '#453528', '#dfbe60'),
 } satisfies Record<CanarsieWall, Design['colors']>;
 
-function name(background: CanarsieWall, text: string, details?: Partial<Design>): Design {
+function name(background: CanarsieWall, text: string, details?: Partial<Pick<Design,
+    'tablet' | 'wear' | 'directions' | 'layout' | 'line2'>>): Design {
     return { background, style: 'dual', tablet: 'canarsie', palette: 0, wear: .35, text, colors: glazes[background], ...details };
 }
 
@@ -97,8 +98,11 @@ export const canarsie = [
         name('bushwick', 'BUSHWICK AVE.', { line2: 'ABERDEEN ST.', layout: 'equal', wear: .5 }),
         'Two lines of serif capitals fill the wall tablet. The pillars across the platform use a much narrower alphabet.'),
     study('L21', 'Bushwick Av · Pillar', ['87', 'Bushwick-Aberdeen_Mosaic_Pillar-3.JPG'],
-        name('bushwick', 'BUSHWICK', { line2: 'ABERDEEN', layout: 'equal', tablet: 'mosaicPier', background: 'bushwickPier',
-            colors: glass('#4b342f', '#833d2c', '#ac7d47', '#69503f', '#d1b36a') }),
+        {
+            background: 'bushwickPier', style: 'dual', tablet: 'mosaicPier', palette: 0, wear: .35,
+            text: 'BUSHWICK', line2: 'ABERDEEN', layout: 'equal',
+            colors: glass('#4b342f', '#833d2c', '#ac7d47', '#69503f', '#d1b36a'),
+        },
         'The pillar omits both street suffixes. Narrow strips of white tile form the letters among larger squares of glass.'),
     study('L21', 'Bushwick Av · Exit', ['4b', 'To_Bushwick_Avenue_Directional_Mosaic_Tile.jpg'],
         name('bushwick', 'TO BUSHWICK AVE.', { tablet: 'arrowLeft' }),
