@@ -386,7 +386,7 @@ void test('a stenciled wall retains the relief of the tiles under the lettering'
 
 void test('wall lettering stays behind a low exit strip when the tablet and wall come from different stations', () => {
     // A Concourse Line exit leaves a shorter gap than the miniature at 14 St.
-    const tablet = stations.find(s => s.design.tablet === 'indSoldier' && s.design.directions)!.design;
+    const tablet = stations.find(s => s.design.tablet === 'indBrick' && s.design.directions)!.design;
     const sign = compose({ ...tablet, background: 'mini14' });
     const strip = sign.backing[1];
     const framed = render(sign, strip, 420, true);
@@ -451,6 +451,16 @@ void test('a painted exit in an earlier shared link still lands on the original 
     assert.equal(stroke.material, 'ivory');
     assert.deepEqual(stroke.rgb, [248, 0, 1]);
     assert.equal(stroke.shape.length, 7);
+});
+
+void test('older 170 St links still paint the first dark glass piece and arrow tip on the original frame', () => {
+    const design = readDesign('#v=1&name=170TH+ST.&style=ind&palette=4&wear=0.18&background=grandConcourse'
+        + '&tablet=indSoldier&sign=170TH+ST&arrow=right&paint=26e30113.202a1ccf8')!;
+    const face = compose(design).tiles.filter(tile => tile.material !== 'wall');
+    assert.deepEqual(face.find(tile => tile.material === 'field')!.rgb, [227, 1, 19]);
+    const point = face.at(-1)!;
+    assert.equal(point.material, 'print');
+    assert.deepEqual(point.rgb, [161, 204, 248]);
 });
 
 void test('a painted Penn Station link keeps the lettering from before the library tablet changed', () => {

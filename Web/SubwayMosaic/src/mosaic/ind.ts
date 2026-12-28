@@ -1,4 +1,5 @@
 import type { Glyph } from '../rendering/geometry.ts';
+import { brickLetter } from './ind/brick.ts';
 import { avenueLetter } from './ind/avenue-letters.ts';
 import type { NameFace } from './ind/frames.ts';
 import { letterTools } from './ind/letter-tools.ts';
@@ -10,8 +11,12 @@ type Face = 'standard' | NameFace | 'print';
 export function indGlyph(ch: string, seed: number, face: Face = 'standard'): Glyph {
     const midtown = face === 'midtown';
     const eighth = face === 'eighth' || face === 'harlem' || midtown || face === 'fourteenth';
-    const concourse = face === 'concourse';
+    const concourse = face === 'concourse' || face === 'brick';
     const tools = letterTools(seed, face === 'print' ? 'print' : concourse ? 'outlined' : 'glass');
+    if (face === 'brick') {
+        const specific = brickLetter(ch, tools);
+        if (specific) return specific;
+    }
     if (eighth) {
         const specific = avenueLetter(ch, face, tools);
         if (specific) return specific;

@@ -63,10 +63,10 @@ export const concourseLine = [
         'The 167th Street exit points left. Thin white blocks turn upright along the top and bottom of the mosaic.', laterTilework),
     study('D09', '170 St', ['3f', 'IND_170th_Street_Mosaic.jpg'],
         {
-            ...east170, ...exit('170TH ST', 'right'), background: 'concourse170',
-            colors: { outer: '#e6e3e4', field: '#0b0f0e', letter: '#d2d8d7' },
+            ...east170, ...exit('170TH ST', 'right'), background: 'concourse170', tablet: 'indBrick', grout: '#503f36',
+            colors: { outer: '#e6e3e4', field: '#0d1010', letter: '#d4d9d6' },
         },
-        'White tiles frame a field of black glass. A single course of staggered brick separates it from the right arrow.', laterTilework),
+        'Thirty upright tiles fit between the square corners above 170. Below, a centered arrow fits into two courses of brick.', laterTilework),
     study('D09', '170 St · Name tablet', ['73', '170th_Street_Station_09.jpg'],
         east170,
         'Another panel has no arrow beneath it. The amber stripe runs above the two short white courses.', laterTilework),

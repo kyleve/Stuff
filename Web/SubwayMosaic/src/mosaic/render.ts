@@ -142,6 +142,21 @@ function paintTiles(
                 continue;
             }
             const tile = mosaic.tiles[ids[i]];
+            if (tile.material === 'mortar') {
+                // A gap in an inscription exposes the rough setting bed.
+                // Keep it recessed and out of the brush's piece map.
+                ids[i] = grout;
+                const sand = noise(x * 7.1, y * 7.1);
+                const grain = noise(x * .92, y * .92);
+                const value = 24 * grain + 21 * sand + dust * 28;
+                for (let c = 0; c < 3; c++) pixels[4*i+c] = tile.rgb[c] * exposure + value;
+                pixels[4*i+3] = 255;
+                if (relief) {
+                    relief.data[2*i] = 94 + 21 * sand + 37 * grain;
+                    relief.data[2*i+1] = 255;
+                }
+                continue;
+            }
             const wall = tile.material === 'wall' || tile.material === 'porcelain';
             const caption = tile.material === 'caption' || tile.material === 'print';
             // Smalti are small pieces of colored glass inset in the wall.
@@ -166,7 +181,8 @@ function paintTiles(
             const satin = tile.wallSurface === 'satin';
             const fine = fineGlass && !!tile.glass;
             const variation = rough * .028 + fleck * .016 + cloud * .012 + chip;
-            const joint = (satin ? .028 : flush ? .034 : glass ? (tile.glass ?? ordinary).joint / 2 : large ? .06 : .03) + variation;
+            const joint = variation + (satin ? .028 : flush ? .034 : glass ? (tile.glass ?? ordinary).joint / 2
+                : large ? (tile.ceramicJoint ?? .12) / 2 : .03);
             const bronze = tile.wallSurface === 'bronze';
             const plaster = plastered(tile.wallSurface);
             const wood = wooden(tile.wallSurface);

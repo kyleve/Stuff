@@ -27,7 +27,10 @@ export function captionLetters(text: string, keepSpace = false) {
 
 export function captionInk(key: string, design: Pick<Design, 'tablet' | 'style'>) {
     const face = indFrame(design.tablet)?.captionFace;
-    const fired = (face === 'crosstown' ? crosstownInk(key) : undefined) ?? numberInk(key, face);
+    // The street exits at 46 and 170 St share the flared numbers
+    // of Eighth Avenue and the curved letterforms of the Crosstown.
+    const fired = face === 'street' ? numberInk(key, 'eighth') ?? crosstownInk(key)
+        : (face === 'crosstown' ? crosstownInk(key) : undefined) ?? numberInk(key, face);
     if (fired) return fired;
     const ind = design.style === 'ind';
     const ink: Polygon[] = [];
@@ -101,7 +104,13 @@ function longEnd(head: boolean): Polygon[] {
 
 type Square = Polygon[] | { glass: string };
 
-export function captionStrip(design: Design, grid: Size) {
+export interface CaptionGrid extends Size {
+    gap?: number;
+    bedHeight?: number;
+    placement?: 'center' | 'leftOnTie' | 'rightOfCenter';
+}
+
+export function captionStrip(design: Design, grid: CaptionGrid) {
     const frame = indFrame(design.tablet);
     const squares = frame?.form === 'lower' ? lowerExits(design, frame.stacked) : captionSquares(design);
     if (squares?.length) return row(squares, grid);
@@ -110,7 +119,8 @@ export function captionStrip(design: Design, grid: Size) {
 export function captionSquares(design: Pick<Design, 'style' | 'tablet' | 'directions'>) {
     const frame = indFrame(design.tablet);
     const exit = frame?.exit;
-    const cut = exit === 'long' ? longEnd : frame?.captionFace === 'crosstown' ? crosstownEnd : arrowEnd;
+    const curved = frame?.captionFace === 'street' || frame?.captionFace === 'crosstown';
+    const cut = exit === 'long' ? longEnd : curved ? crosstownEnd : arrowEnd;
     const squares: Square[] = [];
     for (const { text, arrow } of design.directions ?? []) {
         if (squares.length) squares.push([]);
@@ -194,11 +204,15 @@ function drawSquares(squares: Square[], x: number, y: number, pitch: number, hei
     });
 }
 
-function row(squares: Square[], { width: pitch, height }: Size) {
+function row(squares: Square[], { width: pitch, height: face, bedHeight }: CaptionGrid) {
+    const height = bedHeight ?? face;
     const width = pitch * squares.length;
     function draw(cx: number, cy: number, tile: PlaceTile) {
         const x = cx - width / 2, y = cy - height / 2;
-        drawSquares(squares, x, y, pitch, height, tile);
+        // The black tiles at 170 St stay square. Mortar fills the
+        // narrow ledges above and below them in two courses of brick.
+        if (bedHeight) tile(rectangle(x, y, width, height), 'mortar');
+        drawSquares(squares, x, cy - face / 2, pitch, face, tile);
         return { x, y, width, height };
     }
     return { width, height, draw };

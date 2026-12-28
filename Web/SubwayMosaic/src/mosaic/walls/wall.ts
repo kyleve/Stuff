@@ -6,7 +6,7 @@ import { isCanarsieWall, isTrackWall } from './canarsie-catalog.ts';
 import { canarsieWall, trackWall } from './canarsie.ts';
 import { pierWall } from './bushwick.ts';
 import { dualArea, dualWall } from './dual.ts';
-import { indSquare, passagePitch, wallTile, type Wall, type WallContext, type WallSubject } from './geometry.ts';
+import { concourseBrick, indSquare, passagePitch, wallTile, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 import { isMidtownWall } from './midtown-catalog.ts';
 import { midtownWall } from './midtown.ts';
 import { lowerLevel } from './lower-level.ts';
@@ -138,7 +138,9 @@ function broadwayWall({ area, crop, tile, white }: WallContext) {
 
 export function layWall(wall: Wall, design: Design, context: WallContext, place: PlaceTile) {
     const { sign, crop, tile, white } = context;
-    const staggered = wall.grid === 'brick' || wall.grid === 'longBrick';
+    // The first white course below the name starts with a half
+    // brick on the Concourse. The other bonds start with a full one.
+    const stagger = wall.grid === 'concourseBrick' ? 0 : wall.grid === 'brick' || wall.grid === 'longBrick' ? 1 : undefined;
     const { width: w, height: h } = wallTile(wall);
     const bottom = crop.y + crop.height;
     const right = crop.x + crop.width;
@@ -152,14 +154,16 @@ export function layWall(wall: Wall, design: Design, context: WallContext, place:
         // The white courses and the little 34s meet at its lower edge.
         const origin = sign.y + (wall.grid === 'halfRow' ? h / 2 : 0);
         for (let row = Math.floor((crop.y - origin) / h); row * h + origin < bottom; row++) {
-            const start = sign.x - (staggered ? ((row & 1) * w) / 2 : 0);
+            const start = sign.x - ((row & 1) === stagger ? w / 2 : 0);
             const y = row * h + origin;
             const behind = y >= sign.y && y + h <= sign.y + sign.height;
             if (extend && behind) continue;
             for (let col = Math.floor((crop.x - start) / w); col * w + start < right; col++) {
                 const x = col * w + start;
                 if (context.solid && behind && x >= sign.x && x + w <= sign.x + sign.width) continue;
-                tile(rectangle(x, y, w, h), white, 0, surface);
+                const face = rectangle(x, y, w, h);
+                if (wall.grid === 'concourseBrick') place(face, 'wall', 0, concourseBrick);
+                else tile(face, white, 0, surface);
             }
         }
     }

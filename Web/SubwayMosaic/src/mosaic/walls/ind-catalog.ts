@@ -55,11 +55,11 @@ export const indWalls = {
     river: band('161 St · River Av', '161st_Street_Mosaic_Tile.jpg', '#bb741a', 4),
     grandConcourse: band('167 St · 170 St', 'IND_Concourse_Line_-_East_167th_Street_Station.jpg', '#be6824', 4, { grid: 'longBrick', gap: 2 }),
     concourse170: band('170 St · White surround', 'IND_170th_Street_Mosaic.jpg', '#a7551b', 4, {
-        grid: 'longBrick', gap: 2, glaze: '#dadad5', edge: '#0c0f0e', tubeHeight: 2.3,
+        grid: 'concourseBrick', gap: 2, glaze: '#d8dbd9', edge: '#0c0f0e', tubeHeight: 2.3,
         reflection: {
             target: 'platform', nearTubeSeparation: .3, tint: [.79, .96, 1.21],
-            main: { course: 1.96, power: 2.68, slope: .008, span: { center: 3.32, radius: 3.8 } },
-            second: { course: .28, power: 2.26, slope: -.143, span: { center: 1.87, radius: 6.47 } },
+            main: { course: 1.98, power: 2.85, slope: .005, span: { center: 3.74, radius: 3.23 } },
+            second: { course: .72, power: 3.25, slope: .041, span: { center: 1.43, radius: 7.33 } },
         },
         illumination: {
             ambient: .4,

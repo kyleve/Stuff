@@ -27,6 +27,10 @@ export const smaltiPitch = .55;
 export const indSquare = 5.8;
 export const passagePitch = 9;
 
+// The thick mortar around each white brick continues through the
+// upright tiles of the frame. Both use the full width in wall units.
+export const concourseBrick = { ceramicJoint: .056 * indSquare };
+
 // A patch of diffuse light falling on a wall, measured from the
 // tablet center in courses. Color is incident light in linear RGB.
 export interface LightPool {
@@ -96,7 +100,7 @@ export type MountedFixture = Fixture & { center: number };
 export interface Wall {
     area: View;
     pitch: number;
-    grid: 'square' | 'halfRow' | 'brick' | 'longBrick' | 'upright';
+    grid: 'square' | 'halfRow' | 'brick' | 'longBrick' | 'concourseBrick' | 'upright';
     draw?: (context: WallContext) => void;
 }
 
@@ -107,6 +111,9 @@ export function wallTile({ grid, pitch }: Pick<Wall, 'grid' | 'pitch'>) {
         case 'square': case 'halfRow': return { width: pitch, height: pitch };
         case 'brick': return { width: 2 * pitch, height: pitch };
         case 'longBrick': return { width: 2 * pitch, height: .6 * pitch };
+        // At 170 St nineteen squares in the band line up with
+        // ten white bricks below it, two courses above the name.
+        case 'concourseBrick': return { width: 1.9 * pitch, height: .6 * pitch };
         case 'upright': return { width: pitch, height: 1.5 * pitch };
     }
 }

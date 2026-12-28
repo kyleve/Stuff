@@ -25,6 +25,7 @@ export interface Tile {
     stencil?: true;
     wallSurface?: WallSurface;
     glass?: Glass;
+    ceramicJoint?: number;
     cast?: true;
     x: number;
     y: number;
@@ -171,7 +172,7 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
         const ink = layer === 'paint' && material === 'letter' && elevation > 0;
         // A single coat of paint spans many piers. Its texture comes
         // from the plaster beneath, without tile-by-tile tint changes.
-        const tint = ink || plastered(wall?.surface) ? 0 : wall?.surface === 'satin' ? .16 :
+        const tint = ink || material === 'mortar' || plastered(wall?.surface) ? 0 : wall?.surface === 'satin' ? .16 :
             material === 'field' ? fieldTint : material === 'letter' || material === 'wall' || material === 'porcelain' ? .52 : 1;
         const shade = (dice() + dice() - 1) * 19 * tint;
         const hue = (dice() - 0.5) * 13 * tint;
@@ -185,6 +186,7 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
         if (face) {
             if ('print' in face) fire(tiles, tile, face.print, colors.print);
             else if ('glass' in face) tile.glass = face.glass;
+            else if ('ceramicJoint' in face) tile.ceramicJoint = face.ceramicJoint;
             else tile.cast = true;
         }
         return tile;
@@ -302,7 +304,7 @@ export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
     // more wall tiles, but the same stroke must still land on the same cut.
     for (const { tile, color } of design.paint ?? []) {
         const piece = tiles[tile];
-        if (!piece) continue;
+        if (!piece || piece.material === 'mortar') continue;
         const hex = parseInt(color.slice(1), 16);
         piece.rgb = [hex >> 16, (hex >> 8) & 255, hex & 255];
     }

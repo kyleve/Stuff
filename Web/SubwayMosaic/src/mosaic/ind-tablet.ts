@@ -3,6 +3,7 @@ import { captionName } from './caption.ts';
 import { indFrame, type GlassField, type IndTablet } from './ind/frames.ts';
 import type { Design } from './design.ts';
 import { indSquare, passagePitch, wallTile } from './walls/geometry.ts';
+import { brickSurround } from './ind/brick.ts';
 import { crosstownTablet } from './ind/crosstown-letters.ts';
 import { transfer } from './ind/transfer.ts';
 import { passage } from './ind/passage.ts';
@@ -91,9 +92,10 @@ export function indTablet(id: IndTablet, design: Design, place: PlaceTile) {
         };
     }
     // At 46 St a five-square-high panel encloses 19 rows of glass.
-    // At 170 St the white tiles turn on end above and below 21 rows.
+    // The earlier white frame used 21 rows. Keep its cuts for shared links.
     const { grid } = frame;
-    const soldier = grid.surround === 'soldier';
+    const soldier = !!grid.surround;
+    const brick = grid.surround === 'brick';
     const rows = second ? subtitle ? 30 : 38 : grid.rows;
     const unit = soldier ? indSquare * (second ? subtitle ? 6 : 7 : 4) / rows
         : indSquare * (second ? subtitle ? 7 : 8 : 5) / (rows + 8);
@@ -105,20 +107,28 @@ export function indTablet(id: IndTablet, design: Design, place: PlaceTile) {
     const cols = Math.ceil(run - 1e-6) + padding;
     // Round the original name frames in glass columns. At a half-square
     // tie, rounding the border separately can move every saved paint index.
-    const span = soldier ? cols * unit + 2 * inset : (cols + 8) * unit;
+    // The 170 St field spans seventeen wall squares. Its ninety
+    // columns are slightly narrower than its twenty rows are tall.
+    const column = brick ? unit * 17 / 18 : unit;
+    const span = soldier ? cols * column + 2 * inset : (cols + 8) * unit;
     const width = Math.round(span / indSquare) * indSquare - 2 * inset;
     const height = rows * unit;
-    surround(width, height, 0, inset, soldier ? shortEdge : inset, 'outer', place);
-    const draw = glassGrid(grid, place, width, rows, unit);
+    if (brick) brickSurround(width, height, inset, shortEdge, place);
+    else surround(width, height, 0, inset, soldier ? shortEdge : inset, 'outer', place);
+    const draw = glassGrid(grid, place, width, rows, unit, column);
     draw(first, cap, second ? 3 + cap / 2 : grid.capCenter ?? rows / 2);
     if (second) draw(second, lower, rows - 3 - lower / 2);
-    const captionGrid = soldier ? { ...squares, gap: shortEdge } : squares;
+    // On the Concourse the centered strip fills two brick courses.
+    const captionGrid = brick ? { ...squares, bedHeight: 2 * shortEdge, gap: shortEdge, placement: 'center' as const }
+        : soldier ? { ...squares, gap: shortEdge } : squares;
     return { width, height, inset, captionGrid, glass: { pitch: unit } };
 }
 
-function glassGrid({ alignment, extraColumn, mixed }: GlassField, place: PlaceTile, width: number, rows: number, unit: number) {
+function glassGrid(
+    { alignment, extraColumn, mixed }: GlassField, place: PlaceTile, width: number, rows: number, unit: number, pitch = unit,
+) {
     // Midtown panels squeeze in an extra column beside ST.
-    const across = Math.round(width / unit) + (extraColumn ? 1 : 0), step = width / across;
+    const across = Math.round(width / pitch) + (extraColumn ? 1 : 0), step = width / across;
     const mix = random(2309);
     for (let y = 0; y < rows; y++) {
         for (let x = 0; x < across; x++) {

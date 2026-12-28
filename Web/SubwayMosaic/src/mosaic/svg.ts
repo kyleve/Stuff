@@ -25,6 +25,7 @@ function enamel(tile: Tile, { wear, gloss = 0.5, light = 0.5 }: Design) {
         material,
         rgb: [r, g, b],
     } = tile;
+    if (material === 'mortar') return hex(...tile.rgb);
     const patina = Math.min(1, Math.max(0, (noise(x * 0.22 - 21, y * 0.21) + 0.03) * 2)) * wear;
     const shade = patina * (material === 'letter' || material === 'wall' ? 34 : 13);
     const glaze = wooden(tile.wallSurface) ? 0 : gloss * 0.4 * Math.max(0, (tile.gloss - 0.77) / 0.23) ** 4;
@@ -44,7 +45,8 @@ function extent({ x, y, width, height }: View) {
 const joint = .075;
 
 function outline(tile: Tile) {
-    if (tile.material === 'print' || tile.stencil || tile.wallSurface === 'ink' || seamless(tile.wallSurface)) return ' stroke="none"';
+    if (tile.material === 'print' || tile.material === 'mortar' || tile.stencil || tile.wallSurface === 'ink' || seamless(tile.wallSurface)) return ' stroke="none"';
+    if (tile.ceramicJoint) return ` stroke-width="${round(tile.ceramicJoint)}"`;
     if (tile.glass) return ` stroke-width="${round(tile.glass.joint * tile.glass.pitch)}"`;
     if (tile.wallSurface === 'smalti') return ` stroke-width="${round(joint * smaltiPitch)}"`;
     return '';

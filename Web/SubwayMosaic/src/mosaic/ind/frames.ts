@@ -1,6 +1,6 @@
 // A frame is the painted foreground. Its lettering, finish and exits
 // must survive a wall change, including in an older shared link.
-export type NameFace = 'tablet' | 'eighth' | 'harlem' | 'midtown' | 'fourteenth' | 'concourse' | 'unruled';
+export type NameFace = 'tablet' | 'eighth' | 'harlem' | 'midtown' | 'fourteenth' | 'concourse' | 'brick' | 'unruled';
 export type Spacing = NameFace | 'soldier' | 'lower';
 export type StairArrow = 'left' | 'right' | 'both' | 'compact';
 
@@ -14,13 +14,13 @@ interface Grid extends GlassField {
     rows: number;
     padding: number;
     capCenter?: number;
-    surround?: 'soldier';
+    surround?: 'soldier' | 'brick';
 }
 
 export type Frame = {
     title: string;
     finish?: 'polished' | 'fine' | 'uniform' | 'convex';
-    captionFace?: 'eighth' | 'museum' | 'penn' | 'crosstown';
+    captionFace?: 'eighth' | 'museum' | 'penn' | 'crosstown' | 'street';
     exit?: 'double' | 'spaced' | 'smallC' | 'glass' | 'long' | 'low';
 } & (
     | { form: 'name'; face: NameFace; spacing?: Spacing; grid: Grid; paired?: 'avenue' }
@@ -77,6 +77,11 @@ const frames = {
     indSoldier: {
         title: 'White tile surround', form: 'name', face: 'concourse', spacing: 'soldier', finish: 'uniform', exit: 'smallC',
         grid: { ...standard.grid, rows: 21, surround: 'soldier' },
+    },
+    indBrick: {
+        title: 'White surround, square corners', form: 'name', face: 'brick', spacing: 'soldier',
+        finish: 'uniform', exit: 'smallC', captionFace: 'street',
+        grid: { rows: 20, padding: 10, alignment: 'left', surround: 'brick' },
     },
     indMixed: { ...standard, title: 'Mixed glass', grid: { ...standard.grid, mixed: true } },
     indUnruled: { ...standard, title: 'Suffix without rule', face: 'unruled' },

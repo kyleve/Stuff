@@ -140,7 +140,7 @@ export function overheadLevel({ overhead, lighting = 'station' }: Design) {
 
 const enamel = {
     umber: '#865331', ochre: '#c09257', porcelain: '#edeae2',
-    ink: '#191713', caption: '#191713', print: '#f3eee1', ivory: '#fff1cd', orange: '#ee8321', gold: '#edb33d',
+    ink: '#191713', mortar: '#908473', caption: '#191713', print: '#f3eee1', ivory: '#fff1cd', orange: '#ee8321', gold: '#edb33d',
     ocean: '#2c5982', sky: '#83bbca', leaf: '#42744c', coral: '#cc513c',
 };
 
@@ -216,15 +216,19 @@ export function colorsFor(design: Design): Palette {
     // Only a custom color follows the user from cream museum tile to City Hall brick.
     const { glaze } = wallInfo(design);
     const wall = design.colors?.wall ?? glaze ?? base.wall;
-    const colors = { ...base, ...design.colors, wall, porcelain: design.colors?.wall ?? base.wall };
+    const colors = { ...base, ...design.colors, wall, mortar: design.grout ?? base.mortar, porcelain: design.colors?.wall ?? base.wall };
     // Use the selected band color on borderless designs unless the
     // design sets the field explicitly.
     if (borderless(design.tablet)) colors.field = design.colors?.field ?? base.outer;
-    if (indFrame(design.tablet)?.form === 'lower') {
+    const frame = indFrame(design.tablet);
+    if (frame?.form === 'lower') {
         // These exits are fired on pale uprights even when the selected
         // palette pairs a dark name tablet with light lettering.
         colors.caption = design.colors?.wall ?? backgrounds.lower42.glaze;
         colors.print = design.colors?.letter ?? colors.ink;
+    } else if (frame?.captionFace === 'street') {
+        colors.caption = '#090b0c';
+        colors.print = '#e3e8e4';
     } else if (printed(design.tablet)) {
         colors.caption = colors.field;
         colors.print = colors.letter;

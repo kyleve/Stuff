@@ -4,7 +4,7 @@ import { isIndTablet } from './ind/frames.ts';
 import type { Design } from './design.ts';
 import { rectangle, type PlaceTile, type Polygon } from '../rendering/geometry.ts';
 import { placeLine, typeset } from './lines.ts';
-import { captionStrip } from './caption.ts';
+import { captionStrip, type CaptionGrid } from './caption.ts';
 import { placeMotif } from './motifs.ts';
 
 export function diamond(cx: number, cy: number, tile: PlaceTile) {
@@ -114,7 +114,7 @@ export interface TabletLayout extends Size {
     };
     // A wall can repeat the marks on a single row of printed squares.
     caption?: Polygon[][];
-    captionGrid?: Size & { gap?: number; placement?: 'leftOnTie' | 'rightOfCenter' };
+    captionGrid?: CaptionGrid;
 }
 
 export function placeExtras(design: Design, layout: TabletLayout, tile: PlaceTile) {
@@ -134,7 +134,8 @@ export function placeExtras(design: Design, layout: TabletLayout, tile: PlaceTil
     // tablet, leave the spare column on the side the arrow points to.
     // At Fulton the spare is on the right even for a left arrow.
     const left = captionGrid?.placement === 'leftOnTie' || design.directions?.[0]?.arrow === 'right';
-    const square = isIndTablet(design.tablet) && band && !design.motif && Math.round((tabletWidth - band.width) / pitch) % 2;
+    const square = isIndTablet(design.tablet) && band && !design.motif && captionGrid?.placement !== 'center'
+        && Math.round((tabletWidth - band.width) / pitch) % 2;
     // On the two-line tablets at Cathedral Parkway and Amsterdam
     // Avenue, the exit sits just right of center. Shift it by a full
     // tile on matching grids and half a tile on mismatched ones.
