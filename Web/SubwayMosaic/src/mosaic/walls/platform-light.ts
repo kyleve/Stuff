@@ -1,6 +1,6 @@
 import { noise } from '../../rendering/noise.ts';
 import type { Mosaic, Tile } from '../layout.ts';
-import type { PlatformLight, PlatformStrip, Spot } from './geometry.ts';
+import type { PlatformLight, PlatformStrip, Spot, StripLighting } from './geometry.ts';
 
 export function reflectionMap({ tint, second }: PlatformLight, pixels: number) {
     return {
@@ -16,10 +16,17 @@ export function reflectionMap({ tint, second }: PlatformLight, pixels: number) {
 // https://commons.wikimedia.org/wiki/File:IND_Crosstown_Greenpoint_Avenue_Mosaic.jpg
 // https://www.nycsubway.org/perl/show?161613
 export function platformGlint(
-    mosaic: Mosaic, source: PlatformLight, energy: number, { data, panelColor }: ReturnType<typeof reflectionMap>,
+    mosaic: Mosaic, source: PlatformLight, energy: number, map: ReturnType<typeof reflectionMap>,
 ) {
     const power = 2.1 * (mosaic.design.gloss ?? .5) * energy / (.51 + energy);
-    if (source.spot) return spotGlint(mosaic, source.spot, power, data);
+    if (!source.spot) return stripGlint(mosaic, source, power, map);
+    const wall = source.porcelain && stripGlint(mosaic, { main: source.porcelain }, power, map);
+    return spotGlint(mosaic, source.spot, power, map.data, wall);
+}
+
+function stripGlint(
+    mosaic: Mosaic, source: StripLighting, power: number, { data, panelColor }: ReturnType<typeof reflectionMap>,
+) {
     const middle = mosaic.width / 2;
     const soft = source.diffuserHeight;
     // A nearby fixture subtends a wider angle. Its reflection
@@ -161,7 +168,9 @@ export function platformGlint(
 // the TH. It spreads down the glossy exit tiles. On the curved
 // glass each facet catches a distinct, nearly round point.
 // https://www.nycsubway.org/perl/show?27769
-function spotGlint(mosaic: Mosaic, spot: Spot, energy: number, data: Uint8ClampedArray) {
+function spotGlint(
+    mosaic: Mosaic, spot: Spot, energy: number, data: Uint8ClampedArray, wall?: ReturnType<typeof stripGlint>,
+) {
     const { width, height } = mosaic.wallTile;
     const cx = mosaic.width / 2 + spot.center * width;
     const cy = spot.course * height - mosaic.inset;
@@ -170,6 +179,7 @@ function spotGlint(mosaic: Mosaic, spot: Spot, energy: number, data: Uint8Clampe
         i: number, tile: Tile, x: number, y: number, u: number, v: number, cloud: number, rough: number,
         glass: boolean, coverage: number, footprint = 0,
     ) => {
+        if (wall && !glass) return wall(i, tile, x, y, u, v, cloud, rough, glass, coverage);
         const dx = (x - cx) / rx;
         if (Math.abs(dx) > 3) return;
         const dy = (y - cy) / ry;

@@ -2,6 +2,7 @@ import { rectangle } from '../../rendering/geometry.ts';
 import { disc, passagePitch as pitch, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 import { landingWalls, type LandingWall } from './landing-catalog.ts';
 import { courtPassage, courtRamp } from './court.ts';
+import { grilleBounds, manhattanStairs } from './steinway-landing.ts';
 import { tubeBays } from './tubes.ts';
 import { patchCenter, woodhaven } from './woodhaven.ts';
 
@@ -125,11 +126,12 @@ const fittings: Record<LandingWall, Wall['draw']> = {
     nassauLanding: nassau,
     woodhavenLanding: woodhaven,
     sixtyFifthLanding: undefined,
-    steinwayManhattan: undefined,
+    steinwayManhattan: manhattanStairs,
     steinwayJamaica: undefined,
 };
 
-export function landingWall(id: LandingWall, { sign, bounds }: WallSubject): Wall {
+export function landingWall(id: LandingWall, subject: WallSubject): Wall {
+    const { sign, bounds } = subject;
     const wall = landingWalls[id];
     const { above, below } = wall;
     const sides = 'sides' in wall ? wall.sides * pitch : 0;
@@ -144,7 +146,13 @@ export function landingWall(id: LandingWall, { sign, bounds }: WallSubject): Wal
     // Keep the patch and handrail in the wide shots even if an
     // added direction or motif moves them farther down the wall.
     const end = bounds.y + bounds.height;
-    const bottom = 'followArtwork' in wall ? end + below * pitch : Math.max(end, sign.y + sign.height + below * pitch);
+    let bottom = 'followArtwork' in wall ? end + below * pitch : Math.max(end, sign.y + sign.height + below * pitch);
+    // The grille can extend below a single row of caption tiles.
+    if (id === 'steinwayManhattan') {
+        const vent = grilleBounds(subject);
+        left = vent.x - .15 * pitch;
+        bottom = Math.max(bottom, vent.y + vent.size + .15 * pitch);
+    }
     return {
         grid: 'grid' in wall ? wall.grid : 'square', pitch,
         area: { x: left, y, width: right - left, height: bottom - y },

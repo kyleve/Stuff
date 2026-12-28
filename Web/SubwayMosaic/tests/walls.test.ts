@@ -79,7 +79,7 @@ void test('the channel and vaulted ceiling can both shade the top of a tablet', 
     }
 });
 
-void test('zero wall margin leaves both sides of a mitered exit frame in view', () => {
+void test('zero wall margin keeps the exit frame and nearby fittings in view', () => {
     for (const id of ['woodhavenLanding', 'courtAvenue', 'courtRoad', 'courtRoadRight']) {
         const { design } = stations.find(station => station.design.background === id)!;
         const mosaic = compose(design, { margin: 0 });
@@ -87,14 +87,15 @@ void test('zero wall margin leaves both sides of a mitered exit frame in view', 
         const rim = (id === 'woodhavenLanding' ? .5 : .155) * mosaic.wallTile.width;
         assert.ok(frame.x <= -rim && frame.x + frame.width >= mosaic.width + rim, id);
     }
-    const narrow = compose({
-        ...initial, style: 'ind', tablet: 'indCaption', text: 'I', background: 'woodhavenLanding',
-    }, { margin: 0 });
-    const frame = framing(narrow, true);
-    const patch = narrow.tiles.filter(tile => tile.wallSurface === 'plaster' && tile.y > narrow.height);
-    assert.ok(patch.length);
-    for (const tile of patch) {
-        assert.ok(tile.shape.every(([x]) => x >= frame.x && x <= frame.x + frame.width));
+    for (const background of ['woodhavenLanding', 'steinwayManhattan'] as const) {
+        const narrow = compose({ ...initial, style: 'ind', tablet: 'indCaption', text: 'I', background }, { margin: 0 });
+        const frame = framing(narrow, true);
+        const fittings = narrow.tiles.filter(tile => tile.wallSurface === 'plaster' && tile.y > narrow.height);
+        assert.ok(fittings.length, background);
+        for (const tile of fittings) {
+            assert.ok(tile.shape.every(([x, y]) => x >= frame.x && x <= frame.x + frame.width &&
+                y >= frame.y && y <= frame.y + frame.height), background);
+        }
     }
 });
 

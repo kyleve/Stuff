@@ -60,14 +60,15 @@ export const landingWalls = {
     },
     steinwayManhattan: {
         title: 'Steinway St · Manhattan stairs', photo: 'https://www.nycsubway.org/perl/show?130079',
-        glaze: '#ebdfd0', tubeHeight: 1.66, above: 2.2, below: 1.2, sides: 1.2,
+        glaze: '#ebdcc7', surface: 'satin', tubeHeight: 1.66, above: 2.2, below: 1.2, sides: 1.2,
         reflection: {
             target: 'platform', tint: [1.12, 1, .67],
-            spot: { shape: 'strip', center: -3.69, course: 1.73, spreadX: 1.36, spreadY: 1.54, power: 1.51 },
+            spot: { shape: 'strip', center: -3.69, course: 1.73, spreadX: 1.36, spreadY: 1.54, power: 1.55 },
+            porcelain: { course: 3.92, slope: -.32, power: .9, span: { center: 6.49, radius: .52 } },
         },
         illumination: {
             ambient: .20,
-            key: { x: -1, y: 3.62, spreadX: 13, spreadY: 2.64, color: [.76, .74, .56] },
+            key: { x: -1, y: 3.62, spreadX: 13, spreadY: 2.64, color: [.76, .75, .64] },
             fill: { x: 2, y: 7.6, spreadX: 9.2, spreadY: 3.54, color: [.37, .45, .64] },
         },
     },

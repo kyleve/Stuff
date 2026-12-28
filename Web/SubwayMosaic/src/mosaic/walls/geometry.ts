@@ -75,7 +75,7 @@ export interface Spot {
     shape?: 'round' | 'strip';
 }
 
-type StripLighting = {
+export type StripLighting = {
     spot?: never;
     polishedLetters?: boolean;
     main: PlatformStrip;
@@ -93,7 +93,13 @@ export type PlatformLight = {
     target: 'platform';
     // Linear RGB, independent of the room light.
     tint?: LightPool['color'];
-} & (StripLighting | { spot: Spot; main?: never; second?: never });
+} & (StripLighting | {
+    spot: Spot;
+    // A separate lamp can reflect in the surrounding porcelain
+    // while the glass catches the spot.
+    porcelain?: PlatformStrip;
+    second?: never;
+});
 
 // Physical lights that can enter the crop. Distances use the same
 // coordinates as the tiles, relative to the center of the top edge.
