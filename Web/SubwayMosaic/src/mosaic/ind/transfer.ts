@@ -75,10 +75,37 @@ function steinway(
     return { ...bounds, glass: { ...bounds.glass, joints } };
 }
 
+// The two ends of the Spring Street underpass occupy twelve and
+// fourteen squares respectively. The arrow on each wall is set in
+// eleven rows of glass, with one clear row below the notched tail.
+function underpass(
+    { upper, lower, scale }: ReturnType<typeof transferRows>, arrow: 'left' | 'right', pitch: number, tile: PlaceTile,
+) {
+    const run = Math.max(upper.width, (lower?.width ?? 0) * scale);
+    const density = arrow === 'left' ? 72 / 14 : 63 / 12;
+    const across = Math.max(5, Math.round((run + 8.5) / density));
+    const cols = Math.round(across * density);
+    const rows = lower ? 21 : 11;
+    const { cut, bounds } = field({ across, courses: lower ? 4 : 2, cols, rows }, pitch, tile);
+    // The line shares the axis of the arrow, half a piece left
+    // of the panel center. Uprights start on half-piece joints.
+    const draw = inlay(cols - 1, 1, cut, x => Math.round(x * 2) / 2);
+    draw(upper, lower ? 2 : 1);
+    if (lower) draw(lower, 13 - 3 * scale, scale);
+    const start = Math.round(cols / 9) + (arrow === 'left' ? -1 : 1);
+    glassArrow({
+        left: start, right: cols - start - 1, y: rows - 2, point: 7,
+        tail: arrow === 'left' ? 8 : 7,
+    }, arrow, cut);
+    const joints = { field: .083, letter: .058 };
+    return { ...bounds, glass: { pitch: bounds.glass.pitch, joints } };
+}
+
 export function transfer(
     design: Design, { arrow, setting }: Extract<Frame, { form: 'transfer' }>, pitch: number, tile: PlaceTile,
 ) {
     const rows = transferRows(setting, design);
+    if (setting === 'underpass') return underpass(rows, arrow, pitch, tile);
     if (setting === 'inline') return inline(rows, design.layout === 'subtitle', arrow, pitch, tile);
     if (setting === 'steinway') return steinway(rows, arrow, pitch, tile);
     const street = setting === 'street';

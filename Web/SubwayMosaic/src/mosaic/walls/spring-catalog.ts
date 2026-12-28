@@ -1,5 +1,12 @@
 import { band } from './band.ts';
 
+const crossing = {
+    gap: 2, sides: 4, above: 6.9, below: 3,
+    aboveBand: { bond: 'running', gap: 1 },
+    repeat: { badge: 'SPRING', plaques: [{ at: 'center' }] },
+    edge: '#0b0f20', bandSurface: 'glazed', tubeHeight: 3.58,
+} as const;
+
 export const springWalls = {
     springSouth: band('Spring St · South end', 'Spring_Street_Station_Mosaic_Tile_002.jpg', '#153477', 1, {
         edge: '#0e1123', bandSurface: 'glazed', glaze: '#e9dfd3', sides: 3, below: 3,
@@ -78,6 +85,33 @@ export const springWalls = {
             key: { x: 2, y: 3.25, spreadX: 20, spreadY: 5.3, color: [.716, .72, .717] },
             fill: { x: -23, y: 2, spreadX: 2.63, spreadY: 4.8, color: [1.52, 1.55, 1.46] },
             bounce: { x: -7, y: 12.8, spreadX: 20, spreadY: 6.9, color: [.168, .166, .179] },
+        },
+    }),
+    springUptown: band('Spring St · To uptown trains', 'Spring_St_IND_td_(2018-11-15)_19_-_Uptown_Trains.jpg', '#001867', 1, {
+        ...crossing, glaze: '#d9cfc3',
+        vault: { height: 6, span: 14, offset: 0, finish: 'smoke' },
+        reflection: {
+            target: 'platform', tint: [.94, .96, 1.1],
+            main: { course: 1.68, power: 1.65, slope: -.014 },
+        },
+        illumination: {
+            ambient: .29,
+            key: { x: .8, y: -.8, spreadX: 9, spreadY: 5, color: [.55, .57, .58] },
+            fill: { x: 4.1, y: 1.8, spreadX: 8.7, spreadY: 6.5, color: [.083, .078, .069] },
+        },
+    }),
+    springDowntown: band('Spring St · To downtown trains', 'Spring_St_IND_td_(2018-11-15)_28_-_Downtown_Trains.jpg', '#001e8b', 1, {
+        ...crossing, glaze: '#eadfcb', stop: { after: -4 },
+        vault: { height: 6, span: 14, offset: -.88, finish: 'smoke' },
+        reflection: {
+            target: 'platform', tint: [.93, .95, 1.04],
+            spot: { center: 4.32, course: 2.1, spreadX: 3.38, spreadY: .38, power: 1.32 },
+            porcelain: { course: 2.15, power: 2.35, slope: .004 },
+        },
+        illumination: {
+            ambient: .127,
+            key: { x: -5.35, y: .5, spreadX: 7.1, spreadY: 6.1, color: [.76, .81, .84] },
+            fill: { x: -12.1, y: 1.2, spreadX: 4.3, spreadY: 5.8, color: [.21, .2, .22] },
         },
     }),
 };

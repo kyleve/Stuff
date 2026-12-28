@@ -24,7 +24,7 @@ export const springStreet = [
     }, 'White squares interrupt the blue band twice. They also replace three letters on the left and the point of the Vandam Street arrow. Edit the plaque or choose a complete arrow to restore them.'),
     study('A33', 'Spring St · Right arrow in 1999', subwayPhoto(755), {
         ...original, background: 'springRight', ...exit('SPRING', 'right'),
-        wear: .21, grout: '#c2b9b2', gloss: .42, light: .409,
+        wear: .21, grout: '#c2b9b2', gloss: .42, light: .41,
         colors: { field: '#221c34', outer: '#283274', letter: '#d6cecb' },
     }, 'Five white squares separate the small SPRING on the left from the name tablet. The arrow below points right. The brightest reflections sit on the upper rim.'),
     study('A33', 'Spring St · Gate in 2009', subwayPhoto(99850), {
@@ -32,4 +32,12 @@ export const springStreet = [
         wear: .21, grout: '#625e54', gloss: .53, light: .27,
         colors: { field: '#0b182e', outer: '#122c6d', letter: '#a7a59f' },
     }, 'Three white tiles separate the tablet and the plaque beside the gate. The arrow points left. A taller crop reveals the threshold and the round holes in the stone base.'),
+    study('A33', 'Spring St · Uptown trains', ['c0', 'Spring_St_IND_td_(2018-11-15)_19_-_Uptown_Trains.jpg'], ind('springUptown', 'UPTOWN TRAINS', {
+        tablet: 'indUnderpassRight', wear: .16, gloss: .5, light: .24, grout: '#7b7572',
+        colors: { field: '#030934', letter: '#d2ccbe' },
+    }), 'On the downtown platform, this arrow points right toward the stairs under the tracks. Twelve wall tiles span the opening. The SPRING plaque sits directly above it.'),
+    study('A33', 'Spring St · Downtown trains', ['6a', 'Spring_St_IND_td_(2018-11-15)_28_-_Downtown_Trains.jpg'], ind('springDowntown', 'DOWNTOWN TRAINS', {
+        tablet: 'indUnderpassLeft', wear: .17, gloss: .49, light: .28, grout: '#84745f',
+        colors: { field: '#020930', letter: '#d4cebb' },
+    }), 'Across the tracks, the name of the destination needs two more squares. The arrow points left and the blue band stops above the last letter of SPRING.'),
 ];

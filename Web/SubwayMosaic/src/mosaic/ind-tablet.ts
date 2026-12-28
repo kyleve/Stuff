@@ -52,10 +52,12 @@ export function indTablet(id: IndTablet, design: Design, place: PlaceTile) {
         };
         case 'penn': return { ...pennTablet(design, frame.border, indSquare, place), captionGrid: squares };
         case 'museum': return { ...museumTablet(design, indSquare, place), captionGrid: squares };
-        case 'transfer': return {
-            ...transfer(design, frame, passagePitch, place),
-            captionGrid: { width: passagePitch, height: passagePitch },
-        };
+        case 'transfer': {
+            // Spring Street's arrows sit in the same platform wall
+            // as the name tablet, with a six-square plaque above.
+            const pitch = frame.setting === 'underpass' ? indSquare : passagePitch;
+            return { ...transfer(design, frame, pitch, place), captionGrid: { width: pitch, height: pitch } };
+        }
         case 'stair': return {
             ...stairway(design, frame.arrow, passagePitch, place),
             captionGrid: { width: passagePitch, height: passagePitch },

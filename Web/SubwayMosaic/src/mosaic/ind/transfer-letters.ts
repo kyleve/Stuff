@@ -4,6 +4,7 @@ import { letterCuts } from '../ind-cuts.ts';
 import type { Frame } from './frames.ts';
 import { inlineLetter, inlineLine } from './inline-letters.ts';
 import { apex, exitSuffix, fourRowLetter } from './short-letters.ts';
+import { underpassCapital, underpassGap } from './underpass-letters.ts';
 import { steinwayCapital, steinwayGap } from './steinway-letters.ts';
 
 type Setting = Extract<Frame, { form: 'transfer' }>['setting'];
@@ -150,15 +151,18 @@ function transferLine(text: string, setting: Exclude<Setting, 'inline'>, stacked
     const street = setting === 'street';
     const narrow = setting === 'below' && !stacked;
     const steinway = setting === 'steinway';
+    const underpass = setting === 'underpass';
     function letter(key: string, small: boolean) {
         if (small) return conjunction(key, narrow || steinway);
         if (street && key === 'R') return inlineLetter(key, 6);
+        if (underpass) return underpassCapital(key) ?? capital(key, false);
         if (steinway) return steinwayCapital(key) ?? capital(key, false);
         return capital(key, narrow);
     }
     function letterGap(a: string, b: string, small: boolean) {
         if (steinway) return steinwayGap(a + b, stacked);
         if (small) return b === 'N' ? .5 : 1;
+        if (underpass) return underpassGap(a + b) ?? space(a, b, false);
         return space(a, b, street);
     }
     const letters = [];
@@ -171,7 +175,7 @@ function transferLine(text: string, setting: Exclude<Setting, 'inline'>, stacked
             // exit. The wall pointing to Road leaves room for a full R.
             const numbered = previous.length === 2;
             const gap = small || previous === 'AND' || numbered && word.startsWith('A') ? 2 :
-                numbered && word.startsWith('R') ? 5 : 3;
+                numbered && word.startsWith('R') ? 5 : underpass ? 3.5 : 3;
             letters.push({ key: ' ', x: width, glyph: { width: gap, face: [] } });
             width += gap;
         }

@@ -27,7 +27,9 @@ function description(design: Artwork) {
             case 'penn': return 'Penn Station tablet';
             case 'crosstown': return 'Crosstown tablet';
             case 'museum': return 'Museum tablet';
+            case 'downtown': return 'Downtown tablet';
             case 'transfer':
+                if (frame.setting === 'underpass') return 'Underpass arrow';
                 if (frame.setting === 'inline') return 'Inline arrow';
                 return frame.setting === 'street' ? 'Street exit' : 'Mezzanine arrow';
             case 'stair': return 'Stairway arrow';
@@ -129,7 +131,7 @@ export const collections: Collection[] = [
     },
     {
         name: 'Spring St · Sixth Avenue',
-        note: 'C E · Compare the blue frames and the lettering at opposite ends of the same station.',
+        note: 'C E · Compare the name tablets at both ends and the arrows above the underpass.',
         history: true,
         includes: item => item.stop === 'A33',
     },
@@ -165,7 +167,8 @@ export const collections: Collection[] = [
 // The same pass through the mezzanines appears in the library
 // and on the map, including both walls of a single passage.
 function mezzanine({ design }: Example) {
-    return !('kind' in design) && indFrame(design.tablet)?.form === 'transfer';
+    const frame = !('kind' in design) && indFrame(design.tablet);
+    return !!frame && frame.form === 'transfer' && frame.setting !== 'underpass';
 }
 
 export const series: Collection[] = [

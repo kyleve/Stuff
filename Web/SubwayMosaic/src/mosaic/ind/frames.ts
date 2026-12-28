@@ -43,7 +43,7 @@ export type Frame = {
     | { form: 'passage'; shaft: 'split' | 'below'; arrow: 'left' | 'right' }
     | { form: 'guide'; arrow: 'left' | 'right' }
     | { form: 'stair'; arrow: StairArrow }
-    | { form: 'transfer'; setting: 'below' | 'street' | 'inline' | 'steinway'; arrow: 'left' | 'right' }
+    | { form: 'transfer'; setting: 'below' | 'street' | 'inline' | 'steinway' | 'underpass'; arrow: 'left' | 'right' }
     | { form: 'museum' | 'marker' | 'ribbon' }
 );
 
@@ -140,6 +140,8 @@ const frames = {
     indStairRight: { title: 'Stairway arrow right', form: 'stair', arrow: 'right' },
     indStairBoth: { title: 'Stairway double arrow', form: 'stair', arrow: 'both' },
     indStairShort: { title: 'Compact double arrow', form: 'stair', arrow: 'compact' },
+    indUnderpassLeft: { title: 'Underpass arrow left', form: 'transfer', setting: 'underpass', arrow: 'left', finish: 'fine' },
+    indUnderpassRight: { title: 'Underpass arrow right', form: 'transfer', setting: 'underpass', arrow: 'right', finish: 'fine' },
     indTransferLeft: { title: 'Mezzanine arrow left', form: 'transfer', setting: 'below', arrow: 'left' },
     indTransferRight: { title: 'Mezzanine arrow right', form: 'transfer', setting: 'below', arrow: 'right' },
     indSteinwayLeft: { title: 'Steinway arrow left', form: 'transfer', setting: 'steinway', arrow: 'left' },

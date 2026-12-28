@@ -126,6 +126,8 @@ renderings('IND Spring Street', {
     springVandam: 'mosaic/Spring St · Vandam in 2007',
     springRight: 'mosaic/Spring St · Right arrow in 1999',
     springGate: 'mosaic/Spring St · Gate in 2009',
+    springUptown: 'mosaic/Spring St · Uptown trains',
+    springDowntown: 'mosaic/Spring St · Downtown trains',
 });
 
 renderings('IND Penn Station', {
