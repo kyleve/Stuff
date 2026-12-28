@@ -3,6 +3,7 @@ import { captionLetters } from './caption.ts';
 import { ribbonLine } from './ribbon-letters.ts';
 import { pierLine } from './pier-letters.ts';
 import { markerLine } from './ind-marker.ts';
+import { stairLine } from './ind-stairs.ts';
 import { guideLine } from './ind-guide.ts';
 import {
     canarsieArrow, indForm, isCanarsie, isIndTablet, lettering, maxLength, trackPanelFrame,
@@ -123,12 +124,15 @@ interface Measure {
 
 function measureLine(text: string, design: Lettering): Measure {
     if (design.tablet === 'mosaicPier') return pierLine(text);
-    switch (indForm(design.tablet)) {
+    const form = indForm(design.tablet);
+    switch (form) {
         case 'ribbon': return ribbonLine(text);
         case 'marker': return markerLine(text);
         case 'squares': return captionLetters(text);
         case 'guide': return guideLine(text);
-        default: return nameLine(text, design);
+        case 'stair': return stairLine(text);
+        case 'name': case undefined: return nameLine(text, design);
+        default: return form satisfies never;
     }
 }
 

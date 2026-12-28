@@ -1,26 +1,25 @@
 import { rectangle } from '../../rendering/geometry.ts';
-import { indSquare as pitch } from '../ind-tablet.ts';
 import type { View } from '../layout.ts';
 import { fossil } from './fossils.ts';
 import { wallTile, type WallContext, type WallSubject } from './geometry.ts';
 import { hospital, hospitalEdge } from './hospital.ts';
 import { indWalls, type IndWall } from './ind-catalog.ts';
 
-function stoneTop({ sign, bounds }: WallSubject) {
+function stoneTop({ sign, bounds }: WallSubject, pitch: number) {
     const bottom = Math.max(sign.y + sign.height + 8 * pitch, bounds.y + bounds.height + 2 * pitch);
     return sign.y + Math.ceil((bottom - sign.y) / pitch) * pitch;
 }
 
 export function indArea(id: IndWall, subject: WallSubject): View {
     const { sign, bounds } = subject;
-    const { rows, gap, grid } = indWalls[id];
+    const { rows, gap, grid, pitch } = indWalls[id];
     const margin = (id === 'museum' ? 10 : id === 'penn' || id === 'seventh' ? 6 : 1) * pitch;
     const courses = id === 'museum' || id === 'penn' ? 1 : rows + 1;
     const spacing = gap * wallTile({ grid, pitch: 1 }).height;
     const y = sign.y - (spacing + courses) * pitch;
     const wallEnd = bounds.x + bounds.width;
     const floor = bounds.y + bounds.height;
-    const bottom = id === 'museum' ? stoneTop(subject) + 2 * pitch :
+    const bottom = id === 'museum' ? stoneTop(subject, pitch) + 2 * pitch :
         (id === 'elmhurstHospital' ? Math.max(floor, sign.y + 3 * pitch) : floor) + pitch;
     const limit = id === 'seventh' ? Math.max(bottom, sign.y + sign.height + 4 * pitch) : bottom;
     const right = id === 'elmhurstHospital' ? hospitalEdge(subject) + 15 * pitch : wallEnd;
@@ -29,7 +28,7 @@ export function indArea(id: IndWall, subject: WallSubject): View {
 
 export function indWall(id: IndWall, context: WallContext) {
     const { sign, area, crop, tile } = context;
-    const { rows, edge, fill } = indWalls[id];
+    const { rows, edge, fill, pitch } = indWalls[id];
     // At Penn the band meets the black frame on either side of the name.
     // https://commons.wikimedia.org/wiki/File:34_Street_IND_wall_vc.jpg
     const y = id === 'penn' ? sign.y + 1.5 * pitch : area.y;
@@ -54,7 +53,7 @@ export function indWall(id: IndWall, context: WallContext) {
         // The lower wall opens up three white courses below the plaque.
         const x = sign.x + sign.width / 2 - 4 * pitch;
         const top = sign.y + sign.height + 3 * pitch;
-        const bottom = stoneTop(context);
+        const bottom = stoneTop(context, pitch);
         tile(rectangle(x, top, 8 * pitch, bottom - top), '#161518', -1);
         tile(rectangle(x, top, 8 * pitch, .3 * pitch), '#08080a');
     }
@@ -65,14 +64,14 @@ export function indWall(id: IndWall, context: WallContext) {
         fossil('right', area.x + area.width - 5 * pitch, sign.y + 3.5 * pitch, 8.5 * pitch, tile);
     }
     if (id === 'elmhurstHospital') hospital(context);
-    stoneBase(context);
+    stoneBase(context, pitch);
 }
 
 // The wall ends on a stone curb. Tall wallpaper crops can also reveal
 // the larger square paving slabs below it.
-function stoneBase(context: WallContext) {
+function stoneBase(context: WallContext, pitch: number) {
     const { crop, sign, tile } = context;
-    const top = stoneTop(context);
+    const top = stoneTop(context, pitch);
     const floor = crop.y + crop.height;
     if (top >= floor) return;
     const width = 6 * pitch;

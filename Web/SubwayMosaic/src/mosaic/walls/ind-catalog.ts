@@ -1,3 +1,5 @@
+import { indSquare, passagePitch } from './geometry.ts';
+
 const commons = 'https://commons.wikimedia.org/wiki/File:';
 const black = '#17171a';
 
@@ -5,10 +7,10 @@ const black = '#17171a';
 // Photographs show the glaze as installed, including later replacements.
 // https://www.nycsubway.org/wiki/IND_Station_Tile_Colors
 function band(title: string, file: string, fill: string, palette: number, options: {
-    rows?: number; gap?: number; edge?: string; grid?: 'square' | 'longBrick';
+    rows?: number; gap?: number; edge?: string; pitch?: number; grid?: 'square' | 'longBrick';
 } = {}) {
-    const { rows = 2, gap = 1, edge = black, grid = 'square' } = options;
-    return { title, photo: file.startsWith('https:') ? file : commons + file, fill, palette, rows, gap, edge, grid };
+    const { rows = 2, gap = 1, edge = black, pitch = indSquare, grid = 'square' } = options;
+    return { title, photo: file.startsWith('https:') ? file : commons + file, fill, palette, rows, gap, edge, grid, pitch };
 }
 
 export const indWalls = {
@@ -18,6 +20,10 @@ export const indWalls = {
     maize: band('Nostrand Av', 'IND_Fulton_Nostrand_Avenue_Mosaic_Name_Tablet.jpg', '#d99220', 4, { edge: '#743a23', rows: 3 }),
 
     // Concourse
+    stairs170: band('170 St · Stairs', '170th_Street_Station_02.jpg', '#c26d29', 4,
+        { pitch: passagePitch, grid: 'longBrick' }),
+    stairs174: band('174–175 Sts · Mezzanine', '174th–175th_Streets_IND_Concourse;_Fenced_West_Mosaic.jpg', '#c1893b', 4,
+        { pitch: passagePitch, gap: 0 }),
     eighth155: band('155 St · Eighth Av', '155_plat_8th_Av_IND_jeh.JPG', '#b86e16', 4, { grid: 'longBrick', gap: 2 }),
     river: band('161 St · River Av', '161st_Street_Mosaic_Tile.jpg', '#bb741a', 4),
     grandConcourse: band('167 St · 170 St', 'IND_Concourse_Line_-_East_167th_Street_Station.jpg', '#be6824', 4, { grid: 'longBrick', gap: 2 }),

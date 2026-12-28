@@ -1,6 +1,5 @@
 import { rectangle, type Point } from '../../rendering/geometry.ts';
-import { indSquare as pitch } from '../ind-tablet.ts';
-import { wallTile, type Wall, type WallContext, type WallSubject } from './geometry.ts';
+import { indSquare as pitch, wallTile, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 
 const grid = { grid: 'upright', pitch } as const;
 const row = wallTile(grid).height;

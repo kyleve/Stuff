@@ -1,6 +1,5 @@
 import { random, rectangle, type Polygon } from '../../rendering/geometry.ts';
-import { indSquare as pitch } from '../ind-tablet.ts';
-import type { WallContext, WallSubject } from './geometry.ts';
+import { indSquare as pitch, type WallContext, type WallSubject } from './geometry.ts';
 
 // Traces of square lettering on a patch of discolored tiles immediately
 // beside the blue tablet. The small line starts under the Y in CITY.

@@ -151,6 +151,9 @@ function paintTiles(
     const lightCenter = box.x + box.width * 0.42;
     const falloff = 2 / max(132, box.width);
     const ind = style === 'ind';
+    // On the small stairway signs a glass square can cover nearly twice
+    // the usual width. Keep the joint and convex glaze in tile units.
+    const { glassPitch } = mosaic;
     const scale = 1 / pitch;
     const plaque = mosaic.design.motif === 'beaver' || mosaic.design.motif === 'stockade';
     const track = wallVisible && isTrackWall(backgroundFor(mosaic.design));
@@ -160,7 +163,7 @@ function paintTiles(
     const shadow = Math.max(1, Math.round(pitch * 0.48));
     // At preview size a piece can be only three pixels wide. Broaden
     // the reflected line as it shrinks, reducing its peak at the same time.
-    const blur = .14 + .45 / pitch;
+    const blur = .14 + .45 / (pitch * glassPitch);
     const tube = (relief?.stripPower ?? 0) * Math.sqrt(.14 / blur);
     const glassLight = tube * (ind ? .5 : .26);
     const borderLight = tube * (ind ? .36 : .16);
@@ -197,8 +200,9 @@ function paintTiles(
             const chip = wear * max(0, rough + fleck - 0.39) * 0.29;
             const glass = !large && !cast;
             const joint = (glass ? .044 : large ? .06 : .03) + rough * .028 + fleck * .016 + cloud * .012 + chip;
-            const rim = d[i] * scale - joint;
-            const amount = clamp(0.5 + rim * min(49, pitch * 1.03));
+            const unit = glass ? glassPitch : 1;
+            const rim = d[i] * scale / unit - joint;
+            const amount = clamp(0.5 + rim * min(49, pitch * unit * 1.03));
             const edge = 1 - clamp(rim / (cast ? 0.25 : large ? 0.125 : 0.065));
             let bevel = 0;
             if (edge > 0 && col > 0 && col + 1 < width && row > 0 && row + 1 < height) {
@@ -206,8 +210,8 @@ function paintTiles(
                 bevel = edge * (normal * (normal > 0 ? 67 : 30) - 16);
             }
             if (finish?.(tile, i, x, y, edge, bevel, cloud, rough, fleck, dust, offCenter)) continue;
-            const u = cast ? clamp((x - tile.x) / 24 + .5) - .5 : (x - tile.x) / (large ? 6 : 1);
-            const v = cast ? clamp((y - tile.y) / 16 + .5) - .5 : (y - tile.y) / (large ? 4 : 1);
+            const u = cast ? clamp((x - tile.x) / 24 + .5) - .5 : (x - tile.x) / (large ? 6 : unit);
+            const v = cast ? clamp((y - tile.y) / 16 + .5) - .5 : (y - tile.y) / (large ? 4 : unit);
             const light = overhead - .06 * offCenter ** 2 + .071 * noise(x * 0.078, y * 0.089);
             const edgeDistance = max(-x, x - mosaic.width, -y, y - mosaic.height);
             const patina = clamp((noise(x * 0.22 - 21, y * 0.21) + 0.03) * 2) * wear;
@@ -227,16 +231,28 @@ function paintTiles(
                     const slope = v + .18 * tile.tiltY + .12 * u * tile.tiltX + .09 * cloud;
                     glaze += borderLight * (.19 + tile.gloss) * clamp(1 - abs(slope - .41) * 2.6) ** 2 * (1 - edge);
                 }
-            } else if (glass && glassLight && y < 18) {
+            } else if (glass && glassLight && y < 18 * glassPitch) {
                 // Each small glass face is slightly convex. Where its slope
                 // reflects the tube it catches a short, broken ribbon of light.
                 // Evaluate it in tile space before a small preview loses the curve.
                 const skew = .54 * tile.tiltY + .26 * u * tile.tiltX + .042 * rough + .078 * u * u;
-                const ray = v + skew + .012 * (y + mosaic.inset + 1.8);
+                const ray = v + skew + .012 * (y + mosaic.inset + 1.8) / glassPitch
+                    + (glassPitch - 1) * (.24 * cloud + .09 * rough + u * tile.tiltX * .35);
                 const line = clamp(1 - abs(ray) / blur);
-                const envelope = clamp(1 - abs(y + 1.2 * cloud - 2.4) * .065);
-                glaze += glassLight * envelope ** 2 * (.11 + 1.4 * tile.gloss ** 2)
+                const envelope = clamp(1 - abs(y / glassPitch + 1.2 * cloud - 2.4) * .065);
+                glaze += glassLight / glassPitch * envelope ** 2 * (.11 + 1.4 * tile.gloss ** 2)
                     * (.055 + 1.65 * line) * (1 - .9 * edge);
+                if (glassPitch > 1) {
+                    // The larger faces resolve the reflected fixture at
+                    // either side of the stairs and the rounded edges of
+                    // each piece. A tilted tile moves its own highlight.
+                    const side = x / mosaic.width - .5;
+                    const dx = abs(side + .42 * u + .24 * tile.tiltX) - .43;
+                    const dy = ray + .29 * (y / mosaic.height - .5);
+                    const spot = clamp(1 - 15 * dx * dx - 8 * dy * dy);
+                    glaze += glassLight * (glassPitch - 1) * (1 - edge) *
+                        (.16 + 1.83 * tile.gloss ** 2) * spot ** 3;
+                }
             }
             if (raised && row >= shadow && col >= shadow / 3) {
                 // The same relief drives the 3D height map and casts a short

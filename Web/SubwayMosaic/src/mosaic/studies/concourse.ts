@@ -1,3 +1,4 @@
+import type { Design } from '../design.ts';
 import { laterTilework, study } from '../study.ts';
 import { exit, ind } from './ind.ts';
 
@@ -15,6 +16,23 @@ const fordham = ind('fordham', 'FORDHAM RD.', {
     tablet: 'indMixed', colors: { field: '#191621', outer: '#3c3051', accent: '#69523d', letter: '#f2ede5' },
 });
 
+const stairs = {
+    river: '#873919', east170: '#9c3615', east174: '#8e5427',
+    fordham: '#341e25', kingsbridge: '#192041', bedfordPark: '#1b4c31',
+};
+
+function stair(
+    station: keyof typeof stairs, text: string, arrow: 'left' | 'right' | 'both',
+    background: Design['background'] = 'stairHall',
+): Design {
+    const tablet = arrow === 'left' ? 'indStairLeft' : arrow === 'right' ? 'indStairRight' : 'indStairBoth';
+    return {
+        style: 'ind', tablet, background, text, palette: 0, wear: .37,
+        colors: { field: stairs[station], letter: '#f2ecdc' },
+        ...(station === 'east170' ? { grout: '#a08d76', gloss: .59 } : {}),
+    };
+}
+
 export const concourseLine = [
     study('D12', '155 St · Eighth Av', ['3e', 'IND_Concourse_155th_Street_Mosaic.jpg'],
         ind('eighth155', '155TH ST.-8TH AVE.', name),
@@ -25,6 +43,15 @@ export const concourseLine = [
     study('D11', '161 St · River Av', ['f3', '161st_St_Yankee_Stadium_td_(2019-01-24)_15_-_IND.jpg'],
         ind('river', '161ST ST.-RIVER AVE.', name),
         'At Yankee Stadium, the mosaic gives the cross street, River Avenue. A short rule sits under the first ST.'),
+    study('D11', '161 St · Uptown', ['89', '161st_St_Yankee_Stadium_td_(2019-01-24)_08_-_IND_Uptown.jpg'],
+        stair('river', 'UPTOWN', 'right'),
+        'In the passage, UPTOWN fits on two courses of wall tile. A row of small white squares forms the shaft under the word.'),
+    study('D11', '161 St · Downtown', ['0a', '161st_St_Yankee_Stadium_td_(2019-01-24)_16_-_IND_Downtown.jpg'],
+        stair('river', 'DOWNTOWN', 'right'),
+        'Another wall points right to downtown trains. The two Ws use almost twice the width of the other letters.'),
+    study('D11', '161 St · To street', ['71', '161st_St_Yankee_Stadium_td_(2019-01-24)_17_-_IND.jpg'],
+        stair('river', 'TO STREET', 'right'),
+        'The small TO occupies four rows of glass. The letters in STREET are six pieces high.'),
     study('D10', '167 St · McClellan St', ['0b', 'Reopening_of_167_St_on_the_B,_D_lines_(46701858951).jpg'],
         { ...east167, ...exit('MCCLELLAN ST', 'right') },
         'The first c is small on its own black tile. A full blank tile separates McClellan from ST before the right arrow.', laterTilework),
@@ -37,12 +64,27 @@ export const concourseLine = [
     study('D09', '170 St · Name tablet', ['73', '170th_Street_Station_09.jpg'],
         east170,
         'Another panel has no arrow beneath it. The amber stripe runs above the two short white courses.', laterTilework),
+    study('D09', '170 St · Double arrow', ['e7', '170th_Street_Station_02.jpg'],
+        stair('east170', '170TH ST.', 'both', 'stairs170'),
+        'Across four courses of white brick, the orange mosaic points both ways. The underline beneath TH is six pieces long.'),
     study('D08', '174–175 Sts · 174 St exit', ['a2', '174th_175th_Street_Station_Mosaic_Tile.jpg'],
         ind('concourse174', '174TH-175TH ST.', { ...name, ...exit('174TH ST', 'right') }),
         'The white wall returns to a square grid. An amber frame encloses both numbers, with 174 alone on the right-pointing strip.'),
     study('D08', '174–175 Sts · 175 St exit', ['98', '174th–175th_Streets_IND_Concourse_175th_Mosaics.jpg'],
         ind('concourse174', '174TH-175TH ST.', { ...name, ...exit('175TH ST', 'left') }),
         'One street north, both numbers remain in the tablet. The separate arrow now points left to 175th Street.'),
+    study('D08', '174–175 Sts · Up Town trains', ['1b', '174th–175th_Streets_IND_Concourse;_Up_Town_Trains.jpg'],
+        stair('east174', 'UP TOWN TRAINS', 'left'),
+        'The lettering leaves a gap between UP and TOWN. Look below the U for the narrow point of the left arrow.'),
+    study('D08', '174–175 Sts · Downtown trains', ['d0', '174th–175th_Streets_IND_Concourse;_Downtown_Trains.jpg'],
+        stair('east174', 'DOWNTOWN TRAINS', 'right'),
+        'DOWNTOWN runs together here. The broad tail starts below the first O and the point faces right.'),
+    study('D08', '174–175 Sts · East side', ['34', '174th–175th_Streets_IND_Concourse;_East_Side_Mosaic.jpg'],
+        stair('east174', 'EAST SIDE OF CONCOURSE', 'right', 'stairs174'),
+        'The warm brown field meets the black edge of the amber stripe. The arrow points right to the east side of the street.'),
+    study('D08', '174–175 Sts · West side', ['35', '174th–175th_Streets_IND_Concourse;_West_Side_Mosaic.jpg'],
+        stair('east174', 'WEST SIDE OF CONCOURSE', 'left'),
+        'In another part of the mezzanine, white tile surrounds the brown glass. The west side arrow points left.'),
     study('D07', 'Tremont Av', {
         source: 'https://www.nycsubway.org/perl/show?870',
         photoUrl: 'https://images.cf.nycsubway.org/images/i1/img_870.jpg',
@@ -69,12 +111,27 @@ export const concourseLine = [
     study('D05', 'Fordham Rd · Tile caption', ['79', 'IND_Fordham_Road_Tile_Caption.jpg'],
         ind('fordham', 'FORDHAM', caption),
         'The caption ends at the M. Above it, the violet field meets the black edging in half-height tiles.'),
+    study('D05', 'Fordham Rd · Change booth', ['6c', 'IND_Fordham_Road_14.JPG'],
+        stair('fordham', 'CHANGE BOOTH', 'right'),
+        'Beyond the turnstile, a short arrow points right to the change booth. The round backs of the two Os sit side by side.'),
     study('D04', 'Kingsbridge Rd', ['05', 'IND_Kingsbridge_Rd_14.JPG'],
         ind('kingsbridge', 'KINGSBRIDGE', caption),
         'Eleven black tiles spell out Kingsbridge under the blue band. The narrow I takes up the same square as the wide K.'),
+    study('D04', 'Kingsbridge Rd · East side', ['cd', 'IND_Kingsbridge_Rd_02.JPG'],
+        stair('kingsbridge', 'EAST SIDE OF CONCOURSE', 'right'),
+        'The same phrase appears at 174–175 Sts in brown. At Kingsbridge Road the field is dark blue.'),
+    study('D04', 'Kingsbridge Rd · Downtown trains', ['15', 'IND_Kingsbridge_Rd_09.JPG'],
+        stair('kingsbridge', 'DOWNTOWN TRAINS', 'left'),
+        'The arrow points left toward the stairway. A pipe crosses the tops of several letters in the reference.'),
     study('D03', 'Bedford Park Blvd', ['b9', 'Bedford_Pk_Blvd_IND_td_(2019-03-29)_13.jpg'],
         ind('bedfordPark', 'BEDFORD', caption),
         'The long green band crosses the station. Only the first word of the name appears in the black squares below.'),
+    study('D03', 'Bedford Park Blvd · West side', ['b3', 'Bedford_Pk_Blvd_IND_03.jpg'],
+        stair('bedfordPark', 'WEST SIDE OF CONCOURSE', 'right'),
+        'A long right arrow follows the handrail toward the stairs. The green glass turns around the white letters.'),
+    study('D03', 'Bedford Park Blvd · East side', ['c3', 'Bedford_Pk_Blvd_IND_td_(2019-03-29)_05.jpg'],
+        stair('bedfordPark', 'EAST SIDE OF CONCOURSE', 'right'),
+        'On a different wall the east side arrow also points right. A bright red pipe runs over it in the photograph.'),
     study('D01', 'Norwood · 205 St', ['0c', 'IND_Norwood-205th_Street_Tile_Caption.jpg'],
         ind('norwood', '205', caption),
         'The last stop uses three white numerals. Blue-green half tiles frame two full courses of olive.'),

@@ -6,11 +6,9 @@ import { isCanarsieWall, isTrackWall } from './canarsie-catalog.ts';
 import { canarsieWall, trackWall } from './canarsie.ts';
 import { pierWall } from './bushwick.ts';
 import { dualArea, dualWall } from './dual.ts';
-import { wallTile, type Wall, type WallContext, type WallSubject } from './geometry.ts';
+import { indSquare, passagePitch, wallTile, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 import { fifthAvenue } from './fifth.ts';
 import { jamaica } from './jamaica.ts';
-import { passagePitch } from '../ind-guide.ts';
-import { indSquare } from '../ind-tablet.ts';
 import { indWalls } from './ind-catalog.ts';
 import { indArea, indWall } from './ind.ts';
 import { originalArea, originalWall } from './original.ts';
@@ -66,6 +64,7 @@ export function stationWall(design: Design, subject: WallSubject): Wall {
     switch (id) {
         case 'fifthLower': case 'fifthUpper': return fifthAvenue(design, subject);
         case 'jamaicaPlatform': return jamaica(subject);
+        case 'stairHall': return { area: bounds, grid: 'square', pitch: passagePitch };
         case 'jamaicaPassage': return { area: bounds, grid: 'upright', pitch: passagePitch };
         case 'bushwickPier': return pierWall(subject);
         case 'caravels':
@@ -97,7 +96,10 @@ export function stationWall(design: Design, subject: WallSubject): Wall {
                 draw: context => dualWall(id, context),
             };
         default:
-            return { area: indArea(id, subject), grid: indWalls[id].grid, pitch: indSquare, draw: context => indWall(id, context) };
+            return {
+                area: indArea(id, subject), grid: indWalls[id].grid, pitch: indWalls[id].pitch,
+                draw: context => indWall(id, context),
+            };
     }
 }
 

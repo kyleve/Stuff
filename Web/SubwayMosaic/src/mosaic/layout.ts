@@ -37,6 +37,7 @@ export interface Mosaic {
     bounds: View;
     wallArea: View;
     wallTile: Size;
+    glassPitch: number;
     backing: View[];
     frame: ExportFrame;
 }
@@ -135,7 +136,8 @@ function groutBed({ x, y, width, height }: View): View {
 function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 'paint' | 'wall') {
     const backdrop = layer === 'wall';
     const finish = random(156);
-    const fieldTint = indForm(design.tablet) === 'guide' ? .42 : design.tablet === 'indSoldier' ? .58 : 1;
+    const form = indForm(design.tablet);
+    const fieldTint = form === 'guide' ? .42 : design.tablet === 'indSoldier' ? .58 : 1;
     const irregularity = design.style === 'ind' ? 0.42 : 1;
     const batch = !backdrop && isCanarsie(design.tablet) ? mixedGlass(colors, design.tablet) : undefined;
     // Distorting shared corners in world space keeps adjacent pieces together.
@@ -154,7 +156,13 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
         // tinting each segment independently where two curves meet.
         const ink = layer === 'paint' && material === 'letter' && elevation > 0;
         const tint = ink ? 0 : material === 'field' ? fieldTint : material === 'letter' || material === 'wall' || material === 'porcelain' ? 0.52 : 1;
-        const shade = (dice() + dice() - 1) * 19 * tint;
+        // The orange double arrow has broad patches of light and dark
+        // glass. The darker station stairways have more uniform batches.
+        const variation = form === 'stair' && material === 'field'
+            ? design.tablet === 'indStairBoth' ? 1 : .35
+            : 0;
+        const batchShade = variation ? noise(.081 * x, .11 * y) * 94 * variation : 0;
+        const shade = batchShade + (dice() + dice() - 1) * (19 + 18 * variation) * tint;
         const hue = (dice() - 0.5) * 13 * tint;
         const hex = parseInt(color.slice(1), 16);
         const rgb: Tile['rgb'] = [(hex >> 16) + shade + hue, ((hex >> 8) & 255) + shade, (hex & 255) + shade - hue];
@@ -271,7 +279,7 @@ export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
     const pattern = stationWall(design, subject);
     const mosaic = {
         design, tiles, width, height, inset, bounds: subject.bounds, backing, frame,
-        wallArea: pattern.area, wallTile: wallTile(pattern),
+        wallArea: pattern.area, wallTile: wallTile(pattern), glassPitch: tablet.glassPitch ?? 1,
     };
     const wall: Tile[] = [];
     const backdrop = placer(wall, colors, design, 'wall');

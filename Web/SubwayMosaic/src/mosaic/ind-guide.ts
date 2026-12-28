@@ -1,42 +1,14 @@
 import { rectangle, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
 import type { Design } from './design.ts';
+import { inlay, letterCuts } from './ind-cuts.ts';
 import { indGlyph } from './ind.ts';
+import { passagePitch } from './walls/geometry.ts';
 
 // The Jamaica concourse panel fills twelve upright tiles by two. Its
 // eight-course letters use much finer glass than the plum field behind them.
 // https://forgotten-ny.com/2025/07/passionist-retreat-house-sign/
-export const passagePitch = 9;
-
 function guideGlyph(key: string) {
-    const face: Polygon[] = [];
-    function box(x: number, y: number, w: number, h: number) {
-        const cols = Math.round(w), rows = Math.round(h);
-        for (let i = 0; i < cols; i++) {
-            for (let j = 0; j < rows; j++) face.push(rectangle(x + i * w / cols, y + j * h / rows, w / cols, h / rows));
-        }
-    }
-    function stroke(steps: number, lanes: number, cut: (t: number) => [Point, Point]) {
-        let [a, b] = cut(0);
-        for (let i = 1; i <= steps; i++) {
-            const [c, d] = cut(i / steps);
-            if (lanes === 1) face.push([a, b, d, c]);
-            else {
-                const p = middle(a, b), q = middle(c, d);
-                face.push([a, p, q, c], [p, b, d, q]);
-            }
-            a = c;
-            b = d;
-        }
-    }
-    function middle([x, y]: Point, [u, v]: Point): Point {
-        return [(x + u) / 2, (y + v) / 2];
-    }
-    function slash(x: number, y: number, u: number, v: number, w: number) {
-        stroke(Math.round(Math.hypot(u - x, v - y)), Math.round(w), t => {
-            const left = x + t * (u - x), top = y + t * (v - y);
-            return [[left, top], [left + w, top]];
-        });
-    }
+    const { face, glyph, box, slash, stroke } = letterCuts();
     // The photos show double vertical strokes and single horizontal strokes.
     // Change the width smoothly through each quarter of a bowl.
     function corner(x: number, y: number, left: boolean, top: boolean) {
@@ -52,7 +24,6 @@ function guideGlyph(key: string) {
         corner(3.55, y, false, top);
         box(2.45, top ? 0 : 7, 1.1, 1);
     }
-    function glyph(width: number) { return { face, width }; }
 
     switch (key) {
         case 'M':
@@ -206,14 +177,7 @@ export function concourse(design: Design, place: PlaceTile) {
             place(rectangle(col * width / cols, row * height / 20, width / cols, height / 20), 'field');
         }
     }
-    function line({ letters, width: length }: ReturnType<typeof guideLine>, top: number, scale: number) {
-        const left = (width - length * unit * scale) / 2;
-        for (const { x, glyph } of letters) {
-            for (const shape of glyph.face) {
-                place(shape.map(([u, v]) => [left + (x + u) * unit * scale, (top + v * scale) * unit]), 'letter');
-            }
-        }
-    }
+    const line = inlay(width, unit, place);
     line(first, second ? 5.5 : 10, 1);
     if (second) line(second, 15.25 + 4 * (1 - lower), lower);
 

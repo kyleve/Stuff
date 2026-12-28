@@ -102,6 +102,7 @@ function strip(design: Design, tabletWidth: number) {
 export interface TabletLayout extends Size {
     inset: number;
     directionWidth?: number;
+    glassPitch?: number;
     captionGrid?: Size & { gap?: number };
 }
 

@@ -20,6 +20,7 @@ function description(design: Artwork) {
         if (design.tablet === 'pillar') return 'Stacked enamel plate';
         switch (indForm(design.tablet)) {
             case 'guide': return 'Concourse arrow';
+            case 'stair': return 'Stairway arrow';
             case 'ribbon': return 'Mixed-case ribbon';
             case 'marker': return 'Trackside plaque';
             case 'squares': return 'IND tile caption';

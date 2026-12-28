@@ -1,15 +1,15 @@
 import { random, rectangle, type PlaceTile } from '../rendering/geometry.ts';
 import { captionName } from './caption.ts';
 import { indForm, type Design, type IndTablet } from './design.ts';
-import { wallTile } from './walls/geometry.ts';
-import { concourse, passagePitch } from './ind-guide.ts';
+import { indSquare, passagePitch, wallTile } from './walls/geometry.ts';
+import { concourse } from './ind-guide.ts';
 import { ribbon, ribbonPitch } from './ribbon.ts';
+import { stairway } from './ind-stairs.ts';
 import { marker } from './ind-marker.ts';
 import { indPitch } from './ind.ts';
 import { nameLine, placeLine } from './lines.ts';
 import { surround } from './surround.ts';
 
-export const indSquare = 5.8;
 const squares = { width: indSquare, height: indSquare };
 const shortEdge = wallTile({ grid: 'longBrick', pitch: indSquare }).height;
 
@@ -25,14 +25,21 @@ function caption(design: Design, place: PlaceTile) {
 export function indTablet(frame: IndTablet, design: Design, place: PlaceTile) {
     // Directions are part of the editable foreground. Select their
     // grid with the tablet so switching walls never moves a painted cut.
-    switch (indForm(frame)) {
+    const form = indForm(frame);
+    switch (form) {
         case 'ribbon': return { ...ribbon(design, place), captionGrid: { width: ribbonPitch, height: ribbonPitch } };
         case 'marker': return {
             ...marker(design, indSquare, place),
             captionGrid: design.line2 ? squares : wallTile({ grid: 'upright', pitch: indSquare }),
         };
+        case 'stair': return {
+            ...stairway(design, passagePitch, place),
+            captionGrid: { width: passagePitch, height: passagePitch },
+        };
         case 'squares': return caption(design, place);
         case 'guide': return { ...concourse(design, place), captionGrid: wallTile({ grid: 'upright', pitch: passagePitch }) };
+        case 'name': case undefined: break;
+        default: return form satisfies never;
     }
     const first = nameLine(design.text, design);
     const second = design.line2 ? nameLine(design.line2, design) : undefined;
