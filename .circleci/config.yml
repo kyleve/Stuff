@@ -41,6 +41,14 @@ executors:
     docker:
       - image: cimg/python:3.12
     resource_class: small
+  linux-checks:
+    docker:
+      - image: cimg/python:3.12
+    resource_class: medium
+    environment:
+      GIT_LFS_SKIP_SMUDGE: "1"
+      MISE_NO_HOOKS: "1"
+      ASTRO_TELEMETRY_DISABLED: "1"
   m4-pro-medium:
     macos:
       xcode: "27.2"
@@ -105,6 +113,79 @@ commands:
             fi
             echo "Event $CI_EVENT, PR $CI_PR_NUMBER, configuration $CI_CONFIG_SHA, checkout $CI_CHECKOUT_SHA"
             git --no-replace-objects show -s --format='Tested %H with parents %P' HEAD --
+
+  prepare_mac_checks:
+    steps:
+      - checkout_without_lfs
+      - validate_build_environment
+      - restore_cache:
+          keys:
+            - mise-installs-v2-{{ arch }}-{{ checksum ".mise.toml" }}
+      - install_mise
+      - run:
+          name: Install pinned tools
+          command: |
+            mise trust .mise.toml
+            mise install
+            mise env -s bash >> "$BASH_ENV"
+      - save_cache:
+          key: mise-installs-v2-{{ arch }}-{{ checksum ".mise.toml" }}
+          paths:
+            - ~/.local/share/mise/installs
+
+  prepare_linux_checks:
+    steps:
+      - checkout_without_lfs
+      - run:
+          name: Install and verify mise for Linux
+          command: |
+            curl -fsSL --retry 2 -o /tmp/mise.tgz https://github.com/jdx/mise/releases/download/v2026.12.20/mise-v2026.12.20-linux-x64.tar.gz
+            echo '2c3a843e47389f2556cd09751e5f4b863f1e4c8ddfe8b50f83852853cfc6b200  /tmp/mise.tgz' | sha256sum -c -
+            tar -xzf /tmp/mise.tgz -C /tmp mise/bin/mise
+            echo 'export PATH="/tmp/mise/bin:$PATH"' >> "$BASH_ENV"
+            /tmp/mise/bin/mise trust .mise.toml
+
+  record_check:
+    parameters:
+      result: { type: string }
+    steps:
+      - run:
+          name: Record completion of << parameters.result >>
+          environment:
+            CONFIG_SHA: << pipeline.config.sha >>
+          command: |
+            set -eu
+            mkdir -p ci-test-build/checks
+            commit="$(git --no-replace-objects rev-parse HEAD)"
+            printf '%s %s %s %s\n' "$CIRCLE_WORKFLOW_ID" "$CIRCLE_WORKFLOW_JOB_ID" "$commit" "$CONFIG_SHA" \
+              > "ci-test-build/checks/<< parameters.result >>"
+
+  check:
+    parameters:
+      result: { type: string }
+      command: { type: string }
+      seconds: { type: integer, default: 1200 }
+    steps:
+      - run:
+          name: << parameters.result >>
+          no_output_timeout: 15m
+          environment:
+            CHECK_COMMAND: << parameters.command >>
+          command: |
+            set -eo pipefail
+            # The pinned tools are already on PATH. Nested shells must not
+            # reapply the worker's environment to subprocesses in test fixtures.
+            unset BASH_ENV
+            python3 -B -m Tools.CI.timeout << parameters.seconds >> /bin/bash -eo pipefail -c "$CHECK_COMMAND"
+      - record_check:
+          result: << parameters.result >>
+
+  share_checks:
+    steps:
+      - persist_to_workspace:
+          root: ci-test-build
+          paths:
+            - checks
 
   configure_test_workdir:
     parameters:
@@ -290,7 +371,7 @@ commands:
           name: << parameters.step_name >>
           no_output_timeout: 45m
           command: |
-            python3 -B -m Tools.CI.timeout << parameters.seconds >> /bin/bash -lc '<< parameters.command >>'
+            python3 -B -m Tools.CI.timeout << parameters.seconds >> /bin/bash -leo pipefail -c '<< parameters.command >>'
 
   export_test_results:
     parameters:
@@ -362,6 +443,202 @@ commands:
           destination: << parameters.artifact_name >>/diagnostics
 
 jobs:
+  lint-mac:
+    executor: m4-pro-medium
+    steps:
+      - prepare_mac_checks
+      - run: mise exec -- python -EsB -m Tools.Python.prepare
+      - check:
+          result: lint-mac
+          command: python3 -B -m Tools.CI.mac_lint
+      - share_checks
+
+  lint-web:
+    executor: linux-checks
+    parameters:
+      full: { type: boolean, default: true }
+    environment:
+      MISE_ENABLE_TOOLS: node,ruff,python,uv
+    steps:
+      - prepare_linux_checks
+      - run: mise install node ruff python uv
+      - run: mise exec -- npm ci
+      - check:
+          result: lint-web
+          command: mise exec -- npm run lint
+      - when:
+          condition: << parameters.full >>
+          steps:
+            - check:
+                result: lint-rules
+                command: mise exec -- npm run test:lint
+      - share_checks
+
+  models:
+    executor: linux-checks
+    steps:
+      - prepare_linux_checks
+      - check:
+          result: models
+          seconds: 2400
+          command: ./tla-check
+      - share_checks
+
+  architecture:
+    executor: m4-pro-medium
+    environment:
+      BUMPER_EVALUATION_TIMEOUT_SECONDS: "120"
+    steps:
+      - checkout_without_lfs
+      - validate_build_environment
+      - restore_cache:
+          keys:
+            - bumper-v1-{{ arch }}-{{ checksum "Package.resolved" }}
+      - check:
+          result: architecture
+          command: bash Tools/Architecture/bumper.sh
+      - share_checks
+      - save_cache:
+          key: bumper-v1-{{ arch }}-{{ checksum "Package.resolved" }}
+          paths:
+            - .build
+
+  test-tools:
+    executor: m4-pro-medium
+    environment:
+      VALIDATION_CONFIG_SHA: << pipeline.config.sha >>
+      ASTRO_TELEMETRY_DISABLED: "1"
+      RUNNER_TEMP: /tmp
+    steps:
+      - prepare_mac_checks
+      - run: mise exec -- python -EsB -m Tools.Python.prepare
+      - run: mise exec -- npm ci
+      - run: BUNDLE_PATH=vendor/bundle BUNDLE_FROZEN=true mise exec -- bundle install
+      - run: python3 -B -m Tools.Architecture.direct_imports
+      - run: mkdir -p ci-test-build/checks
+      - check:
+          result: test-tools
+          seconds: 1500
+          command: >-
+            Tools/Python/.venv/bin/python -EsB -m Tools.Testing.tool_tests
+            --report "ci-test-build/checks/$CIRCLE_WORKFLOW_JOB_ID.json" </dev/null
+      - check:
+          result: fastlane
+          command: python3 -B -m Tools.InstallerKit.fastlane_tests
+      - run: python3 -B -m Tools.InstallerKit.catalog_project test
+      - run: mise exec -- ./Apple/Apps/Where/RegionKit/regions check
+      - run:
+          name: Install RegionKit boundary dependencies
+          command: |
+            venv="$RUNNER_TEMP/regionkit-gis"
+            mise exec python@3.12 -- python -m venv "$venv"
+            "$venv/bin/python" -m pip install --only-binary=:all: -r Apple/Apps/Where/RegionKit/Tools/requirements-boundaries.txt
+      - run: mise exec -- "$RUNNER_TEMP/regionkit-gis/bin/python" -B -m Tools.Testing.run_unittests Apple/Apps/Where/RegionKit/Tools/Tests/GIS
+      - run: python3 -m Tools.Testing.run_unittests .circleci/Tests
+      - run: ./snapshot-shards check
+      - share_checks
+
+  test-macos:
+    executor: m4-pro-medium
+    environment:
+      SOURCE_SHA: << pipeline.git.revision >>
+    steps:
+      - prepare_mac_checks
+      - run:
+          name: Prepare diagnostic output after checkout
+          command: |
+            echo 'export HOST_VERIFIED=1' >> "$BASH_ENV"
+            echo 'export TEST_WORKDIR="$CIRCLE_WORKING_DIRECTORY/test-output-host"' >> "$BASH_ENV"
+            mkdir -p test-output-host
+      - run:
+          name: CreditKit attribution tests
+          command: |
+            python3 -B -m Tools.Testing.run_unittests Apple/Shared/CreditKit/Tools/Tests/Host 2>&1 | tee test-output-host/credit.log
+      - run:
+          name: Where backup upgrade tests
+          command: |
+            python3 -B -m Tools.Testing.run_unittests Apple/Apps/Where/Tools/Tests/Host 2>&1 | tee test-output-host/backup.log
+      - check:
+          result: test-macos
+          seconds: 1500
+          command: python3 -B -m Tools.Apple.macros
+      - run:
+          name: Test Mr Review on the Mac
+          command: |
+            if [[ -f Apple/Apps/MrReview/API/Package.swift ]]; then
+              ./test MrReviewHostTests
+            fi
+      - run:
+          name: Build the shared Mr Review app for Mac Catalyst
+          command: |
+            sources=Apple/Apps/MrReview/App/Sources
+            if [[ -d "$sources" ]]; then
+              first="$(find "$sources" -type f -name '*.swift' -print -quit)"
+              if [[ -n "$first" ]]; then
+                ./xcode --no-open
+                mise exec -- tuist xcodebuild build -workspace StuffApps.xcworkspace -scheme MrReview \
+                  -destination 'generic/platform=macOS,variant=Mac Catalyst' CODE_SIGNING_ALLOWED=NO
+              fi
+            fi
+      - run:
+          name: Generate the unsigned project at the exact source revision
+          command: |
+            unset BASH_ENV
+            git worktree add --detach "$HOME/installer-source" "$SOURCE_SHA"
+            git worktree add --detach "$HOME/installer-controller" refs/remotes/origin/main
+            git -C "$HOME/installer-controller" show -s --format='Deployed controller %H'
+            cd "$HOME/installer-source"
+            git show -s --format='Source and proposed controller %H'
+            test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+            mise trust .mise.toml
+            mise install
+            ./xcode --no-open
+      - check:
+          result: deployed-controller
+          command: |
+            cd "$HOME/installer-controller"
+            mise trust .mise.toml
+            # Remove the legacy probe when main ships signing_project.py (plan 06a.1).
+            if [[ ! -e Tools/InstallerKit/signing_project.py && -f Tools/InstallerKit/signing_preflight.rb ]]; then
+              mise exec -- ruby Tools/InstallerKit/signing_preflight.rb . "$HOME/installer-source"
+            else
+              /usr/bin/python3 -B -S -m Tools.InstallerKit.signing_project check --source "$HOME/installer-source"
+            fi
+      - check:
+          result: proposed-controller
+          command: |
+            cd "$HOME/installer-source"
+            /usr/bin/python3 -B -S -m Tools.InstallerKit.signing_project check --source "$HOME/installer-source"
+      - share_checks
+      - run:
+          name: Collect Mac host failures
+          when: on_fail
+          command: |
+            [[ "${HOST_VERIFIED:-}" == 1 ]] || exit 0
+            mkdir -p /tmp/host-diagnostics/{crashes,xcresult}
+            cp -R test-output-host /tmp/host-diagnostics/host-tests
+            cp -R "$HOME/Library/Logs/DiagnosticReports/." /tmp/host-diagnostics/crashes/ 2>/dev/null || true
+            cp -R "$HOME/.local/state/tuist/sessions" /tmp/host-diagnostics/tuist-sessions 2>/dev/null || true
+            find "$HOME/Library/Developer/Xcode/DerivedData" -maxdepth 6 -name '*.xcresult' \
+              -exec cp -R {} /tmp/host-diagnostics/xcresult/ \; 2>/dev/null || true
+      - store_artifacts:
+          path: /tmp/host-diagnostics
+          destination: host
+
+  verify-validation:
+    executor: linux
+    environment:
+      GIT_LFS_SKIP_SMUDGE: "1"
+      MISE_NO_HOOKS: "1"
+      VALIDATION_CONFIG_SHA: << pipeline.config.sha >>
+    steps:
+      - checkout_without_lfs
+      - attach_workspace:
+          at: ci-test-build
+      - run:
+          name: Match completed jobs and native reports to this workflow
+          command: timeout 90s python3 .circleci/verify_coverage.py full
+
   test-web:
     executor: m4-pro-medium
     steps:
@@ -375,6 +652,8 @@ jobs:
       - store_artifacts:
           path: ci-web-results
           destination: web
+      - record_check: { result: test-web }
+      - share_checks
 
   export-flyover:
     executor: m4-pro-medium
@@ -477,9 +756,11 @@ jobs:
           command: |
             ./test --everything --build-artifacts "$CIRCLE_WORKING_DIRECTORY/ci-test-build" \
               --no-generate --skip-host-tests
+      - record_check: { result: build-ios-tests }
       - persist_to_workspace:
           root: ci-test-build
           paths:
+            - checks
             - manifest.json
             - DerivedData/Build/Products
       - collect_diagnostics:
@@ -656,6 +937,38 @@ workflows:
           requires:
             - Build & Test (iOS)
             - Snapshot Tests (iOS)
+
+  "PR validation":
+    when: >-
+      pipeline.event.name == "pull_request" and
+      pipeline.git.branch == "codex/normalize-app-and-test-layout" and
+      pipeline.event.github.pull_request.base.ref == "main" and
+      not (pipeline.event.github.pull_request.title matches /.*[Nn][Oo]-[Cc][Ii].*/)
+    jobs: &full
+      - lint-mac
+      - lint-web
+      - models
+      - architecture
+      - test-tools
+      - test-macos
+      - test-web
+      - build-ios-tests
+      - test-ios:
+          requires: [build-ios-tests]
+      - snapshot:
+          requires: [build-ios-tests]
+      - verify-validation:
+          requires:
+            - lint-mac
+            - lint-web
+            - models
+            - architecture
+            - test-tools
+            - test-macos
+            - test-web
+            - build-ios-tests
+            - test-ios
+            - snapshot
 
   "Daily Where Audiences":
     when: >-

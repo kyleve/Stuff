@@ -21,7 +21,16 @@ CHECKS = {
 }
 VERIFIER = "verify-validation"
 JOBS = {*CHECKS, "test-ios", "snapshot", VERIFIER}
-GUARD = "Tools.CI.Tests.test_ci_workflows.CIWorkflowTests.test_full_validation"
+GUARDS = {
+    "Tools.CI.Tests.test_ci_workflows.CIWorkflowTests." + method
+    for method in (
+        "test_full_validation",
+        "test_circleci_event_matrix",
+        "test_conditional_host_checks",
+        "test_both_controllers_check_the_same_generated_source_without_fallback",
+        "test_one_required_workflow_covers_web_and_all_native_workers",
+    )
+}
 
 
 def read(url):
@@ -87,9 +96,13 @@ def verify(directory, items, native, *, workflow, verifier, commit, config):
                 config,
             ]:
                 raise ValueError(f"Wrong attempt or revision for {check}")
+    if report.is_symlink() or not report.is_file():
+        raise ValueError("Expected the current tools job's test report")
     passed = json.loads(report.read_text())
-    if report.is_symlink() or not isinstance(passed, list) or GUARD not in passed:
-        raise ValueError("The configuration check did not pass in this tools job")
+    if not isinstance(passed, list) or not GUARDS.issubset(passed):
+        raise ValueError(
+            "A required configuration check did not pass in this tools job"
+        )
     print(
         f"Verified {len(ids) - 1} jobs for {workflow} at {commit} with config {config}"
     )

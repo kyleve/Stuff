@@ -29,7 +29,7 @@ class ValidationTests(unittest.TestCase):
                     f"{self.workflow} {ids[name]} merge config\n"
                 )
         self.passed = self.directory / f"{ids['test-tools']}.json"
-        self.passed.write_text(json.dumps([validation.GUARD]))
+        self.passed.write_text(json.dumps(sorted(validation.GUARDS)))
 
     def verify(self, items):
         validation.verify(
@@ -82,7 +82,7 @@ class ValidationTests(unittest.TestCase):
         self.passed.write_text("[]")
         with self.assertRaisesRegex(ValueError, "configuration check"):
             self.verify(self.items.values())
-        self.passed.write_text(json.dumps([validation.GUARD]))
+        self.passed.write_text(json.dumps(sorted(validation.GUARDS)))
         (self.directory / "deployed-controller").unlink()
         with self.assertRaisesRegex(ValueError, "deployed-controller"):
             self.verify(self.items.values())

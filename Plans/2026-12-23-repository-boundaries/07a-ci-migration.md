@@ -212,7 +212,7 @@ December 28, 2026. The owner accepted [one Fast schedule](07-circleci-macos.md#o
 
 ## Progress
 
-- [ ] Prove routing, coverage and reporting locally.
+- [x] Prove routing, coverage and reporting locally.
 - [ ] Run the bounded comparison and check the actual results on #820.
 - [ ] Verify the final layout and hand the proposed switch to the owner.
 - [ ] Reconcile the attempts, publish the reviewed result and leave the [live observations and baseline](README.md#post-merge-cleanup-and-verification) on the checklist.
@@ -223,6 +223,14 @@ December 28. Started at [`bf4089dbf`](https://github.com/kyleve/Stuff/tree/bf408
 
 **Groundwork.** The five completed weeks through December 27 included 620 PR pipelines with known workflows and 607 with no workflow evidence. The preview reconciled charges and kept the gaps out of both averages. All 42 reporting tests passed, including failure plus retry, overlap, promotion and rollback. The new checkout check matched [#836](https://github.com/kyleve/Stuff/pull/836) and [#851](https://github.com/kyleve/Stuff/pull/851) in a bare repository with two anonymous reads apiece. It verified 2 and 15 layers respectively. The CI and helper tests rejected stale or reordered parents and mismatched manual revisions. Use the CircleCI project’s organization UUID with `circleci config validate --org` here. Inferred organization lookup returned 403 even though validation with the organization ID succeeded.
 
+**Local verification.** The shared Mac source group checked all 11 catalogs, and the full web worker returned all 364 cases across nine projects with the five expected skips. Each project produced a readable trace for a deliberate HTTP status failure. Empty reports failed. The 13 TLA+ specifications passed, and the shard plan assigned 37, 21, 27 and 0 suites. The full Python suite passed 887 cases before the last review edits. The focused rerun passed 88 CI and reporting tests plus 25 CircleCI helper tests.
+
+In isolated copies, a malformed catalog caused Swift’s JSON error with no filename, a bad cross-product link failed offline assembly, and a bad lint example failed `test:lint`. CreditKit, Where backup upgrades, macros, a packaged gem API change, a missing gem test, a Bumper source violation and a failed Bumper example each stopped the right command. We generated one unsigned project and exercised the old Ruby and proposed Python controllers. Either failure stopped the handoff. Restored inputs passed. Mr Review remains fixture-only here.
+
+**[Review and reassessment](../../.agents/references/architecture.md#reassess-the-result).** Adding a Mac source check now changes one list. Website discovery and native inventory stay with their existing owners. Review caught an unreachable verifier and a conditional build hiding the loss of unsigned generation. Check whole steps and exercise the two conditional paths. Require the YAML CircleCI used to match the verified checkout, even when their commits differ. The updated guards rejected 20 command and configuration changes and removal of each job. A separate comparison caught replacing the whole list with lint. Stale reports, an old job on a current build and cancellation all failed. Local promotion replays with and without a changed head require a fresh PR result and a human check for stale successes. They cannot establish how GitHub treats an old result during promotion.
+
+**Allowance before launch.** Use [the same rates and retention assumptions](ci-layout-results.md#how-did-we-check-cost), rechecked on December 28. Budget $10 per additional full CircleCI run including data, $5 for the host failure and interrupted Linux attempt together, and $5 for the Actions side of comparison. This includes the control and a manual check on the next stack. Use measured attempts below to revise the balance. Timeouts on individual commands and inactivity limits do not cap a whole run’s cost.
+
 ## Refinement trigger and resume point
 
-Prove the proposal locally before any trials. Preserve the six requirements through comparison. [Q-13](README.md#questions-and-resolutions) needs full PR evidence for handoff and [live observations](README.md#post-merge-cleanup-and-verification) after the switch.
+Next, rehearse the host failure, interruption and clean restart on disposable refs. Compare on #820 only after reviewing that evidence. Preserve the six requirements. [Q-13](README.md#questions-and-resolutions) needs full PR evidence for handoff and [live observations](README.md#post-merge-cleanup-and-verification) after the switch.

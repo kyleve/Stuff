@@ -12,7 +12,7 @@ ARCHITECTURE = (
     ("bash", "Tools/Architecture/bumper.sh"),
     (sys.executable, "-B", "-m", "Tools.Architecture.direct_imports"),
 )
-CHECKS = (
+MAC_LINT = (
     ("./sync-agents", "--check"),
     ("mise", "exec", "--", "ruby", "Tools/InstallerKit/Fastlane/imports.rb"),
     ("./shellcheck",),
@@ -20,6 +20,9 @@ CHECKS = (
     ("mise", "exec", "--", "./sf-symbols", "--lint"),
     ("./xcstrings", "--lint"),
     ("./attribution", "--check"),
+)
+CHECKS = (
+    *MAC_LINT,
     (sys.executable, "-B", "-m", "Tools.Architecture.swift_layout_lint"),
     ("mise", "exec", "--", "npm", "run", "lint"),
     ("mise", "exec", "--", "npm", "run", "check", "--workspaces"),
@@ -36,8 +39,12 @@ def main():
         help="run only Bumper configuration, rule tests, source lint and direct Swift imports",
     )
     scope = parser.parse_args().scope
+    return run(ARCHITECTURE if scope == "architecture" else CHECKS)
+
+
+def run(commands):
     root = repository_root(__file__)
-    for command in ARCHITECTURE if scope == "architecture" else CHECKS:
+    for command in commands:
         print(f"==> {shlex.join(command)}", flush=True)
         try:
             status = process_group.run(command, cwd=root).returncode

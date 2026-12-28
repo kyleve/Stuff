@@ -10,8 +10,9 @@ import tempfile
 import subprocess
 import unittest
 
+from Tools.CI import validation
 from Tools.repository import repository_root
-from Tools.Testing.workflows import load_workflows
+from Tools.Testing.workflows import load_workflows, parse_workflow
 
 
 def command_lines(script):
@@ -293,19 +294,75 @@ class CIWorkflowTests(unittest.TestCase):
         self.assertIn("Mac Catalyst", json.dumps(mac_steps))
         self.assertNotIn("iOS Simulator", json.dumps(jobs))
 
-    def test_both_controllers_check_the_same_generated_source_without_fallback(self):
-        steps = self.github["jobs"]["test-macos"]["steps"]
-        generate, deployed, proposed = [
-            step
-            for step in steps
-            if step.get("working-directory")
-            in ("installer-source", "installer-controller")
+    def host_scripts(self, kind):
+        for step in self.circle["jobs"]["test-macos"]["steps"]:
+            if isinstance(step, dict) and kind in step:
+                script = step[kind]
+                if (
+                    isinstance(script, dict)
+                    and not {"when", "background"} & script.keys()
+                ):
+                    yield script
+
+    def test_conditional_host_checks(self):
+        scripts = [
+            s["command"] for s in self.host_scripts("run") if "MrReview" in s["command"]
         ]
-        for step in (generate, deployed, proposed):
-            self.assertNotIn("if", step)
-            self.assertFalse(step.get("continue-on-error"))
-        self.assertEqual(generate["working-directory"], "installer-source")
-        self.assertIn(["./xcode", "--no-open"], command_lines(generate["run"]))
+        self.assertEqual(len(scripts), 2)
+        for api, app in ((False, False), (True, False), (False, True), (True, True)):
+            with (
+                self.subTest(api=api, app=app),
+                tempfile.TemporaryDirectory() as folder,
+            ):
+                root = Path(folder)
+                for command in ("mise", "test", "xcode"):
+                    tool = root / command
+                    tool.write_text(f'#!/bin/sh\necho {command} "$@"\n')
+                    tool.chmod(0o755)
+                expected = []
+                if api:
+                    package = root / "Apple/Apps/MrReview/API/Package.swift"
+                    package.parent.mkdir(parents=True)
+                    package.touch()
+                    expected.append("test MrReviewHostTests")
+                if app:
+                    source = root / "Apple/Apps/MrReview/App/Sources/Feature/File.swift"
+                    source.parent.mkdir(parents=True)
+                    source.touch()
+                    expected.extend(
+                        [
+                            "xcode --no-open",
+                            "mise exec -- tuist xcodebuild build -workspace StuffApps.xcworkspace -scheme MrReview -destination generic/platform=macOS,variant=Mac Catalyst CODE_SIGNING_ALLOWED=NO",
+                        ]
+                    )
+                output = subprocess.check_output(
+                    ["bash", "-eo", "pipefail", "-c", "\n".join(scripts)],
+                    cwd=root,
+                    env={"PATH": f"{folder}:{os.defpath}"},
+                    text=True,
+                )
+                self.assertEqual(output.splitlines(), expected)
+
+    def test_both_controllers_check_the_same_generated_source_without_fallback(self):
+        host = self.circle["jobs"]["test-macos"]
+        self.assertEqual(
+            host["environment"]["SOURCE_SHA"], "<< pipeline.git.revision >>"
+        )
+        (generate,) = [
+            s["command"]
+            for s in self.host_scripts("run")
+            if "git worktree add" in s["command"]
+        ]
+        self.assertEqual(generate.strip().splitlines()[-1], "./xcode --no-open")
+        for line in (
+            'git worktree add --detach "$HOME/installer-source" "$SOURCE_SHA"',
+            'git worktree add --detach "$HOME/installer-controller" refs/remotes/origin/main',
+            'cd "$HOME/installer-source"',
+        ):
+            self.assertIn(line, generate.splitlines())
+        checks = {s["result"]: s["command"] for s in self.host_scripts("check")}
+        deployed = checks["deployed-controller"]
+        proposed = checks["proposed-controller"]
 
         # Exercise the actual rollout scripts. Only an old deployed checkout
         # may run Ruby. A broken or missing candidate must always fail.
@@ -315,7 +372,9 @@ class CIWorkflowTests(unittest.TestCase):
             main = root / "installer-controller"
             # Capture the legacy command without requiring Ruby in this suite.
             mise = root / "mise"
-            mise.write_text('#!/bin/sh\nprintf "%s\\n" "$PWD" "$@"\n')
+            mise.write_text(
+                '#!/bin/sh\nif [ "$1" = trust ]; then exit 0; fi\nprintf "%s\\n" "$PWD" "$@"\n'
+            )
             mise.chmod(0o755)
             python = Path("Tools/InstallerKit/signing_project.py")
             ruby = Path("Tools/InstallerKit/signing_preflight.rb")
@@ -325,11 +384,11 @@ class CIWorkflowTests(unittest.TestCase):
 
             def run(step, *expected, success=True):
                 result = subprocess.run(
-                    ["bash", "-e", "-c", step["run"]],
-                    cwd=root / step["working-directory"],
+                    ["bash", "-eo", "pipefail", "-c", step],
+                    cwd=root,
                     env={
-                        "GITHUB_WORKSPACE": str(root),
-                        "PATH": f"{root}:{os.environ['PATH']}",
+                        "HOME": str(root),
+                        "PATH": f"{root}:{os.defpath}",
                     },
                     capture_output=True,
                     text=True,
@@ -350,9 +409,147 @@ class CIWorkflowTests(unittest.TestCase):
             (source / python).write_text("raise SystemExit(1)\n")
             run(proposed, success=False)
 
+    def test_full_validation(self):
+        # CircleCI can resolve its configuration separately from the checkout.
+        # Accept different revisions with the same workflow. Never execute a
+        # script from an unverified configuration revision in the fixtures.
+        revision = os.environ.get("VALIDATION_CONFIG_SHA")
+        if revision is not None or os.environ.get("CIRCLECI") == "true":
+            self.assertRegex(revision or "", r"^[0-9a-f]{40}$")
+            configured = subprocess.check_output(
+                [
+                    "git",
+                    "--no-replace-objects",
+                    "show",
+                    f"{revision}:.circleci/config.yml",
+                ],
+                cwd=self.root,
+                text=True,
+            )
+            self.assertEqual(
+                parse_workflow(configured),
+                self.circle,
+                "CircleCI compiled different workflows. Update this branch and run again.",
+            )
+        config = self.circle
+        jobs = config["jobs"]
+        full = config["workflows"]["PR validation"]["jobs"]
+        entries = {}
+        for item in full:
+            if isinstance(item, str):
+                name, options = item, {}
+            else:
+                ((name, options),) = item.items()
+            self.assertNotIn(name, entries)
+            self.assertTrue(set(options) <= {"requires"}, name)
+            entries[name] = options.get("requires", [])
+        self.assertEqual(set(entries), validation.JOBS)
+        self.assertCountEqual(
+            entries[validation.VERIFIER], validation.JOBS - {validation.VERIFIER}
+        )
+        for worker in ("test-ios", "snapshot"):
+            self.assertEqual(entries[worker], ["build-ios-tests"])
+            self.assertIn("publish_results", json.dumps(jobs[worker]))
+        for name in ("test-tools", validation.VERIFIER):
+            self.assertEqual(
+                jobs[name]["environment"]["VALIDATION_CONFIG_SHA"],
+                "<< pipeline.config.sha >>",
+            )
+
+        for name in ("check", "check_swift_inputs", "run_with_timeout"):
+            run = config["commands"][name]["steps"][0]["run"]
+            self.assertNotIn("when", run, name)
+            self.assertNotIn("background", run, name)
+        # An early step halt ends a CircleCI job successfully. The verifier
+        # has only its verified checkout, the workspace and the actual check.
+        checkout, attach, final = jobs[validation.VERIFIER]["steps"]
+        self.assertEqual(checkout, "checkout_without_lfs")
+        self.assertEqual(attach, {"attach_workspace": {"at": "ci-test-build"}})
+        self.assertIn("run", final)
+        host = jobs["test-macos"]["executor"]
+        self.assertIn("pipefail", config["executors"][host]["shell"].split())
+        self.assertIn("check_swift_inputs", jobs["build-ios-tests"]["steps"])
+        self.assertEqual(
+            [
+                s["run"]["command"].splitlines()
+                for s in config["commands"]["check_swift_inputs"]["steps"]
+            ],
+            [
+                [
+                    "python3 -m Tools.Architecture.swift_layout_lint",
+                    "mise exec -- tuist inspect dependencies --only implicit",
+                ]
+            ],
+        )
+
+        # Match entire steps. Looking for individual lines accepts unreachable
+        # commands inside a successful shell condition.
+        for name, required in {
+            "lint-mac": ["python3 -B -m Tools.CI.mac_lint"],
+            "lint-web": ["mise exec -- npm ci", "mise exec -- npm run lint"],
+            "models": ["./tla-check"],
+            "architecture": ["bash Tools/Architecture/bumper.sh"],
+            "test-tools": [
+                "mise exec -- npm ci",
+                "python3 -B -m Tools.Architecture.direct_imports",
+                'Tools/Python/.venv/bin/python -EsB -m Tools.Testing.tool_tests --report "ci-test-build/checks/$CIRCLE_WORKFLOW_JOB_ID.json" </dev/null',
+                "python3 -B -m Tools.InstallerKit.fastlane_tests",
+                "python3 -B -m Tools.InstallerKit.catalog_project test",
+                "python3 -m Tools.Testing.run_unittests .circleci/Tests",
+                "mise exec -- ./Apple/Apps/Where/RegionKit/regions check",
+                'mise exec -- "$RUNNER_TEMP/regionkit-gis/bin/python" -B -m Tools.Testing.run_unittests Apple/Apps/Where/RegionKit/Tools/Tests/GIS',
+                "./snapshot-shards check",
+            ],
+            "test-macos": [
+                "python3 -B -m Tools.Testing.run_unittests Apple/Shared/CreditKit/Tools/Tests/Host 2>&1 | tee test-output-host/credit.log",
+                "python3 -B -m Tools.Testing.run_unittests Apple/Apps/Where/Tools/Tests/Host 2>&1 | tee test-output-host/backup.log",
+                "python3 -B -m Tools.Apple.macros",
+            ],
+            "test-web": [
+                'python3 -m Tools.CI.web_worker --started "$WEB_STARTED" --output ci-web-results'
+            ],
+            validation.VERIFIER: [
+                "timeout 90s python3 .circleci/verify_coverage.py full"
+            ],
+        }.items():
+            actual = []
+            for step in jobs[name]["steps"]:
+                if not isinstance(step, dict):
+                    continue
+                run = (
+                    step.get("run") or step.get("check") or step.get("run_with_timeout")
+                )
+                if isinstance(run, dict):
+                    if not run.keys() <= {
+                        "name",
+                        "command",
+                        "result",
+                        "step_name",
+                        "seconds",
+                    }:
+                        continue
+                    run = run["command"]
+                if run:
+                    actual.append(run.strip())
+            for command in required:
+                with self.subTest(job=name, command=command):
+                    self.assertIn(command, actual)
+        lint = jobs["lint-web"]
+        self.assertIs(lint["parameters"]["full"]["default"], True)
+        (rules,) = [
+            step["when"]
+            for step in lint["steps"]
+            if isinstance(step, dict) and "when" in step
+        ]
+        self.assertEqual(rules["condition"], "<< parameters.full >>")
+        self.assertEqual(
+            rules["steps"][0]["check"]["command"], "mise exec -- npm run test:lint"
+        )
+
     def test_circleci_event_matrix(self):
-        workflows = self.circle["workflows"]
-        self.assertNotIn("setup", self.circle)
+        circle = self.circle
+        workflows = circle["workflows"]
+        self.assertNotIn("setup", circle)
 
         def triggered(
             event, branch="main", *, config=None, target="", title="", flag=""
@@ -364,7 +561,7 @@ class CIWorkflowTests(unittest.TestCase):
                 "pipeline.event.github.pull_request.base.ref": target,
                 **{
                     f"pipeline.parameters.{key}": "true" if flag == key else "false"
-                    for key in self.circle["parameters"]
+                    for key in circle["parameters"]
                 },
             }
             actual = []
@@ -378,10 +575,25 @@ class CIWorkflowTests(unittest.TestCase):
                     actual.append(name)
             return actual
 
+        self.assertEqual(
+            triggered(
+                "pull_request", "codex/normalize-app-and-test-layout", target="main"
+            ),
+            ["iOS CI", "PR validation"],
+        )
         self.assertEqual(triggered("pull_request", "topic", target="main"), ["iOS CI"])
         self.assertEqual(triggered("pull_request", "topic", target="parent"), [])
         self.assertEqual(
             triggered("pull_request", "topic", target="main", title="draft [no-CI]"), []
+        )
+        self.assertEqual(
+            triggered(
+                "pull_request",
+                "codex/normalize-app-and-test-layout",
+                target="main",
+                title="draft [nO-Ci]",
+            ),
+            [],
         )
         self.assertEqual(triggered("push"), ["iOS CI"])
         self.assertEqual(triggered("push", "topic"), [])
@@ -412,6 +624,10 @@ class CIWorkflowTests(unittest.TestCase):
             if not isinstance(step, dict):
                 continue
             run = step.get("run") or step.get("run_with_timeout")
+            if isinstance(run, dict) and (
+                run.get("when") not in (None, "always") or "background" in run
+            ):
+                continue
             script = run["command"] if isinstance(run, dict) else run or ""
             for args in command_lines(script):
                 if args[: len(prefix)] == prefix and set(flags).issubset(args):
@@ -466,6 +682,23 @@ class CIWorkflowTests(unittest.TestCase):
                 "ruby", jobs[name]["environment"]["MISE_DISABLE_TOOLS"].split(",")
             )
 
+    def test_a_failed_check_cannot_reach_the_completion_step(self):
+        run, record = self.circle["commands"]["check"]["steps"]
+        self.assertIn("record_check", record)
+        step = run["run"]
+        self.assertEqual(
+            step["environment"]["CHECK_COMMAND"], "<< parameters.command >>"
+        )
+        command = step["command"].replace("<< parameters.seconds >>", "5")
+        result = subprocess.run(
+            ["bash", "-eo", "pipefail", "-c", command],
+            cwd=self.root,
+            env={"PATH": os.defpath, "CHECK_COMMAND": "(exit 43) | cat\necho passed"},
+            capture_output=True,
+        )
+        self.assertEqual(result.returncode, 43, result.stderr)
+        self.assertNotIn(b"passed", result.stdout)
+
     def test_workers_keep_their_wall_time_budgets(self):
         for job, budget in {
             "test-web": 1800,
@@ -488,6 +721,7 @@ class CIWorkflowTests(unittest.TestCase):
         template = step["run"]["command"].replace("<< parameters.seconds >>", "1")
         for command, expected in (
             ("sleep 4", 124),
+            ("false; echo passed", 1),
             ("set -o pipefail; (exit 53) | cat", 53),
         ):
             with self.subTest(command=command), tempfile.TemporaryDirectory() as home:
@@ -551,10 +785,16 @@ class CIWorkflowTests(unittest.TestCase):
                     text=True,
                 ).strip()
 
-            git("init", "-q")
-            git("commit", "--allow-empty", "-qm", "base")
+            git("init", "-q", "-b", "topic")
+            checker = source / ".circleci/verify_stack.py"
+            checker.parent.mkdir()
+            checker.write_text('raise SystemExit("rejected by main")\n')
+            git("add", ".circleci")
+            git("commit", "-qm", "base")
             base = git("rev-parse", "HEAD")
-            git("commit", "--allow-empty", "-qm", "topic")
+            git("branch", "main", base)
+            checker.write_text("pass\n")
+            git("commit", "-qam", "topic")
             head = git("rev-parse", "HEAD")
             merge = git(
                 "commit-tree", "HEAD^{tree}", "-p", base, "-p", head, "-m", "PR"
@@ -562,6 +802,7 @@ class CIWorkflowTests(unittest.TestCase):
             git("update-ref", "refs/pull/7/merge", merge)
             for event, target, proposed, revision, expected in (
                 ("pull_request", base, head, head, merge),
+                ("upper", base, head, head, None),
                 ("pull_request", head, head, head, None),
                 ("pull_request", base, base, base, None),
                 ("pull_request", base, head, base, None),
@@ -576,10 +817,10 @@ class CIWorkflowTests(unittest.TestCase):
                     env = dict(
                         os.environ,
                         REPOSITORY_URL=str(source),
-                        CI_EVENT=event,
+                        CI_EVENT="pull_request" if event == "upper" else event,
                         CI_CONFIG_SHA=base,
                         CI_MANUAL="true" if event == "api" else "false",
-                        CI_BASE_REF="main",
+                        CI_BASE_REF="parent" if event == "upper" else "main",
                         CI_BASE_SHA=target,
                         CI_HEAD_SHA=proposed,
                         CI_CHECKOUT_SHA=revision,
@@ -594,6 +835,9 @@ class CIWorkflowTests(unittest.TestCase):
                     self.assertEqual(
                         result.returncode == 0, bool(expected), result.stderr
                     )
+                    if event == "upper":
+                        self.assertIn(b"rejected by main", result.stderr)
+                        self.assertFalse((Path(work) / ".circleci").exists())
                     if expected:
                         self.assertEqual(
                             subprocess.check_output(

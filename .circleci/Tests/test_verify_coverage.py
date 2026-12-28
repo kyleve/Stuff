@@ -76,6 +76,25 @@ class VerificationTests(unittest.TestCase):
                 units | {"HelperChecks", "AppChecks"},
             )
 
+    def test_full_command_rejects_an_empty_provider_list_after_native_success(self):
+        with (
+            patch.object(sys, "argv", ["verify_coverage.py", "full"]),
+            patch.dict(
+                coverage.os.environ,
+                CIRCLE_WORKFLOW_ID="workflow",
+                CIRCLE_WORKFLOW_JOB_ID="verifier",
+                VALIDATION_CONFIG_SHA="config",
+            ),
+            patch.object(
+                coverage,
+                "verify",
+                return_value={"units": "units", "snapshots": "snapshots"},
+            ),
+            patch.object(coverage.validation, "jobs", return_value=[]),
+            self.assertRaisesRegex(ValueError, "Missing CircleCI jobs"),
+        ):
+            coverage.main()
+
     def test_full_inventory_including_intake_must_report_exactly_once(self):
         self.verify()
         extra = self.results / "unexpected.xml"
