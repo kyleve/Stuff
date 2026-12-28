@@ -1,11 +1,11 @@
 import { rectangle } from '../../rendering/geometry.ts';
-import type { View } from '../layout.ts';
 import { stoneBase, stoneTop } from './stone.ts';
-import { wallTile, type WallContext, type WallSubject } from './geometry.ts';
+import { wallTile, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 import { hospital, hospitalEdge } from './hospital.ts';
 import { trackOpening } from './trackside.ts';
 import { pennConduit, pennNumbers, tubeRail } from './penn.ts';
-import { repeatCaption } from './eighth-marker.ts';
+import { benchFrame, woodenBench } from './bench.ts';
+import { firedNumber, repeatCaption } from './eighth-marker.ts';
 import type { Step } from './band.ts';
 import { indWalls, type IndWall } from './ind-catalog.ts';
 
@@ -19,10 +19,10 @@ function bandBounds(id: IndWall, signY: number) {
     return { top: signY + offset * pitch, bottom: signY + (offset + courses) * pitch };
 }
 
-export function indArea(id: IndWall, subject: WallSubject): View {
+export function indWall(id: IndWall, subject: WallSubject): Wall {
     const { sign, bounds } = subject;
     const wall = indWalls[id];
-    const { pitch, sides, below } = wall;
+    const { pitch, sides, below, grid, platform } = wall;
     const margin = sides * pitch;
     const stripe = bandBounds(id, sign.y);
     const rail = 'fixture' in wall ? wall.fixture.height : 0;
@@ -36,7 +36,22 @@ export function indArea(id: IndWall, subject: WallSubject): View {
     const bottom = Math.max(bounds.y + bounds.height, stripe.bottom + drop, sign.y + minimum * pitch) + pitch;
     const limit = Math.max(bottom, sign.y + sign.height + below * pitch);
     const right = id === 'elmhurstHospital' ? hospitalEdge(subject) + 15 * pitch : wallEnd;
-    return { x: bounds.x - margin, y, width: right - bounds.x + margin * 2, height: limit - y };
+    // The bench has a fixed size even when a different name fills
+    // the tablet. Leave a complete white course below any exit or motif.
+    const offset = platform?.benchOffset;
+    const curb = stoneTop(subject, pitch, platform?.courses, offset === undefined ? 2 : 6);
+    const bench = offset === undefined ? undefined : benchFrame(sign.x + sign.width / 2 + offset * pitch, curb, pitch);
+    const x = bench ? Math.min(bounds.x - margin, bench.x - pitch) : bounds.x - margin;
+    const width = bench ? Math.max(right + margin, bench.x + bench.width + pitch) - x : right - bounds.x + 2 * margin;
+    const floor = platform ? Math.max(limit, curb + 3 * pitch) : limit;
+    return {
+        pitch, grid, area: { x, y, width, height: floor - y },
+        draw(context) {
+            drawWall(id, context, stripe.top);
+            stoneBase(context, pitch, curb);
+            if (bench) woodenBench(context, bench);
+        },
+    };
 }
 
 function band(id: IndWall, { sign, crop, tile }: WallContext, y: number) {
@@ -83,11 +98,10 @@ function steppedBand(id: IndWall, { sign, crop, tile }: WallContext, top: number
     }
 }
 
-export function indWall(id: IndWall, context: WallContext) {
+function drawWall(id: IndWall, context: WallContext, top: number) {
     const { sign, tile } = context;
     const wall = indWalls[id];
     const { pitch, repeat } = wall;
-    const { top } = bandBounds(id, sign.y);
     if (wall.step) steppedBand(id, context, top, wall.step);
     else band(id, context, top);
     if (repeat) repeatCaption(context, repeat);
@@ -105,5 +119,11 @@ export function indWall(id: IndWall, context: WallContext) {
     if (id === 'inwoodBand') trackOpening(context, false);
     if (id === 'circle59' || id === 'orchid42') trackOpening(context, true);
     if (id === 'elmhurstHospital') hospital(context);
-    stoneBase(context, pitch);
+    if (id === 'greenpointBench' || id === 'greenpointPair') {
+        // In the bench bay, the left caption sits on the high
+        // side of the step. Both sit flush against the black edge.
+        const y = sign.y - pitch;
+        firedNumber(context, 'GREENPT', sign.x - 4.5 * pitch, wall.step ? y - pitch : y, 'indCrosstownCaption');
+        firedNumber(context, 'GREENPT', sign.x + sign.width + 4.5 * pitch, y, 'indCrosstownCaption');
+    }
 }

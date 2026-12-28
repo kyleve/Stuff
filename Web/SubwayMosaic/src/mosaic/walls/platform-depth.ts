@@ -1,4 +1,4 @@
-import type { LightPool } from './geometry.ts';
+import type { LightPool, Overhang } from './geometry.ts';
 import type { Design } from '../design.ts';
 import type { Mosaic, View } from '../layout.ts';
 import { backgroundFor, wallInfo } from './catalog.ts';
@@ -30,14 +30,45 @@ export function wallLighting(mosaic: Mosaic, view: View) {
     return { ambient: illumination.ambient, key: project(illumination.key), fill: project(illumination.fill) };
 }
 
+export function overheadShade({ overhangs }: Mosaic, left: number, width: number, pitch: number) {
+    if (!overhangs.length) return;
+    // A seat and its back cast shadows at different heights in
+    // the same column. Preserve both edges, even in a narrow crop.
+    const ledges = overhangs.flatMap(({ shape, shadow }) => {
+        if (shadow.kind !== 'ledge') return [];
+        const xs = shape.map(([x]) => x);
+        const low = Math.min(...xs), high = Math.max(...xs);
+        return [{
+            center: (low + high) / 2, half: (high - low) / 2, reach: shadow.reach,
+            bottom: Math.max(...shape.map(([, y]) => y)),
+        }];
+    });
+    const shade = projectedShade(overhangs.filter(o => o.shadow.kind !== 'ledge'), left, width, pitch);
+    if (!ledges.length) return shade;
+    return (col: number, y: number) => {
+        let light = shade?.(col, y) ?? 1;
+        const x = left + (col + .5) / pitch;
+        for (const { center, half, reach, bottom } of ledges) {
+            const distance = y - bottom;
+            if (distance < 0 || distance > reach) continue;
+            const side = Math.abs(x - center) - half;
+            const spread = .24 * reach + .27 * distance;
+            const u = Math.max(0, Math.min(1, .6 - side / spread));
+            const v = distance / reach;
+            light *= 1 - .67 * (u * u * (3 - 2 * u)) * (1 - v * v) ** 2;
+        }
+        return light;
+    };
+}
+
 // Project the lower silhouette once per column, including beams that
 // sit outside the visible crop. A wide stair soffit cuts off more of
 // the ambient light than a shallow pipe against the same wall.
-export function overheadShade({ overhangs }: Mosaic, left: number, width: number, pitch: number) {
+function projectedShade(overhangs: Overhang[], left: number, width: number, pitch: number) {
     if (!overhangs.length) return;
     let span = 0;
     for (const { shadow } of overhangs) {
-        span = Math.max(span, shadow.kind === 'soffit' ? shadow.reach : 1.5 * shadow.drop);
+        span = Math.max(span, shadow.kind === 'rail' ? 1.5 * shadow.drop : shadow.reach);
     }
     const margin = Math.ceil(span * pitch);
     const count = width + 2 * margin;

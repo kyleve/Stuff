@@ -13,9 +13,10 @@ export function platformGlint(mosaic: Mosaic, source: PlatformLight, energy: num
 
     function strip({ course, span, power: intensity, slope = 0 }: PlatformStrip) {
         const center = span?.center ?? 0;
+        const offset = (span?.separation ?? 0) / 2;
         const scale = span ? 1 / span.radius : 0;
         return (x: number, y: number, glass: boolean) => {
-            const d = (x - center) * scale;
+            const d = (Math.abs(x - center) - offset) * scale;
             const angle = y - course - slope * x;
             const falloff = 1 / (1 + angle * angle * (glass ? 9.4 : 35));
             return intensity * Math.max(0, 1 - d * d) * (glass ? falloff : falloff ** 3);

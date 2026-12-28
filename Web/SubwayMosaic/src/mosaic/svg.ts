@@ -1,5 +1,5 @@
 import type { Mosaic, Tile, View } from './layout.ts';
-import { seamless, smaltiPitch } from './walls/geometry.ts';
+import { seamless, smaltiPitch, wooden } from './walls/geometry.ts';
 import { noise } from '../rendering/noise.ts';
 import { groutColor, type Design } from './design.ts';
 
@@ -27,7 +27,7 @@ function enamel(tile: Tile, { wear, gloss = 0.5, light = 0.5 }: Design) {
     } = tile;
     const patina = Math.min(1, Math.max(0, (noise(x * 0.22 - 21, y * 0.21) + 0.03) * 2)) * wear;
     const shade = patina * (material === 'letter' || material === 'wall' ? 34 : 13);
-    const glaze = gloss * 0.4 * Math.max(0, (tile.gloss - 0.77) / 0.23) ** 4;
+    const glaze = wooden(tile.wallSurface) ? 0 : gloss * 0.4 * Math.max(0, (tile.gloss - 0.77) / 0.23) ** 4;
     const fade = tile.stencil ? 84 * wear : 0;
     const channel = (value: number) => fade + value * (0.6 + light * 0.8) + (250 - value) * glaze - shade;
     return hex(channel(r), channel(g) - patina * 4, channel(b) - patina * 14);

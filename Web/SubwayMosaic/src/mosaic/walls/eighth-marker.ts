@@ -26,7 +26,7 @@ export function repeatCaption({ sign, crop, caption, fired }: WallContext, colum
 
 export function firedNumber(
     { fired }: WallContext, text: string, center: number, top: number,
-    tablet: 'indNumber' | 'indPennNumber' = 'indNumber',
+    tablet: 'indNumber' | 'indPennNumber' | 'indCrosstownCaption' = 'indNumber',
 ) {
     const left = center - text.length * pitch / 2;
     Array.from(text).forEach((key, i) => {

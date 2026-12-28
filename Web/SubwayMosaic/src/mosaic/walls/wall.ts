@@ -20,8 +20,7 @@ import { jamaica } from './jamaica.ts';
 import { trackside } from './trackside.ts';
 import { isLandingWall } from './landing-catalog.ts';
 import { landingWall } from './landing.ts';
-import { indWalls } from './ind-catalog.ts';
-import { indArea, indWall } from './ind.ts';
+import { indWall } from './ind.ts';
 import { originalArea, originalWall } from './original.ts';
 import { vintageArea, vintageWall } from './vintage.ts';
 import { vintageWalls, type VintageWall } from './vintage-catalog.ts';
@@ -118,10 +117,7 @@ export function stationWall(design: Design, subject: WallSubject): Wall {
                 draw: context => dualWall(id, context),
             };
         default:
-            return {
-                area: indArea(id, subject), grid: indWalls[id].grid, pitch: indWalls[id].pitch,
-                draw: context => indWall(id, context),
-            };
+            return indWall(id, subject);
     }
 }
 

@@ -45,6 +45,36 @@ export const crosstownWalls = {
         }),
         reflection: { target: 'platform' as const, main: { course: 1.47, power: .97, slope: .014 } },
     },
+    greenpointBench: {
+        ...band('Greenpoint Av · Wood bench', 'https://www.nycsubway.org/perl/show?97213', '#213f1c', 2, {
+            ...hunter, glaze: '#e3d6ab', gap: 2, sides: 9, step: { before: 1, direction: 'down', stagger: 3 },
+            platform: { courses: 12, benchOffset: -1 },
+        }),
+        reflection: {
+            target: 'platform' as const,
+            main: { course: -1.12, power: 2.85, slope: -.003, span: { center: -.35, separation: 21, radius: 10 } },
+            second: { course: .35, power: 2.04, span: { center: -.75, separation: 26, radius: 8.7 } },
+        },
+        illumination: {
+            ambient: .245,
+            key: { x: -5, y: -4, spreadX: 19, spreadY: 6, color: [.29, .27, .135] },
+            fill: { x: 9, y: 3.5, spreadX: 16, spreadY: 9, color: [.33, .32, .21] },
+        } as const,
+    },
+    greenpointPair: {
+        ...band('Greenpoint Av · Twin captions', 'https://www.nycsubway.org/perl/show?122265', '#43695e', 2, {
+            ...hunter, glaze: '#ccc9bd', edge: '#242733', sides: 9, platform: { courses: 12 },
+        }),
+        reflection: {
+            target: 'platform' as const, main: { course: -1.14, power: 2.62, slope: .009 },
+            second: { course: .42, power: 2.16 },
+        },
+        illumination: {
+            ambient: .46,
+            key: { x: -7, y: -4, spreadX: 24, spreadY: 6, color: [.235, .26, .32] },
+            fill: { x: 8, y: 2.5, spreadX: 16, spreadY: 9, color: [.18, .21, .24] },
+        } as const,
+    },
     nassauPlatform: {
         ...band('Nassau Av · Name tablet', 'Nassau_Avenue_Station_Mosaic_Tile.jpg', '#2c4c35', 2, { ...nassau, glaze: '#e8dcca' }),
         reflection: { target: 'platform' as const, main: { course: 1.25, power: 1.08, slope: -.012 } },

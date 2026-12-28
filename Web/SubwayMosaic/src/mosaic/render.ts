@@ -5,7 +5,8 @@ import type { Mosaic, View } from './layout.ts';
 import { isTrackWall } from './walls/canarsie-catalog.ts';
 import { backgroundFor, isExpressWall, wallInfo } from './walls/catalog.ts';
 import { overheadShade, softenDistance, stripHeight, wallLighting } from './walls/platform-depth.ts';
-import { indSquare, seamless, smaltiPitch } from './walls/geometry.ts';
+import { indSquare, seamless, smaltiPitch, wooden } from './walls/geometry.ts';
+import { grain } from './walls/bench.ts';
 import { platformGlint } from './walls/platform-light.ts';
 import { bandLight, reflectedStrip } from './walls/band-light.ts';
 import { periodFinish } from './walls/period-finish.ts';
@@ -246,6 +247,7 @@ function paintTiles(
             const unit = tile.glassPitch ?? (smalti ? smaltiPitch : 1);
             const bronze = tile.wallSurface === 'bronze';
             const plaster = tile.wallSurface === 'plaster';
+            const wood = wooden(tile.wallSurface);
             const continuous = seamless(tile.wallSurface);
             const rim = d[i] * scale / unit - (continuous ? 0 : joint);
             const amount = continuous ? 1 : clamp(0.5 + rim * min(49, pitch * unit * 1.03));
@@ -261,7 +263,7 @@ function paintTiles(
             const u = cast || smalti ? clamp(dx + .5) - .5 : dx;
             const v = cast || smalti ? clamp(dy + .5) - .5 : dy;
             const light = (overhead - .06 * offCenter ** 2 + (satin ? .036 : .071) * noise(x * 0.078, y * 0.089))
-                * (shade && !plaster ? shade(col, y) : 1);
+                * (shade && !plaster && !wood ? shade(col, y) : 1);
             const edgeDistance = max(-x, x - mosaic.width, -y, y - mosaic.height);
             const patina = clamp((noise(x * 0.22 - 21, y * 0.21) + 0.03) * 2) * wear;
             let face = (u * tile.tiltX + v * tile.tiltY) * 12 + cloud * 6 + rough * 3;
@@ -415,6 +417,12 @@ function paintTiles(
                 bevel = 0;
                 glaze = 0;
             }
+            if (wood) {
+                const upright = tile.wallSurface === 'uprightWood';
+                face = grain(upright ? y : x, upright ? x : y, wear) + 8 * rough + 12 * dust;
+                bevel *= .4;
+                glaze = 0;
+            }
             if (fine) bevel *= .54;
             if (satin) {
                 // The newer satin squares sit almost flush with their
@@ -445,7 +453,7 @@ function paintTiles(
                 const mortar = (satin || fine ? 104 : 16) + 8 * cloud - 20 * pore;
                 // The ceiling girders are painted iron. Only the glass and
                 // porcelain below them can reflect the overhead tube.
-                const matte = plaster || (track && wall && cast) || tile.wallSurface === 'granite';
+                const matte = plaster || wood || (track && wall && cast) || tile.wallSurface === 'granite';
                 const roughness = matte ? .78 : bronze ? .69 - .15 * edge + .09 * cloud : .57 - .15 * gloss - .17 * tile.gloss + .09 * patina + .04 * rough;
                 relief.data[2*i] = mortar + amount * max(0, surface - mortar);
                 relief.data[2*i+1] = 255 * ((.95 + .1 * fleck) * (1 - amount) + roughness * amount);

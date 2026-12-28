@@ -71,6 +71,14 @@ export const crosstown = [
     study('G26', 'Greenpoint Av · Right exit', ['85', 'Greenpoint_Avenue_-_Queens_Bound_Platform.jpg'], {
         ...greenpoint, ...exit('GREENPOINT AVE', 'right'),
     }, 'On the Queens-bound platform the exit strip repeats the full name and points right.'),
+    study('G26', 'Greenpoint Av · Wood bench', subwayPhoto(97213), {
+        ...greenpoint, background: 'greenpointBench', wear: .35, grout: '#90836c',
+        colors: { field: '#10100a', outer: '#1d461e', letter: '#c1b794' },
+    }, 'Above the long wooden bench, the left GREENPT sits one square higher than the right. The band drops just before the tablet.'),
+    study('G26', 'Greenpoint Av · Twin captions', subwayPhoto(122265), {
+        ...greenpoint, background: 'greenpointPair', grout: '#7f7668',
+        colors: { field: '#30393e', outer: '#386454', letter: '#bcbab2' },
+    }, 'On this section of wall the green rows stay level. A pair of seven-square abbreviations sits just under the black border.'),
     study('G26', 'Greenpoint Av · Brooklyn', ['77', 'Greenpoint_Av_mezzanine_vc.jpg'], {
         ...nassau, tablet: 'indTransferRight', background: 'greenpointLanding', wear: .21, gloss: .5,
         colors: { field: '#2d4214', letter: '#fff0e1' }, grout: '#c4ab85',

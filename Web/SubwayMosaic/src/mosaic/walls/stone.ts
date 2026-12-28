@@ -1,15 +1,14 @@
 import { rectangle } from '../../rendering/geometry.ts';
 import type { WallContext, WallSubject } from './geometry.ts';
 
-export function stoneTop({ sign, bounds }: WallSubject, pitch: number) {
-    const bottom = Math.max(sign.y + sign.height + 8 * pitch, bounds.y + bounds.height + 2 * pitch);
+export function stoneTop({ sign, bounds }: WallSubject, pitch: number, courses = 8, clearance = 2) {
+    const bottom = Math.max(sign.y + sign.height + courses * pitch, bounds.y + bounds.height + clearance * pitch);
     return sign.y + Math.ceil((bottom - sign.y) / pitch) * pitch;
 }
 
 // The wall ends on a stone curb. Tall wallpaper crops can also reveal
 // the larger square paving slabs below it.
-export function stoneBase(context: WallContext, pitch: number) {
-    const top = stoneTop(context, pitch);
+export function stoneBase(context: WallContext, pitch: number, top = stoneTop(context, pitch)) {
     const { crop, sign, tile } = context;
     const floor = crop.y + crop.height;
     if (top >= floor) return;

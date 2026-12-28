@@ -121,6 +121,23 @@ void test('the pillar and steelwork stay fixed when the wallpaper reveals more p
     }
 });
 
+void test('a short sign keeps the whole bench in frame and clear of the artwork', () => {
+    const design: Design = { ...initial, style: 'ind', tablet: 'indCrosstownCaption', text: 'I', background: 'greenpointBench' };
+    const extras: Design = { ...design, motif: 'monarch', directions: [{ text: 'QUEENS PLAZA', arrow: 'left' }] };
+    for (const edit of [design, extras]) {
+        const sign = compose(edit, { margin: 0 });
+        const frame = framing(sign, true);
+        const boards = (mosaic: typeof sign) => mosaic.tiles.filter(t => t.wallSurface === 'wood' || t.wallSurface === 'uprightWood');
+        const bench = boards(sign);
+        assert.ok(bench.length);
+        for (const board of bench) {
+            assert.ok(board.shape.every(([x, y]) => x >= frame.x && x <= frame.x + frame.width &&
+                y > sign.bounds.y + sign.bounds.height && y <= frame.y + frame.height));
+        }
+        assert.deepEqual(boards(compose(edit, { wallpaper: devices.phone })), bench);
+    }
+});
+
 void test('the small numbers on adjacent arches belong to the wall, even after a plaque edit', () => {
     const design = stations.find(s => s.design.background === 'overlookArch')!.design;
     const original = compose(design);
@@ -196,14 +213,17 @@ void test('editing a glass exit keeps punctuation and descenders on its backing'
     assert.ok(points.length && Math.min(...points) >= 0 && Math.max(...points) <= 1);
 });
 
-void test('SVG keeps the cast free of grout while outlining the surrounding squares', () => {
-    const design = stations.find(s => s.design.background === 'museumCast')!.design;
-    const mosaic = compose({ ...design, grout: '#ed147c' });
-    const vector = svg(mosaic, framing(mosaic, true), true);
-    assert.match(vector, /stroke="#ed147c"/);
-    const polygons = vector.match(/<polygon [^>]+>/g)!;
-    const cast = mosaic.tiles.flatMap((tile, i) => tile.wallSurface === 'bronze' ? [polygons[i]] : []);
-    assert.ok(cast.length && cast.every(piece => piece.includes('stroke="none"')));
+void test('SVG keeps wood and bronze free of grout while outlining surrounding squares', () => {
+    for (const background of ['museumCast', 'greenpointBench']) {
+        const design = stations.find(s => s.design.background === background)!.design;
+        const mosaic = compose({ ...design, grout: '#ed147c' });
+        const vector = svg(mosaic, framing(mosaic, true), true);
+        assert.match(vector, /stroke="#ed147c"/);
+        const polygons = vector.match(/<polygon [^>]+>/g)!;
+        const parts = mosaic.tiles.flatMap(({ wallSurface }, i) =>
+            wallSurface === 'bronze' || wallSurface === 'wood' || wallSurface === 'uprightWood' ? [polygons[i]] : []);
+        assert.ok(parts.length && parts.every(piece => piece.includes('stroke="none"')));
+    }
 });
 
 void test('a stenciled wall retains the relief of the tiles under the lettering', () => {

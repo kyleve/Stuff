@@ -17,6 +17,7 @@ export type Step = {
 export function band(title: string, file: string, fill: string, palette: number, options: {
     rows?: number; edge?: string | null; pitch?: number; grid?: 'square' | 'halfRow' | 'longBrick';
     sides?: number; below?: number; halfTiles?: boolean; repeat?: number;
+    platform?: { courses: number; benchOffset?: number };
     step?: Step; reflection?: BandLight;
     glaze?: string; tubeHeight?: number; surface?: 'track'; bandSurface?: 'glazed';
 } & ({ gap?: number; beside?: never } | { beside: number; gap?: never }) = {}) {
