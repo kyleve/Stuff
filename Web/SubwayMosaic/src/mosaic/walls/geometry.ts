@@ -124,6 +124,8 @@ export interface Wall {
     pitch: number;
     grid: 'square' | 'halfRow' | 'brick' | 'longBrick' | 'concourseBrick' | 'upright';
     upperBrick?: { bond: UpperBond; bottom: number };
+    // Replaced tiles occupy the original grid and share its joints.
+    replacement?: (column: number, row: number) => { color: string; surface: WallSurface } | undefined;
     draw?: (context: WallContext) => void;
 }
 

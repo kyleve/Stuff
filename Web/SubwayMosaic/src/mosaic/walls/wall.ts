@@ -170,6 +170,7 @@ export function layWall(wall: Wall, design: Design, context: WallContext, place:
     const right = crop.x + crop.width;
     const id = backgroundFor(design);
     const { surface } = wallInfo(design);
+    const replacement = design.colors?.wall ? undefined : wall.replacement;
     const extend = id === 'broadway' && design.tablet === 'panel';
     // The Roman brick vault, elevated platform and period scenes each
     // draw their own surface to the edge of the crop.
@@ -188,7 +189,10 @@ export function layWall(wall: Wall, design: Design, context: WallContext, place:
                 if (context.solid && behind && x >= sign.x && x + w <= sign.x + sign.width) continue;
                 const face = rectangle(x, y, w, h);
                 if (wall.grid === 'concourseBrick') place(face, 'wall', 0, concourseBrick);
-                else tile(face, white, 0, surface);
+                else {
+                    const stock = replacement?.(col, row);
+                    tile(face, stock?.color ?? white, 0, stock?.surface ?? surface);
+                }
             }
         }
     }
