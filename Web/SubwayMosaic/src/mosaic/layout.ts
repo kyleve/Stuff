@@ -312,9 +312,9 @@ export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
         ...subject, fixture, solid: !tablet.beds, area: pattern.area, crop: wallCrop(mosaic), white: colors.wall,
         caption: tablet.caption && { squares: tablet.caption, field: colors.caption, ink: colors.print },
         tile: (shape, color, elevation, surface) => backdrop(shape, 'wall', elevation, undefined, { color, surface }),
-        overhang(shape, color, elevation, reach) {
+        overhang(shape, color, elevation, shadow) {
             const piece = backdrop(shape, 'wall', elevation, undefined, { color, surface: 'plaster' });
-            overhangs.push({ shape: piece.shape, reach });
+            overhangs.push({ shape: piece.shape, shadow });
         },
         fired: (shape, color, marks, pigment) => backdrop(shape, 'wall', 0, marks, { color, pigment }),
         stencil: (shape, color) => backdrop(shape, 'print', 0, undefined, { color }),

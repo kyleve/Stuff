@@ -19,12 +19,24 @@ export function stripHeight({ design, wallTile }: Mosaic) {
 // the ambient light than a shallow pipe against the same wall.
 export function overheadShade({ overhangs }: Mosaic, left: number, width: number, pitch: number) {
     if (!overhangs.length) return;
-    const margin = Math.ceil(Math.max(...overhangs.map(beam => beam.reach)) * pitch);
+    let span = 0;
+    for (const { shadow } of overhangs) {
+        span = Math.max(span, shadow.kind === 'soffit' ? shadow.reach : 1.5 * shadow.drop);
+    }
+    const margin = Math.ceil(span * pitch);
     const count = width + 2 * margin;
     const startX = left - margin / pitch;
-    const edge = new Float32Array(count).fill(-Infinity);
-    const reach = new Float32Array(count);
-    for (const { shape, reach: depth } of overhangs) {
+    const silhouette = () => ({
+        edge: new Float32Array(count).fill(-Infinity),
+        depth: new Float32Array(count),
+    });
+    const ceiling = silhouette();
+    // A handrail needs a separate silhouette. Its low edge must
+    // never extend the shadow of the ceiling down to waist height.
+    let rail: ReturnType<typeof silhouette> | undefined;
+    for (const { shape, shadow } of overhangs) {
+        const profile = shadow.kind === 'rail' ? rail ??= silhouette() : ceiling;
+        const depth = shadow.kind === 'rail' ? shadow.drop : shadow.reach;
         for (let i = 0; i < shape.length; i++) {
             const [x, y] = shape[i], [u, v] = shape[(i + 1) % shape.length];
             if (x === u) continue;
@@ -33,18 +45,28 @@ export function overheadShade({ overhangs }: Mosaic, left: number, width: number
             for (let col = start; col < stop; col++) {
                 const t = (startX + (col + .5) / pitch - x) / (u - x);
                 const bottom = y + t * (v - y);
-                if (bottom > edge[col]) {
-                    edge[col] = bottom;
-                    reach[col] = depth;
+                if (bottom > profile.edge[col]) {
+                    profile.edge[col] = bottom;
+                    profile.depth[col] = depth;
                 }
             }
         }
     }
+    const { edge, depth: reach } = ceiling;
+    const opacity = rail && new Float32Array(count).fill(1);
     // A projecting corner also blocks light from the side. Sweep out
     // from the silhouette in both directions so a vertical support
     // doesn't cast a vertical stripe all the way down the wall.
     for (const step of [-1, 1]) {
+        let distance = Infinity;
         for (let i = step > 0 ? 1 : count - 2; i >= 0 && i < count; i += step) {
+            // The bar curves back toward its socket. Light reaches
+            // around the end, softening the shadow on the last tile.
+            if (rail && opacity) {
+                const drop = rail.depth[i];
+                distance = drop ? distance + 1 / pitch : 0;
+                if (drop) opacity[i] = Math.min(opacity[i], distance / (1.5 * drop));
+            }
             const side = i - step;
             if (edge[side] - 1.5 / pitch > edge[i]) {
                 edge[i] = edge[side] - 1.5 / pitch;
@@ -54,6 +76,15 @@ export function overheadShade({ overhangs }: Mosaic, left: number, width: number
     }
     return (x: number, y: number) => {
         const col = x + margin;
+        if (rail?.depth[col] && opacity) {
+            const d = rail.depth[col];
+            const distance = Math.abs(y - rail.edge[col] - d);
+            // The shaft blocks the middle of the tube completely.
+            // A larger projected shadow also has a wider soft edge.
+            const softness = Math.max(.5 / pitch, d * .09);
+            const t = Math.max(0, Math.min(1, .5 + (.41 * d - distance) / (2 * softness)));
+            if (t) return 1 - .36 * t * t * (3 - 2 * t) * opacity[col];
+        }
         const gap = Math.max(0, y - edge[col]);
         // A short penumbra outside the lip, fading toward the floor.
         if (gap > 3 * reach[col]) return 1;

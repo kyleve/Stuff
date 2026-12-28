@@ -56,6 +56,23 @@ void test('cropping out a stairway leaves its shadow in place on the glass', () 
     assert.ok(detail(1, 1) < detail(1, mosaic.height));
 });
 
+void test('the wide ramp keeps the handrail and its shadow below added artwork at zero margin', () => {
+    const { design } = stations.find(station => station.design.background === 'courtRamp')!;
+    const mosaic = compose({
+        ...design, text: 'I', motif: 'monarch', directions: [{ text: 'QUEENS PLAZA', arrow: 'left' }],
+    }, { margin: 0 });
+    const view = framing(mosaic, true);
+    const rails = mosaic.overhangs.filter(item => item.shadow.kind === 'rail');
+    assert.ok(rails.length);
+    for (const { shape, shadow } of rails) {
+        assert.ok(shadow.kind === 'rail');
+        for (const [, y] of shape) {
+            assert.ok(y > mosaic.bounds.y + mosaic.bounds.height);
+            assert.ok(y + shadow.drop < view.y + view.height);
+        }
+    }
+});
+
 void test('the pillar and steelwork stay fixed when the wallpaper reveals more platform', () => {
     const design = stations.find(s => s.design.background === 'bushwickPier')!.design;
     const original = compose(design);

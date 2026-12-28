@@ -1,29 +1,6 @@
 import { rectangle, type Point, type Polygon } from '../../rendering/geometry.ts';
 import { passagePitch as pitch, type WallContext } from './geometry.ts';
-
-// Half a white course frames the opening. At each corner a diagonal
-// joint joins the horizontal strip to the cut edge of a vertical one.
-// https://commons.wikimedia.org/wiki/File:60th_Avenue_92nd_Street_Directional_Mosaic.jpg
-function surround({ sign, white, tile }: WallContext) {
-    const { x, y, width, height } = sign;
-    const rim = pitch / 2;
-    const cols = Math.max(1, Math.round(width / pitch));
-    for (const side of [-1, 1]) {
-        const v = y + (side === 1 ? height : 0);
-        const u = x + (side === 1 ? width : 0);
-        for (let i = 0; i < cols; i++) {
-            const a = x + i * width / cols, b = x + (i + 1) * width / cols;
-            tile([[a, v], [b, v], [b + (i === cols - 1 ? rim : 0), v + side * rim],
-                [a - (i ? 0 : rim), v + side * rim]], white);
-        }
-        const rows = Math.max(1, Math.round(height / pitch));
-        for (let i = 0; i < rows; i++) {
-            const a = y + i * height / rows, b = y + (i + 1) * height / rows;
-            tile([[u, a], [u, b], [u + side * rim, b + (i === rows - 1 ? rim : 0)],
-                [u + side * rim, a - (i ? 0 : rim)]], white);
-        }
-    }
-}
+import { miteredRim } from './landing-rim.ts';
 
 // The covered patch appears in all three views. Keep it on the wall
 // and below the lowest exit even if the user adds a direction strip.
@@ -52,10 +29,11 @@ function patch({ sign, bounds, tile }: WallContext) {
 
 export function woodhaven(context: WallContext) {
     const { sign, crop, overhang } = context;
-    surround(context);
+    miteredRim(context, pitch / 2, context.white);
     patch(context);
     const points = (shape: Point[], color: string, depth: number) =>
-        overhang(shape.map(([x, y]) => [sign.x + x * pitch, sign.y + y * pitch]), color, depth, 3.9 * pitch);
+        overhang(shape.map(([x, y]) => [sign.x + x * pitch, sign.y + y * pitch]), color, depth,
+            { kind: 'soffit', reach: 3.9 * pitch });
     // The staircase rises toward the center of the landing. Run each
     // flat section to the next beam joint when a crop reveals more wall.
     const first = Math.floor((crop.x - sign.x) / (10 * pitch));

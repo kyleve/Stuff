@@ -77,6 +77,9 @@ interface WallInfo {
     // Elevation below which background tiles are out of focus.
     depth?: number;
     fixture?: Fixture;
+    // The reflection is measured on the wall, in tile courses. The
+    // source itself may sit behind a cover or outside the picture.
+    reflection?: { course: number; falloff: number; slope?: number };
     // Wall tile widths above the tablet. Outdoor and distant walls can opt out.
     tubeHeight?: number | false;
 }

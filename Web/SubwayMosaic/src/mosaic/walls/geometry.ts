@@ -28,8 +28,6 @@ export interface TubeRail {
     radius: number;
     offset?: number;
     separation?: number;
-    // Projected center and falloff in courses of the installed wall.
-    reflection: { course: number; falloff: number };
 }
 
 export type Fixture = { kind: 'post' } | TubeRail;
@@ -61,9 +59,13 @@ export interface WallSubject {
     badge?: string;
 }
 
+// A soffit cuts off the light from above. A rail stands clear
+// of the tiles, leaving a band of shadow lower down the wall.
+export type Shadow = { kind: 'soffit'; reach: number } | { kind: 'rail'; drop: number };
+
 export interface Overhang {
     shape: Polygon;
-    reach: number;
+    shadow: Shadow;
 }
 
 export interface WallContext extends WallSubject {
@@ -73,9 +75,8 @@ export interface WallContext extends WallSubject {
     area: View;
     crop: View;
     tile: WallTile;
-    // Mount an overhead piece of plaster or painted metal. Its lower
-    // silhouette shields the wall beneath it from the ambient light.
-    overhang: (shape: Polygon, color: string, elevation: number, reach: number) => void;
+    // Use the final edge of the mounted piece to cast its shadow.
+    overhang: (shape: Polygon, color: string, elevation: number, shadow: Shadow) => void;
     fired: (shape: Polygon, color: string, marks: Polygon[], ink: string) => void;
     // Painted remnants continue over grout without a bevel of their own.
     stencil: (shape: Polygon, color: string) => void;

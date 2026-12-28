@@ -7,22 +7,28 @@ const nassau: Design = {
 };
 
 const avenue: Design = {
-    style: 'ind', tablet: 'indStreetRight', background: 'stairHall', palette: 2, wear: .26, gloss: .43,
+    style: 'ind', tablet: 'indStreetRight', background: 'courtAvenue', palette: 2, wear: .26, gloss: .43,
     text: '45TH AVE.', colors: { field: '#283e22', letter: '#d8ceb4' }, grout: '#a49980',
+};
+
+const ramp: Design = {
+    ...avenue, background: 'courtRamp', text: '45TH ROAD', wear: .17, gloss: .65,
+    colors: { field: '#1c3918', letter: '#e1dbcd' }, grout: '#969587',
 };
 
 export const crosstown = [
     study('G22', 'Court Sq · 45 Avenue', ['8f', 'Court_Sq_Subway_td_(2019-04-11)_29_-_IND_Crosstown_Mezzanine.jpg'], avenue,
         'A green panel points right to 45th Avenue. The raised TH leaves one clear row between the letters and the rule.'),
     study('G22', 'Court Sq · 45 Road left', ['2a', 'Court_Sq_Subway_td_(2019-04-16)_16_-_IND_Crosstown_Mezzanine.jpg'], {
-        ...avenue, tablet: 'indStreetLeft', text: '45TH ROAD',
+        ...avenue, tablet: 'indStreetLeft', background: 'courtRoad', text: '45TH ROAD',
     }, 'Under the pipes, the arrow points left to 45th Road. A narrow black frame joins the tile stripe on either side.'),
     study('G22', 'Court Sq · 45 Road right', ['d6', 'Court_Sq_Subway_td_(2019-04-16)_20_-_IND_Crosstown_Mezzanine.jpg'], {
-        ...avenue, text: '45TH ROAD', wear: .17, gloss: .65,
-        colors: { field: '#1c3918', letter: '#e1dbcd' }, grout: '#969587',
-    }, 'On the ramp the same words appear above a right arrow. Follow the black stripe as it steps up the wall.'),
+        ...ramp, background: 'courtRoadRight',
+    }, 'On the ramp the same words appear above a right arrow. The overhead light reflects in the upper rows of glass.'),
+    study('G22', 'Court Sq · Ramp to the 7', ['d0', 'Court_Sq_Subway_td_(2019-04-16)_22_-_IND_Crosstown_Mezzanine.jpg'], ramp,
+        'Step back from the right arrow to see the black stripe climb the wall. It rises three squares on the left and one on the right.'),
     study('G24', '21 St · Street exit', ['41', 'IND_Crosstown_21st_Street-Van_Alst_Mosaic.jpg'], {
-        ...nassau, tablet: 'indStreetLeft', text: '21ST ST.', background: 'stairHall',
+        ...nassau, tablet: 'indStreetLeft', text: '21ST ST.', background: 'vanAlstLanding',
         colors: { field: '#173a21', letter: '#eee5da' }, grout: '#9b927d',
     }, 'The small raised ST ends the number. The larger ST. beside it spells out the street abbreviation again.'),
     study('G26', 'Greenpoint Av · Brooklyn', ['77', 'Greenpoint_Av_mezzanine_vc.jpg'], {

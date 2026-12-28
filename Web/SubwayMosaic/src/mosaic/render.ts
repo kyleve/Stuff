@@ -3,7 +3,7 @@ import { groutColor, isHistoricTablet, overheadLevel } from './design.ts';
 import { hasRim, indFrame } from './ind/frames.ts';
 import type { Mosaic, View } from './layout.ts';
 import { isTrackWall } from './walls/canarsie-catalog.ts';
-import { backgroundFor, isExpressWall } from './walls/catalog.ts';
+import { backgroundFor, isExpressWall, wallInfo } from './walls/catalog.ts';
 import { overheadShade, softenDistance, stripHeight } from './walls/platform-depth.ts';
 import { indSquare, seamless, smaltiPitch } from './walls/geometry.ts';
 import { periodFinish } from './walls/period-finish.ts';
@@ -184,7 +184,7 @@ function paintTiles(
     const convex = profile?.finish === 'convex';
     const polished = profile?.finish === 'polished';
     const ceramicRim = hasRim(profile);
-    const rail = relief?.fixture?.kind === 'tubes' ? relief.fixture.reflection : undefined;
+    const rail = relief && wallVisible ? wallInfo(mosaic.design).reflection : undefined;
     // A close fitting concentrates its reflected light in a few rows
     // of glass. At Penn the same glow spreads across the whole border.
     const rowLight = rail ? energy / (.49 + energy) * Math.sqrt(rail.falloff / .33) : 0;
@@ -359,11 +359,17 @@ function paintTiles(
                 // rippled strip, with a sharp cutoff at the next joint.
                 // https://commons.wikimedia.org/wiki/File:34_Street_IND_wall_vc.jpg
                 const course = (y + mosaic.inset) / mosaic.wallTile.height;
-                const band = clamp(1.14 - rail.falloff * abs(course - rail.course + .52 * cloud));
+                const offset = course - rail.course + (rail.slope ?? 0) * (x - mosaic.width / 2) / mosaic.wallTile.width;
+                const band = clamp(1.14 - rail.falloff * abs(offset + .52 * cloud));
                 const ripple = .17 * cloud + .077 * rough + .034 * fleck;
-                const ray = .77 * v + .87 * tile.tiltY + u * tile.tiltX * .3 + ripple + .13 * u * u;
-                const spot = clamp(1.1 - 9.3 * ray * ray - (glass ? 1.68 : .08) * u * u);
-                const strength = .08 + 1.42 * tile.gloss ** 2;
+                // The ramp's sloping light crosses several large squares
+                // before it breaks into spots on the smaller pieces.
+                // https://commons.wikimedia.org/wiki/File:Court_Sq_Subway_td_(2019-04-16)_20_-_IND_Crosstown_Mezzanine.jpg
+                const streak = rail.slope && wall;
+                const ray = streak ? offset + .19 * tile.tiltY + u * tile.tiltX * .06 + .39 * ripple :
+                    .77 * v + .87 * tile.tiltY + u * tile.tiltX * .3 + ripple + .13 * u * u;
+                const spot = clamp(1.1 - (streak ? 24 : 9.3) * ray * ray - (glass ? 1.68 : .08) * u * u);
+                const strength = streak ? .32 + .32 * tile.gloss : .08 + 1.42 * tile.gloss ** 2;
                 glaze += rowLight * band * strength * (glass ? .16 + .82 * spot ** 2 : .054 + 2.2 * spot ** 3) * (1 - .85 * edge);
             }
             if (raised && row >= shadow && col >= shadow / 3) {

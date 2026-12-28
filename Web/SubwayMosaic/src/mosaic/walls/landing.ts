@@ -1,6 +1,7 @@
 import { rectangle } from '../../rendering/geometry.ts';
 import { disc, passagePitch as pitch, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 import { landingWalls, type LandingWall } from './landing-catalog.ts';
+import { courtPassage, courtRamp } from './court.ts';
 import { tubeBays } from './tubes.ts';
 import { woodhaven } from './woodhaven.ts';
 
@@ -68,7 +69,7 @@ function nassau({ sign, crop, tile, overhang }: WallContext) {
             tile(disc(start + x * pitch, sign.y + y * pitch, r * pitch), fill, depth, 'plaster');
         for (let j = 0; sign.y - (j + 1) * pitch > crop.y; j++) panel(0, -j - 2, 10, 1, '#938269', -.14);
         panel(0, -1.28, 10, .83, '#42392d', .08);
-        overhang(rectangle(start, sign.y - .59 * pitch, period, .19 * pitch), '#8d7c60', .12, .86 * pitch);
+        overhang(rectangle(start, sign.y - .59 * pitch, period, .19 * pitch), '#8d7c60', .12, { kind: 'soffit', reach: .86 * pitch });
         const pipe = (y: number, diameter: number, shade: string, face: string, glint: string, depth: number) => {
             panel(0, y - diameter / 2, 10, diameter, shade, depth);
             panel(0, y - diameter * .38, 10, diameter * .72, face, depth + .08);
@@ -88,7 +89,7 @@ function nassau({ sign, crop, tile, overhang }: WallContext) {
         panel(3.17, -1.67, .13, .47, '#453e2e', 1.09);
         panel(3.19, -1.59, .092, .33, '#625d4d', 1.18);
         bolt(3.23, -1.64, .041, '#d4bd92', 1.31);
-        overhang(disc(start, sign.y - .26 * pitch, .115 * pitch), '#917b5c', .36, .86 * pitch);
+        overhang(disc(start, sign.y - .26 * pitch, .115 * pitch), '#917b5c', .36, { kind: 'soffit', reach: .86 * pitch });
         panel(-.09, -.58, .18, .29, '#927c5c', .85);
         panel(-.065, -.51, .115, .22, '#d5c29d', .98);
         bolt(0, -.28, .087, '#baa782', 1.03);
@@ -97,7 +98,28 @@ function nassau({ sign, crop, tile, overhang }: WallContext) {
     }
 }
 
+// A horizontal course of short rectangles turns into vertical
+// ones above the squares at 21 St.
+// https://commons.wikimedia.org/wiki/File:21st_St–Van_Alst_IND_td_(2019-04-16)_04.jpg
+function vanAlst({ sign, crop, tile, white }: WallContext) {
+    const h = 2 * pitch / 3;
+    const left = Math.floor((crop.x - sign.x) / h);
+    const top = sign.y - 2 * pitch;
+    for (let i = left; sign.x + i * h < crop.x + crop.width; i++) {
+        const x = sign.x + i * h;
+        for (let j = 0; top - h - j * pitch > crop.y; j++) tile(rectangle(x, top - h - (j + 1) * pitch, h, pitch), white);
+    }
+    for (let i = Math.floor((crop.x - sign.x) / pitch); sign.x + i * pitch < crop.x + crop.width; i++) {
+        tile(rectangle(sign.x + i * pitch, top - h, pitch, h), white);
+    }
+}
+
 const fittings: Record<LandingWall, Wall['draw']> = {
+    courtAvenue: context => courtPassage(context, 'avenue'),
+    courtRoad: context => courtPassage(context, 'road'),
+    courtRamp,
+    courtRoadRight: courtRamp,
+    vanAlstLanding: vanAlst,
     greenpointLanding: greenpoint,
     nassauLanding: nassau,
     woodhavenLanding: woodhaven,
@@ -105,14 +127,17 @@ const fittings: Record<LandingWall, Wall['draw']> = {
 };
 
 export function landingWall(id: LandingWall, { sign, bounds }: WallSubject): Wall {
-    const { above, below } = landingWalls[id];
+    const wall = landingWalls[id];
+    const { above, below } = wall;
+    const sides = 'sides' in wall ? wall.sides * pitch : 0;
     const y = Math.min(bounds.y, sign.y - above * pitch);
-    // Woodhaven's patch follows any added exit strip below the name.
+    // Keep the patch and handrail in the wide shots even if an
+    // added direction or motif moves them farther down the wall.
     const end = bounds.y + bounds.height;
-    const bottom = id === 'woodhavenLanding' ? end + below * pitch : Math.max(end, sign.y + sign.height + below * pitch);
+    const bottom = 'followArtwork' in wall ? end + below * pitch : Math.max(end, sign.y + sign.height + below * pitch);
     return {
-        grid: id === 'woodhavenLanding' ? 'halfRow' : 'square', pitch,
-        area: { x: bounds.x, y, width: bounds.width, height: bottom - y },
+        grid: 'grid' in wall ? wall.grid : 'square', pitch,
+        area: { x: bounds.x - sides, y, width: bounds.width + 2 * sides, height: bottom - y },
         draw(context) {
             // A narrow seam of mortar closes the joint between the
             // outermost pieces of blue or green glass and the wall.

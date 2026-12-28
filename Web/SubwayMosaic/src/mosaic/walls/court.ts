@@ -1,0 +1,144 @@
+import { rectangle, type Polygon } from '../../rendering/geometry.ts';
+import { disc, passagePitch as pitch, type WallContext } from './geometry.ts';
+import { miteredRim } from './landing-rim.ts';
+
+const black = '#101317';
+const edge = '#191719';
+
+// The ribbon follows the ramp in steps, three tiles at the first
+// turn and just one on the far side. Slim black caps line both edges.
+// https://commons.wikimedia.org/wiki/File:Court_Sq_Subway_td_(2019-04-16)_22_-_IND_Crosstown_Mezzanine.jpg
+function stripe(context: WallContext, stepped: boolean) {
+    const { sign, crop, tile } = context;
+    const middle = sign.y + (sign.height - pitch) / 2;
+    const lip = .11 * pitch;
+    for (const side of [-1, 1]) {
+        const start = side < 0 ? sign.x : sign.x + sign.width;
+        const length = side < 0 ? start - crop.x : crop.x + crop.width - start;
+        const turn = stepped ? side < 0 ? 10 : 11 : Infinity;
+        const drop = side < 0 ? 3 : -1;
+        for (let i = 0; i * pitch < length + lip; i++) {
+            const x = start + (side < 0 ? -i - 1 : i) * pitch;
+            const atTurn = i === turn;
+            const shift = atTurn ? Math.min(0, drop) : i < turn ? 0 : drop;
+            const y = middle + shift * pitch;
+            const rows = atTurn ? Math.abs(drop) + 1 : 1;
+            for (let j = 0; j < rows; j++) {
+                const top = y + j * pitch;
+                tile(rectangle(x, top, pitch, pitch), black);
+                if (!j) tile(rectangle(x, top - lip, pitch, lip), edge);
+                if (j + 1 === rows) tile(rectangle(x, top + pitch, pitch, lip), edge);
+                if (atTurn && j + 1 < rows) tile(rectangle(x - lip, top, lip, pitch), edge);
+                if (atTurn && j) tile(rectangle(x + pitch, top, lip, pitch), edge);
+            }
+        }
+    }
+    miteredRim(context, .155 * pitch, edge);
+}
+
+// The two passages have different depths above the black molding.
+// https://commons.wikimedia.org/wiki/File:Court_Sq_Subway_td_(2019-04-11)_29_-_IND_Crosstown_Mezzanine.jpg
+// https://commons.wikimedia.org/wiki/File:Court_Sq_Subway_td_(2019-04-16)_16_-_IND_Crosstown_Mezzanine.jpg
+export function courtPassage(context: WallContext, exit: 'avenue' | 'road') {
+    stripe(context, false);
+    const { sign, tile, crop, overhang } = context;
+    const road = exit === 'road';
+    const center = sign.x + sign.width / 2;
+    const top = sign.y - (road ? .68 : .48) * pitch;
+    const period = 10 * pitch;
+    const first = Math.floor((crop.x - center - pitch) / period);
+    for (let i = first; center + i * period - pitch < crop.x + crop.width; i++) {
+        const origin = center + i * period;
+        const slab = (u: number, v: number, w: number, h: number) =>
+            rectangle(origin + u * pitch, top + v * pitch, w * pitch, h * pitch);
+        const panel = (u: number, v: number, w: number, h: number, color: string, level: number) =>
+            tile(slab(u, v, w, h), color, level, 'plaster');
+        for (let j = 0; top - j * pitch > crop.y; j++) panel(0, -j - 1, 10, 1, '#7a6751', -.12);
+        overhang(slab(0, -.54, 10, .54), '#937e65', .21, { kind: 'soffit', reach: (road ? 1.55 : 1.24) * pitch });
+        panel(0, -.53, 10, .16, '#624f38', .37);
+        panel(0, -.17, 10, .11, '#ad9c81', .34);
+        if (road) {
+            for (let j = 0; j < 4; j++) {
+                const y = -.86 - j * .49, x = 1.17 + j * .19;
+                panel(0, y, 10, .45, '#493728', .38);
+                panel(0, y, 10, .33, '#8d7558', .59);
+                panel(0, y + .09, 10, .18, '#a79073', .78);
+                panel(x, y - .06, .25, .48, '#5a4937', 1.08);
+                panel(x + .034, y - .047, .18, .315, '#988468', 1.19);
+                tile(disc(origin + (x + .126) * pitch, top + (y + .32) * pitch, .1 * pitch), '#4b3d30', 1.3, 'plaster');
+            }
+        } else {
+            panel(0, -1.76, 10, 1.03, '#4a3a2d', .4);
+            panel(0, -1.71, 10, .88, '#81674f', .66);
+            panel(0, -1.4, 10, .36, '#978164', .81);
+            panel(0, -1.25, 10, .085, '#af9978', .9);
+            panel(-.18, -1.79, .39, 1, '#504331', 1.05);
+            panel(-.15, -1.73, .33, .87, '#756349', 1.13);
+        }
+    }
+}
+
+// The railing climbs on round rosettes, then returns to the wall.
+// Leave any custom direction strip above it.
+function handrail({ bounds, sign, crop, tile, overhang }: WallContext) {
+    const center = sign.x + sign.width / 2;
+    const y = Math.max(sign.y + sign.height, bounds.y + bounds.height) + 9.6 * pitch;
+    const place = (shape: Polygon): Polygon =>
+        shape.map(([u, v]) => [center + u * pitch, y + v * pitch]);
+    const slope = (u: number) => -.067 * Math.max(-27, Math.min(17, u));
+    const metal = (u: number, v: number, r: number, color: string, level: number) =>
+        tile(disc(center + u * pitch, y + v * pitch, r * pitch), color, level, 'plaster');
+    const sockets = [-18, -10.5, -3, 5.5, 12, 20];
+    const joints = [-27, 17, 20];
+    for (let u = -27; center + (u + .5) * pitch >= crop.x; u -= 9) {
+        sockets.push(u);
+        joints.unshift(u - 9);
+    }
+    for (const x of sockets) {
+        const v = slope(x) + (x === 20 ? 0 : .63);
+        metal(x, v, .46, '#211f20', .4);
+        metal(x, v - .031, .42, '#484a4e', .62);
+        metal(x, v - .09, .35, '#787a7d', .68);
+        metal(x, v + .044, .36, '#242224', .73);
+        metal(x, v, .19, '#545358', .77);
+        if (x < 20) tile(place(rectangle(x - .135, slope(x), .27, .71)), '#141416', .98, 'plaster');
+    }
+    for (let i = 1; i < joints.length; i++) {
+        const a = joints[i - 1], b = joints[i];
+        const band = (v: number, h: number) => place([
+            [a, slope(a) + v], [b, slope(b) + v], [b, slope(b) + v + h], [a, slope(a) + v + h],
+        ]);
+        overhang(band(-.164, .34), '#141417', 1.18, { kind: 'rail', drop: 1.15 * pitch });
+        tile(band(-.152, .17), '#535053', 1.36, 'plaster');
+        tile(band(-.104, .063), '#ccc8c6', 1.57, 'plaster');
+        tile(band(-.097, .032), '#ede7e3', 1.68, 'plaster');
+    }
+}
+
+export function courtRamp(context: WallContext) {
+    stripe(context, true);
+    handrail(context);
+    // A closed metal tray hangs in front of the lights. The wall
+    // still catches a long reflection below it.
+    const { sign, crop, tile, overhang } = context;
+    const top = sign.y - 2.17 * pitch;
+    const origin = sign.x + sign.width / 2 + 4.4 * pitch;
+    const span = 16;
+    const first = Math.floor((crop.x - origin) / pitch / span);
+    for (let i = first; origin + (i * span - 2.5) * pitch < crop.x + crop.width; i++) {
+        const x = origin + i * span * pitch;
+        const slab = (u: number, v: number, w: number, h: number) =>
+            rectangle(x + u * pitch, top + v * pitch, w * pitch, h * pitch);
+        const panel = (u: number, v: number, w: number, h: number, color: string, level: number) =>
+            tile(slab(u, v, w, h), color, level, 'plaster');
+        for (let j = 3; top - j * pitch > crop.y; j++) panel(0, -j - 1, span, 1, '#474339', -.12);
+        panel(0, -3.01, span, 2.74, '#585245', -.05);
+        for (const side of [-1, 1]) {
+            panel(side * 2, -3.02, .109, 2.14, '#332f2b', .23);
+            panel(side * 2 - .31, -1.42, .71, .28, '#171619', .54);
+        }
+        overhang(slab(0, -1.19, span, 1.28), '#141319', .73, { kind: 'soffit', reach: 1.85 * pitch });
+        panel(.04, -1.09, span - .08, .83, '#32363b', .94);
+        panel(.04, -.24, span - .08, .17, '#464545', 1.04);
+    }
+}
