@@ -299,6 +299,24 @@ On the local track wall, the bottom of the stripe [steps down four squares befor
 
 ![Two BOWERY captions flank the exposed letters ERY in the older wall](docs/screenshots/canal-bowery.jpg)
 
+## Follow the renovations at Chambers Street and World Trade Center
+
+Choose **Station library → Collections → Chambers St · World Trade Center**. The three CHAMBERS captions belong to the A and C. The H AND M signs and the passage to St Pauls Church belong to the E side of the complex.
+
+![Eight designs grouped by platform, starting with the three Chambers Street captions and the 1971 E wall](docs/screenshots/chambers-library.jpg)
+
+On [Platform lights](https://commons.wikimedia.org/wiki/File:Chambers_Street_Station_003.jpg), select **Wall → Full platform view** and compare the crossbars of the H in successive names. On [Red reflection](https://commons.wikimedia.org/wiki/File:R179_C_Train_011.jpg), count four squares between the two steps in the purple band, then look for a streak of red on the metal post. [Ten cars in 1998](https://www.nycsubway.org/perl/show?747) shows the pale joints soon after the tile was installed.
+
+In [H and M in 1971](https://www.nycsubway.org/perl/show?5673), the Hudson and Manhattan Railroad takes just three squares. Type **PARK AND PLACE** to keep AND on one tile. SAND still takes four. Choose **Wall → Full platform view** to reveal the yellow recess and [column plates](https://www.nycsubway.org/perl/show?2056). Change **Plaque lettering** to WTC without changing the name on the wall.
+
+![The E platform with CHMBRS on the columns, H AND M on the wall and the Plaque lettering control](docs/screenshots/hudson-columns.jpg)
+
+By [December 1997](https://www.nycsubway.org/perl/show?759), only one of the neighboring captions remains legible. In [Retiling in 1998](https://www.nycsubway.org/perl/show?761), compare the joints on either side of the repair. We moved the utility box just left of the inscription to leave the H visible.
+
+The [September 1998](https://www.nycsubway.org/perl/show?760) and [April 1999](https://www.nycsubway.org/perl/show?813) passage photos show the same ST PAULS CHURCH arrow. Where a red patch was visible in September, an eye fills a space three tiles wide and two high. The two eyes are original interpretations of [*Oculus* by Kristin Jones and Andrew Ginzel](https://www.mta.info/agency/arts-design/collection/oculus). The thin wire in the earlier view stops at the edges of the lettering. Platform depth and areas outside the photos are estimates.
+
+<img src="docs/screenshots/chambers-retile.jpg" width="300" alt="1998 utility box, old dark grout and new white tile on the E platform"> <img src="docs/screenshots/chambers-eyes-phone.jpg" width="300" alt="Left arrow beneath ST PAULS CHURCH with the two eyes in the 1999 passage">
+
 ## Compare Penn Station across the years
 
 Choose **Station library → Collections → 34 St · Penn Station**. The [1999 tablet](https://www.nycsubway.org/perl/show?692) has a single red border. On the [later tablet](https://commons.wikimedia.org/wiki/File:34th_Street_Penn_Station_Mosaic_Tile.jpg) a second black frame wraps around the red. Use **NYC archive → Eighth Avenue → 34 St-Penn Station** to compare each design with its photo.
