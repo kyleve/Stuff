@@ -62,6 +62,8 @@ export interface PlatformLight {
     // exposed pair of tubes has two sharp cores instead.
     diffuserHeight?: number;
     polishedLetters?: boolean;
+    // Color of the reflected tube in linear RGB, independent of the room light.
+    tint?: LightPool['color'];
     main: PlatformStrip;
     second?: PlatformStrip;
 }

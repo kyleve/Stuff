@@ -62,7 +62,7 @@ const ceramic = `
     #ifdef USE_EMISSIVEMAP
         // The red channel holds the reflected platform lamps. Keep
         // them separate from the warm pool of light on the wall.
-        outgoingLight += vec3(.83, .94, 1.1) * emissiveColor.r * glaze;
+        outgoingLight += reflectionTint * emissiveColor.r * glaze;
     #endif
     if (tubes.y > 0.) {
         // Measure to the nearest finite tube so each socket interrupts
@@ -160,6 +160,7 @@ export function photographTiles(image: Painting, surface: TileRelief, design: De
             shader.uniforms.fillRegion = { value: region(pools?.fill) };
             shader.uniforms.keyTint = { value: new THREE.Vector3(...(pools?.key.color ?? [0, 0, 0])) };
             shader.uniforms.fillTint = { value: new THREE.Vector3(...(pools?.fill.color ?? [0, 0, 0])) };
+            shader.uniforms.reflectionTint = { value: new THREE.Vector3(...(surface.reflectionTint ?? [.83, .94, 1.1])) };
             const mount = surface.fixture;
             const tubes = mount?.kind === 'tubes' ? mount : undefined;
             shader.uniforms.fixtureCenter = { value: mount?.center ?? 0 };
@@ -178,7 +179,7 @@ export function photographTiles(image: Painting, surface: TileRelief, design: De
             shader.fragmentShader = `
                 uniform bool station;
                 uniform vec4 tubes, keyRegion, fillRegion;
-                uniform vec3 keyTint, fillTint, bandExtent;
+                uniform vec3 keyTint, fillTint, reflectionTint, bandExtent;
                 uniform float wallAmbient;
                 uniform float pitch, wallTop, stripHeight, stripPower, fixtureCenter, lampPower, halfSeparation;
             ` + shader.fragmentShader.replace('#include <opaque_fragment>', ceramic);

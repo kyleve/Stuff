@@ -40,6 +40,11 @@ const classon = ind('classonName', 'CLASSON AVE.', {
     colors: { field: '#566e57', letter: '#d0c9bd', outer: '#859475' },
 });
 
+const clinton = ind('clintonName', 'CLINTON-', {
+    tablet: 'indCrosstown', line2: 'WASHINGTON AV.', layout: 'equal', wear: .26, gloss: .62, grout: '#817b62',
+    colors: { field: '#526962', letter: '#b3b4b7', outer: '#809283' },
+});
+
 const nassau: Design = {
     style: 'ind', tablet: 'indTransferLeft', background: 'nassauLanding', palette: 2, wear: .27, gloss: .51,
     text: 'BROOKLYN', colors: { field: '#193919', letter: '#e6ddca' }, grout: '#887963',
@@ -196,4 +201,10 @@ export const crosstown = [
         ...classon, background: 'classonStairs', grout: '#9e8e7f', wear: .24,
         colors: { field: '#667f6a', letter: '#e1d9c9', outer: '#9ea481' },
     }, 'The dark border turns down three wall tiles past the end of the tablet. There is no arrow below the name.'),
+    study('G35', 'Clinton–Washington · Name tablet', ['4a', 'Clinton–Washington_Avenues_IND_Crosstown_1297.JPG'], clinton,
+        'The stripe rises just beyond the frame. Across the top of the tablet a white reflection breaks at the tile joints.'),
+    study('G35', 'Clinton–Washington · Glass detail', subwayPhoto(149913), {
+        ...clinton, background: 'clintonGlass', wear: .16, gloss: .54, grout: '#bcbe9b',
+        colors: { field: '#416451', letter: '#e6dee0', outer: '#a49a89' },
+    }, 'The A and V on the second line use three sloping rows of glass apiece. A square of four pieces makes the period.'),
 ];

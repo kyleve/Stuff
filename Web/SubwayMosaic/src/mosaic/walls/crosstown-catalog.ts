@@ -372,7 +372,8 @@ export const crosstownWalls = {
             vault: { height: 7.6, span: 14, offset: 6.85, finish: 'amber' },
         }),
         reflection: {
-            target: 'platform' as const, main: { course: .151, power: 3.87, slope: .012, span: { center: -.33, radius: 15.02 } },
+            target: 'platform' as const, tint: [1.14, 1.03, .83] as const,
+            main: { course: .151, power: 3.87, slope: .012, span: { center: -.33, radius: 15.02 } },
             second: { course: .58, power: 4.28, slope: -.029, span: { center: 27.1, radius: 9.79 } },
         },
         illumination: {
@@ -416,6 +417,39 @@ export const crosstownWalls = {
             ambient: .275,
             key: { x: -6, y: .24, spreadX: 16, spreadY: 9, color: [.38, .354, .263] },
             fill: { x: 12.2, y: -5, spreadX: 6.6, spreadY: 5, color: [1.135, 1.04, 1.19] },
+        } as const,
+    },
+    clintonName: {
+        ...band('Clinton–Washington · Name tablet', 'Clinton–Washington_Avenues_IND_Crosstown_1297.JPG', '#72826e', 2, {
+            ...hunter, edge: '#47716b', glaze: '#c6caca', above: 6.4, sides: 3,
+            step: { direction: 'up', after: 0, stagger: 2 },
+            vault: { height: 6.2, span: 14, offset: 3.4, finish: 'iron' },
+            base: { kind: 'platform', courses: 10 },
+        }),
+        reflection: {
+            target: 'platform' as const, diffuserHeight: 1.24, polishedLetters: true,
+            main: { course: -.46, power: 1.54, slope: -.006, span: { center: 1, radius: 14 } },
+            second: { course: 2.34, power: .84, span: { center: -.7, radius: 9.8 } },
+        },
+        illumination: {
+            ambient: .304,
+            key: { x: -1, y: -.5, spreadX: 16, spreadY: 10, color: [.43, .46, .47] },
+            fill: { x: -3, y: 3.1, spreadX: 11, spreadY: 6, color: [.093, .076, .067] },
+        } as const,
+    },
+    clintonGlass: {
+        ...band('Clinton–Washington · Close-up', 'https://www.nycsubway.org/perl/show?149913', '#635f39', 2, {
+            ...hunter, edge: '#2d5449', glaze: '#f9e1e2', sides: 1,
+        }),
+        reflection: {
+            target: 'platform' as const, diffuserHeight: 3.22, tint: [1.17, .887, 1.09] as const,
+            main: { course: 1.32, power: 2.42, slope: -.008, span: { center: -2.6, radius: 19.9 } },
+            second: { course: 1.87, power: 1.05, span: { center: -12.5, radius: 7.9 } },
+        },
+        illumination: {
+            ambient: .394,
+            key: { x: -9.6, y: 2.5, spreadX: 7.1, spreadY: 8, color: [.36, .294, .34] },
+            fill: { x: 6.6, y: 1.6, spreadX: 7, spreadY: 9, color: [.72, .695, .692] },
         } as const,
     },
 };

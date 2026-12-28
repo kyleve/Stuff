@@ -135,7 +135,7 @@ export function letterTools(seed: number, treatment: 'print' | 'outlined' | 'gla
         }, lanes);
     }
 
-    return { pieces, surround, finish, block, band, stroke, diagonal, arc, bend };
+    return { pieces, surround, finish, block, band, bridge, stroke, diagonal, arc, bend };
 }
 
 export type LetterTools = ReturnType<typeof letterTools>;

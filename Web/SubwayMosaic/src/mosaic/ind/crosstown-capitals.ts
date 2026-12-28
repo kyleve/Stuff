@@ -11,7 +11,7 @@ export type Height = 9 | 12 | 15;
 // https://commons.wikimedia.org/wiki/File:IND_Crosstown_Greenpoint_Avenue_Mosaic.jpg
 // https://commons.wikimedia.org/wiki/File:IND_Crosstown_Myrtle-Willoughby_Avenues_Mosaic.jpg
 export function crosstownCapital(key: string, h: Height, seed: number, narrow: boolean) {
-    const { pieces, block, arc, diagonal, bend, band } = letterTools(seed, 'glass');
+    const { pieces, block, arc, diagonal, bend, band, bridge } = letterTools(seed, 'glass');
     const glyph = (width: number) => ({ width, face: pieces });
     const small = h === 9, tall = h === 15;
     const t = small ? 2 : 3;
@@ -84,22 +84,43 @@ export function crosstownCapital(key: string, h: Height, seed: number, narrow: b
         }
     }
 
+    // Start with the flat point of the A. As the strokes get wider
+    // their end pieces interlock along one zigzag joint. Turn the
+    // same construction upside down for V.
+    // https://www.nycsubway.org/perl/show?149913
     function chevron(up: boolean) {
-        const w = small ? 8 : tall ? 12 : narrow && !up ? 10 : 11;
+        const w = small ? 8 : tall ? 12 : up ? 11 : narrow ? 10 : 12;
         const mid = w / 2;
         const y = (v: number) => up ? v : h - v;
-        const inner = (v: number) => Math.max(0, (mid - t - .18) * (v / h - .424) / .576);
-        for (const side of [-1, 1]) {
-            band(h, u => {
-                const outside = h * u;
-                const inside = outside + (1 - u) * (t * .72 - u);
-                return [mid + side * (.6 + (mid - .6) * u), y(outside), mid + side * inner(inside), y(inside)];
-            }, t);
+        const rise = small ? 4 : tall ? 7 : 6;
+        const tip = .62;
+        const slope = (mid - tip) / h;
+        const foot = mid - t - .18;
+        const gap = (v: number) => foot * (v - rise) / (h - rise);
+        const peak: Polygon = [[mid - tip, y(0)], [mid + tip, y(0)]];
+        for (const side of [1, -1]) {
+            // Cut from the seam out to the edge, normal to the stroke.
+            function joint(i: number): Cut {
+                const inner = i === rise ? rise : i + .68 * (1 - i / rise);
+                const offset = i === rise ? 0 : i % 2 ? -.22 : .22;
+                const outer = (inner - (tip - side * offset) * slope) / (1 + slope * slope);
+                return [mid + side * (tip + slope * outer), y(outer), mid + offset, y(inner)];
+            }
+            let cut = joint(0);
+            if (side > 0) peak.push([cut[0], cut[1]], [cut[2], cut[3]]);
+            else peak.push([cut[0], cut[1]]);
+            for (let i = 1; i <= rise; i++) {
+                const next = joint(i);
+                const lanes = Math.min(t, Math.round(tip + slope * i));
+                bridge(cut, next, lanes);
+                cut = next;
+            }
+            diagonal(cut, [mid + side * mid, y(h), mid + side * foot, y(h)], t);
         }
-        pieces.push([[mid - .6, y(0)], [mid + .6, y(0)], [mid, y(t * .72)]]);
+        pieces.push(peak);
         if (up) {
-            const base = h - 2;
-            band(4, u => [mid + (2 * u - 1) * inner(base - t), base - t, mid + (2 * u - 1) * inner(base), base], t);
+            const base = h - (tall ? 2 : 1);
+            band(4, u => [mid + (2 * u - 1) * gap(base - t), base - t, mid + (2 * u - 1) * gap(base), base], t);
         }
         return glyph(w);
     }

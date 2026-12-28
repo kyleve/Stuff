@@ -61,7 +61,11 @@ export function platformGlint(mosaic: Mosaic, source: PlatformLight, energy: num
             const dy = v + .47 * tile.tiltY + .23 * u * tile.tiltX;
             const patch = Math.max(0, 1 - 1.7 * dx * dx - 2.6 * dy * dy + .19 * rough);
             const strength = polished ? .56 : tile.material === 'letter' ? .26 : 1;
-            return power * light * strength * (.09 + (.31 + 1.22 * shine) * patch ** 2);
+            // In the brightest part of a diffuser the glare spreads
+            // to the whole face. Keep the sharp patches at its edges.
+            const focus = 1 / (1 + 1.21 * Math.max(0, light - .95) ** 2);
+            const specular = (.31 + 1.22 * shine) * patch ** 2;
+            return power * light * strength * (.09 + focus * specular + (1 - focus) * .173);
         }
         // Two thin tubes can resolve within a single piece. Only
         // facets facing the platform pick up their bright cores.

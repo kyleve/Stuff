@@ -115,8 +115,9 @@ export function tileRelief(mosaic: Mosaic, view: View, width: number, height: nu
     const heightAbove = wall ? stripHeight(mosaic) : 1.8;
     const fixture = wall ? mosaic.fixture : undefined;
     const power = heightAbove ? overheadLevel(mosaic.design) / .35 : 0;
-    const reflection = wall && power > 0 && mosaic.design.gloss !== 0 && wallInfo(mosaic.design).reflection?.target === 'platform'
-        ? new Uint8ClampedArray(width * height) : undefined;
+    const source = wall && power > 0 && mosaic.design.gloss !== 0 ? wallInfo(mosaic.design).reflection : undefined;
+    const platform = source?.target === 'platform' ? source : undefined;
+    const reflection = platform ? new Uint8ClampedArray(width * height) : undefined;
     return {
         data: new Uint8ClampedArray(width * height * 2),
         pitch: width / view.width,
@@ -126,7 +127,7 @@ export function tileRelief(mosaic: Mosaic, view: View, width: number, height: nu
         stripHeight: heightAbove ?? 0,
         // The wall and glass shaders were calibrated at 35% power.
         // Changing the preset must not rescale manually chosen levels.
-        stripPower: power, reflection,
+        stripPower: power, reflection, reflectionTint: platform?.tint,
         // A wide direction strip or an export crop can move the
         // center of the mounted light away from the image center.
         fixture: fixture && { ...fixture, center: fixture.center - view.x },

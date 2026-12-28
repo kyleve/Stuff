@@ -17,6 +17,9 @@ function gap(left: string, right: string, next: string, h: Height, setting: Sett
         return left === 'T' || left === 'N' && h === 12 && setting === 'south' ? 1 : 0;
     }
     const pair = left + right;
+    // At Clinton and Myrtle the sloping V sits on a half joint.
+    // The period ends on a whole square again.
+    if (h === 12 && setting === 'south' && pair === 'AV') return -1.5;
     if (pair === 'AV' || pair === 'TA') return -2;
     if (pair === 'WA') return -1;
     if (pair === 'AY') return -3;
@@ -28,7 +31,7 @@ function gap(left: string, right: string, next: string, h: Height, setting: Sett
     }
     if (h === 12) {
         if (setting === 'metropolitan') return ['RO', 'OP', 'OL', 'E.'].includes(pair) ? 2 : 1;
-        if (pair === 'V.') return -2;
+        if (pair === 'V.') return -2.5;
         if (pair === 'AS') return 0;
         if (['IN', 'HI', 'IL', 'NG', 'HB', 'MY', 'ON'].includes(pair)) return 3;
         return ['RT', 'LO', 'WI', 'BY', 'TO', 'GT'].includes(pair) ? 1 : 2;
@@ -74,7 +77,7 @@ export function crosstownTablet(design: Design, frame: { setting: Setting }, pit
     const hanging = lower && design.text.endsWith('-') ? 7 : 0;
     const run = Math.max(upper.width + hanging, lower?.width ?? 0);
     const margins = { north: 6, south: 7, broadway: 15, metropolitan: 14 };
-    const padding = lower ? subtitle ? 14 : 11 : margins[frame.setting];
+    const padding = lower ? subtitle ? 14 : 10 : margins[frame.setting];
     const { width, height, inset, unit, draw } = glassField({
         cols: Math.ceil(run - 1e-6) + padding, rows, courses: lower ? 7 : 5,
         square: !lower && frame.setting === 'north',
