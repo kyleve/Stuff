@@ -5,10 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import sys
 import tempfile
-
-from Tools.repository import repository_root
 
 
 MACROS = Path("Apple/Shared/Periscope/PeriscopeMacros")
@@ -67,11 +64,3 @@ def prepare_package(root: Path) -> Path:
     ):
         raise ValueError(f"Unexpected contents in generated macro package {package}")
     return package
-
-
-if __name__ == "__main__":
-    try:
-        root = repository_root(__file__)
-        print(prepare_package(root).relative_to(root))
-    except (OSError, ValueError, KeyError, TypeError) as error:
-        sys.exit(f"error: cannot prepare PeriscopeMacrosTests package: {error}")

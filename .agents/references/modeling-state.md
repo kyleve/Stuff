@@ -24,7 +24,7 @@ When operations share a resource but finish independently, let each operation ow
 
 ## Can a test supply the facts directly?
 
-Consider the [Ruby simulator registry](../../Tools/Environments/simulator_registry.rb). A saved device is gone and another has its name. Give the policy the [saved claim and current inventory](../../Tools/Environments/Tests/simulator_registry_test.rb). A fake that just reports a stale claim would bypass the comparison.
+Consider the [simulator registry](../../Tools/Environments/simulator_registry.py). A saved device is gone and another has its name. Give the policy the [saved claim and current inventory](../../Tools/Environments/Tests/test_simulator_registry.py). A fake that just reports a stale claim would bypass the comparison.
 
 A deletion decision requires a device ID. A dedicated result or validated constructor could enforce that rule. The [ownership checks](../../Tools/AGENTS.md#mutations) still have to establish that this checkout may delete that device.
 

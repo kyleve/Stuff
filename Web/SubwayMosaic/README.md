@@ -336,22 +336,35 @@ Use the repository's pinned tools and lockfile. From the repository root, run th
 
 ```sh
 mise exec -- npm ci
-./prototype start Web/SubwayMosaic --port 4397
-./prototype status Web/SubwayMosaic
+mise exec -- npm run dev -w Web/SubwayMosaic
+mise exec -- npm run dev:status -w Web/SubwayMosaic
 ```
 
-Open [Station Type](http://localhost:4397/). Add `--lan` to the start command to test from another device on the same network. Stop the existing server before changing its binding.
+Open [Station Type](http://localhost:4397/). The [preview manager](../../Tools/Web/astro_project.py) starts the editor in the background and reuses its server. To test on another device, stop the existing server and run `mise exec -- npm run dev -w Web/SubwayMosaic -- --lan`.
 
 ```sh
-./prototype check Web/SubwayMosaic
-./prototype build Web/SubwayMosaic
-mise exec -- npm run lint
-mise exec -- npm run test:unit --workspace stuff-subway-mosaic
-mise exec -- npm run test:browser --workspace stuff-subway-mosaic
-./prototype stop Web/SubwayMosaic
+mise exec -- npm run dev:logs -w Web/SubwayMosaic
+mise exec -- npm run dev:stop -w Web/SubwayMosaic
 ```
 
-Browser tests use the running server on port 4397, Chromium and WebKit. If the browsers are missing, run `mise exec -- npx playwright install --only-shell chromium webkit`.
+### Check the editor
+
+Run these independently of the managed preview. If Chromium and WebKit are missing, run `mise exec -- npx playwright install --only-shell chromium webkit`. A checkout with LFS pointers also needs [rendering reference setup](#rendering-snapshots).
+
+```sh
+mise exec -- npm run check -w Web/SubwayMosaic
+mise exec -- npm run lint
+mise exec -- npm run test:unit -w Web/SubwayMosaic
+mise exec -- npm run test:browser -w Web/SubwayMosaic
+```
+
+The [browser setup](tests/browser/server.mjs) builds this checkout once with [the production builder](#github-pages). Playwright serves the editor at `/Stuff/subway-tile/` on a free loopback port and closes the server after the suite. A broken build fails even if a previous editor is still running. Listing tests with `-- --list` skips setup.
+
+To test an existing local preview instead, supply its full URL with a trailing slash. Playwright skips the build and leaves that server running. If the URL is unreachable the test fails. CI always builds fresh.
+
+```sh
+MOSAIC_URL=http://localhost:4397/ mise exec -- npm run test:browser -w Web/SubwayMosaic -- --project=phone
+```
 
 Interaction tests use a 522-pixel draft preview with the same layout, editing controls, paint worker and tile picking as the editor. They skip WebGL and use the vector proof to avoid lighting and surface effects. Use `@finish` with `prepareWebGL` for surface checks at the same size. Only tests of the unavailable state explicitly disable WebGL. The expanded editor needs a wider draft so landscape crops meet the minimum height. For mosaic sizing tests, `openExport(page, { draft: true })` renders the same crop without 3D lighting in the proof. Tests that check the finished pixels or proof reuse keep the full proof. PNG downloads always use the finished render.
 
@@ -361,16 +374,16 @@ For tests that render 3D, call [prepareWebGL](tests/browser/webgl.ts) before loa
 
 The [renderings suite](tests/browser/renderings.spec.ts) opens real catalog links and captures the finished 928 × 320 canvas. Each worker reuses one editor page so the WebGL context and lighting environment stay warm across groups. Chromium paints 2D textures on the CPU and uses SwiftShader for WebGL. Keep these settings when recording references because they affect the edges of lettering and fine surface details.
 
-The snapshots cover mosaics, signs, vehicles and street plates in 3D, plus Flat examples. Night references include vehicles, station panels, Woodside’s lamps and two generations of San Francisco street signs. These catch changes in glow, reflections and readability that are hard to see under station lighting. A separate BART specimen shows both alphabets at equal cap height, including the numbers, accents and punctuation. The full browser command runs these once alongside the desktop and phone tests. To run either group on its own with the preview running, use one of the commands below.
+The snapshots cover mosaics, signs, vehicles and street plates in 3D, plus Flat examples. Night references include vehicles, station panels, Woodside’s lamps and two generations of San Francisco street signs. These catch changes in glow, reflections and readability that are hard to see under station lighting. A separate BART specimen shows both alphabets at equal cap height, including the numbers, accents and punctuation. The full browser command runs these once alongside the desktop and phone tests. To run just one group, use either command below.
 
 ```sh
 mise exec -- npm run test:browser --workspace stuff-subway-mosaic -- --project=desktop --project=phone
 mise exec -- npm run test:browser --workspace stuff-subway-mosaic -- --project=renderings
 ```
 
-Git LFS stores the PNGs in `tests/browser/__Snapshots__`. GitHub Actions fetches these images when the rendering suite starts. Local tests stay offline. If your checkout contains pointers, run `git lfs pull --include="Web/SubwayMosaic/tests/browser/__Snapshots__/*.png" --exclude=""` from the repository root.
+Git LFS stores the PNGs in `tests/browser/__Snapshots__`. If your checkout contains pointers, run `mise exec -- npm run setup:browser -w Web/SubwayMosaic` from the repository root. This [setup command](../../Tools/SubwayMosaic/references.py) fetches just the editor references and checks the tracked files. CI runs it after installing dependencies. Browser tests themselves never fetch the references.
 
-A missing reference fails the test. For a mismatch, compare the expected, actual and diff PNGs in `Web/SubwayMosaic/test-results/` or the CI artifact `subway-mosaic-browser-failures`. After an intentional visual change, update only the affected group on macOS with the repository’s Playwright Chromium. For example, to refresh the San Francisco street plates, run the following command, inspect the changed PNGs and rerun the comparisons without the update flag.
+A missing reference fails the test. For a mismatch, compare the expected, actual and diff PNGs in `Web/SubwayMosaic/test-results/` or the CircleCI artifact `web/stuff-subway-mosaic-results/`. After an intentional visual change, update only the affected group on macOS with the repository’s Playwright Chromium. For example, to refresh the San Francisco street plates, run the following command, inspect the changed PNGs and rerun the comparisons without the update flag.
 
 ```sh
 mise exec -- npm run test:browser --workspace stuff-subway-mosaic -- --project=renderings --grep "San Francisco street plates" --update-snapshots=all
@@ -384,9 +397,19 @@ For tile lettering and borders, start in [mosaic](src/mosaic/). For modern signs
 
 ## GitHub Pages
 
-The [Pages workflow](../../.github/workflows/installer-pages.yml) publishes [Station Type](https://kyleve.github.io/Stuff/subway-tile/) alongside the [app library](https://kyleve.github.io/Stuff/apps/) and Flyover. The [site builder](../../Web/InstallerKit/README.md#production-build) sets `SUBWAY_TILE_URL` from the feed directory. Astro uses that URL for the asset path, canonical link and social previews. Local builds default to `/`. Editable links keep the current host and path, so a link copied from a local preview only works where that server is reachable.
+The [Pages workflow](../../.github/workflows/installer-pages.yml) publishes [Station Type](https://kyleve.github.io/Stuff/subway-tile/) alongside the [app library](https://kyleve.github.io/Stuff/apps/) and Flyover. The [editor builder](../../Tools/SubwayMosaic/site.py) takes the final public directory URL and checks the canonical link, sharing URLs and linked files. Astro uses the URL for its asset paths. Local previews default to `/`. Editable links keep the current host and path, so a link copied from a local preview only works where that server is reachable.
 
-To reproduce the Pages build, run `SUBWAY_TILE_URL=https://kyleve.github.io/Stuff/subway-tile/ ./prototype build Web/SubwayMosaic`. Serve the contents of `Web/SubwayMosaic/dist/` at that path over HTTP. Set `MOSAIC_URL` to the full editor URL, including the trailing slash, when running the browser tests against that server.
+To reproduce the production build from the repository root after installing the web dependencies, give the editor a new output directory. It needs no installer catalog or credentials.
+
+```sh
+tmp=$(mktemp -d)
+mkdir "$tmp/Stuff"
+python3 -B -m Tools.SubwayMosaic.site \
+  --site-url https://kyleve.github.io/Stuff/subway-tile/ \
+  --output "$tmp/Stuff/subway-tile"
+```
+
+To inspect this particular output, serve `$tmp` over HTTP. To [run local tests against it](#check-the-editor), set `MOSAIC_URL` to the full editor URL, including `/Stuff/subway-tile/`.
 
 The static HTML includes Open Graph and large-image card metadata. Every link uses the same [1,200 × 630 preview](public/station-type.jpg), rendered with STATION TYPE in Early IRT, Lapis and 40% weathering. The preview never includes text someone typed in the editor.
 

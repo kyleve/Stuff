@@ -10,62 +10,49 @@ Random apps and stuff.
 
 ## Getting started
 
-Install and select full Xcode first. Then run bootstrap.
+Run `./setup` once in each clone or worktree, including before starting an agent session.
+On Mac, install and select full Xcode first.
 
 ```bash
-./ide --bootstrap
+./setup
 ```
 
-Bootstrap installs Homebrew and mise if they are missing.
-Homebrew installs missing Git LFS, GitHub CLI, CircleCI CLI, `cloc`, and Linear CLI (`schpet/tap/linear`).
-Mise installs the tools pinned in [`.mise.toml`](.mise.toml).
-Bootstrap also installs locked Ruby and site dependencies, fetches Git LFS files, syncs agent skills, and generates the Xcode workspace.
+Setup installs mise, the [pinned tools](.mise.toml), Git LFS, site dependencies, the [Python tools](Tools/README.md#agent-guidance-tools) and agent skills. It enables the Git hooks after installation.
+Mac setup also installs missing Homebrew tools (Git LFS, GitHub CLI, CircleCI CLI, `cloc` and Linear CLI),
+hydrates LFS files, installs the locked Fastlane bundle and generates the workspace without opening Xcode.
+See [Linux support](.agents/references/environments.md#linux-cloud-instructions) for the smaller Linux environment.
 
-If the Homebrew installer prompts you, follow its instructions to finish installation and configure your shell.
-GitHub, CircleCI, and Linear CLI authentication is separate.
-Add `--install` to fetch Tuist package dependencies.
-For on-device signing, pass `--team-id` with your Apple Developer Team ID.
+Follow any Homebrew prompts. Authenticate GitHub, CircleCI and Linear separately.
+When Mac setup installs mise it adds activation to your zsh or bash configuration. Start a new terminal to pick it up.
+For other shells see the [mise guide](https://mise.jdx.dev/getting-started.html).
 
-When bootstrap installs `mise`, it also adds `mise activate` to your shell rc (zsh/bash).
-Then `mise` and the pinned tools are on `PATH` in new terminals.
-Restart your shell (or `source ~/.zshrc`) afterwards.
-On other shells, add activation manually per the [mise docs](https://mise.jdx.dev/getting-started.html).
-
-When `mise` is already installed, regenerate:
+If a step fails, correct the reported problem and rerun `./setup`. Rerun it after tool or dependency changes too.
+For workspace changes alone use the Mac command.
 
 ```bash
-# Generate the Xcode workspace (also sets Git hooks and runs sync-agents --install)
-./ide
-
-# Or install Tuist package dependencies first, then generate
-./ide -i
+./xcode             # Check Tuist packages, generate and open the workspace
+./xcode --no-open   # Generate without opening Xcode
 ```
 
-If `mise` is not found, `./ide` without `--bootstrap` fails fast and points you at `./ide --bootstrap`.
-If you manage `mise` yourself, run `brew install mise` (or the [official installer](https://mise.jdx.dev)).
-Then run `mise install`.
+Migrating from `./ide`? Replace `--bootstrap`, `--setup`, `--install` and `-i` with `./setup`.
+Use `./xcode` for generation and [team selection](#signing-for-on-device-builds).
 
-Run tests with `./test` (or open the generated workspace in Xcode).
-With no arguments, `./test` runs only the bundles your changes affect.
-It uses the simulator this checkout owns.
-`./simulator` creates that device on its first run and boots it on every run.
-It streams progress while tests run:
+Run `./test` for all models, host checks, iOS units and image tests. The first iOS run creates a simulator for this checkout. Named bundles and `--only` requests run just the tests you name. Snapshots still need their build inputs, including the installer’s HTML fixtures.
 
 ```bash
-./test                  # all models and native tests
-./test WhereCoreTests   # one bundle
-./test PeriscopeMacrosTests # the host-side macro suite, without a simulator
-./test --all            # the whole unit suite
-./test --snapshots      # the image-snapshot suite
-./test --everything     # unit, snapshot, and host macro suites
+./lint                     # all checkout checks, including architecture
+./test WhereCoreTests      # one bundle
+./test PeriscopeMacrosTests # host macros without a simulator
+./test --all               # host checks and iOS units
+./test --snapshots         # image tests
+./test --everything        # host checks, iOS units and images
 ```
 
 See `./test --help` for the rest, including `--timings` and `--review` for reading a snapshot run.
 
-Every PR directly targeting `main` and every push to `main` runs the [full validation matrix](Tools/README.md#continuous-integration).
-GitHub Actions runs lint, tool tests, models, architecture checks and Mac host tests.
-CircleCI runs every website and iOS suite. Upper stacked PRs get guidance and lint.
-Use [manual full validation](Tools/README.md#manual-full-validation) to check a stack tip early.
+[CircleCI](Tools/README.md#continuous-integration) runs the full suite on PRs directly targeting `main` and on every push to `main`.
+Upper stacked PRs get guidance and lint. Use [manual validation](Tools/README.md#manual-full-validation) to test a stack tip early.
+Merge bottom-up and confirm a fresh **PR validation** on the proposed merge after each promotion.
 
 On its daily schedule CircleCI also compiles the `Where Beta` and `Where App Store` schemes on two
 build-only shards. These shards do not run tests or start a simulator.
@@ -80,8 +67,7 @@ Codex-managed worktrees use the checked-in local environment at `.codex/environm
 Setup fetches `origin/main` and warns without changing the checkout when its `HEAD` does not contain the latest main.
 The **Update to latest main** toolbar action safely fast-forwards a checkout directly behind main.
 It refuses divergent feature history.
-On macOS the environment also runs `./ide --bootstrap --no-open`.
-That hydrates the checkout's Git LFS snapshot references before generating the project.
+Both platforms run `./setup`. On Mac this hydrates Git LFS snapshot references before generation.
 It offers a full native and model test run and a formatting check.
 On cleanup, `./worktree --cleanup` removes that checkout's DerivedData and registered simulator.
 Xcode's `info.plist` identifies cache ownership. Shared caches and directories without ownership metadata remain untouched.
@@ -90,22 +76,15 @@ Run `./worktree --prune-derived-data` to remove the identified caches.
 Both cleanup modes accept `--derived-data-root PATH` for a custom Xcode cache location.
 `.worktreeinclude` copies the gitignored `.mise.local.toml` signing override from the source checkout into each new managed worktree.
 
-Where's production architecture is checked with Bumper Bowling through the root Swift package:
-
-```bash
-./test --architecture-only
-```
-
-Normal `./test` invocations also run these architecture checks before other tests.
+Run `./lint architecture` for Bumper Bowling and direct Swift imports. Tests and Flyover recording leave these checks to lint.
 The executable configuration is in [`BumperBowling.swift`](BumperBowling.swift).
 The enforced invariants and repair guidance are cataloged in [`.bumper/RULES.md`](.bumper/RULES.md).
 
 To see where build and test time goes, run `./profile`.
 It prints setup/build/test walls, the slowest build phases and tests, slow type-check sites, and per-phase snapshot capture costs.
 The default reuses unit-build products for the snapshot build.
-`--ci-shape` instead gives each scheme cold DerivedData like its independent CI job.
-It only reports.
-It never fails on slow numbers.
+`--ci-shape` gives the two schemes separate DerivedData for comparing cold builds. Today CI builds both schemes together.
+A slow test appears in the report. A failed build or test stops the command and identifies the failing leg.
 See `./profile --help` for the remaining scope, destination, and threshold flags.
 
 CI assigns snapshot suites to isolated workers.
@@ -117,7 +96,8 @@ To hunt down flaky tests, run `./flaky`.
 It runs the whole suite several times.
 Then it tight-loops (in isolation) any test that ever failed.
 It records the tests that both pass and fail (with flake counts) in [`FLAKY_TESTS.md`](FLAKY_TESTS.md).
-Like `./profile`, it is report-only.
+A failing test is useful evidence. Missing observations result in a warning and a partial report.
+If the build fails or no passes or failures can be read, the command fails and keeps the last report.
 See `./flaky --help` for flags (`--suite-runs`, `--iterations`, `--device`/`--os`, `--no-update`, `--top`).
 
 To download every artifact from a CircleCI job, pass its UUID or details URL to `./circleci-artifacts`.
@@ -143,9 +123,9 @@ CI also rejects a snapshot worker that does not execute exactly its assigned sui
 Use the [`rebalance-snapshot-shards`](.agents/skills/rebalance-snapshot-shards/SKILL.md) skill for periodic maintenance.
 It selects successful CI samples, compares estimated shard loads, validates coverage, and opens a PR when a rebalance is warranted.
 
-The `./ide` script sets `core.hooksPath` to `.githooks`.
+The `./setup` script sets `core.hooksPath` to `.githooks`.
 The pre-commit hook formats staged Swift with SwiftFormat and runs `./sync-agents --git-add`.
-Generated Claude files stay in sync with `AGENTS.md`.
+Claude skill links point at the canonical installed skills. The hook only stages metadata changed by its own sync.
 
 ## Signing for on-device builds
 
@@ -157,7 +137,7 @@ To build to a physical device, supply your Apple Developer Team ID.
 When `TUIST_DEVELOPMENT_TEAM` is set, [ProjectSettings.swift](Tuist/ProjectDescriptionHelpers/ProjectSettings.swift)
 applies it as `DEVELOPMENT_TEAM` to the app and test projects.
 The value lives in `.mise.local.toml`, a local, **gitignored** mise config.
-`mise exec -- tuist generate` (i.e. `./ide`) picks it up automatically.
+`./xcode` picks it up automatically.
 Your team survives every regeneration.
 When no team is set (CI, fresh clones), no `DEVELOPMENT_TEAM` is written.
 Xcode behaves as before.
@@ -166,7 +146,7 @@ Set it once:
 
 ```bash
 # Writes TUIST_DEVELOPMENT_TEAM to .mise.local.toml, then regenerates
-./ide --team-id ABCDE12345
+./xcode --team-id ABCDE12345
 ```
 
 Find your Team ID in Xcode › Settings › Accounts (the "Team ID" column) or at [developer.apple.com/account](https://developer.apple.com/account) under Membership details.
@@ -200,13 +180,16 @@ Tuist.swift         Tuist configuration
 .swiftformat        SwiftFormat rules
 .codex/             Codex managed-worktree setup, cleanup, and actions
 .worktreeinclude    Ignored local files copied into Codex-managed worktrees
-ide                 Dev script – bootstrap (mise + tools), hooks, sync-agents, tuist generate
+setup               Prepare a checkout on Mac or Linux
+xcode               Resolve Tuist packages and generate the workspace
 swiftformat         Run SwiftFormat via mise (default: format `.`)
 sync-agents         Link Claude skills to .agents/skills/; remove legacy instruction copies
 simulator           Resolve/create this checkout's simulator, boot it, print its UDID
 worktree            Check or update against origin/main; remove owned worktree caches
+lint                Check the repository or run just the Swift architecture checks
+test                Run all models and native tests, or a focused request
 profile             Report build/test hot spots (see `./profile --help`)
-prototype           Run, inspect, check, and build plan-local Astro prototypes
+web-prototype       Run, inspect, check and build an explicit Astro project
 flyover             Export, preview, and develop Where's native Flyover QA atlas with Astro
 flaky               Detect flaky tests, update FLAKY_TESTS.md (see `./flaky --help`)
 circleci-artifacts   Download every artifact for a CircleCI job
@@ -215,11 +198,11 @@ FLAKY_TESTS.md      Flaky tests and their flake counts (generated by `./flaky`)
 BACKLOG.md          Linear STU backlog contract, intake, evidence, and agent access
 MODULE_AUDIT.md     Dated module inventory and themes — derived, carries no TODOs
 .githooks/          Git hooks (pre-commit)
-Tools/setup-linux.sh Linux cloud bootstrap, called by the Codex environment
 .agents/            Agent skills — repo-owned plus the external manifest
 AGENTS.md           Repository shape for AI agents
 Apple/Shared/       Shared Apple libraries, their tests and developer apps
-Apple/Apps/Where/   Where, its extensions, product libraries, tests and commands
+Apple/Apps/Where/   Product libraries, extensions and commands alongside the app
+Apple/Apps/Where/App/  Shipping host, resources, build scripts and app-hosted tests
 Specifications/Where/  TLA+ models and expected outcomes by concern
 Web/                Flyover, InstallerKit and Subway Mosaic workspaces
 Tools/              Command implementations and tests grouped by responsibility

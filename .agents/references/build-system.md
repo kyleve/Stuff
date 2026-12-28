@@ -6,16 +6,16 @@ Update deployment targets, simulator command defaults, CI Xcode selection, and
 snapshot runtime/renderer pins together. Review renderer changes before product
 changes. Validate both the iOS suites and the native-macOS suite after an Xcode upgrade.
 
-For a new workstation, use `./ide --bootstrap --no-open`; ordinary regeneration uses the root command contract.
-Bootstrap installs missing Homebrew/mise tools, Git LFS, external skills, locked site/Fastlane dependencies, and Git hooks.
-`./ide --install` also installs locked dependencies. After a site lockfile change, run `mise exec -- npm ci`.
+Run `./setup` on a new checkout and after dependency updates. On Mac it prepares the tools, Git LFS files, external skills, locked Python, site and Fastlane dependencies, hooks and workspace. Use `./xcode --no-open` to refresh just the workspace and Tuist packages. After only a site lockfile change, run `mise exec -- npm ci`.
 Read [Tools ownership](../../Tools/AGENTS.md) before changing a command or its implementation.
 
 ### Managing app icons
 
-After adding an icon with `./icons`, regenerate the project. Icon-set names are independent of audience selection.
-Each audience selects its primary icon in `Apps/Project.swift`; every other set remains an alternate.
-Change an audience's primary before removing that asset. `./icons --dry-run` previews its transaction.
+Use [`./icons`](../../Tools/README.md#where-icons) for changes and regenerate with `./xcode --no-open`.
+The app catalog and picker previews may use different names. Each audience selects a primary
+in `Apps/Project.swift`. Change that setting before removing the asset.
+Even `./icons --remove <id> --dry-run` evaluates the pinned Tuist project to check all primaries.
+List, add and refresh work without Tuist.
 
 ### Where build audiences
 
@@ -35,7 +35,7 @@ Beta and App Store share the production bundle family and CloudKit store.
 Bump the Where app's `CFBundleShortVersionString` / `CFBundleVersion`
 explicitly in [`Apps/Project.swift`](../../Apps/Project.swift) (Settings > About shows them).
 How the app was built is stamped by a post-build script
-([`Apple/Apps/Where/Where/Scripts/stamp-build-info.sh`](../../Apple/Apps/Where/Where/Scripts/stamp-build-info.sh)).
+([`Apple/Apps/Where/App/Scripts/stamp-build-info.sh`](../../Apple/Apps/Where/App/Scripts/stamp-build-info.sh)).
 The script writes the commit into `WhereGitSHA` / `WhereGitStatus`. It writes how the Swift compiler
 was invoked into `WhereConfiguration` / `WhereSwiftOptimizationLevel` /
 `WhereSwiftCompilationMode`. All of it is read back by `WhereCore.BuildInfo`.
@@ -52,17 +52,17 @@ over a build setting Xcode didn't export.
 
 ## Attribution
 
-The root contract defines when to regenerate attribution. `./attribution --check` detects drift offline.
+The root contract defines when to regenerate attribution. `./attribution --check` checks local fields and notice presence offline. A changed revision can display the same version. Always regenerate after a pin change. Reports that read a Swift manifest require Swift for both operations.
 
 - [`Apple/Shared/CreditKit`](../../Apple/Shared/CreditKit/AGENTS.md) owns the types and the
   reporting tool and holds **no credits of its own**. Each app declares its
   sources in an `attribution-sources.json` and ships the report in its own
-  resources (for Where, `Apple/Apps/Where/Where/Resources/attribution.json`).
-- The report derives from `.product(name:package:)` links (pinned by
+  resources (for Where, `Apple/Apps/Where/App/Resources/attribution.json`).
+- The report derives from SwiftPM’s evaluated `.product(name:package:)` links (pinned by
   `Package.resolved`), `.agents/external-skills.json`, and
-  `.agents/development-tools.json`. Notices are read at the pinned revision. Tooling-only packages are not credited.
-- **Kind is derived, not declared**. Anything reachable from `shippedFrom`'s
-  target closure is a library. Any other linked package is a development tool.
+  `.agents/development-tools.json`. Notices are read at the pinned revision. Unlinked pins are ignored.
+- **Kind is derived, not declared**. Anything reachable from `shippedFrom` through
+  non-macro targets is a library. Any other linked package is a development tool.
   Linking is not shipping. A UI must keep the two apart.
 - Data-source provenance for bundled geometry stays with its data, in
   [`RegionKit`](../../Apple/Apps/Where/RegionKit/AGENTS.md).

@@ -12,13 +12,13 @@ This procedure supports an authorized prototype; it does not authorize implement
 
 ## Run and share the preview
 
-Use the repository command from the repository root (see [`./prototype --help`](../../../../prototype) and [tooling details](../../../../Tools/README.md#browser-prototypes)):
+Use the repository command from the repository root (see [`./web-prototype --help`](../../../../web-prototype) and [tooling details](../../../../Tools/README.md#browser-prototypes)):
 
 ```sh
-./prototype start Plans/YYYY-MM-DD-topic/Prototype --lan
-./prototype status Plans/YYYY-MM-DD-topic/Prototype
-./prototype logs Plans/YYYY-MM-DD-topic/Prototype
-./prototype stop Plans/YYYY-MM-DD-topic/Prototype
+./web-prototype start Plans/YYYY-MM-DD-topic/Prototype --lan
+./web-prototype status Plans/YYYY-MM-DD-topic/Prototype
+./web-prototype logs Plans/YYYY-MM-DD-topic/Prototype
+./web-prototype stop Plans/YYYY-MM-DD-topic/Prototype
 ```
 
 The command owns pinned tooling, absolute project paths, background lifecycle, ownership checks, port conflicts, HTTP readiness, and current reachable IPv4 URLs. Run `status` again at handoff; network addresses can change while the server stays running. Give the user the verified local and network URLs. A phone uses the latter on the same network. Keep this a development preview; do not add public hosting or a tunnel unless requested.
@@ -28,8 +28,8 @@ Leave the review server running for an interactive handoff and provide its stop 
 ## Verify the development loop
 
 ```sh
-./prototype check Plans/YYYY-MM-DD-topic/Prototype
-./prototype build Plans/YYYY-MM-DD-topic/Prototype
+./web-prototype check Plans/YYYY-MM-DD-topic/Prototype
+./web-prototype build Plans/YYYY-MM-DD-topic/Prototype
 ```
 
 Exercise the served prototype in a browser at the intended viewport sizes. Make and revert a small visible source edit and observe automatic updates without manually reloading. Cover the edited source kinds, such as route markup, client code, and CSS; a successful HTTP response or build alone does not establish live reload. Record whether an update preserves the sample session or performs a full reload that resets it.

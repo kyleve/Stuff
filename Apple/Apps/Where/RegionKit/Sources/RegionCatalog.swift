@@ -29,22 +29,36 @@ public struct RegionCatalog: Sendable {
         }
     }
 
-    struct Artwork: Decodable, Hashable {
-        struct Frame: Decodable, Hashable {
-            let sizes: [String]
-            let projection: RegionArtworkProjection
+    struct Artwork: Decodable, Hashable, Sendable {
+        /// A bad decorative field must not invalidate another frame or the
+        /// region's tracking data. Report an unavailable size only on request.
+        private struct Field<Value: Decodable>: Decodable {
+            let value: Value?
+
+            init(from decoder: any Decoder) {
+                value = try? Value(from: decoder)
+            }
         }
 
-        let frames: [Frame]
+        private struct Frame: Decodable {
+            let sizes: [Field<String>]
+            let projection: Field<RegionArtworkProjection>?
+        }
+
+        let projections: [String: RegionArtworkProjection]
 
         init(from decoder: any Decoder) {
-            // Drawing metadata is recoverable from full.twkb. A damaged entry
-            // must never prevent tracking from loading the catalog.
-            frames = (try? [Frame](from: decoder)) ?? []
-        }
-
-        func projection(for size: String) -> RegionArtworkProjection? {
-            frames.first { $0.sizes.contains(size) }?.projection
+            let frames = (try? [Field<Frame>](from: decoder)) ?? []
+            var claimed: Set<String> = []
+            var projections: [String: RegionArtworkProjection] = [:]
+            for frame in frames.compactMap(\.value) {
+                for size in frame.sizes.compactMap(\.value) {
+                    // Two claims are ambiguous even if one projection is corrupt.
+                    projections[size] = claimed.insert(size).inserted ? frame.projection?
+                        .value : nil
+                }
+            }
+            self.projections = projections
         }
     }
 

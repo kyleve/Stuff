@@ -1,0 +1,2 @@
+#!/bin/sh
+exec python3 -IB "${0%/*}/Tools/command.py" "$@"

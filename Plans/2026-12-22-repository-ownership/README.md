@@ -152,7 +152,7 @@ On 2026-12-22 at [29170c11c](https://github.com/kyleve/Stuff/tree/29170c11c40ad6
 
 | Source | Observed inventory | Consequence |
 | --- | --- | --- |
-| Git modes and [public command tests](../../Tools/Tests/public_command_contract_test.rb) | 39 executable paths. 18 of the 22 root commands and both Where commands appear in the contract suite. | Check the four remaining root commands separately. An executable bit says nothing about its consumer. |
+| Git modes and [public command tests](https://github.com/kyleve/Stuff/blob/29170c11c40ad6ae0aa9974f98fd9027bf8a2743/Tools/Tests/public_command_contract_test.rb) | 39 executable paths. 18 of the 22 root commands and both Where commands appear in the contract suite. | Check the four remaining root commands separately. An executable bit says nothing about its consumer. |
 | Python and Minitest discovery | 885 Python IDs in 81 tool modules, 153 Ruby cases in 23 files, 82 CircleCI cases in seven modules. RegionKit has 17 statically identified methods in three files. | Compare identities and verify RegionKit with its own dependencies. These are inventory counts, not a new test run. |
 | Git and the native graph on the Mac | 742 shared and 2,767 Where paths, including 148 specification files. SwiftPM has 23 products and 25 targets. The combined graph has 84 nodes and 282 direct edges. | Check resolved membership even when the number of targets is unchanged. |
 | Bundle and shard readers | 24 ordinary logical bundles, six snapshot bundles and 85 snapshot suites, plus the host macro tests. | Preserve the grouped libraries and every assignment, including the empty shard. |
@@ -171,7 +171,7 @@ At `29170c11c` the preview `./test --explain Tools/Reports/ci_cost_selection.py 
 
 The current job also runs Ruby, CircleCI helpers and shard validation. Check each obligation independently. These counts alone cannot establish safe omissions or savings.
 
-The [observation code](../../Tools/CI/ci_observation.py) currently restores a flat test prefix. [Signing preflight](../../Tools/InstallerKit/signing_preflight.rb) checks optional app directories before validating them. The [CircleCI reader](../../Tools/Reports/ci_cost_circleci.py) joins workflow charges but discards attempt identities when constructing its summary. These are the main reasons to change discovery first, compare deployed callers and attach diagnostics before aggregating.
+The [observation code](../../Tools/CI/ci_observation.py) currently restores a flat test prefix. [Signing preflight](https://github.com/kyleve/Stuff/blob/bcdb79e3482ecf9d73ef5be505a166b59ffed485/Tools/InstallerKit/signing_preflight.rb) checks optional app directories before validating them. The [CircleCI reader](../../Tools/Reports/ci_cost_circleci.py) joins workflow charges but discards attempt identities when constructing its summary. These are the main reasons to change discovery first, compare deployed callers and attach diagnostics before aggregating.
 
 ### Why did #808 run full?
 
@@ -181,7 +181,7 @@ I checked three artifacts from `29170c11c` on December 22. [GitHub classificatio
 
 ### Why move the selected web work?
 
-At [5dca58946](https://github.com/kyleve/Stuff/tree/5dca58946130b826c4caa71f9badb9e74549995a) the [GitHub job](../../.github/workflows/ci.yml) runs Flyover browsers and all three sites’ type checks and units even for a WhereCore edit. Selecting the right sites first avoids paying for that work. For the checks that remain, the owner chose CircleCI macOS for its speed and compatibility with the existing references.
+At [5dca58946](https://github.com/kyleve/Stuff/tree/5dca58946130b826c4caa71f9badb9e74549995a) the [GitHub job](https://github.com/kyleve/Stuff/blob/39338bebf47b0b0d2fac86980e85782188283977/.github/workflows/ci.yml) runs Flyover browsers and all three sites’ type checks and units even for a WhereCore edit. Selecting the right sites first avoids paying for that work. For the checks that remain, the owner chose CircleCI macOS for its speed and compatibility with the existing references.
 
 On December 22 we measured one full web job per runner on the same tree. All covered the same three workspaces, 141 unit tests and 364 browser cases, including five expected skips. Times include setup through verification and exclude queueing and upstream selection. Each block below represents about 30 seconds.
 

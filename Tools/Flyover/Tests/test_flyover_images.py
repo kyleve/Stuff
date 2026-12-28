@@ -2,7 +2,7 @@ import unittest
 
 from Tools.Flyover.flyover_images import validate_images
 from Tools.Flyover.flyover_schema_values import FlyoverArtifactError
-from Tools.Flyover.Tests.flyover_test_support import flyover_manifest_fixture
+from Tools.Flyover.Tests.Support.flyover_test_support import flyover_manifest_fixture
 
 
 class FlyoverImagesTests(unittest.TestCase):
@@ -25,6 +25,7 @@ class FlyoverImagesTests(unittest.TestCase):
 
         for mutation, message in (
             ({"relativePath": "../small.png"}, "unsafe"),
+            ({"relativePath": "images/.github/small.png"}, "unsafe"),
             ({"relativePath": "images/large.png"}, "duplicate"),
             ({"pixelWidth": 0}, "positive"),
             ({"pixelHeight": True}, "integer"),

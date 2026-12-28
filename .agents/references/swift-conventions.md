@@ -53,7 +53,7 @@ Apply [API design](api-design.md) with these Swift constraints.
 ### UI construction
 
 Use SFSafeSymbols' `SFSymbol` and `systemSymbol` overloads. Do not use raw strings or unchecked symbol construction.
-Run `./sf-symbols --lint`. `WhereShortcuts.swift` is the sole exception: its App Shortcuts metadata macro requires compile-time string literals.
+Run `mise exec -- ./sf-symbols --lint`. `WhereShortcuts.swift` is the sole exception: its App Shortcuts metadata macro requires compile-time string literals.
 
 ### Modeling state
 

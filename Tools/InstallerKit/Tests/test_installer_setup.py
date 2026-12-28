@@ -1,16 +1,14 @@
 """Setup policy and public CLI with isolated GitHub and Fastlane processes."""
 
 import json
-import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
 
-from Tools.InstallerKit.installer_setup import SetupFailure, setup
+from Tools.InstallerKit.installer_apps import enabled_apps
 from Tools.repository import repository_root
 
 ROOT = repository_root(__file__)
@@ -24,29 +22,35 @@ class InstallerSetupTests(unittest.TestCase):
         self.root = Path(temporary.name).resolve() / "checkout with spaces ü"
         for name in (
             "signing",
-            "Tools/repository.rb",
             "Tools/repository.py",
-            "Tools/InstallerKit/signing_command.rb",
-            "Tools/InstallerKit/installer_setup.py",
-            "Tools/InstallerKit/installer_apps.py",
-            "Tools/InstallerKit/installer_setup_credentials.py",
-            "Tools/InstallerKit/installer_setup_pr.py",
             ".github/installer-apps.json",
             ".github/installer-signing-apps.json",
         ):
             destination = self.root / name
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / name, destination)
-        for module in (ROOT / "Tools/InstallerKit").glob("*.py"):
-            shutil.copy2(module, self.root / "Tools/InstallerKit" / module.name)
+        # The trusted command runs from a checkout, before any package install.
+        shutil.copytree(
+            ROOT / "Tools/InstallerKit",
+            self.root / "Tools/InstallerKit",
+            ignore=shutil.ignore_patterns(
+                "Tests",
+                "Fastlane",
+                "tests",
+                "__pycache__",
+                "installer_distribution.py",
+                "installer_update_feed.py",
+            ),
+        )
+        shutil.copytree(self.root / ".github", self.root / "main")
         (self.root / ".git").mkdir()
-        (self.root / "ide").touch()
+        (self.root / "xcode").touch(mode=0o755)
         self.source = self.root / "source checkout ü"
         self.source.mkdir()
-        (self.source / "ide").touch()
+        (self.source / "xcode").touch(mode=0o755)
         self.bin = self.root / "bin"
         self.bin.mkdir()
-        (self.bin / "python3").symlink_to(sys.executable)
+        (self.bin / "dirname").symlink_to("/usr/bin/dirname")
         self.log = self.root / "calls.jsonl"
         # No inherited credentials, developer tools, or real remote commands.
         key = self.root / "fixture-api-key.json"
@@ -63,7 +67,7 @@ class InstallerSetupTests(unittest.TestCase):
             "INSTALLER_API_KEY_PATH": str(key),
             "MATCH_PASSWORD": "test-password",
             "HOME": str(self.root),
-            "PATH": f"{self.bin}:/usr/bin:/bin",
+            "PATH": str(self.bin),
             "LOG": str(self.log),
             "FIXTURE_ROOT": str(self.root),
             "GH_REPO": "wrong/repository",
@@ -77,20 +81,20 @@ args = sys.argv[1:]
 with open(os.environ['LOG'], 'a') as log:
     log.write(json.dumps({'tool': 'gh', 'args': args, 'gh_repo': os.environ.get('GH_REPO')}) + '\n')
 if args[:2] == ['variable', 'set']:
-    if os.environ.get('FAIL_ENABLE'):
+    (root / 'enabled').write_text(json.dumps(args))
+    if os.environ.get('LOST_ENABLE_REPLY'):
         print('sensitive subprocess diagnostic', file=sys.stderr)
         sys.exit(47)
-    (root / 'enabled').write_text(json.dumps(args))
 elif os.environ.get('FAIL_READ'):
     print('sensitive subprocess diagnostic', file=sys.stderr)
     sys.exit(43)
 elif args[:2] == ['repo', 'view']:
     print('owner/repository')
 elif args[:2] == ['workflow', 'run'] or args[:2] == ['pr', 'edit']:
-    if os.environ.get('FAIL_PUBLICATION'):
+    (root / 'publication').write_text(json.dumps(args))
+    if os.environ.get('LOST_PUBLICATION_REPLY'):
         print('sensitive subprocess diagnostic', file=sys.stderr)
         sys.exit(49)
-    (root / 'publication').write_text(json.dumps(args))
 elif '/pulls/' in args[1]:
     sha = 'b' * 40
     if os.environ.get('CHANGE_PR_AFTER_REFRESH') and (root / 'refreshed').exists():
@@ -112,12 +116,12 @@ elif '/pulls/' in args[1]:
 elif '/git/trees/' in args[1]:
     print(json.dumps({'truncated': False, 'tree': [] if os.environ.get('NO_SOURCE') else [{'path': 'Throw', 'type': 'tree'}]}))
 elif args[1].endswith('/commits/main'):
-    print('a' * 40)
+    print(('c' if (root / 'refreshed').exists() else 'a') * 40)
 else:
     name = args[1].split('/contents/.github/')[1].split('?')[0]
-    value = json.loads((root / '.github' / name).read_text())
+    value = json.loads((root / 'main' / name).read_text())
     mismatch = os.environ.get('MISMATCH') == name
-    mismatch |= bool(os.environ.get('CHANGE_AFTER_REFRESH') and (root / 'refreshed').exists())
+    mismatch |= bool(os.environ.get('CHANGE_AFTER_REFRESH') and args[1].endswith('?ref=' + 'c' * 40))
     if os.environ.get('MALFORMED'):
         value = {'invalid': True} if name == 'installer-apps.json' else []
     elif mismatch:
@@ -141,7 +145,7 @@ if os.environ.get('FAIL_GIT'):
 if args[0] == 'clone':
     source = pathlib.Path(args[-1])
     source.mkdir()
-    (source / 'ide').touch()
+    (source / 'xcode').touch(mode=0o755)
     (root / 'checkout-created').write_text(str(source))
 if 'rev-parse' in args:
     print(('c' if os.environ.get('WRONG_SHA') else 'b') * 40)
@@ -153,11 +157,28 @@ if 'rev-parse' in args:
 import json, os, pathlib, sys
 args = sys.argv[1:]
 root = pathlib.Path(os.environ['FIXTURE_ROOT'])
+if args[0] == 'config':
+    assert pathlib.Path.cwd() == root
+    print('fixture')
+    sys.exit(0)
+if args == ['which', 'python', '--tool=python@fixture']:
+    print(sys.executable)
+    sys.exit(0)
 with open(os.environ['LOG'], 'a') as log:
     log.write(json.dumps({'tool': 'mise', 'args': args, 'gemfile': os.environ.get('BUNDLE_GEMFILE')}) + '\n')
+if args == ['install'] or 'refresh' in args:
+    stage = 'install' if args == ['install'] else 'refresh'
+    for change in (root / stage).glob('*.json'):
+        change.replace(root / '.github' / change.name)
+if args == ['install'] and os.environ.get('REMOVE_XCODE'):
+    (pathlib.Path.cwd() / 'xcode').unlink()
 if args == ['install'] and os.environ.get('FAIL_INSTALL'):
     sys.exit(45)
 if 'refresh' in args:
+    if not (os.environ.get('MATCH_PASSWORD') and os.environ.get('INSTALLER_API_KEY_PATH')):
+        sys.exit(40)
+    if os.environ.get('KILL_REFRESH'):
+        os.kill(os.getpid(), 15)
     if os.environ.get('FAIL_REFRESH'):
         sys.exit(42)
     (root / 'refreshed').write_text(json.dumps(args))
@@ -166,7 +187,14 @@ if 'refresh' in args:
 
     def write_executable(self, name, content):
         path = self.bin / name
-        path.write_text(f"#!{sys.executable}\n" + content)
+        # Every command except the controller’s frozen bundle must run without signing credentials.
+        guard = """
+import os, sys
+if sys.argv[1:4] != ['exec', '--', 'bundle']:
+    if {'MATCH_PASSWORD', 'INSTALLER_API_KEY_PATH', 'GH_REPO'} & os.environ.keys():
+        sys.exit(41)
+"""
+        path.write_text(f"#!{sys.executable}\n" + guard + content)
         path.chmod(0o755)
 
     def command(self, *arguments, overrides=None):
@@ -190,19 +218,19 @@ if 'refresh' in args:
         self.assertFalse((self.root / "enabled").exists())
         self.assertTrue(
             all(
-                call["tool"] == "gh" and call["args"][0] != "variable"
+                call["tool"] == "gh" and call["args"][0] in ("repo", "api")
                 for call in self.calls()
             )
         )
 
-    def test_help_before_tools_from_unrelated_directory(self):
-        result = self.command("setup", "--help", overrides={"PATH": "/usr/bin:/bin"})
+    def test_setup_help_needs_only_the_interpreter(self):
+        result = self.command("setup", "--help")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("--dry-run", result.stdout)
         self.assertEqual(result.stderr, "")
         self.assertEqual(self.calls(), [])
 
-    def test_invalid_arguments_and_ci_precede_tools(self):
+    def test_invalid_arguments_and_ci_precede_github_and_fastlane(self):
         cases = [
             ("setup", "--app", "missing"),
             ("setup", "--app", "throw", "--source", "/missing"),
@@ -219,7 +247,7 @@ if 'refresh' in args:
                 self.assertIn("error:", result.stderr)
                 self.assertEqual(result.stdout, "")
                 self.assertEqual(self.calls(), [])
-        result = self.command("setup", "--app", "throw", overrides={"CI": "true"})
+        result = self.command("setup", "--app", "throw", overrides={"CI": ""})
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("local only", result.stderr)
         self.assertEqual(self.calls(), [])
@@ -288,20 +316,30 @@ if 'refresh' in args:
         self.assertTrue((self.root / "refreshed").exists())
         self.assertFalse((self.root / "enabled").exists())
 
-    def test_enable_failure_reports_partial_success(self):
+    def test_lost_enable_reply_reports_uncertain_write(self):
         result = self.command(
-            "setup", "--app", "throw", overrides={"FAIL_ENABLE": "true"}
+            "setup", "--app", "throw", overrides={"LOST_ENABLE_REPLY": "true"}
         )
         self.assertEqual(result.returncode, 47)
         self.assertIn(
-            "Signing refreshed, but enabling distribution failed", result.stderr
+            "write to THROW_DISTRIBUTION_ENABLED was not confirmed", result.stderr
         )
         self.assertNotIn("sensitive", result.stderr)
         self.assertTrue((self.root / "refreshed").exists())
-        self.assertFalse((self.root / "enabled").exists())
+        self.assertTrue((self.root / "enabled").exists())
+        self.assertFalse((self.root / "publication").exists())
 
     def test_success_refreshes_selected_source_then_enables_only_selected_app(self):
-        for app in ("throw", "where"):
+        signing = self.root / ".github/installer-signing-apps.json"
+        registrations = self.root / ".github/installer-apps.json"
+        apps = json.loads(registrations.read_text())
+        descriptors = json.loads(signing.read_text())
+        next(a for a in apps if a["id"] == "throw")["id"] = "throw-dev"
+        descriptors["throw-dev"] = descriptors.pop("throw")
+        for directory in (self.root / ".github", self.root / "main"):
+            (directory / registrations.name).write_text(json.dumps(apps))
+            (directory / signing.name).write_text(json.dumps(descriptors))
+        for app in ("throw-dev", "where"):
             with self.subTest(app=app):
                 result = self.command(
                     "setup", "--app", app, "--source", str(self.source)
@@ -318,20 +356,26 @@ if 'refresh' in args:
                     [
                         "variable",
                         "set",
-                        f"{app.upper()}_DISTRIBUTION_ENABLED",
+                        "THROW_DEV_DISTRIBUTION_ENABLED"
+                        if app == "throw-dev"
+                        else "WHERE_DISTRIBUTION_ENABLED",
                         "--body",
                         "true",
                         "--repo",
                         "owner/repository",
                     ],
                 )
+                self.assertEqual(
+                    enabled_apps({enabled[2]: enabled[4]}, registrations, signing),
+                    [app],
+                )
                 calls = self.calls()
                 self.assertEqual(calls[-1]["args"], enabled)
-                refresh_index = next(
+                [refresh_index] = [
                     index
                     for index, call in enumerate(calls)
                     if "refresh" in call["args"]
-                )
+                ]
                 self.assertEqual(
                     sum(
                         "/contents/" in call["args"][1]
@@ -348,37 +392,15 @@ if 'refresh' in args:
                 )
                 self.log.unlink()
 
-    def test_policy_validates_product_before_external_processes(self):
+    def test_invalid_product_stops_before_github_or_fastlane(self):
         path = self.root / ".github/installer-signing-apps.json"
         value = json.loads(path.read_text())
         value["throw"]["product"] = "Where"
         path.write_text(json.dumps(value))
-        with (
-            patch.dict(os.environ, {}, clear=True),
-            self.assertRaisesRegex(ValueError, "does not match"),
-        ):
-            setup(
-                self.root,
-                "throw",
-                self.source,
-                False,
-                run=lambda *args, **kwargs: self.fail("Must validate before processes"),
-            )
-
-    def test_policy_rejects_ci_before_external_processes(self):
-        with (
-            patch.dict(os.environ, {"CIRCLECI": "true"}, clear=True),
-            self.assertRaisesRegex(SetupFailure, "local only"),
-        ):
-            setup(
-                self.root,
-                "throw",
-                self.source,
-                False,
-                run=lambda *args, **kwargs: self.fail(
-                    "Must reject CI before processes"
-                ),
-            )
+        result = self.command("setup", "--app", "throw")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("does not match", result.stderr)
+        self.assertEqual(self.calls(), [])
 
     def test_pr_dry_run_needs_no_credentials_and_only_reads(self):
         result = self.command(
@@ -406,7 +428,45 @@ if 'refresh' in args:
                 self.assert_no_mutations()
                 self.assertFalse((self.root / "checkout-created").exists())
 
+    def change_during(self, operation, name, update):
+        staged = self.root / operation
+        staged.mkdir()
+        entries = json.loads((self.root / ".github" / name).read_text())
+        update(entries)
+        (staged / name).write_text(json.dumps(entries))
+
+    def test_changed_signing_scheme_during_install_stops_before_refresh(self):
+        self.change_during(
+            "install",
+            "installer-signing-apps.json",
+            lambda apps: apps["throw"].update(scheme="Changed"),
+        )
+        result = self.command("setup", "--app", "throw", "--pr", "295")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("registrations changed", result.stderr)
+        self.assertFalse((self.root / "refreshed").exists())
+        self.assertFalse((self.root / "enabled").exists())
+
+    def test_changed_controller_entry_during_refresh_stops_before_enablement(self):
+        self.change_during(
+            "refresh",
+            "installer-apps.json",
+            lambda apps: next(a for a in apps if a["id"] == "throw").update(
+                name="Changed"
+            ),
+        )
+        result = self.command("setup", "--app", "throw")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("registrations changed", result.stderr)
+        self.assertTrue((self.root / "refreshed").exists())
+        self.assertFalse((self.root / "enabled").exists())
+
     def test_pr_success_cleans_checkout_and_dispatches_without_removing_label(self):
+        self.change_during(
+            "install",
+            "installer-signing-apps.json",
+            lambda apps: apps["where"].update(scheme="Unrelated"),
+        )
         result = self.command("setup", "--app", "throw", "--pr", "295")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Requested PR #295 publication", result.stdout)
@@ -458,8 +518,10 @@ if 'refresh' in args:
             ("FAIL_GIT", 46),
             ("WRONG_SHA", 1),
             ("FAIL_INSTALL", 45),
+            ("REMOVE_XCODE", 1),
             ("CHANGE_PR_AFTER_CHECKOUT", 1),
             ("FAIL_REFRESH", 42),
+            ("KILL_REFRESH", 143),
         ):
             with self.subTest(flag=flag):
                 result = self.command(
@@ -468,6 +530,9 @@ if 'refresh' in args:
                 self.assertEqual(result.returncode, status, result.stderr)
                 self.assertFalse((self.root / "enabled").exists())
                 self.assertFalse((self.root / "publication").exists())
+                if flag == "REMOVE_XCODE":
+                    self.assertIn("executable ./xcode", result.stderr)
+                    self.assertFalse((self.root / "refreshed").exists())
                 marker = self.root / "checkout-created"
                 if marker.exists():
                     self.assertFalse(Path(marker.read_text()).parent.exists())
@@ -488,16 +553,17 @@ if 'refresh' in args:
         self.assertFalse((self.root / "enabled").exists())
         self.assertFalse((self.root / "publication").exists())
 
-    def test_dispatch_failure_reports_enablement_and_preserves_status(self):
+    def test_lost_dispatch_reply_reports_enablement_and_preserves_status(self):
         result = self.command(
             "setup",
             "--app",
             "throw",
             "--pr",
             "295",
-            overrides={"FAIL_PUBLICATION": "true"},
+            overrides={"LOST_PUBLICATION_REPLY": "true"},
         )
         self.assertEqual(result.returncode, 49, result.stderr)
+        self.assertTrue((self.root / "publication").exists())
         self.assertIn(
             "distribution is enabled, but publication was not confirmed", result.stderr
         )
@@ -535,7 +601,7 @@ if 'refresh' in args:
                     Path((self.root / "checkout-created").read_text()).parent.exists()
                 )
                 self.assertIn(
-                    "publication was not confirmed"
+                    "No build was requested"
                     if enabled
                     else "enable variable was not changed",
                     result.stderr,

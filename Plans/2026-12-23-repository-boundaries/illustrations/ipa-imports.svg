@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="396" viewBox="0 0 560 396" role="img" aria-labelledby="title desc">
+  <title id="title">InstallerKit imports before and after separating the IPA reader</title>
+  <desc id="desc">Selected imports. Today download imports the signing command, which imports the publisher, which imports the uploader. In the 04a trial, download and signing import the archive request. The request and publisher import the IPA reader. Only the publisher reaches the uploader.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="5.5" refY="3.5" orient="auto">
+      <path d="M0 0L6 3.5L0 7Z" fill="#365066"/>
+    </marker>
+  </defs>
+  <rect width="560" height="396" fill="#fff"/>
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" fill="#172e43">
+    <text x="16" y="29" font-weight="bold" font-size="22">InstallerKit · Selected Python imports</text>
+    <text x="16" y="55" font-size="18" fill="#3f566b">Each arrow points to code the caller imports.</text>
+    <text x="16" y="93" font-weight="bold" font-size="19" fill="#994020">Today · Download loads all three modules</text>
+    <g fill="#fff1e8" stroke="#ba6341" stroke-width="1.5">
+      <rect x="16" y="109" width="114" height="46" rx="7" fill="#eff4f9" stroke="#8098ad"/>
+      <rect x="154" y="109" width="114" height="46" rx="7"/>
+      <rect x="292" y="109" width="114" height="46" rx="7"/>
+      <rect x="430" y="109" width="114" height="46" rx="7"/>
+    </g>
+    <path d="M16 181H544" stroke="#c2d2df"/>
+    <text x="16" y="214" font-weight="bold" font-size="19" fill="#066353">04a trial · Only the publisher needs the uploader</text>
+    <g fill="#eff4f9" stroke="#8098ad" stroke-width="1.5">
+      <rect x="16" y="230" width="114" height="46" rx="7"/>
+      <rect x="154" y="230" width="114" height="46" rx="7"/>
+      <rect x="292" y="230" width="114" height="46" rx="7"/>
+      <rect x="430" y="230" width="114" height="46" rx="7"/>
+    </g>
+    <g fill="#e0f5ed" stroke="#338372" stroke-width="1.5">
+      <rect x="46" y="324" width="192" height="46" rx="7"/>
+      <rect x="276" y="324" width="146" height="46" rx="7"/>
+    </g>
+    <g stroke="#365066" stroke-width="2" fill="none" marker-end="url(#arrow)">
+      <path d="M131 132H151"/>
+      <path d="M269 132H289"/>
+      <path d="M407 132H427"/>
+      <path d="M407 253H427"/>
+      <path d="M73 277V321"/>
+      <path d="M211 277V321"/>
+      <path d="M349 277V321"/>
+      <path d="M239 347H273"/>
+    </g>
+    <g text-anchor="middle" font-weight="bold" font-size="18">
+      <text x="73" y="138">Download</text>
+      <text x="211" y="138">Signing</text>
+      <text x="349" y="138">Publisher</text>
+      <text x="487" y="138">Uploader</text>
+      <text x="73" y="259">Download</text>
+      <text x="211" y="259">Signing</text>
+      <text x="349" y="259">Publisher</text>
+      <text x="487" y="259">Uploader</text>
+      <text x="142" y="353" fill="#075a4d">Archive request</text>
+      <text x="349" y="353" fill="#075a4d">IPA reader</text>
+    </g>
+  </g>
+</svg>

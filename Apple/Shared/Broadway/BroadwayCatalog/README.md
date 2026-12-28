@@ -11,6 +11,6 @@ It is the living catalog for the Broadway design system.
 ## Build & run
 
 Declared as a Tuist `.app` target (`com.stuff.broadway.catalog`, iPhone/iPad) in [`Apps/Project.swift`](../../../../Apps/Project.swift).
-Generate the project with `./ide --no-open`.
+Generate the project with `./xcode --no-open`.
 Then build/run the `BroadwayCatalog` scheme.
 Run tests with `./test BroadwayCatalogTests`.

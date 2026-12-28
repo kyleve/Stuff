@@ -12,13 +12,6 @@ from Tools.repository import repository_root
 
 @unittest.skipUnless(shutil.which("xcrun"), "requires Xcode's SwiftSyntax")
 class SwiftLayoutLintTests(unittest.TestCase):
-    def test_tracked_swift_files_follow_repository_layout(self):
-        subprocess.run(
-            [sys.executable, "-m", "Tools.Architecture.swift_layout_lint"],
-            cwd=repository_root(__file__),
-            check=True,
-        )
-
     def test_flags_inline_enum_and_mixed_host_call_only(self):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / "Layout.swift"

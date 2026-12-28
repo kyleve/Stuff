@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="536" height="300" viewBox="0 0 536 300" role="img" aria-labelledby="title desc">
+  <title id="title">Three checks on the same Mac</title>
+  <desc id="desc">Before 06a, the Mac job asked for Periscope macros and implicitly ran attribution and backup checks. After 06a, it requests each of the three directly. All still run on a full successful build.</desc>
+  <rect width="536" height="300" fill="#fff"/>
+  <g text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" fill="#183249">
+    <text x="268" y="29" font-size="23" font-weight="bold">Three checks on the same Mac</text>
+    <g font-size="19" font-weight="bold">
+      <text x="136" y="66">Before 06a</text>
+      <text x="400" y="66">After 06a</text>
+    </g>
+    <g font-size="17" fill="#465f74">
+      <text x="136" y="90">One request for macros</text>
+      <text x="400" y="90">Three explicit requests</text>
+    </g>
+    <rect x="13" y="106" width="246" height="148" rx="8" fill="#edf3f8" stroke="#8daabf"/>
+    <path d="M31 153H241 M31 207H241" stroke="#a9bdcc" stroke-dasharray="4 4"/>
+    <g fill="#e4f5ef" stroke="#6da997">
+      <rect x="277" y="106" width="246" height="43" rx="8"/>
+      <rect x="277" y="158.5" width="246" height="43" rx="8"/>
+      <rect x="277" y="211" width="246" height="43" rx="8"/>
+    </g>
+    <g font-size="19">
+      <text x="136" y="134">CreditKit attribution</text>
+      <text x="400" y="134">CreditKit attribution</text>
+      <text x="136" y="187">Where backup upgrade</text>
+      <text x="400" y="187">Where backup upgrade</text>
+      <text x="136" y="239">Periscope macros</text>
+      <text x="400" y="239">Periscope macros</text>
+    </g>
+    <text x="268" y="284" font-size="17" fill="#465f74">Mac host step only · Same coverage on both sides</text>
+  </g>
+</svg>

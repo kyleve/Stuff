@@ -222,3 +222,9 @@ def direct_dependencies(package: dict, *projects: str) -> dict[str, set[str]]:
                 )
             dependencies[node] = set().union(*(modules(dep) for dep in direct))
     return dependencies
+
+
+def snapshot_bundles(project_text: str) -> list[str]:
+    return sorted(
+        name for name in declarations(project_text) if name.endswith("SnapshotTests")
+    )

@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="636" height="476" viewBox="0 0 636 476" role="img" aria-labelledby="title desc">
+  <title id="title">One iOS build, five or eight test Macs</title>
+  <desc id="desc">The proposal adds one unit and two snapshot workers. On the first three full runs of PR 820, a perfect five-way split of snapshot case time would have left 70, 66 and 72 seconds for other work to hit ten minutes. Actual active snapshot workers spent 144 to 184, 179 to 192 and 120 to 161 seconds outside cases.</desc>
+  <rect width="636" height="476" rx="14" fill="#f4f7fa"/>
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" fill="#172f46" font-size="19">
+    <text x="22" y="36" font-size="26" font-weight="bold">One iOS build, five or eight test Macs</text>
+    <text x="22" y="65" fill="#435b70"><tspan fill="#245985" font-weight="bold">U</tspan> Unit tests</text>
+    <text x="170" y="65" fill="#435b70"><tspan fill="#08766c" font-weight="bold">S</tspan> Snapshots</text>
+    <text x="330" y="65" fill="#435b70"><tspan font-weight="bold">I</tspan> Intake for new suites</text>
+    <text x="22" y="113" font-weight="bold">A and B · 5</text>
+    <text x="22" y="160" font-weight="bold">C · 8</text>
+    <g text-anchor="middle" font-weight="bold">
+      <rect x="168" y="88" width="45" height="35" rx="6" fill="#245985"/>
+      <text x="190.5" y="113" fill="white">U</text>
+      <rect x="221" y="88" width="45" height="35" rx="6" fill="#08766c"/>
+      <text x="243.5" y="113" fill="white">S</text>
+      <rect x="274" y="88" width="45" height="35" rx="6" fill="#08766c"/>
+      <text x="296.5" y="113" fill="white">S</text>
+      <rect x="327" y="88" width="45" height="35" rx="6" fill="#08766c"/>
+      <text x="349.5" y="113" fill="white">S</text>
+      <rect x="380" y="88" width="45" height="35" rx="6" fill="white" stroke="#5f7080" stroke-width="2" stroke-dasharray="4 3"/>
+      <text x="402.5" y="113" fill="#374c61">I</text>
+      <rect x="168" y="135" width="45" height="35" rx="6" fill="#245985"/>
+      <text x="190.5" y="160" fill="white">U</text>
+      <rect x="221" y="135" width="45" height="35" rx="6" fill="#245985"/>
+      <text x="243.5" y="160" fill="white">U</text>
+      <rect x="274" y="135" width="45" height="35" rx="6" fill="#08766c"/>
+      <text x="296.5" y="160" fill="white">S</text>
+      <rect x="327" y="135" width="45" height="35" rx="6" fill="#08766c"/>
+      <text x="349.5" y="160" fill="white">S</text>
+      <rect x="380" y="135" width="45" height="35" rx="6" fill="#08766c"/>
+      <text x="402.5" y="160" fill="white">S</text>
+      <rect x="433" y="135" width="45" height="35" rx="6" fill="#08766c"/>
+      <text x="455.5" y="160" fill="white">S</text>
+      <rect x="486" y="135" width="45" height="35" rx="6" fill="#08766c"/>
+      <text x="508.5" y="160" fill="white">S</text>
+      <rect x="539" y="135" width="45" height="35" rx="6" fill="white" stroke="#5f7080" stroke-width="2" stroke-dasharray="4 3"/>
+      <text x="561.5" y="160" fill="#374c61">I</text>
+    </g>
+    <path d="M22 192 H614" stroke="#beccd6"/>
+    <text x="22" y="225" font-size="23" font-weight="bold">Time outside snapshot cases</text>
+    <text x="22" y="253" fill="#435b70">PR #820 · First three full runs · Seconds per active worker</text>
+    <circle cx="30" cy="281" r="7" fill="#a34210"/>
+    <text x="46" y="288">Budget for 10 min in C*</text>
+    <path d="M320 281 h29" stroke="#08766c" stroke-width="10" stroke-linecap="round"/>
+    <text x="365" y="288">Observed range in A</text>
+    <g stroke="#c9d7e0">
+      <path d="M126 301 V426 M226 301 V426 M326 301 V426 M426 301 V426 M526 301 V426"/>
+    </g>
+    <g transform="translate(0 322)">
+      <text x="22" y="7">First</text>
+      <circle cx="266" cy="0" r="7" fill="#a34210"/>
+      <text x="251" y="7" text-anchor="end" fill="#92380c" font-weight="bold">70s</text>
+      <path d="M414 0 H494" stroke="#08766c" stroke-width="10" stroke-linecap="round"/>
+      <text x="509" y="7" fill="#005c55" font-weight="bold">144–184s</text>
+    </g>
+    <g transform="translate(0 364)">
+      <text x="22" y="7">Second</text>
+      <circle cx="258" cy="0" r="7" fill="#a34210"/>
+      <text x="243" y="7" text-anchor="end" fill="#92380c" font-weight="bold">66s</text>
+      <path d="M484 0 H510" stroke="#08766c" stroke-width="10" stroke-linecap="round"/>
+      <text x="525" y="7" fill="#005c55" font-weight="bold">179–192s</text>
+    </g>
+    <g transform="translate(0 406)">
+      <text x="22" y="7">Third</text>
+      <circle cx="270" cy="0" r="7" fill="#a34210"/>
+      <text x="255" y="7" text-anchor="end" fill="#92380c" font-weight="bold">72s</text>
+      <path d="M366 0 H448" stroke="#08766c" stroke-width="10" stroke-linecap="round"/>
+      <text x="463" y="7" fill="#005c55" font-weight="bold">120–161s</text>
+    </g>
+    <text x="22" y="457" fill="#435b70" font-size="18">*Illustration with case time split evenly over five workers.</text>
+  </g>
+</svg>

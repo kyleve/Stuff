@@ -4,6 +4,22 @@ import math
 from pathlib import PurePosixPath
 
 
+APP_ID = r"[a-z][a-z0-9-]*"
+DEFAULT_PROFILES = ("phone-light", "phone-dark")
+PROFILES = (
+    *DEFAULT_PROFILES,
+    "tablet-light",
+    "phone-landscape",
+    "phone-small",
+    "phone-xxxl",
+    "phone-ax3",
+    "phone-contrast",
+    "phone-rtl",
+    "phone-bold",
+    "phone-voiceover",
+)
+
+
 class FlyoverArtifactError(ValueError):
     """A generated atlas is incomplete or unsafe to serve."""
 
@@ -151,9 +167,12 @@ def safe_image_path(value: str) -> PurePosixPath:
     relative = PurePosixPath(value)
     if (
         not value
-        or "\\" in value
+        or relative.as_posix() != value
+        or any(char in value for char in "\\%?#")
+        or not value.isprintable()
         or relative.is_absolute()
-        or ".." in relative.parts
+        # Pages omits hidden content when uploading the site.
+        or any(part.startswith(".") for part in relative.parts)
         or relative.parts[:1] != ("images",)
         or relative.suffix.lower() != ".png"
     ):

@@ -33,6 +33,7 @@ class FlyoverAppsTests(unittest.TestCase):
         for rows in (
             [],
             [app, app],
+            [app, {**app, "id": "two"}],
             [{**app, "id": "../one"}],
             [{**app, "testIdentifier": "--all"}],
         ):

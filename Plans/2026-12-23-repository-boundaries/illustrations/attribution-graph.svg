@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="496" height="418" viewBox="0 0 496 418" role="img" aria-labelledby="title desc">
+  <title id="title">Does Where link ZIPFoundation?</title>
+  <desc id="desc">The Ruby reader and SwiftPM agreed on WhereCore’s original ZIPFoundation link. Ruby counted a comment and missed two valid ways of expressing a link. Amber marks the three disagreements.</desc>
+  <rect width="496" height="418" rx="14" fill="#f6f8fb"/>
+  <g font-family="Helvetica Neue, Arial, sans-serif" fill="#193349" font-size="18">
+    <text x="22" y="36" font-weight="bold" font-size="24">Does Where link ZIPFoundation?</text>
+    <text x="22" y="65">One edit at a time in WhereCore’s dependencies</text>
+    <g fill="#ffffff">
+      <rect x="12" y="121" width="472" height="53" rx="8"/>
+      <rect x="12" y="182" width="472" height="53" rx="8"/>
+      <rect x="12" y="243" width="472" height="53" rx="8"/>
+      <rect x="12" y="304" width="472" height="53" rx="8"/>
+    </g>
+    <g font-weight="bold">
+      <text x="23" y="105">Change to <tspan font-family="Menlo, monospace">.product</tspan></text>
+      <text x="309" y="105" text-anchor="middle">Ruby</text>
+      <text x="425" y="105" text-anchor="middle">SwiftPM</text>
+    </g>
+    <text x="23" y="154">Original declaration</text>
+    <text x="23" y="215">Comment out the line</text>
+    <text x="23" y="276">Write <tspan font-family="Menlo, monospace">package :</tspan></text>
+    <text x="23" y="337">Use a constant for the ID</text>
+    <g text-anchor="middle" font-weight="bold">
+      <text x="309" y="154">Yes</text>
+      <g fill="#ffebce" stroke="#d49c51">
+        <rect x="268" y="190" width="82" height="37" rx="8"/>
+        <rect x="268" y="251" width="82" height="37" rx="8"/>
+        <rect x="268" y="312" width="82" height="37" rx="8"/>
+      </g>
+      <g fill="#844006">
+        <text x="309" y="215">Yes</text>
+        <text x="309" y="276">No</text>
+        <text x="309" y="337">No</text>
+      </g>
+      <text x="425" y="154">Yes</text>
+      <text x="425" y="215">No</text>
+      <text x="425" y="276">Yes</text>
+      <text x="425" y="337">Yes</text>
+    </g>
+    <rect x="22" y="380" width="17" height="17" rx="4" fill="#ffebce" stroke="#d49c51"/>
+    <text x="49" y="395" fill="#723b09">Ruby disagreed with SwiftPM on all three edits.</text>
+  </g>
+</svg>

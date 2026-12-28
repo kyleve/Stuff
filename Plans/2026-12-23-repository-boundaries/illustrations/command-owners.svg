@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" width="464" height="418" viewBox="0 0 464 418">
+  <title id="title">Recording Where with ./flyover capture</title>
+  <desc id="desc">Before 06a, Flyover resolved the method, called ./test and received a callback to check registration again. Flyover now hands the resolved method to Apple execution directly. Both use the same dedicated scheme and Flyover checks the output. Preparation is omitted.</desc>
+  <rect width="464" height="418" fill="#fff"/>
+  <g font-family="Helvetica Neue, Arial, sans-serif" fill="#193149" text-anchor="middle">
+    <text x="232" y="29" font-size="23" font-weight="bold">Recording Where locally</text>
+    <text x="232" y="55" font-size="17" fill="#435d74">./flyover capture · Setup omitted</text>
+    <g font-size="18" font-weight="bold">
+      <text x="118" y="90">Before 06a</text>
+      <text x="346" y="90">After 06a</text>
+    </g>
+    <g stroke="#8199b1" fill="#eff4f9">
+      <rect x="12" y="104" width="212" height="38" rx="7"/>
+      <rect x="240" y="104" width="212" height="38" rx="7"/>
+      <rect x="12" y="332" width="212" height="38" rx="7"/>
+      <rect x="240" y="332" width="212" height="38" rx="7"/>
+    </g>
+    <g stroke="#be8657" fill="#fff3e6">
+      <rect x="12" y="161" width="212" height="38" rx="7"/>
+      <rect x="12" y="218" width="212" height="38" rx="7"/>
+      <rect x="12" y="275" width="212" height="38" rx="7"/>
+    </g>
+    <rect x="240" y="275" width="212" height="38" rx="7" stroke="#6d9b90" fill="#e3f4ee"/>
+    <g stroke="#577287" stroke-width="1.8" fill="none" stroke-linejoin="round">
+      <path d="M118 142v15m-5-6 5 6 5-6 M118 199v15m-5-6 5 6 5-6 M118 256v15m-5-6 5 6 5-6 M118 313v15m-5-6 5 6 5-6"/>
+      <path d="M346 142v129m-5-6 5 6 5-6 M346 313v15m-5-6 5 6 5-6"/>
+    </g>
+    <rect x="240" y="177" width="212" height="59" fill="#fff"/>
+    <g font-size="17">
+      <text x="118" y="129">Flyover finds the test</text>
+      <text x="346" y="129">Flyover finds the test</text>
+      <text x="118" y="186">./test receives its name</text>
+      <text x="118" y="243">Flyover looks it up again</text>
+      <g fill="#14665a" font-weight="bold">
+        <text x="346" y="201">Pass one method</text>
+        <text x="346" y="223">and export settings</text>
+      </g>
+      <text x="118" y="300">./test runs Xcode</text>
+      <text x="346" y="300">Apple tools run Xcode</text>
+      <text x="118" y="357">Flyover checks files</text>
+      <text x="346" y="357">Flyover checks files</text>
+      <text x="232" y="400" fill="#435d74">Both use the dedicated Where scheme.</text>
+    </g>
+  </g>
+</svg>

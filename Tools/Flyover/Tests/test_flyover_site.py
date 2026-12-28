@@ -4,7 +4,6 @@ from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
 import os
-import signal
 from pathlib import Path
 import subprocess
 import sys
@@ -12,58 +11,35 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from Tools.Flyover import flyover_site
-from Tools.Flyover.flyover_manifest import validate_artifact
-from Tools.Flyover.Tests.flyover_test_support import create_flyover_artifact
+from Tools import process_group
+from Tools.Flyover import flyover_preview, flyover_site
+from Tools.Flyover.flyover_manifest import validate_artifact, validate_capture
+from Tools.Flyover.Tests.Support.flyover_test_support import create_flyover_artifact
 
 
 class FlyoverSiteTests(unittest.TestCase):
-    def test_interrupt_stops_child_restores_handlers_and_removes_workspace(self):
-        for number in (signal.SIGINT, signal.SIGTERM):
+    def test_uncertain_shutdown_keeps_the_served_export(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            atlas = root / "atlas"
+            atlas.mkdir()
+            create_flyover_artifact(atlas)
             with (
-                self.subTest(signal=number),
-                tempfile.TemporaryDirectory() as temporary,
+                patch.object(flyover_site, "SITE", root),
+                patch.object(
+                    process_group, "child", side_effect=process_group.UnconfirmedStop(1)
+                ) as run,
+                redirect_stdout(io.StringIO()),
+                redirect_stderr(io.StringIO()) as diagnostic,
+                self.assertRaises(process_group.UnconfirmedStop),
             ):
-                atlas = create_flyover_artifact(Path(temporary))
-                workspaces = []
-                handlers = {
-                    sig: signal.getsignal(sig)
-                    for sig in (signal.SIGINT, signal.SIGTERM)
-                }
-
-                class Child:
-                    pid = 123456
-                    stopped = False
-
-                    def poll(self):
-                        return 0 if self.stopped else None
-
-                    def wait(self, timeout=None):
-                        if timeout is None and not self.stopped:
-                            signal.getsignal(number)(number, None)
-                        self.stopped = True
-                        return 0
-
-                def launch(*args, **kwargs):
-                    workspaces.append(Path(kwargs["env"]["FLYOVER_SITE_CACHE"]).parent)
-                    self.assertTrue(kwargs["start_new_session"])
-                    return Child()
-
-                with (
-                    patch(
-                        "Tools.Flyover.flyover_site.subprocess.Popen",
-                        side_effect=launch,
-                    ),
-                    patch("Tools.Flyover.flyover_site.os.killpg") as stop,
-                    redirect_stdout(io.StringIO()),
-                ):
-                    self.assertEqual(
-                        flyover_site.main(["preview", str(atlas)]), 128 + number
-                    )
-                stop.assert_called_once_with(123456, signal.SIGTERM)
-                self.assertTrue(all(not path.exists() for path in workspaces))
+                flyover_preview.main(["preview", "--output", str(atlas)])
+            command = run.call_args.args[0]
+            served = Path(command[command.index("--outDir") + 1])
+            self.assertIn(str(served.parent), diagnostic.getvalue())
+            for name in ("index.html", "manifest.json"):
                 self.assertEqual(
-                    {sig: signal.getsignal(sig) for sig in handlers}, handlers
+                    (served / name).read_bytes(), (atlas / name).read_bytes()
                 )
 
     def test_real_build_uses_relative_bundled_assets_and_json_only(self):
@@ -91,12 +67,20 @@ class FlyoverSiteTests(unittest.TestCase):
     def test_failed_build_does_not_copy_partial_files(self):
         with tempfile.TemporaryDirectory() as temporary:
             output = Path(temporary)
-            with patch(
-                "Tools.Flyover.flyover_site.subprocess.run",
-                return_value=subprocess.CompletedProcess([], 17, "partial", "failed"),
+            with (
+                patch.dict(
+                    os.environ, GH_TOKEN="fixture-token", GITHUB_TOKEN="fixture-token"
+                ),
+                patch(
+                    "Tools.Web.astro_site.run",
+                    return_value=subprocess.CompletedProcess(
+                        [], 17, "partial", "failed"
+                    ),
+                ) as launch,
+                self.assertRaisesRegex(ValueError, "Astro build failed.*17"),
             ):
-                with self.assertRaisesRegex(ValueError, "Astro build failed.*17"):
-                    flyover_site.build_shell(output)
+                flyover_site.build_shell(output)
+            self.assertNotIn("fixture-token", str(launch.call_args))
             self.assertEqual(list(output.iterdir()), [])
 
     def test_private_copy_excludes_unlisted_files_and_survives_source_replacement(self):
@@ -108,7 +92,7 @@ class FlyoverSiteTests(unittest.TestCase):
             (source / "secret.txt").write_text("SECRET")
             artifact = validate_artifact(source)
             output = root / "copy"
-            flyover_site.copy_artifact(artifact, output, captures_only=False)
+            flyover_site.copy_artifact(artifact, output)
             self.assertEqual(
                 {
                     str(path.relative_to(output))
@@ -124,9 +108,12 @@ class FlyoverSiteTests(unittest.TestCase):
             (source / "manifest.json").write_bytes(
                 (output / "manifest.json").read_bytes()
             )
-            flyover_site.copy_artifact(artifact, dev, captures_only=True)
-            self.assertFalse((dev / "index.html").exists())
-            self.assertTrue((dev / "manifest.json").exists())
+            flyover_site.copy_artifact(validate_capture(source), dev)
+            self.assertEqual(
+                {p.relative_to(dev).as_posix() for p in dev.rglob("*") if p.is_file()},
+                {p for p in artifact.allowed_paths if p.startswith("images/")}
+                | {"manifest.json"},
+            )
 
     def test_public_preview_uses_isolated_roots_and_propagates_status(self):
         for mode, lan in [("preview", False), ("dev", True)]:
@@ -138,6 +125,8 @@ class FlyoverSiteTests(unittest.TestCase):
                 atlas = root / "atlas"
                 atlas.mkdir()
                 create_flyover_artifact(atlas)
+                if mode == "dev":
+                    (atlas / "web-assets.json").unlink()
                 fake = root / "mise data/bin/mise"
                 fake.parent.mkdir(parents=True)
                 fake.write_text(
@@ -183,18 +172,26 @@ sys.exit(17)
                 )
                 self.assertEqual(result.returncode, 17, result.stderr)
                 value = json.loads(log.read_text())
-                self.assertIn("0.0.0.0" if lan else "127.0.0.1", value["arguments"])
+                arguments = value["arguments"]
+                self.assertEqual(arguments[arguments.index("--port") + 1], "4444")
+                self.assertIn("0.0.0.0" if lan else "127.0.0.1", arguments)
+                self.assertEqual(
+                    "LAN preview has no authentication" in result.stdout, lan
+                )
                 self.assertTrue(value[mode])
                 self.assertEqual(value["telemetry"], "1")
                 self.assertFalse(Path(value["workspace"]).exists())
 
     def test_invalid_input_does_not_start_astro(self):
         with (
-            patch("Tools.Flyover.flyover_site.subprocess.Popen") as launch,
+            patch.object(process_group, "child") as launch,
             redirect_stderr(io.StringIO()),
         ):
             self.assertEqual(
-                flyover_site.main(["preview", "/nonexistent-flyover-atlas"]), 1
+                flyover_preview.main(
+                    ["preview", "--output", "/nonexistent-flyover-atlas"]
+                ),
+                1,
             )
         launch.assert_not_called()
 

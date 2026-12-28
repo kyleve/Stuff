@@ -1,15 +1,25 @@
 """Compose build metadata, hosted capture, validation, and atlas publication."""
 
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
+import signal
 import subprocess
+import sys
 import time
 
-from Tools.Flyover.flyover_manifest import validate_artifact
-from Tools.Flyover.flyover_apps import load_app
+from Tools.Apple import xcode
+from Tools.process_group import Interrupted, run
+from Tools.Flyover.flyover_schema_values import PROFILES
+from Tools.Flyover.flyover_manifest import (
+    validate_artifact,
+    validate_recording,
+    require_exact_files,
+)
+from Tools.Flyover.flyover_apps import FlyoverApp
 from Tools.Flyover.flyover_publication import AtlasPublication, validate_destination
 
 
@@ -17,12 +27,34 @@ from Tools.Flyover.flyover_publication import AtlasPublication, validate_destina
 class ExportRequest:
     destination: Path
     profiles: tuple[str, ...]
-    app_id: str = "where"
+    app: FlyoverApp
+
+    def __post_init__(self):
+        if (
+            not self.profiles
+            or len(set(self.profiles)) != len(self.profiles)
+            or any(profile not in PROFILES for profile in self.profiles)
+        ):
+            raise ValueError("Flyover recording requires explicit, unique profiles")
 
 
-def run_capture_process(arguments: list[str], *, environment=None) -> None:
-    """Reap the capture runner before publication or recovery can proceed."""
-    subprocess.run(arguments, check=True, env=environment)
+@contextmanager
+def interruption_handling():
+    def interrupt(number, _frame):
+        # Let recovery finish even if the caller repeats Ctrl-C.
+        for item in (signal.SIGINT, signal.SIGTERM):
+            signal.signal(item, signal.SIG_IGN)
+        raise Interrupted(number)
+
+    previous = {
+        number: signal.signal(number, interrupt)
+        for number in (signal.SIGINT, signal.SIGTERM)
+    }
+    try:
+        yield
+    finally:
+        for number, handler in previous.items():
+            signal.signal(number, handler)
 
 
 def build_environment(workspace: Path, destination: Path) -> dict[str, str]:
@@ -50,8 +82,8 @@ def build_environment(workspace: Path, destination: Path) -> dict[str, str]:
         if relative is not None:
             status_arguments.append(":(exclude,top,literal)" + relative.as_posix())
     dirty = bool(git(*status_arguments))
-    xcode = os.environ.get("FLYOVER_XCODE_VERSION_OVERRIDE")
-    if not xcode:
+    version = os.environ.get("FLYOVER_XCODE_VERSION_OVERRIDE")
+    if not version:
         try:
             result = subprocess.run(
                 ["xcodebuild", "-version"],
@@ -59,72 +91,96 @@ def build_environment(workspace: Path, destination: Path) -> dict[str, str]:
                 stderr=subprocess.DEVNULL,
                 text=True,
             )
-            xcode = (
+            version = (
                 result.stdout.strip().replace("\n", " ")
                 if result.returncode == 0
                 else ""
             )
         except FileNotFoundError:
-            xcode = ""
+            version = ""
     return {
         "FLYOVER_EXPORT_COMMIT": git("rev-parse", "HEAD", fallback="unknown"),
         "FLYOVER_EXPORT_DIRTY": str(dirty).lower(),
         "FLYOVER_EXPORT_BRANCH": git("branch", "--show-current", fallback=""),
-        "FLYOVER_EXPORT_GENERATED_AT": datetime.now(timezone.utc).strftime(
-            "%Y-%m-%dT%H:%M:%SZ"
-        ),
-        "FLYOVER_EXPORT_XCODE_VERSION": xcode or "unknown",
-        "FLYOVER_EXPORT_SIMULATOR_DEVICE": "iPhone 17",
-        "FLYOVER_EXPORT_SIMULATOR_OS": "27.2",
+        "FLYOVER_EXPORT_XCODE_VERSION": version or "unknown",
+        "FLYOVER_EXPORT_SIMULATOR_DEVICE": xcode.Simulator.device,
+        "FLYOVER_EXPORT_SIMULATOR_OS": xcode.Simulator.os,
     }
 
 
-def export_atlas(request: ExportRequest, workspace: Path) -> None:
-    app = load_app(request.app_id)
-    validate_destination(request.destination)
+def record_capture(
+    request: ExportRequest,
+    workspace: Path,
+    metadata: dict[str, str],
+    *,
+    prepared: bool = False,
+) -> None:
+    """Record into a fresh, private directory. A passing test alone can mean no output."""
+    method = request.app.test_identifier
+    bundle = method.partition("/")[0]
+    if bundle not in xcode.snapshots():
+        raise ValueError(f"{bundle} is not a snapshot bundle")
+    if not request.destination.is_dir() or any(request.destination.iterdir()):
+        raise ValueError("Flyover recording requires a fresh directory")
+    runner = os.environ.get("FLYOVER_CAPTURE_RUNNER")
+    command = (
+        [runner] if runner else [sys.executable, "-B", "-m", "Tools.Flyover.record"]
+    )
+    run(
+        [*command, method, *(["--prepared"] if prepared else [])],
+        cwd=workspace,
+        check=True,
+        env={
+            **xcode.clean_environment(),
+            **metadata,
+            "FLYOVER_EXPORT_GENERATED_AT": datetime.now(timezone.utc).strftime(
+                "%Y-%m-%dT%H:%M:%SZ"
+            ),
+            "FLYOVER_EXPORT_DIRECTORY": str(request.destination),
+            "FLYOVER_EXPORT_PROFILES": ",".join(request.profiles),
+        },
+    )
+
+
+def export_atlas(request: ExportRequest, workspace: Path, *, viewer: bool) -> None:
+    validate_destination(request.destination, replace=viewer)
     metadata = build_environment(workspace, request.destination)
     started = time.monotonic()
-    with AtlasPublication(request.destination) as publication:
+    with AtlasPublication(request.destination, replace=viewer) as publication:
         staging = publication.staging
-        builder = os.environ.get("FLYOVER_WEB_BUILD_RUNNER")
-        if builder:
-            run_capture_process([builder, str(staging)])
-        else:
-            from Tools.Flyover.flyover_site import build_shell
-
-            build_shell(staging)
         print(
-            f"==> Exporting {len(request.profiles)} profile(s) to {request.destination}",
+            f"==> Recording {len(request.profiles)} profile(s) to {request.destination}",
             flush=True,
         )
-        run_capture_process(
-            [
-                os.environ.get("FLYOVER_CAPTURE_RUNNER", str(workspace / "test")),
-                "--only",
-                app.test_identifier,
-            ],
-            environment={
-                **os.environ,
-                **metadata,
-                "FLYOVER_EXPORT_DIRECTORY": str(staging),
-                "FLYOVER_EXPORT_PROFILES": ",".join(request.profiles),
-            },
+        record_capture(
+            ExportRequest(staging, request.profiles, request.app), workspace, metadata
         )
-        validate_artifact(staging, require_marker=False)
-        if (
-            json.loads((staging / "manifest.json").read_text())["application"]["id"]
-            != app.app_id
-        ):
-            raise ValueError("Captured application does not match the selected app")
+        validate_recording(
+            staging,
+            app_id=request.app.app_id,
+            commit=metadata["FLYOVER_EXPORT_COMMIT"],
+            dirty=metadata["FLYOVER_EXPORT_DIRTY"] == "true",
+            profiles=request.profiles,
+        )
+        if viewer:
+            builder = os.environ.get("FLYOVER_WEB_BUILD_RUNNER")
+            if builder:
+                run([builder, str(staging)], check=True)
+            else:
+                from Tools.Flyover.flyover_site import build_shell
+
+                build_shell(staging)
+            require_exact_files(validate_artifact(staging, require_marker=False))
         publication.publish()
-    print_summary(request.destination, int(time.monotonic() - started))
+    print_summary(request.destination, int(time.monotonic() - started), viewer=viewer)
 
 
-def print_summary(destination: Path, elapsed: int) -> None:
+def print_summary(destination: Path, elapsed: int, *, viewer: bool) -> None:
+    operation = "export" if viewer else "capture"
     manifest = json.loads((destination / "manifest.json").read_text())
     size = sum(path.stat().st_size for path in destination.rglob("*") if path.is_file())
     print(
-        f"Flyover export complete: {len(manifest['screens'])} screens, "
+        f"Flyover {operation} complete: {len(manifest['screens'])} screens, "
         f"{sum(len(screen['variants']) for screen in manifest['screens'])} states, "
         f"{len(manifest['profiles'])} profiles, {len(manifest['images'])} images, "
         f"{size} bytes in {elapsed}s"

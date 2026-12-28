@@ -7,6 +7,9 @@ from pathlib import Path
 import re
 import tempfile
 
+from Tools.InstallerKit.distribution_policy import LABEL
+from Tools.InstallerKit.workspace import require_launcher
+
 
 @dataclass(frozen=True)
 class PullRequest:
@@ -20,10 +23,16 @@ def read_pull_request(repository, number, command):
     if type(number) is not int or number < 1:
         raise ValueError("PR number must be a positive integer")
     value = json.loads(command(["gh", "api", f"repos/{repository}/pulls/{number}"]))
+
+    def same_repository(branch):
+        repo = branch.get("repo") if isinstance(branch, dict) else None
+        return isinstance(repo, dict) and repo.get("full_name") == repository
+
     if (
-        value.get("state") != "open"
-        or (value.get("head", {}).get("repo") or {}).get("full_name") != repository
-        or (value.get("base", {}).get("repo") or {}).get("full_name") != repository
+        not isinstance(value, dict)
+        or value.get("state") != "open"
+        or not same_repository(value.get("head"))
+        or not same_repository(value.get("base"))
     ):
         raise ValueError(
             "Setup requires an open PR from this repository; fork PRs cannot receive signing credentials."
@@ -37,14 +46,15 @@ def read_pull_request(repository, number, command):
         raise ValueError("GitHub did not return an exact PR head")
     labels = value.get("labels")
     if not isinstance(labels, list) or not all(
-        isinstance(label, dict) for label in labels
+        isinstance(label, dict) and isinstance(label.get("name"), str)
+        for label in labels
     ):
         raise ValueError("GitHub did not return PR labels")
     return PullRequest(
         repository,
         number,
         sha,
-        any(label.get("name") == "installable" for label in labels),
+        any(label.get("name") == LABEL for label in labels),
     )
 
 
@@ -88,42 +98,39 @@ def checkout(root, pr, command):
             ]
         )
         actual = command(["git", "-C", str(source), "rev-parse", "HEAD"]).strip()
-        if actual != pr.sha or not (source / "ide").is_file():
+        if actual != pr.sha:
             raise ValueError("PR checkout does not match the requested source")
+        require_launcher(source)
         # Explicit --pr authorizes the selected source's tool configuration and build scripts.
         command(["mise", "trust", str(source / ".mise.toml")], cwd=source)
         command(["mise", "install"], cwd=source)
         yield source
 
 
-def request_publication(pr, command):
+def publication_request(pr, command):
+    """Check eligibility once more before deciding which single GitHub write to send."""
     current = recheck_pull_request(pr, command)
     if current.installable:
-        command(
-            [
-                "gh",
-                "workflow",
-                "run",
-                "installer-distribution.yml",
-                "--repo",
-                pr.repository,
-                "--ref",
-                "main",
-                "-f",
-                f"pull_request={pr.number}",
-            ]
-        )
-    else:
-        # Adding the label triggers the controller; no separate dispatch or label removal.
-        command(
-            [
-                "gh",
-                "pr",
-                "edit",
-                str(pr.number),
-                "--repo",
-                pr.repository,
-                "--add-label",
-                "installable",
-            ]
-        )
+        return [
+            "gh",
+            "workflow",
+            "run",
+            "installer-distribution.yml",
+            "--repo",
+            pr.repository,
+            "--ref",
+            "main",
+            "-f",
+            f"pull_request={pr.number}",
+        ]
+    # Adding the label triggers the controller. Never remove it to request a build.
+    return [
+        "gh",
+        "pr",
+        "edit",
+        str(pr.number),
+        "--repo",
+        pr.repository,
+        "--add-label",
+        LABEL,
+    ]

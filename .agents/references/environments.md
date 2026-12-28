@@ -7,12 +7,7 @@ owns setup, cleanup, and toolbar actions for Codex-managed worktrees. Keep it
 idempotent. Regenerate it through the ChatGPT desktop app's local environment
 editor when changing its schema.
 
-- macOS setup runs `./ide --bootstrap --no-open`. Bootstrap trusts the new
-  checkout's `.mise.toml`, installs pinned tools, hydrates every Git LFS object
-  referenced by the checkout, syncs agent files, and generates without opening
-  Xcode.
-- Linux setup delegates to [`Tools/setup-linux.sh`](../../Tools/setup-linux.sh). It has the
-  same platform limits documented below.
+- Both platforms run [`./setup`](../../setup). On macOS it also hydrates this checkout’s Git LFS files, installs Fastlane and runs `./xcode --no-open`.
 - Setup first runs `./worktree --check-main`, which refreshes `origin/main` and
   warns without moving `HEAD` when the selected checkout does not contain it.
   An unavailable remote warns without blocking setup.
@@ -32,50 +27,45 @@ editor when changing its schema.
 Cloud agent VMs run **Linux**, not macOS. This repo targets **iOS 27** with
 **Xcode 27+** and **Tuist** (macOS-only). Treat Linux as a partial dev
 environment. Formatting and agent sync work on Linux. Builds, tests, and running the
-**Where** app require macOS (as in CI on the `xcode-27` runner image).
+**Where** app require macOS with the pinned Xcode.
 
 ### Setup is committed
 
-[`Tools/setup-linux.sh`](../../Tools/setup-linux.sh) is the shared Linux bootstrap.
+[`./setup`](../../setup) uses [the same script](../../Tools/Environments/setup.sh) locally and on cloud agents.
 The Codex environment runs it after checkout. Other Linux environments can run it from the repository root.
-It installs `mise`, trusts the config, installs pinned tools and site dependencies, and configures Git LFS and hooks.
+It installs `mise`, trusts the config, installs pinned tools, Python and site dependencies, and configures Git LFS and hooks.
 Setup remains idempotent for cached environments.
 
 `git-lfs` is required on both platforms. The `.githooks/` LFS hooks fail when the binary is absent.
-Both bootstraps install it before setting `core.hooksPath`.
+Setup installs it before setting `core.hooksPath`.
 
 ### What works on Linux
 
 **Tuist is scoped to `os = ["macos"]`** in `.mise.toml`. Mise skips an
 OS-restricted tool entirely rather than failing on it. `mise install` and
 every `mise exec --` now succeed here instead of dying on `unsupported env:
-linux/amd64`. `mise install` also fires the `postinstall` hook that fetches the
-external agent skills. Those skills are gitignored and absent from a bare checkout.
+linux/amd64`. `./setup` installs external skills explicitly. They are gitignored and absent from a bare checkout.
 
 | Check | Command |
 |-------|---------|
-| Install the pinned tools | `mise install` (skips Tuist) |
+| Prepare a checkout | `./setup` (skips Tuist) |
 | Website type checks | `mise exec -- npm run check --workspaces --if-present` (install dependencies first) |
 | SwiftFormat lint | `./swiftformat --lint` |
 | Shell lint | `./shellcheck` |
-| Attribution drift | `./attribution --check` |
-| Retained Python tool tests | `python3 -m Tools.Testing.tool_tests --language python` |
-| Agent file sync | `mise exec -- ./sync-agents` (or `--install`) |
+| Agent tests without Ruby | `Tools/Python/.venv/bin/python -EsB -m Tools.Testing.tool_tests --group Agents` |
+| General tool tests | `mise exec -- Tools/Python/.venv/bin/python -EsB -m Tools.Testing.tool_tests` |
+| Agent file sync | `./sync-agents` for links. Use `--check` or `--install` after `./setup`. |
 | Git LFS | `apt-get install git-lfs` — required by `.githooks/` |
 | Pre-commit hook | works — `mise exec --` no longer pulls in Tuist |
 
-These commands cover much of CI's `format` job. Three portability carve-outs remain filed together in
-the [Linear backlog](../../BACKLOG.md). They have distinct causes. One Python
-contract test pins macOS bash's `126` exit status for an unlaunchable command
-and reports `127` here. The Ruby retained-tool tests run each command under a
-hermetic `PATH=/usr/bin:/bin`, which resolves a `#!/usr/bin/env ruby` script
-only where the OS ships a system Ruby. And `sync-agents` is itself
-`#!/usr/bin/env ruby`, so it needs the `mise exec --` prefix above, where
-`attribution` wraps that for you. None is a defect in the command under test.
+These commands cover much of the `lint-mac` job. Agent and workflow tests use the prepared Python environment. Provide Git LFS and install site dependencies with `mise exec -- npm ci` for the general suite. The suite works with `MISE_DISABLE_TOOLS=ruby`. [Fastlane import lint](../../Tools/README.md#ruby-imports) needs the pinned Ruby. CI runs the [Fastlane suite](../../Tools/InstallerKit/README.md#validation) separately on Mac.
+The [public command tests](../../Tools/Tests/test_public_commands.py) report a Mac-only skip for `./xcstrings --help` because its launcher runs `/usr/bin/swift`.
 
 ### What does not work on Linux
 
-- **Tuist** — `tuist test`, `tuist build`, and `./ide` (which generates the
+- **Where attribution without Swift.** Install Swift to run `./attribution --check` or regenerate Where’s report. SwiftPM evaluates any `swiftPackageManager` source. The portable CreditKit group, `--help`, `--list` and checks of other source types work with Python alone.
+
+- **Tuist** — `tuist test`, `tuist build`, and `./xcode` (which generates the
   Xcode project)
 - iOS Simulator, and running the **Where** app
 - **Anything needing a Swift toolchain** — the VM ships none, so `swift run
@@ -92,15 +82,13 @@ being written off as untestable from a cloud agent.
 
 ### Full build & test (macOS only)
 
-[The validation matrix](../../Tools/README.md#continuous-integration) lists each required check and its provider. Every ordinary PR directly targeting main and every main push runs the full matrix. Upper stacked PRs get guidance and lint. For a [manual run](../../Tools/README.md#manual-full-validation), start both providers on the same tip.
+[CircleCI](../../.circleci/config.yml) runs [full validation](../../Tools/README.md#continuous-integration) for PRs targeting main directly, every main push and [manual requests](../../Tools/README.md#manual-full-validation). Only the fresh PR result counts toward merging. [Upper stacked PRs](../../Tools/README.md#stacked-pull-requests) get guidance and lint.
 
-[GitHub Actions](../../.github/workflows/ci.yml) runs models and Python/web lint on Linux. The remaining lint, tool suites, architecture checks and Mac host tests use `xcode-27`. The required **Tool Tests** result includes the Linux models.
+Linux runs the models, Python and web lint, lint rule tests and final verification. Macs run the other lint, architecture, tools, host, browser and iOS checks. See [the build handoff](../../Tools/README.md#native-handoff-on-circleci) for simulator workers and coverage diagnostics. A [daily schedule](../../Tools/README.md#daily-where-audience-builds) compiles **Where Beta** and **Where App Store** independently of validation.
 
-[CircleCI](../../.circleci/config.yml) runs all web and iOS checks inside **iOS CI**. See [the build handoff](../../Tools/README.md#native-handoff-on-circleci) for simulator workers and coverage diagnostics. A [daily schedule](../../Tools/README.md#daily-where-audience-builds) compiles **Where Beta** and **Where App Store** independently of validation.
-
-PRs with `NO-CI` in their title skip both CI systems.
+PRs with `NO-CI` in their title skip PR validation.
 Use this marker only for prototypes and exploratory work. The marker does not
-skip pushes to `main` or manual CircleCI full-gate runs. See the
+skip pushes to `main` or manual validation. See the
 [`running-tests`](../skills/running-tests/SKILL.md) skill for simulator
 setup and the full validation recipe.
 
@@ -110,5 +98,7 @@ Its `installable` label is independent of the test workflows' `NO-CI` title mark
 
 The [daily Flyover workflow](../../.github/workflows/flyover-daily.yml) requests unsigned
 simulator captures on CircleCI. `.github/flyover-apps.json` registers each app's
-hosted test. The existing Pages publisher includes the latest validated bundle
-under `/flyover/`, alongside the install site.
+hosted test. One Mac records each app separately. The Pages build combines
+each app’s latest validated capture with the current viewer at `/flyover/<id>/`.
+[Start a fresh build](../../Tools/InstallerKit/README.md#retry-a-pages-deployment)
+to retry deployment without signing or recording.

@@ -8,7 +8,8 @@ import unittest
 from Tools.repository import repository_root
 from unittest.mock import patch
 
-from Tools.Flyover import flyover_cli
+from Tools.Flyover import flyover_cli, flyover_export
+from Tools.process_group import Interrupted
 
 
 class FlyoverCLITests(unittest.TestCase):
@@ -27,7 +28,7 @@ class FlyoverCLITests(unittest.TestCase):
                 ("phone-dark", "phone-light"),
             ),
         ):
-            with patch.object(flyover_cli, "export_atlas") as export:
+            with patch.object(flyover_export, "export_atlas") as export:
                 self.assertEqual(
                     flyover_cli.main(
                         ["export", "--output", "/tmp/flyover-cli-test", *arguments]
@@ -45,7 +46,7 @@ class FlyoverCLITests(unittest.TestCase):
         ):
             with (
                 self.subTest(arguments=arguments),
-                patch.object(flyover_cli, "export_atlas") as export,
+                patch.object(flyover_export, "export_atlas") as export,
             ):
                 with (
                     contextlib.redirect_stderr(io.StringIO()),
@@ -56,7 +57,7 @@ class FlyoverCLITests(unittest.TestCase):
 
     def test_unknown_app_does_not_start_export(self):
         with (
-            patch.object(flyover_cli, "export_atlas") as export,
+            patch.object(flyover_export, "export_atlas") as export,
             contextlib.redirect_stderr(io.StringIO()),
         ):
             self.assertEqual(flyover_cli.main(["export", "--app", "unknown"]), 1)
@@ -66,9 +67,9 @@ class FlyoverCLITests(unittest.TestCase):
         for failure, status in (
             (subprocess.CalledProcessError(19, ["capture"]), 19),
             (subprocess.CalledProcessError(-15, ["capture"]), 143),
-            (flyover_cli.Interrupted(2), 130),
+            (Interrupted(2), 130),
         ):
-            with patch.object(flyover_cli, "export_atlas", side_effect=failure):
+            with patch.object(flyover_export, "export_atlas", side_effect=failure):
                 self.assertEqual(
                     flyover_cli.main(["export", "--output", "/tmp/flyover-cli-test"]),
                     status,

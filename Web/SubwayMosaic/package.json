@@ -4,8 +4,13 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
+    "dev": "PYTHONPATH=../.. python3 -B -m Tools.Web.astro_project start . --port 4397",
+    "dev:status": "PYTHONPATH=../.. python3 -B -m Tools.Web.astro_project status .",
+    "dev:logs": "PYTHONPATH=../.. python3 -B -m Tools.Web.astro_project logs .",
+    "dev:stop": "PYTHONPATH=../.. python3 -B -m Tools.Web.astro_project stop .",
     "check": "ASTRO_TELEMETRY_DISABLED=1 astro check",
-    "test:unit": "node --test tests/*.test.ts",
+    "test:unit": "node --test tests/*.test.ts tests/*.test.mjs",
+    "setup:browser": "cd ../.. && exec python3 -B -m Tools.SubwayMosaic.references",
     "test:browser": "playwright test"
   },
   "dependencies": {

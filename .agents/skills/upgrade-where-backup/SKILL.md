@@ -1,53 +1,33 @@
 ---
 name: upgrade-where-backup
-description: Upgrade a Where app backup directory or ZIP with Apple/Apps/Where/Tools/upgrade-backup.rb. Make sure that archive integrity and record preservation hold. Prove the result loads through WhereCore BackupService. Use when a user asks to upgrade, migrate, repair, validate, or test-import a legacy Where backup.
+description: Upgrade a Where backup ZIP or directory and verify it with WhereCore. Use when a user asks to upgrade, migrate, repair, validate, or test-import a legacy Where backup.
 ---
 
 # Upgrade a Where backup
 
-Read the root `AGENTS.md`, `Apple/Apps/Where/AGENTS.md`, and `Apple/Apps/Where/WhereCore/AGENTS.md`.
-Load the `running-tests` skill. Verification must run through `./test`.
+Read the root, [Where](../../../Apple/Apps/Where/AGENTS.md) and [WhereCore](../../../Apple/Apps/Where/WhereCore/AGENTS.md) instructions and load [running-tests](../../../.agents/skills/running-tests/SKILL.md). Use a prepared Mac. Run from the repository root. Record `git status --short` before and after.
 
-Run the bundled driver from the repository root:
+## Check the upgrader
 
-```bash
-ruby .agents/skills/upgrade-where-backup/scripts/upgrade_and_verify.rb INPUT [OUTPUT] [--source-profile FILE] [--device-models FILE]
+Run the Python migration and archive regressions independently. Keep each status. Neither command needs a user backup.
+
+```sh
+python3 -B -E -S -m unittest Apple.Apps.Where.Tools.Tests.Commands.test_backup
+python3 -B -E -S -m Tools.Testing.run_unittests Apple/Apps/Where/Tools/Tests/Host
 ```
 
-`INPUT` may be an unpacked backup directory or ZIP. `OUTPUT` defaults to a
-sibling named `<input>-upgraded.zip`. When older entries have no identifiable author, pass the original phone's reusable profile JSON.
-See the [v9 mapping format](../../../Apple/Apps/Where/WhereCore/BACKUP_FORMAT.md#version-9-contents).
-To enrich older device profiles, optionally supply their original hardware identifiers
-with the [v10 device model map](../../../Apple/Apps/Where/WhereCore/BACKUP_FORMAT.md#version-10-contents).
-A v10 archive containing only manual entries may require the original profile to identify its author. See the
-[v11 action fields](../../../Apple/Apps/Where/WhereCore/BACKUP_FORMAT.md#version-11-contents).
-Keep mapping files with the original backup for repeat upgrades. The driver:
+## Check this backup
 
-1. Reads the source manifest and records the counts that migration must preserve.
-2. Creates a temporary input ZIP when necessary.
-3. Runs the repository's pinned Ruby and `Apple/Apps/Where/Tools/upgrade-backup.rb`.
-4. Checks ZIP integrity, the current manifest version, required tables, original records, and each profile’s migrated nickname and model.
-5. Writes the backup path and expected counts to a temporary JSON configuration.
-6. Enables and runs `BackupServiceTests.upgradedBackupDecodesAndLoadsAssets`
-   through `./test`, exercising `BackupService.readArchive(at:)` and all
-   referenced asset bytes. The test is compiled but disabled during normal runs.
+Run the [product command](../../../Apple/Apps/Where/WhereCore/BACKUP_FORMAT.md#upgrade-and-verify) even if a regression check failed. Keep the input, mappings and output outside the checkout. Request filesystem access when needed.
 
-Keep every manifest transformation in `Apple/Apps/Where/Tools/upgrade-backup.rb`. The
-driver only packages input, invokes that authority, and independently verifies
-its output. Do not duplicate migration rules in the skill.
+```sh
+./Apple/Apps/Where/upgrade-backup INPUT [OUTPUT] [--source-profile FILE] [--device-models FILE]
+```
 
-## Safety and recovery
-
-- Never modify or delete the input.
-- Do not pass `--force` unless the user explicitly approves replacing the exact
-  output path. Without it, an existing output is rejected.
-- Expect filesystem approval when the output is outside the workspace.
-- The upgraded ZIP remains available if Swift verification fails. Diagnose the
-  failure. Do not represent the backup as verified.
+- Choose a new ZIP path. Never delete or replace the source or a previous output.
+- Ask for the [original installation](../../../Apple/Apps/Where/WhereCore/BACKUP_FORMAT.md#version-9-contents) if authorship is ambiguous. Never guess. Reuse the same profile and optional [hardware models](../../../Apple/Apps/Where/WhereCore/BACKUP_FORMAT.md#version-10-contents) for overlapping backups.
+- The command runs the opt-in WhereCore decoder and loads the attachments. Only a successful command confirming `Verified by Where` proves it read this ZIP. Keep any saved ZIP after a failed or interrupted run and mark it **unverified**. Diagnose the failure and use a new output for retries. Never import into a live store.
 
 ## Handoff
 
-Report the output path, source and destination format versions, preserved record
-counts, ZIP result, Ruby regression result, Swift production-decoder result, and
-whether the repository is clean. Do not expose backup contents in logs or the
-response.
+Report the output path, versions, counts, integrity, both regression results, Swift decoder result and checkout state separately. Do not show manifest records, mappings, attachment contents or raw test logs.

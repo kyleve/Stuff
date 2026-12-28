@@ -2,38 +2,50 @@ import Foundation
 import PeriscopeCore
 
 extension RegionArtwork {
-    /// Read only the requested size. Full detail uses the original display
-    /// geometry, which also lets a damaged or missing derivative recover.
-    public nonisolated(nonsending) static func load(for key: Key) async throws -> Self? {
-        try await load(for: key, read: { try Data(contentsOf: $0) })
-    }
-
-    nonisolated(nonsending) static func load(
-        for key: Key,
-        read: @Sendable (URL) throws -> Data,
-    ) async throws -> Self? {
+    /// A failed decoration is omitted. Only an explicit full-detail request
+    /// loads the original display polygons.
+    public nonisolated(nonsending) static func load(for key: Key) async throws(CancellationError)
+        -> Self?
+    {
         guard key.region != .other else { return nil }
-        try Task.checkCancellation()
-        if key.resolution != .full {
-            do {
-                return try bundled(for: key, read: read)
-            } catch {
-                RegionLog.geometryCatalog.artworkUnavailable(error: .restricted(
-                    .errorDetails,
-                    error,
-                ))
-            }
+        guard !Task.isCancelled else { throw CancellationError() }
+        let artwork: Self?
+        switch key.source {
+            case .original:
+                artwork = await fullDetail(for: key.region)
+            case let .drawing(drawing):
+                do {
+                    artwork = try bundled(drawing, for: key.region) { try Data(contentsOf: $0) }
+                } catch {
+                    guard !Task.isCancelled else { throw CancellationError() }
+                    RegionLog.geometryCatalog.regionLoadFailed(
+                        region: .restricted(.location, key.region),
+                        error: .restricted(.errorDetails, error),
+                    )
+                    assertionFailure(
+                        "Failed to load \(key.region.rawValue)/display/\(drawing.rawValue).twkb: \(error.localizedDescription)",
+                    )
+                    return nil
+                }
         }
-        return try await fromSource(for: key)
+        guard !Task.isCancelled else { throw CancellationError() }
+        return artwork
     }
 
-    static func bundled(for key: Key, read: (URL) throws -> Data) throws -> Self {
-        let name = key.filename
-        guard let node = RegionCatalog.shared.node(for: key.region),
-              let projection = node.artwork?.projection(for: name),
-              let resources = Bundle.module.resourceURL
+    static func bundled(
+        _ drawing: Drawing,
+        for region: Region,
+        read: (URL) throws -> Data,
+    ) throws -> Self {
+        let name = drawing.rawValue
+        guard let node = RegionCatalog.shared.node(for: region),
+              let projection = node.artwork?.projections[name]
         else {
-            throw RegionGeometryError.missingResource("\(key.region.rawValue)/display/\(name).twkb")
+            throw RegionGeometryError
+                .missingResource("regions.json artwork frame for \(region.rawValue)/\(name)")
+        }
+        guard let resources = Bundle.module.resourceURL else {
+            throw RegionGeometryError.missingResource("\(region.rawValue)/display/\(name).twkb")
         }
         let url = resources.appendingPathComponent(
             "Regions/\(node.id.rawValue)/display/\(name).twkb",
@@ -42,9 +54,13 @@ extension RegionArtwork {
         return try Self(projection: projection, rings: TinyWKB.artworkRings(in: read(url)))
     }
 
-    @concurrent static func fromSource(for key: Key) async throws -> Self? {
-        let source = await RegionGeometryCatalog.displayOutlines(for: key.region)
-        guard let result = try shapes(for: key, source: source) else { return nil }
-        return Self(projection: result.projection, rings: result.polygons.flatMap(\.self))
+    @concurrent private static func fullDetail(for region: Region) async -> Self? {
+        var outlines = await RegionGeometryCatalog.displayOutlines(for: region)
+        if prefersMainland(region) {
+            // Keep whole polygons, including holes, at the preferred extent.
+            outlines.removeAll { !$0.coordinates.contains(where: isNearIberia) }
+        }
+        guard let projection = RegionArtworkProjection(outlines: outlines) else { return nil }
+        return Self(projection: projection, rings: outlines.flatMap { [$0.coordinates] + $0.holes })
     }
 }

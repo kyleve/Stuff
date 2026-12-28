@@ -5,8 +5,8 @@
     "bundleIdentifier": "com.stuff.where.development",
     "site": {
       "subtitle": "Your travel history, day by day.",
-      "icon": "Apple/Apps/Where/Where/Resources/AppIcon.xcassets/AppIcon.appiconset/AppIcon.png",
-      "darkIcon": "Apple/Apps/Where/Where/Resources/AppIcon.xcassets/AppIcon.appiconset/AppIcon-Dark.png"
+      "icon": "Apple/Apps/Where/App/Resources/AppIcon.xcassets/AppIcon.appiconset/AppIcon.png",
+      "darkIcon": "Apple/Apps/Where/App/Resources/AppIcon.xcassets/AppIcon.appiconset/AppIcon-Dark.png"
     },
     "bundlePath": "Payload/Where.app",
     "signedExtensions": ["WhereWidgets", "WhereShareExtension"],

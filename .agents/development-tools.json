@@ -19,6 +19,31 @@
     "ref": "1cfdc01b0725bed3bd99cff8b5e0efefd2c47136",
     "version": "3.2.1"
   },
+  "PyYAML": {
+    "repo": "yaml/pyyaml",
+    "ref": "49e3d3a50246d84656b8670c10a5256119be9de8",
+    "version": "6.0.5"
+  },
+  "Python": {
+    "repo": "python/cpython",
+    "ref": "2c2462afc5d978d31f3d073001fc202d269917ff",
+    "version": "3.12.16"
+  },
+  "uv": {
+    "repo": "astral-sh/uv",
+    "ref": "5fa93ac02c84eea0a6dd6eb672562b94d79a75a6",
+    "version": "0.14.0"
+  },
+  "Import Linter": {
+    "repo": "import-linter/import-linter",
+    "ref": "97cb8392a32046bab30ffaa4c1d89b24ae3a0926",
+    "version": "2.18"
+  },
+  "Grimp": {
+    "repo": "python-grimp/grimp",
+    "ref": "058037822cd84a2a2ea0cd1fe611348263c30121",
+    "version": "3.21"
+  },
   "Ruff": {
     "repo": "astral-sh/ruff",
     "ref": "30516b42ab972ffa2569e5efcfee81135da466d3",
@@ -78,6 +103,11 @@
     "repo": "microsoft/playwright",
     "ref": "cfe490d941f992655948eee8fd4fd94e1c4234bf",
     "version": "1.64.1"
+  },
+  "ripgrep": {
+    "repo": "BurntSushi/ripgrep",
+    "ref": "669cb4c755db20b26c3af3d923c042ae224c7496",
+    "version": "16.0.0"
   },
   "ShellCheck": {
     "repo": "koalaman/shellcheck",

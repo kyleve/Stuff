@@ -11,9 +11,11 @@ from pathlib import Path
 import os
 import shutil
 import signal
+import sys
 import tempfile
 
 from Tools.Flyover.flyover_manifest import MARKER_CONTENT
+from Tools.process_group import UnconfirmedStop
 
 
 @dataclass(frozen=True)
@@ -32,24 +34,12 @@ class StagedDirectory:
         )
 
 
-def resolve_destination(value: str, workspace: Path, *, action: str) -> Path:
-    destination = Path(os.path.realpath(os.path.abspath(os.path.expanduser(value))))
-    for protected, label in (
-        (Path("/"), "filesystem root"),
-        (Path.home().resolve(), "home directory"),
-        (workspace.resolve(), "workspace root"),
-    ):
-        if destination == protected or (
-            destination.exists() and destination.samefile(protected)
-        ):
-            raise ValueError(f"refusing to {action} the {label}")
-    return destination
-
-
-def validate_destination(destination: Path) -> None:
+def validate_destination(destination: Path, *, replace: bool = True) -> None:
     """Only a generated, real directory can be replaced."""
     if not destination.exists() and not destination.is_symlink():
         return
+    if not replace:
+        raise ValueError(f"capture requires a fresh output directory: {destination}")
     if destination.is_symlink() or not destination.is_dir():
         raise ValueError(f"refusing to replace non-directory '{destination}'")
     marker = destination / ".flyover-generated"
@@ -68,8 +58,9 @@ def validate_destination(destination: Path) -> None:
 class AtlasPublication:
     """Own one staging directory and, during replacement, one private backup."""
 
-    def __init__(self, destination: Path):
+    def __init__(self, destination: Path, *, replace: bool = True):
         self.destination = destination
+        self.replace = replace
         self._staged: StagedDirectory | None = None
         self.backup_container: Path | None = None
 
@@ -79,7 +70,7 @@ class AtlasPublication:
         return self._staged.path
 
     def __enter__(self) -> AtlasPublication:
-        validate_destination(self.destination)
+        validate_destination(self.destination, replace=self.replace)
         self.destination.parent.mkdir(parents=True, exist_ok=True)
         staging = Path(
             tempfile.mkdtemp(prefix=".flyover-staging.", dir=self.destination.parent)
@@ -88,13 +79,14 @@ class AtlasPublication:
         return self
 
     def publish(self) -> None:
-        (self.staging / ".flyover-generated").write_text(
-            MARKER_CONTENT + "\n", encoding="utf-8"
-        )
+        with (self.staging / ".flyover-generated").open(
+            "x", encoding="utf-8"
+        ) as marker:
+            marker.write(MARKER_CONTENT + "\n")
         for path in (self.staging, *self.staging.rglob("*")):
             path.chmod(0o755 if path.is_dir() else 0o644)
-        validate_destination(self.destination)
-        if self.destination.exists():
+        validate_destination(self.destination, replace=self.replace)
+        if self.replace and self.destination.exists():
             self.backup_container = Path(
                 tempfile.mkdtemp(
                     prefix=".flyover-replacement.",
@@ -126,7 +118,9 @@ class AtlasPublication:
 
     def _recover(self, error):
         failures = []
-        if self.staging.exists():
+        if isinstance(error, UnconfirmedStop):
+            print(f"Retained Flyover staging at {self.staging}", file=sys.stderr)
+        elif self.staging.exists():
             try:
                 shutil.rmtree(self.staging)
             except OSError as cleanup_error:

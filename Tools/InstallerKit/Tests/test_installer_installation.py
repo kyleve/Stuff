@@ -87,6 +87,8 @@ class InstallerInstallationTests(unittest.TestCase):
             "http://example.org/updates.json",
             "https://user@example.org/updates.json",
             "https://example.org:443/updates.json",
+            "https://example.org/updates.json?",
+            "https://example.org/updates.json#",
             "https://example.org/updates.json?x=1",
             "https://example.org/updates.json#x",
             "https://example.org/../updates.json",

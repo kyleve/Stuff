@@ -19,13 +19,13 @@ class VerificationTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.build = Path(temp.name)
-        self.root = coverage.test_artifacts.REPOSITORY
+        self.root = coverage.repository_root(__file__)
         self.workers = coverage.expected_workers(self.root)
         self.manifest = self.build / "manifest.json"
         self.manifest.write_text(
             json.dumps(
                 {
-                    "formatVersion": coverage.test_artifacts.FORMAT_VERSION,
+                    "formatVersion": coverage.artifacts.FORMAT_VERSION,
                     "commit": "test-build",
                     "workflow": "workflow",
                     "schemes": {
@@ -75,6 +75,26 @@ class VerificationTests(unittest.TestCase):
                 coverage.expected_workers(self.root)["units"],
                 units | {"HelperChecks", "AppChecks"},
             )
+
+    def test_full_command_rejects_an_empty_provider_list_after_native_success(self):
+        with (
+            patch.object(sys, "argv", ["verify_coverage.py", "verify"]),
+            patch.dict(
+                coverage.os.environ,
+                CIRCLE_WORKFLOW_ID="workflow",
+                CIRCLE_WORKFLOW_JOB_ID="verifier",
+                VALIDATION_CONFIG_SHA="config",
+                VALIDATION_EVENT="pull_request",
+            ),
+            patch.object(
+                coverage,
+                "verify",
+                return_value={"units": "units", "snapshots": "snapshots"},
+            ),
+            patch.object(coverage.validation, "jobs", return_value=[]),
+            self.assertRaisesRegex(ValueError, "Missing CircleCI jobs"),
+        ):
+            coverage.main()
 
     def test_full_inventory_including_intake_must_report_exactly_once(self):
         self.verify()

@@ -8,17 +8,23 @@ The Pages workflow deploys all files together. GitHub Releases stores the signed
 
 ## Local development
 
-Run `mise exec -- npm run test:unit --workspace stuff-installer-site` for the presentation-data contract tests.
-These tests consume Python's retained preview scenarios and reject malformed nested values.
-
-From the repository root, install the pinned tools and site dependencies:
+From the repository root, install the pinned tools and site dependencies and run the presentation tests.
 
 ```bash
 mise install
 mise exec -- npm ci
+mise exec -- npm run test:unit --workspace stuff-installer-site
 ```
 
-Start the development server:
+Each unit run installs the [catalog package](../../Tools/InstallerKit/README.md#website-development) into a fresh environment and prepares one JSON array from [the preview scenarios](../../Tools/InstallerKit/Examples/installer_update_fixtures.py) without registered artwork. The TypeScript tests consume only that file. A failed preparation stops the run. To inspect the input or rerun the same cases with just Node, use the pinned Node on your path and run these commands from the repository root.
+
+```bash
+tmp="$(mktemp -d)"
+python3 -B -m Tools.Tests.Fixtures.installer_update_fixtures --output "$tmp/unit.json"
+(cd Web/InstallerKit && INSTALLER_UNIT_DATA="$tmp/unit.json" node --test tests/*.test.ts)
+```
+
+Start the development server with the following command.
 
 ```bash
 mise exec -- npm run dev --prefix Web/InstallerKit
@@ -43,16 +49,17 @@ Build and serve the production output locally:
 mise exec -- npm run preview --prefix Web/InstallerKit -- --fixture full
 ```
 
-The preview command builds into a temporary directory and removes it after the server stops.
+Dev and preview keep the catalog, artwork and install files in a [private directory](../../Tools/Web/astro_preview.py) until the server stops.
+If shutdown cannot be confirmed, the command fails and prints the retained path. Confirm the server and its children have stopped before removing that directory.
 Each invocation has separate generated files, including Astro and Vite caches. A preview can run alongside tests.
 Dependency installation needs network access. Rendering and fixture previews work offline.
 
 ## Production build
 
-The existing Python command remains the publication entry point:
+From the repository root, give [the installer builder](../../Tools/InstallerKit/installer_update_site.py) one local catalog. The command needs no credentials or editor sources.
 
 ```bash
-python3 -m Tools.InstallerKit.installer_update_site \
+python3 -m Tools.InstallerKit.installer_update_site build \
   --catalog /path/to/updates.json \
   --repository kyleve/Stuff \
   --feed-url https://kyleve.github.io/Stuff/updates.json \
@@ -61,10 +68,12 @@ python3 -m Tools.InstallerKit.installer_update_site \
 
 The output directory must not exist. Its parent directory must exist.
 Input validation and the Astro build complete before the command exposes the output directory.
-The build includes `updates.json`, exact-build manifests, artwork, CSS, HTML and the [Station Type editor](../SubwayMosaic/README.md) under `subway-tile/`.
+The build includes `updates.json`, exact-build manifests, artwork, CSS and HTML.
+[Pages](../../Tools/Pages/assembly.py) adds the shared `.nojekyll` marker when assembling the deployment.
 The feed URL supplies the deployment base path. Custom domains can use `/`.
 The library lives at `apps/` relative to that base. The build leaves the site root without an index page.
-App, channel, manifest and catalog paths stay the same.
+You can also pass the same flags after `mise exec -- npm run build --workspace stuff-installer-site --`.
+Build the [Station Type editor](../SubwayMosaic/README.md#github-pages) separately using its own public URL.
 
 ## Structure and contracts
 
@@ -79,10 +88,11 @@ A preparing first build has no install action. During a rebuild, the previous su
 Inactive channels with no published history or progress show **No build yet**. Previously published retired channels keep their retirement page.
 Pages are static: refresh after deployment to see changed status or a newly published build.
 
-`../../Tools/InstallerKit/installer_site_data.py` validates identities and releases, then prepares assets and manifests.
-`../../Tools/InstallerKit/installer_update_site.py` builds the installer and Station Type in separate Astro workspaces, then stages their output together. A failed build leaves the previous deployment in place. The Pages workflow adds Flyover before it uploads the site.
+[The site launcher](../../Tools/InstallerKit/installer_site_data.py) supplies the catalog, public registration fields and artwork root to the installed producer. Astro reads only `site.json` and the referenced PNGs. The separate installation output contains `updates.json` and manifests for every retained release on an active channel.
+The development server overlays the fixture's installation files in a temporary public directory. Preview serves the checked InstallerKit files and exact manifests. Station Type and Flyover join during publication. WebKit captures use only the web output.
+[Pages staging](../../Tools/Pages/stage.py) builds the installer, editor and selected viewers offline. [The workflow](../../Tools/InstallerKit/README.md#shared-hosting) rechecks the catalog immediately before uploading the complete site.
 `../../Tools/InstallerKit/installer_site_preview.py` supplies fixture data to the same templates.
-The build uses the Node version in the root `.mise.toml` and dependencies in the root `package-lock.json`.
+The root `.mise.toml` pins Python, uv and Node. The root `uv.lock` and `package-lock.json` lock the producer and site dependencies.
 Flyover shares this toolchain through `Tools/Web/astro_site.py`. The sites retain separate configurations, data, and outputs.
 The launcher first finds mise through `PATH`, then checks its data directory, the standalone installer location, and Homebrew locations.
 Data directory discovery honors `MISE_DATA_DIR`, then `XDG_DATA_HOME`, with `~/.local/share/mise` as the default.
@@ -94,7 +104,9 @@ From the repository root:
 
 ```bash
 mise exec -- npm run check --workspaces --if-present
-python3 -m unittest discover -s Tools/Tests -p 'test_installer*.py'
+mise exec -- npm run test:unit --workspace stuff-installer-site
+python3 -B -m Tools.InstallerKit.catalog_project test
+python3 -B -m Tools.Testing.tool_tests --group InstallerKit
 ./test ToolsSnapshotTests --review
 ```
 

@@ -21,7 +21,7 @@ The [manifest](../../.agents/external-skills.json) still pins `swift-testing-pro
 
 ## What happens when installation fails?
 
-The installer stages and validates the candidate before replacing anything. When a pin changes, [FileTransaction](../../Tools/file_transaction.rb) commits the directory and manifest together. A failed fetch or copy leaves the previous installation available. A failed replacement rolls back changes. If restoration fails, keep the recovery files and inspect both errors before retrying.
+The installer stages and validates the candidate before replacing anything. When a pin changes, [FileTransaction](https://github.com/kyleve/Stuff/blob/c660aa4f8c3b2cfb0406a49589f6f795316d7340/Tools/file_transaction.rb) commits the directory and manifest together. A failed fetch or copy leaves the previous installation available. A failed replacement rolls back changes. If restoration fails, keep the recovery files and inspect both errors before retrying.
 
 This guarantee applies to one replacement. [06](06-native-claude.md) explains why an earlier successful Claude migration survives a later fetch failure.
 

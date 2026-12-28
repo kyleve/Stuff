@@ -6,34 +6,35 @@ import unittest
 from unittest.mock import patch
 import zipfile
 
-from Tools.Flyover.flyover_bundle import pack_bundle, unpack_bundle, validate_bundle
-from Tools.Flyover.Tests.flyover_bundle_support import SHA, create_bundle
+from Tools.Flyover.flyover_bundle import Capture, pack_capture, unpack_capture
+from Tools.Flyover.Tests.Support.flyover_bundle_support import SHA
+from Tools.Flyover.Tests.Support.flyover_test_support import write_capture
 
 
 class FlyoverBundleTests(unittest.TestCase):
-    def test_round_trip_contains_all_apps(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            source = create_bundle(root / "source")
-            archive = root / "atlases.zip"
-            pack_bundle(source, archive, SHA)
-            destination = root / "destination"
-            destination.mkdir()
-            self.assertEqual(len(unpack_bundle(archive, destination, SHA)["apps"]), 2)
-            self.assertEqual(
-                (destination / "second/manifest.json").read_bytes(),
-                (source / "second/manifest.json").read_bytes(),
-            )
-
-    def test_identity_dirty_and_asset_mismatches_fail(self):
-        for change in ("sha", "dirty", "app", "extra", "missing"):
+    def test_only_complete_daily_captures_can_be_packed(self):
+        for change in (
+            "sha",
+            "dirty",
+            "app",
+            "extra",
+            "missing-thumbnail",
+            "undeclared",
+            "one-profile",
+        ):
             with (
                 self.subTest(change=change),
                 tempfile.TemporaryDirectory() as temporary,
             ):
-                source = create_bundle(Path(temporary) / "source")
-                path = source / "where/manifest.json"
-                manifest = json.loads(path.read_text())
+                root = Path(temporary)
+                source = root / "recording"
+                manifest = write_capture(
+                    source,
+                    commit=SHA,
+                    profiles=("phone-light",)
+                    if change == "one-profile"
+                    else ("phone-light", "phone-dark"),
+                )
                 if change == "sha":
                     manifest["build"]["commit"] = "b" * 40
                 elif change == "dirty":
@@ -41,12 +42,20 @@ class FlyoverBundleTests(unittest.TestCase):
                 elif change == "app":
                     manifest["application"]["id"] = "other"
                 elif change == "extra":
-                    (source / "secret").write_text("not public")
-                else:
-                    (source / "where/index.html").unlink()
-                path.write_text(json.dumps(manifest))
+                    (source / "index.html").write_text("not public")
+                elif change in ("missing-thumbnail", "undeclared"):
+                    image = manifest["images"][0]
+                    (source / image["thumbnailRelativePath"]).unlink()
+                    if change == "undeclared":
+                        for field in (
+                            "thumbnailRelativePath",
+                            "thumbnailPixelWidth",
+                            "thumbnailPixelHeight",
+                        ):
+                            del image[field]
+                (source / "manifest.json").write_text(json.dumps(manifest))
                 with self.assertRaises(ValueError):
-                    validate_bundle(source, SHA)
+                    pack_capture(source, root / "result.zip", Capture("where", SHA))
 
     def test_zip_paths_links_duplicates_and_size_are_rejected_before_extraction(self):
         for name in (
@@ -58,6 +67,7 @@ class FlyoverBundleTests(unittest.TestCase):
             "link",
             "duplicate",
             "large",
+            "expanded",
         ):
             with self.subTest(name=name), tempfile.TemporaryDirectory() as temporary:
                 root = Path(temporary)
@@ -66,7 +76,12 @@ class FlyoverBundleTests(unittest.TestCase):
                     info = zipfile.ZipInfo(name)
                     if name == "link":
                         info.external_attr = (stat.S_IFLNK | 0o777) << 16
-                    output.writestr(info, b"123")
+                    if name == "expanded":
+                        output.writestr(
+                            info, b"0" * 1500, compress_type=zipfile.ZIP_DEFLATED
+                        )
+                    else:
+                        output.writestr(info, b"123")
                     if name == "duplicate":
                         with self.assertWarnsRegex(
                             UserWarning, "^Duplicate name: 'duplicate'$"
@@ -78,17 +93,21 @@ class FlyoverBundleTests(unittest.TestCase):
                     "Tools.Flyover.flyover_bundle.MAX_BYTES",
                     2 if name == "large" else 1000,
                 ):
-                    with self.assertRaises(ValueError):
-                        unpack_bundle(archive, destination)
+                    with archive.open("rb") as stream, self.assertRaises(ValueError):
+                        unpack_capture(
+                            stream, destination, Capture("where", SHA), expected=None
+                        )
                 self.assertEqual(list(destination.iterdir()), [])
 
-    def test_wrong_expected_revision_and_file_budget_fail(self):
+    def test_file_budget_fails_before_writing(self):
         with tempfile.TemporaryDirectory() as temporary:
-            source = create_bundle(Path(temporary) / "source")
-            with self.assertRaises(ValueError):
-                validate_bundle(source, "b" * 40)
+            root = Path(temporary)
+            write_capture(root / "recording", commit=SHA)
             with (
                 patch("Tools.Flyover.flyover_bundle.MAX_FILES", 1),
                 self.assertRaises(ValueError),
             ):
-                validate_bundle(source)
+                pack_capture(
+                    root / "recording", root / "capture.zip", Capture("where", SHA)
+                )
+            self.assertFalse((root / "capture.zip").exists())

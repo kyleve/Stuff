@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import re
 
+from Tools.Flyover.flyover_schema_values import APP_ID
 from Tools.repository import repository_root
 
 
@@ -32,7 +33,7 @@ def load_apps(path: Path | None = None) -> tuple[FlyoverApp, ...]:
             raise ValueError("Invalid Flyover app registration")
         if (
             not isinstance(row["id"], str)
-            or not re.fullmatch(r"[a-z][a-z0-9-]*", row["id"])
+            or not re.fullmatch(APP_ID, row["id"])
             or not isinstance(row["title"], str)
             or not row["title"].strip()
             or not isinstance(row["testIdentifier"], str)
@@ -45,6 +46,8 @@ def load_apps(path: Path | None = None) -> tuple[FlyoverApp, ...]:
         apps.append(FlyoverApp(row["id"], row["title"], row["testIdentifier"]))
     if len({app.app_id for app in apps}) != len(apps):
         raise ValueError("Duplicate Flyover app identity")
+    if len({app.test_identifier for app in apps}) != len(apps):
+        raise ValueError("Duplicate Flyover capture test")
     return tuple(apps)
 
 

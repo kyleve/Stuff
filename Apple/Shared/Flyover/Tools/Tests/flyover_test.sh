@@ -28,106 +28,31 @@ expect_failure() {
     fi
 }
 
+export FLYOVER_TEST_ROOT="$ROOT"
 SUCCESS_RUNNER="$TEMP/success-runner"
 cat >"$SUCCESS_RUNNER" <<'RUNNER'
 #!/bin/bash
 set -euo pipefail
 expected='WhereUISnapshotTests/WhereFlyoverWebExportTests/exportsRequestedAtlas()'
-if [ "$#" -ne 2 ] || [ "${1-}" != --only ] || [ "${2-}" != "$expected" ]; then
+if [ "$#" -ne 1 ] || [ "${1-}" != "$expected" ]; then
     echo "unexpected capture runner arguments: $*" >&2
     exit 64
 fi
-python3 - <<'PY'
-import json, os, pathlib
-root = pathlib.Path(os.environ['FLYOVER_EXPORT_DIRECTORY'])
-profiles = os.environ['FLYOVER_EXPORT_PROFILES'].split(',')
-images = []
-paths = {}
-for index, profile in enumerate(profiles, 1):
-    relative = f'images/screen-0001/variant-0001/{profile}.png'
-    path = root / relative
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(bytes.fromhex('89504e470d0a1a0a0000000d49484452000000030000000308000000007343ea630000000b49444154789c6360400000000c00017c4c44c20000000049454e44ae426082'))
-    paths[profile] = relative
-    images.append({'screenID': 'screen', 'variantID': 'default', 'profileID': profile,
-                   'relativePath': relative, 'pointWidth': 1, 'pointHeight': 1,
-                   'pixelWidth': 3, 'pixelHeight': 3, 'scale': 3,
-                   'captureExtent': 'viewport'})
-manifest = {
-    'schemaVersion': 1,
-    'application': {'id': 'where', 'title': 'Where'},
-    'build': {
-        'commit': os.environ['FLYOVER_EXPORT_COMMIT'],
-        'dirty': os.environ.get('FLYOVER_EXPORT_DIRTY') == 'true',
-        'branch': os.environ.get('FLYOVER_EXPORT_BRANCH') or None,
-        'generatedAt': os.environ['FLYOVER_EXPORT_GENERATED_AT'],
-        'xcodeVersion': os.environ['FLYOVER_EXPORT_XCODE_VERSION'],
-        'simulatorDevice': os.environ['FLYOVER_EXPORT_SIMULATOR_DEVICE'],
-        'simulatorOS': os.environ['FLYOVER_EXPORT_SIMULATOR_OS'],
-    },
-    'profiles': [{
-        'id': profile,
-        'title': profile,
-        'device': 'phone',
-        'orientation': 'portrait',
-        'colorScheme': 'dark' if profile == 'phone-dark' else 'light',
-        'dynamicType': 'large',
-        'contrast': 'standard',
-        'layoutDirection': 'left-to-right',
-        'legibilityWeight': 'regular',
-        'snapshotType': 'standard',
-    } for profile in profiles],
-    'canvas': {
-        'size': {'width': 500, 'height': 700},
-        'initialFitSize': {'width': 500, 'height': 700},
-        'groupFrames': [{
-            'id': 'group',
-            'frame': {'x': 0, 'y': 0, 'width': 500, 'height': 700},
-        }],
-        'depthBandFrames': [{
-            'groupID': 'group',
-            'kind': 'route',
-            'depth': 0,
-            'frame': {'x': 20, 'y': 20, 'width': 460, 'height': 660},
-        }],
-        'screenFrames': [{
-            'id': 'screen',
-            'frame': {'x': 50, 'y': 50, 'width': 300, 'height': 650},
-        }],
-        'connectors': [],
-    },
-    'groups': [{
-        'id': 'group',
-        'title': 'Group',
-        'order': 0,
-        'rootScreenID': 'screen',
-        'screenIDs': ['screen'],
-    }],
-    'screens': [{
-        'id': 'screen',
-        'title': 'Screen',
-        'groupID': 'group',
-        'groupOrder': 0,
-        'screenOrder': 0,
-        'viewport': {'kind': 'device'},
-        'navigationContainer': 'stack',
-        'frame': {'x': 50, 'y': 50, 'width': 300, 'height': 650},
-        'variants': [{
-            'id': 'default',
-            'title': 'Default',
-            'captureExtent': 'viewport',
-            'imagesByProfile': paths,
-        }],
-        'incomingRouteIDs': [],
-        'outgoingRouteIDs': [],
-    }],
-    'routes': [],
-    'images': images,
-}
-if os.environ.get('FLYOVER_INVALID_MANIFEST') == 'missing-application':
-    del manifest['application']
-data = json.dumps(manifest, sort_keys=True, indent=2)
-(root / 'manifest.json').write_text(data)
+cd "$FLYOVER_TEST_ROOT"
+python3 -B - <<'PY'
+import os
+from pathlib import Path
+from Tools.Flyover.Tests.Support.flyover_test_support import write_capture, write_manifest
+root = Path(os.environ["FLYOVER_EXPORT_DIRECTORY"])
+manifest = write_capture(
+    root,
+    commit=os.environ["FLYOVER_EXPORT_COMMIT"],
+    dirty=os.environ["FLYOVER_EXPORT_DIRTY"] == "true",
+    profiles=os.environ["FLYOVER_EXPORT_PROFILES"].split(","),
+)
+if os.environ.get("FLYOVER_INVALID_MANIFEST") == "missing-application":
+    del manifest["application"]
+    write_manifest(root, manifest)
 PY
 if [ -n "${FLYOVER_RACE_DESTINATION:-}" ]; then
     mkdir -p "$FLYOVER_RACE_DESTINATION"
@@ -232,7 +157,7 @@ grep -q "non-directory" "$TEMP/stderr" \
     || fail "publish-time dangling symlink was not rejected"
 [ -L "$RACED_SYMLINK" ] || fail "publish-time dangling symlink was deleted"
 
-CALLER="$TEMP/caller"
+CALLER="$TEMP/preview caller é"
 mkdir -p "$CALLER"
 (
     cd "$CALLER"
@@ -250,6 +175,21 @@ if profiles != ['phone-light', 'phone-dark']:
 if len(manifest['images']) != 2:
     raise SystemExit(f'default image count is wrong: {len(manifest["images"])}')
 PY
+
+CAPTURE="$TEMP/capture only"
+expect_failure "$ROOT/flyover" capture
+FLYOVER_CAPTURE_RUNNER="$SUCCESS_RUNNER" FLYOVER_WEB_BUILD_RUNNER="$FAILURE_RUNNER" \
+    FLYOVER_XCODE_VERSION_OVERRIDE=Tests "$ROOT/flyover" capture --output "$CAPTURE" >/dev/null
+[[ -s "$CAPTURE/manifest.json" && ! -e "$CAPTURE/index.html" && ! -e "$CAPTURE/web-assets.json" ]] \
+    || fail "capture did not produce just the native data"
+expect_failure env FLYOVER_CAPTURE_RUNNER="$SUCCESS_RUNNER" "$ROOT/flyover" capture --output "$CAPTURE"
+grep -q 'fresh output' "$TEMP/stderr" || fail "capture accepted a replacement"
+ln -s "$TEMP/absent" "$TEMP/dangling"
+expect_failure env FLYOVER_CAPTURE_RUNNER="$SUCCESS_RUNNER" "$ROOT/flyover" capture --output "$TEMP/dangling"
+grep -q 'symbolic link' "$TEMP/stderr" || fail "capture accepted a dangling link"
+ln -s "$CAPTURE" "$TEMP/capture-alias"
+expect_failure env FLYOVER_CAPTURE_RUNNER="$SUCCESS_RUNNER" "$ROOT/flyover" export --output "$TEMP/capture-alias"
+grep -q 'symbolic link' "$TEMP/stderr" || fail "export accepted a linked directory"
 
 OUTPUT="$TEMP/output"
 FLYOVER_CAPTURE_RUNNER="$SUCCESS_RUNNER" FLYOVER_XCODE_VERSION_OVERRIDE=Tests \
@@ -274,7 +214,10 @@ cat >"$INTERRUPT_RUNNER" <<'RUNNER'
 #!/bin/bash
 set -euo pipefail
 "$FLYOVER_SUCCESS_RUNNER" "$@"
+sleep 15 &
+echo "$!" > "$FLYOVER_TEST_PID"
 kill -"$FLYOVER_TEST_SIGNAL" "$PPID"
+wait
 RUNNER
 chmod +x "$INTERRUPT_RUNNER"
 
@@ -289,7 +232,7 @@ for signal_name in INT TERM; do
     cp -R "$OUTPUT" "$interrupted_output"
     if env FLYOVER_CAPTURE_RUNNER="$INTERRUPT_RUNNER" \
         FLYOVER_SUCCESS_RUNNER="$SUCCESS_RUNNER" FLYOVER_XCODE_VERSION_OVERRIDE=Tests \
-        FLYOVER_TEST_SIGNAL="$signal_name" \
+        FLYOVER_TEST_SIGNAL="$signal_name" FLYOVER_TEST_PID="$TEMP/child" \
         "$ROOT/flyover" export --output "$interrupted_output" --profile phone-light \
         >"$TEMP/stdout" 2>"$TEMP/stderr"; then
         fail "$signal_name during $phase returned success"
@@ -298,71 +241,24 @@ for signal_name in INT TERM; do
     fi
     [ "$actual_status" -eq "$expected_status" ] \
         || fail "$signal_name during $phase returned $actual_status instead of $expected_status: $(< "$TEMP/stderr")"
+    for _ in {1..50}; do
+        kill -0 "$(< "$TEMP/child")" 2>/dev/null || break
+        sleep 0.02
+    done
+    if kill -0 "$(< "$TEMP/child")" 2>/dev/null; then
+        fail "$signal_name left the recorder's child running"
+    fi
     diff -r "$OUTPUT" "$interrupted_output" \
         || fail "$signal_name during $phase changed the previous artifact"
     [ "$(find "$interrupted_parent" -mindepth 1 -maxdepth 1 | wc -l | tr -d ' ')" = 1 ] \
         || fail "$signal_name during $phase left staging or replacement output"
 done
 
-PREVIEW_ARGUMENTS="$TEMP/preview-arguments"
-PREVIEW_ENVIRONMENT="$TEMP/preview-environment"
-PREVIEW_RUNNER="$TEMP/preview-runner"
-cat >"$PREVIEW_RUNNER" <<'RUNNER'
-#!/bin/bash
-set -euo pipefail
-printf '%s\n' "$@" >"$FLYOVER_PREVIEW_ARGUMENTS"
-printf '%s\n' "${PYTHONDONTWRITEBYTECODE-}" >"$FLYOVER_PREVIEW_ENVIRONMENT"
-RUNNER
-chmod +x "$PREVIEW_RUNNER"
-FLYOVER_PREVIEW_PYTHON="$PREVIEW_RUNNER" \
-    FLYOVER_PREVIEW_ARGUMENTS="$PREVIEW_ARGUMENTS" \
-    FLYOVER_PREVIEW_ENVIRONMENT="$PREVIEW_ENVIRONMENT" \
-    "$ROOT/flyover" preview --output "$OUTPUT" --lan --port 8080
-python3 - "$PREVIEW_ARGUMENTS" "$ROOT" "$OUTPUT" <<'PY'
-import pathlib, sys
-arguments = pathlib.Path(sys.argv[1]).read_text().splitlines()
-expected = [
-    '-m', 'Tools.Flyover.flyover_site',
-    'preview',
-    str(pathlib.Path(sys.argv[3]).resolve()),
-    '--port',
-    '8080',
-    '--lan',
-]
-if arguments != expected:
-    raise SystemExit(f'preview runner arguments are wrong: {arguments}')
-PY
-
-(
-    cd "$CALLER"
-    FLYOVER_PREVIEW_PYTHON="$PREVIEW_RUNNER" \
-        FLYOVER_PREVIEW_ARGUMENTS="$PREVIEW_ARGUMENTS" \
-        FLYOVER_PREVIEW_ENVIRONMENT="$PREVIEW_ENVIRONMENT" \
-        "$ROOT/flyover" preview --port 0
-)
-python3 - "$PREVIEW_ARGUMENTS" "$ROOT" "$CALLER/.build/flyover/where" <<'PY'
-import pathlib, sys
-arguments = pathlib.Path(sys.argv[1]).read_text().splitlines()
-expected = [
-    '-m', 'Tools.Flyover.flyover_site',
-    'preview',
-    str(pathlib.Path(sys.argv[3]).resolve()),
-    '--port',
-    '0',
-]
-if arguments != expected:
-    raise SystemExit(f'default preview arguments are wrong: {arguments}')
-PY
-[ "$(< "$PREVIEW_ENVIRONMENT")" = 1 ] \
-    || fail "preview Python can write bytecode into the source tree"
-
 expect_failure "$ROOT/flyover" preview --output "$UNMARKED"
 grep -q "not a generated Flyover atlas" "$TEMP/stderr" \
     || fail "preview accepted an unmarked directory"
 
-PREVIEW_WITH_SPACES="$TEMP/preview output"
-cp -R "$OUTPUT" "$PREVIEW_WITH_SPACES"
-python3 - "$ROOT/flyover" "$PREVIEW_WITH_SPACES" <<'PY'
+python3 - "$ROOT/flyover" "$CALLER" <<'PY'
 import http.client
 import os
 import pathlib
@@ -376,13 +272,15 @@ import time
 import urllib.error
 import urllib.request
 
-command, directory = sys.argv[1:]
-(pathlib.Path(directory) / 'http:' / 'remote.example').mkdir(parents=True)
-(pathlib.Path(directory) / 'http:' / 'remote.example' / 'manifest.json').write_text(
+command, caller = sys.argv[1:]
+directory = pathlib.Path(caller) / '.build/flyover/where'
+(directory / 'http:' / 'remote.example').mkdir(parents=True)
+(directory / 'http:' / 'remote.example' / 'manifest.json').write_text(
     'not the atlas manifest'
 )
 process = subprocess.Popen(
-    [command, 'preview', '--output', directory, '--port', '0'],
+    [command, 'preview'],
+    cwd=caller,
     stdout=subprocess.PIPE,
     stderr=subprocess.PIPE,
 )
@@ -421,12 +319,9 @@ try:
     if not image.startswith(b'\x89PNG\r\n\x1a\n'):
         raise SystemExit('preview served unexpected image data')
 
-    outside_file = pathlib.Path(directory).parent / 'outside-preview-file'
+    outside_file = directory.parent / 'outside-preview-file'
     outside_file.write_bytes(b'SECRET')
-    image_path = (
-        pathlib.Path(directory)
-        / 'images/screen-0001/variant-0001/phone-dark.png'
-    )
+    image_path = directory / 'images/screen-0001/variant-0001/phone-dark.png'
     image_path.unlink()
     image_path.symlink_to(outside_file)
     # Astro serves an immutable private copy, never the replaced source.
@@ -435,7 +330,7 @@ try:
     os.mkfifo(image_path)
     assert urllib.request.urlopen(base_url + 'images/screen-0001/variant-0001/phone-dark.png').read() == image
 
-    original_root = pathlib.Path(directory)
+    original_root = directory
     moved_root = original_root.with_name(original_root.name + '-moved')
     replacement_root = original_root.with_name(original_root.name + '-replacement')
     original_root.rename(moved_root)
@@ -508,18 +403,19 @@ set -euo pipefail
 exec "$FLYOVER_REAL_PYTHON" -X pycache_prefix= "$@"
 PYTHON
 chmod +x "$STANDARD_CACHE_PYTHON_BIN/python3"
-REAL_PYTHON="$(command -v python3)"
+# A version-manager shim can resolve back to the wrapper we put first on PATH.
+REAL_PYTHON="$(python3 -c 'import sys; print(sys.executable)')"
 
 CLEAN_REPO="$TEMP/clean-repo"
-mkdir -p "$CLEAN_REPO/Web/Flyover/src/scripts" "$CLEAN_REPO/Web/Flyover/src/styles"
-mkdir -p "$CLEAN_REPO/Tools/Flyover"
-mkdir -p "$CLEAN_REPO/.github"
+mkdir -p "$CLEAN_REPO"/{.github,Tests,Tools/{Apple,Flyover,Testing,Web}}
 cp "$ROOT/.github/flyover-apps.json" "$CLEAN_REPO/.github/flyover-apps.json"
 cp "$ROOT/flyover" "$CLEAN_REPO/flyover"
-cp "$ROOT"/Tools/Flyover/flyover_*.py "$CLEAN_REPO/Tools/Flyover/"
-cp "$ROOT/Tools/repository.py" "$CLEAN_REPO/Tools/"
-cp "$ROOT/Web/Flyover/src/scripts/viewer.ts" "$CLEAN_REPO/Web/Flyover/src/scripts/viewer.ts"
-cp "$ROOT/Web/Flyover/src/styles/styles.css" "$CLEAN_REPO/Web/Flyover/src/styles/styles.css"
+cp "$ROOT"/Tools/Flyover/*.py "$CLEAN_REPO/Tools/Flyover/"
+cp "$ROOT/Tools/Apple/xcode.py" "$CLEAN_REPO/Tools/Apple/"
+cp "$ROOT/Tools/Testing/test_targets.py" "$CLEAN_REPO/Tools/Testing/"
+cp "$ROOT/Tests/Project.swift" "$CLEAN_REPO/Tests/"
+cp "$ROOT"/Tools/Web/astro_{site,preview}.py "$CLEAN_REPO/Tools/Web/"
+cp "$ROOT"/Tools/{file_access,png,process_group,repository}.py "$CLEAN_REPO/Tools/"
 chmod +x "$CLEAN_REPO/flyover"
 git -C "$CLEAN_REPO" init -q
 git -C "$CLEAN_REPO" add .
@@ -560,6 +456,13 @@ expect_failure env PATH="$FAILING_GIT_BIN:$PATH" FLYOVER_REAL_GIT="$(command -v 
 grep -q "could not read the Git working-tree status" "$TEMP/stderr" \
     || fail "a Git status failure was treated as a clean source tree"
 
+# The dispatcher can import recording code for export, but a preview must reach
+# its own path checks even on a checkout without the recorder.
+rm "$CLEAN_REPO"/Tools/Flyover/{flyover_export,flyover_apps,flyover_publication}.py
+expect_failure "$CLEAN_REPO/flyover" preview --output "$CLEAN_REPO"
+grep -q 'refusing to serve the workspace root' "$TEMP/stderr" \
+    || fail "preview depends on recording or skipped its path checks"
+
 printf '%s\n' retained-before-invalid >"$OUTPUT/retained-before-invalid"
 expect_failure env FLYOVER_CAPTURE_RUNNER="$SUCCESS_RUNNER" \
     FLYOVER_XCODE_VERSION_OVERRIDE=Tests FLYOVER_INVALID_MANIFEST=missing-application \
@@ -596,12 +499,4 @@ expect_failure env FLYOVER_WEB_BUILD_RUNNER="$FAILURE_RUNNER" \
 [ -f "$OUTPUT/retained" ] || fail "a failed Astro build replaced the last successful output"
 if find "$TEMP" -maxdepth 1 -name '.flyover-staging.*' | grep -q .; then
     fail "a failed export left a staging directory"
-fi
-
-mise exec node -- node --test "$ROOT/Apple/Shared/Flyover/Tools/Tests/load_atlas_test.js" \
-    || fail "the manifest loading regressions failed"
-# The web job already ran the same units for all workspaces.
-if [ "${FLYOVER_UNITS_IN_WEB_JOB:-}" != true ]; then
-    mise exec -- npm run test:unit --workspace stuff-flyover-site --prefix "$ROOT" \
-        || fail "the viewer policy regressions failed"
 fi

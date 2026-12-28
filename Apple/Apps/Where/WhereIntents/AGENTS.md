@@ -20,7 +20,7 @@ This file complements the root [`AGENTS.md`](../../../../AGENTS.md) and the feat
 ## Invariants
 
 - **The `AppShortcutsProvider` lives in the Where app target**
-  (`Apple/Apps/Where/Where/Sources/WhereShortcuts.swift`). Metadata extraction
+  (`Apple/Apps/Where/App/Sources/WhereShortcuts.swift`). Metadata extraction
   reliably discovers the phrases from there. Intent/entity types are `public`
   for it.
 - **Intents never start GPS.** `WhereServices.forIntents(sharingStoreOf:)`

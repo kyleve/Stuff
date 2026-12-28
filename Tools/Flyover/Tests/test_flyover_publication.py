@@ -9,12 +9,12 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from Tools.Flyover.flyover_artifact_access import resolve_destination
 from Tools.Flyover.flyover_publication import (
     AtlasPublication,
-    resolve_destination,
     validate_destination,
 )
-from Tools.Flyover.flyover_cli import Interrupted
+from Tools.Flyover.flyover_export import Interrupted
 
 
 class FlyoverPublicationTests(unittest.TestCase):
@@ -36,6 +36,25 @@ class FlyoverPublicationTests(unittest.TestCase):
         self.assertEqual((self.destination / "new").stat().st_mode & 0o777, 0o644)
         self.assertEqual(self.destination.stat().st_mode & 0o777, 0o755)
         self.assertEqual(list(self.root.iterdir()), [self.destination])
+
+    def test_capture_preserves_an_output_installed_after_the_last_check(self):
+        destination = self.root / "capture"
+
+        def competing_capture(*args, **kwargs):
+            validate_destination(*args, **kwargs)
+            destination.mkdir()
+            (destination / "winner").write_text("first")
+
+        with AtlasPublication(destination, replace=False) as publication:
+            with (
+                patch(
+                    "Tools.Flyover.flyover_publication.validate_destination",
+                    side_effect=competing_capture,
+                ),
+                self.assertRaises(OSError),
+            ):
+                publication.publish()
+        self.assertEqual((destination / "winner").read_text(), "first")
 
     def test_failed_install_restores_previous_directory(self):
         rename = os.rename
@@ -204,7 +223,7 @@ class FlyoverPublicationTests(unittest.TestCase):
 import os, signal, sys
 from pathlib import Path
 from unittest.mock import patch
-from Tools.Flyover.flyover_cli import interruption_handling, Interrupted
+from Tools.Flyover.flyover_export import interruption_handling, Interrupted
 from Tools.Flyover.flyover_publication import AtlasPublication
 destination = Path(sys.argv[1])
 rename = os.rename
@@ -242,7 +261,7 @@ except Interrupted as error:
 import os, shutil, signal, sys
 from pathlib import Path
 from unittest.mock import patch
-from Tools.Flyover.flyover_cli import interruption_handling, Interrupted
+from Tools.Flyover.flyover_export import interruption_handling, Interrupted
 from Tools.Flyover.flyover_publication import AtlasPublication
 destination = Path(sys.argv[1])
 rename, rmtree = os.rename, shutil.rmtree

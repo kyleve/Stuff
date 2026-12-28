@@ -77,6 +77,11 @@ The existing Where integration lives in `RegularApplicationRuntime` and `Develop
 
 ## Tests
 
+The [reviewed schema 3 feed](Tests/Fixtures/installer-catalog-v3.json) comes from the synthetic `full` scenario.
+The [producer tests](../../../Tools/InstallerKit/Tests/test_installer_site_data.py) compare the published bytes.
+`UpdateCatalogTests` reads those same bytes from the test bundle and checks the exact installation URL.
+Review any fixture change alongside both checks. An invalid release anywhere in the history invalidates the whole feed.
+
 Debug builds expose typed fixture initializers through `@_spi(Testing) import InstallerKit`.
 Previews can construct installed identities and catalogs directly, then inject them through the existing service dependencies.
 Production callers still read signed metadata and decode catalogs. Services validate catalogs before use.

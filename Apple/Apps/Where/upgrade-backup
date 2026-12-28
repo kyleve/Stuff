@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+caller=$(pwd -P)
+CDPATH="" cd -P "$(dirname "$0")/../../.."
+exec python3 -E -B -S -m Apple.Apps.Where.Tools.upgrade_backup "$caller" "$@"

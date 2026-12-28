@@ -44,6 +44,10 @@ fastlane/test_output
 # System
 .DS_Store
 
+# Local Python workspace and interpreter caches
+.venv/
+__pycache__/
+
 # Bundler local configuration and installed gems
 .bundle/
 vendor/bundle/

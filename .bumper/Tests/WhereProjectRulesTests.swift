@@ -7,7 +7,7 @@ struct WhereProjectRulesTests {
     func `compatibility transport belongs to the regular runtime`() throws {
         let source = "func assemble() { _ = CloudKitDataCompatibilityTransport(containerIdentifier: \"test\") }"
         let allowed = try evaluate(
-            path: "Apple/Apps/Where/Where/Sources/RegularApplicationRuntime.swift",
+            path: "Apple/Apps/Where/App/Sources/RegularApplicationRuntime.swift",
             component: .app,
             source: source,
         )
@@ -245,7 +245,7 @@ struct WhereProjectRulesTests {
     @Test
     func `Log event types stay in logging directories`() throws {
         let appAllowed = try evaluate(
-            path: "Apple/Apps/Where/Where/Sources/Logging/WhereAppLog.swift",
+            path: "Apple/Apps/Where/App/Sources/Logging/WhereAppLog.swift",
             component: .app,
             source: "enum WhereAppLog {}",
         )
@@ -362,7 +362,7 @@ struct WhereProjectRulesTests {
     @Test
     func `AppShortcutsProvider stays in the app target`() throws {
         let allowed = try evaluate(
-            path: "Apple/Apps/Where/Where/Sources/WhereShortcuts.swift",
+            path: "Apple/Apps/Where/App/Sources/WhereShortcuts.swift",
             component: .app,
             source: "struct WhereShortcuts: AppShortcutsProvider {}",
         )

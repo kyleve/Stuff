@@ -16,6 +16,27 @@ class FrameworkNameTests(unittest.TestCase):
     def test_module_and_site_sources_share_labels_with_their_tests(self):
         for root, name, paths in (
             (
+                "Apple/Apps/Where/Where",
+                "Where",
+                ("Sources/WhereApp.swift", "Tests/WhereTests.swift"),
+            ),
+            (
+                "Apple/Apps/Where/App",
+                "Where",
+                ("Sources/WhereApp.swift", "Tests/WhereTests.swift"),
+            ),
+            (
+                "Apple/Apps/Example/App",
+                "Example",
+                ("Sources/Example.swift", "Tests/ExampleTests.swift"),
+            ),
+            (
+                "Apple/Apps/Where/WhereUI",
+                "WhereUI",
+                ("Sources/View.swift", "SnapshotTests/View.swift"),
+            ),
+            ("Apple/Apps/Bad|Name/App", "Other", ("Tests/Example.swift",)),
+            (
                 "Shared/Periscope/PeriscopeUI",
                 "PeriscopeUI",
                 ("Sources/View.swift", "Tests/View.swift", "SnapshotTests/View.swift"),
@@ -57,7 +78,7 @@ class ToolNameTests(unittest.TestCase):
     def test_labels_come_from_the_diff_path(self):
         for path, label in (
             ("Tools/Reports/pr_change_counts.py", "Reports"),
-            ("Tools/setup-linux.sh", "setup-linux"),
+            ("Tools/file_transaction.py", "file_transaction"),
             ("pr-change-counts", "pr-change-counts"),
             ("Apple/Apps/Where/RegionKit/Tools/source/data.json", "RegionKit"),
             (
@@ -195,21 +216,23 @@ class PRChangeCountsTests(unittest.TestCase):
         self.write("Shared/Broadway/BroadwayCore/Sources/Layout.swift", "new\nlayout\n")
         self.write(f"{core}/Tests/Examples.swift", "one\ntwo\nthree\nfour\n")
         self.write(f"{core}/Tests/Fixtures/example.bin", b"\0fixture")
+        self.write("Tools/InstallerKit/Fastlane/test/support/actions.rb", "fixture\n")
         self.write(f"{ui}/SnapshotTests/Screen.swift", "first\nsecond\nthird\n")
         self.write(f"{ui}/SnapshotTests/__Snapshots__/Screen.png", b"\0image")
         head = self.commit()
         self.git("switch", "-q", "--detach", base)
 
         self.assert_report(
-            "| Tests | 4 | 7 | 45 | -38 | 1 |\n"
+            "| Tests | 5 | 8 | 45 | -37 | 1 |\n"
             "| &nbsp;&nbsp;&nbsp;&nbsp;WhereUI | 2 | 3 | 45 | -42 | 0 |\n"
             "| &nbsp;&nbsp;&nbsp;&nbsp;WhereCore | 2 | 4 | 0 | +4 | 1 |\n"
+            "| &nbsp;&nbsp;&nbsp;&nbsp;Fastlane | 1 | 1 | 0 | +1 | 0 |\n"
             "| App code | 4 | 5 | 46 | -41 | 0 |\n"
             "| &nbsp;&nbsp;&nbsp;&nbsp;WhereCore | 1 | 0 | 46 | -46 | 0 |\n"
             "| &nbsp;&nbsp;&nbsp;&nbsp;WhereUI | 2 | 3 | 0 | +3 | 0 |\n"
             "| &nbsp;&nbsp;&nbsp;&nbsp;BroadwayCore | 1 | 2 | 0 | +2 | 0 |\n"
             "| Snapshots added | 1 | 0 | 0 | 0 | 1 |\n"
-            "| **Total** | 9 | 12 | 91 | -79 | 2 |\n",
+            "| **Total** | 10 | 13 | 91 | -78 | 2 |\n",
             "--base",
             base,
             "--head",

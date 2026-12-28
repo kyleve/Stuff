@@ -1,0 +1,189 @@
+[importlinter]
+root_packages =
+    Tools
+    Apple
+include_external_packages = True
+
+[importlinter:contract:cycles]
+name = Python packages in Tools and Apple must not form cycles
+type = acyclic_siblings
+ancestors =
+    Tools
+    Tools.**
+    Apple
+    Apple.**
+depth = 0
+
+[importlinter:contract:product-tools]
+name = Repository tools must not import Apple products
+type = forbidden
+source_modules =
+    Tools
+forbidden_modules =
+    Apple
+
+[importlinter:contract:credit-interface]
+name = Use the public attribution API
+type = protected
+protected_modules =
+    Apple.Shared.CreditKit.Tools.attribution.*
+allowed_importers =
+    Apple.Shared.CreditKit.Tools.attribution
+
+[importlinter:contract:backup-interface]
+name = Use the public Where backup API
+type = protected
+protected_modules =
+    Apple.Apps.Where.Tools.backup.*
+allowed_importers =
+    Apple.Apps.Where.Tools.backup
+
+[importlinter:contract:apple-commands]
+name = Launch Apple product commands through their public scripts
+type = protected
+protected_modules =
+    Apple.Shared.CreditKit.Tools.command
+    Apple.Apps.Where.Tools.upgrade_backup
+    Apple.Apps.Where.Tools.install
+    Apple.Apps.Where.Tools.icons
+allowed_importers =
+
+[importlinter:contract:region-bundle]
+name = Callers must use the public RegionKit bundle
+type = protected
+protected_modules =
+    Apple.Apps.Where.RegionKit.Tools.bundle.*
+allowed_importers =
+    Apple.Apps.Where.RegionKit.Tools.bundle
+
+[importlinter:contract:region-europe]
+name = European conversion must work without North American sources
+type = forbidden
+source_modules =
+    Apple.Apps.Where.RegionKit.Tools.gis.europe
+forbidden_modules =
+    Apple.Apps.Where.RegionKit.Tools.gis.north_america
+    Apple.Apps.Where.RegionKit.Tools.gis.statcan_topology
+
+[importlinter:contract:region-command]
+name = Only RegionKit tests may import the executable
+type = protected
+protected_modules =
+    Apple.Apps.Where.RegionKit.Tools.command
+allowed_importers =
+    Apple.Apps.Where.RegionKit.Tools.Tests
+
+[importlinter:contract:ipa-interface]
+name = Callers must use the public IPA reader
+type = protected
+protected_modules =
+    Tools.InstallerKit.ipa.*
+allowed_importers =
+    Tools.InstallerKit.ipa
+
+[importlinter:contract:download]
+name = Download must not load signing tools
+type = forbidden
+source_modules =
+    Tools.InstallerKit.circleci_distribution
+forbidden_modules =
+    Tools.InstallerKit.circleci_archive
+    Tools.InstallerKit.signing_profiles
+    Tools.InstallerKit.signing_project
+    Tools.InstallerKit.signing_command
+    Tools.InstallerKit.signing_lane
+    Tools.InstallerKit.signing_state
+
+[importlinter:contract:project-check]
+name = The project checker called by Fastlane must not load the signing commands
+type = forbidden
+source_modules =
+    Tools.InstallerKit.signing_project
+forbidden_modules =
+    Tools.InstallerKit.signing_command
+    Tools.InstallerKit.signing_lane
+    Tools.InstallerKit.signing_state
+
+[importlinter:contract:publication]
+name = Signing and download must not load setup or publication tools
+type = forbidden
+source_modules =
+    Tools.InstallerKit.circleci_archive
+    Tools.InstallerKit.signing_project
+    Tools.InstallerKit.signing_lane
+    Tools.InstallerKit.signing_state
+    Tools.InstallerKit.circleci_distribution
+forbidden_modules =
+    Tools.InstallerKit.installer_setup
+    Tools.InstallerKit.installer_setup_credentials
+    Tools.InstallerKit.installer_setup_pr
+    Tools.InstallerKit.installer_distribution
+    Tools.InstallerKit.publication
+    Tools.InstallerKit.github_releases
+    Tools.InstallerKit.installer_update_feed
+    Tools.InstallerKit.catalog_writer
+    Tools.InstallerKit.github_catalog
+    Tools.InstallerKit.git_history
+
+[importlinter:contract:sites]
+name = InstallerKit, Flyover and Station Type must build independently
+type = independence
+modules =
+    Tools.InstallerKit
+    Tools.Flyover
+    Tools.SubwayMosaic
+
+[importlinter:contract:flyover-preview]
+name = Flyover previews must work without recording and publication
+type = forbidden
+source_modules =
+    Tools.Flyover.flyover_preview
+    Tools.Flyover.flyover_site
+forbidden_modules =
+    Tools.Flyover.flyover_cli
+    Tools.Flyover.flyover_apps
+    Tools.Flyover.flyover_export
+    Tools.Flyover.record
+    Tools.Flyover.flyover_publication
+    Tools.Flyover.flyover_pages
+    Tools.Flyover.flyover_releases
+    Tools.Flyover.flyover_distribution
+    Tools.Flyover.flyover_retention
+    Tools.Apple
+
+[importlinter:contract:offline-pages]
+name = Offline Pages builds must not load GitHub clients or publication commands
+type = forbidden
+source_modules =
+    Tools.InstallerKit.installer_update_site
+    Tools.Flyover.flyover_render
+    Tools.SubwayMosaic.site
+    Tools.Pages.stage
+forbidden_modules =
+    Tools.InstallerKit.github_api
+    Tools.InstallerKit.github_catalog
+    Tools.InstallerKit.installer_distribution
+    Tools.InstallerKit.installer_update_feed
+    Tools.Flyover.flyover_pages
+    Tools.Flyover.flyover_releases
+    Tools.Flyover.flyover_distribution
+    Tools.Flyover.flyover_retention
+
+[importlinter:contract:assembly]
+name = The Pages assembler must run without product or build code
+type = forbidden
+source_modules =
+    Tools.Pages.assembly
+forbidden_modules =
+    Tools.InstallerKit
+    Tools.SubwayMosaic
+    Tools.Flyover
+    Tools.Web.astro_site
+
+[importlinter:contract:shared-pipeline-tests]
+name = Shared pipeline tests must run without InstallerKit
+type = forbidden
+source_modules =
+    Tools.Tests.test_circleci_pipeline
+forbidden_modules =
+    Tools.InstallerKit

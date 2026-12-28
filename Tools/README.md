@@ -6,6 +6,24 @@
 
 Keep shared libraries and code used by builds, validation, publication or generated fixtures outside this directory. For example, the audit reads CircleCI data, but the shared CircleCI transport also serves publication and stays in `Tools/`.
 
+## Lint
+
+Run `./setup` once on Mac. Then use `./lint` to check guidance, shell and Swift formatting, SF Symbols, string catalogs, attribution, Ruby imports, Swift layout, Python and web lint, Astro types and architecture. It stops at the first failure. It never generates the Xcode workspace or fixes files.
+
+`./lint architecture` needs Xcode alone. It runs [Bumper](Architecture/bumper.sh) configuration, rule tests and lint, then checks [direct Swift imports](Architecture/direct_imports.py). CI runs these operations separately in Bumper Bowling and Repository tools. Tuist also checks the generated graph on the CircleCI builder.
+
+## Ruby imports
+
+Ruby belongs to [Fastlane](InstallerKit/Fastlane/). Keep the root `Gemfile`, `fastlane/Fastfile` and `stuff_signing.gemspec` as integration points. Put gem sources in `lib/` and tests in `test/`. Only `checkout.rb`, `imports.rb` and `run_tests.rb` live beside the gemspec. Use Python for other repository tools.
+
+Keep imports acyclic. Use a literal `require_relative` for a fixed file dependency. [The check](InstallerKit/Fastlane/imports.rb) parses tracked and unignored Ruby files with Prism, including scripts identified by their shebang. It follows calls inside conditions and methods, including `Kernel.require_relative`. A computed relative path, missing or linked source, parse error, self-import or cycle fails lint. Follow the reported file and line numbers to move shared logic out of the importing commands.
+
+Run `mise exec -- ruby Tools/InstallerKit/Fastlane/imports.rb` alone or use `./lint`. [The mutations](InstallerKit/Fastlane/test/imports_test.rb) exercise this rule without loading the sources. The checker never evaluates a gemspec or installs Fastlane.
+
+For [InstallerKit’s private gem](InstallerKit/Fastlane/stuff_signing.gemspec), use `require 'stuff_signing'` from outside the library. Only its own files may import helpers under `lib/`. The library cannot load its tests or checkout helpers. The checker resolves literal imports against all of `lib/` in the same graph as `require_relative`. It recognizes case variants that can load the same file on macOS.
+
+Keep imports literal in the library and [Fastfile](../fastlane/Fastfile). Use `require` for the gem and external libraries, `require_relative` for local files. Alternate loaders such as `load`, `autoload` and Fastlane’s `import` are rejected there. The rules cover direct calls. They do not evaluate reflection, infer arbitrary Ruby load paths or inspect interpreter calls embedded in other languages.
+
 ## Swift layout
 
 `./swiftformat` expands comma-separated enum cases and closure bodies passed to
@@ -13,13 +31,13 @@ Keep shared libraries and code used by builds, validation, publication or genera
 the model factory is a closure literal, write it as the first trailing closure
 and label the view closure `content:`. A named factory stays inside parentheses.
 
-The macOS Tool Tests job checks those additional conventions with Xcode's SwiftSyntax. Run
+The CircleCI iOS builder checks those additional conventions with Xcode's SwiftSyntax. Run
 `python3 -m Tools.Architecture.swift_layout_lint` to check tracked Swift files or pass paths
 to check individual files.
 
 ## Python and web lint
 
-Run `mise install` and `mise exec -- npm ci` after a tool-pin change.
+Rerun `./setup` after a tool-pin change.
 Run `mise exec -- npm run lint` for Python, TypeScript, Astro, and CSS correctness checks.
 Run `mise exec -- npm run test:lint` to verify the lint rules against invalid fixtures.
 The checks cover repository Python and all three web projects. Type-aware ESLint also checks TypeScript tests.
@@ -28,9 +46,33 @@ The shared lint command checks formatting without changing files. Keep formattin
 CSS uses the standard Stylelint preset. The configuration preserves three Safari-prefixed properties without disabling the prefix rule.
 The standard duplicate-property rule permits different CSS syntaxes, but rejects repeated declarations with different values in the same syntax.
 
+### Python imports under Tools and Apple
+
+`mise exec -- npm run lint:python` runs Ruff and the [import check](Architecture/python_imports.py).
+The check covers Python sources and tests under `Tools/` and `Apple/`. It uses [the test runner’s Git inventory](repository.py), including nonignored local additions.
+Stage intended removals and moves before running it. A tracked file missing from disk still belongs to the check.
+
+- **Files.** Grimp must find every source under its own module name. Use directories for package names. A file like `Owner.Tests.py` can masquerade as `Owner/Tests/`. A new `__init__.py` can also hide directories without their own marker. Keep the enclosing checkout directories as namespace packages. Inside a regular package such as RegionKit’s `Tools`, give each Python subdirectory its own marker. A package can re-export a function from a private file, but that file must not import the package back.
+- **Packages.** [Import Linter](../.importlinter) checks sibling dependencies at every depth. Two packages can depend on each other through entirely different files. For example, the shared launchers import InstallerKit examples. InstallerKit tests must use the examples directly. Resolve a cycle by moving the misplaced responsibility to its owner.
+- **Apple products.** Shared `Tools` code cannot import `Apple`, including through a helper. Run a product command through its public interface when testing a shared caller. Within `Apple`, use the public [CreditKit attribution](../Apple/Shared/CreditKit/Tools/attribution/__init__.py) and [Where backup](../Apple/Apps/Where/Tools/backup/__init__.py) packages even in tests. Only each package may import its implementation. Call `./attribution`, `./Apple/Apps/Where/upgrade-backup`, `./Apple/Apps/Where/install` and `./icons` through their scripts. Their entry modules cannot be imported. Read [Where audiences](../Apple/Apps/Where/Tools/audiences.py) directly when another Where command needs those settings.
+- **RegionKit.** [The command](../Apple/Apps/Where/RegionKit/Tools/command.py) dispatches to the bundle, installer, North American candidate builder and European converter. Only RegionKit tests may import the command. The installer uses the public [bundle](../Apple/Apps/Where/RegionKit/Tools/bundle/__init__.py). Only the candidate builder needs both that bundle and the North American converter. Use the public bundle even in tests.
+- **RegionKit inputs.** The bundle and [GIS converters](../Apple/Apps/Where/RegionKit/Tools/gis/) can each use their own helpers, the release format and the polygon codec. The last two are independent. Only GIS and its tests may use conversion libraries. Only Europe’s optional fetch uses PyArrow. European conversion must work without the North American adapter or Canadian topology. Keep the GIS package initializer free of imports because Python runs it for both regions. Add new helpers to their owner and keep imports literal. The [direct import rules](Architecture/python_imports.py) reject unassigned modules and bare sibling names.
+- **IPA reader.** Import `open_for_run` from [`Tools.InstallerKit.ipa`](InstallerKit/ipa/__init__.py). Only code in that package can import its implementation. It may import its own modules and the standard library. The checker includes external names in this pass so it rejects both `installer_catalog` and its checkout name.
+- **Signing and download.** [Import rules](../.importlinter) keep setup, publication, catalog writes and their clients out of the archive worker, [project checker](InstallerKit/signing_project.py), [lane launcher](InstallerKit/signing_lane.py), [temporary signing state](InstallerKit/signing_state.py) and download command, including through helpers. The public signing command may invoke setup. The gem calls the project checker, so the checker cannot import the signing command, launcher or state owner. Download can read the trusted registration but cannot reach any signing tools.
+- **Static sites.** [InstallerKit](InstallerKit/installer_update_site.py), [Flyover](Flyover/flyover_render.py) and [Station Type](SubwayMosaic/site.py) cannot import one another, including through helpers. [Pages staging](Pages/stage.py) and the three builders work from local inputs. The import rules exclude GitHub clients and publication commands, including the [Flyover fetch command](Flyover/flyover_pages.py).
+- **Flyover previews.** The [preview command](Flyover/flyover_preview.py) and [viewer](Flyover/flyover_site.py) can open a capture without knowing which apps this checkout records. Keep the aggregate CLI, app registry, recording, export, publication and Apple tools out of their imports, including through helpers.
+- **Offline assembly.** [The assembler](Pages/assembly.py) can import the [file helpers](Web/site_files.py). It cannot reach InstallerKit, Station Type, Flyover or the Astro launcher. Run `python3 -B -m unittest Tools.Pages.Tests.test_assembly` to check the combined tree without product sources. The [Pages group](Pages/Tests/test_stage.py) also builds all three products using the workflow’s command arguments and local fixtures.
+- **Shared tests.** The pipeline and Flyover distribution suites must work without InstallerKit, including through test helpers.
+
+These rules cover static imports under both roots, including imports inside functions. An attribute accessed through a package, a dynamic import or a file read can bypass them. Test system Python startup separately from the pinned interpreter’s standard-library check. Keep [fresh processes](InstallerKit/Tests/test_distribution_boundaries.py) for release recovery and the receipt handoff, and test the installed catalog separately.
+The checker runs in a separate uv script environment. After changing its pins, run `mise exec -- uv lock --script Tools/Architecture/python_imports.py`, update the [development tool manifest](../.agents/development-tools.json) and regenerate credits with `./attribution`.
+The [failure tests](Architecture/Tests/python_imports.py) run through `npm run test:lint` so the ordinary tool suite can still run offline.
+
 ## Browser prototypes
 
-`./prototype` manages an existing Astro project, usually beside its plan in `Plans/`.
+`./web-prototype` manages one existing Astro project, usually beside its plan in `Plans/`.
+Pass one explicit directory to each operation. Use `.` for the current project.
+The [preview manager](Web/astro_project.py) shares server state with [Station Type’s workspace commands](../Web/SubwayMosaic/README.md#run-locally).
 It reuses the root lockfile, installed dependencies, pinned Node, and `astro_site.py` launcher.
 Install missing dependencies once with `mise exec -- npm ci`; the command does not install or scaffold them.
 The project needs `astro.config.mjs` and a working route at `/`.
@@ -39,12 +81,12 @@ This selects the URL to verify/share; it does not change Astro configuration or 
 Astro's server metadata omits its configured base, so the command does not infer it.
 
 ```sh
-./prototype start Plans/YYYY-MM-DD-topic/Prototype --lan
-./prototype status Plans/YYYY-MM-DD-topic/Prototype
-./prototype logs Plans/YYYY-MM-DD-topic/Prototype
-./prototype check Plans/YYYY-MM-DD-topic/Prototype
-./prototype build Plans/YYYY-MM-DD-topic/Prototype
-./prototype stop Plans/YYYY-MM-DD-topic/Prototype
+./web-prototype start Plans/YYYY-MM-DD-topic/Prototype --lan
+./web-prototype status Plans/YYYY-MM-DD-topic/Prototype
+./web-prototype logs Plans/YYYY-MM-DD-topic/Prototype
+./web-prototype check Plans/YYYY-MM-DD-topic/Prototype
+./web-prototype build Plans/YYYY-MM-DD-topic/Prototype
+./web-prototype stop Plans/YYYY-MM-DD-topic/Prototype
 ```
 
 Paths resolve from the caller's directory; absolute paths work across checkouts.
@@ -55,8 +97,8 @@ requires an explicit stop/start. Port conflicts fail without stopping another pr
 Use `vite.server.strictPort: true` in the prototype config to also reject a startup port race.
 
 Astro owns the daemon, `.astro/dev.json`, and `.astro/dev.log`.
-The wrapper serializes its start/stop operations with `.astro/prototype-command.lock`;
-use the wrapper consistently and keep project paths stable during lifecycle operations.
+The preview manager serializes starts and stops from both callers with `.astro/prototype-command.lock`.
+Keep project paths stable while the server is running.
 Before reusing or stopping a live PID, it checks the Astro executable, absolute project argument,
 and working directory. It supports macOS and Linux; unusual manually launched commands are refused.
 Inspection errors and malformed records remain errors. `status` is read-only, including stale records;
@@ -77,28 +119,33 @@ owns experiment design, browser verification, and handoff evidence.
 
 ## Daily Flyover publication
 
-`.github/flyover-apps.json` owns hosted capture registration. `flyover_apps.py` validates it before capture.
-`flyover_ci.py` captures all registered apps serially. `flyover_bundle.py` validates the ZIP transport and captured identities.
-`flyover_distribution.py` requests CircleCI capture and publishes a complete bundle as an immutable prerelease asset.
-`flyover_pages.py` includes the latest bundle in the existing install-site deployment.
-`circleci_pipeline.py` owns shared CircleCI transport. Installer-specific IPA policy remains in `InstallerKit`.
-Pipeline and workflow discovery retry HTTP 404 responses within the existing polling deadline.
-The client closes discarded HTTP error responses before each retry.
-Other HTTP failures propagate immediately, including missing jobs or artifacts.
+The [export registry](../.github/flyover-apps.json) gives each app a stable ID, title and hosted test.
+[Daily Flyover Atlases](../.github/workflows/flyover-daily.yml) uses the existing `INSTALLER_CIRCLECI_PROJECT`, `INSTALLER_CIRCLECI_PIPELINE` and `INSTALLER_CIRCLECI_TOKEN` settings. The worker runs unsigned.
 
-The daily controller uses the existing `INSTALLER_CIRCLECI_PROJECT`, `INSTALLER_CIRCLECI_PIPELINE`, and `INSTALLER_CIRCLECI_TOKEN` configuration.
-The names remain compatible with the existing installation setup. Flyover does not use its signing context.
-Publication validates and versions every declared thumbnail size, including the optional `thumbnailVariants` records.
-See [Flyover publication](../Apple/Shared/Flyover/README.md#daily-web-publication) for URLs, scheduling, and recovery behavior.
-`flyover_retention.py` removes expired release bundles after successful Pages deployment.
-It keeps seven days of releases, the deployed bundle, and the newest published bundle.
-Cleanup failures fail the workflow without rolling back the deployed site. Git tags remain unchanged.
+| Stage | Responsibility |
+| --- | --- |
+| [Controller](Flyover/flyover_distribution.py) | Reserve the workflow’s main commit before requesting one Mac. Publish each valid result, request Pages once for any successes, then report missing or failed apps. |
+| [Worker](Flyover/flyover_ci.py) | Prepare the workspace once. Record apps serially in fresh directories. Retry only a failed hosted command, up to three attempts per app. Hand off a ZIP only after validation. |
+| [Transport](Flyover/flyover_bundle.py) | Check the app, clean commit, both default phone profiles and exactly the declared PNGs. Bound archive size and expansion. |
+| [Releases](Flyover/flyover_releases.py) | Verify tags, upload receipts and GitHub asset digests. Order published captures by publication time, then release ID. |
+| [Inputs](Flyover/flyover_pages.py) | Fetch the latest capture per registered app. Write [the selection](Flyover/flyover_selection.py) only after all downloads succeed. A null entry means the app has no published capture. |
+| [Viewer](Flyover/flyover_render.py) | Build [one site offline](../Web/Flyover/README.md#build-one-published-viewer-offline) from a verified capture. Return the app, capture, viewer revision and checked file list. |
+| [Pages](Pages/stage.py) | Build each selected viewer, the installer and Station Type separately. [Assemble](Pages/assembly.py) their checked files with the directory page and marker. Check local navigation and the combined 1 GB limit before [catalog verification and upload](InstallerKit/README.md#shared-hosting). |
+| [Retention](Flyover/flyover_retention.py) | After successful deployment, protect the last week and each app’s deployed and newest captures. Leave all tags, drafts and unrelated releases alone. |
+
+[CircleCI transport](circleci_pipeline.py) retries pipeline and workflow discovery on HTTP 404 within one polling deadline.
+It closes discarded responses and reports other errors immediately, including missing jobs or artifacts.
+The [capture instructions](../Apple/Shared/Flyover/README.md#daily-web-publication) cover scheduling, URLs and recovery.
+[Pages recovery](InstallerKit/README.md#retry-a-pages-deployment) applies even when the installer hasn’t changed.
+
+## Root commands and tools
 
 This directory contains importable implementations and direct tests for the
-repository's retained Python and Ruby developer tooling. Public commands stay
-at their established paths in the repository root; shell launchers own public
-argument handling, process orchestration, and bootstrap, while structured
-parsing and reporting policy live here.
+repository's developer tooling. Keep the public command at
+the repository root. A shell launcher like [`./lint`](../lint) selects the
+checkout and forwards arguments to its [entry module](lint.py). The module
+owns help, public arguments, defaults and orchestration. Put each check
+with the tool that implements it so CI can run that check independently.
 
 [`AGENTS.md`](AGENTS.md) owns the maintenance rules for these implementations
 and their public wrappers. It covers failure propagation, transactional
@@ -107,28 +154,43 @@ replacement, simulator ownership, and validation at the command boundary.
 The existing CircleCI artifact, JUnit, and snapshot-shard helpers remain Python
 because they are already integrated and directly tested. `tla_check.py`
 similarly owns TLA+ manifest validation, isolated translation, TLC argv, and
-result reporting without requiring Java in its tests. The Xcode-facing root
-commands keep process and simulator orchestration in shell; `xcode_results.py`
-shares xcresult traversal, `snapshot_reports.py` shares capture reports, and
-the command-specific Python modules retain each command's distinct policy.
+result reporting without requiring Java in its tests. [The test entry module](run_tests.py) chooses model, host and iOS checks.
+[Apple tools](Apple/) own the schemes and builds. [Environments](Environments/) owns simulator and physical device selection. [Shared readers](Testing/)
+interpret results and snapshot reports. Only the raw test output pipeline needs
+a shell to preserve the status of every stage.
+Use dedicated directories for `TEST_WORKDIR` and `PROFILE_WORKDIR` overrides. The commands make their diagnostics private to the current user.
+
+[Profiling](Apple/profile.py) stops on a failed build or test. [Flakiness analysis](Apple/flaky.py) uses observed passes and failures, including individual repetitions for an isolated test. Each checkout has its own warm build directory under Xcode’s DerivedData. Only the current run contributes evidence. Missing observations produce a warning and a partial report. With no observations the command fails and leaves `FLAKY_TESTS.md` unchanged, even with `--no-update`.
+
+[Where’s backup verifier](../Apple/Apps/Where/Tools/backup_decoder.py) sets
+`TEST_CONFIRM_SHUTDOWN=1` for its single native test in a fresh private `TEST_WORKDIR`.
+The runner writes `.test-writers-stopped` only after it confirms that its child processes
+have stopped. Even a failed test can leave a workspace safe to remove. Without confirmation,
+keep the private files for inspection. Check the actual test result separately.
+
 The profiler and CI JUnit export use precise execution durations from `xcode_results.py`.
 Parameterized tests retain one test identity and sum their argument and repetition durations.
 These sums measure elapsed test work. Concurrent executions can overlap, so the sum is not the suite wall time.
 The progress report counts completed test functions, including named tests and tests with expected issues.
 Skipped functions and parameter arguments do not add separate completion counts.
-`flyover_cli.py` parses the public Flyover commands and reports exit status.
-`flyover_png.py` validates PNG dimensions, chunk checksums, scanline filters, and the complete compressed stream before publication.
-It accepts native non-interlaced grayscale and RGB captures, with optional alpha, at 8 or 16 bits per channel.
-Other encodings fail explicitly. Each image is limited to 128 MiB encoded and 512 MiB expanded.
+`./flyover capture --app where --output <new-directory>` records the manifest and images without a web toolchain.
+`./flyover export` adds a browsable viewer to a fresh recording. [Local commands](../Apple/Shared/Flyover/README.md#static-web-export) share the same registry and profile options.
+[Flyover](Flyover/flyover_export.py) selects one registered method. Its [recording process](Flyover/record.py) calls the [Apple runner](Apple/xcode.py) directly, building just that snapshot bundle with normal renderer settings and reference recording disabled.
+Neither local nor daily recording runs lint.
+If the worker cannot confirm a recording process group has stopped, it keeps the staging directory, reports its path and stops before starting another app.
+Normal tests ignore inherited export variables. The aggregate scheme still runs every snapshot bundle, including the hosted smoke case.
+[Flyover](Flyover/flyover_png.py) accepts non-interlaced grayscale and RGB captures with optional alpha at 8 or 16 bits per channel.
+The [shared PNG reader](png.py) checks dimensions, chunk checksums, scanline filters and the complete compressed stream.
+Each image is limited to 128 MiB encoded and 512 MiB expanded.
 Validation does not reconstruct colors or interpret ancillary metadata. Native captures remain unchanged.
 `flyover_export.py` composes build metadata, hosted capture, artifact validation, and publication.
 `flyover_publication.py` owns staging, destination checks, replacement, and recovery for one generated directory.
 `flyover_manifest.py` validates artifact files and builds their allowlists.
 The pure `flyover_schema.py`, `flyover_canvas.py`, and `flyover_images.py` validators check catalog references, geometry, and image coverage.
 `flyover_schema_values.py` supplies their primitive checks.
-`flyover_artifact_access.py` opens validated files without following replacement links.
+`flyover_artifact_access.py` pins the validated root. [The shared reader](file_access.py) opens individual files beneath it without following replacement links. Where uses the same reader for unpacked backups.
 `flyover_site.py` builds the viewer and runs Astro against an isolated copy.
-Both websites share the root npm workspace and `astro_site.py` launcher.
+Flyover, [Station Type](SubwayMosaic/site.py) and InstallerKit share the root npm workspace and [Astro launcher](Web/astro_site.py).
 
 Flyover publication uses two directory renames, not an atomic exchange.
 Before installation, a failure restores the previous atlas only if the destination is absent.
@@ -137,41 +199,92 @@ If recovery fails or another destination appears, the command retains the backup
 SIGINT and SIGTERM return 130 and 143 after successful recovery. Recovery errors return 1 with diagnostics.
 SIGKILL and power loss do not guarantee automatic recovery.
 
-Filesystem-heavy Ruby generators are require-safe so their behavior can be
-exercised against temporary repositories. `SimulatorRegistry` validates exact
-runtime ownership from captured `simctl` JSON and persists private claims
-atomically; its command-level tests replace `xcrun` rather than touching a
-developer's devices. `FileTransaction` supplies staged multi-path replacement
-with rollback to the icon catalogs. The icon and physical-device selection
-policies are likewise tested with temporary catalogs and captured command
-output rather than tracked assets or devices.
+[`./simulator`](../simulator) prints one UDID and sends boot progress to stderr. The
+[command](Environments/simulator.py) runs on system Python. It resolves one device per physical
+checkout, model and iOS version. `--shared` only looks up an available device by exact name
+on that runtime, which lets isolated workers skip ownership and creation. Add `--no-boot`
+for lookup without booting.
 
-On macOS, `./icons --add` makes 840 × 840 PNGs for Where’s in-app icon picker
-from the 1024 × 1024 system icon artwork. Run `./icons --refresh-previews`
-to regenerate the tracked picker images from the app catalog.
+Use `./simulator --list` to inspect [ownership](Environments/simulator_registry.py) before
+`--delete`, `--recreate` or `--prune`. Preview orphan removal with `--prune --dry-run`.
+Claims live under `~/Library/Application Support/Stuff/simulators`. A claim for a missing
+device prevents a different device with the same name and runtime from being adopted.
+If creating a device succeeds but saving the claim fails, inspect both IDs before retrying.
+A single matching device can be recovered automatically only if no previous claim exists.
 
-`./ide` generates `StuffApps.xcworkspace` at the repository root.
+Commands using the same `TMPDIR` serialize ownership changes with one persistent file per
+checkout. The lock covers changes through the last mutating child. It ends before boot
+and gives no protection during a test run. Avoid cleanup while the checkout is in use.
+[Process tests](Environments/Tests/test_simulator_command.py) use competing callers and a fake `xcrun`.
+
+[Where installation](../Apple/Apps/Where/Guidance/installation.md) uses a fresh
+[physical device list](Environments/device_selection.py) after building. Simulator claims
+play no role in device selection.
+
+### Where icons
+
+[`./icons`](../icons) manages the app catalog, picker previews and manifest.
+The [Where command](../Apple/Apps/Where/Tools/icons.py) supplies paths and, for removal only,
+the names protected by [the same Tuist reader as install](../Apple/Apps/Where/Tools/audiences.py).
+The [catalog](Icons/catalog.py) works independently of the app project. Run from the
+checkout or use absolute image paths.
+
+```sh
+./icons --list
+./icons --add art/ocean.png --name Ocean --dark art/ocean-dark.png --dry-run
+./icons --refresh-previews --dry-run
+./icons --remove ocean --dry-run
+```
+
+Each dry run validates the staged change. Omit `--dry-run` to install, then run `./xcode --no-open`.
+Add and refresh use macOS `sips` to make 840 × 840 picker previews from 1024 × 1024 PNGs.
+Refresh reads the light and dark appearances declared in each app set’s `Contents.json`.
+If a declared image is missing, the previous previews stay in place. `--tinted` is for the app only.
+Removal needs the pinned Tuist even for a preview. Select one ID, display name or app
+asset name ignoring case. A match spanning two entries is ambiguous. Classic and every
+configured primary are protected.
+
+### File replacement and recovery
+
+[`Tools.file_transaction.apply`](file_transaction.py) validates all replacements and removals
+before moving the first destination. It keeps originals beside the targets until the last
+change succeeds. Keep paths stable and run one writer at a time. A series of renames
+does not give concurrent readers an atomic snapshot or recover from power loss.
+
+| Command outcome | Next action |
+| --- | --- |
+| Validation failed or originals restored | Fix the cause and retry. |
+| A restore failed | Inspect each reported destination and saved original. Restore before retrying. |
+| Changes installed but cleanup failed | Keep the new set. Remove the reported leftovers without repeating the change. |
+| An interrupt was deferred until installation finished | Keep the new set and regenerate the project after asset changes. |
+
+### Workspace generation
+
+[`./setup`](../setup) prepares a clone on Mac or Linux. [The setup script](Environments/setup.sh) owns machine tools, Git LFS, dependencies, agent installation and Git hooks. It stops on failure. Rerun it after correcting the issue. Mac setup finishes with `./xcode --no-open`.
+
+[`./xcode`](../xcode) generates `StuffApps.xcworkspace` at the repository root.
 Tuist already generates `Stuff.xcodeproj` there for the local Swift package.
 The app project therefore lives under `Apps/`. The separate project under `Tests/`
 owns the shared test host and the bundles that run inside it.
-`./ide` resolves the native package graph when the manifests or its lockfile change.
+[Workspace generation](Apple/workspace.sh) needs full Xcode, trusted mise configuration and pinned Tuist. Each generation runs `tuist install` first because a missing checkout can leave the lockfile unchanged. This command does not install agent skills or write Git configuration.
 `Tuist/Package.resolved` pins that graph. The root `Package.resolved` also includes
 the host-only architecture tooling. Update the shared dependency pins together.
 
-`InstallerKit/signing_profiles.py` validates registered apps' ad hoc profiles and generates export settings.
-`repository.repository_root` (Python) and `Repository.root` in `repository.rb` (Ruby) find a tool's checkout through its nearest `.git` directory or worktree file.
-Use it for checkout-relative resources instead of fixed parent-directory counts.
-`./signing` calls the shared Fastlane workflow for local maintenance and read-only archives.
+[InstallerKit](InstallerKit/README.md#signing-and-eligibility) checks the generated project and compares each profile with the requested target before export.
+Use [`repository_root`](repository.py) in Python and [`Repository.root`](InstallerKit/Fastlane/checkout.rb) in Fastlane. Both locate the nearest `.git` directory or worktree file from the source file.
+[`./signing`](../signing) uses the controller’s pinned Python even for help. Run `mise install python` in the trusted checkout first. The [Python command](InstallerKit/signing_command.py) parses the request once. Its [private launcher](InstallerKit/signing_lane.py) uses the controller’s frozen Fastlane bundle for local maintenance and read-only archives.
 `./signing setup --app <id>` checks merged registrations, refreshes profiles, and enables the app's distribution variable.
 Add `--pr <number>` to prepare a temporary PR checkout and request publication after setup.
 Setup uses the conventional local API-key JSON path and prompts privately for a missing Match password.
 Use `--dry-run` to check registration and PR eligibility without changing signing assets or GitHub state.
 `Apple/Apps/Where/archive` is its Where-specific convenience wrapper.
-`Gemfile.lock` pins Fastlane and its transitive dependencies, isolated in ignored `vendor/bundle/`. Run `./ide --install --no-open` to install them.
+CircleCI uses [the same Python pin](InstallerKit/signing-python.sh) for preparation. [Cleanup](InstallerKit/README.md#ci-cleanup-failures) must work with system Python alone.
+The [local gemspec](InstallerKit/Fastlane/stuff_signing.gemspec) pins Fastlane. `Gemfile.lock` records the resolved bundle, isolated in ignored `vendor/bundle/`. Run `./setup` to install them.
 [`InstallerKit/`](InstallerKit/README.md) owns shared app registration, publication, build stamping, and install-site generation.
 Its private Python modules use qualified imports under `Tools.InstallerKit`.
 Run their commands from the repository root with `python3 -m Tools.InstallerKit.<module>`.
-Tests use the same module imports without changing Python's search path.
+The [private catalog package](InstallerKit/README.md#website-development) uses relative imports and runs in an isolated interpreter.
+Run `python3 -B -m Tools.InstallerKit.catalog_project test` alongside the regular tool suite to exercise its installed form.
 The [Astro project](../Web/InstallerKit/README.md) owns routes, components, and styles.
 [Where's distribution guide](../Apple/Apps/Where/DISTRIBUTION.md) owns its signing setup and device validation.
 
@@ -183,7 +296,9 @@ Rows sort by the sum of added and deleted lines, largest first. File count break
 
 **App code**, **Tests** and **Tooling** show indented rows when the category spans multiple groups and has more than 50 lines added and deleted combined. For example, 26 additions and 25 deletions qualify even though the net change is +1. Child rows use the same sort order. Only the parent counts contribute to the total.
 
-App code and tests use the module name from the directory above `Sources`, `Tests` or `SnapshotTests` in the diff, so a deleted module still has a name. Sites under `Web/` use the same label for source and tests. Flyover and InstallerKit retain **Flyover Web** and **InstallerKit Site** across historical moves. The editor uses **SubwayMosaic**. Files without a module name, such as `Workspace.swift`, appear under **Other** within the category.
+App code and tests use the module name from the directory above `Sources`, `test`, `Tests` or `SnapshotTests` in the diff, so a deleted module still has a name. For a shipping host under `Apple/Apps/<Product>/App`, the product supplies the name. Where's host and its tests keep the **Where** label across the move. Siblings such as **WhereUI** keep their own names.
+
+Sites under `Web/` use the same label for source and tests. Flyover and InstallerKit retain **Flyover Web** and **InstallerKit Site** across historical moves. The editor uses **SubwayMosaic**. Files without a module name, such as `Workspace.swift`, appear under **Other** within the category.
 
 Tooling uses the group under `Tools/` (such as **CI** or **Reports**), the owning module for module-local tools, or the prototype name under `Prototypes/`. Standalone commands and scripts directly under `Tools/` use their names without file extensions. Dedicated directories such as `.circleci/` use the directory name.
 
@@ -195,44 +310,72 @@ For files under the top-level `Plans/` directory, **Plan revision history** coun
 
 ## Continuous integration
 
-Every push to `main` and every PR directly targeting `main` runs all checks, including for documentation. An earlier result on the same tree has no effect on a new run. A newer commit on a PR can cancel its previous GitHub run. The explicit `NO-CI` title marker suppresses validation on a PR. Both systems evaluate the title when triggered. After removing the marker, push a commit to start fresh checks. Editing the title alone is insufficient. It has no effect on pushes, manual runs or the separate `installable` label.
+[CircleCI](../.circleci/config.yml) runs the full suite on every push to `main` and every PR directly targeting `main`, including documentation changes. Three workflows share the same jobs. **PR validation** tests the proposed merge, **Main validation** the push and **Manual validation** the requested commit. Only **PR validation** qualifies a PR to merge. GitHub also displays individual jobs. Their suffixes distinguish `pull_request`, `push`, `api` and `upper` at the same commit.
 
-| Required check | What must pass |
+The case-insensitive `NO-CI` title marker suppresses both types of PR validation. It gives no passing result. Push a commit after removing it. Editing the title alone is insufficient. It has no effect on main, manual requests or the separate `installable` label.
+
+| CircleCI job | What must pass |
 | --- | --- |
-| Lint & Formatting | Guidance links, ShellCheck, SwiftFormat, SF Symbols, string catalogs and attribution on GitHub macOS |
-| Web Checks & Tests | Python, TypeScript and CSS lint and the lint regression tests on GitHub Linux |
-| Tool Tests | All [tool groups](#testing), RegionKit GIS tests, CircleCI helper tests and the snapshot plan on GitHub macOS, plus every TLA+ concern on Linux |
-| Bumper Bowling | Configuration, rule tests and architecture lint on GitHub macOS |
-| Build & Test (macOS) | Host regressions, optional Mr Review host and Catalyst jobs, and both unsigned installer preflights on GitHub macOS |
-| iOS CI | Both iOS schemes, all [website checks](#web-checks-on-circleci) on CircleCI Macs and the Linux coverage check |
+| `lint-mac` | [Guidance links, Ruby imports, ShellCheck, SwiftFormat, SF Symbols, string catalogs and attribution](lint.py) |
+| `lint-web` | Python, TypeScript and CSS lint on Linux. Full runs also test the lint rules. |
+| `models` | Every TLA+ concern on Linux |
+| `architecture` | Bumper configuration, rule tests and architecture lint |
+| `test-tools` | Direct Swift imports, [Python tool groups](#testing), the [Fastlane suite](InstallerKit/README.md#validation), installed catalog tests, [RegionKit regeneration and GIS](../Apple/Apps/Where/RegionKit/README.md#testing), CircleCI helper tests and the snapshot plan |
+| `test-macos` | CreditKit attribution, Where backup upgrades, Periscope macros, conditional Mr Review host tests and Catalyst build, and both unsigned installer preflights |
+| `test-web` | [All workspaces and browser projects](#web-checks-on-circleci) |
+| `build-ios-tests` → `test-ios` and `snapshot` | [One build](#native-handoff-on-circleci) feeds the unit worker and four snapshot workers. |
+| `verify-validation` | The [Linux verifier](CI/validation.py) matches the public workflow job list, completed checks and native results to the tested commit and configuration. |
 
-[Actions](../.github/workflows/ci.yml) tests GitHub’s proposed merge. For unsigned installer preflights it checks out the exact PR head separately and tries both the controller on main and the proposed controller. No signing secrets enter validation. [CircleCI](../.circleci/config.yml) verifies the PR merge ref’s two parents against the event before checking out the code. A moved ref requires a new run against the current parents.
+Check the first checkout step for the configuration, source, tested commit and ordered parents. The unsigned preflights generate a separate project at the exact source revision (the PR head for PRs) and run both the deployed and proposed controllers against it. Validation receives no signing context. The [workflow tests](CI/Tests/test_ci_workflows.py) read the actual configuration as data and require the full check list, including the verifier.
+
+If a job fails, inspect its output and artifacts. For a complete retry, start a **fresh pipeline** on the current inputs. A partial rerun can inherit work from a different attempt and fail verification.
+
+[Timed CircleCI steps](CI/timeout.py) run under system Python. An expired step sends TERM to its process group and gives writers up to ten seconds to stop before killing survivors. A confirmed timeout returns 124. Even a successful command must leave its group empty. A worker that starts a separate session owns that session’s cleanup.
 
 ### Native handoff on CircleCI
 
-One builder installs the locked site dependencies, generates the projects, inspects Swift dependencies and builds `Stuff-iOS-FullTests` and `StuffSnapshotTests`. The unit worker and four snapshot workers attach the same products. The [manifest](../.circleci/test_artifacts.py) must match the checkout, workflow, Xcode, SDK, architecture, paths and requested schemes before simulator setup.
+One builder installs the locked site dependencies, generates the projects, inspects Swift dependencies and builds `Stuff-iOS-FullTests` and `StuffSnapshotTests`. The unit worker and four snapshot workers attach the same products. The [manifest](Apple/artifacts.py) must match the checkout, workflow, Xcode, SDK, architecture, paths and requested schemes before simulator setup. A rebuild invalidates the old manifest before it changes the products. Consumers use the validated product paths and grouped suite names from that build. To validate both schemes alone, run `python3 -B -m Tools.Apple.artifacts ci-test-build` on the worker.
 
-The unit worker runs every logical unit bundle and enumerates the compiled snapshot scheme. Each [snapshot worker](#snapshot-shard-policy) runs its complete shard. An empty intake reports zero cases without passing an empty filter to `./test`. The [Linux verifier](../.circleci/verify_coverage.py) checks all five JUnit reports against the manifest and the checkout’s inventory. All snapshot workers must belong to one parallel job, separate from the unit job. Missing, duplicated, failed, unexpected or entirely skipped groups fail validation. Inspect the worker’s test results and diagnostics, then the verifier log. Rerun the workflow from the start if a previous attempt’s workspace is stale.
+The unit worker runs every logical unit bundle and enumerates the compiled snapshot scheme. Each [snapshot worker](#snapshot-shard-policy) runs its complete shard. An empty intake reports zero cases without passing an empty filter to `./test`. The [Linux verifier](../.circleci/verify_coverage.py) checks all five JUnit reports against the manifest and the checkout’s inventory. All snapshot workers must belong to one parallel job, separate from the unit job. Missing, duplicated, failed, unexpected or entirely skipped groups fail validation. Inspect the worker’s test results and diagnostics, then the verifier log.
 
 ### Web checks on CircleCI
 
-The [web worker](CI/web_worker.py) installs npm dependencies once, hydrates Mosaic images, and checks and unit-tests all workspaces. It also runs Flyover’s command and loader tests and the `test:browser` script of every workspace that defines one. Playwright uses Flyover’s test server and a production Mosaic build mounted under `/Stuff/subway-tile/`. Every configured project needs a passing case. Inspect JSON reports and traces under the `web` artifact.
+The [web worker](CI/web_worker.py) installs Node, Python and uv through mise and runs `npm ci` once. Workspaces own optional `setup:browser` steps such as [Station Type’s rendering references](../Web/SubwayMosaic/README.md#rendering-snapshots). The worker checks and unit-tests all workspaces, runs the Flyover shell command tests and runs every declared browser suite.
 
-On macOS with mise and Git LFS installed, run `python3 -m Tools.CI.web_worker` at the root to reproduce the job. It replaces `node_modules` with a clean install, binds local ports 4329 and 4398 and prints the results directory. Use [the site commands](#browser-prototypes) for a smaller local check.
+To add a suite, give the npm workspace a `test:browser` script that runs `playwright test`. The worker discovers scripts with `npm query .workspace`. A workspace with `tests/browser/` or `playwright.config.ts` must supply that command. Chromium and WebKit are installed. Add any new engine to the installation step.
+
+CI forbids focused tests and runs two workers per suite. Each project needs a pass in a fresh report. Failed cases, retries and missing results fail the job. Inspect the workspace’s JSON report and traces under the `web` artifact. The 30-minute budget includes checkout. Each command must finish and its process group must stop before the worker trusts its output.
+
+On macOS with mise and Git LFS installed, run `python3 -m Tools.CI.web_worker` at the root to reproduce the job. It replaces `node_modules` with a clean install and prints the results directory. For a smaller check, run [Station Type](../Web/SubwayMosaic/README.md#check-the-editor) or [Flyover](../Web/Flyover/README.md#commands) directly. Each browser suite builds its own site and serves it on a free loopback port inside Playwright.
 
 ### Stacked pull requests
 
-Upper PRs in a stack targeting main get guidance and lint. Tests, including the lint regression tests, wait until a PR directly targets main. After a squash merge, confirm the next PR has new results from both providers against the current base.
+**Upper lint** runs the two basic lint jobs. [The stack checker](../.circleci/verify_stack.py) reads the open stack from GitHub and verifies each merge from main through this layer before checkout. Linux compares its checkout with the Mac’s record. A moved stack or an unavailable public response requires a fresh run.
+
+Merge bottom-up. After promotion, require a fresh **PR validation**. Immediately before merging, use `gh pr view NUMBER --json baseRefName,baseRefOid,headRefOid,potentialMergeCommit` and `gh api repos/kyleve/Stuff/git/commits/MERGE_SHA`. Confirm the PR now targets main. Match the PR number, event time, merge and ordered parents to the new pipeline and checkout log. An older success can still be visible on an unchanged head. If no fresh result arrives, push a new commit and wait for full validation. Stop if an obsolete result satisfies the requirement.
 
 ### Manual full validation
 
-Choose the same branch tip for both providers. Run `gh workflow run ci.yml --ref "$branch"` and trigger CircleCI’s `build-and-test` pipeline via the API with `manual_full_gate=true` and matching configuration and checkout revisions. Check the commit in both runs. The workflows are independent and can start in either order.
+Use an authenticated CircleCI CLI, `gh` and `jq`. The example selects the current branch on GitHub for both configuration and checkout. Check the remote tip before spending credits.
+
+```sh
+branch=$(git branch --show-current)
+git ls-remote origin "refs/heads/$branch"
+project=$(gh variable get INSTALLER_CIRCLECI_PROJECT)
+definition=$(gh variable get INSTALLER_CIRCLECI_PIPELINE)
+request=$(jq -n --arg branch "$branch" --arg id "$definition" '
+  {definition_id: $id, config: {branch: $branch}, checkout: {branch: $branch},
+   parameters: {manual_full_gate: "true"}}')
+circleci api "api/v2/project/$project/pipeline/run" --data "$request"
+```
+
+Check the pipeline ID and the commit logged by **Manual validation**. If the request times out, look for the pipeline before trying again. A manual run cannot satisfy the PR requirement.
 
 ### Weekly CI cost audit
 
 The **Weekly CI cost audit** runs Tuesday at 07:00 New York time. [CircleCI Insights](https://circleci.com/docs/api/v2/index.html#operation/getProjectWorkflowMetrics) can lag by a day. Run `python3 -m Tools.ci_cost` from the root with authenticated `gh` and `circleci` CLIs to preview the last five complete UTC weeks. Run `python3 -m Tools.Testing.tool_tests --group Reports` for offline checks.
 
-[The collector](Reports/ci_cost.py) joins [CircleCI PR events](https://circleci.com/docs/api/v3/#post-apiv3runssearch) to Insights by workflow ID using `INSTALLER_CIRCLECI_PROJECT`. A PR check includes all validation retries in that pipeline, including any older setup or web workflows. GitHub runtime stays separate. See [report definitions](../CI_COST.md#how-to-read-the-weekly-audit) for denominators and time to success.
+[The collector](Reports/ci_cost.py) joins [CircleCI runs across triggers](https://circleci.com/docs/api/v3/#post-apiv3runssearch) to Insights by workflow ID using `INSTALLER_CIRCLECI_PROJECT`. A full PR check includes all its retries and any historical setup or web workflows. Upper lint, extra comparison runs and PR events without workflow evidence stay separate. GitHub runtime stays separate. See [report definitions](../CI_COST.md#how-to-read-the-weekly-audit) for denominators and time to success.
 
 #### Weekly procedure
 
@@ -303,7 +446,13 @@ owns sample selection and publication.
 
 ## Agent guidance tools
 
-`./sync-agents --check` checks guidance without writing, fetching, installing, or staging files.
+Run `./setup` after cloning and after a Python pin change. Help, plain sync and `--git-add` only need Git and standard-library Python.
+Checking, adding, installing and updating skills use [the checkout's locked PyYAML](Python/pyproject.toml).
+Setup and the two CI jobs that need it run `mise exec -- python -EsB -m Tools.Python.prepare`.
+This installs into `Tools/Python/.venv`, verifies the import and retries once if a damaged package needs reinstalling.
+It leaves active environments and [InstallerKit's environment](InstallerKit/catalog_project.py) alone. CI skips external skills.
+
+`./sync-agents --check` reads the prepared environment directly without writing, fetching, installing or staging files.
 It rejects combinations with mutating options. Run ordinary `./sync-agents` to migrate legacy copies and create Claude skill links.
 
 The checker reads tracked and untracked, nonignored repository files through Git.
@@ -313,7 +462,8 @@ Each root instruction file has an 8 KiB limit. Each selected chain has a 28 KiB 
 Each repo-owned skill entry point has a 12 KiB limit. These are UTF-8 byte counts; conditional references are not part of discovery-chain accounting.
 User-level instructions and custom Codex loading settings are outside this repository check.
 
-Skills need valid YAML frontmatter with a nonempty name and description, a matching directory name, and one canonical entry point.
+Skills need UTF-8 YAML frontmatter with a nonempty string name and description, a matching directory name and one canonical entry point.
+Quote dates and avoid aliases, merge references and custom tags. Multiline descriptions work.
 Names must be unique across owned skills and the external manifest. Installed external skills receive layout checks; absent installations are reported and allowed.
 External skill contents have no repository entry-point budget and are not rewritten by the checker.
 
@@ -328,7 +478,7 @@ Legacy generated instructions, skill copies, and incorrect skill links fail vali
 The checker counts canonical instructions and skill names once. Preserved local Claude instructions produce a warning about native discovery.
 User settings, the Claude version, and instructions outside the checkout are not inspected.
 
-`AgentCompatibility` migrates marked generated instructions and matching skill copies through `FileTransaction`.
+[Claude migration](Agents/compatibility.py) moves marked generated instructions and matching skill copies through [the shared transaction](file_transaction.py).
 Its preflight runs before external installation changes canonical content. Unknown entries, differing copies, and linked parents stop migration without deletion.
 Approved copy migrations commit before installation, so later fetch failures remain retryable. Successful migrations remain applied after such failures.
 The new `.claude/skills/` directory contains relative symlinks to `.agents/skills/<name>/`, with no copied skill contents.
@@ -344,35 +494,68 @@ Excluded paths are never traversed or copied. Symlinks elsewhere in the package 
 
 Add, install, and update use the same validation and transactional replacement.
 A failed fetch, copy, validation, or replacement preserves the previous skill.
-When add or update changes the manifest, that change commits with the skill directory.
-Valid existing installations are left alone by `--install`; `--update` explicitly selects newer revisions.
+The skill, its pin and any necessary ignore change commit together. A manifest cannot claim tracked skill files.
+An add cannot replace an existing repo-owned skill.
+A second failed fetch leaves the first installation usable. Retry `--install` for missing or damaged pins, or `--update` for a refresh.
+Both repair invalid layouts even at the same revision. Inspect any reported backups before retrying. Discovery and migration skip recovery files.
+
+Use `--git-add` on the same invocation to stage its manifest and ignore changes. If Git fails, stage the reported paths yourself.
+A later pre-commit sync leaves earlier edits unstaged.
 
 ## Testing
 
-Plain `./test` runs every [model](../Specifications/Where/README.md), architecture and host checks, then all native units and image snapshots. It works without a diff base. The first model run downloads about 350 MB. For one model without a simulator, run `./tla-check -- LaunchLifecycle`.
+Plain `./test` runs every [model](../Specifications/Where/README.md), all host checks, iOS units and snapshots. The first model run downloads about 350 MB. For one model without a simulator, run `./tla-check -- LaunchLifecycle`. Run [lint](#lint) separately.
 
-Use `./test --all` for units, `./test --snapshots` for images and `./test --everything` for both. These explicit scopes, named bundles, `--only` filters, `--architecture-only` and artifact commands leave models to `./tla-check`. [Running tests](../.agents/skills/running-tests/SKILL.md) explains what each scope includes. Where present, `MrReviewHostTests` runs the standalone packages and renderer.
+| Request | Coverage |
+| --- | --- |
+| `./test --everything` | All host checks, units and images |
+| `./test --all` | All host checks and units |
+| `./test --snapshots` | Images and required build inputs |
+| `./test PeriscopeMacrosTests WhereCoreTests` | The Mac macro suite and one iOS bundle |
+| `./test --only WhereCoreTests/BackupServiceTests` | Just the requested suite |
+
+A broad scope replaces earlier names. A subsequent name starts a focused selection. Identifiers from `--only` and one nonempty `--only-file` always run alongside the retained names. With a file, all iOS tests must fit one scheme. Naming a bundle includes every test in it. Explicit scopes and artifact commands leave models to `./tla-check`.
+
+Run the host checks independently from the checkout root with the pinned tools.
+
+```bash
+bash Apple/Shared/Flyover/Tools/Tests/flyover_test.sh
+mise exec -- npm run test:unit --workspace stuff-flyover-site
+python3 -B -m Tools.Testing.run_unittests Apple/Shared/CreditKit/Tools/Tests/Host
+python3 -B -m Tools.Testing.run_unittests Apple/Apps/Where/Tools/Tests/Host
+python3 -B -m Tools.Apple.macros
+```
+
+When `Apple/Apps/MrReview/API/Package.swift` is present, `./test MrReviewHostTests` runs `Apple/Apps/MrReview/Tools/host_tests.py`. Removing the runner fails the check. CI builds Mac Catalyst once the app has Swift sources. The [web worker](CI/web_worker.py) runs the viewer units with all workspaces. The [Mac job](../.circleci/config.yml) requests attribution, backups and macros separately. Use `--skip-host-tests` when another invocation owns these checks.
 
 Full units share a host across grouped library modules. Named bundles and `--only ModuleTests/Suite/test()` keep their logical names. The same identifiers work with `--test-artifacts` from a full build. Suite ownership in the build manifest lets the JUnit exporter and failure reports recover the original module.
 
-Install the site dependencies before these checks, the retained installer tests or snapshot builds:
+Start with `./setup`. For just the general suite on a CI checkout, provide Git LFS and the pinned Python, uv and Node tools. Run `mise exec -- python -EsB -m Tools.Python.prepare` and `mise exec -- npm ci`. The suite works with `MISE_DISABLE_TOOLS=ruby`. If mise is inactive, prefix the commands with `mise exec --`.
 
 ```bash
-mise exec -- npm ci
+Tools/Python/.venv/bin/python -EsB -m Tools.Testing.tool_tests
+Tools/Python/.venv/bin/python -EsB -m Tools.Testing.tool_tests --group CI --group Flyover
 ```
+
+The [general runner](Testing/tool_tests.py) discovers `test_*.py` in `Tools/Tests` (Shared), each `Tools/<group>/Tests` and product commands under `Apple/**/Tools/Tests/Commands`. Repeat `--group` to combine groups. Use `--list` to see the cases and their files. Run one case by qualified name with `-m unittest`. Agents and workflow tests need the prepared YAML dependency. A focused run like `python3 -B -m Tools.Testing.tool_tests --group Reports` needs only system Python. [Command help](Tests/test_public_commands.py) runs `./xcstrings` through Swift on Mac and reports that case as skipped on Linux.
+
+The [catalog project and Fastlane](InstallerKit/README.md#validation) have separate commands. The Fastlane suite runs [Minitest](InstallerKit/Fastlane/run_tests.rb) outside Bundler. Only lane subprocesses use the locked bundle. On Mac `./setup` installs it. In CI run `BUNDLE_PATH=vendor/bundle BUNDLE_FROZEN=true mise exec -- bundle install` first.
 
 ```bash
-python3 -m Tools.Testing.tool_tests
-python3 -m Tools.Testing.tool_tests --group Reports
-python3 -m Tools.Testing.tool_tests --language python
-python3 -m Tools.Testing.tool_tests --language ruby
+python3 -B -m Tools.InstallerKit.catalog_project test
+python3 -B -m Tools.InstallerKit.fastlane_tests
 ```
 
-Without options the runner discovers both languages in `Tools/Tests` (shared), each `Tools/<group>/Tests` and product command tests under `Apple/**/Tools/Tests/Commands`. Repeat `--group` for a union. Run an individual Python case by its qualified name with `python3 -m unittest`. Use `--list` to inspect the inventory without executing cases.
+Run [RegionKit’s ordinary command tests](../Apple/Apps/Where/RegionKit/Tools/Tests/Commands/) with `--group RegionKit`. The [full offline comparison and isolated GIS suite](../Apple/Apps/Where/RegionKit/README.md#testing) run separately in the same CI job.
 
-These Python and Ruby tests must not require Xcode, Java/TLC, networking, or the developer's real
-repository state. Add shared fixtures under `Tools/Tests/Fixtures`; otherwise
-create the smallest useful input in the test's temporary directory.
+Keep portable tests independent of Xcode and Java/TLC. The runner prints the name and reason for each Mac-only skip on Linux, including SwiftSyntax, PlistBuddy and Swift command help. A whole group of skips fails.
+Keep tests offline and independent of the developer’s personal state. Create the smallest useful input in the test’s temporary directory.
+Keep helpers shared by suites in one group under `Tools/<group>/Tests/Support/`.
+For example, the model inventory and capture tests share the [model fixture builder](TLA/Tests/Support/model_fixture.py).
+The [discovery rules](repository.py) also apply inside `Support/`, so reserve `test_*.py` for tests.
+Keep cross-group test services independent of the products that use them. For example, the [CircleCI fake](Testing/circleci_distribution_fixtures.py) accepts a workflow, job and artifact from each suite. [Installer archive helpers](InstallerKit/Tests/Support/archive.py) stay with the installer tests.
+
+The [two fixture launchers](Tests/Fixtures/) preserve the commands used by [npm](../Web/InstallerKit/package.json) and [the native build](../Tests/Project.swift). From Python, import [InstallerKit’s examples](InstallerKit/Examples/) directly. Importing a launcher back into InstallerKit would make the two packages depend on each other.
 
 The install site's image tests run on the pinned iOS simulator:
 
@@ -380,7 +563,7 @@ The install site's image tests run on the pinned iOS simulator:
 ./test ToolsSnapshotTests --review
 ```
 
-Local and CircleCI builds run [the fixture generator](Tests/Fixtures/installer_update_site_snapshots.py) against the production Astro build every time. The bundle loads those pages in offline
+Local and CircleCI builds run [the fixture generator](InstallerKit/Examples/installer_update_site_snapshots.py) against the production Astro build every time. The bundle loads those pages in offline
 `WKWebView` instances through `SnapshotKitTesting.assertHTMLSnapshots`.
 The generator inlines the emitted CSS and artwork for offline capture.
 References cover the main-build homepage, app PR pages, release details, unavailable commit history,

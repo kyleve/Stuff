@@ -1,4 +1,4 @@
-"""Structured scope and reporting support for the public ``./test`` command."""
+"""Progress and failure reporting for the public ``./test`` command."""
 
 import argparse
 import json
@@ -11,49 +11,21 @@ from typing import Callable, Iterable, Mapping, Optional, TextIO
 
 from Tools.Testing.grouped_tests import GROUPED_BUNDLE, GroupedTestSuites
 from Tools.Testing.xcode_results import test_cases
-from Tools.repository import TEST_PROJECT_MANIFEST, repository_root
-from Tools.Testing.test_targets import declarations
-
-
-def snapshot_bundles(project_text: str) -> list[str]:
-    return sorted(
-        name for name in declarations(project_text) if name.endswith("SnapshotTests")
-    )
-
-
-def grouped_filters(identifiers: Iterable[str], suites: GroupedTestSuites) -> list[str]:
-    """Translate logical module selectors for a grouped build without widening coverage."""
-    selected = []
-    for identifier in identifiers:
-        bundle, separator, test = identifier.partition("/")
-        if bundle not in suites.bundles:
-            selected.append(identifier)
-        elif separator:
-            suite = test.partition("/")[0]
-            if suites.owners.get(suite.partition(".")[0]) != bundle:
-                raise ValueError(f"{bundle} has no grouped test suite named {suite!r}")
-            selected.append(f"{GROUPED_BUNDLE}/{test}")
-        else:
-            names = sorted(
-                name for name, owner in suites.owners.items() if owner == bundle
-            )
-            if not names:
-                raise ValueError(f"{bundle} has no grouped test suites")
-            selected.extend(f"{GROUPED_BUNDLE}/{name}" for name in names)
-    return list(dict.fromkeys(selected))
+from Tools.repository import repository_root
 
 
 def failure_report(
     document: Mapping[str, object],
     result_path: str,
-    manifest: Optional[Path] = None,
+    *,
+    grouped: Optional[GroupedTestSuites] = None,
 ) -> str:
     failures = [case for case in test_cases(document) if case.result == "failed"]
     owners = {}
     if any(case.bundle == GROUPED_BUNDLE for case in failures):
         try:
-            owners = GroupedTestSuites.from_manifest_or_repository(
-                repository_root(__file__), manifest
+            owners = (
+                grouped or GroupedTestSuites.from_repository(repository_root(__file__))
             ).owners
         except (OSError, ValueError, subprocess.CalledProcessError) as error:
             print(
@@ -87,7 +59,7 @@ class ProgressReporter:
 
     SUITE = re.compile(r"^[◇✔✘━]\s+Suite (.+?) (started|passed|failed)")
     TEST_STARTED = re.compile(r"^◇\s+Test (?!run\b)(.+?) started")
-    TEST_DONE = re.compile(r"^[✔✘━]\s+Test (?!run\b)(.+?) (passed|failed) after")
+    TEST_DONE = re.compile(r"[✔✘━]\s+Test (?!run\b)(.+?) (passed|failed) after")
     INTERESTING = re.compile(
         r"does not match reference|^error:|Failure collecting|^SNAPSHOT_RETRY |"
         r"\*\* TEST (SUCCEEDED|FAILED) \*\*"
@@ -170,7 +142,9 @@ class ProgressReporter:
             self.current = match.group(1)
             self.emit()
             return
-        match = self.TEST_DONE.match(line)
+        # Simulator logging can interleave a timestamp with Swift Testing's
+        # completion line. Count the marker even when it starts mid-line.
+        match = self.TEST_DONE.search(line)
         if match:
             self.tests += 1
             if match.group(2) == "failed":
@@ -243,19 +217,12 @@ class ProgressReporter:
         else:
             summary += " — nothing ran"
         if self.tests == 0:
-            summary += (
-                "\n    error: this run matched no tests — check the --only identifier "
-                "(Swift Testing filters at Bundle/Suite, not per function)"
-            )
+            summary += "\n    error: this run matched no tests — check the scheme and test identifiers"
         print(summary, file=self.output, flush=True)
-        empty_path = Path(str(self.counts_path) + ".empty")
         if self.tests:
             self.counts_path.write_text(
                 json.dumps({"tests": self.tests, "images": self.images})
             )
-            empty_path.unlink(missing_ok=True)
-        else:
-            empty_path.write_text("1")
 
     def elapsed(self) -> str:
         seconds = int(self.clock() - self.started)
@@ -269,83 +236,24 @@ class ProgressReporter:
 
 def main(arguments: Optional[Iterable[str]] = None) -> int:
     parser = argparse.ArgumentParser()
-    subparsers = parser.add_subparsers(dest="command", required=True)
-
-    subparsers.add_parser("phase-started")
-    timing = subparsers.add_parser("phase-timing")
-    timing.add_argument("phase")
-    timing.add_argument("started", type=int)
-    timing.add_argument("scheme", nargs="?", default="")
-    timing.add_argument("status", nargs="?", type=int, default=0)
-
-    subparsers.add_parser("snapshot-bundles")
-
-    filters = subparsers.add_parser("grouped-filters")
-    filters.add_argument("--manifest", type=Path)
-
-    progress = subparsers.add_parser("progress")
-    progress.add_argument("--heartbeat", type=float, default=15)
-    progress.add_argument("--status-file", type=Path)
-    progress.add_argument("--counts-file", required=True, type=Path)
-    progress.add_argument("--scheme", default="?")
-    progress.add_argument("--count-images", action="store_true")
-
-    failures = subparsers.add_parser("failures")
-    failures.add_argument("--result", required=True)
-    failures.add_argument("--tests-json", required=True, type=Path)
-    failures.add_argument("--manifest", type=Path)
+    parser.add_argument("--heartbeat", type=float, default=15)
+    parser.add_argument("--status-file", type=Path)
+    parser.add_argument("--counts-file", required=True, type=Path)
+    parser.add_argument("--scheme", default="?")
+    parser.add_argument("--count-images", action="store_true")
 
     options = parser.parse_args(arguments)
-    if options.command == "phase-started":
-        print(time.time_ns())
-    elif options.command == "phase-timing":
-        payload = {
-            "phase": options.phase,
-            "seconds": round((time.time_ns() - options.started) / 1_000_000_000, 3),
-            "status": options.status,
-        }
-        if options.scheme:
-            payload["scheme"] = options.scheme
-        print("CI_TIMING " + json.dumps(payload, separators=(",", ":")), flush=True)
-    elif options.command == "snapshot-bundles":
-        project = repository_root(__file__) / TEST_PROJECT_MANIFEST
-        print("\n".join(snapshot_bundles(project.read_text())))
-    elif options.command == "grouped-filters":
-        identifiers = sys.stdin.read().splitlines()
-        try:
-            if options.manifest or any(
-                item.partition("/")[0] != GROUPED_BUNDLE for item in identifiers
-            ):
-                suites = GroupedTestSuites.from_manifest_or_repository(
-                    repository_root(__file__),
-                    options.manifest,
-                    require_manifest=options.manifest is not None,
-                )
-                identifiers = grouped_filters(identifiers, suites)
-            print("\n".join(identifiers))
-        except (OSError, ValueError, subprocess.CalledProcessError) as error:
-            print(error, file=sys.stderr)
-            return 2
-    elif options.command == "progress":
-        ProgressReporter(
-            heartbeat=options.heartbeat,
-            status_path=options.status_file,
-            counts_path=options.counts_file,
-            scheme=options.scheme,
-            is_terminal=sys.stdout.isatty(),
-            count_images=options.count_images,
-            output=sys.stdout,
-        ).run(sys.stdin)
-    elif options.command == "failures":
-        try:
-            with options.tests_json.open() as stream:
-                document = json.load(stream)
-        except (OSError, ValueError):
-            return 0
-        report = failure_report(document, options.result, manifest=options.manifest)
-        if report:
-            print(report)
-    return 0
+    reporter = ProgressReporter(
+        heartbeat=options.heartbeat,
+        status_path=options.status_file,
+        counts_path=options.counts_file,
+        scheme=options.scheme,
+        is_terminal=sys.stdout.isatty(),
+        count_images=options.count_images,
+        output=sys.stdout,
+    )
+    reporter.run(sys.stdin)
+    return 0 if reporter.tests else 1
 
 
 if __name__ == "__main__":

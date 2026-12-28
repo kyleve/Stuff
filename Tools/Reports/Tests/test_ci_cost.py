@@ -12,7 +12,7 @@ import unittest
 from unittest.mock import patch
 
 from Tools.Reports import ci_cost as cost
-from Tools.Reports.ci_cost_circleci import Check
+from Tools.Reports.ci_cost_circleci import Check, OutsideFull
 from Tools.repository import repository_root
 
 
@@ -28,6 +28,24 @@ def fixtures():
 
 
 class CostTests(unittest.TestCase):
+    def test_separate_comparison_lint_and_unknown_events_from_full_checks(self):
+        day = END - cost.WEEK
+        report = "\n".join(
+            cost.pr_summary(
+                START,
+                [
+                    Check(day, 1, 10000, 600, 600),
+                    OutsideFull(day, 1, "Comparison", 12000),
+                    OutsideFull(day, 2, "Upper lint", 100),
+                    OutsideFull(day, 3, "No workflow evidence", None),
+                ],
+            )
+        )
+        self.assertIn("**$6.00 per PR check** and **$6.00 per active PR**", report)
+        self.assertIn("| Comparison | 1 | $7.20 |", report)
+        self.assertIn("| Upper lint | 1 | $0.06 |", report)
+        self.assertIn("| No workflow evidence | 1 | — |", report)
+
     def test_totals_means_volume_and_non_successful_runs(self):
         circle, actions = fixtures()
         sunday = date(2026, 12, 20)
@@ -82,9 +100,15 @@ class CostTests(unittest.TestCase):
 
     def test_no_checks_and_a_free_check_have_different_means(self):
         report = "\n".join(
-            cost.pr_summary(START, [Check(END - 2 * cost.WEEK, 3, 0, 0, 0)])
+            cost.pr_summary(
+                START,
+                [
+                    Check(END - 2 * cost.WEEK, 3, 0, 0, 0),
+                    OutsideFull(END - cost.WEEK, 3, "Upper lint", 100),
+                ],
+            )
         )
-        self.assertIn("No PR checks ran this week.", report)
+        self.assertIn("No full PR checks were recorded this week.", report)
         self.assertNotIn("Highest PR costs", report)
         self.assertIn("| 2026-12-14 | 0 | 0 | $0.00 | — | — | — | — |", report)
         self.assertIn("| 2026-12-07 | 1 | 1 | $0.00 | $0.00 | — | $0.00 | — |", report)
@@ -169,20 +193,16 @@ class CommandTests(unittest.TestCase):
                 cost.subprocess, "check_output", return_value="circleci/org/repo\n"
             ),
             patch.object(
-                cost.ci_cost_circleci, "workflows", return_value=circle
-            ) as read,
-            patch.object(
                 cost.ci_cost_circleci,
-                "pr_checks",
-                return_value=[Check(START, 7, 1000, 240, 240)],
-            ) as checks,
+                "collect",
+                return_value=(circle, [Check(START, 7, 1000, 240, 240)]),
+            ) as read,
             patch.object(cost.ci_cost_actions, "workflows", return_value=actions),
         ):
             clock.now.return_value.date.return_value = date(2026, 12, 27)
             status, output, error = self.invoke()
             self.assertEqual((status, error), (0, ""))
             read.assert_called_once_with(START, END, "circleci/org/repo")
-            checks.assert_called_once_with(START, END, "circleci/org/repo", circle)
             self.assertIn("| 2026-11-16 | 1 | 1 | $0.60 |", output)
             self.assertEqual(self.path.read_text(), self.original)
             self.assertEqual(self.invoke("--write"), (0, "", ""))

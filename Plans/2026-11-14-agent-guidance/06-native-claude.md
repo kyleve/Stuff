@@ -27,7 +27,7 @@ Suppose an old Claude copy matches version A of a skill. If an update installs v
 2. When old skill copies match, replace them with a staged directory of relative links before fetching updates. A later fetch failure leaves those links usable. Retry the failed installation under the [per-skill replacement guarantee](02-installation.md).
 3. After installation, validate the canonical tree and reconcile links with the installed skills. When there were no copies to migrate, this is the first time sync applies changes to Claude files.
 
-Each migration uses [FileTransaction](../../Tools/file_transaction.rb). Sync removes only old generated instructions identified by their first-line marker outside `.claude/`. It preserves handwritten instructions and instruction symlinks. If applying changes fails, the transaction restores the old directory and marked files. Keep recovery material if rollback fails.
+Each migration uses [FileTransaction](https://github.com/kyleve/Stuff/blob/c660aa4f8c3b2cfb0406a49589f6f795316d7340/Tools/file_transaction.rb). Sync removes only old generated instructions identified by their first-line marker outside `.claude/`. It preserves handwritten instructions and instruction symlinks. If applying changes fails, the transaction restores the old directory and marked files. Keep recovery material if rollback fails.
 
 The offline checker tolerates absent local links on a clean checkout. It rejects legacy copies and incorrect links. It cannot inspect outside ancestors, user settings, or the installed Claude version.
 
@@ -41,6 +41,6 @@ The Ruby file inventory, Markdown, guidance, compatibility, skill, installer, sy
 
 ## The Linux setup script also had a retired owner
 
-In a [review comment](https://github.com/kyleve/Stuff/pull/499#discussion_r4576693763), the user pointed out that Cursor was no longer used. The separate rename moved the bootstrap to [Tools/setup-linux.sh](../../Tools/setup-linux.sh), updated the [Codex caller](../../.codex/environments/environment.toml), and removed the unused launcher. Source comparison confirmed the executable body and mode survived. Pinned ShellCheck and static inspection passed. This review did not execute the Linux bootstrap.
+In a [review comment](https://github.com/kyleve/Stuff/pull/499#discussion_r4576693763), the user pointed out that Cursor was no longer used. The separate rename moved the bootstrap to [Tools/setup-linux.sh](https://github.com/kyleve/Stuff/blob/49994d97a51af36668af7cd09c48fcbad21b74e1/Tools/setup-linux.sh), updated the [Codex caller](../../.codex/environments/environment.toml), and removed the unused launcher. Source comparison confirmed the executable body and mode survived. Pinned ShellCheck and static inspection passed. This review did not execute the Linux bootstrap.
 
 [PR #499](https://github.com/kyleve/Stuff/pull/499) merged the migration (`31e50ce0d`) and rename (`90fa9ea7c`). The [review reply](https://github.com/kyleve/Stuff/pull/499#discussion_r4576744748) records the rename. No implementation remains. An older checkout with generated files can use ordinary `./sync-agents` to migrate.

@@ -10,8 +10,9 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, build_opener
 import zipfile
 
-from Tools.InstallerKit.circleci_archive import ArchiveRequest, public_github_fetch
-from Tools.InstallerKit.installer_distribution import is_current
+from Tools.InstallerKit.archive_request import ArchiveRequest
+from Tools.InstallerKit.distribution_checks import approved_state
+from Tools.InstallerKit.github_api import public_github_fetch
 from Tools.circleci_pipeline import (
     ArchiveTimeout,
     ArtifactRedirects,
@@ -26,7 +27,7 @@ WORKFLOW = "Installer Archive"
 JOB = "Archive App"
 ARTIFACT = "installer/app.ipa"
 SUPERSEDED_MAIN = "installer/superseded-main"
-MAX_IPA_BYTES = 2_000_000_000  # GitHub Release asset limit; reject oversized handoffs.
+MAX_IPA_BYTES = 2_000_000_000  # Inclusive download cap, below the release limit.
 
 
 def download_ipa(url, destination, request, token):
@@ -93,13 +94,13 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         request = ArchiveRequest(
-            args.repository,
-            args.app,
-            args.sha,
-            args.channel,
-            args.run,
-            args.attempt,
-            args.feed_url,
+            repository=args.repository,
+            app_id=args.app,
+            sha=args.sha,
+            channel=args.channel,
+            run=args.run,
+            attempt=args.attempt,
+            feed_url=args.feed_url,
         )
         if args.output.exists():
             raise ValueError("Archive destination must not exist")
@@ -108,8 +109,10 @@ def main(argv=None):
         print(f"Waiting for CircleCI archive pipeline {pipeline}", flush=True)
         artifact = wait_for_archive(client, pipeline)
         if artifact == SUPERSEDED_MAIN:
-            if request.channel != "main" or is_current(
-                request.plan, request.repository, public_github_fetch
+            if (
+                request.channel != "main"
+                or approved_state(request.plan, request.repository, public_github_fetch)
+                is not None
             ):
                 raise ValueError("Unexpected superseded marker for the archive request")
             outcome = "superseded"

@@ -7,26 +7,23 @@ tuist = { version = "4.200.5", os = ["macos"] }
 swiftformat = "0.64.7"
 ruby = "3.4.10"
 shellcheck = "0.11.0"
+ripgrep = "16.0.0"
 node = "24.22.0"
 ruff = "0.17.2"
+python = "3.12.16"
+uv = "0.14.0"
 
-[hooks]
-# Fetch the external agent skills as part of installing tools, so a fresh clone
-# gets them without a separate step. They're pinned in
-# .agents/external-skills.json and gitignored, so a checkout alone never has
-# them; this is the seam that makes `mise install` enough on a cloud agent.
-# Idempotent by design — `--install` skips skills already present, and mise runs
-# this hook even when the install itself was a no-op.
-postinstall = "./sync-agents --install"
+# Aqua expects a workflow identity that the uv release no longer always supplies.
+# The GitHub backend verifies the release asset directly.
+[tool_alias.uv]
+backend = "github:astral-sh/uv"
 
 [settings]
 # Keep pinned tools ahead of macOS system tools during login-shell setup.
-# The sync-agents hook resolves Ruby through PATH.
 activate_aggressive = true
 
 # Use mise's precompiled Ruby binaries instead of building from source with
 # ruby-build. Source builds need a full C toolchain plus libyaml/openssl and
-# routinely fail (e.g. the `psych` extension), which would break `./ide
-# --bootstrap` on a fresh Mac. Precompiled is fast and self-contained (and
+# routinely fail (e.g. the `psych` extension), which would break `./setup` on a fresh Mac. Precompiled is fast and self-contained (and
 # becomes mise's default in 2026.8.0).
 ruby.compile = false

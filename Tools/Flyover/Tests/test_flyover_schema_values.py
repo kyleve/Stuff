@@ -22,6 +22,11 @@ class FlyoverSchemaValuesTests(unittest.TestCase):
             "/images/image.png",
             "images/../image.png",
             "assets/image.png",
+            "images/./image.png",
+            "images//image.png",
+            "images/%2e%2e/image.png",
+            "images/image?query.png",
+            "images/image#hash.png",
         ):
             with self.subTest(value=value), self.assertRaises(FlyoverArtifactError):
                 safe_image_path(value)

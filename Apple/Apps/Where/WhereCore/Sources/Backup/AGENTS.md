@@ -17,5 +17,5 @@ Read the [module contract](../../AGENTS.md) and the [repository contract](../../
   (`BackupCoordinatorTests` / `WhereLaunchTests`).
 - **Keep the backup archive strict synthesized `Codable`.** A shape change
   bumps `BackupArchive.currentFormatVersion` and extends
-  [`../Tools/upgrade-backup.rb`](../../../Tools/upgrade-backup.rb). Never add an
+  [Where’s offline migration package](../../../Tools/backup/__init__.py). Never add an
   in-code legacy decode fallback.

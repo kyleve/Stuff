@@ -39,7 +39,7 @@ Start with **Python for new repository policy, orchestration and generators**. M
 | Choice | Effect on present callers | Decision |
 | --- | --- | --- |
 | Continue adding either Python or Ruby freely | Lowest immediate conversion cost. Maintains two places to learn how to start a command, resolve a checkout, replace files and test an integration. | Bound the existing implementations, choose one default for new work. |
-| Convert everything to Python | Leaves Fastlane's Ruby entry points and the custom signing behavior. Rewrites tested installation, artwork and file replacement code before any visible benefit. | Keep Ruby where it works. Port one owner at a time only when an entire integration or language crossing can disappear. |
+| Convert everything to Python | Leaves Fastlane's Ruby entry points and the custom signing behavior. Rewrites tested installation, artwork and file replacement code before any visible benefit. | At 02 we kept working Ruby tools. After [06’s rewrite](06-region-release.md#outcome), the owner chose [a local Fastlane gem and staged Python ports](README.md#where-should-ruby-stop). |
 | Convert everything to Ruby | Moves more existing code and leaves the Python GIS environment or demands a replacement. | Poor fit for the present inventory. |
 | Standardize on Swift or TypeScript for all tools | Good fit for their platforms. A minimal model check or checkout operation would then need the Apple or Node toolchain. | Retain their domain ownership. Revisit a new compiler-facing or web-only tool on its own merits. |
 
@@ -47,7 +47,7 @@ Start with **Python for new repository policy, orchestration and generators**. M
 
 Use [Python's `src/` layout](https://packaging.python.org/en/latest/discussions/src-layout-vs-flat-layout/) and [locked, non-editable sync](https://docs.astral.sh/uv/concepts/projects/sync/) in consumer checks. A workspace lock covers joint resolution, and a worktree-local environment is convenient for development. A single environment containing every package hides missing declarations. Use a fresh environment per checked consumer. Dependencies of dependencies can still be imported, so enforce direct imports separately where needed. Keep the pinned GIS environment separate until both native wheels and data replay are demonstrated.
 
-Use a gemspec's [runtime dependencies](https://guides.rubygems.org/specification-reference/#add_runtime_dependency) and a consumer Gemfile with local path sources. Build the gem and also check what the installed files contain. A path gem can read files absent from a packaged gem. Keep signing's Fastlane lock separate from ordinary developer tests. Evaluate executable manifests only on unprivileged workers or from the trusted controller revision.
+Use a gemspec's [runtime dependencies](https://guides.rubygems.org/specification-reference/#add_runtime_dependency) and a consumer Gemfile with local path sources. Build the gem and also check what the installed files contain. A path gem can read files absent from a packaged gem. Keep signing's Fastlane lock separate from ordinary developer tests. Evaluate executable manifests only on unprivileged workers or from the trusted controller revision. [The Fastlane trial](README.md#what-did-the-fastlane-gem-prove) reproduced both a missing file and a reverse import on the pinned stack.
 
 ## Cost is an outcome
 

@@ -8,9 +8,8 @@ from unittest.mock import patch
 from Tools.Testing.test_runner import (
     ProgressReporter,
     failure_report,
-    grouped_filters,
-    snapshot_bundles,
 )
+from Tools.Testing.test_targets import snapshot_bundles
 
 
 class Clock:
@@ -30,7 +29,7 @@ class TestRunnerTests(unittest.TestCase):
             owners={"Writes": "CoreTests", "Reads": "CoreTests", "Views": "UITests"},
         )
         self.assertEqual(
-            grouped_filters(
+            suites.filters(
                 [
                     "CoreTests",
                     "UITests/Views/Nested/works()",
@@ -38,7 +37,6 @@ class TestRunnerTests(unittest.TestCase):
                     "HostTests/Separate",
                     "CoreTests/Reads",
                 ],
-                suites,
             ),
             [
                 "GroupedLibraryTests/Reads",
@@ -49,7 +47,7 @@ class TestRunnerTests(unittest.TestCase):
             ],
         )
         with self.assertRaisesRegex(ValueError, "CoreTests has no grouped test suite"):
-            grouped_filters(["CoreTests/Views"], suites)
+            suites.filters(["CoreTests/Views"])
 
     def test_progress_uses_images_without_a_cached_test_total(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -88,7 +86,7 @@ class TestRunnerTests(unittest.TestCase):
                 [
                     '◇ Suite "Readable suite" started.',
                     '◇ Test "Stores the wrapped value" started.',
-                    '✔ Test "Stores the wrapped value" passed after 0.001 seconds.',
+                    '2026-12-26 23:39:✔ Test "Stores the wrapped value" passed after 0.001 seconds.',
                     "\u200b✔ Test values(_:) with 200 test cases passed after 0.064 seconds.",
                     "━ Test expectedIssue() passed after 0.075 seconds with 1 known issue.",
                     "\u200b━ Test retry(_:) with 2 test cases passed after 0.069 seconds with 2 known issues.",
@@ -241,7 +239,7 @@ class TestRunnerTests(unittest.TestCase):
             self.assertIn("\r\033[K", output.getvalue())
             self.assertIn("works()", output.getvalue())
 
-    def test_progress_marks_an_empty_filter_and_clears_it_after_tests_run(self):
+    def test_empty_run_reports_the_filter_problem_without_caching_zero(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             counts = root / "counts.json"
@@ -257,7 +255,7 @@ class TestRunnerTests(unittest.TestCase):
                 clock=Clock(),
             )
             empty.finish()
-            self.assertTrue(Path(str(counts) + ".empty").exists())
+            self.assertFalse(counts.exists())
             self.assertIn("this run matched no tests", output.getvalue())
 
             passing = ProgressReporter(
@@ -273,7 +271,6 @@ class TestRunnerTests(unittest.TestCase):
             passing.consume("◇ Test works() started")
             passing.consume("✔ Test works() passed after 0.001 seconds")
             passing.finish()
-            self.assertFalse(Path(str(counts) + ".empty").exists())
             self.assertEqual(json.loads(counts.read_text()), {"tests": 1, "images": 0})
 
     def test_failure_report_preserves_suite_level_rerun_identifier(self):
@@ -340,13 +337,10 @@ class TestRunnerTests(unittest.TestCase):
             ]
         }
         inventory = GroupedTestSuites({"CoreTests"}, {"standalone()": "CoreTests"})
-        with patch.object(
-            GroupedTestSuites, "from_manifest_or_repository", return_value=inventory
-        ):
-            report = failure_report(document, "/tmp/grouped.xcresult")
+        report = failure_report(document, "/tmp/grouped.xcresult", grouped=inventory)
         self.assertIn("./test --only 'CoreTests/standalone()'", report)
         self.assertEqual(
-            grouped_filters(["CoreTests/standalone()"], inventory),
+            inventory.filters(["CoreTests/standalone()"]),
             ["GroupedLibraryTests/standalone()"],
         )
 

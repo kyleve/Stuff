@@ -212,7 +212,8 @@ let project = Project(
             name: "InstallerKitTests",
             bundleIdSuffix: "installerkit",
             productDependency: "InstallerKit",
-            sources: .paths(["//Apple/Shared/InstallerKit/Tests/**"]),
+            sources: .paths(["//Apple/Shared/InstallerKit/Tests/**/*.swift"]),
+            resources: [.glob(pattern: "//Apple/Shared/InstallerKit/Tests/Fixtures/*.json")],
         ),
         unitTests(
             name: "WhereCoreTests",

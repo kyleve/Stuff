@@ -4,12 +4,17 @@ on:
   schedule:
     - cron: '23 9 * * *'
   workflow_dispatch:
+    inputs:
+      recover_app:
+        description: "Optional registered app ID to finish a verified draft on current main"
+        type: string
+        default: ""
 
 permissions:
   contents: write
   actions: write
 
-# Only one full bundle can publish at a time. Failed captures retain the prior release.
+# Serialize reservation, publication and manual recovery. Never rerun a Mac job directly.
 concurrency:
   group: flyover-daily
   cancel-in-progress: false
@@ -22,14 +27,17 @@ jobs:
     env:
       PYTHONDONTWRITEBYTECODE: '1'
     steps:
+      # Bind the recording to this run. The controller checks that main still
+      # points here before starting the worker and before each publication.
       - uses: actions/checkout@v7
         with:
-          ref: main
+          ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Capture on CircleCI and publish the verified bundle
+      - name: Publish verified captures or finish one existing draft
         env:
           GH_TOKEN: ${{ github.token }}
+          RECOVER_APP: ${{ inputs.recover_app }}
           CIRCLECI_TOKEN: ${{ secrets.INSTALLER_CIRCLECI_TOKEN }}
           CIRCLECI_PROJECT: ${{ vars.INSTALLER_CIRCLECI_PROJECT }}
           CIRCLECI_PIPELINE: ${{ vars.INSTALLER_CIRCLECI_PIPELINE }}
-        run: python3 -m Tools.Flyover.flyover_distribution --sha "$(git rev-parse HEAD)"
+        run: python3 -m Tools.Flyover.flyover_distribution --sha "$(git rev-parse HEAD)" --recover "$RECOVER_APP"

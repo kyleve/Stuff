@@ -20,7 +20,7 @@ extension SoftwareCredit {
 }
 
 enum SampleReport {
-    /// The JSON shape `generate-attribution.rb` writes. Kept as a literal rather
+    /// The JSON shape `./attribution` writes. Kept as a literal rather
     /// than round-tripped from an encoder so a change to the Swift types that
     /// silently breaks the wire format fails a test.
     static let json = """

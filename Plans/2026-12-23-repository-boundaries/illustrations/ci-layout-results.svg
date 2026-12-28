@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="636" height="542" viewBox="0 0 636 542" role="img" aria-labelledby="title desc">
+  <title id="title">Minutes until the full validation run passed</title>
+  <desc id="desc">First round. A finished in 20:12. B finished in 14:18. C finished in 13:10. Repeat in reverse order. A finished in 18:45. B finished in 14:40. C finished in 13:04. Each run used the same source and tests. Orange shows Git checkout on the builder and the final coverage job.</desc>
+  <rect width="636" height="542" rx="14" fill="#f5f8fb"/>
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+    <text x="21" y="35" fill="#172f46" font-size="26" font-weight="bold" text-anchor="start">Time to the last passing check</text>
+    <text x="21" y="64" fill="#465e71" font-size="18" font-weight="normal" text-anchor="start">Minutes from manual dispatch on the same proposed merge</text>
+    <rect x="21" y="85" width="16" height="16" rx="2" fill="#7a879b"/>
+    <text x="44" y="99" fill="#172f46" font-size="17" font-weight="normal" text-anchor="start">Start</text>
+    <rect x="121" y="85" width="16" height="16" rx="2" fill="#bf5424"/>
+    <text x="144" y="99" fill="#172f46" font-size="17" font-weight="normal" text-anchor="start">Git checkout</text>
+    <rect x="292" y="85" width="16" height="16" rx="2" fill="#285b84"/>
+    <text x="315" y="99" fill="#172f46" font-size="17" font-weight="normal" text-anchor="start">iOS build</text>
+    <rect x="423" y="85" width="16" height="16" rx="2" fill="#107468"/>
+    <text x="446" y="99" fill="#172f46" font-size="17" font-weight="normal" text-anchor="start">Tests &amp; verification</text>
+    <text x="21" y="135" fill="#172f46" font-size="18" font-weight="bold" text-anchor="start">First round</text>
+    <path d="M121 145V278" stroke="#ccd9e0" stroke-width="1.35" stroke-dasharray="3 3"/>
+    <text x="207.6" y="135" fill="#455e74" font-size="16" font-weight="normal" text-anchor="middle">5</text>
+    <path d="M207.6 145V278" stroke="#ccd9e0" stroke-width="1.35" stroke-dasharray="3 3"/>
+    <text x="294.2" y="135" fill="#455e74" font-size="16" font-weight="normal" text-anchor="middle">10</text>
+    <path d="M294.2 145V278" stroke="#8197a9" stroke-width="1.35" stroke-dasharray="3 3"/>
+    <text x="380.8" y="135" fill="#455e74" font-size="16" font-weight="normal" text-anchor="middle">15</text>
+    <path d="M380.8 145V278" stroke="#8197a9" stroke-width="1.35" stroke-dasharray="3 3"/>
+    <text x="467.4" y="135" fill="#455e74" font-size="16" font-weight="normal" text-anchor="middle">20</text>
+    <path d="M467.4 145V278" stroke="#ccd9e0" stroke-width="1.35" stroke-dasharray="3 3"/>
+    <text x="554" y="135" fill="#455e74" font-size="16" font-weight="normal" text-anchor="middle">25</text>
+    <path d="M554 145V278" stroke="#ccd9e0" stroke-width="1.35" stroke-dasharray="3 3"/>
+    <text x="21" y="175" fill="#172f46" font-size="18" font-weight="bold" text-anchor="start">A  Today</text>
+    <rect x="121" y="155" width="12.25" height="26" rx="0" fill="#7a879b"/>
+    <rect x="133.25" y="155" width="83.91" height="26" rx="0" fill="#bf5424"/>
+    <rect x="217.16" y="155" width="67.75" height="26" rx="0" fill="#285b84"/>
+    <rect x="284.9" y="155" width="179.99" height="26" rx="0" fill="#107468"/>
+    <rect x="464.89" y="155" width="1.31" height="26" rx="0" fill="#bf5424"/>
+    <rect x="466.2" y="155" width="4.8" height="26" rx="0" fill="#107468"/>
+    <text x="566" y="175" fill="#172f46" font-size="19" font-weight="bold" text-anchor="start">20:12</text>
+    <text x="21" y="218" fill="#172f46" font-size="18" font-weight="bold" text-anchor="start">B  Move</text>
+    <rect x="121" y="198" width="12.02" height="26" rx="0" fill="#7a879b"/>
+    <rect x="133.02" y="198" width="3.19" height="26" rx="0" fill="#bf5424"/>
+    <rect x="136.21" y="198" width="71.9" height="26" rx="0" fill="#285b84"/>
+    <rect x="208.11" y="198" width="154.23" height="26" rx="0" fill="#107468"/>
+    <rect x="362.34" y="198" width="1.35" height="26" rx="0" fill="#bf5424"/>
+    <rect x="363.69" y="198" width="4.9" height="26" rx="0" fill="#107468"/>
+    <text x="566" y="218" fill="#172f46" font-size="19" font-weight="bold" text-anchor="start">14:18</text>
+    <text x="21" y="261" fill="#172f46" font-size="18" font-weight="bold" text-anchor="start">C  Split</text>
+    <rect x="121" y="241" width="16.7" height="26" rx="0" fill="#7a879b"/>
+    <rect x="137.7" y="241" width="2.41" height="26" rx="0" fill="#bf5424"/>
+    <rect x="140.11" y="241" width="70" height="26" rx="0" fill="#285b84"/>
+    <rect x="210.11" y="241" width="133.05" height="26" rx="0" fill="#107468"/>
+    <rect x="343.15" y="241" width="1.2" height="26" rx="0" fill="#bf5424"/>
+    <rect x="344.35" y="241" width="4.82" height="26" rx="0" fill="#107468"/>
+    <text x="566" y="261" fill="#172f46" font-size="19" font-weight="bold" text-anchor="start">13:10</text>
+    <text x="21" y="306" fill="#172f46" font-size="18" font-weight="bold" text-anchor="start">Repeat in reverse order</text>
+    <path d="M121 316V449" stroke="#ccd9e0" stroke-width="1.35" stroke-dasharray="3 3"/>
+    <path d="M207.6 316V449" stroke="#ccd9e0" stroke-width="1.35" stroke-dasharray="3 3"/>
+    <text x="294.2" y="306" fill="#455e74" font-size="16" font-weight="normal" text-anchor="middle">10</text>
+    <path d="M294.2 316V449" stroke="#8197a9" stroke-width="1.35" stroke-dasharray="3 3"/>
+    <text x="380.8" y="306" fill="#455e74" font-size="16" font-weight="normal" text-anchor="middle">15</text>
+    <path d="M380.8 316V449" stroke="#8197a9" stroke-width="1.35" stroke-dasharray="3 3"/>
+    <text x="467.4" y="306" fill="#455e74" font-size="16" font-weight="normal" text-anchor="middle">20</text>
+    <path d="M467.4 316V449" stroke="#ccd9e0" stroke-width="1.35" stroke-dasharray="3 3"/>
+    <text x="554" y="306" fill="#455e74" font-size="16" font-weight="normal" text-anchor="middle">25</text>
+    <path d="M554 316V449" stroke="#ccd9e0" stroke-width="1.35" stroke-dasharray="3 3"/>
+    <text x="21" y="346" fill="#172f46" font-size="18" font-weight="bold" text-anchor="start">A  Today</text>
+    <rect x="121" y="326" width="12.22" height="26" rx="0" fill="#7a879b"/>
+    <rect x="133.22" y="326" width="2.85" height="26" rx="0" fill="#bf5424"/>
+    <rect x="136.07" y="326" width="63.58" height="26" rx="0" fill="#285b84"/>
+    <rect x="199.65" y="326" width="168.2" height="26" rx="0" fill="#107468"/>
+    <rect x="367.86" y="326" width="72.83" height="26" rx="0" fill="#bf5424"/>
+    <rect x="440.69" y="326" width="4.96" height="26" rx="0" fill="#107468"/>
+    <text x="566" y="346" fill="#172f46" font-size="19" font-weight="bold" text-anchor="start">18:45</text>
+    <text x="21" y="389" fill="#172f46" font-size="18" font-weight="bold" text-anchor="start">B  Move</text>
+    <rect x="121" y="369" width="13.03" height="26" rx="0" fill="#7a879b"/>
+    <rect x="134.03" y="369" width="2.84" height="26" rx="0" fill="#bf5424"/>
+    <rect x="136.87" y="369" width="64.2" height="26" rx="0" fill="#285b84"/>
+    <rect x="201.07" y="369" width="166.13" height="26" rx="0" fill="#107468"/>
+    <rect x="367.19" y="369" width="1.44" height="26" rx="0" fill="#bf5424"/>
+    <rect x="368.64" y="369" width="6.38" height="26" rx="0" fill="#107468"/>
+    <text x="566" y="389" fill="#172f46" font-size="19" font-weight="bold" text-anchor="start">14:40</text>
+    <text x="21" y="432" fill="#172f46" font-size="18" font-weight="bold" text-anchor="start">C  Split</text>
+    <rect x="121" y="412" width="12.46" height="26" rx="0" fill="#7a879b"/>
+    <rect x="133.46" y="412" width="3.41" height="26" rx="0" fill="#bf5424"/>
+    <rect x="136.87" y="412" width="63.09" height="26" rx="0" fill="#285b84"/>
+    <rect x="199.95" y="412" width="140.91" height="26" rx="0" fill="#107468"/>
+    <rect x="340.86" y="412" width="1.17" height="26" rx="0" fill="#bf5424"/>
+    <rect x="342.03" y="412" width="5.31" height="26" rx="0" fill="#107468"/>
+    <text x="566" y="432" fill="#172f46" font-size="19" font-weight="bold" text-anchor="start">13:04</text>
+    <text x="21" y="495" fill="#435c6e" font-size="17" font-weight="normal" text-anchor="start">B moves four Mac jobs to CircleCI. C also adds three test Macs.</text>
+    <text x="21" y="521" fill="#435c6e" font-size="17" font-weight="normal" text-anchor="start">Orange shows checkout on the builder and final coverage job.</text>
+  </g>
+</svg>

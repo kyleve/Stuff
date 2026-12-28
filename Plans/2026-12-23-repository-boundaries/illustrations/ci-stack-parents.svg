@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="728" height="357" viewBox="0 0 728 357" role="img" aria-labelledby="title desc">
+<title id="title">Three real merges in stack 837</title>
+<desc id="desc">GitHub combines main and the head of PR 835. The resulting merge and the head of 836 are the parents of the next merge. GitHub repeats that step for 838. Arrows from the left show first parents. The vertical arrows show second parents.</desc>
+<g font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+<rect x="0" y="0" width="728" height="357" rx="12" fill="#f5f8fb" stroke="none" stroke-width="2"/>
+<text x="19" y="36" font-size="26" text-anchor="start" font-weight="700" fill="#162e44">Which commit does GitHub test?</text>
+<text x="709" y="35" font-size="17" text-anchor="end" font-weight="500" fill="#465e71">Stack 837 · Dec 28</text>
+<text x="19" y="67" font-size="19" text-anchor="start" font-weight="500" fill="#465e71">Each merge takes its first parent from the left and its second from above.</text>
+<rect x="13" y="90" width="150" height="65" rx="9" fill="#e8eef5" stroke="none" stroke-width="2"/>
+<text x="88" y="117" font-size="19" text-anchor="middle" font-weight="700" fill="#1f578c">PR heads</text>
+<text x="88" y="140" font-size="16" text-anchor="middle" font-weight="500" fill="#465e71">Layers 1 to 3</text>
+<rect x="13" y="191" width="150" height="65" rx="9" fill="#e8eef5" stroke="none" stroke-width="2"/>
+<text x="88" y="217" font-size="19" text-anchor="middle" font-weight="700" fill="#162e44">main</text>
+<text x="88" y="241" font-size="19" text-anchor="middle" font-weight="500" fill="#162e44" font-family="Menlo, Consolas, monospace">459335479</text>
+<rect x="197" y="90" width="150" height="65" rx="9" fill="#e2effb" stroke="none" stroke-width="2"/>
+<text x="272" y="116" font-size="19" text-anchor="middle" font-weight="700" fill="#1f578c">#835 head</text>
+<text x="272" y="140" font-size="19" text-anchor="middle" font-weight="500" fill="#162e44" font-family="Menlo, Consolas, monospace">e06fa8dcd</text>
+<rect x="197" y="191" width="150" height="65" rx="9" fill="#dcf3e9" stroke="#116552" stroke-width="2"/>
+<text x="272" y="217" font-size="19" text-anchor="middle" font-weight="700" fill="#116552">#835 merge</text>
+<text x="272" y="241" font-size="19" text-anchor="middle" font-weight="500" fill="#162e44" font-family="Menlo, Consolas, monospace">a874b4617</text>
+<path d="M272 157L272 186" fill="none" stroke="#1f578c" stroke-width="3"/>
+<path d="M272 188l-6 -9h12Z" fill="#1f578c"/>
+<path d="M165 224L192 224" fill="none" stroke="#116552" stroke-width="3"/>
+<path d="M194 224l-9 -6v12Z" fill="#116552"/>
+<rect x="381" y="90" width="150" height="65" rx="9" fill="#e2effb" stroke="#1f578c" stroke-width="2"/>
+<text x="456" y="116" font-size="19" text-anchor="middle" font-weight="700" fill="#1f578c">#836 head</text>
+<text x="456" y="140" font-size="19" text-anchor="middle" font-weight="500" fill="#162e44" font-family="Menlo, Consolas, monospace">87046123b</text>
+<rect x="381" y="191" width="150" height="65" rx="9" fill="#dcf3e9" stroke="none" stroke-width="2"/>
+<text x="456" y="217" font-size="19" text-anchor="middle" font-weight="700" fill="#116552">#836 merge</text>
+<text x="456" y="241" font-size="19" text-anchor="middle" font-weight="500" fill="#162e44" font-family="Menlo, Consolas, monospace">5c401823f</text>
+<path d="M456 157L456 186" fill="none" stroke="#1f578c" stroke-width="3"/>
+<path d="M456 188l-6 -9h12Z" fill="#1f578c"/>
+<path d="M349 224L376 224" fill="none" stroke="#116552" stroke-width="3"/>
+<path d="M378 224l-9 -6v12Z" fill="#116552"/>
+<rect x="565" y="90" width="150" height="65" rx="9" fill="#e2effb" stroke="none" stroke-width="2"/>
+<text x="640" y="116" font-size="19" text-anchor="middle" font-weight="700" fill="#1f578c">#838 head</text>
+<text x="640" y="140" font-size="19" text-anchor="middle" font-weight="500" fill="#162e44" font-family="Menlo, Consolas, monospace">ee466eb53</text>
+<rect x="565" y="191" width="150" height="65" rx="9" fill="#dcf3e9" stroke="none" stroke-width="2"/>
+<text x="640" y="217" font-size="19" text-anchor="middle" font-weight="700" fill="#116552">#838 merge</text>
+<text x="640" y="241" font-size="19" text-anchor="middle" font-weight="500" fill="#162e44" font-family="Menlo, Consolas, monospace">72b65d31e</text>
+<path d="M640 157L640 186" fill="none" stroke="#1f578c" stroke-width="3"/>
+<path d="M640 188l-6 -9h12Z" fill="#1f578c"/>
+<path d="M533 224L560 224" fill="none" stroke="#116552" stroke-width="3"/>
+<path d="M562 224l-9 -6v12Z" fill="#116552"/>
+<rect x="13" y="272" width="702" height="72" rx="9" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="26" y="300" font-size="19" text-anchor="start" font-weight="700" fill="#162e44">PR #836 targets #835’s head. Check each pair back to main.</text>
+<text x="26" y="328" font-size="19" text-anchor="start" font-weight="500" fill="#465e71">The first parent of #836’s test merge is #835’s test merge.</text>
+</g>
+</svg>

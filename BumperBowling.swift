@@ -43,8 +43,8 @@ let bumper = BumperProject {
         "Apple/Apps/Where/WhereUI/Tests"
         "Apple/Apps/Where/WhereIntents/Sources"
         "Apple/Apps/Where/WhereIntents/Tests"
-        "Apple/Apps/Where/Where/Sources"
-        "Apple/Apps/Where/Where/Tests"
+        "Apple/Apps/Where/App/Sources"
+        "Apple/Apps/Where/App/Tests"
         "Apple/Apps/Where/WhereWidgets/Sources"
         "Apple/Apps/Where/WhereShareExtension/Sources"
         "Apple/Apps/Where/RegionViewer/Sources"
@@ -92,7 +92,7 @@ let bumper = BumperProject {
             Owns("Apple/Apps/Where/WhereWidgetUI/Tests")
             Owns("Apple/Apps/Where/WhereUI/Tests")
             Owns("Apple/Apps/Where/WhereIntents/Tests")
-            Owns("Apple/Apps/Where/Where/Tests")
+            Owns("Apple/Apps/Where/App/Tests")
             MayDependOn(
                 .periscope,
                 .installerKit,
@@ -164,7 +164,7 @@ let bumper = BumperProject {
         }
 
         Component(.app) {
-            Owns("Apple/Apps/Where/Where/Sources")
+            Owns("Apple/Apps/Where/App/Sources")
             Modules("Where")
             MayDependOn(.periscope, .installerKit, .regionKit, .whereCore, .whereUI, .whereIntents)
             Applies(.whereHostLayer)

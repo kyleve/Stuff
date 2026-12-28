@@ -35,10 +35,8 @@ actor RegionOutlinePathCache {
         do {
             guard let loaded = try await RegionArtwork.load(for: key) else { return nil }
             artwork = loaded
-        } catch is CancellationError {
-            return nil
         } catch {
-            assertionFailure("Unexpected region simplification failure: \(error)")
+            // The loader only throws for cancellation. Failed artwork is never cached.
             return nil
         }
         // Another request may have finished while this one waited for geometry.

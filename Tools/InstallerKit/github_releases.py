@@ -3,26 +3,36 @@
 import hashlib
 import json
 import re
+from typing import Optional
 from urllib.request import Request
 
 from Tools.InstallerKit.github_api import API_VERSION, request_json
-from Tools.InstallerKit.installer_apps import validate_app_id
+from Tools.InstallerKit.Catalog.src.installer_catalog.installation import (
+    asset_url,
+    release_tag,
+)
 
 
-def release_tag(app_id, channel, identifier):
-    validate_app_id(app_id)
-    if not re.fullmatch(r"main|pr-[1-9][0-9]*", channel):
-        raise ValueError("Invalid distribution channel")
-    for key in ("run", "attempt"):
-        if type(identifier[key]) is not int or identifier[key] < 1:
-            raise ValueError("A positive GitHub run ID and attempt are required")
-    return f"installer-{app_id}-{channel}-{identifier['run']}-{identifier['attempt']}"
+MAX_IPA_BYTES = 2 * 1024**3  # The release size must be strictly below this limit.
 
 
-def asset_url(repository, app_id, channel, identifier):
-    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
-        raise ValueError("Invalid GitHub repository")
-    return f"https://github.com/{repository}/releases/download/{release_tag(app_id, channel, identifier)}/app.ipa"
+def validate_ipa_size(size):
+    if not 0 < size < MAX_IPA_BYTES:
+        raise ValueError("Release IPA must be nonempty and smaller than 2 GiB")
+
+
+def _verified_release_id(release, tag, body):
+    if (
+        release.get("tag_name") != tag
+        or release.get("body") != body
+        or release.get("prerelease") is not True
+        or type(release.get("draft")) is not bool
+    ):
+        raise ValueError("Existing release does not match this build")
+    release_id = release.get("id")
+    if type(release_id) is not int or release_id < 1:
+        raise ValueError("Invalid GitHub release identity")
+    return release_id
 
 
 class GitHubReleases:
@@ -61,6 +71,15 @@ class GitHubReleases:
             allow_missing=allow_missing,
         )
 
+    def _listing(self, path):
+        # Only an actual list can establish that a previous write is missing.
+        items = self.request("GET", path)
+        if not isinstance(items, list) or any(
+            not isinstance(item, dict) for item in items
+        ):
+            raise ValueError("Invalid GitHub release or asset listing")
+        return items
+
     def find(self, tag):
         release = self.request("GET", f"/releases/tags/{tag}", allow_missing=True)
         if release is not None:
@@ -69,8 +88,14 @@ class GitHubReleases:
         # an interrupted upload without creating duplicate releases.
         page = 1
         while True:
-            releases = self.request("GET", f"/releases?per_page=100&page={page}")
-            matches = [release for release in releases if release["tag_name"] == tag]
+            releases = self._listing(f"/releases?per_page=100&page={page}")
+            matches = []
+            for release in releases:
+                listed_tag = release.get("tag_name")
+                if not isinstance(listed_tag, str):
+                    raise ValueError("Invalid tag in GitHub release listing")
+                if listed_tag == tag:
+                    matches.append(release)
             if len(matches) > 1:
                 raise ValueError("Multiple releases use this build tag")
             if matches:
@@ -79,15 +104,18 @@ class GitHubReleases:
                 return None
             page += 1
 
-    def publish(self, ipa, app_id, channel, identifier, source_sha, notes):
+    def publish(
+        self, contents: bytes, app_id, channel, identifier, source_sha, notes
+    ) -> Optional[str]:
+        """Return the verified URL, or skip a main build superseded before tagging."""
         tag = release_tag(app_id, channel, identifier)
         expected_url = asset_url(self.repository, app_id, channel, identifier)
         if not re.fullmatch(r"[0-9a-f]{40}", source_sha):
             raise ValueError("Invalid build commit")
-        size = ipa.stat().st_size
-        if not 0 < size < 2 * 1024**3:
-            raise ValueError("Release IPA must be nonempty and smaller than 2 GiB")
-        contents = ipa.read_bytes()
+        if not isinstance(contents, bytes):
+            raise TypeError("Release IPA must be immutable bytes")
+        size = len(contents)
+        validate_ipa_size(size)
         digest = "sha256:" + hashlib.sha256(contents).hexdigest()
         repository = self.request("GET", "")
         if (
@@ -107,6 +135,10 @@ class GitHubReleases:
             controller_sha = self.request("GET", "/git/ref/heads/main")["object"]["sha"]
             if not re.fullmatch(r"[0-9a-f]{40}", controller_sha):
                 raise ValueError("Invalid controller commit")
+            # Main can advance between source approval and the tag lookup. Only a
+            # PR build may have a source that differs from its trusted tag target.
+            if channel == "main" and controller_sha != source_sha:
+                return None
             release = self.request(
                 "POST",
                 "/releases",
@@ -120,18 +152,8 @@ class GitHubReleases:
                     "make_latest": "false",
                 },
             )
-        if (
-            release.get("tag_name") != tag
-            or release.get("body") != body
-            or release.get("prerelease") is not True
-        ):
-            raise ValueError(
-                "Existing release does not match this build; refusing to replace it"
-            )
-        release_id = release["id"]
-        if type(release_id) is not int or release_id < 1:
-            raise ValueError("Invalid GitHub release identity")
-        assets = self.request("GET", f"/releases/{release_id}/assets?per_page=100")
+        release_id = _verified_release_id(release, tag, body)
+        assets = self._listing(f"/releases/{release_id}/assets?per_page=100")
         if len(assets) > 1 or (assets and assets[0].get("name") != "app.ipa"):
             raise ValueError("Unexpected assets in the build release")
         if assets:
@@ -152,9 +174,11 @@ class GitHubReleases:
                 f"/releases/{release_id}",
                 {"draft": False, "make_latest": "false"},
             )
+            if _verified_release_id(release, tag, body) != release_id:
+                raise ValueError("Published release identity changed")
             # GitHub assigns drafts an untagged URL. Read the asset again after
             # publication before advertising the canonical installation URL.
-            assets = self.request("GET", f"/releases/{release_id}/assets?per_page=100")
+            assets = self._listing(f"/releases/{release_id}/assets?per_page=100")
             if len(assets) != 1 or assets[0].get("id") != asset_id:
                 raise ValueError("Published release IPA identity changed")
             self._verify_asset(assets[0], size, digest, expected_url, draft=False)
@@ -178,7 +202,8 @@ class GitHubReleases:
             or asset["id"] < 1
             or asset.get("name") != "app.ipa"
             or asset.get("state") != "uploaded"
-            or asset.get("size") != size
+            or type(asset.get("size")) is not int
+            or asset["size"] != size
             or asset.get("digest") != digest
             or not (url == expected_url or draft_url)
         ):

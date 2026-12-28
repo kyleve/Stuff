@@ -6,8 +6,15 @@ The [tooling rules](../AGENTS.md) and [repository rules](../../AGENTS.md) also a
 
 Keep these modules private to the repository.
 Use qualified imports under `Tools.InstallerKit` and run commands with `python3 -m` from the repository root.
+The private [catalog](Catalog/pyproject.toml) uses relative imports internally. Keep its shared definitions
+compatible with system Python 3.9 and free of checkout, signing, network and credential access.
+The archive controller starts before mise. Its adapters import those definitions through
+`Tools.InstallerKit.Catalog.src.installer_catalog`. Run the installed package in a separate
+interpreter with `-I`. Never add the checkout to that interpreter's path.
 Use `Tools.repository.repository_root` for checkout resources.
-Shared signing policy lives in `signing_profiles.py`; `signing_workflow.rb` orchestrates Match and Gym.
+[Project validation](signing_project.py) owns the bundle ID requested for each target.
+Compare the decoded profile with that request before regenerating. Then recheck the project against the validated IDs and profile UUIDs.
+[Profile policy](signing_profiles.py) owns ad hoc eligibility and export options. Pass the plist path to Gym to preserve the UUIDs.
 `.github/installer-signing-apps.json` in the trusted checkout selects schemes and targets. Derive bundle IDs from generated build settings.
 Setup must match both app registrations on `main` before and after profile refresh. Enable distribution only after both checks and refresh succeed.
 PR setup must validate the open same-repository head and mergeability before refresh, enablement, and publication. Preserve concurrent label removal.
@@ -18,9 +25,14 @@ Read missing passwords through a hidden terminal prompt; refuse echoed input and
 Keep maintenance local and archives read-only. Never load a selected PR's Fastfile or Gemfile.
 Enable expired-certificate renewal for local maintenance only; disable it explicitly for archives.
 CI signing uses an isolated runner with an empty profile directory and a dedicated read-only deploy key.
-Never include raw `security` output or arguments in failure messages. Guard: `SigningStateTest.test_security_failure_never_reports_arguments_or_output`.
-Keep temporary keychain/profile ownership in `signing_state.rb`, including partial-failure cleanup.
-Guards: `signing_workflow_test.rb`, `signing_state_test.rb`, and `test_signing_profiles.py` under `Tools/InstallerKit/Tests`.
+Use the controller’s exact Python pin for signing and preparation. Keep [cleanup](signing_state.py) on system Python without mise or Bundler.
+Verify the job’s recovery record before cleanup. Remove each owned secret file even when other operations fail.
+Validate the entire claimed profile directory before deleting profiles. Keep the record until recovery succeeds.
+Never log raw `security` arguments or output. Keep the [ownership tests](Tests/test_signing_state.py) and
+[`test_security_failure_never_reports_arguments_or_output`](Tests/test_installer_signing_command.py) with these checks.
+Keep the [Fastlane gem](Fastlane/lib/stuff_signing.rb) independent of checkout helpers.
+The [Fastfile](../../fastlane/Fastfile) supplies the controller separately from lane arguments.
+Guards live in [Fastlane/test](Fastlane/test/) and [Tests](Tests/) for signing state, project and profiles.
 
 ## Publication
 
@@ -47,10 +59,17 @@ Guards: `signing_workflow_test.rb`, `signing_state_test.rb`, and `test_signing_p
   Deploy the catalog and exact-build manifests together.
   Retired channels must not publish install manifests. Retain their commit history.
 - Deploy the site independently of archive enablement and signing configuration.
-  If the publication branch is absent, serve an empty schema-3 catalog.
+  Only treat a missing catalog and branch as first use after confirming read access to `main`.
+  Keep the catalog and Git blob revision from one response together. Only the public feed goes into the site.
   Fail deployment on unreadable or invalid catalogs, including a missing catalog on an existing branch.
   Guards: `test_installer_update_feed.py` and `test_installer_update_site.py`.
 - Publish preparing status before archiving and failed status after unsuccessful archive/publication jobs. Keep status scoped to the run and attempt; stale status must not replace newer progress or an equal/newer published release. Status alone never enables installs. Preserve the previous successful build, and clear progress on retirement.
+- Validate the full retained history before producing the separate web and installation files.
+  Keep authenticated reads in [the catalog client](github_catalog.py). Build offline from its private snapshot or a local catalog.
+  Use a fresh locked installation per batch with no wheel cache.
+  Never pass the fetch token to tool setup, the producer or Astro. Guard both outputs in
+  `test_installer_site_data.py`, `test_installer_update_site.py` and `test_installer_files.py`.
+  Check the combined handoff in [the Pages tests](../Pages/Tests/test_stage.py).
 - Show only main installs on the homepage. Put PR builds under their app's page.
   Load site artwork from registered paths in the trusted checkout and publish it with the site.
   Read build details from the signed IPA; keep missing historical details explicit.
@@ -60,5 +79,8 @@ Guards: `signing_workflow_test.rb`, `signing_state_test.rb`, and `test_signing_p
 
 ## Validation
 
-Tests live under `Tools/InstallerKit/Tests` and run through the shared retained-tool suite.
+Controller tests live under `Tools/InstallerKit/Tests` and run through the retained suite.
+Run `python3 -B -m Tools.InstallerKit.fastlane_tests` for the lanes, unpacked gem, imports and checkout. [Import lint](Fastlane/imports.rb) must run without the bundle.
+Keep Minitest outside Bundler. Use synthetic credentials, actions and exports.
+Run `python3 -B -m Tools.InstallerKit.catalog_project test` for the installed package's `Catalog/tests`.
 Use fake services and temporary files for publication tests.

@@ -1,15 +1,11 @@
 import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
+    globalSetup: './tests/browser/server.mjs',
     testDir: './tests/browser',
     workers: process.env.CI ? 2 : 6,
     retries: 0,
-    use: { baseURL: 'http://127.0.0.1:4329/atlas/', trace: 'retain-on-failure' },
-    webServer: {
-        command: 'node tests/browser/server.mjs',
-        url: 'http://127.0.0.1:4329/atlas/',
-        reuseExistingServer: false,
-    },
+    use: { trace: 'retain-on-failure' },
     projects: ['chromium', 'webkit'].flatMap(browserName => [
         { name: `${browserName}-desktop`, use: { browserName: browserName as 'chromium' | 'webkit', viewport: { width: 1280, height: 900 } } },
         { name: `${browserName}-portrait`, use: { browserName: browserName as 'chromium' | 'webkit', viewport: { width: 390, height: 844 }, hasTouch: true } },

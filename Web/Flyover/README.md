@@ -14,17 +14,38 @@ mise exec -- npm ci
 ./flyover dev
 mise exec -- npm run check
 bash Apple/Shared/Flyover/Tools/Tests/flyover_test.sh
-python3 -m unittest discover -s Tools/Tests -p 'test_flyover*.py'
+mise exec -- npm run test:unit --workspace stuff-flyover-site
+Tools/Python/.venv/bin/python -EsB -m Tools.Testing.tool_tests --group Flyover
 mise exec -- npx playwright install chromium webkit
 mise exec -- npm run test:browser --workspace stuff-flyover-site
 ```
 
-The preview command serves the existing generated viewer. The dev command uses current source with the existing captures.
-Each server owns a temporary copy. Restart the server after a new export.
+The preview command serves an existing `./flyover export`, including the viewer built at export time.
+The dev command uses current viewer source. Give `--output` the directory from either `./flyover capture` or `./flyover export`.
+Each server owns a [temporary copy](../../Tools/Web/astro_preview.py). Restart the server after a new export.
+If shutdown cannot be confirmed, the command fails and prints the retained path. Confirm the server and its children have stopped before removing that directory.
 Both commands accept `--output`, `--port`, and `--lan`. The default bind address is loopback.
+
+To work on the viewer with a saved capture, run `mise exec -- npm run dev -w Web/Flyover -- --output "Data É"`.
+For a complete export, use `mise exec -- npm run preview -w Web/Flyover -- --output "Data É"`.
+Both use the [same preview code](../../Tools/Flyover/flyover_preview.py) as `./flyover` and require no app registration or Xcode.
+The default output is `.build/flyover/where`. npm resolves paths from the checkout root. `./flyover` resolves them from the directory where you ran it.
 
 Upload the generated directory to any static HTTP host. Subdirectory hosting works without a rebuild.
 Direct `file://` viewing is unsupported. Viewers need no Node installation.
+
+## Build one published viewer offline
+
+With the locked dependencies installed, use a private input directory containing `capture.zip` and `capture.json`.
+The receipt pins the release tag, title, byte count and SHA-256 digest. The renderer verifies the requested app, clean capture commit and both phone profiles before adding the current viewer.
+
+```sh
+python3 -m Tools.Flyover.flyover_pages render --app where \
+    --input "$tmp/input/where" --output "$tmp/site/where" > "$tmp/where.json"
+```
+
+Serve only `$tmp/site/where/` at the app’s route. Keep the build record outside the site.
+It identifies the source capture, viewer checkout and final file list. The original ZIP stays unchanged.
 
 ## Ownership
 
@@ -82,7 +103,8 @@ A separate 57-screen fixture uses production-scale geometry and thumbnails at 3�
 Its regression covers zoom increases, zoom decreases, profile changes, and inspector transitions.
 Real two-touch injection runs in Chromium portrait; WebKit still runs layout, interaction, and accessibility tests.
 
-Playwright loads the production Astro build with synthetic PNG captures under a nested HTTP path.
+The [browser setup](tests/browser/server.mjs) builds the production viewer once and supplies synthetic captures at `/atlas/`.
+The [loopback server](../../Tools/Web/Tests/browser-site.mjs) runs inside Playwright on a free port. No recorder, app registration, saved export or separate preview is needed.
 The suite covers Chromium and WebKit at desktop, portrait, and landscape widths.
 It checks modal lifetime and focus, overlapping profile and history navigation, inspector position reset, control sizing, dark action contrast, and visible-image loading.
 Group navigation tests cover Groups, Search, and Filters without replacing the canvas.

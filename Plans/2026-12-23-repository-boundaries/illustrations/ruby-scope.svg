@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="444" viewBox="0 0 520 444" role="img" aria-labelledby="title desc">
+  <title id="title">Where the 18 general Ruby tests went</title>
+  <desc id="desc">Measured Mac inventories. Seven command cases became eight Python cases. Eleven Ruby checks moved to Fastlane. Other changes added a net eleven Python cases and three Fastlane runner cases.</desc>
+  <rect width="520" height="444" fill="#fff"/>
+  <g font-family="Helvetica Neue, Arial, sans-serif" fill="#193149" text-anchor="middle">
+    <text x="260" y="32" font-size="23" font-weight="bold">Where the 18 general Ruby tests went</text>
+    <g font-size="18" font-weight="bold">
+      <text x="125" y="68">Before 06a.5</text>
+      <text x="395" y="68">After 06a.5</text>
+    </g>
+    <g stroke="#87a8ca" fill="#eef5fd">
+      <rect x="10" y="82" width="230" height="198" rx="10"/>
+      <rect x="280" y="82" width="230" height="120" rx="10"/>
+    </g>
+    <g stroke="#58a394" fill="#e5f5ef">
+      <rect x="10" y="292" width="230" height="100" rx="10"/>
+      <rect x="280" y="214" width="230" height="178" rx="10"/>
+    </g>
+    <g font-size="18" font-weight="bold">
+      <text x="125" y="111" fill="#225586">General · 872</text>
+      <text x="395" y="111" fill="#225586">General · 873</text>
+      <text x="125" y="320" fill="#116151">Fastlane · 10</text>
+      <text x="395" y="242" fill="#116151">Fastlane · 24</text>
+    </g>
+    <g font-size="17">
+      <text x="125" y="142">854 Python cases</text>
+      <text x="395" y="142">865 other Python cases</text>
+      <text x="125" y="179">7 Ruby command tests</text>
+      <text x="395" y="179" font-weight="bold">8 Python command tests</text>
+      <text x="125" y="264">11 Ruby boundary tests</text>
+      <text x="395" y="264" font-weight="bold">11 Ruby boundary tests</text>
+      <text x="395" y="304" fill="#116151">+ 3 runner tests</text>
+      <text x="125" y="357">10 gem and lane tests</text>
+      <text x="395" y="357">10 gem and lane tests</text>
+    </g>
+    <g fill="none" stroke="#627b93" stroke-linejoin="round" stroke-linecap="round" stroke-width="2">
+      <path d="M249 136h22m-7-6 7 6-7 6"/>
+      <path stroke="#215689" d="M249 173h22m-7-6 7 6-7 6"/>
+      <path stroke="#116151" d="M249 258h22m-7-6 7 6-7 6"/>
+      <path d="M249 351h22m-7-6 7 6-7 6"/>
+    </g>
+    <text x="260" y="424" fill="#405b70" font-size="17">Mac inventories · Swift help now has its own result.</text>
+  </g>
+</svg>

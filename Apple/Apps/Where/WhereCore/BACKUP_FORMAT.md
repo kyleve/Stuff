@@ -2,8 +2,34 @@
 
 `BackupArchive` is the authoritative manifest schema. A ZIP contains its JSON
 manifest and the referenced evidence assets. The production `BackupService`
-decoder accepts the current version only; upgrade older archives with
-[`Apple/Apps/Where/Tools/upgrade-backup.rb`](../Tools/upgrade-backup.rb).
+decoder only accepts the current version.
+
+## Upgrade and verify
+
+On a prepared Mac run [Where’s command](../upgrade-backup) from the repository root.
+It accepts a ZIP or a folder containing `manifest.json`. Paths are relative to
+the directory where you invoked the command.
+
+```sh
+./Apple/Apps/Where/upgrade-backup INPUT [OUTPUT] [--source-profile FILE] [--device-models FILE]
+```
+
+Use a new output path outside the source. By default `old.zip` and a directory
+named `old` both produce a sibling named `old-upgraded.zip`. The command never
+replaces an existing file. See [installation selection](#version-9-contents),
+[hardware models](#version-10-contents) and [missing authors](#version-11-contents)
+for the optional JSON inputs.
+
+The [Python package](../Tools/backup/__init__.py) checks records, ZIP integrity
+and the exact bytes of each attachment before saving. The command then runs
+the [opt-in WhereCore test](Tests/BackupServiceTests.swift) through `./test`.
+It reads a private byte-for-byte copy of the saved ZIP and its attachments.
+Allow temporary space for another copy. No data is imported. Ordinary test runs
+leave this case disabled. Require a successful exit and `Verified by Where` before
+import. A failed or interrupted check leaves any saved ZIP **unverified**.
+Keep the original. Fix the cause and retry with a fresh output path.
+If the command reports a retained workspace, it contains private data.
+Confirm that Xcode has stopped before removing that directory.
 
 ## Version history
 
@@ -69,7 +95,7 @@ tombstones and local recording consent through the existing import lifecycle.
 Old-generation local corrections do not leak into the replacement dataset.
 
 Upgrading v1–v5 retains all existing records and assets, records unknown motion,
-and adds empty correction history. The upgrade driver checks ZIP integrity and
+and adds empty correction history. The command checks ZIP integrity and
 record counts, then loads the result and its assets through the production
 decoder using `./test`. The original input remains unchanged.
 
@@ -112,15 +138,14 @@ existing capture and author IDs, immutable profiles, raw observations, timestamp
 region values such as `ca-ON`, and evidence bytes. A matching record with the same
 UUID can supply its own origin. Otherwise, the upgrader uses the single installation
 identified by the archive's profile, samples, or device and correction history.
-A manual-only archive with no corrections needs no source mapping.
+A manual-only archive can still need a mapping for the [action authors](#version-11-contents).
 
 A v8 backup of a registered phone already includes its profile in
-`manifest.json` under `recordingDeviceProfiles`. You can inspect those profiles
-and upgrade a single-phone archive from the repository root.
+`manifest.json` under `recordingDeviceProfiles`. A single installation can
+supply missing roles without a separate mapping.
 
 ```sh
-unzip -p old.zip manifest.json | jq '.recordingDeviceProfiles // []'
-ruby .agents/skills/upgrade-where-backup/scripts/upgrade_and_verify.rb old.zip upgraded.zip
+./Apple/Apps/Where/upgrade-backup old.zip upgraded.zip
 ```
 
 If the upgrader asks which of several installations produced the missing
@@ -141,13 +166,13 @@ This example uses the initial registration generation and a Unix timestamp in se
 }
 ```
 
-For a phone that never had a recorded identity, choose its historical UUID once
-and retain the same descriptor for all its backups. The upgrader rejects
-conflicting immutable profile values and adds a supplied profile only when it
-uses that profile to fill a missing origin.
+Use the same original identity across all of a phone’s backups. If you cannot
+identify the installation, stop. The upgrader rejects conflicting immutable
+values. It adds a supplied profile only to fill a missing role or attach device
+history that lacks its original registration.
 
 ```sh
-ruby .agents/skills/upgrade-where-backup/scripts/upgrade_and_verify.rb old.zip upgraded.zip --source-profile original-phone.json --device-models models.json
+./Apple/Apps/Where/upgrade-backup old.zip upgraded.zip --source-profile original-phone.json --device-models models.json
 ```
 
 An archive declaring v9 or later must already carry the required origins. The production
@@ -184,7 +209,7 @@ profile field supplies its own identifier. Supplied values must agree with it.
 ```
 
 ```sh
-ruby .agents/skills/upgrade-where-backup/scripts/upgrade_and_verify.rb v9.zip v10.zip --device-models models.json
+./Apple/Apps/Where/upgrade-backup v9.zip v12.zip --device-models models.json
 ```
 
 An older ZIP that also needs a historical source profile accepts both mapping flags.
@@ -223,7 +248,7 @@ known, the ID-only selection works even before its profile arrives. When a
 profile is added, its matching existing model event can supply the identifier.
 
 ```sh
-ruby .agents/skills/upgrade-where-backup/scripts/upgrade_and_verify.rb v10.zip v12.zip --source-profile original-phone.json --device-models models.json
+./Apple/Apps/Where/upgrade-backup v10.zip v12.zip --source-profile original-phone.json --device-models models.json
 ```
 
 The converter checks each input against the roles required by its version.

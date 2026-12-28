@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="562" viewBox="0 0 700 562" role="img" aria-labelledby="title desc">
+<title id="title">Fast validation on CircleCI</title>
+<desc id="desc">Proposed full run. Five Mac jobs and two Linux jobs can start alongside the iOS build. The build supplies one unit worker and four snapshot workers. A Linux job checks all five reports. A full result needs all eleven jobs. Upper PRs get only Mac lint and Python and web lint, without the lint rule tests.</desc>
+<g font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+<rect x="0" y="0" width="700" height="562" rx="13" fill="#f5f8fb"/>
+<text x="20" y="37" text-anchor="start" font-size="28" font-weight="700" fill="#162e44">Fast validation on CircleCI</text>
+<text x="679" y="36" text-anchor="end" font-size="18" font-weight="500" fill="#42586b">Proposed layout</text>
+<text x="20" y="68" text-anchor="start" font-size="20" font-weight="500" fill="#42586b">Seven jobs can start alongside the iOS build.</text>
+<rect x="15" y="84" width="670" height="186" rx="9" fill="#ffffff"/>
+<text x="31" y="122" text-anchor="start" font-size="18" font-weight="700" fill="#215582">Mac</text>
+<text x="31" y="230" text-anchor="start" font-size="18" font-weight="700" fill="#116552">Linux</text>
+<rect x="102" y="94" width="167" height="44" rx="9" fill="#e6f1fc"/>
+<text x="185.5" y="122" text-anchor="middle" font-size="19" font-weight="700" fill="#215582">Mac lint</text>
+<rect x="279" y="94" width="201" height="44" rx="9" fill="#e6f1fc"/>
+<text x="379.5" y="122" text-anchor="middle" font-size="19" font-weight="700" fill="#215582">Repository tools</text>
+<rect x="490" y="94" width="180" height="44" rx="9" fill="#e6f1fc"/>
+<text x="580.0" y="122" text-anchor="middle" font-size="19" font-weight="700" fill="#215582">Mac host tests</text>
+<rect x="102" y="147" width="254" height="42" rx="9" fill="#e6f1fc"/>
+<text x="229.0" y="174" text-anchor="middle" font-size="19" font-weight="700" fill="#215582">Bumper</text>
+<rect x="366" y="147" width="304" height="42" rx="9" fill="#e6f1fc"/>
+<text x="518.0" y="174" text-anchor="middle" font-size="19" font-weight="700" fill="#215582">Website tests</text>
+<rect x="102" y="198" width="345" height="63" rx="9" fill="#dff4ec"/>
+<text x="274.5" y="225" text-anchor="middle" font-size="19" font-weight="700" fill="#116552">Python and web lint</text>
+<text x="274.5" y="248" text-anchor="middle" font-size="16" font-weight="500" fill="#162e44">Includes lint rule tests</text>
+<rect x="457" y="198" width="213" height="63" rx="9" fill="#dff4ec"/>
+<text x="563.5" y="225" text-anchor="middle" font-size="19" font-weight="700" fill="#116552">TLA+ models</text>
+<text x="563.5" y="248" text-anchor="middle" font-size="16" font-weight="500" fill="#162e44">Separate Linux job</text>
+<text x="20" y="304" text-anchor="start" font-size="20" font-weight="500" fill="#42586b">The iOS build feeds two jobs on five Macs.</text>
+<rect x="15" y="319" width="670" height="159" rx="9" fill="#ffffff"/>
+<rect x="29" y="366" width="163" height="66" rx="9" fill="#e6f1fc"/>
+<text x="110.5" y="393" text-anchor="middle" font-size="19" font-weight="700" fill="#215582">Build iOS tests</text>
+<text x="110.5" y="416" text-anchor="middle" font-size="16" font-weight="500" fill="#162e44">1 large Mac</text>
+<rect x="228" y="329" width="249" height="63" rx="9" fill="#e6f1fc"/>
+<text x="352.5" y="356" text-anchor="middle" font-size="19" font-weight="700" fill="#215582">Unit tests</text>
+<text x="352.5" y="379" text-anchor="middle" font-size="16" font-weight="500" fill="#162e44">1 Mac</text>
+<rect x="228" y="403" width="249" height="63" rx="9" fill="#e6f1fc"/>
+<text x="352.5" y="430" text-anchor="middle" font-size="19" font-weight="700" fill="#215582">Snapshot tests</text>
+<text x="352.5" y="453" text-anchor="middle" font-size="16" font-weight="500" fill="#162e44">3 Macs + 1 for new suites</text>
+<rect x="513" y="366" width="158" height="66" rx="9" fill="#dff4ec"/>
+<text x="592.0" y="393" text-anchor="middle" font-size="19" font-weight="700" fill="#116552">iOS coverage</text>
+<text x="592.0" y="416" text-anchor="middle" font-size="16" font-weight="500" fill="#162e44">Linux · 5 reports</text>
+<path d="M192 399H209V361H223" stroke="#506679" stroke-width="2.5" fill="none"/>
+<path d="M220 356l9 5-9 5Z" fill="#506679"/>
+<path d="M477 361H495V399H508" stroke="#506679" stroke-width="2.5" fill="none"/>
+<path d="M505 394l9 5-9 5Z" fill="#506679"/>
+<path d="M192 399H209V435H223" stroke="#506679" stroke-width="2.5" fill="none"/>
+<path d="M220 430l9 5-9 5Z" fill="#506679"/>
+<path d="M477 435H495V399H508" stroke="#506679" stroke-width="2.5" fill="none"/>
+<path d="M505 394l9 5-9 5Z" fill="#506679"/>
+<text x="20" y="510" text-anchor="start" font-size="20" font-weight="700" fill="#162e44">Full validation needs all 11 jobs from the same attempt.</text>
+<text x="20" y="541" text-anchor="start" font-size="18" font-weight="500" fill="#42586b">Upper PRs run both lint jobs without the lint rule tests.</text>
+</g>
+</svg>

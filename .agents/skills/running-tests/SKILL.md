@@ -22,13 +22,13 @@ Pick the **narrowest tier that covers the change**:
 
 | Tier | Command | When |
 |------|---------|------|
-| Default | `./test` | All TLA+ concerns followed by architecture, host, iOS unit and image tests |
+| Default | `./test` | All TLA+ concerns followed by host, iOS unit and image tests |
 | One model | `./tla-check -- LaunchLifecycle` | Validate one protocol without a simulator |
 | One bundle | `./test WhereCoreTests` | You know exactly what you touched |
 | Selected suites | `./test --only Bundle/Suite` | Focused behavior or coverage changes; repeat `--only` for each affected suite |
 | Unit suite | `./test --all` | Shared behavior or integration risk spans the unit bundles |
 | Image suite | `./test --snapshots` | Shared renderer or appearance changes affect image coverage across modules |
-| Everything | `./test --everything` | All iOS unit and image bundles plus default host/architecture checks |
+| Everything | `./test --everything` | All host checks, iOS unit and image bundles |
 
 Use `--only Bundle/Suite/testName()` to focus on a single test. Plain `./test` works without a diff base. Explicit scopes, including `--everything`, leave models to `./tla-check`. The first model run downloads about 350 MB.
 Reuse products with `--no-build` only when they include every change being validated.
@@ -36,13 +36,14 @@ Use `--no-generate` only while project-generation inputs remain unchanged.
 
 ## Architecture and host checks
 
-Native runs include Bumper Bowling. `--architecture-only` selects it alone.
-`--skip-architecture` is for CI jobs whose dedicated Bumper job owns that check.
+Run `./lint architecture` for Bumper configuration, rule tests, source lint and direct Swift imports. `./lint` includes those and [the rest of checkout lint](../../../Tools/README.md#lint). Run lint separately from tests.
 
-Ordinary unit scopes include the backup-upgrader regression. Focused Mr Review runs and artifact commands omit it. `--all` and `--everything` also include host-side `PeriscopeMacrosTests`; snapshot-only scopes include neither.
-Use `--skip-host-tests` only when another invocation owns those checks. Artifact consumers and CircleCI delegates follow their CI configuration.
+Named bundles and `--only` or `--only-file` requests run just those tests. The bundle name selects the scheme. `--snapshots` still builds required fixtures, including the installer site.
+For a host-only run use `./test PeriscopeMacrosTests` or, where available, `./test MrReviewHostTests`.
 
-Run `python3 -m Tools.Testing.tool_tests` for both tool languages, or add `--group Reports` for a group. Tool changes also need the applicable [direct/public-command checks](../../../Tools/README.md#testing); shell changes use `./shellcheck`.
+Default, `--all` and `--everything` runs include all [host checks](../../../Tools/README.md#testing). Use `--skip-host-tests` only when another invocation owns those checks. Artifact consumers and CircleCI delegates follow their CI configuration.
+
+After `./setup` run `Tools/Python/.venv/bin/python -EsB -m Tools.Testing.tool_tests` for Python tool tests. Add `--group Agents` for one group or `--list` to inspect cases. Run `python3 -B -m Tools.InstallerKit.fastlane_tests` separately on Mac for Ruby. Tool changes also need the applicable [direct and public command checks](../../../Tools/README.md#testing). Use `./shellcheck` for shell changes.
 
 ## Snapshots
 

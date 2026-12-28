@@ -1,0 +1,10 @@
+#!/usr/bin/env python3
+"""Manage an Astro prototype using this checkout's pinned web tools."""
+
+import sys
+
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True
+    from Tools.Web.astro_project import main
+
+    sys.exit(main(prog="web-prototype"))

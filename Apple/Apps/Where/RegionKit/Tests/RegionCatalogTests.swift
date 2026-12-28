@@ -39,7 +39,9 @@ enum RegionHierarchyFixture {
                 "product": "overture",
                 "year": 2026,
             ]
-            row["geometry"] = ["display": descriptor, "tracking": descriptor]
+            var tracking = descriptor
+            tracking["file"] = "\(id)/tracking.twkb"
+            row["geometry"] = ["display": descriptor, "tracking": tracking]
         }
         row["parentID"] = parent
         return row
@@ -223,13 +225,44 @@ struct RegionCatalogTests {
             row["artwork"] = invalid
             let catalog = try RegionHierarchyFixture.decode([row])
             let node = try #require(catalog.node(for: .california))
-            #expect(node.artwork?.projection(for: "small") == nil)
+            #expect(node.artwork?.projections["small"] == nil)
             let tracker = RegionAttributor(
                 for: [.california],
                 catalog: catalog,
                 geometryURL: RegionCatalog.geometryURL(for:purpose:),
             )
             #expect(tracker.region(at: .init(latitude: 37.77, longitude: -122.42)) == .california)
+        }
+    }
+
+    @Test func aDamagedOrAmbiguousWideFrameLeavesTheStampAndTrackingUsable() throws {
+        let projection = ["centerLongitude": -8.0, "midLatitude": 39.5, "width": 3.4, "height": 5.8]
+        let stamp: [String: Any] = ["sizes": ["small"], "projection": projection]
+        let wide: [String: Any] = ["sizes": ["medium-wide"], "projection": projection]
+        var brokenExtent = projection
+        brokenExtent["height"] = -1
+        let damaged: [String: Any] = ["sizes": ["medium-wide"], "projection": brokenExtent]
+        let duplicate: [String: Any] = [
+            "sizes": ["medium-wide", "medium-wide"],
+            "projection": projection,
+        ]
+        let portugal = try #require(Region(rawValue: "pt"))
+        for frames in [[damaged], [wide, damaged], [wide, wide], [duplicate]] {
+            var row = RegionHierarchyFixture.row("pt", "country")
+            row["artwork"] = [stamp] + frames
+            let catalog = try RegionHierarchyFixture.decode([row])
+            let node = try #require(catalog.node(for: portugal))
+            let index = try #require(node.artwork)
+            #expect(index.projections["small"]?.width == 3.4)
+            #expect(index.projections["medium-wide"] == nil)
+            let tracker = RegionAttributor(
+                for: [portugal],
+                catalog: catalog,
+                geometryURL: RegionCatalog.geometryURL(for:purpose:),
+            )
+            // These waters west of Lisbon are inside the tracking boundary but outside the land
+            // drawing.
+            #expect(tracker.region(at: .init(latitude: 38.72, longitude: -9.6)) == portugal)
         }
     }
 

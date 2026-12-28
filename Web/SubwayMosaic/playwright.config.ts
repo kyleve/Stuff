@@ -4,9 +4,9 @@ const renderings = '**/renderings.spec.ts';
 const desktop = { browserName: 'chromium' as const, viewport: { width: 1366, height: 850 } };
 
 export default defineConfig({
+    globalSetup: './tests/browser/server.mjs',
     testDir: './tests/browser',
     use: {
-        baseURL: process.env.MOSAIC_URL ?? 'http://localhost:4397/',
         trace: 'retain-on-failure',
     },
     updateSnapshots: 'none',

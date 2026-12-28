@@ -18,16 +18,6 @@ class Example(unittest.TestCase):
     def test_case(self):
         print(__name__)
 """
-RUBY = """\
-require "minitest/autorun"
-
-class Example < Minitest::Test
-  def test_case
-    puts "ran Ruby"
-    assert true
-  end
-end
-"""
 
 
 class ToolDiscoveryTests(unittest.TestCase):
@@ -41,7 +31,6 @@ class ToolDiscoveryTests(unittest.TestCase):
         for path in [
             "Tools/repository.py",
             "Tools/Testing/tool_tests.py",
-            "Tools/Testing/tool_tests.rb",
         ]:
             shutil.copyfile(repository_root(__file__) / path, self.root / path)
 
@@ -63,7 +52,7 @@ class ToolDiscoveryTests(unittest.TestCase):
             self.assertIn(error, result.stderr)
         else:
             self.assertEqual(result.returncode, 0, result.stderr)
-        return result.stdout
+        return result
 
     def test_separate_python_suites_need_a_successful_case(self):
         directory = self.root / "other"
@@ -107,47 +96,52 @@ class ToolDiscoveryTests(unittest.TestCase):
             "Apple/Apps/Example/Tools/test_boundary.py",
         ]:
             self.write(ignored, 'raise RuntimeError("unexpected import")')
-        rows = [json.loads(row) for row in self.command("--list").splitlines()]
+        rows = [json.loads(row) for row in self.command("--list").stdout.splitlines()]
         self.assertEqual([row["file"] for row in rows], sorted(files))
         self.assertEqual({row["file"]: row["group"] for row in rows}, files)
         for row in rows:
+            self.assertEqual(row["language"], "python")
             module = row["file"][:-3].replace("/", ".")
             self.assertEqual(row["id"], f"{module}.Example.test_case")
         self.assertCountEqual(
-            self.command("--group", "Reports", "--group", "New").splitlines(),
+            self.command("--group", "Reports", "--group", "New").stdout.splitlines(),
             ["Tools.Reports.Tests.test_same", "Tools.New.Tests.test_same"],
         )
 
-    def test_group_runs_both_languages_and_supports_explicit_language(self):
-        self.write("Tools/New/Tests/test_case.py", PYTHON)
-        self.write("Tools/New/Tests/nested/case_test.rb", RUBY)
-        self.write("Tools/New/Tests/Fixtures/ignored_test.rb", "raise")
-        rows = [json.loads(row) for row in self.command("--list").splitlines()]
-        self.assertEqual(
-            [(row["id"], row["language"]) for row in rows],
-            [
-                ("Tools.New.Tests.test_case.Example.test_case", "python"),
-                ("Example#test_case", "ruby"),
-            ],
-        )
-        self.assertEqual(rows[1]["file"], "Tools/New/Tests/nested/case_test.rb")
-        self.assertEqual(rows[1]["group"], "New")
-        output = self.command("--group", "New")
-        self.assertEqual(output.count("ran Ruby"), 1)
-        self.assertEqual(output.count("Tools.New.Tests.test_case"), 1)
-        self.assertNotIn("ran Ruby", self.command("--language", "python"))
-        self.assertNotIn(
-            "Tools.New.Tests.test_case", self.command("--language", "ruby")
-        )
+    def test_only_a_successful_run_can_publish_fresh_passing_ids(self):
+        report = self.root / "passed.json"
+        path = "Tools/New/Tests/test_case.py"
+        self.write(path, PYTHON.replace("print(__name__)", "self.fail('broken')"))
+        self.command("--report", report, error="broken")
+        self.assertFalse(report.exists())
+        self.write(
+            path,
+            PYTHON
+            + """
+    @unittest.skip("unavailable")
+    def test_skip(self):
+        pass
 
-    def test_empty_group_or_language_and_missing_root_fail(self):
+    @unittest.expectedFailure
+    def test_known_failure(self):
+        self.fail()
+""",
+        )
+        self.command("--report", report)
+        self.assertEqual(
+            json.loads(report.read_text()),
+            ["Tools.New.Tests.test_case.Example.test_case"],
+        )
+        self.command("--report", report, error="File exists")
+
+    def test_empty_group_or_checkout_and_missing_root_fail(self):
+        self.command(error="No Python tool tests discovered")
         self.write("Tools/Empty/Tests/README.md", "No tests yet")
         self.write("Tools/New/Tests/test_case.py", PYTHON)
         self.command("--group", "Empty", error="empty test group: Empty")
         self.command(
             "--group", "New", "--group", "Never", error="empty test group: Never"
         )
-        self.command("--language", "ruby", error="No ruby tests")
         (self.root / "Tools/Tests").rmdir()
         self.command(error="Missing shared test root")
 
@@ -169,18 +163,18 @@ class ToolDiscoveryTests(unittest.TestCase):
         )
         self.command(error="Shadowed module Tools.Tests.test_broken")
 
-    def test_repeated_cases_fail_in_both_languages(self):
+    def test_exit_during_discovery_cannot_report_a_partial_inventory(self):
+        self.write("Tools/Tests/test_good.py", PYTHON)
+        self.write("Tools/Tests/test_unavailable.py", "raise SystemExit(0)")
+        self.command("--list", error="exited before reporting results")
+
+    def test_repeated_cases_fail(self):
         self.write(
             "Tools/Tests/test_duplicate.py",
             PYTHON + "\ndef load_tests(loader, tests, pattern):\n"
             "    return unittest.TestSuite([tests, tests])\n",
         )
         self.command(error="Duplicate test: Tools.Tests.test_duplicate")
-        self.write("Tools/Reports/Tests/example_test.rb", RUBY)
-        self.write("Tools/Tests/example_test.rb", RUBY)
-        self.command(
-            "--language", "ruby", error="Duplicate Ruby test: Example#test_case"
-        )
 
     def test_missing_or_repeated_python_result_fails_even_on_successful_exit(self):
         for calls in (0, 2):
@@ -201,9 +195,10 @@ class ToolDiscoveryTests(unittest.TestCase):
             PYTHON.replace("print(__name__)", 'self.skipTest("unavailable")'),
         )
         self.command(error="All Python tests skipped in Reports")
-        self.write("Tools/Tests/good_test.rb", RUBY.replace("Example", "Good"))
-        self.write(
-            "Tools/Reports/Tests/example_test.rb",
-            RUBY.replace("assert true", 'skip "unavailable"'),
+
+        self.write("Tools/Reports/Tests/test_good.py", PYTHON)
+        result = self.command()
+        self.assertIn(
+            "Tools.Reports.Tests.test_skipped.Example.test_case", result.stderr
         )
-        self.command("--language", "ruby", error="All Ruby tests skipped in Reports")
+        self.assertIn("unavailable", result.stderr)

@@ -226,8 +226,8 @@ let project = Project(
                     "Where checks your location in the background so it can log which region you're in each day.",
                 ),
             ]),
-            sources: .paths(["//Apple/Apps/Where/Where/Sources/**"]),
-            resources: [.glob(pattern: "//Apple/Apps/Where/Where/Resources/**")],
+            sources: .paths(["//Apple/Apps/Where/App/Sources/**"]),
+            resources: [.glob(pattern: "//Apple/Apps/Where/App/Resources/**")],
             // Tuist links Capture statically and leaves its privacy manifest behind.
             // Embedding the XCFramework lets Xcode select the platform slice and keep
             // the manifest in Capture.framework without copying the static library.
@@ -247,7 +247,7 @@ let project = Project(
             // false` so an unchanged source tree still re-stamps a new commit.
             scripts: [
                 .post(
-                    path: "//Apple/Apps/Where/Where/Scripts/stamp-build-info.sh",
+                    path: "//Apple/Apps/Where/App/Scripts/stamp-build-info.sh",
                     name: "Stamp Build Info",
                     basedOnDependencyAnalysis: false,
                 ),
@@ -383,7 +383,7 @@ let project = Project(
             product: .unitTests,
             bundleId: "com.stuff.where.tests",
             deploymentTargets: deployment,
-            sources: .paths(["//Apple/Apps/Where/Where/Tests/**"]),
+            sources: .paths(["//Apple/Apps/Where/App/Tests/**"]),
             dependencies: [
                 .target(name: "Where"),
                 .external(name: "CreditKit"),

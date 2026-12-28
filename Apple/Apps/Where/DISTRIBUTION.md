@@ -44,8 +44,8 @@ The IPA, manifest, commit notes, and build metadata are public.
 Apple's ad hoc profile still restricts installation to registered devices.
 The provisioning profile inside the IPA includes those device identifiers.
 
-1. Install the locked tools with `./ide --install --no-open`.
-   Set the Apple Developer team with `./ide --team-id TEAM --no-open`.
+1. Install the locked tools with `./setup`.
+   Set the Apple Developer team with `./xcode --team-id TEAM --no-open`.
 2. In the Apple Developer portal, create the explicit app IDs and enable these capabilities.
    [Project.swift](../../../Apps/Project.swift) owns the identifiers and entitlements.
    Fastlane creates certificates and profiles. It does not configure these capabilities.
@@ -200,8 +200,8 @@ The release notes and signed IPA stamp identify the actual source commit.
 Do not use the release tag's source archive as the source of a PR build.
 See [GitHub's release API](https://docs.github.com/en/rest/releases/releases#create-a-release).
 
-An error during signing cleanup retains recovery files and fails the job.
-The cleanup log identifies their directory.
+A [signing cleanup failure](../../../Tools/InstallerKit/README.md#ci-cleanup-failures) fails the job.
+The log names `$INSTALLER_SIGNING_DIR`. Keep recovery files on that Mac only. A rerun uses a fresh Mac.
 
 ## Checking for updates in the app
 
@@ -272,7 +272,8 @@ Rerun the failed publication job to retry the catalog write with the existing Gi
 To rebuild, rerun the GitHub archive job or the full controller. Do not rerun only the CircleCI workflow.
 The controller retains GitHub run and attempt numbers as the build identity.
 A controller timeout does not stop the CircleCI job. Inspect that pipeline before retrying.
-If the catalog write succeeds but deployment fails, rerun **App Install Site** on `main`.
+If the catalog write succeeds but deployment fails, start a **new App Install Site** workflow on `main`.
+A deploy-only retry cannot reuse a prior attempt’s catalog. Follow [Pages recovery](../../../Tools/InstallerKit/README.md#retry-a-pages-deployment) for interrupted submissions.
 The app sees the previous complete Pages deployment until the replacement succeeds.
 
 CI stamps the app ID, repository, channel, full commit, run ID, attempt, and feed URL into the signed app.
@@ -282,7 +283,7 @@ Local builds use the Development defaults in `Apps/Project.swift`: app ID, repos
 CI metadata overrides those defaults. A local rebuild clears the previous run and attempt.
 Local revisions can be clean, dirty, or unavailable. Incomplete CI stamps remain ineligible.
 
-Pages stores only the small site and metadata. IPAs stay in Releases and out of Git history.
+Pages also serves Station Type and Flyover screenshots. IPAs stay in Releases and out of Git history.
 See [Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) and
 [release limits](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases#storage-and-bandwidth-quotas).
 
@@ -304,10 +305,10 @@ It does not need an Apple API key. It cannot create or renew signing assets.
 For another registered app, use `./signing archive --app APP --output DIR`.
 
 The output directory must not exist.
-The command regenerates through `./ide --no-open`, archives optimized Debug, and exports `export/Where.ipa`.
+The command regenerates through `./xcode --no-open`, archives optimized Debug, and exports `export/Where.ipa`.
 Xcode logs remain under `logs/` in the output directory if the build fails.
 The command does not upload the IPA.
-Run `./ide --no-open` afterward to restore normal local signing settings.
+Run `./xcode --no-open` afterward to restore normal local signing settings.
 
 The importable policies live in [`Tools/`](../../../Tools/README.md).
 Their tests use fake processes and credentials. Complete the physical-device checks after configuring the signing secrets and Pages.

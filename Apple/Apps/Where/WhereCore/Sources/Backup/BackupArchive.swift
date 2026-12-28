@@ -29,7 +29,7 @@ public struct BackupArchive: Codable, Sendable, Hashable {
     /// v11 retains the author of each saved action.
     /// v12 admits country IDs even in manual-only history.
     /// There is no in-app decode fallback for an older archive — it is reshaped out of band by
-    /// `Tools/upgrade-backup.rb`, matching the module's no-migration-on-read rule (see
+    /// `Apple/Apps/Where/Tools/backup`, matching the module's no-migration-on-read rule (see
     /// `AGENTS.md`).
     public static let currentFormatVersion = 12
 
@@ -43,7 +43,7 @@ public struct BackupArchive: Codable, Sendable, Hashable {
     public let dismissedIssues: [DismissedIssue]
     /// The user's tracked regions at export time (region ids only), so a restore
     /// carries the region selection. Retained alongside ``primaryRegions`` as the
-    /// bare-id list `upgrade-backup.rb` and the import summary count read.
+    /// bare-id list `upgrade-backup` and the import summary count read.
     public let trackedRegions: [Region]
     /// The user's primary regions at export time, each with its picked
     /// ``RegionAppearance`` (color / emoji / icon) and pick order, so a restore

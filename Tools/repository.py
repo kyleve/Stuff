@@ -1,6 +1,7 @@
-"""Locate the checkout that owns a tool without assuming its directory depth."""
+"""Locate the checkout that owns a tool and enumerate its sources."""
 
 from pathlib import Path
+import subprocess
 
 
 INSTALLER_WORKSPACE = Path("Web/InstallerKit")
@@ -22,10 +23,29 @@ def repository_root(source_file):
     raise FileNotFoundError(f"Cannot find a Git checkout containing {source_file}")
 
 
+def checkout_files(root, *directories):
+    """Include local additions and index entries missing from a sparse checkout."""
+    paths = subprocess.check_output(
+        [
+            "git",
+            "ls-files",
+            "--cached",
+            "--others",
+            "--exclude-standard",
+            "-z",
+            "--",
+            *directories,
+        ],
+        cwd=root,
+        text=True,
+    )
+    return sorted(filter(None, paths.split("\0")))
+
+
 def test_group(path):
     """Map a checkout-relative test path to its group without importing any tests."""
     path = Path(path)
-    if not (path.match("test_*.py") or path.match("*_test.rb")):
+    if not path.match("test_*.py"):
         return None
     parts = path.parts
     if {"fixtures", "vendor", "node_modules", ".build", ".venv"}.intersection(

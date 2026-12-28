@@ -1,4 +1,4 @@
-"""Match the current build's JUnit files against all native bundles and snapshot suites."""
+"""Stage native reports and verify every required job against the current workflow."""
 
 import argparse
 import hashlib
@@ -10,7 +10,11 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
-import test_artifacts
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from Tools.Apple import artifacts
+from Tools.CI import validation
+from Tools.repository import repository_root
 from Tools.Testing.grouped_tests import GroupedTestSuites
 from Tools.Testing.snapshot_shards import execution_partition, load_plan
 from Tools.Testing.test_targets import declarations, read_projects
@@ -82,25 +86,24 @@ def check_cases(report, worker, expected):
 
 def verify(root, build, commit, workflow):
     path = build / "manifest.json"
-    manifest = json.loads(path.read_bytes())
+    contents = path.read_bytes()
+    manifest = json.loads(contents)
     if (
-        manifest["formatVersion"] != test_artifacts.FORMAT_VERSION
+        manifest["formatVersion"] != artifacts.FORMAT_VERSION
         or manifest["commit"] != commit
         or not workflow
         or manifest["workflow"] != workflow
-        or set(manifest["schemes"]) != {"Stuff-iOS-FullTests", "StuffSnapshotTests"}
+        or set(manifest["schemes"]) != {artifacts.FULL, artifacts.SNAPSHOTS}
     ):
         raise ValueError("Wrong build revision, workflow or schemes")
-    groups = GroupedTestSuites.from_manifest_or_repository(
-        root, path, require_manifest=True
-    )
+    groups = GroupedTestSuites.from_manifest(manifest)
     workers = expected_workers(root)
     if not groups.bundles <= workers["units"]:
         raise ValueError("Unknown grouped unit bundle")
     directory = build / "results"
     if {p.name for p in directory.iterdir()} != {f"{w}.xml" for w in workers}:
         raise ValueError("Missing or unexpected worker results")
-    digest = manifest_id(build)
+    digest = hashlib.sha256(contents).hexdigest()
     jobs = {}
     for worker, expected in workers.items():
         file = directory / f"{worker}.xml"
@@ -117,19 +120,31 @@ def verify(root, build, commit, workflow):
         print(f"{worker} covered {len(expected)} groups in {count} cases")
     if jobs["units"] == jobs["snapshots"]:
         raise ValueError("Unit and snapshot results must come from different jobs")
+    return jobs
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("units", "snapshots", "verify"))
     args = parser.parse_args()
-    root = test_artifacts.REPOSITORY
+    root = repository_root(__file__)
     build = root / "ci-test-build"
     if args.command == "verify":
         commit = subprocess.check_output(
             ["git", "rev-parse", "HEAD"], cwd=root, text=True
         ).strip()
-        verify(root, build, commit, os.environ["CIRCLE_WORKFLOW_ID"])
+        workflow = os.environ["CIRCLE_WORKFLOW_ID"]
+        native = verify(root, build, commit, workflow)
+        validation.verify(
+            build / "checks",
+            validation.jobs(workflow),
+            native,
+            workflow=workflow,
+            verifier=os.environ["CIRCLE_WORKFLOW_JOB_ID"],
+            commit=commit,
+            config=os.environ["VALIDATION_CONFIG_SHA"],
+            event=os.environ["VALIDATION_EVENT"],
+        )
         return
     job = os.environ["CIRCLE_WORKFLOW_JOB_ID"]
     if args.command == "units":

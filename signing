@@ -1,5 +1,7 @@
 #!/bin/bash
 set -euo pipefail
-root="$(cd "$(dirname "$0")" && pwd)"
-# Ruby's standard library parses usage before mise, Bundler, Xcode, or credentials.
-exec /usr/bin/ruby "$root/Tools/InstallerKit/signing_command.rb" "$@"
+
+SIGNING_CALLER_DIRECTORY="$(pwd -P)"
+export SIGNING_CALLER_DIRECTORY
+CDPATH='' cd -P -- "$(dirname "$0")"
+exec Tools/InstallerKit/signing-python.sh Tools.InstallerKit.signing_command "$@"

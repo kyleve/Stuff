@@ -1,4 +1,4 @@
-"""Discover and run the repository's Python and Ruby tool tests."""
+"""Discover and run the repository's Python tool tests."""
 
 import argparse
 from collections import Counter
@@ -9,35 +9,17 @@ import subprocess
 import sys
 import unittest
 
-from Tools.repository import repository_root, test_group as test_group
+from Tools.repository import checkout_files, repository_root, test_group
 
 
-def discover(root, groups=(), *, language=None):
+def discover(root, groups=()):
     """Find committed tests and local additions, including unstaged new groups."""
     if not (root / "Tools/Tests").is_dir():
         raise ValueError("Missing shared test root Tools/Tests")
-    # A glob alone silently loses tests missing from a sparse checkout.
-    paths = subprocess.check_output(
-        [
-            "git",
-            "ls-files",
-            "--cached",
-            "--others",
-            "--exclude-standard",
-            "-z",
-            "--",
-            "Tools",
-            "Apple",
-        ],
-        cwd=root,
-        text=True,
-    )
     files = {}
-    for path in sorted(paths.split("\0")):
+    for path in checkout_files(root, "Tools", "Apple"):
         group = test_group(path)
         if not group or (groups and group not in groups):
-            continue
-        if language and not path.endswith(".py" if language == "python" else ".rb"):
             continue
         source = root / path
         if not source.is_file() or source.resolve() != source:
@@ -49,7 +31,7 @@ def discover(root, groups=(), *, language=None):
     if missing:
         raise ValueError(f"Unknown or empty test group: {', '.join(sorted(missing))}")
     if not files:
-        raise ValueError(f"No {language or 'tool'} tests discovered")
+        raise ValueError("No Python tool tests discovered")
     return files
 
 
@@ -85,7 +67,8 @@ def python_suite(root, files):
     return suite, expected
 
 
-def _python(root, files, list_only, resultclass):
+def run(root, files, *, list_only=False, report=None):
+    """Match one terminal result to every discovered case."""
     suite, expected = python_suite(root, files)
     if list_only:
         for name, source in expected.items():
@@ -94,12 +77,14 @@ def _python(root, files, list_only, resultclass):
 
     passed = []
 
-    class Results(resultclass):
+    class Results(unittest.TextTestResult):
         def addSuccess(self, test):
             passed.append(test.id())
             super().addSuccess(test)
 
     result = unittest.TextTestRunner(resultclass=Results).run(suite)
+    for test, reason in result.skipped:
+        print(f"Skipped {test.id()} ({reason})", file=sys.stderr)
     if not result.wasSuccessful():
         return 1
     # startTest alone cannot prove completion. Match exactly one terminal result
@@ -111,46 +96,34 @@ def _python(root, files, list_only, resultclass):
     missing = set(files.values()) - {expected[name]["group"] for name in completed}
     if missing:
         raise ValueError(f"All Python tests skipped in {', '.join(sorted(missing))}")
+    if report is not None:
+        with report.open("x") as stream:
+            json.dump(passed, stream)
     return 0
-
-
-def _ruby(root, files, list_only):
-    return subprocess.run(
-        [
-            "mise",
-            "exec",
-            "--",
-            "ruby",
-            str(Path(__file__).with_suffix(".rb")),
-            "list" if list_only else "run",
-            json.dumps(files),
-        ],
-        cwd=root,
-    ).returncode
-
-
-def run(root, files, *, list_only=False, resultclass=unittest.TextTestResult):
-    """Run the discovered files and verify each case before reporting success."""
-    python = {path: group for path, group in files.items() if path.endswith(".py")}
-    ruby = {path: group for path, group in files.items() if path.endswith(".rb")}
-    if not files or len(python) + len(ruby) != len(files):
-        raise ValueError("Expected Python or Ruby tool tests")
-    if python and _python(root, python, list_only, resultclass):
-        return 1
-    return _ruby(root, ruby, list_only) if ruby else 0
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--group", action="append", help="Group to run (repeatable)")
-    parser.add_argument("--language", choices=("python", "ruby"))
-    parser.add_argument(
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument(
+        "--report",
+        type=Path,
+        help="Write the IDs of passing tests after a successful run",
+    )
+    output.add_argument(
         "--list", action="store_true", help="Print one JSON record per test"
     )
     args = parser.parse_args()
     root = repository_root(__file__)
-    files = discover(root, args.group or (), language=args.language)
-    return run(root, files, list_only=args.list)
+    files = discover(root, args.group or ())
+    try:
+        return run(root, files, list_only=args.list, report=args.report)
+    except SystemExit as error:
+        # An exit during import or a custom test run bypasses result accounting.
+        if error.code:
+            raise
+        raise ValueError("Python test exited before reporting results") from error
 
 
 if __name__ == "__main__":

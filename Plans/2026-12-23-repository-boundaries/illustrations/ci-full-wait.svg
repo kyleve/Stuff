@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="596" height="395" viewBox="0 0 596 395" role="img" aria-labelledby="title desc">
+  <title id="title">Two checks took more than ten minutes</title>
+  <desc id="desc">Historical PR 819. From the request, Tool Tests finished in 11:32, 12:43, 12:20 and 11:25. The required CircleCI workflow finished last in 13:55, 15:21, 14:21 and 15:51.</desc>
+  <rect width="596" height="395" fill="#fff"/>
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="17" fill="#173048">
+    <g text-anchor="middle">
+      <text x="298" y="30" font-weight="bold" font-size="24">Two checks took more than ten minutes</text>
+      <text x="298" y="56" fill="#465e71">Four historical #819 runs · Minutes from the PR event</text>
+    </g>
+    <rect x="44" y="76" width="22" height="14" rx="2" fill="#137368"/>
+    <text x="74" y="89">GitHub · Tool Tests</text>
+    <rect x="266" y="76" width="22" height="14" rx="2" fill="#245985"/>
+    <text x="296" y="89">CircleCI · iOS CI (last result)</text>
+    <g text-anchor="middle" fill="#465e71">
+      <text x="114" y="123">0m</text>
+      <text x="244" y="123">5m</text>
+      <text x="374" y="123">10m</text>
+      <text x="504" y="123">15m</text>
+    </g>
+    <rect y="135" x="8" width="580" height="58" rx="4" fill="#f3f6f8"/>
+    <rect y="261" x="8" width="580" height="58" rx="4" fill="#f3f6f8"/>
+    <path d="M114 133V383" stroke="#c1cdd6"/>
+    <path d="M244 133V383" stroke="#c1cdd6"/>
+    <path d="M374 133V383" stroke="#c1cdd6"/>
+    <path d="M504 133V383" stroke="#c1cdd6"/>
+    <text x="15" y="169" font-family="Menlo, monospace">d28bf758</text>
+    <rect x="114" y="143" width="299.87" height="16" rx="2" fill="#137368"/>
+    <rect x="114" y="167" width="361.83" height="16" rx="2" fill="#245985"/>
+    <text x="15" y="232" font-family="Menlo, monospace">6288e380</text>
+    <rect x="114" y="206" width="330.63" height="16" rx="2" fill="#137368"/>
+    <rect x="114" y="230" width="399.10" height="16" rx="2" fill="#245985"/>
+    <text x="15" y="295" font-family="Menlo, monospace">6abeb121</text>
+    <rect x="114" y="269" width="320.67" height="16" rx="2" fill="#137368"/>
+    <rect x="114" y="293" width="373.10" height="16" rx="2" fill="#245985"/>
+    <text x="15" y="358" font-family="Menlo, monospace">95005b34</text>
+    <rect x="114" y="332" width="296.83" height="16" rx="2" fill="#137368"/>
+    <rect x="114" y="356" width="412.10" height="16" rx="2" fill="#245985"/>
+    <path d="M374 133V383 M504 133V383" stroke="#566c7d" stroke-width="2" stroke-dasharray="3 5"/>
+    <path d="M374 133V383 M504 133V383" stroke="#fff" stroke-width="2" stroke-dasharray="3 5" stroke-dashoffset="4"/>
+    <rect x="418.87" y="140" width="49" height="22" fill="#f3f6f8"/>
+    <text x="421.87" y="157" fill="#137368" font-weight="bold">11:32</text>
+    <rect x="480.83" y="164" width="49" height="22" fill="#f3f6f8"/>
+    <text x="483.83" y="181" fill="#245985" font-weight="bold">13:55</text>
+    <rect x="449.63" y="203" width="49" height="22" fill="#fff"/>
+    <text x="452.63" y="220" fill="#137368" font-weight="bold">12:43</text>
+    <rect x="518.10" y="227" width="49" height="22" fill="#fff"/>
+    <text x="521.10" y="244" fill="#245985" font-weight="bold">15:21</text>
+    <rect x="439.67" y="266" width="49" height="22" fill="#f3f6f8"/>
+    <text x="442.67" y="283" fill="#137368" font-weight="bold">12:20</text>
+    <rect x="492.10" y="290" width="49" height="22" fill="#f3f6f8"/>
+    <text x="495.10" y="307" fill="#245985" font-weight="bold">14:21</text>
+    <rect x="415.83" y="329" width="49" height="22" fill="#fff"/>
+    <text x="418.83" y="346" fill="#137368" font-weight="bold">11:25</text>
+    <rect x="531.10" y="353" width="49" height="22" fill="#fff"/>
+    <text x="534.10" y="370" fill="#245985" font-weight="bold">15:51</text>
+  </g>
+</svg>

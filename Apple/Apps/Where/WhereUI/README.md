@@ -760,8 +760,10 @@ Both `RegionSummaryCard` sizes ask the root-owned `RegionOutlinePathCache` for
 region artwork. The watermark uses a medium path, and the stamp seal uses a
 small path. A separate micro path is repeated as a tangent-aligned microprint
 border around the card's inner perimeter. [RegionKit](../RegionKit/README.md#precomputed-artwork)
-owns the resolutions. It reads one display file and uses its original frame from the catalog. Full detail and fallback use the original boundaries.
-WhereUI builds a SwiftUI path and caches it alongside the matching projection. Compact cards share the watermark, stamp silhouette, and border
+owns the resolutions. It reads one display file and uses its original frame from the catalog. Only explicit full detail uses the original boundaries.
+WhereUI caches each successful SwiftUI path alongside its projection. When
+a drawing is unavailable, omit that decoration. A missing watermark also hides
+its dots. A stamp or picker icon can still load from its own file. Compact cards share the watermark, stamp silhouette, and border
 while retaining their smaller typography, spacing, and stamp size.
 Elsewhere uses that compact geometry on white paper, with neutral dark
 paper in dark mode. Silhouettes, stamps, and borders use the original region color
@@ -909,7 +911,9 @@ layout-direction, and bold-text choices are session-only and apply only to
 registered content.
 
 `WhereFlyoverWebExportTests` is the hosted static-export adapter. It reads the
-request supplied by `./flyover export` and otherwise returns without work. One
+request from [Flyover’s recorder](../../../../Tools/Flyover/record.py) for
+`./flyover capture`, `./flyover export` or the unsigned CI worker. Without a request the export
+method returns immediately. The smoke test still runs normally. One
 `WhereFlyoverWorld` supplies every capture in an export. Its frozen date,
 in-memory store, in-memory preferences, no-op services, private logs, and
 Broadway root are the same synthetic fixtures used by native Flyover. The
@@ -931,11 +935,11 @@ from the latest uncancelled operation and hides artwork for mismatched display
 keys. Region cards use a separate static-artwork key to retain their outlines
 while recorded points refresh. Each surface owns its resolutions and rendering.
 
-Portugal and Spain use a closer view for decorative artwork. The cache selects
-whole land components east of 11° W and fits their actual bounds. This keeps the
-Balearics, Ceuta and Melilla in the Spanish silhouette. When visible fixes include
-the Azores, Madeira or Canaries, the card loads the complete country watermark
-and projects all dots in that same frame. They update together. Stamps and borders
+Portugal and Spain use a closer view for decorative artwork. The [RegionKit
+builder](../RegionKit/Tools/bundle/_artwork.py) frames whole land components
+east of 11° W. This keeps the Balearics, Ceuta and Melilla in the Spanish silhouette.
+When visible fixes include the Azores, Madeira or Canaries, Swift requests the
+complete country watermark and projects all dots in that same frame. They update together. Stamps and borders
 keep the closer view. Hiding dots restores it on the watermark too. The usual
 land mask and point density limits still apply. Maps and tracking always use
 their complete source geometries.

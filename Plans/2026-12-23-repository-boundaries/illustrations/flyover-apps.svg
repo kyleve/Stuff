@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="414" viewBox="0 0 560 414" role="img" aria-labelledby="title description">
+  <title id="title">What if Mr Review fails?</title>
+  <desc id="description">Illustrative recording at commit B. On a shared Mac, Where passes once and Mr Review fails three times. Publish Where at B and keep Mr Review at A. The next successful Pages build lists both sites with their original capture commits.</desc>
+  <rect width="560" height="414" fill="#fff"/>
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" fill="#172e43">
+    <text x="16" y="28" font-size="23" font-weight="bold">What if Mr Review fails?</text>
+    <text x="16" y="54" font-size="17" fill="#445e73">Illustrative run · Both apps last published at commit A</text>
+    <rect x="16" y="73" width="528" height="138" rx="10" fill="#edf3f8" stroke="#9ab0c5"/>
+    <g text-anchor="middle" font-size="18">
+      <text x="280" y="102" font-weight="bold">One Mac at B · Record each app in turn</text>
+      <path d="M280 119V195" stroke="#afc2d2"/>
+      <text x="148" y="145" font-weight="bold">1. Where</text>
+      <text x="412" y="145" font-weight="bold">2. Mr Review</text>
+      <text x="148" y="178" fill="#006454">Passed on first try</text>
+      <text x="412" y="178" fill="#904016">Failed all three tries</text>
+      <path d="M148 211V236M412 211V236" stroke="#416383" stroke-width="2"/>
+      <path d="M142 231L148 240L154 231Z M406 231L412 240L418 231Z" fill="#416383"/>
+      <rect x="16" y="242" width="256" height="66" rx="8" fill="#e3f5ed" stroke="#77b9a0"/>
+      <rect x="288" y="242" width="256" height="66" rx="8" fill="#fff1df" stroke="#dda772"/>
+      <text x="144" y="270" fill="#005e51" font-weight="bold">Publish capture B</text>
+      <text x="144" y="293" fill="#005e51">New screenshots</text>
+      <text x="416" y="270" fill="#803916" font-weight="bold">Keep capture A</text>
+      <text x="416" y="293" fill="#803916">Report the failure</text>
+      <rect x="16" y="326" width="528" height="78" rx="8" fill="#17394f"/>
+      <text x="280" y="354" fill="#fff" font-weight="bold">Next successful Pages deployment</text>
+      <g font-size="17" font-family="Menlo, Monaco, monospace" fill="#deedf7">
+        <text x="144" y="385">/flyover/where/</text>
+        <text x="416" y="385">/flyover/mrreview/</text>
+      </g>
+    </g>
+  </g>
+</svg>

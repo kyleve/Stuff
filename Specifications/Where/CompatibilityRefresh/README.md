@@ -29,7 +29,7 @@ when reusing a result without a handle. It imposes no deadline on a running task
 
 | Model state and action | Swift behavior |
 | --- | --- |
-| `active`, `activation`, `promoted` · `SceneChange`, `EnterForeground`, `AfterPromotion` | [RegularApplicationRuntime](../../../Apple/Apps/Where/Where/Sources/RegularApplicationRuntime.swift#L255) starts the foreground timer and queues activation. [LifecycleRunner](../../../Apple/Shared/LifecycleKit/Sources/LifecycleRunner.swift#L227) changes its reason before the new drive finishes. Losing activity cancels the pending caller. When an already promoted app returns, it requests verification in the same main-actor step. |
+| `active`, `activation`, `promoted` · `SceneChange`, `EnterForeground`, `AfterPromotion` | [RegularApplicationRuntime](../../../Apple/Apps/Where/App/Sources/RegularApplicationRuntime.swift#L255) starts the foreground timer and queues activation. [LifecycleRunner](../../../Apple/Shared/LifecycleKit/Sources/LifecycleRunner.swift#L227) changes its reason before the new drive finishes. Losing activity cancels the pending caller. When an already promoted app returns, it requests verification in the same main-actor step. |
 | `inputs` · `ExternalRequest` | [CompatibilityGate and ResolveScopeStep](../../../Apple/Apps/Where/WhereUI/Sources/Launch/WhereLaunchSteps.swift) can each request launch reuse. The direct path groups compatibility pushes, remote imports, Retry, setup discovery and [ordinary scope resolution](../../../Apple/Apps/Where/WhereUI/Sources/Model/WhereModel.swift#L592). Account changes can invalidate a check during any of its awaits. |
 | `decision`, `stamp`, `handle` · `Request`, `LeaveReuseWindow`, `PublishResult` | [DataCompatibilityCoordinator](../../../Apple/Apps/Where/WhereCore/Sources/Compatibility/DataCompatibilityCoordinator.swift#L91) clears the timestamp when starting a check. A successful receipt save records a fresh instant. The instant can outlive an account change, so reuse also requires a verified decision. Cancellation leaves the decision unchanged. |
 | `FinishTask`, `ClearHandle` | The verifier publishes before its task returns. A joiner can resume before the creator clears the handle. Revocation detaches the old handle immediately. Epoch checks prevent its late cleanup from clearing a replacement. |
@@ -119,7 +119,7 @@ Translation succeeded in `.build/tla/runs/CompatibilityRefresh.c8iZ4B/generated/
 Each run retains its own logs and `summary.json` alongside the generated directory.
 
 The [coordinator tests](../../../Apple/Apps/Where/WhereCore/Tests/DataCompatibilityCoordinatorTests.swift#L245)
-exercise reuse, expiry and an overlapping revocation. The [runtime tests](../../../Apple/Apps/Where/Where/Tests/WhereRuntimeActivityTests.swift#L46)
+exercise reuse, expiry and an overlapping revocation. The [runtime tests](../../../Apple/Apps/Where/App/Tests/WhereRuntimeActivityTests.swift#L46)
 count reads through promotion and reactivation. The [monitor tests](../../../Apple/Apps/Where/WhereUI/Tests/WhereCompatibilityModelTests.swift#L445)
 drive missed pushes and interval changes with a controllable timer.
 Recheck the mapping and rerun TLC when these entry points or task boundaries change.
