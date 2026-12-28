@@ -17,6 +17,7 @@ Adoption depends on local and transport evidence. The first rehearsal would use 
 ## Review focus
 
 - [One display, two sources](#which-trip-does-a-summary-show) What does a summary opened during a date error show? Where should a new sheet save?
+- [A confirmed move with work still pending](#can-where-confirm-the-move-while-gps-is-still-pending) What can the phone say about March 12 if the tablet is offline?
 - [One stay on two screens](#two-forms-for-the-same-stay) Can two lookups share typing while a separately cancelable sheet keeps its input private?
 - [Confirming March 12 after choosing March 13](#what-can-where-show-when-a-prompt-changes) What information does the UI need to offer a new preview, compare edits or dismiss the dialog?
 - [A stay with unfinished dates](#query-a-trip-while-editing) Can the traveler find the stay under Spain while correcting the dates? Can an editor query recover from a date error without resubscribing?
@@ -572,7 +573,7 @@ Build Where’s usual services with [each device’s store and clock](03-transpo
 
 Illustrative Swift for [Q-08](README.md#q-08). Both devices start with the same verified history. In this scenario reconnecting starts a sync attempt and the service delivers notifications to online devices. The interruption loses the reply after acceptance and disconnects the phone again. The tablet stays online. `settle()` lets that work finish without advancing time or initiating a fetch.
 
-A [slow observer can skip snapshots](02-local-contexts.md#observe-a-result-across-types). A tablet could publish 12 / 10 and then 12 / 12 before the observer runs. For this test, use the [world’s publication wrapper](03-transport.md#inject-the-connection-into-each-device) to capture each committed root snapshot before observers can skip it. Where records the initial calendar pair and each change to that pair from those snapshots. Here `.shared(.march10)` means the first departure and next arrival both fall on March 10.
+A [slow observer can skip snapshots](02-local-contexts.md#observe-a-result-across-types). A tablet could show 12 / 10 and then 12 / 12 before the observer runs. For this test, use the [world’s publication wrapper](03-transport.md#inject-the-connection-into-each-device) to capture each committed root snapshot before observers can skip it. Where records the initial calendar pair and each change to that pair from those snapshots. Here `.shared(.march10)` means the first departure and next arrival both fall on March 10.
 
 ```swift
 try await SyncTestWorld.run(.linkedStays) { world in
@@ -596,6 +597,14 @@ try await SyncTestWorld.run(.linkedStays) { world in
 ```
 
 Repeat with `.loseRequest`. Only the starting pair should be visible at the first check. Also check the actual calendar and forecast observers on both devices after recovery. Both should show March 12 on each side of the move. The [library test](03-transport.md#simulate-sync-across-devices) can also inspect the accepted commit ID and the exact queue entry.
+
+### Can Where confirm the move while GPS is still pending?
+
+Repeat the lost-reply test with the tablet offline. Have the helper return the [outer save](WhereModel.swift#L322-L326). The move is the phone’s only pending save. Start [one wait for the move and one for all pending saves](02-local-contexts.md#how-can-a-caller-follow-publication). Once both have captured their targets, record a GPS fix and hold it on the phone. Keep the tablet offline until both waits finish.
+
+Both waits should finish when the phone verifies the move. Where can say the move reached iCloud. The tablet still shows March 10. [Settings](../../Apple/Apps/Where/WhereUI/Sources/Settings/CloudSyncStatusView.swift#L53-L56) should still show pending work for the one queued GPS fix, even with no transfer running. Release the fix and let the tablet reconnect. Check that uploads clear and the tablet’s calendar changes once.
+
+Today [Where’s observer](../../Apple/Apps/Where/WhereCore/Sources/Persistence/CloudSyncStatus.swift#L27-L45) reports [transfer attempts](../../Apple/Apps/Where/WhereCore/Sources/Persistence/CloudKitImportReadiness.swift#L6-L17). A completed attempt alone tells us neither which save it included nor what remains queued. Feed CloudSyncKit’s live status through [WhereServices.cloudSync](../../Apple/Apps/Where/WhereCore/Sources/WhereServices.swift#L40-L44). Hold an update across [shutdown](../../Apple/Apps/Where/WhereCore/Sources/WhereServices.swift#L118-L123) and check that [the next session](../../Apple/Apps/Where/WhereUI/Sources/Settings/CloudSyncStatusView.swift#L12-L30) never displays it.
 
 ## Start one history from one verified export
 
@@ -748,6 +757,7 @@ Require an independently verified restore, a trustworthy first read, a way to pr
 - December 27 · Check [shared lookups and independent child contexts](#two-forms-for-the-same-stay) with the [generated observable](02-local-contexts.md#what-should-a-swiftui-control-bind-to) and an unchanged date window before replacing any screen state.
 - December 27 · Exercise [explicit editable projections](02-local-contexts.md#which-projection-should-the-caller-request) with the same Spain filter and dates. Check [the correction on one subscription](#query-a-trip-while-editing) and the first failing row in page order. Compare [a paused preview](#which-trip-does-a-summary-show) with the shared editing controls. Check where a sheet opened from a reader saves.
 - December 27 · Under [Q-09](README.md#q-09), exercise [the same change during confirmation](#what-can-where-show-when-a-prompt-changes) with and without an early notification.
+- December 27 · Use the [lost reply with GPS still pending](#can-where-confirm-the-move-while-gps-is-still-pending) to check [Q-15](README.md#q-15) through Where’s public view of the store.
 
 ## Refinement and resume point
 
@@ -755,7 +765,7 @@ Require an independently verified restore, a trustworthy first read, a way to pr
 
 **Before adoption.** Refine after [02](02-local-contexts.md#refinement-and-resume-point) and [03](03-transport.md#refinement-and-resume-point) demonstrate a viable path. Require answers for [transport](README.md#q-03), [first access and recovery](README.md#q-04), [complete commits](README.md#q-06), [attachments](README.md#q-07) and [portable backups](README.md#q-10). Start with [two independent edits](#test-a-merge-from-where), then interrupt a [linked move](#test-a-linked-move-from-where). Before rehearsing a transition, review the [checks for older versions](#when-to-freeze-the-model), [returning devices](#should-recording-preferences-sync) and [release evidence](#release-evidence).
 
-For [blocked uploads](README.md#q-16) and [a missing zone](README.md#q-18), settle what Where should tell the traveler and which actions remain available. Verify [a successful share while the app is suspended](README.md#q-17) as well as revocation. Include [an offline in-place update](README.md#q-19) in the compatibility fixtures.
+Use [the confirmed move with GPS pending](#can-where-confirm-the-move-while-gps-is-still-pending) as the control. For [blocked uploads](README.md#q-16) and [a missing zone](README.md#q-18), settle what Where should tell the traveler and which actions remain available. Verify [a successful share while the app is suspended](README.md#q-17) as well as revocation. Include [an offline in-place update](README.md#q-19) in the compatibility fixtures.
 
 Extend existing tests and [architecture enforcement](../../.agents/references/build-system.md#architecture-lint) for the actual dependency. Require `./test --architecture-only`, affected suites and device evidence for the selected paths. Review new dependencies for attribution. No release, personal export or live trial is authorized.
 

@@ -18,6 +18,7 @@ Both [the public API](README.md#q-09) and [the local store](README.md#q-12) are 
 ## Review focus
 
 - [What Where should write](#design-the-public-api-first) Which parts of SwiftData’s programming model would we want even if the database changed?
+- [A move followed by two GPS fixes](#how-can-a-caller-follow-publication) Can the move be confirmed while an older save is still pending? Which saves should a waiting caller count?
 - [Editing from a reader](#where-does-a-new-editor-save) Why should Reset restore France after a sheet saves the dates if the traveler chose Spain without submitting it? What changes if the parent staged Spain first?
 - [A date changes during confirmation](#what-if-the-prompt-is-out-of-date) Can the UI explain what changed even if the traveler taps Confirm before an update arrives?
 - [Which errors can a read throw?](#which-errors-can-a-read-throw) The Spain list can show a stay with unfinished dates. Can a caller see that the forecast needs a valid stay and recover on the next edit?
@@ -1290,7 +1291,7 @@ Compare these runs starting with the same display. In each run the tablet knows 
 
 An automatic fallback alone creates no decision or resolution issue. The last row tests the effect of a deliberate decision without adding a prompt to Where. A failed save, cancellation or changing departure back to March 8 before saving has no effect on the conflict.
 
-A sheet's acceptance stays in its parent until the outer save. Undoing that child or reverting the only date change before publication removes its acceptance too.
+A sheet's acceptance stays in its parent until the outer save. If the parent undoes the child or reverts the only date change first, it removes that acceptance too.
 
 **Keep the scope of the preview.** An edit absent from the baseline still competes, even if its value matches a settled alternative. Recheck that scope, the result and any affected neighbors through commit. If new evidence would change the result, preserve the draft and show the revised preview before saving. A retry must never broaden what the original save accepted.
 
@@ -1464,9 +1465,65 @@ After the first sync, use typed references and declared requirements where Where
 | Both changes and dependencies verified, older GPS history still downloading on the phone | **12 / 12** | Waiting for history |
 | [Full history verified and installed](03-transport.md#verify-the-first-download) on the phone | **12 / 12** | **12 / 12** |
 
-An import context stages incoming fragments durably across downloads and restarts. Resolve dependencies, apply the declared policies and validate the complete result before committing it to the root through the same atomic publication path as a local save. Preserve the original identities and external origin. Replaying a download cannot create a fresh local edit or echo an upload. Keep network waits outside the storage transaction.
+An import context stages incoming fragments durably across downloads and restarts. Resolve dependencies, apply the declared policies and validate the complete result before committing it to the root in one atomic transaction, just like a local save. Preserve the original identities and external origin. Replaying a download cannot create a fresh local edit or echo an upload. Keep network waits outside the storage transaction.
 
 A later complete [move to the 14th](01-replay.md#which-states-can-a-reader-see) may let the calendar skip displaying 12 / 12. Keep recovering any missing child of a [retained tree](03-transport.md#what-must-the-receiver-know). The later move alone cannot acknowledge that tree. A timeout cannot justify publishing 12 / 10. Receiving both pieces alone cannot establish a fresh reader's baseline.
+
+## How can a caller follow publication?
+
+A traveler saves the move to March 12 offline. The calendar can show it and the editor can close as soon as the [local transaction](#save-current-values-and-pending-work-together) succeeds. **Publication** happens when the shared history accepts that exact save. The phone may learn of it much later. The tablet might still be offline, or a later edit might already have moved the day again.
+
+[TripEditor.save()](WhereModel.swift#L322-L326) returns the durable outer commit when it makes one. A [sheet commit](WhereModel.swift#L308-L315) can still be undone and has no independent publication. A device-only save has none either. A no-op returns no commit.
+
+For a synced outer save, `commit.publication` describes a query. The caller can keep this small reference independently of the immutable tree. It identifies the account, generation, history and exact outer commit ID. It grants no access. CloudSyncKit checks those identities against the authorized root before answering.
+
+These are separate uses of the authorized root in WhereCore. The spelling is illustrative. A screen can follow the move or a caller can wait for it once. Neither is part of saving the form.
+
+```swift
+func followMove(_ commit: Commit) async throws {
+    guard let publication = commit.publication else { return }
+    for try await status in root.observe(publication) {
+        showMoveStatus(status)
+    }
+}
+
+func waitForMove(_ commit: Commit) async throws {
+    try await root.waitForPublication(of: commit)
+}
+
+func waitForOutstandingSaves() async throws {
+    try await root.waitForPendingPublications()
+}
+
+func followStore() async throws {
+    for try await status in root.syncStatus {
+        showSyncStatus(status)
+    }
+}
+```
+
+The single wait requires a publishable commit. Reject an ineligible target. For the [standalone edit](WhereModel.swift#L236-L245), preserve the refreshed snapshot and let a caller request the corresponding commit from that same save. Looking up the latest commit afterward could return a GPS fix.
+
+**Which saves count?** Count queued outer commits without verified acceptance, including saves from other processes sharing the store. Capture those IDs once in a consistent read at the start of the pending wait. An empty set succeeds immediately. Later saves never extend this wait. Live status uses the same rule for pending uploads and keeps following the whole store, including new saves and downloads.
+
+In this illustrative run P16 is an earlier GPS fix and P17 is the move. The wait starts with both pending. The phone then records two more fixes. Vary when the phone learns of acceptance, leaving [upload order](README.md#q-16) open.
+
+| Evidence on this phone | Wait for P17 | Wait for P16 and P17 | Store uploads still pending |
+| --- | --- | --- | --- |
+| Wait begins | Waiting | Waiting for both | P16, P17 |
+| Two more fixes saved | Waiting | Waiting for both | P16–P19 |
+| P17 confirmed | **Done** | Waiting for P16 | P16, P18, P19 |
+| P16 also confirmed | Done | **Done** | P18, P19 |
+
+Read [the verified IDs](03-transport.md#which-commits-were-published) and the pending queue together. Subscribe without a gap so a confirmation just before registration is visible immediately. Canceling a wait stops only that caller. Keep the queued save and any other observers.
+
+Bind each observation and wait to the opening that authorized it. Recheck access before delivering a result. If the opening retires, end outstanding calls without success. An empty replacement queue cannot confirm an old save.
+
+After a restart, the caller can submit the retained query to a fresh root for the same history, even after compaction has retired the tree. [Test these outcomes](03-transport.md#check-publication-while-recording-continues) for a matching reference.
+
+- A verified published ID confirms the save, even if cleanup has yet to remove the stored retry bytes.
+- While the original save is queued without proof, report it as pending. A lost reply is one example.
+- If the save is neither queued nor known to be published, report that its status is unavailable. End the wait without success. A verified discard is one such case. Missing evidence alone cannot prove the service rejected a save.
 
 ## When is a saved calculation current?
 
@@ -1598,10 +1655,11 @@ Let the consumer register an optional callback on the [store](#check-access-befo
 - December 27 · The owner chose [first invalid match](#which-errors-can-a-read-throw) for ordinary reads. Editors can check every editable value when they need the whole list of errors.
 - December 27 · The owner wants [readers for both the root and editors](#what-can-a-display-change) and suggested advancing only on valid input. [Q-09](README.md#q-09) confirms that a sheet can [open on valid private input](#where-does-a-new-editor-save). Keep passive displays on the smaller planning interface.
 - December 27 · [Q-09](README.md#q-09) requires [fresh confirmation](#what-if-the-prompt-is-out-of-date) after a relevant edit. Use two trailing closures for Confirm. A review includes a replacement when the editor can prepare it safely.
+- December 27 · Under [Q-15](README.md#q-15), the owner chose [three ways to follow publication](#how-can-a-caller-follow-publication). The editor now hands the caller its outer commit so recording cannot obscure which save to follow.
 
 ## Refinement and resume point
 
-**Next design review.** Review the [field constraint](#when-does-an-assignment-create-an-edit), [retry identity](#how-can-the-editor-recognize-a-retry) and [read-only rows](#observe-a-result-across-types). Walk [an editor with a pending sheet](#advance-an-editor-with-work-in-progress) through refresh, Undo and cancellation. Decide what a caller must pass to a model method. Try [the sample and correction queries](#can-one-query-supply-the-ids-for-another) in all three roles. Check the [lifetime declaration](#how-long-does-a-saved-region-live) against a direct delete and a bulk replacement. Compare [the two registration paths](#describe-the-sync-model). No library work has started.
+**Next design review.** Review the [field constraint](#when-does-an-assignment-create-an-edit), [retry identity](#how-can-the-editor-recognize-a-retry) and [read-only rows](#observe-a-result-across-types). Walk [an editor with a pending sheet](#advance-an-editor-with-work-in-progress) through refresh, Undo and cancellation. Decide what a caller must pass to a model method. Try [the sample and correction queries](#can-one-query-supply-the-ids-for-another) in all three roles. Check the [lifetime declaration](#how-long-does-a-saved-region-live) against a direct delete and a bulk replacement. Compare [the two registration paths](#describe-the-sync-model). Check how the [standalone save](#how-can-a-caller-follow-publication) can expose its commit alongside the refreshed snapshot. No library work has started.
 
 **Before implementation.** Resolve the API choices that affect the first editor and identify what must survive a save under [Q-06](README.md#q-06). The three completed experiments supply test cases. None demonstrates durability. Agree on the expected results and useful latency and resource targets for [Q-12](README.md#q-12) before measuring either candidate.
 

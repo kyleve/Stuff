@@ -319,9 +319,9 @@ final class TripEditor {
         try await editor.rollbackLast(expecting: move)
     }
 
-    /// The first durable write. If a stale preview identifies the accepted move,
-    /// offer to review it again. Saving the refreshed sheet still needs this call.
-    func save() async throws {
+    /// First durable save. After reviewing a stale move in the sheet, save here again.
+    @discardableResult
+    func save() async throws -> Commit? {
         try await editor.save()
     }
 

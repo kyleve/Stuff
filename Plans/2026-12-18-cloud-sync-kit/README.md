@@ -10,7 +10,7 @@ WhereCore declares what changes mean and reads current values through a context.
 
 ## Review focus
 
-- [One move, two devices](#q-15) When can the phone tell the traveler the move reached iCloud? What if [the next upload is blocked](#q-16)?
+- [One move, two devices](#q-15) When can the phone confirm the move if [two GPS fixes are still waiting](02-local-contexts.md#how-can-a-caller-follow-publication)? What if [the move itself is blocked](#q-16)?
 - [A missing CloudKit zone](#q-18) Could an automatic retry restore trips the traveler deleted in Settings? What if they were recovering the account instead?
 - [The API Where needs](02-local-contexts.md#design-the-public-api-first) Would moving a shared day or reading a day of GPS history look different to the caller if the database changed?
 - [One stay on two screens](04-where.md#two-forms-for-the-same-stay) Does choosing Spain update both labels immediately? Can a separate sheet cancel its own edit without disturbing either screen?
@@ -28,9 +28,9 @@ WhereCore declares what changes mean and reads current values through a context.
 
 ## Planning checkpoint
 
-**December 27, 2026 · Phase 02 design** · [STU-391](https://linear.app/kve/issue/STU-391) · [#754](https://github.com/kyleve/Stuff/pull/754). The owner asked for a [comparison with other sync libraries](#what-other-sync-libraries-put-to-the-test) before more API design. Five new questions are open. [Q-06](#q-06) and [Q-09](#q-09) gained new cases. The [prior checkpoint](https://github.com/kyleve/Stuff/blob/7d354585b00321967ef2b78720beff5943486d9f/Plans/2026-12-18-cloud-sync-kit/README.md#planning-checkpoint) records the editor decisions through [confirmation](04-where.md#what-can-where-show-when-a-prompt-changes).
+**December 27, 2026 · Phase 02 design** · [STU-391](https://linear.app/kve/issue/STU-391) · [#754](https://github.com/kyleve/Stuff/pull/754). The owner chose [three ways to follow publication](#q-15) after the [library comparison](#what-other-sync-libraries-put-to-the-test). The [prior checkpoint](https://github.com/kyleve/Stuff/blob/3ded195627b9975de309b3420b0628a7dafa12d6/Plans/2026-12-18-cloud-sync-kit/README.md#planning-checkpoint) records the other questions that comparison raised.
 
-**Next discussion.** Start with [what one save can prove](#q-15) alongside [read-only rows and retry identity](#q-09). Resolve [loss of the iCloud zone](#q-18) before adopting recovery behavior. The public API still comes before the [local store comparison](#q-12). The [phase outlines](#execution-order-and-planning-horizon) remain under review. No library implementation, personal export, live sync or rollout is authorized here.
+**Next discussion.** If CloudKit rejects one move, [can a new GPS fix or another move still sync](#q-16)? Return to [read-only rows, retry identity and the standalone save](#q-09) before [comparing local stores](#q-12). Resolve [zone loss](#q-18) before adopting recovery behavior. [02–04](#execution-order-and-planning-horizon) remain outlines. No library implementation, personal export, live sync or rollout is authorized here.
 
 ## Execution order and planning horizon
 
@@ -50,7 +50,6 @@ The current horizon is the **caller experience in 02 and 04**. The results of 01
 | Decision | What is still missing |
 | --- | --- |
 | [Q-09 · Public API](#q-09) | Settle observation recovery, retries, editor refresh, context access, lifetime declarations, query composition and model registration. |
-| [Q-15 · Publication status](#q-15) | Decide what the caller can learn about one save while GPS continues. |
 | [Q-16 · Rejected uploads](#q-16) | Decide what may pass a blocked save and how to recover it. |
 | [Q-17 · Shared store](#q-17) | Recover extension writes when the main app misses a notification. |
 | [Q-18 · Missing zone](#q-18) | Distinguish a purge in Settings, encrypted-data recovery and an unexplained absence. |
@@ -91,6 +90,8 @@ For ordinary mutable objects [one authored version wins](02-local-contexts.md#wh
 **Read current objects locally. Sync each outer commit as a unit.** When a traveler saves a destination change and a linked date move in one editor, CloudSyncKit updates the local values and queues one [immutable commit tree](02-local-contexts.md#what-the-commit-tree-preserves) in the same transaction. The receiving device validates and applies the surviving changes together.
 
 [Each outer commit travels as one immutable document](03-transport.md#send-one-outer-commit). Its [manifest](03-transport.md#verify-the-published-manifest) lists one part for a small document and several for a large one. The receiver verifies both sizes the same way. A stay’s synced data lives in those documents and checkpoints. There is no separate CloudKit record for the stay.
+
+**Saving works offline.** Under [Q-15](#q-15), Where can [observe or wait for one outer save](02-local-contexts.md#how-can-a-caller-follow-publication), wait for the exact set pending when it asks, or follow the store as work arrives. GPS recording can continue throughout. Publication means the shared history accepted the commit. That alone says nothing about whether a tablet has applied it or which dates won a conflict.
 
 The commit defines which changes belong together. The model defines which values win together. For a stay, [field and group policies](02-local-contexts.md#one-policy-interface) prevent a later destination edit from overriding a departure the author left untouched.
 
@@ -327,7 +328,7 @@ Preserve unknown compatible data. Prevent incompatible policies, unsafe reads, p
 
 ### Preserve eligible work (R-05)
 
-Keep edits durable and queries fast. Measure revision cost. Recover values and pending work across restart, index repair and ordinary retries. Retain [exact transfer bytes](02-local-contexts.md#save-current-values-and-pending-work-together) through confirmation.
+Keep edits durable and queries fast. Measure revision cost. Recover values and pending work across restart, index repair and ordinary retries. Retain [exact transfer bytes](02-local-contexts.md#save-current-values-and-pending-work-together) through confirmation. Confirm [one save or a fixed set](02-local-contexts.md#how-can-a-caller-follow-publication) from verified IDs while continuing to report new work.
 
 If a commit [retires during download](03-transport.md#when-a-download-outlives-its-commit), recover automatically from a verified covering checkpoint. CloudSyncKit [groups checkpoint data internally](03-transport.md#how-to-group-checkpoint-data), lists every part in the [manifest](03-transport.md#reuse-unchanged-checkpoint-parts) and protects reused parts during cleanup. Remember [every published outer commit ID](03-transport.md#which-commits-were-published) throughout the history.
 
@@ -673,6 +674,8 @@ December 27 · The owner chose [two trailing closures for Confirm](WhereModel.sw
 
 Can read-only rows use [observed query results](02-local-contexts.md#observe-a-result-across-types)? The remaining Swift spelling is open.
 
+December 27 · [Q-15](#q-15) settles which saves a caller can follow. How should [a standalone destination change](02-local-contexts.md#how-can-a-caller-follow-publication) return its commit to a caller that wants it while keeping the ordinary snapshot result?
+
 December 27 · The [library comparison](#what-other-sync-libraries-put-to-the-test) exposed an assumption in [the pending calendar](02-local-contexts.md#observe-a-result-across-types). The example already knows which stays a partial move touches. Suppose only a published entry has arrived. Until the [manifest and document](03-transport.md#verify-the-published-manifest) identify the affected records, should the tablet show its last complete snapshot with a general download notice, or pause reports that need the latest data? Try revealing a GPS save in one run and the linked move in another. The two runs must look alike until the tablet has evidence to distinguish them. First launch still waits for the full baseline.
 
 December 27 · The owner confirmed that [assigning the current value](02-local-contexts.md#when-does-an-assignment-create-an-edit) to an `Equatable` field is a no-op. This preserves an existing edit. All ten ordinary fields in the Where sketch support equality. Should v1 require `Equatable` on those field values? The [local edit ID proposal](02-local-contexts.md#how-can-the-editor-recognize-a-retry) distinguishes a retry from a fresh choice without publishing the IDs.
@@ -745,7 +748,7 @@ Use [#825’s flight arriving before its fixes](https://github.com/kyleve/Stuff/
 
 #### How can Where tell whether one particular save reached iCloud while other work continues?
 
-**Open · R-03–06, R-11.** December 27 · [Firestore](#what-other-sync-libraries-put-to-the-test) lets callers wait for writes already outstanding. For [02’s public API](02-local-contexts.md#design-the-public-api-first), is a status for the whole store enough, or should a caller be able to follow one outer commit or wait for all saves up to a chosen point? Settle this before promising delivery in [Where’s status display](../../Apple/Apps/Where/WhereCore/Sources/Persistence/CloudSyncStatus.swift#L27-L45).
+**Closed · R-03–06, R-11.** December 27 · After comparing [Firestore’s wait for outstanding writes](#what-other-sync-libraries-put-to-the-test) with [Where’s store activity](../../Apple/Apps/Where/WhereCore/Sources/Persistence/CloudKitImportReadiness.swift#L6-L17), the owner chose [all three views](02-local-contexts.md#how-can-a-caller-follow-publication). Observe or wait for one outer commit, wait for all saves pending at the call, or follow live store status. The first two can finish while GPS recording continues. [Review](#plan-review) confirmed the design. Test [the evidence](03-transport.md#check-publication-while-recording-continues) and [Where’s display](04-where.md#can-where-confirm-the-move-while-gps-is-still-pending) before promising delivery. [Q-09](#q-09) retains the API spelling and [Q-16](#q-16) covers blocked saves.
 
 **Illustrative move from March 10 to 12.** Both devices already have the trip. A newer GPS save stays queued after the phone saves the move. This example asks what the phone can prove.
 
@@ -881,6 +884,10 @@ A separate Swift 6.4.2 consumer compiled the two trailing closures and failed to
 December 27 · Reviewed the [library comparison](#what-other-sync-libraries-put-to-the-test) and [new questions](#q-15) against `7d354585b`. Independent architecture review identified the missing case before a tablet knows which trip changed. A fresh reader distinguished the [unknown trip](02-local-contexts.md#observe-a-result-across-types) from a known pending move after revision. The [three upload choices](#q-16) now show what the tablet could actually display.
 
 Independent technical review caught the distinction between gaps in one writer’s saves and gaps in published batches. It also checked [renewal during a blocked upload](#q-16) and the [local-only share extension](#q-17). The [delivery example](03-transport.md#inject-the-connection-into-each-device) now separates a logical part from the records that might carry it. Both reviewers rechecked the revisions. The earlier simulations did not test these schedules. No new policy is settled here.
+
+December 27 · Reviewed [publication status](#q-15) against `3ded19562`. Independent architecture review traced both waits to the queued exports and verified IDs. A fresh reader caught ambiguous use of “publication” for a local write and unclear timing for the [offline tablet](04-where.md#can-where-confirm-the-move-while-gps-is-still-pending). The revised examples separate the local save, shared acceptance and tablet refresh.
+
+Independent technical review caught the need to keep a [small reference](02-local-contexts.md#how-can-a-caller-follow-publication) after tree retirement and exclude verified saves from pending work during cleanup. Rechecked both passes after revision, including [cancellation and restart](03-transport.md#check-publication-while-recording-continues). Enumerating all 24 confirmation orders in the four-save example confirmed the table and exposed failures when checking only the queue size. This checks the illustration. The sync engine and its scheduling remain untested.
 
 ## Review and delivery
 

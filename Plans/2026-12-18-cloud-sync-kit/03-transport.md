@@ -18,6 +18,7 @@ We can [test CKSyncEngine](#which-work-belongs-to-the-library) while [02 compare
 - [All saves present, dates still stuck](#can-a-complete-set-of-commits-still-stall) Can the reader recognize a valid combination without another edit? Complete delivery alone failed in two replays.
 - [A version change at batch 40](#what-can-change-without-a-new-batch) Can a stale writer still publish? A number alone cannot identify a compatible history.
 - [A lost request or a lost reply](#lose-a-request-or-its-reply) Can the same retry recover both cases? One has already changed shared state.
+- [A move with GPS still running](#check-publication-while-recording-continues) Can an unrelated receipt or a new opening accidentally release a wait?
 - [A replacement during download](#when-a-download-outlives-its-commit) What proves the missing save is covered? A timeout alone could hide an incomplete trip.
 
 ## Can a tablet open after batch 40?
@@ -400,6 +401,19 @@ Borrow [Mr. Review’s control over time](https://github.com/kyleve/Stuff/blob/e
 
 Use the same controls to delay, duplicate or reorder [parts of one save](#send-one-outer-commit) and restart a receiver. Keep the live adapter checks below. These runs exercise CloudSyncKit’s response to each schedule. They cannot verify CKSyncEngine scheduling, the adapter’s translation of Apple events or CloudKit’s actual acceptance rules.
 
+### Check publication while recording continues
+
+Start [two different waits](02-local-contexts.md#how-can-a-caller-follow-publication) on the same root. One follows a particular move. The other captures all outstanding saves, including that move. Observe live store activity separately as later GPS fixes join the queue.
+
+Compare the interruptions above. After a lost request, let a [check-in](#when-can-a-device-edit-offline) renew access with the move still unpublished. After a lost reply, keep the phone offline until a [checkpoint](#which-commits-were-published) covers the move and the tree has retired. In both runs, the test world can settle while the waits remain pending. On reconnect, only the lost-reply run can confirm the move from the checkpoint, even if another edit now wins.
+
+- Observe the move’s publication and have a second caller wait for that same move. [Cancel one caller](../../Apple/Apps/Where/WhereCore/Tests/CloudKitImportReadinessTests.swift#L206-L219) and require cancellation to finish while the phone is still offline. The remaining caller and the move’s observer should still see confirmation when the phone verifies acceptance. Repeat with confirmation just before observation and during registration. Neither case should need another event.
+- Capture two pending saves, then add two more GPS fixes. Exercise the local checks with either of the first two IDs confirmed first. Even if a different pair clears and the pending count returns to two, only the original pair can satisfy the wait. Test these combinations independently of [which uploads may pass a rejection](README.md#q-16).
+- Confirm the last outstanding save. Before any deferred cleanup of retry bytes, require a new single wait and a new pending wait to finish immediately. Live status must show no pending uploads. Replay the same receipt without changing either result.
+- Race confirmation with retirement of the opening. If retirement wins, finish outstanding calls without success. Switch accounts and back, then deliver a delayed reply. Also [force replacement](#test-a-forced-resync) with the original save unpublished. An old callback must never confirm a save in the new opening.
+
+After restart, the caller has only the publication reference. Query with a fresh authorized root. Expect pending if the move is still queued, and confirmed after verified acceptance and retirement of the tree. In a third run, [replace the expired copy](#test-a-forced-resync) with the move provably unpublished. The new lookup must end without success even though the queue is empty. Reject references from a different account, generation or history even if the commit number matches. No suspended caller needs to survive restart.
+
 ## Compare the same outcomes
 
 Use the same linked moves, split deliveries, repeated acknowledgements, incompatible writes and account changes for any candidate. Race two independent commits editing the same stay. Retry a rejected publication against the current history with the same authored inputs. Preserve unfamiliar fields, timestamps and newer edits. Verify per-record outcomes, then read a tagged edit in both directions and on a clean installation. Inspect values and identities independently of [sync activity](../2026-12-02-where-cloudkit-diagnostics/README.md#what-a-timeline-can-tell-us).
@@ -780,7 +794,7 @@ For a returning installation, require a check-in when the time since `lastSucces
 
 Compare the same check-in across restart with all other conditions satisfied. A missing part keeps the prior timestamp. A complete move whose dates still conflict can renew access once the evidence and fallback are durable. Keep the affected forecast pending or unavailable. The traveler should still be able to correct the conflict and save unrelated visits.
 
-Reuse the [durable handoff](#hand-off-to-ordinary-sync). Record `lastSuccessfulSyncAt` with the reconciled state and resume position. Keep eligible unpublished saves and [their exact bytes](02-local-contexts.md#save-current-values-and-pending-work-together) queued for normal retry. Derive pending upload status from that queue. A check-in cannot acknowledge unpublished saves or extend their eligibility. Recheck support at publication.
+Reuse the [durable handoff](#hand-off-to-ordinary-sync). Record `lastSuccessfulSyncAt` with the reconciled state and resume position. Keep eligible unpublished saves and [their exact bytes](02-local-contexts.md#save-current-values-and-pending-work-together) queued for normal retry. For [live status and both waits](02-local-contexts.md#how-can-a-caller-follow-publication), count only queued saves without verified acceptance. Deferred cleanup of retry bytes cannot keep a confirmed ID pending. A check-in cannot acknowledge unpublished saves or extend their eligibility. Recheck support at publication.
 
 A local save, launch, identity check or upload receipt alone cannot renew access. If the ordinary check-in cannot establish coverage and eligibility, keep the prior timestamp and queue. Revisit this choice before adding a separate verification request. Test a complete download with the evidence for an older queued save still missing.
 
@@ -850,6 +864,7 @@ Simulate a compatible unknown field and an incompatible day-count rule. The latt
 - December 21 · The owner chose [one manifest for every outer commit](#verify-the-published-manifest). Even a one-part save follows the same verification path. The [test world](#simulate-sync-across-devices) must allow both consumers and the library to interrupt that path.
 - December 26 · [Two additional schedules](#can-a-complete-set-of-commits-still-stall) exposed a limit of the original replica. Compare them with the proposed transfer rules before relying on a complete download to produce a usable trip.
 - December 27 · The owner separated [local persistence](README.md#q-12) from [transport](README.md#q-03). The December 19 pairing remains one option.
+- December 27 · Check [the publication waits](#check-publication-while-recording-continues) chosen in [Q-15](README.md#q-15) against the existing record of published IDs.
 
 ## Refinement and resume point
 
@@ -862,7 +877,7 @@ Simulate a compatible unknown field and an incompatible day-count rule. The latt
 | US-03 · R-07, R-09–10 | Publish one verified baseline. Race an upgrade with recording. Replay the same edit on each side of the upgrade and a repair after a deliberate clear. |
 | US-04 · R-11 | Test lost requests and lost replies separately. Exercise the public controls in a standalone consumer. Check requests and queues in the library suite. |
 
-Compare [one published move with a lost reply](README.md#q-15) and [the same move rejected before publication](README.md#q-16). Keep GPS running in both cases. After a restart the move can look pending in either run. Recover the publication evidence. Clear the accepted save without resending it. Keep the rejected save pending until it can be published or an authorized retirement applies.
+Compare [one published move with a lost reply](README.md#q-15) and [the same move rejected before publication](README.md#q-16). [Keep GPS running](#check-publication-while-recording-continues) in both cases. After a restart the move can look pending in either run. Recover the publication evidence. Clear the accepted save without resending it. Keep the rejected save pending until it can be published or an authorized retirement applies.
 
 Hold the [extension’s notification](README.md#q-17) and restart the host app with the shared evidence and a GPS fix queued. Redeliver both to a second device. It must show one evidence item and one fix even if the host never receives the original notification.
 
