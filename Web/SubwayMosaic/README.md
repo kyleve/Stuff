@@ -283,6 +283,22 @@ In **Twin lights**, lower **Materials → Overhead light** to zero to see the bl
 
 ![Spring Street tablet below two reflected fixtures with Overhead light at ten percent](docs/screenshots/spring-lights.jpg)
 
+## Find the hidden letters at Canal Street
+
+Choose **Station library → Collections → Canal St · Sixth Avenue** for the A, C and E. In [Blue frame](https://commons.wikimedia.org/wiki/File:Canal_Street_Mosaic_Tile_001.jpg), a row of white tiles separates the name from the blue stripe. In [Between the tracks](https://commons.wikimedia.org/wiki/File:IND_Eighth_Canal_Street_Mosaic_Name_Tablet.jpg), the black border meets the stripe and the opening in the C grows from three glass squares to four.
+
+![Canal Street collection with the two name tablets, the UPTOWN sign and the stepped blue stripe](docs/screenshots/canal-library.jpg)
+
+In **Between the tracks**, select **Wall → Full platform view**. Look through the gaps on either side of the sign to see the [opposite platform](https://www.nycsubway.org/perl/show?744). Count the [three white rows above the name](https://www.nycsubway.org/perl/show?97398). Switch to [Striped board in 2007](https://www.nycsubway.org/perl/show?78009) for a fourth row and a striped board closer to the base of the wall. In **Export**, clear **Include surrounding wall** to download just the tablet on a transparent background.
+
+<img src="docs/screenshots/canal-platform.jpg" width="410" alt="Tile partition between the tracks with the opposite platform visible on either side"> <img src="docs/screenshots/canal-striped-export.jpg" width="410" alt="Export preview of the 2007 wall with four rows above the name and a striped board across the piers">
+
+Try **Full platform view** on [Uptown](https://www.nycsubway.org/perl/show?122210). Seven white tiles separate the UPTOWN tablet from the granite below it. The floor depth is an estimate and the skyline on the display is an illustration.
+
+On the local track wall, the bottom of the stripe [steps down four squares before the top](https://www.nycsubway.org/perl/show?742). Look for the older, heavier lettering under the white tile in [Open joint in 2011](https://www.nycsubway.org/perl/show?119031) and [Two layers in 2013](https://www.nycsubway.org/perl/show?140376). Type BOWERY on one line in **Design**. The last three letters appear one row lower in the opening. Keep the wall in the export to include both layers.
+
+![Two BOWERY captions flank the exposed letters ERY in the older wall](docs/screenshots/canal-bowery.jpg)
+
 ## Compare Penn Station across the years
 
 Choose **Station library → Collections → 34 St · Penn Station**. The [1999 tablet](https://www.nycsubway.org/perl/show?692) has a single red border. On the [later tablet](https://commons.wikimedia.org/wiki/File:34th_Street_Penn_Station_Mosaic_Tile.jpg) a second black frame wraps around the red. Use **NYC archive → Eighth Avenue → 34 St-Penn Station** to compare each design with its photo.

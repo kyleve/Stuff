@@ -27,7 +27,7 @@ function description(design: Artwork) {
             case 'penn': return 'Penn Station tablet';
             case 'crosstown': return 'Crosstown tablet';
             case 'museum': return 'Museum tablet';
-            case 'downtown': return 'Downtown tablet';
+            case 'downtown': return 'Lower Manhattan tablet';
             case 'transfer':
                 if (frame.setting === 'underpass') return 'Underpass arrow';
                 if (frame.setting === 'inline') return 'Inline arrow';
