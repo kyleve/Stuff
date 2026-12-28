@@ -38,7 +38,8 @@ export const springWalls = {
             { after: -7, course: 'full', count: 4, color: '#e1d9cd' },
         ],
         repeat: { badge: 'SPRING', plaques: [
-            { at: { before: 5 }, missing: [2, 3, 4] }, { at: { after: 5 } },
+            { at: { before: 5 }, repair: { missing: [2, 3, 4], above: 1, color: '#ede7ef' } },
+            { at: { after: 5 } },
         ] },
         vault: { height: 5.2, span: 14, offset: -1.2, finish: 'smoke' },
         base: {

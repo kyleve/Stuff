@@ -49,14 +49,6 @@ export function springConduit({ sign, crop, tile, overhang }: WallContext, top: 
     }
 }
 
-// The three blanks and the three squares directly above them
-// have a cooler glaze than the surrounding wall.
-export function vandamTile(column: number, row: number) {
-    if (column >= -9 && column < -6 && (row === -1 || row === 0)) {
-        return { color: '#ede7ef', surface: 'satin' } as const;
-    }
-}
-
 // The same missing enamel above the arrow shows up eleven years
 // apart. Mark the chips on the wall, leaving the exit free to move.
 // https://www.nycsubway.org/perl/show?73011

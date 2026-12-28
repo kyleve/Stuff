@@ -6,7 +6,7 @@ import { posterTrace, steinwayPosters } from './steinway-posters.ts';
 import { servicePipe } from './service-pipe.ts';
 import { squarePlaques, type SquarePlaques } from './square-plaques.ts';
 import { firedNumber } from './eighth-marker.ts';
-import { column, disc, indSquare as pitch, type Column, type WallContext, type WallSubject } from './geometry.ts';
+import { column, disc, indSquare as pitch, type Column, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 
 interface RepeatedCaption {
     columns: number;
@@ -53,6 +53,7 @@ interface ServiceBay {
 export type CaptionBays = SquarePlaques | BrickNumbers | ServiceBay | StreetBays | RepeatedCaption | FlankingCaptions | GroupedPosters | CaptionPair;
 
 interface Layout {
+    replacement?: Wall['replacement'];
     margin?: { left: number; right: number };
     preview?: number;
     curb?: number;
@@ -62,12 +63,10 @@ interface Layout {
 
 type Foot = (x: number) => number;
 
-export function captionBays(
-    subject: WallSubject, bays: CaptionBays | undefined, foot: Foot, wallPitch: number,
-): Layout | undefined {
+export function captionBays(subject: WallSubject, bays: CaptionBays | undefined, foot: Foot): Layout | undefined {
     if (!bays) return;
     const { sign, bounds } = subject;
-    if ('plaques' in bays) return squarePlaques(subject, bays, foot, wallPitch);
+    if ('plaques' in bays) return squarePlaques(subject, bays, foot);
     if ('pipe' in bays) return serviceBay(subject, bays, foot);
     if ('streetGap' in bays) return streetBays(subject, bays, foot);
     if ('badge' in bays) {

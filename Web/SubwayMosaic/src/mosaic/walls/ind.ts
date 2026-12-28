@@ -7,7 +7,7 @@ import { pennConduit, pennNumbers, tubeRail } from './penn.ts';
 import { broadwayPipe } from './broadway-pipe.ts';
 import { captionBays } from './caption-bays.ts';
 import { springGate } from './spring-gate.ts';
-import { springConduit, springPoster, vandamRepairs, vandamTile } from './spring-street.ts';
+import { springConduit, springPoster, vandamRepairs } from './spring-street.ts';
 import { steinwayExit } from './steinway.ts';
 import { directory } from './directory.ts';
 import { benchFrame, benchRise } from './bench.ts';
@@ -25,7 +25,7 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
     const panel = exit ?? (platform?.directory && directory(subject, platform.directory));
     const bounds = panel?.bounds ?? subject.bounds;
     const stripe = stripeLayout(wall, sign);
-    const bays = captionBays(subject, wall.repeat, stripe.foot, pitch);
+    const bays = captionBays(subject, wall.repeat, stripe.foot);
     // A stairway can be much closer to one end than the other.
     // Extra space belongs to that end, even if the exit is wider.
     const margin = (edge: 'left' | 'right') => Math.max(
@@ -58,7 +58,7 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
     const floor = frameBase ? Math.max(limit, (bench?.bottom ?? paving) + pitch) : limit;
     return {
         pitch, grid, area: { x, y, width, height: floor - y },
-        replacement: id === 'springVandam' ? vandamTile : exit?.replacement,
+        replacement: bays?.replacement ?? exit?.replacement,
         upperBrick: wall.aboveBand && {
             bond: wall.aboveBand.bond,
             bottom: stripe.top + (wall.step?.direction === 'down' ? pitch : 0) - (wall.aboveBand.gap ?? 0) * pitch,
