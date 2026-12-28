@@ -5,7 +5,7 @@ import { stairArrow } from '../ind-stairs.ts';
 import { surround } from '../surround.ts';
 import { cutSquares } from './grid.ts';
 import type { Frame } from './frames.ts';
-import { passageLine } from './passage-letters.ts';
+import { gardenClearance, passageLine } from './passage-letters.ts';
 
 type Passage = Extract<Frame, { form: 'passage' }>;
 
@@ -52,7 +52,7 @@ export function passage(design: Design, { shaft, arrow }: Passage, pitch: number
     const scale = design.layout === 'subtitle' ? .8 : 1;
     const length = (second?.width ?? 0) * scale;
     const rows = split ? 17 : second ? 18 : 11;
-    const cols = split ? Math.ceil(Math.max(first.width + 12, length + 28))
+    const cols = split ? Math.ceil(Math.max(first.width + gardenClearance.upper, length + gardenClearance.shaft))
         : Math.max(22, Math.ceil(Math.max(first.width, length)) + 9);
     const height = (split || second ? 4 : 2) * pitch;
     const unit = height / rows;

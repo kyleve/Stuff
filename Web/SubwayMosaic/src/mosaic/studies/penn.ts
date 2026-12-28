@@ -17,7 +17,7 @@ const garden: Design = {
 
 export const pennStation = [
     study('A28', '34 St – Penn Station', ['d1', '34th_Street_Penn_Station_Mosaic_Tile.jpg'], penn,
-        'The glass 34 and STREET stand twelve rows high. A second, black border surrounds the older red tiles.',
+        'The glass 34 and STREET stand twelve rows high. A thin black border surrounds the burgundy rim.',
         laterTilework),
     study('A28', '34 St · Across the tracks', ['e6', '34_Street_IND_wall_vc.jpg'], {
         ...penn, background: 'pennLights', gloss: .55, wear: .19, grout: '#d6b7a1',

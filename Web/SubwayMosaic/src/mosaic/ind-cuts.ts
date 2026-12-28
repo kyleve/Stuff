@@ -12,17 +12,28 @@ export function letterCuts() {
             for (let j = 0; j < rows; j++) face.push(rectangle(x + i * w / cols, y + j * h / rows, w / cols, h / rows));
         }
     }
+    function segment(a: Point, b: Point, c: Point, d: Point, lanes: number) {
+        if (lanes === 1) face.push([a, b, d, c]);
+        else {
+            const p = middle(a, b), q = middle(c, d);
+            face.push([a, p, q, c], [p, b, d, q]);
+        }
+    }
     function stroke(steps: number, lanes: number, cut: (t: number) => [Point, Point]) {
         let [a, b] = cut(0);
         for (let i = 1; i <= steps; i++) {
             const [c, d] = cut(i / steps);
-            if (lanes === 1) face.push([a, b, d, c]);
-            else {
-                const p = middle(a, b), q = middle(c, d);
-                face.push([a, p, q, c], [p, b, d, q]);
-            }
+            segment(a, b, c, d, lanes);
             a = c;
             b = d;
+        }
+    }
+    // Penn's 3s have an irregular bend. Use the measured joints
+    // around the turn, including the wedge where the two bowls meet.
+    function turn(lanes: 1 | 2, ...joints: Cut[]) {
+        for (let i = 1; i < joints.length; i++) {
+            const [a, b, c, d] = joints[i - 1], [x, y, u, v] = joints[i];
+            segment([a, b], [c, d], [x, y], [u, v], lanes);
         }
     }
     function middle([x, y]: Point, [u, v]: Point): Point {
@@ -35,7 +46,7 @@ export function letterCuts() {
         });
     }
     function glyph(width: number) { return { face, width }; }
-    return { face, glyph, box, slash, stroke };
+    return { face, glyph, box, slash, stroke, turn };
 }
 
 // The small capitals on the two-line Eighth Avenue tablets use two

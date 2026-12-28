@@ -2,41 +2,32 @@ import { curve, rectangle, type Polygon } from '../../rendering/geometry.ts';
 import { gridLetter } from './grid.ts';
 import { ordinalKeys } from '../design.ts';
 import { letterCuts } from '../ind-cuts.ts';
-import type { Cut } from './letter-tools.ts';
 import { stairGlyph } from '../ind-stairs.ts';
 
 // 33rd Street has a narrow double bend in the 3 and a three-piece-high
 // RD above a single rule. The full-height lettering takes six rows.
 // https://commons.wikimedia.org/wiki/File:33rd_Street_Directional_Mosaic.jpg
 function street(key: string) {
-    const { box, face, glyph } = letterCuts();
-    // On a curve each pair of endpoints marks a joint. A narrow 3
-    // opens into the lower bowl at a single wedge, shared by both turns.
-    function turn(...joints: Cut[]) {
-        for (let i = 1; i < joints.length; i++) {
-            const [a, b, c, d] = joints[i - 1], [x, y, u, v] = joints[i];
-            face.push([[a, b], [c, d], [u, v], [x, y]]);
-        }
-    }
+    const { box, face, glyph, turn } = letterCuts();
     switch (key) {
         case '3':
-            turn([.4, .55, .91, 1.27], [1.18, .17, 1.54, 1.06], [2.1, 0, 2.05, .97],
+            turn(1, [.4, .55, .91, 1.27], [1.18, .17, 1.54, 1.06], [2.1, 0, 2.05, .97],
                 [3.04, .28, 2.62, 1.12], [3.48, .78, 2.77, 1.33], [3.67, 1.41, 2.78, 1.48],
                 [3.48, 2.17, 2.79, 1.8], [2.9, 2.74, 2.37, 1.94], [2.25, 3, 2.19, 2.04]);
-            turn([2.25, 3, 2.9, 2.74], [2.84, 3.56, 3.6, 2.98], [3.03, 3.95, 3.96, 3.68],
+            turn(1, [2.25, 3, 2.9, 2.74], [2.84, 3.56, 3.6, 2.98], [3.03, 3.95, 3.96, 3.68],
                 [3, 4.41, 3.96, 4.69], [2.62, 4.87, 3.35, 5.43], [2.3, 5, 2.59, 5.93],
                 [1.87, 5.05, 1.75, 6], [1.34, 4.91, .86, 5.82], [.7, 4.51, .08, 5.25]);
             return glyph(4);
         case 'RD':
             box(0, 0, 1, 3);
             box(1, 0, .78, 1);
-            turn([1.78, 0, 1.78, 1], [2.55, .36, 1.94, 1.1], [2.95, 1, 2.05, 1.24],
+            turn(1, [1.78, 0, 1.78, 1], [2.55, .36, 1.94, 1.1], [2.95, 1, 2.05, 1.24],
                 [2.96, 1.71, 2.02, 1.42], [2.61, 2.33, 1.84, 1.58], [1.91, 2.64, 1.72, 1.68]);
             face.push([[1, 1.68], [1.72, 1.68], [1.91, 2.64], [1, 2.64]],
                 [[1.91, 2.64], [2.61, 2.33], [3, 3], [2.03, 3]]);
             box(4, 0, 1, 3);
             for (const y of [0, 2]) box(5, y, .78, 1);
-            turn([5.78, 0, 5.78, 1], [6.54, .4, 6, 1.23], [7, 1.14, 6.08, 1.44],
+            turn(1, [5.78, 0, 5.78, 1], [6.54, .4, 6, 1.23], [7, 1.14, 6.08, 1.44],
                 [6.95, 1.91, 6.04, 1.7], [6.55, 2.55, 5.97, 1.86], [5.78, 3, 5.78, 2]);
             box(0, 4, 7, 1);
             return glyph(7);
@@ -45,7 +36,7 @@ function street(key: string) {
             box(2, 1, 1, 5);
             return glyph(5);
         case 'S':
-            turn([3.24, .58, 2.76, 1.38], [2.42, .21, 2.24, 1.12], [1.53, 0, 1.59, 1],
+            turn(1, [3.24, .58, 2.76, 1.38], [2.42, .21, 2.24, 1.12], [1.53, 0, 1.59, 1],
                 [.71, .24, 1.22, 1.15], [.11, .93, 1, 1.41], [.03, 1.64, 1.04, 1.65],
                 [.3, 2.42, 1.32, 2], [.91, 2.96, 1.7, 2.22], [1.69, 3.37, 2.43, 2.49],
                 [2.51, 3.64, 3.04, 2.87], [2.88, 4.15, 3.66, 3.37], [2.85, 4.57, 3.94, 4.43],
@@ -132,6 +123,9 @@ function gap(a: string, b: string, split: boolean) {
     return 1;
 }
 
+// Total clearance in columns, split between the two ends of each line.
+export const gardenClearance = { upper: 12, shaft: 28 };
+
 export function passageLine(text: string, shaft: 'below' | 'split') {
     const split = shaft === 'split';
     const keys = ordinalKeys(text);
@@ -144,5 +138,5 @@ export function passageLine(text: string, shaft: 'below' | 'split') {
     });
     // The shaft needs room on both sides of the second line. Allow
     // the upper line to take more of the name when balancing the words.
-    return { letters, width, target: width / 2 + (split ? 8 : 0) };
+    return { letters, width, target: (width + (split ? gardenClearance.shaft - gardenClearance.upper : 0)) / 2 };
 }
