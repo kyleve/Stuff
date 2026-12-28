@@ -169,6 +169,22 @@ Choose **NYC archive → Eighth Avenue → 42 St**. The [original number](https:
 
 At [23 St](https://commons.wikimedia.org/wiki/File:23rd_St_IND_Eighth_Av_td_%282019-11-15%29_05.jpg) and [14 St](https://commons.wikimedia.org/wiki/File:14th_St–8th_Av_td_%282018-08-16%29_04_-_Mezzanine.jpg), look just below the tablet for a miniature of the sign. Change the name and the little copy follows. It belongs to the wall, so turning off **Include surrounding wall** leaves it out of the export.
 
+## Compare Penn Station across the years
+
+Choose **Station library → Collections → 34 St · Penn Station**. The [1999 tablet](https://www.nycsubway.org/perl/show?692) has a single red border. On the [later tablet](https://commons.wikimedia.org/wiki/File:34th_Street_Penn_Station_Mosaic_Tile.jpg) a second black frame wraps around the red. Use **NYC archive → Eighth Avenue → 34 St-Penn Station** to compare each design with its photo.
+
+<img src="docs/screenshots/penn-library.jpg" width="410" alt="34 St collection with the Penn tablets and the 1999 caption"> <img src="docs/screenshots/penn-archive.jpg" width="410" alt="34 St-Penn Station selected on the Eighth Avenue archive map">
+
+In **Across the tracks**, try **Materials → Overhead light**. At zero the tubes go dark. **Gloss** changes their reflections in the glass. In **Wall**, change **Plaque lettering** to replace both little numbers beside the [illuminated tablet](https://commons.wikimedia.org/wiki/File:34_Street_IND_wall_vc.jpg).
+
+![Penn Station between two small 34s with the light at ten percent](docs/screenshots/penn-lights.jpg)
+
+Compare the [1999](https://www.nycsubway.org/perl/show?693) and [2007](https://www.nycsubway.org/perl/show?67548) numbers. Edit the center caption and the others follow. Export with **Include surrounding wall** off for just the middle sign.
+
+The arrow runs through the second line on the [Garden panels](https://commons.wikimedia.org/wiki/File:Madison_Square_Garden_Directional_Mosaic_Tile.jpg) and below the letters at the [33 Street exit](https://commons.wikimedia.org/wiki/File:33rd_Street_Directional_Mosaic.jpg). In **Design → Frame**, choose which way the arrow points. Changing the name resizes the shaft.
+
+<img src="docs/screenshots/penn-numbers.jpg" width="410" alt="Three copies of 34 under a claret band, with six 34 St wall choices"> <img src="docs/screenshots/penn-garden.jpg" width="410" alt="The word GARDEN between the arrow tail and head, with both lines open for editing">
+
 ## Visit both levels of 81 St
 
 Open **Station library → Collections → 81 St · Natural History**. On the [upper level](https://commons.wikimedia.org/wiki/File:81st_Street-Museum_of_Natural_History_station_mosaic,_New_York_City,_November_2024.jpg), look for a short underline beneath the raised ST and a separate 81 in the arrow. On the [lower level](https://commons.wikimedia.org/wiki/File:81st_Street_Museum_of_Natural_History_Mosaic_Tile_005.jpg), small pieces of glass spell MUSEUM between the black end tiles. Use **Directions** to edit either exit.
