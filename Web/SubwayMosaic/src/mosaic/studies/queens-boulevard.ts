@@ -64,7 +64,7 @@ export const queensBoulevard = [
     study('G19', 'Steinway St · 34 Av right', ['47', 'Steinway_Street_Mosaic_Tile.jpg'],
         { ...steinway, background: 'steinwayRight', grout: '#766c5e', ...exit('34TH AV', 'right'),
             colors: { field: '#252421', outer: '#3a353e', letter: '#d4d0c7' } },
-        'The exit points right to 34th Avenue. Two ribbons of light cross the bottom border and the small black tiles.'),
+        'The 34th Avenue exit points right. Look above STEINWAY for the conductor’s striped board marked 8-Car R160.'),
     study('G19', 'Steinway St · 34 Av left', ['cf', 'Steinway_Street_Station_Mosaic_Tile_002.jpg'],
         { ...steinway, background: 'steinwayLeft', grout: '#71695d', ...exit('34TH AV', 'left'),
             colors: { field: '#0d0e10', outer: '#252434', letter: '#cec6b9' } },

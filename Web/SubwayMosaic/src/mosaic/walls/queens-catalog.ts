@@ -34,8 +34,8 @@ export const queensWalls = {
             fill: { x: -1.5, y: 5.7, spreadX: 11.1, spreadY: 5.3, color: [.4, .41, .48] },
         },
     }),
-    steinwayRight: band('Steinway St · 34 Av right', 'Steinway_Street_Mosaic_Tile.jpg', '#413a46', 0, {
-        bandSurface: 'satin', edge: '#1f1d1a', glaze: '#ece5d7', tubeHeight: 4.35, sides: { left: 1, right: 6 }, below: 5,
+    steinwayRight: band('Steinway St · 34 Av right', 'Steinway_Street_Station_Mosaic_Tile_001.jpg', '#413a46', 0, {
+        bandSurface: 'satin', edge: '#1f1d1a', glaze: '#ece5d7', tubeHeight: 4.35, sides: { left: 1, right: 3 }, below: 5,
         reflection: {
             target: 'platform', nearTubeSeparation: .299, tint: [1.05, 1, .98],
             main: { course: 4.52, power: 3.64, slope: -.005 },

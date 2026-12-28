@@ -6,6 +6,7 @@ import { trackBays, trackFoot, trackOpening } from './trackside.ts';
 import { pennConduit, pennNumbers, tubeRail } from './penn.ts';
 import { broadwayPipe } from './broadway-pipe.ts';
 import { captionBays } from './caption-bays.ts';
+import { conductorBoard } from './conductor-board.ts';
 import { directory } from './directory.ts';
 import { benchFrame, benchRise } from './bench.ts';
 import { platformView } from './perspective.ts';
@@ -18,7 +19,8 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
     const wall = indWalls[id];
     const { pitch, sides, below, grid, base } = wall;
     const platform = base?.kind === 'platform' ? base : undefined;
-    const panel = platform?.directory && directory(subject, platform.directory);
+    const panel = id === 'steinwayRight' ? conductorBoard(subject)
+        : platform?.directory && directory(subject, platform.directory);
     const bounds = panel?.bounds ?? subject.bounds;
     const stripe = stripeLayout(wall, sign);
     const bays = captionBays(subject, wall.repeat, stripe.foot);

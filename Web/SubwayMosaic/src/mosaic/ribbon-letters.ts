@@ -64,10 +64,12 @@ function letter(ch: string) {
         case 'a': return glyph(33, [
             ...curve(1, 24, 3, 10, 32, 9, 32, 26), [32, 45], [33, 50], [24, 50], [23, 46],
             ...curve(23, 46, 17, 54, 0, 52, 0, 40),
+            // Return through the same stroke into the counter. Crossing
+            // the bowl from the top fills part of the hole in small prints.
+            ...curve(9, 39, 9, 46, 25, 45, 23, 32),
+            ...curve(23, 32, 18, 35, 9, 34, 9, 39),
             ...curve(0, 40, 0, 25, 23, 32, 23, 25),
-            ...curve(23, 25, 23, 19, 11, 19, 10, 25), [1, 24],
-            ...curve(9, 39, 9, 34, 18, 35, 23, 32),
-            ...curve(23, 32, 25, 45, 9, 46, 9, 39),
+            ...curve(23, 25, 23, 19, 11, 19, 10, 25),
         ]);
         case 'b': case 'p': return glyph(36, ring(0, 360, 18.5), rectangle(0, ch === 'b' ? 0 : 14, 9, ch === 'b' ? 50 : 47));
         case 'q': case 'd': return glyph(36, ring(), rectangle(27, ch === 'd' ? 0 : 14, 9, ch === 'd' ? 50 : 47));
