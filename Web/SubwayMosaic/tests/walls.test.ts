@@ -40,6 +40,29 @@ void test('station examples cover every wall and keep the full composition in bo
     }
 });
 
+void test('the pillar and steelwork stay fixed when the wallpaper reveals more platform', () => {
+    const design = stations.find(s => s.design.background === 'bushwickPier')!.design;
+    const original = compose(design);
+    const steel = (mosaic: typeof original) => mosaic.tiles.filter(tile =>
+        tile.material === 'wall' && tile.elevation > 1 && tile.shape.some(([, y]) => Math.abs(y) <= original.height));
+    const pieces = steel(original);
+    assert.ok(pieces.length);
+    for (const frame of [{ wallpaper: devices.phone }, { margin: 6 }]) {
+        assert.deepEqual(steel(compose(design, frame)), pieces);
+    }
+});
+
+void test('a fired caption has paintable strokes without changing the relief of its glazed squares', () => {
+    const design = stations.find(s => s.name === 'Lorimer St · Crosstown transfer')!.design;
+    const sign = compose(design);
+    const view = sign.backing[1];
+    const printed = render(sign, view, 768, false);
+    const blank = render({ ...sign, tiles: sign.tiles.filter(t => t.material !== 'print') }, view, 768, false);
+    assert.ok(printed.ids.some(id => sign.tiles[id]?.material === 'print'));
+    assert.deepEqual(printed.relief.data, blank.relief.data);
+    assert.notDeepEqual(printed.pixels, blank.pixels);
+});
+
 void test('swapping walls preserves the painted foreground, transparent PNG pixels and SVG paths', () => {
     const design: Design = {
         ...initial, text: 'I', directions: [{ text: 'CENTRAL PARK', arrow: 'right' }],

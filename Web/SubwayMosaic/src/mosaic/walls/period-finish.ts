@@ -140,10 +140,13 @@ export function periodFinish(mosaic: Mosaic, pixels: Uint8ClampedArray, relief: 
             level = sky ? 40 : elevation < .5 ? 59 : 122 + elevation * 30 - edge * 18;
             matte = elevation < .5 ? 1 : .64 - .1 * gloss;
         } else if (depth) {
+            // The tiled face belongs to the same plane as the lettering.
+            // The platform beyond it uses the softer light across the tracks.
+            if (background === 'bushwickPier' && elevation === 1) return false;
             const distant = elevation < depth;
             const column = elevation >= 1;
             const lateral = abs(x - center);
-            const steel = background === 'continental' || background === 'westFourth';
+            const steel = background === 'continental' || background === 'westFourth' || background === 'bushwickPier';
             const along = x - .065 * y;
             const bounce = noise(x * .14, y * .027);
             const glint = exp(-.012 * (mod(along, 63) - 17) ** 2) * (.65 + .35 * bounce);

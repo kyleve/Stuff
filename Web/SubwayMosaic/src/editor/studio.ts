@@ -6,7 +6,7 @@ import type { BaySign } from '../signs/bay/bay-art.ts';
 import { setupBayControls, visibleBay } from './bay-controls.ts';
 import { bayLink, readBay, validateBay } from '../signs/bay/bay-links.ts';
 import { reflectsTube } from '../mosaic/walls/platform-depth.ts';
-import { colorsFor, finishKeys, groutColor, overheadLevel, initial, princeStreet, lettering, maxLength, maxPaint, panelName, styles, tablets, type Design, type Direction, type Motif, type Style, type Tablet, type TileColor } from '../mosaic/design.ts';
+import { colorsFor, finishKeys, groutColor, overheadLevel, initial, isHistoricTablet, princeStreet, lettering, maxLength, maxPaint, panelName, styles, tablets, tabletStyle, type Design, type Direction, type Motif, type Style, type Tablet, type TileColor } from '../mosaic/design.ts';
 import type { Painting } from '../rendering/paint.worker.ts';
 import { fullscreenFrame, setupFullscreen, shadePanel } from './fullscreen.ts';
 import { setupExport } from './export.ts';
@@ -57,6 +57,7 @@ const exportButton = byId<HTMLButtonElement>('export-button');
 const guide = byId<HTMLDialogElement>('guide');
 const ordinals = byId<HTMLInputElement>('ordinals');
 const tablet = byId<HTMLSelectElement>('tablet');
+let frameStyle: Style | undefined;
 const swatches = document.querySelectorAll<HTMLInputElement>('input[name="palette"]');
 const eras = document.querySelectorAll<HTMLInputElement>('input[name="style"]');
 let design = { ...princeStreet };
@@ -117,7 +118,14 @@ function describe(current: Artwork) {
 
 function updatePalette() {
     updateWall(design);
-    byId('tablet-picker').hidden = design.style !== 'irt';
+    if (frameStyle !== design.style) {
+        const options = (Object.keys(tablets) as Tablet[])
+            .filter(key => tabletStyle(key) === design.style)
+            .map(key => new Option(tablets[key], key));
+        tablet.replaceChildren(new Option(design.style === 'irt' ? 'Woven border' : 'Standard border', ''), ...options);
+        frameStyle = design.style;
+        byId('tablet-picker').hidden = !options.length;
+    }
     tablet.value = design.tablet ?? '';
     ordinals.checked = !!design.ordinals;
     byId('ordinal-picker').hidden = design.style !== 'irt' || design.tablet === 'panel';
@@ -247,7 +255,7 @@ let samplesStarted = false;
 function startSamples() {
     if (samplesStarted) return;
     samplesStarted = true;
-    for (const sample of document.querySelectorAll<HTMLCanvasElement>('[data-style]')) {
+    for (const sample of document.querySelectorAll<HTMLCanvasElement>('canvas[data-style]')) {
         const style = sample.dataset.style as Style;
         void drawSample(sample, { design: { ...initial, text: 'NY', style }, width: 390, wall: false });
     }
@@ -668,7 +676,9 @@ plaque.oninput = () => {
 };
 tablet.onchange = () => {
     const frame = tablet.value as Tablet | '';
-    const match = stations.find(s => s.design.tablet === frame);
+    // A named plaque has a matching setting. The same glass cuts,
+    // however, occur on many walls along a line.
+    const match = frame && isHistoricTablet(frame) ? stations.find(s => s.design.tablet === frame) : undefined;
     recut({ tablet: frame || undefined, background: match?.design.background ?? design.background });
 };
 byId('add-name').onclick = () => {

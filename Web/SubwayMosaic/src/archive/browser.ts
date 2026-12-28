@@ -1,4 +1,4 @@
-import { histories } from '../mosaic/history.ts';
+import { stationNotes } from '../mosaic/history.ts';
 import { previews } from '../editor/previews.ts';
 import { byId } from '../rendering/painting.ts';
 import { renderExample, type Rendering } from '../signs/agencies.ts';
@@ -89,8 +89,8 @@ export function openArchive(load: (design: Artwork) => void, mode: Rendering) {
         images.watch(canvas, design);
         button.append(canvas, element('span', entry.name), element('strong', 'Edit ↗'));
         article.append(button, element('p', era + ' · ' + designer));
-        if (entry.family === 'mosaic' && histories[entry.name]) {
-            article.append(element('p', histories[entry.name], 'station-history'));
+        if (entry.family === 'mosaic' && stationNotes[entry.name]) {
+            article.append(element('p', stationNotes[entry.name], 'station-history'));
         }
         if (entry.source) article.append(reference(entry.source, entry.name));
         else article.append(element('p', 'Illustrative design'));

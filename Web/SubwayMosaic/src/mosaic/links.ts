@@ -1,6 +1,6 @@
 import { backgrounds, plaqueText } from './walls/catalog.ts';
 import { readLighting } from '../rendering/lighting.ts';
-import { arrows, finishKeys, lettering, maxLength, maxPaint, motifs, panelName, styles, tablets, tileColors, type Design, type Direction, type TileColor } from './design.ts';
+import { arrows, finishKeys, lettering, maxLength, maxPaint, motifs, panelName, styles, tablets, tabletStyle, tileColors, type Design, type Direction, type TileColor } from './design.ts';
 
 export function editableLink(design: Design, address: string) {
     const url = new URL(address);
@@ -73,7 +73,7 @@ export function readDesign(hash: string): Design | undefined {
     }
     if (fields.has('tablet')) {
         const tablet = fields.get('tablet');
-        if (style !== 'irt' || fields.getAll('tablet').length !== 1 || !member(tablets, tablet)) return;
+        if (fields.getAll('tablet').length !== 1 || !member(tablets, tablet) || tabletStyle(tablet) !== style) return;
         if (tablet === 'panel' && (text !== panelName || fields.has('line'))) return;
         design.tablet = tablet;
     }
@@ -100,7 +100,7 @@ export function readDesign(hash: string): Design | undefined {
     const directions: Direction[] = [];
     for (const [i, label] of signs.entries()) {
         const arrow = choices[i];
-        if (!validLine(label, 16) || !member(arrows, arrow)) return;
+        if (!validLine(label) || !member(arrows, arrow)) return;
         directions.push({ text: label, arrow });
     }
     if (directions.length) design.directions = directions;

@@ -118,6 +118,12 @@ Choose **33 St**. In **Wall**, put up to four letters or numbers on the eagle’
 
 The route is from opening day. The editable illustrations use photographs from several decades. The [station survey](https://www.nycsubway.org/wiki/Architectural_Designs_for_New_York%27s_First_Subway_%28Framberger%29) helps identify colors in monochrome views. The [landmarks report](https://s-media.nyc.gov/agencies/lpc/lp/1096.pdf) describes the eagles, ships and seals. Some layouts adapt these details to fit a name. Columbus Circle pairs its ship with an editable shield. The [Grand Central shuttle](https://www.nycsubway.org/perl/show?88712) has an interpreted GC marker. At [125 St](https://commons.wikimedia.org/wiki/File:125TH_STREET_ELEVATED_TRAIN_PLATFORM_-_NARA_-_548254.jpg) the line goes outdoors, where the illustrated sign follows a later enamel board and railing.
 
+## Follow the Canarsie Line
+
+Open **Station library → Collections → Canarsie Line** or choose it in the NYC archive. At Lorimer Street compare the [name tablet](https://commons.wikimedia.org/wiki/File:Lorimer_Street_BMT_IMG_9156.JPG) with the [Crosstown transfer](https://commons.wikimedia.org/wiki/File:Lorimer_Street_BMT_Canarsie_Mosaic_to_IND_Crosstown.jpg). **Directions** edits those black and white squares. At DeKalb Avenue the arrows are part of the mosaic itself. Choose **Design → Frame** to reverse one.
+
+Compare the [Montrose lettering](https://commons.wikimedia.org/wiki/File:Montrose_Avenue_Mosaic_Tile_005.jpg) with the [initial in the upper band](https://commons.wikimedia.org/wiki/File:Montrose_Av_mosaic_vc.jpg). **Wall → Plaque lettering** changes the initial separately. The [Bushwick pillar](https://commons.wikimedia.org/wiki/File:Bushwick-Aberdeen_Mosaic_Pillar-3.JPG) has a narrower alphabet than the two-line wall tablet. The platform around it is illustrative. [Leo Shirky’s walk along the line](https://secretsofthesubway.com/2020/08/19/l-bmt-canarsie-line/) shows how the frieze, name tablets and smaller exits vary within a stop.
+
 ## Explore early New York tilework
 
 Choose **Collections** → **72 St · Broadway** for the 1, 2 and 3. Look for the decorative wall, an editable name, the column lettering and the stairs to the local and express tracks.
@@ -476,6 +482,6 @@ Large downloads use adjacent sections of the same projection in a buffer of at m
 
 The browser worker lays out tile polygons in world coordinates. Each capital is 16 units tall. IND capitals use 15 courses in that space. The renderer paints visible tile IDs and measures the distance to their boundaries to shade bevels and grout. Seeded color variation and shared corner offsets keep neighboring cuts aligned when the material changes. The SVG uses the same polygons. Some background pieces extend underneath the lettering.
 
-Mosaic names fit two lines of up to 24 characters each. Each destination fits 16 characters. The app renders Latin A–Z, numerals, spaces and the marks `. , ' - & ! / ·`. Lowercase becomes uppercase, repeated spaces collapse and pasted curly apostrophes and long dashes become straight apostrophes and hyphens.
+Mosaic names fit two lines of up to 24 characters each. Each destination also fits 24 characters. The app renders Latin A–Z, numerals, spaces and the marks `. , ' - & ! / ·`. Lowercase becomes uppercase, repeated spaces collapse and pasted curly apostrophes and long dashes become straight apostrophes and hyphens.
 
 Custom PNG lengths accept whole numbers from 128 to 8,192 pixels. Exact dimensions also require an aspect ratio between 1:4 and 12:1. The renderer limits each PNG to 16,777,216 pixels to bound memory use. All rendering and downloads run locally.

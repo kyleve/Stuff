@@ -7,13 +7,18 @@ import { backgroundFor } from './catalog.ts';
 export function platformDepth(design: Design) {
     switch (backgroundFor(design)) {
         case 'woodside': return .5;
-        case 'bergen': case 'continental': case 'westFourth': case 'lexington59': return .8;
+        case 'bushwickPier': case 'bergen': case 'continental': case 'westFourth': case 'lexington59': return .8;
         default: return 0;
     }
 }
 
 export function reflectsTube(design: Design) {
-    return !platformDepth(design) && backgroundFor(design) !== 'westEnd';
+    switch (backgroundFor(design)) {
+        case 'woodside': case 'westEnd': case 'viaduct':
+        case 'bergen': case 'continental': case 'westFourth': case 'lexington59':
+            return false;
+        default: return true;
+    }
 }
 
 // Blur one scanline at a time. Restrict each average to an uninterrupted
@@ -24,7 +29,7 @@ export function softenDistance(
 ) {
     const depth = platformDepth(mosaic.design);
     if (!depth) return;
-    const radius = Math.round(pitch * .38);
+    const radius = Math.round(pitch * (backgroundFor(mosaic.design) === 'bushwickPier' ? .92 : .38));
     if (!radius) return;
     const far = mosaic.tiles.map(tile => tile.material === 'wall' && tile.elevation < depth);
     const sums = new Uint32Array((Math.max(width, height) + 1) * 3);

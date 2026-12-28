@@ -1,5 +1,5 @@
 import type { PlaceTile } from '../rendering/geometry.ts';
-import type { Design, Tablet } from './design.ts';
+import type { Design, HistoricTablet } from './design.ts';
 import { placeLine, typeset } from './lines.ts';
 import { blockWidth, columnFour, paintedBlockCount, paintedDigits } from './pier-numerals.ts';
 import { archiveTablet } from './archive-tablet.ts';
@@ -12,7 +12,7 @@ import { stepped, tabletFrame } from './tablets.ts';
 
 // Measurements are relative to the same 16-unit capitals as the cut-tile
 // alphabet. Keep the ends intact when the name gets longer than the original.
-function size(tablet: Exclude<Tablet, 'pillar' | 'mott' | 'inlaidSerif' | 'inlaidArrow'>, run: number, extra: number) {
+function size(tablet: Exclude<HistoricTablet, 'pillar' | 'mott' | 'inlaidSerif' | 'inlaidArrow'>, run: number, extra: number) {
     switch (tablet) {
         case 'stepped': return { width: run + 36, height: 40 + extra };
         case 'serifEnamel': case 'enamel': return { width: run + 12, height: 24 + extra };
@@ -32,7 +32,7 @@ function size(tablet: Exclude<Tablet, 'pillar' | 'mott' | 'inlaidSerif' | 'inlai
     }
 }
 
-export function historicTablet(tablet: Tablet, design: Design, tile: PlaceTile) {
+export function historicTablet(tablet: HistoricTablet, design: Design, tile: PlaceTile) {
     if (tablet === 'pillar') return pillarPlate(design, tile);
     if (tablet === 'mott' || tablet === 'inlaidArrow' || tablet === 'inlaidSerif') {
         return archiveTablet(tablet, design, tile);

@@ -1,5 +1,5 @@
 import { random } from '../rendering/geometry.ts';
-import { groutColor, overheadLevel, stationOverhead } from './design.ts';
+import { groutColor, isHistoricTablet, overheadLevel, stationOverhead } from './design.ts';
 import type { Mosaic, View } from './layout.ts';
 import { backgroundFor } from './walls/catalog.ts';
 import { reflectsTube, softenDistance } from './walls/platform-depth.ts';
@@ -17,8 +17,8 @@ function rasterize(mosaic: Mosaic, view: View, width: number, height: number, wa
     const ids = new Uint32Array(width * height).fill(grout);
     const pitch = width / view.width;
     const hits: number[] = [];
-    mosaic.tiles.forEach(({ shape, material }, id) => {
-        if (!wall && material === 'wall') return;
+    function fill(id: number) {
+        const { shape } = mosaic.tiles[id];
         let top = height,
             bottom = 0,
             left = width,
@@ -51,8 +51,17 @@ function rasterize(mosaic: Mosaic, view: View, width: number, height: number, wa
                     ids.fill(id, row * width + hits[j - 1], row * width + hits[j]);
             }
         }
+    }
+    // Fire lettering onto the glazed squares after finding their joints.
+    // The same buffer then gives the brush a distinct ID for each stroke.
+    const print: number[] = [];
+    mosaic.tiles.forEach(({ material }, id) => {
+        if (material === 'print') print.push(id);
+        else if (wall || material !== 'wall') fill(id);
     });
-    return ids;
+    const d = distances(ids, width);
+    for (const id of print) fill(id);
+    return { ids, d };
 }
 
 // A two-pass chamfer distance transform gives a height field for the grout
@@ -113,8 +122,7 @@ function paintTiles(
     mosaic: Mosaic, view: View, width: number, wallVisible: boolean, height: number, relief: TileRelief | undefined,
 ) {
     const pitch = width / view.width;
-    const ids = rasterize(mosaic, view, width, height, wallVisible);
-    const d = distances(ids, width);
+    const { ids, d } = rasterize(mosaic, view, width, height, wallVisible);
     const pixels = new Uint8ClampedArray(width * height * 4);
     // The vector file contains the colored polygons, without the
     // sunbeams and depth of field of the photographed platform.
@@ -133,8 +141,9 @@ function paintTiles(
     const ind = style === 'ind';
     const scale = 1 / pitch;
     const plaque = mosaic.design.motif === 'beaver' || mosaic.design.motif === 'stockade';
-    const raised = !!mosaic.design.tablet || plaque || (wallVisible && !!mosaic.design.background);
-    const ceramic = !!mosaic.design.tablet && mosaic.design.tablet !== 'broadway' && mosaic.design.tablet !== 'panel';
+    const historic = isHistoricTablet(mosaic.design.tablet);
+    const raised = historic || plaque || (wallVisible && !!mosaic.design.background);
+    const ceramic = historic && mosaic.design.tablet !== 'broadway' && mosaic.design.tablet !== 'panel';
     const shadow = Math.max(1, Math.round(pitch * 0.48));
     // At preview size a piece can be only three pixels wide. Broaden
     // the reflected line as it shrinks, reducing its peak at the same time.
@@ -163,7 +172,8 @@ function paintTiles(
             }
             const tile = mosaic.tiles[ids[i]];
             const wall = tile.material === 'wall' || tile.material === 'porcelain';
-            const large = wall || (tile.material === 'outer' && style !== 'irt');
+            const caption = tile.material === 'caption' || tile.material === 'print';
+            const large = caption || wall || (tile.material === 'outer' && style !== 'irt');
             // A whole plaque can span dozens of ordinary tiles. Limit the
             // glaze gradient across a casting to keep both ends illuminated.
             const cast = tile.elevation > 0 || (!wall && (ceramic || (plaque && y > mosaic.height + mosaic.inset)));
@@ -198,7 +208,7 @@ function paintTiles(
                     (relief ? 0 : clamp((1.06 - abs(reflection)) / 0.56) * 44 * gloss) -
                     5 -
                     (tile.material === 'porcelain' ? 0 : 24 * clamp((mosaic.inset + 0.62 - edgeDistance) * 1.6));
-            } else if (large) {
+            } else if (large && !caption) {
                 face -= 12 * clamp(1 - min(edgeDistance - mosaic.inset + 4, mosaic.inset - edgeDistance) * 1.7);
                 if (borderLight && y < 0) {
                     const slope = v + .18 * tile.tiltY + .12 * u * tile.tiltX + .09 * cloud;

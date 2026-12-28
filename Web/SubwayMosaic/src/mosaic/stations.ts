@@ -1,3 +1,4 @@
+import { canarsie } from './canarsie-stations.ts';
 import { vintageExamples } from './vintage-stations.ts';
 import { lostExamples } from './lost-stations.ts';
 import { openingExamples } from './opening.ts';
@@ -12,6 +13,8 @@ export interface Station {
 // Each photograph anchors the spelling, colors and arrow direction to one
 // platform. The opposite platform may point to a different exit.
 const commons = 'https://commons.wikimedia.org/wiki/File:';
+
+export const studies = [...canarsie];
 
 export const stations: Station[] = [
     {
@@ -109,15 +112,6 @@ export const stations: Station[] = [
             background: 'stockade',
             style: 'irt', palette: 0, wear: 0.25, text: 'WALL ST',
             colors: { field: '#19152f', outer: '#9ea685', rim: '#8a9677', trim: '#354843', accent: '#d8ad63' },
-        },
-    },
-    {
-        name: 'Montrose Av',
-        source: commons + 'Montrose_Avenue_Mosaic_Tile_005.jpg',
-        design: {
-            background: 'montrose',
-            style: 'dual', palette: 4, wear: 0.55, text: 'MONTROSE AVE',
-            colors: { field: '#3a3355', outer: '#9f8860', rim: '#413f73', trim: '#d6a448', accent: '#383462' },
         },
     },
     {
@@ -266,25 +260,6 @@ export const stations: Station[] = [
         },
     },
     {
-        name: 'Bushwick Av – Aberdeen St',
-        source: commons + 'Bushwick_Avenue_Aberdeen_Street_Station_Mosaic_Tile.jpg',
-        design: {
-            background: 'bushwick',
-            style: 'dual', palette: 2, wear: 0.5,
-            text: 'BUSHWICK AVE.', line2: 'ABERDEEN ST.', layout: 'equal',
-            colors: { field: '#4d3733', outer: '#84674c', rim: '#382b24', trim: '#ccad44', accent: '#57432d' },
-        },
-    },
-    {
-        name: 'DeKalb Av',
-        source: commons + 'DeKalb_Avenue_Mosaic_Tile.jpg',
-        design: {
-            background: 'dekalb',
-            style: 'dual', palette: 0, wear: 0.4, text: 'DEKALB AVE.',
-            colors: { field: '#2b3262', outer: '#1f2e53', rim: '#d3b770', trim: '#507e71', accent: '#e2d7bc' },
-        },
-    },
-    {
         name: 'Vernon Blvd – Jackson Av',
         source: commons + 'Vernon_Jackson_Mosaic_Tile.jpg',
         design: {
@@ -374,6 +349,7 @@ export const stations: Station[] = [
     ...openingExamples,
     ...lostExamples,
     ...vintageExamples,
+    ...studies,
     {
         name: 'Coney Island (concept)',
         design: {

@@ -2,9 +2,11 @@ import { layWall, stationWall } from './walls/wall.ts';
 import { stepInset } from './tablets.ts';
 import { historicTablet } from './heritage.ts';
 import { random, rectangle, type Material, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
-import { colorsFor, paintFinish, type Design, type Palette } from './design.ts';
+import { colorsFor, isCanarsie, isHistoricTablet, paintFinish, type Design, type Palette } from './design.ts';
 import { noise } from '../rendering/noise.ts';
 import { indPitch } from './ind.ts';
+import { surround } from './surround.ts';
+import { canarsieTablet, mixedGlass } from './canarsie.ts';
 import { irtFrame, irtInset } from './irt-frame.ts';
 import { placeLine, typeset } from './lines.ts';
 import { diamond, placeExtras } from './directions.ts';
@@ -88,32 +90,6 @@ export function exportFrame(box: View, wall: boolean, frame: ExportFrame, pitch:
     return { x: cx - width / 2, y: cy - height * center, width, height };
 }
 
-function surround(
-    width: number,
-    height: number,
-    inset: number,
-    thickness: number,
-    pitch: number,
-    material: Material,
-    tile: PlaceTile,
-) {
-    const edge = inset + thickness;
-    const total = width + 2 * edge;
-    const across = Math.round(total / pitch);
-    const side = height + 2 * inset;
-    const down = Math.round(side / pitch);
-    for (const y of [-edge, height + inset]) {
-        for (let i = 0; i < across; i++) {
-            tile(rectangle(-edge + (i * total) / across, y, total / across, thickness), material);
-        }
-    }
-    for (const x of [-edge, width + inset]) {
-        for (let i = 0; i < down; i++) {
-            tile(rectangle(x, -inset + (i * side) / down, thickness, side / down), material);
-        }
-    }
-}
-
 function dualFrame(width: number, height: number, tile: PlaceTile) {
     surround(width, height, 0, 1, 1, 'accent', tile);
     surround(width, height, 1, 1, 1, 'trim', tile);
@@ -153,16 +129,18 @@ function groutBed({ x, y, width, height }: View): View {
     return { x: x + inset, y: y + inset, width: width - 2 * inset, height: height - 2 * inset };
 }
 
-function placer(tiles: Tile[], colors: Palette, ind: boolean, layer: 'tile' | 'paint' | 'wall') {
+function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 'paint' | 'wall') {
     const backdrop = layer === 'wall';
     const finish = random(156);
-    const irregularity = ind ? 0.42 : 1;
-    return (points: Polygon, material: Material, elevation = 0, color = colors[material]) => {
-        // Distorting shared corners in world space keeps adjacent pieces together.
-        const shape = points.map(([x, y]): Point => [
-            x + irregularity * (0.16 * noise(0.36 * x, 0.27 * y) + 0.078 * noise(2 * x, 1.4 * y)),
-            y + irregularity * (0.11 * noise(0.24 * x + 87, 0.41 * y) + 0.067 * noise(1.75 * x + 55, 1.3 * y)),
-        ]);
+    const irregularity = design.style === 'ind' ? 0.42 : 1;
+    const batch = !backdrop && isCanarsie(design.tablet) ? mixedGlass(colors, design.tablet) : undefined;
+    // Distorting shared corners in world space keeps adjacent pieces together.
+    const cut = (points: Polygon) => points.map(([x, y]): Point => [
+        x + irregularity * (0.16 * noise(0.36 * x, 0.27 * y) + 0.078 * noise(2 * x, 1.4 * y)),
+        y + irregularity * (0.11 * noise(0.24 * x + 87, 0.41 * y) + 0.067 * noise(1.75 * x + 55, 1.3 * y)),
+    ]);
+    return (points: Polygon, material: Material, elevation = 0, print?: Polygon[], color = batch?.(material) ?? colors[material]) => {
+        const shape = cut(points);
         const x = shape.reduce((sum, p) => sum + p[0], 0) / shape.length;
         const y = shape.reduce((sum, p) => sum + p[1], 0) / shape.length;
         // Wallpaper adds rows above the sign. Seed the wall by location so
@@ -176,7 +154,17 @@ function placer(tiles: Tile[], colors: Palette, ind: boolean, layer: 'tile' | 'p
         const hue = (dice() - 0.5) * 13 * tint;
         const hex = parseInt(color.slice(1), 16);
         const rgb: Tile['rgb'] = [(hex >> 16) + shade + hue, ((hex >> 8) & 255) + shade, (hex & 255) + shade - hue];
-        tiles.push({ shape, material: backdrop ? 'wall' : material, x, y, rgb, elevation, tiltX: dice() - 0.5, tiltY: dice() - 0.5, gloss: dice() });
+        const tile: Tile = { shape, material: backdrop ? 'wall' : material, x, y, rgb, elevation,
+            tiltX: dice() - 0.5, tiltY: dice() - 0.5, gloss: dice() };
+        tiles.push(tile);
+        if (print?.length) {
+            // A fired letter can be repainted, but shares the square's
+            // center, tilt and gloss right up to the edge of the ink.
+            const dye = parseInt(colors.print.slice(1), 16);
+            for (const mark of print) {
+                tiles.push({ ...tile, shape: cut(mark), material: 'print', rgb: [dye >> 16, (dye >> 8) & 255, dye & 255] });
+            }
+        }
     };
 }
 
@@ -234,14 +222,18 @@ function nameTablet(design: Design, place: PlaceTile) {
     return { width, height, inset };
 }
 
+function placeTablet(design: Design, place: PlaceTile): Pick<Mosaic, 'width' | 'height' | 'inset'> & { directionWidth?: number } {
+    if (!design.tablet) return nameTablet(design, place);
+    if (isHistoricTablet(design.tablet)) return historicTablet(design.tablet, design, place);
+    return canarsieTablet(design.tablet, design, place);
+}
+
 export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
-    const ind = design.style === 'ind';
     const colors = colorsFor(design);
     const tiles: Tile[] = [];
-    const place = placer(tiles, colors, ind, paintFinish(design.tablet) ? 'paint' : 'tile');
+    const place = placer(tiles, colors, design, paintFinish(design.tablet) ? 'paint' : 'tile');
 
-    const tablet: Pick<Mosaic, 'width' | 'height' | 'inset'> & { directionWidth?: number } = design.tablet
-        ? historicTablet(design.tablet, design, place) : nameTablet(design, place);
+    const tablet = placeTablet(design, place);
     const { width, height, inset, directionWidth = width + 2 * inset } = tablet;
     const strip = placeExtras(design, width / 2, height + inset, directionWidth, place);
     // Indices count only the foreground. Wider wallpaper crops prepend
@@ -259,17 +251,17 @@ export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
         groutBed({ ...sign, y: stepInset, height: height - 2 * stepInset }),
     ] : [groutBed(sign)];
     if (strip) backing.push(groutBed(strip));
-    const subject = { sign, bounds: bounds(tiles), text: design.text, badge: design.badge };
+    const subject = { sign, bounds: bounds(tiles), text: design.text, line2: design.line2, badge: design.badge };
     const pattern = stationWall(design, subject);
     const mosaic = {
         design, tiles, width, height, inset, bounds: subject.bounds, backing, frame,
         wallArea: pattern.area, wallPitch: pattern.pitch,
     };
     const wall: Tile[] = [];
-    const backdrop = placer(wall, colors, ind, 'wall');
+    const backdrop = placer(wall, colors, design, 'wall');
     layWall(pattern, design, {
         ...subject, area: pattern.area, crop: wallCrop(mosaic), white: colors.wall,
-        tile: (shape, color, elevation) => backdrop(shape, 'wall', elevation, color),
+        tile: (shape, color, elevation) => backdrop(shape, 'wall', elevation, undefined, color),
     }, backdrop);
     mosaic.tiles = wall.concat(tiles);
     return mosaic;

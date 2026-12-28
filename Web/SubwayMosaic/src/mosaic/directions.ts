@@ -1,6 +1,7 @@
-import type { Design } from './design.ts';
+import { isCanarsie, type Design } from './design.ts';
 import { rectangle, type PlaceTile, type Polygon } from '../rendering/geometry.ts';
 import { placeLine, typeset } from './lines.ts';
+import { captionStrip } from './caption.ts';
 import { placeMotif } from './motifs.ts';
 
 export function diamond(cx: number, cy: number, tile: PlaceTile) {
@@ -98,9 +99,9 @@ function strip(design: Design, tabletWidth: number) {
 }
 
 export function placeExtras(design: Design, cx: number, top: number, tabletWidth: number, tile: PlaceTile) {
-    const band = strip(design, tabletWidth);
+    const band = isCanarsie(design.tablet) ? captionStrip(design, 7) : strip(design, tabletWidth);
     const size = design.motif === 'beaver' || design.motif === 'stockade' ? 48 : 32;
-    const cy = top + Math.max(design.motif ? size / 2 + 4 : 0, 12 + (band?.height ?? 0) / 2);
+    const cy = top + Math.max(design.motif ? size / 2 + 4 : 0, (isCanarsie(design.tablet) ? 7 : 12) + (band?.height ?? 0) / 2);
     // Keep the wayfinding centered on long signs. If the artwork would
     // interfere, center both pieces together and leave a gap between them.
     const offset = band && design.motif ? Math.max(0, (band.width + 2 * size + 16 - tabletWidth) / 2) : 0;

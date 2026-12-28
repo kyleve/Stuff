@@ -1,7 +1,10 @@
+import { studies } from '../mosaic/stations.ts';
+
 // GTFS stop IDs provide one way into the corresponding complex.
 // Entrances and transfers often serve more than one platform.
 export const exampleStops: Record<string, Record<string, string>> = {
     mosaic: {
+        ...Object.fromEntries(studies.map(entry => [entry.name, entry.stop])),
         'Mott Avenue': '222',
         'N.Y. Central Line': '222',
         'Pacific Street': 'R31',
@@ -33,7 +36,6 @@ export const exampleStops: Record<string, Record<string, string>> = {
         'Canal St': 'R23',
         'Grand Av – Newtown': 'G12',
         'Wall St': '419',
-        'Montrose Av': 'L13',
         '46 St': 'G18',
         'Christopher St – Sheridan Sq': '133',
         'Spring St': '638',
@@ -46,8 +48,6 @@ export const exampleStops: Record<string, Record<string, string>> = {
         '68 St – Hunter College': '628',
         '137 St – City College': '115',
         'Eastern Pkwy – Brooklyn Museum': '238',
-        'Bushwick Av – Aberdeen St': 'L21',
-        'DeKalb Av': 'L16',
         'Vernon Blvd – Jackson Av': '721',
         'Cypress Av': '617',
         '34 St – Penn Station': 'A28',

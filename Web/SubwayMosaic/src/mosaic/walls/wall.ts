@@ -3,6 +3,9 @@ import { broadway, courses } from '../broadway.ts';
 import { broadway as broadwayDesign, colorsFor, type Design } from '../design.ts';
 import type { View } from '../layout.ts';
 import { backgroundFor } from './catalog.ts';
+import { isCanarsieWall } from './canarsie-catalog.ts';
+import { canarsieWall } from './canarsie.ts';
+import { pierWall } from './bushwick.ts';
 import { dualArea, dualWall } from './dual.ts';
 import type { WallContext, WallSubject } from './geometry.ts';
 import { indArea, indWall } from './ind.ts';
@@ -43,6 +46,7 @@ function isOriginal(id: string): id is OriginalWall {
 export function stationWall(design: Design, subject: WallSubject): Wall {
     const id = backgroundFor(design);
     const { bounds } = subject;
+    if (isCanarsieWall(id)) return canarsieWall(id, subject);
     if (isOriginal(id)) {
         return { area: originalArea(id, subject), square: false, pitch: 4.5, draw: context => originalWall(id, context) };
     }
@@ -62,6 +66,7 @@ export function stationWall(design: Design, subject: WallSubject): Wall {
         };
     }
     switch (id) {
+        case 'bushwickPier': return pierWall(subject);
         case 'caravels':
             return {
                 area: originalArea('columbus', subject), square: false, pitch: 4.5,
@@ -84,10 +89,10 @@ export function stationWall(design: Design, subject: WallSubject): Wall {
         }
         case 'astor': case 'bleecker': case 'stockade': case 'city':
             return { area: irtArea(id, subject), square: false, pitch: 4.5, draw: context => irtWall(id, context) };
-        case 'prince': case 'canal': case 'montrose': case 'cypress':
+        case 'prince': case 'canal': case 'cypress':
             return {
                 area: dualArea(id, subject), square: id !== 'prince',
-                pitch: id === 'prince' ? 4.5 : id === 'montrose' ? 7.2 : 9,
+                pitch: id === 'prince' ? 4.5 : 9,
                 draw: context => dualWall(id, context),
             };
         default:
@@ -120,7 +125,7 @@ export function layWall(wall: Wall, design: Design, context: WallContext, place:
     const extend = id === 'broadway' && design.tablet === 'panel';
     // The Roman brick vault, elevated platform and period scenes each
     // draw their own surface to the edge of the crop.
-    if (id !== 'city' && id !== 'viaduct' && !isVintage(id)) {
+    if (id !== 'city' && id !== 'viaduct' && id !== 'bushwickPier' && !isVintage(id)) {
         for (let row = Math.floor((crop.y - sign.y) / h); row * h + sign.y < bottom; row++) {
             const start = sign.x - (square ? 0 : ((row & 1) * w) / 2);
             const y = row * h + sign.y;

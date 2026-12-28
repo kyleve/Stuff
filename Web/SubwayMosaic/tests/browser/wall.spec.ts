@@ -265,7 +265,9 @@ test('the 72 St panel can become a named tablet and keep its frame in an editabl
     const url = await page.locator('body').getAttribute('data-copy');
     await page.selectOption('#tablet', 'bleecker');
     await page.getByLabel('Dual Contracts', { exact: true }).check();
-    await expect(page.locator('#tablet')).toBeHidden();
+    await expect(page.locator('#tablet')).toBeVisible();
+    await expect(page.locator('#tablet option[value="bleecker"]')).toHaveCount(0);
+    await expect(page.locator('#tablet option[value="canarsie"]')).toHaveCount(1);
     await expect(page.locator('#tablet')).toHaveValue('');
 
     expect(readDesign(new URL(url!).hash)?.view).toBe('model');

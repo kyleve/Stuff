@@ -7,7 +7,6 @@ import type { WallContext, WallSubject, WallTile } from './geometry.ts';
 const bands = {
     prince: { unit: 1.125, columns: 64, rows: 16, gap: 9, draw: prince },
     canal: { unit: 1.5, columns: 96, rows: 18, gap: 9, draw: canal },
-    montrose: { unit: 1.44, columns: 68, rows: 20, gap: 7.2, draw: montrose },
     cypress: { unit: 2.25, columns: 36, rows: 10, gap: 9, draw: cypress },
 };
 type DualWall = keyof typeof bands;
@@ -119,52 +118,6 @@ function canal(tile: WallTile, panel: number) {
         diamond(tile, x, y, 1.25, navy);
     }
     for (const [x, y] of [[41, 9], [55, 9], [48, 4], [48, 14]]) diamond(tile, x, y, 1.2, clay);
-}
-
-// Montrose Ave, nycsubway.org/perl/show?149510. The center panel consists
-// of much larger, irregular porcelain pieces between narrow glass borders.
-function montrose(tile: WallTile, panel: number) {
-    const roll = random(9241 + panel);
-    const blue = '#407fb2', white = '#f1e9d4';
-    const dark = ['#33283d', '#431f2c', '#211d2d', '#703943', '#374264'];
-    for (let x = 0; x < 68; x++) {
-        const dx = Math.min(x, 67 - x);
-        for (let y = 0; y < 20; y++) {
-            const dy = Math.min(y, 19 - y);
-            if (dx >= 6 && dy >= 5) continue;
-            let color = dark[Math.floor(roll() * dark.length)];
-            if (dy === 2) color = blue;
-            if (dx === 2 && dy > 2) color = blue;
-            if (dy >= 4 && dx >= 5) color = white;
-            if (y === 2 && dx >= 4 && (dx - 4) % 17 < 5) color = '#e1b350';
-            tile(rectangle(x, y, 1, 1), color);
-        }
-    }
-    for (const x of [6.5, 23.5, 44.5, 61.5]) {
-        tile([[x - 2.5, 2.5], [x, 1.5], [x + 2.5, 2.5], [x, 3.5]], '#9e4c39');
-    }
-    const pastel = ['#86aabe', '#c98f94', '#f0cf78', '#66889f', '#efe6cd', '#d9b776', '#b7b19e'];
-    const color = () => pastel[Math.floor(roll() * pastel.length)];
-    // Pack rectangles into a five-row grid, splitting some along a diagonal.
-    // Starting at the next vacant square lets joints break between rows.
-    const depth = new Array<number>(28).fill(0);
-    for (let row = 0; row < 5; row++) {
-        for (let col = 0; col < depth.length; col++) {
-            if (depth[col] > row) continue;
-            const w = depth[col + 1] === row && roll() < 0.7 ? 2 : 1;
-            const h = row < 4 && roll() < 0.55 ? 2 : 1;
-            depth.fill(row + h, col, col + w);
-            const x = 6 + 2 * col, y = 5 + 2 * row;
-            if (w === h && roll() < 0.25) {
-                const corners = rectangle(x, y, 2 * w, 2 * h);
-                const [a, b, c, d] = roll() < 0.5 ? corners : [...corners.slice(1), corners[0]];
-                tile([a, b, c], color());
-                tile([a, c, d], color());
-            } else {
-                tile(rectangle(x, y, 2 * w, 2 * h), color());
-            }
-        }
-    }
 }
 
 // Cypress Ave, nycsubway.org/perl/show?88867. Blue diamonds form a chain

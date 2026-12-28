@@ -1,5 +1,4 @@
-import { lostCollections } from '../mosaic/history.ts';
-import { catalog, searchTerms, type Entry } from '../editor/catalog.ts';
+import { catalog, searchTerms, series, type Entry } from '../editor/catalog.ts';
 import { inventory, type SubwayStation } from './inventory.ts';
 import { exampleStops } from './mappings.ts';
 
@@ -86,7 +85,7 @@ export interface Filters {
     status?: string;
 }
 
-export const featured = ['Original 28', ...lostCollections.map(group => group.name)];
+export const featured = series.filter(group => group.sequence).map(group => group.name);
 
 export function fits(work: Work, f: Filters) {
     if (f.status && featured.includes(f.status) && !work.entry.topics.includes(searchTerms(f.status))) return false;

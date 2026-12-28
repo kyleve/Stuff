@@ -1,3 +1,4 @@
+import { canarsieWalls } from './canarsie-catalog.ts';
 import { vintageWalls } from './vintage-catalog.ts';
 import { lostWalls } from './lost-catalog.ts';
 import { platformWalls } from './platform-catalog.ts';
@@ -16,7 +17,8 @@ export const backgrounds = {
     city: { title: 'Old City Hall', photo: commons + 'City_Hall_subway_NYC_3109146936_a4c41446bc.jpg' },
     prince: { title: 'Prince St', photo: commons + 'NYC_Subway_-_Prince_Street_Station_-_Sign.jpg' },
     canal: { title: 'Canal St', photo: subway + '1662' },
-    montrose: { title: 'Montrose Av', photo: subway + '149510' },
+    ...canarsieWalls,
+    bushwickPier: { title: 'Bushwick · Pillar', photo: commons + 'Bushwick_Avenue_Aberdeen_Street_Mosaic_Pillar.jpg' },
     cypress: { title: 'Cypress Av', photo: subway + '88860' },
     museum: { title: '81 St · Museum', photo: commons + '81_Street_wall_vc.jpg' },
     penn: { title: '34 St · Penn', photo: commons + '34_Street_IND_wall_vc.jpg' },

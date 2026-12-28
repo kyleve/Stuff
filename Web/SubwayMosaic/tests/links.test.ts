@@ -24,7 +24,7 @@ void test('reject unknown, oversized and invalid settings before rendering', () 
     const hash = new URL(editableLink(full, address)).hash;
     for (const [key, value] of Object.entries({
         v: '3', name: 'x'.repeat(60), line: '<script>', style: '__proto__', palette: '5', wear: 'NaN',
-        layout: 'unknown', art: 'constructor', sign: '12345678901234567', arrow: 'up',
+        layout: 'unknown', art: 'constructor', sign: 'A'.repeat(25), arrow: 'up',
         outer: 'url(test)', grout: 'red', light: '2', gloss: '-1', overhead: '1.01', paint: '00XYZ!',
     })) {
         const params = new URLSearchParams(hash.slice(1));

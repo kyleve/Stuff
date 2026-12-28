@@ -1,8 +1,9 @@
 import { streetEras, validateStreet } from '../streets/street.ts';
 import { backgroundFor, plaqueText } from '../mosaic/walls/catalog.ts';
+import { canarsie } from '../mosaic/canarsie-stations.ts';
 import { lostCollections } from '../mosaic/history.ts';
 import { openingStops } from '../mosaic/opening.ts';
-import { lettering, maxLength, styles } from '../mosaic/design.ts';
+import { isHistoricTablet, lettering, maxLength, styles } from '../mosaic/design.ts';
 import { balanceLines } from '../mosaic/lines.ts';
 import { systems, systemFor, allFamilies, bayStyle, examplesFor, familyKeys } from '../signs/agencies.ts';
 import { validateBay } from '../signs/bay/bay-links.ts';
@@ -127,6 +128,12 @@ export const series: Collection[] = [
         sequence: openingStops,
         includes: item => item.family === 'mosaic' && openingStops.includes(item.name),
     },
+    {
+        name: 'Canarsie Line',
+        note: 'Follow the L from Third Avenue to Bushwick. Compare the name tablets, exit arrows and pillar lettering.',
+        sequence: canarsie.map(entry => entry.name), history: true,
+        includes: item => item.family === 'mosaic' && canarsie.some(entry => entry.name === item.name),
+    },
     ...lostCollections.map(({ name, note, names }) => ({
         name, note, sequence: names, history: true,
         includes: (entry: Example) => entry.family === 'mosaic' && names.includes(entry.name),
@@ -134,7 +141,7 @@ export const series: Collection[] = [
     {
         name: 'Historic tilework',
         note: 'New York · Explore the original 72 St panel, an editable adaptation and the raised ceramics of the early IRT.',
-        includes: ({ design }) => !('kind' in design) && (!!design.tablet || design.background === 'stockade')
+        includes: ({ design }) => !('kind' in design) && (isHistoricTablet(design.tablet) || design.background === 'stockade')
             && !platformSign(design.tablet),
     },
     {

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { catalog } from '../src/editor/catalog.ts';
+import { catalog, series } from '../src/editor/catalog.ts';
 import { inventory } from '../src/archive/inventory.ts';
 import { lines } from '../src/archive/paths.ts';
-import { atStop, coverage, findStops, stops, works } from '../src/archive/index.ts';
+import { atStop, coverage, featured, findStops, stops, works } from '../src/archive/index.ts';
 import { photos } from '../src/archive/photos.ts';
 import { openingStops } from '../src/mosaic/opening.ts';
 
@@ -32,6 +32,20 @@ void test('every real subway example has a place and its own photo when sourced'
     const original = works.filter(w => w.entry.family === 'mosaic' && openingStops.includes(w.entry.name));
     assert.equal(new Set(original.map(w => w.code)).size, 28);
     for (const work of original) assert.equal(stops.find(s => s.gtfs === work.code)?.year, 1904, work.entry.name);
+});
+
+void test('route collections reach the same examples in the library and the archive, including alternate installations', () => {
+    for (const group of series) {
+        if (!group.sequence) continue;
+        assert.ok(featured.includes(group.name));
+        const filters = { status: group.name };
+        const works = findStops(filters).flatMap(stop => atStop(stop, filters));
+        assert.deepEqual(works.map(work => work.entry.name).sort(), [...group.sequence].sort(), group.name);
+    }
+    const filters = { status: 'Canarsie Line', query: 'Lorimer' };
+    const [lorimer] = findStops(filters);
+    assert.equal(lorimer.gtfs, 'L10');
+    assert.deepEqual(atStop(lorimer, filters).map(work => work.entry.name), ['Lorimer St', 'Lorimer St · Crosstown transfer']);
 });
 
 void test('filters use stop service, platform dates and the same design for both era and designer', () => {

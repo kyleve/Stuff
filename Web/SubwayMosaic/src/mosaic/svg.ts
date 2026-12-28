@@ -60,7 +60,8 @@ export function svg(mosaic: Mosaic, view: View, wall: boolean): string {
     for (const tile of mosaic.tiles) {
         if (!wall && tile.material === 'wall') continue;
         const points = tile.shape.map(([x, y]) => `${round(x)},${round(y)}`).join(' ');
-        parts.push(`<polygon points="${points}" fill="${enamel(tile, mosaic.design)}"/>`);
+        const stroke = tile.material === 'print' ? ' stroke="none"' : '';
+        parts.push(`<polygon points="${points}" fill="${enamel(tile, mosaic.design)}"${stroke}/>`);
     }
     parts.push('</g>');
     if (wall) parts.push(`<rect ${extent(view)} fill="url(#light)" pointer-events="none"/>`);

@@ -1,3 +1,6 @@
+import type { CommonsPhoto } from '../mosaic/study.ts';
+import { studies } from '../mosaic/stations.ts';
+
 // Load a reference only when someone asks to compare. The original source
 // URL is the stable key, so two views of the same station can use different photos.
 export const photos: Record<string, string> = {
@@ -29,7 +32,8 @@ for (const file of [
 
 // Each Commons file page supplies the two-character directory and preview
 // width. Very long names can have a separate thumbnail filename.
-const commons: [directory: string, file: string, width?: number, thumbnail?: string][] = [
+const commons: CommonsPhoto[] = [
+    ...studies.map(item => item.photo),
     // Mosaics
     ['2d', 'Pacific_Street_BMT_4th_Avenue_Mosaics_One.jpg'],
     ['ad', '23rd_Street_Ely_Avenue_Station_Mosaic_Tile.jpg'],
@@ -44,7 +48,6 @@ const commons: [directory: string, file: string, width?: number, thumbnail?: str
     ['1a', 'Canal_Street_Mosaic_Tile.jpg'],
     ['00', 'IND_Queens_Boulevard_Grand_Avenue-Newton_Mosaic.jpg'],
     ['1c', 'Wall_Street_Mosaic_Tile.jpg'],
-    ['ee', 'Montrose_Avenue_Mosaic_Tile_005.jpg'],
     ['a9', 'IND_Queens_Boulevard_46th_Street_Mosaic.jpg'],
     ['ec', 'Christopher_Street_Sheridan_Square_Mosaic_Tile.jpg'],
     ['d2', 'Spring_Street_Station_Mosaic_Tile_007.jpg'],
@@ -59,8 +62,6 @@ const commons: [directory: string, file: string, width?: number, thumbnail?: str
     ['8b', '68th_Street_Hunter_College_Mosaic_Tile.jpg'],
     ['84', '137th_Street_City_College_Mosaic_Tile.jpg'],
     ['0d', 'Eastern_Parkway_Brooklyn_Museum_Mosaic_Tile.jpg'],
-    ['f4', 'Bushwick_Avenue_Aberdeen_Street_Station_Mosaic_Tile.jpg'],
-    ['17', 'DeKalb_Avenue_Mosaic_Tile.jpg'],
     ['67', 'Vernon_Jackson_Mosaic_Tile.jpg'],
     ['66', 'Cypress_mosaic_straight_view.jpg'],
     ['d1', '34th_Street_Penn_Station_Mosaic_Tile.jpg'],

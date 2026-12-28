@@ -1,5 +1,5 @@
 ---
-import { finishKeys, overheadLevel, initial, styles, tablets, maxLength, motifs, tileColors, arrows } from '../mosaic/design.ts';
+import { finishKeys, overheadLevel, initial, styles, maxLength, motifs, tileColors, arrows } from '../mosaic/design.ts';
 import { backgrounds } from '../mosaic/walls/catalog.ts';
 const finishLabels = { gloss: 'Gloss', light: 'Brightness', overhead: 'Overhead light' };
 const tabs = [
@@ -72,10 +72,7 @@ const tabs = [
             ))}
         </div>
         <label id="tablet-picker" hidden>Frame
-            <select id="tablet">
-                <option value="">Woven border</option>
-                {Object.entries(tablets).map(([key, label]) => <option value={key}>{label}</option>)}
-            </select>
+            <select id="tablet"></select>
         </label>
         <label id="ordinal-picker" hidden>
             <input id="ordinals" type="checkbox" /> Raise street suffixes
@@ -136,7 +133,7 @@ const tabs = [
         <div class="destination">
             <label class="caption" for={'direction-' + i}>Destination {i + 1}</label>
             <div class="input-wrap">
-                <input id={'direction-' + i} maxlength="16" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder={i ? 'e.g. Trains' : 'e.g. Museum'} aria-describedby="validation"/>
+                <input id={'direction-' + i} maxlength={maxLength} autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder={i ? 'e.g. Trains' : 'e.g. Museum'} aria-describedby="validation"/>
                 <select aria-label={'Arrow ' + (i + 1)} id={'arrow-' + i}>
                     {Object.entries(arrows).map(([key, title]) => (
                         <option value={key} selected={key === (i ? 'right' : 'left')}>{title}</option>

@@ -5,7 +5,7 @@ import type { Material } from '../rendering/geometry.ts';
 export type Style = 'irt' | 'dual' | 'ind';
 export type Palette = Record<Material, string> & { name: string };
 export const panelName = '72 ST';
-export const tablets = {
+export const historicTablets = {
     panel: '72 St · Historic panel',
     broadway: '72 St · Lettering adaptation',
     astor: 'Astor Place',
@@ -24,7 +24,33 @@ export const tablets = {
     caravel: 'Columbus Circle · Faience',
     viaduct: '125 St · Enamel board',
 };
+export type HistoricTablet = keyof typeof historicTablets;
+const canarsieTablets = {
+    canarsie: 'Canarsie · Mixed glass',
+    interlocked: 'Canarsie · Close-set AVE',
+    openWords: 'Canarsie · Open spacing',
+    arrowLeft: 'Canarsie · Arrow left',
+    arrowRight: 'Canarsie · Arrow right',
+    mosaicPier: 'Canarsie · Pillar',
+};
+export type CanarsieTablet = keyof typeof canarsieTablets;
+export const tablets = { ...historicTablets, ...canarsieTablets };
 export type Tablet = keyof typeof tablets;
+
+export function isHistoricTablet(id?: Tablet): id is HistoricTablet {
+    return !!id && Object.hasOwn(historicTablets, id);
+}
+
+export function isCanarsie(id?: Tablet): id is CanarsieTablet {
+    return !!id && Object.hasOwn(canarsieTablets, id);
+}
+
+export function tabletStyle(id: Tablet): Style {
+    if (isHistoricTablet(id)) return 'irt';
+    if (isCanarsie(id)) return 'dual';
+    return id satisfies never;
+}
+
 // Letters share a finish with the surface beneath them on these signs.
 export function paintFinish(tablet?: Tablet) {
     switch (tablet) {
@@ -92,7 +118,7 @@ export function overheadLevel({ overhead, lighting = 'station' }: Design) {
 
 const enamel = {
     umber: '#865331', ochre: '#c09257', porcelain: '#edeae2',
-    ink: '#191713', ivory: '#fff1cd', orange: '#ee8321', gold: '#edb33d',
+    ink: '#191713', caption: '#191713', print: '#f3eee1', ivory: '#fff1cd', orange: '#ee8321', gold: '#edb33d',
     ocean: '#2c5982', sky: '#83bbca', leaf: '#42744c', coral: '#cc513c',
 };
 

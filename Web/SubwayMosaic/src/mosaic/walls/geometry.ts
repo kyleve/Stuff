@@ -9,6 +9,7 @@ export interface WallSubject {
     sign: View;
     bounds: View;
     text: string;
+    line2?: string;
     badge?: string;
 }
 

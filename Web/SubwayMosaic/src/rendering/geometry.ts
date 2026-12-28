@@ -2,8 +2,8 @@ export type Point = [number, number];
 export type Polygon = Point[];
 export type Material =
     | 'wall' | 'outer' | 'rim' | 'trim' | 'accent' | 'field' | 'letter'
-    | 'ink' | 'ivory' | 'orange' | 'gold' | 'ocean' | 'sky' | 'leaf' | 'coral' | 'ochre' | 'umber' | 'porcelain';
-export type PlaceTile = (shape: Polygon, material: Material, elevation?: number) => void;
+    | 'ink' | 'caption' | 'print' | 'ivory' | 'orange' | 'gold' | 'ocean' | 'sky' | 'leaf' | 'coral' | 'ochre' | 'umber' | 'porcelain';
+export type PlaceTile = (shape: Polygon, material: Material, elevation?: number, print?: Polygon[]) => void;
 
 export interface Glyph {
     width: number;
