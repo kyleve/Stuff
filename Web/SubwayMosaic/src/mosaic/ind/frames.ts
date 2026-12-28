@@ -31,7 +31,7 @@ export type Frame = {
     | { form: 'passage'; shaft: 'split' | 'below'; arrow: 'left' | 'right' }
     | { form: 'guide'; arrow: 'left' | 'right' }
     | { form: 'stair'; arrow: StairArrow }
-    | { form: 'transfer'; shaft: 'below' | 'inline'; arrow: 'left' | 'right' }
+    | { form: 'transfer'; shaft: 'below' | 'street' | 'inline'; arrow: 'left' | 'right' }
     | { form: 'museum' | 'marker' | 'ribbon' }
 );
 
@@ -91,6 +91,8 @@ const frames = {
     indStairShort: { title: 'Compact double arrow', form: 'stair', arrow: 'compact' },
     indTransferLeft: { title: 'Mezzanine arrow left', form: 'transfer', shaft: 'below', arrow: 'left' },
     indTransferRight: { title: 'Mezzanine arrow right', form: 'transfer', shaft: 'below', arrow: 'right' },
+    indStreetLeft: { title: 'Street exit left', form: 'transfer', shaft: 'street', arrow: 'left' },
+    indStreetRight: { title: 'Street exit right', form: 'transfer', shaft: 'street', arrow: 'right' },
     indInlineLeft: { title: 'Inline arrow left', form: 'transfer', shaft: 'inline', arrow: 'left' },
     indInlineRight: { title: 'Inline arrow right', form: 'transfer', shaft: 'inline', arrow: 'right' },
     indGuideLeft: { title: 'Concourse arrow left', form: 'guide', arrow: 'left' },

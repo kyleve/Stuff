@@ -7,12 +7,12 @@ import { glassArrow } from './glass-arrow.ts';
 import { transferLine } from './transfer-letters.ts';
 
 // Sixteen glass pieces fit three wall tiles. The horizontal count
-// rounds down and the vertical count rounds to the nearest course.
+// rounds down on large panels. Small arrows use the nearest joint.
 // At 65 St the resulting 64 × 21 field sits in a 12 × 4 opening.
 // https://commons.wikimedia.org/wiki/File:Manhattan_%26_Brooklyn_Mosaic_at_65th_Street_Queens_Blvd-1.jpg
 function panel(run: number, margin: number, courses: number, pitch: number, tile: PlaceTile) {
     const across = Math.max(4, Math.round((run + margin) * 3 / 16));
-    const cols = Math.floor(across * 16 / 3);
+    const cols = (courses === 2 ? Math.round : Math.floor)(across * 16 / 3);
     const rows = Math.round(courses * 16 / 3);
     const width = across * pitch;
     const height = courses * pitch;
@@ -43,21 +43,22 @@ export function transfer(
     design: Design, { arrow, shaft }: Extract<Frame, { form: 'transfer' }>, pitch: number, tile: PlaceTile,
 ) {
     if (shaft === 'inline') return inline(design, arrow, pitch, tile);
-    // Single-line inscriptions fit a narrower A between adjacent capitals.
-    const first = transferLine(design.text, !design.line2);
-    const second = design.line2 ? transferLine(design.line2) : undefined;
+    const street = shaft === 'street';
+    const first = transferLine(design.text, street ? 'street' : design.line2 ? 'wide' : 'narrow');
+    const second = design.line2 ? transferLine(design.line2, street ? 'street' : 'wide') : undefined;
     const scale = design.layout === 'subtitle' ? .8 : 1;
     const run = Math.max(first.width, (second?.width ?? 0) * scale);
     const { cols, cut, bounds } = panel(run, second ? 12 : 9, second ? 4 : 2, pitch, tile);
-    // The inscription begins on a whole joint, a little to the left
-    // of center. The arrow is centered independently of the lettering.
-    const draw = inlay(cols, 1, cut, x => Math.ceil(x) - 1);
-    draw(first, second ? 2 : 1.25);
+    const draw = inlay(cols, 1, cut, street ? Math.round : x => Math.ceil(x) - 1);
+    draw(first, second ? 2 : street ? 1 : 1.25);
     if (second) draw(second, 13 - 3 * scale, scale);
-    const margin = Math.max(2, Math.round((cols - 16) / (second ? 8 : 7.5)));
-    const end = Math.min(8, Math.floor((cols - 2 * margin - 1) / 2));
+    // The numbered street panels have seven columns in each arrow
+    // end and bring the tip closer to the edge of the opening.
+    const margin = street && !second ? Math.max(2, Math.floor((cols - 24) / 8)) :
+        Math.max(2, Math.round((cols - 16) / (second ? 8 : 7.5)));
+    const end = Math.min(street && !second ? 7 : 8, Math.floor((cols - 2 * margin - 1) / 2));
     glassArrow({
-        left: margin, right: cols - margin, y: second ? 18.5 : 9,
+        left: margin, right: cols - margin, y: second ? 18.5 : street ? 8.75 : 9,
         point: second ? end + 1 : end, tail: second ? end - 1 : end,
     }, arrow, cut);
     return bounds;

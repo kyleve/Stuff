@@ -115,6 +115,8 @@ renderings('IND mezzanine arrows', {
     toManhattan: 'mosaic/65 St · Manhattan and Brooklyn',
     toBrooklyn: 'mosaic/Greenpoint Av · Brooklyn',
     northSide: 'mosaic/Woodhaven Blvd · 60 Av and 92 St',
+    rampRoad: 'mosaic/Court Sq · 45 Road right',
+    exit21: 'mosaic/21 St · Street exit',
     toJamaica: 'mosaic/Nassau Av · Long Island City',
 });
 

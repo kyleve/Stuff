@@ -173,7 +173,7 @@ function measureLine(text: string, design: Lettering): Measure {
         case 'squares': return captionLetters(text);
         case 'guide': return guideLine(text);
         case 'museum': return museumLine(text);
-        case 'transfer': return transferLine(text);
+        case 'transfer': return transferLine(text, frame.shaft === 'street' ? 'street' : 'wide');
         case 'stair': return stairLine(text);
         case 'penn': case 'lower': case 'name': case undefined: return nameLine(text, design);
         default: return frame satisfies never;

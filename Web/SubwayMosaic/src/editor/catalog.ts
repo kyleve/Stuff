@@ -26,7 +26,9 @@ function description(design: Artwork) {
             case 'passage': return 'Platform arrow';
             case 'penn': return 'Penn Station tablet';
             case 'museum': return 'Museum tablet';
-            case 'transfer': return frame.shaft === 'inline' ? 'Inline arrow' : 'Mezzanine arrow';
+            case 'transfer':
+                if (frame.shaft === 'inline') return 'Inline arrow';
+                return frame.shaft === 'street' ? 'Street exit' : 'Mezzanine arrow';
             case 'stair': return 'Stairway arrow';
             case 'ribbon': return 'Mixed-case ribbon';
             case 'lower': return 'Lower level tablet';

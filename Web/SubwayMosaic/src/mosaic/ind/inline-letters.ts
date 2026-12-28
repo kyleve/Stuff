@@ -4,7 +4,7 @@ import { letterCuts } from '../ind-cuts.ts';
 import { stairGlyph } from '../ind-stairs.ts';
 import { compactLetter } from './compact-letters.ts';
 import type { Cut } from './letter-tools.ts';
-import { apex, fourRowLetter } from './transfer-letters.ts';
+import { apex, fourRowLetter } from './short-letters.ts';
 
 // Allow two clear joints between the street and the eighteen-piece arrow.
 export const inlineRoom = 20;
@@ -13,7 +13,7 @@ export const inlineRoom = 20;
 // a small spur below the baseline and the R turns a course earlier.
 // https://www.flickr.com/photos/paul_lowry/54163796303/
 // https://forgotten-ny.com/2024/03/ind-directional-sign/
-function letter(key: string, h: 5 | 6) {
+export function inlineLetter(key: string, h: 5 | 6) {
     const { box, glyph, turn, face, stroke } = letterCuts();
     const mid = h / 2;
     switch (key) {
@@ -128,6 +128,7 @@ function letter(key: string, h: 5 | 6) {
     }
     const compact = compactLetter(key, h);
     if (compact) return compact;
+    if (h === 6) return stairGlyph(key);
     const { width, face: cuts } = stairGlyph(key);
     return { width, face: cuts.map(piece => piece.map(([x, y]): Point => [x, h * y / 6])) };
 }
@@ -151,7 +152,7 @@ export function inlineLine(text: string, rows: 5 | 6) {
         const previous = keys[i - 1];
         if (i) width += gap(previous, key);
         const x = width;
-        const glyph = key === ' ' ? { width: previous === 'TH' ? 2 : 4, face: [] } : letter(key, rows);
+        const glyph = key === ' ' ? { width: previous === 'TH' ? 2 : 4, face: [] } : inlineLetter(key, rows);
         width += glyph.width;
         return { key, x, glyph };
     });

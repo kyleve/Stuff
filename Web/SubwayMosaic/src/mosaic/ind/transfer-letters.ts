@@ -1,64 +1,8 @@
 import type { Point } from '../../rendering/geometry.ts';
 import { ordinalKeys } from '../design.ts';
 import { letterCuts } from '../ind-cuts.ts';
-import { stairGlyph } from '../ind-stairs.ts';
-import { compactLetter } from './compact-letters.ts';
-
-// Meet at the peak with two small trapezoids. The crossbar also
-// stops at the inside edges of the legs so the brush can reach it.
-export function apex(width: number, rows: 4 | 5 | 6) {
-    const { face, glyph, turn } = letterCuts();
-    const half = width / 2;
-    const cap = rows === 4 ? .45 : .38;
-    const eye = rows === 4 ? 1.08 : rows === 5 ? 1.53 : 1.84;
-    const outside = (y: number) => cap + (half - cap) * y / rows;
-    const inside = (y: number) => (half - 1.08) * (y - eye) / (rows - eye);
-    const bar = rows - 2;
-    for (const side of [-1, 1]) {
-        const x = (d: number) => half + side * d;
-        const center = (y: number): Point => [half, y];
-        const outer = (y: number): Point => [x(outside(y)), y];
-        const inner = (y: number): Point => [x(inside(y)), y];
-        if (rows === 4) {
-            face.push([center(0), outer(0), outer(.71), center(eye)]);
-            turn(1, [...outer(.71), ...center(eye)], [...outer(1.61), ...inner(2)],
-                [...outer(2.57), ...inner(3)], [...outer(4), ...inner(4)]);
-        } else if (rows === 5) {
-            face.push([center(0), outer(0), outer(.79), center(1)]);
-            turn(1, [...outer(.79), ...center(1)], [...outer(1.36), ...center(eye)],
-                [...outer(2.08), ...inner(2.37)], [...outer(2.62), ...inner(3)],
-                [...outer(3.61), ...inner(4)], [...outer(4.61), ...inner(5)]);
-            face.push([outer(4.61), outer(5), inner(5)]);
-        } else {
-            face.push([center(0), outer(0), outer(.85), center(1.08)]);
-            turn(1, [...outer(.85), ...center(1.08)], [...outer(1.54), ...center(eye)],
-                [...outer(2.53), ...inner(2.91)], [...outer(3.57), ...inner(4)],
-                [...outer(4.58), ...inner(5)], [...outer(5.53), ...inner(6)]);
-            face.push([outer(5.53), outer(6), inner(6)]);
-        }
-        face.push([center(bar), inner(bar), inner(bar + 1), center(bar + 1)]);
-    }
-    return glyph(width);
-}
-
-// Both the small AND on a mezzanine sign and the ND at Woodhaven
-// fit four courses. Keep the stems a full piece wide.
-export function fourRowLetter(key: 'N' | 'D') {
-    const { box, glyph, turn, face } = letterCuts();
-    box(0, 0, 1, 4);
-    if (key === 'N') {
-        box(2, 0, 1, 4);
-        face.push([[1, 0], [1.4, .8], [1, 1]]);
-        turn(1, [1.4, .8, 1, 1], [1.8, 1.6, 1, 2], [2, 2, 1.2, 2.4], [2, 3, 1.6, 3.2]);
-        face.push([[2, 3], [2, 4], [1.6, 3.2]]);
-    } else {
-        for (const y of [0, 3]) box(1, y, .63, 1);
-        turn(1, [1.63, 0, 1.63, 1], [2.35, .29, 1.86, 1.21],
-            [3, 1.15, 2, 1.63], [3, 2, 2, 2], [3, 2.77, 2, 2.37],
-            [2.35, 3.71, 1.86, 2.79], [1.63, 4, 1.63, 3]);
-    }
-    return glyph(3);
-}
+import { inlineLetter } from './inline-letters.ts';
+import { apex, fourRowLetter } from './short-letters.ts';
 
 // The conjunction sits one course below the six-course capitals.
 // https://commons.wikimedia.org/wiki/File:Manhattan_%26_Brooklyn_Mosaic_at_65th_Street_Queens_Blvd-2.jpg
@@ -154,36 +98,93 @@ function capital(key: string, narrow: boolean) {
             turn(1, [4, 4, 3, 4], [3.8, 5, 2.88, 4.42], [3.02, 5.75, 2.49, 4.85],
                 [2, 6, 2, 5], [.91, 5.76, 1.55, 4.84], [.21, 5.06, 1.14, 4.52], [0, 4, 1, 4]);
             return glyph(4);
-        default: return compactLetter(key, 6) ?? stairGlyph(key);
+        // Three rows for a raised suffix, then one clear course
+        // above the underline. Compare the taller TH at Woodhaven.
+        // https://commons.wikimedia.org/wiki/File:IND_Crosstown_21st_Street-Van_Alst_Mosaic.jpg
+        case 'ST':
+            box(0, 4, 6, 1);
+            box(3, 0, 3, 1);
+            box(4, 1, 1, 2);
+            box(1.18, 0, 1.52, .56);
+            box(0, 2, .99, 1);
+            face.push([[.99, 2], [1.64, 2], [1.79, 2.44], [1.52, 3], [.99, 3]]);
+            // Each pair goes from the outer edge of the upper turn
+            // to the inside one, then changes sides at the waist.
+            turn(1, [.25, 0, 1.18, 0], [.2, .46, 1.18, .56], [.36, 1.07, 1.32, .76],
+                [1, 1.6, 2, 1.01], [1.53, 1.86, 2.35, 1.31], [1.64, 2, 2.62, 1.72],
+                [1.79, 2.44, 2.82, 2.13], [1.52, 3, 2.64, 3]);
+            return glyph(6);
+        case 'TH':
+            box(0, 4, 7, 1);
+            box(0, 0, 3, 1);
+            box(1, 1, 1, 2);
+            for (const x of [4, 6]) box(x, 0, 1, 3);
+            box(5, 1, 1, 1);
+            return glyph(7);
+        // The 4 at Court Square projects half a square past its stem.
+        // The 5 shares the straight top and turns around a flat shoulder.
+        // https://commons.wikimedia.org/wiki/File:Court_Sq_Subway_td_(2019-04-11)_29_-_IND_Crosstown_Mezzanine.jpg
+        case '4':
+            box(3, 0, 1, 6);
+            box(0, 4, 3, 1);
+            box(4, 4, .5, 1);
+            face.push([[3, 0], [2.29, .94], [3, 1.68]]);
+            turn(1, [2.29, .94, 3, 1.68],
+                [1.69, 1.74, 2.49, 2.36], [1.06, 2.6, 1.87, 3.23], [0, 4, 1.27, 4]);
+            return glyph(4.5);
+        case '5':
+            box(0, 0, 4, 1);
+            box(0, 1, 1, 1.35);
+            face.push([[0, 2.35], [1, 2.35], [1, 3]]);
+            box(1, 2, 1, 1);
+            turn(1, [2, 2, 2, 3], [2.97, 2.24, 2.48, 3.12], [3.73, 2.96, 2.88, 3.56],
+                [4, 4, 3, 4], [3.75, 5.02, 2.87, 4.51], [3, 5.77, 2.49, 4.87],
+                [2, 6, 2, 5], [1.03, 5.85, 1.47, 4.91], [0, 5.18, .69, 4.42]);
+            return glyph(4);
+        default: return inlineLetter(key, 6);
     }
 }
 
-function space(a: string, b: string) {
+function space(a: string, b: string, street: boolean) {
+    if (street) {
+        if (a + b === 'AV') return -1;
+        if (a + b === 'OA' || a + b === 'AD') return 0;
+        if (a + b === 'RO') return .69;
+    }
     switch (a + b) {
         case 'LY': case 'TA': case 'AY': return -1;
-        case 'AT': case 'AW': case 'WA': return -.5;
+        case 'AT': case 'AW': case 'WA': case 'T.': return -.5;
         case 'JA': return -.25;
-        case 'RO': case 'YN': case 'TY': return 0;
+        case 'RO': case 'YN': case 'TY': case 'AV': case 'VE': return 0;
+        case '45': case 'ST': case 'OA': case 'AD':
         case 'OC': case 'KA': case 'MA': case 'AN': case 'HA': case 'TT': case 'KL': case 'AM': case 'AI': case 'CA': return .5;
         default: return 1;
     }
 }
 
-export function transferLine(text: string, narrow = false) {
+// The three-row suffix and shorter R on a street exit belong to
+// the frame, so replacing a numbered street keeps the same alphabet.
+export function transferLine(text: string, face: 'street' | 'wide' | 'narrow') {
+    const street = face === 'street';
+    const narrow = face === 'narrow';
     const letters = [];
     let width = 0;
     let previous = '';
     for (const word of text.split(' ')) {
         const small = word === 'AND';
         if (previous) {
-            const gap = small || previous === 'AND' ? 2 : 3;
+            // The diagonal A tucks in beside the TH at the Avenue
+            // exit. The wall pointing to Road leaves room for a full R.
+            const gap = small || previous === 'AND' ? 2 :
+                /[0-9]TH$/.test(previous) ? word.startsWith('A') ? 2 : 5 : 3;
             letters.push({ key: ' ', x: width, glyph: { width: gap, face: [] } });
             width += gap;
         }
         const keys = ordinalKeys(word);
         for (const [i, key] of keys.entries()) {
-            const glyph = small ? conjunction(key, narrow) : capital(key, narrow);
-            if (i) width += small ? key === 'N' ? .5 : 1 : space(keys[i - 1], key);
+            const glyph = small ? conjunction(key, narrow) :
+                street && key === 'R' ? inlineLetter(key, 6) : capital(key, narrow);
+            if (i) width += small ? key === 'N' ? .5 : 1 : space(keys[i - 1], key, street);
             letters.push({ key, x: width, glyph });
             width += glyph.width;
         }
