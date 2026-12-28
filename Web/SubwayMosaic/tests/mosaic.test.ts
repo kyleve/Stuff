@@ -28,17 +28,22 @@ void test('two strokes that separate inside one square can be painted independen
     assert.deepEqual(pieces.sort(([a], [b]) => a - b), [[0, .25], [.75, 1]]);
 });
 
-void test('the brush can reach each crossing and loop in custom Penn lettering at both sizes', () => {
-    // Include the waist of the 3 from the station tablet and the two
-    // loops of a custom 8. Both used to cover an entire white piece.
-    const sign = compose({
-        ...initial, style: 'ind', tablet: 'indPenn', text: '38 STREET', line2: '8 AV & BWAY', layout: 'subtitle',
-    });
-    const view = framing(sign, false);
-    const { ids } = renderProof(sign, view, Math.ceil(view.width * 6), false, Math.ceil(view.height * 6));
-    const visible = new Set(ids);
-    for (const [id, tile] of sign.tiles.entries()) {
-        if (tile.material === 'letter') assert.ok(visible.has(id), 'hidden piece ' + id);
+void test('the brush reaches every letter piece at platform joins and crossings', () => {
+    // The loops of Penn's 3 and 8 and the waist of Broadway's B
+    // used to hide whole pieces. Check the actual IDs the brush can hit.
+    const examples = [
+        { tablet: 'indPenn', text: '38 STREET', line2: '8 AV & BWAY', layout: 'subtitle' },
+        { tablet: 'indBroadway', text: 'BROADWAY' },
+        { tablet: 'indMetropolitan', text: 'GREENPOINT', line2: 'BY 89TH & X', layout: 'subtitle' },
+    ] as const;
+    for (const example of examples) {
+        const sign = compose({ ...initial, style: 'ind', ...example });
+        const view = framing(sign, false);
+        const { ids } = renderProof(sign, view, Math.ceil(view.width * 6), false, Math.ceil(view.height * 6));
+        const visible = new Set(ids);
+        for (const [id, tile] of sign.tiles.entries()) {
+            if (tile.material === 'letter') assert.ok(visible.has(id), example.tablet + ' hidden piece ' + id);
+        }
     }
 });
 

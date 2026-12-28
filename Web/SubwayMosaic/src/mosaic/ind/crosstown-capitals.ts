@@ -1,5 +1,6 @@
-import type { Polygon } from '../../rendering/geometry.ts';
+import type { Point, Polygon } from '../../rendering/geometry.ts';
 import { indGlyph } from '../ind.ts';
+import { compactLetter } from './compact-letters.ts';
 import { letterTools, type Cut } from './letter-tools.ts';
 
 export type Height = 9 | 12 | 15;
@@ -17,6 +18,51 @@ export function crosstownCapital(key: string, h: Height, seed: number, narrow: b
     const width = small ? 7 : narrow && !tall ? 9 : 11;
 
     function upright(x = 0) { block(x, 0, t, h); }
+
+    // Each of the three adjoining strokes ends in t pieces.
+    // Share those cuts along all three edges of the infill.
+    function wedge(origin: Point, a: Point, b: Point) {
+        const at = (i: number, j: number): Point => [
+            origin[0] + ((a[0] - origin[0]) * i + (b[0] - origin[0]) * j) / t,
+            origin[1] + ((a[1] - origin[1]) * i + (b[1] - origin[1]) * j) / t,
+        ];
+        for (let i = 0; i < t; i++) {
+            for (let j = 0; i + j < t; j++) {
+                const piece = [at(i, j), at(i + 1, j)];
+                if (i + j + 1 < t) piece.push(at(i + 1, j + 1));
+                pieces.push([...piece, at(i, j + 1)]);
+            }
+        }
+    }
+
+    // At Broadway the B has a two-row opening over a four-row
+    // one. The outer turns meet at the notch. The inner turns
+    // land on opposite edges of a single three-row crossbar.
+    function doubleBowl() {
+        const stem = width - (small ? 3 : tall ? 5 : 4);
+        const waist = tall ? 5 : small ? 3 : 4;
+        const mid = waist + t / 2;
+        // The inside of each turn runs a half-circle. Stop the
+        // outside where it reaches the middle of the crossbar.
+        const radius = (depth: number) => (depth + t / 2) / 2;
+        const join = (depth: number) => Math.acos(1 - depth / radius(depth));
+        const tip = (width - stem) * Math.sin(join(h - mid));
+        upright();
+        for (const y of [0, waist, h - t]) block(t, y, stem - t, t);
+        for (const lower of [false, true]) {
+            const depth = lower ? h - mid : mid;
+            const end = join(depth);
+            const rx = tip / Math.sin(end);
+            const ry = radius(depth);
+            const y = (v: number) => lower ? h - v : v;
+            band(Math.round(end * (rx + ry - t) / 2), u => [
+                stem + rx * Math.sin(u * end), y(ry - ry * Math.cos(u * end)),
+                stem + (rx - t) * Math.sin(u * Math.PI), y(ry - (ry - t) * Math.cos(u * Math.PI)),
+            ], t);
+        }
+        wedge([stem, waist + t], [stem, waist], [stem + tip, mid]);
+        return glyph(width);
+    }
 
     // The R in GREENPOINT has a flat right side. At BROADWAY the
     // bowl spans another column and the diagonal reaches farther out.
@@ -61,7 +107,7 @@ export function crosstownCapital(key: string, h: Height, seed: number, narrow: b
     function round() {
         const w = small ? (key === 'O' ? 8 : 7) : narrow && !tall ? 10 : 11;
         const r = w / 2;
-        const top = small ? 3 : tall ? 5.5 : 5;
+        const top = small ? 3 : tall && key !== 'G' && key !== 'U' ? 5.5 : 5;
         const ry = top + (key === 'U' || small ? 0 : .33);
         const curve = (cy: number, from: number, to: number) => {
             const n = Math.round(Math.PI * (r + ry - t) * (to - from) / 360);
@@ -77,19 +123,14 @@ export function crosstownCapital(key: string, h: Height, seed: number, narrow: b
         block(0, start, t, h - top - start);
         if (!open) block(w - t, start, t, h - top - start);
         curve(h - top, key === 'C' ? 29 : 0, 180);
-        if (key === 'G') block(w - 2 * t + 1, h - Math.ceil(top) - t + 1, 2 * t - 1, t);
-        if (key === 'Q') diagonal([r - 1, h - 4, r + t - 1, h - 4], [w - t, h + 1, w, h + 1], t);
+        if (key === 'G') block(w - 2 * t + 1, h - top - t, 2 * t - 1, t);
         return glyph(w);
     }
 
     switch (key) {
         case 'A': case 'V': return chevron(key === 'A');
-        case 'B':
-            upright();
-            bowl(0, Math.floor((h + t) / 2), width - 1);
-            bowl(Math.floor((h - t) / 2), h, width);
-            return glyph(width);
-        case 'C': case 'G': case 'O': case 'Q': case 'U': return round();
+        case 'B': return doubleBowl();
+        case 'C': case 'G': case 'O': case 'U': return round();
         case 'D': case 'P': case 'R': {
             const w = key === 'D' ? (small ? 8 : 10) : narrow && tall && key === 'R' ? 10 : width;
             const waist = tall ? 10 : small ? 6 : 8;
@@ -109,12 +150,29 @@ export function crosstownCapital(key: string, h: Height, seed: number, narrow: b
             if (key !== 'F') block(t, h - t, w - t, t);
             return glyph(w);
         }
-        case 'H': case 'N':
+        case 'H':
             upright();
             upright(width - t);
-            if (key === 'H') block(t, Math.floor((h - t) / 2), width - 2 * t, t);
-            else diagonal([t - 1.2, t + .7, t - 1, 0], [width - t + 1, h, width - t + 1.2, h - t - .7], t);
+            block(t, Math.floor((h - t) / 2), width - 2 * t, t);
             return glyph(width);
+        case 'N': {
+            // At Greenpoint one column tapers into the diagonal at
+            // either end, leaving two whole columns beside its tip.
+            const span = 2 * t;
+            for (const left of [true, false]) {
+                const at = (x: number, y: number): Point => left ? [x, y] : [width - x, h - y];
+                block(left ? 0 : width - t + 1, 0, t - 1, h);
+                block(left ? t - 1 : width - t, left ? span : 0, 1, h - span);
+                for (let j = 0; j < t; j++) {
+                    const a = at(t - 1, 2 * j);
+                    const end = at(t - 1 + (j + 1) / t, 2 * (j + 1));
+                    const c = at(t - 1, 2 * (j + 1));
+                    pieces.push(j ? [a, at(t - 1 + j / t, 2 * j), end, c] : [a, end, c]);
+                }
+            }
+            diagonal([t, span, t - 1, 0], [width - t + 1, h, width - t, h - span], t);
+            return glyph(width);
+        }
         case 'I':
             upright();
             return glyph(t);
@@ -167,9 +225,12 @@ export function crosstownCapital(key: string, h: Height, seed: number, narrow: b
             return glyph(w);
         }
         case 'Y': {
-            const stem = (width - t) / 2, y = tall ? 9 : 7;
-            diagonal([0, 0, t + .47, 0], [stem, y, stem + t, y], t);
-            diagonal([width, 0, width - t - .47, 0], [stem + t, y, stem, y], t);
+            const stem = (width - t) / 2;
+            const y = Math.round(.6 * h);
+            const fork: Point = [width / 2, y - 1.17 * t];
+            diagonal([0, 0, t + .47, 0], [stem, y, ...fork], t);
+            diagonal([width, 0, width - t - .47, 0], [stem + t, y, ...fork], t);
+            wedge([stem + t, y], fork, [stem, y]);
             block(stem, y, t, h - y);
             return glyph(width);
         }
@@ -180,14 +241,23 @@ export function crosstownCapital(key: string, h: Height, seed: number, narrow: b
             block(0, h - 2, 2, 2);
             return glyph(2);
         case ' ': return glyph(small ? 12 : tall && !narrow ? 10 : 6);
-        default: return standard('tablet');
+        default: {
+            // Borrow the Penn cuts for crossings and closed counters
+            // absent from the platform names, such as X, Q, 8 and &.
+            const size = small ? 9 : 12;
+            const compact = compactLetter(key, size);
+            return compact ? scale(compact, h / size) : standard('tablet');
+        }
     }
 
     function standard(face: 'tablet' | 'eighth') {
-        const g = indGlyph(key, seed, face);
+        return scale(indGlyph(key, seed, face), h / 16);
+    }
+
+    function scale(g: { width: number; face: Polygon[] }, ratio: number) {
         return {
-            width: g.width * h / 16,
-            face: g.face.map((p): Polygon => p.map(([x, y]) => [x * h / 16, y * h / 16])),
+            width: g.width * ratio,
+            face: g.face.map((p): Polygon => p.map(([x, y]) => [x * ratio, y * ratio])),
         };
     }
 }
