@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { alphabet, initial, lettering, maxLength, type Style } from '../src/mosaic/design.ts';
 import { compose, framing } from '../src/mosaic/layout.ts';
-import { render } from '../src/mosaic/render.ts';
+import { render, renderProof } from '../src/mosaic/render.ts';
 import { irtFrame, irtInset } from '../src/mosaic/irt-frame.ts';
 import { indGlyph, indPitch } from '../src/mosaic/ind.ts';
 import { cutSquares } from '../src/mosaic/ind/grid.ts';
@@ -26,6 +26,16 @@ void test('two strokes that separate inside one square can be painted independen
         }
     });
     assert.deepEqual(pieces.sort(([a], [b]) => a - b), [[0, .25], [.75, 1]]);
+});
+
+void test('the brush can reach each crossing and loop in custom Penn lettering at both sizes', () => {
+    const sign = compose({ ...initial, style: 'ind', tablet: 'indPenn', text: '8B&', line2: '8B&', layout: 'subtitle' });
+    const view = framing(sign, false);
+    const { ids } = renderProof(sign, view, Math.ceil(view.width * 6), false, Math.ceil(view.height * 6));
+    const visible = new Set(ids);
+    for (const [id, tile] of sign.tiles.entries()) {
+        if (tile.material === 'letter') assert.ok(visible.has(id), 'hidden piece ' + id);
+    }
 });
 
 for (const style of ['irt', 'dual', 'ind'] satisfies Style[]) {

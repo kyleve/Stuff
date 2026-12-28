@@ -69,10 +69,10 @@ function fragments(shape: Polygon, place: (tile: Polygon) => void) {
 
 // A square grid runs through both the letters and the field. Cut after
 // positioning the lettering so a scaled subtitle keeps the same joints.
-export function cutSquares(contour: Polygon, place: (tile: Polygon) => void) {
+export function cutSquares(contour: Polygon, place: (tile: Polygon) => void, tolerance = .004) {
     // Treat a curve that grazes the edge within a small fraction of
     // a grout joint as a contact, avoiding hairline slivers at tangents.
-    const snap = (x: number) => Math.abs(x - Math.round(x)) < .004 ? Math.round(x) : x;
+    const snap = (x: number) => Math.abs(x - Math.round(x)) < tolerance ? Math.round(x) : x;
     const shape: Polygon = contour.map(([x, y]) => [snap(x), snap(y)]);
     const first = (axis: number) => Math.floor(Math.min(...shape.map(p => p[axis])));
     const last = (axis: number) => Math.ceil(Math.max(...shape.map(p => p[axis])));

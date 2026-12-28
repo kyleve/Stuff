@@ -1,4 +1,5 @@
 import { pairedCuts } from '../ind-cuts.ts';
+import { compactLetter } from './compact-letters.ts';
 
 // Penn shares the two sizes of the Amsterdam Avenue alphabet. Its
 // raised TH is heavier and the smaller N still takes two full rows
@@ -116,6 +117,7 @@ export function pennCapital(key: string, height: 9 | 12) {
         }
     }
     if (key === ' ') return glyph(height === 12 ? 8 : 6.5);
+    return compactLetter(key, height);
 }
 
 export function pennGap(a: string, b: string, height: number) {

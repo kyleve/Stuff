@@ -63,7 +63,9 @@ export function passage(design: Design, { shaft, arrow }: Passage, pitch: number
     if (rim) surround(width, height, 0, rim, rim, 'rim', tile);
     surround(width, height, rim, border, pitch, 'outer', tile);
     const cut = glassGrid(cols, rows, step, unit, tile);
-    const draw = inlay(cols, 1, split ? shape => cutSquares(shape, cut) : cut, Math.round);
+    // On the Garden's small glass a curve can approach a joint
+    // within half its width. Let the joint absorb that sliver.
+    const draw = inlay(cols, 1, split ? shape => cutSquares(shape, cut, .022) : cut, Math.round);
     draw(first, split ? 2 : 1);
     const lower = second && draw(second, split ? 11.5 - 2.5 * scale : 11 - 3 * scale, scale);
     if (split) interrupted(cols, arrow, lower, cut);

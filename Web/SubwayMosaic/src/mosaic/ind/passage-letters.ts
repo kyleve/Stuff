@@ -1,4 +1,5 @@
 import { curve, rectangle, type Polygon } from '../../rendering/geometry.ts';
+import { compactLetter } from './compact-letters.ts';
 import { gridLetter } from './grid.ts';
 import { ordinalKeys } from '../design.ts';
 import { letterCuts } from '../ind-cuts.ts';
@@ -44,7 +45,7 @@ function street(key: string) {
                 [.42, 4.56, .01, 5.57]);
             return glyph(4);
         case ' ': return glyph(3);
-        default: return stairGlyph(key);
+        default: return compactLetter(key, 6) ?? stairGlyph(key);
     }
 }
 
@@ -112,7 +113,7 @@ function garden(key: string): { width: number; face: Polygon[] } {
             [3, 0], ...curve(3, 3, 3, 4.33, 1, 4.33, 1, 3), [1, 0],
         ]] };
         case ' ': return { width: 4, face: [] };
-        default: return gridLetter(key, 5);
+        default: return compactLetter(key, 5) ?? gridLetter(key, 5);
     }
 }
 
