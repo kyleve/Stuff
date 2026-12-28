@@ -8,7 +8,7 @@
 
 A shorter test run only helps if it catches the failures a full run would find.
 
-1. **Discuss [the savings estimate](08.1-estimate-savings.md) first.** The owner will decide whether to try predicting anything. A smaller run has to be worth the work of proving which tests it needs.
+1. **Discuss [the savings estimate](08.1-estimate-savings.md) first.** The immediate choice is whether to time two fixed InstallerKit requests against the same build. A smaller run has to be worth the work of proving which tests it needs.
 2. **If requested, predict which InstallerKit checks a change needs.** Consider whole native bundles, site workspaces and tool package suites. If we cannot rule out a [shared color](#could-a-flyover-color-change-break-installerkit), predict both site suites. On PRs targeting `main` that run validation, predict a full run if any root command changes.
 3. **Test predictions while every check still runs.** Compare the results with deliberately introduced failures. Enabling any reduction requires a separate decision.
 
@@ -29,7 +29,7 @@ Flyover always runs in this comparison. Predict whether the change also requires
 | Only Flyover, with isolation verified | Flyover | Both tool suites, global guards and the Pages assembly checks | Full validation |
 | An installer test on the target branch now reads it too | Flyover and InstallerKit, or reject the undeclared read | Same coverage | Full validation, including the failing installer test |
 
-Apply [the independent execution rule](README.md#what-can-a-selector-request). Before [06a](06a-command-ownership.md#what-could-a-macro-decision-accidentally-skip), omitting the macro command would also have dropped attribution and backup tests. [All three now run separately](../../.circleci/config.yml). Skipping macros would still require proof that they are unaffected. Running the other two in that job still starts the Mac.
+[Select a check on its own](README.md#what-can-a-selector-request) only if it runs and reports separately. Before [06a](06a-command-ownership.md#what-could-a-macro-decision-accidentally-skip), omitting the macro command would also have dropped attribution and backup tests. [All three now run separately](../../.circleci/config.yml). Skipping macros would still require proof that they are unaffected. Running the other two in that job still starts the Mac.
 
 When updating predictions after [the tool migrations](06a.5-ruby-scope.md), include the separate Fastlane gem suite and the [two unsigned probes](06a.1-fastlane-gem.md#can-one-controller-hide-a-broken-one). For example, changing the Python settings check can affect the Ruby archive without a Python import from the gem. Group those consumers together until the handoff is verified. Keep release authority out of validation.
 
@@ -52,9 +52,9 @@ For example, [the web prototype rename](06a-command-ownership.md#which-command-r
 
 ## Would a smaller run help?
 
-[08.1](08.1-estimate-savings.md) compares three recorded full runs. For an InstallerKit edit, how much does choosing particular bundles add beyond running the same family every time? For [#860](https://github.com/kyleve/Stuff/pull/860), what would avoiding the native build require? The documentation case cannot establish a benefit for InstallerKit. [Q-89](README.md#q-89) leaves the choice with the owner.
+[08.1](08.1-estimate-savings.md#how-much-does-distinguishing-the-two-installer-edits-matter) found that both installer examples need WebKit. Only the catalog edit also needs the Swift feed reader. One fixed request for those two bundles covers the known native readers. A second fixed request keeps all four bundles, adding the native UI tests and UI snapshots. The [timing ranges](08.1-estimate-savings.md#how-wide-is-the-uncertainty) overlap. [#860’s separate limit](08.1-estimate-savings.md#what-if-860-needed-no-ios-build) assumes no iOS build and cannot apply to either edit.
 
-If the owner requests a trial, first confirm the estimate on the same revisions using the real commands. Include the cost of setup, verification and maintaining input declarations. Keep the [adopted CI layout](07-circleci-macos.md#where-does-each-required-check-go) fixed when attributing savings to selection. [Local profiling](README.md#what-did-the-command-traces-show) uses a different build arrangement.
+If the owner requests measurements, compare both fixed sets on the same full build first. Record elapsed test time on each worker, including the cost of running only one case. A timing comparison alone cannot prove an omission safe. Include the cost of setup, verification and maintaining input declarations. Keep the [adopted CI layout](07-circleci-macos.md#where-does-each-required-check-go) fixed when attributing savings to selection. [Local profiling](README.md#what-did-the-command-traces-show) uses a different build arrangement.
 
 When a proposed rule needs an exception, retrace the command first. A shared snapshot scheme can prepare an unrelated fixture. Separate the preparation where possible and prove the change with that fixture unavailable. A shared wire example is a real dependency. Keep all its readers. Until the proof exists, keep the full group.
 
@@ -110,7 +110,7 @@ Use the [fifth InstallerKit test](#could-a-flyover-color-change-break-installerk
 
 ## Refinement trigger and resume point
 
-First discuss [08.1’s plan](08.1-estimate-savings.md#refinement-trigger-and-resume-point) and await a request to execute it. Then review its evidence under [Q-14](README.md#questions-and-resolutions). If the owner requests a prediction trial, refine this outline before implementation. Recheck the estimate with paired runs and include [the cost of root command changes](#what-if-a-root-command-changes).
+Discuss [08.1’s results](08.1-estimate-savings.md#3-stop-for-discussion) under [Q-14](README.md#questions-and-resolutions). [Q-89](README.md#q-89) leaves the decision with the owner. If the owner requests a prediction trial, refine this outline before implementation. Recheck the estimate with paired runs and include [the cost of root command changes](#what-if-a-root-command-changes).
 
 Compare the simplest full-family command with an existing runner over the **same** inputs in a separate replay. Keep the required run complete. Count installation, declaration upkeep, special cases, Mac allocations, transfer time and end-to-end cost. Reject a candidate on any missed required consumer. Cut scope if another parser or provider-specific discovery service appears.
 
