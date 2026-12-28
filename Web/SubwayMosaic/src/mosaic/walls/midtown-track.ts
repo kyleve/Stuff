@@ -1,6 +1,6 @@
 import { rectangle } from '../../rendering/geometry.ts';
 import { repeatCaption } from './caption-bays.ts';
-import { indSquare as p, type Wall, type WallContext, type WallSubject } from './geometry.ts';
+import { paintedWall, indSquare as p, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 import { stoneTop } from './stone.ts';
 import { trackOpening } from './trackside.ts';
 
@@ -26,7 +26,7 @@ function beams(context: WallContext) {
         const x = center + n * step;
         const lower = sign.y + sign.height + (n % 3 === 0 ? 5 : 10) * p;
         const edge = x - step / 2;
-        for (let y = lower; y < end; y += length) tile(rectangle(edge, y, step, length), '#1d1918', .2, 'plaster');
+        for (let y = lower; y < end; y += length) tile(rectangle(edge, y, step, length), '#1d1918', .2, paintedWall);
         for (let y = top; y < end; y += length) {
             tile(rectangle(edge - flange, y, 1.18 * p, length), '#100e0f', 1, 'plaster');
             tile(rectangle(edge - .49 * p, y, .86 * p, length), '#332c2a', 1.45, 'plaster');
@@ -57,7 +57,7 @@ function fourteenth(context: WallContext) {
     const span = 16 * p;
     for (let i = Math.floor((crop.x - sign.x) / span); sign.x + i * span < crop.x + crop.width; i++) {
         for (let v = y; v < crop.y + crop.height; v += span) {
-            tile(rectangle(sign.x + i * span, v, span, span), '#171417', 0, 'plaster');
+            tile(rectangle(sign.x + i * span, v, span, span), '#171417', 0, paintedWall);
         }
     }
     for (let i = first - 2; sign.x + i * p < crop.x + crop.width; i++) {

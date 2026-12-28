@@ -1,5 +1,5 @@
 import { random, rectangle, type Point, type Polygon } from '../../rendering/geometry.ts';
-import { disc, indSquare as pitch, type WallContext, type WallSubject } from './geometry.ts';
+import { disc, paintedWall, indSquare as pitch, type WallContext, type WallSubject } from './geometry.ts';
 import type { Projection } from './perspective.ts';
 
 const caseHeight = 10.85 * pitch;
@@ -70,7 +70,7 @@ function beams(context: WallContext, { middle, horizon }: Projection) {
         const face = (x: number, y: number, w: number, h: number): Polygon => [
             point(x, y, s), point(x + w, y + h, s), point(x + w, y + h, near), point(x, y, near),
         ];
-        for (let i = first; i <= last; i++) paint(face(start + i * bay, roof, bay, 0), '#998768', .28);
+        for (let i = first; i <= last; i++) tile(face(start + i * bay, roof, bay, 0), '#998768', .28, paintedWall);
         for (let i = first; i <= last; i++) {
             const x = start + i * bay;
             const light = x + 3.18 * pitch;

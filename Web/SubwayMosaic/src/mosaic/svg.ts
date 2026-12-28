@@ -26,6 +26,12 @@ function enamel(tile: Tile, { wear, gloss = 0.5, light = 0.5 }: Design) {
         rgb: [r, g, b],
     } = tile;
     if (material === 'mortar') return hex(...tile.rgb);
+    // A sample at each polygon's center would turn a continuous
+    // painted wall into a checkerboard as the wallpaper gets taller.
+    if (tile.paintEdge) {
+        const tone = (value: number) => value * (.6 + light * .8) - 12 * wear;
+        return hex(tone(r), tone(g), tone(b));
+    }
     const patina = Math.min(1, Math.max(0, (noise(x * 0.22 - 21, y * 0.21) + 0.03) * 2)) * wear;
     const shade = patina * (material === 'letter' || material === 'wall' ? 34 : 13);
     const glaze = tile.wallSurface === 'cement' || wooden(tile.wallSurface) ? 0 : gloss * 0.4 * Math.max(0, (tile.gloss - 0.77) / 0.23) ** 4;
@@ -55,6 +61,11 @@ function extent({ x, y, width, height }: View) {
 const joint = .075;
 
 function outline(tile: Tile) {
+    // Antialiasing two coincident edges lets the wall behind
+    // the paint show through as a hairline. Keep the polygons
+    // independently editable without adding cover strokes.
+    // Preserve smooth edges on arches painted in the same coat.
+    if (tile.paintEdge === 'panel') return ' stroke="none" shape-rendering="crispEdges"';
     if (tile.material === 'print' || tile.material === 'mortar' || tile.stencil || tile.wallSurface === 'ink' || seamless(tile.wallSurface)) return ' stroke="none"';
     if (tile.ceramicJoint) return ` stroke-width="${round(tile.ceramicJoint)}"`;
     if (tile.glass) return ` stroke-width="${round(tile.glass.joint * tile.glass.pitch)}"`;

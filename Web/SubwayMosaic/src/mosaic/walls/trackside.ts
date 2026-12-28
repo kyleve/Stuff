@@ -1,5 +1,5 @@
 import { random, rectangle, type Point } from '../../rendering/geometry.ts';
-import { disc, indSquare as pitch, type Wall, type WallContext, type WallSubject } from './geometry.ts';
+import { disc, paintedWall, indSquare as pitch, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 import { hudsonPrune, hudsonRetile } from './hudson-terminal.ts';
 import { repeatCaption } from './caption-bays.ts';
 import { platformWeathering } from './west-platform.ts';
@@ -80,7 +80,7 @@ export function trackBays(subject: WallSubject, bays: TrackBays, bottom: number)
                 const period = bays.span * pitch;
                 const first = Math.floor((crop.x - sign.x) / period);
                 for (let i = first; sign.x + i * period < crop.x + crop.width; i++) {
-                    skirt(context, sign.x + (i + .5) * period, period, i, bottom, floor, bays.skirt);
+                    skirt(context, sign.x + (i + .5) * period, period, i, bottom, floor, bays);
                 }
                 tunnelLip(context, bays.bore);
                 bays.draw(face, bottom, context);
@@ -91,7 +91,7 @@ export function trackBays(subject: WallSubject, bays: TrackBays, bottom: number)
 }
 
 function skirt(
-    { tile, crop }: WallContext, center: number, period: number, i: number, bottom: number, bed: number, color: string,
+    { tile, crop }: WallContext, center: number, period: number, i: number, bottom: number, bed: number, bays: Track,
 ) {
     if (bottom >= crop.y + crop.height) return;
     // The black paint runs a little way up and down the
@@ -100,7 +100,15 @@ function skirt(
     const edge = Array.from({ length: 124 }, (_, j): Point => [
         center + period * (j / 123 - .5), bottom + (j && j < 123 ? .11 * (roll() - .5) * pitch : 0),
     ]);
-    tile([...edge, [center + period / 2, bed], [center - period / 2, bed]], color, .04, 'plaster');
+    const left = center - period / 2;
+    tile([...edge, [center + period / 2, bed], [left, bed]], bays.skirt, .04, bays.bed ? 'plaster' : paintedWall);
+    // Where there is no track bed the black paint continues
+    // below the wall in whole bays, even on a tall wallpaper.
+    if (!bays.bed) {
+        for (let y = bed; y < crop.y + crop.height; y += period) {
+            tile(rectangle(left, y, period, period), bays.skirt, .04, paintedWall);
+        }
+    }
 }
 
 function recesses(context: WallContext, bays: Recesses, bottom: number, bed: number) {
@@ -115,14 +123,7 @@ function recesses(context: WallContext, bays: Recesses, bottom: number, bed: num
     let featured: Recess | undefined;
     for (let i = first; origin + (i - .5) * period < crop.x + crop.width; i++) {
         const center = origin + i * period;
-        skirt(context, center, period, i, bottom, bed, bays.skirt);
-        // Where there is no track bed the black paint continues
-        // below the wall in whole bays, even on a tall wallpaper.
-        if (!bays.bed) {
-            for (let y = bed; y < floor; y += period) {
-                tile(rectangle(center - period / 2, y, period, period), bays.skirt, .04, 'plaster');
-            }
-        }
+        skirt(context, center, period, i, bottom, bed, bays);
         if (center + width / 2 < crop.x || center - width / 2 > crop.x + crop.width) continue;
         if (bays.plates === 'patched' || (bays.plates === 'alternate' && i % 2)) {
             const u = center - .84 * pitch;

@@ -32,9 +32,16 @@ export type WallFinish<T extends WallSurface = WallSurface> = T | {
     grout: readonly [number, number, number];
 };
 
+// The joins between these broad, flat sections are construction
+// cuts in a single coat of paint. Narrow trim and curved reveals
+// still have distinct edges.
+export type PaintCoat = { surface: 'plaster' | 'vault'; edge: 'panel' | 'curve' };
+export const paintedWall = { surface: 'plaster', edge: 'panel' } as const;
+export const paintedVault = { surface: 'vault', edge: 'panel' } as const;
+
 export type WallTile = (
     shape: Polygon, color: string, elevation?: number,
-    finish?: WallFinish,
+    finish?: WallFinish | PaintCoat,
 ) => void;
 
 // Stencils multiply the color of the tile under them. This channel

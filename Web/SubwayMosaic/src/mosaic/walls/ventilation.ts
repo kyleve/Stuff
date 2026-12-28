@@ -1,5 +1,5 @@
 import { rectangle, type Point, type Polygon } from '../../rendering/geometry.ts';
-import { indSquare as pitch, type Wall, type WallContext, type WallSubject } from './geometry.ts';
+import { paintedWall, indSquare as pitch, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 import { stoneBase } from './stone.ts';
 
 // An arched grille spans eleven white squares. Center the nearest
@@ -24,7 +24,7 @@ export function ventilation({ sign, bounds }: WallSubject): Wall {
             for (let i = first; center + (i - .5) * bay < crop.x + crop.width; i++) {
                 const x = center + i * bay;
                 for (let v = ceiling; v > crop.y; v -= bay) {
-                    tile(rectangle(x - bay / 2, v - bay, bay, bay), '#847970', .6, 'plaster');
+                    tile(rectangle(x - bay / 2, v - bay, bay, bay), '#847970', .6, paintedWall);
                 }
                 grille(context, x);
             }

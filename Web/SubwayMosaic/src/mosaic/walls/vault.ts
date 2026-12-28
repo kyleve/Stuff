@@ -2,7 +2,7 @@ import { rectangle, type Point, type Polygon } from '../../rendering/geometry.ts
 import { noise } from '../../rendering/noise.ts';
 import type { Mosaic } from '../layout.ts';
 import { eye } from './perspective.ts';
-import { disc, indSquare as pitch, type WallContext } from './geometry.ts';
+import { disc, indSquare as pitch, paintedVault, type WallContext } from './geometry.ts';
 
 // Distances are in wall squares. Height is the clearance above
 // the name and offset places the center of the nearest arch.
@@ -76,7 +76,7 @@ export function vault(context: WallContext, roof: Vault, sightLine?: number) {
         }
         overhang(underside(0), paint.wall, .2, { kind: 'soffit', reach: 2.63 * pitch });
         plaster(underside(.105), paint.reveal, .28);
-        tile(underside(.21), paint.ceiling, .34, 'vault');
+        tile(underside(.21), paint.ceiling, .34, { surface: 'vault', edge: 'curve' });
     }
     // Intersect both edges of the rib with each transverse girder.
     // Their vanishing point stays at eye level when a portrait
@@ -86,7 +86,7 @@ export function vault(context: WallContext, roof: Vault, sightLine?: number) {
     }
     // Place the transverse members a bay at a time. Extending
     // one continuous cut would move its highlights across the frame.
-    function across(y: number, height: number, color: string, depth: number, surface: 'vault' | 'plaster' = 'plaster') {
+    function across(y: number, height: number, color: string, depth: number, surface: typeof paintedVault | 'plaster' = 'plaster') {
         for (let i = first; i <= last; i++) {
             tile(rectangle(center + (i - .5) * width, y, width, height), color, depth, surface);
         }
@@ -94,7 +94,7 @@ export function vault(context: WallContext, roof: Vault, sightLine?: number) {
     let start = foot, end = beam;
     do {
         const lower = start === foot;
-        if (!lower) across(end, start - end, paint.ceiling, .34, 'vault');
+        if (!lower) across(end, start - end, paint.ceiling, .34, paintedVault);
         for (let i = first; i <= last; i++) {
             const x = center + (i - .5) * width;
             const a = x - radius, b = x + radius;

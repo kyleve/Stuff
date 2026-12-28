@@ -1,5 +1,5 @@
 import { mountFixture, wallInfo } from './walls/catalog.ts';
-import { plastered, wallTile, type MountedFixture, type Overhang, type WallSurface } from './walls/geometry.ts';
+import { plastered, wallTile, type MountedFixture, type Overhang, type PaintCoat, type WallSurface } from './walls/geometry.ts';
 import { layWall, stationWall } from './walls/wall.ts';
 import { historicTablet } from './heritage.ts';
 import {
@@ -24,6 +24,7 @@ export interface Tile {
     material: Material;
     stencil?: true;
     wallSurface?: WallSurface;
+    paintEdge?: PaintCoat['edge'];
     glass?: Glass;
     ceramicJoint?: number;
     grout?: Readonly<Tile['rgb']>;
@@ -371,7 +372,10 @@ export function prepareMosaic(design: Design, frame: ExportFrame = {}) {
             tile(shape, color, elevation, finish) {
                 const surface = typeof finish === 'object' ? finish.surface : finish;
                 const piece = backdrop(shape, 'wall', elevation, undefined, { color, surface });
-                if (typeof finish === 'object') piece.grout = finish.grout;
+                if (typeof finish === 'object') {
+                    if ('grout' in finish) piece.grout = finish.grout;
+                    else piece.paintEdge = finish.edge;
+                }
             },
             overhang(shape, color, elevation, shadow) {
                 const piece = backdrop(shape, 'wall', elevation, undefined, { color, surface: 'plaster' });

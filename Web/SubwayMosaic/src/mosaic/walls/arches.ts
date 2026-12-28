@@ -1,6 +1,6 @@
 import { random, rectangle, type Point, type Polygon } from '../../rendering/geometry.ts';
 import { marker } from './eighth-marker.ts';
-import { indSquare as pitch, type Wall, type WallContext, type WallSubject } from './geometry.ts';
+import { paintedWall, indSquare as pitch, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 import { stoneBase, stoneTop } from './stone.ts';
 
 type Arch = 'overlookArch' | 'fortWashington' | 'heightsExit';
@@ -20,13 +20,15 @@ export function recess({ bounds, sign }: WallSubject, id: Arch): Wall {
 
 type Plaster = (shape: Polygon, color: string, level: number) => void;
 
+const rise = 3.55;
+
 // A half arch starts at the crown and ends at the top of a jamb.
 // Vertical courses have the same height even as a longer inscription
 // widens the bay. Adjacent arches meet over solid plaster piers.
 function arch(cx: number, side: number, radius: number, inset: number) {
     return Array.from({ length: 29 }, (_, i): Point => {
         const a = Math.PI * i / 56;
-        return [cx + side * (radius - inset) * Math.sin(a), -1 - (3.55 - inset) * Math.cos(a)];
+        return [cx + side * (radius - inset) * Math.sin(a), -1 - (rise - inset) * Math.cos(a)];
     });
 }
 
@@ -103,17 +105,11 @@ function bays(context: WallContext, id: Arch, cx: number, span: number) {
     for (let i = 1; i < frames.length; i++) {
         const { x, radius: r } = frames[i - 1];
         const { x: next, radius: other } = frames[i];
-        // Close every layer at the same course. Otherwise small
-        // shifts in the two upper corners can expose a dark seam
-        // above the center of the arch as the wall grows taller.
-        for (let y = top; y > (crop.y - sign.y) / pitch; y -= 10) {
-            plaster(rectangle(x, y - 10, next - x, 10), paint, 1);
-        }
         const pier = (inset: number, color: string, height: number) => {
-            plaster([
+            tile(world([
                 [x, top], ...arch(x, 1, r, inset), [x + r - inset, bottom],
                 [next - other + inset, bottom], ...arch(next, -1, other, inset).reverse(), [next, top],
-            ], color, height);
+            ]), color, height, inset === 0 ? { surface: 'plaster', edge: 'curve' } : 'plaster');
         };
         pier(.32, '#928574', .06);
         pier(.165, '#74675b', .22);
@@ -121,6 +117,14 @@ function bays(context: WallContext, id: Arch, cx: number, span: number) {
         pier(.058, '#998971', .7);
         pier(0, paint, 1);
         ageEdge(context, x + r, world);
+    }
+    // Cover the upper edges of all five coats on both adjoining
+    // piers. Stop at the crown to keep the curve antialiased.
+    for (let i = 1; i < frames.length; i++) {
+        const x = frames[i - 1].x;
+        for (let y = -1 - rise; y > (crop.y - sign.y) / pitch; y -= 10) {
+            tile(world(rectangle(x, y - 10, frames[i].x - x, 10)), paint, 1, paintedWall);
+        }
     }
     if (id === 'fortWashington') jamb(plaster, 0, radius, bottom);
 }

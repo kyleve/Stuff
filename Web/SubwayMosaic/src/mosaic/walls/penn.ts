@@ -1,7 +1,7 @@
 import { rectangle } from '../../rendering/geometry.ts';
 import { firedNumber } from './eighth-marker.ts';
 import { tubeBays } from './tubes.ts';
-import { disc, indSquare as pitch, type WallContext } from './geometry.ts';
+import { disc, paintedWall, indSquare as pitch, type WallContext } from './geometry.ts';
 
 // In this section of the old wall the silver conduit crosses the first
 // red course. The clamps alternate above and below the pipe.
@@ -42,7 +42,9 @@ export function tubeRail(context: WallContext, pitch: number, conduit: boolean) 
     for (const { x, top, period, gap, radius } of tubeBays(context)) {
         const panel = (u: number, v: number, w: number, h: number, color: string, depth: number) =>
             tile(rectangle(x + u, top + v, w, h), color, depth, 'plaster');
-        for (let y = 0; top + y > crop.y; y -= period) panel(0, y - period, period, period, '#141216', -.4);
+        for (let y = top; y > crop.y; y -= period) {
+            tile(rectangle(x, y - period, period, period), '#141216', -.4, paintedWall);
+        }
         if (conduit) {
             // At Clinton–Washington two exposed conduits run back
             // into the dark space between the lamps and the vaults.

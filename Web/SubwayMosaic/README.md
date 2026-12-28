@@ -587,7 +587,7 @@ Try **Bushwick Av · Pillar** at **8,192 × 1,680** with **Wall margin** set to 
 ### File formats
 
 - **PNG** renders glaze, weathering, grout and light. Choose a long edge of 1,024, 2,048 or 4,096 pixels, enter a custom length or specify both dimensions. **Share PNG** opens the system share sheet on browsers that support file sharing.
-- **SVG** preserves the individual tile polygons in drawing order and simplifies the lighting for editing. Signs use editable text and vector shapes. The blue and raised enamel street lettering, Breda segments and emblems are drawn as paths. Other lettering uses local fonts, including Helvetica and Frutiger where available. SVG files omit font data. Save a PNG to preserve the exact lettering you see.
+- **SVG** preserves the individual tile polygons in drawing order and simplifies the lighting for editing. On tall wallpapers the broad panels above the grilles and arches share one coat of paint. You can still edit each panel separately. Signs use editable text and vector shapes. The blue and raised enamel street lettering, Breda segments and emblems are drawn as paths. Other lettering uses local fonts, including Helvetica and Frutiger where available. SVG files omit font data. Save a PNG to preserve the exact lettering you see.
 
 ## Run locally
 
