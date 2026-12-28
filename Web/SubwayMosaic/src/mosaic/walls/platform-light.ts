@@ -20,9 +20,21 @@ export function platformGlint(
 ) {
     const middle = mosaic.width / 2;
     const soft = source.diffuserHeight;
-    const spread = soft ? 4 / (soft * soft) : 9.4;
-    const porcelain = soft ? 2.7 : 23;
+    // A nearby fixture subtends a wider angle. Its reflection
+    // spreads further down both the glass and the surrounding tiles.
+    const spacing = source.nearTubeSeparation ?? .168;
+    const size = spacing / .168;
+    const spread = soft ? 4 / (soft * soft) : 9.4 / Math.sqrt(size);
+    const porcelain = soft ? 2.7 : 23 / size;
+    const focus = 118 / size;
+    const nearby = source.nearTubeSeparation !== undefined;
     const polished = source.polishedLetters;
+    const cutoff = soft ? .008 : .05;
+    // The image falls off much faster on porcelain. Bound its reach
+    // using the combined peak so we can skip the normal and texture
+    // samples for most of the surrounding wall and wallpaper.
+    const peak = source.main.power + (source.second?.power ?? 0);
+    const halo = Math.sqrt(Math.max(0, Math.cbrt(peak / cutoff) - 1) / porcelain);
     const power = 2.1 * (mosaic.design.gloss ?? .5) * energy / (.51 + energy);
 
     function strip({ course, span, power: intensity, slope = 0 }: PlatformStrip) {
@@ -35,25 +47,37 @@ export function platformGlint(
             const reach = angle * angle * (glass ? spread : porcelain);
             // A finite panel ends above the shadow on the adjacent
             // courses. Only a bare tube leaves a long, faint tail.
-            const falloff = glass && soft ? Math.max(0, 1 - reach) ** 2 : 1 / (1 + reach);
-            return intensity * Math.max(0, 1 - d * d) * (glass ? falloff : falloff ** 3);
+            const falloff = glass && soft ? Math.max(0, 1 - reach) ** 2
+                : 1 / (1 + reach + (nearby && glass ? .06 * reach * reach : 0));
+            return intensity * Math.max(0, 1 - d * d) * (glass ? falloff : falloff * falloff * falloff);
         };
     }
     const main = strip(source.main);
     const second = source.second && strip(source.second);
+    const start = Math.min(source.main.course, source.second?.course ?? Infinity) - halo;
+    const stop = Math.max(source.main.course, source.second?.course ?? -Infinity) + halo;
+    const slope = Math.max(Math.abs(source.main.slope ?? 0), Math.abs(source.second?.slope ?? 0));
     return (
         i: number, tile: Tile, x: number, y: number, u: number, v: number, cloud: number, rough: number,
-        glass: boolean, coverage: number, footprint = 0,
+        glass: boolean, coverage: number, footprint = 0, rim = 0,
     ) => {
         const along = (x - middle) / mosaic.wallTile.width;
+        const course = (y + mosaic.inset) / mosaic.wallTile.height;
+        if (!glass) {
+            // Tilt, surface ripple and cloud noise can each move a
+            // highlight. The final term covers a sloped bank of lights.
+            const padding = .55 + .12 * Math.abs(u) + Math.abs(along) * slope;
+            if (course < start - padding || course > stop + padding) return;
+        }
         const ripple = glass ? .22 * cloud + .34 * noise(x * .105, y * .2)
+            : nearby ? .122 * rough + .24 * u * tile.tiltX + .106 * cloud + .092 * noise(.99 * x, 1.71 * y)
             : soft ? .1 * rough + .24 * u * tile.tiltX + .18 * cloud + .104 * noise(.76 * x, 2.13 * y)
                 : .095 * rough + .187 * u * tile.tiltX + .065 * cloud + .115 * noise(.88 * x, 1.6 * y);
-        const level = (y + mosaic.inset) / mosaic.wallTile.height + tile.tiltY * .46 + ripple;
+        const level = course + tile.tiltY * (nearby && !glass ? .65 : .46) + ripple;
         const first = main(along, level, glass);
         const light = first + (second ? second(along, level, glass) : 0);
-        if (light < (soft ? .008 : .05)) return;
-        const hit = 255 * reflect(tile, u, v, cloud, rough, glass, light, footprint) * coverage;
+        if (light < cutoff) return;
+        const hit = 255 * reflect(tile, u, v, cloud, rough, glass, light, footprint, rim) * coverage;
         if (panelColor) {
             // Saturate the combined light first. Clipping each lamp
             // separately would turn the brightest overlaps white.
@@ -64,9 +88,11 @@ export function platformGlint(
     };
 
     function reflect(
-        tile: Tile, u: number, v: number, cloud: number, rough: number, glass: boolean, light: number, footprint: number,
+        tile: Tile, u: number, v: number, cloud: number, rough: number, glass: boolean,
+        light: number, footprint: number, rim: number,
     ) {
         const shine = tile.gloss * tile.gloss;
+        if (!glass && nearby) return power * light * (.25 + 2.05 * shine);
         if (!glass) return power * light * (soft ? .46 + .88 * shine : .55 + 2.2 * shine);
         if (polished && tile.material === 'letter') {
             // At Classon a few polished faces in each curved stroke
@@ -90,22 +116,38 @@ export function platformGlint(
             const strength = polished ? .56 : tile.material === 'letter' ? .26 : 1;
             // In the brightest part of a diffuser the glare spreads
             // to the whole face. Keep the sharp patches at its edges.
-            const focus = 1 / (1 + 1.21 * Math.max(0, light - .95) ** 2);
+            const detail = 1 / (1 + 1.21 * Math.max(0, light - .95) ** 2);
             const specular = (.31 + 1.22 * shine) * patch ** 2;
-            return power * light * strength * (.09 + focus * specular + (1 - focus) * .173);
+            return power * light * strength * (.09 + detail * specular + (1 - detail) * .173);
         }
         // Two thin tubes can resolve within a single piece. Only
         // facets facing the platform pick up their bright cores.
-        const ray = v + .87 * tile.tiltY + .32 * u * tile.tiltX + .083 * rough + .167 * u * u;
+        const ray = nearby
+            ? v + .71 * tile.tiltY + .34 * u * tile.tiltX + .088 * rough + (.08 - tile.tiltY) * u * u + .22 * cloud
+            : v + .87 * tile.tiltY + .32 * u * tile.tiltX + .083 * rough + .167 * u * u;
         const t = Math.abs(ray);
         // A single pixel can span both tubes. A squared parabola of
         // radius r has variance r²/7. Add the variance of the pixel
         // measured in this piece's glass units and reduce the peak.
-        const sharpness = 1 / (1 + 118 * 7 / 12 * footprint ** 2);
+        const curve = nearby ? focus * (1 + .61 * tile.tiltX + .38 * cloud) : focus;
+        const sharpness = 1 / (1 + curve * 7 / 12 * footprint ** 2);
         const shape = 1 - 1.68 * u * u;
-        const near = Math.max(0, shape - 118 * sharpness * (t - .084) ** 2);
-        const far = Math.max(0, shape - 118 * sharpness * (t + .084) ** 2);
+        const gap = nearby ? spacing * (.42 + .7 * tile.tiltX + .3 * cloud) : spacing / 2;
+        const near = Math.max(0, shape - curve * sharpness * (t - gap) ** 2);
+        const far = Math.max(0, shape - curve * sharpness * (t + gap) ** 2);
         const spots = Math.sqrt(sharpness) * (near * near + (1 - sharpness) * far * far);
+        if (nearby) {
+            // At 46 St either tube can disappear where a piece tilts
+            // away. Its image wraps onto the curved lip, especially
+            // around the wedges that follow a rounded letter.
+            // https://commons.wikimedia.org/wiki/File:IND_Queens_Boulevard_46th_Street_Mosaic.jpg
+            const bevel = Math.max(0, 1 - 494 * sharpness * (rim - .054) ** 2);
+            const lip = bevel ** 2 * (.45 + 4.9 * v * v) * Math.sqrt(sharpness);
+            const tilt = Math.sign(ray) * tile.tiltX;
+            const facing = Math.max(0, .68 * tile.gloss + .41 * cloud + .57 * tilt + .144);
+            const peak = tile.material === 'letter' ? 2.45 : 6.73;
+            return power * light * (.012 + .015 * shine + .2 * lip + peak * facing ** 2 * spots);
+        }
         const facing = Math.max(0, tile.gloss + .43 * cloud - .36);
         // The much paler milk glass scatters more of the incident
         // light. A reflection on the dark ground is more distinct.

@@ -270,7 +270,8 @@ function paintTiles(
             if (platform && !cast) {
                 // Light from the far platform survives a shadow on
                 // the wall. Send it to the shader separately from the dye.
-                platform(i, tile, x, y, u, v, cloud, rough, glass, amount * (1 - .86 * edge), mix / (pitch * unit));
+                platform(i, tile, x, y, u, v, cloud, rough, glass,
+                    amount * (1 - .86 * edge), mix / (pitch * unit), rim);
             } else if (polished && polish && glass) {
                 // A second reflection breaks across the upper part of the
                 // polished glass. Each square catches its own strip of it.

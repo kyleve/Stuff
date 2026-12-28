@@ -62,7 +62,9 @@ export const queensBoulevard = [
         ind('purple', 'STEINWAY ST.'),
         'A dark violet border runs around the whole name with a separate stripe above it.'),
     study('G18', '46 St', ['a9', 'IND_Queens_Boulevard_46th_Street_Mosaic.jpg'],
-        ind('purple', '46TH ST.', exit('48TH ST', 'left')),
+        ind('fortySixExit', '46TH ST.', {
+            ...exit('48TH ST', 'left'), colors: { field: '#18151c', outer: '#383453', letter: '#e8e4e0' },
+        }),
         'The large mosaic says 46th Street. One white course down, nine black tiles point to 48th Street.'),
     study('G18', '46 St · 46 St left', ['16', '46th_St_IND_td_(2022-10-03)_07.jpg'],
         ind('purple', '46TH ST.', exit('46TH ST', 'left')),

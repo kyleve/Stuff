@@ -54,6 +54,19 @@ export const indWalls = {
     eighth155: band('155 St · Eighth Av', '155_plat_8th_Av_IND_jeh.JPG', '#b86e16', 4, { grid: 'longBrick', gap: 2 }),
     river: band('161 St · River Av', '161st_Street_Mosaic_Tile.jpg', '#bb741a', 4),
     grandConcourse: band('167 St · 170 St', 'IND_Concourse_Line_-_East_167th_Street_Station.jpg', '#be6824', 4, { grid: 'longBrick', gap: 2 }),
+    concourse170: band('170 St · White surround', 'IND_170th_Street_Mosaic.jpg', '#a7551b', 4, {
+        grid: 'longBrick', gap: 2, glaze: '#dadad5', edge: '#0c0f0e', tubeHeight: 2.3,
+        reflection: {
+            target: 'platform', nearTubeSeparation: .3, tint: [.79, .96, 1.21],
+            main: { course: 1.96, power: 2.68, slope: .008, span: { center: 3.32, radius: 3.8 } },
+            second: { course: .28, power: 2.26, slope: -.143, span: { center: 1.87, radius: 6.47 } },
+        },
+        illumination: {
+            ambient: .4,
+            key: { x: 2.7, y: -3.5, spreadX: 5, spreadY: 6, color: [.24, .32, .395] },
+            fill: { x: -1, y: 6.4, spreadX: 12, spreadY: 4, color: [.4, .444, .472] },
+        },
+    }),
     concourse174: band('174–175 Sts', '174th–175th_Streets_IND_Concourse_175th_Mosaics.jpg', '#c88423', 4),
     tremont: band('Tremont Av', 'https://www.nycsubway.org/perl/show?159113', '#782930', 3, { rows: 3 }),
     claret: band('182–183 Sts', 'IND_Concourse_182nd-183rd_Streets_Mosaic_Name_Tablet.jpg', '#822533', 3),
@@ -69,6 +82,19 @@ export const indWalls = {
     lostEly: band('23 St · Ely Avenue', 'Court_Square_NYC_Subway_Complex_-_014.jpg', '#98492b', 3, { edge: '#361e1a' }),
     queensPlaza: band('Queens Plaza', 'Queens_Plaza_Station_004.jpg', '#161327', 0, { rows: 3, gap: 2 }),
     purple: band('46 St · Steinway St', 'IND_Queens_Boulevard_46th_Street_Northbound_Platform.jpg', '#443d66', 0),
+    fortySixExit: band('46 St · 48 St exit', 'IND_Queens_Boulevard_46th_Street_Mosaic.jpg', '#322c4a', 0, {
+        glaze: '#eae3db', edge: '#100f15', tubeHeight: 4.5,
+        reflection: {
+            target: 'platform', nearTubeSeparation: .303, tint: [.94, 1.02, 1.22],
+            main: { course: 1.47, power: 2.88, slope: -.009 },
+            second: { course: .68, power: 1.99, span: { center: .6, radius: 10 } },
+        },
+        illumination: {
+            ambient: .54,
+            key: { x: -1.6, y: -1.1, spreadX: 12, spreadY: 4, color: [.379, .366, .414] },
+            fill: { x: 4, y: 5.5, spreadX: 20, spreadY: 3.1, color: [.45, .43, .412] },
+        },
+    }),
     northern: band('Northern Blvd', 'Northern_Blvd_Station_Mosaic_Tile_002.jpg', '#77566a', 0),
     lostRowan: band('Rowan Street', 'https://forgotten-ny.com/wp-content/uploads/2012/01/rowan.jpg', '#6a4f74', 0),
     roosevelt: band('Roosevelt Av', 'Roosevelt-74th_Mosaic.jpg', '#19395d', 1, { rows: 3, gap: 2 }),

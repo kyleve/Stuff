@@ -62,7 +62,10 @@ export const concourseLine = [
         { ...east167, ...exit('167TH ST', 'left') },
         'The 167th Street exit points left. Thin white blocks turn upright along the top and bottom of the mosaic.', laterTilework),
     study('D09', '170 St', ['3f', 'IND_170th_Street_Mosaic.jpg'],
-        { ...east170, ...exit('170TH ST', 'right') },
+        {
+            ...east170, ...exit('170TH ST', 'right'), background: 'concourse170',
+            colors: { outer: '#e6e3e4', field: '#0b0f0e', letter: '#d2d8d7' },
+        },
         'White tiles frame a field of black glass. A single course of staggered brick separates it from the right arrow.', laterTilework),
     study('D09', '170 St · Name tablet', ['73', '170th_Street_Station_09.jpg'],
         east170,

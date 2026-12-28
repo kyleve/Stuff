@@ -4,7 +4,7 @@ import type { Directory } from './directory.ts';
 import type { Bench } from './bench.ts';
 import type { Vault } from './vault.ts';
 import type { CaptionBays } from './caption-bays.ts';
-import { indSquare, type BandLight } from './geometry.ts';
+import { indSquare, type BandLight, type PlatformLight, type WallLighting } from './geometry.ts';
 
 const commons = 'https://commons.wikimedia.org/wiki/File:';
 const black = '#17171a';
@@ -34,7 +34,7 @@ export function band(title: string, file: string, fill: string, palette: number,
     sides?: number | { left: number; right: number }; above?: number; below?: number; halfTiles?: boolean; repeat?: CaptionBays;
     vault?: Vault;
     base?: { kind: 'platform'; courses: number; bench?: Bench; stone?: PlatformStone; directory?: Directory } | TrackBays;
-    step?: Step; reflection?: BandLight;
+    step?: Step; reflection?: BandLight | PlatformLight; illumination?: WallLighting;
     repairs?: readonly Repair[];
     glaze?: string; tubeHeight?: number; surface?: 'track'; bandSurface?: 'glazed';
 } & (

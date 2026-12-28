@@ -35,6 +35,12 @@ export interface LightPool {
     color: readonly [number, number, number];
 }
 
+export interface WallLighting {
+    ambient: number;
+    key: LightPool;
+    fill: LightPool;
+}
+
 // On glazed color bands, only part of the opposite platform's
 // light is visible. The center and spread are in wall squares
 // relative to the middle of the sign. Height comes from the tube.
@@ -56,11 +62,8 @@ export interface PlatformStrip {
     span?: { center: number; radius: number; separation?: number };
 }
 
-export interface PlatformLight {
+export type PlatformLight = {
     target: 'platform';
-    // Apparent height of a diffuse source in wall courses. An
-    // exposed pair of tubes has two sharp cores instead.
-    diffuserHeight?: number;
     polishedLetters?: boolean;
     // Color of the reflected tube in linear RGB, independent of the room light.
     tint?: LightPool['color'];
@@ -68,7 +71,12 @@ export interface PlatformLight {
     // A second lamp shares the first one's tint. An opaque panel
     // reflected beside it has its own linear RGB image instead.
     second?: PlatformStrip & { panelColor?: LightPool['color'] };
-}
+} & (
+    // A diffuser covers several wall courses. On a convex piece of
+    // glass we can measure the gap between two exposed tubes instead.
+    | { diffuserHeight: number; nearTubeSeparation?: never }
+    | { diffuserHeight?: never; nearTubeSeparation?: number }
+);
 
 // Physical lights that can enter the crop. Distances use the same
 // coordinates as the tiles, relative to the center of the top edge.

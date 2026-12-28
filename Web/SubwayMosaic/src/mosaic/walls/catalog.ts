@@ -2,7 +2,7 @@ import { canarsieWalls, trackWalls } from './canarsie-catalog.ts';
 import { eighthWalls } from './eighth-catalog.ts';
 import { midtownWalls } from './midtown-catalog.ts';
 import { museumWalls } from './museum-catalog.ts';
-import type { BandLight, Fixture, LightPool, MountedFixture, PlatformLight } from './geometry.ts';
+import type { BandLight, Fixture, MountedFixture, PlatformLight, WallLighting } from './geometry.ts';
 import type { Vault } from './vault.ts';
 import { landingWalls } from './landing-catalog.ts';
 import { indWalls } from './ind-catalog.ts';
@@ -75,7 +75,7 @@ export interface WallInfo {
     photo: string;
     glaze?: string;
     surface?: 'track' | 'satin';
-    illumination?: { ambient: number; key: LightPool; fill: LightPool };
+    illumination?: WallLighting;
     // Elevation below which background tiles are out of focus.
     depth?: number;
     fixture?: Fixture;
