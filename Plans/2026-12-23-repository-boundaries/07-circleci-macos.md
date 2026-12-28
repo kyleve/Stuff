@@ -16,7 +16,7 @@ Speeding up one expensive job may save money while leaving developers waiting ju
 
 For someone waiting on a bottom PR, aim for **under 15 minutes and usually under 10**. Prefer a simple design over extra machinery to hit the softer goal of $3 or less per run. A contributor waiting to merge one PR might want the fastest result. Several agents working in parallel might accept a longer wait for lower cost. Main and other nonblocking work can take longer. Measure whether they delay a contributor’s next PR.
 
-CircleCI is the destination for the remaining Mac checks on GitHub. How to group them and when it is safe to move are open. The [four investigations](README.md#execution-order-and-planning-horizon) build the evidence for this decision. [07.1](07.1-measure-ci.md#outcome) and [07.2](07.2-test-performance.md#outcome) measured the wait and kept the tests unchanged. [07.3](ci-layout-results.md) compared the same work on three layouts. [07.4](07.4-ci-modes.md) is next.
+CircleCI is the destination for the remaining Mac checks on GitHub. How to group them and when it is safe to move are open. The [four investigations](README.md#execution-order-and-planning-horizon) build the evidence for this decision. [07.1](07.1-measure-ci.md#outcome) and [07.2](07.2-test-performance.md#outcome) measured the wait and kept the tests unchanged. [07.3](ci-layout-results.md) compared the same work on three layouts. [07.4](07.4-ci-modes.md) compares schedules using those measurements.
 
 ## What does each event need?
 
@@ -33,7 +33,7 @@ A PR title containing `NO-CI` opts out of validation at either position. When an
 
 ## Which layouts will we time?
 
-[07.3](ci-layout-results.md) timed today’s jobs, a direct move of Mac lint, repository tools, Bumper and Mac host tests to CircleCI, and [eight test Macs](07.3-ci-layouts.md#what-is-open-to-change) in place of five after one build. The separate installer and Linux trials kept both changes out of the timing comparison.
+[07.3](ci-layout-results.md) compared today’s jobs with moving Mac lint, repository tools, Bumper and Mac host tests to CircleCI. With that move in place, [eight test Macs instead of five](07.3-ci-layouts.md#what-is-open-to-change) finished 67 and 96 seconds sooner in two manual comparisons for $1.66 and $1.32 more. Both counts include intake for new snapshot suites. Each run used one build. We tested installer setup and Linux placement separately.
 
 ## Why does an iOS build install npm dependencies?
 
@@ -58,7 +58,7 @@ Use the [same inputs](07.3-ci-layouts.md#what-is-open-to-change) to distinguish 
 
 [Two slow Git transfers](ci-layout-results.md#why-did-git-delay-the-result-twice) delayed the current layout on different jobs. Keep checkout time visible when comparing schedules. Both checkout steps run on CircleCI in every layout.
 
-Compare one schedule against [Fast and Eco](07.4-ci-modes.md) with the same verified work. Extra capacity helps only if the checks that people are waiting for finish sooner.
+For [Fast and Eco](07.4-ci-modes.md), Fast means the direct move with five test Macs after the build. Compare the [whole bill](ci-schedule-inputs.md#what-did-the-two-rounds-cost) and each blocking PR’s wait against giving everyone the direct move. [Paying more for speed alone](README.md#q-84) cannot justify two schedules. Both must verify the same checks.
 
 ### Which checks actually require a Mac?
 
@@ -78,7 +78,7 @@ Today [`Tool Tests`](../../.github/workflows/ci.yml) reads the outcomes of two j
 
 - [Web setup](#why-does-an-ios-build-install-npm-dependencies) Would sharing a build move browser setup onto the path to every iOS result?
 - [Stack events](#what-does-each-event-need) Can an upper PR get fast feedback and still require full checks when its base changes?
-- [Comparison](#what-would-we-compare) Does a second schedule offer enough savings to justify maintaining it alongside the fast one?
+- [Comparison](#what-would-we-compare) Does slower work save enough without delaying the next PR?
 
 ## Refinement trigger and resume point
 
@@ -86,4 +86,4 @@ Today [`Tool Tests`](../../.github/workflows/ci.yml) reads the outcomes of two j
 
 After 07.4, summarize the results for the owner under [Q-44](README.md#questions-and-resolutions). This is the decision at the end of 07, with no further trial. Include a check-to-job map, timings, costs, failures and uncovered events. Recommend the simplest layout supported by comparable runs. Prefer the direct move when regrouping adds no measured benefit. Keep one schedule unless a second is worthwhile. If evidence is incomplete or coverage differs, leave affected jobs in place and identify the gap. No provider, trigger, protection or selection change here.
 
-[US-01–05 and R-01, R-03, R-06, R-10, R-12, R-15–16, R-19 and R-21](README.md#requirements) apply. Respect [X-01–03](README.md#not-required-and-explicitly-avoided). [Q-13–14, Q-43–44, Q-61 and Q-78–79](README.md#questions-and-resolutions) track the follow-up decisions.
+[US-01–05 and R-01, R-03, R-06, R-10, R-12, R-15–16, R-19 and R-21](README.md#requirements) apply. Respect [X-01–03](README.md#not-required-and-explicitly-avoided). [Q-13–14, Q-43–44, Q-61, Q-78–79 and Q-84–85](README.md#questions-and-resolutions) track the follow-up decisions.
