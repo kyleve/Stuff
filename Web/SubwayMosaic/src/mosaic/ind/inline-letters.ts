@@ -1,21 +1,10 @@
 import type { Point } from '../../rendering/geometry.ts';
-import { ordinalKeys, type Design } from '../design.ts';
+import { ordinalKeys } from '../design.ts';
 import { letterCuts } from '../ind-cuts.ts';
 import { stairGlyph } from '../ind-stairs.ts';
 import { compactLetter } from './compact-letters.ts';
 import type { Cut } from './letter-tools.ts';
 import { apex, exitSuffix } from './short-letters.ts';
-
-// Allow two clear joints between the street and the eighteen-piece arrow.
-const inlineRoom = 20;
-
-export function inlineLetters(layout: Design['layout']) {
-    return {
-        reserve: inlineRoom,
-        upper: (value: string) => inlineLine(value, 6),
-        lower: (value: string) => inlineLine(value, layout === 'subtitle' ? 5 : 6),
-    };
-}
 
 // Both rows use one-piece stems. In the five-course line the Q has
 // a small spur below the baseline and the R turns a course earlier.
@@ -136,7 +125,7 @@ function gap(a: string, b: string) {
     }
 }
 
-function inlineLine(text: string, rows: 5 | 6) {
+export function inlineLine(text: string, rows: 5 | 6) {
     let width = 0;
     const keys = ordinalKeys(text);
     const letters = keys.map((key, i) => {

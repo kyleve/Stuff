@@ -1,6 +1,6 @@
-import { rectangle, type PlaceTile, type Point } from '../rendering/geometry.ts';
+import type { PlaceTile, Point } from '../rendering/geometry.ts';
 import { ordinalKeys, type Design } from './design.ts';
-import { inlay, letterCuts } from './ind-cuts.ts';
+import { glassGrid, inlay, letterCuts } from './ind-cuts.ts';
 import { glassArrow } from './ind/glass-arrow.ts';
 import type { StairArrow } from './ind/frames.ts';
 import { indGlyph } from './ind.ts';
@@ -211,17 +211,14 @@ export function stairway(design: Design, direction: StairArrow, pitch: number, t
     const rows = second ? 18 : compact ? 10 : 12;
     const unit = pitch / across;
     const width = cols * unit;
-    for (let y = 0; y < rows; y++) {
-        for (let x = 0; x < cols; x++) tile(rectangle(x * unit, y * unit, unit, unit), 'field');
-    }
+    const cut = glassGrid(cols, rows, unit, unit, tile);
     const line = inlay(width, unit, tile);
     line(first, second ? .66 : compact ? .88 : both ? 2 : 1.28);
     if (second) line(second, 7.43 + 3 * (1 - lower), lower);
     const margin = Math.max(3, Math.round(cols * (cols < 50 ? .108 : .09)));
     const point = Math.min(8, Math.floor((cols - 2 * margin) / 3));
     const span = { left: margin, right: cols - margin, y: rows - (both ? 1.5 : 2), point };
-    glassArrow(span, compact ? 'both' : direction, shape =>
-        tile(shape.map(([x, y]) => [x * unit, y * unit]), 'letter'));
+    glassArrow(span, compact ? 'both' : direction, cut);
     // Orange pieces in the double arrow range from brick red to amber.
     // The brown, blue and green stairways have more uniform batches.
     return { width, height: rows * unit, inset: 0, glass: { pitch: unit, variation: both ? 1 : .35 } };

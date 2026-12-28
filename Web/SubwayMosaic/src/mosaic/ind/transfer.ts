@@ -2,9 +2,8 @@ import type { PlaceTile } from '../../rendering/geometry.ts';
 import type { Design } from '../design.ts';
 import { glassGrid, inlay } from '../ind-cuts.ts';
 import type { Frame } from './frames.ts';
-import { inlineLetters } from './inline-letters.ts';
 import { glassArrow } from './glass-arrow.ts';
-import { transferLine } from './transfer-letters.ts';
+import { transferRows } from './transfer-letters.ts';
 
 // Sixteen glass pieces fit three wall tiles. The horizontal count
 // rounds down on large panels. Small arrows use the nearest joint.
@@ -22,18 +21,16 @@ function panel(run: number, margin: number, courses: number, pitch: number, tile
     return { cols, cut, bounds };
 }
 
-function inline(design: Design, arrow: 'left' | 'right', pitch: number, tile: PlaceTile) {
-    const { upper, lower: subtitle, reserve } = inlineLetters(design.layout);
-    const heading = upper(design.text);
-    const short = design.layout === 'subtitle';
-    const lower = design.line2 ? subtitle(design.line2) : undefined;
-    const run = Math.max(heading.width + reserve, lower?.width ?? 0);
+function inline(
+    { upper, lower, reserve }: ReturnType<typeof transferRows>, short: boolean, arrow: 'left' | 'right', pitch: number, tile: PlaceTile,
+) {
+    const run = Math.max(upper.width + reserve, lower?.width ?? 0);
     const { cols, cut, bounds } = panel(run, 8, lower ? 3 : 2, pitch, tile);
     const top = lower ? short ? 2 : 1.5 : 2.5;
     // Center the street and its arrow as one unit. The line below
     // can use the full width of the panel, even on a left turn.
     const draw = inlay(cols - reserve, 1, cut, x => Math.round(x) + (arrow === 'left' ? reserve : 0));
-    const { left, right } = draw(heading, top);
+    const { left, right } = draw(upper, top);
     const start = arrow === 'left' ? left - reserve : right + 2;
     glassArrow({ left: start, right: start + reserve - 2, y: top + 3, point: 9, tail: 0 }, arrow, cut);
     if (lower) inlay(cols, 1, cut, Math.round)(lower, short ? 9 : 8.5);
@@ -43,11 +40,10 @@ function inline(design: Design, arrow: 'left' | 'right', pitch: number, tile: Pl
 export function transfer(
     design: Design, { arrow, shaft }: Extract<Frame, { form: 'transfer' }>, pitch: number, tile: PlaceTile,
 ) {
-    if (shaft === 'inline') return inline(design, arrow, pitch, tile);
+    const rows = transferRows(shaft, design);
+    if (shaft === 'inline') return inline(rows, design.layout === 'subtitle', arrow, pitch, tile);
     const street = shaft === 'street';
-    const first = transferLine(design.text, street ? 'street' : design.line2 ? 'wide' : 'narrow');
-    const second = design.line2 ? transferLine(design.line2, street ? 'street' : 'wide') : undefined;
-    const scale = design.layout === 'subtitle' ? .8 : 1;
+    const { upper: first, lower: second, scale } = rows;
     const run = Math.max(first.width, (second?.width ?? 0) * scale);
     const { cols, cut, bounds } = panel(run, second ? 12 : 9, second ? 4 : 2, pitch, tile);
     const draw = inlay(cols, 1, cut, street ? Math.round : x => Math.ceil(x) - 1);
@@ -57,10 +53,9 @@ export function transfer(
     // end and bring the tip closer to the edge of the opening.
     const margin = street && !second ? Math.max(2, Math.floor((cols - 24) / 8)) :
         Math.max(2, Math.round((cols - 16) / (second ? 8 : 7.5)));
-    const end = Math.min(street && !second ? 7 : 8, Math.floor((cols - 2 * margin - 1) / 2));
     glassArrow({
         left: margin, right: cols - margin, y: second ? 18.5 : street ? 8.75 : 9,
-        point: second ? end + 1 : end, tail: second ? end - 1 : end,
+        point: second ? 9 : street ? 7 : 8, tail: second || street ? 7 : 8,
     }, arrow, cut);
     return bounds;
 }

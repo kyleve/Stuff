@@ -7,8 +7,7 @@ import { pierLine } from './pier-letters.ts';
 import { bandLine } from './ind-band.ts';
 import { markerLine } from './ind-marker.ts';
 import { museumLine } from './museum-letters.ts';
-import { inlineLetters } from './ind/inline-letters.ts';
-import { transferLine } from './ind/transfer-letters.ts';
+import { transferRows } from './ind/transfer-letters.ts';
 import { stairLine } from './ind-stairs.ts';
 import { passageLine } from './ind/passage-letters.ts';
 import { guideLine } from './ind-guide.ts';
@@ -162,20 +161,25 @@ interface Measure {
     letters: ({ key: string; x: number } & ({ width: number } | { glyph: { width: number } }))[];
 }
 
-function measureLine(text: string, design: Lettering): Measure {
-    if (design.tablet === 'mosaicPier') return pierLine(text);
+function measureRows(text: string, design: Lettering, layout: Design['layout']): {
+    upper: Measure; lower?: Measure; reserve?: number; scale?: number;
+} {
+    if (design.tablet === 'mosaicPier') return { upper: pierLine(text) };
     const frame = indFrame(design.tablet);
     switch (frame?.form) {
-        case 'passage': return passageLine(text, frame.shaft);
-        case 'band': return bandLine(text);
-        case 'ribbon': return ribbonLine(text);
-        case 'marker': return markerLine(text);
-        case 'squares': return captionLetters(text);
-        case 'guide': return guideLine(text);
-        case 'museum': return museumLine(text);
-        case 'transfer': return transferLine(text, frame.shaft === 'street' ? 'street' : 'wide');
-        case 'stair': return stairLine(text);
-        case 'penn': case 'lower': case 'name': case undefined: return nameLine(text, design);
+        case 'passage': return { upper: passageLine(text, frame.shaft) };
+        case 'band': return { upper: bandLine(text) };
+        case 'ribbon': return { upper: ribbonLine(text) };
+        case 'marker': return { upper: markerLine(text) };
+        case 'squares': return { upper: captionLetters(text) };
+        case 'guide': return { upper: guideLine(text) };
+        case 'museum': return { upper: museumLine(text) };
+        case 'transfer': return transferRows(frame.shaft, { text, line2: text, layout });
+        case 'stair': return { upper: stairLine(text) };
+        case 'penn': case 'name': case 'lower': case undefined: {
+            const pair = pairedLetters(frame, layout);
+            return pair ? { upper: pair.upper(text), lower: pair.lower(text) } : { upper: nameLine(text, design) };
+        }
         default: return frame satisfies never;
     }
 }
@@ -191,12 +195,7 @@ export function balanceLines(input: string, design: Lettering, layout: Design['l
     const text = original.length === normalized.length ? original : normalized;
     // The editor switches to equal lines when balancing. Library previews
     // keep the selected layout, which can use two distinct alphabets.
-    const frame = indFrame(design.tablet);
-    const inline = frame?.form === 'transfer' && frame.shaft === 'inline' ? inlineLetters(layout) : undefined;
-    const paired = inline ?? pairedLetters(frame, layout);
-    const reserve = inline?.reserve ?? 0;
-    const upper: Measure = paired?.upper(normalized) ?? measureLine(normalized, design);
-    const lower = paired?.lower(normalized);
+    const { upper, lower, reserve = 0, scale = 1 } = measureRows(normalized, design, layout);
     const { letters, width, target = width / 2 } = upper;
     let split = Math.ceil(text.length / 2);
     let best = Infinity;
@@ -214,7 +213,7 @@ export function balanceLines(input: string, design: Lettering, layout: Design['l
             // Spaces have no adjacent kerning on paired lines. Compare
             // the street up to the break with the avenue after it.
             const difference = lower
-                ? Math.abs(x + reserve - (lower.width - lower.letters[i + Number(space)].x))
+                ? Math.abs(x + reserve - scale * (lower.width - lower.letters[i + Number(space)].x))
                 : Math.abs(center - target);
             // A long arrow can outweigh a short name. Never trade a
             // legal word break for a better match between line widths.

@@ -1,7 +1,8 @@
 import type { Point } from '../../rendering/geometry.ts';
-import { ordinalKeys } from '../design.ts';
+import { ordinalKeys, type Design } from '../design.ts';
 import { letterCuts } from '../ind-cuts.ts';
-import { inlineLetter } from './inline-letters.ts';
+import type { Frame } from './frames.ts';
+import { inlineLetter, inlineLine } from './inline-letters.ts';
 import { apex, exitSuffix, fourRowLetter } from './short-letters.ts';
 
 // The conjunction sits one course below the six-course capitals.
@@ -142,7 +143,7 @@ function space(a: string, b: string, street: boolean) {
 
 // The three-row suffix and shorter R on a street exit belong to
 // the frame, so replacing a numbered street keeps the same alphabet.
-export function transferLine(text: string, face: 'street' | 'wide' | 'narrow') {
+function transferLine(text: string, face: 'street' | 'wide' | 'narrow') {
     const street = face === 'street';
     const narrow = face === 'narrow';
     const letters = [];
@@ -170,4 +171,28 @@ export function transferLine(text: string, face: 'street' | 'wide' | 'narrow') {
         previous = small ? word : keys[keys.length - 1];
     }
     return { width, letters };
+}
+
+type Shaft = Extract<Frame, { form: 'transfer' }>['shaft'];
+
+// Both the panel and the line balancer need the final row widths.
+// Woodhaven changes the cuts for the subtitle. On the panels with
+// a separate arrow, the letters themselves get smaller instead.
+export function transferRows(shaft: Shaft, { text, line2, layout }: Pick<Design, 'text' | 'line2' | 'layout'>) {
+    const short = layout === 'subtitle';
+    if (shaft === 'inline') {
+        return {
+            upper: inlineLine(text, 6),
+            lower: line2 ? inlineLine(line2, short ? 5 : 6) : undefined,
+            reserve: 20, // Eighteen arrow pieces and two clear joints.
+            scale: 1,
+        };
+    }
+    const face = shaft === 'street' ? 'street' : line2 ? 'wide' : 'narrow';
+    return {
+        upper: transferLine(text, face),
+        lower: line2 ? transferLine(line2, face) : undefined,
+        reserve: 0,
+        scale: short ? .8 : 1,
+    };
 }
