@@ -1,6 +1,6 @@
 import { rectangle } from '../../rendering/geometry.ts';
 import { indSquare as pitch, type Wall, type WallContext, type WallSubject } from './geometry.ts';
-import { firedNumber } from './eighth-marker.ts';
+import { repeatCaption } from './eighth-marker.ts';
 import { stoneTop } from './stone.ts';
 
 // Beyond the rails at 175 Street, the wall turns into the openings and
@@ -8,19 +8,13 @@ import { stoneTop } from './stone.ts';
 // https://commons.wikimedia.org/wiki/File:IND_175th_Street_Platform.jpg
 export function trackOpening(context: WallContext, tiled: boolean) {
     const { crop, sign, white, tile } = context;
-    const center = sign.x + sign.width / 2;
     const start = sign.x + Math.floor((sign.width / pitch - 8) / 2 + (tiled ? 5 : 0)) * pitch;
     const top = sign.y + sign.height + (tiled ? 4 : 1) * pitch;
     const bottom = stoneTop(context, pitch);
-    const period = (tiled ? 24 : 28) * pitch;
-    // The same number appears twice between openings. Repeat the
-    // edited caption on the wall wherever it fits in a single course.
-    if (sign.height === pitch && /^\d+$/.test(context.text) && sign.width + pitch < period / 2) {
-        const count = Math.ceil(crop.width / period);
-        for (let i = -count; i <= count; i++) {
-            if (i) firedNumber(context, context.text, center + i * period / 2, sign.y);
-        }
-    }
+    // Two captions fit between the openings on these walls.
+    const columns = tiled ? 12 : 14;
+    const period = 2 * columns * pitch;
+    repeatCaption(context, columns);
     const first = Math.floor((crop.x - start) / period);
     for (let i = first; start + i * period < crop.x + crop.width; i++) {
         const x = start + i * period;

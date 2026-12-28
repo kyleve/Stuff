@@ -63,19 +63,22 @@ void test('the small numbers on adjacent arches belong to the wall, even after a
     assert.equal(artwork(edited), artwork(original));
 });
 
-void test('the Penn wall repeats a single edited caption at the installed spacing', () => {
+void test('wall repeats follow the edited caption and palette at each platform’s spacing', () => {
     const design: Design = {
-        ...initial, style: 'ind', tablet: 'indPennNumber', background: 'pennClaret', text: '14TH ST',
+        ...initial, style: 'ind', tablet: 'indPennNumber', text: '14TH ST', colors: { letter: '#ffaa55' },
     };
-    const sign = compose(design);
-    const columns = (wall: boolean) => sign.tiles
-        .filter(tile => wall ? tile.wallSurface === 'ink' : tile.material === 'print')
-        .map(tile => Math.floor(tile.x / sign.wallTile.width));
-    // TH shares one square. The following space takes no tile.
-    const center = columns(false);
-    assert.deepEqual([...new Set(center)], [0, 1, 2, 3, 4]);
-    assert.deepEqual(columns(true), [-14, 14].flatMap(offset => center.map(i => i + offset)));
-    const long = compose({ ...design, text: 'GRAND CENTRAL TERMINAL' });
+    for (const [background, step] of [['pennClaret', 14], ['fourteenBand', 12], ['fiftyTrack', 12]] as const) {
+        const sign = compose({ ...design, background });
+        const marks = (wall: boolean) => sign.tiles
+            .filter(tile => wall ? tile.wallSurface === 'ink' : tile.material === 'print')
+            .map(tile => ({ col: Math.floor(tile.x / sign.wallTile.width), points: tile.shape.length, rgb: tile.rgb }));
+        // TH shares one square. The following space takes no tile.
+        const center = marks(false);
+        assert.deepEqual([...new Set(center.map(m => m.col))], [0, 1, 2, 3, 4]);
+        const right = marks(true).filter(m => m.col >= step && m.col < 2 * step);
+        assert.deepEqual(right, center.map(m => ({ ...m, col: m.col + step })), background);
+    }
+    const long = compose({ ...design, background: 'pennClaret', text: 'GRAND CENTRAL TERMINAL' });
     assert.ok(!long.tiles.some(tile => tile.wallSurface === 'ink'));
 });
 

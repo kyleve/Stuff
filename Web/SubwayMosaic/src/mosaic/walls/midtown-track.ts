@@ -1,5 +1,5 @@
 import { rectangle } from '../../rendering/geometry.ts';
-import { firedNumber } from './eighth-marker.ts';
+import { repeatCaption } from './eighth-marker.ts';
 import { indSquare as p, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 import { stoneTop } from './stone.ts';
 import { trackOpening } from './trackside.ts';
@@ -8,14 +8,15 @@ import { trackOpening } from './trackside.ts';
 // of black squares sits halfway between two upright steel beams.
 // https://www.nycsubway.org/perl/show?119054
 function beams(context: WallContext) {
-    const { sign, crop, tile, text } = context;
+    const { sign, crop, tile } = context;
     const center = sign.x + sign.width / 2;
-    const step = Math.max(12, Math.ceil(sign.width / p) + 4) * p;
+    const columns = Math.max(12, Math.ceil(sign.width / p) + 4);
+    repeatCaption(context, columns);
+    const step = columns * p;
     const first = Math.floor((crop.x - center) / step - .5);
     const end = crop.y + crop.height;
     for (let n = first; center + (n - .5) * step < crop.x + crop.width; n++) {
         const x = center + n * step;
-        if (n && sign.height === p && /^\d+$/.test(text)) firedNumber(context, text, x, sign.y);
         const lower = sign.y + sign.height + (n % 3 === 0 ? 5 : 10) * p;
         const edge = x - step / 2;
         if (lower < end) tile(rectangle(edge, lower, step, end - lower), '#1d1918', .2, 'plaster');
