@@ -46,6 +46,9 @@ jobs:
       - uses: jdx/mise-action@v5
         with:
           install_args: node python uv
+      # Offline builders drop mise-action's MISE_TRUSTED_CONFIG_PATHS.
+      - name: Trust the checked-out toolchain for offline builds
+        run: mise trust .mise.toml
       - name: Install site dependencies
         run: mise exec node -- npm ci
       - name: Create a private directory for this build

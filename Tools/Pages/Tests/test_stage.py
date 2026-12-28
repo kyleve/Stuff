@@ -32,7 +32,9 @@ from Tools.InstallerKit.Examples.installer_update_fixtures import (
     catalog,
 )
 from Tools.Pages import stage as pages
+from Tools.repository import repository_root
 from Tools.Testing.workflows import load_workflows
+from Tools.Web.astro_site import resolve_mise
 
 
 CHECKOUT = "c" * 40
@@ -108,6 +110,23 @@ class PagesStagingTests(unittest.TestCase):
         return dict(line.split("=", 1) for line in self.result.read_text().splitlines())
 
     def test_workflow_builds_and_rechecks_one_complete_site(self):
+        # Start like mise-action on a fresh runner. Trust saved by ./setup or
+        # CircleCI would hide a missing setup step in the Pages workflow.
+        checkout = repository_root(__file__)
+        self.contexts.enter_context(
+            patch.dict(
+                os.environ,
+                MISE_CONFIG_DIR=str(self.root / "mise-config"),
+                MISE_STATE_DIR=str(self.root / "mise-state"),
+                MISE_TRUSTED_CONFIG_PATHS=str(checkout),
+            )
+        )
+        for command in self.commands:
+            if command[:3] == ["python3", "-m", pages.__name__]:
+                break
+            if command[:2] == ["mise", "trust"]:
+                subprocess.run([resolve_mise(), *command[1:]], cwd=checkout, check=True)
+
         published = catalog()
         where = self.add("where", "a" * 40)
         with (
