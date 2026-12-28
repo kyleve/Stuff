@@ -249,6 +249,22 @@ Search for **West 4** under **Wall**. The [upper recess](https://commons.wikimed
 
 Try **Export → Wallpaper → Phone** on either recess. The track depth is an estimate from [views along the platform](https://commons.wikimedia.org/wiki/File:West_4th_Street_Station_View_013.jpg). Choose **Plain tile** to keep the lettering on a simple wall. In **Export → Mosaic**, turn off **Include surrounding wall** for the lettering on its own.
 
+## Compare the Spring Street tablets
+
+Choose **Station library → Collections → Spring St · Sixth Avenue**. The **South end · Original** and **North end · Replacement** sit in the same C and E station. Compare the [fourteen pieces down the I](https://commons.wikimedia.org/wiki/File:Spring_Street_Station_Mosaic_Tile_002.jpg) with the [eleven in the lighter panel](https://commons.wikimedia.org/wiki/File:Spring_Street_Station_Mosaic_Tile_006.jpg) at the former Prince Street exit. **Downtown in 2018** shows [the leg of the R following the diagonal](https://commons.wikimedia.org/wiki/File:Spring_St_IND_td_%282018-11-07%29_09.jpg). The [IRT mosaic at Lafayette Street](https://commons.wikimedia.org/wiki/File:Spring_Street_Station_Mosaic_Tile_007.jpg) belongs to a different station on the 6.
+
+![Spring Street collection showing the original and replacement lettering side by side](docs/screenshots/spring-library.jpg)
+
+Open **Vandam in 2007**. White squares fill [three gaps on the left and the tip of the exit arrow](https://www.nycsubway.org/perl/show?73011). Type SPRING in **Wall → Plaque lettering** to restore the three letters. Clear it to bring the repairs back. **Directions → Exit tiles → Complete arrow** restores the point independently.
+
+At the underpass, the arrow and its destination share a sheet of blue glass. Edit the words in **Design**. Use **Frame** to switch between the [right arrow to uptown trains](https://commons.wikimedia.org/wiki/File:Spring_St_IND_td_%282018-11-15%29_19_-_Uptown_Trains.jpg) and the [left arrow to downtown trains](https://commons.wikimedia.org/wiki/File:Spring_St_IND_td_%282018-11-15%29_28_-_Downtown_Trains.jpg). The little SPRING above either arrow belongs to the wall.
+
+<img src="docs/screenshots/spring-repair.jpg" width="410" alt="Vandam Street exit with a white tile instead of the arrow point"> <img src="docs/screenshots/spring-uptown.jpg" width="410" alt="Uptown trains arrow below six editable SPRING tiles">
+
+In **Twin lights**, lower **Materials → Overhead light** to zero to see the blue band without the [diagonal reflections](https://commons.wikimedia.org/wiki/File:Spring_St_IND_td_%282018-11-05%29_03.jpg). To see more of the station, try **Gate in 2009 → Export → Wallpaper → Phone**. The threshold and the floor beyond it extend the [photographed entrance](https://www.nycsubway.org/perl/show?99850). The depth is an estimate.
+
+![Spring Street tablet below two reflected fixtures with Overhead light at ten percent](docs/screenshots/spring-lights.jpg)
+
 ## Compare Penn Station across the years
 
 Choose **Station library → Collections → 34 St · Penn Station**. The [1999 tablet](https://www.nycsubway.org/perl/show?692) has a single red border. On the [later tablet](https://commons.wikimedia.org/wiki/File:34th_Street_Penn_Station_Mosaic_Tile.jpg) a second black frame wraps around the red. Use **NYC archive → Eighth Avenue → 34 St-Penn Station** to compare each design with its photo.
