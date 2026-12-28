@@ -481,6 +481,11 @@ void test('a stenciled wall retains the relief of the tiles under the lettering'
     assert.deepEqual(ink.relief.data, blank.relief.data);
     assert.notDeepEqual(ink.pixels, blank.pixels);
     assert.equal(svg(sign, view, false), svg(plain, view, false));
+    // A fixture drawn over a stenciled surface hides its pigment.
+    // Cover all the marks with the wall to check the draw order.
+    const covered = { ...sign, tiles: [...sign.tiles.filter(t => t.stencil), ...plain.tiles] };
+    const behind = render(covered, view, 460, true);
+    assert.ok(behind.pixels.every((value, i) => value === blank.pixels[i]));
 });
 
 void test('the Concourse exit stays in two complete courses when the main lettering wraps', () => {

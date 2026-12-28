@@ -443,7 +443,10 @@ function paintTiles(
     for (const [id, first, end] of stencil) {
         const pigment = mosaic.tiles[id].rgb;
         for (let i = first; i < end; i++) {
-            if (mosaic.tiles[ids[i]]?.material !== 'wall') continue;
+            // Stencils leave the original surface ID in place. A
+            // higher ID belongs to a later piece, like the bench
+            // in front of a stain running down the wall at 46 St.
+            if (ids[i] > id || mosaic.tiles[ids[i]]?.material !== 'wall') continue;
             const x = view.x + (i % width + .5) * scale;
             const y = view.y + (Math.floor(i / width) + .5) * scale;
             const fleck = noise(x, y) + .62 * noise(x * 8, y * 8);
