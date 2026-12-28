@@ -21,8 +21,10 @@ _WorkflowLoader.add_implicit_resolver(
 )
 
 
+def parse_workflow(text):
+    return yaml.load(text, Loader=_WorkflowLoader)
+
+
 def load_workflows(*paths):
     root = repository_root(__file__)
-    return [
-        yaml.load((root / path).read_text(), Loader=_WorkflowLoader) for path in paths
-    ]
+    return [parse_workflow((root / path).read_text()) for path in paths]

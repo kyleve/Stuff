@@ -108,6 +108,20 @@ class ToolDiscoveryTests(unittest.TestCase):
             ["Tools.Reports.Tests.test_same", "Tools.New.Tests.test_same"],
         )
 
+    def test_only_a_successful_run_can_publish_fresh_passing_ids(self):
+        report = self.root / "passed.json"
+        path = "Tools/New/Tests/test_case.py"
+        self.write(path, PYTHON.replace("print(__name__)", "self.fail('broken')"))
+        self.command("--report", report, error="broken")
+        self.assertFalse(report.exists())
+        self.write(path, PYTHON)
+        self.command("--report", report)
+        self.assertEqual(
+            json.loads(report.read_text()),
+            ["Tools.New.Tests.test_case.Example.test_case"],
+        )
+        self.command("--report", report, error="File exists")
+
     def test_empty_group_or_checkout_and_missing_root_fail(self):
         self.command(error="No Python tool tests discovered")
         self.write("Tools/Empty/Tests/README.md", "No tests yet")

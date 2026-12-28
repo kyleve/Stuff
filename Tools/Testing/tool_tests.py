@@ -67,7 +67,7 @@ def python_suite(root, files):
     return suite, expected
 
 
-def run(root, files, *, list_only=False):
+def run(root, files, *, list_only=False, report=None):
     """Match one terminal result to every discovered case."""
     suite, expected = python_suite(root, files)
     if list_only:
@@ -96,20 +96,29 @@ def run(root, files, *, list_only=False):
     missing = set(files.values()) - {expected[name]["group"] for name in completed}
     if missing:
         raise ValueError(f"All Python tests skipped in {', '.join(sorted(missing))}")
+    if report is not None:
+        with report.open("x") as stream:
+            json.dump(passed, stream)
     return 0
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--group", action="append", help="Group to run (repeatable)")
-    parser.add_argument(
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument(
+        "--report",
+        type=Path,
+        help="Write the IDs of passing tests after a successful run",
+    )
+    output.add_argument(
         "--list", action="store_true", help="Print one JSON record per test"
     )
     args = parser.parse_args()
     root = repository_root(__file__)
     files = discover(root, args.group or ())
     try:
-        return run(root, files, list_only=args.list)
+        return run(root, files, list_only=args.list, report=args.report)
     except SystemExit as error:
         # An exit during import or a custom test run bypasses result accounting.
         if error.code:

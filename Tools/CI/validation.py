@@ -1,0 +1,95 @@
+"""Match this workflow's completed checks with CircleCI's actual job IDs."""
+
+import json
+from urllib.parse import urlencode
+from urllib.request import urlopen
+
+from Tools.circleci_pipeline import uuid
+
+
+# Unit and snapshot workers already stamp their JUnit files with job IDs.
+# The other jobs share small completion records alongside the native build.
+CHECKS = {
+    "lint-mac": {"lint-mac"},
+    "lint-web": {"lint-web", "lint-rules"},
+    "architecture": {"architecture"},
+    "models": {"models"},
+    "test-tools": {"test-tools", "fastlane"},
+    "test-macos": {"test-macos", "deployed-controller", "proposed-controller"},
+    "build-ios-tests": {"build-ios-tests"},
+    "test-web": {"test-web"},
+}
+VERIFIER = "verify-validation"
+JOBS = {*CHECKS, "test-ios", "snapshot", VERIFIER}
+GUARD = "Tools.CI.Tests.test_ci_workflows.CIWorkflowTests.test_full_validation"
+
+
+def read(url):
+    # This repository is public. Validation has no API credentials.
+    with urlopen(url, timeout=15) as response:
+        return json.load(response)
+
+
+def jobs(workflow, fetch=read):
+    """Follow the public job list. The caller bounds the whole verification."""
+    url = f"https://circleci.com/api/v2/workflow/{uuid(workflow)}/job"
+    page = fetch(url)
+    seen = set()
+    while True:
+        yield from page["items"]
+        token = page.get("next_page_token")
+        if token is None:
+            return
+        if not isinstance(token, str) or not token or token in seen:
+            raise ValueError("Invalid or repeated CircleCI job page token")
+        seen.add(token)
+        page = fetch(f"{url}?{urlencode({'page-token': token})}")
+
+
+def job_ids(items, verifier):
+    ids = {}
+    for item in items:
+        name = item["name"]
+        job = uuid(item["id"])
+        if name not in JOBS or name in ids or job in ids.values():
+            raise ValueError(f"Unexpected or duplicate CircleCI job {name} ({job})")
+        if name == VERIFIER:
+            if job != verifier or item["status"] != "running":
+                raise ValueError(f"Expected the current running verifier {verifier}")
+        elif item["status"] != "success":
+            raise ValueError(f"Expected success for {name}, found {item['status']}")
+        ids[name] = job
+    if JOBS - ids.keys():
+        raise ValueError(f"Missing CircleCI jobs: {sorted(JOBS - ids.keys())}")
+    return ids
+
+
+def verify(directory, items, native, *, workflow, verifier, commit, config):
+    ids = job_ids(items, verifier)
+    if native != {"units": ids["test-ios"], "snapshots": ids["snapshot"]}:
+        raise ValueError("Native reports do not belong to this workflow's jobs")
+
+    # A successful tools job alone could still have omitted the workflow tests.
+    report = directory / f"{ids['test-tools']}.json"
+    expected = {check for checks in CHECKS.values() for check in checks} | {report.name}
+    actual = {path.name for path in directory.iterdir()}
+    if actual != expected:
+        raise ValueError(
+            f"Missing or unexpected validation evidence: {sorted(actual ^ expected)}"
+        )
+    for name, checks in CHECKS.items():
+        for check in checks:
+            path = directory / check
+            if path.is_symlink() or path.read_text().split() != [
+                workflow,
+                ids[name],
+                commit,
+                config,
+            ]:
+                raise ValueError(f"Wrong attempt or revision for {check}")
+    passed = json.loads(report.read_text())
+    if report.is_symlink() or not isinstance(passed, list) or GUARD not in passed:
+        raise ValueError("The configuration check did not pass in this tools job")
+    print(
+        f"Verified {len(ids) - 1} jobs for {workflow} at {commit} with config {config}"
+    )

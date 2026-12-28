@@ -13,6 +13,7 @@ import xml.etree.ElementTree as ET
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from Tools.Apple import artifacts
+from Tools.CI import validation
 from Tools.repository import repository_root
 from Tools.Testing.grouped_tests import GroupedTestSuites
 from Tools.Testing.snapshot_shards import execution_partition, load_plan
@@ -119,19 +120,31 @@ def verify(root, build, commit, workflow):
         print(f"{worker} covered {len(expected)} groups in {count} cases")
     if jobs["units"] == jobs["snapshots"]:
         raise ValueError("Unit and snapshot results must come from different jobs")
+    return jobs
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("units", "snapshots", "verify"))
+    parser.add_argument("command", choices=("units", "snapshots", "verify", "full"))
     args = parser.parse_args()
     root = repository_root(__file__)
     build = root / "ci-test-build"
-    if args.command == "verify":
+    if args.command in ("verify", "full"):
         commit = subprocess.check_output(
             ["git", "rev-parse", "HEAD"], cwd=root, text=True
         ).strip()
-        verify(root, build, commit, os.environ["CIRCLE_WORKFLOW_ID"])
+        workflow = os.environ["CIRCLE_WORKFLOW_ID"]
+        native = verify(root, build, commit, workflow)
+        if args.command == "full":
+            validation.verify(
+                build / "checks",
+                validation.jobs(workflow),
+                native,
+                workflow=workflow,
+                verifier=os.environ["CIRCLE_WORKFLOW_JOB_ID"],
+                commit=commit,
+                config=os.environ["VALIDATION_CONFIG_SHA"],
+            )
         return
     job = os.environ["CIRCLE_WORKFLOW_JOB_ID"]
     if args.command == "units":

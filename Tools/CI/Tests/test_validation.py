@@ -1,0 +1,88 @@
+"""The workflow must fail if any successful-looking evidence belongs to another run."""
+
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from uuid import uuid4
+
+from Tools.CI import validation
+
+
+class ValidationTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.directory = Path(temp.name)
+        ids = {name: str(uuid4()) for name in validation.JOBS}
+        self.items = {
+            name: {"name": name, "id": job, "status": "success"}
+            for name, job in ids.items()
+        }
+        self.items[validation.VERIFIER]["status"] = "running"
+        self.workflow = str(uuid4())
+        self.verifier = ids[validation.VERIFIER]
+        self.native = {"units": ids["test-ios"], "snapshots": ids["snapshot"]}
+        for name, checks in validation.CHECKS.items():
+            for check in checks:
+                (self.directory / check).write_text(
+                    f"{self.workflow} {ids[name]} merge config\n"
+                )
+        self.passed = self.directory / f"{ids['test-tools']}.json"
+        self.passed.write_text(json.dumps([validation.GUARD]))
+
+    def verify(self, items):
+        validation.verify(
+            self.directory,
+            items,
+            self.native,
+            workflow=self.workflow,
+            verifier=self.verifier,
+            commit="merge",
+            config="config",
+        )
+
+    def test_current_verifier_and_successful_predecessors_across_pages(self):
+        url = f"https://circleci.com/api/v2/workflow/{self.workflow}/job"
+        items = list(self.items.values())
+        pages = {
+            url: {"items": items[:5], "next_page_token": "/+"},
+            f"{url}?page-token=%2F%2B": {"items": items[5:]},
+        }
+        self.verify(validation.jobs(self.workflow, pages.pop))
+        self.assertFalse(pages)
+        with self.assertRaisesRegex(ValueError, "repeated"):
+            list(
+                validation.jobs(
+                    self.workflow, lambda _: {"items": [], "next_page_token": "loop"}
+                )
+            )
+
+    def test_filtered_job_cancellation_and_mixed_attempts_cannot_pass(self):
+        items = list(self.items.values())
+        for name, changes in (
+            ("test-tools", {"status": "canceled"}),
+            ("snapshot", {"id": str(uuid4())}),
+            ("models", {"id": str(uuid4())}),
+            (validation.VERIFIER, {"id": str(uuid4())}),
+            ("architecture", {"name": "unexpected"}),
+        ):
+            with self.subTest(name), self.assertRaises(ValueError):
+                self.verify(
+                    [
+                        dict(item, **changes) if item["name"] == name else item
+                        for item in items
+                    ]
+                )
+        for incomplete in (items[1:], items + [items[0]]):
+            with self.assertRaises(ValueError):
+                self.verify(incomplete)
+
+    def test_green_jobs_still_need_a_passing_guard_and_both_controllers(self):
+        self.passed.write_text("[]")
+        with self.assertRaisesRegex(ValueError, "configuration check"):
+            self.verify(self.items.values())
+        self.passed.write_text(json.dumps([validation.GUARD]))
+        (self.directory / "deployed-controller").unlink()
+        with self.assertRaisesRegex(ValueError, "deployed-controller"):
+            self.verify(self.items.values())
