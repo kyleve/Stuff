@@ -6,7 +6,8 @@ import { trackBays, trackDetails, trackFoot, trackOpening } from './trackside.ts
 import { pennConduit, pennNumbers, tubeRail } from './penn.ts';
 import { broadwayPipe } from './broadway-pipe.ts';
 import { captionBays } from './caption-bays.ts';
-import { springConduit, vandamRepairs, vandamTile } from './spring-street.ts';
+import { springGate } from './spring-gate.ts';
+import { springConduit, springPoster, vandamRepairs, vandamTile } from './spring-street.ts';
 import { steinwayExit } from './steinway.ts';
 import { directory } from './directory.ts';
 import { benchFrame, benchRise } from './bench.ts';
@@ -70,6 +71,7 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
             drawWall(id, context, stripe.top);
             if (base?.kind === 'track') trackBays(context, base, curb);
             else stoneBase(context, pitch, curb, platform?.stone, view);
+            if (id === 'springGate' && view) springGate(context, paving, view);
             if (wall.vault) bays?.mountToVault?.(context, paving, wall.vault);
             panel?.draw(context);
             bench?.draw(context);
@@ -85,6 +87,7 @@ function drawWall(id: IndWall, context: WallContext, top: number) {
     if (id === 'pennRed') pennConduit(context, top);
     if ('fixture' in wall) tubeRail(context, pitch, !!wall.vault);
     if (wall.vault) vault(context, wall.vault);
+    if (id === 'springRight') springPoster(context);
     if (id === 'springVandam') vandamRepairs(context);
     if (id === 'springCharlton') springConduit(context, top);
     if ('badge' in wall) pennNumbers(context, wall.badge, wall.badgeRow);

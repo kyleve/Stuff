@@ -45,4 +45,39 @@ export const springWalls = {
             second: { course: 3.98, power: 1.09, slope: -.02, span: { center: -9, radius: 9.25 } },
         },
     }),
+    springRight: band('Spring St · Right arrow in 1999', 'https://www.nycsubway.org/perl/show?755', '#2a3678', 1, {
+        edge: '#14152e', bandSurface: 'glazed', glaze: '#eee6ec', sides: { left: 12, right: 3 }, above: 6.1, below: 3,
+        repeat: { badge: 'SPRING', plaques: [{ at: { before: 5 } }] },
+        vault: { height: 5.72, span: 14, offset: -1.22, finish: 'concrete', rib: 'flush' },
+        base: { kind: 'platform', courses: 12, frame: 'caption', stone: { granite: '#7f7069' } },
+        tubeHeight: 3.85, reflection: {
+            target: 'platform', main: { course: .346, power: 2.58, slope: .018, span: { center: 3, radius: 14 } },
+        },
+        illumination: {
+            ambient: .35,
+            key: { x: 6, y: 6, spreadX: 14.5, spreadY: 12.5, color: [.85, .88, .94] },
+            fill: { x: -20, y: -2.3, spreadX: 8.4, spreadY: 7.6, color: [.093, .018, .004] },
+        },
+    }),
+    springGate: band('Spring St · Gate in 2009', 'https://www.nycsubway.org/perl/show?99850', '#0c2c79', 1, {
+        edge: '#0c0e18', bandSurface: 'satin', glaze: '#d2d0c9', sides: { left: 21, right: 6 }, above: 7.6, below: 5,
+        repeat: { badge: 'SPRING', plaques: [{ at: { before: 3 } }] },
+        aboveBand: { bond: 'running', gap: 1 },
+        vault: { height: 5.1, span: 14, offset: .31, finish: 'iron' },
+        base: {
+            kind: 'platform', courses: 12, frame: 'caption', stone: { height: 2.3, granite: '#635e51' },
+            view: { distance: 41, paving: '#3d3831' },
+        },
+        tubeHeight: 3.7, reflection: {
+            target: 'platform', tint: [.9, .99, 1.1],
+            spot: { center: -3.16, course: 2.51, spreadX: 8.36, spreadY: 1.53, power: 1.17 },
+            porcelain: { course: 1.97, power: 1.21, slope: -.023 },
+        },
+        illumination: {
+            ambient: .058,
+            key: { x: 2, y: 3.25, spreadX: 20, spreadY: 5.3, color: [.716, .72, .717] },
+            fill: { x: -23, y: 2, spreadX: 2.63, spreadY: 4.8, color: [1.52, 1.55, 1.46] },
+            bounce: { x: -7, y: 12.8, spreadX: 20, spreadY: 6.9, color: [.168, .166, .179] },
+        },
+    }),
 };

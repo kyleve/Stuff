@@ -78,3 +78,15 @@ export function vandamRepairs({ sign, stencil }: WallContext) {
     mark([[-7.97, -.807], [-7.58, -.701], [-7.42, -.5], [-7.15, -.601], [-7.46, -.397],
         [-7.76, -.324], [-7.589, -.561], [-7.704, -.701]], '#998c7c');
 }
+
+// Only the right edge of the dark poster survives in the 1999 view.
+// https://www.nycsubway.org/perl/show?755
+export function springPoster({ sign, tile, overhang }: WallContext) {
+    const right = sign.x - 11.54 * pitch;
+    const y = sign.y + 2.55 * pitch;
+    const box = (inset: number) => rectangle(right - (15 - inset) * pitch, y + inset * pitch,
+        (15 - 2 * inset) * pitch, (11.3 - 2 * inset) * pitch);
+    overhang(box(0), '#46413c', .53, { kind: 'upright', reach: .4 * pitch });
+    tile(box(.064), '#a7998b', .71, 'plaster');
+    tile(box(.21), '#2e2438', .78, 'plaster');
+}

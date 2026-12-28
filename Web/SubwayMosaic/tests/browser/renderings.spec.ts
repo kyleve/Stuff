@@ -124,6 +124,8 @@ renderings('IND Spring Street', {
     springNorth: 'mosaic/Spring St · North end · Replacement',
     springCharlton: 'mosaic/Spring St · Downtown in 2018',
     springVandam: 'mosaic/Spring St · Vandam in 2007',
+    springRight: 'mosaic/Spring St · Right arrow in 1999',
+    springGate: 'mosaic/Spring St · Gate in 2009',
 });
 
 renderings('IND Penn Station', {

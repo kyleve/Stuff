@@ -22,4 +22,14 @@ export const springStreet = [
         wear: .22, grout: '#766862', gloss: .63, light: .33,
         colors: { field: '#181b34', outer: '#2e307e', letter: '#aaa6a3' },
     }, 'White squares interrupt the blue band twice. They also replace three letters on the left and the point of the Vandam Street arrow. Edit the plaque or choose a complete arrow to restore them.'),
+    study('A33', 'Spring St · Right arrow in 1999', subwayPhoto(755), {
+        ...original, background: 'springRight', ...exit('SPRING', 'right'),
+        wear: .21, grout: '#c2b9b2', gloss: .42, light: .409,
+        colors: { field: '#221c34', outer: '#283274', letter: '#d6cecb' },
+    }, 'Five white squares separate the small SPRING on the left from the name tablet. The arrow below points right. The brightest reflections sit on the upper rim.'),
+    study('A33', 'Spring St · Gate in 2009', subwayPhoto(99850), {
+        ...original, background: 'springGate', ...exit('SPRING', 'left'),
+        wear: .21, grout: '#625e54', gloss: .53, light: .27,
+        colors: { field: '#0b182e', outer: '#122c6d', letter: '#a7a59f' },
+    }, 'Three white tiles separate the tablet and the plaque beside the gate. The arrow points left. A taller crop reveals the threshold and the round holes in the stone base.'),
 ];
