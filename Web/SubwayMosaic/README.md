@@ -176,7 +176,15 @@ Open **Collections → Concourse Line**. Start on the [lower level at 145 St](ht
 
 ![Concourse Line library with the platform names, the short 155 caption and the three 161 St stairway mosaics](docs/screenshots/bronx.jpg)
 
-At [170 St](https://commons.wikimedia.org/wiki/File:IND_170th_Street_Mosaic.jpg), compare the white frame around the name with the [orange double arrow](https://commons.wikimedia.org/wiki/File:170th_Street_Station_02.jpg) on the stairs. Choose **Design → Frame** to point the stairway arrow left, right or both ways. The double arrow uses larger pieces and fills four courses of brick. **Materials → Gloss** controls how the individual pieces reflect light.
+At **167 St**, compare the [McClellan Street exit](https://commons.wikimedia.org/wiki/File:Reopening_of_167_St_on_the_B,_D_lines_(46701858951).jpg) with the [six-seat bench](https://commons.wikimedia.org/wiki/File:Reopening_of_167_St_on_the_B,_D_lines_(46701858381).jpg). The orange band steps down beside the small 167 on one wall and runs straight above the seats on the other. In **Wall**, search for **167 St** and choose [Stepped band in 1999](https://www.nycsubway.org/perl/show?835). Enter up to four characters in **Plaque lettering** to change both small numbers. **Design** and **Directions** still control the name and exit separately.
+
+<img src="docs/screenshots/concourse-bench.jpg" width="410" alt="The six-seat bench below the 167 St tablet, with four choices of wall"> <img src="docs/screenshots/concourse-plaques.jpg" width="410" alt="Example edit with NYC1 on both sides of 167 St at different heights under the stepped band">
+
+At **170 St**, the [171st Street exit](https://www.nycsubway.org/perl/show?841) points left. The [170th Street exit](https://commons.wikimedia.org/wiki/File:IND_170th_Street_Mosaic.jpg) points right. Count the upright white tiles between the two square corners above the name. Thirty fit across the dark field. On the [wall under the vault](https://www.nycsubway.org/perl/show?90168), look for a second, smaller 170 and the reflections on either side of the name.
+
+![The 170 St tablet with the left arrow to 171st Street and its Directions controls](docs/screenshots/concourse-arrow.jpg)
+
+At the same station, compare the white frame around the name with the [orange double arrow](https://commons.wikimedia.org/wiki/File:170th_Street_Station_02.jpg) on the stairs. Choose **Design → Frame** to point the stairway arrow left, right or both ways. The double arrow uses larger pieces and fills four courses of brick. **Materials → Gloss** controls how the individual pieces reflect light.
 
 In **NYC archive → Concourse Line**, select **174-175 Sts**. Both names stay on the platform tablet. The black squares below point to different streets. Scroll down to compare the [east side](https://commons.wikimedia.org/wiki/File:174th–175th_Streets_IND_Concourse;_East_Side_Mosaic.jpg) and [west side](https://commons.wikimedia.org/wiki/File:174th–175th_Streets_IND_Concourse;_West_Side_Mosaic.jpg) of the Grand Concourse. In these views the amber stripe touches the east side sign. Plain white tile surrounds the west side sign.
 
@@ -398,7 +406,7 @@ The [wall catalog](src/mosaic/walls/catalog.ts) links each design to a photograp
 
 The mosaic library spans the three subway eras and includes an imagined Coney Island wall. Compare the warm lettering on Astor Place, the two lines at Eastern Pkwy and the square IND grid at Steinway St. The frames interpret the period designs, and each photo shows the particular platform that inspired it. In the 81 St example, replace both lines with your own words. The IND lettering, museum arrow and monarch stay in place.
 
-Zoom in on the white tiles above the name. Under **Materials**, try **Station** light and move **Gloss** from zero to full. The fluorescent reflection bends across the glazed faces and breaks at the matte grout. Switch to **Studio** to see the raised edges in softer light. Both environments keep your colors and individually painted pieces.
+Zoom in on the white tiles above the name. Under **Materials**, try **Station** light and move **Gloss** from zero to full. The fluorescent reflection bends across the glazed faces and breaks at the matte grout. In the [46 St photograph](https://commons.wikimedia.org/wiki/File:IND_Queens_Boulevard_46th_Street_Mosaic.jpg), follow the highlight from the white wall onto the smaller black pieces. Move **Overhead light** to zero to remove the fluorescent streak and back to 10% to restore the default. Switch to **Studio** to see the raised edges in softer light. Both environments keep your colors and individually painted pieces.
 
 ![46 St in Station lighting with Overhead light at 10% in Materials](docs/screenshots/materials.jpg)
 
