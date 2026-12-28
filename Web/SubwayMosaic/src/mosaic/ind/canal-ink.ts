@@ -1,4 +1,5 @@
 import { rectangle, type Polygon } from '../../rendering/geometry.ts';
+import { crosstownInk } from './crosstown-ink.ts';
 import { curve } from './print-curves.ts';
 
 // On both sides of the joint the new C has a short horizontal
@@ -29,5 +30,11 @@ export function canalInk(key: string): Polygon[] | undefined {
         case 'L': return [[
             [.276, .183], [.4, .183], [.4, .71], [.726, .71], [.726, .813], [.276, .813],
         ]];
+    }
+    // Fit other names to this smaller inscription. The older fired
+    // capitals give each bowl of B its own selectable path, with no
+    // extra stroke buried at the join.
+    if (/^[A-Z]$/.test(key)) {
+        return crosstownInk(key)?.map(path => path.map(([x, y]) => [.5 + .76 * (x - .5), .5 + .765 * (y - .5)]));
     }
 }
