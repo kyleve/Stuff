@@ -142,6 +142,12 @@ Open **46 St · Patched exit** and choose **Directions → Exit tiles → Center
 
 Compare **46 St · 46 St left** with **46 St · Bench in 2007**. The [earlier view](https://commons.wikimedia.org/wiki/File:46th_Street_Station_by_David_Shankbone.jpg) shows the pale pipe and low strips across the seat. Edit the station name to change the smaller lettering behind the pipe. Poster paper is left blank. Turn off **Include surrounding wall** in **Export** to keep only the tablet, directions and any artwork.
 
+Search for **Steinway St**. In [34 Av right](https://commons.wikimedia.org/wiki/File:Steinway_Street_Station_Mosaic_Tile_001.jpg) the conductor’s striped 8-Car R160 board sits just above the name. Compare the [left arrow](https://commons.wikimedia.org/wiki/File:Steinway_Street_Station_Mosaic_Tile_002.jpg) on the other wall. Choose **Design → Frame → IND · Steinway Street** to try the fitted capitals on a different name.
+
+<img src="docs/screenshots/steinway-board.jpg" width="410" alt="The striped 8-Car R160 board above STEINWAY ST with the right arrow below"> <img src="docs/screenshots/steinway-platform.jpg" width="410" alt="The left arrow in the 2009 view with One tile right selected in Directions">
+
+Open **Steinway St · 2009 platform**. Use **Directions → Exit tiles** to move the left arrow one square between the [1998](https://www.nycsubway.org/perl/show?1057) and [2009](https://www.nycsubway.org/perl/show?107681) positions. In **Wall**, switch to **1998 vault** to see the wider gap before the smaller names. Edit the main name and those two change with it. **1999 repair** shows [eleven columns of lighter tile](https://www.nycsubway.org/perl/show?1058) cutting through both black edges of the band.
+
 **Design → Frame** includes both the large name tablet and the small captions repeated along IND walls. At [Queens Plaza](https://commons.wikimedia.org/wiki/File:IND_Queens_Boulevard_Queens_Plaza_Tile_Caption.jpg), each letter is separated by a blank square. At [Elmhurst Avenue](https://commons.wikimedia.org/wiki/File:Elmhurst_Avenue_-_City_Hospital_Mosaic-2.jpg) the [hospital stencil](https://forgotten-ny.com/2015/12/elmhurst-hospital-subway-sign/) belongs to the wall beside the Britton Avenue exit. Choose the other Elmhurst wall for plain tile there.
 
 Compare the [small two-line 7 Av plaque](https://commons.wikimedia.org/wiki/File:7th_Avenue_53rd_Street_Station_001.jpg) with Fifth Avenue’s [pale lower wall](https://commons.wikimedia.org/wiki/File:5th_Avenue_-_53rd_Street_Station_002.jpg) and [red upper wall](https://commons.wikimedia.org/wiki/File:5th_Av–53rd_St_IND_td_%282018-08-16%29_15.jpg). **IND · Mixed-case ribbon** turns the same uppercase input into title case. Each letter gets a glazed tile cut to its width.
@@ -154,7 +160,17 @@ Earlier shared designs keep their original letter spacing and tile numbering so 
 
 Choose **IND mezzanines** in the station library or the NYC archive. At [65 St](https://commons.wikimedia.org/wiki/File:Manhattan_%26_Brooklyn_Mosaic_at_65th_Street_Queens_Blvd-2.jpg), four rows of glass spell AND beside the six-row BROOKLYN. On the [other panel](https://www.nycsubway.org/perl/show?1015), AND ends the first line. Searching the library for **Brooklyn** finds the arrow. The archive lists the installation at 65 St in Queens.
 
-<img src="docs/screenshots/mezzanine-library.jpg" width="410" alt="Two directions at 65 St, the Woodhaven exit and three green street arrows"> <img src="docs/screenshots/court-archive.jpg" width="410" alt="Court Square selected among six stops in the IND mezzanines archive">
+<img src="docs/screenshots/mezzanine-library.jpg" width="410" alt="Three Steinway stair views above the 65 St and Woodhaven arrows"> <img src="docs/screenshots/court-archive.jpg" width="410" alt="Court Square selected among seven stops in the IND mezzanines archive">
+
+Compare [MANHATTAN AND BROOKLYN at Steinway](https://www.nycsubway.org/perl/show?130079) with the same words at 65 St. Both inscriptions fit twelve wall squares. At Steinway, the two Ts share a stroke across the top.
+
+<img src="docs/screenshots/steinway-manhattan.jpg" width="410" alt="Steinway’s left arrow beside the grille, with both lines editable"> <img src="docs/screenshots/steinway-stairs.jpg" width="410" alt="JAMAICA above a staircase, with the Steinway choices under Wall">
+
+Open [Steinway St · Jamaica](https://www.nycsubway.org/perl/show?130080) and try **Paint single tiles**. In **Wall**, search for **Steinway** and switch between **Jamaica close-up** and **Jamaica stairwell**. The wide view includes the diagonal course beside the stairs, the rail fixed to the wall and the painted post out on the landing. A [second staircase](https://www.nycsubway.org/perl/show?161452) helped establish their relative heights. The posters, unseen edge of the grille and lower steps are illustrative.
+
+In **Export**, clear **Include surrounding wall** to keep just the glass and your paint.
+
+<img src="docs/screenshots/steinway-export.jpg" width="560" alt="The export preview retains the yellow and turquoise pieces in the J with the stairs removed">
 
 The [Woodhaven arrow](https://www.flickr.com/photos/paul_lowry/54163796303/) shares the top line with two streets. Edit the subtitle to fill the width below it. At [Greenpoint Avenue](https://commons.wikimedia.org/wiki/File:Greenpoint_Av_mezzanine_vc.jpg), move **Materials → Overhead light** to see the twin tubes and their reflections change together.
 
