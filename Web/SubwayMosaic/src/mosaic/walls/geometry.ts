@@ -263,6 +263,9 @@ export interface WallContext extends WallSubject {
     // Painted remnants continue over grout without a bevel of their own.
     stencil: (shape: Polygon, color: string) => void;
     white: string;
+    // A swatch replaces every era of white tile, even when the
+    // station photograph gives the new panels their own glaze.
+    customWall?: string;
 }
 
 export function disc(x: number, y: number, r: number) {

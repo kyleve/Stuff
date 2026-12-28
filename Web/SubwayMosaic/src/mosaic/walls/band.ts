@@ -1,3 +1,4 @@
+import type { ChurchPassage } from './church-catalog.ts';
 import type { Partition } from './canal-partition.ts';
 import type { TrackBays } from './trackside.ts';
 import type { PlatformView } from './perspective.ts';
@@ -20,6 +21,7 @@ type Platform = {
     frame?: 'caption' | 'wall';
     stone?: PlatformStone;
     directory?: Directory;
+    church?: ChurchPassage;
 } & (
     | { bench?: Bench; view?: PlatformView; stairs?: never }
     | { stairs: Underpass; view: PlatformView; bench?: never }

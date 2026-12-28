@@ -170,7 +170,7 @@ export function layWall(wall: Wall, design: Design, context: WallContext, place:
     const right = crop.x + crop.width;
     const id = backgroundFor(design);
     const { surface } = wallInfo(design);
-    const replacement = design.colors?.wall ? undefined : wall.replacement;
+    const replacement = context.customWall ? undefined : wall.replacement;
     const extend = id === 'broadway' && design.tablet === 'panel';
     // The Roman brick vault, elevated platform and period scenes each
     // draw their own surface to the edge of the crop.

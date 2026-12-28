@@ -79,7 +79,7 @@ function bend({ sign, tile, overhang, bounds }: WallContext, bottom: number) {
 // narrow upper bricks and the older, duller purple show between the
 // two runs. Move the right boundary out with a longer inscription.
 // https://www.nycsubway.org/perl/show?761
-function retile({ sign, bounds, crop, tile, overhang, stencil }: WallContext, bottom: number) {
+function retile({ sign, bounds, crop, tile, overhang, stencil, customWall }: WallContext, bottom: number) {
     const left = Math.floor((Math.min(sign.x, bounds.x) - sign.x) / p) - 5;
     const right = Math.round((Math.max(sign.x + sign.width, bounds.x + bounds.width) - sign.x) / p) + 12;
     const last = Math.min(bottom, crop.y + crop.height);
@@ -94,7 +94,7 @@ function retile({ sign, bounds, crop, tile, overhang, stencil }: WallContext, bo
         const patch = (j: number, h: number, color: string) =>
             tile(rectangle(x, sign.y + j * p, p, h * p), color, 0, j < top || j >= end ? white : stripe);
         for (let j = -10; sign.y + j * p < last; j++) {
-            if (j < top || j >= end) patch(j, 1, '#e4e2ef');
+            if (j < top || j >= end) patch(j, 1, customWall ?? '#e4e2ef');
         }
         patch(top, .5, '#0e0814');
         patch(end - .5, .5, '#0e0814');

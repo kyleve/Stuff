@@ -904,6 +904,27 @@ void test('Hudson Terminal fits the word AND on one square and keeps the letters
     assert.match(svg(retiled, framing(retiled, true), true), /stroke="#cdc7d6"/);
 });
 
+void test('a custom wall color reaches both sides of the Hudson Terminal repair', () => {
+    const preset = stations.find(s => s.design.background === 'hudsonRetile')!.design;
+    const { tiles, width } = compose({ ...preset, colors: { wall: '#00ff00' } });
+    const replacements = tiles.filter(t => t.wallSurface === 'satin');
+    assert.ok(replacements.some(t => t.x < 0) && replacements.some(t => t.x > width));
+    assert.ok(replacements.every(t => t.rgb[1] > 240));
+});
+
+void test('the wire in the church passage keeps its position and finish in taller exports', () => {
+    const preset = stations.find(s => s.design.background === 'churchWire')!.design;
+    const wire = (height: number) => {
+        const mosaic = compose(preset, { margin: 0, exact: { width: 2048, height } });
+        // A wire drops from the sixth joint to the curb. Frame the
+        // same small area below the letters in both compositions.
+        const pitch = mosaic.wallTile.width;
+        const view = { x: 5 * pitch, y: 5 * pitch, width: pitch, height: pitch };
+        return render(mosaic, view, 192, true).pixels;
+    };
+    assert.deepEqual(wire(745), wire(915));
+});
+
 void test('unequal caption lines cover their full backing with aligned printable squares', () => {
     const sample = stations.find(s => s.name === 'Elmhurst Av · Tile caption')!.design;
     const mosaic = compose({ ...sample, line2: 'AVE' });

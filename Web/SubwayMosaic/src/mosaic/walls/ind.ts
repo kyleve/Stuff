@@ -97,6 +97,7 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
             if (view) mezzanine?.draw(context, view);
             partition?.recess(context);
             drawWall(id, context, stripe.top, horizon);
+            if (platform?.church) churchPassage(context, curb, platform.church);
             if (partition) partition.draw(context);
             else if (tracks) tracks.draw(context);
             else stoneBase(context, pitch, curb, platform?.stone, view);
@@ -116,7 +117,6 @@ function drawWall(id: IndWall, context: WallContext, top: number, horizon?: numb
     if (id === 'pennRed') pennConduit(context, top);
     if ('fixture' in wall) tubeRail(context, pitch, !!wall.vault);
     if (wall.vault) vault(context, wall.vault, horizon);
-    if (id === 'churchWire' || id === 'churchEyes') churchPassage(context, id === 'churchWire');
     if (id === 'springRight') springPoster(context);
     if (id === 'springVandam') vandamRepairs(context);
     if (id === 'springCharlton') springConduit(context, top);

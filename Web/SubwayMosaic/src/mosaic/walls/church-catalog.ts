@@ -5,20 +5,22 @@ import { band } from './band.ts';
 // https://www.nycsubway.org/perl/show?760
 // https://www.nycsubway.org/perl/show?813
 // https://www.nycsubway.org/perl/show?814
-const passage = {
+export type ChurchPassage = 'conduit' | 'eyes';
+
+const passage = (church: ChurchPassage) => ({
     rows: 1, grid: 'halfRow', beside: .5, edge: '#160f1c', glaze: '#ede8ee',
     surface: { surface: 'satin', grout: [211, 210, 221] },
     bandSurface: 'satin', tubeHeight: 4.6, above: 3.34, below: 3.63,
     vault: { height: 2.44, span: 13.38, offset: -2.57, finish: 'concrete', rib: 'flush' },
     base: {
-        kind: 'platform', courses: 13, frame: 'caption', stone: { height: 1.13, granite: '#747072' },
+        kind: 'platform', church, courses: 13, frame: 'caption', stone: { height: 1.13, granite: '#747072' },
         view: { distance: 51, paving: '#83796b' },
     },
-} as const;
+} as const);
 
 export const churchWalls = {
     churchWire: band('World Trade Center · Passage in 1998', 'https://www.nycsubway.org/perl/show?760', '#211734', 0, {
-        ...passage, sides: { left: 3.39, right: 9.27 },
+        ...passage('conduit'), sides: { left: 3.39, right: 9.27 },
         reflection: {
             target: 'platform', tint: [1.092, .938, .451],
             main: { course: 4.47, slope: -.215, power: 4.54, heightScale: .666, span: { center: 12.85, radius: 3.91 } },
@@ -32,7 +34,7 @@ export const churchWalls = {
         },
     }),
     churchEyes: band('World Trade Center · Passage in 1999', 'https://www.nycsubway.org/perl/show?813', '#170e2d', 0, {
-        ...passage, sides: 8.25, glaze: '#e9e8ef', edge: '#130e26',
+        ...passage('eyes'), sides: 8.25, glaze: '#e9e8ef', edge: '#130e26',
         reflection: {
             target: 'platform', tint: [1.139, 1.012, .655],
             main: { course: 3.22, slope: .114, power: .654, heightScale: .648, span: { center: -13.69, radius: 4.56 } },

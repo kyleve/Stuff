@@ -356,7 +356,8 @@ export function compose(design: Design, frame: ExportFrame = {}, includeWall = t
     const wall: Tile[] = [];
     const backdrop = placer(wall, colors, design, 'wall');
     layWall(pattern, design, {
-        ...subject, fixture, solid: !tablet.beds, area: pattern.area, crop: wallCrop(mosaic), white: colors.wall,
+        ...subject, fixture, solid: !tablet.beds, area: pattern.area, crop: wallCrop(mosaic),
+        white: colors.wall, customWall: design.colors?.wall,
         tile(shape, color, elevation, finish) {
             const surface = typeof finish === 'object' ? finish.surface : finish;
             const piece = backdrop(shape, 'wall', elevation, undefined, { color, surface });

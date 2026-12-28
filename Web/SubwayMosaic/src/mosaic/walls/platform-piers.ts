@@ -50,17 +50,6 @@ export function platformPiers(
             metal(disc(p[0] - side * .25 * r, p[1] - .39 * r, r * .42), '#94a597', 1.7);
         };
 
-        // The shoe meets the paving slightly closer than the side
-        // plate. The contact shadow follows the projecting foot.
-        const toe = 2.19;
-        if (signPlate !== 'enamel') overhang([at(0, 0, 2.32), at(0, 0), at(width, 0), at(width, toe), at(0, toe), at(0, toe, 2.32)],
-            '#0a1916', 1.1, { kind: 'ledge', reach: pitch * .27, floor: foot });
-        const flank = side > 0 ? '#45695a' : '#4d695b';
-        plate(0, 0, 2.32, height, '#122624');
-        plate(.08, .09, 2.13, height - .13, flank);
-        plate(.1, 0, 2.1, toe + .17, '#204738');
-        plate(.08, height - 5.47, 2.13, 5.45, '#67776d');
-        plate(.07, .07, .09, height - .07, '#788b78');
         // Both CHMBRS plates face the track. Their narrow black
         // capitals sit between the two rows of rivets on gray steel.
         if (signPlate === 'enamel') {
@@ -78,6 +67,18 @@ export function platformPiers(
             chambersPlate(context, x, sign.y - 5.58 * pitch, w, text || badge);
             return;
         }
+
+        // The shoe meets the paving slightly closer than the side
+        // plate. The contact shadow follows the projecting foot.
+        const toe = 2.19;
+        overhang([at(0, 0, 2.32), at(0, 0), at(width, 0), at(width, toe), at(0, toe), at(0, toe, 2.32)],
+            '#0a1916', 1.1, { kind: 'ledge', reach: pitch * .27, floor: foot });
+        const flank = side > 0 ? '#45695a' : '#4d695b';
+        plate(0, 0, 2.32, height, '#122624');
+        plate(.08, .09, 2.13, height - .13, flank);
+        plate(.1, 0, 2.1, toe + .17, '#204738');
+        plate(.08, height - 5.47, 2.13, 5.45, '#67776d');
+        plate(.07, .07, .09, height - .07, '#788b78');
         // Looking into the channel we see the recessed web, a
         // shaded return and a bevel catching the overhead lamps.
         front(0, 0, width, height, '#28393b');

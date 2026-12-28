@@ -1,5 +1,6 @@
 import { random, rectangle, type Point } from '../../rendering/geometry.ts';
 import { disc, indSquare as p, type WallContext } from './geometry.ts';
+import type { ChurchPassage } from './church-catalog.ts';
 import { oculus } from './oculus.ts';
 
 // Four white squares separate each eye from the sign. Leave room
@@ -18,7 +19,7 @@ function margins({ sign, bounds }: WallContext) {
 // The junction box is still present in April. The horizontal
 // conduit and a length of wire hanging from it have disappeared.
 // https://www.nycsubway.org/perl/show?760
-export function churchPassage(context: WallContext, wired: boolean) {
+export function churchPassage(context: WallContext, curb: number, detail: ChurchPassage) {
     const { sign, crop, tile, overhang } = context;
     const { left, right, y } = margins(context);
     const top = sign.y;
@@ -27,7 +28,7 @@ export function churchPassage(context: WallContext, wired: boolean) {
         tile(rectangle(x + u * p, top + v * p, w * p, h * p), color, lift, 'plaster');
     part(-.15, -3.36, .22, 2.44, '#443e47');
     part(-.1, -3.33, .095, 2.39, '#989094');
-    if (!wired) {
+    if (detail === 'eyes') {
         tile(disc(x, top - 1.25 * p, .204 * p), '#55474a', .63, 'plaster');
         tile(disc(x - .068 * p, top - 1.26 * p, .109 * p), '#d4c4b9', .82, 'plaster');
         oculus(context, left, y, 'left');
@@ -48,9 +49,11 @@ export function churchPassage(context: WallContext, wired: boolean) {
                 [start, base + (b + h) * p]], color, .76, 'plaster');
         }
     };
-    pipe(across, -.83, 0, -.83);
+    // The surface texture depends on the endpoints. Cut fixed lengths
+    // outwards from the box so a larger export adds complete runs.
+    for (let u = 0; u > across; u -= 12) pipe(u - 12, -.83, u, -.83);
     pipe(0, -.83, clamp, -1.89);
-    pipe(clamp, -1.89, end, -1.89);
+    for (let u = clamp; u < end; u += 12) pipe(u, -1.89, u + 12, -1.89);
     for (const u of [-.65, .48, clamp - .11]) {
         const v = u > 1 ? -1.93 : -.906;
         part(u, v, .19, .34, '#504a4f', .8);
@@ -65,8 +68,7 @@ export function churchPassage(context: WallContext, wired: boolean) {
     for (const u of [-.33, .33]) tile(disc(x + u * p, top - 1.11 * p, .062 * p), '#645e61', 1.29, 'plaster');
     for (const [u, color] of [[clamp, '#4a3939'], [clamp + .041, '#fcf9c9']] as const) {
         part(u, -1.94, .046, 1.94, color);
-        const bottom = (crop.y + crop.height - top - sign.height) / p;
-        if (bottom > 0) part(u, sign.height / p, .046, bottom, color);
+        part(u, sign.height / p, .046, (curb - top - sign.height) / p, color);
     }
 
     const roll = random(760);
