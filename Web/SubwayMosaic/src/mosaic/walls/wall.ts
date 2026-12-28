@@ -8,6 +8,7 @@ import { pierWall } from './bushwick.ts';
 import { dualArea, dualWall } from './dual.ts';
 import { indSquare, passagePitch, wallTile, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 import { fifthAvenue } from './fifth.ts';
+import { lizardWall } from './lizard.ts';
 import { museumWall } from './museum.ts';
 import { jamaica } from './jamaica.ts';
 import { indWalls } from './ind-catalog.ts';
@@ -63,6 +64,7 @@ export function stationWall(design: Design, subject: WallSubject): Wall {
         };
     }
     switch (id) {
+        case 'museumLizard': return lizardWall(subject);
         case 'museum': case 'museumKiwi': case 'museumBand': return museumWall(id, subject);
         case 'fifthLower': case 'fifthUpper': return fifthAvenue(design, subject);
         case 'jamaicaPlatform': return jamaica(subject);

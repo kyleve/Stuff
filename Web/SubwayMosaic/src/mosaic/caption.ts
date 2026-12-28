@@ -41,7 +41,7 @@ function museumNumber(key: string): Polygon[] | undefined {
 }
 
 function mark(key: string, design: Design) {
-    if (design.tablet === 'indMuseum') {
+    if (design.tablet === 'indMuseum' || design.tablet === 'indMuseumNumber') {
         const numeral = museumNumber(key);
         if (numeral) return numeral;
     }

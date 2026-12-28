@@ -61,7 +61,10 @@ export function framing(mosaic: Mosaic, wall: boolean, preview?: Preview): View 
     if (preview && !mosaic.frame.exact) {
         const compact = preview === 'compact';
         const aspect = compact ? 1.8 : 2.9;
-        const width = Math.max(compact ? 112 : 145, box.width + 12, (box.height + 10) * aspect);
+        // Single-course number tiles can occupy just two squares.
+        // Fit the caption and its surroundings to the available preview.
+        const minimum = indForm(mosaic.design.tablet) === 'squares' ? 0 : compact ? 112 : 145;
+        const width = Math.max(minimum, box.width + 12, (box.height + 10) * aspect);
         const height = width / aspect;
         return { x: cx - width / 2, y: cy - height / 2, width, height };
     }

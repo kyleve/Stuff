@@ -47,6 +47,7 @@ const indTablets = {
     indUnruled: 'IND · Suffix without rule',
     indOpen: 'IND · Spaced exit words',
     indCaption: 'IND · Tile caption',
+    indMuseumNumber: 'IND · Museum numerals',
     indMarker: 'IND · Trackside plaque',
     indRibbon: 'IND · Mixed-case ribbon',
     indFramed: 'IND · Framed caption',
@@ -88,7 +89,7 @@ export function indForm(id?: Tablet) {
     switch (id) {
         case 'indName': case 'indConcourse': case 'indSoldier': case 'indMixed': case 'indUnruled': case 'indOpen': return 'name';
         case 'indMuseum': case 'indMuseumGlass': return 'museum';
-        case 'indCaption': case 'indFramed': case 'indSpaced': return 'squares';
+        case 'indCaption': case 'indMuseumNumber': case 'indFramed': case 'indSpaced': return 'squares';
         case 'indMarker': return 'marker';
         case 'indRibbon': return 'ribbon';
         case 'indGuideLeft': case 'indGuideRight': return 'guide';
@@ -255,6 +256,7 @@ export const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,'-&!/·";
 // should follow the user from cream museum tile to City Hall brick.
 const wallGlazes: Partial<Record<Background, string>> = {
     museum: '#efe9d9', museumKiwi: '#eee2d7', museumBand: '#efe9d9',
+    museumLizard: '#e9dbcf',
     stairHall: '#e7ddcc',
     fifthLower: '#e6ddcf', fifthUpper: '#a6291f',
     jamaicaPlatform: '#d1c2a7', jamaicaPassage: '#d6c6b9', lostMott: '#dccdb2',

@@ -24,6 +24,7 @@ export const backgrounds = {
     cypress: { title: 'Cypress Av', photo: subway + '88860' },
     museum: { title: '81 St · Museum', photo: commons + '81_Street_wall_vc.jpg' },
     museumKiwi: { title: '81 St · Kiwi', photo: commons + 'For_Want_of_a_Nail_134.jpg' },
+    museumLizard: { title: '81 St · Lizard', photo: commons + 'For_Want_of_a_Nail_098.jpg' },
     museumBand: { title: '81 St · Blue band', photo: commons + '81st_Street_Museum_of_Natural_History_Mosaic_Tile_005.jpg' },
     ...indWalls,
     stairHall: { title: 'Grand Concourse · Stairwell', photo: commons + 'Bedford_Pk_Blvd_IND_td_(2019-03-29)_04.jpg' },
