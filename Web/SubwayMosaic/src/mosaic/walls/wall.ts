@@ -7,6 +7,7 @@ import { canarsieWall, trackWall } from './canarsie.ts';
 import { pierWall } from './bushwick.ts';
 import { dualArea, dualWall } from './dual.ts';
 import type { Wall, WallContext, WallSubject } from './geometry.ts';
+import { fifthAvenue } from './fifth.ts';
 import { jamaica } from './jamaica.ts';
 import { passagePitch } from '../ind-guide.ts';
 import { indSquare } from '../ind-tablet.ts';
@@ -62,6 +63,7 @@ export function stationWall(design: Design, subject: WallSubject): Wall {
         };
     }
     switch (id) {
+        case 'fifthLower': case 'fifthUpper': return fifthAvenue(design, subject);
         case 'jamaicaPlatform': return jamaica(subject);
         case 'jamaicaPassage': return { area: bounds, grid: 'upright', pitch: passagePitch };
         case 'bushwickPier': return pierWall(subject);

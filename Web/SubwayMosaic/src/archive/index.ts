@@ -35,7 +35,7 @@ function tradition({ design }: Entry) {
     if (design.tablet === 'viaduct' || design.tablet === 'enamel' || design.tablet === 'serifEnamel' || design.tablet === 'pillar') {
         return { era: 'Platform enamel', designer: 'Unattributed' };
     }
-    if (design.background === 'jamaicaPlatform' || design.background === 'jamaicaPassage') {
+    if (design.tablet === 'indRibbon' || design.background === 'jamaicaPlatform' || design.background === 'jamaicaPassage') {
         return { era: 'Later tilework', designer: 'Unattributed' };
     }
     if (design.style === 'dual') return { era: 'Dual Contracts', designer: 'Squire Vickers' };

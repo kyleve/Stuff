@@ -2,6 +2,7 @@ import { random, rectangle, type PlaceTile } from '../rendering/geometry.ts';
 import { captionName } from './caption.ts';
 import { isCaption, isGuide, type Design, type IndTablet } from './design.ts';
 import { concourse } from './ind-guide.ts';
+import { ribbon } from './ribbon.ts';
 import { marker } from './ind-marker.ts';
 import { indPitch } from './ind.ts';
 import { nameLine, placeLine } from './lines.ts';
@@ -19,6 +20,7 @@ function caption(design: Design, place: PlaceTile) {
 }
 
 export function indTablet(frame: IndTablet, design: Design, place: PlaceTile) {
+    if (frame === 'indRibbon') return ribbon(design, place);
     if (frame === 'indMarker') return marker(design, indSquare, place);
     if (isCaption(frame)) return caption(design, place);
     if (isGuide(frame)) return concourse(design, place);

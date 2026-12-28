@@ -28,3 +28,15 @@ export function random(seed: number): () => number {
         return seed / 4294967296;
     };
 }
+
+// Both edges of a stroke are drawn independently. The diagonal cuts
+// at the tips and the changing weight around a bend survive at any zoom.
+export function curve(x: number, y: number, a: number, b: number, c: number, d: number, u: number, v: number): Polygon {
+    return Array.from({ length: 17 }, (_, i): Point => {
+        const t = i / 16, s = 1 - t;
+        return [
+            s ** 3 * x + 3 * s * t * (s * a + t * c) + t ** 3 * u,
+            s ** 3 * y + 3 * s * t * (s * b + t * d) + t ** 3 * v,
+        ];
+    });
+}

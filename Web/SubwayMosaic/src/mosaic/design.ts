@@ -44,6 +44,7 @@ const indTablets = {
     indOpen: 'IND · Spaced exit words',
     indCaption: 'IND · Tile caption',
     indMarker: 'IND · Trackside plaque',
+    indRibbon: 'IND · Mixed-case ribbon',
     indFramed: 'IND · Framed caption',
     indSpaced: 'IND · Spaced caption',
     indGuideLeft: 'IND · Concourse arrow left',
@@ -70,7 +71,7 @@ export function isIndTablet(id?: Tablet): id is IndTablet {
 }
 
 export function isCaption(id?: Tablet) {
-    return id === 'indCaption' || id === 'indMarker' || id === 'indFramed' || id === 'indSpaced';
+    return id === 'indRibbon' || id === 'indCaption' || id === 'indMarker' || id === 'indFramed' || id === 'indSpaced';
 }
 
 export function isGuide(id?: Tablet) {
@@ -229,6 +230,7 @@ export const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,'-&!/·";
 // Station glazes belong to the selected wall. Only a custom material
 // should follow the user from cream museum tile to City Hall brick.
 const wallGlazes: Partial<Record<Background, string>> = {
+    fifthLower: '#e6ddcf', fifthUpper: '#a6291f',
     jamaicaPlatform: '#d1c2a7', jamaicaPassage: '#d6c6b9', lostMott: '#dccdb2',
     westEnd: '#394034', woodside: '#82b1d7', bergen: '#5c5361', continental: '#39322d',
     lexington59: '#2c3232', westFourth: '#393933',

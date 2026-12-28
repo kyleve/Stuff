@@ -16,12 +16,23 @@ const vanWyck = study('F05', 'Van Wyck Boulevard', ['dc', 'Briarwood-Van_Wyck_St
 
 export const historicQueens = [rowan, ely, vanWyck];
 
+const fifth = {
+    style: 'ind', tablet: 'indRibbon', palette: 3, text: 'FIFTH AVENUE/53 STREET', wear: .21,
+    colors: { field: '#972f2b', letter: '#e4d4d1' },
+} as const;
+
 const grand = { line2: 'NEWTOWN', layout: 'subtitle', tablet: 'indOpen' } as const;
 
 export const queensBoulevard = [
     study('D14', '7 Av · 53 St', ['69', '7th_Avenue_53rd_Street_Station_001.jpg'],
         ind('seventh', '7TH', { tablet: 'indMarker', line2: 'AVE', layout: 'subtitle' }),
         'The TH sits low beside the curved 7. Both lines fit on a single black square two wall tiles wide.'),
+    study('F12', '5 Av · 53 St lower platform', ['37', '5th_Avenue_-_53rd_Street_Station_002.jpg'],
+        { ...fifth, light: .4, background: 'fifthLower' },
+        'On the Queens-bound platform, look for mixed-case letters on different widths of red tile. The i gets the narrowest piece.'),
+    study('F12', '5 Av · 53 St upper platform', ['13', '5th_Av–53rd_St_IND_td_(2018-08-16)_15.jpg'],
+        { ...fifth, light: .47, background: 'fifthUpper' },
+        'On the upper level, the same lettering appears on a full red wall with horizontal slats overhead.'),
     ely,
     study('F09', '23 St · Ely Avenue right arrow', ['a1', '23rd_Street_Ely_Avenue_Mosaic_Tile.jpg'],
         { ...elyName, ...exit('23RD ST', 'right') },
