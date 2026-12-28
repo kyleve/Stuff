@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { captionStrip } from '../src/mosaic/caption.ts';
 import { colorsFor, initial, type Design } from '../src/mosaic/design.ts';
-import { compose, framing, type View } from '../src/mosaic/layout.ts';
+import { compose, framing, type Tile, type View } from '../src/mosaic/layout.ts';
 import { editableLink, readDesign } from '../src/mosaic/links.ts';
 import { render } from '../src/mosaic/render.ts';
 import { stations } from '../src/mosaic/stations.ts';
@@ -11,6 +11,7 @@ import { backgroundFor, backgrounds, type Background } from '../src/mosaic/walls
 import { wooden } from '../src/mosaic/walls/geometry.ts';
 import { overheadShade } from '../src/mosaic/walls/platform-depth.ts';
 import { indWalls } from '../src/mosaic/walls/ind-catalog.ts';
+import { rectangle } from '../src/rendering/geometry.ts';
 import { devices } from '../src/rendering/size.ts';
 
 const choices = Object.keys(backgrounds) as Background[];
@@ -280,6 +281,30 @@ void test('a fired caption has paintable strokes without changing the relief of 
     assert.ok(printed.ids.some(id => sign.tiles[id]?.material === 'print'));
     assert.deepEqual(printed.relief.data, blank.relief.data);
     assert.notDeepEqual(printed.pixels, blank.pixels);
+});
+
+void test('a pixel mixes the visible parts of overlapping ink strokes and picks the stroke at its center', () => {
+    const sign = compose({
+        ...initial, style: 'ind', tablet: 'indCrosstownCaption', text: 'O', gloss: 0, wear: 0,
+        paint: [{ tile: 1, color: '#b53245' }, { tile: 2, color: '#3147bd' }],
+    });
+    const [square, red, blue] = sign.tiles.filter(t => t.material !== 'wall');
+    const view = { x: 2, y: 2, width: 1, height: 1 };
+    const sample = (...tiles: Tile[]) => render({ ...sign, tiles }, view, 1, false);
+    // Give the two halves of the O a known half-pixel overlap.
+    // Blue covers three quarters and leaves the first quarter red.
+    const a = { ...red, shape: rectangle(1, 1, 1.75, 3) };
+    const b = { ...blue, shape: rectangle(2.25, 1, 2, 3) };
+    const mixed = sample(square, a, b);
+    const first = sample(square, { ...red, shape: square.shape });
+    const last = sample(square, { ...blue, shape: square.shape });
+    assert.equal(mixed.ids[0], 2);
+    assert.ok(first.pixels[0] > last.pixels[0] + 80);
+    for (const c of [0, 1, 2]) {
+        const expected = .25 * first.pixels[c] + .75 * last.pixels[c];
+        assert.ok(Math.abs(mixed.pixels[c] - expected) <= 1);
+    }
+    assert.deepEqual(sample(square, a, b, square).pixels, sample(square).pixels);
 });
 
 void test('lower-level exits separate ordinary words but keep the compact 42nd Street tiles', () => {

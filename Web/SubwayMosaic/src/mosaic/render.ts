@@ -64,8 +64,7 @@ function paintTiles(
 ) {
     const wallVisible = backdrop !== null;
     const pitch = width / view.width;
-    const { ids, d, stencil } = rasterize(mosaic, view, width, height, wallVisible);
-    const pixels = new Uint8ClampedArray(width * height * 4);
+    const { ids, pixels, d, stencil } = rasterize(mosaic, view, width, height, wallVisible);
     // The vector file contains the colored polygons, without the
     // sunbeams and depth of field of the photographed platform.
     const shade = relief && wallVisible && overheadShade(mosaic, view.x, width, pitch);
@@ -393,9 +392,13 @@ function paintTiles(
             const mortar = cloud * 29 + rough * 44 + fleck * 45 + dust * 28;
             const ground = light * (1 - amount);
             const common = shine + ground * mortar + grit;
-            pixels[4 * i] = tile.rgb[0] * body + common + ground * red;
-            pixels[4 * i + 1] = tile.rgb[1] * body + common + ground * green - patina * 4;
-            pixels[4 * i + 2] = tile.rgb[2] * body + common + ground * blue - patina * 14 + amount * glaze * 19;
+            const printed = pixels[4 * i + 3];
+            const r = printed ? pixels[4 * i] : tile.rgb[0];
+            const g = printed ? pixels[4 * i + 1] : tile.rgb[1];
+            const b = printed ? pixels[4 * i + 2] : tile.rgb[2];
+            pixels[4 * i] = r * body + common + ground * red;
+            pixels[4 * i + 1] = g * body + common + ground * green - patina * 4;
+            pixels[4 * i + 2] = b * body + common + ground * blue - patina * 14 + amount * glaze * 19;
             pixels[4 * i + 3] = 255;
         }
     }

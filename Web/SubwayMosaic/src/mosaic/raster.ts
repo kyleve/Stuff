@@ -1,8 +1,13 @@
-import type { Polygon } from '../rendering/geometry.ts';
-import type { Mosaic, View } from './layout.ts';
+import type { Point, Polygon } from '../rendering/geometry.ts';
+import type { Mosaic, Tile, View } from './layout.ts';
 
 const { min, max, ceil } = Math;
 export const grout = 0xffffffff;
+
+function crossing(a: Point, b: Point, y: number, left: number, pitch: number, width: number) {
+    const x = a[0] + ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]);
+    return max(0, min(width, (x - left) * pitch));
+}
 
 // Keep the crossings in pixel coordinates until the caller chooses
 // its samples. A loop inside a letter leaves an even-odd hole.
@@ -11,8 +16,7 @@ function crossings(hits: number[], shape: Polygon, y: number, left: number, pitc
     let prev = shape[shape.length - 1];
     for (const pt of shape) {
         if ((pt[1] > y) !== (prev[1] > y)) {
-            const x = pt[0] + ((prev[0] - pt[0]) * (y - pt[1])) / (prev[1] - pt[1]);
-            hits.push(max(0, min(width, (x - left) * pitch)));
+            hits.push(crossing(pt, prev, y, left, pitch, width));
         }
         prev = pt;
     }
@@ -37,11 +41,7 @@ export function rasterize(mosaic: Mosaic, view: View, width: number, height: num
     const stencil: [id: number, start: number, end: number][] = [];
     function span(id: number, start: number, end: number) {
         if (mosaic.tiles[id].stencil) stencil.push([id, start, end]);
-        else if (mosaic.tiles[id].wallSurface === 'ink') {
-            // Ink goes on after the bevel pass. A later tile can cover
-            // the printed square, including when a user swaps the wall.
-            for (let i = start; i < end; i++) if (ids[i] < id) ids[i] = id;
-        } else ids.fill(id, start, end);
+        else ids.fill(id, start, end);
     }
     function fill(id: number) {
         const { shape } = mosaic.tiles[id];
@@ -57,8 +57,8 @@ export function rasterize(mosaic: Mosaic, view: View, width: number, height: num
             left = min(left, u);
             right = max(right, u);
         }
-        // A transparent export can leave entire boards and benches
-        // outside the crop. Avoid scanning rows past the last pixel.
+        // A tight crop can leave entire boards and benches
+        // outside the view. Avoid scanning rows past the last pixel.
         if (right <= 0 || left >= width || left >= right) return;
         const end = min(height, bottom - .5);
         for (let row = max(0, ceil(top - .5)); row < end; row++) {
@@ -69,17 +69,135 @@ export function rasterize(mosaic: Mosaic, view: View, width: number, height: num
             }
         }
     }
-    // Fire lettering onto the glazed squares after finding their joints.
-    // The same buffer then gives the brush a distinct ID for each stroke.
-    const print: number[] = [];
-    mosaic.tiles.forEach(({ material, wallSurface }, id) => {
-        if (!wall && material === 'wall') return;
-        if (material === 'print' || wallSurface === 'ink') print.push(id);
-        else fill(id);
+    const faces: number[] = [];
+    mosaic.tiles.forEach((tile, id) => {
+        if (printed(tile) || (!wall && tile.material === 'wall')) return;
+        fill(id);
+        if (id + 1 < mosaic.tiles.length && printed(mosaic.tiles[id + 1])) faces.push(id);
     });
     const d = distances(ids, width);
-    for (const id of print) fill(id);
-    return { ids, d, stencil };
+    // An opaque pixel holds a mixture of pigment and the glaze below
+    // it. The lighting pass fills the remaining pixels from tile RGB.
+    const pixels = new Uint8ClampedArray(width * height * 4);
+    if (faces.length) printInk(mosaic, view, width, height, ids, pixels, faces);
+    return { ids, pixels, d, stencil };
+}
+
+// An enamel plate can contain hundreds of paths. Keep only the
+// edges crossing this scanline, including both loops of each counter.
+function inscription(tiles: Tile[], face: number) {
+    const edges: { id: number; a: Point; b: Point; top: number; bottom: number; x: number }[] = [];
+    let end = face + 1;
+    let top = Infinity, bottom = -Infinity, left = Infinity, right = -Infinity;
+    while (end < tiles.length && printed(tiles[end])) {
+        const { shape } = tiles[end];
+        let b = shape[shape.length - 1];
+        for (const a of shape) {
+            if (a[1] !== b[1]) edges.push({ id: end, a, b, top: min(a[1], b[1]), bottom: max(a[1], b[1]), x: 0 });
+            left = min(left, a[0]);
+            right = max(right, a[0]);
+            top = min(top, a[1]);
+            bottom = max(bottom, a[1]);
+            b = a;
+        }
+        end++;
+    }
+    edges.sort((a, b) => a.top - b.top);
+    const active: typeof edges = [];
+    let next = 0;
+    function at(y: number, x: number, pitch: number, width: number) {
+        while (next < edges.length && edges[next].top <= y) active.push(edges[next++]);
+        let n = 0;
+        for (const edge of active) {
+            if (edge.bottom <= y) continue;
+            edge.x = crossing(edge.a, edge.b, y, x, pitch, width);
+            active[n++] = edge;
+        }
+        active.length = n;
+        if (n > 1) active.sort((a, b) => a.x - b.x);
+        return active;
+    }
+    return { end, left, right, top, bottom, at };
+}
+
+// Each inked face is followed by its editable strokes. Sample several
+// heights within the pixel. Along each row integrate the exact distance
+// occupied by each color, so a thin upright cannot disappear between taps.
+// An odd count keeps an exact center sample for picking.
+const samples = 9;
+
+function printInk(
+    { tiles }: Mosaic, view: View, width: number, height: number,
+    ids: Uint32Array, pixels: Uint8ClampedArray, faces: number[],
+) {
+    const pitch = width / view.width;
+    const sums = new Float64Array((width + 2) * 3);
+    const inside = new Set<number>();
+
+    for (const face of faces) {
+        const { left, right, top, bottom, end, at } = inscription(tiles, face);
+        const first = max(0, Math.floor((left - view.x) * pitch)), last = min(width, ceil((right - view.x) * pitch));
+        if (first >= last) continue;
+        const startRow = max(0, Math.floor((top - view.y) * pitch));
+        const stop = min(height, (bottom - view.y) * pitch);
+        for (let row = startRow; row < stop; row++) {
+            sums.fill(0, 3 * first, 3 * (last + 1));
+            for (let sy = 0; sy < samples; sy++) {
+                const y = view.y + (row + (sy + .5) / samples) / pitch;
+                const edges = at(y, view.x, pitch, width);
+                // Two strokes can overlap or share a cut. Find the visible
+                // color before mixing, including separately painted halves.
+                let visible = face, start = 0;
+                for (const { x, id } of edges) {
+                    const under = visible;
+                    if (!inside.delete(id)) inside.add(id);
+                    visible = face;
+                    for (const other of inside) visible = max(visible, other);
+                    if (visible === under) continue;
+                    // Record only the center sample for the brush. A later
+                    // course or a new foreground can hide this printed face.
+                    if (sy === (samples - 1) / 2 && under !== face) {
+                        const until = row * width + ceil(x - .5);
+                        for (let i = row * width + ceil(start - .5); i < until; i++) {
+                            if (ids[i] === face) ids[i] = under;
+                        }
+                    }
+                    start = x;
+                    // A transition at x = 2.8 contributes 20% of its color
+                    // change to pixel 2 and the full amount from 3 onward.
+                    const col = Math.floor(x);
+                    const fraction = x - col;
+                    for (let c = 0; c < 3; c++) {
+                        const delta = tiles[visible].rgb[c] - tiles[under].rgb[c];
+                        sums[3 * col + c] += (1 - fraction) * delta;
+                        sums[3 * (col + 1) + c] += fraction * delta;
+                    }
+                }
+            }
+            const [red, green, blue] = tiles[face].rgb;
+            let r = 0, g = 0, b = 0;
+            for (let col = first; col < last; col++) {
+                const i = row * width + col;
+                r += sums[3 * col];
+                g += sums[3 * col + 1];
+                b += sums[3 * col + 2];
+                if (ids[i] < face || ids[i] >= end) continue;
+                // Leave unprinted pixels in the original floating-point
+                // glaze. A change smaller than half a level rounds away.
+                if (ids[i] === face && max(Math.abs(r), Math.abs(g), Math.abs(b)) < samples / 2) continue;
+                // Borrow the destination pixel until the lighting pass.
+                // A second set of colors at 4096 square would cost 64 MiB.
+                pixels[4 * i] = red + r / samples;
+                pixels[4 * i + 1] = green + g / samples;
+                pixels[4 * i + 2] = blue + b / samples;
+                pixels[4 * i + 3] = 255;
+            }
+        }
+    }
+}
+
+function printed(tile: Tile) {
+    return tile.material === 'print' || tile.wallSurface === 'ink';
 }
 
 // A two-pass chamfer distance transform gives a height field for the grout
