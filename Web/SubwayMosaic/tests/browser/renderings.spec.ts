@@ -111,6 +111,12 @@ renderings('IND Penn Station', {
     thirtyThird: 'mosaic/34 St · 33 Street exit',
 });
 
+renderings('IND mezzanine arrows', {
+    toManhattan: 'mosaic/65 St · Manhattan and Brooklyn',
+    toBrooklyn: 'mosaic/Greenpoint Av · Brooklyn',
+    toJamaica: 'mosaic/Nassau Av · Long Island City',
+});
+
 renderings('81 St Museum of Natural History', {
     museumStreet: 'mosaic/81 St · Street exit',
     museumExit: 'mosaic/81 St · Museum exit',

@@ -7,6 +7,7 @@ import { pierLine } from './pier-letters.ts';
 import { bandLine } from './ind-band.ts';
 import { markerLine } from './ind-marker.ts';
 import { museumLine } from './museum-letters.ts';
+import { transferLine } from './ind/transfer-letters.ts';
 import { stairLine } from './ind-stairs.ts';
 import { passageLine } from './ind/passage-letters.ts';
 import { guideLine } from './ind-guide.ts';
@@ -171,6 +172,7 @@ function measureLine(text: string, design: Lettering): Measure {
         case 'squares': return captionLetters(text);
         case 'guide': return guideLine(text);
         case 'museum': return museumLine(text);
+        case 'transfer': return transferLine(text);
         case 'stair': return stairLine(text);
         case 'penn': case 'lower': case 'name': case undefined: return nameLine(text, design);
         default: return frame satisfies never;

@@ -1,6 +1,7 @@
-import { rectangle, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
+import { rectangle, type PlaceTile, type Point } from '../rendering/geometry.ts';
 import { ordinalKeys, type Design } from './design.ts';
 import { inlay, letterCuts } from './ind-cuts.ts';
+import { glassArrow } from './ind/glass-arrow.ts';
 import type { StairArrow } from './ind/frames.ts';
 import { indGlyph } from './ind.ts';
 
@@ -196,41 +197,6 @@ export function stairLine(text: string) {
     return { width, letters };
 }
 
-// Each tip is two fans of glass. The tail is a notched rectangle
-// two pieces high, centered on the single-course shaft.
-export function stairArrow(
-    cols: number, rows: number, direction: StairArrow, place: (shape: Polygon) => void,
-    ends?: { margin: number; length: number },
-) {
-    const margin = ends?.margin ?? Math.max(3, Math.round(cols * (cols < 50 ? .108 : .09)));
-    const end = ends?.length ?? Math.min(8, Math.floor((cols - 2 * margin) / 3));
-    const both = direction === 'both' || direction === 'compact';
-    const y = rows - (both ? 1.5 : 2);
-    for (let i = margin + end; i < cols - margin - end; i++) place(rectangle(i, y - .5, 1, 1));
-    function tip(head: boolean, flip: boolean) {
-        const x = (t: number) => flip ? cols - margin - t : margin + t;
-        function edge(u: number, side: number): Point {
-            return [x(u), y + side * (head ? .23 + .88 * u / end : 1)];
-        }
-        // The narrow point uses full pieces before it splits into two rows.
-        if (head) {
-            for (let i = 0; i < 2; i++) place([edge(i, -1), edge(i + 1, -1), edge(i + 1, 1), edge(i, 1)]);
-        }
-        for (const side of [-1, 1]) {
-            if (!head) {
-                place([[x(.26), y], [x(1), y], edge(1, side), edge(.28, side), [x(0), y + .56 * side]]);
-            }
-            for (let i = head ? 2 : 1; i < end - 1; i++) {
-                place([[x(i), y], [x(i + 1), y], edge(i + 1, side), edge(i, side)]);
-            }
-            place([[x(end - 1), y], [x(end), y], [x(end), y + .5 * side],
-                [x(end - .54), y + (head ? 1.14 : 1) * side], edge(end - 1, side)]);
-        }
-    }
-    tip(direction !== 'right', false);
-    tip(direction !== 'left', true);
-}
-
 export function stairway(design: Design, direction: StairArrow, pitch: number, tile: PlaceTile) {
     const first = stairLine(design.text);
     const second = design.line2 ? stairLine(design.line2) : undefined;
@@ -251,7 +217,10 @@ export function stairway(design: Design, direction: StairArrow, pitch: number, t
     const line = inlay(width, unit, tile);
     line(first, second ? .66 : compact ? .88 : both ? 2 : 1.28);
     if (second) line(second, 7.43 + 3 * (1 - lower), lower);
-    stairArrow(cols, rows, direction, shape =>
+    const margin = Math.max(3, Math.round(cols * (cols < 50 ? .108 : .09)));
+    const point = Math.min(8, Math.floor((cols - 2 * margin) / 3));
+    const span = { left: margin, right: cols - margin, y: rows - (both ? 1.5 : 2), point };
+    glassArrow(span, compact ? 'both' : direction, shape =>
         tile(shape.map(([x, y]) => [x * unit, y * unit]), 'letter'));
     // Orange pieces in the double arrow range from brick red to amber.
     // The brown, blue and green stairways have more uniform batches.

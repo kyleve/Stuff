@@ -31,6 +31,7 @@ export type Frame = {
     | { form: 'passage'; shaft: 'split' | 'below'; arrow: 'left' | 'right' }
     | { form: 'guide'; arrow: 'left' | 'right' }
     | { form: 'stair'; arrow: StairArrow }
+    | { form: 'transfer'; arrow: 'left' | 'right' }
     | { form: 'museum' | 'marker' | 'ribbon' }
 );
 
@@ -88,6 +89,8 @@ const frames = {
     indStairRight: { title: 'Stairway arrow right', form: 'stair', arrow: 'right' },
     indStairBoth: { title: 'Stairway double arrow', form: 'stair', arrow: 'both' },
     indStairShort: { title: 'Compact double arrow', form: 'stair', arrow: 'compact' },
+    indTransferLeft: { title: 'Mezzanine arrow left', form: 'transfer', arrow: 'left' },
+    indTransferRight: { title: 'Mezzanine arrow right', form: 'transfer', arrow: 'right' },
     indGuideLeft: { title: 'Concourse arrow left', form: 'guide', arrow: 'left' },
     indGuideRight: { title: 'Concourse arrow right', form: 'guide', arrow: 'right' },
 } as const satisfies Record<string, Frame>;

@@ -25,6 +25,7 @@ function description(design: Artwork) {
             case 'passage': return 'Platform arrow';
             case 'penn': return 'Penn Station tablet';
             case 'museum': return 'Museum tablet';
+            case 'transfer': return 'Mezzanine arrow';
             case 'stair': return 'Stairway arrow';
             case 'ribbon': return 'Mixed-case ribbon';
             case 'lower': return 'Lower level tablet';

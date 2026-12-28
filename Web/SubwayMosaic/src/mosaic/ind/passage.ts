@@ -1,7 +1,7 @@
 import { rectangle, type PlaceTile, type Polygon } from '../../rendering/geometry.ts';
 import type { Design } from '../design.ts';
 import { glassGrid, inlay } from '../ind-cuts.ts';
-import { stairArrow } from '../ind-stairs.ts';
+import { glassArrow } from './glass-arrow.ts';
 import { surround } from '../surround.ts';
 import { cutSquares } from './grid.ts';
 import type { Frame } from './frames.ts';
@@ -69,6 +69,6 @@ export function passage(design: Design, { shaft, arrow }: Passage, pitch: number
     draw(first, split ? 2 : 1);
     const lower = second && draw(second, split ? 11.5 - 2.5 * scale : 11 - 3 * scale, scale);
     if (split) interrupted(cols, arrow, lower, cut);
-    else stairArrow(cols, rows, arrow, cut, { margin: 2, length: 7 });
+    else glassArrow({ left: 2, right: cols - 2, y: rows - 2, point: 7 }, arrow, cut);
     return { width, height, inset: rim + border, glass: { pitch: unit, variation: .14 } };
 }

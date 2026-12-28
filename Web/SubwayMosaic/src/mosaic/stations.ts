@@ -1,5 +1,6 @@
 import { canarsie } from './canarsie-stations.ts';
 import { eighthAvenue } from './studies/eighth-avenue.ts';
+import { crosstown } from './studies/crosstown.ts';
 import { concourseLine } from './studies/concourse.ts';
 import { queensBoulevard } from './studies/queens-boulevard.ts';
 import { vintageExamples } from './vintage-stations.ts';
@@ -34,6 +35,11 @@ export const routes = [
         name: 'Eighth Avenue',
         note: 'On the original IND line, compare the numbers under the arches with the full street names.',
         entries: eighthAvenue,
+    },
+    {
+        name: 'Crosstown Line',
+        note: 'Follow the green tile bands and compare the two directions across the mezzanines.',
+        entries: crosstown,
     },
 ];
 

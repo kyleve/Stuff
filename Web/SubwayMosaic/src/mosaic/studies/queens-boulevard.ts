@@ -1,4 +1,4 @@
-import { laterTilework, study } from '../study.ts';
+import { laterTilework, study, subwayPhoto } from '../study.ts';
 import { exit, ind } from './ind.ts';
 
 const elyName = ind('lostEly', '23RD ST.- ELY AVE.', {
@@ -89,6 +89,16 @@ export const queensBoulevard = [
     study('G15', '65 St · Name tablet', ['7f', '65th_Street_Station_Mosaic_Tile_002.jpg'],
         ind('lostRowan', '65TH ST.'),
         'The tablet has a plum border and a broad expanse of plain tile below.'),
+    study('G15', '65 St · Manhattan and Brooklyn', ['bb', 'Manhattan_&_Brooklyn_Mosaic_at_65th_Street_Queens_Blvd-2.jpg'], {
+        style: 'ind', tablet: 'indTransferLeft', background: 'stairHall', palette: 1, wear: .19, gloss: .46,
+        text: 'MANHATTAN', line2: 'AND BROOKLYN', layout: 'equal',
+        colors: { field: '#3a3869', letter: '#d4d3d0' }, grout: '#a19d92',
+    }, 'At the stairs the black sign uses an ampersand. The mosaic spells out AND in four rows of glass beside the six-row BROOKLYN.'),
+    study('G15', '65 St · Jamaica and Rockaway', subwayPhoto(1015), {
+        style: 'ind', tablet: 'indTransferRight', background: 'stairHall', palette: 1, wear: .34, gloss: .32,
+        text: 'JAMAICA AND', line2: 'ROCKAWAY', layout: 'equal',
+        colors: { field: '#332756', letter: '#efebdf' }, grout: '#a8a2a1',
+    }, 'In a 1999 view the smaller AND ends the first line. The arrow points right below ROCKAWAY, in the singular.'),
     study('G14', 'Roosevelt Av · Jackson Heights', ['4d', 'IND_Queens_Boulevard_Roosevelt_Avenue-Jackson_Heights_Tile_Captions.jpg'],
         ind('roosevelt', 'ROOSEVELT', { tablet: 'indFramed' }),
         'Look across the tracks for ROOSEVELT. Half tiles frame the letters below a deep blue band.'),
