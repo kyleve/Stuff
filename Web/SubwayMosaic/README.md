@@ -68,7 +68,7 @@ Turn on **Try my text** and type a name to see it across the collection. The pre
 
 Open **Station library → NYC archive**. Select a point or choose a row with the arrow keys. On a phone, switch between **Map** and **List**. **Fit** brings the filtered stops back into view. Select **Still to model** to find gaps, or **Closed** for the former platforms at Old City Hall, Worth St, 18 St, 91 St and South Ferry.
 
-![Queens Boulevard in the NYC archive, with the two 46 St exit arrows beside the map](docs/screenshots/archive.jpg)
+![Queens Boulevard in the NYC archive, with both 48th Street arrows at 46 St beside the map](docs/screenshots/archive.jpg)
 
 <img src="docs/screenshots/archive-phone.jpg" width="260" alt="Columbus Circle station search and its route circles on a phone">
 
@@ -130,7 +130,17 @@ Compare the [Montrose lettering](https://commons.wikimedia.org/wiki/File:Montros
 
 ## Follow Queens Boulevard
 
-Choose **Queens Boulevard** in **Collections** or the NYC archive. At 46 St compare the [48th Street exit](https://commons.wikimedia.org/wiki/File:IND_Queens_Boulevard_46th_Street_Mosaic.jpg) with [46th Street in the other direction](https://commons.wikimedia.org/wiki/File:46th_Street_Station_Mosaic_Tile.jpg) and the [name alone](https://commons.wikimedia.org/wiki/File:46th_Street_Station_Mosaic_Tile_001.jpg). Change the destination and arrow under **Directions**.
+Choose **Queens Boulevard** in **Collections** or the NYC archive. At **46 St**, the [left arrow to 48th Street](https://commons.wikimedia.org/wiki/File:IND_Queens_Boulevard_46th_Street_Mosaic.jpg) and the [right arrow to the same street](https://www.nycsubway.org/perl/show?130052) share the same nine squares. Try the [name alone](https://commons.wikimedia.org/wiki/File:46th_Street_Station_Mosaic_Tile_001.jpg) to see the raised TH and the small step at the foot of the 4.
+
+Search for **46 St** in the station library to see all eight examples together. Use the same search in **Wall** to move a design to another part of the platform. A wall change keeps the exit lettering, arrow and any missing tiles.
+
+<img src="docs/screenshots/queens-library.jpg" width="410" alt="Eight 46 St library examples with complete, missing and shifted captions"> <img src="docs/screenshots/queens-walls.jpg" width="410" alt="A search for 46 St in Wall with the 46th Street exit selected">
+
+Open **46 St · Patched exit** and choose **Directions → Exit tiles → Centered** to fill the [two missing squares](https://commons.wikimedia.org/wiki/File:46th_Street_Station_Mosaic_Tile_003.jpg). Point the arrow left to try the position [over the bench](https://commons.wikimedia.org/wiki/File:46th_St_IND_td_(2022-10-03)_07.jpg) or [one tile farther left in 2003](https://www.nycsubway.org/perl/show?27769). These choices appear for a single 46TH ST destination in the **IND · Queens Boulevard** frame. Changing the destination restores the complete strip.
+
+<img src="docs/screenshots/queens-arrow.jpg" width="410" alt="46 St with bare mortar between the 6 and the T and the Exit tiles menu in Directions"> <img src="docs/screenshots/queens-bench.jpg" width="410" alt="Six seats and a black service pipe beside the left-facing 46th Street arrow">
+
+Compare **46 St · 46 St left** with **46 St · Bench in 2007**. The [earlier view](https://commons.wikimedia.org/wiki/File:46th_Street_Station_by_David_Shankbone.jpg) shows the pale pipe and low strips across the seat. Edit the station name to change the smaller lettering behind the pipe. Poster paper is left blank. Turn off **Include surrounding wall** in **Export** to keep only the tablet, directions and any artwork.
 
 **Design → Frame** includes both the large name tablet and the small captions repeated along IND walls. At [Queens Plaza](https://commons.wikimedia.org/wiki/File:IND_Queens_Boulevard_Queens_Plaza_Tile_Caption.jpg), each letter is separated by a blank square. At [Elmhurst Avenue](https://commons.wikimedia.org/wiki/File:Elmhurst_Avenue_-_City_Hospital_Mosaic-2.jpg) the [hospital stencil](https://forgotten-ny.com/2015/12/elmhurst-hospital-subway-sign/) belongs to the wall beside the Britton Avenue exit. Choose the other Elmhurst wall for plain tile there.
 
@@ -400,7 +410,7 @@ The earlier 23 St wall on Eighth Avenue has a conduit in place of a colored stri
 
 Your words, directions, artwork and painted pieces stay in place when you change walls. Under **Materials**, the **Wall** color overrides the base tile or brick color. **Restore palette and finish** brings back the station colors for the wall. An editable link remembers your choice. Older links keep their original tile or Broadway panel.
 
-The [wall catalog](src/mosaic/walls/catalog.ts) links each design to a photograph. The friezes and piers repeat with the crop. The arch and panels expand to accommodate the lettering. Compare the [carved Astor Place beavers](https://commons.wikimedia.org/wiki/File:Astor_Place_IRT_009.JPG), [patterned Prince St border](https://commons.wikimedia.org/wiki/File:NYC_Subway_-_Prince_Street_Station_-_Sign.jpg) and [IND color bands](https://www.nycsubway.org/wiki/IND_Station_Tile_Colors). Steinway St shares the violet band used for 46 St. The trilobite and ammonite are original illustrations inspired by the [fossil reliefs at 81 St](https://commons.wikimedia.org/wiki/File:81_Street_wall_vc.jpg).
+The [wall catalog](src/mosaic/walls/catalog.ts) links each design to a photograph. The friezes and piers repeat with the crop. The arch and panels expand to accommodate the lettering. Compare the [carved Astor Place beavers](https://commons.wikimedia.org/wiki/File:Astor_Place_IRT_009.JPG), [patterned Prince St border](https://commons.wikimedia.org/wiki/File:NYC_Subway_-_Prince_Street_Station_-_Sign.jpg) and [IND color bands](https://www.nycsubway.org/wiki/IND_Station_Tile_Colors). Compare the violet band at Steinway St with the step above the bench at 46 St. The trilobite and ammonite are original illustrations inspired by the [fossil reliefs at 81 St](https://commons.wikimedia.org/wiki/File:81_Street_wall_vc.jpg).
 
 ## Customize a mosaic
 
