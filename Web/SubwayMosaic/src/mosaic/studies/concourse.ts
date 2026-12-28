@@ -17,7 +17,7 @@ const fordham = ind('fordham', 'FORDHAM RD.', {
 });
 
 const stairs = {
-    river: '#873919', east170: '#9c3615', east174: '#8e5427',
+    river: '#873919', stairs170: '#9c3615', stairs174: '#8e5427',
     fordham: '#341e25', kingsbridge: '#192041', bedfordPark: '#1b4c31',
 };
 
@@ -26,17 +26,20 @@ function stair(
     background: Design['background'] = 'stairHall',
 ): Design {
     const tablet = arrow === 'left' ? 'indStairLeft' : arrow === 'right' ? 'indStairRight' : 'indStairBoth';
-    return {
-        style: 'ind', tablet, background, text, palette: 0, wear: .37,
+    return ind(station, text, {
+        tablet, background, wear: .37,
         colors: { field: stairs[station], letter: '#f2ecdc' },
-        ...(station === 'east170' ? { grout: '#a08d76', gloss: .59 } : {}),
-    };
+        ...(station === 'stairs170' ? { grout: '#a08d76', gloss: .59 } : {}),
+    });
 }
 
 export const concourseLine = [
+    study('D13', '145 St · Lower level', ['e8', '145th_Street_Southbound_IND_Concourse_Line_Platform,_December_2026.jpg'],
+        ind('lower145', '145', caption),
+        'On the B and D level, three black squares spell out 145. A full course of white tile separates them from the amber stripe.'),
     study('D12', '155 St · Eighth Av', ['3e', 'IND_Concourse_155th_Street_Mosaic.jpg'],
         ind('eighth155', '155TH ST.-8TH AVE.', name),
-        'The Manhattan end of the line names Eighth Avenue on the same slab. Both numbers carry an underlined TH.'),
+        'The 155 St panel names Eighth Avenue on the same slab. Both numbers carry an underlined TH.'),
     study('D12', '155 St · Tile caption', ['f3', 'From_the_D_train_td_08_-_155th_Street.jpg'],
         ind('eighth155', '155', caption),
         'Look beside the large tablet. The three black squares sit under the amber stripe, set into staggered white brick.'),
@@ -48,7 +51,7 @@ export const concourseLine = [
         'In the passage, UPTOWN fits on two courses of wall tile. A row of small white squares forms the shaft under the word.'),
     study('D11', '161 St · Downtown', ['0a', '161st_St_Yankee_Stadium_td_(2019-01-24)_16_-_IND_Downtown.jpg'],
         stair('river', 'DOWNTOWN', 'right'),
-        'Another wall points right to downtown trains. The two Ws use almost twice the width of the other letters.'),
+        'Another wall points right to downtown trains. The two Ws are the widest letters.'),
     study('D11', '161 St · To street', ['71', '161st_St_Yankee_Stadium_td_(2019-01-24)_17_-_IND.jpg'],
         stair('river', 'TO STREET', 'right'),
         'The small TO occupies four rows of glass. The letters in STREET are six pieces high.'),
@@ -65,7 +68,7 @@ export const concourseLine = [
         east170,
         'Another panel has no arrow beneath it. The amber stripe runs above the two short white courses.', laterTilework),
     study('D09', '170 St · Double arrow', ['e7', '170th_Street_Station_02.jpg'],
-        stair('east170', '170TH ST.', 'both', 'stairs170'),
+        stair('stairs170', '170TH ST.', 'both', 'stairs170'),
         'Across four courses of white brick, the orange mosaic points both ways. The underline beneath TH is six pieces long.'),
     study('D08', '174–175 Sts · 174 St exit', ['a2', '174th_175th_Street_Station_Mosaic_Tile.jpg'],
         ind('concourse174', '174TH-175TH ST.', { ...name, ...exit('174TH ST', 'right') }),
@@ -74,16 +77,16 @@ export const concourseLine = [
         ind('concourse174', '174TH-175TH ST.', { ...name, ...exit('175TH ST', 'left') }),
         'One street north, both numbers remain in the tablet. The separate arrow now points left to 175th Street.'),
     study('D08', '174–175 Sts · Up Town trains', ['1b', '174th–175th_Streets_IND_Concourse;_Up_Town_Trains.jpg'],
-        stair('east174', 'UP TOWN TRAINS', 'left'),
+        stair('stairs174', 'UP TOWN TRAINS', 'left'),
         'The lettering leaves a gap between UP and TOWN. Look below the U for the narrow point of the left arrow.'),
     study('D08', '174–175 Sts · Downtown trains', ['d0', '174th–175th_Streets_IND_Concourse;_Downtown_Trains.jpg'],
-        stair('east174', 'DOWNTOWN TRAINS', 'right'),
+        stair('stairs174', 'DOWNTOWN TRAINS', 'right'),
         'DOWNTOWN runs together here. The broad tail starts below the first O and the point faces right.'),
     study('D08', '174–175 Sts · East side', ['34', '174th–175th_Streets_IND_Concourse;_East_Side_Mosaic.jpg'],
-        stair('east174', 'EAST SIDE OF CONCOURSE', 'right', 'stairs174'),
+        stair('stairs174', 'EAST SIDE OF CONCOURSE', 'right', 'stairs174'),
         'The warm brown field meets the black edge of the amber stripe. The arrow points right to the east side of the street.'),
     study('D08', '174–175 Sts · West side', ['35', '174th–175th_Streets_IND_Concourse;_West_Side_Mosaic.jpg'],
-        stair('east174', 'WEST SIDE OF CONCOURSE', 'left'),
+        stair('stairs174', 'WEST SIDE OF CONCOURSE', 'left'),
         'In another part of the mezzanine, white tile surrounds the brown glass. The west side arrow points left.'),
     study('D07', 'Tremont Av', {
         source: 'https://www.nycsubway.org/perl/show?870',

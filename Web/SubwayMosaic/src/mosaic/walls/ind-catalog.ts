@@ -20,6 +20,7 @@ export const indWalls = {
     maize: band('Nostrand Av', 'IND_Fulton_Nostrand_Avenue_Mosaic_Name_Tablet.jpg', '#d99220', 4, { edge: '#743a23', rows: 3 }),
 
     // Concourse
+    lower145: band('145 St · Lower level', '145th_Street_-_Brooklyn_Bound_Lower_Level_Platform.jpg', '#ca8322', 4),
     stairs170: band('170 St · Stairs', '170th_Street_Station_02.jpg', '#c26d29', 4,
         { pitch: passagePitch, grid: 'longBrick' }),
     stairs174: band('174–175 Sts · Mezzanine', '174th–175th_Streets_IND_Concourse;_Fenced_West_Mosaic.jpg', '#c1893b', 4,

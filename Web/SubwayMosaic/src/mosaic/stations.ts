@@ -26,7 +26,7 @@ export const routes = [
     },
     {
         name: 'Concourse Line',
-        note: 'From Eighth Avenue to Norwood, compare the name tablets, exits and smaller captions across the tracks.',
+        note: 'From the lower level at 145 St to Norwood, compare stairways, exits and trackside captions.',
         entries: concourseLine,
     },
 ];

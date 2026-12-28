@@ -142,11 +142,11 @@ Earlier shared designs keep their original letter spacing and tile numbering so 
 
 ## Follow the Concourse Line
 
-Open **Collections → Concourse Line**. At 161 St the [platform name](https://commons.wikimedia.org/wiki/File:161st_St_Yankee_Stadium_td_%282019-01-24%29_15_-_IND.jpg) includes River Avenue. The smaller brown mosaics direct passengers to the trains and the street. Their letters stand six pieces high, with a smaller TO above the arrow.
+Open **Collections → Concourse Line**. Start on the [lower level at 145 St](https://commons.wikimedia.org/wiki/File:145th_Street_Southbound_IND_Concourse_Line_Platform,_December_2026.jpg). Look across the tracks for the repeated three-tile number. At 161 St the [platform name](https://commons.wikimedia.org/wiki/File:161st_St_Yankee_Stadium_td_%282019-01-24%29_15_-_IND.jpg) includes River Avenue. The smaller brown mosaics direct passengers to the trains and the street. Their letters stand six pieces high, with a smaller TO above the arrow.
 
 ![Concourse Line library with the platform names, the short 155 caption and the three 161 St stairway mosaics](docs/screenshots/bronx.jpg)
 
-At [170 St](https://commons.wikimedia.org/wiki/File:IND_170th_Street_Mosaic.jpg), compare the white frame around the name with the [orange double arrow](https://commons.wikimedia.org/wiki/File:170th_Street_Station_02.jpg) on the stairs. Choose **Design → Frame** to point the stairway arrow left, right or both ways. **Materials → Gloss** controls how the individual pieces reflect light.
+At [170 St](https://commons.wikimedia.org/wiki/File:IND_170th_Street_Mosaic.jpg), compare the white frame around the name with the [orange double arrow](https://commons.wikimedia.org/wiki/File:170th_Street_Station_02.jpg) on the stairs. Choose **Design → Frame** to point the stairway arrow left, right or both ways. The double arrow uses larger pieces and fills four courses of brick. **Materials → Gloss** controls how the individual pieces reflect light.
 
 In **NYC archive → Concourse Line**, select **174-175 Sts**. Both names stay on the platform tablet. The black squares below point to different streets. Scroll down to compare the [east side](https://commons.wikimedia.org/wiki/File:174th–175th_Streets_IND_Concourse;_East_Side_Mosaic.jpg) and [west side](https://commons.wikimedia.org/wiki/File:174th–175th_Streets_IND_Concourse;_West_Side_Mosaic.jpg) of the Grand Concourse. In these views the amber stripe touches the east side sign. Plain white tile surrounds the west side sign.
 
