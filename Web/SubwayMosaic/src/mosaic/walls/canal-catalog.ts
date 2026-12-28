@@ -105,7 +105,7 @@ export const canalWalls = {
         base: {
             kind: 'platform', frame: 'caption', courses: 7,
             stone: { height: 2.22, granite: '#998c75' },
-            view: { distance: 39, paving: '#847766', sight: { across: 13.38, down: 2.41 } },
+            view: { distance: 39, paving: '#847766', across: 13.38, down: 2.41 },
         },
     }),
     canalStep: band('Canal St · Step in 1999', 'https://www.nycsubway.org/perl/show?742', '#231f50', 1, {

@@ -39,7 +39,7 @@ export type TrackBays = Recesses | (Track & {
     below: number;
     span: number;
     bed: TrackBed;
-    bore?: Bore;
+    bore: Bore;
     // Pipes follow the tunnel. A projecting partition has its own
     // flat face in front of that curve.
     draw: (face: WallContext, bottom: number, front: WallContext) => void;
@@ -50,7 +50,7 @@ export function trackFoot({ sign, bounds }: WallSubject, bays: TrackBays) {
     // Count entire courses. The irregular outer edge of the black
     // caption can extend a fraction of a joint into the next square.
     const rows = Math.round((bounds.y + bounds.height - sign.y) / pitch);
-    const below = 'below' in bays ? bays.below : bays.opening ? bays.opening.gap + bays.opening.rows : 13;
+    const below = 'bore' in bays ? bays.below : bays.opening ? bays.opening.gap + bays.opening.rows : 13;
     return sign.y + (rows + below) * pitch;
 }
 
@@ -65,23 +65,24 @@ export function trackBays(subject: WallSubject, bays: TrackBays, bottom: number)
     // Six black squares can be the entire inscription. Show the
     // bay on either side of it when looking across both rails.
     const { sign } = subject;
-    const side = 'span' in bays ? bays.span : bays.interval;
-    const top = 'bore' in bays && bays.bore ? sign.y - (bays.bore.above + 4.5) * pitch : undefined;
+    const continuous = 'bore' in bays;
+    const side = continuous ? bays.span : bays.interval;
+    const top = continuous ? sign.y - (bays.bore.above + 4.5) * pitch : undefined;
     const span = Math.max(side * pitch, (bed?.mask?.outer ?? 0) - sign.width / 2);
     return {
-        tiledFace: 'below' in bays && bays.bore ? boreWall(bays.bore, bays.bed.distance) : undefined,
-        mask: bed?.mask, horizon: bed?.horizon,
+        tiledFace: continuous && bed ? boreWall(bays.bore, bed.view) : undefined,
+        mask: bed?.mask, horizon: bed?.view.horizon,
         extent: bed && { x: sign.x - span, width: sign.width + 2 * span, top, bottom: bed.bottom },
         draw(context: WallContext, face: WallContext) {
             const { sign, crop } = context;
             const floor = bed?.floor ?? crop.y + crop.height;
-            if ('below' in bays) {
+            if (continuous) {
                 const period = bays.span * pitch;
                 const first = Math.floor((crop.x - sign.x) / period);
                 for (let i = first; sign.x + i * period < crop.x + crop.width; i++) {
                     skirt(context, sign.x + (i + .5) * period, period, i, bottom, floor, bays.skirt);
                 }
-                if (bays.bore) tunnelLip(context, bays.bore);
+                tunnelLip(context, bays.bore);
                 bays.draw(face, bottom, context);
             } else recesses(context, bays, bottom, floor);
             bed?.draw(context);

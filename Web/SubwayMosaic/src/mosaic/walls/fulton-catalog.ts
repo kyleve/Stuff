@@ -2,11 +2,14 @@ import { band } from './band.ts';
 import { fultonPartition } from './fulton-partition.ts';
 import { fultonPipes } from './fulton-pipes.ts';
 
-const track = {
-    kind: 'track', frame: 'caption', skirt: '#201d20', below: 14, span: 42,
-    bore: { radius: 20, center: 9.5, above: 5 },
-    bed: { distance: 46, paving: '#78674e', channel: 'dry' },
-} as const;
+const bore = { radius: 20, center: 9.5, above: 5 };
+
+// In the oblique views the line of sight passes to one side of the
+// name. Keep that axis fixed when extending the view along the rails.
+const track = (across = 0) => ({
+    kind: 'track', frame: 'caption', skirt: '#201d20', below: 14, span: 42, bore,
+    bed: { distance: 46, paving: '#78674e', channel: 'dry', across },
+} as const);
 
 const curved = {
     surface: 'streaked', bandSurface: 'streaked', tubeHeight: 9.3,
@@ -16,7 +19,7 @@ export const fultonWalls = {
     nassauAmber: band('Broadway–Nassau · Train shadow in 1990', 'https://www.nycsubway.org/perl/show?108105', '#2a343e', 0, {
         ...curved, edge: '#19151b', glaze: '#efe9dc', repeat: { columns: 42 },
         sides: 5.8, above: 6.42, below: 4.46,
-        base: { ...track, below: 15, draw: fultonPipes('shadow') },
+        base: { ...track(), below: 15, draw: fultonPipes('shadow') },
         reflection: {
             target: 'platform', tint: [.81, .785, .42],
             rolled: { course: -3.19, power: .036, heightScale: .63, span: { center: 6.13, radius: 4.8 } },
@@ -35,7 +38,7 @@ export const fultonWalls = {
     nassauReturn: band('Broadway–Nassau · At the corner in 1999', 'https://www.nycsubway.org/perl/show?733', '#52405d', 0, {
         ...curved, edge: '#171223', glaze: '#e6dfe1',
         sides: { left: 22.74, right: 3 }, above: 5.76, below: 17.27,
-        base: { ...track, below: 14, draw: fultonPartition('nassau') },
+        base: { ...track(-9.87), draw: fultonPartition('nassau') },
         reflection: {
             target: 'platform', rolled: { course: -1.46, power: .79, heightScale: .77, span: { center: -21, radius: 6.42 } },
             second: { course: -.39, power: .983, heightScale: .79, span: { center: -20.45, radius: 4.15 } },
@@ -50,7 +53,7 @@ export const fultonWalls = {
     nassauLong: band('Broadway–Nassau · Long wall in 2009', 'https://www.nycsubway.org/perl/show?98431', '#54526a', 0, {
         ...curved, edge: '#1e212c', glaze: '#e5dfdc', repeat: { columns: 42 },
         sides: { left: 5.5, right: 19.5 }, above: 5.85, below: 14.56,
-        base: { ...track, below: 16, bore: { ...track.bore, above: 4.5 }, draw: fultonPipes('long') },
+        base: { ...track(7), below: 16, bore: { ...bore, above: 4.5 }, draw: fultonPipes('long') },
         reflection: {
             target: 'platform', rolled: { course: -2.83, power: .031, heightScale: 1.29, span: { center: 6.18, radius: 5.5 } },
         },
@@ -64,7 +67,7 @@ export const fultonWalls = {
     fultonTail: band('Fulton St · Tail light in August 2010', 'https://www.nycsubway.org/perl/show?114078', '#544464', 0, {
         ...curved, edge: '#241d33', glaze: '#e5d9d1', repeat: { columns: 21 },
         sides: { left: 5, right: 19 }, above: 7.2, below: 6.42,
-        base: { ...track, below: 15, bore: { ...track.bore, lining: 'steel' }, draw: fultonPipes('tail') },
+        base: { ...track(7), below: 15, bore: { ...bore, lining: 'steel' }, draw: fultonPipes('tail') },
         reflection: {
             target: 'platform', tint: [1.03, .965, 1.16],
             rolled: { course: -4.24, power: .72, heightScale: 1.86, span: { center: 1.19, separation: 5.12, radius: .37 } },
@@ -83,7 +86,7 @@ export const fultonWalls = {
     fultonReturn: band('Fulton St · New tiles in December 2010', 'https://www.nycsubway.org/perl/show?116078', '#565367', 0, {
         ...curved, edge: '#27262d', glaze: '#e5dfdf',
         sides: { left: 24.46, right: 5.2 }, above: 5.19, below: 17.72,
-        base: { ...track, draw: fultonPartition('corner') },
+        base: { ...track(-9.63), draw: fultonPartition('corner') },
         reflection: {
             target: 'platform', rolled: { course: -1.02, power: .47, heightScale: .9, span: { center: -32, radius: 7, separation: 9.1 } },
         },
@@ -97,7 +100,7 @@ export const fultonWalls = {
     fultonHook: band('Fulton St · Yellow pipe in 2015', 'Fulton_St_wall_vc.jpg', '#645b79', 0, {
         ...curved, edge: '#1a192b', glaze: '#e6e0d3', repeat: { columns: 21 },
         sides: { left: 5.6, right: 26.6 }, above: 4.66, below: 11.84,
-        base: { ...track, bore: { ...track.bore, above: 4.5 }, draw: fultonPipes('six') },
+        base: { ...track(10.75), bore: { ...bore, above: 4.5 }, draw: fultonPipes('six') },
         reflection: {
             target: 'platform', rolled: { course: -2.1, power: .057, heightScale: 2.41, span: { center: 10.4, radius: 5.68 } },
         },
@@ -116,7 +119,7 @@ export const fultonWalls = {
             { after: 25, course: 1, count: 5, color: '#544046' },
             { after: 30, course: 1, count: 4, color: '#694e44' },
         ],
-        base: { ...track, span: 49, draw: fultonPartition('front') },
+        base: { ...track(1.5), span: 49, draw: fultonPartition('front') },
         reflection: {
             target: 'platform', rolled: { course: -.95, power: .281, heightScale: 1.36, span: { center: -.45, radius: 22.44, separation: 48.26 } },
         },
@@ -130,7 +133,7 @@ export const fultonWalls = {
     fultonLilac: band('Fulton St · Lilac band in 2024', 'Fulton_Street_NYC_Subway_IND_8th_Avenue_Line_Tiles.jpg', '#665b6b', 0, {
         ...curved, edge: '#1b1622', glaze: '#e9e1d5', repeat: { columns: 21 },
         sides: 1.91, above: 4.65, below: 2.86,
-        base: { ...track, draw: fultonPipes('lilac') },
+        base: { ...track(), draw: fultonPipes('lilac') },
         reflection: {
             target: 'platform',
             rolled: { course: -3.29, power: 2.46, heightScale: .63, span: { center: .49, radius: .551 } },
@@ -146,7 +149,7 @@ export const fultonWalls = {
     fultonBrace: band('Fulton St · Wall bracket in 2025', 'Fulton_Street_Station_January_2025_001.jpg', '#645c6e', 0, {
         ...curved, edge: '#322f3e', glaze: '#e8dfd1', repeat: { columns: 21 },
         sides: 12.14, above: 5.67, below: 9.36,
-        base: { ...track, draw: fultonPipes('brace') },
+        base: { ...track(), draw: fultonPipes('brace') },
         reflection: {
             target: 'platform', rolled: { course: -1.86, power: .026, heightScale: 1.61, span: { center: -2.13, radius: 2.1 } },
         },

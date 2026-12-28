@@ -1,5 +1,6 @@
 import { rectangle, type Point } from '../../rendering/geometry.ts';
 import { disc, indSquare as pitch, type WallContext } from './geometry.ts';
+import type { Projection } from './perspective.ts';
 
 // The tunnel runs along the platform. A course near the spring line
 // is farther from the viewer than the lettering or the top of the wall.
@@ -13,11 +14,10 @@ export interface Bore {
     lining?: 'steel' | 'plaster';
 }
 
-export function boreWall({ radius, center }: Bore, distance: number) {
+export function boreWall({ radius, center }: Bore, { distance, middle: axis }: Projection) {
     const reach = radius * Math.cos(center / radius);
     return (context: WallContext): WallContext => {
-        const { sign, crop, area } = context;
-        const axis = area.x + area.width / 2;
+        const { sign, crop } = context;
         // The editable squares are flat. Ease into the round wall in
         // the surrounding course. Farther along the platform, repeated
         // captions follow the same slope as their neighboring tiles.

@@ -8,7 +8,7 @@ import { platformPiers, type Piers } from './platform-piers.ts';
 const nearRail = 20.8;
 const foot = .81;
 
-export interface TrackBed extends Pick<PlatformView, 'distance' | 'paving'> {
+export interface TrackBed extends Pick<PlatformView, 'distance' | 'paving' | 'across'> {
     channel: 'wet' | 'dry';
     edge?: 'painted';
     piers?: Piers;
@@ -26,7 +26,7 @@ export function trackBed(subject: WallSubject, skirt: number, bed: TrackBed) {
     const piers = bed.piers && platformPiers(subject, view, platformHeight, bed.piers);
     const rail = view.project(0, 0, nearRail + foot)[1];
     return {
-        floor, horizon: view.horizon, bottom: piers?.bottom ?? rail,
+        floor, view, bottom: piers?.bottom ?? rail,
         mask: piers && { inner: piers.inner, outer: piers.outer },
         draw(context: WallContext) {
             const end = Math.min(context.crop.y + context.crop.height, platform.lip);

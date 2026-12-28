@@ -9,19 +9,22 @@ export type PlatformView = {
     distance: number;
     paving: string;
     light?: 'diffuse';
+    // Measure the axis of the view from the middle of the tablet.
+    // An asymmetric view can still have a standing observer.
+    across?: number;
 } & (
     // A standing observer on the near platform moves with its floor.
-    | { eyeHeight?: number; sight?: never }
-    // In a rectified photograph the beams can converge off center.
-    // Measure from the middle of the top edge of the name tablet.
-    | { sight: { across: number; down: number }; eyeHeight?: never }
+    | { eyeHeight?: number; down?: never }
+    // A fixed horizon in a rectified photograph is measured
+    // down from the top edge of the name tablet.
+    | { down: number; eyeHeight?: never }
 );
 
 // Measure columns from the tablet center, heights from the paving
 // and depth towards the viewer. All three are in wall squares.
 export function platformView({ sign }: WallSubject, floor: number, pitch: number, view: PlatformView) {
-    const middle = sign.x + sign.width / 2 + (view.sight?.across ?? 0) * pitch;
-    const horizon = view.eyeHeight === undefined ? sign.y + (view.sight?.down ?? eye) * pitch : floor - view.eyeHeight * pitch;
+    const middle = sign.x + sign.width / 2 + (view.across ?? 0) * pitch;
+    const horizon = view.eyeHeight === undefined ? sign.y + (view.down ?? eye) * pitch : floor - view.eyeHeight * pitch;
     const { distance } = view;
     function project(x: number, height: number, depth: number): Point {
         const scale = distance / (distance - depth);
