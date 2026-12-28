@@ -1,8 +1,8 @@
 # Swift Module Audit Report
 
-**Date:** December 21, 2026 (America/New_York)
-**Reviewed source:** `b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6`, fetched from `origin/main`.
-**Prior completed audit:** December 14, 2026, source `0bf7d8a5aa0b8fedd36e5fe2963f9415eef688a6`, published in [PR #634](https://github.com/kyleve/Stuff/pull/634), merged December 17.
+**Date:** December 28, 2026 (America/New_York)
+**Reviewed source:** `459335479a9deb7fb17a99e0442c855dc352bbeb`, fetched from `origin/main`.
+**Prior completed audit:** December 21, 2026, source `b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6`, published in [PR #797](https://github.com/kyleve/Stuff/pull/797), merged December 21.
 **Worktree:** New isolated branch from current main; no unfinished matching audit PR was found.
 
 [Linear’s Stuff team](https://linear.app/kve/team/STU/all) owns actionable work under [BACKLOG.md](BACKLOG.md).
@@ -10,30 +10,30 @@ This report records bounded verification and inventory, not a second backlog.
 
 ## Access and coverage
 
-The pinned CLI verified STU through an authorized host invocation using macOS Keychain after sandbox network failures.
-The explicit all-assignee/all-state list and paginated API including archives returned identical sets of **403 unique issues**; all comments connections were complete.
-There were **no Triage submissions**. Initial states: 160 Backlog, 52 In Review, 6 Todo, 1 In Progress and 184 Done.
-After four closures: **215 open issues**, 188 Done and 48 In Review; other states unchanged.
+The pinned CLI verified STU through an authorized host invocation using macOS Keychain after sandbox credential/network failures.
+The explicit all-assignee/all-state list and paginated API including archives returned identical sets of **413 unique issues**; all comments connections were complete. No archived issues were returned.
+There were **no Triage submissions**. Initial states: 159 Backlog, 53 In Review, 11 Todo, 1 In Progress and 189 Done.
+A fresh complete list after two closures confirmed **222 open issues**: 158 Backlog, 52 In Review, 11 Todo and 1 In Progress; **191 Done**.
 
-All 219 initially open titles were screened by area against the change window; 127 descriptions cite changed filenames (including broad README matches).
-Detailed checks concentrated on JournalKit test acceptance, PR count classification, CI selection, Settings sync status and catalog counts.
-Completed and archived descriptions were retrieved for duplicate screening. No supported new finding required filing.
+All 224 initially open titles were screened by area against the change window; 175 descriptions cite filenames with content changes (including broad README matches, excluding exact renames).
+Detailed checks concentrated on the full-validation CI policy, structural-review guidance, Broadway’s formerly empty test suite, Where calendar/timeline changes, Elsewhere layout and catalog counts.
+Completed and archived history was retrieved for duplicate screening. No supported new finding required filing.
 This is selective static re-verification, not fresh acceptance testing of every issue or exhaustive historical code review.
 
 ## Linear reconciliation
 
-Current descriptions and comments were read immediately before each write; saved results, priorities, labels and intended states were checked afterward. Original descriptions and human decisions were preserved.
+Current descriptions and comments were read immediately before each write. Saved descriptions, priorities, labels and intended states were inspected afterward. Original descriptions and human decisions were preserved.
 
-- **Closed [STU-25](https://linear.app/kve/issue/STU-25):** #732 merged December 16. Concurrent journal append tests now propagate the original error through a throwing task group while retaining count, uniqueness and ordering assertions.
-- **Closed [STU-26](https://linear.app/kve/issue/STU-26):** #732 supplies a dedicated failing full-sync regression, distinguishes process-death writes, and verifies recovery and a later successful flush. Historical selected iOS test evidence supports these two closures; no physical power-loss claim is made.
-- **Closed [STU-381](https://linear.app/kve/issue/STU-381):** #740 merged December 18. TLA+ modules and checker inputs are classified together with category boundaries and totals covered by public-command tests.
-- **Closed [STU-390](https://linear.app/kve/issue/STU-390):** #752 merged December 19. Framework subtotals preserve file totals, renames, deletions and binary counts. Fresh command tests supplement historical #739 comparison and GitHub rendering evidence.
-- **Updated [STU-243](https://linear.app/kve/issue/STU-243):** WhereUI has 1,134 catalog keys, 923 without nonempty comments (December 14: 1,071/863). These are module-local counts, not translation completeness.
-- **Updated [STU-362](https://linear.app/kve/issue/STU-362):** #723 merged December 14; Settings exposes sync status after Privacy & Diagnostics. Signed-phone CloudKit direction/time and spoken VoiceOver acceptance remain open.
-- **Updated [STU-400](https://linear.app/kve/issue/STU-400):** #766 and #789 merged December 20. CI recognizes editor-only changes; hosted selection and merge reuse were not verified in this audit and remain open.
-- **Updated [STU-404](https://linear.app/kve/issue/STU-404):** #785/#786 merged December 20. Streets navigation is present; deployment and physical-device requirements remain unverified.
+- **Closed [STU-3](https://linear.app/kve/issue/STU-3):** #799 merged December 21. BroadwayCatalog now has a launch/packaging smoke test checking the app host’s bundle ID and iPhone/iPad families. The current test and historical iOS 27.2 execution establish the formerly empty-suite request. Shared-host migration, environment seeding and the gallery remain separate open issues.
+- **Closed [STU-408](https://linear.app/kve/issue/STU-408):** #815 merged December 23 and #834 refined it December 26. Structural discovery, prework, reassessment, test boundaries and independent reviewer selection are in the guidance. Fresh guidance checks passed; representative task-route exercises and skill validation are attributed to #815.
+- **Updated [STU-147](https://linear.app/kve/issue/STU-147):** #819 removes the affected-bundle parser. The original Tuist evaluation was not performed; its premise is now historical and the issue remains open.
+- **Updated [STU-243](https://linear.app/kve/issue/STU-243):** WhereUI’s relocated catalog has 1,135 keys, 923 without nonempty comments (December 21: 1,134/923). These are module-local counts, not translation completeness.
+- **Updated [STU-400](https://linear.app/kve/issue/STU-400):** #819 intentionally removes Station Type-only selection and merge reuse. The earlier optimization is superseded policy, not completed acceptance.
+- **Updated [STU-406](https://linear.app/kve/issue/STU-406):** #801/#804 landed, but #819 subsequently removed their selection rollout and nightly backstop. Historical rollout measurements cannot verify current behavior.
+- **Updated [STU-407](https://linear.app/kve/issue/STU-407):** #819 is merged; #814 and #820 remain open. Package/fixture handoff, future selection and fallback reporting remain open under the owner’s full-validation decision.
+- **Updated [STU-409](https://linear.app/kve/issue/STU-409):** the failing cross-provider web-verifier path was removed. No fresh three-PR-stack acceptance was executed, so the original stack guarantee remains unverified and the issue stays open.
 
-**This run: 0 created, 4 open issues materially updated, 4 closed.** December 14's separate totals were 0/4/1; those actions were not repeated.
+**This run: 0 created, 6 open issues materially updated, 2 closed.** December 21’s separate totals were 0/4/4; those actions were not repeated.
 
 ## Area findings and verified-clean scope
 
@@ -41,141 +41,126 @@ Counts are initial open issue counts by area label; multi-area issues may appear
 
 | Area | Bounded result |
 | --- | --- |
-| Repository (48) | PR count requests closed against merged source and fresh command tests. Station Type dominated the change window; merged artwork work does not alone establish visual or deployed correctness. CI selection acceptance remains open. |
-| Where (116) | Sync status and catalog evidence reconciled. Onboarding preservation, calendar tooltips, welcome cards, Elsewhere and flight animation changes were screened through change metadata; physical sync, accessibility and interaction acceptance were not renewed. |
-| Broadway (9) | Tooltip and main-actor stylesheet changes landed. #732 explicitly retains cache lifetime and observer work in STU-6/STU-5; no closure inferred from refactoring. |
-| CreditKit (1) | Binary attribution handling changed; existing slug-validation request remains open. |
-| Flyover (6) | Stylesheet isolation and local browser worker count changed; no browser execution or interaction closure. |
-| Inspector (4) | Source/test/resource content unchanged; previous error and image requirements remain open. |
-| JournalKit (2) | Both test gaps closed against current source and historical #732 test execution. No fresh simulator run. |
-| LifecycleKit (1) | Launch promotion and reset ownership changed; duplicate-ID trap request remains open. |
-| Periscope (20) | Span and journal-consumer changes screened; no fresh runtime acceptance or closure. |
-| SnapshotKit / SnapshotKitTesting (14) | Source/test/resource content unchanged; runtime/image acceptance remains open. Shard plan validated below. |
+| Repository (49) | Reconciled CI policy and guidance delivery. Current workflows run full validation on ordinary bottom PRs and main; upper PRs keep lint/guidance. Source and command tests do not renew hosted-stack or release acceptance. |
+| Where (119) | Catalog evidence refreshed. #833’s cross-year plans/gaps and #800’s Elsewhere inset were inspected selectively. Timeline loading/error and eager Elsewhere descriptor concerns remain open. Physical-device, spoken VoiceOver, CloudKit and interaction acceptance were not renewed. |
+| Broadway (9) | Closed the empty Catalog suite request using source and historical execution. Core/UI source and test contents are unchanged after accounting for relocation. The app-host exception, missing environment seeding and placeholder gallery remain open. |
+| CreditKit (1) | Production source/test/resource contents unchanged after relocation; slug-validation request remains open. |
+| Flyover (6) | Native source/test/resource contents unchanged after relocation. Web/tool ownership moved; no fresh browser or interaction closure. |
+| Inspector (4) | Source/test/resource contents unchanged after relocation; existing error and image requirements remain open. |
+| JournalKit (0) | Source/test/resource contents unchanged after relocation. December 21 closures retained; no fresh simulator execution. |
+| LifecycleKit (1) | Source/test/resource contents unchanged after relocation; duplicate-ID trap request remains open. |
+| Periscope (20) | Source/test/resource contents unchanged after relocation; no fresh runtime acceptance or closure. |
+| SnapshotKit / SnapshotKitTesting (14) | Production sources unchanged. Reference-path test follows the moved source tree; runtime/image acceptance remains open. Shard plan validated below. |
+| Daylight (3) | #831 remains an open planning PR. Private capture and explicit sharing remain selected scope; webcam publishing and a second provider stay exploratory. No implementation, device or account validation inferred. |
 
-“Verified clean” is limited to executed checks, inventory, links and unchanged-source comparisons. It does not mean an area has no defects.
-No additional module-documentation correction was established in the bounded source checks.
+“Verified clean” is limited to executed checks, inventory, links and unchanged-content comparisons. It does not mean an area has no defects.
+No additional module-documentation correction was established by this report-only change.
 
 ## Changes since the previous audit
 
-The range `0bf7d8a5..b8ce6a3af` contains **53 first-parent merged PRs and 892 changed files**.
+The range `b8ce6a3af..459335479` contains **33 first-parent merged PRs and 4,373 changed-file records**, including **3,668 exact renames** into the new layout.
 The screen used merge metadata, issue evidence and selective source inspection. Product runtime acceptance was not renewed.
+The policy changed during this window: earlier selection work is historical after #819. Open #814/#820 outcomes are not treated as shipped.
 
 | PR | Change screened | Commit date |
 | --- | --- | --- |
-| [#788](https://github.com/kyleve/Stuff/pull/788) | test(subway-tile): separate rendering snapshots from fast editor tests | 2026-12-20 |
-| [#787](https://github.com/kyleve/Stuff/pull/787) | feat(subway-tile): open signs and mosaics in 3D by default | 2026-12-20 |
-| [#789](https://github.com/kyleve/Stuff/pull/789) | fix(ci): avoid redundant native builds after Subway Mosaic merges | 2026-12-20 |
-| [#786](https://github.com/kyleve/Stuff/pull/786) | feat(subway-tile): render five eras of San Francisco street signs | 2026-12-20 |
-| [#785](https://github.com/kyleve/Stuff/pull/785) | feat(subway-tile): add Transit and Streets to the editor | 2026-12-20 |
-| [#784](https://github.com/kyleve/Stuff/pull/784) | perf(subway-tile): reuse WebGL programs and speed up preview tests | 2026-12-20 |
-| [#783](https://github.com/kyleve/Stuff/pull/783) | feat(subway-tile): light and weather the seven Before Helvetica signs | 2026-12-20 |
-| [#782](https://github.com/kyleve/Stuff/pull/782) | feat(subway-tile): fill the browser tab with a floating editor | 2026-12-20 |
-| [#781](https://github.com/kyleve/Stuff/pull/781) | feat(subway-tile): group preview tools and make Reset reversible | 2026-12-20 |
-| [#780](https://github.com/kyleve/Stuff/pull/780) | feat(subway-tile): bring back historic station names and pre-Helvetica signs | 2026-12-20 |
-| [#779](https://github.com/kyleve/Stuff/pull/779) | feat(subway-tile): map the NYC archive and compare station photos | 2026-12-20 |
-| [#778](https://github.com/kyleve/Stuff/pull/778) | feat(subway-tile): finish the station walls and add a second Columbus Circle tablet | 2026-12-20 |
-| [#777](https://github.com/kyleve/Stuff/pull/777) | feat(subway-tile): follow the original 28 IRT stops in route order | 2026-12-20 |
-| [#776](https://github.com/kyleve/Stuff/pull/776) | feat(subway-tile): pair editable mosaics with station walls | 2026-12-20 |
-| [#774](https://github.com/kyleve/Stuff/pull/774) | feat(subway-tile): model Broadway’s 72 St panel and historic IRT ceramics | 2026-12-20 |
-| [#773](https://github.com/kyleve/Stuff/pull/773) | feat(subway-tile): browse station collections and try personal lettering | 2026-12-20 |
-| [#772](https://github.com/kyleve/Stuff/pull/772) | feat(subway-tile): add 88 photo-referenced station and vehicle designs | 2026-12-20 |
-| [#770](https://github.com/kyleve/Stuff/pull/770) | docs(mosaic): organize the README screenshots and store them in Git LFS | 2026-12-20 |
-| [#771](https://github.com/kyleve/Stuff/pull/771) | refactor(mosaic): group the editor, artwork and rendering code by folder | 2026-12-20 |
-| [#769](https://github.com/kyleve/Stuff/pull/769) | perf(mosaic): skip stale renders, reuse PNG previews and recover workers | 2026-12-20 |
-| [#768](https://github.com/kyleve/Stuff/pull/768) | fix(mosaic): fit Muni light rail displays to each car | 2026-12-20 |
-| [#767](https://github.com/kyleve/Stuff/pull/767) | feat(mosaic): restore color and depth to 3D subway tiles | 2026-12-20 |
-| [#766](https://github.com/kyleve/Stuff/pull/766) | perf(ci): run focused web checks for Subway Mosaic changes | 2026-12-20 |
-| [#765](https://github.com/kyleve/Stuff/pull/765) | feat(mosaic): switch every editor between 2D and 3D | 2026-12-20 |
-| [#764](https://github.com/kyleve/Stuff/pull/764) | feat(mosaic): add a BART Arrivals tab and in-place 3D controls | 2026-12-20 |
-| [#763](https://github.com/kyleve/Stuff/pull/763) | feat(mosaic): detail transit displays and print flat NYC signs | 2026-12-19 |
-| [#761](https://github.com/kyleve/Stuff/pull/761) | feat(mosaic): add an optional 3D scene for BART lightboxes | 2026-12-19 |
-| [#760](https://github.com/kyleve/Stuff/pull/760) | feat(mosaic): light Muni, BART and MTA signs with realistic materials | 2026-12-19 |
-| [#758](https://github.com/kyleve/Stuff/pull/758) | feat(mosaic): design Muni and BART signs alongside the MTA | 2026-12-19 |
-| [#757](https://github.com/kyleve/Stuff/pull/757) | feat(mosaic): design modern subway, LIRR and Metro-North signs | 2026-12-20 |
-| [#756](https://github.com/kyleve/Stuff/pull/756) | feat(mosaic): customize complete station walls from editable examples | 2026-12-20 |
-| [#755](https://github.com/kyleve/Stuff/pull/755) | feat(mosaic): publish Station Type and move the app library to apps/ | 2026-12-20 |
-| [#752](https://github.com/kyleve/Stuff/pull/752) | feat(tooling): break down PR app and test counts by framework | 2026-12-19 |
-| [#740](https://github.com/kyleve/Stuff/pull/740) | feat(tooling): count TLA+ models and checker inputs separately in PRs | 2026-12-18 |
-| [#637](https://github.com/kyleve/Stuff/pull/637) | docs(where): record iCloud Sync Status and plan CloudKit logging | 2026-12-18 |
-| [#735](https://github.com/kyleve/Stuff/pull/735) | feat(WhereUI): animate flight banners and show route endpoints | 2026-12-18 |
-| [#737](https://github.com/kyleve/Stuff/pull/737) | feat(where): stamp region welcome cards on arrival | 2026-12-18 |
-| [#736](https://github.com/kyleve/Stuff/pull/736) | feat(where): reveal Elsewhere from Locations | 2026-12-18 |
-| [#634](https://github.com/kyleve/Stuff/pull/634) | docs: reconcile December 14 Linear backlog audit | 2026-12-17 |
-| [#731](https://github.com/kyleve/Stuff/pull/731) | Simplify review guidance and catch silent enum fallbacks in Bumper Bowling | 2026-12-17 |
-| [#733](https://github.com/kyleve/Stuff/pull/733) | build(tools): share app setup and add plan and protocol review tools | 2026-12-17 |
-| [#732](https://github.com/kyleve/Stuff/pull/732) | Make journal rotation, launch promotion and stylesheet caching explicit | 2026-12-16 |
-| [#656](https://github.com/kyleve/Stuff/pull/656) | feat(where): inspect individual calendar days with interactive tooltips | 2026-12-15 |
-| [#723](https://github.com/kyleve/Stuff/pull/723) | feat(where): show iCloud Sync Status in Settings | 2026-12-14 |
-| [#730](https://github.com/kyleve/Stuff/pull/730) | docs: review who owns state and when a write is safe | 2026-12-14 |
-| [#720](https://github.com/kyleve/Stuff/pull/720) | feat(where): sync Where Dev downloads and preserve regions during setup | 2026-12-14 |
-| [#627](https://github.com/kyleve/Stuff/pull/627) | docs(where): plan safe onboarding and shared-history edits | 2026-12-14 |
-| [#718](https://github.com/kyleve/Stuff/pull/718) | docs(where): plan the two-phone iCloud rollout | 2026-12-14 |
-| [#724](https://github.com/kyleve/Stuff/pull/724) | fix(Where): refresh blocked widgets when the app reopens | 2026-12-14 |
-| [#729](https://github.com/kyleve/Stuff/pull/729) | perf(test): speed up Periscope macro tests on macOS | 2026-12-14 |
-| [#726](https://github.com/kyleve/Stuff/pull/726) | ci(snapshots): rebalance planned stays from recent timings | 2026-12-14 |
-| [#728](https://github.com/kyleve/Stuff/pull/728) | perf(Flyover): use six Playwright workers locally | 2026-12-14 |
-| [#727](https://github.com/kyleve/Stuff/pull/727) | docs(review): probe signed iCloud export environments | 2026-12-14 |
+| [#819](https://github.com/kyleve/Stuff/pull/819) | ci: replace test selection with full validation on bottom PRs and main | 2026-12-27 |
+| [#833](https://github.com/kyleve/Stuff/pull/833) | feat(where): show next year’s plans and timeline gaps in Your Year | 2026-12-26 |
+| [#834](https://github.com/kyleve/Stuff/pull/834) | docs(agents): distinguish essential and accidental complexity | 2026-12-26 |
+| [#832](https://github.com/kyleve/Stuff/pull/832) | docs(plans): surface question summaries in plan registers | 2026-12-26 |
+| [#829](https://github.com/kyleve/Stuff/pull/829) | feat(tooling): show net lines and break down larger PR sections by module or tool | 2026-12-26 |
+| [#828](https://github.com/kyleve/Stuff/pull/828) | docs(plans): summarize every checked-in phase and outline | 2026-12-25 |
+| [#826](https://github.com/kyleve/Stuff/pull/826) | docs(planning): open each phase with a short list of outcomes | 2026-12-25 |
+| [#817](https://github.com/kyleve/Stuff/pull/817) | docs(agents): allow open PR restacks without a second confirmation | 2026-12-22 |
+| [#816](https://github.com/kyleve/Stuff/pull/816) | ci: keep basic checks on upper PRs and run tests at the bottom of the stack | 2026-12-23 |
+| [#815](https://github.com/kyleve/Stuff/pull/815) | docs(agents): make structural review part of planning and implementation | 2026-12-23 |
+| [#813](https://github.com/kyleve/Stuff/pull/813) | fix(tooling): find Mr Review under Apple/Apps for distribution and tests | 2026-12-22 |
+| [#812](https://github.com/kyleve/Stuff/pull/812) | ci: plan distribution once and select archives by dependency | 2026-12-22 |
+| [#811](https://github.com/kyleve/Stuff/pull/811) | test(tools): keep simulated failures out of passing CI logs and clear SwiftPM warnings | 2026-12-22 |
+| [#810](https://github.com/kyleve/Stuff/pull/810) | fix(ci): reconcile absent PR fields between CircleCI setup and workers | 2026-12-22 |
+| [#809](https://github.com/kyleve/Stuff/pull/809) | feat(ci): select affected tool groups and run web checks on one CircleCI Mac | 2026-12-22 |
+| [#808](https://github.com/kyleve/Stuff/pull/808) | feat(ci): organize test ownership and report verified coverage and costs | 2026-12-22 |
+| [#807](https://github.com/kyleve/Stuff/pull/807) | ci: select tests by input ownership and isolate snapshot rebalances | 2026-12-22 |
+| [#806](https://github.com/kyleve/Stuff/pull/806) | docs(ci): track weekly CircleCI costs and GitHub Actions runtime | 2026-12-22 |
+| [#804](https://github.com/kyleve/Stuff/pull/804) | ci: run affected iOS tests for production changes | 2026-12-22 |
+| [#801](https://github.com/kyleve/Stuff/pull/801) | ci: run affected iOS tests for test-only changes | 2026-12-22 |
+| [#803](https://github.com/kyleve/Stuff/pull/803) | refactor(subway-tile): remove unused 2D rendering work | 2026-12-22 |
+| [#802](https://github.com/kyleve/Stuff/pull/802) | test(subway-tile): speed up snapshots and remove duplicate visual checks | 2026-12-22 |
+| [#796](https://github.com/kyleve/Stuff/pull/796) | feat(subway-tile): draw BART station lettering with custom outlines | 2026-12-22 |
+| [#795](https://github.com/kyleve/Stuff/pull/795) | refactor(subway-tile): require WebGL 2 for 3D previews and PNGs | 2026-12-21 |
+| [#799](https://github.com/kyleve/Stuff/pull/799) | Compare affected tests on the Mac builder and verify full coverage nightly | 2026-12-21 |
+| [#797](https://github.com/kyleve/Stuff/pull/797) | docs: reconcile December 21 Linear backlog audit | 2026-12-21 |
+| [#798](https://github.com/kyleve/Stuff/pull/798) | perf(ci): assign intake suites and rebalance snapshot workers | 2026-12-21 |
+| [#794](https://github.com/kyleve/Stuff/pull/794) | feat(subway-tile): reflect station and street lighting in sign materials | 2026-12-21 |
+| [#793](https://github.com/kyleve/Stuff/pull/793) | feat(subway-tile): illuminate rollsigns and station panels | 2026-12-21 |
+| [#792](https://github.com/kyleve/Stuff/pull/792) | fix(subway-tile): light the Breda displays behind their glass | 2026-12-21 |
+| [#791](https://github.com/kyleve/Stuff/pull/791) | fix(subway-tile): light the BART train display through the windshield | 2026-12-21 |
+| [#790](https://github.com/kyleve/Stuff/pull/790) | fix(subway-tile): even out MTA lighting and refine Muni signs and LEDs | 2026-12-21 |
+| [#800](https://github.com/kyleve/Stuff/pull/800) | fix(where): let Locations cards scroll behind Elsewhere | 2026-12-21 |
 
 ## Module inventory
 
 Counts cover tracked Swift files in documented production leaf Sources, Tests and SnapshotTests directories.
-Test/support includes image-suite files; these are file counts, not executed tests. Comparison is against December 14.
-Changed means source/test/resource content changed, not full acceptance re-verification.
+Test/support includes image-suite files; these are file counts, not executed tests. Comparison is against December 21.
+The comparison maps the old roots to `Apple/Shared` and `Apple/Apps/Where` before comparing contents, so relocation alone is not a behavior change.
+Changed means source/test/resource content changed, not full acceptance re-verification. Documentation is excluded from that comparison.
 
 | Module | Source | Test/support | Image suite | Source/test/resource comparison |
 | --- | ---: | ---: | ---: | --- |
-| [BroadwayCatalog](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Shared/Broadway/BroadwayCatalog/README.md) | 1 | 1 | 0 | Unchanged |
-| [BroadwayCore](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Shared/Broadway/BroadwayCore/README.md) | 22 | 14 | 0 | Changed; bounded screening |
-| [BroadwayUI](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Shared/Broadway/BroadwayUI/README.md) | 13 | 6 | 0 | Changed; bounded screening |
-| [CreditKit](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Shared/CreditKit/README.md) | 2 | 3 | 0 | Unchanged |
-| [Flyover](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Shared/Flyover/README.md) | 61 | 22 | 1 | Changed; bounded screening |
-| [Inspector](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Shared/Inspector/README.md) | 31 | 16 | 1 | Unchanged |
-| [InstallerKit](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Shared/InstallerKit/README.md) | 10 | 11 | 0 | Changed; bounded screening |
-| [InstallerKitUI](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Shared/InstallerKitUI/README.md) | 32 | 13 | 5 | Changed; bounded screening |
-| [JournalKit](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Shared/JournalKit/README.md) | 2 | 3 | 0 | Changed; bounded screening |
-| [LifecycleKit](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Shared/LifecycleKit/README.md) | 8 | 10 | 0 | Changed; bounded screening |
-| [LifecycleKitUI](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Shared/LifecycleKitUI/README.md) | 6 | 4 | 0 | Unchanged |
-| [PeriscopeCore](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Shared/Periscope/PeriscopeCore/README.md) | 53 | 49 | 0 | Changed; bounded screening |
-| [PeriscopeMacros](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Shared/Periscope/PeriscopeMacros/README.md) | 6 | 4 | 0 | Unchanged |
-| [PeriscopeTools](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Shared/Periscope/PeriscopeTools/README.md) | 33 | 28 | 1 | Changed; bounded screening |
-| [PeriscopeUI](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Shared/Periscope/PeriscopeUI/README.md) | 1 | 2 | 0 | Unchanged |
-| [SnapshotKit](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Shared/SnapshotKit/README.md) | 17 | 13 | 0 | Unchanged |
-| [SnapshotKitTesting](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Shared/SnapshotKitTesting/README.md) | 33 | 35 | 0 | Unchanged |
-| [StuffTestHost](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Shared/StuffTestHost/README.md) | 2 | 0 | 0 | Unchanged |
-| [TestHostSupport](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Shared/TestHostSupport/README.md) | 2 | 0 | 0 | Unchanged |
-| [RegionKit](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Where/RegionKit/README.md) | 22 | 15 | 0 | Unchanged |
-| [RegionViewer](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Where/RegionViewer/README.md) | 1 | 0 | 0 | Unchanged |
-| [Where](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Where/Where/README.md) | 9 | 7 | 0 | Changed; bounded screening |
-| [WhereCore](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Where/WhereCore/README.md) | 194 | 140 | 0 | Changed; bounded screening |
-| [WhereCrashReporting](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Where/WhereCrashReporting/README.md) | 3 | 2 | 0 | Unchanged |
-| [WhereIntents](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Where/WhereIntents/README.md) | 15 | 9 | 0 | Unchanged |
-| [WherePresentation](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Where/WherePresentation/README.md) | 8 | 5 | 0 | Unchanged |
-| [WhereShareExtension](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Where/WhereShareExtension/README.md) | 6 | 0 | 0 | Unchanged |
-| [WhereUI](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Where/WhereUI/README.md) | 501 | 250 | 76 | Changed; bounded screening |
-| [WhereWidgetUI](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Where/WhereWidgetUI/README.md) | 11 | 3 | 0 | Changed; bounded screening |
-| [WhereWidgets](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Where/WhereWidgets/README.md) | 10 | 0 | 0 | Changed; bounded screening |
+| [BroadwayCatalog](Apple/Shared/Broadway/BroadwayCatalog/README.md) | 1 | 1 | 0 | Changed; bounded screening |
+| [BroadwayCore](Apple/Shared/Broadway/BroadwayCore/README.md) | 22 | 14 | 0 | Unchanged after relocation |
+| [BroadwayUI](Apple/Shared/Broadway/BroadwayUI/README.md) | 13 | 6 | 0 | Unchanged after relocation |
+| [CreditKit](Apple/Shared/CreditKit/README.md) | 2 | 3 | 0 | Unchanged after relocation |
+| [Flyover](Apple/Shared/Flyover/README.md) | 61 | 22 | 1 | Unchanged after relocation |
+| [Inspector](Apple/Shared/Inspector/README.md) | 31 | 16 | 1 | Unchanged after relocation |
+| [InstallerKit](Apple/Shared/InstallerKit/README.md) | 10 | 11 | 0 | Unchanged after relocation |
+| [InstallerKitUI](Apple/Shared/InstallerKitUI/README.md) | 32 | 13 | 5 | Unchanged after relocation |
+| [JournalKit](Apple/Shared/JournalKit/README.md) | 2 | 3 | 0 | Unchanged after relocation |
+| [LifecycleKit](Apple/Shared/LifecycleKit/README.md) | 8 | 10 | 0 | Unchanged after relocation |
+| [LifecycleKitUI](Apple/Shared/LifecycleKitUI/README.md) | 6 | 4 | 0 | Unchanged after relocation |
+| [PeriscopeCore](Apple/Shared/Periscope/PeriscopeCore/README.md) | 53 | 49 | 0 | Unchanged after relocation |
+| [PeriscopeMacros](Apple/Shared/Periscope/PeriscopeMacros/README.md) | 6 | 4 | 0 | Unchanged after relocation |
+| [PeriscopeTools](Apple/Shared/Periscope/PeriscopeTools/README.md) | 33 | 28 | 1 | Unchanged after relocation |
+| [PeriscopeUI](Apple/Shared/Periscope/PeriscopeUI/README.md) | 1 | 2 | 0 | Unchanged after relocation |
+| [SnapshotKit](Apple/Shared/SnapshotKit/README.md) | 17 | 13 | 0 | Unchanged after relocation |
+| [SnapshotKitTesting](Apple/Shared/SnapshotKitTesting/README.md) | 33 | 35 | 0 | Changed; bounded screening |
+| [StuffTestHost](Apple/Shared/StuffTestHost/README.md) | 2 | 0 | 0 | Unchanged after relocation |
+| [TestHostSupport](Apple/Shared/TestHostSupport/README.md) | 2 | 0 | 0 | Unchanged after relocation |
+| [RegionKit](Apple/Apps/Where/RegionKit/README.md) | 22 | 15 | 0 | Changed; bounded screening |
+| [RegionViewer](Apple/Apps/Where/RegionViewer/README.md) | 1 | 0 | 0 | Unchanged after relocation |
+| [Where](Apple/Apps/Where/Where/README.md) | 9 | 7 | 0 | Unchanged after relocation |
+| [WhereCore](Apple/Apps/Where/WhereCore/README.md) | 194 | 140 | 0 | Changed; bounded screening |
+| [WhereCrashReporting](Apple/Apps/Where/WhereCrashReporting/README.md) | 3 | 2 | 0 | Unchanged after relocation |
+| [WhereIntents](Apple/Apps/Where/WhereIntents/README.md) | 15 | 9 | 0 | Unchanged after relocation |
+| [WherePresentation](Apple/Apps/Where/WherePresentation/README.md) | 8 | 5 | 0 | Unchanged after relocation |
+| [WhereShareExtension](Apple/Apps/Where/WhereShareExtension/README.md) | 6 | 0 | 0 | Unchanged after relocation |
+| [WhereUI](Apple/Apps/Where/WhereUI/README.md) | 503 | 250 | 76 | Changed; bounded screening |
+| [WhereWidgetUI](Apple/Apps/Where/WhereWidgetUI/README.md) | 11 | 3 | 0 | Unchanged after relocation |
+| [WhereWidgets](Apple/Apps/Where/WhereWidgets/README.md) | 10 | 0 | 0 | Unchanged after relocation |
 
-**Totals:** 30 production leaf modules, **1,115 source files, 665 test/support files and 84 leaf image-suite files**.
-December 14 totals were 30 / 1,080 / 656 / 80. Two unwired JournalBenchmark prototype sources remain excluded. Tools adds one image suite.
-There are **1,059 reference PNGs**, compared with 993 on December 14. Image presence is not visual verification.
-The shard plan validates **85 suites: 36 / 22 / 23 planned, four intake**.
+**Totals:** 30 production leaf modules, **1,117 source files, 665 test/support files and 84 leaf image-suite files**.
+December 21 totals were 30 / 1,115 / 665 / 84. Two unwired JournalBenchmark prototype sources remain excluded. Tools adds one image suite.
+There are **1,078 reference PNGs**, compared with 1,059 on December 21. Image presence is not visual verification.
+The shard plan validates **85 suites: 37 / 21 / 27 planned, zero intake**.
 
 ## Cross-cutting themes
 
-- Merged implementation and release acceptance remain separate, particularly for CloudKit, VoiceOver and Station Type deployment.
-- Source refactoring can supersede old explanations without satisfying cache lifetime, observer or device requirements.
-- Public-command regression tests provide direct evidence for reporting-tool acceptance; historical simulator evidence is attributed separately.
-- Open motion, sync and Mr Review PRs remain open work; planning and registration do not establish delivery.
+- Policy removal and proposal completion are distinct. Full validation supersedes active selection without proving the original optimization or stack acceptance goals.
+- A moved path does not establish a new defect or completion. Inventory comparisons account for the Apple/Web layout migration; historical source links retain their original paths.
+- Guidance delivery and a launch smoke test have sufficient bounded evidence for closure. Device behavior, visual correctness, CloudKit and deployment require their own acceptance evidence.
+- Open planning and implementation stacks remain open work. Daylight, derived presence, flight evidence, motion and Mr Review are not inferred complete from their plans or registrations.
 
 ## Checks and limits
 
 Host: macOS. This PR changes only this Markdown report.
 
-- `PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=Tools/Tests python3 -m unittest test_pr_change_counts test_ci_changes test_ci_workflows test_snapshot_shards test_test_selection`: **138 passed**.
-- `./snapshot-shards check`: passed, 85 suites including four intake.
-- Pinned Ruby 3.4.10 `./sync-agents --check`: passed, 60 instruction files and 13 owned skills; absent optional external skills and Claude links were explicitly skipped. Command-local mise state resolved the sandbox write restriction.
+- `python3 -B -m Tools.Testing.tool_tests --language python --group CI --group Reports --group Testing`: 182 cases attempted, 181 passed initially. One grouped Swift-source discovery test could not write the sandboxed default Clang module cache. The same case passed with command-local `CLANG_MODULE_CACHE_PATH` and `SWIFT_MODULECACHE_PATH` under `/private/tmp`: **all 182 distinct cases passed across the initial run and focused retry**. No product change was needed.
+- `python3 -B -m Tools.Testing.run_unittests .circleci/Tests`: **28 passed**. Total distinct host cases: **210**.
+- `./snapshot-shards check`: passed, 85 suites with zero intake.
+- Pinned Ruby 3.4.10 `./sync-agents --check`: passed, 60 instruction files and 13 owned skills; absent optional external skills and Claude links were explicitly skipped. Mise state and trust were command-local.
 - Report inventory, local links, complete diff against current main and `git diff --check` checked before publication.
 
 No `./test`, architecture execution, SwiftFormat, simulator, rendered-image review, browser walkthrough, physical-device, VoiceOver, CloudKit or performance run was performed for this documentation-only change.
 Historical PR tests are attributed evidence, not fresh executions. There is no remaining Linear access blocker.
 The verification limit is selective static screening rather than fresh acceptance testing of the entire backlog.
+The PR will receive the current full CI policy; local host checks do not establish completion of that hosted run.
