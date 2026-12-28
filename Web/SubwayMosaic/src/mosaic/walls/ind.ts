@@ -6,7 +6,7 @@ import { trackBays, trackDetails, trackFoot, trackOpening } from './trackside.ts
 import { pennConduit, pennNumbers, tubeRail } from './penn.ts';
 import { broadwayPipe } from './broadway-pipe.ts';
 import { captionBays } from './caption-bays.ts';
-import { springConduit } from './spring-street.ts';
+import { springConduit, vandamRepairs, vandamTile } from './spring-street.ts';
 import { steinwayExit } from './steinway.ts';
 import { directory } from './directory.ts';
 import { benchFrame, benchRise } from './bench.ts';
@@ -24,7 +24,7 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
     const panel = exit ?? (platform?.directory && directory(subject, platform.directory));
     const bounds = panel?.bounds ?? subject.bounds;
     const stripe = stripeLayout(wall, sign);
-    const bays = captionBays(subject, wall.repeat, stripe.foot);
+    const bays = captionBays(subject, wall.repeat, stripe.foot, pitch);
     // A stairway can be much closer to one end than the other.
     // Extra space belongs to that end, even if the exit is wider.
     const margin = (edge: 'left' | 'right') => Math.max(
@@ -53,11 +53,11 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
     const left = margin('left'), end = margin('right');
     const x = bench ? Math.min(bounds.x - left, bench.x - pitch) : bounds.x - left;
     const width = bench ? Math.max(right + end, bench.x + bench.width + pitch) - x : right - bounds.x + (left + end);
-    const frameBase = base?.kind === 'track' ? base.frame !== 'caption' : !!platform;
+    const frameBase = base && base.frame !== 'caption';
     const floor = frameBase ? Math.max(limit, (bench?.bottom ?? paving) + pitch) : limit;
     return {
         pitch, grid, area: { x, y, width, height: floor - y },
-        replacement: exit?.replacement,
+        replacement: id === 'springVandam' ? vandamTile : exit?.replacement,
         upperBrick: wall.aboveBand && {
             bond: wall.aboveBand.bond,
             bottom: stripe.top + (wall.step?.direction === 'down' ? pitch : 0) - (wall.aboveBand.gap ?? 0) * pitch,
@@ -85,6 +85,7 @@ function drawWall(id: IndWall, context: WallContext, top: number) {
     if (id === 'pennRed') pennConduit(context, top);
     if ('fixture' in wall) tubeRail(context, pitch, !!wall.vault);
     if (wall.vault) vault(context, wall.vault);
+    if (id === 'springVandam') vandamRepairs(context);
     if (id === 'springCharlton') springConduit(context, top);
     if ('badge' in wall) pennNumbers(context, wall.badge, wall.badgeRow);
     if (id === 'seventh') {

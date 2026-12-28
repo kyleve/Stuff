@@ -24,4 +24,25 @@ export const springWalls = {
             main: { course: 1.26, power: 2.96, slope: -.006 },
         },
     }),
+    springVandam: band('Spring St · Vandam repairs', 'https://www.nycsubway.org/perl/show?73011', '#142869', 1, {
+        edge: '#17142b', bandSurface: 'satin', glaze: '#dcd0c9', above: 5.8, below: 3,
+        repairs: [
+            { before: -2, course: 'full', count: 2, color: '#ebddd3' },
+            { after: -7, course: 'full', count: 4, color: '#e1d9cd' },
+        ],
+        repeat: { badge: 'SPRING', plaques: [
+            { at: { before: 5 }, missing: [2, 3, 4] }, { at: { after: 5 } },
+        ] },
+        vault: { height: 5.2, span: 14, offset: -1.2, finish: 'smoke' },
+        base: {
+            kind: 'platform', courses: 12, frame: 'caption',
+            stone: { sockets: { spacing: 14, offset: -1 }, granite: '#716555' },
+            view: { distance: 39, paving: '#514938' },
+        },
+        tubeHeight: 3.9, reflection: {
+            target: 'platform', tint: [.92, .96, 1.06], nearTubeSeparation: .215,
+            main: { course: 1.58, power: 3.69, slope: -.012, span: { center: -6, radius: 24 } },
+            second: { course: 3.98, power: 1.09, slope: -.02, span: { center: -9, radius: 9.25 } },
+        },
+    }),
 };

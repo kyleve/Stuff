@@ -483,6 +483,26 @@ void test('artwork leaves the whole Queens exit on the wall grid, including any 
     }
 });
 
+void test('the Vandam exit leaves both the point and its grout out of a wall-free export', () => {
+    const { design } = stations.find(s => s.design.exitTiles === 'vandam')!;
+    const hash = new URL(editableLink({ ...design, badge: 'SPRING' }, url)).hash;
+    assert.deepEqual(readDesign(hash), { ...design, badge: 'SPRING' });
+    for (const invalid of [hash.replace('badge=SPRING', 'badge=LONGER7'), hash.replace('VANDAM', 'SPRING'), hash.replace('right', 'left')]) {
+        assert.equal(readDesign(invalid), undefined);
+    }
+
+    const restored = compose({ ...design, exitTiles: undefined });
+    const repaired = compose(design);
+    const caption = (tile: Tile) => tile.material === 'caption';
+    const intact = restored.tiles.filter(caption);
+    assert.equal(intact.length, 10);
+    assert.deepEqual(repaired.tiles.filter(caption), intact.slice(0, -1));
+    const bed = restored.backing.at(-1)!;
+    const cut = repaired.backing.at(-1)!;
+    assert.equal(cut.x, bed.x);
+    assert.ok(Math.abs(bed.width - cut.width - repaired.wallTile.width) < 1e-6);
+});
+
 void test('Queens exit tiles keep their joint and their gaps when only the wall changes', () => {
     for (const [name, joint] of [
         ['Steinway St · 34 Av left', 8], ['Steinway St · 34 Av right', 9],

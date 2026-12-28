@@ -998,7 +998,7 @@ label[for="plaque"] {
 }
 
 #plaque {
-    width: 92px;
+    width: 7em;
     background: white;
     color: var(--ink);
     border: 1px solid var(--quiet);

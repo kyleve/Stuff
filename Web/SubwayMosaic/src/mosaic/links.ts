@@ -1,5 +1,5 @@
 import { exitTilesFor } from './ind/exit-tiles.ts';
-import { backgrounds, plaqueText } from './walls/catalog.ts';
+import { backgrounds, plaqueLimit } from './walls/catalog.ts';
 import { readLighting } from '../rendering/lighting.ts';
 import { arrows, finishKeys, lettering, maxLength, maxPaint, motifs, panelName, styles, tablets, tabletStyle, tileColors, type Design, type Direction, type TileColor } from './design.ts';
 
@@ -69,8 +69,8 @@ export function readDesign(hash: string): Design | undefined {
     }
     if (fields.has('badge')) {
         const badge = fields.get('badge');
-        if (!design.background || !plaqueText(design.background) || fields.getAll('badge').length !== 1 ||
-            !badge || !/^[A-Z0-9]{1,4}$/.test(badge)) return;
+        if (!design.background || fields.getAll('badge').length !== 1 || !badge ||
+            badge.length > plaqueLimit(design.background) || !/^[A-Z0-9]+$/.test(badge)) return;
         design.badge = badge;
     }
     if (fields.has('tablet')) {

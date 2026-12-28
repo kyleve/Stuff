@@ -1,7 +1,7 @@
 import { colorsFor, initial, type Design, type Motif } from '../mosaic/design.ts';
 import { placeMotif } from '../mosaic/motifs.ts';
 import { stations } from '../mosaic/stations.ts';
-import { backgroundFor, backgrounds, plaqueText } from '../mosaic/walls/catalog.ts';
+import { backgroundFor, backgrounds, plaqueLimit, plaqueText } from '../mosaic/walls/catalog.ts';
 import { matchesStation, stationTerms, stationWords } from '../archive/search.ts';
 import { previews } from './previews.ts';
 import { byId } from '../rendering/painting.ts';
@@ -20,6 +20,8 @@ export function updateWall(design: Design) {
     const badge = plaqueText(key);
     byId('plaque-tools').hidden = !badge;
     const field = byId<HTMLInputElement>('plaque');
+    field.maxLength = plaqueLimit(key);
+    byId('plaque-limit').textContent = String(field.maxLength);
     field.placeholder = badge ?? '';
     if (field.value !== (design.badge ?? '')) field.value = design.badge ?? '';
     selectWall(key);

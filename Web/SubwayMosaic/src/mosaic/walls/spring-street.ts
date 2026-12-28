@@ -48,3 +48,33 @@ export function springConduit({ sign, crop, tile, overhang }: WallContext, top: 
         plate(left + .17, 1.407, .23, .05, '#e9e7db', 1.53);
     }
 }
+
+// The three blanks and the three squares directly above them
+// have a cooler glaze than the surrounding wall.
+export function vandamTile(column: number, row: number) {
+    if (column >= -9 && column < -6 && (row === -1 || row === 0)) {
+        return { color: '#ede7ef', surface: 'satin' } as const;
+    }
+}
+
+// The same missing enamel above the arrow shows up eleven years
+// apart. Mark the chips on the wall, leaving the exit free to move.
+// https://www.nycsubway.org/perl/show?73011
+// https://commons.wikimedia.org/wiki/File:NYC,_to_Vandam.jpg
+// https://commons.wikimedia.org/wiki/File:Spring_St_IND_td_(2018-11-15)_13_-_SP_G.jpg
+export function vandamRepairs({ sign, stencil }: WallContext) {
+    const mark = (shape: Polygon, color: string) =>
+        stencil(shape.map(([u, v]) => [sign.x + u * pitch, sign.y + v * pitch]), color);
+    const right = Math.ceil(sign.width / pitch - 1e-6) + 8;
+    mark(rectangle(right, 1, 2, 1), '#61544b');
+    mark(rectangle(right + .05, 1.07, 1.88, .84), '#837766');
+    mark([[3.68, 5.983], [3.71, 5.85], [3.86, 5.774], [4.04, 5.78],
+        [4.27, 5.85], [4.31, 5.94], [4.15, 5.986]], '#61574d');
+    mark([[4.43, 5.98], [4.55, 5.88], [4.7, 5.9], [4.76, 5.98]], '#6c615a');
+    mark([[2.47, -2.28], [2.6, -2.58], [2.83, -2.64], [2.88, -2.46]], '#96877b');
+    mark([[2.62, -2.38], [2.76, -2.61], [2.88, -2.54], [2.82, -2.435]], '#322e30');
+    mark([[2.42, -1], [3.49, -1], [3.13, -.932], [3.02, -.805], [2.61, -.86]], '#837361');
+    mark([[-8.46, -.992], [-6.53, -.992], [-7.47, -.89], [-8, -.934], [-8.23, -.77]], '#a19389');
+    mark([[-7.97, -.807], [-7.58, -.701], [-7.42, -.5], [-7.15, -.601], [-7.46, -.397],
+        [-7.76, -.324], [-7.589, -.561], [-7.704, -.701]], '#998c7c');
+}

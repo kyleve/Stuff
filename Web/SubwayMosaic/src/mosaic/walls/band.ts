@@ -13,6 +13,9 @@ const black = '#17171a';
 interface Platform {
     kind: 'platform';
     courses: number;
+    // Close views still need the platform at its measured depth
+    // if a wider wallpaper crop reveals the foot of the wall.
+    frame?: 'caption';
     stone?: PlatformStone;
     directory?: Directory;
     bench?: Bench;

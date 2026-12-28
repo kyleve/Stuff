@@ -19,12 +19,19 @@ const right = [
 // https://www.nycsubway.org/perl/show?107681
 const steinway = [{ id: 'offset34', title: 'One tile right', shift: 1 }] as const;
 
-export type ExitTiles = (typeof left | typeof right | typeof steinway)[number];
+// In the 2007 platform view and the 2018 close-up the last square of
+// the arrow has been replaced by plain tile. The other nine stay put.
+// https://www.nycsubway.org/perl/show?73011
+// https://commons.wikimedia.org/wiki/File:NYC,_to_Vandam.jpg
+const vandam = [{ id: 'vandam', title: 'Missing arrow tip', shift: 0, omitTip: true }] as const;
+
+export type ExitTiles = (typeof left | typeof right | typeof steinway | typeof vandam)[number];
 type Subject = Pick<Design, 'tablet' | 'directions'>;
 
 export function exitChoices({ tablet, directions }: Subject): readonly ExitTiles[] {
     if (directions?.length !== 1) return [];
     const { arrow, text } = directions[0];
+    if (tablet === 'indSpring' && text === 'VANDAM' && arrow === 'right') return vandam;
     if (tablet === 'indSteinway' && text === '34TH AV' && arrow === 'left') return steinway;
     if (tablet !== 'indQueens' || text !== '46TH ST') return [];
     return arrow === 'left' ? left : arrow === 'right' ? right : [];

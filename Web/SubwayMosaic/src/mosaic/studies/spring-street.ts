@@ -1,5 +1,5 @@
-import { laterTilework, study } from '../study.ts';
-import { ind } from './ind.ts';
+import { laterTilework, study, subwayPhoto } from '../study.ts';
+import { exit, ind } from './ind.ts';
 
 const original = ind('springSouth', 'SPRING ST.', {
     tablet: 'indSpring', grout: '#73695e', gloss: .61, wear: .17, light: .25,
@@ -17,4 +17,9 @@ export const springStreet = [
         tablet: 'indSpringAngled', wear: .14, gloss: .52, light: .24, grout: '#433c38',
         colors: { field: '#263b72', letter: '#e1d7bd', outer: '#060a2d' },
     }), 'Two rows of glass turn with the leg of the R. The dark rim has thirty pieces across the top. A black conduit bends into the blue band on the right.', laterTilework),
+    study('A33', 'Spring St · Vandam in 2007', subwayPhoto(73011), {
+        ...original, background: 'springVandam', ...exit('VANDAM', 'right'), exitTiles: 'vandam',
+        wear: .22, grout: '#766862', gloss: .63, light: .33,
+        colors: { field: '#181b34', outer: '#2e307e', letter: '#aaa6a3' },
+    }, 'White squares interrupt the blue band twice. They also replace three letters on the left and the point of the Vandam Street arrow. Edit the plaque or choose a complete arrow to restore them.'),
 ];

@@ -77,6 +77,10 @@ test('Original 28 follows the route and supports a separate editable shield', as
     await expect(badge).toHaveAttribute('placeholder', '33');
     await badge.fill('ny17');
     await expect(page.locator('#sign')).toHaveAttribute('aria-description', /plaque NY17/);
+    await page.check('[name=background][value=springVandam]');
+    await expect(badge).toHaveValue('');
+    await badge.fill('summer');
+    await expect(page.locator('#sign')).toHaveAttribute('aria-description', /plaque SUMMER/);
     await page.check('[name=background][value=plain]');
     await expect(badge).toBeHidden();
     await page.click('#design-tab');

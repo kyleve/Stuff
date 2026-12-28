@@ -214,6 +214,12 @@ function row(squares: Square[], { width: pitch, height: face, brickCourse }: Cap
         // narrow ledges above and below them in two courses of brick.
         if (brickCourse) tile(rectangle(x, y, width, height), 'mortar');
         const top = cy - face / 2;
+        if (setting && 'omitTip' in setting) {
+            // Center the full run, then end the foreground and its
+            // grout bed one square early. The wall supplies the white.
+            drawSquares(squares.slice(0, -1), x, top, pitch, face, tile);
+            return { x, y, width: width - pitch, height };
+        }
         if (setting && 'patch' in setting) {
             // Keep one continuous bed where the two black tiles were.
             const { first, count } = setting.patch;

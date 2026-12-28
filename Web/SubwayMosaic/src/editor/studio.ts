@@ -372,7 +372,8 @@ function edit(changes: Partial<Design> = {}) {
     const options = exitChoices(design);
     byId('exit-picker').hidden = !options.length;
     if (options.length) {
-        exitTiles.replaceChildren(new Option('Centered', ''), ...options.map(o => new Option(o.title, o.id)));
+        const complete = options.some(o => 'omitTip' in o) ? 'Complete arrow' : 'Centered';
+        exitTiles.replaceChildren(new Option(complete, ''), ...options.map(o => new Option(o.title, o.id)));
     }
     // An edit can take the strip to a different exit. It must never
     // carry missing squares over to the new lettering or a shared link.
@@ -696,7 +697,7 @@ for (const input of document.querySelectorAll<HTMLInputElement>('[name="backgrou
 ordinals.onchange = () => recut({ ordinals: ordinals.checked || undefined });
 const plaque = byId<HTMLInputElement>('plaque');
 plaque.oninput = () => {
-    const text = plaque.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+    const text = plaque.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, plaque.maxLength);
     if (text !== plaque.value) plaque.value = text;
     edit({ badge: text || undefined });
 };

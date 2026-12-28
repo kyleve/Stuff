@@ -4,6 +4,7 @@ import { accessCovers } from './access.ts';
 import { vaultJoint, type Vault } from './vault.ts';
 import { posterTrace, steinwayPosters } from './steinway-posters.ts';
 import { servicePipe } from './service-pipe.ts';
+import { squarePlaques, type SquarePlaques } from './square-plaques.ts';
 import { firedNumber } from './eighth-marker.ts';
 import { column, disc, indSquare as pitch, type Column, type WallContext, type WallSubject } from './geometry.ts';
 
@@ -49,7 +50,7 @@ interface ServiceBay {
     pipe: 'iron' | 'ivory';
 }
 
-export type CaptionBays = BrickNumbers | ServiceBay | StreetBays | RepeatedCaption | FlankingCaptions | GroupedPosters | CaptionPair;
+export type CaptionBays = SquarePlaques | BrickNumbers | ServiceBay | StreetBays | RepeatedCaption | FlankingCaptions | GroupedPosters | CaptionPair;
 
 interface Layout {
     margin?: { left: number; right: number };
@@ -62,10 +63,11 @@ interface Layout {
 type Foot = (x: number) => number;
 
 export function captionBays(
-    subject: WallSubject, bays: CaptionBays | undefined, foot: Foot,
+    subject: WallSubject, bays: CaptionBays | undefined, foot: Foot, wallPitch: number,
 ): Layout | undefined {
     if (!bays) return;
     const { sign, bounds } = subject;
+    if ('plaques' in bays) return squarePlaques(subject, bays, foot, wallPitch);
     if ('pipe' in bays) return serviceBay(subject, bays, foot);
     if ('streetGap' in bays) return streetBays(subject, bays, foot);
     if ('badge' in bays) {

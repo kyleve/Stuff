@@ -115,6 +115,13 @@ export function plaqueText(id: Background) {
     if ('repeat' in wall && wall.repeat && 'badge' in wall.repeat) return wall.repeat.badge;
 }
 
+// Keep the four spaces accepted by early links. In a whole street
+// name, each extra letter on the original plaque has its own square.
+export function plaqueLimit(id: Background) {
+    const name = plaqueText(id);
+    return name ? Math.max(4, name.length) : 0;
+}
+
 // Early shared links predate the picker. Only the unlettered panel
 // originally extended its courses into the surrounding wall.
 export function backgroundFor(design: Design): Background {
