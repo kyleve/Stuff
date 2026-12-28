@@ -20,6 +20,11 @@ export function wooden(surface: WallSurface | undefined) {
 
 export type WallTile = (shape: Polygon, color: string, elevation?: number, surface?: WallSurface) => void;
 
+// Stencils multiply the color of the tile under them. This channel
+// value leaves it unchanged. Wear fades the pigment between flecks.
+export const clearPigment = 226;
+export const stencilWear = .45;
+
 export const smaltiPitch = .55;
 
 // The smaller inscriptions in passages are shown closer than the

@@ -803,6 +803,10 @@ void test('a stenciled wall retains the relief of the tiles under the lettering'
     assert.deepEqual(ink.relief.data, blank.relief.data);
     assert.notDeepEqual(ink.pixels, blank.pixels);
     assert.equal(svg(sign, view, false), svg(plain, view, false));
+    // In a vector file the wash must leave the underlying cuts visible.
+    const pieces = svg(sign, view, true).match(/<polygon [^>]+>/g)!;
+    const washes = pieces.filter((_, i) => sign.tiles[i].stencil);
+    assert.ok(washes.length && washes.every(mark => Number(mark.match(/fill-opacity="([^"]+)"/)?.[1]) < 1));
     // A fixture drawn over a stenciled surface hides its pigment.
     // Cover all the marks with the wall to check the draw order.
     const covered = { ...sign, tiles: [...sign.tiles.filter(t => t.stencil), ...plain.tiles] };

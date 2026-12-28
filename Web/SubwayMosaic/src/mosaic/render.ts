@@ -8,7 +8,7 @@ import { grout, rasterize } from './raster.ts';
 import { isTrackWall } from './walls/canarsie-catalog.ts';
 import { backgroundFor, isExpressWall, wallInfo, type WallInfo } from './walls/catalog.ts';
 import { overheadShade, softenDistance, stripHeight, wallLighting } from './walls/platform-depth.ts';
-import { indSquare, plastered, seamless, smaltiPitch, wooden } from './walls/geometry.ts';
+import { clearPigment, indSquare, plastered, seamless, smaltiPitch, stencilWear, wooden } from './walls/geometry.ts';
 import { limewash } from './walls/vault.ts';
 import { grain, oakGrain, rubbedVarnish, varnish } from './walls/wood.ts';
 import { platformGlint, reflectionMap } from './walls/platform-light.ts';
@@ -469,9 +469,9 @@ function paintTiles(
             const x = view.x + (i % width + .5) * scale;
             const y = view.y + (Math.floor(i / width) + .5) * scale;
             const fleck = noise(x, y) + .62 * noise(x * 8, y * 8);
-            const fade = clamp(wear * (.45 + fleck + 8 * max(0, fleck - .35)));
+            const fade = clamp(wear * (stencilWear + fleck + 8 * max(0, fleck - .35)));
             const opacity = (1 - fade) * clamp((d[i] * scale - .05) * 9);
-            for (let c = 0; c < 3; c++) pixels[4*i+c] *= 1 - opacity * (1 - pigment[c] / 226);
+            for (let c = 0; c < 3; c++) pixels[4*i+c] *= 1 - opacity * (1 - pigment[c] / clearPigment);
         }
     }
     if (finish && wallVisible) softenDistance(mosaic, ids, pixels, width, height, pitch);

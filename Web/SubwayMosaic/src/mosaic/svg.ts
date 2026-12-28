@@ -1,5 +1,5 @@
 import type { Mosaic, Tile, View } from './layout.ts';
-import { seamless, smaltiPitch, wooden } from './walls/geometry.ts';
+import { clearPigment, seamless, smaltiPitch, stencilWear, wooden } from './walls/geometry.ts';
 import { noise } from '../rendering/noise.ts';
 import { groutColor, type Design } from './design.ts';
 
@@ -29,9 +29,19 @@ function enamel(tile: Tile, { wear, gloss = 0.5, light = 0.5 }: Design) {
     const patina = Math.min(1, Math.max(0, (noise(x * 0.22 - 21, y * 0.21) + 0.03) * 2)) * wear;
     const shade = patina * (material === 'letter' || material === 'wall' ? 34 : 13);
     const glaze = tile.wallSurface === 'cement' || wooden(tile.wallSurface) ? 0 : gloss * 0.4 * Math.max(0, (tile.gloss - 0.77) / 0.23) ** 4;
-    const fade = tile.stencil ? 84 * wear : 0;
-    const channel = (value: number) => fade + value * (0.6 + light * 0.8) + (250 - value) * glaze - shade;
+    const channel = (value: number) => value * (0.6 + light * 0.8) + (250 - value) * glaze - shade;
     return hex(channel(r), channel(g) - patina * 4, channel(b) - patina * 14);
+}
+
+// A pale wash over a dark letter should leave the letter visible.
+// Move the neutral part of the ink into transparency so even editors
+// without multiply blending can still see the polygons underneath.
+function stencil({ rgb }: Tile, wear: number) {
+    const base = Math.max(0, Math.min(...rgb, clearPigment));
+    const strength = clearPigment - base;
+    const color = strength ? hex(...rgb.map(c => 255 * (c - base) / strength)) : '#ffffff';
+    const opacity = round(strength / clearPigment * (1 - wear * stencilWear));
+    return `fill="${color}" fill-opacity="${opacity}"`;
 }
 
 function round(n: number) {
@@ -72,11 +82,20 @@ export function svg(mosaic: Mosaic, view: View, wall: boolean): string {
         // A lowercase a on a red tile has a second loop inside its bowl.
         `<g fill-rule="evenodd" stroke="${grout}" stroke-width="${joint}" stroke-linejoin="round">`,
     ];
+    let staining = false;
     for (const tile of mosaic.tiles) {
         if (!wall && tile.material === 'wall') continue;
+        // Blend each continuous run once. A weathered wall can
+        // contain hundreds of marks between two pieces of tile.
+        if (!!tile.stencil !== staining) {
+            staining = !!tile.stencil;
+            parts.push(staining ? '<g style="mix-blend-mode:multiply">' : '</g>');
+        }
         const points = tile.shape.map(([x, y]) => `${round(x)},${round(y)}`).join(' ');
-        parts.push(`<polygon points="${points}" fill="${enamel(tile, mosaic.design)}"${outline(tile)}/>`);
+        const fill = tile.stencil ? stencil(tile, mosaic.design.wear) : `fill="${enamel(tile, mosaic.design)}"`;
+        parts.push(`<polygon points="${points}" ${fill}${outline(tile)}/>`);
     }
+    if (staining) parts.push('</g>');
     parts.push('</g>');
     if (wall) parts.push(`<rect ${extent(view)} fill="url(#light)" pointer-events="none"/>`);
     parts.push('</svg>');
