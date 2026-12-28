@@ -294,6 +294,12 @@ export function indGlyph(ch: string, seed: number, finishType: 'standard' | 'tab
             roundLetter();
             return finish(12);
         case '1':
+            if (finishType === 'tablet' || finishType === 'unruled') {
+                // The narrow 1 at 169 St has just a nick at its top left.
+                block(1, 0, 3, 15);
+                pieces.push([[0, .8], [1, 0], [1, 3.3], [0, 3.3]]);
+                return finish(5);
+            }
             block(3, 0, 3, 15);
             diagonal([0, 2.4, 1.6, 4.6], [3, 0, 3, 3.6]);
             return finish(6);
@@ -316,6 +322,14 @@ export function indGlyph(ch: string, seed: number, finishType: 'standard' | 'tab
             block(8, 12, 3, 3);
             return finish(13);
         case '5':
+            if (finishType === 'tablet' || finishType === 'unruled') {
+                // 75 Av has a clipped top bar above a nearly circular bowl.
+                band(9, t => [1 + 9 * t, 0, 1 + 8.2 * t, 3]);
+                block(1, 3, 3, 3);
+                pieces.push([[1, 6], [4, 6], [3.4, 8.8], [1, 7]]);
+                arc(5, 10, 5, -143, 139);
+                return finish(10);
+            }
             block(1, 0, 9, 3);
             block(1, 3, 3, 5);
             block(4, 5, 1, 3);
@@ -335,7 +349,8 @@ export function indGlyph(ch: string, seed: number, finishType: 'standard' | 'tab
             return finish(11);
         case '7':
             block(0, 0, 11, 3);
-            diagonal([7.6, 3, 11, 3], [1.4, 15, 4.8, 15]);
+            if (finishType === 'standard') diagonal([7.6, 3, 11, 3], [1.4, 15, 4.8, 15]);
+            else bend(14, [7.2, 3, 11, 2.4], [4.5, 6.6, 7.7, 6.4], [2.7, 11.2, 5.7, 11.1], [2.7, 15, 5.7, 15]);
             return finish(11);
         case '8':
             if (finishType === 'print') {

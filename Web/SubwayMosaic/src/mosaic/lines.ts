@@ -53,7 +53,10 @@ export function typeset(text: string, style: Style | 'indName' | 'indUnruled', c
             glyph = { width: glyph.width, face: lift(glyph.face), outline: lift(glyph.outline) };
         }
         if (i > 0) {
-            if (name) width += stationGap(keys[i - 1], key) * indPitch;
+            // The triangles of AVE sit farther from TH on the 67 and
+            // 75 Av tablets than the upright edge of ST on 46 St.
+            const avenue = key === ' ' && keys[i - 1].length === 2 && keys[i + 1] === 'A';
+            if (name) width += (avenue ? 3 : stationGap(keys[i - 1], key)) * indPitch;
             else width += !ind && '.,'.includes(key) ? .85 : gap;
         }
         const x = width;

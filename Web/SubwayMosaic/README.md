@@ -68,7 +68,7 @@ Turn on **Try my text** and type a name to see it across the collection. The pre
 
 Open **Station library → NYC archive**. Select a point or choose a row with the arrow keys. On a phone, switch between **Map** and **List**. **Fit** brings the filtered stops back into view. Select **Still to model** to find gaps, or **Closed** for the former platforms at Old City Hall, Worth St, 18 St, 91 St and South Ferry.
 
-![Station list, map of New York and designs at the original Broadway 72 St stop](docs/screenshots/archive.jpg)
+![Queens Boulevard in the NYC archive, with the two 46 St exit arrows beside the map](docs/screenshots/archive.jpg)
 
 <img src="docs/screenshots/archive-phone.jpg" width="260" alt="Columbus Circle station search and its route circles on a phone">
 
@@ -122,6 +122,8 @@ The route is from opening day. The editable illustrations use photographs from s
 
 Open **Station library → Collections → Canarsie Line** or choose it in the NYC archive. It covers the 17 stops from Eighth Avenue to Bushwick–Aberdeen. Look for the [teal 8](https://commons.wikimedia.org/wiki/File:8th_Avenue_Station_003.jpg), the [U between diamonds](https://commons.wikimedia.org/wiki/File:14th_Street_Union_Square_BMT_Canarsie_004.jpg) and the [Bedford B](https://commons.wikimedia.org/wiki/File:Bedford_Av_wall_vc.jpg). Edit a single character or enter a name to widen the center panel.
 
+![The Canarsie collection showing trackside initials, station names and the 1 Av exit arrow](docs/screenshots/canarsie.jpg)
+
 At Lorimer Street compare the [name tablet](https://commons.wikimedia.org/wiki/File:Lorimer_Street_BMT_IMG_9156.JPG) with the [Crosstown transfer](https://commons.wikimedia.org/wiki/File:Lorimer_Street_BMT_Canarsie_Mosaic_to_IND_Crosstown.jpg). **Directions** edits those black and white squares. At DeKalb Avenue the arrows are part of the mosaic itself. Choose **Design → Frame** to reverse one.
 
 Compare the [Montrose lettering](https://commons.wikimedia.org/wiki/File:Montrose_Avenue_Mosaic_Tile_005.jpg) with the [initial in the upper band](https://commons.wikimedia.org/wiki/File:Montrose_Av_mosaic_vc.jpg). **Wall → Plaque lettering** changes the initial separately. The [Bushwick pillar](https://commons.wikimedia.org/wiki/File:Bushwick-Aberdeen_Mosaic_Pillar-3.JPG) has a narrower alphabet than the two-line wall tablet. The platform around it is illustrative. [Leo Shirky’s walk along the line](https://secretsofthesubway.com/2020/08/19/l-bmt-canarsie-line/) shows how the frieze, name tablets and smaller exits vary within a stop.
@@ -132,7 +134,9 @@ Choose **Queens Boulevard** in **Collections** or the NYC archive. At 46 St comp
 
 **Design → Frame** includes both the large name tablet and the small captions repeated along IND walls. At [Queens Plaza](https://commons.wikimedia.org/wiki/File:IND_Queens_Boulevard_Queens_Plaza_Tile_Caption.jpg), each letter is separated by a blank square. At [Elmhurst Avenue](https://commons.wikimedia.org/wiki/File:Elmhurst_Avenue_-_City_Hospital_Mosaic-2.jpg) the [hospital stencil](https://forgotten-ny.com/2015/12/elmhurst-hospital-subway-sign/) belongs to the wall beside the Britton Avenue exit. Choose the other Elmhurst wall for plain tile there.
 
-At [Jamaica–179 St](https://forgotten-ny.com/2025/07/passionist-retreat-house-sign/) the concourse arrow and letters share one plum field. Use **Design → Frame** to reverse the arrow. The model extends the letter shapes visible in the photograph to the other capitals. Numerals and punctuation use the IND cuts.
+Compare the [small two-line 7 Av plaque](https://commons.wikimedia.org/wiki/File:7th_Avenue_53rd_Street_Station_001.jpg) with Fifth Avenue’s [pale lower wall](https://commons.wikimedia.org/wiki/File:5th_Avenue_-_53rd_Street_Station_002.jpg) and [red upper wall](https://commons.wikimedia.org/wiki/File:5th_Av–53rd_St_IND_td_%282018-08-16%29_15.jpg). **IND · Mixed-case ribbon** turns the same uppercase input into title case. Each letter gets a glazed tile cut to its width.
+
+At [Jamaica–179 St](https://forgotten-ny.com/2025/07/passionist-retreat-house-sign/) the concourse arrow and letters share one plum field. Use **Design → Frame** to reverse the arrow. The model extends the letter shapes visible in the photograph to the other capitals. Numerals and punctuation use the IND cuts. The [platform version](https://forgotten-ny.com/wp-content/gallery/179/P1310424.jpg) places a single editable number beneath the crossing ribbons.
 
 Earlier shared designs keep their original letter spacing and tile numbering so the brush still colors the same piece. Select **IND · Wide spacing** for that layout.
 
@@ -309,7 +313,7 @@ The mosaic library spans the three subway eras and includes an imagined Coney Is
 
 Zoom in on the white tiles above the name. Under **Materials**, try **Station** light and move **Gloss** from zero to full. The fluorescent reflection bends across the glazed faces and breaks at the matte grout. Switch to **Studio** to see the raised edges in softer light. Both environments keep your colors and individually painted pieces.
 
-![The 81 St mosaic in 3D with Station lighting and the Gloss control in Materials](docs/screenshots/materials.jpg)
+![46 St in Station lighting with Overhead light at 35% in Materials](docs/screenshots/materials.jpg)
 
 ![Two lines of cream IND lettering above a left-pointing Museum sign, with a monarch mosaic and the Artwork controls](docs/screenshots/editor.jpg)
 
