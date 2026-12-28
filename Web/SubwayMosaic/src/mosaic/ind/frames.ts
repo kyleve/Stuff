@@ -22,6 +22,10 @@ type Grid = GlassField & {
     | { surround: 'brick'; columns: number }
 );
 
+// The blank columns between two names belong to the wall. The
+// distance is part of the lettering, even on a transparent export.
+export type CaptionArrangement = 'spaced' | 'framed' | { gap: number };
+
 export type ExitPlacement = 'rightOnTie' | 'towardArrow';
 
 export type Frame = {
@@ -30,7 +34,7 @@ export type Frame = {
     fieldFinish?: 'matte' | 'smooth';
     rimFinish?: 'satin';
     captionColors?: { field: string; ink: string };
-    captionFace?: 'eighth' | 'museum' | 'penn' | 'crosstown' | 'street' | 'canal' | 'chambers' | 'hudson';
+    captionFace?: 'eighth' | 'museum' | 'penn' | 'crosstown' | 'street' | 'canal' | 'chambers' | 'hudson' | 'nassau' | 'fulton';
     exit?: 'double' | 'spaced' | 'smallC' | 'glass' | 'long' | 'low';
 } & (
     | {
@@ -41,7 +45,7 @@ export type Frame = {
     | { form: 'crosstown'; setting: 'north' | 'broadway' | 'south' | 'metropolitan' }
     | { form: 'penn'; border: 'double' | 'single' }
     | { form: 'lower'; face: 'eighth'; spacing: 'lower'; stacked: boolean }
-    | { form: 'squares'; arrangement?: 'spaced' | 'framed' }
+    | { form: 'squares'; arrangement?: CaptionArrangement }
     | { form: 'band'; row: 0 | 1 | 2 }
     | { form: 'passage'; setting: PassageSetting; arrow: 'left' | 'right' }
     | { form: 'guide'; arrow: 'left' | 'right' }
@@ -138,6 +142,15 @@ const frames = {
     indCanalCaption: { title: 'Canal St · Small capitals', form: 'squares', captionFace: 'canal' },
     indChambers: { title: 'Chambers St · Block capitals', form: 'squares', captionFace: 'chambers' },
     indHudson: { title: 'Hudson Terminal · Small AND', form: 'squares', captionFace: 'hudson' },
+    indBroadwayEnd: {
+        title: 'Broadway–Nassau · 15 tiles apart', form: 'squares', captionFace: 'nassau', arrangement: { gap: 15 },
+    },
+    indBroadwayNassau: {
+        title: 'Broadway–Nassau · 16 tiles apart', form: 'squares', captionFace: 'nassau', arrangement: { gap: 16 },
+    },
+    indFulton: {
+        title: 'Fulton St · Flared capitals', form: 'squares', captionFace: 'fulton', arrangement: { gap: 1 },
+    },
     indCrosstownCaption: { title: 'Crosstown caption', form: 'squares', captionFace: 'crosstown' },
     indNumber: { title: 'Eighth Avenue numerals', form: 'squares', captionFace: 'eighth' },
     indPennNumber: { title: 'Penn Station numerals', form: 'squares', captionFace: 'penn' },

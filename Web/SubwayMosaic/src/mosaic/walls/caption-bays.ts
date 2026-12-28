@@ -1,5 +1,5 @@
-import { rectangle, type Polygon } from '../../rendering/geometry.ts';
-import { captionInk, captionLetters } from '../caption.ts';
+import { rectangle } from '../../rendering/geometry.ts';
+import { captionInk, captionLetters, type CaptionLine } from '../caption.ts';
 import { chambersBays, type ChambersBay } from './chambers.ts';
 import { canalJoint, canalPosts } from './canal-wall.ts';
 import { accessCovers } from './access.ts';
@@ -251,14 +251,14 @@ function serviceBay(
 }
 
 function inscription(
-    { fired }: WallContext, left: number, y: number, squares: Polygon[][], field: string, ink: string,
+    { fired }: WallContext, left: number, y: number, squares: CaptionLine['squares'], field: string, ink: string,
 ) {
     squares.forEach((marks, col) => {
-        fired(rectangle(left + col * pitch, y, pitch, pitch), field, [{ marks, color: ink }]);
+        if (marks) fired(rectangle(left + col * pitch, y, pitch, pitch), field, [{ marks, color: ink }]);
     });
 }
 
-function plate(context: WallContext, left: number, y: number, squares?: Polygon[][]) {
+function plate(context: WallContext, left: number, y: number, squares?: CaptionLine['squares']) {
     const { caption } = context;
     if (caption) inscription(context, left, y, squares ?? caption.squares, caption.field, caption.ink);
 }
@@ -272,7 +272,7 @@ function lettering(text: string) {
 // The neighboring ink and ground follow the palette, but only the central
 // inscription is paintable and belongs in the transparent export.
 export function repeatCaption(
-    context: WallContext, { columns, neighbor, preceding, alternateOffset = 0 }: RepeatedCaption & { preceding?: Polygon[][] },
+    context: WallContext, { columns, neighbor, preceding, alternateOffset = 0 }: RepeatedCaption & { preceding?: CaptionLine['squares'] },
     foot?: Foot,
 ) {
     const { sign, crop, caption } = context;

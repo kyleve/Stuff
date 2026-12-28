@@ -414,6 +414,28 @@ void test('wall repeats follow the edited caption and palette at each platformâ€
     assert.ok(!long.tiles.some(tile => tile.wallSurface === 'ink'));
 });
 
+void test('paired captions leave the wall exposed and keep right-hand paint when the wall changes', () => {
+    const design: Design = {
+        style: 'ind', text: '23RD', line2: '7 AV', layout: 'equal', tablet: 'indBroadwayNassau', palette: 1, wear: .1,
+    };
+    const pair = compose(design, {}, false);
+    const pitch = pair.height;
+    // RD takes one square. The 16-column gap has no backing, while
+    // the space after 7 is a real black tile with a grout bed.
+    const columns = pair.tiles.filter(t => t.material === 'caption').map(t => Math.floor(t.x / pitch));
+    assert.deepEqual(columns, [0, 1, 2, 19, 20, 21, 22]);
+    assert.equal(pair.backing.length, 2);
+    assert.ok(pair.backing[0].x + pair.backing[0].width <= 3 * pitch && pair.backing[1].x >= 19 * pitch);
+    const tile = pair.tiles.findIndex(t => t.material === 'print' && t.x > 19 * pitch);
+    assert.ok(tile >= 0);
+    const link = editableLink({ ...design, paint: [{ tile, color: '#14ab79' }] }, url);
+    const saved = readDesign(new URL(link).hash)!;
+    const painted = compose(saved, {}, false);
+    assert.deepEqual(painted.tiles[tile].rgb, [20, 171, 121]);
+    const other = compose({ ...saved, background: 'chambersLights' });
+    assert.equal(svg(painted, framing(painted, false), false), svg(other, framing(other, false), false));
+});
+
 void test('a long Chambers edit moves the post beside the name and leaves space before the next copy', () => {
     const preset = stations.find(s => s.design.background === 'chambersStep')!.design;
     const text = 'STATEN ISLAND';

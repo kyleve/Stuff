@@ -2,12 +2,13 @@ import { glassTile, rectangle, type PlaceTile, type Polygon } from '../rendering
 import type { Size } from '../rendering/size.ts';
 import { classicGlyph } from './classic.ts';
 import { exitTilesFor, type ExitTiles } from './ind/exit-tiles.ts';
-import { indFrame, type ExitPlacement } from './ind/frames.ts';
+import { indFrame, type CaptionArrangement, type ExitPlacement, type Frame } from './ind/frames.ts';
 import { ordinalKeys, type Design } from './design.ts';
 import { lowerExits } from './lower-level.ts';
 import { stairLine } from './ind-stairs.ts';
 import { indGlyph } from './ind.ts';
 import { canalInk } from './ind/canal-ink.ts';
+import { fultonInk, nassauInk } from './ind/fulton-ink.ts';
 import { hudsonInk } from './ind/hudson-ink.ts';
 import { chambersInk } from './ind/chambers-ink.ts';
 import { crosstownInk } from './ind/crosstown-ink.ts';
@@ -37,18 +38,19 @@ export function squareName(text: string, tablet: Design['tablet']) {
     return captionLetters(text, indFrame(tablet)?.captionFace === 'hudson' ? 'hudson' : undefined);
 }
 
+const alphabets: Partial<Record<NonNullable<Frame['captionFace']>, typeof crosstownInk>> = {
+    canal: canalInk, chambers: chambersInk, hudson: hudsonInk, nassau: nassauInk, fulton: fultonInk,
+    crosstown: crosstownInk,
+};
+
 export function captionInk(key: string, design: Pick<Design, 'tablet' | 'style'>) {
     // A wall can reletter this tile in an older alphabet. Carry over
     // the entire three-letter mark when that alphabet has no AND.
     const face = key === 'AND' ? 'hudson' : indFrame(design.tablet)?.captionFace;
-    if (face === 'canal' || face === 'chambers' || face === 'hudson') {
-        const marks = face === 'canal' ? canalInk(key) : face === 'hudson' ? hudsonInk(key) : chambersInk(key);
-        if (marks) return marks;
-    }
     // The street exits at 167 and 170 St share the flared numbers
     // of Eighth Avenue and the curved letterforms of the Crosstown.
     const fired = face === 'street' ? numberInk(key, 'eighth') ?? crosstownInk(key)
-        : (face === 'crosstown' ? crosstownInk(key) : undefined) ?? numberInk(key, face);
+        : face && (alphabets[face]?.(key) ?? numberInk(key, face));
     if (fired) return fired;
     const ind = design.style === 'ind';
     const ink: Polygon[] = [];
@@ -175,12 +177,14 @@ export interface CaptionLine {
     // The keys omit the extra spacers on the wide setting. Older
     // layers use the same groups of letters with their own spacing.
     keys: string[];
-    squares: Polygon[][];
+    // Empty ink prints a blank black square. A gap leaves the wall exposed.
+    squares: (Polygon[] | null)[];
 }
 
-export function captionName(design: Design, spaced: boolean, pitch: number, place: PlaceTile) {
+export function captionName(design: Design, arrangement: CaptionArrangement | undefined, pitch: number, place: PlaceTile) {
+    const spaced = arrangement === 'spaced';
     const text = design.line2 ? [design.text, design.line2] : [design.text];
-    const lines = text.map((value): CaptionLine => {
+    const lines = text.map(value => {
         const squares: Polygon[][] = [];
         const keys = squareName(value, design.tablet).letters.filter(l => l.width).map(l => l.key);
         for (const key of keys) {
@@ -190,6 +194,20 @@ export function captionName(design: Design, spaced: boolean, pitch: number, plac
         if (spaced) squares.push([]);
         return { keys, squares };
     });
+    if (typeof arrangement === 'object' && lines.length === 2) {
+        const [left, right] = lines;
+        const gap = Array.from({ length: arrangement.gap }, () => null);
+        const caption = {
+            keys: [...left.keys, ...right.keys],
+            squares: [...left.squares, ...gap, ...right.squares],
+        };
+        const beds = lines.map(({ squares }, i) => {
+            const x = i ? (left.squares.length + gap.length) * pitch : 0;
+            drawSquares(squares, x, 0, pitch, pitch, place);
+            return { x, y: 0, width: squares.length * pitch, height: pitch };
+        });
+        return { width: caption.squares.length * pitch, height: pitch, beds, caption };
+    }
     // Both lines cover the same rectangular bed. Use blank end tiles
     // to keep their joints aligned, even when just one square is spare.
     const columns = Math.max(...lines.map(line => line.squares.length));

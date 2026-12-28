@@ -66,6 +66,7 @@ export function chambersBays(context: WallContext, bottom: number, bay: Chambers
 function chambersLeft({ caption }: WallContext) {
     if (!caption || caption.keys[0] !== 'C' || caption.keys[1] !== 'H' || caption.squares.length !== caption.keys.length) return;
     const squares = [...caption.squares];
+    if (!squares[1]) return;
     squares[1] = squares[1].map(stroke => stroke.map(([x, y]) => [1 - x, 1 - y]));
     return squares;
 }

@@ -1,6 +1,6 @@
 import { random, rectangle, type PlaceTile } from '../rendering/geometry.ts';
 import { captionName } from './caption.ts';
-import { indFrame, type GlassField, type IndTablet } from './ind/frames.ts';
+import { indFrame, type CaptionArrangement, type GlassField, type IndTablet } from './ind/frames.ts';
 import type { Design } from './design.ts';
 import { indSquare, passagePitch, wallTile } from './walls/geometry.ts';
 import { brickSurround } from './ind/brick.ts';
@@ -24,11 +24,11 @@ const shortEdge = wallTile({ grid: 'longBrick', pitch: indSquare }).height;
 
 // The IND also identifies stops with small, single-tile letters below
 // the color band. Queens Plaza inserts a black square between letters.
-function caption(design: Design, place: PlaceTile, arrangement?: 'spaced' | 'framed') {
-    const { width, height, caption } = captionName(design, arrangement === 'spaced', indSquare, place);
+function caption(design: Design, place: PlaceTile, arrangement?: CaptionArrangement) {
+    const name = captionName(design, arrangement, indSquare, place);
     const inset = arrangement === 'framed' ? indSquare / 2 : 0;
-    if (inset) surround(width, height, 0, inset, indSquare, 'caption', place);
-    return { width, height, inset, captionGrid: squares, caption: inset ? undefined : caption };
+    if (inset) surround(name.width, name.height, 0, inset, indSquare, 'caption', place);
+    return { ...name, inset, captionGrid: squares, caption: inset ? undefined : name.caption };
 }
 
 export function indTablet(id: IndTablet, design: Design, place: PlaceTile) {

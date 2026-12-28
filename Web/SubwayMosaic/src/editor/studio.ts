@@ -344,6 +344,23 @@ function lines(enabled: boolean) {
     if (!enabled) second.value = '';
 }
 
+function captionLabels(paired: boolean) {
+    const label = paired ? 'Right caption' : 'Second line';
+    if (second.placeholder !== label) {
+        name.labels![0].textContent = paired ? 'Left caption' : 'Station name';
+        second.placeholder = label;
+        second.setAttribute('aria-label', label);
+        const remove = byId('remove-line');
+        remove.title = paired ? 'Remove right caption' : 'Remove second line';
+        remove.setAttribute('aria-label', remove.title);
+        byId('add-line').textContent = paired ? '+ Add caption' : '+ Add a line';
+        const balance = byId('balance');
+        balance.textContent = paired ? 'Split text' : 'Balance lines';
+        balance.title = paired ? 'Split text between captions' : 'Balance lines by letter width';
+    }
+    return label;
+}
+
 function edit(changes: Partial<Design> = {}) {
     const next: Design = { ...design, ...changes, view: 'model' };
     if (backgroundFor(next) !== backgroundFor(design)) {
@@ -354,13 +371,16 @@ function edit(changes: Partial<Design> = {}) {
     // it. The plain panel's links, initials and exports only use its own name.
     const panel = next.tablet === 'panel';
     const input = lettering(panel ? panelName : name.value, name.maxLength);
+    const frame = indFrame(next.tablet);
+    const paired = frame?.form === 'squares' && typeof frame.arrangement === 'object';
+    const secondLabel = captionLabels(paired);
     layout.hidden = secondWrap.hidden || printed(next.tablet);
     const auto = secondWrap.hidden && input.text.length > maxLength;
     const [text, last] = auto ? balanceLines(input.text, next) : [input.text, panel ? '' : second.value];
     const { error } = input;
     const extra = last.trim() ? lettering(last) : undefined;
     let problem = name.value.trim() ? error : '';
-    if (extra?.error) problem = 'Second line. ' + extra.error;
+    if (extra?.error) problem = secondLabel + '. ' + extra.error;
     const directions: Direction[] = [];
     labels.forEach(({ field, arrow }, index) => {
         const label = field.value.trim() ? lettering(field.value, field.maxLength) : undefined;
@@ -383,7 +403,7 @@ function edit(changes: Partial<Design> = {}) {
     // carry missing squares over to the new lettering or a shared link.
     design.exitTiles = exitTilesFor(design, next.exitTiles)?.id;
     exitTiles.value = design.exitTiles ?? '';
-    byId('length').textContent = auto ? 'Auto · 2 lines' : name.value.length + ' / ' + name.maxLength;
+    byId('length').textContent = auto ? paired ? 'Auto · 2 captions' : 'Auto · 2 lines' : name.value.length + ' / ' + name.maxLength;
     byId('wear-value').textContent = slider.value + '%';
     name.setAttribute('aria-invalid', String(!!error && !!name.value.trim() || auto && !!extra?.error));
     second.setAttribute('aria-invalid', String(!auto && !!extra?.error));
