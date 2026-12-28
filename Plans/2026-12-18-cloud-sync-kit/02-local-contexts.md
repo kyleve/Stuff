@@ -10,7 +10,7 @@ A sheet can change two stays while the parent editor holds an earlier destinatio
 2. **Choose when to share an edit.** A reader can open a new editor. Give passive summaries only their query results or observations. Controls bound to the same stay in one edit context share unsubmitted input. An independent form edits in a child and saves one reversible commit into its parent. A change to the decision on screen requires fresh confirmation. Only the outer save makes the trip durable and visible to the calendar.
 3. **Keep independent edits and linked decisions together.** WhereCore declares which fields can merge, which must move together and how to handle an invalid result. CloudSyncKit checks those rules at every commit.
 4. **A reader follows its source. A snapshot holds one revision.** An editor’s reader advances with valid input. Direct editor queries include unfinished input. Request editable copies explicitly. Ordinary reads require valid values. Retained views keep the values they captured. New root reads see a committed change or its effect on availability. An editor can keep its earlier view until it advances. The same queries support observation and declared calculation inputs.
-5. **Keep work safe across interruptions.** Save current values and pending transfers together. Recheck access through the write and reject an edit whose account or history has been retired.
+5. **Keep work safe across interruptions.** Save current values and pending transfers together. A phone and tablet each keep their own save order across restarts. Recheck access through the write and reject an edit whose account or history has been retired.
 6. **Compare local stores behind that API.** Try the same trip edit and GPS query with local-only SwiftData and with SQLite directly. Check what survives a restart before comparing cost.
 
 Both [the public API](README.md#q-09) and [the local store](README.md#q-12) are open. The [first measurements](experiment-results.md#in-memory-timing) used in-memory copies.
@@ -18,7 +18,7 @@ Both [the public API](README.md#q-09) and [the local store](README.md#q-12) are 
 ## Review focus
 
 - [What Where should write](#design-the-public-api-first) Which parts of SwiftData’s programming model would we want even if the database changed?
-- [A move followed by two GPS fixes](#how-can-a-caller-follow-publication) Can the move be confirmed while an older save is still pending? Which saves should a waiting caller count?
+- [A move followed by three GPS fixes](#how-can-a-caller-follow-publication) Can the move be confirmed while a wait for the original pair is still pending? What must Settings count?
 - [Editing from a reader](#where-does-a-new-editor-save) Why should Reset restore France after a sheet saves the dates if the traveler chose Spain without submitting it? What changes if the parent staged Spain first?
 - [A date changes during confirmation](#what-if-the-prompt-is-out-of-date) Can the UI explain what changed even if the traveler taps Confirm before an update arrives?
 - [Which errors can a read throw?](#which-errors-can-a-read-throw) The Spain list can show a stay with unfinished dates. Can a caller see that the forecast needs a valid stay and recover on the next edit?
@@ -1504,16 +1504,16 @@ func followStore() async throws {
 
 The single wait requires a publishable commit. Reject an ineligible target. For the [standalone edit](WhereModel.swift#L236-L245), preserve the refreshed snapshot and let a caller request the corresponding commit from that same save. Looking up the latest commit afterward could return a GPS fix.
 
-**Which saves count?** Count queued outer commits without verified acceptance, including saves from other processes sharing the store. Capture those IDs once in a consistent read at the start of the pending wait. An empty set succeeds immediately. Later saves never extend this wait. Live status uses the same rule for pending uploads and keeps following the whole store, including new saves and downloads.
+**Which saves count?** Count queued outer commits without verified acceptance, including saves from other processes sharing the store. [Q-17](README.md#q-17) asks how to coordinate writers across processes. Capture those IDs once in a consistent read at the start of the pending wait. An empty set succeeds immediately. Later saves never extend this wait. Live status uses the same rule for pending uploads and keeps following the whole store, including new saves and downloads.
 
-In this illustrative run P16 is an earlier GPS fix and P17 is the move. The wait starts with both pending. The phone then records two more fixes. Vary when the phone learns of acceptance, leaving [upload order](README.md#q-16) open.
+In this separate example the phone saves the move and then a GPS fix. Start both waits, then record two more fixes. Verify [publication in the writer’s save order](README.md#q-16). Confirming the move can finish one wait while the other still has work.
 
-| Evidence on this phone | Wait for P17 | Wait for P16 and P17 | Store uploads still pending |
+| Evidence on this phone | Wait for the move | Wait for the move and first fix | Store uploads still pending |
 | --- | --- | --- | --- |
-| Wait begins | Waiting | Waiting for both | P16, P17 |
-| Two more fixes saved | Waiting | Waiting for both | P16–P19 |
-| P17 confirmed | **Done** | Waiting for P16 | P16, P18, P19 |
-| P16 also confirmed | Done | **Done** | P18, P19 |
+| Wait begins | Waiting | Waiting for both | Move and fix 1 |
+| Two more fixes saved | Waiting | Waiting for both | Move and fixes 1–3 |
+| Move confirmed | **Done** | Waiting for fix 1 | Fixes 1–3 |
+| First fix also confirmed | Done | **Done** | Fixes 2 and 3 |
 
 Read [the verified IDs](03-transport.md#which-commits-were-published) and the pending queue together. Subscribe without a gap so a confirmation just before registration is visible immediately. Canceling a wait stops only that caller. Keep the queued save and any other observers.
 
@@ -1584,9 +1584,9 @@ For a nonempty outer save of synced changes, persist the [immutable commit](03-t
 
 Hold the upload of a move across two stays. Save a [raw GPS sample](WhereModel.swift#L367-L375) in a separate transaction and restart. Both the sample and its pending export must be durable before any reply about the move. Never hold the local writer open while waiting for CloudKit.
 
-In this example the [initial Account tree](WhereModel.swift#L19-L32) already includes `GPSRecording`, and the recording device is registered in the shared history. The fix needs no date from the move. If a single outer commit included the move and the sample, both would have to wait together.
+The [initial Account tree](#who-owns-a-stay) already includes `GPSRecording`. The recording device is registered and the sample needs no dates from the move. Even so, [publication waits](README.md#q-16). In a separate run, register the phone with its [required settings](WhereModel.swift#L353-L364). Hold that upload, then change the phone’s recording preference in a second save. The preference depends on the first save. Recover both queues in save order without asking the model to classify the dependency.
 
-In a separate trial, block the registration of a [new device](WhereModel.swift#L346-L365), then change its settings. The owner of those settings exists only in the blocked save. For [Q-16](README.md#q-16), can [ownership and declared validation inputs](#what-travels-with-an-edit) distinguish these cases after restart? A later writer number alone proves neither dependency nor independence.
+Record the writer’s order in the local save transaction. Use the order of durable outer saves intended for sync. Exclude child commits, failed saves, local-only edits and replay of remote commits. Here the phone and tablet are separate writers. [Q-17](README.md#q-17) must establish how the app and extension order saves to the same store, even when a notification is lost. Never use edit times, notification order or upload completion to reconstruct it.
 
 The context reads indexed domain objects. For each pending export, serialize the saved tree once, excluding device-only fields. Persist the exact [manifest and part bytes](03-transport.md#verify-the-published-manifest) before the first upload. Retry from those bytes across restarts, encoder updates and changes to batch membership. A new publication attempt can use a different head revision without changing the document. A receiver stages incomplete inputs privately and updates its local indexes only after verifying and merging the save.
 
@@ -1611,7 +1611,7 @@ Import 10,000 synthetic stays in one outer commit with children. Replace the edi
 
 Measure temporary export bytes for a single GPS sample and a large offline import. Report the manifest, payload, any additional copies and peak disk use before confirmation. After confirmation distinguish released retry storage from the retained commit tree.
 
-Track [published commit IDs](03-transport.md#which-commits-were-published) separately from the author's observed history. After the trees retire, four published IDs can still take one range (P1–P4) or four (P1, P3, P5, P7). Compare both patterns with the same number of published IDs. Measure bytes and lookup time after reopening, filling gaps and replacing expired copies. Include retired writers. Check that a retry finds its original ID even when no field still uses it.
+Track [published commit IDs](03-transport.md#which-commits-were-published) separately from the author's observed history. After the trees retire, compare four consecutive saves from one writer with one save from each of four writers. Measure bytes and lookup time after reopening, appending to one writer’s history and replacing expired copies. Include retired writers. Check that a retry finds its original ID even when no field still uses it.
 
 Encode the same saves twice. Share [one vector per outer commit](#what-each-revision-tells-us) in one run and repeat the writer counters on each edit as in the [phase 01 replica](../../Apple/Apps/Where/WhereCore/Tests/CloudSyncReplica.swift#L57-L72) in the other. Keep the logical evidence and save boundaries identical. Include one GPS sample per save as well as a large import. Vary writer count, fields per save and how many edits used a different starting revision. Report bytes for shared history and additional evidence separately. Measure reading one object after the original tree retires.
 

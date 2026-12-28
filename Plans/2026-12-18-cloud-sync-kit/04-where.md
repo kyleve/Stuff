@@ -10,7 +10,7 @@ A new phone can offer setup too early or undercount a trip if the traveler’s s
 2. **Preserve trips across devices and app versions.** Compare a linked move, an independent destination edit and a later correction with the calendar, forecast and restored records. Check named visits even when the daily labels stay unchanged. Require an update when an older client could change the meaning of a day.
    Keep the last valid preview while the form shows a date error. If a proposed date changes during confirmation, keep the new input and ask again. The calendar keeps the saved trip until the outer save.
 3. **Start one history from a verified export.** Reconcile the original phones first. Only one device seeds the new history. Every other device downloads it.
-4. **Keep consent tied to the right installation.** A new installation needs confirmation. A returning installation can resume only after [checking the account, preference and permission](#should-recording-preferences-sync). A stalled upload alone must never interrupt authorized recording.
+4. **Keep consent tied to the right installation.** A new installation needs confirmation. A returning installation can resume only after [checking the account, preference and permission](#should-recording-preferences-sync). A stalled upload delays that writer’s later publications. Authorized recording continues locally.
 
 Adoption depends on local and transport evidence. The first rehearsal would use isolated data. Nothing in this outline changes an existing installation or authorizes release.
 
@@ -19,6 +19,7 @@ Adoption depends on local and transport evidence. The first rehearsal would use 
 - [One display, two sources](#which-trip-does-a-summary-show) What does a summary opened during a date error show? Where should a new sheet save?
 - [A confirmed move with work still pending](#can-where-confirm-the-move-while-gps-is-still-pending) What can the phone say about March 12 if the tablet is offline?
 - [Two fixes while the move is stuck](#can-recording-continue-while-a-move-waits) Can both survive a restart even with space for only one sample in the local retry queue?
+- [Checking a model change](#what-needs-a-new-check) Which test catches a lost stay color? Would it catch changing which edits release two linked moves?
 - [One stay on two screens](#two-forms-for-the-same-stay) Can two lookups share typing while a separately cancelable sheet keeps its input private?
 - [Confirming March 12 after choosing March 13](#what-can-where-show-when-a-prompt-changes) What information does the UI need to offer a new preview, compare edits or dismiss the dialog?
 - [A stay with unfinished dates](#query-a-trip-while-editing) Can the traveler find the stay under Spain while correcting the dates? Can an editor query recover from a date error without resubscribing?
@@ -613,7 +614,9 @@ Reverse the interruption. The traveler has enabled recording on an authorized ph
 
 Use a retry capacity of one. Record two fixes while the move is held, then restart before any upload succeeds. Require both observations in local history with their original IDs and recording installation. Check that the local retry queue stayed empty. A further fix after restart must save normally. Repeat offline within the [permitted interval](#returning-to-an-existing-copy).
 
-Now let the service accept other uploads. [Q-16](README.md#q-16) asks how those fixes can [reach the tablet](03-transport.md#can-a-gps-fix-publish-first) before the move. Settings must still show pending work after the fixes publish. A [verified check-in](03-transport.md#when-can-a-device-edit-offline) should still renew access when all starting revisions remain supported. Revoke recording permission as a control. The phone must stop even with an upload pending.
+Hold the move again while the tablet [picks Ontario](03-transport.md#can-a-gps-fix-publish-first). The phone can learn of the choice. Settings must still show pending uploads. Under [Q-16](README.md#q-16) the tablet sees none of the phone’s new fixes yet. After the move can publish, let the queue drain. Check the tablet for the move and exactly one copy of each fix, including the one saved after restart.
+
+Repeat with a [verified check-in](03-transport.md#when-can-a-device-edit-offline) while the move waits. Renew access only when all starting revisions remain supported and the other checks pass. Revoke recording permission as a control. The phone must stop even with an upload pending.
 
 ## Start one history from one verified export
 
@@ -691,6 +694,17 @@ Try adding the color field with no [compatibility declaration](02-local-contexts
 Change just the [inputs declared by a validator](02-local-contexts.md#what-travels-with-an-edit). Require the model comparison to flag that change. Give a new reader a historical commit that legitimately omitted the new input. Require a compatible interpretation under the recorded model or block adoption until a migration exists. The current row cannot establish what the author saw.
 
 Change only the date group's treatment of hidden edits. Require a new schema revision and [mixed-version replay](03-transport.md#validation-across-versions) through the departure extension. Comparing just the initial March 1–8 result would miss the change. Block incompatible readers before they apply the wrong rule.
+
+### What needs a new check?
+
+[Q-20](README.md#q-20) is open. Should every new synced type and every change to one get a new TLA+ check? Or can we reuse a check when its assumptions, actions and bounds still cover the change? Compare what the reviewer learns in these cases.
+
+- Give [both neighboring stays a color](#prove-one-workflow-before-moving-the-rest). A date-only check could pass even if [reconstructing a neighbor](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift#L44-L66) reset its color. Make that mistake deliberately and require the Swift test to catch it. Identify which existing sync rules this addition reuses and check that their assumptions hold.
+- Change only [how the four endpoints are linked](02-local-contexts.md#one-save-two-shared-days). The same policies now interact differently. The [existing equivalence model](../../Specifications/Where/CloudSyncKitEquivalence/README.md#traces-and-results) excludes linked stays. Extend the [TLA+ comparison](03-transport.md#retire-a-whole-commit-tree) to cover both links. Replay the delayed arrival change through the Swift merge code. Check the expected result under the rule in effect when the move was made.
+- Introduce [day visits](03-transport.md#the-same-edit-on-either-side-of-an-upgrade). Two devices each edit one end of a stay. Only together do the dates become a day visit. The [migration test](#check-migrations-before-merge) must expect exactly one visit whether the second edit arrives before or after the upgrade.
+- Change [publication order](03-transport.md#can-a-gps-fix-publish-first) without changing any type. A TLA+ specification with one save per writer cannot exercise a second save passing the first. This case belongs in the shared protocol check.
+
+Try changing a Swift rule without updating its declared version. Check whether the tests catch the changed outcome. A comparison of generated descriptions alone can miss it.
 
 ### Check migrations before merge
 
@@ -774,7 +788,7 @@ Require an independently verified restore, a trustworthy first read, a way to pr
 
 **Before adoption.** Refine after [02](02-local-contexts.md#refinement-and-resume-point) and [03](03-transport.md#refinement-and-resume-point) demonstrate a viable path. Require answers for [transport](README.md#q-03), [first access and recovery](README.md#q-04), [complete commits](README.md#q-06), [attachments](README.md#q-07) and [portable backups](README.md#q-10). Start with [two independent edits](#test-a-merge-from-where), then interrupt a [linked move](#test-a-linked-move-from-where). Before rehearsing a transition, review the [checks for older versions](#when-to-freeze-the-model), [returning devices](#should-recording-preferences-sync) and [release evidence](#release-evidence).
 
-Use [the confirmed move with GPS pending](#can-where-confirm-the-move-while-gps-is-still-pending) as the control for [recording during a stalled upload](#can-recording-continue-while-a-move-waits). For [blocked uploads](README.md#q-16) and [a missing zone](README.md#q-18), settle what Where should tell the traveler and which actions remain available. Verify [a successful share while the app is suspended](README.md#q-17) as well as revocation. Include [an offline in-place update](README.md#q-19) in the compatibility fixtures.
+Use [the confirmed move with GPS pending](#can-where-confirm-the-move-while-gps-is-still-pending) as the control for [recording during a stalled upload](#can-recording-continue-while-a-move-waits). Check how Where reports [the queued fixes](README.md#q-16). Settle what the traveler can do after [a missing zone](README.md#q-18). Review [model verification](README.md#q-20) before adopting the bundle checks. Verify [a successful share while the app is suspended](README.md#q-17) as well as revocation. Include [an offline in-place update](README.md#q-19) in the compatibility fixtures.
 
 Extend existing tests and [architecture enforcement](../../.agents/references/build-system.md#architecture-lint) for the actual dependency. Require `./test --architecture-only`, affected suites and device evidence for the selected paths. Review new dependencies for attribution. No release, personal export or live trial is authorized.
 
