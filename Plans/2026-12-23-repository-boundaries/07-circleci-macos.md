@@ -10,7 +10,7 @@ Today `Tool Tests` combines the results of a Mac job and a Linux job in one GitH
 
 1. **Use Fast for every full run.** Build the iOS tests once. Keep one unit worker, three snapshot workers and the worker for new suites. Use the same assignment on bottom PRs, main and manual runs.
 2. **Put validation on CircleCI.** Bring the two Linux checks along with the four remaining Mac jobs. Keep Linux lint and models independent. Leave signing, publication and scheduled work outside validation.
-3. **Merge from the bottom.** Upper PRs run lint only. A promoted PR needs fresh full validation. Keep the six current requirements until [07a](07a-ci-migration.md#how-do-we-switch-required-checks) proves the replacement on real PRs.
+3. **Merge from the bottom.** Upper PRs run lint only. A promoted PR needs fresh full validation. Prove the replacement on [#820](07a-ci-migration.md#how-do-we-switch-required-checks) before switching. Verify main and the next promotion afterward.
 
 ## What would a contributor see?
 
@@ -60,9 +60,11 @@ Keep the [existing event policy](01-run-every-test.md#how-it-works). Each run mu
 
 [GitHub applies the stack base’s requirements to each PR](https://docs.github.com/en/pull-requests/reference/stacked-pull-requests). A lint result cannot be used as a successful full result. [A conditional Actions job may count as successful when skipped](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks). Keep the original jobs running under their original names while rehearsing distinct candidate results.
 
-[Both observed upper merges](ci-observations.md#two-upper-runs-on-820) had a first parent combining main and the immediate base. CircleCI supplied the immediate base alone. [The current two-parent check](../../.circleci/config.yml#L78-L92) would reject both. Keep upper lint on Actions during rehearsal until we can verify the stack relationship before running PR code. Do not bypass the check or infer a promotion from a branch name.
+[Both observed upper merges](ci-observations.md#two-upper-runs-on-820) had a first parent combining main and the immediate base. CircleCI supplied the immediate base alone. [The current two-parent check](../../.circleci/config.yml#L78-L92) would reject both. The rehearsal keeps upper lint on Actions while [07a](07a-ci-migration.md#which-tree-should-lint-use) verifies the stack relationship. Do not bypass the check or infer a promotion from a branch name.
 
-The [CircleCI trigger list](https://circleci.com/docs/guides/orchestrate/github-trigger-event-options/) alone does not establish delivery when only the base changes. [07a](07a-ci-migration.md#what-happens-when-a-pr-moves-down-the-stack) must observe a real promotion, including a prior manual success on the same head. Leave [Q-13](README.md#questions-and-resolutions) open for trigger, name and app verification.
+The [CircleCI trigger list](https://circleci.com/docs/guides/orchestrate/github-trigger-event-options/) alone does not establish delivery when only the base changes. The original rehearsal called for observing a real promotion, including a prior manual success on the same head, before the switch. Leave [Q-13](README.md#questions-and-resolutions) open for trigger, name and app verification.
+
+**December 28 follow-up.** During [07a](07a-ci-migration.md#how-do-we-switch-required-checks), the owner revised the order above. Prove full validation on #820, switch once with the owner, then verify the first real promotion. [Q-86](README.md#q-86) records why and when to push an update.
 
 ## What does a good result look like?
 

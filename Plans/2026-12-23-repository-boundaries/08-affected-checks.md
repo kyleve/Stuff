@@ -9,7 +9,7 @@
 A shorter test run only helps if it catches the failures a full run would find.
 
 1. **Measure what a smaller run could save first.** Stop if even perfect predictions would save too little time or Mac capacity.
-2. **Predict which InstallerKit checks a change needs.** Consider whole native bundles, site workspaces and tool package suites. Keep uncertain consumers together. On bottom PRs that run validation, predict a full run if any root command changes.
+2. **Predict which InstallerKit checks a change needs.** Consider whole native bundles, site workspaces and tool package suites. If we cannot rule out a [shared color](#could-a-flyover-color-change-break-installerkit), predict both site suites. On bottom PRs that run validation, predict a full run if any root command changes.
 3. **Test predictions while every check still runs.** Compare the results with deliberately introduced failures. Enabling any reduction requires a separate decision.
 
 ## Which checks could a template edit affect?
@@ -54,7 +54,7 @@ For example, [the web prototype rename](06a-command-ownership.md#which-command-r
 
 An early estimate can precede the CI redesign. Use [hosted runs](01-run-every-test.md#hosted-verification) for the baseline. The [local command traces](README.md#what-did-the-command-traces-show) explain why profiling uses a different build arrangement.
 
-After [07a](07a-ci-migration.md#would-the-weekly-report-notice-a-lost-job), repeat the estimate using complete [Fast runs on CircleCI](07-circleci-macos.md#where-does-each-required-check-go). Use the verified rollout timings. The [earlier measurements](07-circleci-macos.md#what-would-we-compare) kept Linux on GitHub. Exclude upper lint and migration overlap from the full-run baseline. Hold the tests, job layout, [four npm installs](07-circleci-macos.md#why-does-an-ios-build-install-npm-dependencies) and schedule fixed. Only additional work avoided by a future selection counts as savings.
+After [07a](07a-ci-migration.md#what-can-08-use), repeat the estimate using complete [Fast runs on CircleCI](07-circleci-macos.md#where-does-each-required-check-go). Use the verified rollout timings. The [earlier measurements](07-circleci-macos.md#what-would-we-compare) kept Linux on GitHub. Exclude upper lint and migration overlap from the full-run baseline. Hold the tests, job layout, [four npm installs](07-circleci-macos.md#why-does-an-ios-build-install-npm-dependencies) and schedule fixed. Only additional work avoided by a future selection counts as savings.
 
 Start with recent installer edits and full-run results. For one template edit and one catalog change, trace the checks required by the actual commands. Ask which **whole jobs, Mac allocations and minutes on the slowest path** would disappear even with perfect predictions. For example, suppose a shard runs two bundles on one Mac. Dropping one bundle still starts that Mac. Dropping both could avoid the entire allocation if no other step needs it. Count the setup we can actually avoid and the time saved on the remaining job. Compare against a simple full-family command. If there is no worthwhile saving after setup and verification, record that result under [Q-14](README.md#questions-and-resolutions) and stop before building a predictor.
 

@@ -1,80 +1,226 @@
 # 07a · Move validation to CircleCI and verify every result
 
-- Status: outline
-- Depends on: [07 · Agreed layout](07-circleci-macos.md), [05.2 · Offline site check](05.2-offline-assembly.md), [06a · Independent commands](06a-command-ownership.md)
+- Status: ready
+- Depends on: [07 · Agreed layout](07-circleci-macos.md#outcome), [05.2 · Offline site check](05.2-offline-assembly.md#outcome), [06a · Independent commands](06a-command-ownership.md#outcome)
 - Shared context: [Overview](README.md), [STU-407](https://linear.app/kve/issue/STU-407)
 
 ## Summary
 
-A provider move can turn a missing check into a green PR or make an expensive retry disappear from the weekly report.
+A passing manual run can share a commit with a PR that has never tested its proposed merge.
 
-1. **Rehearse [Fast on CircleCI](07-circleci-macos.md#where-does-each-required-check-go).** Move the remaining four Mac jobs and two Linux jobs. Reuse lint for upper PRs. Keep the same full assignment for bottom PRs, main and manual runs.
-2. **Prove the new jobs catch the same failures.** Run the replacements alongside the current checks before switching required results.
-3. **Verify reporting and recovery.** Count every validation attempt and show how to restore the previous gates before retiring them.
+1. **Give full PR validation its own result.** One CircleCI workflow runs [Fast, the full 11-job schedule](07-circleci-macos.md#where-does-each-required-check-go). Reuse the work for main and manual runs under separate names. Upper PRs get two lint jobs.
+2. **Test what happens when work goes missing.** Have the existing workflow tests check the commands and the Linux verifier check the actual jobs. Break each independently.
+3. **Switch once with the owner.** [Compare both sets of results](#how-do-we-switch-required-checks) on the same PR. Other open PRs must update before merging. Keep earlier runs in the weekly audit.
+
+### When could #820 merge?
+
+| Stage | What GitHub requires | What a contributor sees |
+| --- | --- | --- |
+| Compare on #820 | Six current results | Old and proposed checks on the same merge. |
+| Push the final layout | Same six results | The new workflow runs alone. Missing old checks block merging. |
+| Request a manual run at that head | Same six results | The manual run passes under its own name. The PR result stays unchanged. |
+| Owner switches once | One verified CircleCI result | #820 can land. Other PRs update before merging. |
+| Next stack | Same full PR result | Lint above the bottom. Full validation after promotion. |
 
 ## What happens when a PR moves down the stack?
 
-Suppose A targets `main` and B targets A. While B still targets A, confirm B can pass guidance and lint while its full result stays outstanding. Observe [A’s merge](07-circleci-macos.md#why-does-promotion-need-a-rehearsal) when the owner lands it in the ordinary course of work. [X-02](README.md#not-required-and-explicitly-avoided) excludes merging for verification. Once B directly targets `main` it needs fresh full results. Verify how the [stack base](https://docs.github.com/en/pull-requests/reference/stacked-pull-requests) and the immediate base reach both providers. Check the proposed merge’s two parents on CircleCI before executing PR code.
+A contributor sees **Upper lint** while a PR targets the preceding branch. A manual request can separately pass **Manual validation**. After the lower PR lands, only a new **PR validation** on the proposed merge can qualify. If the stack update produces no fresh result, push a new commit and wait for full validation. A green lint or manual run cannot unlock the merge.
 
-An installable build uses B’s exact head. Run the unsigned installation checks on that source with both the controller on `main` and B’s proposed controller. Keep signing credentials out of validation. Use main’s controller for distribution. Never reuse PR tools, caches or validation artifacts in privileged jobs. Keep [Flyover’s published captures](../../.circleci/config.yml) isolated from PR caches even though the recorder is unsigned.
+[GitHub can take the result from the head](README.md#what-can-a-pr-job-verify-without-a-token). [CircleCI uses the workflow name](https://circleci.com/docs/guides/integration/status-updates/) and a pipeline definition suffix for GitHub checks. The current [`iOS CI` workflow](../../.circleci/config.yml#L619-L643) serves PRs, main and manual requests. Giving that shared workflow a new name would preserve the ambiguity.
 
-The two [upper merges in 07.3](ci-layout-results.md#what-could-incorrectly-turn-a-check-green) had a different first parent from the base supplied to CircleCI. Verify the relationship on a real upper PR before moving lint. Keep upper and full results distinct and preserve the parent check. Prove the upper run uses the stack merge. Observe a promotion with no change to the head, even if that means waiting to switch requirements. A previous upper pass, a previous full pass on different parents or a manual success on that same head must leave the new PR result outstanding. Test the actual context, app and checked-out tree. If the trigger or source cannot be verified, leave the existing jobs in place.
+### Which tree should lint use?
+
+![In stack 837, GitHub merged main with PR 835’s head. It used that merge and PR 836’s head to form the next test merge, then repeated the operation for PR 838.](illustrations/ci-stack-parents.svg)
+
+The [observed chain](README.md#what-actually-starts-a-promoted-pr) explains why [today’s parent check](../../.circleci/config.yml#L63-L93) would reject upper PRs. For #836 the branch underneath ended at `e06fa8dcd`. The first parent was `a874b4617` because GitHub had already combined that branch with main. Replacing the first parent with the branch tip would test a different tree.
+
+**Check the source before executing checkout code.** Keep the direct path unchanged. Require the ordered pair of event base and event head for a bottom PR. A previously stacked PR can still be position 2 when it directly targets main.
+
+For upper lint, read the current public PR and [stack](https://docs.github.com/en/rest/pulls/stacks#get-a-pull-request-stack). Require agreement with the event’s repository, PR, head, immediate base and target. Start at `stack.base.sha` from the PR response and follow the open layers from main through this PR. In the fetched Git history, each test merge must have the preceding merge and this layer’s head as its two parents, in order. The bottom layer starts at that main commit. Match the last merge to GitHub’s current merge ref. Ignore higher layers. No local synthesis.
+
+Use one PR read and one stack read per lint job. Walk the commit parents locally. [Unauthenticated requests share a limit per IP](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api). Reject a missing layer, changed ref, ambiguous stack, rate limit or unknown response before running PR files. Confirm both lint jobs got the same merge. Do not add credentials or relax the direct check.
+
+### What if promotion changes no code?
+
+[Two earlier promotions](README.md#what-actually-starts-a-promoted-pr) changed the head and triggered CircleCI. Neither tells us what happens when only the base changes.
+
+Rehearse [promotion](README.md#q-86) locally with and without a head change. Start with an upper pass and a manual pass. Also try a previous full result for different parents and a late retry. Inspect the interval **before** new jobs start as well as their final state. An old success can still be visible before the new run starts.
+
+**What a green check proves.** Separate names distinguish a PR from lint, main and manual runs. They cannot distinguish two PR events on the same head. [GitHub showed the checks on the head](README.md#what-can-a-pr-job-verify-without-a-token) and `strict` was off. Keep the current branch settings on how far a PR may fall behind main.
+
+**What the person merging must verify.** At the switch and on promotion, match the PR, event time, head, proposed merge and ordered parents to the successful run. Use `gh pr view NUMBER --json number,baseRefOid,headRefOid,potentialMergeCommit` and `gh api repos/kyleve/Stuff/git/commits/MERGE_SHA`. Compare with the checkout record again immediately before merging.
+
+For example, an old success in the history while the new requirement is pending means the PR is still blocked. If no new run starts, push a fresh commit and verify again. If GitHub **counts the old success** as satisfying the new requirement, pause the rollout and report the gap to the owner.
+
+After the switch, observe the [next real stack](README.md#post-merge-cleanup-and-verification). Record the upper lint and manual results, both heads, immediate bases, merge parents and times around the lower merge. Do not add a service to watch for promotions.
+
+## What should we build first?
+
+Work from the repository root. Keep each step separately reviewable. Preserve [the validation contract](../../Tools/AGENTS.md#ci-validation) and [the old event routes](07-circleci-macos.md#what-does-each-event-need) until the comparison passes. Use disposable copies for deliberately broken configurations.
+
+### Share the full run across three events
+
+In [CircleCI config](../../.circleci/config.yml), share one full job list across three exclusive routes. During comparison, keep the [Actions jobs](../../.github/workflows/ci.yml) and [required iOS workflow](../../.circleci/config.yml#L619-L643) as controls. Limit extra runs to [the trial](#how-much-may-the-rehearsal-cost). Give jobs distinct display names during overlap because GitHub also receives job statuses.
+
+| Proposed workflow | Eligible input | Work |
+| --- | --- | --- |
+| Upper lint | Upper PR in a stack targeting main | Mac lint with guidance, Python and web lint on Linux. No rule tests, simulators or browsers. |
+| PR validation | PR directly targeting main | Fast on the verified merge. Only this workflow is a candidate requirement. |
+| Main validation | Push to main | Fast on the pushed commit. Keep every push independent. |
+| Manual validation | Explicit full request | Fast on the selected revision. Reject mismatched config and source. |
+
+Keep the [current title policy](../../Tools/README.md#continuous-integration) at both PR positions. `NO-CI` suppresses validation without producing a pass. Push after removing it. Exclude unrelated branches, tags, schedules and release requests. Keep hooks disabled. No validation job gets a signing context, release cache, upload authority or API secret. Retain the separate control checkouts and cache boundaries for publication, archives, Flyover and audiences.
+
+Use the [07 command map](07-circleci-macos.md#where-does-each-required-check-go) as the migration checklist. For example, a new basic Mac lint should join the [private command group](../../Tools/lint.py#L15-L29) once. Invoke that group locally and from both routes. Keep `./lint`, architecture checks and the full-only lint rule tests distinct. Add a workspace or snapshot suite through its existing owner. Do not create a parallel suite registry.
+
+Keep both Linux jobs independent and the [four npm installs](07-circleci-macos.md#why-does-an-ios-build-install-npm-dependencies). Preserve tool and browser coverage on Mac, one iOS build, grouped bundles, the compiled inventory comparison and four snapshot workers including empty intake. Keep the full verifier checkout and the [12 fresh fixture pages](../../Tools/AGENTS.md#install-site-snapshots). Exclude checkout optimization, reassignment and test selection.
+
+Run the host suites on the merge. Generate the unsigned project from a separate exact head. Run the [deployed and proposed controllers](../../.github/workflows/ci.yml#L190-L219) against that same source. Record both controller revisions. Keep the temporary Ruby path until [main has the Python controller](README.md#post-merge-cleanup-and-verification). Main and manual runs use the pushed or selected commit as source.
+
+### Make an incomplete run fail
+
+A green workflow can omit a filtered prerequisite. [Config validation accepted that mistake](ci-layout-results.md#what-could-incorrectly-turn-a-check-green). Use two checks that already exist.
+
+| Owner | What it can prove | What catches its own omission |
+| --- | --- | --- |
+| [Repository tool tests](../../Tools/CI/Tests/test_ci_workflows.py) | Required commands and their conditions appear in the actual config. Both unsigned checks and the final verifier are mandatory. | The verifier checks for a successful tools job and fresh evidence that the workflow tests ran. |
+| [Linux coverage verifier](../../.circleci/verify_coverage.py) | The expected jobs ran in this workflow. The native reports belong to those jobs and cover this build. | Tool tests reject a removed, filtered or disconnected verifier, including a job with the verification command removed. |
+
+**Check the configuration CircleCI used.** Record [`pipeline.config.sha`](https://circleci.com/docs/reference/variables/#pipeline-values), the checkout revision and the tested merge separately. Inspect the YAML as data from the configuration revision, even if it differs from the merge. Never execute code from that checkout to inspect it. Test a missing command even when the containing job exits zero. Exercise a broken controller on each side so the presence of a command string alone cannot establish behavior.
+
+**Check the actual attempt.** Extend the current Linux job to wait for every preceding branch of the workflow. Compare [the provider’s job list](README.md#what-can-a-pr-job-verify-without-a-token) for `CIRCLE_WORKFLOW_ID` with the expected roles in the agreed map. Get every page under one short deadline. Expect one current verifier with this job’s ID and ten successful predecessors. The verifier cannot require its own completed status. Match the [build manifest](../../.circleci/verify_coverage.py#L81-L113) to this workflow and tested commit. Check the unit report and all four snapshot reports against that manifest and their actual job IDs. The four share one parallel job ID.
+
+Keep policy separate from the public read. Unknown, duplicate, absent or stale evidence fails with a named reason. Reuse the existing reports. For checks without machine-readable results, pass only the missing completion evidence through the current workspace, tied to the workflow, job and tested revision. A failed command cannot write success first. Do not copy the migration comparison into production.
+
+Remove each guard in turn and require the other to fail. Then point the full workflow at the two lint jobs in a disposable config. Both guards would disappear. The independent comparison against [07’s job map](07-circleci-macos.md#where-does-each-required-check-go) must flag that change before submission. Review changes to the workflow list against that same map. Checks in PR code cannot enforce their own presence after wholesale replacement.
+
+## Would the weekly report notice a lost job?
+
+[The collector](../../Tools/Reports/ci_cost_circleci.py#L176-L210) accepts only known workflow names. In [this replay](README.md#what-did-the-workflow-rename-hide), a failed run and its retry disappeared together. [07.4](ci-schedule-results.md#would-the-report-catch-a-missing-failure) also found that renaming **only the failure** can hide 11,516 credits behind a plausible green row.
+
+![The same synthetic PR costs 120 credits and takes 50 seconds. An unrecognized workflow name hides both web attempts and yields 100 credits and 30 seconds in the report.](illustrations/ci-retry.svg)
+
+[The weekly reader](../../Tools/Reports/ci_cost_circleci.py#L50-L89) also requires `iOS CI` somewhere in the window. [A replay](README.md#what-did-the-workflow-rename-hide) passed during overlap and failed after the last old run aged out.
+
+**Count what ran.** Match the unfiltered attempts from CircleCI run search with [Insights charges](ci-layout-results.md#how-did-we-check-cost) by ID before grouping by workflow name. Include failures, retries and cancellations. Refuse an incomplete response or missing charge. Verify the names of the observed workflows against the agreed routes. Keep historical names readable.
+
+**Keep gaps visible.** [Six of 25 historical events](README.md#can-the-weekly-report-reconstruct-a-prs-position) had no workflow list. They lack the base and title needed to reconstruct the intended work. Use original event data when available. Otherwise show the missing evidence separately. Never infer a prior opt-out from today’s PR or count an unknown event as a success. A known full request with a missing job must fail the comparison.
+
+In [the audit](../../Tools/Reports/ci_cost.py#L147-L203), group by PR pipeline. Separate trial charges, upper lint, main, manual and releases from ordinary full PRs. Replay old, mixed, new-only and reverted histories with a failed attempt, a retry, a promotion and an opt-out. A trial pass cannot hide a failed control.
+
+Preserve the [weekly clock](../../CI_COST.md#how-to-read-the-weekly-audit) from pipeline creation to simultaneous required CircleCI success. [Contributor wait](07.1-measure-ci.md#2-when-did-the-developer-get-an-answer) starts at the request and includes GitHub during the comparison.
 
 ## What has to fail on both sides?
 
-Compare old and new runs on the same revision and [event](07-circleci-macos.md#what-does-each-event-need).
+Compare old and new checks against the same revision and event. Start with local changes to one input at a time. Restore the good input and require a pass. For new safeguards compare the old behavior with the required failure.
 
-| Break one thing | Evidence required before replacement |
+| Break one thing | Expected result |
 | --- | --- |
-| Malformed Apple string catalog on an upper PR | Lint fails without starting a simulator. Check the actual trigger, immediate base and provider identity. |
+| Malformed Apple string catalog | Replay a recorded upper event locally. Lint fails without a simulator. Verify the live trigger, merge and app on the [next ordinary stack](README.md#post-merge-cleanup-and-verification). |
 | Broken link from a new site to the app library | The individual builders pass. [05.2](05.2-offline-assembly.md#how-can-ci-check-the-whole-site) fails by itself and in full validation on the tested revision. No Pages upload occurs in validation. |
 | Mac host test failure | Download the host log, Xcode result, Tuist session and crash reports. Keep [the full directory copy](ci-layout-results.md#what-could-incorrectly-turn-a-check-green). Include an `xctest` report and a nested file. An unverified checkout must supply nothing. |
 | Failing backup upgrade | [The migrated backup check](06a.3-python-tools.md#what-can-move-independently) fails even if the worker never requests macros. |
 | Missing gem tests or a broken controller | [The packaged suite and both unsigned probes](06a.1-fastlane-gem.md) need separate evidence. Break each independently. Then omit a controller command and leave its job green. Full validation must stay incomplete. |
+| Omitted Bumper rules or lint rule tests | Exercise a real violation and a failing rule test. A green source check cannot replace a missing test. |
+| Empty browser report | Fail the affected project. Compare case names, expected skips and a failing trace for [each browser project](07-circleci-macos.md#what-proves-the-web-checks-survived). |
 | Missing model result or canceled tool job | Require positive results for both tools and models. Reject model evidence from a previous attempt on the same revision. |
 | Missing snapshot report or mixed retry attempts | Require a report from every worker, including the worker for new suites when it has no tests. Also substitute a whole job from a prior attempt on the same build. Compare with [the provider’s job IDs](ci-layout-results.md#can-the-split-preserve-coverage). |
 | Removed or filtered final verifier | An independent workflow check catches the omission. The required result must stay incomplete. |
 
-Compare actual case identities, skips, artifacts and diagnostics across all groups. Include Bumper rule failures, optional Mr Review host and Catalyst checks, both controller preflights and every browser project. Rehearse Linux lint and models as separate jobs without Apple tools, alongside the complete Mac workload. Keep the tool suite and browsers on Macs. If coverage differs, leave the affected jobs in place.
+Use [07.3’s examples](ci-layout-results.md#what-could-incorrectly-turn-a-check-green) to compare the actual commands, test identities and failure messages. Keep CreditKit, backups and macros individually visible. Try the Mr Review API and Catalyst conditions separately and together with fixtures while their sources are absent. Claim real builds only when present.
 
-Keep fresh rendering in the [project build step](../../Tests/Project.swift) under the existing [snapshot contract](../../Tools/AGENTS.md#install-site-snapshots). The [handoff trial](ci-layout-results.md#can-the-installer-pages-move-off-the-builder) proved correctness but left the cost of earlier delivery unresolved.
+## How much may the rehearsal cost?
 
-Revisit [the workflow tests](../../Tools/CI/Tests/test_ci_workflows.py) and [native verifier](../../.circleci/verify_coverage.py) together. Fast keeps one unit report and four snapshot reports, including empty intake. Keep grouped tests together and check the full inventory exactly once. All workers in each job must agree on its identity. Check each job against the provider record for the current attempt.
+**[Up to about $100 extra](README.md#q-87), local checks first.** Plan $80 for comparisons and hold $20 for failures and retries. [Fast cost about $7 in CircleCI compute](ci-layout-results.md#how-did-we-check-cost) before combining Linux. Allow at least $10 per additional full attempt for planning. Reprice using current rates, timeouts, transfers and any additional Actions runs before starting. Include both sides if a push exists only for the trial.
 
-The [local verifier trial](ci-layout-results.md#why-did-git-delay-the-result-twice) suggests a smaller checkout. If the migration tries it, compare the independently discovered inventory with full checkout on the same merge, including a new suite in intake. Missing source, attribution to another workflow or missing results must still fail. Retain the full checkout until that holds on hosted jobs.
+| Order | What to run | Why it earns the cost |
+| --- | --- | --- |
+| 1 · Local | Run the commands below. Replay the event table, both kinds of promotion and every [failure above](#what-has-to-fail-on-both-sides). | Catch omitted jobs even when the provider accepts the YAML. |
+| 2 · Isolated manual | Use [07.3’s disposable branches](07.3-ci-layouts.md#how-do-we-isolate-each-run) for a failing host probe, cancellation and a clean restart. Exercise public reads from inside a job and download the failure evidence. | A laptop cannot prove which files are downloadable or which provider IDs a running job can see. |
+| 3 · Real PR | Compare the two layouts once on #820. Run the final layout on its own, then check the separate manual result at that head. | Only a real PR proves which result GitHub receives. |
 
-## Would the weekly report notice a lost job?
+Limit extra work to the comparison on #820 and explicit manual requests. Include the later manual check on the first stack in this allowance. Leave normal PRs and main out of the trial. Check for an existing attempt after an ambiguous dispatch.
 
-The [PR cost collector](../../Tools/Reports/ci_cost_circleci.py#L176-L210) recognizes specific CircleCI workflow names and requires `iOS CI` to record success. In a [synthetic replay](README.md#what-did-the-workflow-rename-hide), changing one workflow name made a failed attempt and its retry disappear from the PR totals.
+Record links and charges, including failures and cancellations. If the next run and outstanding charges could exceed the remaining allowance, stop. Never count an unknown price as zero.
 
-[07.3 replayed real workflow records](ci-layout-results.md#how-did-we-check-cost) as PR inputs. The collector ignored every trial name. [07.4](ci-schedule-results.md#would-the-report-catch-a-missing-failure) found that renaming just the failed attempt can leave a plausible green row while hiding 11,516 credits. Compare each attempt’s ID, status and price with the original workflow records, including failures and cancellations. Check the expected list before filtering by name.
-
-![The same synthetic PR costs 120 credits and takes 50 seconds. An unrecognized workflow name hides both web attempts and yields 100 credits and 30 seconds in the report.](illustrations/ci-retry.svg)
-
-The [weekly reader](../../Tools/Reports/ci_cost_circleci.py#L50-L89) also requires an `iOS CI` run somewhere in the date range. [The replay](README.md#what-did-the-workflow-rename-hide) worked during overlap and failed after the last old run left the window. Test a window before the move, one spanning both names and one with only the new name. Still reject missing history.
-
-Reconcile attempts, credits and failures against [the weekly audit](../../CI_COST.md#how-to-read-the-weekly-audit). Its clock runs from pipeline creation to simultaneous CircleCI success. Keep [07.1’s contributor wait](07.1-measure-ci.md#2-when-did-the-developer-get-an-answer) separate. It starts with the request and includes all required results, across both providers during overlap. Track upper lint separately from full PRs.
-
-Keep GitHub runtime, main runs and release costs identifiable. Compare full-run timings and usage with [the separate Mac and Linux measurements](07-circleci-macos.md#what-would-we-compare) before handing the baseline to [08](08-affected-checks.md#would-a-smaller-run-help).
+For an isolated negative case, point both API branch fields at the same disposable revision. Give it a distinct manual-only workflow. Induce the failure in its test input. Never introduce a broken command on the implementation branch. Preserve the affected steps, checkout checks and evidence collection. Run the real full assignment again with valid input. Keep manual evidence separate from PR evidence.
 
 ## How do we switch required checks?
 
-**Prepare the triggers.** Recheck [the mapping from six requirements to one candidate](07-circleci-macos.md#where-does-each-required-check-go). Use a distinct candidate name during overlap. Keep the old jobs reporting for their existing events. A skipped job under an old name cannot stand in for them. If a trigger needs a live setting, coordinate setup separately with the owner under [Q-13](README.md#questions-and-resolutions). Leave protections in place. Preserve [stable names and required CircleCI web coverage](../../Tools/AGENTS.md#ci-validation). If the approved design requires changing that contract, update the rule and its workflow tests together before cutover.
+The owner chose [#820 as the proof for switching](README.md#q-86). A real promotion follows later.
 
-**Verify both sets of jobs with settings unchanged.** Compare bottom and upper PRs, a promotion, the `NO-CI` title opt-out, main pushes and manual runs. Exercise success, failure, cancellation, missing results and retries. A skipped placeholder cannot satisfy a required result. If the event or result cannot be observed, stop before cutover.
+**Compare once on #820.** Keep all six requirements in place. Record the actual name, reporting app, revision, workflow and checked-out tree for each result. Compare tests, skips and charges. Confirm the new check runs without an API token and includes both Linux jobs alongside the Mac work. Preserve the comparison record before removing the controls.
 
-**Retry and overlap.** Exercise overlapping main and PR runs on [one fixed assignment](07.4-ci-modes.md#outcome). Count the failed attempt and the retry. Include both Linux jobs on a full restart. [07.4’s estimate](ci-schedule-results.md#what-happens-to-the-bill-when-a-run-stops) reused their GitHub results. Verify the new job identities against independent provider records. Reject inherited reports, missing commands and evidence from the wrong event. A diagnostic rerun alone cannot repair a missing full result.
+**Prepare the final layout.** After the comparison passes, remove the trial filters, old `iOS CI` workflow and [Actions validation](../../.github/workflows/ci.yml) together. Keep the release workflows.
 
-**Owner-authorized switch.** Require replacements only after confirming delivery on the relevant events. Keep the original jobs reporting through a fresh run. Retire old requirements before removing old jobs. On a mismatch keep the original jobs available and restore the last verified requirements with the owner.
+In the same commit update the [CI contract](../../Tools/AGENTS.md#ci-validation), [workflow tests](../../Tools/CI/Tests/test_ci_workflows.py), [manual command](../../Tools/README.md#manual-full-validation), [root guide](../../README.md), [environments](../../.agents/references/environments.md), [review](../../.agents/skills/code-review/references/repository-checks.md), [merging](../../.agents/skills/github-workflow/references/merging.md) and [audit](../../CI_COST.md). Pin historical references to deleted files to the last revision containing them.
+
+**Verify the final commit.** Ask the owner to hold merges during the handoff. Push to #820. Confirm the new workflow passes on its own while missing old checks still block merging.
+
+**Check the manual route last.** Today’s `iOS CI` workflow also handles `manual_full_gate=true`. Using that flag during comparison could replace the control result. Now request it at the same head with matching configuration and source. Confirm only **Manual validation** starts and the PR check stays unchanged.
+
+**The owner switches once.** `PR validation - 5f599fdc` from app `18001` is a prediction. Use the observed name and app. [GitHub needs a recent success](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks). Recheck the existing six names, app IDs, strictness and rules immediately before the change. Resolve unexpected differences first.
+
+[Match the tested merge](#what-if-promotion-changes-no-code) before handing off. The owner can then [replace the six requirements](https://docs.github.com/en/rest/branches/branch-protection#update-status-check-protection) with the one app-bound check. Preserve all other settings. Read back the result and verify #820 requires exactly the new workflow. The owner decides when to merge. Other PRs update to the new main and get fresh checks before landing.
+
+**After the owner merges**, follow the [first main run and next stack](README.md#post-merge-cleanup-and-verification). Record which events actually arrived, including whether a push was needed. A failed upper checkout blocks that lint run. A false passing result stops merges and triggers [recovery](#recovery).
+
+### What can 08 use?
+
+The maintainer following the [post-merge checklist](README.md#post-merge-cleanup-and-verification) records the first ordinary bottom PR under the new requirements. The next promoted PR qualifies if its fresh push runs Fast alone. Exclude #820’s wait for the settings change. Start at the push. Record queue, job times, failures, retries and the last required result. Record the first main run separately. Compare with [07’s targets and limitations](07-circleci-macos.md#what-would-we-compare). Neither the comparison run nor a manual run establishes a normal PR wait. Give [08](08-affected-checks.md#would-a-smaller-run-help) the verified assignment and costs, including all four installs. A small sample cannot establish typical latency.
+
+## Acceptance and verification
+
+Use a prepared checkout at the repository root. [Stories](README.md#user-stories), [requirements](README.md#requirements) and [exclusions](README.md#not-required-and-explicitly-avoided) apply throughout.
+
+| What to verify | Procedure | Required evidence |
+| --- | --- | --- |
+| US-01–04 · R-01, R-06, R-10, R-12, R-15, R-19 | Run the local checks below and [break the inputs](#what-has-to-fail-on-both-sides). Compare with the current [job map](07-circleci-macos.md#where-does-each-required-check-go). | Every required group runs on its intended platform. Broken inputs fail the right check. Restore each input and see it pass. |
+| US-01–02 · R-01, R-03, R-16 | Compare [events](#share-the-full-run-across-three-events), both controllers and the provider evidence below. Check the opt-out at both PR positions, including mixed case, and on main. | Only a fresh full PR can qualify. No job gains release access. Main still validates. |
+| US-01, US-05 · R-16, R-21 | Compare actual attempts with the [audit](#would-the-weekly-report-notice-a-lost-job). Run `python3 -B -m Tools.ci_cost` for completed weeks. | Reconcile time and cost separately. Compare current-week attempts directly until the report includes them. |
+| X-01–03 | Review config, contexts, caches, changed paths and trial records. | No selection, signing, publication, settings edits or merges during verification. |
+
+```sh
+Tools/Python/.venv/bin/python -EsB -m Tools.Testing.tool_tests --group CI --group Reports
+python3 -m Tools.Testing.run_unittests .circleci/Tests
+./snapshot-shards check
+./sync-agents --check
+git diff --check
+```
+
+After local checks, run `circleci config validate .circleci/config.yml`. A valid config can still omit a job. From an authenticated maintainer checkout, compare the following records before and after the switch.
+
+- Run `gh pr checks 820 --required`, `gh api repos/kyleve/Stuff/branches/main/protection/required_status_checks` and `gh api repos/kyleve/Stuff/rules/branches/main`. Repeat for the next PR. Compare [check runs and statuses on both commits](README.md#what-can-a-pr-job-verify-without-a-token). Reject job and workflow name collisions, skipped checks or an unexpected app.
+- Use `circleci api api/v2/workflow/ID/job` and `./circleci-artifacts JOB_UUID` for each relevant attempt. Compare all pages and reports with the recorded workflow, job, config, source and merge. Verify an interrupted run, a late retry and a full restart. A partial rerun cannot supply the missing evidence. A newer PR push may supersede an old push. Keep main and manual runs independent.
+- Follow [the rule for trial checks](README.md#which-checks-should-survive-a-trial). Keep coverage and routing invariants with their owners. Remove temporary branches, artificial failures and comparison scripts. Keep only sanitized evidence and links.
+
+## Recovery
+
+If a required input, permission, or price is unknown, stop at the affected step. A false pass, missing trial evidence or exhausted budget leaves the six requirements in place. Cancel only trial work. Restore the last verified config in a focused commit. Use a fresh pipeline, build and workspace for a complete retry.
+
+If the new requirement is active and fails to protect the branch, pause merges. Restore the previous jobs alongside the new workflow, verify the six checks on the recovery PR and have the owner restore the recorded requirements before dropping the failed replacement. Do not disable protection. If a new trigger or persistent coordinator seems necessary, return to [Q-13](README.md#questions-and-resolutions) before adding it.
 
 ## Review focus
 
-- [Failure cases](#what-has-to-fail-on-both-sides) Can a changed job name or a stale report hide a missing check?
-- [Reporting](#would-the-weekly-report-notice-a-lost-job) Does a failed first attempt still cost the same after a rename?
-- [Cutover](#how-do-we-switch-required-checks) Does upper lint leave the full result outstanding until a fresh run after promotion?
+- [Promotion](#what-if-promotion-changes-no-code) Could an old pass authorize a merge before the new run starts?
+- [Incomplete runs](#make-an-incomplete-run-fail) Which surviving check catches an omitted verifier or unsigned probe?
+- [Switch](#how-do-we-switch-required-checks) What evidence allows the owner to replace the six requirements?
+
+## Decisions and revisions
+
+December 28, 2026. The owner accepted [one Fast schedule](07-circleci-macos.md#outcome), [a short switch on #820](README.md#q-86) and [local checks first](README.md#q-87). The comparison and the final commit belong in the same PR. The verifier reads one workflow at a time. If implementation introduces shared state or a retry coordinator, reassess [ordering risks](../../.agents/skills/planning/references/develop-plan.md#assess-protocol-verification) first.
+
+## Progress
+
+- [ ] Prove routing, coverage and reporting locally.
+- [ ] Run the bounded comparison and check the actual results on #820.
+- [ ] Verify the final layout and hand the proposed switch to the owner.
+- [ ] Reconcile the attempts, publish the reviewed result and leave the [live observations and baseline](README.md#post-merge-cleanup-and-verification) on the checklist.
+
+## Execution record
+
+No implementation yet. [Stack observations](README.md#what-actually-starts-a-promoted-pr) and [a local replay of stale reports](README.md#what-can-a-pr-job-verify-without-a-token) informed this proposal.
 
 ## Refinement trigger and resume point
 
-Use [07’s decision](07-circleci-macos.md#refinement-trigger-and-resume-point) to refine the rehearsal against the [check map](07-circleci-macos.md#where-does-each-required-check-go) and the actual commands from 05.2, 06a, [06a.5](06a.5-ruby-scope.md) and 06b. Identify the independent source of expected checks and actual attempts. Specify the trial budget, proof on real stack events, reporting, rollback and owner decisions before cutover. Keep test selection off.
-
-[US-01–05 and R-01, R-03, R-06, R-10, R-12, R-15–16, R-19 and R-21](README.md#requirements) apply. Preserve [X-01–03](README.md#not-required-and-explicitly-avoided) and the [CI grouping rule](README.md#how-should-we-group-ci-checks). No migration has started.
+[Reviewed](README.md#reviewing-the-migration) and ready for discussion. Implementation awaits a separate request. [Q-13](README.md#questions-and-resolutions) is an output of execution. The deliverable on #820 is a verified replacement ready for the owner to switch. Missing full PR proof blocks that handoff. Close Q-13 only after [the live observations](README.md#post-merge-cleanup-and-verification). A request to implement would start with the local checks. It would not authorize changing settings or merging.
