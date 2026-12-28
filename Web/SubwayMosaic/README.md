@@ -156,6 +156,20 @@ Look down from the [escalator at Court Square](https://commons.wikimedia.org/wik
 
 Use **Wall** to change the setting while keeping your lettering. **Design → Frame** changes the arrow itself. Station lighting uses the warm and cool areas of the white tile as a guide. Studio lighting lets you compare the tile colors under an even light.
 
+## Compare Crosstown platforms
+
+Choose **Crosstown Line** in the station library or NYC archive. The collection follows the original line from Court Square to Fulton Street. At Greenpoint Avenue, compare the [name above the wooden bench](https://www.nycsubway.org/perl/show?97213) with the [exit to India Street](https://commons.wikimedia.org/wiki/File:IND_Crosstown_Greenpoint_Avenue_Mosaic.jpg). Open **Short caption** to edit GREENPT itself. At Bedford–Nostrand, each street gets its own nameplate [across the tracks](https://www.nycsubway.org/perl/show?881).
+
+<img src="docs/screenshots/greenpoint-platforms.jpg" width="410" alt="Seven Greenpoint studies, from the short GREENPT to the Brooklyn arrow"> <img src="docs/screenshots/bedford-archive.jpg" width="410" alt="Bedford and Nostrand at the same stop in the Crosstown archive">
+
+Try a two-line name at [Myrtle–Willoughby](https://commons.wikimedia.org/wiki/File:IND_Crosstown_Myrtle-Willoughby_Avenues_Mosaic.jpg). A final hyphen hangs to the right of the centered first line. At Clinton–Washington, use **Wall** to compare the [school directory in 1999](https://www.nycsubway.org/perl/show?899) with [the bench bay](https://commons.wikimedia.org/wiki/File:Clinton_Washington_Crosstown_2_vc.jpg). The directory, small names flanking a large tablet and empty poster boards belong to the wall. Hiding the wall leaves your lettering and directions.
+
+<img src="docs/screenshots/myrtle-design.jpg" width="410" alt="Two rows of green glass above the Willoughby Avenue arrow"> <img src="docs/screenshots/clinton-walls.jpg" width="410" alt="School names and arrows above the bench at Clinton–Washington">
+
+Search the library for **BRODAWAY** to find [two transposed letters](https://commons.wikimedia.org/wiki/File:Broadway_Brodaway_IND_Crosstown.jpg). Only one caption has them. At [Fulton Street](https://commons.wikimedia.org/wiki/File:Fulton_Street_Southbound_IND_Crosstown_Line_Platform,_December_2025.jpg), choose **Low exit**. Move **Materials → Overhead light** to watch the white and blue reflections cross the top of the lettering. **Gloss** controls how strongly they catch on the glass.
+
+![Fulton Street under a white lamp and a blue reflection at 10 percent overhead light](docs/screenshots/fulton-lights.jpg)
+
 ## Follow the Concourse Line
 
 Open **Collections → Concourse Line**. Start on the [lower level at 145 St](https://commons.wikimedia.org/wiki/File:145th_Street_Southbound_IND_Concourse_Line_Platform,_December_2026.jpg). Look across the tracks for the repeated three-tile number. At 161 St the [platform name](https://commons.wikimedia.org/wiki/File:161st_St_Yankee_Stadium_td_%282019-01-24%29_15_-_IND.jpg) includes River Avenue. The smaller brown mosaics direct passengers to the trains and the street. Their letters stand six pieces high, with a smaller TO above the arrow.
