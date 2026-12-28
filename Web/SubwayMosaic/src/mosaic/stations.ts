@@ -4,13 +4,9 @@ import { vintageExamples } from './vintage-stations.ts';
 import { lostExamples } from './lost-stations.ts';
 import { openingExamples } from './opening.ts';
 import { broadway, princeStreet, type Design } from './design.ts';
+import type { ArtworkExample } from '../signs/signs.ts';
 
-export interface Station {
-    name: string;
-    source?: string;
-    photoUrl?: string;
-    design: Design;
-}
+export type Station = ArtworkExample<Design>;
 
 // Each photograph anchors the spelling, colors and arrow direction to one
 // platform. The opposite platform may point to a different exit.
@@ -28,7 +24,6 @@ export const routes = [
         entries: queensBoulevard,
     },
 ];
-export const studies = routes.flatMap(route => route.entries);
 
 export const stations: Station[] = [
     {
@@ -322,7 +317,7 @@ export const stations: Station[] = [
     ...openingExamples,
     ...lostExamples,
     ...vintageExamples,
-    ...studies,
+    ...routes.flatMap(route => route.entries),
     {
         name: 'Coney Island (concept)',
         design: {

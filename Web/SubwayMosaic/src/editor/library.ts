@@ -1,4 +1,3 @@
-import { stationNotes } from '../mosaic/history.ts';
 import { previews } from './previews.ts';
 import { byId } from '../rendering/painting.ts';
 import { systems, renderExample, type DesignFamily, type Rendering } from '../signs/agencies.ts';
@@ -115,10 +114,10 @@ export function setupLibrary(
             const design = tryText(entry.design, lettering);
             if (design) {
                 const node = card(entry, renderExample(design, mode.value as Rendering));
-                if (group?.history) {
+                if (group?.history && entry.note) {
                     const caption = document.createElement('p');
                     caption.className = 'station-history';
-                    caption.textContent = stationNotes[entry.name];
+                    caption.textContent = entry.note;
                     node.append(caption);
                 } else if (sequence) {
                     const stop = sequence.indexOf(entry.name) + 1;

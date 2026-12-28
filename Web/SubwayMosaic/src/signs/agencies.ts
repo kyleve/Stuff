@@ -4,7 +4,7 @@ import { bayFamilies, type BayFamily, type BaySign, type BayStyle } from './bay/
 import { lrvStyles } from './muni/muni-lrv.ts';
 import { metroStyles } from './muni/muni-metro.ts';
 import { signExamples } from './mta/sign-library.ts';
-import { families, type Artwork, type Family } from './signs.ts';
+import { families, type Artwork, type ArtworkExample, type Family } from './signs.ts';
 import { stations } from '../mosaic/stations.ts';
 
 export const agencies = { mta: 'MTA', muni: 'Muni', bart: 'BART' };
@@ -64,7 +64,7 @@ export function bayExample(style: BayStyle, example = style.examples[0]): BaySig
     };
 }
 
-export function examplesFor(family: DesignFamily): { name: string; design: Artwork; source?: string; photoUrl?: string }[] {
+export function examplesFor(family: DesignFamily): ArtworkExample[] {
     if (family === 'street') return streets;
     if (family === 'mosaic') return stations;
     if (!isBay(family)) return signExamples[family];

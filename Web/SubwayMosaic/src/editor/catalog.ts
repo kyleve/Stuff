@@ -1,7 +1,7 @@
 import { streetEras, validateStreet } from '../streets/street.ts';
 import { backgroundFor, plaqueText } from '../mosaic/walls/catalog.ts';
 import { routes } from '../mosaic/stations.ts';
-import { lostCollections } from '../mosaic/history.ts';
+import { histories, lostCollections } from '../mosaic/history.ts';
 import { openingStops } from '../mosaic/opening.ts';
 import { isCaption, isGuide, isHistoricTablet, trackPanelFrame, lettering, maxLength, styles } from '../mosaic/design.ts';
 import { balanceLines } from '../mosaic/lines.ts';
@@ -59,7 +59,8 @@ const entries = familyKeys.flatMap(family => examplesFor(family).map(example => 
     const detail = description(design);
     const terms = searchTerms([name, systems[system], allFamilies[family], detail, ...wording(design)].join(' '));
     // Adding an example or rearranging the collection must not shift a saved favorite.
-    return { ...example, family, system, detail, terms, id: family + '/' + name };
+    const note = example.note ?? (family === 'mosaic' ? histories[name] : undefined);
+    return { ...example, note, family, system, detail, terms, id: family + '/' + name };
 }));
 
 type Example = (typeof entries)[number];

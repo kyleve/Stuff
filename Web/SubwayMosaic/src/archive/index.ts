@@ -44,7 +44,7 @@ function tradition({ design }: Entry) {
 }
 
 export const works = catalog.flatMap(entry => {
-    const code = exampleStops[entry.family]?.[entry.name];
+    const code = entry.stop ?? exampleStops[entry.family]?.[entry.name];
     if (!code) return [];
     return [{ entry, code, ...tradition(entry) }];
 });

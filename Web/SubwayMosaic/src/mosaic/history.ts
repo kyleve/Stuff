@@ -1,5 +1,4 @@
 import { historicQueens } from './studies/queens-boulevard.ts';
-import { studies } from './stations.ts';
 
 // These are dates of a photograph, event or published account, not
 // necessarily the manufacture of the tablet. Sources accompany each design.
@@ -31,10 +30,6 @@ const closed = {
 };
 
 export const histories: Record<string, string> = { ...renamed, ...period, ...closed };
-export const stationNotes: Record<string, string> = {
-    ...histories,
-    ...Object.fromEntries(studies.map(entry => [entry.name, entry.note])),
-};
 
 export const lostCollections = [
     {

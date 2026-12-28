@@ -51,6 +51,15 @@ export interface RailSign {
 export type TransitSign = (StationSign | Wayfinding | RailSign) & { view?: 'model'; flat?: true };
 export type Artwork = Design | TransitSign | BaySign | StreetSign;
 
+export interface ArtworkExample<T = Artwork> {
+    name: string;
+    design: T;
+    source?: string;
+    photoUrl?: string;
+    stop?: string;
+    note?: string;
+}
+
 export function isFlat(design: Artwork) {
     return 'flat' in design && design.flat === true;
 }
