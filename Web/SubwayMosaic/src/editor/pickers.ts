@@ -71,8 +71,7 @@ export function setupPickers(getDesign: () => Design) {
         const examples = stations.filter(s => s.design.background === id);
         const thumbnail = examples.find(s => s.design.tablet !== 'panel');
         thumbs.watch(canvas, thumbnail?.design ?? initial);
-        const names = examples.map(example => example.name);
-        const terms = searchTerms([backgrounds[id].title, ...names, plaqueText(id)].join(' ')).split(' ');
+        const terms = searchTerms([backgrounds[id].title, canvas.dataset.stations, plaqueText(id)].join(' ')).split(' ');
         return { label: canvas.closest('label')!, terms };
     });
     const filter = () => {
