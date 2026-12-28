@@ -237,6 +237,18 @@ Choose **NYC archive → Eighth Avenue → 42 St**. The [original number](https:
 
 At [23 St](https://commons.wikimedia.org/wiki/File:23rd_St_IND_Eighth_Av_td_%282019-11-15%29_05.jpg) and [14 St](https://commons.wikimedia.org/wiki/File:14th_St–8th_Av_td_%282018-08-16%29_04_-_Mezzanine.jpg), look just below the tablet for a miniature of the sign. Change the name and the little copy follows. It belongs to the wall, so turning off **Include surrounding wall** leaves it out of the export.
 
+## Compare the two levels at West 4 St
+
+In **Station library → Collections → West 4 St · Washington Square**, open **Lower step**. Follow the dark green edge in the [photograph](https://commons.wikimedia.org/wiki/File:West_4th_Street_Station_View_025.jpg). The top rises four squares before the bottom. Edit WEST 4 to change the name across the wall. When two names would meet, only the center one remains.
+
+![Lower level of West 4 Street with a rise in the green band above the name and Overhead light at 10%](docs/screenshots/west-fourth-step.jpg)
+
+Search for **West 4** under **Wall**. The [upper recess](https://commons.wikimedia.org/wiki/File:West_4th_Street_Station_View_007.jpg) has ten white squares across its back and two separate patches of missing tile. The [lower recess in 2018](https://commons.wikimedia.org/wiki/File:West_4th_St_td_%282018-03-22%29_03.jpg) has eight squares and a signal cabinet. The patches reflect the condition on the date of each photograph.
+
+<img src="docs/screenshots/west-fourth-upper.jpg" width="410" alt="Upper recess with exposed mortar and the matching Wall choices"> <img src="docs/screenshots/west-fourth-phone.jpg" width="410" alt="Lower recess in a phone wallpaper with the signal post and rails visible">
+
+Try **Export → Wallpaper → Phone** on either recess. The track depth is an estimate from [views along the platform](https://commons.wikimedia.org/wiki/File:West_4th_Street_Station_View_013.jpg). Choose **Plain tile** to keep the lettering on a simple wall. In **Export → Mosaic**, turn off **Include surrounding wall** for the lettering on its own.
+
 ## Compare Penn Station across the years
 
 Choose **Station library → Collections → 34 St · Penn Station**. The [1999 tablet](https://www.nycsubway.org/perl/show?692) has a single red border. On the [later tablet](https://commons.wikimedia.org/wiki/File:34th_Street_Penn_Station_Mosaic_Tile.jpg) a second black frame wraps around the red. Use **NYC archive → Eighth Avenue → 34 St-Penn Station** to compare each design with its photo.
