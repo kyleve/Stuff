@@ -67,7 +67,8 @@ export function stationWall(design: Design, subject: WallSubject): Wall {
     switch (id) {
         case 'museumCast': return coelophysis(subject);
         case 'museumLizard': return lizardWall(subject);
-        case 'museum': case 'museumKiwi': case 'museumBand': return museumWall(id, subject);
+        case 'museum': case 'museumKiwi': case 'museumBand': case 'museumQuail': case 'museumSalamanders':
+            return museumWall(id, subject);
         case 'fifthLower': case 'fifthUpper': return fifthAvenue(design, subject);
         case 'jamaicaPlatform': return jamaica(subject);
         case 'stairHall': return { area: bounds, grid: 'square', pitch: passagePitch };

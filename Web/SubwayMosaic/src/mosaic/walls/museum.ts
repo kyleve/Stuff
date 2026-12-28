@@ -1,13 +1,38 @@
 import { rectangle } from '../../rendering/geometry.ts';
 import { fossil } from './fossils.ts';
 import { indSquare as pitch, type Wall, type WallContext, type WallSubject } from './geometry.ts';
+import { salamanders } from './salamanders.ts';
+import { quail } from './quail.ts';
 import { kiwi } from './kiwi.ts';
 import { stoneBase, stoneTop } from './stone.ts';
 
-type MuseumWall = 'museum' | 'museumBand' | 'museumKiwi';
+type MuseumWall = 'museum' | 'museumBand' | 'museumKiwi' | 'museumQuail' | 'museumSalamanders';
 
 export function museumWall(id: MuseumWall, subject: WallSubject): Wall {
     const { bounds, sign } = subject;
+    if (id === 'museumSalamanders') {
+        // The pale head normally reaches below the marker. Shift it out
+        // to the left if a second line or an extra arrow occupies that space.
+        const left = bounds.x - (bounds.height > 2 * pitch ? 2.2 : 0) * pitch;
+        const x = left - 7 * pitch, y = sign.y - 3.5 * pitch;
+        const right = bounds.x + bounds.width;
+        const bottom = Math.max(bounds.y + bounds.height + pitch, sign.y + 10.5 * pitch);
+        const area = { x, y, width: right + 11 * pitch - x, height: bottom - y };
+        return { area, pitch, grid: 'square', draw(context) {
+            band(context, 'upper');
+            salamanders(left, right, sign.y, pitch, context.tile);
+        } };
+    }
+    if (id === 'museumQuail') {
+        const x = Math.min(sign.x - 4.7 * pitch, bounds.x - pitch);
+        const right = Math.max(sign.x + 5 * pitch, bounds.x + bounds.width) + pitch;
+        const y = sign.y - 6.75 * pitch;
+        const area = { x, y, width: right - x, height: bounds.y + bounds.height + pitch - y };
+        return { area, pitch, grid: 'square', draw(context) {
+            band(context, 'perch');
+            quail(sign.x, sign.y, pitch, context.tile);
+        } };
+    }
     if (id === 'museumKiwi') {
         // The bird stands left of the arrow on the granite curb. Keep
         // room for it even if the edited tablet is just one letter wide.
@@ -29,7 +54,7 @@ export function museumWall(id: MuseumWall, subject: WallSubject): Wall {
     const bottom = cast ? stoneTop(subject, pitch) + 2 * pitch : bounds.y + bounds.height + pitch;
     const area = { x: bounds.x - margin, y, width: bounds.width + 2 * margin, height: bottom - y };
     return { area, pitch, grid: 'square', draw(context) {
-        band(context);
+        band(context, 'lower');
         if (cast) {
             // Flank the entire composition, including long arrow strips.
             fossil('left', area.x + 5 * pitch, sign.y + sign.height - pitch, 8.5 * pitch, context.tile);
@@ -41,17 +66,26 @@ export function museumWall(id: MuseumWall, subject: WallSubject): Wall {
 
 // The lower platform's blue tiles are offset by half a tile from the hairline borders.
 // https://commons.wikimedia.org/wiki/File:81st_Street_Museum_of_Natural_History_Mosaic_Tile_005.jpg
-function band({ area, sign, crop, tile }: WallContext) {
+function band({ area, sign, crop, tile }: WallContext, style: 'lower' | 'upper' | 'perch') {
+    const perch = style === 'perch';
     function course(top: number, height: number, color: string, start = sign.x) {
         const first = Math.floor((crop.x - start) / pitch);
-        for (let i = first; start + i * pitch < crop.x + crop.width; i++) {
+        for (let i = perch ? Math.max(0, first) : first; start + i * pitch < crop.x + crop.width; i++) {
             tile(rectangle(start + i * pitch, top, pitch, height), color);
         }
     }
-    const quarter = pitch / 4;
-    course(area.y, quarter, '#17171a');
-    course(area.y + 3 * quarter, quarter, '#17171a');
-    course(area.y + quarter, pitch / 2, '#221f4b', sign.x + pitch / 2);
+    const q = pitch / 4;
+    if (style !== 'lower') {
+        // The upper platform has a deeper blue stripe. Its two
+        // hairline courses start half a tile in from the end.
+        course(sign.y - 2.5 * pitch, q, '#16151a', sign.x + 2 * q);
+        course(sign.y - 1.25 * pitch, q, '#16151a', sign.x + 2 * q);
+        course(sign.y - 2.25 * pitch, pitch, '#161839');
+    } else {
+        course(area.y, q, '#17171a');
+        course(area.y + 3 * q, q, '#17171a');
+        course(area.y + q, pitch / 2, '#221f4b', sign.x + 2 * q);
+    }
 }
 
 function curb({ crop, sign, tile }: WallContext, ground: number) {

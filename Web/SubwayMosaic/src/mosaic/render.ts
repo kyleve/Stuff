@@ -226,7 +226,13 @@ function paintTiles(
             let face = (u * tile.tiltX + v * tile.tiltY) * 12 + cloud * 6 + rough * 3;
             let glaze = (1 - 0.65 * v + 0.2 * u) * (glass ? .08 : .2) * clamp((tile.gloss - 0.77) / 0.23) ** 4;
             if (wall) {
-                if (smalti) face += 29 * (tile.gloss - .34);
+                if (smalti) {
+                    // Small facets catch points of light at different angles.
+                    const ray = v + tile.tiltY * .7 + u * tile.tiltX + .19 * rough;
+                    const spot = clamp(1 - 12 * ray * ray - 4 * u * u);
+                    glaze += .73 * tile.gloss ** 5 * spot ** 3 * (1 - edge);
+                    face += 29 * (tile.gloss - .34);
+                }
                 // In 3D the reflected strip follows the actual surface normal.
                 const reflection =
                     y + mosaic.inset + 1.54 + 0.24 * cloud + 0.07 * rough + tile.tiltY * 0.82 + u * tile.tiltX;

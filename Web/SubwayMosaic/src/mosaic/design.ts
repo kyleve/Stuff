@@ -256,7 +256,7 @@ export const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,'-&!/·";
 // should follow the user from cream museum tile to City Hall brick.
 const wallGlazes: Partial<Record<Background, string>> = {
     museum: '#efe9d9', museumKiwi: '#eee2d7', museumBand: '#efe9d9',
-    museumLizard: '#e9dbcf', museumCast: '#f1e9d8',
+    museumSalamanders: '#eee5d3', museumQuail: '#e7ded4', museumLizard: '#e9dbcf', museumCast: '#f1e9d8',
     stairHall: '#e7ddcc',
     fifthLower: '#e6ddcf', fifthUpper: '#a6291f',
     jamaicaPlatform: '#d1c2a7', jamaicaPassage: '#d6c6b9', lostMott: '#dccdb2',

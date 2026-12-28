@@ -42,27 +42,31 @@ function renderings(title: string, examples: Record<string, Example>, mode: Mode
     test(title, async ({ editor: page, baseURL }) => {
         test.setTimeout(Object.keys(examples).length * renderTimeout + 30_000);
         // The last frame of the previous group may still be visible.
-        let previousLabel = await page.evaluate(() => document.querySelector('#sign')?.ariaLabel ?? null);
+        let previous = await page.evaluate(() => {
+            const sign = document.querySelector('#sign');
+            return { label: sign?.ariaLabel, wall: sign?.ariaDescription };
+        });
         for (const [name, example] of Object.entries(examples)) {
             const { id, lighting } = typeof example === 'string' ? { id: example } : example;
             await test.step(lighting ? id + ' · ' + lighting : id, async () => {
                 await page.goto(exampleLink(id, mode, baseURL!, lighting));
                 // Fragment navigation can finish before the editor sees hashchange.
-                // The canvas label changes only after the new frame is drawn.
-                await page.waitForFunction(previous => {
+                // Several walls at 81 St share the same two number tiles.
+                // Both the name and the wall description update after drawing.
+                await page.waitForFunction(last => {
                     const sign = document.querySelector('#preview[aria-busy="false"] #sign:not([hidden])');
-                    return sign?.ariaLabel && sign.ariaLabel !== previous;
-                }, previousLabel, { timeout: renderTimeout });
+                    return sign?.ariaLabel && (sign.ariaLabel !== last.label || sign.ariaDescription !== last.wall);
+                }, previous, { timeout: renderTimeout });
                 await expect(page.locator('#notice')).toBeEmpty();
                 if (lighting) {
                     const control = id.startsWith('mosaic/') ? '#tile-lighting' : '#sign-lighting';
                     await expect(page.locator(control)).toHaveValue(lighting);
                 }
-                const { label, width, height, png } = await page.locator('#sign').evaluate((canvas: HTMLCanvasElement) => ({
-                    label: canvas.ariaLabel, width: canvas.width, height: canvas.height,
+                const { label, wall, width, height, png } = await page.locator('#sign').evaluate((canvas: HTMLCanvasElement) => ({
+                    label: canvas.ariaLabel, wall: canvas.ariaDescription, width: canvas.width, height: canvas.height,
                     png: canvas.toDataURL('image/png').slice('data:image/png;base64,'.length),
                 }));
-                previousLabel = label;
+                previous = { label, wall };
                 expect([width, height]).toEqual([928, 320]);
                 if (mode === '3d') expect(label).toMatch(/^3D scene,|, 3D close-up,|, LED display, straight on,/);
                 else await expect(page.locator('#wall')).toContainClass('flat');
@@ -76,9 +80,11 @@ function renderings(title: string, examples: Record<string, Example>, mode: Mode
 
 renderings('81 St Museum of Natural History', {
     museumStreet: 'mosaic/81 St · Street exit',
-    coelophysis: 'mosaic/81 St · Coelophysis',
     museumExit: 'mosaic/81 St · Museum exit',
     lizard: 'mosaic/81 St · Lizard',
+    quail: 'mosaic/81 St · Quail',
+    salamanders: 'mosaic/81 St · Salamanders',
+    coelophysis: 'mosaic/81 St · Coelophysis',
 });
 
 renderings('MTA mosaics and enamel plates', {
