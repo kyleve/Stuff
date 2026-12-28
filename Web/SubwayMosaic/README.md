@@ -412,6 +412,10 @@ Zoom in on the white tiles above the name. Under **Materials**, try **Station** 
 
 Paint last. Changing the text, line layout, style, frame, directions or artwork cuts a new set of tiles and clears individual strokes. Changing the palette, weathering, colors or lighting preserves them. Each design supports up to 96 strokes so the edits fit in a link.
 
+Try an edit on **21 St · Stepped band**. Replace 21 with **GO**, tap the O to zoom in, then turn on **Paint single tiles**. Give the top and bottom of the O different colors. Choose **Export** and turn off **Include surrounding wall** to keep just the two black squares. Both colors travel with the link and appear in the PNG and SVG.
+
+<img src="docs/screenshots/painted-caption.jpg" width="410" alt="Example edit with a yellow top and turquoise bottom painted on the O in GO"> <img src="docs/screenshots/caption-export.jpg" width="410" alt="Export preview showing the two black squares and a 4,096 pixel transparent PNG setting">
+
 Use the magnifier to zoom, then drag to inspect the joints. With the zoom button focused, use the arrow keys to pan and Escape to zoom out.
 
 While an edit renders, the last finished mosaic stays in place. After 150 ms an **Updating mosaic…** indicator appears. It stays visible through consecutive edits until the newest design is ready. The indicator stays still when reduced motion is enabled.
@@ -584,6 +588,8 @@ The 180 × 50 arrival board uses the same letter layout as its SVG. Three.js dra
 Large downloads use adjacent sections of the same projection in a buffer of at most 2,048 × 2,048 pixels. The final PNG keeps the full requested dimensions. The plate texture is 2,624 × 432 pixels, so fine lettering has a limit at high magnification.
 
 The browser worker lays out tile polygons in world coordinates. Standard IND capitals fit 15 courses of glass into 16 units. Smaller inscriptions use their own stroke widths and course counts. The [IND frame](src/mosaic/ind/frames.ts) selects the lettering, finish and exits independently of the [installed wall](src/mosaic/walls/catalog.ts). Changing that wall must preserve painted tile numbers. The renderer paints visible tile IDs and measures the distance to their boundaries to shade bevels and grout. Seeded color variation and shared corner offsets keep neighboring cuts aligned when the material changes. The SVG uses the same polygons. Some background pieces extend underneath the lettering.
+
+On the small black captions, each letter is ink fired onto a glazed square. The [rasterizer](src/mosaic/raster.ts) measures the visible length of each color along nine horizontal lines per pixel. This preserves strokes narrower than a pixel in a preview. The brush picks the stroke at the center. The glaze beneath the ink supplies the relief and reflections. The [school directory](src/mosaic/walls/directory.ts) uses the same process to print its red arrows and black lettering on one enamel plate.
 
 Mosaic names fit two lines of up to 24 characters each. Each destination also fits 24 characters. The app renders Latin A–Z, numerals, spaces and the marks `. , ' - & ! / ·`. Lowercase becomes uppercase, repeated spaces collapse and pasted curly apostrophes and long dashes become straight apostrophes and hyphens.
 
