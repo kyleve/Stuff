@@ -122,6 +122,12 @@ export const collections: Collection[] = [
         includes: item => item.name.startsWith('Times Sq'),
     },
     {
+        name: 'West 4 St · Washington Square',
+        note: 'Compare the green bands on the two levels and the enamel number between the tracks.',
+        history: true,
+        includes: item => item.stop === 'A32' || item.stop === 'D20',
+    },
+    {
         name: '34 St · Penn Station',
         note: 'Eighth Avenue · Compare the two name tablets, the little 34s and the arrows to Madison Square Garden.',
         history: true,

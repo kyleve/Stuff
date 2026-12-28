@@ -1,5 +1,6 @@
 import { canarsie } from './canarsie-stations.ts';
 import { eighthAvenue } from './studies/eighth-avenue.ts';
+import { lowerWestFourth } from './studies/west-fourth.ts';
 import { crosstown } from './studies/crosstown.ts';
 import { concourseLine } from './studies/concourse.ts';
 import { queensBoulevard } from './studies/queens-boulevard.ts';
@@ -317,6 +318,7 @@ export const stations: Station[] = [
     ...lostExamples,
     ...vintageExamples,
     ...routes.flatMap(route => route.entries),
+    ...lowerWestFourth,
     {
         name: 'Coney Island (concept)',
         design: {

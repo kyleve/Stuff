@@ -2,7 +2,7 @@ import { rectangle } from '../../rendering/geometry.ts';
 import { curbHeight, stoneBase, stoneTop } from './stone.ts';
 import { disc, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 import { hospital, hospitalEdge } from './hospital.ts';
-import { trackBays, trackFoot, trackOpening } from './trackside.ts';
+import { trackBays, trackDetails, trackFoot, trackOpening } from './trackside.ts';
 import { pennConduit, pennNumbers, tubeRail } from './penn.ts';
 import { broadwayPipe } from './broadway-pipe.ts';
 import { captionBays } from './caption-bays.ts';
@@ -52,7 +52,8 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
     const left = margin('left'), end = margin('right');
     const x = bench ? Math.min(bounds.x - left, bench.x - pitch) : bounds.x - left;
     const width = bench ? Math.max(right + end, bench.x + bench.width + pitch) - x : right - bounds.x + (left + end);
-    const floor = base ? Math.max(limit, (bench?.bottom ?? paving) + pitch) : limit;
+    const frameBase = base?.kind === 'track' ? base.frame !== 'caption' : !!platform;
+    const floor = frameBase ? Math.max(limit, (bench?.bottom ?? paving) + pitch) : limit;
     return {
         pitch, grid, area: { x, y, width, height: floor - y },
         replacement: exit?.replacement,
@@ -62,6 +63,8 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
         },
         draw(context) {
             stripe.draw(context);
+            // Additional captions are glazed squares over the setting bed.
+            if (base?.kind === 'track' && base.detail) trackDetails[base.detail].wall(context);
             bays?.draw(context);
             drawWall(id, context, stripe.top);
             if (base?.kind === 'track') trackBays(context, base, curb);

@@ -1,7 +1,11 @@
 import { random, rectangle, type Point } from '../../rendering/geometry.ts';
 import { disc, indSquare as pitch, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 import { repeatCaption } from './caption-bays.ts';
+import { lowerLoss, upperLoss } from './west-fourth.ts';
+import { trackBed } from './track-bed.ts';
 import { stoneTop } from './stone.ts';
+
+export const trackDetails = { westUpper: upperLoss, westLower: lowerLoss };
 
 // Count the squares on the back wall between the two returns.
 // At Bedford–Nostrand their spacing is independent of the shorter
@@ -13,6 +17,10 @@ export interface TrackBays {
     offset: number;
     columns: number;
     interval: number;
+    // A close-up still needs the recesses if a wallpaper exposes them.
+    frame?: 'caption';
+    rails?: 'wet' | 'dry';
+    detail?: keyof typeof trackDetails;
     plates?: 'patched' | 'alternate';
     skirt: string;
 }
@@ -24,6 +32,12 @@ export function trackFoot({ sign, bounds }: WallSubject) {
     return sign.y + (rows + 13) * pitch;
 }
 
+export interface Recess {
+    top: number;
+    right: number;
+    back: (u: number, v: number) => Point;
+}
+
 const reveal = 8.25 * pitch;
 
 export function trackBays(context: WallContext, bays: TrackBays, bottom: number) {
@@ -32,6 +46,9 @@ export function trackBays(context: WallContext, bays: TrackBays, bottom: number)
     const period = bays.interval * pitch;
     const width = (bays.columns + .6) * pitch;
     const floor = crop.y + crop.height;
+    // The top of the skirt and its foot must stay put when the crop
+    // grows to show the tracks. Draw the rails in front of the plinth.
+    const bed = bays.rails ? bottom + 11.6 * pitch : floor;
     const first = Math.floor((crop.x - origin) / period - .5);
     const top = bottom - reveal;
     for (let i = first; origin + (i - .5) * period < crop.x + crop.width; i++) {
@@ -43,7 +60,7 @@ export function trackBays(context: WallContext, bays: TrackBays, bottom: number)
             const edge = Array.from({ length: 124 }, (_, j): Point => [
                 center + period * (j / 123 - .5), bottom + (j && j < 123 ? .11 * (roll() - .5) * pitch : 0),
             ]);
-            tile([...edge, [center + period / 2, floor], [center - period / 2, floor]], bays.skirt, .04, 'plaster');
+            tile([...edge, [center + period / 2, bed], [center - period / 2, bed]], bays.skirt, .04, 'plaster');
         }
         if (center + width / 2 < crop.x || center - width / 2 > crop.x + crop.width) continue;
         if (bays.plates === 'patched' || (bays.plates === 'alternate' && i % 2)) {
@@ -62,13 +79,17 @@ export function trackBays(context: WallContext, bays: TrackBays, bottom: number)
                 tile(disc(x, v + .096 * pitch, .038 * pitch), '#332721', .39, 'plaster');
             }
         }
-        if (top < floor) opening(context, center, top, width, bays, i);
+        if (top >= floor) continue;
+        const bay = opening(context, center, top, width, bays);
+        // The installation in the photographed bay occurs only once.
+        if (!i && bays.detail) trackDetails[bays.detail].inside(context, bay);
+        if (bays.plates === 'patched') patch(context, bay, bays.columns, i);
     }
+    if (bays.rails && floor > bottom) trackBed(context, bed, bays.rails);
 }
 
-function opening(
-    { sign, tile, overhang, white, stencil }: WallContext, center: number, top: number, width: number, bays: TrackBays, index: number,
-) {
+function opening(context: WallContext, center: number, top: number, width: number, bays: TrackBays): Recess {
+    const { sign, tile, overhang, white } = context;
     const { columns } = bays;
     const x = center - width / 2;
     const eye = sign.x + sign.width / 2;
@@ -93,7 +114,10 @@ function opening(
     tile([back(0, 8), back(columns, 8), [x + width, foot], [x, foot]], bays.skirt, -.8, 'plaster');
     overhang([[x, top], [x + width, top], back(columns, 0), back(0, 0)], '#271d18', .04, { kind: 'ledge', reach: .58 * pitch });
 
-    if (bays.plates !== 'patched') return;
+    return { back, top, right: x + width };
+}
+
+function patch({ stencil }: WallContext, { back }: Recess, columns: number, index: number) {
     // The outline left on one square is broken. A darker patch
     // remains in the next bay with narrow streaks below both.
     const roll = random(916 + 73 * index);
@@ -101,15 +125,15 @@ function opening(
         const a = roll() * 2 * Math.PI;
         const radius = index % 2 ? roll() : .98;
         if (radius > .7 && Math.sin(a) > .09 && roll() < .7) continue;
-        const u = 4.55 + .43 * radius * Math.cos(a);
+        const u = columns / 2 + .05 + .43 * radius * Math.cos(a);
         const v = 3.74 + .84 * radius * Math.sin(a);
         stencil(disc(...back(u, v), (.021 + .091 * roll()) * pitch), '#aaa19f');
     }
-    for (const u of [.04, .13, .19, 8.94]) {
+    for (const u of [.04, .13, .19, columns - .06]) {
         stencil([back(u - .075, 0), back(u + .08, 0), back(u, .43 + 1.92 * roll())], '#866a58');
     }
     for (let n = 0; n < 7; n++) {
-        const u = 4.09 + roll() * .86, v = 3.26 + roll();
+        const u = columns / 2 - .41 + roll() * .86, v = 3.26 + roll();
         stencil([back(u, v), back(u + .075, v), back(u, v + .37 + roll() * 1.61)], '#bca79d');
     }
 }

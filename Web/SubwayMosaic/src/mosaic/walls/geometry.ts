@@ -3,11 +3,11 @@ import type { View } from '../layout.ts';
 
 // All cuts share the tablet's coordinate system. The wall can extend beyond
 // the visible crop, but moving that crop must never shift the tile courses.
-export type WallSurface = 'smalti' | 'granite' | 'paving' | 'curb' | 'bronze' | 'plaster' | 'vault' | 'ink' | 'glazed' | 'track' | 'satin' | 'wood' | 'matteWood' | 'uprightWood' | 'rubbedWood' | 'oak';
+export type WallSurface = 'smalti' | 'granite' | 'paving' | 'curb' | 'bronze' | 'cement' | 'plaster' | 'vault' | 'ink' | 'glazed' | 'track' | 'satin' | 'wood' | 'matteWood' | 'uprightWood' | 'rubbedWood' | 'oak';
 
 // Pieces in these reliefs model changes of depth in a continuous surface.
 export function seamless(surface: WallSurface | undefined) {
-    return plastered(surface) || surface === 'bronze' || wooden(surface);
+    return plastered(surface) || surface === 'cement' || surface === 'bronze' || wooden(surface);
 }
 
 export function plastered(surface: WallSurface | undefined) {
@@ -25,6 +25,7 @@ export const smaltiPitch = .55;
 // The smaller inscriptions in passages are shown closer than the
 // platform signs. Match the cuts to their wall course at either scale.
 export const indSquare = 5.8;
+export const brickCourse = .7 * indSquare;
 export const passagePitch = 9;
 
 // The thick mortar around each white brick continues through the
@@ -164,11 +165,11 @@ export interface WallSubject {
 // A soffit cuts off the light from above. A rail stands clear
 // of the tiles, leaving a band of shadow lower down the wall.
 // A projecting ledge casts a soft shadow directly below its edge.
-// A vertical pipe casts the same soft shadow to its left.
+// An upright can cast to either side of the light.
 export type Shadow =
     | { kind: 'soffit'; reach: number }
     | { kind: 'rail'; drop: number; penumbra?: number }
-    | { kind: 'upright'; reach: number }
+    | { kind: 'upright'; reach: number; side?: 'left' | 'right' }
     | { kind: 'ledge'; reach: number; floor?: number; light?: 'diffuse' };
 
 export interface Overhang {

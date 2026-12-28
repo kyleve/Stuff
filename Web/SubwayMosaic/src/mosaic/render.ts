@@ -1,4 +1,4 @@
-import { exposedBed } from './ind/exposed-bed.ts';
+import { cement, exposedBed } from './ind/exposed-bed.ts';
 import { glassTile } from '../rendering/geometry.ts';
 import { groutColor, isHistoricTablet, overheadLevel } from './design.ts';
 import { hasRim, indFrame } from './ind/frames.ts';
@@ -145,13 +145,15 @@ function paintTiles(
                 continue;
             }
             const tile = mosaic.tiles[ids[i]];
-            if (tile.material === 'mortar') {
-                // A gap in an inscription exposes the rough setting bed.
-                // Keep it recessed and out of the brush's piece map.
-                ids[i] = grout;
+            if (tile.material === 'mortar' || tile.wallSurface === 'cement') {
+                // Missing foreground squares have no brush ID. An
+                // exposed wall still belongs to the removable backdrop.
+                if (tile.material === 'mortar') ids[i] = grout;
                 const sand = noise(x * 7.1, y * 7.1);
                 const grain = noise(x * .92, y * .92);
-                const bed = tile.troweled && exposedBed(x - tile.x, y - tile.y, pitch, d[i], grain, sand);
+                const bed = tile.wallSurface === 'cement'
+                    ? cement(x, y, tile.elevation, pitch, d[i], grain, sand)
+                    : tile.troweled && exposedBed(x - tile.x, y - tile.y, pitch, d[i], grain, sand);
                 const value = bed ? bed.tint + dust * 10 : 24 * grain + 21 * sand + dust * 28;
                 for (let c = 0; c < 3; c++) pixels[4*i+c] = tile.rgb[c] * exposure + value;
                 pixels[4*i+3] = 255;
@@ -226,7 +228,7 @@ function paintTiles(
             } else if (wall) {
                 if (strip && (tile.wallSurface === 'glazed' || tile.wallSurface === 'track')) {
                     glaze += strip(tile, x, y, cloud, rough) * (1 - edge);
-                } else if (tile.wallSurface === 'glazed' && source?.target !== 'band') {
+                } else if (tile.wallSurface === 'glazed' && !source) {
                     // Fine ripples in the fired glaze break up the reflection
                     // from across the tracks. Tilt shifts it on each square.
                     // https://commons.wikimedia.org/wiki/File:145th_Street_Station_001.jpg

@@ -40,12 +40,13 @@ export function overheadShade({ overhangs }: Mosaic, left: number, width: number
         // Rotate the coordinates for an upright. Its left edge
         // projects across the wall just as a shelf casts down it.
         const upright = shadow.kind === 'upright';
+        const direction = upright && shadow.side === 'right' ? 1 : -1;
         const across = shape.map(([x, y]) => upright ? y : x);
         const low = Math.min(...across), high = Math.max(...across);
-        const bottom = Math.max(...shape.map(([x, y]) => upright ? -x : y));
+        const bottom = Math.max(...shape.map(([x, y]) => upright ? direction * x : y));
         return [{
             center: (low + high) / 2, half: (high - low) / 2, reach: shadow.reach,
-            bottom, upright, floor: upright ? undefined : shadow.floor, diffuse: !upright && shadow.light === 'diffuse',
+            bottom, upright, direction, floor: upright ? undefined : shadow.floor, diffuse: !upright && shadow.light === 'diffuse',
         }];
     });
     const shade = projectedShade(overhangs.filter(o => o.shadow.kind === 'soffit' || o.shadow.kind === 'rail'), left, width, pitch);
@@ -53,10 +54,10 @@ export function overheadShade({ overhangs }: Mosaic, left: number, width: number
     return (col: number, y: number) => {
         let light = shade?.(col, y) ?? 1;
         const x = left + (col + .5) / pitch;
-        for (const { center, half, reach, bottom, upright, floor, diffuse } of edges) {
+        for (const { center, half, reach, bottom, upright, direction, floor, diffuse } of edges) {
             // Beneath a deep seat the wall stays in shadow down
             // to the paving. The penumbra falls across the floor.
-            const down = upright ? -x : y;
+            const down = upright ? direction * x : y;
             const distance = Math.max(0, down - (floor ?? bottom));
             if (down < bottom || distance > reach) continue;
             const side = Math.abs((upright ? y : x) - center) - half;

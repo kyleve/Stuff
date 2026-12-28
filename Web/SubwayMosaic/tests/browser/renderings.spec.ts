@@ -112,6 +112,13 @@ renderings('IND Eighth Avenue · Midtown', {
     track14: 'mosaic/14 St · Track wall',
 });
 
+renderings('IND West 4 St', {
+    westUpper: 'mosaic/West 4 St · Upper level',
+    westUpperRecess: 'mosaic/West 4 St · Upper recess',
+    westStep: 'mosaic/West 4 St · Lower step',
+    westLowerRecess: 'mosaic/West 4 St · Lower recess',
+});
+
 renderings('IND Penn Station', {
     penn: 'mosaic/34 St – Penn Station',
     pennLights: 'mosaic/34 St · Across the tracks',

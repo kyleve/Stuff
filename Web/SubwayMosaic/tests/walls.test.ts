@@ -318,6 +318,61 @@ void test('neighboring captions alternate across the tracks and fit in the expor
         x > pair.width && x <= frame.x + frame.width && y >= pair.height && y < pair.height + p)));
 });
 
+void test('a name edit follows the West 4 rise and leaves a blank square in the shorter bay', () => {
+    const design = stations.find(s => s.design.background === 'westLowerStep')!.design;
+    const frame = { exact: { width: 3000, height: 300 } };
+    const copy = compose({ ...design, text: 'I' }, frame);
+    const p = copy.wallTile.width;
+    const ink = copy.tiles.filter(t => t.wallSurface === 'ink');
+    // The next pair starts 42 columns away. At the left, both
+    // copies sit a square lower, under the old level of the band.
+    assert.deepEqual(ink.map(t => [Math.floor(t.x / p), Math.floor(t.y / p)]), [
+        [-42, 1], [-22, 1], [20, 0], [42, 0],
+    ]);
+    const full = compose({ ...design, text: 'I'.repeat(20) }, frame);
+    assert.ok(!full.tiles.some(t => t.wallSurface === 'ink'));
+});
+
+void test('a wider name moves the break at West 4 and keeps the notice beside the original opening', () => {
+    const design = stations.find(s => s.design.background === 'westUpperBay')!.design;
+    function pieces(text: string, tablet = design.tablet) {
+        const wall = compose({ ...design, text, tablet });
+        const p = wall.wallTile.width;
+        const damage = wall.tiles.filter(t => t.wallSurface === 'cement' && t.y < 0);
+        const start = Math.round(Math.min(...damage.flatMap(t => t.shape.map(([x]) => x))) / p);
+        const notice = wall.tiles.filter(t => t.wallSurface === 'plaster' && t.y > 7 * p && t.y < 9 * p);
+        return { start, notice };
+    }
+    const original = pieces('WEST 4');
+    assert.ok(original.notice.length);
+    assert.deepEqual(pieces('I'), original);
+    // The longer text reaches the next recess. The label stays
+    // on the first pier even when the letters are spaced out.
+    const long = pieces('METROPOLITAN AVENUE', 'indSpaced');
+    assert.ok(long.start > 39);
+    assert.deepEqual(long.notice, original.notice);
+});
+
+void test('extending the crop leaves the signal mounting, rails and ties in place', () => {
+    const design = stations.find(s => s.design.background === 'westLowerBay')!.design;
+    const tall = compose(design, { exact: { width: 512, height: 2048 } });
+    // At 1:2 the next set of ties is visible just above the lower edge.
+    for (const crop of [{ wallpaper: devices.phone }, { exact: { width: 512, height: 1024 } }]) {
+        const original = compose(design, crop);
+        const frame = framing(original, true);
+        const bottom = frame.y + frame.height;
+        // The previews can ask for additional bays on either side.
+        // Compare only the parts intersecting the original export.
+        const track = (mosaic: typeof original) => mosaic.tiles.filter(t => t.wallSurface === 'plaster'
+            && t.shape.some(([x]) => x > frame.x) && t.shape.some(([x]) => x < frame.x + frame.width)
+            && t.shape.some(([, y]) => y > 14 * original.wallTile.height) && t.shape.some(([, y]) => y < bottom));
+        const seen = track(original);
+        assert.ok(seen.some(t => t.y > 25 * original.wallTile.height));
+        assert.deepEqual(track(tall), seen);
+    }
+    assert.equal(tall.overhangs.filter(o => o.shadow.kind === 'upright').length, 1);
+});
+
 void test('a one-letter edit keeps the full group of poster boards inside a tight export', () => {
     for (const background of ['flushingBoards', 'classonBoards']) {
         const design = stations.find(s => s.design.background === background)!.design;

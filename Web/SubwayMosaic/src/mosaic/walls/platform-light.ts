@@ -74,17 +74,29 @@ function stripGlint(
         if (!glass) {
             // Tilt, surface ripple and cloud noise can each move a
             // highlight. The final term covers a sloped bank of lights.
-            const padding = .55 + .12 * Math.abs(u) + Math.abs(along) * slope;
+            const padding = (tile.wallSurface === 'glazed' ? 1.7 : .55) + .12 * Math.abs(u) + Math.abs(along) * slope;
             if (course < start - padding || course > stop + padding) return;
         }
-        const ripple = glass ? .22 * cloud + .34 * noise(x * .105, y * .2)
-            : nearby ? .122 * rough + .24 * u * tile.tiltX + .106 * cloud + .092 * noise(.99 * x, 1.71 * y)
-            : soft ? .1 * rough + .24 * u * tile.tiltX + .18 * cloud + .104 * noise(.76 * x, 2.13 * y)
-                : .095 * rough + .187 * u * tile.tiltX + .065 * cloud + .115 * noise(.88 * x, 1.6 * y);
-        const level = course + tile.tiltY * (nearby && !glass ? .65 : .46) + ripple;
+        let level: number;
+        if (tile.wallSurface === 'glazed') {
+            // A reflection breaks at the joints and ripples over the
+            // fired surface. A curled lip catches light at a different
+            // angle from the flatter center of the tile.
+            // https://commons.wikimedia.org/wiki/File:West_4th_Street_Station_View_012.jpg
+            const lip = Math.max(0, 1 - Math.max(0, rim) / .43);
+            const waves = .184 * noise(.92 * x, 3.21 * y) + .141 * noise(2.57 * x, 4.3 * y);
+            level = course + .95 * tile.tiltY + .14 * tile.tiltX * u + .138 * cloud
+                + .04 * rough + waves + (1 + tile.tiltX) * v * lip ** 2 + .13 * u * u;
+        } else {
+            const ripple = glass ? .22 * cloud + .34 * noise(x * .105, y * .2)
+                : nearby ? .122 * rough + .24 * u * tile.tiltX + .106 * cloud + .092 * noise(.99 * x, 1.71 * y)
+                : soft ? .1 * rough + .24 * u * tile.tiltX + .18 * cloud + .104 * noise(.76 * x, 2.13 * y)
+                    : .095 * rough + .187 * u * tile.tiltX + .065 * cloud + .115 * noise(.88 * x, 1.6 * y);
+            level = course + tile.tiltY * (nearby && !glass ? .65 : .46) + ripple;
+        }
         const first = main(along, level, glass);
         const light = first + (second ? second(along, level, glass) : 0);
-        if (light < cutoff) return;
+        if (light < (tile.wallSurface === 'glazed' ? .00045 : cutoff)) return;
         const hit = 255 * reflect(tile, u, v, cloud, rough, glass, light, footprint, rim) * coverage;
         if (panelColor) {
             // Saturate the combined light first. Clipping each lamp
@@ -100,6 +112,15 @@ function stripGlint(
         light: number, footprint: number, rim: number,
     ) {
         const shine = tile.gloss * tile.gloss;
+        if (tile.wallSurface === 'glazed') {
+            // The source is diffuse at the rolled edges. Scale the
+            // whole reflection with the lamp, even at the ends of a bank.
+            const lip = Math.max(0, 1 - Math.abs(rim - .14) * 6.54);
+            const scatter = Math.sqrt(light);
+            const side = Math.max(0, .96 * tile.gloss + .4 * cloud + .17 * rough + .38 * tile.tiltY);
+            return power * (light * (.21 + 1.64 * shine)
+                + scatter * (.258 + (.45 + 4.6 * side ** 2) * lip ** 2 * Math.abs(v)));
+        }
         if (!glass && nearby) return power * light * (.25 + 2.05 * shine);
         if (!glass) return power * light * (soft ? .46 + .88 * shine : .55 + 2.2 * shine);
         if (polished && tile.material === 'letter') {
