@@ -11,10 +11,11 @@ type Face = 'standard' | NameFace | 'print';
 export function indGlyph(ch: string, seed: number, face: Face = 'standard'): Glyph {
     const midtown = face === 'midtown';
     const eighth = face === 'eighth' || face === 'harlem' || midtown || face === 'fourteenth';
-    const concourse = face === 'concourse' || face === 'brick';
+    const brick = face === 'brick' || face === 'tightBrick';
+    const concourse = face === 'concourse' || brick;
     const tools = letterTools(seed, face === 'print' ? 'print' : concourse ? 'outlined' : 'glass');
-    if (face === 'brick') {
-        const specific = brickLetter(ch, tools);
+    if (brick) {
+        const specific = brickLetter(ch, face, tools);
         if (specific) return specific;
     }
     if (eighth) {

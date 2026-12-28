@@ -1,13 +1,9 @@
 import { rectangle } from '../../rendering/geometry.ts';
-import type { Column, Step } from './band.ts';
+import type { Step } from './band.ts';
 import type { indWalls, IndWall } from './ind-catalog.ts';
-import { wallTile, type WallContext, type WallSubject } from './geometry.ts';
+import { column, wallTile, type WallContext, type WallSubject } from './geometry.ts';
 
 type Band = (typeof indWalls)[IndWall];
-
-function column(at: Column, width: number) {
-    return 'before' in at ? -at.before : width + at.after;
-}
 
 // At 145 St the foot drops before the top. At 21 St the top
 // rises first. In both cases the gap briefly holds an extra course.

@@ -136,6 +136,30 @@ function broadwayWall({ area, crop, tile, white }: WallContext) {
     }
 }
 
+// Above the amber stripe smaller bricks run vertically into the
+// vault at 170 St, horizontally at 167 St. At a step the higher
+// part of the stripe covers the short ends of the extra course.
+// https://www.nycsubway.org/perl/show?90168
+// https://commons.wikimedia.org/wiki/File:Reopening_of_167_St_on_the_B,_D_lines_(46701858951).jpg
+function upperBricks({ crop, sign, tile, white }: WallContext, { bottom, bond }: NonNullable<Wall['upperBrick']>) {
+    const side = .7 * indSquare;
+    const span = Math.ceil((bottom - crop.y) / side);
+    const first = Math.floor((crop.x - sign.x) / side);
+    const last = Math.ceil((crop.x + crop.width - sign.x) / side);
+    const brick = (col: number, row: number, w: number, h: number) =>
+        tile(rectangle(sign.x + col * side, bottom - (row + h) * side, w * side, h * side), white);
+    if (bond === 'upright') {
+        for (let col = first; col < last; col++) {
+            if (col % 2) brick(col, 0, 1, 1);
+            for (let row = col & 1; row < span; row += 2) brick(col, row, 1, 2);
+        }
+    } else {
+        for (let row = 0; row < span; row++) {
+            for (let col = first - ((first + row) & 1); col < last; col += 2) brick(col, row, 2, 1);
+        }
+    }
+}
+
 export function layWall(wall: Wall, design: Design, context: WallContext, place: PlaceTile) {
     const { sign, crop, tile, white } = context;
     // The first white course below the name starts with a half
@@ -153,7 +177,8 @@ export function layWall(wall: Wall, design: Design, context: WallContext, place:
         // The stripe beside Penn starts halfway down a wall square.
         // The white courses and the little 34s meet at its lower edge.
         const origin = sign.y + (wall.grid === 'halfRow' ? h / 2 : 0);
-        for (let row = Math.floor((crop.y - origin) / h); row * h + origin < bottom; row++) {
+        const top = Math.max(wall.upperBrick?.bottom ?? crop.y, crop.y);
+        for (let row = Math.floor((top - origin) / h); row * h + origin < bottom; row++) {
             const start = sign.x - ((row & 1) === stagger ? w / 2 : 0);
             const y = row * h + origin;
             const behind = y >= sign.y && y + h <= sign.y + sign.height;
@@ -167,6 +192,7 @@ export function layWall(wall: Wall, design: Design, context: WallContext, place:
             }
         }
     }
+    if (wall.upperBrick && crop.y < wall.upperBrick.bottom) upperBricks(context, wall.upperBrick);
     if (extend) {
         courses(4 * Math.floor(crop.x / 4), 0, sign.height, place);
         courses(sign.width, 4 * Math.ceil(right / 4), sign.height, place);

@@ -36,9 +36,10 @@ export function overheadShade({ overhangs }: Mosaic, left: number, width: number
         if (shadow.kind !== 'ledge') return [];
         const xs = shape.map(([x]) => x);
         const low = Math.min(...xs), high = Math.max(...xs);
+        const bottom = Math.max(...shape.map(([, y]) => y));
         return [{
             center: (low + high) / 2, half: (high - low) / 2, reach: shadow.reach,
-            bottom: Math.max(...shape.map(([, y]) => y)),
+            bottom, floor: shadow.floor,
         }];
     });
     const shade = projectedShade(overhangs.filter(o => o.shadow.kind !== 'ledge'), left, width, pitch);
@@ -46,14 +47,20 @@ export function overheadShade({ overhangs }: Mosaic, left: number, width: number
     return (col: number, y: number) => {
         let light = shade?.(col, y) ?? 1;
         const x = left + (col + .5) / pitch;
-        for (const { center, half, reach, bottom } of ledges) {
-            const distance = y - bottom;
-            if (distance < 0 || distance > reach) continue;
+        for (const { center, half, reach, bottom, floor } of ledges) {
+            // Beneath a deep seat the wall stays in shadow down
+            // to the paving. The penumbra falls across the floor.
+            const distance = Math.max(0, y - (floor ?? bottom));
+            if (y < bottom || distance > reach) continue;
             const side = Math.abs(x - center) - half;
-            const spread = .24 * reach + .27 * distance;
+            // A long fluorescent tube softens the shadow at both
+            // ends of the seat. Across its width the source is
+            // much narrower, leaving a crisp line on the floor.
+            const spread = floor === undefined ? .24 * reach + .27 * distance : 2.8 * reach;
             const u = Math.max(0, Math.min(1, .6 - side / spread));
             const v = distance / reach;
-            light *= 1 - .67 * (u * u * (3 - 2 * u)) * (1 - v * v) ** 2;
+            const falloff = floor === undefined ? (1 - v * v) ** 2 : Math.min(1, (1 - v) * 19);
+            light *= 1 - .67 * (u * u * (3 - 2 * u)) * falloff;
         }
         return light;
     };

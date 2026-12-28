@@ -1,5 +1,6 @@
-import { passagePitch, indSquare } from './geometry.ts';
+import { indSquare } from './geometry.ts';
 import { band, polishedBand } from './band.ts';
+import { concourseWalls } from './concourse-catalog.ts';
 import { crosstownWalls } from './crosstown-catalog.ts';
 
 export const indWalls = {
@@ -45,36 +46,7 @@ export const indWalls = {
     circle59: band('59 St · Original blue', 'https://www.nycsubway.org/perl/show?709', '#172053', 1, { sides: 14, below: 4 }),
     orchid42: band('42 St · Original orchid', 'https://www.nycsubway.org/perl/show?784', '#462856', 0, { sides: 14, below: 4 }),
 
-    // Concourse
-    lower145: band('145 St · Lower level', '145th_Street_-_Brooklyn_Bound_Lower_Level_Platform.jpg', '#ca8322', 4),
-    stairs170: band('170 St · Stairs', '170th_Street_Station_02.jpg', '#c26d29', 4,
-        { pitch: passagePitch, grid: 'longBrick' }),
-    stairs174: band('174–175 Sts · Mezzanine', '174th–175th_Streets_IND_Concourse;_Fenced_West_Mosaic.jpg', '#c1893b', 4,
-        { pitch: passagePitch, gap: 0 }),
-    eighth155: band('155 St · Eighth Av', '155_plat_8th_Av_IND_jeh.JPG', '#b86e16', 4, { grid: 'longBrick', gap: 2 }),
-    river: band('161 St · River Av', '161st_Street_Mosaic_Tile.jpg', '#bb741a', 4),
-    grandConcourse: band('167 St · 170 St', 'IND_Concourse_Line_-_East_167th_Street_Station.jpg', '#be6824', 4, { grid: 'longBrick', gap: 2 }),
-    concourse170: band('170 St · White surround', 'IND_170th_Street_Mosaic.jpg', '#a7551b', 4, {
-        grid: 'concourseBrick', gap: 2, glaze: '#d8dbd9', edge: '#0c0f0e', tubeHeight: 2.3,
-        reflection: {
-            target: 'platform', nearTubeSeparation: .3, tint: [.79, .96, 1.21],
-            main: { course: 1.98, power: 2.85, slope: .005, span: { center: 3.74, radius: 3.23 } },
-            second: { course: .72, power: 3.25, slope: .041, span: { center: 1.43, radius: 7.33 } },
-        },
-        illumination: {
-            ambient: .4,
-            key: { x: 2.7, y: -3.5, spreadX: 5, spreadY: 6, color: [.24, .32, .395] },
-            fill: { x: -1, y: 6.4, spreadX: 12, spreadY: 4, color: [.4, .444, .472] },
-        },
-    }),
-    concourse174: band('174–175 Sts', '174th–175th_Streets_IND_Concourse_175th_Mosaics.jpg', '#c88423', 4),
-    tremont: band('Tremont Av', 'https://www.nycsubway.org/perl/show?159113', '#782930', 3, { rows: 3 }),
-    claret: band('182–183 Sts', 'IND_Concourse_182nd-183rd_Streets_Mosaic_Name_Tablet.jpg', '#822533', 3),
-    fordham: band('Fordham Rd', 'IND_Concourse_Fordham_Road_Mosaic_and_Stair.jpg', '#3d3252', 0, { rows: 3 }),
-    kingsbridge: band('Kingsbridge Rd', 'IND_Kingsbridge_Rd_11.JPG', '#303d84', 1, { edge: '#252442' }),
-    bedfordPark: band('Bedford Park Blvd', 'Bedford_Pk_Blvd_IND_td_(2019-03-29)_16.jpg', '#226043', 2, { rows: 3, edge: '#174239' }),
-    norwood: band('Norwood · 205 St', 'Norwood–205th_St_IND_td_(2019-03-29)_07.jpg', '#878b6b', 2, { edge: '#527c78' }),
-
+    ...concourseWalls,
     ...crosstownWalls,
 
     // Queens Boulevard

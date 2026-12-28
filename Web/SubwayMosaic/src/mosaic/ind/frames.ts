@@ -1,6 +1,6 @@
 // A frame is the painted foreground. Its lettering, finish and exits
 // must survive a wall change, including in an older shared link.
-export type NameFace = 'tablet' | 'eighth' | 'harlem' | 'midtown' | 'fourteenth' | 'concourse' | 'brick' | 'unruled';
+export type NameFace = 'tablet' | 'eighth' | 'harlem' | 'midtown' | 'fourteenth' | 'concourse' | 'brick' | 'tightBrick' | 'unruled';
 export type Spacing = NameFace | 'soldier' | 'lower';
 export type StairArrow = 'left' | 'right' | 'both' | 'compact';
 
@@ -10,12 +10,14 @@ export interface GlassField {
     mixed?: true;
 }
 
-interface Grid extends GlassField {
+type Grid = GlassField & {
     rows: number;
     padding: number;
     capCenter?: number;
-    surround?: 'soldier' | 'brick';
-}
+} & (
+    | { surround?: 'soldier' }
+    | { surround: 'brick'; columns: number }
+);
 
 export type Frame = {
     title: string;
@@ -42,6 +44,7 @@ const eighth = { ...polished, form: 'name', face: 'eighth', grid: { rows: 19, pa
 const crosstown = { form: 'crosstown', finish: 'fine', captionFace: 'crosstown' } as const;
 const penn = { form: 'penn', finish: 'convex', captionFace: 'eighth' } as const;
 const passage = { form: 'passage', finish: 'convex', captionFace: 'eighth' } as const;
+const brick = { form: 'name', finish: 'uniform', exit: 'smallC', captionFace: 'street' } as const;
 const lower = { ...polished, form: 'lower', face: 'eighth', spacing: 'lower' } as const;
 
 // The keys are serialized in links. Keep labels and rendering choices
@@ -79,9 +82,12 @@ const frames = {
         grid: { ...standard.grid, rows: 21, surround: 'soldier' },
     },
     indBrick: {
-        title: 'White surround, square corners', form: 'name', face: 'brick', spacing: 'soldier',
-        finish: 'uniform', exit: 'smallC', captionFace: 'street',
-        grid: { rows: 20, padding: 10, alignment: 'left', surround: 'brick' },
+        ...brick, title: 'White surround, square corners', face: 'brick', spacing: 'soldier',
+        grid: { rows: 20, padding: 10, alignment: 'left', surround: 'brick', columns: 90 },
+    },
+    indTightBrick: {
+        ...brick, title: 'White surround, close spacing', face: 'tightBrick',
+        grid: { rows: 20, padding: 19, alignment: 'right', surround: 'brick', columns: 88 },
     },
     indMixed: { ...standard, title: 'Mixed glass', grid: { ...standard.grid, mixed: true } },
     indUnruled: { ...standard, title: 'Suffix without rule', face: 'unruled' },

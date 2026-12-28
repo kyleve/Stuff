@@ -1,8 +1,11 @@
 import { rectangle } from '../../rendering/geometry.ts';
+import type { Projection } from './perspective.ts';
+import { closeBackHeight, closeBench } from './close-bench.ts';
 import { noise } from '../../rendering/noise.ts';
 import { indSquare, type WallContext } from './geometry.ts';
 
 const boards = {
+    oak: { back: '#b46a3b', top: '#edb27f', edge: '#65371d', seat: '#ce8f60', lip: '#b27749', rim: '#fbbe8b' },
     dark: { back: '#714815', top: '#976735', edge: '#331d0d', seat: '#624025', lip: '#50351d', rim: '#956c39' },
     worn: { back: '#c4a47f', top: '#d4bb9a', edge: '#4a3627', seat: '#a0815e', lip: '#836949', rim: '#ceb187' },
     rubbed: { back: '#4d4035', top: '#a18e75', edge: '#423123', seat: '#87705b', lip: '#493a2d', rim: '#dac294' },
@@ -14,19 +17,32 @@ export interface Bench {
     finish: keyof typeof boards;
 }
 
-export const backHeight = 6.5;
+export type Boards = (typeof boards)[Bench['finish']];
+
+const backHeight = 6.5;
+export function benchRise(nearby: boolean) {
+    return nearby ? closeBackHeight : backHeight;
+}
+
 const seat = 4.65;
 
 // The MTA's six-seat bench is 127 by 20 by 31 inches. In the
 // view across the tracks the ends span about 30 wall squares.
 // https://wnyc.org/story/286491-buy-your-own-authentic-wooden-subway-benches
 // https://www.nycsubway.org/perl/show?97213
-export function benchFrame({ offset, finish }: Bench, middle: number, floor: number, pitch: number) {
+export function benchFrame({ offset, finish }: Bench, middle: number, floor: number, pitch: number, view?: Projection) {
+    if (view) return closeBench(view, offset, boards[finish]);
     const center = middle + offset * pitch;
-    return { finish, x: center - 15 * pitch, y: floor - backHeight * pitch, width: 30 * pitch };
+    const frame = { finish, x: center - 15 * pitch, y: floor - backHeight * pitch, width: 30 * pitch };
+    return {
+        x: frame.x, width: frame.width, bottom: floor,
+        draw: (context: WallContext) => woodenBench(context, frame),
+    };
 }
 
-export function woodenBench({ tile, overhang }: WallContext, frame: ReturnType<typeof benchFrame>) {
+function woodenBench(
+    { tile, overhang }: WallContext, frame: { finish: Bench['finish']; x: number; y: number; width: number },
+) {
     // The lighter exposed wood is most visible on the wide back,
     // seat and front lip. The dividers and feet remain dark.
     // https://commons.wikimedia.org/wiki/File:Flushing_Avenue_-_Queens_Bound_Platform.jpg

@@ -2,7 +2,7 @@ import { rectangle, type Polygon } from '../../rendering/geometry.ts';
 import { captionInk } from '../caption.ts';
 import { accessCovers } from './access.ts';
 import { firedNumber } from './eighth-marker.ts';
-import { disc, indSquare as pitch, type WallContext, type WallSubject } from './geometry.ts';
+import { column, disc, indSquare as pitch, type Column, type WallContext, type WallSubject } from './geometry.ts';
 
 interface RepeatedCaption {
     columns: number;
@@ -27,7 +27,12 @@ interface FlankingCaptions {
     gap: number;
 }
 
-export type CaptionBays = RepeatedCaption | FlankingCaptions | GroupedPosters | CaptionPair;
+interface BrickNumbers {
+    badge: string;
+    centers: readonly Column[];
+}
+
+export type CaptionBays = BrickNumbers | RepeatedCaption | FlankingCaptions | GroupedPosters | CaptionPair;
 
 interface Layout {
     margin?: { left: number; right: number };
@@ -43,6 +48,22 @@ export function captionBays(
 ): Layout | undefined {
     if (!bays) return;
     const { sign, bounds } = subject;
+    if ('badge' in bays) {
+        // At 167 St the second number follows the step down. Two
+        // short courses intervene, then the number sits in the next
+        // pair. Reserve a white tile beyond the longest plaque edit.
+        // https://www.nycsubway.org/perl/show?835
+        const centers = bays.centers.map(at => sign.x + column(at, sign.width / pitch) * pitch);
+        return {
+            margin: {
+                left: bounds.x - Math.min(...centers) + 3 * pitch,
+                right: Math.max(...centers) + 3 * pitch - bounds.x - bounds.width,
+            },
+            draw(context) {
+                for (const x of centers) firedNumber(context, context.badge || bays.badge, x, foot(x) + 1.3 * pitch);
+            },
+        };
+    }
     if ('left' in bays) {
         // Only the left caption at the Greenpoint bench sits above
         // the step. Leave one white square past each inscription.

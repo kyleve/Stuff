@@ -69,8 +69,12 @@ function stationGap(previous: string, key: string, spacing: Spacing) {
         if (key === 'ND' || (previous === '6' && key === 'TH')) return 2;
         if (key.length === 2) return 1;
     }
-    // The rebuilt white surrounds at 167 and 170 St have more space
-    // between the figures than the earlier colored frames at 174–175.
+    // At 167 St only one piece separates the 6 and 7. A single
+    // column separates S and T. At 170 St the digits spread out.
+    if (spacing === 'tightBrick') {
+        if (previous === '1' && /^\d$/.test(key)) return 3;
+        if (key.length === 2 || (previous === 'S' && key === 'T')) return 1;
+    }
     if (spacing === 'soldier') {
         if (previous === 'S' && key === 'T') return 2;
         if (key.length === 2) return 3;

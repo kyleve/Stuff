@@ -1,5 +1,6 @@
 import { rectangle, type Point, type Polygon } from '../../rendering/geometry.ts';
 import { noise } from '../../rendering/noise.ts';
+import { eye } from './perspective.ts';
 import { disc, indSquare as pitch, type WallContext } from './geometry.ts';
 
 // Distances are in wall squares. Height is the clearance above
@@ -19,10 +20,9 @@ const finishes = {
     iron: { wall: '#130e12', reveal: '#24131c', ceiling: '#38323a', rib: '#342d36', edge: '#494350' },
     amber: { wall: '#43331c', reveal: '#80622a', ceiling: '#9c7c37', rib: '#a88941', edge: '#c49d55' },
     cream: { wall: '#41302a', reveal: '#6a5646', ceiling: '#98825f', rib: '#b39d78', edge: '#cbb391' },
+    ivory: { wall: '#846045', reveal: '#a78970', ceiling: '#ddb998', rib: '#e2bd9c', edge: '#f2d2ad' },
     concrete: { wall: '#413437', reveal: '#817977', ceiling: '#b8b1af', rib: '#eee9e5', edge: '#fffaf3' },
 };
-
-const eye = 7.5;
 
 function section({ height, span, offset, rib }: Vault, middle: number, top: number) {
     const foot = top - height * pitch;

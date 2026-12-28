@@ -111,7 +111,8 @@ export const historicWalls: Record<HistoricTablet, Background> = {
 
 export function plaqueText(id: Background) {
     const wall = backgrounds[id];
-    return 'badge' in wall ? wall.badge : undefined;
+    if ('badge' in wall) return wall.badge;
+    if ('repeat' in wall && wall.repeat && 'badge' in wall.repeat) return wall.repeat.badge;
 }
 
 // Early shared links predate the picker. Only the unlettered panel

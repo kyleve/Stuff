@@ -1,18 +1,25 @@
 import type { TrackBays } from './trackside.ts';
+import type { PlatformView } from './perspective.ts';
 import type { PlatformStone } from './stone.ts';
 import type { Directory } from './directory.ts';
 import type { Bench } from './bench.ts';
 import type { Vault } from './vault.ts';
 import type { CaptionBays } from './caption-bays.ts';
-import { indSquare, type BandLight, type PlatformLight, type WallLighting } from './geometry.ts';
+import { indSquare, type BandLight, type Column, type PlatformLight, type UpperBond, type WallLighting } from './geometry.ts';
 
 const commons = 'https://commons.wikimedia.org/wiki/File:';
 const black = '#17171a';
-export const polishedBand = { bandSurface: 'glazed', tubeHeight: 3.35 } as const;
 
-// Count from the nearer end of the name. As the user edits it, a
-// turn before the first letter stays put and one after the last follows it.
-export type Column = { before: number } | { after: number };
+interface Platform {
+    kind: 'platform';
+    courses: number;
+    stone?: PlatformStone;
+    directory?: Directory;
+    bench?: Bench;
+    view?: PlatformView;
+}
+
+export const polishedBand = { bandSurface: 'glazed', tubeHeight: 3.35 } as const;
 
 export type Step = Column & {
     direction: 'up' | 'down';
@@ -32,8 +39,8 @@ type Repair = Column & (
 export function band(title: string, file: string, fill: string, palette: number, options: {
     rows?: number; edge?: string | null; pitch?: number; grid?: 'square' | 'halfRow' | 'longBrick' | 'concourseBrick';
     sides?: number | { left: number; right: number }; above?: number; below?: number; halfTiles?: boolean; repeat?: CaptionBays;
-    vault?: Vault;
-    base?: { kind: 'platform'; courses: number; bench?: Bench; stone?: PlatformStone; directory?: Directory } | TrackBays;
+    vault?: Vault; aboveBand?: UpperBond;
+    base?: Platform | TrackBays;
     step?: Step; reflection?: BandLight | PlatformLight; illumination?: WallLighting;
     repairs?: readonly Repair[];
     glaze?: string; tubeHeight?: number; surface?: 'track'; bandSurface?: 'glazed';

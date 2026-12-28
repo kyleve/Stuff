@@ -3,7 +3,7 @@ import type { View } from '../layout.ts';
 
 // All cuts share the tablet's coordinate system. The wall can extend beyond
 // the visible crop, but moving that crop must never shift the tile courses.
-export type WallSurface = 'smalti' | 'granite' | 'curb' | 'bronze' | 'plaster' | 'vault' | 'ink' | 'glazed' | 'track' | 'satin' | 'wood' | 'uprightWood' | 'rubbedWood';
+export type WallSurface = 'smalti' | 'granite' | 'paving' | 'curb' | 'bronze' | 'plaster' | 'vault' | 'ink' | 'glazed' | 'track' | 'satin' | 'wood' | 'uprightWood' | 'rubbedWood' | 'oak';
 
 // Pieces in these reliefs model changes of depth in a continuous surface.
 export function seamless(surface: WallSurface | undefined) {
@@ -15,7 +15,7 @@ export function plastered(surface: WallSurface | undefined) {
 }
 
 export function wooden(surface: WallSurface | undefined) {
-    return surface === 'wood' || surface === 'uprightWood' || surface === 'rubbedWood';
+    return surface === 'wood' || surface === 'uprightWood' || surface === 'rubbedWood' || surface === 'oak';
 }
 
 export type WallTile = (shape: Polygon, color: string, elevation?: number, surface?: WallSurface) => void;
@@ -97,10 +97,21 @@ export interface TubeRail {
 export type Fixture = { kind: 'post' } | TubeRail;
 export type MountedFixture = Fixture & { center: number };
 
+// Count from the nearer end of the name. After an edit, a turn or
+// caption before the first letter stays put and one after the last follows it.
+export type Column = { before: number } | { after: number };
+
+export function column(at: Column, width: number) {
+    return 'before' in at ? -at.before : width + at.after;
+}
+
+export type UpperBond = 'upright' | 'running';
+
 export interface Wall {
     area: View;
     pitch: number;
     grid: 'square' | 'halfRow' | 'brick' | 'longBrick' | 'concourseBrick' | 'upright';
+    upperBrick?: { bond: UpperBond; bottom: number };
     draw?: (context: WallContext) => void;
 }
 
@@ -131,7 +142,10 @@ export interface WallSubject {
 // A soffit cuts off the light from above. A rail stands clear
 // of the tiles, leaving a band of shadow lower down the wall.
 // A projecting ledge casts a soft shadow directly below its edge.
-export type Shadow = { kind: 'soffit'; reach: number } | { kind: 'rail'; drop: number } | { kind: 'ledge'; reach: number };
+export type Shadow =
+    | { kind: 'soffit'; reach: number }
+    | { kind: 'rail'; drop: number }
+    | { kind: 'ledge'; reach: number; floor?: number };
 
 export interface Overhang {
     shape: Polygon;

@@ -9,6 +9,7 @@ import { backgroundFor, isExpressWall, wallInfo, type WallInfo } from './walls/c
 import { overheadShade, softenDistance, stripHeight, wallLighting } from './walls/platform-depth.ts';
 import { indSquare, plastered, seamless, smaltiPitch, wooden } from './walls/geometry.ts';
 import { limewash } from './walls/vault.ts';
+import { oakGrain } from './walls/close-bench.ts';
 import { grain, rubbedVarnish } from './walls/bench.ts';
 import { platformGlint, reflectionMap } from './walls/platform-light.ts';
 import { bandLight, reflectedStrip } from './walls/band-light.ts';
@@ -365,6 +366,7 @@ function paintTiles(
             if (wood) {
                 const upright = tile.wallSurface === 'uprightWood';
                 face = grain(upright ? y : x, upright ? x : y, wear, rim) + 8 * rough + 12 * dust;
+                if (tile.wallSurface === 'oak') face += oakGrain(x - tile.x, y - tile.y, pitch);
                 if (tile.wallSurface === 'rubbedWood') face += rubbedVarnish(x - tile.x, y - tile.y, wear);
                 bevel *= .4;
                 glaze = 0;
@@ -376,9 +378,11 @@ function paintTiles(
                 face *= .45;
                 bevel *= .4;
             }
-            if (tile.wallSurface === 'granite') {
+            const paving = tile.wallSurface === 'paving';
+            if (tile.wallSurface === 'granite' || paving) {
                 // Coarse mineral grains stay fixed to the stone as the crop grows.
-                face += 81 * fleck + 59 * rough + 18 * dust + 44 * max(0, cloud - .2);
+                const grain = 81 * fleck + 59 * rough + 18 * dust + 44 * max(0, cloud - .2);
+                face += paving ? grain * .38 * light : grain;
                 glaze *= .12;
             } else if (tile.wallSurface === 'curb') {
                 // Rain and dirt collect on the lowest inch of the
@@ -410,7 +414,7 @@ function paintTiles(
                 // The ceiling girders are painted iron. Only the glass and
                 // porcelain below them can reflect the overhead tube.
                 const matte = plaster || wood || (track && wall && cast) ||
-                    tile.wallSurface === 'granite' || tile.wallSurface === 'curb';
+                    paving || tile.wallSurface === 'granite' || tile.wallSurface === 'curb';
                 const roughness = matte ? .78 : bronze ? .69 - .15 * edge + .09 * cloud : .57 - .15 * gloss - .17 * tile.gloss + .09 * patina + .04 * rough;
                 relief.data[2*i] = mortar + amount * max(0, surface - mortar);
                 relief.data[2*i+1] = 255 * ((.95 + .1 * fleck) * (1 - amount) + roughness * amount);

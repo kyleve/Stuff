@@ -7,7 +7,8 @@ import { pennConduit, pennNumbers, tubeRail } from './penn.ts';
 import { broadwayPipe } from './broadway-pipe.ts';
 import { captionBays } from './caption-bays.ts';
 import { directory } from './directory.ts';
-import { backHeight, benchFrame, woodenBench } from './bench.ts';
+import { benchFrame, benchRise } from './bench.ts';
+import { platformView } from './perspective.ts';
 import { vault } from './vault.ts';
 import { stripeLayout } from './stripe.ts';
 import { indWalls, type IndWall } from './ind-catalog.ts';
@@ -40,25 +41,29 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
     // the tablet. Leave a complete white course below any exit or motif.
     const seat = platform?.bench;
     const height = curbHeight(platform?.stone);
-    const clearance = seat ? backHeight + 1 - height : 2;
+    const clearance = seat ? benchRise(!!platform.view) + 1 - height : 2;
     const curb = base?.kind === 'track' ? trackFoot(subject)
         : Math.max(stoneTop({ ...subject, bounds }, pitch, platform?.courses, clearance), bays?.curb ?? -Infinity);
     const paving = curb + height * pitch;
-    const bench = seat && benchFrame(seat, sign.x + sign.width / 2, paving, pitch);
+    const view = platform?.view && platformView(subject, paving, pitch, platform.view);
+    const bench = seat && benchFrame(seat, sign.x + sign.width / 2, paving, pitch, view);
     const left = margin('left'), end = margin('right');
     const x = bench ? Math.min(bounds.x - left, bench.x - pitch) : bounds.x - left;
     const width = bench ? Math.max(right + end, bench.x + bench.width + pitch) - x : right - bounds.x + (left + end);
-    const floor = base ? Math.max(limit, paving + pitch) : limit;
+    const floor = base ? Math.max(limit, (bench?.bottom ?? paving) + pitch) : limit;
     return {
         pitch, grid, area: { x, y, width, height: floor - y },
+        upperBrick: wall.aboveBand && {
+            bond: wall.aboveBand, bottom: stripe.top + (wall.step?.direction === 'down' ? pitch : 0),
+        },
         draw(context) {
             stripe.draw(context);
             bays?.draw(context);
             drawWall(id, context, stripe.top);
             if (base?.kind === 'track') trackBays(context, base, curb);
-            else stoneBase(context, pitch, curb, platform?.stone);
+            else stoneBase(context, pitch, curb, platform?.stone, view);
             panel?.draw(context);
-            if (bench) woodenBench(context, bench);
+            bench?.draw(context);
         },
     };
 }

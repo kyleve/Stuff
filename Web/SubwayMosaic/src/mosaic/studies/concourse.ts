@@ -5,12 +5,14 @@ import { exit, ind } from './ind.ts';
 const name = { tablet: 'indConcourse' } as const;
 const caption = { tablet: 'indCaption' } as const;
 
-const whiteFrame = {
-    tablet: 'indSoldier', wear: .18,
-    colors: { outer: '#e8e5df', field: '#0d1013', letter: '#ebeee9' },
-} as const;
-const east167 = ind('grandConcourse', '167TH ST.', whiteFrame);
-const east170 = ind('grandConcourse', '170TH ST.', whiteFrame);
+const east167 = ind('mcclellan', '167TH ST.', {
+    tablet: 'indTightBrick', wear: .14, grout: '#75635b',
+    colors: { outer: '#dad4d1', field: '#191715', letter: '#dfdad2' },
+});
+const east170 = ind('concourse170', '170TH ST.', {
+    tablet: 'indBrick', wear: .18, grout: '#503f36',
+    colors: { outer: '#e6e3e4', field: '#0d1010', letter: '#d4d9d6' },
+});
 
 const fordham = ind('fordham', 'FORDHAM RD.', {
     tablet: 'indMixed', colors: { field: '#191621', outer: '#3c3051', accent: '#69523d', letter: '#f2ede5' },
@@ -57,19 +59,40 @@ export const concourseLine = [
         'The small TO occupies four rows of glass. The letters in STREET are six pieces high.'),
     study('D10', '167 St · McClellan St', ['0b', 'Reopening_of_167_St_on_the_B,_D_lines_(46701858951).jpg'],
         { ...east167, ...exit('MCCLELLAN ST', 'right') },
-        'The first c is small on its own black tile. A full blank tile separates McClellan from ST before the right arrow.', laterTilework),
+        'A small c fills its own black square. Above, the stripe drops three tiles after its lower edge turns beside the name.', laterTilework),
     study('D10', '167 St · 167 St exit', ['0d', 'Reopening_of_167_St_on_the_B,_D_lines_(46701858381).jpg'],
-        { ...east167, ...exit('167TH ST', 'left') },
-        'The 167th Street exit points left. Thin white blocks turn upright along the top and bottom of the mosaic.', laterTilework),
-    study('D09', '170 St', ['3f', 'IND_170th_Street_Mosaic.jpg'],
         {
-            ...east170, ...exit('170TH ST', 'right'), background: 'concourse170', tablet: 'indBrick', grout: '#503f36',
-            colors: { outer: '#e6e3e4', field: '#0d1010', letter: '#d4d9d6' },
+            ...east167, ...exit('167TH ST', 'left'), background: 'concourseBench', grout: '#9b8980',
+            colors: { outer: '#e3dbd6', field: '#221f1d', letter: '#e2dad2' },
         },
+        'Above the six seats the arrow points left. Ten columns of dark glass come before the 1 in the name.', laterTilework),
+    study('D10', '167 St · Stepped band', subwayPhoto(835), {
+        ...east167, ...exit('167TH ST', 'left'), background: 'east167', wear: .3, grout: '#84767d',
+        colors: { outer: '#e5e4f3', field: '#402c42', letter: '#ece6f1' },
+    }, 'The step falls to the right of the name in this 1999 view. The two smaller numbers follow the change in height.', laterTilework),
+    study('D10', '167 St · Tile caption', subwayPhoto(157792),
+        ind('grandConcourse', '167', {
+            tablet: 'indNumber', grout: '#897263', wear: .18,
+            colors: { field: '#101010', letter: '#fff6ed' },
+        }),
+        'Between the long tablets, three black squares give just the number. Two courses of brick separate it from the black trim.', laterTilework),
+    study('D09', '170 St', ['3f', 'IND_170th_Street_Mosaic.jpg'],
+        { ...east170, ...exit('170TH ST', 'right') },
         'Thirty upright tiles fit between the square corners above 170. Below, a centered arrow fits into two courses of brick.', laterTilework),
+    study('D09', '170 St · 171 St exit', subwayPhoto(841), {
+        ...east170, ...exit('171ST ST', 'left'), background: 'concourse171', grout: '#83787b',
+        colors: { outer: '#eae7ec', field: '#291f2d', letter: '#eee9ed' },
+    }, 'In the 1999 photograph the camera flash lights the left end. The tablet says 170 but the arrow points to 171st Street.', laterTilework),
     study('D09', '170 St · Name tablet', ['73', '170th_Street_Station_09.jpg'],
-        east170,
-        'Another panel has no arrow beneath it. The amber stripe runs above the two short white courses.', laterTilework),
+        {
+            ...east170, background: 'concourseName', grout: '#ac948a',
+            colors: { outer: '#e2d0d0', field: '#282329', letter: '#d2c3c5' },
+        },
+        'Here the bricks continue below 170 without an arrow. Above the bright amber row, short upright tiles follow the vault.', laterTilework),
+    study('D09', '170 St · Vault in 2008', subwayPhoto(90168), {
+        ...east170, background: 'concourseVault', grout: '#785548', wear: .36,
+        colors: { outer: '#e7d7cb', field: '#2a231b', letter: '#e0d3c7' },
+    }, 'A small 170 sits beside a larger one. The reflected lights cross both ends of the glass and fade through the middle.', laterTilework),
     study('D09', '170 St · Double arrow', ['e7', '170th_Street_Station_02.jpg'],
         stair('stairs170', '170TH ST.', 'both', 'stairs170'),
         'Across four courses of white brick, the orange mosaic points both ways. The underline beneath TH is six pieces long.'),

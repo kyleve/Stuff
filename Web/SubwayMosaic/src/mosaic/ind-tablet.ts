@@ -107,9 +107,10 @@ export function indTablet(id: IndTablet, design: Design, place: PlaceTile) {
     const cols = Math.ceil(run - 1e-6) + padding;
     // Round the original name frames in glass columns. At a half-square
     // tie, rounding the border separately can move every saved paint index.
-    // The 170 St field spans seventeen wall squares. Its ninety
-    // columns are slightly narrower than its twenty rows are tall.
-    const column = brick ? unit * 17 / 18 : unit;
+    // The two white surrounds span seventeen squares of wall tile
+    // between the uprights. Count five rows of glass per wall square,
+    // with 90 columns across the field at 170 St and 88 at 167 St.
+    const column = brick ? unit * (17 * 5 / grid.columns) : unit;
     const span = soldier ? cols * column + 2 * inset : (cols + 8) * unit;
     const width = Math.round(span / indSquare) * indSquare - 2 * inset;
     const height = rows * unit;

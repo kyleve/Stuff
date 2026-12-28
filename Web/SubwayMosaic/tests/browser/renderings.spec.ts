@@ -154,6 +154,7 @@ renderings('MTA mosaics and enamel plates', {
     bleecker: 'mosaic/Bleecker St',
     fortySix: 'mosaic/46 St',
     mcclellan: 'mosaic/167 St · McClellan St',
+    concourseBench: 'mosaic/167 St · 167 St exit',
     concourseBrick: 'mosaic/170 St',
     stairArrow: 'mosaic/170 St · Double arrow',
     elmhurst: 'mosaic/Elmhurst Av · City Hospital',

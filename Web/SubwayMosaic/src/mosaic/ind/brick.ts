@@ -6,11 +6,24 @@ import type { LetterTools } from './letter-tools.ts';
 // baseline. The rounded 0 and S extend a half piece at either end.
 // https://commons.wikimedia.org/wiki/File:IND_170th_Street_Mosaic.jpg
 // https://commons.wikimedia.org/wiki/File:Reopening_of_167_St_on_the_B,_D_lines_(46701858381).jpg
-export function brickLetter(ch: string, { block, stroke, arc, finish }: LetterTools) {
+export function brickLetter(ch: string, face: 'brick' | 'tightBrick', { block, stroke, arc, bend, finish }: LetterTools) {
     switch (ch) {
+        case ' ': return finish(face === 'tightBrick' ? 3 : 5);
         case '1':
             block(0, .5, 3, 14);
             return finish(3);
+        case '6':
+            // The top hook meets a straight stem three rows high.
+            // The oval below it has a flat inner curve at the base.
+            // https://commons.wikimedia.org/wiki/File:Reopening_of_167_St_on_the_B,_D_lines_(46701858951).jpg
+            bend(6, [10.72, 2.78, 8.36, 4.48], [9.7, 1.1, 7.67, 3.49], [7.92, 0, 6.89, 3], [5.76, 0, 5.76, 3]);
+            bend(8, [5.76, 0, 5.76, 3], [2.52, 0, 4.29, 3], [0, 2.89, 3, 4.6], [0, 6.5, 3, 6.5]);
+            block(0, 6.5, 3, 3);
+            bend(4, [3, 6.2, 3, 9.5], [3.84, 5.73, 3.7, 8.83], [4.74, 5.5, 4.31, 8.5], [5.62, 5.5, 5.62, 8.5]);
+            bend(6, [5.62, 5.5, 5.62, 8.5], [8.6, 5.5, 6.95, 8.5], [11, 7.6, 8, 9.24], [11, 10.22, 8, 10.22]);
+            bend(6, [11, 10.22, 8, 10.22], [11, 12.86, 8, 11.27], [8.6, 15, 6.88, 12], [5.62, 15, 5.62, 12]);
+            bend(7, [5.62, 15, 5.62, 12], [2.47, 15, 4.04, 12], [0, 12.7, 3, 10.94], [0, 9.5, 3, 9.5]);
+            return finish(11);
         case '7':
             block(0, .5, 10, 3);
             stroke(
@@ -32,7 +45,8 @@ export function brickLetter(ch: string, { block, stroke, arc, finish }: LetterTo
             block(7, .5, 2, 8);
             block(9, 3.5, 2, 2);
             block(11, .5, 2, 8);
-            block(2, 9.5, 11, 2);
+            if (face === 'tightBrick') block(1, 9.5, 12, 2);
+            else block(2, 9.5, 11, 2);
             return finish(13);
         case 'T':
             block(0, .5, 11, 3);

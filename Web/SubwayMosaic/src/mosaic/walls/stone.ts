@@ -1,4 +1,5 @@
 import { rectangle } from '../../rendering/geometry.ts';
+import type { Projection } from './perspective.ts';
 import { disc, type WallContext, type WallSubject } from './geometry.ts';
 
 // Measure the nearest cover from the center of the tablet. The top
@@ -6,6 +7,7 @@ import { disc, type WallContext, type WallSubject } from './geometry.ts';
 export interface PlatformStone {
     offset: number;
     spacing: number;
+    granite?: string;
     step?: { after: number; direction: 'up' | 'down' };
 }
 
@@ -22,7 +24,9 @@ export function curbHeight(stone?: PlatformStone) {
 
 // The wall ends on a stone curb. Tall wallpaper crops can also reveal
 // the larger square paving slabs below it.
-export function stoneBase(context: WallContext, pitch: number, top = stoneTop(context, pitch), stone?: PlatformStone) {
+export function stoneBase(
+    context: WallContext, pitch: number, top = stoneTop(context, pitch), stone?: PlatformStone, view?: Projection,
+) {
     const { crop, sign, tile } = context;
     const floor = crop.y + crop.height;
     if (top - pitch >= floor) return;
@@ -34,9 +38,38 @@ export function stoneBase(context: WallContext, pitch: number, top = stoneTop(co
     for (let i = first; sign.x + i * width < crop.x + crop.width; i++) {
         const x = sign.x + i * width;
         if (!stone) tile(rectangle(x, top, width, 2 * pitch), '#897f71', 1);
+        if (view) continue;
         for (let y = paving; y < floor; y += width) {
             tile(rectangle(x, y, width, width), '#71665a', .5);
         }
+    }
+    if (view && floor > paving) pavingSlabs(context, view, paving);
+}
+
+function pavingSlabs({ crop, tile }: WallContext, view: Projection, paving: number) {
+    const { middle, horizon, pitch, project, distance } = view;
+    const bottom = crop.y + crop.height;
+    const width = 6 * pitch;
+    // Looking down, nearer slabs are wider. Work back to the wall
+    // from each row to omit the slabs outside the two crop edges.
+    const first = Math.floor((crop.x - middle) / width);
+    const last = Math.ceil((crop.x + crop.width - middle) / width);
+    for (let row = 1, y = paving; y < bottom; row++) {
+        const depth = 6 * row;
+        // A slab that crosses the eye plane recedes beyond the
+        // image. Keep the same finite polygon in every crop so
+        // its glaze and joints stay fixed when the margin changes.
+        const end = depth >= distance
+            ? Math.max(bottom, horizon + 128 * (paving - horizon))
+            : project(0, 0, depth)[1];
+        const far = width * (y - horizon) / (paving - horizon);
+        const near = width * (end - horizon) / (paving - horizon);
+        for (let i = first; i < last; i++) {
+            const x = middle + i * far, u = middle + i * near;
+            if (x > crop.x + crop.width || x + far < crop.x) continue;
+            tile([[x, y], [x + far, y], [u + near, end], [u, end]], view.paving, .5, 'paving');
+        }
+        y = end;
     }
 }
 
@@ -44,7 +77,7 @@ export function stoneBase(context: WallContext, pitch: number, top = stoneTop(co
 // bright horizontal slots are visible even across the tracks.
 // https://commons.wikimedia.org/wiki/File:Clinton–Washington_Avenues_IND_Crosstown_1297.JPG
 function graniteCurb(
-    { sign, crop, tile }: WallContext, pitch: number, top: number, floor: number, { offset, spacing, step }: PlatformStone,
+    { sign, crop, tile }: WallContext, pitch: number, top: number, floor: number, { offset, spacing, step, granite }: PlatformStone,
 ) {
     const edge = sign.x + sign.width + (step?.after ?? 0) * pitch;
     const level = (x: number) => !step || x < edge ? top : top + (step.direction === 'up' ? -pitch : pitch);
@@ -54,7 +87,7 @@ function graniteCurb(
     // crop reveals another slab beyond the end of the color stripe.
     for (let i = Math.floor((crop.x - edge) / width); edge + i * width < last; i++) {
         const x = edge + i * width, y = level(x);
-        tile(rectangle(x, y, width, floor - y), '#978568', .76, 'curb');
+        tile(rectangle(x, y, width, floor - y), granite ?? '#978568', .76, 'curb');
         tile(rectangle(x, floor - .12 * pitch, width, .16 * pitch), '#382b20', .82, 'plaster');
     }
     const period = spacing * pitch;

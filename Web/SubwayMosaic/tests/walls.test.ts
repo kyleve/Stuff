@@ -149,21 +149,27 @@ void test('a short sign leaves room for the bench and directory below an edited 
         { text: 'QUEENS PLAZA', arrow: 'left' }, { text: 'NEW YORK', arrow: 'right' },
     ] };
     const directory: Design = { ...design, background: 'clintonDirectory' };
-    for (const edit of [design, extras, directory, { ...extras, background: directory.background }]) {
+    const nearby: Design = { ...extras, line2: 'UPTOWN', background: 'concourseBench' };
+    for (const edit of [design, extras, directory, { ...extras, background: directory.background }, nearby]) {
         const sign = compose(edit, { margin: 0 });
         const frame = framing(sign, true);
+        // Include the feet, which project past the curb in a close view.
         const boards = (mosaic: typeof sign) => mosaic.tiles.filter(t => wooden(t.wallSurface));
-        const bench = boards(sign);
+        const furniture = (mosaic: typeof sign) => [
+            ...boards(mosaic),
+            ...mosaic.overhangs.filter(o => o.shadow.kind === 'ledge'),
+        ];
+        const bench = furniture(sign);
         assert.ok(bench.length);
         for (const board of bench) {
             assert.ok(board.shape.every(([x, y]) => x >= frame.x && x <= frame.x + frame.width &&
                 y > sign.bounds.y + sign.bounds.height && y <= frame.y + frame.height));
         }
         const wallpaper = compose(edit, { wallpaper: devices.phone });
-        assert.deepEqual(boards(wallpaper), bench);
+        assert.deepEqual(furniture(wallpaper), bench);
         if (edit.background === 'clintonDirectory') {
             const panel = (mosaic: typeof sign) => mosaic.tiles.filter(t => t.wallSurface === 'ink');
-            const top = Math.min(...bench.flatMap(board => board.shape.map(([, y]) => y)));
+            const top = Math.min(...boards(sign).flatMap(board => board.shape.map(([, y]) => y)));
             const letters = panel(sign);
             // Include the red arrows as well as the black text.
             assert.equal(new Set(letters.map(t => t.rgb.join(','))).size, 2);
@@ -174,6 +180,19 @@ void test('a short sign leaves room for the bench and directory below an edited 
     }
 });
 
+void test('a taller portrait keeps the same paving slabs in front of the bench', () => {
+    const station = stations.find(s => s.design.background === 'concourseBench')!;
+    const design = { ...station.design, text: 'W'.repeat(24) };
+    // Both crops reach the slab that would pass under the viewer.
+    // Clipping it to each crop before placing the stone moves its center.
+    function floor(height: number) {
+        return compose(design, { exact: { width: 512, height } }).tiles.filter(t => t.wallSurface === 'paving');
+    }
+    const shorter = floor(1536);
+    assert.ok(shorter.length);
+    assert.deepEqual(floor(2048), shorter);
+});
+
 void test('the small numbers on adjacent arches belong to the wall, even after a plaque edit', () => {
     const design = stations.find(s => s.design.background === 'overlookArch')!.design;
     const original = compose(design);
@@ -181,6 +200,28 @@ void test('the small numbers on adjacent arches belong to the wall, even after a
     const artwork = (m: typeof original) => svg(m, framing(m, false), false);
     assert.notEqual(svg(edited, edited.wallArea, true), svg(original, original.wallArea, true));
     assert.equal(artwork(edited), artwork(original));
+});
+
+void test('both plaque edits at 167 St follow the stripe past a shortened tablet', () => {
+    const original = stations.find(s => s.design.background === 'east167')!.design;
+    const shortened = { ...original, text: 'I' };
+    const edited = { ...shortened, badge: '2026' };
+    const saved = readDesign(new URL(editableLink(edited, url)).hash)!;
+    assert.equal(saved.badge, edited.badge);
+    const sign = compose(saved, { margin: 0 });
+    const frame = framing(sign, true);
+    const ink = sign.tiles.filter(t => t.wallSurface === 'ink');
+    const left = ink.filter(t => t.x < 0);
+    const right = ink.filter(t => t.x > sign.width);
+    assert.ok(left.length && right.length === left.length);
+    assert.ok(ink.every(t => t.shape.every(([x]) => x >= frame.x && x <= frame.x + frame.width)));
+    // The right plaque drops one band square. Both sit in two
+    // courses of brick, a different height from the stripe tiles.
+    const pitch = indWalls.east167.pitch;
+    assert.ok(Math.abs(right[0].y - left[0].y - pitch) < .1);
+    const before = compose(shortened, { margin: 0 }).tiles.filter(t => t.wallSurface === 'ink');
+    assert.notDeepEqual(left, before.filter(t => t.x < 0));
+    assert.notDeepEqual(right, before.filter(t => t.x > sign.width));
 });
 
 void test('a short custom caption keeps both ends of the side band at zero margin', () => {
@@ -361,7 +402,7 @@ void test('a comma in a miniature stays on the face used by the preview and SVG'
 });
 
 void test('SVG keeps wood and bronze free of grout while outlining surrounding squares', () => {
-    for (const background of ['museumCast', 'greenpointBench', 'fultonBench']) {
+    for (const background of ['museumCast', 'greenpointBench', 'fultonBench', 'concourseBench']) {
         const design = stations.find(s => s.design.background === background)!.design;
         const mosaic = compose({ ...design, grout: '#ed147c' });
         const vector = svg(mosaic, framing(mosaic, true), true);
