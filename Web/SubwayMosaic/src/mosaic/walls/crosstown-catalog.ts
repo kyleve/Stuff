@@ -625,4 +625,28 @@ export const crosstownWalls = {
             fill: { x: 6.81, y: 5.8, spreadX: 9, spreadY: 6, color: [.438, .392, .369] },
         } as const,
     },
+    fultonCovers: {
+        ...band('Fulton St · Two captions', 'https://www.nycsubway.org/perl/show?911', '#678478', 2, {
+            ...hunter, edge: '#203a51', glaze: '#e6e7eb', above: 8.65, sides: { left: 6, right: 24 },
+            vault: { height: 5.16, span: 12.5, offset: -1.58, finish: 'concrete', rib: 'flush' },
+            step: { direction: 'down', after: 15, stagger: 2 },
+            repairs: [
+                { before: 0, course: 'top', count: 2, color: '#0c0e26' },
+                { before: 0, course: 'bottom', count: 2, color: '#10112e' },
+                { before: 0, course: 0, count: 2, color: '#82979a' },
+                { before: 0, course: 1, count: 2, color: '#82979a' },
+            ],
+            repeat: { gap: 15, covers: { center: 8.25, spacing: 14.5 } },
+        }),
+        illumination: {
+            ambient: .039,
+            key: { x: -5.25, y: 4.34, spreadX: 8.93, spreadY: 13.76, color: [1.002, 1.11, 1.441] },
+            fill: { x: 12.01, y: 2.12, spreadX: 11.11, spreadY: 3.54, color: [.435, .362, .25] },
+        } as const,
+        reflection: {
+            target: 'platform' as const, tint: [1.03, 1.06, .93] as const,
+            main: { course: 1.24, power: 1.25, span: { center: 9.72, radius: 7.56 } },
+            second: { course: 2.24, power: 1.75, span: { center: 24.36, radius: 10.65 } },
+        },
+    },
 };

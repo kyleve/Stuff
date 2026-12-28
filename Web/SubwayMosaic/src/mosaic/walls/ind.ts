@@ -24,7 +24,7 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
     // A stairway can be much closer to one end than the other.
     // Extra space belongs to that end, even if the exit is wider.
     const margin = (edge: 'left' | 'right') => Math.max(
-        (typeof sides === 'number' ? sides : sides[edge]) * pitch, bays?.margin ?? 0,
+        (typeof sides === 'number' ? sides : sides[edge]) * pitch, bays?.margin?.[edge] ?? 0,
     );
     const rail = 'fixture' in wall ? wall.fixture.height : 0;
     const headroom = Math.max(rail + pitch, (wall.above ?? 0) * pitch);

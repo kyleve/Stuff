@@ -16,7 +16,7 @@ export function accessCovers({ crop, tile, overhang }: WallContext, center: numb
         const bolt = (u: number, v: number, size: number, color: string) =>
             tile(disc(x - side * u * pitch, top + v * pitch, size * pitch), color, .52, 'plaster');
         overhang(box(0, 0, 7.15, 6.5), '#625951', .2, { kind: 'ledge', reach: .22 * pitch });
-        face(0, .06, 7.08, 6.4, '#b6ad9d', .3);
+        face(0, .06, 7.08, 6.4, '#c6c1be', .3);
         face(0, -.065, 7.34, .15, '#3f3630', .48);
         face(0, -.038, 7.28, .06, '#ddd9cc', .54);
         for (const u of [-2.29, 0, 2.29]) {
@@ -25,12 +25,12 @@ export function accessCovers({ crop, tile, overhang }: WallContext, center: numb
         for (const u of [-3.26, 3.26]) {
             for (const v of [1.2, 3.25, 5.3]) bolt(u, v, .05, '#4e4237');
         }
-        face(1.54, 1.46, 1.57, 3.56, '#656059', .35);
-        face(1.56, 1.5, 1.48, 3.44, '#aba497', .43);
+        face(1.54, 1.46, 1.57, 3.56, '#797371', .35);
+        face(1.56, 1.478, 1.517, 3.50, '#beb9b7', .43);
         for (const hinge of [.67, 2.4]) {
             for (const y of [1.89, 3.85]) {
                 face(hinge, y, .31, .83, '#766958', .48);
-                face(hinge, y + .03, .21, .75, '#cfc2b0', .56);
+                face(hinge, y + .03, .21, .75, '#d8d3cb', .56);
                 face(hinge, y + .06, .077, .68, '#eee6d4', .62);
             }
         }

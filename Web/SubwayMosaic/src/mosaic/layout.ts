@@ -301,7 +301,10 @@ export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
     const sign = { x: -inset, y: -inset, width: width + 2 * inset, height: height + 2 * inset };
     const backing = (tablet.beds ?? [sign]).map(groutBed);
     if (strip) backing.push(groutBed(strip));
-    const subject = { sign, bounds: bounds(tiles), text: design.text, line2: design.line2, badge: design.badge };
+    const subject = {
+        sign, bounds: bounds(tiles), text: design.text, line2: design.line2, badge: design.badge,
+        caption: tablet.caption && { squares: tablet.caption, field: colors.caption, ink: colors.print },
+    };
     const pattern = stationWall(design, subject);
     const fixture = mountFixture(design, width / 2);
     const overhangs: Overhang[] = [];
@@ -313,7 +316,6 @@ export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
     const backdrop = placer(wall, colors, design, 'wall');
     layWall(pattern, design, {
         ...subject, fixture, solid: !tablet.beds, area: pattern.area, crop: wallCrop(mosaic), white: colors.wall,
-        caption: tablet.caption && { squares: tablet.caption, field: colors.caption, ink: colors.print },
         tile: (shape, color, elevation, surface) => backdrop(shape, 'wall', elevation, undefined, { color, surface }),
         overhang(shape, color, elevation, shadow) {
             const piece = backdrop(shape, 'wall', elevation, undefined, { color, surface: 'plaster' });

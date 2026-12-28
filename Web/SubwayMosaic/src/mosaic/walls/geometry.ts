@@ -109,6 +109,8 @@ export interface WallSubject {
     text: string;
     line2?: string;
     badge?: string;
+    // A second copy needs room before we choose the wall crop.
+    caption?: { squares: Polygon[][]; field: string; ink: string };
 }
 
 // A soffit cuts off the light from above. A rail stands clear
@@ -124,7 +126,6 @@ export interface Overhang {
 export interface WallContext extends WallSubject {
     fixture?: MountedFixture;
     solid: boolean;
-    caption?: { squares: Polygon[][]; field: string; ink: string };
     area: View;
     crop: View;
     tile: WallTile;

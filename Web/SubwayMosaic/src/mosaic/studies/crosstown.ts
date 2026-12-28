@@ -245,4 +245,7 @@ export const crosstown = [
         ...fulton, background: 'fultonPlain', grout: '#918167',
         colors: { field: '#5d725f', letter: '#c5bcae', outer: '#838a6d' },
     }, 'The tilework beneath this tablet is plain. Across the top a narrow reflection breaks over the green border.'),
+    study('G36', 'Fulton St · Short captions', subwayPhoto(911), caption('fultonCovers', 'FULTON', {
+        wear: .16, gloss: .62, colors: { field: '#140e19', letter: '#fffbf6' }, grout: '#807984',
+    }), 'In 1999 the second FULTON sat one row lower than the first. The paired metal doors below them stay level.'),
 ];

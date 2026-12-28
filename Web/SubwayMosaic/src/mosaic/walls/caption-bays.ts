@@ -15,10 +15,15 @@ type GroupedPosters = { columns: number } & (
     | { group: 'sides' | 'left'; name: string; first: number; middle?: 'covers' }
 );
 
-export type CaptionBays = RepeatedCaption | 'greenpointPair' | GroupedPosters;
+interface CaptionPair {
+    gap: number;
+    covers: { center: number; spacing: number };
+}
+
+export type CaptionBays = RepeatedCaption | 'greenpointPair' | GroupedPosters | CaptionPair;
 
 interface Layout {
-    margin?: number;
+    margin?: { left: number; right: number };
     preview?: number;
     curb?: number;
     draw(context: WallContext): void;
@@ -44,13 +49,33 @@ export function captionBays(
     // Leave a clear course between any added exit strip and the
     // posters. Keep the boards on the original joints after an edit.
     const bottom = sign.y + Math.round((bounds.y + bounds.height - sign.y) / pitch) * pitch;
+    if ('covers' in bays) {
+        // At Fulton just two captions flank the step. A full-size
+        // tablet occupies the next bay. Keep the doors level while
+        // the second inscription drops with the lower edge.
+        // https://www.nycsubway.org/perl/show?911
+        const { gap, covers } = bays;
+        const top = bottom + 1.08 * pitch;
+        const x = sign.x + sign.width + gap * pitch;
+        const end = x + sign.width + pitch;
+        return {
+            margin: subject.caption && { left: 0, right: end - bounds.x - bounds.width },
+            preview: top + 7.5 * pitch,
+            curb: top + 11 * pitch,
+            draw(context) {
+                plate(context, x, foot(x + .5 * pitch) + pitch);
+                accessCovers(context, sign.x + covers.center * pitch, top, covers.spacing);
+            },
+        };
+    }
     if ('group' in bays) return posterGroup(subject, bays, bottom, foot);
     const { panel, columns, neighbor } = bays;
     const boards = panel === 'posters' ? posterBoards(sign.x, bottom + 3 * pitch, columns)
         : panel === 'inset' ? framedPanels(sign.x, bottom + 1.5 * pitch, columns) : undefined;
+    // A neighboring name can be longer than the edited one.
+    const margin = neighbor ? (columns + neighbor.text.length + 1) * pitch - sign.width : 0;
     return {
-        // A neighboring name can be longer than the edited one.
-        margin: neighbor ? (columns + neighbor.text.length + 1) * pitch - sign.width : 0,
+        margin: { left: margin, right: margin },
         preview: boards?.preview,
         curb: boards?.curb,
         draw(context) {
@@ -153,8 +178,9 @@ function posterGroup(
         const anchor = sign.x + sign.width / 2;
         const center = sideView ? anchor + span : anchor;
         const other = partner && lettering(partner.text);
+        const margin = sideView ? 0 : half + pitch - sign.width / 2;
         return {
-            margin: sideView ? 0 : half + pitch - sign.width / 2,
+            margin: { left: margin, right: margin },
             // A close view of the first name includes just the top
             // of its board. Wider crops still reveal the whole group.
             preview: top + (sideView ? 2 : rows + 1) * pitch,

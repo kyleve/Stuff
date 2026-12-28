@@ -9,6 +9,9 @@ export interface Vault {
     span: number;
     offset: number;
     finish: keyof typeof finishes;
+    // Some of the shallow vaults have a narrow, nearly flush rib.
+    // https://www.nycsubway.org/perl/show?911
+    rib?: 'flush';
     tray?: { height: number; drop: number };
 }
 
@@ -21,16 +24,19 @@ const finishes = {
 
 const eye = 7.5;
 
-function section({ height, span, offset }: Vault, middle: number, top: number) {
+function section({ height, span, offset, rib }: Vault, middle: number, top: number) {
     const foot = top - height * pitch;
     const width = span * pitch;
     const center = middle + offset * pitch;
-    const rise = .14 * width;
-    const joint = (t: number) => foot - .32 * pitch - rise * (1 - t * t);
-    return { foot, width, center, rise, joint };
+    const flush = rib === 'flush';
+    const rise = (flush ? .073 : .14) * width;
+    const depth = flush ? .19 : .94;
+    const side = (flush ? .38 : .78) * pitch;
+    const joint = (t: number) => foot - (flush ? .076 : .32) * pitch - rise * (1 - t * t);
+    return { foot, width, center, rise, joint, depth, side };
 }
 
-// The crown meets the tile a little over two courses above the ribs.
+// The crown can rise more than two courses above the ribs.
 // Keep that joint on the wall plane. Looking up from the platform we
 // see the underside of each rib widen as it comes towards us.
 // https://www.nycsubway.org/perl/show?97213
@@ -38,7 +44,7 @@ function section({ height, span, offset }: Vault, middle: number, top: number) {
 export function vault(context: WallContext, roof: Vault) {
     const { sign, crop, overhang, tile } = context;
     const middle = sign.x + sign.width / 2;
-    const { foot, width, center, rise, joint } = section(roof, middle, sign.y);
+    const { foot, width, center, rise, joint, depth, side: radius } = section(roof, middle, sign.y);
     const { height, tray } = roof;
     const paint = finishes[roof.finish];
     const half = width / 2;
@@ -74,14 +80,14 @@ export function vault(context: WallContext, roof: Vault) {
         if (!lower) tile(rectangle(x0, end, run, start - end), paint.ceiling, .34, 'vault');
         for (let i = first; i <= last; i++) {
             const x = center + (i - .5) * width;
-            const a = x - .78 * pitch, b = x + .78 * pitch;
+            const a = x - radius, b = x + radius;
             const face = (left: number, right: number): Polygon => [
                 [at(left, start), start], [at(right, start), start], [at(right, end), end], [at(left, end), end],
             ];
             const side = x < middle ? b : a;
-            const inner = lower ? foot - .94 * pitch : start;
-            plaster([[at(side, start), start], [at(side, inner, .94), inner],
-                [at(side, end, .94), end], [at(side, end), end]], paint.reveal, .63);
+            const inner = lower ? foot - depth * pitch : start;
+            plaster([[at(side, start), start], [at(side, inner, depth), inner],
+                [at(side, end, depth), end], [at(side, end), end]], paint.reveal, .63);
             if (lower) overhang(face(a, b), paint.rib, .94, { kind: 'soffit', reach: 1.67 * pitch });
             else plaster(face(a, b), paint.rib, .94);
             plaster(face(a + .042 * pitch, a + .117 * pitch), paint.edge, .98);
@@ -101,9 +107,9 @@ export function vault(context: WallContext, roof: Vault) {
 // Whitewash darkens into the crown's joint and flakes in irregular
 // patches. The same curve drives both the joint and contact shadow.
 export function limewash(roof: Vault, middle: number, top: number, wear: number) {
-    const { width, center, joint } = section(roof, middle, top);
+    const { width, center, joint, depth: ribDepth } = section(roof, middle, top);
     const horizon = top + eye * pitch;
-    const side = (roof.height + eye + .94) * pitch;
+    const side = (roof.height + eye + ribDepth) * pitch;
     return (x: number, y: number, cloud: number, rough: number) => {
         const u = (x - center) / width;
         const depth = Math.max(0, (joint(2 * (u - Math.round(u))) - y) / pitch);
