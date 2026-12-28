@@ -8,7 +8,7 @@ import { museumLine } from './museum-letters.ts';
 import { stairLine } from './ind-stairs.ts';
 import { guideLine } from './ind-guide.ts';
 import {
-    canarsieArrow, indForm, isCanarsie, isIndTablet, lettering, maxLength, trackPanelFrame,
+    canarsieArrow, eighthLettering, indForm, isCanarsie, isIndTablet, lettering, maxLength, trackPanelFrame,
     type CanarsieTablet, type Design, type IndTablet, type Style,
 } from './design.ts';
 import { rectangle, type Glyph, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
@@ -34,6 +34,10 @@ function suffix(key: string, seed: number, cast: boolean, enamel: boolean): Glyp
 function stationGap(previous: string, key: string, frame: IndTablet) {
     // The rebuilt white surrounds at 167 and 170 St have more space
     // between the figures than the earlier colored frames at 174–175.
+    if (frame === 'indLower' || frame === 'indLowerStack') {
+        if (key === ' ' && previous.length === 2) return 5;
+        if (key.length === 2) return 1;
+    }
     if (frame === 'indHarlem') {
         // At 116 St there are six clear columns beside each narrow 1.
         // The small TH has its own broad rule and a ten-column word space.
@@ -75,7 +79,8 @@ export function typeset(text: string, style: Style | IndTablet, cast = false, or
     const ind = style !== 'irt' && style !== 'dual';
     const name = ind && style !== 'ind';
     const cut = style === 'indConcourse' || style === 'indSoldier' ? 'concourse'
-        : style === 'indHarlem' ? 'harlem' : style === 'indEighth' ? 'eighth' : style === 'indUnruled' ? 'unruled' : name ? 'tablet' : 'standard';
+        : style === 'indHarlem' ? 'harlem' : name && eighthLettering(style) ? 'eighth'
+            : style === 'indUnruled' ? 'unruled' : name ? 'tablet' : 'standard';
     const early = style === 'irt';
     const gap = ind ? 2 * indPitch : early ? 2.15 : 2.86;
     const keys = ind || ordinals ? (text.match(/(?<=\d)(?:ST|ND|RD|TH)\b|./g) ?? []) : Array.from(text);
@@ -152,7 +157,7 @@ function measureLine(text: string, design: Lettering): Measure {
         case 'guide': return guideLine(text);
         case 'museum': return museumLine(text);
         case 'stair': return stairLine(text);
-        case 'name': case undefined: return nameLine(text, design);
+        case 'lower': case 'name': case undefined: return nameLine(text, design);
         default: return form satisfies never;
     }
 }

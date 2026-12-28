@@ -1,7 +1,8 @@
 import { rectangle, type PlaceTile, type Polygon } from '../rendering/geometry.ts';
 import type { Size } from '../rendering/size.ts';
 import { classicGlyph } from './classic.ts';
-import type { Design } from './design.ts';
+import { indForm, type Design } from './design.ts';
+import { lowerExits } from './lower-level.ts';
 import { stairLine } from './ind-stairs.ts';
 import { indGlyph } from './ind.ts';
 import { numberInk } from './ind-numbers.ts';
@@ -65,6 +66,10 @@ function end(head: boolean, right: boolean) {
 type Square = Polygon[] | { glass: string };
 
 export function captionStrip(design: Design, grid: Size) {
+    if (indForm(design.tablet) === 'lower') {
+        const tiles = lowerExits(design);
+        return tiles && row(tiles, grid);
+    }
     const squares: Square[] = [];
     for (const { text, arrow } of design.directions ?? []) {
         if (squares.length) squares.push([]);

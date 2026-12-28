@@ -24,6 +24,7 @@ function description(design: Artwork) {
             case 'museum': return 'Museum tablet';
             case 'stair': return 'Stairway arrow';
             case 'ribbon': return 'Mixed-case ribbon';
+            case 'lower': return 'Lower level tablet';
             case 'band': return 'Inlaid band';
             case 'marker': return 'Trackside plaque';
             case 'squares': return 'IND tile caption';

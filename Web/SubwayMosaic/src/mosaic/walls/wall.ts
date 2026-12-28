@@ -7,6 +7,7 @@ import { canarsieWall, trackWall } from './canarsie.ts';
 import { pierWall } from './bushwick.ts';
 import { dualArea, dualWall } from './dual.ts';
 import { indSquare, passagePitch, wallTile, type Wall, type WallContext, type WallSubject } from './geometry.ts';
+import { lowerLevel } from './lower-level.ts';
 import { expressWall } from './express.ts';
 import { fifthAvenue } from './fifth.ts';
 import { isEighthWall } from './eighth-catalog.ts';
@@ -71,6 +72,7 @@ export function stationWall(design: Design, subject: WallSubject): Wall {
         };
     }
     switch (id) {
+        case 'lower42': case 'lowerTrack42': return lowerLevel(id, subject);
         case 'columbusCircle': case 'portAuthority': return expressWall(id, design, subject);
         case 'heightsGrilles': return ventilation(subject);
         case 'sugarHill': case 'parkWest': return localPlatform(subject);

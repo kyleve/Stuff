@@ -34,6 +34,8 @@ export const backgrounds = {
     ...eighthWalls,
     columbusCircle: { title: 'Columbus Circle · Inlaid band', photo: commons + '59th_Street_NYC_subway_tilework.jpg', glaze: '#f2e1c5' },
     portAuthority: { title: '42 St · Inlaid band', photo: subway + '67546', glaze: '#e4dfd5' },
+    lower42: { title: '42 St · Lower platform', photo: subway + '95451', glaze: '#d9c7aa' },
+    lowerTrack42: { title: '42 St · Lower track wall', photo: subway + '26345', glaze: '#e1dcd2' },
     ...indWalls,
     stairHall: { title: 'IND · White stairwell', photo: commons + 'Bedford_Pk_Blvd_IND_td_(2019-03-29)_04.jpg' },
     fifthLower: { title: 'Fifth Avenue · White tile', photo: commons + '53rd_Street_(New_York,_New_York)_(46397989991).jpg' },

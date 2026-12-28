@@ -43,7 +43,7 @@ export function indTablet(frame: IndTablet, design: Design, place: PlaceTile) {
         };
         case 'squares': return caption(design, place);
         case 'guide': return { ...concourse(design, place), captionGrid: wallTile({ grid: 'upright', pitch: passagePitch }) };
-        case 'name': case undefined: break;
+        case 'lower': case 'name': case undefined: break;
         default: return form satisfies never;
     }
     if (frame === 'indEighth' && design.line2 && design.layout === 'subtitle') {
@@ -55,6 +55,24 @@ export function indTablet(frame: IndTablet, design: Design, place: PlaceTile) {
     const first = nameLine(design.text, design);
     const second = design.line2 ? nameLine(design.line2, design) : undefined;
     const subtitle = second && design.layout === 'subtitle';
+    if (form === 'lower') {
+        // The upright tiles on the lower platform at 42 St fit ten
+        // glass pieces to a course. The black stripe touches the name.
+        // https://www.nycsubway.org/perl/show?95451
+        const grid = wallTile({ grid: 'upright', pitch: indSquare });
+        const lower = subtitle ? 10 : 15;
+        const run = Math.max(first.width * 15, (second?.width ?? 0) * lower) / 16;
+        const rows = second ? 50 : 30;
+        const unit = grid.height / 10;
+        const width = Math.round((run + 16) * unit / grid.width) * grid.width;
+        const draw = glassGrid(frame, place, width, rows, unit);
+        draw(first, 15, 14.5);
+        if (second) draw(second, lower, 42 - lower / 2);
+        return {
+            width, height: rows * unit, inset: 0, captionGrid: grid,
+            glass: { pitch: unit, variation: .16 },
+        };
+    }
     // At 46 St a five-square-high panel encloses 19 rows of glass.
     // At 170 St the white tiles turn on end above and below 21 rows.
     const soldier = frame === 'indSoldier';
@@ -72,6 +90,14 @@ export function indTablet(frame: IndTablet, design: Design, place: PlaceTile) {
     const width = Math.round(span / indSquare) * indSquare - 2 * inset;
     const height = rows * unit;
     surround(width, height, 0, inset, soldier ? shortEdge : inset, 'outer', place);
+    const draw = glassGrid(frame, place, width, rows, unit);
+    draw(first, cap, second ? 3 + cap / 2 : rows / 2);
+    if (second) draw(second, lower, rows - 3 - lower / 2);
+    const captionGrid = soldier ? { ...squares, gap: shortEdge } : squares;
+    return { width, height, inset, captionGrid };
+}
+
+function glassGrid(frame: IndTablet, place: PlaceTile, width: number, rows: number, unit: number) {
     const across = Math.round(width / unit), step = width / across;
     const mix = random(2309);
     for (let y = 0; y < rows; y++) {
@@ -83,16 +109,12 @@ export function indTablet(frame: IndTablet, design: Design, place: PlaceTile) {
     }
     // Snap both runs to a column. A one-column difference in their
     // widths must not move a whole line half a square off the grid.
-    function draw(line: typeof first, size: number, center: number) {
+    return function draw(line: ReturnType<typeof nameLine>, size: number, center: number) {
         const scale = size * unit / 16;
         const length = line.width * size / (15 * indPitch);
         const margin = (across - length) / 2;
         const x = (eighthLettering(frame) ? Math.floor(margin + 1e-6) : Math.round(margin)) * step;
         placeLine(line, line.width * scale / 2, center * unit, scale, (shape, material) =>
             place(shape.map(([u, v]) => [x + u * step / unit, v]), material));
-    }
-    draw(first, cap, second ? 3 + cap / 2 : rows / 2);
-    if (second) draw(second, lower, rows - 3 - lower / 2);
-    const captionGrid = soldier ? { ...squares, gap: shortEdge } : squares;
-    return { width, height, inset, captionGrid };
+    };
 }

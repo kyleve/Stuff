@@ -93,6 +93,7 @@ renderings('IND Eighth Avenue · Midtown', {
     columbusCircle: 'mosaic/Columbus Circle · Inlaid 59',
     portAuthority: 'mosaic/42 St · High inlay',
     orchid: 'mosaic/42 St · Original orchid',
+    stackedExits: 'mosaic/42 St · Lower platform, stacked exits',
 });
 
 renderings('81 St Museum of Natural History', {

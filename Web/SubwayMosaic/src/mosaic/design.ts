@@ -40,6 +40,8 @@ export type CanarsieTablet = keyof typeof canarsieTablets;
 const indTablets = {
     indName: 'IND · Name tablet',
     indEighth: 'IND · Eighth Avenue',
+    indLower: 'IND · Lower level, paired exits',
+    indLowerStack: 'IND · Lower level, stacked exits',
     indHarlem: 'IND · Harlem wide spacing',
     indConcourse: 'IND · Concourse Line',
     indMuseum: 'IND · Museum, tile exit',
@@ -95,6 +97,7 @@ export function indForm(id?: Tablet) {
     if (!isIndTablet(id)) return;
     switch (id) {
         case 'indName': case 'indEighth': case 'indHarlem': case 'indConcourse': case 'indSoldier': case 'indMixed': case 'indUnruled': case 'indOpen': return 'name';
+        case 'indLower': case 'indLowerStack': return 'lower';
         case 'indMuseum': case 'indMuseumGlass': return 'museum';
         case 'indCaption': case 'indNumber': case 'indMuseumNumber': case 'indFramed': case 'indSpaced': return 'squares';
         case 'indInlay': case 'indHigh': case 'indLow': return 'band';
@@ -107,7 +110,7 @@ export function indForm(id?: Tablet) {
 }
 
 export function eighthLettering(frame?: Tablet) {
-    return frame === 'indEighth' || frame === 'indHarlem';
+    return frame === 'indEighth' || frame === 'indHarlem' || frame === 'indLower' || frame === 'indLowerStack';
 }
 
 export function printed(id?: Tablet) {
@@ -286,8 +289,9 @@ export function colorsFor(design: Design): Palette {
     // Use the selected band color on borderless designs unless the
     // design sets the field explicitly.
     if (borderless(design.tablet)) colors.field = design.colors?.field ?? base.outer;
-    if (printed(design.tablet)) {
-        colors.caption = colors.field;
+    if (printed(design.tablet) || indForm(design.tablet) === 'lower') {
+        colors.caption = indForm(design.tablet) === 'lower'
+            ? design.colors?.wall ?? backgrounds.lower42.glaze : colors.field;
         colors.print = colors.letter;
     }
     return colors;
