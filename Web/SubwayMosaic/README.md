@@ -140,6 +140,19 @@ At [Jamaica–179 St](https://forgotten-ny.com/2025/07/passionist-retreat-house-
 
 Earlier shared designs keep their original letter spacing and tile numbering so the brush still colors the same piece. Select **IND · Wide spacing** for that layout.
 
+## Follow the Concourse Line
+
+Open **Collections → Concourse Line**. At 161 St the [platform name](https://commons.wikimedia.org/wiki/File:161st_St_Yankee_Stadium_td_%282019-01-24%29_15_-_IND.jpg) includes River Avenue. The smaller brown mosaics direct passengers to the trains and the street. Their letters stand six pieces high, with a smaller TO above the arrow.
+
+![Concourse Line library with the platform names, the short 155 caption and the three 161 St stairway mosaics](docs/screenshots/bronx.jpg)
+
+At [170 St](https://commons.wikimedia.org/wiki/File:IND_170th_Street_Mosaic.jpg), compare the white frame around the name with the [orange double arrow](https://commons.wikimedia.org/wiki/File:170th_Street_Station_02.jpg) on the stairs. Choose **Design → Frame** to point the stairway arrow left, right or both ways. **Materials → Gloss** controls how the individual pieces reflect light.
+
+In **NYC archive → Concourse Line**, select **174-175 Sts**. Both names stay on the platform tablet. The black squares below point to different streets. Scroll down to compare the [east side](https://commons.wikimedia.org/wiki/File:174th–175th_Streets_IND_Concourse;_East_Side_Mosaic.jpg) and [west side](https://commons.wikimedia.org/wiki/File:174th–175th_Streets_IND_Concourse;_West_Side_Mosaic.jpg) of the Grand Concourse. In these views the amber stripe touches the east side sign. Plain white tile surrounds the west side sign.
+
+<img src="docs/screenshots/stairway.jpg" width="410" alt="170 St double arrow set into four courses of white brick with the glass finish controls open">
+<img src="docs/screenshots/concourse.jpg" width="410" alt="174-175 Sts in the archive with opposite arrows for the two exits">
+
 ## Explore early New York tilework
 
 Choose **Collections** → **72 St · Broadway** for the 1, 2 and 3. Look for the decorative wall, an editable name, the column lettering and the stairs to the local and express tracks.
