@@ -208,7 +208,7 @@ function reflectedPairs(pairs: readonly TubePair[]) {
         x, y, run: endX - x, scale: 1 / (endY - y), spacing: 1 / separation, power,
     }));
     return (tile: Tile, x: number, y: number, u: number, v: number, cloud: number, rough: number, rim: number) => {
-        if (tile.material !== 'wall' || tile.stencil || tile.wallSurface && tile.wallSurface !== 'glazed') return 0;
+        if (tile.material !== 'wall' || tile.wallSurface && tile.wallSurface !== 'glazed') return 0;
         let energy = 0;
         for (const lamp of lamps) {
             if (x < lamp.left || x > lamp.right || y < lamp.top || y > lamp.bottom) continue;

@@ -144,6 +144,7 @@ export const stations: Station[] = [
     },
     {
         name: 'Spring St',
+        note: 'The 6 stops under Lafayette Street. The blue tablets on the C and E are at a separate Spring Street station on Sixth Avenue.',
         source: commons + 'Spring_Street_Station_Mosaic_Tile_007.jpg',
         design: {
             background: 'spring1904',
