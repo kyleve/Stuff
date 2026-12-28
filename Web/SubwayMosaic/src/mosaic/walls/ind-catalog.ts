@@ -7,16 +7,22 @@ const black = '#17171a';
 // Photographs show the glaze as installed, including later replacements.
 // https://www.nycsubway.org/wiki/IND_Station_Tile_Colors
 function band(title: string, file: string, fill: string, palette: number, options: {
-    rows?: number; gap?: number; edge?: string; pitch?: number; grid?: 'square' | 'longBrick';
+    glazed?: boolean; rows?: number; gap?: number; edge?: string; pitch?: number; grid?: 'square' | 'longBrick';
 } = {}) {
-    const { rows = 2, gap = 1, edge = black, pitch = indSquare, grid = 'square' } = options;
-    return { title, photo: file.startsWith('https:') ? file : commons + file, fill, palette, rows, gap, edge, grid, pitch };
+    const { glazed = false, rows = 2, gap = 1, edge = black, pitch = indSquare, grid = 'square' } = options;
+    return { title, glazed, photo: file.startsWith('https:') ? file : commons + file, fill, palette, rows, gap, edge, grid, pitch };
 }
 
 export const indWalls = {
     penn: band('34 St · Penn', '34_Street_IND_wall_vc.jpg', '#78282c', 3, { gap: 0 }),
     green: band('Carroll St', 'IND_Carroll_Street_Mosaic.jpg', '#20532c', 2, { edge: '#0f341d' }),
     maize: band('Nostrand Av', 'IND_Fulton_Nostrand_Avenue_Mosaic_Name_Tablet.jpg', '#d99220', 4, { edge: '#743a23', rows: 3 }),
+
+    // Eighth Avenue
+    inwoodBand: band('207 St · 1999', '207_Street_vc.jpg', '#6c2c29', 3, { edge: '#c8c7c2' }),
+    heights168: band('168 St · Broadway', 'IND_Eighth_168th_Street_Tile_Caption.jpg', '#793b47', 3, { edge: '#111e26', glazed: true }),
+    upper145: band('145 St · Upper level', '145th_Street_Station_001.jpg', '#8c5b2f', 4, { edge: '#313236', glazed: true }),
+    harlem125: band('125 St · St Nicholas Av', '125th_Street_Station_001.jpg', '#303b2a', 2, { edge: '#232522', glazed: true }),
 
     // Concourse
     lower145: band('145 St · Lower level', '145th_Street_-_Brooklyn_Bound_Lower_Level_Platform.jpg', '#ca8322', 4),

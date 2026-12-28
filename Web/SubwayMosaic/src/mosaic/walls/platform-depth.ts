@@ -27,6 +27,7 @@ export function reflectsTube(design: Design) {
 // walls it crosses the color band several courses above the small plate.
 export function stripHeight({ design, wallTile }: Mosaic) {
     const id = backgroundFor(design);
+    if (id === 'upper145' || id === 'heights168' || id === 'harlem125') return 3.35 * wallTile.width;
     if (id === 'seventh') return 3.2 * wallTile.width;
     if (id === 'jamaicaPlatform') return 3.4 * wallTile.width;
     if (reflectsTube(design)) return 1.8;

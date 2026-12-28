@@ -227,6 +227,22 @@ function paintTiles(
             let face = (u * tile.tiltX + v * tile.tiltY) * 12 + cloud * 6 + rough * 3;
             let glaze = (1 - 0.65 * v + 0.2 * u) * (glass ? .08 : .2) * clamp((tile.gloss - 0.77) / 0.23) ** 4;
             if (wall) {
+                if (tile.wallSurface === 'glazed') {
+                    // Fine ripples in the fired glaze break up the reflection
+                    // from across the tracks. Tilt shifts it on each square.
+                    // https://commons.wikimedia.org/wiki/File:145th_Street_Station_001.jpg
+                    const level = (y + mosaic.inset) / mosaic.wallTile.height;
+                    const ray = level + 1.08 * tile.tiltY + u * tile.tiltX * .39 + .27 * cloud + .22 * rough + .068 * fleck;
+                    const reflection = clamp(1.2 - 2.5 * abs(ray + 2.9));
+                    const line = clamp(1.1 - 5.2 * abs(ray + 1.64));
+                    const shine = .12 + .74 * tile.gloss ** 2;
+                    glaze += shine * (.076 + .75 * reflection ** 3 + .27 * line ** 2) * (1 - edge);
+                }
+                if (tile.wallSurface === 'track' && wear) {
+                    // Narrow runs of grime descend across the white courses.
+                    const drip = noise(3.4 * x + .05 * cloud, .34 * y + 4 * noise(x * .29, y * .087));
+                    face -= wear * (278 * clamp((drip - .412) * 12) + 105 * max(0, fleck + rough - .56));
+                }
                 if (smalti) {
                     // Small facets catch points of light at different angles.
                     const ray = v + tile.tiltY * .7 + u * tile.tiltX + .19 * rough;

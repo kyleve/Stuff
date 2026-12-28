@@ -1,9 +1,10 @@
-import { rectangle, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
+import { rectangle, type PlaceTile, type Polygon } from '../rendering/geometry.ts';
 import type { Size } from '../rendering/size.ts';
 import { classicGlyph } from './classic.ts';
 import type { Design } from './design.ts';
 import { stairLine } from './ind-stairs.ts';
 import { indGlyph } from './ind.ts';
+import { numberInk } from './ind-numbers.ts';
 
 // The black-and-white strip under the Lorimer tablet uses the same
 // individual glazed squares as the IND street captions. A space is a
@@ -21,30 +22,9 @@ export function captionLetters(text: string, keepSpace = false) {
     return { letters, width };
 }
 
-// The newer museum tiles have a slightly flared foot on the 1 and
-// smaller counters in the 8. Split each bowl into two paintable arcs.
-// https://commons.wikimedia.org/wiki/File:For_Want_of_a_Nail_155.jpg
-function museumNumber(key: string): Polygon[] | undefined {
-    if (key === '1') return [[
-        [.33, .205], [.395, .156], [.446, .065], [.593, .065], [.593, .86],
-        [.62, .92], [.322, .92], [.35, .867], [.36, .28],
-    ]];
-    if (key !== '8') return;
-    function bowl(cy: number, rx: number, ry: number, hole: number) {
-        const arc = (side: number, scale: number) => Array.from({ length: 19 }, (_, i): Point => {
-            const angle = Math.PI * i / 18;
-            return [.5 + rx * scale * Math.cos(angle), cy + side * ry * scale * Math.sin(angle)];
-        });
-        return [-1, 1].map(side => [...arc(side, 1), ...arc(side, hole).reverse()]);
-    }
-    return [...bowl(.3, .36, .25, .39), ...bowl(.665, .4, .28, .42)];
-}
-
 export function captionInk(key: string, design: Pick<Design, 'tablet' | 'style'>) {
-    if (design.tablet === 'indMuseum' || design.tablet === 'indMuseumNumber') {
-        const numeral = museumNumber(key);
-        if (numeral) return numeral;
-    }
+    const numeral = numberInk(key, design.tablet);
+    if (numeral) return numeral;
     const ind = design.style === 'ind';
     const ink: Polygon[] = [];
     function letter(ch: string, x: number, top: number, w: number, h: number) {

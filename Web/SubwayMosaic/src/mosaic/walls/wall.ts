@@ -13,6 +13,7 @@ import { eighthWall } from './eighth.ts';
 import { isMuseumWall } from './museum-catalog.ts';
 import { museumWall } from './museum.ts';
 import { jamaica } from './jamaica.ts';
+import { trackside } from './trackside.ts';
 import { indWalls } from './ind-catalog.ts';
 import { indArea, indWall } from './ind.ts';
 import { originalArea, originalWall } from './original.ts';
@@ -68,6 +69,7 @@ export function stationWall(design: Design, subject: WallSubject): Wall {
         };
     }
     switch (id) {
+        case 'inwood': case 'bridge175': return trackside(id, subject);
         case 'fifthLower': case 'fifthUpper': return fifthAvenue(design, subject);
         case 'jamaicaPlatform': return jamaica(subject);
         case 'stairHall': return { area: bounds, grid: 'square', pitch: passagePitch };
@@ -131,6 +133,7 @@ export function layWall(wall: Wall, design: Design, context: WallContext, place:
     const bottom = crop.y + crop.height;
     const right = crop.x + crop.width;
     const id = backgroundFor(design);
+    const weathered = id === 'upper145' || id === 'bridge175' || id === 'harlem125';
     const extend = id === 'broadway' && design.tablet === 'panel';
     // The Roman brick vault, elevated platform and period scenes each
     // draw their own surface to the edge of the crop.
@@ -143,7 +146,7 @@ export function layWall(wall: Wall, design: Design, context: WallContext, place:
             for (let col = Math.floor((crop.x - start) / w); col * w + start < right; col++) {
                 const x = col * w + start;
                 if (design.tablet !== 'stepped' && behind && x >= sign.x && x + w <= sign.x + sign.width) continue;
-                tile(rectangle(x, y, w, h), white);
+                tile(rectangle(x, y, w, h), white, 0, weathered ? 'track' : undefined);
             }
         }
     }

@@ -48,6 +48,7 @@ const indTablets = {
     indUnruled: 'IND · Suffix without rule',
     indOpen: 'IND · Spaced exit words',
     indCaption: 'IND · Tile caption',
+    indNumber: 'IND · Eighth Avenue numerals',
     indMuseumNumber: 'IND · Museum numerals',
     indMarker: 'IND · Trackside plaque',
     indRibbon: 'IND · Mixed-case ribbon',
@@ -90,7 +91,7 @@ export function indForm(id?: Tablet) {
     switch (id) {
         case 'indName': case 'indEighth': case 'indConcourse': case 'indSoldier': case 'indMixed': case 'indUnruled': case 'indOpen': return 'name';
         case 'indMuseum': case 'indMuseumGlass': return 'museum';
-        case 'indCaption': case 'indMuseumNumber': case 'indFramed': case 'indSpaced': return 'squares';
+        case 'indCaption': case 'indNumber': case 'indMuseumNumber': case 'indFramed': case 'indSpaced': return 'squares';
         case 'indMarker': return 'marker';
         case 'indRibbon': return 'ribbon';
         case 'indGuideLeft': case 'indGuideRight': return 'guide';
@@ -256,6 +257,7 @@ export const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,'-&!/·";
 // Station glazes belong to the selected wall. Only a custom material
 // should follow the user from cream museum tile to City Hall brick.
 const wallGlazes: Partial<Record<Background, string>> = {
+    upper145: '#b3b0a8', heights168: '#eceadf', harlem125: '#dbceb9',
     stairHall: '#e7ddcc',
     fifthLower: '#e6ddcf', fifthUpper: '#a6291f',
     jamaicaPlatform: '#d1c2a7', jamaicaPassage: '#d6c6b9', lostMott: '#dccdb2',
