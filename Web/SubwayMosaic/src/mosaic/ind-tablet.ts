@@ -126,7 +126,7 @@ export function indTablet(id: IndTablet, design: Design, place: PlaceTile) {
     if (second) draw(second, lower, rows - 3 - lower / 2);
     // On the Concourse the centered strip fills two brick courses.
     const captionGrid = brick ? { ...squares, brickCourse: shortEdge, placement: 'center' as const }
-        : frame.face === 'queens' ? { ...squares, placement: 'rightOnTie' as const }
+        : frame.exitPlacement ? { ...squares, placement: frame.exitPlacement }
         : soldier ? { ...squares, gap: shortEdge } : squares;
     return { width, height, inset, captionGrid, glass: { pitch: unit } };
 }

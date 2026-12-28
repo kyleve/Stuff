@@ -388,6 +388,21 @@ void test('the small names beside the 46 St bench clear an edited exit and stay 
     }
 });
 
+void test('artwork leaves the whole Queens exit on the wall grid, including any mortar patch', () => {
+    for (const name of ['46 St · 46 St left', '46 St · 46 St in 2003', '46 St · Patched exit']) {
+        const { design } = stations.find(s => s.name === name)!;
+        for (const motif of ['beaver', 'monarch'] as const) {
+            const sign = compose({ ...design, motif }, { margin: 0 });
+            const exit = sign.tiles.filter(t => t.material === 'caption' || t.material === 'mortar');
+            const joints = exit.flatMap(t => t.shape.flat()).map(p => (p + sign.inset) / sign.wallTile.width);
+            assert.ok(joints.length && joints.every(n => Math.abs(n - Math.round(n)) < .03), name);
+            const end = Math.max(...exit.flatMap(t => t.shape.map(([x]) => x)));
+            const art = sign.tiles.slice(sign.tiles.findLastIndex(t => t.material === 'print') + 1);
+            assert.ok(art.length && art.every(t => t.shape.every(([x]) => x > end)), name);
+        }
+    }
+});
+
 void test('46 St exit tiles keep their joint and their gaps when only the wall changes', () => {
     for (const [name, joint] of [
         ['46 St', 4], ['46 St · 48 St right', 4], ['46 St · 46 St right', 4],

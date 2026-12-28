@@ -22,10 +22,11 @@ type Grid = GlassField & {
 export type Frame = {
     title: string;
     finish?: 'polished' | 'fine' | 'uniform' | 'convex';
+    captionColors?: { field: string; ink: string };
     captionFace?: 'eighth' | 'museum' | 'penn' | 'crosstown' | 'street';
     exit?: 'double' | 'spaced' | 'smallC' | 'glass' | 'long' | 'low';
 } & (
-    | { form: 'name'; face: NameFace; spacing?: Spacing; grid: Grid; paired?: 'avenue' }
+    | { form: 'name'; face: NameFace; spacing?: Spacing; grid: Grid; paired?: 'avenue'; exitPlacement?: 'rightOnTie' }
     | { form: 'crosstown'; setting: 'north' | 'broadway' | 'south' | 'metropolitan' }
     | { form: 'penn'; border: 'double' | 'single' }
     | { form: 'lower'; face: 'eighth'; spacing: 'lower'; stacked: boolean }
@@ -44,7 +45,10 @@ const eighth = { ...polished, form: 'name', face: 'eighth', grid: { rows: 19, pa
 const crosstown = { form: 'crosstown', finish: 'fine', captionFace: 'crosstown' } as const;
 const penn = { form: 'penn', finish: 'convex', captionFace: 'eighth' } as const;
 const passage = { form: 'passage', finish: 'convex', captionFace: 'eighth' } as const;
-const brick = { form: 'name', finish: 'uniform', exit: 'smallC', captionFace: 'street' } as const;
+const brick = {
+    form: 'name', finish: 'uniform', exit: 'smallC', captionFace: 'street',
+    captionColors: { field: '#090b0c', ink: '#e3e8e4' },
+} as const;
 const lower = { ...polished, form: 'lower', face: 'eighth', spacing: 'lower' } as const;
 
 // The keys are serialized in links. Keep labels and rendering choices
@@ -53,6 +57,7 @@ const frames = {
     indName: { ...standard, title: 'Name tablet' },
     indQueens: {
         ...standard, title: 'Queens Boulevard', face: 'queens', captionFace: 'street', finish: 'uniform',
+        captionColors: { field: '#161515', ink: '#ece6d9' }, exitPlacement: 'rightOnTie',
         grid: { ...standard.grid, alignment: 'left' },
     },
     indEighth: { ...eighth, title: 'Eighth Avenue', paired: 'avenue' },

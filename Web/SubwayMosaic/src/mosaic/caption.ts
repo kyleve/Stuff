@@ -209,7 +209,7 @@ function row(squares: Square[], { width: pitch, height: face, brickCourse }: Cap
     const height = brickCourse ? 2 * brickCourse : face;
     const width = pitch * squares.length;
     function draw(cx: number, cy: number, tile: PlaceTile) {
-        const x = cx - width / 2 - (setting?.shift ?? 0) * pitch, y = cy - height / 2;
+        const x = cx - width / 2, y = cy - height / 2;
         // The black tiles at 170 St stay square. Mortar fills the
         // narrow ledges above and below them in two courses of brick.
         if (brickCourse) tile(rectangle(x, y, width, height), 'mortar');
@@ -223,5 +223,5 @@ function row(squares: Square[], { width: pitch, height: face, brickCourse }: Cap
         } else drawSquares(squares, x, top, pitch, face, tile);
         return { x, y, width, height };
     }
-    return { width, height, draw };
+    return { width, height, draw, offset: -(setting?.shift ?? 0) * pitch };
 }

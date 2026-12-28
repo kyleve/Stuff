@@ -98,7 +98,7 @@ function strip(design: Design, tabletWidth: number) {
         }
         return { x, y, width, height };
     }
-    return { width, height, draw };
+    return { width, height, draw, offset: 0 };
 }
 
 export interface TabletLayout extends Size {
@@ -117,41 +117,58 @@ export interface TabletLayout extends Size {
     captionGrid?: CaptionGrid;
 }
 
+// Return the horizontal offset from the center of the tablet.
+// For a tie on Queens Boulevard, the reference is the joint to
+// the right, even after the artwork has pushed the strip aside.
+function exitCenter(
+    design: Design, grid: CaptionGrid | undefined, tabletWidth: number, width: number, shift: number,
+) {
+    if (!grid || !isIndTablet(design.tablet)) return -shift;
+    const { width: pitch, placement } = grid;
+    const spare = Math.round((tabletWidth - width) / pitch);
+    if (placement === 'rightOnTie') {
+        const margin = spare / 2;
+        return (Math.round(margin - shift / pitch) - margin) * pitch;
+    }
+    if (design.motif || placement === 'center') return -shift;
+    // On the two-line tablets at Cathedral Parkway and Amsterdam
+    // Avenue, the exit sits just right of center.
+    if (placement === 'rightOfCenter' && design.directions?.length === 1 && width + 2 * pitch <= tabletWidth) {
+        return (spare % 2 ? .5 : 1) * pitch;
+    }
+    if (!(spare % 2)) return 0;
+    // Leave the spare column on the side the arrow points to.
+    // At Fulton it stays on the right for both directions.
+    const left = placement === 'leftOnTie' || design.directions?.[0]?.arrow === 'right';
+    return (left ? -.5 : .5) * pitch;
+}
+
 export function placeExtras(design: Design, layout: TabletLayout, tile: PlaceTile) {
     const { width, height, inset, captionGrid, directionWidth: tabletWidth = width + 2 * inset } = layout;
     const cx = width / 2, top = height + inset;
-    const pitch = captionGrid?.width ?? 0;
     const band = captionGrid ? captionStrip(design, captionGrid) : strip(design, tabletWidth);
     const plaque = design.motif === 'beaver' || design.motif === 'stockade';
     const size = plaque ? 48 : 32;
     const course = band && captionGrid?.brickCourse;
     const gap = course ?? captionGrid?.gap ?? captionGrid?.height ?? 12;
     const below = Math.max(design.motif ? size / 2 + 4 : 0, gap + (band?.height ?? 0) / 2);
-    // An ornament can push the exit down. Its two-course bed
-    // still straddles a brick joint through the center of the row.
-    const cy = top + (course ? Math.ceil(below / course) * course : below);
+    // An ornament can push the exit down. On a brick wall the
+    // middle of the two-course bed straddles a joint. In Queens
+    // the top and bottom of the square tiles follow the joints.
+    let cy = top + below;
+    if (course) cy = top + Math.ceil(below / course) * course;
+    else if (band && design.motif && captionGrid?.placement === 'rightOnTie') {
+        const rows = Math.ceil((below - band.height / 2) / captionGrid.height);
+        cy = top + rows * captionGrid.height + band.height / 2;
+    }
     // Keep the wayfinding centered on long signs. If the artwork would
     // interfere, center both pieces together and leave a gap between them.
     const offset = band && design.motif ? Math.max(0, (band.width + 2 * size + 16 - tabletWidth) / 2) : 0;
     const shift = Math.min(offset, (size + 8) / 2);
-    // When an odd number of glazed squares sits below an even-width
-    // tablet, leave the spare column on the side the arrow points to.
-    // At Fulton the spare is on the right. Queens Boulevard
-    // measures its different installations from the right-hand joint.
-    const left = captionGrid?.placement === 'leftOnTie'
-        || (captionGrid?.placement !== 'rightOnTie' && design.directions?.[0]?.arrow === 'right');
-    const square = isIndTablet(design.tablet) && band && !design.motif && captionGrid?.placement !== 'center'
-        && Math.round((tabletWidth - band.width) / pitch) % 2;
-    // On the two-line tablets at Cathedral Parkway and Amsterdam
-    // Avenue, the exit sits just right of center. Shift it by a full
-    // tile on matching grids and half a tile on mismatched ones.
-    const offsetStrip = captionGrid?.placement === 'rightOfCenter' && band && !design.motif && design.directions?.length === 1
-        && band.width + 2 * pitch <= tabletWidth;
-    const align = offsetStrip ? (square ? .5 : 1) * pitch :
-        square ? (left ? -.5 : .5) * pitch : 0;
-    const stripBounds = band?.draw(cx - shift + align, cy, tile);
+    const dx = band ? exitCenter(design, captionGrid, tabletWidth, band.width, shift) + band.offset : 0;
+    const stripBounds = band?.draw(cx + dx, cy, tile);
     if (design.motif) {
-        const right = band ? Math.max(tabletWidth / 2 - size, band.width / 2 - shift + 8 + size / 2) : 0;
+        const right = band ? Math.max(tabletWidth / 2 - size, band.width / 2 + dx + 8 + size / 2) : 0;
         // The plaque can sit beside an exit of fired squares or glass.
         // Only the cast panel and its relief get the wide ceramic bevel.
         const artwork: PlaceTile = plaque ? (shape, color, level) => tile(shape, color, level, { cast: true }) : tile;
