@@ -1,3 +1,4 @@
+import { indFrame, isIndTablet, type IndTablet, type Spacing } from './ind/frames.ts';
 import { pairedLetters } from './eighth-letters.ts';
 import { classicGlyph } from './classic.ts';
 import { captionLetters } from './caption.ts';
@@ -9,8 +10,8 @@ import { museumLine } from './museum-letters.ts';
 import { stairLine } from './ind-stairs.ts';
 import { guideLine } from './ind-guide.ts';
 import {
-    canarsieArrow, eighthLettering, indForm, isCanarsie, isIndTablet, lettering, maxLength, ordinalKeys, trackPanelFrame,
-    type CanarsieTablet, type Design, type IndTablet, type Style,
+    canarsieArrow, isCanarsie, lettering, maxLength, ordinalKeys, trackPanelFrame,
+    type CanarsieTablet, type Design, type Style,
 } from './design.ts';
 import { rectangle, type Glyph, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
 import { indGlyph, indPitch } from './ind.ts';
@@ -32,25 +33,23 @@ function suffix(key: string, seed: number, cast: boolean, enamel: boolean): Glyp
 // Count gaps in whole squares so letters stay on the field grid. At
 // 46 St the dot sits under the T's right arm. At Steinway the final
 // three diagonals nest before the wider space separating the two words.
-function stationGap(previous: string, key: string, frame: IndTablet) {
-    // The rebuilt white surrounds at 167 and 170 St have more space
-    // between the figures than the earlier colored frames at 174–175.
-    if (frame === 'indFourteenth') {
+function stationGap(previous: string, key: string, spacing: Spacing) {
+    if (spacing === 'fourteenth') {
         if (previous.length === 2 && key === ' ') return 2;
         if (previous === 'S' && key === 'T') return 2;
         if (previous === 'T' && key === '.') return -2;
     }
-    if (frame === 'indMidtown') {
+    if (spacing === 'midtown') {
         if (previous === '5' && key === '0') return 3;
         if (previous === '2' && key === '3') return 2;
         if (previous.length === 2 && key === ' ') return 4;
         if (key === 'TH') return 1;
     }
-    if (frame === 'indLower' || frame === 'indLowerStack') {
+    if (spacing === 'lower') {
         if (key === ' ' && previous.length === 2) return 5;
         if (key.length === 2) return 1;
     }
-    if (frame === 'indHarlem') {
+    if (spacing === 'harlem') {
         // At 116 St there are six clear columns beside each narrow 1.
         // The small TH has its own broad rule and a ten-column word space.
         if (/^\d\d$/.test(previous + key)) return previous === '1' && (key === '1' || key === '6') ? 6 : 3;
@@ -58,7 +57,7 @@ function stationGap(previous: string, key: string, frame: IndTablet) {
         if (previous.length === 2 && key === ' ') return 5;
         if (previous === 'S' && key === 'T') return 2;
     }
-    if (frame === 'indEighth') {
+    if (spacing === 'eighth') {
         // Two joints between the figures in 190, with more air on
         // either side of the broad 8 in the next station's 181.
         if (previous + key === '18' || previous + key === '81') return previous === '1' ? 5 : 4;
@@ -67,13 +66,15 @@ function stationGap(previous: string, key: string, frame: IndTablet) {
         if (key === 'ND' || (previous === '6' && key === 'TH')) return 2;
         if (key.length === 2) return 1;
     }
-    if (frame === 'indSoldier') {
+    // The rebuilt white surrounds at 167 and 170 St have more space
+    // between the figures than the earlier colored frames at 174–175.
+    if (spacing === 'soldier') {
         if (previous === 'S' && key === 'T') return 2;
         if (key.length === 2) return 3;
         if (previous.length === 2 && key === ' ') return 2;
         if (/^\d\d$/.test(previous + key)) return previous === '1' ? 4 : 3;
     }
-    if (frame === 'indConcourse') {
+    if (spacing === 'concourse') {
         if (key === '-' && previous === '.') return 4;
         if (key === '-' || previous === '-') return previous === '-' && /[A-Z]/.test(key) ? 3 : 2;
         if (previous === '1' || previous === '8') return 2;
@@ -87,21 +88,12 @@ function stationGap(previous: string, key: string, frame: IndTablet) {
     return 1;
 }
 
-function letterCut(frame: IndTablet) {
-    switch (frame) {
-        case 'indConcourse': case 'indSoldier': return 'concourse';
-        case 'indHarlem': return 'harlem';
-        case 'indMidtown': return 'midtown';
-        case 'indFourteenth': return 'fourteenth';
-        case 'indUnruled': return 'unruled';
-        default: return eighthLettering(frame) ? 'eighth' : 'tablet';
-    }
-}
-
 export function typeset(text: string, style: Style | IndTablet, cast = false, ordinals: boolean | 'enamel' = false) {
     const ind = style !== 'irt' && style !== 'dual';
-    const name = ind && style !== 'ind';
-    const cut = name ? letterCut(style) : 'standard';
+    const frame = indFrame(style);
+    const name = frame?.form === 'name' || frame?.form === 'lower' ? frame : undefined;
+    const cut = frame ? name?.face ?? 'tablet' : 'standard';
+    const spacing = name?.spacing ?? name?.face ?? 'tablet';
     const early = style === 'irt';
     const gap = ind ? 2 * indPitch : early ? 2.15 : 2.86;
     const keys = ind || ordinals ? ordinalKeys(text) : Array.from(text);
@@ -120,7 +112,7 @@ export function typeset(text: string, style: Style | IndTablet, cast = false, or
             // The triangles of AVE sit farther from TH on the 67 and
             // 75 Av tablets than the upright edge of ST on 46 St.
             const avenue = key === ' ' && keys[i - 1].length === 2 && keys[i + 1] === 'A';
-            if (name) width += (avenue ? 3 : stationGap(keys[i - 1], key, style)) * indPitch;
+            if (frame) width += (avenue ? 3 : stationGap(keys[i - 1], key, spacing)) * indPitch;
             else width += !ind && '.,'.includes(key) ? .85 : gap;
         }
         const x = width;
@@ -169,7 +161,7 @@ interface Measure {
 
 function measureLine(text: string, design: Lettering): Measure {
     if (design.tablet === 'mosaicPier') return pierLine(text);
-    const form = indForm(design.tablet);
+    const form = indFrame(design.tablet)?.form;
     switch (form) {
         case 'band': return bandLine(text);
         case 'ribbon': return ribbonLine(text);
@@ -194,7 +186,7 @@ export function balanceLines(input: string, design: Lettering, layout: Design['l
     const text = original.length === normalized.length ? original : normalized;
     // The editor switches to equal lines when balancing. Library previews
     // keep the selected layout, which can use two distinct alphabets.
-    const paired = pairedLetters(design.tablet, layout);
+    const paired = pairedLetters(indFrame(design.tablet), layout);
     const upper: Measure = paired?.upper(normalized) ?? measureLine(normalized, design);
     const lower = paired?.lower(normalized);
     const { letters, width, target = width / 2 } = upper;

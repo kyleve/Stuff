@@ -164,7 +164,7 @@ export function guideLine(text: string) {
     return { letters, width };
 }
 
-export function concourse(design: Design, place: PlaceTile) {
+export function concourse(design: Design, direction: 'left' | 'right', place: PlaceTile) {
     const first = guideLine(design.text);
     const second = design.line2 ? guideLine(design.line2) : undefined;
     const lower = design.layout === 'subtitle' ? .8 : 1;
@@ -182,7 +182,7 @@ export function concourse(design: Design, place: PlaceTile) {
     if (second) line(second, 15.25 + 4 * (1 - lower), lower);
 
     const span = Math.round(.65 * width / unit), head = 13;
-    const sign = design.tablet === 'indGuideLeft' ? 1 : -1;
+    const sign = direction === 'left' ? 1 : -1;
     // The point and shaft sit slightly toward the tail end of the panel.
     const center = width / 2 + sign * 1.25 * unit;
     function mark(shape: Polygon) {

@@ -1,15 +1,11 @@
 import { curve, rectangle, type PlaceTile, type Polygon } from '../rendering/geometry.ts';
-import type { Design, Tablet } from './design.ts';
+import type { Design } from './design.ts';
 import { indGlyph } from './ind.ts';
 
 // The figures are six tiles tall. The four-course band exposes different
 // parts of the same 42 as it passes the recesses along the track.
 // https://www.nycsubway.org/perl/show?50296
 // https://commons.wikimedia.org/wiki/File:42nd_Street_NYC_subway_tilework.jpg
-export function stripeRow(tablet?: Tablet) {
-    return tablet === 'indHigh' ? 2 : tablet === 'indLow' ? 0 : 1;
-}
-
 export const stripeCourses = [
     [0, .5, 'outer'], [.5, 1, 'field'], [1.5, 1, 'field'], [2.5, 1, 'field'], [3.5, .5, 'outer'],
 ] as const;
@@ -109,12 +105,11 @@ function cut(shape: Polygon, pitch: number, place: PlaceTile) {
     }
 }
 
-export function inlaidBand(design: Design, pitch: number, place: PlaceTile) {
+export function inlaidBand(design: Design, top: 0 | 1 | 2, pitch: number, place: PlaceTile) {
     const lines = [bandLine(design.text)];
     if (design.line2) lines.push(bandLine(design.line2));
     const subtitle = design.layout === 'subtitle';
     const columns = 2 + Math.max(lines[0].width, Math.ceil((lines[1]?.width ?? 0) * (subtitle ? 2 / 3 : 1)));
-    const top = stripeRow(design.tablet);
     lines.forEach(({ width, letters }, index) => {
         const y = 6 * index;
         for (let col = 0; col < columns; col++) {

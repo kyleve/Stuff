@@ -1,6 +1,7 @@
 import { rectangle, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
 import { ordinalKeys, type Design } from './design.ts';
 import { inlay, letterCuts } from './ind-cuts.ts';
+import type { StairArrow } from './ind/frames.ts';
 import { indGlyph } from './ind.ts';
 
 // The small signs by the stairs span two courses of square wall tile.
@@ -227,15 +228,15 @@ function arrow(cols: number, rows: number, left: boolean, right: boolean, place:
     tip(right, true);
 }
 
-export function stairway(design: Design, pitch: number, tile: PlaceTile) {
+export function stairway(design: Design, direction: StairArrow, pitch: number, tile: PlaceTile) {
     const first = stairLine(design.text);
     const second = design.line2 ? stairLine(design.line2) : undefined;
     const lower = design.layout === 'subtitle' ? .75 : 1;
     const run = Math.max(first.width, (second?.width ?? 0) * lower);
     // The double arrow at 170 St sits in a four-brick opening. Ten
     // pieces span a long brick. Six fit a square tile at River Avenue.
-    const compact = design.tablet === 'indStairShort';
-    const both = compact || design.tablet === 'indStairBoth';
+    const compact = direction === 'compact';
+    const both = compact || direction === 'both';
     const across = both ? 5 : 6;
     const cols = Math.max(4, Math.round((run + 8) / across)) * across;
     const rows = second ? 18 : compact ? 10 : 12;
@@ -247,7 +248,7 @@ export function stairway(design: Design, pitch: number, tile: PlaceTile) {
     const line = inlay(width, unit, tile);
     line(first, second ? .66 : compact ? .88 : both ? 2 : 1.28);
     if (second) line(second, 7.43 + 3 * (1 - lower), lower);
-    arrow(cols, rows, design.tablet !== 'indStairRight', design.tablet !== 'indStairLeft', shape =>
+    arrow(cols, rows, direction !== 'right', direction !== 'left', shape =>
         tile(shape.map(([x, y]) => [x * unit, y * unit]), 'letter'));
     // Orange pieces in the double arrow range from brick red to amber.
     // The brown, blue and green stairways have more uniform batches.

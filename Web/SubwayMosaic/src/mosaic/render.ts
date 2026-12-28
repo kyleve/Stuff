@@ -1,6 +1,6 @@
 import { random } from '../rendering/geometry.ts';
-import { eighthLettering, groutColor, indForm, isHistoricTablet, overheadLevel } from './design.ts';
-import { stripeRow } from './ind-band.ts';
+import { groutColor, isHistoricTablet, overheadLevel } from './design.ts';
+import { indFrame } from './ind/frames.ts';
 import type { Mosaic, View } from './layout.ts';
 import { isTrackWall } from './walls/canarsie-catalog.ts';
 import { backgroundFor } from './walls/catalog.ts';
@@ -157,12 +157,12 @@ function paintTiles(
     const lightCenter = box.x + box.width * 0.42;
     const falloff = 2 / max(132, box.width);
     const ind = style === 'ind';
-    const form = indForm(mosaic.design.tablet);
-    const museum = form === 'museum';
-    const inlaid = form === 'band';
+    const profile = indFrame(mosaic.design.tablet);
+    const museum = profile?.form === 'museum';
+    const inlaid = profile?.form === 'band';
     const backing = backgroundFor(mosaic.design);
     const express = backing === 'columbusCircle' || backing === 'portAuthority';
-    const stripe = inlaid ? stripeRow(mosaic.design.tablet) : 0;
+    const stripe = inlaid ? profile.row : 0;
     const scale = 1 / pitch;
     const plaque = mosaic.design.motif === 'beaver' || mosaic.design.motif === 'stockade';
     const track = wallVisible && isTrackWall(backing);
@@ -177,7 +177,7 @@ function paintTiles(
     const blur = blurAt(1);
     const energy = tube * Math.sqrt(.14 / blur);
     const glassPower = ind ? .5 : .26;
-    const polish = eighthLettering(mosaic.design.tablet) ? min(1, 1.6 * energy) * gloss ** 2 : 0;
+    const polish = profile?.finish === 'polished' ? min(1, 1.6 * energy) * gloss ** 2 : 0;
     const reflectionCenter = mosaic.design.line2 ? .47 : .26;
     const borderLight = energy * (ind ? .36 : .16);
     for (let row = 0, i = 0; row < height; row++) {

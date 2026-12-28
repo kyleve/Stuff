@@ -1,4 +1,5 @@
 import { rectangle } from '../../rendering/geometry.ts';
+import { indFrame } from '../ind/frames.ts';
 import { colorsFor, type Design } from '../design.ts';
 import { ribbonPitch as pitch } from '../ribbon.ts';
 import type { Wall, WallContext, WallSubject } from './geometry.ts';
@@ -6,7 +7,7 @@ import type { Wall, WallContext, WallSubject } from './geometry.ts';
 export function fifthAvenue(design: Design, { bounds }: WallSubject): Wall {
     const area = { x: bounds.x - 2 * pitch, y: bounds.y - 1.5 * pitch,
         width: bounds.width + 4 * pitch, height: bounds.height + 3 * pitch };
-    const stripe = design.tablet === 'indRibbon' ? colorsFor(design).field : '#972f2b';
+    const stripe = indFrame(design.tablet)?.form === 'ribbon' ? colorsFor(design).field : '#972f2b';
     return { area, pitch, grid: 'square', draw: context => band(context, stripe, design.background === 'fifthUpper') };
 }
 

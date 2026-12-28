@@ -1,6 +1,7 @@
 import { random, rectangle, type PlaceTile } from '../rendering/geometry.ts';
 import { captionName } from './caption.ts';
-import { eighthLettering, indForm, type Design, type IndTablet } from './design.ts';
+import { indFrame, type GlassField, type IndTablet } from './ind/frames.ts';
+import type { Design } from './design.ts';
 import { indSquare, passagePitch, wallTile } from './walls/geometry.ts';
 import { concourse } from './ind-guide.ts';
 import { ribbon, ribbonPitch } from './ribbon.ts';
@@ -18,19 +19,19 @@ const shortEdge = wallTile({ grid: 'longBrick', pitch: indSquare }).height;
 
 // The IND also identifies stops with small, single-tile letters below
 // the color band. Queens Plaza inserts a black square between letters.
-function caption(design: Design, place: PlaceTile) {
-    const { width, height } = captionName(design, indSquare, place);
-    const inset = design.tablet === 'indFramed' ? indSquare / 2 : 0;
+function caption(design: Design, place: PlaceTile, arrangement?: 'spaced' | 'framed') {
+    const { width, height } = captionName(design, arrangement === 'spaced', indSquare, place);
+    const inset = arrangement === 'framed' ? indSquare / 2 : 0;
     if (inset) surround(width, height, 0, inset, indSquare, 'caption', place);
     return { width, height, inset, captionGrid: squares };
 }
 
-export function indTablet(frame: IndTablet, design: Design, place: PlaceTile) {
+export function indTablet(id: IndTablet, design: Design, place: PlaceTile) {
     // Directions are part of the editable foreground. Select their
     // grid with the tablet so switching walls never moves a painted cut.
-    const form = indForm(frame);
-    switch (form) {
-        case 'band': return { ...inlaidBand(design, indSquare, place), captionGrid: squares };
+    const frame = indFrame(id);
+    switch (frame.form) {
+        case 'band': return { ...inlaidBand(design, frame.row, indSquare, place), captionGrid: squares };
         case 'ribbon': return { ...ribbon(design, place), captionGrid: { width: ribbonPitch, height: ribbonPitch } };
         case 'marker': return {
             ...marker(design, indSquare, place),
@@ -38,13 +39,13 @@ export function indTablet(frame: IndTablet, design: Design, place: PlaceTile) {
         };
         case 'museum': return { ...museumTablet(design, indSquare, place), captionGrid: squares };
         case 'stair': return {
-            ...stairway(design, passagePitch, place),
+            ...stairway(design, frame.arrow, passagePitch, place),
             captionGrid: { width: passagePitch, height: passagePitch },
         };
-        case 'squares': return caption(design, place);
-        case 'guide': return { ...concourse(design, place), captionGrid: wallTile({ grid: 'upright', pitch: passagePitch }) };
-        case 'lower': case 'name': case undefined: break;
-        default: return form satisfies never;
+        case 'squares': return caption(design, place, frame.arrangement);
+        case 'guide': return { ...concourse(design, frame.arrow, place), captionGrid: wallTile({ grid: 'upright', pitch: passagePitch }) };
+        case 'lower': case 'name': break;
+        default: return frame satisfies never;
     }
     const paired = pairedLetters(frame, design.layout);
     if (paired && design.line2) {
@@ -56,7 +57,7 @@ export function indTablet(frame: IndTablet, design: Design, place: PlaceTile) {
     const first = nameLine(design.text, design);
     const second = design.line2 ? nameLine(design.line2, design) : undefined;
     const subtitle = second && design.layout === 'subtitle';
-    if (form === 'lower') {
+    if (frame.form === 'lower') {
         // The upright tiles on the lower platform at 42 St fit ten
         // glass pieces to a course. The black stripe touches the name.
         // https://www.nycsubway.org/perl/show?95451
@@ -66,7 +67,7 @@ export function indTablet(frame: IndTablet, design: Design, place: PlaceTile) {
         const rows = second ? 50 : 30;
         const unit = grid.height / 10;
         const width = Math.round((run + 16) * unit / grid.width) * grid.width;
-        const draw = glassGrid(frame, place, width, rows, unit);
+        const draw = glassGrid({ alignment: 'left' }, place, width, rows, unit);
         draw(first, 15, 14.5);
         if (second) draw(second, lower, 42 - lower / 2);
         return {
@@ -76,16 +77,16 @@ export function indTablet(frame: IndTablet, design: Design, place: PlaceTile) {
     }
     // At 46 St a five-square-high panel encloses 19 rows of glass.
     // At 170 St the white tiles turn on end above and below 21 rows.
-    const soldier = frame === 'indSoldier';
-    const mezzanine = frame === 'indFourteenth';
-    const rows = second ? subtitle ? 30 : 38 : soldier ? 21 : mezzanine ? 20 : 19;
+    const { grid } = frame;
+    const soldier = grid.surround === 'soldier';
+    const rows = second ? subtitle ? 30 : 38 : grid.rows;
     const unit = soldier ? indSquare * (second ? subtitle ? 6 : 7 : 4) / rows
         : indSquare * (second ? subtitle ? 7 : 8 : 5) / (rows + 8);
     const inset = soldier ? indSquare : 4 * unit;
     const cap = subtitle ? 12 : 15, lower = subtitle ? 10 : 15;
     const run = Math.max(first.width * cap, (second?.width ?? 0) * lower) / 16;
     // The 190 tablet spans nine square wall tiles, including its black frame.
-    const padding = mezzanine ? 20 : second || eighthLettering(frame) ? 12 : 10;
+    const padding = second ? Math.max(12, grid.padding) : grid.padding;
     const cols = Math.ceil(run - 1e-6) + padding;
     // Round the original name frames in glass columns. At a half-square
     // tie, rounding the border separately can move every saved paint index.
@@ -93,22 +94,21 @@ export function indTablet(frame: IndTablet, design: Design, place: PlaceTile) {
     const width = Math.round(span / indSquare) * indSquare - 2 * inset;
     const height = rows * unit;
     surround(width, height, 0, inset, soldier ? shortEdge : inset, 'outer', place);
-    const draw = glassGrid(frame, place, width, rows, unit);
-    draw(first, cap, second ? 3 + cap / 2 : mezzanine ? 9.5 : rows / 2);
+    const draw = glassGrid(grid, place, width, rows, unit);
+    draw(first, cap, second ? 3 + cap / 2 : grid.capCenter ?? rows / 2);
     if (second) draw(second, lower, rows - 3 - lower / 2);
     const captionGrid = soldier ? { ...squares, gap: shortEdge } : squares;
     return { width, height, inset, captionGrid };
 }
 
-function glassGrid(frame: IndTablet, place: PlaceTile, width: number, rows: number, unit: number) {
+function glassGrid({ alignment, extraColumn, mixed }: GlassField, place: PlaceTile, width: number, rows: number, unit: number) {
     // Midtown panels squeeze in an extra column beside ST.
-    const dense = frame === 'indMidtown' || frame === 'indFourteenth';
-    const across = Math.round(width / unit) + Number(dense), step = width / across;
+    const across = Math.round(width / unit) + (extraColumn ? 1 : 0), step = width / across;
     const mix = random(2309);
     for (let y = 0; y < rows; y++) {
         for (let x = 0; x < across; x++) {
             // Brown glass is scattered through the slate at Ely Avenue.
-            const fleck = frame === 'indMixed' && mix() < .165;
+            const fleck = mixed && mix() < .165;
             place(rectangle(x * step, y * unit, step, unit), fleck ? 'accent' : 'field');
         }
     }
@@ -120,7 +120,8 @@ function glassGrid(frame: IndTablet, place: PlaceTile, width: number, rows: numb
         const margin = (across - length) / 2;
         // Some half-column margins arrive just below .5 after scaling.
         // Put the spare column on the left at 14 and 23 Street.
-        const column = dense ? Math.round(margin + 1e-6) : eighthLettering(frame) ? Math.floor(margin + 1e-6) : Math.round(margin);
+        const column = alignment === 'right' ? Math.round(margin + 1e-6)
+            : alignment === 'left' ? Math.floor(margin + 1e-6) : Math.round(margin);
         const x = column * step;
         placeLine(line, line.width * scale / 2, center * unit, scale, (shape, material) =>
             place(shape.map(([u, v]) => [x + u * step / unit, v]), material));

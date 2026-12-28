@@ -1,6 +1,7 @@
 import type { View } from './layout.ts';
 import type { Size } from '../rendering/size.ts';
-import { isIndTablet, type Design } from './design.ts';
+import { isIndTablet } from './ind/frames.ts';
+import type { Design } from './design.ts';
 import { rectangle, type PlaceTile, type Polygon } from '../rendering/geometry.ts';
 import { placeLine, typeset } from './lines.ts';
 import { captionStrip } from './caption.ts';

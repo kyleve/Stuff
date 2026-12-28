@@ -1,3 +1,4 @@
+import type { NameFace } from './ind/frames.ts';
 import { type Glyph, type Point, type Polygon, random, rectangle } from '../rendering/geometry.ts';
 
 // On the IND 23rd and 46th Street tablets the large letters stand fifteen
@@ -47,7 +48,7 @@ function fitsSurround(shape: Polygon) {
     return turns.every(cross => cross > .04) || turns.every(cross => cross < -.04);
 }
 
-type Finish = 'standard' | 'eighth' | 'harlem' | 'midtown' | 'fourteenth' | 'concourse' | 'tablet' | 'unruled' | 'print';
+type Finish = 'standard' | NameFace | 'print';
 
 export function indGlyph(ch: string, seed: number, finishType: Finish = 'standard'): Glyph {
     const midtown = finishType === 'midtown';

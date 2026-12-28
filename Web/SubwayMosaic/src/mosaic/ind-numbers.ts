@@ -1,5 +1,6 @@
 import type { Point, Polygon } from '../rendering/geometry.ts';
-import { eighthLettering, type Tablet } from './design.ts';
+import { indFrame } from './ind/frames.ts';
+import type { Tablet } from './design.ts';
 
 // Each side of a counter is one selectable stroke. Keep the old museum
 // figures on their own proportions, including the broader foot of the 1.
@@ -25,14 +26,15 @@ function curve(a: Point, b: Point, c: Point, d: Point): Polygon {
 // https://commons.wikimedia.org/wiki/File:IND_Eighth_168th_Street_Tile_Caption.jpg
 // https://commons.wikimedia.org/wiki/File:125th_Street_Station_001.jpg
 export function numberInk(key: string, tablet?: Tablet): Polygon[] | undefined {
-    if (tablet === 'indMuseum' || tablet === 'indMuseumNumber') {
+    const numerals = indFrame(tablet)?.numerals;
+    if (numerals === 'museum') {
         if (key === '1') return [[
             [.33, .205], [.395, .156], [.446, .065], [.593, .065], [.593, .86],
             [.62, .92], [.322, .92], [.35, .867], [.36, .28],
         ]];
         if (key === '8') return [...bowl(.3, .36, .25, .39), ...bowl(.665, .4, .28, .42)];
     }
-    if (tablet !== 'indNumber' && !eighthLettering(tablet)) return;
+    if (numerals !== 'eighth') return;
     switch (key) {
         case '0': return bowl(.5, .42, .438, .56, .58);
         case '1': return [[

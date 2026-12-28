@@ -1,0 +1,97 @@
+// A frame is the painted foreground. Its lettering, finish and exits
+// must survive a wall change, including in an older shared link.
+export type NameFace = 'tablet' | 'eighth' | 'harlem' | 'midtown' | 'fourteenth' | 'concourse' | 'unruled';
+export type Spacing = NameFace | 'soldier' | 'lower';
+export type StairArrow = 'left' | 'right' | 'both' | 'compact';
+
+export interface GlassField {
+    alignment: 'center' | 'left' | 'right';
+    extraColumn?: true;
+    mixed?: true;
+}
+
+interface Grid extends GlassField {
+    rows: number;
+    padding: number;
+    capCenter?: number;
+    surround?: 'soldier';
+}
+
+export type Frame = {
+    title: string;
+    finish?: 'polished' | 'uniform';
+    numerals?: 'eighth' | 'museum';
+    exit?: 'double' | 'spaced' | 'smallC' | 'glass';
+} & (
+    | { form: 'name'; face: NameFace; spacing?: Spacing; grid: Grid; paired?: 'avenue' }
+    | { form: 'lower'; face: 'eighth'; spacing: 'lower'; stacked: boolean }
+    | { form: 'squares'; arrangement?: 'spaced' | 'framed' }
+    | { form: 'band'; row: 0 | 1 | 2 }
+    | { form: 'guide'; arrow: 'left' | 'right' }
+    | { form: 'stair'; arrow: StairArrow }
+    | { form: 'museum' | 'marker' | 'ribbon' }
+);
+
+const standard = { form: 'name', face: 'tablet', grid: { rows: 19, padding: 10, alignment: 'center' } } as const;
+const polished = { finish: 'polished', numerals: 'eighth' } as const;
+const eighth = { ...polished, form: 'name', face: 'eighth', grid: { rows: 19, padding: 12, alignment: 'left' } } as const;
+const lower = { ...polished, form: 'lower', face: 'eighth', spacing: 'lower' } as const;
+
+// The keys are serialized in links. Keep labels and rendering choices
+// together so an added frame is also available to the editor.
+const frames = {
+    indName: { ...standard, title: 'Name tablet' },
+    indEighth: { ...eighth, title: 'Eighth Avenue', paired: 'avenue' },
+    indLower: { ...lower, title: 'Lower level, paired exits', stacked: false },
+    indLowerStack: { ...lower, title: 'Lower level, stacked exits', stacked: true },
+    indMidtown: {
+        ...eighth, title: 'Midtown', face: 'midtown', exit: 'double',
+        grid: { ...eighth.grid, alignment: 'right', extraColumn: true },
+    },
+    indFourteenth: {
+        ...eighth, title: '14 St replacement', face: 'fourteenth',
+        grid: { rows: 20, padding: 20, alignment: 'right', extraColumn: true, capCenter: 9.5 },
+    },
+    indHarlem: { ...eighth, title: 'Harlem wide spacing', face: 'harlem' },
+    indConcourse: { ...standard, title: 'Concourse Line', face: 'concourse' },
+    indMuseum: { title: 'Museum, tile exit', form: 'museum', numerals: 'museum' },
+    indMuseumGlass: { title: 'Museum, glass exit', form: 'museum', exit: 'glass' },
+    indSoldier: {
+        title: 'White tile surround', form: 'name', face: 'concourse', spacing: 'soldier', finish: 'uniform', exit: 'smallC',
+        grid: { ...standard.grid, rows: 21, surround: 'soldier' },
+    },
+    indMixed: { ...standard, title: 'Mixed glass', grid: { ...standard.grid, mixed: true } },
+    indUnruled: { ...standard, title: 'Suffix without rule', face: 'unruled' },
+    indOpen: { ...standard, title: 'Spaced exit words', exit: 'spaced' },
+    indCaption: { title: 'Tile caption', form: 'squares' },
+    indNumber: { title: 'Eighth Avenue numerals', form: 'squares', numerals: 'eighth' },
+    indMuseumNumber: { title: 'Museum numerals', form: 'squares', numerals: 'museum' },
+    indInlay: { title: 'Inlaid band', form: 'band', row: 1 },
+    indHigh: { title: 'Raised inlay', form: 'band', row: 2 },
+    indLow: { title: 'Lowered inlay', form: 'band', row: 0 },
+    indMarker: { title: 'Trackside plaque', form: 'marker' },
+    indRibbon: { title: 'Mixed-case ribbon', form: 'ribbon' },
+    indFramed: { title: 'Framed caption', form: 'squares', arrangement: 'framed' },
+    indSpaced: { title: 'Spaced caption', form: 'squares', arrangement: 'spaced' },
+    indStairLeft: { title: 'Stairway arrow left', form: 'stair', arrow: 'left' },
+    indStairRight: { title: 'Stairway arrow right', form: 'stair', arrow: 'right' },
+    indStairBoth: { title: 'Stairway double arrow', form: 'stair', arrow: 'both' },
+    indStairShort: { title: 'Compact double arrow', form: 'stair', arrow: 'compact' },
+    indGuideLeft: { title: 'Concourse arrow left', form: 'guide', arrow: 'left' },
+    indGuideRight: { title: 'Concourse arrow right', form: 'guide', arrow: 'right' },
+} as const satisfies Record<string, Frame>;
+
+export type IndTablet = keyof typeof frames;
+export const indTablets = Object.fromEntries(
+    Object.entries(frames).map(([key, frame]) => [key, 'IND · ' + frame.title]),
+) as Record<IndTablet, string>;
+
+export function isIndTablet(id?: string): id is IndTablet {
+    return !!id && Object.hasOwn(frames, id);
+}
+
+export function indFrame(id: IndTablet): Frame;
+export function indFrame(id?: string): Frame | undefined;
+export function indFrame(id?: string): Frame | undefined {
+    return isIndTablet(id) ? frames[id] : undefined;
+}

@@ -1,3 +1,4 @@
+import { indFrame, indTablets, isIndTablet } from './ind/frames.ts';
 import { backgrounds, type Background } from './walls/catalog.ts';
 import type { Lighting } from '../rendering/lighting.ts';
 import type { Material } from '../rendering/geometry.ts';
@@ -37,39 +38,6 @@ const canarsieTablets = {
     ribbon: 'Canarsie · Continuous frieze',
 };
 export type CanarsieTablet = keyof typeof canarsieTablets;
-const indTablets = {
-    indName: 'IND · Name tablet',
-    indEighth: 'IND · Eighth Avenue',
-    indLower: 'IND · Lower level, paired exits',
-    indLowerStack: 'IND · Lower level, stacked exits',
-    indMidtown: 'IND · Midtown',
-    indFourteenth: 'IND · 14 St replacement',
-    indHarlem: 'IND · Harlem wide spacing',
-    indConcourse: 'IND · Concourse Line',
-    indMuseum: 'IND · Museum, tile exit',
-    indMuseumGlass: 'IND · Museum, glass exit',
-    indSoldier: 'IND · White tile surround',
-    indMixed: 'IND · Mixed glass',
-    indUnruled: 'IND · Suffix without rule',
-    indOpen: 'IND · Spaced exit words',
-    indCaption: 'IND · Tile caption',
-    indNumber: 'IND · Eighth Avenue numerals',
-    indMuseumNumber: 'IND · Museum numerals',
-    indInlay: 'IND · Inlaid band',
-    indHigh: 'IND · Raised inlay',
-    indLow: 'IND · Lowered inlay',
-    indMarker: 'IND · Trackside plaque',
-    indRibbon: 'IND · Mixed-case ribbon',
-    indFramed: 'IND · Framed caption',
-    indSpaced: 'IND · Spaced caption',
-    indStairLeft: 'IND · Stairway arrow left',
-    indStairRight: 'IND · Stairway arrow right',
-    indStairBoth: 'IND · Stairway double arrow',
-    indStairShort: 'IND · Compact double arrow',
-    indGuideLeft: 'IND · Concourse arrow left',
-    indGuideRight: 'IND · Concourse arrow right',
-};
-export type IndTablet = keyof typeof indTablets;
 export const tablets = { ...historicTablets, ...canarsieTablets, ...indTablets };
 export type Tablet = keyof typeof tablets;
 
@@ -89,41 +57,13 @@ export function trackPanelFrame(frame?: Tablet) {
     return frame === 'trackside' || frame === 'ribbon' || frame === 'lozenges';
 }
 
-export function isIndTablet(id?: Tablet): id is IndTablet {
-    return !!id && Object.hasOwn(indTablets, id);
-}
-
-// Measurement, placement, color controls and the catalog all need the
-// same distinction. Several frames differ only in spacing or finish.
-export function indForm(id?: Tablet) {
-    if (!isIndTablet(id)) return;
-    switch (id) {
-        case 'indMidtown': case 'indFourteenth':
-        case 'indName': case 'indEighth': case 'indHarlem': case 'indConcourse': case 'indSoldier': case 'indMixed': case 'indUnruled': case 'indOpen': return 'name';
-        case 'indLower': case 'indLowerStack': return 'lower';
-        case 'indMuseum': case 'indMuseumGlass': return 'museum';
-        case 'indCaption': case 'indNumber': case 'indMuseumNumber': case 'indFramed': case 'indSpaced': return 'squares';
-        case 'indInlay': case 'indHigh': case 'indLow': return 'band';
-        case 'indMarker': return 'marker';
-        case 'indRibbon': return 'ribbon';
-        case 'indGuideLeft': case 'indGuideRight': return 'guide';
-        case 'indStairLeft': case 'indStairRight': case 'indStairBoth': case 'indStairShort': return 'stair';
-        default: return id satisfies never;
-    }
-}
-
-export function eighthLettering(frame?: Tablet) {
-    return frame === 'indEighth' || frame === 'indHarlem' || frame === 'indMidtown' || frame === 'indFourteenth'
-        || frame === 'indLower' || frame === 'indLowerStack';
-}
-
 export function printed(id?: Tablet) {
-    const form = indForm(id);
+    const form = indFrame(id)?.form;
     return form === 'squares' || form === 'marker' || form === 'ribbon';
 }
 
 export function borderless(id?: Tablet) {
-    const form = indForm(id);
+    const form = indFrame(id)?.form;
     return !!form && form !== 'name' && form !== 'museum' && form !== 'band';
 }
 
@@ -293,8 +233,9 @@ export function colorsFor(design: Design): Palette {
     // Use the selected band color on borderless designs unless the
     // design sets the field explicitly.
     if (borderless(design.tablet)) colors.field = design.colors?.field ?? base.outer;
-    if (printed(design.tablet) || indForm(design.tablet) === 'lower') {
-        colors.caption = indForm(design.tablet) === 'lower'
+    const lower = indFrame(design.tablet)?.form === 'lower';
+    if (printed(design.tablet) || lower) {
+        colors.caption = lower
             ? design.colors?.wall ?? backgrounds.lower42.glaze : colors.field;
         colors.print = colors.letter;
     }

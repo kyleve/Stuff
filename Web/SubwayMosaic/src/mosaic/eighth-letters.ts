@@ -1,5 +1,6 @@
 import type { PlaceTile, Point } from '../rendering/geometry.ts';
-import { ordinalKeys, type Design, type Tablet } from './design.ts';
+import type { Frame } from './ind/frames.ts';
+import { ordinalKeys, type Design } from './design.ts';
 import { glassField, pairedCuts } from './ind-cuts.ts';
 import { indGlyph } from './ind.ts';
 
@@ -187,8 +188,8 @@ function streetLine(text: string, height: 9 | 12) {
 
 type Line = ReturnType<typeof streetLine>;
 
-export function pairedLetters(frame: Tablet | undefined, layout: Design['layout']) {
-    if (frame === 'indEighth' && layout === 'subtitle') {
+export function pairedLetters(frame: Frame | undefined, layout: Design['layout']) {
+    if (frame?.form === 'name' && frame.paired === 'avenue' && layout === 'subtitle') {
         return { upper: (text: string) => streetLine(text, 12), lower: (text: string) => streetLine(text, 9) };
     }
 }

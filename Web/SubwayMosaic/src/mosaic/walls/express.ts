@@ -1,6 +1,7 @@
 import { rectangle } from '../../rendering/geometry.ts';
-import { colorsFor, indForm, type Design } from '../design.ts';
-import { bandLine, stripeCourses, stripeRow } from '../ind-band.ts';
+import { indFrame } from '../ind/frames.ts';
+import { colorsFor, type Design } from '../design.ts';
+import { bandLine, stripeCourses } from '../ind-band.ts';
 import { captionInk } from '../caption.ts';
 import { indSquare as pitch, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 import { stoneTop } from './stone.ts';
@@ -66,10 +67,11 @@ function openings(id: ExpressWall, context: WallContext, y: number) {
 }
 
 export function expressWall(id: ExpressWall, design: Design, { sign, bounds }: WallSubject): Wall {
-    const inlaid = indForm(design.tablet) === 'band';
+    const frame = indFrame(design.tablet);
+    const inlaid = frame?.form === 'band';
     const columbus = id === 'columbusCircle';
     const colors = inlaid ? colorsFor(design) : { field: columbus ? '#243451' : '#373447', outer: '#0b090a' };
-    const stripe = sign.y + (inlaid ? stripeRow(design.tablet) : -5) * pitch;
+    const stripe = sign.y + (inlaid ? frame.row : -5) * pitch;
     const top = Math.min(stripe - pitch, bounds.y, sign.y) - pitch;
     const bottom = Math.max(bounds.y + bounds.height, sign.y + sign.height + 2 * pitch);
     const margin = (columbus ? 8 : 11) * pitch;

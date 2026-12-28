@@ -41,10 +41,10 @@ function exit({ text, arrow: direction }: Direction) {
 
 // A second sign on the same level sets the two exits side by side.
 // https://www.nycsubway.org/perl/show?772
-export function lowerExits(design: Design) {
+export function lowerExits(design: Design, stack: boolean) {
     const lines = design.directions?.map(exit);
     if (!lines?.length) return;
-    const stacked = design.tablet === 'indLowerStack' && lines.length === 2;
+    const stacked = stack && lines.length === 2;
     const ends = (line: ReturnType<typeof exit>) => Number(line.left) + Number(line.right);
     const run = Math.max(...lines.map(line => line.tiles.length));
     const left = Number(lines.some(line => line.left));

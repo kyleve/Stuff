@@ -1,7 +1,8 @@
 import { rectangle, type PlaceTile, type Polygon } from '../rendering/geometry.ts';
 import type { Size } from '../rendering/size.ts';
 import { classicGlyph } from './classic.ts';
-import { indForm, ordinalKeys, type Design } from './design.ts';
+import { indFrame } from './ind/frames.ts';
+import { ordinalKeys, type Design } from './design.ts';
 import { lowerExits } from './lower-level.ts';
 import { stairLine } from './ind-stairs.ts';
 import { indGlyph } from './ind.ts';
@@ -66,27 +67,29 @@ function end(head: boolean, right: boolean) {
 type Square = Polygon[] | { glass: string };
 
 export function captionStrip(design: Design, grid: Size) {
-    const squares = indForm(design.tablet) === 'lower' ? lowerExits(design) : captionSquares(design);
+    const frame = indFrame(design.tablet);
+    const squares = frame?.form === 'lower' ? lowerExits(design, frame.stacked) : captionSquares(design);
     if (squares?.length) return row(squares, grid);
 }
 
 export function captionSquares(design: Pick<Design, 'style' | 'tablet' | 'directions'>) {
+    const exit = indFrame(design.tablet)?.exit;
     const squares: Square[] = [];
     for (const { text, arrow } of design.directions ?? []) {
         if (squares.length) squares.push([]);
         // The two arrows at 50 Street point away from the number.
         // Each one keeps both its point and its notched tail.
         // https://www.nycsubway.org/perl/show?79615
-        const double = design.tablet === 'indMidtown' && arrow === 'both';
+        const double = exit === 'double' && arrow === 'both';
         if (arrow !== 'none') squares.push(...end(arrow !== 'right', false));
         if (double) squares.push(...end(false, true));
         // Grand and Elmhurst Avenues leave a black square
         // between TH and AVE. The shorter numbered streets close that gap.
-        const letters = captionLetters(text, design.tablet === 'indOpen').letters;
+        const letters = captionLetters(text, exit === 'spaced').letters;
         for (const { key, width, x } of letters) {
             // The McClellan St exit gives the lowercase c its own square.
-            const smallC = design.tablet === 'indSoldier' && x === 1 && /^MC[A-Z]/.test(text);
-            if (width) squares.push(design.tablet === 'indMuseumGlass' ? { glass: key } : captionInk(smallC ? 'c' : key, design));
+            const smallC = exit === 'smallC' && x === 1 && /^MC[A-Z]/.test(text);
+            if (width) squares.push(exit === 'glass' ? { glass: key } : captionInk(smallC ? 'c' : key, design));
         }
         if (double) squares.push(...end(false, false));
         if (arrow !== 'none') squares.push(...end(arrow !== 'left', true));
@@ -94,8 +97,7 @@ export function captionSquares(design: Pick<Design, 'style' | 'tablet' | 'direct
     return squares;
 }
 
-export function captionName(design: Design, pitch: number, place: PlaceTile) {
-    const spaced = design.tablet === 'indSpaced';
+export function captionName(design: Design, spaced: boolean, pitch: number, place: PlaceTile) {
     const text = design.line2 ? [design.text, design.line2] : [design.text];
     const lines = text.map(value => {
         const squares: Polygon[][] = [];

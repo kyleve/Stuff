@@ -2,7 +2,8 @@ import { wallTile, type WallSurface } from './walls/geometry.ts';
 import { layWall, stationWall } from './walls/wall.ts';
 import { historicTablet } from './heritage.ts';
 import { random, rectangle, type Material, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
-import { colorsFor, isCanarsie, eighthLettering, indForm, isHistoricTablet, paintFinish, type Design, type Palette } from './design.ts';
+import { indFrame } from './ind/frames.ts';
+import { colorsFor, isCanarsie, isHistoricTablet, paintFinish, type Design, type Palette } from './design.ts';
 import { noise } from '../rendering/noise.ts';
 import { indPitch } from './ind.ts';
 import { indTablet } from './ind-tablet.ts';
@@ -62,7 +63,7 @@ export function framing(mosaic: Mosaic, wall: boolean, preview?: Preview): View 
         const aspect = compact ? 1.8 : 2.9;
         // Single-course number tiles can occupy just two squares.
         // Fit the caption and its surroundings to the available preview.
-        const minimum = indForm(mosaic.design.tablet) === 'squares' ? 0 : compact ? 112 : 145;
+        const minimum = indFrame(mosaic.design.tablet)?.form === 'squares' ? 0 : compact ? 112 : 145;
         const width = Math.max(minimum, box.width + 12, (box.height + 10) * aspect);
         const height = width / aspect;
         return { x: cx - width / 2, y: cy - height / 2, width, height };
@@ -139,9 +140,8 @@ function groutBed({ x, y, width, height }: View): View {
 function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 'paint' | 'wall') {
     const backdrop = layer === 'wall';
     const finish = random(156);
-    const form = indForm(design.tablet);
-    const uniform = design.tablet === 'indSoldier' || eighthLettering(design.tablet);
-    const fieldTint = form === 'guide' ? .42 : uniform ? .58 : 1;
+    const frame = indFrame(design.tablet);
+    const fieldTint = frame?.form === 'guide' ? .42 : frame?.finish ? .58 : 1;
     const irregularity = design.style === 'ind' ? 0.42 : 1;
     const batch = !backdrop && isCanarsie(design.tablet) ? mixedGlass(colors, design.tablet) : undefined;
     // Distorting shared corners in world space keeps adjacent pieces together.
