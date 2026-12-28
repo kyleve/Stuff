@@ -30,7 +30,7 @@ These checks cover repository inputs. They cannot fetch proof that a remote URL 
 
 ## Why CI runs the command twice
 
-In the [GitHub workflow](../../.github/workflows/ci.yml), Linux classifies the change and checks guidance before dependent jobs can skip expensive validation. A clean documentation PR keeps the shortcut. If guidance fails, classification fails too. Required lint then runs and repeats the check, so a skip decision made earlier in classification cannot hide the error. [Workflow tests](../../Tools/Tests/test_ci_workflows.py) cover that dependency.
+In the [GitHub workflow](https://github.com/kyleve/Stuff/blob/39338bebf47b0b0d2fac86980e85782188283977/.github/workflows/ci.yml), Linux classifies the change and checks guidance before dependent jobs can skip expensive validation. A clean documentation PR keeps the shortcut. If guidance fails, classification fails too. Required lint then runs and repeats the check, so a skip decision made earlier in classification cannot hide the error. [Workflow tests](../../Tools/Tests/test_ci_workflows.py) cover that dependency.
 
 ## Defects caught before merge
 

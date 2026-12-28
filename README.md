@@ -50,10 +50,9 @@ Run `./test` for all models, host checks, iOS units and image tests. The first i
 
 See `./test --help` for the rest, including `--timings` and `--review` for reading a snapshot run.
 
-Every PR directly targeting `main` and every push to `main` runs the [full validation matrix](Tools/README.md#continuous-integration).
-GitHub Actions runs lint, tool tests, models, architecture checks and Mac host tests.
-CircleCI runs every website and iOS suite. Upper stacked PRs get guidance and lint.
-Use [manual full validation](Tools/README.md#manual-full-validation) to check a stack tip early.
+[CircleCI](Tools/README.md#continuous-integration) runs the full suite on PRs directly targeting `main` and on every push to `main`.
+Upper stacked PRs get guidance and lint. Use [manual validation](Tools/README.md#manual-full-validation) to test a stack tip early.
+Merge bottom-up and confirm a fresh **PR validation** on the proposed merge after each promotion.
 
 On its daily schedule CircleCI also compiles the `Where Beta` and `Where App Store` schemes on two
 build-only shards. These shards do not run tests or start a simulator.

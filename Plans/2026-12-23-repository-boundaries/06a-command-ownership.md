@@ -33,12 +33,12 @@ Before 06a, [the test wrapper](https://github.com/kyleve/Stuff/blob/4b03dcda730e
 
 | Local checks | CI owner |
 | --- | --- |
-| `./lint architecture` includes Bumper configuration, rule tests and source lint in that order | [Bumper Bowling](../../.github/workflows/ci.yml#L133-L157) |
-| `./lint architecture` also checks Swift imports against each target’s direct dependencies | [Repository tools](../../.github/workflows/ci.yml#L81-L113) on the Mac, as an explicit step |
-| Guidance links, ShellCheck, SwiftFormat, SF Symbols, string catalogs, attribution report and [Ruby cycles](#how-will-we-check-the-remaining-ruby-commands) | [Lint & Formatting](../../.github/workflows/ci.yml#L25-L47) |
-| `mise exec -- npm run lint` including Python import rules | [Web Checks & Tests](../../.github/workflows/ci.yml#L48-L66) on GitHub Linux |
+| `./lint architecture` includes Bumper configuration, rule tests and source lint in that order | [Bumper Bowling](https://github.com/kyleve/Stuff/blob/39338bebf47b0b0d2fac86980e85782188283977/.github/workflows/ci.yml#L133-L157) |
+| `./lint architecture` also checks Swift imports against each target’s direct dependencies | [Repository tools](https://github.com/kyleve/Stuff/blob/39338bebf47b0b0d2fac86980e85782188283977/.github/workflows/ci.yml#L81-L113) on the Mac, as an explicit step |
+| Guidance links, ShellCheck, SwiftFormat, SF Symbols, string catalogs, attribution report and [Ruby cycles](#how-will-we-check-the-remaining-ruby-commands) | [Lint & Formatting](https://github.com/kyleve/Stuff/blob/39338bebf47b0b0d2fac86980e85782188283977/.github/workflows/ci.yml#L25-L47) |
+| `mise exec -- npm run lint` including Python import rules | [Web Checks & Tests](https://github.com/kyleve/Stuff/blob/39338bebf47b0b0d2fac86980e85782188283977/.github/workflows/ci.yml#L48-L66) on GitHub Linux |
 | `mise exec -- npm run check --workspaces` for all three Astro sites | [CircleCI web](../../Tools/CI/web_worker.py#L153-L171) |
-| [Swift layout](../../Tools/Architecture/swift_layout_lint.py) | [CircleCI iOS builder](../../.circleci/config.yml#L149-L155) |
+| [Swift layout](../../Tools/Architecture/swift_layout_lint.py) | [CircleCI iOS builder](https://github.com/kyleve/Stuff/blob/bf4089dbf289829bc2cc33369c0bf60bfdeacd80/.circleci/config.yml#L149-L155) |
 
 Apply the [existing event policy](01-run-every-test.md#how-it-works). Upper PRs run **Lint & Formatting** and the GitHub Linux **Web Checks & Tests** lint step, subject to `NO-CI`. They skip Bumper and the direct Swift import scan. Full CI runs every row. Jobs call the operations they own.
 
@@ -92,7 +92,7 @@ Keep `--skip-host-tests` for callers that delegate checks. Reject an explicit ho
 
 ![Before 06a, the Mac job asked for macros and implicitly ran attribution and backup tests. It now requests all three checks by name.](illustrations/host-checks.svg)
 
-**Keep the same job.** Give the three checks [named steps](../../.github/workflows/ci.yml#L158-L175), in order. The first two already have commands. Use those commands locally as well.
+**Keep the same job.** Give the three checks [named steps](https://github.com/kyleve/Stuff/blob/39338bebf47b0b0d2fac86980e85782188283977/.github/workflows/ci.yml#L158-L175), in order. The first two already have commands. Use those commands locally as well.
 
 | Check | Independent invocation from the repository root |
 | --- | --- |
@@ -156,7 +156,7 @@ Before 06a, [Flyover](https://github.com/kyleve/Stuff/blob/4b03dcda730edf6fcefa7
 
 Keep a child process for one recording attempt so cancellation covers its writers. A private adapter under `Tools/Flyover` can call the same Apple operation as tests from that child. Replace the [existing runner argument](https://github.com/kyleve/Stuff/blob/4b03dcda730edf6fcefa7fd72557b58997d14fcf/Apple/Shared/Flyover/Tools/Tests/flyover_test.sh#L32-L43) and the bridge in one change. Pass only the selected method, preparation state and allowlisted recording settings. Build the test process environment afresh, clearing inherited `FLYOVER_EXPORT_*` and `TEST_RUNNER_FLYOVER_EXPORT_*`. Only the adapter supplies export settings. Keep the backup driver’s independent test configuration intact.
 
-**Neither recording path runs Bumper** under [Q-53](README.md#questions-and-resolutions). Local capture generates through `./ide --no-open`. Daily capture uses the [prepared workspace](../../.circleci/config.yml#L385-L407) on one unsigned Mac. Keep shared caches disabled.
+**Neither recording path runs Bumper** under [Q-53](README.md#questions-and-resolutions). Local capture generates through `./ide --no-open`. Daily capture uses the [prepared workspace](https://github.com/kyleve/Stuff/blob/bf4089dbf289829bc2cc33369c0bf60bfdeacd80/.circleci/config.yml#L385-L407) on one unsigned Mac. Keep shared caches disabled.
 
 Keep the existing [retry policy](05-flyover-and-pages.md#what-can-retry). Stop and reap the recording process group before discarding staging or starting another attempt. Only a failed hosted command gets up to two retries per app. Cancellation stops the loop. Invalid output or packing failure fails that app immediately. Preserve successful siblings and the existing controller’s treatment of missing apps.
 
@@ -164,7 +164,7 @@ A new app with an existing snapshot bundle adds an adapter and registration. A n
 
 ## What happens to the shared CI build?
 
-CircleCI [builds once](../../.circleci/config.yml#L478-L515) and runs different parts on other machines. A request for `WhereCoreTests` may have to look up the actual suite names in a grouped test bundle. Picking the smaller local scheme here could lose coverage.
+CircleCI [builds once](https://github.com/kyleve/Stuff/blob/bf4089dbf289829bc2cc33369c0bf60bfdeacd80/.circleci/config.yml#L478-L515) and runs different parts on other machines. A request for `WhereCoreTests` may have to look up the actual suite names in a grouped test bundle. Picking the smaller local scheme here could lose coverage.
 
 - **Build.** Keep `--build-artifacts` separate from ordinary test execution. A full producer builds `Stuff-iOS-FullTests` and `StuffSnapshotTests` for a generic simulator without booting one. Keep [the manifest](../../Tools/Apple/artifacts.py), identity checks and output paths. Preserve the current producer’s host rules for broad requests, including no backup regression. CircleCI explicitly delegates all host checks. A failed macro run still allows a successful build to finish writing the manifest and must leave the command red.
 - **Consume.** `--test-artifacts` runs without generation, rebuilding, models or host checks. Validate the complete request against the manifest before simulator boot. Resolve the artifact’s schemes and translate filters through its [group ownership](../../Tools/Testing/grouped_tests.py). Preserve the [logical names in JUnit](../../.circleci/xcresult_to_junit.py), snapshot enumeration, assignments and [coverage check](../../.circleci/verify_coverage.py). Only an independently verified empty shard may omit execution.
@@ -198,7 +198,7 @@ Two checkouts called `Stuff` previously [shared the same result path](https://gi
 
 [06](06-region-release.md#outcome) removed the only Ruby cycle we found. A new helper could still conditionally load the command that called it. The problem might surface only on one rarely used option. [Q-27](README.md#questions-and-resolutions) keeps repository-wide literal cycle checks in 06a.
 
-Use [the pinned Ruby’s Prism parser and TSort](README.md#what-can-a-ruby-package-enforce). Run `mise exec -- ruby Tools/Architecture/ruby_imports.rb` locally and in [Lint & Formatting](../../.github/workflows/ci.yml#L25-L47). This job installs Ruby and runs on upper PRs too.
+Use [the pinned Ruby’s Prism parser and TSort](README.md#what-can-a-ruby-package-enforce). Run `mise exec -- ruby Tools/Architecture/ruby_imports.rb` locally and in [Lint & Formatting](https://github.com/kyleve/Stuff/blob/39338bebf47b0b0d2fac86980e85782188283977/.github/workflows/ci.yml#L25-L47). This job installs Ruby and runs on upper PRs too.
 
 1. From [`Repository.root`](https://github.com/kyleve/Stuff/blob/c1ea22c0b8de30856af00991df3c94e225c6fdf6/Tools/repository.rb), inventory tracked files and unignored additions with null-delimited Git paths. Include `.rb`, `.gemspec`, `Gemfile`, `Fastfile`, `Rakefile` and scripts with Ruby shebangs. Handle empty files. Reject unavailable or linked Ruby inputs and invalid syntax.
 2. Inspect calls without executing a source. Include literal `require_relative` in branches and methods, including explicit `Kernel` and `::Kernel` calls. Resolve against the calling file with or without `.rb`. Fail with a location on a computed relative path or a target outside the inventory. Ignore comments, strings and unrelated receivers.
@@ -236,7 +236,7 @@ Run from the checkout root on a Mac with [the pinned tools](../../.mise.toml), X
 
 ### Can we still trust the evidence?
 
-- **R-02, R-07, R-16.** Rehearse [the build](../../.circleci/config.yml#L475-L484), [unit run and enumeration](../../.circleci/config.yml#L499-L514) and [assigned snapshots](../../.circleci/config.yml#L566-L591) on one revision. Use the checkout simulator locally. Exercise grouped filters, missing or mismatched products before boot, wrong Xcode, launch failure, zero matches, broken progress, interruption and closed output. Compare raw diagnostics, actual modules and suites with [the expected inventory](../../Tools/README.md#native-handoff-on-circleci), including the empty intake case. A green upper PR alone cannot verify the worker handoff.
+- **R-02, R-07, R-16.** Rehearse [the build](https://github.com/kyleve/Stuff/blob/bf4089dbf289829bc2cc33369c0bf60bfdeacd80/.circleci/config.yml#L475-L484), [unit run and enumeration](https://github.com/kyleve/Stuff/blob/bf4089dbf289829bc2cc33369c0bf60bfdeacd80/.circleci/config.yml#L499-L514) and [assigned snapshots](https://github.com/kyleve/Stuff/blob/bf4089dbf289829bc2cc33369c0bf60bfdeacd80/.circleci/config.yml#L566-L591) on one revision. Use the checkout simulator locally. Exercise grouped filters, missing or mismatched products before boot, wrong Xcode, launch failure, zero matches, broken progress, interruption and closed output. Compare raw diagnostics, actual modules and suites with [the expected inventory](../../Tools/README.md#native-handoff-on-circleci), including the empty intake case. A green upper PR alone cannot verify the worker handoff.
 - **R-12, R-15.** Run `./profile --tests-only --no-snapshots` and `./flaky --suite-runs 1 --iterations 2 --no-update`. In disposable copies replay build exit 29, test exit 65, usable partial results, only skips and malformed results. Try nested mixed repetitions and a bad retry summary. With updates enabled, force a failed replacement and compare the previous report byte for byte. Check two same-named worktrees under a common temporary home. Logs and derived products must remain separate. Verify report warnings and per-test denominators.
 - **R-14.** Run the [Ruby check](#how-will-we-check-the-remaining-ruby-commands) and `mise exec -- python3 -B -m Tools.Testing.tool_tests --group Architecture`. In a miniature checkout exercise guarded, self and three-file cycles, invalid syntax, an unresolved target and a new extensionless Ruby script. Check diagnostics and a valid one-way import. Include comments, misleading strings and another receiver. No signing or release action.
 - **R-07, R-15, R-18.** Run `python3 -B -m unittest Tools.Web.Tests.test_prototype Tools.Web.Tests.test_prototype_command`. At the checkout root set `launcher="$PWD/web-prototype"`. From inside a disposable Astro project try no directory, an empty string and two directories. Reject them before launch or writes. Verify `"$launcher" --help`, `"$launcher" check .`, `"$launcher" build .`, both log hints and the exact `web-prototype:` error prefix. The [old assertion](https://github.com/kyleve/Stuff/blob/4b03dcda730edf6fcefa7fd72557b58997d14fcf/Tools/Web/Tests/test_prototype_command.py#L220-L226) accepts either name. Verify the old launcher is absent and check live references and skill links.

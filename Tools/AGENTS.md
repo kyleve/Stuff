@@ -62,9 +62,9 @@ These rules also apply when changing a root command or installer that calls this
 
 ## CI validation
 
-- Run the complete [validation matrix](README.md#continuous-integration) for every PR targeting main directly and every main push. Upper PRs keep guidance and lint. The `NO-CI` title marker applies only to PR validation. Keep manual and publication gates independent.
-- Keep the required check names stable. Check both parents before executing the PR merge on CircleCI. Keep privileged archive and publication jobs on trusted main. Guards live in [test_ci_workflows.py](CI/Tests/test_ci_workflows.py) and [test_circleci_pipeline.py](Tests/test_circleci_pipeline.py).
-- Verify actual results against the full native inventory, including grouped bundles and the empty intake shard. Keep website checks in the required CircleCI workflow. See [the coverage tests](../.circleci/Tests/test_verify_coverage.py) and [web worker tests](CI/Tests/test_web_worker.py).
+- CircleCI runs [full validation](README.md#continuous-integration) on bottom PRs, main and manual requests under distinct names. Only `PR validation` qualifies. Upper PRs get guidance and lint. `NO-CI` applies only to PRs.
+- Verify ordered parents before executing a proposed merge. Keep signing and publication on trusted main. Guard [routing and commands](CI/Tests/test_ci_workflows.py) separately from the [actual job list and evidence](CI/Tests/test_validation.py).
+- Verify [native results](../.circleci/Tests/test_verify_coverage.py) against the whole inventory, including grouped bundles and empty intake. Keep [all website checks](CI/Tests/test_web_worker.py) in full validation. Use a new pipeline for a complete retry.
 
 ## Agent skills
 

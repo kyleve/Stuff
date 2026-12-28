@@ -100,9 +100,15 @@ class CostTests(unittest.TestCase):
 
     def test_no_checks_and_a_free_check_have_different_means(self):
         report = "\n".join(
-            cost.pr_summary(START, [Check(END - 2 * cost.WEEK, 3, 0, 0, 0)])
+            cost.pr_summary(
+                START,
+                [
+                    Check(END - 2 * cost.WEEK, 3, 0, 0, 0),
+                    OutsideFull(END - cost.WEEK, 3, "Upper lint", 100),
+                ],
+            )
         )
-        self.assertIn("No PR checks ran this week.", report)
+        self.assertIn("No full PR checks were recorded this week.", report)
         self.assertNotIn("Highest PR costs", report)
         self.assertIn("| 2026-12-14 | 0 | 0 | $0.00 | — | — | — | — |", report)
         self.assertIn("| 2026-12-07 | 1 | 1 | $0.00 | $0.00 | — | $0.00 | — |", report)

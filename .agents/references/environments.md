@@ -27,7 +27,7 @@ editor when changing its schema.
 Cloud agent VMs run **Linux**, not macOS. This repo targets **iOS 27** with
 **Xcode 27+** and **Tuist** (macOS-only). Treat Linux as a partial dev
 environment. Formatting and agent sync work on Linux. Builds, tests, and running the
-**Where** app require macOS (as in CI on the `xcode-27` runner image).
+**Where** app require macOS with the pinned Xcode.
 
 ### Setup is committed
 
@@ -58,7 +58,7 @@ linux/amd64`. `./setup` installs external skills explicitly. They are gitignored
 | Git LFS | `apt-get install git-lfs` — required by `.githooks/` |
 | Pre-commit hook | works — `mise exec --` no longer pulls in Tuist |
 
-These commands cover much of CI’s `format` job. Agent and workflow tests use the prepared Python environment. Provide Git LFS and install site dependencies with `mise exec -- npm ci` for the general suite. The suite works with `MISE_DISABLE_TOOLS=ruby`. [Fastlane import lint](../../Tools/README.md#ruby-imports) needs the pinned Ruby. CI runs the [Fastlane suite](../../Tools/InstallerKit/README.md#validation) separately on Mac.
+These commands cover much of the `lint-mac` job. Agent and workflow tests use the prepared Python environment. Provide Git LFS and install site dependencies with `mise exec -- npm ci` for the general suite. The suite works with `MISE_DISABLE_TOOLS=ruby`. [Fastlane import lint](../../Tools/README.md#ruby-imports) needs the pinned Ruby. CI runs the [Fastlane suite](../../Tools/InstallerKit/README.md#validation) separately on Mac.
 The [public command tests](../../Tools/Tests/test_public_commands.py) report a Mac-only skip for `./xcstrings --help` because its launcher runs `/usr/bin/swift`.
 
 ### What does not work on Linux
@@ -82,15 +82,13 @@ being written off as untestable from a cloud agent.
 
 ### Full build & test (macOS only)
 
-[The validation matrix](../../Tools/README.md#continuous-integration) lists each required check and its provider. Every ordinary PR directly targeting main and every main push runs the full matrix. Upper stacked PRs get guidance and lint. For a [manual run](../../Tools/README.md#manual-full-validation), start both providers on the same tip.
+[CircleCI](../../.circleci/config.yml) runs [full validation](../../Tools/README.md#continuous-integration) for PRs targeting main directly, every main push and [manual requests](../../Tools/README.md#manual-full-validation). Only the fresh PR result counts toward merging. [Upper stacked PRs](../../Tools/README.md#stacked-pull-requests) get guidance and lint.
 
-[GitHub Actions](../../.github/workflows/ci.yml) runs models and Python/web lint on Linux. The remaining lint, tool suites, architecture checks and Mac host tests use `xcode-27`. The required **Tool Tests** result includes the Linux models.
+Linux runs the models, Python and web lint, lint rule tests and final verification. Macs run the other lint, architecture, tools, host, browser and iOS checks. See [the build handoff](../../Tools/README.md#native-handoff-on-circleci) for simulator workers and coverage diagnostics. A [daily schedule](../../Tools/README.md#daily-where-audience-builds) compiles **Where Beta** and **Where App Store** independently of validation.
 
-[CircleCI](../../.circleci/config.yml) runs all web and iOS checks inside **iOS CI**. See [the build handoff](../../Tools/README.md#native-handoff-on-circleci) for simulator workers and coverage diagnostics. A [daily schedule](../../Tools/README.md#daily-where-audience-builds) compiles **Where Beta** and **Where App Store** independently of validation.
-
-PRs with `NO-CI` in their title skip both CI systems.
+PRs with `NO-CI` in their title skip PR validation.
 Use this marker only for prototypes and exploratory work. The marker does not
-skip pushes to `main` or manual CircleCI full-gate runs. See the
+skip pushes to `main` or manual validation. See the
 [`running-tests`](../skills/running-tests/SKILL.md) skill for simulator
 setup and the full validation recipe.
 

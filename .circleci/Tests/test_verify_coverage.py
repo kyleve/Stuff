@@ -78,7 +78,7 @@ class VerificationTests(unittest.TestCase):
 
     def test_full_command_rejects_an_empty_provider_list_after_native_success(self):
         with (
-            patch.object(sys, "argv", ["verify_coverage.py", "full"]),
+            patch.object(sys, "argv", ["verify_coverage.py", "verify"]),
             patch.dict(
                 coverage.os.environ,
                 CIRCLE_WORKFLOW_ID="workflow",

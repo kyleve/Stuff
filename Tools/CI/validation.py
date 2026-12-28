@@ -28,7 +28,9 @@ GUARDS = {
         "test_circleci_event_matrix",
         "test_conditional_host_checks",
         "test_both_controllers_check_the_same_generated_source_without_fallback",
-        "test_one_required_workflow_covers_web_and_all_native_workers",
+        "test_native_jobs_cover_both_schemes_and_all_workers",
+        "test_checkout_accepts_only_the_expected_merge_or_exact_push",
+        "test_upper_lint_rejects_moved_merges_and_old_attempts",
     )
 }
 

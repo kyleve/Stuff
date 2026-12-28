@@ -18,7 +18,7 @@ For a PR targeting `main`, the proposal is one required CircleCI result for full
 
 ![Proposed Fast layout. Seven independent jobs start alongside one iOS build. Units and snapshots share its products. A Linux verifier checks all five worker reports. The full result requires every job.](illustrations/ci-fast-layout.svg)
 
-**One workflow simplifies ownership.** Today [Actions combines models and repository tools](../../.github/workflows/ci.yml#L117-L133) using [`needs`](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#needs-context), which reads jobs in the same workflow. In [the timed Fast runs](ci-layout-results.md#can-one-result-cover-validation) Actions instead combined models and web lint. Each run still needed a separate CircleCI result. Moving both Linux jobs puts the whole attempt in one place. The owner chose consolidation for simplicity. We have no measured speedup from moving Linux.
+**One workflow simplifies ownership.** Today [Actions combines models and repository tools](https://github.com/kyleve/Stuff/blob/39338bebf47b0b0d2fac86980e85782188283977/.github/workflows/ci.yml#L117-L133) using [`needs`](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#needs-context), which reads jobs in the same workflow. In [the timed Fast runs](ci-layout-results.md#can-one-result-cover-validation) Actions instead combined models and web lint. Each run still needed a separate CircleCI result. Moving both Linux jobs puts the whole attempt in one place. The owner chose consolidation for simplicity. We have no measured speedup from moving Linux.
 
 ### Where does each required check go?
 
@@ -26,18 +26,18 @@ The left column lists the six names required on `main` on December 28. GitHub Ac
 
 | Required today | CircleCI jobs in the proposed full run | What must pass |
 | --- | --- | --- |
-| [Lint & Formatting](../../.github/workflows/ci.yml#L24-L47) | Mac lint | Guidance, Ruby imports, ShellCheck, SwiftFormat, SF Symbols, string catalogs and attribution. |
-| [Web Checks & Tests](../../.github/workflows/ci.yml#L49-L66) | Python and web lint · Linux | `npm run lint` and the separate rule tests in `npm run test:lint`. |
-| [Tool Tests](../../.github/workflows/ci.yml#L68-L133) | Repository tools · Mac, TLA+ models · Linux | Both jobs. Models run `./tla-check`. Tools cover direct Swift imports, Python including offline Pages, Fastlane, the installed catalog, RegionKit resources and GIS, CircleCI helpers and the shard plan. |
-| [Bumper Bowling](../../.github/workflows/ci.yml#L135-L159) | Bumper · Mac | Validate configuration, test rules and enforce them on the source. |
-| [Build & Test (macOS)](../../.github/workflows/ci.yml#L161-L235) | Mac host tests | CreditKit, Where backup upgrades, macros, both unsigned controller checks and each applicable Mr Review check. |
-| [iOS CI - 5f599fdc](../../.circleci/config.yml#L619-L643) | Website tests · Mac, Build iOS tests · Mac, Unit tests · Mac, Snapshot tests · Mac, iOS coverage · Linux | [All sites](#what-proves-the-web-checks-survived) and [all native bundles](../../Tools/README.md#native-handoff-on-circleci), including grouped suites. The worker for new snapshot suites (intake) must report even when it has no tests. |
+| [Lint & Formatting](https://github.com/kyleve/Stuff/blob/39338bebf47b0b0d2fac86980e85782188283977/.github/workflows/ci.yml#L24-L47) | Mac lint | Guidance, Ruby imports, ShellCheck, SwiftFormat, SF Symbols, string catalogs and attribution. |
+| [Web Checks & Tests](https://github.com/kyleve/Stuff/blob/39338bebf47b0b0d2fac86980e85782188283977/.github/workflows/ci.yml#L49-L66) | Python and web lint · Linux | `npm run lint` and the separate rule tests in `npm run test:lint`. |
+| [Tool Tests](https://github.com/kyleve/Stuff/blob/39338bebf47b0b0d2fac86980e85782188283977/.github/workflows/ci.yml#L68-L133) | Repository tools · Mac, TLA+ models · Linux | Both jobs. Models run `./tla-check`. Tools cover direct Swift imports, Python including offline Pages, Fastlane, the installed catalog, RegionKit resources and GIS, CircleCI helpers and the shard plan. |
+| [Bumper Bowling](https://github.com/kyleve/Stuff/blob/39338bebf47b0b0d2fac86980e85782188283977/.github/workflows/ci.yml#L135-L159) | Bumper · Mac | Validate configuration, test rules and enforce them on the source. |
+| [Build & Test (macOS)](https://github.com/kyleve/Stuff/blob/39338bebf47b0b0d2fac86980e85782188283977/.github/workflows/ci.yml#L161-L235) | Mac host tests | CreditKit, Where backup upgrades, macros, both unsigned controller checks and each applicable Mr Review check. |
+| [iOS CI - 5f599fdc](https://github.com/kyleve/Stuff/blob/bf4089dbf289829bc2cc33369c0bf60bfdeacd80/.circleci/config.yml#L619-L643) | Website tests · Mac, Build iOS tests · Mac, Unit tests · Mac, Snapshot tests · Mac, iOS coverage · Linux | [All sites](#what-proves-the-web-checks-survived) and [all native bundles](../../Tools/README.md#native-handoff-on-circleci), including grouped suites. The worker for new snapshot suites (intake) must report even when it has no tests. |
 
-Keep the [Swift layout and implicit dependency checks](../../.circleci/config.yml#L149-L155) on the builder. It [builds both iOS schemes once](../../.circleci/config.yml#L451-L499). The unit worker also compares the compiled snapshot suites against the inventory. A missing suite must fail even if every assigned test passes.
+Keep the [Swift layout and implicit dependency checks](https://github.com/kyleve/Stuff/blob/bf4089dbf289829bc2cc33369c0bf60bfdeacd80/.circleci/config.yml#L149-L155) on the builder. It [builds both iOS schemes once](https://github.com/kyleve/Stuff/blob/bf4089dbf289829bc2cc33369c0bf60bfdeacd80/.circleci/config.yml#L451-L499). The unit worker also compares the compiled snapshot suites against the inventory. A missing suite must fail even if every assigned test passes.
 
-There are two `Web Checks & Tests` jobs today. The Actions job lints code. The [CircleCI job](../../.circleci/config.yml#L350-L361) runs website tests inside the required iOS workflow. Give each a descriptive name so a passing lint cannot be confused with passing browsers.
+There are two `Web Checks & Tests` jobs today. The Actions job lints code. The [CircleCI job](https://github.com/kyleve/Stuff/blob/bf4089dbf289829bc2cc33369c0bf60bfdeacd80/.circleci/config.yml#L350-L361) runs website tests inside the required iOS workflow. Give each a descriptive name so a passing lint cannot be confused with passing browsers.
 
-Counting 11 green jobs would miss an omitted command inside one job. For instance, a host job can still be green with one controller missing. The [current iOS verifier](../../.circleci/verify_coverage.py#L22-L40) owns native inventory. Its success alone says nothing about models, tools or websites.
+Counting 11 green jobs would miss an omitted command inside one job. For instance, a host job can still be green with one controller missing. The [current iOS verifier](https://github.com/kyleve/Stuff/blob/bf4089dbf289829bc2cc33369c0bf60bfdeacd80/.circleci/verify_coverage.py#L22-L40) owns native inventory. Its success alone says nothing about models, tools or websites.
 
 ## What does each event need?
 
@@ -52,7 +52,7 @@ Keep the [existing event policy](01-run-every-test.md#how-it-works). Each run mu
 | Explicit full run | Run Fast on the selected revision. | Manual evidence only, even when the selected SHA matches an open PR head. |
 | Release or schedule | Keep distribution, Pages, Flyover and audience builds on their existing trusted paths. | No validation credit. No release credentials, writes or shared release products in validation. |
 
-**Reuse the two lint definitions** in the upper and full workflows. A new string catalog check should need one change. Running [all of `./lint`](../../Tools/lint.py#L17-L40) on an upper PR would also run architecture and workspace checks. Keep the lint rule tests a separate full-only step.
+**Reuse the two lint definitions** in the upper and full workflows. A new string catalog check should need one change. Running [all of `./lint`](https://github.com/kyleve/Stuff/blob/bf4089dbf289829bc2cc33369c0bf60bfdeacd80/Tools/lint.py#L17-L40) on an upper PR would also run architecture and workspace checks. Keep the lint rule tests a separate full-only step.
 
 ### Why does promotion need a rehearsal?
 
@@ -60,7 +60,7 @@ Keep the [existing event policy](01-run-every-test.md#how-it-works). Each run mu
 
 [GitHub applies the stack base’s requirements to each PR](https://docs.github.com/en/pull-requests/reference/stacked-pull-requests). A lint result cannot be used as a successful full result. [A conditional Actions job may count as successful when skipped](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks). Keep the original jobs running under their original names while rehearsing distinct candidate results.
 
-[Both observed upper merges](ci-observations.md#two-upper-runs-on-820) had a first parent combining main and the immediate base. CircleCI supplied the immediate base alone. [The current two-parent check](../../.circleci/config.yml#L78-L92) would reject both. The rehearsal keeps upper lint on Actions while [07a](07a-ci-migration.md#which-tree-should-lint-use) verifies the stack relationship. Do not bypass the check or infer a promotion from a branch name.
+[Both observed upper merges](ci-observations.md#two-upper-runs-on-820) had a first parent combining main and the immediate base. CircleCI supplied the immediate base alone. [The current two-parent check](https://github.com/kyleve/Stuff/blob/bf4089dbf289829bc2cc33369c0bf60bfdeacd80/.circleci/config.yml#L78-L92) would reject both. The rehearsal keeps upper lint on Actions while [07a](07a-ci-migration.md#which-tree-should-lint-use) verifies the stack relationship. Do not bypass the check or infer a promotion from a branch name.
 
 The [CircleCI trigger list](https://circleci.com/docs/guides/orchestrate/github-trigger-event-options/) alone does not establish delivery when only the base changes. The original rehearsal called for observing a real promotion, including a prior manual success on the same head, before the switch. Leave [Q-13](README.md#questions-and-resolutions) open for trigger, name and app verification.
 
@@ -107,9 +107,9 @@ The [Linux probes](ci-layout-results.md#which-tool-checks-need-a-mac) identified
 
 ### How do we know the host checks came across?
 
-[CreditKit attribution, Where backup upgrades and Periscope macros](../../.github/workflows/ci.yml#L171-L178) have separate commands. Keep each visible. Check Mr Review’s API and Catalyst app independently when present. Neither was present for the comparison.
+[CreditKit attribution, Where backup upgrades and Periscope macros](https://github.com/kyleve/Stuff/blob/39338bebf47b0b0d2fac86980e85782188283977/.github/workflows/ci.yml#L171-L178) have separate commands. Keep each visible. Check Mr Review’s API and Catalyst app independently when present. Neither was present for the comparison.
 
-For a PR, run the host suites on the merge. For the [two unsigned probes](../../.github/workflows/ci.yml#L191-L219), generate the project from the exact PR head. Check it with main’s deployed controller and the proposed controller from the head. For main and manual runs the tested source is the pushed or selected commit. Identify both controller revisions. Only trusted distribution may sign.
+For a PR, run the host suites on the merge. For the [two unsigned probes](https://github.com/kyleve/Stuff/blob/39338bebf47b0b0d2fac86980e85782188283977/.github/workflows/ci.yml#L191-L219), generate the project from the exact PR head. Check it with main’s deployed controller and the proposed controller from the head. For main and manual runs the tested source is the pushed or selected commit. Identify both controller revisions. Only trusted distribution may sign.
 
 [07.3](ci-layout-results.md#what-could-incorrectly-turn-a-check-green) exercised separate failures in CreditKit, backups, macros and the two controller checks. It also found a failure path that lost two crash files. Keep the directory copy and require a real hosted download in [07a](07a-ci-migration.md#what-has-to-fail-on-both-sides).
 
@@ -125,7 +125,7 @@ A full pass needs the expected commands, cases and outcomes on the right source 
 
 **Retries.** A new PR push can supersede older work. Rerunning an older attempt cannot cancel or replace newer results. Keep main and manual attempts independent. For merge approval, require one complete attempt with a matching build and worker evidence. Start over if that cannot be proven. A targeted diagnostic rerun cannot complete the old evidence.
 
-**Costs.** Count every started attempt, including failures and cancellations. The [weekly collector](../../Tools/Reports/ci_cost_circleci.py#L176-L210) filters by name and expects `iOS CI`. [Renaming just a failed attempt](ci-schedule-results.md#would-the-report-catch-a-missing-failure) hid 11,516 credits in replay. Account for upper lint separately so a quick lint pass cannot improve the reported full-run time.
+**Costs.** Count every started attempt, including failures and cancellations. The [weekly collector](https://github.com/kyleve/Stuff/blob/bf4089dbf289829bc2cc33369c0bf60bfdeacd80/Tools/Reports/ci_cost_circleci.py#L176-L210) filters by name and expects `iOS CI`. [Renaming just a failed attempt](ci-schedule-results.md#would-the-report-catch-a-missing-failure) hid 11,516 credits in replay. Account for upper lint separately so a quick lint pass cannot improve the reported full-run time.
 
 [07.4’s retry estimate](ci-schedule-results.md#what-happens-to-the-bill-when-a-run-stops) restarted the CircleCI workflow and reused passing GitHub checks. Restarting the proposed workflow would repeat Linux lint and models too. Measure that cost in [07a](07a-ci-migration.md#would-the-weekly-report-notice-a-lost-job).
 
@@ -166,7 +166,7 @@ December 28, 2026. At [`f1c317d9c`](https://github.com/kyleve/Stuff/tree/f1c317d
 
 ## Refinement trigger and resume point
 
-The schedule, validation provider and [bottom-up merge policy](#why-does-promotion-need-a-rehearsal) are settled. Next, refine [07a](07a-ci-migration.md#refinement-trigger-and-resume-point) with the owner. Use the job map to design a rehearsal and decide how to detect omitted results independently. Leave the old gates in place. [08](08-affected-checks.md#would-a-smaller-run-help) needs a verified full-run baseline.
+The schedule, validation provider and [bottom-up merge policy](#why-does-promotion-need-a-rehearsal) are settled. [07a](07a-ci-migration.md#outcome) records the rehearsal and the checks for omitted results. Follow its [owner handoff](07a-ci-migration.md#how-do-we-switch-required-checks) before retiring the six requirements. [08](08-affected-checks.md#would-a-smaller-run-help) needs a verified full-run baseline.
 
 ## Outcome
 

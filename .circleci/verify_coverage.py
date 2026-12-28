@@ -1,4 +1,4 @@
-"""Match the current build's JUnit files against all native bundles and snapshot suites."""
+"""Stage native reports and verify every required job against the current workflow."""
 
 import argparse
 import hashlib
@@ -125,27 +125,26 @@ def verify(root, build, commit, workflow):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("units", "snapshots", "verify", "full"))
+    parser.add_argument("command", choices=("units", "snapshots", "verify"))
     args = parser.parse_args()
     root = repository_root(__file__)
     build = root / "ci-test-build"
-    if args.command in ("verify", "full"):
+    if args.command == "verify":
         commit = subprocess.check_output(
             ["git", "rev-parse", "HEAD"], cwd=root, text=True
         ).strip()
         workflow = os.environ["CIRCLE_WORKFLOW_ID"]
         native = verify(root, build, commit, workflow)
-        if args.command == "full":
-            validation.verify(
-                build / "checks",
-                validation.jobs(workflow),
-                native,
-                workflow=workflow,
-                verifier=os.environ["CIRCLE_WORKFLOW_JOB_ID"],
-                commit=commit,
-                config=os.environ["VALIDATION_CONFIG_SHA"],
-                event=os.environ["VALIDATION_EVENT"],
-            )
+        validation.verify(
+            build / "checks",
+            validation.jobs(workflow),
+            native,
+            workflow=workflow,
+            verifier=os.environ["CIRCLE_WORKFLOW_JOB_ID"],
+            commit=commit,
+            config=os.environ["VALIDATION_CONFIG_SHA"],
+            event=os.environ["VALIDATION_EVENT"],
+        )
         return
     job = os.environ["CIRCLE_WORKFLOW_JOB_ID"]
     if args.command == "units":

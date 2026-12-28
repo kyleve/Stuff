@@ -58,7 +58,7 @@ def verify(event, fetch=read, parents=history):
         data["number"] != stack["number"]
         or data["id"] != stack["id"]
         or data["base"]["ref"] != "main"
-        or not data["open"]
+        or data["open"] is not True
     ):
         raise ValueError("Unexpected GitHub stack")
 

@@ -165,7 +165,7 @@ def pr_summary(start, checks):
             f"across {latest.count:,} checks on {len(latest.runs):,} PRs."
         )
     else:
-        headline = "No PR checks ran this week."
+        headline = "No full PR checks were recorded this week."
     rows = [
         headline,
         "",

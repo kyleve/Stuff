@@ -71,8 +71,8 @@ class ValidationTests(unittest.TestCase):
             with self.subTest(name), self.assertRaises(ValueError):
                 self.verify(
                     [
-                        dict(item, **changes) if item == self.items[name] else item
-                        for item in items
+                        dict(item, **changes) if role == name else item
+                        for role, item in self.items.items()
                     ]
                 )
         for incomplete in (items[1:], items + [items[0]]):
@@ -80,7 +80,8 @@ class ValidationTests(unittest.TestCase):
                 self.verify(incomplete)
 
     def test_green_jobs_still_need_a_passing_guard_and_both_controllers(self):
-        self.passed.write_text("[]")
+        incomplete = sorted(validation.GUARDS)[1:] + ["other.passing.case"]
+        self.passed.write_text(json.dumps(incomplete))
         with self.assertRaisesRegex(ValueError, "configuration check"):
             self.verify(self.items.values())
         self.passed.write_text(json.dumps(sorted(validation.GUARDS)))

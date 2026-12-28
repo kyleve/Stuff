@@ -47,8 +47,8 @@ Fixes:
 - Running from the **Xcode GUI**: open the project in the matching stable Xcode (the GUI uses its *own* bundled SDK, regardless of `xcode-select`).
 - Running CLI builds (`tuist` / `./xcode`): point the command-line tools at it — `sudo xcode-select -s /Applications/Xcode.app`.
 
-CI is unaffected.
-It runs the iOS-simulator `Stuff-iOS-FullTests` scheme on the `xcode-27` image and never launches the Catalyst app, so the build-SDK / running-OS skew above does not apply there.
+[CircleCI’s iOS workers](../../../../Tools/README.md#native-handoff-on-circleci) run `Stuff-iOS-FullTests` on the simulator.
+They never launch RegionViewer on Mac Catalyst, so this SDK mismatch does not affect validation.
 
 ## How it works
 

@@ -120,7 +120,7 @@ From the root, extend and rerun the [01 checks](01-reader.md#acceptance-and-veri
 
 Inspect the new log and Git diff without running the reader. Ask whether a maintainer can find each reason and original source. Keep unadopted series readable and validator fixtures outside `Plans/`.
 
-Run the same Swift validation rules in the CLI and a lightweight history check. Build the validator separately from the Apple app graph with a pinned Linux toolchain. Measure a cold run against the [classification job](../../.github/workflows/ci.yml) budget. Prefer classification if it fits. Repeat validation with the necessary history in required fallback lint so classification failure cannot hide an invalid revision.
+Run the same Swift validation rules in the CLI and a lightweight history check. Build the validator separately from the Apple app graph with a pinned Linux toolchain. Measure a cold run against the [classification job](https://github.com/kyleve/Stuff/blob/39338bebf47b0b0d2fac86980e85782188283977/.github/workflows/ci.yml) budget. Prefer classification if it fits. Repeat validation with the necessary history in required fallback lint so classification failure cannot hide an invalid revision.
 
 If a separate required job is necessary, update the [job catalog](../../Tools/ci-validation-jobs.json), [Actions evidence matcher](../../Tools/ci_actions_evidence.py) and [merge validation](../../Tools/ci_merge_validation.py) together. The matcher currently requires the exact job set and uniform worker results. Track the new always-required success separately from workers that skip documentation. Require it on the matching run and attempt. A missing, skipped or failed validation cannot justify reuse on main.
 

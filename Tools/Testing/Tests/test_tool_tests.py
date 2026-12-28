@@ -114,7 +114,19 @@ class ToolDiscoveryTests(unittest.TestCase):
         self.write(path, PYTHON.replace("print(__name__)", "self.fail('broken')"))
         self.command("--report", report, error="broken")
         self.assertFalse(report.exists())
-        self.write(path, PYTHON)
+        self.write(
+            path,
+            PYTHON
+            + """
+    @unittest.skip("unavailable")
+    def test_skip(self):
+        pass
+
+    @unittest.expectedFailure
+    def test_known_failure(self):
+        self.fail()
+""",
+        )
         self.command("--report", report)
         self.assertEqual(
             json.loads(report.read_text()),

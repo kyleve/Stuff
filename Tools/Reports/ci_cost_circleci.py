@@ -95,7 +95,7 @@ def _workflows(start, end, project, pipelines):
             ):
                 raise ValueError(f"Invalid CircleCI workflow run {run_id}")
             seen.add(run_id)
-            has_validation |= name in (NATIVE, FULL)
+            has_validation |= name == NATIVE or name in VALIDATION_EVENTS
             yield created.date(), name, credits, status, run_id
     if not has_validation:
         raise ValueError("Missing CircleCI validation history")

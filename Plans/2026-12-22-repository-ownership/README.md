@@ -181,7 +181,7 @@ I checked three artifacts from `29170c11c` on December 22. [GitHub classificatio
 
 ### Why move the selected web work?
 
-At [5dca58946](https://github.com/kyleve/Stuff/tree/5dca58946130b826c4caa71f9badb9e74549995a) the [GitHub job](../../.github/workflows/ci.yml) runs Flyover browsers and all three sites’ type checks and units even for a WhereCore edit. Selecting the right sites first avoids paying for that work. For the checks that remain, the owner chose CircleCI macOS for its speed and compatibility with the existing references.
+At [5dca58946](https://github.com/kyleve/Stuff/tree/5dca58946130b826c4caa71f9badb9e74549995a) the [GitHub job](https://github.com/kyleve/Stuff/blob/39338bebf47b0b0d2fac86980e85782188283977/.github/workflows/ci.yml) runs Flyover browsers and all three sites’ type checks and units even for a WhereCore edit. Selecting the right sites first avoids paying for that work. For the checks that remain, the owner chose CircleCI macOS for its speed and compatibility with the existing references.
 
 On December 22 we measured one full web job per runner on the same tree. All covered the same three workspaces, 141 unit tests and 364 browser cases, including five expected skips. Times include setup through verification and exclude queueing and upstream selection. Each block below represents about 30 seconds.
 

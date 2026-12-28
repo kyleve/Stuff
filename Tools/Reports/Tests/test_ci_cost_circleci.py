@@ -82,9 +82,17 @@ class CircleCICostTests(unittest.TestCase):
             self.assertEqual(parse_qs(url.query)["end-date"], ["2026-12-21T00:00:00Z"])
 
     def test_history_after_workflow_consolidation(self):
-        for name in ("iOS CI", "PR validation"):
-            rows, _ = self.read(page({"name": name}), page(self.setup))
-            self.assertEqual(rows[0][1], name)
+        # A quiet window can have validation charges without a bottom PR.
+        for name in (
+            "iOS CI",
+            "PR validation",
+            "Upper lint",
+            "Manual validation",
+            "Main validation",
+        ):
+            with self.subTest(name=name):
+                rows, _ = self.read(page({"name": name}), page(self.setup))
+                self.assertEqual(rows[0][1], name)
 
     def test_terminal_provider_errors_still_count(self):
         for status in ("error", "unauthorized"):

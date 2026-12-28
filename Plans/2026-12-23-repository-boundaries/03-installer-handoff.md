@@ -90,7 +90,7 @@ Local servers also serve synthetic installation URLs. In `preview`, join the ins
 
 ### 4. Prove CI actually exercises both paths
 
-Install the site pins on the web worker, native fixture builder and Pages path. Extend both the web worker’s Node-only tool filter and its install command. Preserve minimal-PATH lookup for Xcode using [the existing mise resolver](../../Tools/Web/astro_site.py). Keep the [Repository tools → Tool Tests](../../.github/workflows/ci.yml) dependency. Add explicit installed-package discovery there. [Existing discovery](../../Tools/repository.py) only sees `Tools/<group>/Tests` and would silently miss the new suite. Require at least one passing case through [the repository runner](../../Tools/Testing/run_unittests.py). Keep the existing suites, controller checks, providers and full validation policy.
+Install the site pins on the web worker, native fixture builder and Pages path. Extend both the web worker’s Node-only tool filter and its install command. Preserve minimal-PATH lookup for Xcode using [the existing mise resolver](../../Tools/Web/astro_site.py). Keep the [Repository tools → Tool Tests](https://github.com/kyleve/Stuff/blob/39338bebf47b0b0d2fac86980e85782188283977/.github/workflows/ci.yml) dependency. Add explicit installed-package discovery there. [Existing discovery](../../Tools/repository.py) only sees `Tools/<group>/Tests` and would silently miss the new suite. Require at least one passing case through [the repository runner](../../Tools/Testing/run_unittests.py). Keep the existing suites, controller checks, providers and full validation policy.
 
 ## Acceptance and verification
 

@@ -64,15 +64,16 @@ it.
   continue rebasing the remaining upstack branches. Do not bury fixes for a
   lower PR in the stack head.
 - Run focused behavior checks while repairing individual slices, then run the
-  complete affected test and lint set at the stack tip. The tip contains every
-  slice and is the final integration proof.
+  complete affected test and lint set at the stack tip. The tip combines all slices for local checks.
+  Each PR still needs its own full CI result when it reaches the bottom.
 - Push the complete rewritten chain with `gh stack push`, then re-read every PR
   and verify its base branch, remote head SHA, and `mergeable` value. Return the
   checkout to the branch the user was reviewing when practical.
-- Merge through `gh stack merge <stack-or-PR> --yes`, never `gh pr merge`.
-  Passing a PR merges that PR plus every unmerged slice below it. Passing a
-  stack number merges the whole stack. The operation is all-or-nothing unless
-  the base uses a merge queue, in which case GitHub queues the selected stack.
+- When authorized, merge only the current **bottom PR**. Immediately before each merge,
+  [verify fresh PR validation](../../../../Tools/README.md#stacked-pull-requests) against
+  main and the proposed merge. Use `gh stack merge <bottom-PR-number> --yes`.
+  The command includes all lower PRs and interprets a stack number as the whole stack.
+  Confirm the number identifies the intended PR. Recheck the new bottom after promotion.
 
 `gh stack push` and `submit` are not atomic. Some branch or PR updates can land
 before a later lease or API failure. Re-run after fixing the rejected slice and
@@ -86,5 +87,5 @@ GitHub commonly reports an otherwise mergeable upstack PR as `BLOCKED` while
 its parent PR or required checks are pending. Distinguish that expected
 downstack dependency from `CONFLICTING` / `DIRTY`, failed checks, or an
 unexpected base before reporting the repair complete. Cancelled superseded
-workflow runs immediately after a stacked force-push are also expected. Assess
-the newest run for each head SHA.
+workflow runs immediately after a stacked force-push are also expected. Check
+the event and merge too. Promotion can leave the head SHA unchanged.

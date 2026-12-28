@@ -42,7 +42,10 @@ class StackTests(unittest.TestCase):
             layer(3, "lower", "topic"),
             layer(4, "topic", "unrelated"),
         ]
-        self.stack = dict(stack, open=True, pull_requests=self.layers)
+        # Only the PR response includes the main commit in stack.base.
+        self.stack = dict(
+            stack, base={"ref": "main"}, open=True, pull_requests=self.layers
+        )
         self.history = ["top bottom topic-tip", "bottom main-tip lower-tip"]
 
     def verify(self):
@@ -67,6 +70,12 @@ class StackTests(unittest.TestCase):
         for layers in (original[2:], original + [original[2]]):
             self.stack["pull_requests"] = layers
             with self.assertRaises(ValueError):
+                self.verify()
+
+    def test_requires_an_explicitly_open_stack(self):
+        for value in (False, "false"):
+            self.stack["open"] = value
+            with self.subTest(value=value), self.assertRaises(ValueError):
                 self.verify()
 
     def test_rejects_a_moved_base_even_when_the_merge_matches(self):

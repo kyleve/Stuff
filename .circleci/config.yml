@@ -462,6 +462,23 @@ jobs:
       MISE_ENABLE_TOOLS: node,ruff,python,uv
     steps:
       - prepare_linux_checks
+      - unless:
+          condition: << parameters.full >>
+          steps:
+            - attach_workspace:
+                at: /tmp/upper
+            - run:
+                name: Require the same proposed merge as Mac lint
+                environment:
+                  CONFIG_SHA: << pipeline.config.sha >>
+                command: |
+                  set -eu
+                  read -r workflow job tested config < /tmp/upper/checks/lint-mac
+                  current="$(git --no-replace-objects rev-parse HEAD)"
+                  if [[ "$workflow" != "$CIRCLE_WORKFLOW_ID" || -z "$job" || "$tested" != "$current" || "$config" != "$CONFIG_SHA" ]]; then
+                    echo "Upper lint has two different checkouts or attempts. Push again." >&2
+                    exit 1
+                  fi
       - run: mise install node ruff python uv
       - run: mise exec -- npm ci
       - check:
@@ -639,7 +656,7 @@ jobs:
           at: ci-test-build
       - run:
           name: Match completed jobs and native reports to this workflow
-          command: timeout 90s python3 .circleci/verify_coverage.py full
+          command: timeout 90s python3 .circleci/verify_coverage.py verify
 
   test-web:
     executor: m4-pro-medium
@@ -784,12 +801,14 @@ jobs:
           output_directory: test-results-ios
           scheme: Stuff-iOS-FullTests
       - run:
-          name: Compare compiled snapshot suites with the full inventory
+          name: Enumerate compiled snapshot suites
           command: |
             ./test --snapshots --shared --os 27.2 \
               --test-artifacts "$CIRCLE_WORKING_DIRECTORY/ci-test-build" \
               --enumerate-suites "$TEST_WORKDIR/suites.txt"
-            ./snapshot-shards compare-enumeration --enumeration "$TEST_WORKDIR/suites.txt"
+      - run:
+          name: Compare compiled snapshot suites with the full inventory
+          command: ./snapshot-shards compare-enumeration --enumeration "$TEST_WORKDIR/suites.txt"
       - publish_results:
           worker: units
       - collect_diagnostics:
@@ -891,18 +910,6 @@ jobs:
           artifact_name: snapshots
           include_snapshot_images: true
 
-  verify-coverage:
-    executor: linux
-    environment:
-      GIT_LFS_SKIP_SMUDGE: "1"
-    steps:
-      - checkout_without_lfs
-      - attach_workspace:
-          at: ci-test-build
-      - run:
-          name: Require actual results for every bundle and snapshot suite
-          command: python3 .circleci/verify_coverage.py verify
-
 workflows:
   "Flyover Export":
     when: >-
@@ -914,36 +921,9 @@ workflows:
       - export-flyover:
           name: Export Flyover
 
-  "iOS CI":
-    when: >-
-      (pipeline.event.name == "api" and pipeline.parameters.manual_full_gate == "true") or
-      (pipeline.event.name == "push" and pipeline.git.branch == "main") or
-      (pipeline.event.name == "pull_request" and
-      pipeline.event.github.pull_request.base.ref == "main" and
-      not (pipeline.event.github.pull_request.title matches /.*[Nn][Oo]-[Cc][Ii].*/))
-    jobs:
-      - test-web:
-          name: Web Checks & Tests
-      - build-ios-tests:
-          name: Build iOS Tests
-      - test-ios:
-          name: Build & Test (iOS)
-          requires:
-            - Build iOS Tests
-      - snapshot:
-          name: Snapshot Tests (iOS)
-          requires:
-            - Build iOS Tests
-      - verify-coverage:
-          name: Verify iOS coverage
-          requires:
-            - Build & Test (iOS)
-            - Snapshot Tests (iOS)
-
   "PR validation":
     when: >-
       pipeline.event.name == "pull_request" and
-      pipeline.git.branch == "codex/normalize-app-and-test-layout" and
       pipeline.event.github.pull_request.base.ref == "main" and
       not (pipeline.event.github.pull_request.title matches /.*[Nn][Oo]-[Cc][Ii].*/)
     # GitHub also receives a status per job. Manual and PR runs can
@@ -984,6 +964,31 @@ workflows:
             - *build-ios-tests
             - *test-ios
             - *snapshot
+
+  "Main validation":
+    when: pipeline.event.name == "push" and pipeline.git.branch == "main"
+    jobs: *full
+
+  "Manual validation":
+    when: >-
+      pipeline.event.name == "api" and
+      pipeline.parameters.manual_full_gate == "true" and
+      pipeline.parameters.installer_archive == "false" and
+      pipeline.parameters.flyover_export == "false"
+    jobs: *full
+
+  "Upper lint":
+    when: >-
+      pipeline.event.name == "pull_request" and
+      pipeline.event.github.pull_request.base.ref != "main" and
+      not (pipeline.event.github.pull_request.title matches /.*[Nn][Oo]-[Cc][Ii].*/)
+    jobs:
+      - lint-mac:
+          name: lint-mac (upper)
+      - lint-web:
+          name: lint-web (upper)
+          full: false
+          requires: [lint-mac (upper)]
 
   "Daily Where Audiences":
     when: >-
