@@ -7,6 +7,8 @@ import { canarsieWall, trackWall } from './canarsie.ts';
 import { pierWall } from './bushwick.ts';
 import { dualArea, dualWall } from './dual.ts';
 import { indSquare, passagePitch, wallTile, type Wall, type WallContext, type WallSubject } from './geometry.ts';
+import { isMidtownWall } from './midtown-catalog.ts';
+import { midtownWall } from './midtown.ts';
 import { lowerLevel } from './lower-level.ts';
 import { expressWall } from './express.ts';
 import { fifthAvenue } from './fifth.ts';
@@ -49,6 +51,7 @@ function isOriginal(id: string): id is OriginalWall {
 export function stationWall(design: Design, subject: WallSubject): Wall {
     const id = backgroundFor(design);
     const { bounds } = subject;
+    if (isMidtownWall(id)) return midtownWall(id, design, subject);
     if (isEighthWall(id)) return eighthWall(id, subject);
     if (isMuseumWall(id)) return museumWall(id, subject);
     if (isTrackWall(id)) return trackWall(id, subject);

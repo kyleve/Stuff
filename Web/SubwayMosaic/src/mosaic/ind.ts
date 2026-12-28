@@ -47,8 +47,12 @@ function fitsSurround(shape: Polygon) {
     return turns.every(cross => cross > .04) || turns.every(cross => cross < -.04);
 }
 
-export function indGlyph(ch: string, seed: number, finishType: 'standard' | 'eighth' | 'harlem' | 'concourse' | 'tablet' | 'unruled' | 'print' = 'standard'): Glyph {
-    const eighth = finishType === 'eighth' || finishType === 'harlem';
+type Finish = 'standard' | 'eighth' | 'harlem' | 'midtown' | 'fourteenth' | 'concourse' | 'tablet' | 'unruled' | 'print';
+
+export function indGlyph(ch: string, seed: number, finishType: Finish = 'standard'): Glyph {
+    const midtown = finishType === 'midtown';
+    const fourteenth = finishType === 'fourteenth';
+    const eighth = finishType === 'eighth' || finishType === 'harlem' || midtown || fourteenth;
     const concourse = finishType === 'concourse';
     const pieces: Polygon[] = [];
     const surround: Polygon[] = [];
@@ -194,6 +198,14 @@ export function indGlyph(ch: string, seed: number, finishType: 'standard' | 'eig
             bend(5, [4, 5.7, 6, 5.7], [4, 6.4, 6, 7.6], [2.8, 6.4, 3, 8.8], [1, 5.5, 0, 7.2], 2);
             block(7, 0, 6, 2);
             block(9, 2, 2, 6);
+        } else if (ch === 'TH' && fourteenth) {
+            block(0, 0, 6, 2);
+            block(2, 2, 2, 4);
+            block(7, 0, 2, 6);
+            block(9, 2, 1, 2);
+            block(10, 0, 2, 6);
+            block(0, 7, 12, 2);
+            return finish(12);
         } else if (ch === 'TH' && finishType === 'harlem') {
             // The 116 and 135 Street underlines run across sixteen
             // pieces. Both verticals of H stay two pieces thick.
@@ -231,7 +243,9 @@ export function indGlyph(ch: string, seed: number, finishType: 'standard' | 'eig
         }
         // The 46 St underline starts one square inside the T and sits
         // close to the suffix. Preserve the older cuts in saved designs.
-        if (concourse || eighth) block(0, 9, 13, 2);
+        if (midtown && ch === 'TH') block(1, 9, 12, 2);
+        else if (midtown && ch === 'RD') block(0, 10, 13, 2);
+        else if (concourse || eighth) block(0, 9, 13, 2);
         else if (finishType === 'tablet') block(1, 9, 12, 2);
         else if (finishType !== 'unruled') block(0, 10, 13, 2);
         return finish(13);
@@ -315,6 +329,24 @@ export function indGlyph(ch: string, seed: number, finishType: 'standard' | 'eig
             bowl(0, 10);
             return finish(ch === 'P' ? 11 : 12);
         case 'S':
+            if (fourteenth) {
+                // Two nearly circular turns share the middle three tiles.
+                // https://commons.wikimedia.org/wiki/File:14th_St–8th_Av_td_(2022-01-31)_03_-_IND.jpg
+                arc(5.5, 4.2, 4.8, -23, -270);
+                arc(5.5, 10.8, 4.8, -90, 148);
+                return finish(10);
+            }
+            if (midtown) {
+                // The top terminal is almost upright on the 50 and 23
+                // tablets. A much longer cut finishes the lower curve.
+                bend(10, [8.6, .65, 7.65, 3.55], [5.2, -1.13, 5.94, 2.43],
+                    [1, .25, 4, 2.91], [1, 4.1, 4, 4.1]);
+                bend(9, [1, 4.1, 4, 4.1], [1, 7.9, 4, 5.83],
+                    [6.74, 8.61, 9.74, 6.07], [6.74, 10.87, 9.74, 10.87]);
+                bend(10, [6.74, 10.87, 9.74, 10.87], [6.74, 12.53, 9.74, 15.44],
+                    [4.07, 12.32, 4.98, 16.22], [1.31, 10.66, 0, 13.26]);
+                return finish(10);
+            }
             if (concourse || eighth) {
                 // The S at 170 St has a small upper eye. Its individually
                 // cut wedges turn into a straight diagonal across the waist.
@@ -379,6 +411,15 @@ export function indGlyph(ch: string, seed: number, finishType: 'standard' | 'eig
             roundLetter();
             return finish(eighth ? 11 : 12);
         case '1':
+            if (fourteenth) {
+                block(3, 0, 3, 15);
+                block(0, 3, 3, 2);
+                pieces.push([[0, 3], [1, 2.42], [1, 3]]);
+                pieces.push([[1, 2.42], [2, 1.6], [2, 3], [1, 3]]);
+                pieces.push([[2, 1.6], [3, 0], [3, 1.5], [2, 2.55]]);
+                pieces.push([[2, 2.55], [3, 1.5], [3, 3], [2, 3]]);
+                return finish(6);
+            }
             if (concourse || eighth) {
                 block(0, 0, 3, 15);
                 return finish(3);
@@ -396,22 +437,57 @@ export function indGlyph(ch: string, seed: number, finishType: 'standard' | 'eig
             bend(10, [0, 2, 1.9, 4.4], [4.8, -1.8, 4.6, 2.1], [10, 0.4, 7, 3], [10, 4.3, 7, 4.3]);
             bend(10, [10, 4.3, 7, 4.3], [10, 8.8, 7, 6.1], [3, 8.9, 0, 6.5], [3, 11.5, 0, 11.5]);
             block(0, 11, 3, 1);
-            if (concourse || eighth) band(10, t => [11 * t, 12, 9.8 * t, 15]);
+            if (midtown) band(10, t => [10 * t, 12, 9.4 * t, 15]);
+            else if (concourse || eighth) band(10, t => [11 * t, 12, 9.8 * t, 15]);
             else block(0, 12, 10, 3);
-            return finish(concourse || eighth ? 11 : 10);
+            return finish(concourse || (eighth && !midtown) ? 11 : 10);
         case '3':
+            if (midtown) {
+                // The two lobes at 23 Street meet above the midline.
+                // https://commons.wikimedia.org/wiki/File:23rd_Street_Mosaic_Tile_001.jpg
+                bend(10, [.62, 1.75, 2.19, 4.1], [4.5, -1.36, 4.05, 2.25],
+                    [9.35, -.28, 6.35, 2.71], [9.35, 4.07, 6.35, 4.07]);
+                bend(3, [9.35, 4.07, 6.35, 4.07], [9.35, 5.26, 6.35, 4.62],
+                    [8.99, 5.8, 5.81, 5.17], [8.51, 6.44, 5, 5.57]);
+                stroke([8.51, 6.44, 5, 5.57], [8.73, 6.61, 5, 6.62], [8.96, 6.83, 5, 7.6]);
+                bend(5, [8.96, 6.83, 5, 7.6], [10.02, 7.72, 6.5, 7.8],
+                    [10.43, 8.98, 7.43, 8.65], [10.43, 10.07, 7.43, 10.07]);
+                bend(10, [10.43, 10.07, 7.43, 10.07], [10.43, 14.75, 7.43, 12.43],
+                    [5.43, 16.84, 4.84, 12.86], [-.48, 12.96, 1.32, 10.46]);
+                return finish(10);
+            }
             bend(8, [0.7, 1.6, 2.4, 4], [4.8, -1.3, 4.4, 2.5], [9.5, 0, 6.5, 2.8], [9.5, 4.5, 6.5, 4.5]);
             arc(5, 4.5, 4.5, 0, 90);
             arc(5, 10.5, 4.5, -90, 0);
             bend(9, [9.5, 10.5, 6.5, 10.5], [9.5, 15.2, 6.5, 12.4], [4.1, 16.6, 4.3, 12.2], [0, 13, 1.9, 10.6]);
             return finish(10);
         case '4':
+            if (fourteenth) {
+                block(6, 0, 3, 9);
+                diagonal([7, 0, 6, 5], [0, 9, 3.5, 9]);
+                block(0, 9, 11, 3);
+                block(6, 12, 3, 3);
+                return finish(11);
+            }
             block(8, 0, 3, 9);
             diagonal([8, 0, 8, 4.8], [0, 9, 4.2, 9]);
             block(0, 9, 13, 3);
             block(8, 12, 3, 3);
             return finish(13);
         case '5':
+            if (midtown) {
+                // The upper bar is square and the bowl reaches a row
+                // higher than the one on the other Eighth Avenue tablets.
+                block(1, 0, 8, 3);
+                block(1, 3, 3, 1);
+                pieces.push([[1, 4], [2, 4], [2, 5.32], [1, 6.72]]);
+                pieces.push([[2, 4], [3, 4], [3, 4.48], [2, 5.32]]);
+                pieces.push([[3, 4], [4, 4], [3, 4.48]]);
+                bend(4, [1, 6.72, 2.46, 7.89], [1.8, 4.85, 3.3, 7.21],
+                    [3.18, 3.99, 4.12, 6.92], [5.08, 3.99, 5.08, 6.92]);
+                arc(5.08, 9.6, 5.61, -90, 143);
+                return finish(10);
+            }
             if (concourse || eighth || finishType === 'tablet' || finishType === 'unruled') {
                 // 75 Av has a clipped top bar above a nearly circular bowl.
                 band(9, t => [1 + 9 * t, 0, 1 + 8.2 * t, 3]);

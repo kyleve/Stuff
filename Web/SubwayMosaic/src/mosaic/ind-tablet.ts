@@ -76,14 +76,16 @@ export function indTablet(frame: IndTablet, design: Design, place: PlaceTile) {
     // At 46 St a five-square-high panel encloses 19 rows of glass.
     // At 170 St the white tiles turn on end above and below 21 rows.
     const soldier = frame === 'indSoldier';
-    const rows = second ? subtitle ? 30 : 38 : soldier ? 21 : 19;
+    const mezzanine = frame === 'indFourteenth';
+    const rows = second ? subtitle ? 30 : 38 : soldier ? 21 : mezzanine ? 20 : 19;
     const unit = soldier ? indSquare * (second ? subtitle ? 6 : 7 : 4) / rows
         : indSquare * (second ? subtitle ? 7 : 8 : 5) / (rows + 8);
     const inset = soldier ? indSquare : 4 * unit;
     const cap = subtitle ? 12 : 15, lower = subtitle ? 10 : 15;
     const run = Math.max(first.width * cap, (second?.width ?? 0) * lower) / 16;
     // The 190 tablet spans nine square wall tiles, including its black frame.
-    const cols = Math.ceil(run - 1e-6) + (second || eighthLettering(frame) ? 12 : 10);
+    const padding = mezzanine ? 20 : second || eighthLettering(frame) ? 12 : 10;
+    const cols = Math.ceil(run - 1e-6) + padding;
     // Round the original name frames in glass columns. At a half-square
     // tie, rounding the border separately can move every saved paint index.
     const span = soldier ? cols * unit + 2 * inset : (cols + 8) * unit;
@@ -91,14 +93,16 @@ export function indTablet(frame: IndTablet, design: Design, place: PlaceTile) {
     const height = rows * unit;
     surround(width, height, 0, inset, soldier ? shortEdge : inset, 'outer', place);
     const draw = glassGrid(frame, place, width, rows, unit);
-    draw(first, cap, second ? 3 + cap / 2 : rows / 2);
+    draw(first, cap, second ? 3 + cap / 2 : mezzanine ? 9.5 : rows / 2);
     if (second) draw(second, lower, rows - 3 - lower / 2);
     const captionGrid = soldier ? { ...squares, gap: shortEdge } : squares;
     return { width, height, inset, captionGrid };
 }
 
 function glassGrid(frame: IndTablet, place: PlaceTile, width: number, rows: number, unit: number) {
-    const across = Math.round(width / unit), step = width / across;
+    // Midtown panels squeeze in an extra column beside ST.
+    const dense = frame === 'indMidtown' || frame === 'indFourteenth';
+    const across = Math.round(width / unit) + Number(dense), step = width / across;
     const mix = random(2309);
     for (let y = 0; y < rows; y++) {
         for (let x = 0; x < across; x++) {
@@ -113,7 +117,10 @@ function glassGrid(frame: IndTablet, place: PlaceTile, width: number, rows: numb
         const scale = size * unit / 16;
         const length = line.width * size / (15 * indPitch);
         const margin = (across - length) / 2;
-        const x = (eighthLettering(frame) ? Math.floor(margin + 1e-6) : Math.round(margin)) * step;
+        // Some half-column margins arrive just below .5 after scaling.
+        // Put the spare column on the left at 14 and 23 Street.
+        const column = dense ? Math.round(margin + 1e-6) : eighthLettering(frame) ? Math.floor(margin + 1e-6) : Math.round(margin);
+        const x = column * step;
         placeLine(line, line.width * scale / 2, center * unit, scale, (shape, material) =>
             place(shape.map(([u, v]) => [x + u * step / unit, v]), material));
     };

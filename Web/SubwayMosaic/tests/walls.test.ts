@@ -107,6 +107,17 @@ void test('a stenciled wall retains the relief of the tiles under the lettering'
     assert.equal(svg(sign, view, false), svg(plain, view, false));
 });
 
+void test('wall lettering stays behind a low exit strip when the tablet and wall come from different stations', () => {
+    // A Concourse Line exit leaves a shorter gap than the miniature at 14 St.
+    const tablet = stations.find(s => s.design.tablet === 'indSoldier' && s.design.directions)!.design;
+    const sign = compose({ ...tablet, background: 'mini14' });
+    const strip = sign.backing[1];
+    const framed = render(sign, strip, 420, true);
+    const cutout = render(sign, strip, 420, false);
+    assert.ok(cutout.ids.some(id => sign.tiles[id]?.material === 'caption'));
+    assert.ok(cutout.ids.every((id, i) => !sign.tiles[id] || id === framed.ids[i]));
+});
+
 void test('swapping walls preserves the painted foreground, transparent PNG pixels and SVG paths', () => {
     const design: Design = {
         ...initial, text: 'I', directions: [{ text: 'CENTRAL PARK', arrow: 'right' }],

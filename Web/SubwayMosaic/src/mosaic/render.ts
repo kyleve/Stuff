@@ -25,7 +25,11 @@ function rasterize(mosaic: Mosaic, view: View, width: number, height: number, wa
     const stencil: [id: number, start: number, end: number][] = [];
     function span(id: number, start: number, end: number) {
         if (mosaic.tiles[id].stencil) stencil.push([id, start, end]);
-        else ids.fill(id, start, end);
+        else if (mosaic.tiles[id].wallSurface === 'ink') {
+            // Ink goes on after the bevel pass. A later tile can cover
+            // the printed square, including when a user swaps the wall.
+            for (let i = start; i < end; i++) if (ids[i] < id) ids[i] = id;
+        } else ids.fill(id, start, end);
     }
     function fill(id: number) {
         const { shape } = mosaic.tiles[id];

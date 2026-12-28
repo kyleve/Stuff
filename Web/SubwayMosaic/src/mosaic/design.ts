@@ -42,6 +42,8 @@ const indTablets = {
     indEighth: 'IND · Eighth Avenue',
     indLower: 'IND · Lower level, paired exits',
     indLowerStack: 'IND · Lower level, stacked exits',
+    indMidtown: 'IND · Midtown',
+    indFourteenth: 'IND · 14 St replacement',
     indHarlem: 'IND · Harlem wide spacing',
     indConcourse: 'IND · Concourse Line',
     indMuseum: 'IND · Museum, tile exit',
@@ -96,6 +98,7 @@ export function isIndTablet(id?: Tablet): id is IndTablet {
 export function indForm(id?: Tablet) {
     if (!isIndTablet(id)) return;
     switch (id) {
+        case 'indMidtown': case 'indFourteenth':
         case 'indName': case 'indEighth': case 'indHarlem': case 'indConcourse': case 'indSoldier': case 'indMixed': case 'indUnruled': case 'indOpen': return 'name';
         case 'indLower': case 'indLowerStack': return 'lower';
         case 'indMuseum': case 'indMuseumGlass': return 'museum';
@@ -110,7 +113,8 @@ export function indForm(id?: Tablet) {
 }
 
 export function eighthLettering(frame?: Tablet) {
-    return frame === 'indEighth' || frame === 'indHarlem' || frame === 'indLower' || frame === 'indLowerStack';
+    return frame === 'indEighth' || frame === 'indHarlem' || frame === 'indMidtown' || frame === 'indFourteenth'
+        || frame === 'indLower' || frame === 'indLowerStack';
 }
 
 export function printed(id?: Tablet) {

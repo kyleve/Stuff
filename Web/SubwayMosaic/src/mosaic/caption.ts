@@ -73,7 +73,12 @@ export function captionStrip(design: Design, grid: Size) {
     const squares: Square[] = [];
     for (const { text, arrow } of design.directions ?? []) {
         if (squares.length) squares.push([]);
+        // The two arrows at 50 Street point away from the number.
+        // Each one keeps both its point and its notched tail.
+        // https://www.nycsubway.org/perl/show?79615
+        const double = design.tablet === 'indMidtown' && arrow === 'both';
         if (arrow !== 'none') squares.push(...end(arrow !== 'right', false));
+        if (double) squares.push(...end(false, true));
         // Grand and Elmhurst Avenues leave a black square
         // between TH and AVE. The shorter numbered streets close that gap.
         const letters = captionLetters(text, design.tablet === 'indOpen').letters;
@@ -82,6 +87,7 @@ export function captionStrip(design: Design, grid: Size) {
             const smallC = design.tablet === 'indSoldier' && x === 1 && /^MC[A-Z]/.test(text);
             if (width) squares.push(design.tablet === 'indMuseumGlass' ? { glass: key } : captionInk(smallC ? 'c' : key, design));
         }
+        if (double) squares.push(...end(false, false));
         if (arrow !== 'none') squares.push(...end(arrow !== 'left', true));
     }
     if (squares.length) return row(squares, grid);

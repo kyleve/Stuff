@@ -34,6 +34,17 @@ function suffix(key: string, seed: number, cast: boolean, enamel: boolean): Glyp
 function stationGap(previous: string, key: string, frame: IndTablet) {
     // The rebuilt white surrounds at 167 and 170 St have more space
     // between the figures than the earlier colored frames at 174–175.
+    if (frame === 'indFourteenth') {
+        if (previous.length === 2 && key === ' ') return 2;
+        if (previous === 'S' && key === 'T') return 2;
+        if (previous === 'T' && key === '.') return -2;
+    }
+    if (frame === 'indMidtown') {
+        if (previous === '5' && key === '0') return 3;
+        if (previous === '2' && key === '3') return 2;
+        if (previous.length === 2 && key === ' ') return 4;
+        if (key === 'TH') return 1;
+    }
     if (frame === 'indLower' || frame === 'indLowerStack') {
         if (key === ' ' && previous.length === 2) return 5;
         if (key.length === 2) return 1;
@@ -75,12 +86,21 @@ function stationGap(previous: string, key: string, frame: IndTablet) {
     return 1;
 }
 
+function letterCut(frame: IndTablet) {
+    switch (frame) {
+        case 'indConcourse': case 'indSoldier': return 'concourse';
+        case 'indHarlem': return 'harlem';
+        case 'indMidtown': return 'midtown';
+        case 'indFourteenth': return 'fourteenth';
+        case 'indUnruled': return 'unruled';
+        default: return eighthLettering(frame) ? 'eighth' : 'tablet';
+    }
+}
+
 export function typeset(text: string, style: Style | IndTablet, cast = false, ordinals: boolean | 'enamel' = false) {
     const ind = style !== 'irt' && style !== 'dual';
     const name = ind && style !== 'ind';
-    const cut = style === 'indConcourse' || style === 'indSoldier' ? 'concourse'
-        : style === 'indHarlem' ? 'harlem' : name && eighthLettering(style) ? 'eighth'
-            : style === 'indUnruled' ? 'unruled' : name ? 'tablet' : 'standard';
+    const cut = name ? letterCut(style) : 'standard';
     const early = style === 'irt';
     const gap = ind ? 2 * indPitch : early ? 2.15 : 2.86;
     const keys = ind || ordinals ? (text.match(/(?<=\d)(?:ST|ND|RD|TH)\b|./g) ?? []) : Array.from(text);

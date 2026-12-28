@@ -1,5 +1,6 @@
 import { canarsieWalls, trackWalls } from './canarsie-catalog.ts';
 import { eighthWalls } from './eighth-catalog.ts';
+import { midtownWalls } from './midtown-catalog.ts';
 import { museumWalls } from './museum-catalog.ts';
 import { indWalls } from './ind-catalog.ts';
 import { vintageWalls } from './vintage-catalog.ts';
@@ -36,6 +37,7 @@ export const backgrounds = {
     portAuthority: { title: '42 St · Inlaid band', photo: subway + '67546', glaze: '#e4dfd5' },
     lower42: { title: '42 St · Lower platform', photo: subway + '95451', glaze: '#d9c7aa' },
     lowerTrack42: { title: '42 St · Lower track wall', photo: subway + '26345', glaze: '#e1dcd2' },
+    ...midtownWalls,
     ...indWalls,
     stairHall: { title: 'IND · White stairwell', photo: commons + 'Bedford_Pk_Blvd_IND_td_(2019-03-29)_04.jpg' },
     fifthLower: { title: 'Fifth Avenue · White tile', photo: commons + '53rd_Street_(New_York,_New_York)_(46397989991).jpg' },

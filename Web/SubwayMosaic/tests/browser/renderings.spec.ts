@@ -92,8 +92,13 @@ renderings('IND Eighth Avenue', {
 renderings('IND Eighth Avenue · Midtown', {
     columbusCircle: 'mosaic/Columbus Circle · Inlaid 59',
     portAuthority: 'mosaic/42 St · High inlay',
+    fiftyJunction: 'mosaic/50 St · 52 Street exit',
+    doubleArrow: 'mosaic/50 St · Double arrow',
     orchid: 'mosaic/42 St · Original orchid',
     stackedExits: 'mosaic/42 St · Lower platform, stacked exits',
+    miniature23: 'mosaic/23 St · Miniature',
+    mezzanine14: 'mosaic/14 St · Miniature',
+    track14: 'mosaic/14 St · Track wall',
 });
 
 renderings('81 St Museum of Natural History', {
