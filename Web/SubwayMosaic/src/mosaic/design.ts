@@ -40,6 +40,8 @@ export type CanarsieTablet = keyof typeof canarsieTablets;
 const indTablets = {
     indName: 'IND · Name tablet',
     indConcourse: 'IND · Concourse Line',
+    indMuseum: 'IND · Museum, tile exit',
+    indMuseumGlass: 'IND · Museum, glass exit',
     indSoldier: 'IND · White tile surround',
     indMixed: 'IND · Mixed glass',
     indUnruled: 'IND · Suffix without rule',
@@ -85,6 +87,7 @@ export function indForm(id?: Tablet) {
     if (!isIndTablet(id)) return;
     switch (id) {
         case 'indName': case 'indConcourse': case 'indSoldier': case 'indMixed': case 'indUnruled': case 'indOpen': return 'name';
+        case 'indMuseum': case 'indMuseumGlass': return 'museum';
         case 'indCaption': case 'indFramed': case 'indSpaced': return 'squares';
         case 'indMarker': return 'marker';
         case 'indRibbon': return 'ribbon';
@@ -100,7 +103,8 @@ export function printed(id?: Tablet) {
 }
 
 export function borderless(id?: Tablet) {
-    return isIndTablet(id) && indForm(id) !== 'name';
+    const form = indForm(id);
+    return !!form && form !== 'name' && form !== 'museum';
 }
 
 export function tabletStyle(id: Tablet): Style {
@@ -250,12 +254,13 @@ export const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,'-&!/·";
 // Station glazes belong to the selected wall. Only a custom material
 // should follow the user from cream museum tile to City Hall brick.
 const wallGlazes: Partial<Record<Background, string>> = {
+    museum: '#efe9d9', museumKiwi: '#eee2d7', museumBand: '#efe9d9',
     stairHall: '#e7ddcc',
     fifthLower: '#e6ddcf', fifthUpper: '#a6291f',
     jamaicaPlatform: '#d1c2a7', jamaicaPassage: '#d6c6b9', lostMott: '#dccdb2',
     westEnd: '#394034', woodside: '#82b1d7', bergen: '#5c5361', continental: '#39322d',
     lexington59: '#2c3232', westFourth: '#393933',
-    city: '#b47b56', viaduct: '#d4d9d5', museum: '#efe9d9', bleecker: '#ece9dd',
+    city: '#b47b56', viaduct: '#d4d9d5', bleecker: '#ece9dd',
 };
 
 export function colorsFor(design: Design): Palette {

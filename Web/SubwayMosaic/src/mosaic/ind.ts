@@ -6,10 +6,31 @@ export const indPitch = 16 / 15;
 
 // A cut connects the two edges of a stroke. The cells between successive
 // cuts share the same joints, including the wedges on the inside of a bend.
-type Cut = [number, number, number, number];
+export type Cut = [number, number, number, number];
 
 function across([x, y, u, v]: Cut, t: number): Point {
     return [x + (u - x) * t, y + (v - y) * t];
+}
+
+export function diagonalCuts(start: Cut, end: Cut) {
+    const [x, y] = across(start, 0.5);
+    const [u, v] = across(end, 0.5);
+    const length = Math.hypot(u - x, v - y);
+    // Keep the end cuts flush with the cap and baseline. Swing intermediate
+    // cuts toward the normal so they run across rather than along the stroke.
+    const skew = (cut: Cut) =>
+        ((cut[2] - cut[0]) * (u - x) + (cut[3] - cut[1]) * (v - y)) / (2 * length * length);
+    const cut = (t: number): Cut => {
+        const limit = Math.min(t, 1 - t) * 0.65;
+        const offset = Math.max(-limit, Math.min(limit, skew(start) * (1 - t) + skew(end) * t));
+        return [
+            start[0] + (end[0] - start[0]) * (t + offset),
+            start[1] + (end[1] - start[1]) * (t + offset),
+            start[2] + (end[2] - start[2]) * (t - offset),
+            start[3] + (end[3] - start[3]) * (t - offset),
+        ];
+    };
+    return { steps: Math.round(length), cut };
 }
 
 // On the inside of a tight turn the outer ends of two cuts can cross.
@@ -90,23 +111,8 @@ export function indGlyph(ch: string, seed: number, finishType: 'standard' | 'con
     }
 
     function diagonal(start: Cut, end: Cut, lanes = 3) {
-        const [x, y] = across(start, 0.5);
-        const [u, v] = across(end, 0.5);
-        const length = Math.hypot(u - x, v - y);
-        // Keep the end cuts flush with the cap and baseline. Swing intermediate
-        // cuts toward the normal so they run across rather than along the stroke.
-        const skew = (cut: Cut) =>
-            ((cut[2] - cut[0]) * (u - x) + (cut[3] - cut[1]) * (v - y)) / (2 * length * length);
-        band(Math.round(length), t => {
-            const limit = Math.min(t, 1 - t) * 0.65;
-            const offset = Math.max(-limit, Math.min(limit, skew(start) * (1 - t) + skew(end) * t));
-            return [
-                start[0] + (end[0] - start[0]) * (t + offset),
-                start[1] + (end[1] - start[1]) * (t + offset),
-                start[2] + (end[2] - start[2]) * (t - offset),
-                start[3] + (end[3] - start[3]) * (t - offset),
-            ];
-        }, lanes);
+        const { steps, cut } = diagonalCuts(start, end);
+        band(steps, cut, lanes);
     }
 
     // The A and V join over a narrow, flat-ended cap. Building both slopes

@@ -3,6 +3,7 @@ import { captionLetters } from './caption.ts';
 import { ribbonLine } from './ribbon-letters.ts';
 import { pierLine } from './pier-letters.ts';
 import { markerLine } from './ind-marker.ts';
+import { museumLine } from './museum-letters.ts';
 import { stairLine } from './ind-stairs.ts';
 import { guideLine } from './ind-guide.ts';
 import {
@@ -130,6 +131,7 @@ function measureLine(text: string, design: Lettering): Measure {
         case 'marker': return markerLine(text);
         case 'squares': return captionLetters(text);
         case 'guide': return guideLine(text);
+        case 'museum': return museumLine(text);
         case 'stair': return stairLine(text);
         case 'name': case undefined: return nameLine(text, design);
         default: return form satisfies never;

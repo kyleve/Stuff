@@ -1,4 +1,4 @@
-import { wallTile } from './walls/geometry.ts';
+import { wallTile, type WallSurface } from './walls/geometry.ts';
 import { layWall, stationWall } from './walls/wall.ts';
 import { stepInset } from './tablets.ts';
 import { historicTablet } from './heritage.ts';
@@ -20,6 +20,7 @@ export interface Tile {
     shape: Polygon;
     material: Material;
     stencil?: true;
+    wallSurface?: WallSurface;
     glassPitch?: number;
     x: number;
     y: number;
@@ -180,6 +181,7 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
                     rgb: [dye >> 16, (dye >> 8) & 255, dye & 255] });
             }
         }
+        return tile;
     };
 }
 
@@ -259,6 +261,7 @@ export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
         const { pitch, variation } = tablet.glass;
         const dice = random(285);
         for (const tile of tiles) {
+            if (tile.material !== 'field' && tile.material !== 'letter') continue;
             tile.glassPitch = pitch;
             if (tile.material !== 'field') continue;
             const batch = noise(.081 * tile.x, .11 * tile.y);
@@ -293,7 +296,10 @@ export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
     const backdrop = placer(wall, colors, design, 'wall');
     layWall(pattern, design, {
         ...subject, area: pattern.area, crop: wallCrop(mosaic), white: colors.wall,
-        tile: (shape, color, elevation) => backdrop(shape, 'wall', elevation, undefined, color),
+        tile: (shape, color, elevation, surface) => {
+            const piece = backdrop(shape, 'wall', elevation, undefined, color);
+            if (surface) piece.wallSurface = surface;
+        },
         stencil: (shape, color) => backdrop(shape, 'print', 0, undefined, color),
     }, backdrop);
     mosaic.tiles = wall.concat(tiles);

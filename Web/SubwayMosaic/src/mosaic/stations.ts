@@ -1,4 +1,5 @@
 import { canarsie } from './canarsie-stations.ts';
+import { naturalHistory } from './studies/natural-history.ts';
 import { concourseLine } from './studies/concourse.ts';
 import { queensBoulevard } from './studies/queens-boulevard.ts';
 import { vintageExamples } from './vintage-stations.ts';
@@ -44,6 +45,7 @@ export const stations: Station[] = [
             colors: { field: '#221f4b', outer: '#101314', letter: '#f6ebd3' },
         },
     },
+    ...naturalHistory,
     {
         name: 'Prince St',
         source: commons + 'Prince_Street_BMT_002.JPG',

@@ -20,6 +20,7 @@ function description(design: Artwork) {
         if (design.tablet === 'pillar') return 'Stacked enamel plate';
         switch (indForm(design.tablet)) {
             case 'guide': return 'Concourse arrow';
+            case 'museum': return 'Museum tablet';
             case 'stair': return 'Stairway arrow';
             case 'ribbon': return 'Mixed-case ribbon';
             case 'marker': return 'Trackside plaque';
@@ -110,7 +111,8 @@ export const collections: Collection[] = [
     },
     {
         name: '81 St · Natural History',
-        note: 'Upper West Side · Follow the museum name from street level to the tiled wall.',
+        note: 'Follow the name from street level to the upper and lower platforms.',
+        history: true,
         includes: item => /^(81 St|Museum of Natural History|Museum transfer)/.test(item.name),
     },
     {

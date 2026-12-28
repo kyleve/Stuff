@@ -74,6 +74,11 @@ function renderings(title: string, examples: Record<string, Example>, mode: Mode
     });
 }
 
+renderings('81 St Museum of Natural History', {
+    museumStreet: 'mosaic/81 St · Street exit',
+    museumExit: 'mosaic/81 St · Museum exit',
+});
+
 renderings('MTA mosaics and enamel plates', {
     prince: 'mosaic/Prince St',
     eighth: 'mosaic/8 Av · L',

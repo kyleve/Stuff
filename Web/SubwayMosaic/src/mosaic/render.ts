@@ -1,5 +1,5 @@
 import { random } from '../rendering/geometry.ts';
-import { groutColor, isHistoricTablet, overheadLevel } from './design.ts';
+import { groutColor, indForm, isHistoricTablet, overheadLevel } from './design.ts';
 import type { Mosaic, View } from './layout.ts';
 import { isTrackWall } from './walls/canarsie-catalog.ts';
 import { backgroundFor } from './walls/catalog.ts';
@@ -151,6 +151,7 @@ function paintTiles(
     const lightCenter = box.x + box.width * 0.42;
     const falloff = 2 / max(132, box.width);
     const ind = style === 'ind';
+    const museum = indForm(mosaic.design.tablet) === 'museum';
     const scale = 1 / pitch;
     const plaque = mosaic.design.motif === 'beaver' || mosaic.design.motif === 'stockade';
     const track = wallVisible && isTrackWall(backgroundFor(mosaic.design));
@@ -188,7 +189,10 @@ function paintTiles(
             const tile = mosaic.tiles[ids[i]];
             const wall = tile.material === 'wall' || tile.material === 'porcelain';
             const caption = tile.material === 'caption' || tile.material === 'print';
-            const large = caption || wall || (tile.material === 'outer' && style !== 'irt');
+            // Smalti are small pieces of colored glass inset in the wall.
+            // Give them a glass joint while keeping them on the wall layer.
+            const smalti = tile.wallSurface === 'smalti';
+            const large = caption || (wall && !smalti) || (tile.material === 'outer' && style !== 'irt');
             // A whole plaque can span dozens of ordinary tiles. Limit the
             // glaze gradient across a casting to keep both ends illuminated.
             const cast = tile.elevation > 0 || (!wall && (ceramic || (plaque && y > mosaic.height + mosaic.inset)));
@@ -199,7 +203,7 @@ function paintTiles(
             const chip = wear * max(0, rough + fleck - 0.39) * 0.29;
             const glass = !large && !cast;
             const joint = (glass ? .044 : large ? .06 : .03) + rough * .028 + fleck * .016 + cloud * .012 + chip;
-            const unit = tile.glassPitch ?? 1;
+            const unit = tile.glassPitch ?? (smalti ? .55 : 1);
             const rim = d[i] * scale / unit - joint;
             const amount = clamp(0.5 + rim * min(49, pitch * unit * 1.03));
             const edge = 1 - clamp(rim / (cast ? 0.25 : large ? 0.125 : 0.065));
@@ -209,14 +213,17 @@ function paintTiles(
                 bevel = edge * (normal * (normal > 0 ? 67 : 30) - 16);
             }
             if (finish?.(tile, i, x, y, edge, bevel, cloud, rough, fleck, dust, offCenter)) continue;
-            const u = cast ? clamp((x - tile.x) / 24 + .5) - .5 : (x - tile.x) / (large ? 6 : unit);
-            const v = cast ? clamp((y - tile.y) / 16 + .5) - .5 : (y - tile.y) / (large ? 4 : unit);
+            const dx = (x - tile.x) / (cast ? 24 : large ? 6 : unit);
+            const dy = (y - tile.y) / (cast ? 16 : large ? 4 : unit);
+            const u = cast || smalti ? clamp(dx + .5) - .5 : dx;
+            const v = cast || smalti ? clamp(dy + .5) - .5 : dy;
             const light = overhead - .06 * offCenter ** 2 + .071 * noise(x * 0.078, y * 0.089);
             const edgeDistance = max(-x, x - mosaic.width, -y, y - mosaic.height);
             const patina = clamp((noise(x * 0.22 - 21, y * 0.21) + 0.03) * 2) * wear;
             let face = (u * tile.tiltX + v * tile.tiltY) * 12 + cloud * 6 + rough * 3;
             let glaze = (1 - 0.65 * v + 0.2 * u) * (glass ? .08 : .2) * clamp((tile.gloss - 0.77) / 0.23) ** 4;
             if (wall) {
+                if (smalti) face += 29 * (tile.gloss - .34);
                 // In 3D the reflected strip follows the actual surface normal.
                 const reflection =
                     y + mosaic.inset + 1.54 + 0.24 * cloud + 0.07 * rough + tile.tiltY * 0.82 + u * tile.tiltX;
@@ -248,18 +255,32 @@ function paintTiles(
                     // either side of the stairs and the rounded edges of
                     // each piece. A tilted tile moves its own highlight.
                     const side = x / mosaic.width - .5;
-                    const dx = abs(side + .42 * u + .24 * tile.tiltX) - .43;
-                    const dy = ray + .29 * (y / mosaic.height - .5);
-                    const spot = clamp(1 - 15 * dx * dx - 8 * dy * dy);
+                    const glintX = abs(side + .42 * u + .24 * tile.tiltX) - .43;
+                    const glintY = ray + .29 * (y / mosaic.height - .5);
+                    const spot = clamp(1 - 15 * glintX * glintX - 8 * glintY * glintY);
                     glaze += glassLight * (unit - 1) * (1 - edge) *
                         (.16 + 1.83 * tile.gloss ** 2) * spot ** 3;
                 }
+            }
+            if (museum && tile.glassPitch) {
+                // Across the middle of the polished navy tablet, individual
+                // pieces reflect the opposite platform. The glints follow
+                // their tilt and gloss, separately from the overhead tube.
+                const band = clamp(1 - 2.1 * abs(y / mosaic.height - .56 + cloud * .25));
+                const ray = v + tile.tiltY * .92 + u * tile.tiltX * .67 + .23 * rough;
+                const spot = clamp(1 - (11 * ray * ray + 2.8 * u * u));
+                glaze += band ** 2 * tile.gloss ** 2 * (.04 + .60 * spot ** 3) * (1 - edge);
             }
             if (raised && row >= shadow && col >= shadow / 3) {
                 // The same relief drives the 3D height map and casts a short
                 // shadow away from the overhead light in the color pass.
                 const above = ids[i - width * shadow - Math.floor(shadow / 3)];
                 if (above !== grout) face -= 19 * max(0, mosaic.tiles[above].elevation - tile.elevation);
+            }
+            if (tile.wallSurface === 'granite') {
+                // Coarse mineral grains stay fixed to the stone as the crop grows.
+                face += 81 * fleck + 59 * rough + 18 * dust + 44 * max(0, cloud - .2);
+                glaze *= .12;
             }
             face -= patina * (tile.material === 'letter' || wall ? 34 : 13);
             // Keep the painted bevels, patina and frame shadow in the
@@ -277,7 +298,7 @@ function paintTiles(
                 const mortar = 16 + 8 * cloud - 20 * pore;
                 // The ceiling girders are painted iron. Only the glass and
                 // porcelain below them can reflect the overhead tube.
-                const roughness = track && wall && cast ? .78 : .57 - .15 * gloss - .17 * tile.gloss + .09 * patina + .04 * rough;
+                const roughness = (track && wall && cast) || tile.wallSurface === 'granite' ? .78 : .57 - .15 * gloss - .17 * tile.gloss + .09 * patina + .04 * rough;
                 relief.data[2*i] = mortar + amount * max(0, surface - mortar);
                 relief.data[2*i+1] = 255 * ((.95 + .1 * fleck) * (1 - amount) + roughness * amount);
             }

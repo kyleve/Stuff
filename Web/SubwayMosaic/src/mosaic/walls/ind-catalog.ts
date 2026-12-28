@@ -14,7 +14,6 @@ function band(title: string, file: string, fill: string, palette: number, option
 }
 
 export const indWalls = {
-    museum: band('81 St · Museum', '81_Street_wall_vc.jpg', '#221f4b', 0, { rows: 1, gap: 3 }),
     penn: band('34 St · Penn', '34_Street_IND_wall_vc.jpg', '#78282c', 3, { gap: 0 }),
     green: band('Carroll St', 'IND_Carroll_Street_Mosaic.jpg', '#20532c', 2, { edge: '#0f341d' }),
     maize: band('Nostrand Av', 'IND_Fulton_Nostrand_Avenue_Mosaic_Name_Tablet.jpg', '#d99220', 4, { edge: '#743a23', rows: 3 }),

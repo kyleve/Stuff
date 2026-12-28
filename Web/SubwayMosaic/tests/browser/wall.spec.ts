@@ -32,11 +32,11 @@ test('customize a station and restore the artwork, signs and finish on a second 
     await expect(library.locator('a')).toHaveCount(stations.filter(station => station.source).length);
     await expect(library.locator('.station-choice')).toHaveCount(stations.length);
     await expect(library.locator('canvas[data-loaded]').first()).toBeVisible();
-    await library.getByRole('button', { name: /Use 81 St/ }).click();
+    await library.getByRole('button', { name: /Use 81 St – Museum of Natural History/ }).click();
     await ready(page);
     await expect(page.locator('#sign')).toHaveAttribute('aria-label', /NATURAL HISTORY.*MUSEUM \(left\).*monarch/);
     await panel(page, 'Wall');
-    await expect(page.getByRole('radio', { name: '81 St · Museum' })).toBeChecked();
+    await expect(page.getByRole('radio', { name: '81 St · Museum', exact: true })).toBeChecked();
     await expect(page.locator('#wall-photo')).toHaveAttribute('href', /81_Street_wall/);
     await page.getByRole('radio', { name: 'Canal St', exact: true }).check();
     await panel(page, 'Design');

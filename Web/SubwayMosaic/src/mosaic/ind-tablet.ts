@@ -5,6 +5,7 @@ import { indSquare, passagePitch, wallTile } from './walls/geometry.ts';
 import { concourse } from './ind-guide.ts';
 import { ribbon, ribbonPitch } from './ribbon.ts';
 import { stairway } from './ind-stairs.ts';
+import { museumTablet } from './museum-letters.ts';
 import { marker } from './ind-marker.ts';
 import { indPitch } from './ind.ts';
 import { nameLine, placeLine } from './lines.ts';
@@ -32,6 +33,7 @@ export function indTablet(frame: IndTablet, design: Design, place: PlaceTile) {
             ...marker(design, indSquare, place),
             captionGrid: design.line2 ? squares : wallTile({ grid: 'upright', pitch: indSquare }),
         };
+        case 'museum': return { ...museumTablet(design, indSquare, place), captionGrid: squares };
         case 'stair': return {
             ...stairway(design, passagePitch, place),
             captionGrid: { width: passagePitch, height: passagePitch },

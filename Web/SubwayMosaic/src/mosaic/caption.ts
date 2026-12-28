@@ -1,7 +1,8 @@
-import { rectangle, type PlaceTile, type Polygon } from '../rendering/geometry.ts';
+import { rectangle, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
 import type { Size } from '../rendering/size.ts';
 import { classicGlyph } from './classic.ts';
 import type { Design } from './design.ts';
+import { stairLine } from './ind-stairs.ts';
 import { indGlyph } from './ind.ts';
 
 // The black-and-white strip under the Lorimer tablet uses the same
@@ -20,7 +21,31 @@ export function captionLetters(text: string, keepSpace = false) {
     return { letters, width };
 }
 
-function mark(key: string, ind: boolean) {
+// The newer museum tiles have a slightly flared foot on the 1 and
+// smaller counters in the 8. Split each bowl into two paintable arcs.
+// https://commons.wikimedia.org/wiki/File:For_Want_of_a_Nail_155.jpg
+function museumNumber(key: string): Polygon[] | undefined {
+    if (key === '1') return [[
+        [.33, .205], [.395, .156], [.446, .065], [.593, .065], [.593, .86],
+        [.62, .92], [.322, .92], [.35, .867], [.36, .28],
+    ]];
+    if (key !== '8') return;
+    function bowl(cy: number, rx: number, ry: number, hole: number) {
+        const arc = (side: number, scale: number) => Array.from({ length: 19 }, (_, i): Point => {
+            const angle = Math.PI * i / 18;
+            return [.5 + rx * scale * Math.cos(angle), cy + side * ry * scale * Math.sin(angle)];
+        });
+        return [-1, 1].map(side => [...arc(side, 1), ...arc(side, hole).reverse()]);
+    }
+    return [...bowl(.3, .36, .25, .39), ...bowl(.665, .4, .28, .42)];
+}
+
+function mark(key: string, design: Design) {
+    if (design.tablet === 'indMuseum') {
+        const numeral = museumNumber(key);
+        if (numeral) return numeral;
+    }
+    const ind = design.style === 'ind';
     const ink: Polygon[] = [];
     function letter(ch: string, x: number, top: number, w: number, h: number) {
         const { face, width } = ind ? indGlyph(ch, 0, 'print') : classicGlyph(ch, true, 1, true);
@@ -57,9 +82,10 @@ function end(head: boolean, right: boolean) {
     return halves.map(piece => [piece]);
 }
 
+type Square = Polygon[] | { glass: string };
+
 export function captionStrip(design: Design, grid: Size) {
-    const squares: Polygon[][] = [];
-    const ind = design.style === 'ind';
+    const squares: Square[] = [];
     for (const { text, arrow } of design.directions ?? []) {
         if (squares.length) squares.push([]);
         if (arrow !== 'none') squares.push(...end(arrow !== 'right', false));
@@ -69,7 +95,7 @@ export function captionStrip(design: Design, grid: Size) {
         for (const { key, width, x } of letters) {
             // The McClellan St exit gives the lowercase c its own square.
             const smallC = design.tablet === 'indSoldier' && x === 1 && /^MC[A-Z]/.test(text);
-            if (width) squares.push(mark(smallC ? 'c' : key, ind));
+            if (width) squares.push(design.tablet === 'indMuseumGlass' ? { glass: key } : mark(smallC ? 'c' : key, design));
         }
         if (arrow !== 'none') squares.push(...end(arrow !== 'left', true));
     }
@@ -84,7 +110,7 @@ export function captionName(design: Design, pitch: number, place: PlaceTile) {
         for (const { key, width } of captionLetters(value).letters) {
             if (!width) continue;
             if (spaced) squares.push([]);
-            squares.push(mark(key, true));
+            squares.push(mark(key, design));
         }
         if (spaced) squares.push([]);
         return squares;
@@ -101,11 +127,35 @@ export function captionName(design: Design, pitch: number, place: PlaceTile) {
     return { width, height: pitch * lines.length };
 }
 
-function drawSquares(squares: Polygon[][], x: number, y: number, pitch: number, height: number, tile: PlaceTile) {
-    squares.forEach((print, i) => tile(rectangle(x + i * pitch, y, pitch, height), 'caption', 0, print));
+// At the museum the arrow ends are fired in black and white. Between
+// them, MUSEUM is cut from the same glass as the large name above.
+// https://commons.wikimedia.org/wiki/File:81st_Street_Museum_of_Natural_History_Mosaic_Tile_005.jpg
+function glassSquare(key: string, x: number, y: number, pitch: number, tile: PlaceTile) {
+    const unit = pitch / 5;
+    for (let i = 0; i < 5; i++) {
+        for (let j = 0; j < 5; j++) tile(rectangle(x + i * unit, y + j * unit, unit, unit), 'field');
+    }
+    const line = stairLine(key);
+    const w = Math.min(.88 / line.width, .21);
+    for (const letter of line.letters) {
+        for (const shape of letter.glyph.face) {
+            tile(shape.map(([u, v]) => [
+                x + pitch * (.5 + w * (letter.x + u - line.width / 2)),
+                y + pitch * (.03 + .94 * v / 6),
+            ]), 'letter');
+        }
+    }
 }
 
-function row(squares: Polygon[][], { width: pitch, height }: Size) {
+function drawSquares(squares: Square[], x: number, y: number, pitch: number, height: number, tile: PlaceTile) {
+    squares.forEach((square, i) => {
+        const left = x + i * pitch;
+        if (Array.isArray(square)) tile(rectangle(left, y, pitch, height), 'caption', 0, square);
+        else glassSquare(square.glass, left, y, pitch, tile);
+    });
+}
+
+function row(squares: Square[], { width: pitch, height }: Size) {
     const width = pitch * squares.length;
     function draw(cx: number, cy: number, tile: PlaceTile) {
         const x = cx - width / 2, y = cy - height / 2;

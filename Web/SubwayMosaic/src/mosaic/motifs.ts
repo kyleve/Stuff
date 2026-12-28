@@ -1,33 +1,10 @@
 import { beaver, stockade } from './plaques.ts';
 import type { Motif } from './design.ts';
 import { rectangle, type Material, type PlaceTile, type Point } from '../rendering/geometry.ts';
+import { patch } from './patch.ts';
 import { placeLine, typeset } from './lines.ts';
 
 const { PI, cos, sin } = Math;
-
-// Bend the courses with the subject. A row can narrow all the way to a
-// single point at a petal tip or the root of a wing. Cut triangles there.
-function patch(
-    place: PlaceTile,
-    columns: number,
-    rows: number,
-    surface: (u: number, v: number) => Point,
-    color: Material | ((column: number, row: number) => Material),
-) {
-    const row = (j: number) => Array.from({ length: columns + 1 }, (_, i) => surface(i / columns, j / rows));
-    let top = row(0);
-    for (let j = 0; j < rows; j++) {
-        const bottom = row(j + 1);
-        for (let i = 0; i < columns; i++) {
-            const corners = [top[i], top[i + 1], bottom[i + 1], bottom[i]];
-            place(corners.filter(([x, y], k) => {
-                const [u, v] = corners[(k + 1) % 4];
-                return Math.abs(u - x) + Math.abs(v - y) > 1e-6;
-            }), typeof color === 'string' ? color : color(i, j));
-        }
-        top = bottom;
-    }
-}
 
 function disc(place: PlaceTile, x: number, y: number, radius: number, color: Material, inner = 0) {
     for (let r = inner; r < radius; r++) {
