@@ -4,6 +4,7 @@ import { compose, framing } from '../src/mosaic/layout.ts';
 import { render, renderProof, tileRelief } from '../src/mosaic/render.ts';
 import { svg } from '../src/mosaic/svg.ts';
 import { vintageExamples } from '../src/mosaic/vintage-stations.ts';
+import { backgrounds, wallInfo, type Background } from '../src/mosaic/walls/catalog.ts';
 import { softenDistance } from '../src/mosaic/walls/platform-depth.ts';
 import { initial, type Design } from '../src/mosaic/design.ts';
 
@@ -62,36 +63,39 @@ void test('enamel lettering shares its plate height and can still be individuall
 });
 
 void test('visible light fixtures stay on their mounts across crops and disappear without the wall', () => {
-    const penn = { ...initial, background: 'pennLights' } as const;
-    const greenpoint: Design = {
-        ...initial, background: 'greenpointLanding', text: 'I', directions: [{ text: 'CENTRAL PARK', arrow: 'right' }],
-    };
-    for (const design of [woodside, penn, greenpoint]) {
+    for (const background of Object.keys(backgrounds) as Background[]) {
+        // Even a narrow sign with a wider second strip must leave
+        // both tubes sitting on real hardware for every installation.
+        const design: Design = background === 'woodside' ? woodside : {
+            ...initial, background, text: 'I', directions: [{ text: 'CENTRAL PARK', arrow: 'right' }],
+        };
+        const source = wallInfo(design).fixture;
+        if (!source) continue;
         const mosaic = compose(design);
         const view = framing(mosaic, true, 'wide');
         const shifted = { ...view, x: view.x + 11 };
         const { fixture } = tileRelief(mosaic, view, 870, 300);
-        assert.equal(fixture?.kind, design === woodside ? 'post' : 'tubes');
-        const center = mosaic.width / 2 - view.x;
-        if (design === greenpoint) assert.ok(fixture.center > center);
-        else assert.equal(fixture.center, center);
+        assert.equal(fixture?.kind, source.kind, background);
+        const offset = source.kind === 'tubes' ? source.offset ?? 0 : 0;
+        assert.equal(fixture.center, mosaic.width / 2 + offset - view.x, background);
         if (fixture.kind === 'tubes') {
             // Each source should line up with a tube, even after
             // allowing for the slight irregularity of the cut corners.
             const separation = fixture.separation ?? 0;
-            assert.equal(separation > 0, design === greenpoint);
+            if (background === 'greenpointLanding') assert.ok(separation > 0);
             for (const side of [-1, 1]) {
                 const x = view.x + fixture.center + side * fixture.period / 2;
                 for (const offset of separation ? [-separation / 2, separation / 2] : [0]) {
                     const y = -mosaic.inset - fixture.height + offset;
-                    assert.ok(mosaic.tiles.some(t => t.wallSurface === 'plaster' && Math.hypot(t.x - x, t.y - y) < .15));
+                    assert.ok(mosaic.tiles.some(t => t.wallSurface === 'plaster' && Math.hypot(t.x - x, t.y - y) < .15), background);
                 }
             }
         }
         assert.equal(tileRelief(mosaic, shifted, 1740, 600).fixture?.center, fixture.center - 11);
         assert.equal(tileRelief(mosaic, view, 870, 300, false).fixture, undefined);
-        assert.equal(tileRelief(compose(initial), view, 870, 300).fixture, undefined);
     }
+    const plain = compose(initial);
+    assert.equal(tileRelief(plain, framing(plain, true), 870, 300).fixture, undefined);
 });
 
 void test('light on the ramp follows the wall through a crop and yields to the studio lights', () => {
