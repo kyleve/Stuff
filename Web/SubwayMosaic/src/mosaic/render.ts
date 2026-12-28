@@ -4,7 +4,7 @@ import { hasRim, indFrame } from './ind/frames.ts';
 import type { Mosaic, View } from './layout.ts';
 import { isTrackWall } from './walls/canarsie-catalog.ts';
 import { backgroundFor, isExpressWall } from './walls/catalog.ts';
-import { softenDistance, stripHeight } from './walls/platform-depth.ts';
+import { overheadShade, softenDistance, stripHeight } from './walls/platform-depth.ts';
 import { indSquare, seamless, smaltiPitch } from './walls/geometry.ts';
 import { periodFinish } from './walls/period-finish.ts';
 import { noise } from '../rendering/noise.ts';
@@ -146,6 +146,7 @@ function paintTiles(
     const pixels = new Uint8ClampedArray(width * height * 4);
     // The vector file contains the colored polygons, without the
     // sunbeams and depth of field of the photographed platform.
+    const shade = relief && wallVisible && overheadShade(mosaic, view.x, width, pitch);
     const finish = relief && periodFinish(mosaic, pixels, relief);
     const dice = random(104);
     const { wear, style } = mosaic.design;
@@ -245,7 +246,8 @@ function paintTiles(
             const dy = (y - tile.y) / (cast ? 16 : large ? 4 : unit);
             const u = cast || smalti ? clamp(dx + .5) - .5 : dx;
             const v = cast || smalti ? clamp(dy + .5) - .5 : dy;
-            const light = overhead - .06 * offCenter ** 2 + .071 * noise(x * 0.078, y * 0.089);
+            const light = (overhead - .06 * offCenter ** 2 + .071 * noise(x * 0.078, y * 0.089))
+                * (shade && !plaster ? shade(col, y) : 1);
             const edgeDistance = max(-x, x - mosaic.width, -y, y - mosaic.height);
             const patina = clamp((noise(x * 0.22 - 21, y * 0.21) + 0.03) * 2) * wear;
             let face = (u * tile.tiltX + v * tile.tiltY) * 12 + cloud * 6 + rough * 3;

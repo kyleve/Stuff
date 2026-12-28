@@ -2,7 +2,7 @@ import type { Design } from '../design.ts';
 import { study } from '../study.ts';
 
 const nassau: Design = {
-    style: 'ind', tablet: 'indTransferLeft', background: 'stairHall', palette: 2, wear: .27, gloss: .51,
+    style: 'ind', tablet: 'indTransferLeft', background: 'nassauLanding', palette: 2, wear: .27, gloss: .51,
     text: 'BROOKLYN', colors: { field: '#193919', letter: '#e6ddca' }, grout: '#887963',
 };
 

@@ -8,6 +8,7 @@ import { render } from '../src/mosaic/render.ts';
 import { stations } from '../src/mosaic/stations.ts';
 import { svg } from '../src/mosaic/svg.ts';
 import { backgroundFor, backgrounds, type Background } from '../src/mosaic/walls/catalog.ts';
+import { overheadShade } from '../src/mosaic/walls/platform-depth.ts';
 import { indWalls } from '../src/mosaic/walls/ind-catalog.ts';
 import { devices } from '../src/rendering/size.ts';
 
@@ -41,6 +42,18 @@ void test('station examples cover every wall and keep the full composition in bo
         assert.ok(wall.length, id);
         assert.ok(wall.every(t => t.shape.length >= 3 && Number.isFinite(t.x + t.y + t.elevation) && t.rgb.every(Number.isFinite)), id);
     }
+});
+
+void test('cropping out a stairway leaves its shadow in place on the glass', () => {
+    const station = stations.find(({ design }) => design.background === 'woodhavenLanding')!;
+    const mosaic = compose(station.design);
+    const whole = overheadShade(mosaic, -20, 440, 2);
+    const detail = overheadShade(mosaic, 0, 180, 2);
+    assert.ok(whole && detail);
+    // Compare the same wall coordinates, including beneath the
+    // support where the sloping edge of the stairs changes height.
+    for (let col = 0; col < 180; col++) assert.equal(detail(col, 1), whole(col + 40, 1));
+    assert.ok(detail(1, 1) < detail(1, mosaic.height));
 });
 
 void test('the pillar and steelwork stay fixed when the wallpaper reveals more platform', () => {

@@ -14,6 +14,54 @@ export function stripHeight({ design, wallTile }: Mosaic) {
     return tubeHeight === undefined ? 1.8 : tubeHeight * wallTile.width;
 }
 
+// Project the lower silhouette once per column, including beams that
+// sit outside the visible crop. A wide stair soffit cuts off more of
+// the ambient light than a shallow pipe against the same wall.
+export function overheadShade({ overhangs }: Mosaic, left: number, width: number, pitch: number) {
+    if (!overhangs.length) return;
+    const margin = Math.ceil(Math.max(...overhangs.map(beam => beam.reach)) * pitch);
+    const count = width + 2 * margin;
+    const startX = left - margin / pitch;
+    const edge = new Float32Array(count).fill(-Infinity);
+    const reach = new Float32Array(count);
+    for (const { shape, reach: depth } of overhangs) {
+        for (let i = 0; i < shape.length; i++) {
+            const [x, y] = shape[i], [u, v] = shape[(i + 1) % shape.length];
+            if (x === u) continue;
+            const start = Math.max(0, Math.ceil((Math.min(x, u) - startX) * pitch - .5));
+            const stop = Math.min(count, Math.ceil((Math.max(x, u) - startX) * pitch - .5));
+            for (let col = start; col < stop; col++) {
+                const t = (startX + (col + .5) / pitch - x) / (u - x);
+                const bottom = y + t * (v - y);
+                if (bottom > edge[col]) {
+                    edge[col] = bottom;
+                    reach[col] = depth;
+                }
+            }
+        }
+    }
+    // A projecting corner also blocks light from the side. Sweep out
+    // from the silhouette in both directions so a vertical support
+    // doesn't cast a vertical stripe all the way down the wall.
+    for (const step of [-1, 1]) {
+        for (let i = step > 0 ? 1 : count - 2; i >= 0 && i < count; i += step) {
+            const side = i - step;
+            if (edge[side] - 1.5 / pitch > edge[i]) {
+                edge[i] = edge[side] - 1.5 / pitch;
+                reach[i] = reach[side];
+            }
+        }
+    }
+    return (x: number, y: number) => {
+        const col = x + margin;
+        const gap = Math.max(0, y - edge[col]);
+        // A short penumbra outside the lip, fading toward the floor.
+        if (gap > 3 * reach[col]) return 1;
+        const t = gap / reach[col];
+        return 1 - .32 * ((1 - t / 3) ** 2 / (1 + .36 * t * t));
+    };
+}
+
 // Blur one scanline at a time. Restrict each average to an uninterrupted
 // run of distant pixels so lettering never bleeds onto the car behind it.
 // The picking map, foreground cuts and transparency remain untouched.

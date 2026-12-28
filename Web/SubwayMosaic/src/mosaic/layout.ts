@@ -1,5 +1,5 @@
 import { mountFixture } from './walls/catalog.ts';
-import { wallTile, type MountedFixture, type WallSurface } from './walls/geometry.ts';
+import { wallTile, type MountedFixture, type Overhang, type WallSurface } from './walls/geometry.ts';
 import { layWall, stationWall } from './walls/wall.ts';
 import { historicTablet } from './heritage.ts';
 import { random, rectangle, type Material, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
@@ -41,6 +41,7 @@ export interface Mosaic {
     wallArea: View;
     wallTile: Size;
     fixture?: MountedFixture;
+    overhangs: Overhang[];
     backing: View[];
     frame: ExportFrame;
 }
@@ -300,8 +301,9 @@ export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
     const subject = { sign, bounds: bounds(tiles), text: design.text, line2: design.line2, badge: design.badge };
     const pattern = stationWall(design, subject);
     const fixture = mountFixture(design, width / 2);
+    const overhangs: Overhang[] = [];
     const mosaic = {
-        fixture, design, tiles, width, height, inset, bounds: subject.bounds, backing, frame,
+        overhangs, fixture, design, tiles, width, height, inset, bounds: subject.bounds, backing, frame,
         wallArea: pattern.area, wallTile: wallTile(pattern),
     };
     const wall: Tile[] = [];
@@ -310,6 +312,10 @@ export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
         ...subject, fixture, solid: !tablet.beds, area: pattern.area, crop: wallCrop(mosaic), white: colors.wall,
         caption: tablet.caption && { squares: tablet.caption, field: colors.caption, ink: colors.print },
         tile: (shape, color, elevation, surface) => backdrop(shape, 'wall', elevation, undefined, { color, surface }),
+        overhang(shape, color, elevation, reach) {
+            const piece = backdrop(shape, 'wall', elevation, undefined, { color, surface: 'plaster' });
+            overhangs.push({ shape: piece.shape, reach });
+        },
         fired: (shape, color, marks, pigment) => backdrop(shape, 'wall', 0, marks, { color, pigment }),
         stencil: (shape, color) => backdrop(shape, 'print', 0, undefined, { color }),
     }, backdrop);

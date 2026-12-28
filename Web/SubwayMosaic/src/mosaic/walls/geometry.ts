@@ -61,6 +61,11 @@ export interface WallSubject {
     badge?: string;
 }
 
+export interface Overhang {
+    shape: Polygon;
+    reach: number;
+}
+
 export interface WallContext extends WallSubject {
     fixture?: MountedFixture;
     solid: boolean;
@@ -68,6 +73,9 @@ export interface WallContext extends WallSubject {
     area: View;
     crop: View;
     tile: WallTile;
+    // Mount an overhead piece of plaster or painted metal. Its lower
+    // silhouette shields the wall beneath it from the ambient light.
+    overhang: (shape: Polygon, color: string, elevation: number, reach: number) => void;
     fired: (shape: Polygon, color: string, marks: Polygon[], ink: string) => void;
     // Painted remnants continue over grout without a bevel of their own.
     stencil: (shape: Polygon, color: string) => void;

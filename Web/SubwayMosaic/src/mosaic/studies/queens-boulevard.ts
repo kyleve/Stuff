@@ -90,12 +90,12 @@ export const queensBoulevard = [
         ind('lostRowan', '65TH ST.'),
         'The tablet has a plum border and a broad expanse of plain tile below.'),
     study('G15', '65 St · Manhattan and Brooklyn', ['bb', 'Manhattan_&_Brooklyn_Mosaic_at_65th_Street_Queens_Blvd-2.jpg'], {
-        style: 'ind', tablet: 'indTransferLeft', background: 'stairHall', palette: 1, wear: .19, gloss: .46,
+        style: 'ind', tablet: 'indTransferLeft', background: 'sixtyFifthLanding', palette: 1, wear: .19, gloss: .46,
         text: 'MANHATTAN', line2: 'AND BROOKLYN', layout: 'equal',
         colors: { field: '#3a3869', letter: '#d4d3d0' }, grout: '#a19d92',
     }, 'At the stairs the black sign uses an ampersand. The mosaic spells out AND in four rows of glass beside the six-row BROOKLYN.'),
     study('G15', '65 St · Jamaica and Rockaway', subwayPhoto(1015), {
-        style: 'ind', tablet: 'indTransferRight', background: 'stairHall', palette: 1, wear: .34, gloss: .32,
+        style: 'ind', tablet: 'indTransferRight', background: 'sixtyFifthLanding', palette: 1, wear: .34, gloss: .32,
         text: 'JAMAICA AND', line2: 'ROCKAWAY', layout: 'equal',
         colors: { field: '#332756', letter: '#efebdf' }, grout: '#a8a2a1',
     }, 'In a 1999 view the smaller AND ends the first line. The arrow points right below ROCKAWAY, in the singular.'),
@@ -130,7 +130,7 @@ export const queensBoulevard = [
         source: 'https://www.flickr.com/photos/paul_lowry/54163796303/',
         photoUrl: 'https://live.staticflickr.com/65535/54163796303_06647176bd_b.jpg',
     }, {
-        style: 'ind', tablet: 'indInlineRight', background: 'stairHall', palette: 1, wear: .33, gloss: .47,
+        style: 'ind', tablet: 'indInlineRight', background: 'woodhavenLanding', palette: 1, wear: .33, gloss: .47,
         text: '60TH AVE.-92ND ST.', line2: 'NORTH SIDE QUEENS BLVD.', layout: 'subtitle',
         colors: { field: '#162954', letter: '#e6d9ba' }, grout: '#9b8675',
     }, 'The arrow shares a line with two numbered streets. On the next line, five rows of glass spell out which side of Queens Boulevard to take.'),
