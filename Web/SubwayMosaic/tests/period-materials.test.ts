@@ -122,6 +122,20 @@ void test('station lighting follows a crop and yields to the studio lights', () 
     }
 });
 
+void test('changing the export height keeps the same grain on the wall and glass', () => {
+    const mosaic = compose({ ...initial, text: 'STEINWAY ST.', style: 'ind', tablet: 'indSteinway', background: 'steinwayLeft' });
+    const strip = (height: number) => {
+        const width = 192;
+        const view = { x: -12, y: -height / 2, width: 48, height };
+        const image = render(mosaic, view, width);
+        // Both views have four pixels per wall unit. Compare the same
+        // twelve units across the top edge of the tablet, clear of the crop.
+        const center = image.height / 2;
+        return image.pixels.subarray((center - 24) * width * 4, (center + 24) * width * 4);
+    };
+    assert.deepEqual(strip(32), strip(48));
+});
+
 void test('a slanted reflection keeps its position in wall squares across crops and resolutions', () => {
     const design = { ...initial, style: 'ind', tablet: 'indCrosstownCaption', background: 'vanAlst', text: '21' } as const;
     const mosaic = compose(design);

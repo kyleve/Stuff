@@ -1,5 +1,5 @@
 import { exposedBed } from './ind/exposed-bed.ts';
-import { glassTile, random } from '../rendering/geometry.ts';
+import { glassTile } from '../rendering/geometry.ts';
 import { groutColor, isHistoricTablet, overheadLevel } from './design.ts';
 import { hasRim, indFrame } from './ind/frames.ts';
 import type { Mosaic, View } from './layout.ts';
@@ -73,7 +73,6 @@ function paintTiles(
     // sunbeams and depth of field of the photographed platform.
     const shade = relief && wallVisible && overheadShade(mosaic, view.x, width, pitch);
     const finish = relief && periodFinish(mosaic, pixels, relief);
-    const dice = random(104);
     const { wear, style } = mosaic.design;
     const gloss = (mosaic.design.gloss ?? 0.5) * 2;
     const exposure = 0.6 + (mosaic.design.light ?? 0.5) * 0.8;
@@ -128,7 +127,10 @@ function paintTiles(
         const overhead = 1.01 - 0.0033 * min(25, max(-25, y - mosaic.height / 2));
         for (let col = 0; col < width; col++, i++) {
             const x = view.x + (col + 0.5) * scale;
-            const dust = dice() - 0.5;
+            // Keep the fine grain on the wall when a crop adds rows above
+            // it. Turn the noise grid about 22° off the tile courses and
+            // restore contrast lost to bilinear interpolation.
+            const dust = noise(41 * x + 17 * y, 41 * y - 17 * x) * 1.5;
             // Uneven cuts can leave a gap between courses. No tile, including
             // the first wall tile, should contribute its glaze to that gap.
             if (ids[i] === grout) {

@@ -211,11 +211,10 @@ export function photographTiles(image: Painting, surface: TileRelief, design: De
         const lamp = new THREE.DirectionalLight(sunset ? 0xffb068 : day ? 0xebf4ff : 0xfff6e7, night ? .93 : studio ? 1.36 : 1.94);
         lamp.position.set(sunset ? 2 : -.45, studio ? .24 : .85, 1.22);
         scene.add(lamp);
-        if (!studio) {
-            const reflection = new THREE.PointLight(night ? 0xffcc92 : 0xfff2d5, night ? .86 : 1.25, 5);
-            reflection.position.set(-.45 * ratio, .9, 1.55);
-            scene.add(reflection);
-        }
+        // The camera moves with the export crop. A point light beside it
+        // would slide a bright spot along the tiles. Keep this warm fill
+        // diffuse and let the wall fixtures supply their own reflections.
+        if (!studio) scene.add(new THREE.AmbientLight(night ? 0xffcc92 : 0xfff2d5, night ? .10 : .15));
     });
     if (!rendered) return null;
     const pixels = target.getImageData(0, 0, width, height).data;
