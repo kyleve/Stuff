@@ -75,14 +75,22 @@ const ceramic = `
         // of the rail. With zero separation this is a single tube.
         float dy = abs(abs(drop) - halfSeparation);
         float radius = tubes.w;
-        float penumbra = max(.08, .62 / pitch);
+        // A broad diffuser rolls off at both ends. Narrow tubes
+        // still resolve down to the edge of the ceramic socket.
+        float roll = max(0., radius - 1.4);
+        float penumbra = max(.08, .62 / pitch) + .56 * roll;
         float core = smoothstep(.5 * tubes.z - penumbra, .5 * tubes.z + penumbra, joint)
             * (1. - smoothstep(radius - penumbra, radius + penumbra, dy));
+        if (roll > 0.) {
+            vec2 tip = max(vec2(0.), vec2(.5 * tubes.z - joint, dy - radius) + roll);
+            core = 1. - smoothstep(roll - penumbra, roll + penumbra, length(tip));
+        }
         // In a close view the separate cylinders roll into shadow
         // at the edges facing the channel between them.
         if (halfSeparation > 0.) core *= 1. - .72 * smoothstep(.24, 1.04, dy / radius);
         float d2 = end * end + dy * dy;
-        float halo = .15 * exp(-d2 / 5.) + .025 * exp(-d2 / 42.);
+        float spread = d2 / max(1., radius * radius * .75);
+        float halo = .15 * exp(-spread / 5.) + .025 * exp(-spread / 42.);
         float spill = smoothstep(3., 12., drop) * 20. / (80. + d2);
         // The housing shades the first course of white tile.
         outgoingLight *= .88 + .12 * smoothstep(3., 10., drop);

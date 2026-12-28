@@ -207,4 +207,16 @@ export const crosstown = [
         ...clinton, background: 'clintonGlass', wear: .16, gloss: .54, grout: '#bcbe9b',
         colors: { field: '#416451', letter: '#e6dee0', outer: '#a49a89' },
     }, 'The A and V on the second line use three sloping rows of glass apiece. A square of four pieces makes the period.'),
+    study('G35', 'Clinton–Washington · Bench bay', ['d1', 'Clinton_Washington_Crosstown_2_vc.jpg'], {
+        ...clinton, background: 'clintonBench', wear: .42, gloss: .53, grout: '#b19b89',
+        colors: { field: '#557659', letter: '#f3e5cf', outer: '#96aa84' },
+    }, 'The bench sits to the left of center. The curb and the green band both drop a course beyond the right edge.'),
+    study('G35', 'Clinton–Washington · Clinton Av', ['1c', 'Clinton_Washington_Crosstown_3_vc.jpg'], {
+        ...clinton, ...exit('CLINTON AVE', 'right'), background: 'clintonExit', grout: '#a39575',
+        colors: { field: '#87a487', letter: '#f1e7d4', outer: '#a0aa7d' },
+    }, 'Below the two lines of green glass, a right arrow marks the exit at Clinton Avenue.'),
+    study('G35', 'Clinton–Washington · By the stairs', subwayPhoto(149911), {
+        ...clinton, background: 'clintonStairs', wear: .17, gloss: .58, grout: '#90725a',
+        colors: { field: '#657256', letter: '#e6d6b2', outer: '#918953' },
+    }, 'At the foot of the stairs the green band turns down and ends four tiles beyond the name. This tablet has no exit arrow.'),
 ];

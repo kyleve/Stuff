@@ -425,7 +425,7 @@ function paintTiles(
             }
             if (wood) {
                 const upright = tile.wallSurface === 'uprightWood';
-                face = grain(upright ? y : x, upright ? x : y, wear) + 8 * rough + 12 * dust;
+                face = grain(upright ? y : x, upright ? x : y, wear, rim) + 8 * rough + 12 * dust;
                 bevel *= .4;
                 glaze = 0;
             }
@@ -440,6 +440,14 @@ function paintTiles(
                 // Coarse mineral grains stay fixed to the stone as the crop grows.
                 face += 81 * fleck + 59 * rough + 18 * dust + 44 * max(0, cloud - .2);
                 glaze *= .12;
+            } else if (tile.wallSurface === 'curb') {
+                // Rain and dirt collect on the lowest inch of the
+                // stone. Keep the mark level even as the curb steps up.
+                const foot = (tile.shape[2][1] - y) / mosaic.wallTile.height;
+                const seam = noise(x * .82 + .33 * cloud, y * .11);
+                face += 24 * rough + 11 * fleck + 14 * seam + 23 * cloud;
+                face -= 75 * clamp(1.12 - 2.4 * foot + .36 * cloud) + wear * 160 * max(0, seam - .29);
+                glaze = 0;
             }
             face -= patina * (tile.material === 'letter' || wall ? 34 : 13);
             // Keep the painted bevels, patina and frame shadow in the
@@ -461,7 +469,8 @@ function paintTiles(
                 const mortar = (satin || fine ? 104 : 16) + 8 * cloud - 20 * pore;
                 // The ceiling girders are painted iron. Only the glass and
                 // porcelain below them can reflect the overhead tube.
-                const matte = plaster || wood || (track && wall && cast) || tile.wallSurface === 'granite';
+                const matte = plaster || wood || (track && wall && cast) ||
+                    tile.wallSurface === 'granite' || tile.wallSurface === 'curb';
                 const roughness = matte ? .78 : bronze ? .69 - .15 * edge + .09 * cloud : .57 - .15 * gloss - .17 * tile.gloss + .09 * patina + .04 * rough;
                 relief.data[2*i] = mortar + amount * max(0, surface - mortar);
                 relief.data[2*i+1] = 255 * ((.95 + .1 * fleck) * (1 - amount) + roughness * amount);

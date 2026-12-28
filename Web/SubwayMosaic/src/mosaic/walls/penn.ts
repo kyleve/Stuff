@@ -37,12 +37,23 @@ export function pennConduit({ sign, crop, tile }: WallContext, bandTop: number) 
 // The fitting joins directly above the tablet. Each dark socket covers
 // the ends of two tubes and the concrete soffit continues above the rail.
 // https://commons.wikimedia.org/wiki/File:34_Street_IND_wall_vc.jpg
-export function tubeRail(context: WallContext, pitch: number, soffit = true) {
+export function tubeRail(context: WallContext, pitch: number, conduit: boolean) {
     const { crop, tile } = context;
     for (const { x, top, period, gap, radius } of tubeBays(context)) {
         const panel = (u: number, v: number, w: number, h: number, color: string, depth: number) =>
             tile(rectangle(x + u, top + v, w, h), color, depth, 'plaster');
-        if (soffit) panel(0, crop.y - top, period, top - crop.y, '#141216', -.4);
+        if (crop.y < top) panel(0, crop.y - top, period, top - crop.y, '#141216', -.4);
+        if (conduit) {
+            // At Clinton–Washington two exposed conduits run back
+            // into the dark space between the lamps and the vaults.
+            for (const y of [-3.14, -2.18]) {
+                panel(0, y * pitch, period, .17 * pitch, '#544e48', .21);
+                panel(0, y * pitch, period, .079 * pitch, '#dad1bc', .29);
+                panel(-.14 * pitch, (y - .04) * pitch, .28 * pitch, .22 * pitch, '#6f635a', .37);
+            }
+            panel(-.21 * pitch, -3.94 * pitch, .42 * pitch, 3.03 * pitch, '#25221e', .45);
+            panel(-.18 * pitch, -3.9 * pitch, .072 * pitch, 2.99 * pitch, '#463e37', .49);
+        }
         panel(0, -pitch, period, .31 * pitch, '#302929', -.2);
         panel(0, -.69 * pitch, period, .31 * pitch, '#201c1e', .1);
         panel(0, -.43 * pitch, period, 1.04 * pitch, '#696057', .7);

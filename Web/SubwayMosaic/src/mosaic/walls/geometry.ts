@@ -3,7 +3,7 @@ import type { View } from '../layout.ts';
 
 // All cuts share the tablet's coordinate system. The wall can extend beyond
 // the visible crop, but moving that crop must never shift the tile courses.
-export type WallSurface = 'smalti' | 'granite' | 'bronze' | 'plaster' | 'vault' | 'ink' | 'glazed' | 'track' | 'satin' | 'wood' | 'uprightWood';
+export type WallSurface = 'smalti' | 'granite' | 'curb' | 'bronze' | 'plaster' | 'vault' | 'ink' | 'glazed' | 'track' | 'satin' | 'wood' | 'uprightWood';
 
 // Pieces in these reliefs model changes of depth in a continuous surface.
 export function seamless(surface: WallSurface | undefined) {

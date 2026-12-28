@@ -18,6 +18,13 @@ const classonLeft = { columns: 27, group: 'left', name: 'CLASSON', first: 22.5 }
 
 const myrtle = { ...hunter, glaze: '#e7dcd9', edge: '#2e6864', beside: 0, endGap: 1, sides: 4 } as const;
 
+function hangingTubes(height: number, period: number, offset: number) {
+    return {
+        kind: 'tubes' as const, height: height * indSquare, period: period * indSquare,
+        offset: offset * indSquare, gap: 1.6 * indSquare, radius: .54 * indSquare,
+    };
+}
+
 export const crosstownWalls = {
     courtTrack: {
         ...band('Court Sq · Track wall', 'Court_Square_NYC_Subway_IND_Crosstown_Line_Tiles.jpg', '#354c3e', 2, {
@@ -424,7 +431,10 @@ export const crosstownWalls = {
             ...hunter, edge: '#47716b', glaze: '#c6caca', above: 6.4, sides: 3,
             step: { direction: 'up', after: 0, stagger: 2 },
             vault: { height: 6.2, span: 14, offset: 3.4, finish: 'iron' },
-            base: { kind: 'platform', courses: 10 },
+            base: {
+                kind: 'platform', courses: 10,
+                stone: { offset: -3, spacing: 14, step: { after: -1, direction: 'up' } },
+            },
         }),
         reflection: {
             target: 'platform' as const, diffuserHeight: 1.24, polishedLetters: true,
@@ -450,6 +460,59 @@ export const crosstownWalls = {
             ambient: .394,
             key: { x: -9.6, y: 2.5, spreadX: 7.1, spreadY: 8, color: [.36, .294, .34] },
             fill: { x: 6.6, y: 1.6, spreadX: 7, spreadY: 9, color: [.72, .695, .692] },
+        } as const,
+    },
+    clintonBench: {
+        ...band('Clinton–Washington · Bench bay', 'Clinton_Washington_Crosstown_2_vc.jpg', '#869065', 2, {
+            ...hunter, edge: '#5c6e5e', glaze: '#eee3cd', above: 14.8, sides: 7,
+            step: { direction: 'down', after: 4, stagger: 3 },
+            vault: { height: 10.28, span: 17.65, offset: .65, finish: 'concrete' },
+            base: {
+                kind: 'platform', courses: 10, bench: { offset: -4.5, finish: 'amber' },
+                stone: { offset: -3, spacing: 13.5, step: { direction: 'down', after: 4 } },
+            },
+        }),
+        fixture: hangingTubes(5.68, 21, 7.55),
+        reflection: {
+            target: 'platform' as const, diffuserHeight: 1.3,
+            main: { course: -.48, power: 1.82, slope: .007, span: { center: 0, radius: 11.5 } },
+            second: { course: 2.51, power: .82, span: { center: 0, separation: 33, radius: 3.82 } },
+        },
+        illumination: {
+            ambient: .772,
+            key: { x: 2, y: 6.3, spreadX: 20, spreadY: 3.7, color: [.36, .373, .378] },
+            fill: { x: -6.7, y: -8.2, spreadX: 14, spreadY: 6.1, color: [.175, .21, .36] },
+        } as const,
+    },
+    clintonExit: {
+        ...band('Clinton–Washington · Clinton Av', 'Clinton_Washington_Crosstown_3_vc.jpg', '#a3ab87', 2, {
+            ...hunter, edge: '#738368', glaze: '#f9e8d2', above: 12.5, sides: 5,
+            vault: { height: 10.35, span: 17.65, offset: -1.9, finish: 'concrete' },
+            base: { kind: 'platform', courses: 10, stone: { offset: -1.5, spacing: 14 } },
+        }),
+        fixture: hangingTubes(6.86, 22.1, 8.42),
+        reflection: {
+            target: 'platform' as const, diffuserHeight: 1.6,
+            main: { course: -.47, span: { center: 0, radius: 6.2, separation: 24 }, power: 1.33 },
+            second: { course: -2.1, power: 1.21, span: { center: 0, radius: 6.7, separation: 26 } },
+        },
+    },
+    clintonStairs: {
+        ...band('Clinton–Washington · Stairs', 'https://www.nycsubway.org/perl/show?149911', '#747047', 2, {
+            ...hunter, edge: '#494832', glaze: '#e9ceb9',
+            stop: { after: 4 }, above: 8.1, sides: { left: 3, right: 14 },
+            vault: { height: 6.35, span: 14, offset: 3.5, finish: 'cream' },
+            base: { kind: 'platform', courses: 10, stone: { offset: 3, spacing: 14 } },
+        }),
+        reflection: {
+            target: 'platform' as const, diffuserHeight: 1.4,
+            main: { course: -2.36, power: 5.35, slope: -.121, span: { center: 6.75, radius: 7.2 } },
+            second: { course: 1.51, power: 2.31, span: { center: 1.7, radius: 6.45 } },
+        },
+        illumination: {
+            ambient: .683,
+            key: { x: 12, y: -1.7, spreadX: 8.7, spreadY: 6.3, color: [.62, .593, .611] },
+            fill: { x: -7.6, y: 8.38, spreadX: 17.4, spreadY: 5.7, color: [.51, .46, .47] },
         } as const,
     },
 };

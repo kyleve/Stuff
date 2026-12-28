@@ -1,5 +1,5 @@
 import { rectangle } from '../../rendering/geometry.ts';
-import { stoneBase, stoneTop } from './stone.ts';
+import { platformFloor, stoneBase, stoneTop } from './stone.ts';
 import { disc, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 import { hospital, hospitalEdge } from './hospital.ts';
 import { trackBays, trackFoot, trackOpening } from './trackside.ts';
@@ -38,11 +38,12 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
     const seat = platform?.bench;
     const curb = base?.kind === 'track' ? trackFoot(subject)
         : Math.max(stoneTop(subject, pitch, platform?.courses, seat ? 6 : 2), bays?.curb ?? -Infinity);
-    const bench = seat && benchFrame(seat, sign.x + sign.width / 2, curb, pitch);
+    const paving = platformFloor(curb, pitch, platform?.stone);
+    const bench = seat && benchFrame(seat, sign.x + sign.width / 2, paving, pitch);
     const left = margin('left'), end = margin('right');
     const x = bench ? Math.min(bounds.x - left, bench.x - pitch) : bounds.x - left;
     const width = bench ? Math.max(right + end, bench.x + bench.width + pitch) - x : right - bounds.x + (left + end);
-    const floor = base ? Math.max(limit, curb + 3 * pitch) : limit;
+    const floor = base ? Math.max(limit, paving + pitch) : limit;
     return {
         pitch, grid, area: { x, y, width, height: floor - y },
         draw(context) {
@@ -50,7 +51,7 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
             bays?.draw(context);
             drawWall(id, context, stripe.top);
             if (base?.kind === 'track') trackBays(context, base, curb);
-            else stoneBase(context, pitch, curb);
+            else stoneBase(context, pitch, curb, platform?.stone);
             if (bench) woodenBench(context, bench);
         },
     };
@@ -62,8 +63,8 @@ function drawWall(id: IndWall, context: WallContext, top: number) {
     const { pitch } = wall;
     if (id === 'broadwayPipe' || id === 'broadwayFrames') broadwayPipe(context, top);
     if (id === 'pennRed') pennConduit(context, top);
+    if ('fixture' in wall) tubeRail(context, pitch, !!wall.vault);
     if (wall.vault) vault(context, wall.vault);
-    if ('fixture' in wall) tubeRail(context, pitch, !wall.vault);
     if ('badge' in wall) pennNumbers(context, wall.badge, wall.badgeRow);
     if (id === 'seventh') {
         // The lower wall opens up three white courses below the plaque.
