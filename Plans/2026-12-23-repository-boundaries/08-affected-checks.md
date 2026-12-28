@@ -1,15 +1,15 @@
 # 08 · Prove useful selection before skipping anything
 
 - Status: outline
-- Depends on: [01](01-run-every-test.md), [02](02-boundary-trials.md), [03](03-installer-handoff.md), [07a · Verified full layout](07a-ci-migration.md) for the prediction trial only
+- Depends on: [01](01-run-every-test.md), [02](02-boundary-trials.md), [03](03-installer-handoff.md), [07a · Verified full layout](07a-ci-migration.md), [08.1 · Estimate savings](08.1-estimate-savings.md)
 - Shared context: [Overview](README.md)
 
 ## Summary
 
 A shorter test run only helps if it catches the failures a full run would find.
 
-1. **Measure what a smaller run could save first.** Stop if even perfect predictions would save too little time or Mac capacity.
-2. **Predict which InstallerKit checks a change needs.** Consider whole native bundles, site workspaces and tool package suites. If we cannot rule out a [shared color](#could-a-flyover-color-change-break-installerkit), predict both site suites. On bottom PRs that run validation, predict a full run if any root command changes.
+1. **Discuss [the savings estimate](08.1-estimate-savings.md) first.** The owner will decide whether to try predicting anything. A smaller run has to be worth the work of proving which tests it needs.
+2. **If requested, predict which InstallerKit checks a change needs.** Consider whole native bundles, site workspaces and tool package suites. If we cannot rule out a [shared color](#could-a-flyover-color-change-break-installerkit), predict both site suites. On PRs targeting `main` that run validation, predict a full run if any root command changes.
 3. **Test predictions while every check still runs.** Compare the results with deliberately introduced failures. Enabling any reduction requires a separate decision.
 
 ## Which checks could a template edit affect?
@@ -48,15 +48,13 @@ Inspect the root entries on **both sides** of the comparison. Include every top-
 
 For example, [the web prototype rename](06a-command-ownership.md#which-command-runs-web-prototypes) would predict a full run on a normal bottom PR. An edit to the shared Python module alone still needs coverage for both the editor and prototypes. [Q-54](README.md#questions-and-resolutions) preserves [01’s event policy](01-run-every-test.md#how-it-works). Upper PRs keep basic checks, `NO-CI` still applies to PRs, and main pushes run everything. Leave local requests and release rules alone. Every required check still runs during the experiment.
 
-**Measure the extra work.** [History](README.md#how-often-do-root-commands-change) shows how often root commands changed in one sample. Replay the same eligible prospective merges with and without this rule, offline. Count each comparison once even when several launchers change. Exclude cases that already required full validation from the extra runs. Estimate the additional Mac allocations and time. Report unknown costs separately.
+**Measure the extra work during the prediction trial.** The [three examples](08.1-estimate-savings.md#which-changes-are-we-comparing) have no root command edits. [History](README.md#how-often-do-root-commands-change) shows how often root commands changed in one sample. Replay the same eligible prospective merges with and without this rule, offline. Count each comparison once even when several launchers change. Exclude cases that already required full validation from the extra runs. Estimate the additional Mac allocations and time. Report unknown costs separately.
 
 ## Would a smaller run help?
 
-Start with [#855’s job timings and costs](https://github.com/kyleve/Stuff/pull/855), the [first ordinary bottom PR after the switch](07a-ci-migration.md#after-the-switch). The [local command traces](README.md#what-did-the-command-traces-show) explain why profiling uses a different build arrangement.
+[08.1](08.1-estimate-savings.md) compares three recorded full runs. For an InstallerKit edit, how much does choosing particular bundles add beyond running the same family every time? For [#860](https://github.com/kyleve/Stuff/pull/860), what would avoiding the native build require? The documentation case cannot establish a benefit for InstallerKit. [Q-89](README.md#q-89) leaves the choice with the owner.
 
-Use complete [Fast runs on CircleCI](07-circleci-macos.md#where-does-each-required-check-go). The [earlier measurements](07-circleci-macos.md#what-would-we-compare) kept Linux on GitHub. Exclude upper lint, manual runs, main, [#820’s comparison](07a-ci-migration.md#comparison-on-820) and the wait for the settings change from the ordinary PR baseline. Hold the tests, job layout, [four npm installs](07-circleci-macos.md#why-does-an-ios-build-install-npm-dependencies) and schedule fixed. Only additional work avoided by a future selection counts as savings.
-
-Start with recent installer edits and full-run results. For one template edit and one catalog change, trace the checks required by the actual commands. Ask which **whole jobs, Mac allocations and minutes on the slowest path** would disappear even with perfect predictions. For example, suppose a shard runs two bundles on one Mac. Dropping one bundle still starts that Mac. Dropping both could avoid the entire allocation if no other step needs it. Count the setup we can actually avoid and the time saved on the remaining job. Compare against a simple full-family command. If there is no worthwhile saving after setup and verification, record that result under [Q-14](README.md#questions-and-resolutions) and stop before building a predictor.
+If the owner requests a trial, first confirm the estimate on the same revisions using the real commands. Include the cost of setup, verification and maintaining input declarations. Keep the [adopted CI layout](07-circleci-macos.md#where-does-each-required-check-go) fixed when attributing savings to selection. [Local profiling](README.md#what-did-the-command-traces-show) uses a different build arrangement.
 
 When a proposed rule needs an exception, retrace the command first. A shared snapshot scheme can prepare an unrelated fixture. Separate the preparation where possible and prove the change with that fixture unavailable. A shared wire example is a real dependency. Keep all its readers. Until the proof exists, keep the full group.
 
@@ -90,7 +88,9 @@ A file can affect a check through compilation, a resource, generated data, comma
 
 ## A bounded trial
 
-Only if the estimate justifies a trial, predict obligations for the installer family and leave everything running. Use the other families below as controls for missed inputs. They gain no selection logic. Use the [controlled cases](experiments.md) and [#814's replay examples](https://github.com/kyleve/Stuff/blob/234062e862f356d2603dbcf98a566bffca14488d/Plans/2026-12-22-repository-ownership/README.md#what-exactly-should-the-replay-check). A green comparison alone is weak evidence. A forced failure shows whether the proposed checks would have caught it.
+A prediction trial is a dry run. Before looking at outcomes, a prototype lists the checks it would request and the reason for each. Run full validation anyway. If the [new reader](#could-a-flyover-color-change-break-installerkit) fails and the list omits its suite, reject that prediction even if every listed check passed.
+
+Only predict obligations for the installer family. Use the other families below as controls for missed inputs. They gain no selection logic. Use the [controlled cases](experiments.md) and [#814's replay examples](https://github.com/kyleve/Stuff/blob/234062e862f356d2603dbcf98a566bffca14488d/Plans/2026-12-22-repository-ownership/README.md#what-exactly-should-the-replay-check). A green comparison alone is weak evidence. A forced failure shows whether the proposed checks would have caught it.
 
 Use the [fifth InstallerKit test](#could-a-flyover-color-change-break-installerkit) and the other probes below to check the predictions.
 
@@ -110,7 +110,9 @@ Use the [fifth InstallerKit test](#could-a-flyover-color-change-break-installerk
 
 ## Refinement trigger and resume point
 
-Check the estimate [under Q-14](README.md#questions-and-resolutions) with paired runs on the same revisions. Include [the cost of root command changes](#what-if-a-root-command-changes). Compare the simplest full-family command with an existing runner over the **same** inputs in a separate replay. Keep the required run complete. Count installation, declaration upkeep, special cases, Mac allocations, transfer time and end-to-end cost. Reject a candidate on any missed required consumer. Cut scope if another parser or provider-specific discovery service appears.
+First discuss [08.1’s plan](08.1-estimate-savings.md#refinement-trigger-and-resume-point) and await a request to execute it. Then review its evidence under [Q-14](README.md#questions-and-resolutions). If the owner requests a prediction trial, refine this outline before implementation. Recheck the estimate with paired runs and include [the cost of root command changes](#what-if-a-root-command-changes).
+
+Compare the simplest full-family command with an existing runner over the **same** inputs in a separate replay. Keep the required run complete. Count installation, declaration upkeep, special cases, Mac allocations, transfer time and end-to-end cost. Reject a candidate on any missed required consumer. Cut scope if another parser or provider-specific discovery service appears.
 
 Only after review of measured savings and correctness should a separate change enable one class of skips, with an immediate switch back to full execution. Keep full main validation and explicit manual full runs as controls. The product and provider changes can proceed independently of this experiment.
 

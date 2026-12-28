@@ -11,11 +11,13 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**December 28, 2026.** The owner installed Where Dev from [#859](https://github.com/kyleve/Stuff/pull/859). [06a.4](06a.4-agent-bootstrap.md#installing-and-retiring-a-pr-build) records the signed build, device install and channel retirement. At the owner’s request, we also closed [#814](https://github.com/kyleve/Stuff/pull/814) without merging and superseded the earlier [filtering rollout](../2026-12-21-shared-test-selection/03-verified-rollout.md#outcome) and [avoidance audit](../2026-12-22-repository-ownership/05-weekly-audit.md#outcome).
+**December 28, 2026.** After [#860](https://github.com/kyleve/Stuff/pull/860) merged, the owner asked to refine [08](08-affected-checks.md) and discuss the savings experiment before execution. [08.1](08.1-estimate-savings.md) is [reviewed](#reviewing-the-savings-estimate) and ready for discussion. The [three examples](#q-88) and [decision point](#q-89) are settled. [Wait for a request to run the estimate](08.1-estimate-savings.md#refinement-trigger-and-resume-point). Full validation continues.
 
-Two [live checks](#post-merge-cleanup-and-verification) remain. Observe the first real stack promotion and the first scheduled Where capture. [08](08-affected-checks.md) remains an outline for discussion. Full validation continues.
+The [rollout checklist](#post-merge-cleanup-and-verification) still needs a real stack promotion and the first scheduled Where capture.
 
 ### Earlier checkpoints
+
+**December 28, 2026.** The owner installed Where Dev from [#859](https://github.com/kyleve/Stuff/pull/859). [06a.4](06a.4-agent-bootstrap.md#installing-and-retiring-a-pr-build) records the signed build, device install and channel retirement. At the owner’s request, we also closed [#814](https://github.com/kyleve/Stuff/pull/814) without merging and superseded the earlier [filtering rollout](../2026-12-21-shared-test-selection/03-verified-rollout.md#outcome) and [avoidance audit](../2026-12-22-repository-ownership/05-weekly-audit.md#outcome).
 
 **Post-merge cleanup, December 28, 2026.** After [#820](https://github.com/kyleve/Stuff/pull/820) landed and [#855](https://github.com/kyleve/Stuff/pull/855) restored Pages, [#857](https://github.com/kyleve/Stuff/pull/857) removed the [temporary Ruby fallback](06a.5-ruby-scope.md#retiring-the-ruby-fallback). [Both Python signing checks passed on main](https://app.circleci.com/workflow/ee2ad3b3-f967-4d35-96a4-66161bc63a0e/job/7768af94-8f84-42e2-aec9-6f56bdc94fbd). [07a](07a-ci-migration.md#after-the-switch) records the first main run, ordinary PR and upper lint result.
 
@@ -332,6 +334,12 @@ A phase can be complete on this stack while `main` still runs older code. On Dec
 - [x] **[Retire the temporary Ruby preflight](06a.5-ruby-scope.md#retiring-the-ruby-fallback).** [Main](https://app.circleci.com/workflow/f7469b1a-ed14-4eda-a12b-0abe61bea04b/job/ebee1a52-bf61-4ec0-87a6-6ffe7eaa7f85) passed the Python check. [Removed the Ruby branch and transition fixtures](https://github.com/kyleve/Stuff/commit/4842d121d5a03975619e6830f9adb2427e30ae13). Both controllers still check the same unsigned source independently.
 
 ## Research and evidence
+
+### What does one InstallerKit page require in CI?
+
+At [the merge of #860](https://github.com/kyleve/Stuff/commit/f35431217f57b6ec4519486c2644e25d4ead6818), [the shared builder](../../.circleci/config.yml) still prepared both iOS schemes. The unit job checked the snapshot inventory. [The verifier](../../.circleci/verify_coverage.py) required a result from every worker. [08.1](08.1-estimate-savings.md#why-could-one-web-page-still-need-six-macs) separates doing less on those machines from avoiding them.
+
+The [#814 findings](https://github.com/kyleve/Stuff/blob/234062e862f356d2603dbcf98a566bffca14488d/Plans/2026-12-22-repository-ownership/LESSONS.md#how-to-judge-the-next-attempt) make the simpler comparison important. If one answer for both installer edits saves most of the time, discovering every dependency could add work for little benefit. The existing run records and source are sufficient to design the comparison. We have yet to estimate the savings.
 
 ### What does a region edit change?
 
@@ -1235,7 +1243,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 
 ## Execution order and planning horizon
 
-[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md#outcome) and [04a](04a-signing-and-publication.md#outcome) are also complete. [05](05-flyover-and-pages.md#outcome), [05.1](05.1-installer-and-editor.md#outcome) and [05.2](05.2-offline-assembly.md#outcome) complete the Pages work. [06](06-region-release.md#outcome) completed the RegionKit work. [06a](06a-command-ownership.md) completed the [command split](06a-command-ownership.md#outcome). [06a.1](06a.1-fastlane-gem.md#outcome) completed the Fastlane boundary. [06a.2](06a.2-signing-operations.md#outcome) completed the signing command and temporary keychain migration. [06a.3](06a.3-python-tools.md#outcome) completed the four tool migrations. [06a.4](06a.4-agent-bootstrap.md#outcome) separated setup from workspace generation and moved agent tools to Python. [06a.5](06a.5-ruby-scope.md#outcome) separated general tests from Fastlane. [06b](06b-web-tooling.md#outcome) gave each workspace its own browser suite and verified the [worker inputs and results](06b-web-tooling.md#4-discover-suites-and-check-their-results) for [07](07-circleci-macos.md). [07.1](07.1-measure-ci.md#outcome) completed the survey and measured the first full run after #819 merged. [07.2](07.2-test-performance.md#outcome) completed the search for a quick win. [07.3](07.3-ci-layouts.md#outcome) compared three layouts. [07.4](07.4-ci-modes.md#outcome) completed the schedule comparison. [07](07-circleci-macos.md#outcome) settled the layout. [07a](07a-ci-migration.md#outcome) delivered the migration. The [rollout checklist](#post-merge-cleanup-and-verification) tracks remaining observations. [08](08-affected-checks.md) remains an outline. [05a](05a-pages-deployment.md) is superseded.
+[01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md#outcome) and [04a](04a-signing-and-publication.md#outcome) are also complete. [05](05-flyover-and-pages.md#outcome), [05.1](05.1-installer-and-editor.md#outcome) and [05.2](05.2-offline-assembly.md#outcome) complete the Pages work. [06](06-region-release.md#outcome) completed the RegionKit work. [06a](06a-command-ownership.md) completed the [command split](06a-command-ownership.md#outcome). [06a.1](06a.1-fastlane-gem.md#outcome) completed the Fastlane boundary. [06a.2](06a.2-signing-operations.md#outcome) completed the signing command and temporary keychain migration. [06a.3](06a.3-python-tools.md#outcome) completed the four tool migrations. [06a.4](06a.4-agent-bootstrap.md#outcome) separated setup from workspace generation and moved agent tools to Python. [06a.5](06a.5-ruby-scope.md#outcome) separated general tests from Fastlane. [06b](06b-web-tooling.md#outcome) gave each workspace its own browser suite and verified the [worker inputs and results](06b-web-tooling.md#4-discover-suites-and-check-their-results) for [07](07-circleci-macos.md). [07.1](07.1-measure-ci.md#outcome) completed the survey and measured the first full run after #819 merged. [07.2](07.2-test-performance.md#outcome) completed the search for a quick win. [07.3](07.3-ci-layouts.md#outcome) compared three layouts. [07.4](07.4-ci-modes.md#outcome) completed the schedule comparison. [07](07-circleci-macos.md#outcome) settled the layout. [07a](07a-ci-migration.md#outcome) delivered the migration. The [rollout checklist](#post-merge-cleanup-and-verification) tracks remaining observations. The current horizon is [08.1 · Estimate savings](08.1-estimate-savings.md). [08](08-affected-checks.md) remains an outline pending the owner’s decision. [05a](05a-pages-deployment.md) is superseded.
 
 | Proposed order | Stopping point |
 | --- | --- |
@@ -1263,7 +1271,8 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 | [07.4 · Fast and Eco](07.4-ci-modes.md) | [The local comparison](ci-schedule-results.md) favors the direct move for all full runs. Smaller splits save too little to justify a separate schedule. |
 | [07 · Owner decision](07-circleci-macos.md) | Use [Fast on CircleCI](07-circleci-macos.md#where-does-each-required-check-go) with [bottom-up merging](07-circleci-macos.md#why-does-promotion-need-a-rehearsal). |
 | [07a · Migrate CI](07a-ci-migration.md) | [Verify the first real promotion](#post-merge-cleanup-and-verification) after the switch. Other PRs update before merging. |
-| [08 · Affected checks](08-affected-checks.md) | Measure possible savings and [the cost of root command changes](08-affected-checks.md#what-if-a-root-command-changes). If worthwhile, compare predictions with forced results for one family. Keep all required checks running. |
+| [08.1 · Estimate savings](08.1-estimate-savings.md) | Compare a fixed InstallerKit set with a per-edit choice. Show #860 separately. Discuss the tradeoffs before building a predictor. |
+| [08 · Affected checks](08-affected-checks.md) | If requested, compare predictions with forced results for one family and measure [the cost of root command changes](08-affected-checks.md#what-if-a-root-command-changes). Keep all required checks running. |
 
 [04](04-tools-and-delivery.md) needs 03. [04.1](04.1-python-boundaries.md) builds on 04. Its findings guide [04.2](04.2-python-fixtures.md), which supplies the fixture layout and lint checks for [04a](04a-signing-and-publication.md). The inserted numbers keep 04a’s reviewed filename and links stable.
 
@@ -1275,7 +1284,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 
 We originally expected [06b](06b-web-tooling.md) to need only 06a. [The late writer](#can-a-successful-step-leave-a-writer) makes the worker depend directly on [06a.5](06a.5-ruby-scope.md#commit-2--stop-the-timed-command-and-its-writers) as well. [07.1](07.1-measure-ci.md) needs **both 06a.5 and 06b** so setup and test changes do not count as layout savings. Each investigation informs the next. [07](07-circleci-macos.md) records the owner’s decision after 07.4. [07a](07a-ci-migration.md) uses that decision to compare the proposed result with the actual checks. A failed rehearsal leaves the current requirements in place.
 
-Keep the original runs from 01 and the inventory from 02 for comparison. The first savings estimate in [08](08-affected-checks.md) needs neither live deployments nor completion of the migration. Include each new consumer once it exists. Keep inseparable checks together. Refresh the estimate against the full run after 07a so that a cheaper layout never counts as a saving from skipping tests.
+The [original estimate proposal](https://github.com/kyleve/Stuff/blob/f35431217f57b6ec4519486c2644e25d4ead6818/Plans/2026-12-23-repository-boundaries/README.md#L1278) called for revisiting any early estimate after the migration. [07a](07a-ci-migration.md#after-the-switch) has now landed. Use that layout for [08.1](08.1-estimate-savings.md). Neither [open rollout observation](#post-merge-cleanup-and-verification) changes the recorded runs. Keep [01](01-run-every-test.md) and [02](02-boundary-trials.md) as history.
 
 ## Questions and resolutions
 
@@ -1294,7 +1303,7 @@ Keep the original runs from 01 and the inventory from 02 for comparison. The fir
 | Q-11 | closed | What older atlas and viewer combinations must be served? | R-06, R-10. After 03a proved one pairing, we planned a replay of retained releases. On December 26 the owner waived support for pre-change Flyover archives. Start with [the new capture family](05-flyover-and-pages.md#what-happens-on-the-first-day). The later [whole-site decision](#why-publish-everything-together) removed the proposed website rollback copies. |
 | Q-12 | closed | Can a smaller generator remove a language crossing and still reproduce the release? | R-06, R-17. Deferred to [06](06-region-release.md). The [first trial](#which-language-crossings-earn-their-keep) duplicated the encoder. Reopened December 26 when the owner proposed Python for the [whole build](#can-one-python-writer-serve-both-builds), then again for [fixed outlines](#can-python-generate-all-the-outlines). After matching both the release and an edit, the owner chose Python for both. |
 | Q-13 | open | Which trigger and required check names work across real stack events? | R-01, R-06, R-16. Reopened December 28 after [#820’s upper checks](02a-normalize-layout.md#hosted-verification). [The comparison](07a-ci-migration.md#comparison-on-820) observed `PR validation - 5f599fdc` from app `18001`. [Main, #855 and upper lint](07a-ci-migration.md#after-the-switch) passed. Under [Q-86](#q-86) verify the [first genuine promotion](#post-merge-cleanup-and-verification). Push again if a current result is missing. Pause merges if an old pass qualifies. New triggers need owner coordination. |
-| Q-14 | deferred | How much time and spend can a safe installer-only decision actually save? | R-06, R-07. Estimate early. Repeat the comparison in [08](08-affected-checks.md#refinement-trigger-and-resume-point) on the verified full layout from 07a before considering any skip. |
+| Q-14 | open | How much time and spend can a safe installer-only decision actually save? | R-06–07, R-21. Reopened December 28 after [07a](07a-ci-migration.md#after-the-switch) supplied a full run. [08.1](08.1-estimate-savings.md) will estimate the opportunity. Review the estimate with the owner before [08](08-affected-checks.md#refinement-trigger-and-resume-point). Actual savings require later verification. |
 | Q-15 | closed | Owner, December 23. After the trial, extend Q-01 to implement the focused layout from Q-05 above #819. | R-08. [02a](02a-normalize-layout.md) covers the host and private helpers. [03](03-installer-handoff.md) still owns packaging. |
 | Q-16 | closed | Owner, December 23. Keep the per-app updater and the cross-app website. | R-09. [Ownership](#who-owns-an-installer-release), [03](03-installer-handoff.md) and [04](04-tools-and-delivery.md). |
 | Q-17 | closed | Should a working website go live when another build is broken? | R-10–11. The owner chose independent releases on December 23. On December 26 the owner accepted one [whole-site deployment](#why-publish-everything-together). Keep the builders independent. A missing required output blocks the refresh. |
@@ -1455,6 +1464,18 @@ This updates the order in [07.3](07.3-ci-layouts.md#outcome), [the trial results
 #### What should we spend on the hosted rehearsal?
 
 **Closed.** R-16, R-21. Owner, December 28. [Q-82](#q-82) covered 07.3 alone. The owner chose [local checks first and up to about $100 in extra runs](07a-ci-migration.md#how-much-may-the-rehearsal-cost) for 07a when execution is requested. Count failures, retries and extra overlap. This sets a ceiling for the proposal. No trial starts during refinement.
+
+### Q-88
+
+#### Which changes should the savings estimate cover?
+
+**Closed.** R-06–07, R-16, R-21. On December 28 the owner chose [two InstallerKit examples and the six Markdown files from #860](08.1-estimate-savings.md#which-changes-are-we-comparing). The installer examples keep the shared native build. The documentation comparison asks how much a change could save if it needed no native checks. No exemption was approved. [Review](#reviewing-the-savings-estimate) checked that the examples stay separate.
+
+### Q-89
+
+#### How will we decide whether to try predicting tests?
+
+**Closed.** R-01, R-06–07, R-21. On December 28 the owner asked to see [time, cost and implementation tradeoffs](08.1-estimate-savings.md#3-stop-for-discussion) before deciding. No numerical cutoff. [08](08-affected-checks.md#a-bounded-trial) would test predictions while everything runs. An actual skip would require another decision. [Review](#reviewing-the-savings-estimate) confirmed the stopping point.
 
 ## Plan review
 
@@ -1967,6 +1988,16 @@ December 28. Reviewed [07a’s result](07a-ci-migration.md#outcome) against the 
 
 December 28, 2026. Against `29e3a1a29`, the independent reviewer confirmed both checks still use the same source and found two stale descriptions. Updated the Mac lint name and the status of the single required result. The workflow test rejected ten changes to controller choice, source, missing work and failure handling. The final verifier accepted the 890-case tool report and rejected a copy with the controller test renamed. Kept its original ID.
 
+### Reviewing the savings estimate
+
+December 28, 2026. Reviewed [08.1](08.1-estimate-savings.md) and the [08 outline](08-affected-checks.md) against [the source after #860](https://github.com/kyleve/Stuff/tree/f35431217f57b6ec4519486c2644e25d4ead6818).
+
+- **Architecture.** An independent reviewer traced the two schemes, compiled suite check and empty worker result. The estimate separates shorter test execution from a different workflow that could avoid the whole native build.
+- **Readability.** An independent reader initially paired each edit with one PR. The [comparison table](08.1-estimate-savings.md#which-changes-are-we-comparing) now pairs both installer edits with every schedule. The [diagram](08.1-estimate-savings.md#why-could-one-web-page-still-need-six-macs) distinguishes one snapshot job from its four Macs. The reader rechecked both widths and the revised examples.
+- **Technical review.** A separate reviewer found that treating uncertain timings independently could credit both alternatives for the same omitted tests. [The method](08.1-estimate-savings.md#2-change-one-assumption-at-a-time) now holds common savings fixed and preserves known WebKit time. The [#860 comparison](08.1-estimate-savings.md#what-if-860-needed-no-ios-build) accounts for Swift layout lint and Tuist’s dependency check on the builder. Both fixes passed recheck.
+
+Verified the three PR heads and linked workflows, the diagram at 360 and 552 pixels, the review links and the 58 dependencies across 29 plans. The estimate reads existing records and changes no coordination behavior. No model, replay, predictor or new timing measurement was needed for this review.
+
 ## Review and delivery
 
 Revision `6f1f72e0-a81f-455c-9fd7-27ae8f5392a9` began in [the reviewed plan](https://github.com/kyleve/Stuff/commit/fcc478d6ba4799ba765a4ef4c7d57801a4627b0d). [PR #819](https://github.com/kyleve/Stuff/pull/819) delivers 01 and 02. The [first verified head](https://github.com/kyleve/Stuff/tree/95005b342c42ccafa4a69abc844c18e290f707e8) contains the reset and proposal. The PR stays open as a base for further work. [STU-407](https://linear.app/kve/issue/STU-407) remains In Review because selective execution is still an open problem.
@@ -2056,3 +2087,5 @@ Revision `90b4afde-9d9f-4613-9f0e-747b0d8cb195` in [#820](https://github.com/kyl
 Revision `290f1ad9-f567-4546-bbbd-d4cd5a011604` in [#820](https://github.com/kyleve/Stuff/pull/820) expands the [07a outline](https://github.com/kyleve/Stuff/blob/3c669aa6e36f995750c95f9501d08a747bca9f22/Plans/2026-12-23-repository-boundaries/07a-ci-migration.md) into the [reviewed migration plan](#reviewing-the-migration). Checked feedback on #819 and #820 at `3c669aa6e` on December 28 at 16:15 UTC. No discussion was outstanding. This planning revision changed no workflows or settings. The [implementation on the same PR](07a-ci-migration.md#outcome) follows that revision. [Review and results](#reviewing-the-circleci-implementation) leave the switch with the owner.
 
 The owner requested [the cleanup](https://github.com/kyleve/Stuff/commit/4842d121d5a03975619e6830f9adb2427e30ae13) under [#820](https://github.com/kyleve/Stuff/pull/820)’s 06a.5 revision `2131b240-9946-427e-9671-ed8dbed52333`. [#855](https://github.com/kyleve/Stuff/pull/855) fixed Pages and supplied the [ordinary PR measurement](07a-ci-migration.md#after-the-switch) for 07a. Neither merged PR had outstanding review feedback at 19:23 UTC on December 28.
+
+Revision `fb6de50f-1fd8-47f4-85d7-8225de9d7968` follows [#820](https://github.com/kyleve/Stuff/pull/820) and [#860](https://github.com/kyleve/Stuff/pull/860). It proposes [08.1](08.1-estimate-savings.md) and updates the [08 outline](08-affected-checks.md). The owner requested planning and discussion only.
