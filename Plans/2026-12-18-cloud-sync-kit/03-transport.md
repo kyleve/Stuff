@@ -19,6 +19,7 @@ We can [test CKSyncEngine](#which-work-belongs-to-the-library) while [02 compare
 - [A version change at batch 40](#what-can-change-without-a-new-batch) Can a stale writer still publish? A number alone cannot identify a compatible history.
 - [A lost request or a lost reply](#lose-a-request-or-its-reply) Can the same retry recover both cases? One has already changed shared state.
 - [A move with GPS still running](#check-publication-while-recording-continues) Can an unrelated receipt or a new opening accidentally release a wait?
+- [One move stuck before publication](#can-a-gps-fix-publish-first) Can the next batch carry the GPS fix without making the receiver think the move arrived?
 - [A replacement during download](#when-a-download-outlives-its-commit) What proves the missing save is covered? A timeout alone could hide an incomplete trip.
 
 ## Can a tablet open after batch 40?
@@ -413,6 +414,30 @@ Compare the interruptions above. After a lost request, let a [check-in](#when-ca
 - Race confirmation with retirement of the opening. If retirement wins, finish outstanding calls without success. Switch accounts and back, then deliver a delayed reply. Also [force replacement](#test-a-forced-resync) with the original save unpublished. An old callback must never confirm a save in the new opening.
 
 After restart, the caller has only the publication reference. Query with a fresh authorized root. Expect pending if the move is still queued, and confirmed after verified acceptance and retirement of the tree. In a third run, [replace the expired copy](#test-a-forced-resync) with the move provably unpublished. The new lookup must end without success even though the queue is empty. Reject references from a different account, generation or history even if the commit number matches. No suspended caller needs to survive restart.
+
+### Can a GPS fix publish first?
+
+The phone moves a shared day from March 10 to 12 (P17), records a GPS fix (P18), then moves the day from March 12 to 14 (P19). The tablet starts with March 10 and shared history through batch 40. In the simulated service, refuse any attempt containing P17 because of [a failure specific to that save](README.md#what-could-actually-block-one-upload). Keep the account and the writer’s starting revision eligible.
+
+**Candidate for [Q-16](README.md#q-16).** Keep one queue and one shared history. Try publishing a whole later commit if the sender can show that the published history and that commit supply its owner, required inputs and validation rules. Start with [the declarations checked at Save](02-local-contexts.md#save-current-values-and-pending-work-together). Avoid tracking every read in the app.
+
+Here the history already includes the GPS collection and recording device. P18 needs neither stay. Hold P19 in this trial because the tablet lacks the March 12 starting point. Whether P19 could carry enough evidence to validate that starting point remains open.
+
+| Illustrative step | Shared batches after 40 | Tablet after catching up |
+| --- | --- | --- |
+| One atomic attempt containing P17 and P18 fails | None | March 10, no fix |
+| Publish P18 separately | 41 contains P18 | March 10 and the fix |
+| Release P17 and verify its original ID | 42 contains P17 | March 12 and the fix |
+| Publish P19 | 43 contains P19 | March 14 and the fix |
+
+A gap in the phone’s save numbers leaves **no gap in shared batches**. Pause after 41 and have the phone [build a checkpoint](#check-checkpoint-publication). Its own calendar already shows March 14. Copying those local rows would leak two unpublished moves even if the [published ID list](#which-commits-were-published) were correct.
+
+- The tablet and a fresh reader starting from this checkpoint must both show March 10 on both stays and exactly one copy of the fix. Of these three commits, only P18 has a receipt.
+- Restart the phone and complete a [check-in](#when-can-a-device-edit-offline) with both moves still eligible. It must retain March 14 on both stays and both pending moves. Then allow the last two steps in the table.
+
+In a separate run, save another independent fix after P19. Check that it too can publish while both moves wait. Repeat with [a missing owner](02-local-contexts.md#save-current-values-and-pending-work-together) and hold that dependent save. Never split an outer commit or advance the head past an incomplete batch.
+
+Before choosing the rule, extend [the compaction model](../../Specifications/Where/CloudSyncKitCompaction/README.md#what-must-survive) beyond one save per writer. Run `./tla-check CloudSyncKitCompaction`. Show that P18 can publish while P17 stays queued, then confirm both after P17 succeeds. Require failures for counting P18 as confirmation of P17, copying unpublished dates into a checkpoint or publishing a save whose required input is missing. Replay the schedule against the candidate transport. A possible order in the model cannot guarantee CloudKit will schedule it.
 
 ## Compare the same outcomes
 
@@ -877,7 +902,7 @@ Simulate a compatible unknown field and an incompatible day-count rule. The latt
 | US-03 · R-07, R-09–10 | Publish one verified baseline. Race an upgrade with recording. Replay the same edit on each side of the upgrade and a repair after a deliberate clear. |
 | US-04 · R-11 | Test lost requests and lost replies separately. Exercise the public controls in a standalone consumer. Check requests and queues in the library suite. |
 
-Compare [one published move with a lost reply](README.md#q-15) and [the same move rejected before publication](README.md#q-16). [Keep GPS running](#check-publication-while-recording-continues) in both cases. After a restart the move can look pending in either run. Recover the publication evidence. Clear the accepted save without resending it. Keep the rejected save pending until it can be published or an authorized retirement applies.
+Compare [one published move with a lost reply](README.md#q-15) and [the same move rejected before publication](#can-a-gps-fix-publish-first). [Keep GPS running](#check-publication-while-recording-continues) in both cases. After a restart the move can look pending in either run. Recover the publication evidence. Clear the accepted save without resending it. Keep the rejected save pending until it can be published or an authorized retirement applies.
 
 Hold the [extension’s notification](README.md#q-17) and restart the host app with the shared evidence and a GPS fix queued. Redeliver both to a second device. It must show one evidence item and one fix even if the host never receives the original notification.
 

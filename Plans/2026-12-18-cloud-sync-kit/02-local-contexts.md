@@ -1582,6 +1582,12 @@ Prefer the simpler implementation that meets the agreed behavior and cost target
 
 For a nonempty outer save of synced changes, persist the [immutable commit](03-transport.md#send-one-outer-commit), its pending export and the updated indexed values, revisions and tombstones in one transaction. A crash must leave either the previous state or all three together. Notify root readers once after success, even offline. Keep incomplete imports staged across restart. Apply verified updates together without echoing them back.
 
+Hold the upload of a move across two stays. Save a [raw GPS sample](WhereModel.swift#L367-L375) in a separate transaction and restart. Both the sample and its pending export must be durable before any reply about the move. Never hold the local writer open while waiting for CloudKit.
+
+In this example the [initial Account tree](WhereModel.swift#L19-L32) already includes `GPSRecording`, and the recording device is registered in the shared history. The fix needs no date from the move. If a single outer commit included the move and the sample, both would have to wait together.
+
+In a separate trial, block the registration of a [new device](WhereModel.swift#L346-L365), then change its settings. The owner of those settings exists only in the blocked save. For [Q-16](README.md#q-16), can [ownership and declared validation inputs](#what-travels-with-an-edit) distinguish these cases after restart? A later writer number alone proves neither dependency nor independence.
+
 The context reads indexed domain objects. For each pending export, serialize the saved tree once, excluding device-only fields. Persist the exact [manifest and part bytes](03-transport.md#verify-the-published-manifest) before the first upload. Retry from those bytes across restarts, encoder updates and changes to batch membership. A new publication attempt can use a different head revision without changing the document. A receiver stages incomplete inputs privately and updates its local indexes only after verifying and merging the save.
 
 Keep the bytes until [publication is confirmed](03-transport.md#which-commits-were-published), including when the reply was lost. A required [migration of an unaccepted edit](03-transport.md#the-same-edit-on-either-side-of-an-upgrade) prepares a separate immutable representation under the same commit ID. Preserve the ordinary [account and replacement rules](README.md#leaving-an-icloud-account). Clearing a confirmed export releases its retry storage only. The tree remains subject to [checkpoint coverage](03-transport.md#retire-a-whole-commit-tree).
@@ -1663,7 +1669,7 @@ Let the consumer register an optional callback on the [store](#check-access-befo
 
 **Before implementation.** Resolve the API choices that affect the first editor and identify what must survive a save under [Q-06](README.md#q-06). The three completed experiments supply test cases. None demonstrates durability. Agree on the expected results and useful latency and resource targets for [Q-12](README.md#q-12) before measuring either candidate.
 
-Compare the same files after three interruptions. Reopen with [a rejected upload](README.md#q-16) followed by an independent GPS save. Miss [the share extension’s notification](README.md#q-17) after it commits. Upgrade the app with [an unfamiliar field already stored](README.md#q-19) and no incoming changes. Check what each store can recover locally and what it needs from the service.
+Compare the same files after three interruptions. Reopen with [a stalled upload](#save-current-values-and-pending-work-together) followed by an independent GPS save. Miss [the share extension’s notification](README.md#q-17) after it commits. Upgrade the app with [an unfamiliar field already stored](README.md#q-19) and no incoming changes. Check what each store can recover locally and what it needs from the service.
 
 | Story and requirements | Evidence for refinement |
 | --- | --- |

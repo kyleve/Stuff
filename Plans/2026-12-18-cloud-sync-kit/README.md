@@ -10,7 +10,8 @@ WhereCore declares what changes mean and reads current values through a context.
 
 ## Review focus
 
-- [One move, two devices](#q-15) When can the phone confirm the move if [two GPS fixes are still waiting](02-local-contexts.md#how-can-a-caller-follow-publication)? What if [the move itself is blocked](#q-16)?
+- [One move, two devices](#q-15) When can the phone confirm the move if [two GPS fixes are still waiting](02-local-contexts.md#how-can-a-caller-follow-publication)?
+- [A stalled upload](#what-could-actually-block-one-upload) What would make just one save fail? Can the tablet [receive a GPS fix](#q-16) while the phone keeps retrying the move?
 - [A missing CloudKit zone](#q-18) Could an automatic retry restore trips the traveler deleted in Settings? What if they were recovering the account instead?
 - [The API Where needs](02-local-contexts.md#design-the-public-api-first) Would moving a shared day or reading a day of GPS history look different to the caller if the database changed?
 - [One stay on two screens](04-where.md#two-forms-for-the-same-stay) Does choosing Spain update both labels immediately? Can a separate sheet cancel its own edit without disturbing either screen?
@@ -28,9 +29,9 @@ WhereCore declares what changes mean and reads current values through a context.
 
 ## Planning checkpoint
 
-**December 27, 2026 · Phase 02 design** · [STU-391](https://linear.app/kve/issue/STU-391) · [#754](https://github.com/kyleve/Stuff/pull/754). The owner chose [three ways to follow publication](#q-15) after the [library comparison](#what-other-sync-libraries-put-to-the-test). The [prior checkpoint](https://github.com/kyleve/Stuff/blob/3ded195627b9975de309b3420b0628a7dafa12d6/Plans/2026-12-18-cloud-sync-kit/README.md#planning-checkpoint) records the other questions that comparison raised.
+**December 27, 2026 · Phase 02 design** · [STU-391](https://linear.app/kve/issue/STU-391) · [#754](https://github.com/kyleve/Stuff/pull/754). After [choosing publication status](https://github.com/kyleve/Stuff/blob/95b7b9bb1722038e923b4b0fe38858f03d7dfbe2/Plans/2026-12-18-cloud-sync-kit/README.md#planning-checkpoint), the owner asked [what could block an upload](#what-could-actually-block-one-upload) and made continued recording a requirement.
 
-**Next discussion.** If CloudKit rejects one move, [can a new GPS fix or another move still sync](#q-16)? Return to [read-only rows, retry identity and the standalone save](#q-09) before [comparing local stores](#q-12). Resolve [zone loss](#q-18) before adopting recovery behavior. [02–04](#execution-order-and-planning-horizon) remain outlines. No library implementation, personal export, live sync or rollout is authorized here.
+**Next discussion.** [Q-16](#q-16) remains open. When may a later save publish while an earlier one waits? [Test a raw GPS fix and a dependent move](03-transport.md#can-a-gps-fix-publish-first). Return to [the caller API](#q-09) before [comparing local stores](#q-12). Resolve [zone loss](#q-18) before adopting recovery behavior. [02–04](#execution-order-and-planning-horizon) remain outlines. No library implementation, personal export, live sync or rollout is authorized here.
 
 ## Execution order and planning horizon
 
@@ -50,7 +51,7 @@ The current horizon is the **caller experience in 02 and 04**. The results of 01
 | Decision | What is still missing |
 | --- | --- |
 | [Q-09 · Public API](#q-09) | Settle observation recovery, retries, editor refresh, context access, lifetime declarations, query composition and model registration. |
-| [Q-16 · Rejected uploads](#q-16) | Decide what may pass a blocked save and how to recover it. |
+| [Q-16 · Rejected uploads](#q-16) | Keep recording locally. Decide how to recognize saves that can safely publish past a stalled upload. |
 | [Q-17 · Shared store](#q-17) | Recover extension writes when the main app misses a notification. |
 | [Q-18 · Missing zone](#q-18) | Distinguish a purge in Settings, encrypted-data recovery and an unexplained absence. |
 | [Q-19 · Newly readable fields](#q-19) | Check a compatible in-place upgrade with no new server changes. |
@@ -265,7 +266,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 
 - **US-01** A traveler changes the destination on a phone and extends the stay on an offline tablet. They keep both independent changes when both devices can still sync incrementally.
 - **US-02** Someone editing linked stays can dismiss a sheet, undo pending commits newest first while preserving earlier work, or cancel the whole editor. Choosing Spain updates both bound screens and the editor’s Spain list before Save. A date sheet can open on Spain and save the dates while Spain remains unsubmitted in the parent. The traveler can discard that input and keep the accepted move. The calendar sees only complete saves. An unresolved trip cannot stop independent work.
-- **US-03** A traveler sets up a history online, adds regions on two devices and can finish on a tablet with recording off. They can defer a shared upgrade while the older phone keeps recording. A replacement phone waits for a complete history before offering setup. Returning devices follow the [offline access](#before-the-first-edit) and [account rules](#leaving-an-icloud-account).
+- **US-03** A traveler sets up a history online, adds regions on two devices and can finish on a tablet with recording off. They can defer a shared upgrade while the older phone keeps recording. A stalled trip upload alone must never stop an authorized phone from recording GPS fixes. A replacement phone waits for a complete history before offering setup. Returning devices follow the [offline access](#before-the-first-edit) and [account rules](#leaving-an-icloud-account).
 - **US-04** A Where developer can declare a rule once for saves, rollback and imports. They can bind controls to an editable instance generated from a model declaration. They can reuse a query to read, observe and calculate a result. Before merging, they can see what changed in the sync model and how it affects older devices. They can describe how an upgrade handles both existing records and queued saves using the same domain types as their app. In their own tests they can check the trip each device shows after merging edits and reproduce sync failures.
 
 ## Requirements
@@ -329,6 +330,8 @@ Preserve unknown compatible data. Prevent incompatible policies, unsafe reads, p
 ### Preserve eligible work (R-05)
 
 Keep edits durable and queries fast. Measure revision cost. Recover values and pending work across restart, index repair and ordinary retries. Retain [exact transfer bytes](02-local-contexts.md#save-current-values-and-pending-work-together) through confirmation. Confirm [one save or a fixed set](02-local-contexts.md#how-can-a-caller-follow-publication) from verified IDs while continuing to report new work.
+
+[Save new GPS fixes locally](04-where.md#can-recording-continue-while-a-move-waits) while a separate upload is stalled. Preserve the [access and consent checks](#enforce-access-and-consent-r-06). [Q-16](#q-16) distinguishes continued recording from delivery to other devices.
 
 If a commit [retires during download](03-transport.md#when-a-download-outlives-its-commit), recover automatically from a verified covering checkpoint. CloudSyncKit [groups checkpoint data internally](03-transport.md#how-to-group-checkpoint-data), lists every part in the [manifest](03-transport.md#reuse-unchanged-checkpoint-parts) and protects reused parts during cleanup. Remember [every published outer commit ID](03-transport.md#which-commits-were-published) throughout the history.
 
@@ -404,6 +407,19 @@ December 27 · The owner asked for a comparison before continuing the API design
 **What still holds.** A database observer can tell Where to reread a trip. It cannot tell us that iCloud published the trip. Likewise, receiving every change does not settle [the two replay failures](experiment-results.md#when-every-edit-has-arrived). Keep both as controls when comparing approaches.
 
 **Source check.** With the [project’s iOS 27.1 target](../../Tuist/ProjectDescriptionHelpers/ProjectSettings.swift#L4), Swift 6.4.2 and Xcode 27.2, a standalone type check confirmed that `CKSyncEngine.Event.FetchedDatabaseChanges.deletions` exposes `CKDatabase.DatabaseChange.Deletion.Reason`, including `.deleted`, `.purged` and `.encryptedDataReset`. That establishes which Swift type a caller sees. It does not settle [the conflicting recovery guidance](#q-18) or event ordering on a device.
+
+### What could actually block one upload?
+
+December 27 · A March 10 → 12 move is a small [commit document](03-transport.md#send-one-outer-commit). Where [rechecks the dates and neighbors locally](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStayCoordinator.swift#L66-L83). Under the proposed design, CloudKit stores encoded records. It has no rule about shared travel days. A conflict found by a receiving device [after publication](03-transport.md#recover-without-syncing-an-issue) cannot explain a failed upload.
+
+| What happened? | What the sender can conclude |
+| --- | --- |
+| The tablet advances the shared history first. | The phone’s [conditional write can fail](https://developer.apple.com/documentation/cloudkit/ckerror/code/serverrecordchanged). [Refresh and check for the original ID](03-transport.md#when-two-writers-want-the-same-number) before retrying against the new head. The move itself may be fine. |
+| One item fails in an [atomic operation in one zone](https://developer.apple.com/documentation/cloudkit/cksyncengine-5sie5/recordzonechangebatch/atomicbyzone). | Even a valid GPS record beside it can report [`batchRequestFailed`](https://developer.apple.com/documentation/cloudkit/ckerror/code/batchrequestfailed). Inspect the individual causes before blaming either save. |
+| A large import fails even by itself. | Apple documents [a 1 MB limit per record excluding assets](https://developer.apple.com/documentation/cloudkit/ckrecord). If the encoder puts too much in one record, [sending fewer records](https://developer.apple.com/documentation/cloudkit/ckerror/code/limitexceeded) cannot fix it. [Q-06](#q-06) covers splitting the transfer safely. |
+| The phone is offline or the traveler’s [iCloud storage is full](https://developer.apple.com/documentation/cloudkit/ckerror/code/quotaexceeded). | A different save may be blocked too. Keep recording locally while authorized and report the impediment to upload. |
+
+A [lost reply](03-transport.md#lose-a-request-or-its-reply) leaves the outcome unknown. Check for the original commit ID before retrying. These examples use Apple’s published API contracts. No live rejection has been reproduced.
 
 ## Questions and resolutions
 
@@ -766,19 +782,19 @@ Repeat with the tablet offline throughout. The phone has identical evidence. Pub
 
 #### If CloudKit keeps rejecting one saved move, can the next GPS fix still sync? What about a second move that builds on the first?
 
-**Open · R-02–05, R-08, R-11.** December 27 · The [comparison](#what-other-sync-libraries-put-to-the-test) separates two questions. Must uploads stay in order? Can the receiver interpret a later change across a gap? Decide what [02 must retain at Save](02-local-contexts.md#save-current-values-and-pending-work-together) before choosing [03’s retry rules](03-transport.md#which-work-belongs-to-the-library).
+**Open · R-02–06, R-08, R-11.** December 27 · The owner requires [local GPS recording to continue](04-where.md#can-recording-continue-while-a-move-waits) and favors letting independent fixes reach other devices. The [library comparison](#what-other-sync-libraries-put-to-the-test) raised two questions. Which later commits may publish? What can a receiver safely use? Settle the [evidence needed at Save](02-local-contexts.md#save-current-values-and-pending-work-together) before adopting [an upload policy](03-transport.md#can-a-gps-fix-publish-first).
 
-In the [simulated service](03-transport.md#simulate-sync-across-devices), reject P17 before publication. This phone saved P17 to move both stays from March 10 to 12, then P18 for an unrelated GPS fix, then P19 to move the same stays from 12 to 14. Keep refusing P17 alone. Compare these illustrative outcomes on a second device.
+A repeated refusal of just the date move is a **simulated fault**. A [large import](#what-could-actually-block-one-upload) is a more plausible example of a persistent problem with one save. To make the consequences visible, hold P17 before publication in the [test world](03-transport.md#simulate-sync-across-devices). P17 moves a shared day from March 10 to 12. P18 records a GPS fix. P19 moves that same day from 12 to 14. Compare these illustrative outcomes on the tablet.
 
 | Which later saves can publish? | What the tablet can show | What the policy would have to justify |
 | --- | --- | --- |
-| Neither | March 10, no new fix | An unrelated fix could be stranded indefinitely. |
+| Neither | March 10, no new fix | The phone keeps recording, but every fix could be stranded behind one move. |
 | P18 only | March 10 and the fix | Can the declared inputs prove the fix is independent? |
-| P18 and P19 | The fix, and possibly March 14 | Can the receiver validate the move from 12 to 14 without seeing P17? Otherwise it must wait. |
+| P18 and P19 | Show the fix either way. Show March 14 if P19 validates. Otherwise keep March 10 with an update pending. | Can the tablet verify the move from 12 to 14 without seeing P17? |
 
 Restart and compact while P17 is still missing and [its starting revision remains supported](03-transport.md#which-commits-were-published). Verify exactly which saves were published. A later number alone cannot establish that P17 published. Then let the service accept the **unchanged** P17. Compare the final dates, fix, original authors and accepted IDs with uninterrupted delivery. If the traveler edits the move instead, that is a separate save.
 
-Contrast this with a [lost reply](03-transport.md#lose-a-request-or-its-reply) and a [full iCloud account](https://developer.apple.com/documentation/cloudkit/ckerror/code/quotaexceeded). Which failure needs user action? A [completed check-in](03-transport.md#when-can-a-device-edit-offline) still renews access while uploads wait. What evidence of continued eligibility would let that check finish while a save is blocked? None of these outcomes alone permits dropping an eligible save.
+Under [Q-15](#q-15), confirming P18 alone leaves a wait covering P17 and P18 pending. A [verified check-in](03-transport.md#when-can-a-device-edit-offline) can renew access during upload trouble. Can the service establish continued support for P17’s starting revision without accepting P17? Keep eligible work through retries.
 
 ### Q-17
 
@@ -888,6 +904,10 @@ Independent technical review caught the distinction between gaps in one writer�
 December 27 · Reviewed [publication status](#q-15) against `3ded19562`. Independent architecture review traced both waits to the queued exports and verified IDs. A fresh reader caught ambiguous use of “publication” for a local write and unclear timing for the [offline tablet](04-where.md#can-where-confirm-the-move-while-gps-is-still-pending). The revised examples separate the local save, shared acceptance and tablet refresh.
 
 Independent technical review caught the need to keep a [small reference](02-local-contexts.md#how-can-a-caller-follow-publication) after tree retirement and exclude verified saves from pending work during cleanup. Rechecked both passes after revision, including [cancellation and restart](03-transport.md#check-publication-while-recording-continues). Enumerating all 24 confirmation orders in the four-save example confirmed the table and exposed failures when checking only the queue size. This checks the illustration. The sync engine and its scheduling remain untested.
+
+December 27 · Reviewed [one stalled upload](#q-16) against `95b7b9bb1`. Independent architecture review traced a fix through Where’s [local retry buffer](04-where.md#can-recording-continue-while-a-move-waits) and flagged the risk of blocking access renewal. A fresh reader questioned why a date move would create a GPS owner. The revised [two examples](02-local-contexts.md#save-current-values-and-pending-work-together) distinguish an existing collection from a new device’s settings. The reader rechecked both and the [March 12 starting point](03-transport.md#can-a-gps-fix-publish-first).
+
+Independent technical review caught a checkpoint that could list only the published GPS fix but leak the phone’s unpublished March 14 dates. The [revised check](03-transport.md#can-a-gps-fix-publish-first) compares the phone, tablet and a fresh reader after batch 41. Checked the example against [Apple’s contracts](#what-could-actually-block-one-upload) and Where’s recorder. Neither the existing model nor a live transfer has exercised this order. [Q-16](#q-16) remains open.
 
 ## Review and delivery
 

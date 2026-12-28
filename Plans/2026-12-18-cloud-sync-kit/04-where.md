@@ -10,7 +10,7 @@ A new phone can offer setup too early or undercount a trip if the traveler’s s
 2. **Preserve trips across devices and app versions.** Compare a linked move, an independent destination edit and a later correction with the calendar, forecast and restored records. Check named visits even when the daily labels stay unchanged. Require an update when an older client could change the meaning of a day.
    Keep the last valid preview while the form shows a date error. If a proposed date changes during confirmation, keep the new input and ask again. The calendar keeps the saved trip until the outer save.
 3. **Start one history from a verified export.** Reconcile the original phones first. Only one device seeds the new history. Every other device downloads it.
-4. **Keep consent tied to the right installation.** A new installation needs confirmation. A returning installation can resume only after [checking the account, preference and permission](#should-recording-preferences-sync).
+4. **Keep consent tied to the right installation.** A new installation needs confirmation. A returning installation can resume only after [checking the account, preference and permission](#should-recording-preferences-sync). A stalled upload alone must never interrupt authorized recording.
 
 Adoption depends on local and transport evidence. The first rehearsal would use isolated data. Nothing in this outline changes an existing installation or authorizes release.
 
@@ -18,6 +18,7 @@ Adoption depends on local and transport evidence. The first rehearsal would use 
 
 - [One display, two sources](#which-trip-does-a-summary-show) What does a summary opened during a date error show? Where should a new sheet save?
 - [A confirmed move with work still pending](#can-where-confirm-the-move-while-gps-is-still-pending) What can the phone say about March 12 if the tablet is offline?
+- [Two fixes while the move is stuck](#can-recording-continue-while-a-move-waits) Can both survive a restart even with space for only one sample in the local retry queue?
 - [One stay on two screens](#two-forms-for-the-same-stay) Can two lookups share typing while a separately cancelable sheet keeps its input private?
 - [Confirming March 12 after choosing March 13](#what-can-where-show-when-a-prompt-changes) What information does the UI need to offer a new preview, compare edits or dismiss the dialog?
 - [A stay with unfinished dates](#query-a-trip-while-editing) Can the traveler find the stay under Spain while correcting the dates? Can an editor query recover from a date error without resubscribing?
@@ -606,6 +607,14 @@ Both waits should finish when the phone verifies the move. Where can say the mov
 
 Today [Where’s observer](../../Apple/Apps/Where/WhereCore/Sources/Persistence/CloudSyncStatus.swift#L27-L45) reports [transfer attempts](../../Apple/Apps/Where/WhereCore/Sources/Persistence/CloudKitImportReadiness.swift#L6-L17). A completed attempt alone tells us neither which save it included nor what remains queued. Feed CloudSyncKit’s live status through [WhereServices.cloudSync](../../Apple/Apps/Where/WhereCore/Sources/WhereServices.swift#L40-L44). Hold an update across [shutdown](../../Apple/Apps/Where/WhereCore/Sources/WhereServices.swift#L118-L123) and check that [the next session](../../Apple/Apps/Where/WhereUI/Sources/Settings/CloudSyncStatusView.swift#L12-L30) never displays it.
 
+### Can recording continue while a move waits?
+
+Reverse the interruption. The traveler has enabled recording on an authorized phone. A trip upload keeps failing, but the local store can still save. [Today the recorder writes each observation locally](../../Apple/Apps/Where/WhereCore/Sources/Location/LocationIngestor.swift#L599-L628). Its [bounded retry queue](../../Apple/Apps/Where/WhereCore/Sources/Location/LocationIngestor.swift#L105-L118) handles local write failures and [evicts the oldest entry when full](../../Apple/Apps/Where/WhereCore/Sources/Location/LocationIngestor.swift#L703-L709). A stalled cloud upload must never fill that queue.
+
+Use a retry capacity of one. Record two fixes while the move is held, then restart before any upload succeeds. Require both observations in local history with their original IDs and recording installation. Check that the local retry queue stayed empty. A further fix after restart must save normally. Repeat offline within the [permitted interval](#returning-to-an-existing-copy).
+
+Now let the service accept other uploads. [Q-16](README.md#q-16) asks how those fixes can [reach the tablet](03-transport.md#can-a-gps-fix-publish-first) before the move. Settings must still show pending work after the fixes publish. A [verified check-in](03-transport.md#when-can-a-device-edit-offline) should still renew access when all starting revisions remain supported. Revoke recording permission as a control. The phone must stop even with an upload pending.
+
 ## Start one history from one verified export
 
 The owner controls the participating phones. For the first transition, one device supplies the verified Where export and the others join by downloading the resulting history. An export is a snapshot of **one** installation. A phone with Spain through March 10 and a tablet with a pending extension to March 12 would otherwise start the new history without the extension.
@@ -765,7 +774,7 @@ Require an independently verified restore, a trustworthy first read, a way to pr
 
 **Before adoption.** Refine after [02](02-local-contexts.md#refinement-and-resume-point) and [03](03-transport.md#refinement-and-resume-point) demonstrate a viable path. Require answers for [transport](README.md#q-03), [first access and recovery](README.md#q-04), [complete commits](README.md#q-06), [attachments](README.md#q-07) and [portable backups](README.md#q-10). Start with [two independent edits](#test-a-merge-from-where), then interrupt a [linked move](#test-a-linked-move-from-where). Before rehearsing a transition, review the [checks for older versions](#when-to-freeze-the-model), [returning devices](#should-recording-preferences-sync) and [release evidence](#release-evidence).
 
-Use [the confirmed move with GPS pending](#can-where-confirm-the-move-while-gps-is-still-pending) as the control. For [blocked uploads](README.md#q-16) and [a missing zone](README.md#q-18), settle what Where should tell the traveler and which actions remain available. Verify [a successful share while the app is suspended](README.md#q-17) as well as revocation. Include [an offline in-place update](README.md#q-19) in the compatibility fixtures.
+Use [the confirmed move with GPS pending](#can-where-confirm-the-move-while-gps-is-still-pending) as the control for [recording during a stalled upload](#can-recording-continue-while-a-move-waits). For [blocked uploads](README.md#q-16) and [a missing zone](README.md#q-18), settle what Where should tell the traveler and which actions remain available. Verify [a successful share while the app is suspended](README.md#q-17) as well as revocation. Include [an offline in-place update](README.md#q-19) in the compatibility fixtures.
 
 Extend existing tests and [architecture enforcement](../../.agents/references/build-system.md#architecture-lint) for the actual dependency. Require `./test --architecture-only`, affected suites and device evidence for the selected paths. Review new dependencies for attribution. No release, personal export or live trial is authorized.
 
