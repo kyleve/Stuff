@@ -1,5 +1,6 @@
 import { streetEras, validateStreet } from '../streets/street.ts';
 import { backgroundFor, plaqueText } from '../mosaic/walls/catalog.ts';
+import { exampleStops } from '../archive/mappings.ts';
 import { routes } from '../mosaic/stations.ts';
 import { histories, lostCollections } from '../mosaic/history.ts';
 import { openingStops } from '../mosaic/opening.ts';
@@ -64,7 +65,8 @@ const entries = familyKeys.flatMap(family => examplesFor(family).map(example => 
     const terms = searchTerms([name, systems[system], allFamilies[family], detail, ...wording(design)].join(' '));
     // Adding an example or rearranging the collection must not shift a saved favorite.
     const note = example.note ?? (family === 'mosaic' ? histories[name] : undefined);
-    return { ...example, note, family, system, detail, terms, id: family + '/' + name };
+    const stop = example.stop ?? exampleStops[family]?.[name];
+    return { ...example, stop, note, family, system, detail, terms, id: family + '/' + name };
 }));
 
 type Example = (typeof entries)[number];
@@ -92,7 +94,7 @@ export const collections: Collection[] = [
     {
         name: '72 St · Broadway',
         note: 'Upper West Side · 1 2 3 · The historic wall had no name tablet. The lettering is an adaptation.',
-        includes: item => /^72\b/.test(searchTerms(item.name)),
+        includes: item => item.stop === '123',
     },
     {
         name: 'Bleecker Street',
@@ -113,7 +115,7 @@ export const collections: Collection[] = [
         name: '81 St · Natural History',
         note: 'Follow the name from street level to the upper and lower platforms.',
         history: true,
-        includes: item => /^(81 St|Museum of Natural History|Museum transfer)/.test(item.name),
+        includes: item => item.stop === 'A21',
     },
     {
         name: '137 St · Broadway',

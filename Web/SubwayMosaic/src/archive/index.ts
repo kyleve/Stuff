@@ -1,6 +1,5 @@
 import { catalog, searchTerms, series, type Entry } from '../editor/catalog.ts';
 import { inventory, type SubwayStation } from './inventory.ts';
-import { exampleStops } from './mappings.ts';
 
 // Separated from MTA stop IDs so a vanished platform cannot inflate today's coverage.
 // The dates mark passenger service, including the loop’s temporary return after Sandy.
@@ -41,7 +40,7 @@ function tradition({ design }: Entry) {
 }
 
 export const works = catalog.flatMap(entry => {
-    const code = entry.stop ?? exampleStops[entry.family]?.[entry.name];
+    const code = entry.stop;
     if (!code) return [];
     return [{ entry, code, ...(entry.attribution ?? tradition(entry)) }];
 });

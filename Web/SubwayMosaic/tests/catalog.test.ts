@@ -19,6 +19,15 @@ void test('every collection has multiple designs and every favorite has a unique
     assert.ok(catalog.some(item => item.family === 'wayfinding' && matches(item, searchTerms('72nd St 1/2/3').split(' '))));
 });
 
+void test('the Broadway and museum collections follow the station across sign families and alternative names', () => {
+    for (const [name, stop] of [['72 St · Broadway', '123'], ['81 St · Natural History', 'A21']]) {
+        const group = collections.find(c => c.name === name)!;
+        const members = catalog.filter(group.includes);
+        assert.deepEqual(members, catalog.filter(entry => entry.stop === stop));
+        assert.deepEqual(new Set(members.map(entry => entry.family)), new Set(['mosaic', 'wayfinding', 'station']));
+    }
+});
+
 void test('preview lettering fits editable links and leaves the original untouched', () => {
     const address = 'https://example.org/';
     for (const entry of catalog) {
