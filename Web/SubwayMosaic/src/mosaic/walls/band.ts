@@ -1,3 +1,4 @@
+import type { TrackBays } from './trackside.ts';
 import type { Bench } from './bench.ts';
 import type { Vault } from './vault.ts';
 import type { CaptionBays } from './caption-bays.ts';
@@ -21,7 +22,7 @@ export function band(title: string, file: string, fill: string, palette: number,
     rows?: number; edge?: string | null; pitch?: number; grid?: 'square' | 'halfRow' | 'longBrick';
     sides?: number; above?: number; below?: number; halfTiles?: boolean; repeat?: CaptionBays;
     vault?: Vault;
-    platform?: { courses: number; bench?: Bench };
+    base?: { kind: 'platform'; courses: number; bench?: Bench } | TrackBays;
     step?: Step; reflection?: BandLight;
     glaze?: string; tubeHeight?: number; surface?: 'track'; bandSurface?: 'glazed';
 } & ({ gap?: number; beside?: never; endGap?: never } | { beside: number; gap?: never; endGap?: number }) = {}) {

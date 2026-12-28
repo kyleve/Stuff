@@ -164,4 +164,10 @@ export const crosstown = [
         ...myrtle, background: 'willoughbyShadow', ...exit('WILLOUGHBY AVE', 'right'), gloss: .64, grout: '#a59f88',
         colors: { field: '#3d6755', letter: '#c8c0ba', outer: '#809775' },
     }, 'The suspended metal channel casts a shadow across MYRTLE. Reflected light picks out individual glass squares above the W.'),
+    study('G33', 'Bedford–Nostrand · Bedford', ['08', 'Bedford_Nostrand_Avenue_Station.jpg'], caption('bedfordRecess', 'BEDFORD', {
+        colors: { field: '#333035', letter: '#cbc4be' }, grout: '#463b36', wear: .34,
+    }), 'The street names alternate under the stripe. A square metal cover and tiled recess sit directly below the F in BEDFORD.'),
+    study('G33', 'Bedford–Nostrand · Nostrand', subwayPhoto(881), caption('nostrandRecess', 'NOSTRAND', {
+        colors: { field: '#17131b', letter: '#fff8f4' }, grout: '#908699', wear: .16,
+    }), 'In a 1999 view, one opening falls between BEDFORD and NOSTRAND. The next has a dark cover above it.'),
 ];

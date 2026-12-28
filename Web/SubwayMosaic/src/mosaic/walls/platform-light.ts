@@ -32,7 +32,9 @@ export function platformGlint(mosaic: Mosaic, source: PlatformLight, energy: num
     const second = source.second && strip(source.second);
     return (tile: Tile, x: number, y: number, u: number, v: number, cloud: number, rough: number, glass: boolean) => {
         const along = (x - middle) / mosaic.wallTile.width;
-        const ripple = glass ? .22 * cloud + .34 * noise(x * .105, y * .2) : .042 * rough + .11 * u * tile.tiltX + .038 * cloud;
+        const ripple = glass ? .22 * cloud + .34 * noise(x * .105, y * .2)
+            : soft ? .1 * rough + .24 * u * tile.tiltX + .18 * cloud + .104 * noise(.76 * x, 2.13 * y)
+                : .042 * rough + .11 * u * tile.tiltX + .038 * cloud;
         const level = (y + mosaic.inset) / mosaic.wallTile.height + tile.tiltY * .46 + ripple;
         const light = main(along, level, glass) + (second ? second(along, level, glass) : 0);
         if (light < (soft ? .008 : .05)) return 0;

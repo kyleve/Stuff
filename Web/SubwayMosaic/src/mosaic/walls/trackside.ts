@@ -1,7 +1,113 @@
-import { rectangle } from '../../rendering/geometry.ts';
-import { indSquare as pitch, type Wall, type WallContext, type WallSubject } from './geometry.ts';
+import { random, rectangle, type Point } from '../../rendering/geometry.ts';
+import { disc, indSquare as pitch, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 import { repeatCaption } from './caption-bays.ts';
 import { stoneTop } from './stone.ts';
+
+// The openings at Bedford–Nostrand are about ten tiles wide, with a
+// narrow return at the near edge. Their spacing is independent of
+// the shorter interval between the alternating street names.
+// https://commons.wikimedia.org/wiki/File:Bedford_Nostrand_Avenue_Station.jpg
+// https://www.nycsubway.org/perl/show?881
+export interface TrackBays {
+    kind: 'track';
+    offset: number;
+    finish: 'patched' | 'clean';
+    skirt: string;
+}
+
+export function trackFoot({ sign, bounds }: WallSubject) {
+    // Count entire courses. The irregular outer edge of the black
+    // caption can extend a fraction of a joint into the next square.
+    const rows = Math.round((bounds.y + bounds.height - sign.y) / pitch);
+    return sign.y + (rows + 13) * pitch;
+}
+
+const reveal = 8.25 * pitch;
+
+export function trackBays(context: WallContext, bays: TrackBays, bottom: number) {
+    const { sign, crop, tile, overhang } = context;
+    const origin = sign.x + bays.offset * pitch;
+    const period = 41 * pitch;
+    const floor = crop.y + crop.height;
+    const first = Math.floor((crop.x - origin) / period - .5);
+    const top = bottom - reveal;
+    for (let i = first; origin + (i - .5) * period < crop.x + crop.width; i++) {
+        const center = origin + i * period;
+        if (bottom < floor) {
+            // The black paint runs a little way up and down the
+            // bottom course. Adjacent runs share their endpoints.
+            const roll = random(823 + i);
+            const edge = Array.from({ length: 124 }, (_, j): Point => [
+                center + period * (j / 123 - .5), bottom + (j && j < 123 ? .11 * (roll() - .5) * pitch : 0),
+            ]);
+            tile([...edge, [center + period / 2, floor], [center - period / 2, floor]], bays.skirt, .04, 'plaster');
+        }
+        if (center + 5 * pitch < crop.x || center - 5 * pitch > crop.x + crop.width) continue;
+        if (bays.finish === 'patched' || i % 2) {
+            const u = center - .84 * pitch;
+            const v = top - 4 * pitch;
+            const plate = (inset: number) => {
+                const left = u + inset, y = v + inset;
+                const right = u + 1.68 * pitch - inset, base = v + 1.68 * pitch - inset;
+                const r = .073 * pitch;
+                return [[left + r, y], [right - r, y], [right, y + r], [right, base - r],
+                    [right - r, base], [left + r, base], [left, base - r], [left, y + r]] satisfies Point[];
+            };
+            overhang(plate(0), '#362f2d', .19, { kind: 'ledge', reach: .17 * pitch });
+            tile(plate(.041 * pitch), '#555054', .32, 'plaster');
+            for (const x of [center - .74 * pitch, center + .74 * pitch]) {
+                tile(disc(x, v + .096 * pitch, .038 * pitch), '#332721', .39, 'plaster');
+            }
+        }
+        if (top < floor) opening(context, center, top, bays, i);
+    }
+}
+
+function opening({ sign, tile, overhang, white, stencil }: WallContext, center: number, top: number, bays: TrackBays, index: number) {
+    const width = 9.6 * pitch;
+    const x = center - width / 2;
+    const eye = sign.x + sign.width / 2;
+    // Foreshorten the side returns toward a fixed point on the
+    // platform. An export can reveal either side without moving it.
+    const shift = Math.max(-.39, Math.min(.39, (eye - center) / (40 * pitch) + .31));
+    const left = (.5 + shift) * pitch;
+    const col = (width - pitch) / 9;
+    const back = (u: number, v: number): Point => [x + left + u * col, top + (.26 + v * .941) * pitch];
+    for (let j = 0; j < 8; j++) {
+        for (const side of [0, 1]) {
+            const outer = x + side * width;
+            const y = top + j * reveal / 8;
+            tile([[outer, y], [outer, y + reveal / 8], back(9 * side, j + 1), back(9 * side, j)], '#a1938e', -.5);
+        }
+        for (let k = 0; k < 9; k++) {
+            tile([back(k, j), back(k + 1, j), back(k + 1, j + 1), back(k, j + 1)], white, -1, 'track');
+        }
+    }
+    // Run the paint a little past the uneven edge of the skirt.
+    const foot = top + reveal + .125 * pitch;
+    tile([back(0, 8), back(9, 8), [x + width, foot], [x, foot]], bays.skirt, -.8, 'plaster');
+    overhang([[x, top], [x + width, top], back(9, 0), back(0, 0)], '#271d18', .04, { kind: 'ledge', reach: .58 * pitch });
+
+    if (bays.finish !== 'patched') return;
+    // The outline left on one square is broken. A darker patch
+    // remains in the next bay with narrow streaks below both.
+    const roll = random(916 + 73 * index);
+    for (let n = 0; n < 48; n++) {
+        const a = roll() * 2 * Math.PI;
+        const radius = index % 2 ? roll() : .98;
+        if (radius > .7 && Math.sin(a) > .09 && roll() < .7) continue;
+        const u = 4.55 + .43 * radius * Math.cos(a);
+        const v = 3.74 + .84 * radius * Math.sin(a);
+        stencil(disc(...back(u, v), (.021 + .091 * roll()) * pitch), '#aaa19f');
+    }
+    for (const u of [.04, .13, .19, 8.94]) {
+        stencil([back(u - .075, 0), back(u + .08, 0), back(u, .43 + 1.92 * roll())], '#866a58');
+    }
+    for (let n = 0; n < 7; n++) {
+        const u = 4.09 + roll() * .86, v = 3.26 + roll();
+        stencil([back(u, v), back(u + .075, v), back(u, v + .37 + roll() * 1.61)], '#bca79d');
+    }
+}
 
 // Beyond the rails at 175 Street, the wall turns into the openings and
 // white tile continues down the back. At Inwood the openings are dark.

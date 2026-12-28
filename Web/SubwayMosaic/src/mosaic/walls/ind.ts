@@ -2,7 +2,7 @@ import { rectangle } from '../../rendering/geometry.ts';
 import { stoneBase, stoneTop } from './stone.ts';
 import { disc, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 import { hospital, hospitalEdge } from './hospital.ts';
-import { trackOpening } from './trackside.ts';
+import { trackBays, trackFoot, trackOpening } from './trackside.ts';
 import { pennConduit, pennNumbers, tubeRail } from './penn.ts';
 import { broadwayPipe } from './broadway-pipe.ts';
 import { captionBays } from './caption-bays.ts';
@@ -14,7 +14,7 @@ import { indWalls, type IndWall } from './ind-catalog.ts';
 export function indWall(id: IndWall, subject: WallSubject): Wall {
     const { sign, bounds } = subject;
     const wall = indWalls[id];
-    const { pitch, sides, below, grid, platform } = wall;
+    const { pitch, sides, below, grid, base } = wall;
     const stripe = stripeLayout(wall, sign);
     const bays = captionBays(subject, wall.repeat, stripe.foot);
     const margin = Math.max(sides * pitch, bays?.margin ?? 0);
@@ -30,18 +30,22 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
     const right = id === 'elmhurstHospital' ? hospitalEdge(subject) + 15 * pitch : wallEnd;
     // The bench has a fixed size even when a different name fills
     // the tablet. Leave a complete white course below any exit or motif.
-    const curb = Math.max(stoneTop(subject, pitch, platform?.courses, platform?.bench ? 6 : 2), bays?.curb ?? -Infinity);
-    const bench = platform?.bench && benchFrame(platform.bench, sign.x + sign.width / 2, curb, pitch);
+    const platform = base?.kind === 'platform' ? base : undefined;
+    const seat = platform?.bench;
+    const curb = base?.kind === 'track' ? trackFoot(subject)
+        : Math.max(stoneTop(subject, pitch, platform?.courses, seat ? 6 : 2), bays?.curb ?? -Infinity);
+    const bench = seat && benchFrame(seat, sign.x + sign.width / 2, curb, pitch);
     const x = bench ? Math.min(bounds.x - margin, bench.x - pitch) : bounds.x - margin;
     const width = bench ? Math.max(right + margin, bench.x + bench.width + pitch) - x : right - bounds.x + 2 * margin;
-    const floor = platform ? Math.max(limit, curb + 3 * pitch) : limit;
+    const floor = base ? Math.max(limit, curb + 3 * pitch) : limit;
     return {
         pitch, grid, area: { x, y, width, height: floor - y },
         draw(context) {
             stripe.draw(context);
             bays?.draw(context);
             drawWall(id, context, stripe.top);
-            stoneBase(context, pitch, curb);
+            if (base?.kind === 'track') trackBays(context, base, curb);
+            else stoneBase(context, pitch, curb);
             if (bench) woodenBench(context, bench);
         },
     };

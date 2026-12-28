@@ -60,7 +60,7 @@ export const crosstownWalls = {
     greenpointBench: {
         ...band('Greenpoint Av · Wood bench', 'https://www.nycsubway.org/perl/show?97213', '#213f1c', 2, {
             ...hunter, glaze: '#e3d6ab', gap: 2, sides: 9, step: { before: 1, direction: 'down', stagger: 3 },
-            platform: { courses: 12, bench: { offset: -1, finish: 'dark' } }, repeat: 'greenpointPair',
+            base: { kind: 'platform', courses: 12, bench: { offset: -1, finish: 'dark' } }, repeat: 'greenpointPair',
             vault: { height: 6.55, span: 14.5, offset: -.7, finish: 'amber' }, above: 9.6,
         }),
         reflection: {
@@ -76,7 +76,7 @@ export const crosstownWalls = {
     },
     greenpointPair: {
         ...band('Greenpoint Av · Twin captions', 'https://www.nycsubway.org/perl/show?122265', '#43695e', 2, {
-            ...hunter, glaze: '#ccc9bd', edge: '#242733', sides: 9, platform: { courses: 12 }, repeat: 'greenpointPair',
+            ...hunter, glaze: '#ccc9bd', edge: '#242733', sides: 9, base: { kind: 'platform', courses: 12 }, repeat: 'greenpointPair',
         }),
         reflection: {
             target: 'platform' as const, main: { course: -1.14, power: 2.62, slope: .009 },
@@ -132,7 +132,7 @@ export const crosstownWalls = {
     metropolitanTubes: {
         ...band('Metropolitan Av · Platform lights', 'https://www.nycsubway.org/perl/show?85986', '#384d26', 2, {
             ...hunter, step: { direction: 'down', before: 5, stagger: 2 }, gap: 2,
-            sides: 6, tubeHeight: 5.05, glaze: '#eee6cd', platform: { courses: 10 },
+            sides: 6, tubeHeight: 5.05, glaze: '#eee6cd', base: { kind: 'platform', courses: 10 },
         }),
         fixture: {
             kind: 'tubes' as const, height: 5.8 * indSquare, period: 28 * indSquare,
@@ -209,7 +209,7 @@ export const crosstownWalls = {
     flushingBench: {
         ...band('Flushing Av · Queens-bound', 'Flushing_Avenue_-_Queens_Bound_Platform.jpg', '#546043', 2, {
             ...hunter, edge: '#547469', glaze: '#e5ded2', sides: 2, repeat: 'flushingSides',
-            platform: { courses: 13, bench: { offset: -9, finish: 'worn' } },
+            base: { kind: 'platform', courses: 13, bench: { offset: -9, finish: 'worn' } },
             vault: { height: 5.54, span: 14, offset: 4, finish: 'cream' },
         }),
         reflection: {
@@ -285,6 +285,38 @@ export const crosstownWalls = {
             ambient: .16,
             key: { x: -4, y: 3.3, spreadX: 15, spreadY: 3.47, color: [.84, .79, .75] },
             fill: { x: 7.5, y: 2.77, spreadX: 13, spreadY: 3.1, color: [.42, .48, .39] },
+        } as const,
+    },
+    bedfordRecess: {
+        ...band('Bedford–Nostrand · Track recess', 'Bedford_Nostrand_Avenue_Station.jpg', '#939c88', 2, {
+            glaze: '#d2cac6', edge: '#5d7472', above: 8, sides: 29, surface: 'track', tubeHeight: 4.56,
+            vault: { height: 10.3, span: 14, offset: -2, finish: 'iron' },
+            repeat: { columns: 27, neighbor: { text: 'NOSTRAND', pattern: 'alternate' } },
+            base: { kind: 'track', offset: 3.5, finish: 'patched', skirt: '#1c1c20' },
+        }),
+        reflection: {
+            target: 'platform' as const, diffuserHeight: 1.78,
+            main: { course: -4.66, power: .96, slope: .003, span: { center: 4, radius: 22, separation: 28 } },
+            second: { course: -4.29, power: .37, span: { center: 0, radius: 28 } },
+        },
+        illumination: {
+            ambient: .434,
+            key: { x: -6, y: 6.5, spreadX: 45, spreadY: 8.3, color: [.429, .383, .373] },
+            fill: { x: 13, y: 3.1, spreadX: 20, spreadY: 6, color: [.132, .121, .127] },
+        } as const,
+    },
+    nostrandRecess: {
+        ...band('Bedford–Nostrand · 1999', 'https://www.nycsubway.org/perl/show?881', '#c1c7c3', 2, {
+            ...polishedBand, glaze: '#ebe5ef', edge: '#809392', above: 12, sides: 29, surface: 'track',
+            tubeHeight: 3.59, reflection: { target: 'band', center: 22, spread: 17, slope: .016 },
+            repeat: { columns: 27, neighbor: { text: 'BEDFORD', pattern: 'alternate' } },
+            base: { kind: 'track', offset: -10.5, finish: 'clean', skirt: '#2f1a28' },
+            vault: { height: 10.3, span: 14, offset: -.2, finish: 'iron' },
+        }),
+        illumination: {
+            ambient: .33,
+            key: { x: -17, y: 3.5, spreadX: 17, spreadY: 11, color: [.58, .64, .817] },
+            fill: { x: 9, y: .3, spreadX: 19, spreadY: 8.1, color: [.52, .44, .27] },
         } as const,
     },
 };

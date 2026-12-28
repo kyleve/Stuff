@@ -8,11 +8,12 @@ export interface Vault {
     height: number;
     span: number;
     offset: number;
-    finish: 'amber' | 'cream' | 'concrete';
+    finish: keyof typeof finishes;
     tray?: { height: number; drop: number };
 }
 
 const finishes = {
+    iron: { wall: '#130e12', reveal: '#24131c', ceiling: '#38323a', rib: '#342d36', edge: '#494350' },
     amber: { wall: '#43331c', reveal: '#80622a', ceiling: '#9c7c37', rib: '#a88941', edge: '#c49d55' },
     cream: { wall: '#41302a', reveal: '#6a5646', ceiling: '#98825f', rib: '#b39d78', edge: '#cbb391' },
     concrete: { wall: '#413437', reveal: '#817977', ceiling: '#b8b1af', rib: '#eee9e5', edge: '#fffaf3' },
