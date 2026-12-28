@@ -346,6 +346,20 @@ class PullRequestCostTests(unittest.TestCase):
             ],
         )
 
+    def test_only_a_retry_from_before_the_window_can_lack_a_pr_pipeline(self):
+        lost = self.workflow(40, name="PR validation", status="failed")
+        run = self.run_record(self.workflow(100, name="PR validation"))
+        responses = [{"data": [run]}, {"pipeline_id": run["id"]}]
+        with self.assertRaisesRegex(ValueError, lost["id"]):
+            self.read(*responses, {"id": run["id"], "created_at": self.created})
+        previous = str(uuid4())
+        rows, _ = self.read(
+            responses[0],
+            {"pipeline_id": previous},
+            {"id": previous, "created_at": "2026-11-15T23:59:59Z"},
+        )
+        self.assertEqual(rows, [Check(self.start, 806, 100, 30, 30)])
+
     def test_renamed_failure_cannot_disappear_behind_green_retry(self):
         run = self.run_record(
             self.workflow(100, name="Renamed", status="failed"),

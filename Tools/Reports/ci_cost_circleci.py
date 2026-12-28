@@ -292,3 +292,12 @@ def pr_checks(start, end, project, workflows):
             elif FULL in names and len(names) != 1:
                 raise ValueError(f"Missing comparison control for {run['id']}")
             yield _check(started, number, charges)
+
+    # Only the new names are exclusive to PRs. A retry can be in this
+    # Insights window while its original pipeline predates run search.
+    for key, (name, _, _) in prices.items():
+        if name in (FULL, UPPER):
+            pipeline = uuid(_api(f"api/v2/workflow/{key}")["pipeline_id"])
+            owner = _api(f"api/v2/pipeline/{pipeline}")
+            if owner["id"] != pipeline or _time(owner["created_at"]).date() >= start:
+                raise ValueError(f"Missing PR attempt for {name} charge {key}")
