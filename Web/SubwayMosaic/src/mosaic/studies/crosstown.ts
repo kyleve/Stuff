@@ -45,6 +45,11 @@ const clinton = ind('clintonName', 'CLINTON-', {
     colors: { field: '#526962', letter: '#b3b4b7', outer: '#809283' },
 });
 
+const fulton = ind('fultonPortland', 'FULTON ST.', {
+    tablet: 'indCrosstown', wear: .24, gloss: .49, grout: '#b29a81',
+    colors: { field: '#58766b', letter: '#e0d0c8', outer: '#7b9877' },
+});
+
 const nassau: Design = {
     style: 'ind', tablet: 'indTransferLeft', background: 'nassauLanding', palette: 2, wear: .27, gloss: .51,
     text: 'BROOKLYN', colors: { field: '#193919', letter: '#e6ddca' }, grout: '#887963',
@@ -229,4 +234,15 @@ export const crosstown = [
     study('G35', 'Clinton–Washington · Washington caption', ['a3', 'From_the_F_Train_td_(2019-10-23)_05_-_Clinton–Washington_Avenues.jpg'], caption('washingtonCaption', 'WASHINGTON', {
         colors: { field: '#140e13', letter: '#bbac98' }, grout: '#716050',
     }), 'WASHINGTON sits above a wide poster board. Look for CLINTON above the smaller board to the left.'),
+    study('G36', 'Fulton St · South Portland Av', ['d6', 'IND_Crosstown_Fulton_Street_Mosaic_Name_Tablet.jpg'], {
+        ...fulton, ...exit('SO PORTLAND AVE', 'left'),
+    }, 'Two white squares interrupt the upper green course. A darker patch five tiles long begins a square earlier in the lower border.'),
+    study('G36', 'Fulton St · Low exit', ['3d', 'Fulton_Street_Southbound_IND_Crosstown_Line_Platform,_December_2025.jpg'], {
+        ...fulton, ...exit('FULTON ST', 'left'), background: 'fultonBlue', tablet: 'indCrosstownLow', grout: '#b6b6a6',
+        colors: { field: '#778a80', letter: '#e5dbcf', outer: '#8b9d8b' },
+    }, 'Blue light reflects in the top row of the frame. Two white rows separate the name from the FULTON ST arrow.'),
+    study('G36', 'Fulton St · Name tablet', ['14', 'From_the_F_Train_td_(2019-10-23)_03_-_Fulton_Street.jpg'], {
+        ...fulton, background: 'fultonPlain', grout: '#918167',
+        colors: { field: '#5d725f', letter: '#c5bcae', outer: '#838a6d' },
+    }, 'The tilework beneath this tablet is plain. Across the top a narrow reflection breaks over the green border.'),
 ];

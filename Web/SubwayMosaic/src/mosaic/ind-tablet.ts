@@ -41,7 +41,12 @@ export function indTablet(id: IndTablet, design: Design, place: PlaceTile) {
             captionGrid: design.line2 ? squares : wallTile({ grid: 'upright', pitch: indSquare }),
         };
         case 'passage': return { ...passage(design, frame, indSquare, place), captionGrid: squares };
-        case 'crosstown': return { ...crosstownTablet(design, frame, indSquare, place), captionGrid: squares };
+        case 'crosstown': return {
+            ...crosstownTablet(design, frame, indSquare, place),
+            captionGrid: frame.setting === 'south' ? {
+                ...squares, placement: 'leftOnTie' as const, gap: frame.exit === 'low' ? 2 * indSquare : indSquare,
+            } : squares,
+        };
         case 'penn': return { ...pennTablet(design, frame.border, indSquare, place), captionGrid: squares };
         case 'museum': return { ...museumTablet(design, indSquare, place), captionGrid: squares };
         case 'transfer': return {
@@ -61,7 +66,7 @@ export function indTablet(id: IndTablet, design: Design, place: PlaceTile) {
     if (paired && design.line2) {
         return {
             ...streetAndAvenue(paired.upper(design.text), paired.lower(design.line2), indSquare, place),
-            captionGrid: { ...squares, offset: true },
+            captionGrid: { ...squares, placement: 'rightOfCenter' as const },
         };
     }
     const first = nameLine(design.text, design);

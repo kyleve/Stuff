@@ -166,7 +166,10 @@ export function crosstownCapital(key: string, h: Height, seed: number, narrow: b
             if (key !== 'L') {
                 const shorter = key === 'E' && !(narrow && tall);
                 block(t, 0, w - t - Number(shorter), t);
-                block(t, Math.floor((h - t) / 2), (small ? 5 : narrow && !tall ? 6 : 7) - t, t);
+                // Both FLUSHING and FULTON leave two open rows
+                // above the crossbar of F. The E leaves three.
+                const y = key === 'F' && tall && !narrow ? 5 : Math.floor((h - t) / 2);
+                block(t, y, (small ? 5 : narrow && !tall ? 6 : 7) - t, t);
             }
             if (key !== 'F') block(t, h - t, w - t, t);
             return glyph(w);

@@ -394,7 +394,7 @@ export const crosstownWalls = {
             ...hunter, glaze: '#d9d6ce', edge: '#4c7c71', above: 9.15, sides: { left: 44, right: 4 },
             gap: 0, step: { direction: 'up', before: 39, stagger: 2 },
             repeat: { ...classonLeft, middle: 'covers' },
-            replacement: { after: -9, fill: '#7e9f85', edge: '#203c27' },
+            repairs: [{ after: -9, fill: '#7e9f85', edge: '#203c27' }],
             vault: { height: 7.12, span: 14, offset: -4.1, finish: 'concrete', tray: { height: 6.4, drop: .5 } },
             base: { kind: 'platform', courses: 12 },
         }),
@@ -569,6 +569,57 @@ export const crosstownWalls = {
             ambient: .32,
             key: { x: -12.4, y: 1.35, spreadX: 14.8, spreadY: 4.9, color: [.659, .608, .494] },
             fill: { x: 5.4, y: 1.4, spreadX: 7.7, spreadY: 6.6, color: [.143, .121, .311] },
+        } as const,
+    },
+    fultonPortland: {
+        ...band('Fulton St · Portland', 'IND_Crosstown_Fulton_Street_Mosaic_Name_Tablet.jpg', '#697f61', 2, {
+            ...hunter, edge: '#385852', glaze: '#f3e2d6', sides: 1, tubeHeight: 4.56,
+            repairs: [
+                { after: -9, course: 0, count: 2, color: '#c4ab97' },
+                { after: -10, course: 'bottom', count: 5, color: '#203f34' },
+            ],
+        }),
+        reflection: {
+            target: 'platform' as const, diffuserHeight: 1.38, polishedLetters: true,
+            main: { course: .39, power: 1.22, span: { center: .3, radius: 18 } },
+            second: { course: 1.6, power: 3.55, span: { center: -.12, radius: 1.9, separation: 17.25 } },
+        },
+        illumination: {
+            ambient: .533,
+            key: { x: .25, y: 2.52, spreadX: 18, spreadY: 3.35, color: [.422, .482, .494] },
+            fill: { x: -1.7, y: -5.1, spreadX: 11, spreadY: 1.05, color: [.312, .345, .41] },
+        } as const,
+    },
+    fultonBlue: {
+        ...band('Fulton St · Low exit', 'Fulton_Street_Southbound_IND_Crosstown_Line_Platform,_December_2025.jpg', '#8b9884', 2, {
+            ...hunter, edge: '#568080', glaze: '#e3d3c3', above: 6.2, sides: { left: 9, right: 3 },
+            step: { direction: 'up', before: 4, stagger: 3 }, gap: 0,
+        }),
+        reflection: {
+            target: 'platform' as const, diffuserHeight: 1.96, polishedLetters: true,
+            main: { course: .29, power: .35, slope: .014, span: { center: 6, radius: 9.21 } },
+            second: { course: 1.81, power: 3.9, span: { center: -12.6, radius: 9 } },
+        },
+        illumination: {
+            ambient: .555,
+            key: { x: 0, y: 4.39, spreadX: 20, spreadY: 4.9, color: [.58, .62, .655] },
+            fill: { x: 4.9, y: -2.09, spreadX: 4.74, spreadY: .535, color: [.018, 1.23, 2.06] },
+        } as const,
+    },
+    fultonPlain: {
+        ...band('Fulton St · Name tablet', 'From_the_F_Train_td_(2019-10-23)_03_-_Fulton_Street.jpg', '#7b875b', 2, {
+            ...hunter, edge: '#50634c', glaze: '#d7cfbc', above: 6.65, sides: 4,
+            base: { kind: 'platform', courses: 10, stone: { offset: .2, spacing: 13.9 } },
+        }),
+        reflection: {
+            target: 'platform' as const,
+            main: { course: -.41, power: 1.53, slope: .011, span: { center: 2.68, radius: 8.8, separation: 21 } },
+            second: { course: .45, power: .81, span: { center: -.49, radius: 14 } },
+        },
+        illumination: {
+            ambient: .403,
+            key: { x: -11.8, y: -.29, spreadX: 9, spreadY: 8.8, color: [.527, .642, .43] },
+            fill: { x: 6.81, y: 5.8, spreadX: 9, spreadY: 6, color: [.438, .392, .369] },
         } as const,
     },
 };

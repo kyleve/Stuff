@@ -38,7 +38,7 @@ export function stripeLayout(band: Band, sign: WallSubject['sign']) {
         top, highest: turn?.up ? top - pitch : top, lowest: turn && !turn.up ? bottom + pitch : bottom,
         foot: (x: number) => turn ? bottom + turn.lower((x - sign.x) / pitch) * pitch : bottom,
         draw(context: WallContext) {
-            if (turn || band.endGap !== undefined || band.stop || band.replacement) borderedBand(band, context, top, turn);
+            if (turn || band.endGap !== undefined || band.stop || band.repairs) borderedBand(band, context, top, turn);
             else levelBand(band, context, top);
         },
     };
@@ -68,27 +68,39 @@ function levelBand(band: Band, { sign, crop, tile }: WallContext, y: number) {
 // intact even when the edited inscription is only one row tall.
 // https://commons.wikimedia.org/wiki/File:IND_Crosstown_Myrtle-Willoughby_Avenues_Mosaic.jpg
 function borderedBand(band: Band, { sign, crop, tile }: WallContext, top: number, turn?: ReturnType<typeof corners>) {
-    const { pitch, bandSurface, rows, endGap, stop, replacement } = band;
+    const { pitch, bandSurface, rows, endGap, stop, repairs } = band;
     const columns = Math.ceil(sign.width / pitch - 1e-6);
     // At the stairs the same vertical trim closes the band for good.
     // At Myrtle it resumes on the other side of the name.
     const left = endGap !== undefined ? -endGap : stop ? column(stop, columns) : Infinity;
     const right = endGap === undefined ? Infinity : columns + endGap;
-    const change = replacement ? column(replacement, columns) : Infinity;
-    const colors = (x: number) => replacement && x >= change ? replacement : band;
+    // Change the color on the cut itself. A second tile on top of
+    // the original would give the patch its own bevel and shadow.
+    function color(x: number, course: 'top' | 'bottom' | number) {
+        let stock: { edge: string; fill: string } = band;
+        for (const repair of repairs ?? []) {
+            const dx = x - column(repair, columns);
+            if (dx < 0) continue;
+            if ('course' in repair) {
+                if (repair.course === course && dx < repair.count) return repair.color;
+            } else stock = repair;
+        }
+        return typeof course === 'number' ? stock.fill : stock.edge;
+    }
     const first = Math.floor((crop.x - sign.x) / pitch);
     for (let i = first; sign.x + i * pitch < crop.x + crop.width; i++) {
         if (i >= left && i < right) continue;
         const x = sign.x + i * pitch;
-        const { fill, edge } = colors(i);
         const upper = turn?.upper(i) ?? 0;
         const lower = rows + (turn?.lower(i) ?? 0);
         const put = (y: number, h: number, color: string, start = 0, width = 1) =>
             tile(rectangle(x + start * pitch, top + y * pitch, width * pitch, h * pitch), color, 0, bandSurface);
-        put(upper, .5, edge);
-        put(lower + .5, .5, edge);
+        put(upper, .5, color(i, 'top'));
+        put(lower + .5, .5, color(i, 'bottom'));
         for (let row = upper; row < lower; row++) {
+            const fill = color(i, row - upper);
             if (i === left - 1 || i === right) {
+                const edge = color(i, 'bottom');
                 put(row + .5, 1, i === right ? edge : fill, 0, .5);
                 put(row + .5, 1, i === right ? fill : edge, .5, .5);
             } else put(row + .5, 1, fill);
@@ -99,6 +111,6 @@ function borderedBand(band: Band, { sign, crop, tile }: WallContext, top: number
     const ends = up ? [[foot, rows], [head - .5, -1]] : [[foot, rows + .5], [head, 0]];
     for (const [x, y] of ends) {
         if (x >= left && x < right) continue;
-        tile(rectangle(sign.x + x * pitch, top + y * pitch, pitch / 2, pitch), colors(x).edge, 0, bandSurface);
+        tile(rectangle(sign.x + x * pitch, top + y * pitch, pitch / 2, pitch), color(x, x === foot ? 'bottom' : 'top'), 0, bandSurface);
     }
 }

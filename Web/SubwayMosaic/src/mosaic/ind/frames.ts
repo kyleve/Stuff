@@ -21,7 +21,7 @@ export type Frame = {
     title: string;
     finish?: 'polished' | 'fine' | 'uniform' | 'convex';
     captionFace?: 'eighth' | 'museum' | 'penn' | 'crosstown';
-    exit?: 'double' | 'spaced' | 'smallC' | 'glass' | 'long';
+    exit?: 'double' | 'spaced' | 'smallC' | 'glass' | 'long' | 'low';
 } & (
     | { form: 'name'; face: NameFace; spacing?: Spacing; grid: Grid; paired?: 'avenue' }
     | { form: 'crosstown'; setting: 'north' | 'broadway' | 'south' | 'metropolitan' }
@@ -70,6 +70,7 @@ const frames = {
     indMetropolitan: { ...crosstown, title: 'Metropolitan Avenue', setting: 'metropolitan', exit: 'long' },
     indBroadway: { ...crosstown, title: 'Broadway, wide margins', setting: 'broadway' },
     indCrosstown: { ...crosstown, title: 'Crosstown, southern section', setting: 'south' },
+    indCrosstownLow: { ...crosstown, title: 'Crosstown, low exit', setting: 'south', exit: 'low' },
     indConcourse: { ...standard, title: 'Concourse Line', face: 'concourse' },
     indMuseum: { title: 'Museum, tile exit', form: 'museum', captionFace: 'museum' },
     indMuseumGlass: { title: 'Museum, glass exit', form: 'museum', exit: 'glass' },

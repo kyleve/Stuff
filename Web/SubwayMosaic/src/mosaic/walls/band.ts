@@ -19,6 +19,13 @@ export type Step = Column & {
     stagger: number;
 };
 
+// A repair can run on to the end of the wall, as at Classon, or
+// replace just a few pieces in a single course. Count from the top.
+type Repair = Column & (
+    | { edge: string; fill: string }
+    | { course: number | 'top' | 'bottom'; count: number; color: string }
+);
+
 // Count the solid courses separately from the two half-height edges.
 // Photographs show the glaze as installed, including later replacements.
 // https://www.nycsubway.org/wiki/IND_Station_Tile_Colors
@@ -28,7 +35,7 @@ export function band(title: string, file: string, fill: string, palette: number,
     vault?: Vault;
     base?: { kind: 'platform'; courses: number; bench?: Bench; stone?: PlatformStone; directory?: Directory } | TrackBays;
     step?: Step; reflection?: BandLight;
-    replacement?: Column & { edge: string; fill: string };
+    repairs?: readonly Repair[];
     glaze?: string; tubeHeight?: number; surface?: 'track'; bandSurface?: 'glazed';
 } & (
     | { gap?: number; beside?: never; endGap?: never; stop?: Column }

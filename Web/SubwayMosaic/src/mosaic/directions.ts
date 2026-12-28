@@ -110,7 +110,7 @@ export interface TabletLayout extends Size {
     glass?: { pitch: number; variation: number; joints?: { field: number; letter: number } };
     // A wall can repeat the marks on a single row of printed squares.
     caption?: Polygon[][];
-    captionGrid?: Size & { gap?: number; offset?: boolean };
+    captionGrid?: Size & { gap?: number; placement?: 'leftOnTie' | 'rightOfCenter' };
 }
 
 export function placeExtras(design: Design, layout: TabletLayout, tile: PlaceTile) {
@@ -127,14 +127,16 @@ export function placeExtras(design: Design, layout: TabletLayout, tile: PlaceTil
     const shift = Math.min(offset, (size + 8) / 2);
     // When an odd number of glazed squares sits below an even-width
     // tablet, leave the spare column on the side the arrow points to.
+    // At Fulton the spare is on the right even for a left arrow.
+    const left = captionGrid?.placement === 'leftOnTie' || design.directions?.[0]?.arrow === 'right';
     const square = isIndTablet(design.tablet) && band && !design.motif && Math.round((tabletWidth - band.width) / pitch) % 2;
     // On the two-line tablets at Cathedral Parkway and Amsterdam
     // Avenue, the exit sits just right of center. Shift it by a full
     // tile on matching grids and half a tile on mismatched ones.
-    const offsetStrip = captionGrid?.offset && band && !design.motif && design.directions?.length === 1
+    const offsetStrip = captionGrid?.placement === 'rightOfCenter' && band && !design.motif && design.directions?.length === 1
         && band.width + 2 * pitch <= tabletWidth;
     const align = offsetStrip ? (square ? .5 : 1) * pitch :
-        square ? (design.directions?.[0]?.arrow === 'right' ? -.5 : .5) * pitch : 0;
+        square ? (left ? -.5 : .5) * pitch : 0;
     const stripBounds = band?.draw(cx - shift + align, cy, tile);
     if (design.motif) {
         const right = band ? Math.max(tabletWidth / 2 - size, band.width / 2 - shift + 8 + size / 2) : 0;
