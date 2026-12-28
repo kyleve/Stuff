@@ -85,6 +85,15 @@ export const queensBoulevard = [
         { ...steinway, background: 'steinwayName', grout: '#a0948f', wear: .21,
             colors: { field: '#3b393e', outer: '#4d4956', letter: '#c4bfbb' } },
         'The last S sits closer to its T than the first. White squares continue below this tablet without an exit.'),
+    study('G19', 'Steinway St · Manhattan and Brooklyn', subwayPhoto(130079), {
+        style: 'ind', tablet: 'indSteinwayLeft', background: 'steinwayManhattan', palette: 1, wear: .19, gloss: .54,
+        text: 'MANHATTAN', line2: 'AND BROOKLYN', layout: 'equal',
+        colors: { field: '#463e38', letter: '#f3e0b9' }, grout: '#ad976f',
+    }, 'Compare 65 St. The same words fit the same twelve wall squares, but here the M stops short and the two Ts touch.'),
+    study('G19', 'Steinway St · Jamaica', subwayPhoto(130080), {
+        style: 'ind', tablet: 'indSteinwayRight', background: 'steinwayJamaica', palette: 1, wear: .2, gloss: .36,
+        text: 'JAMAICA', colors: { field: '#473e37', letter: '#d3c8b6' }, grout: '#77695e',
+    }, 'The mosaic at the head of the stairs says JAMAICA. The hanging sign farther down adds Forest Hills.'),
     study('G18', '46 St', ['a9', 'IND_Queens_Boulevard_46th_Street_Mosaic.jpg'],
         { ...fortySix, background: 'fortySixExit', ...exit('48TH ST', 'left'),
             colors: { field: '#18151c', outer: '#383453', letter: '#e8e4e0' } },

@@ -5,6 +5,13 @@ import type { Frame } from './frames.ts';
 import { glassArrow } from './glass-arrow.ts';
 import { transferRows } from './transfer-letters.ts';
 
+interface Opening {
+    across: number;
+    courses: number;
+    cols: number;
+    rows: number;
+}
+
 // Sixteen glass pieces fit three wall tiles. The horizontal count
 // rounds down on large panels. Small arrows use the nearest joint.
 // At 65 St the resulting 64 × 21 field sits in a 12 × 4 opening.
@@ -13,6 +20,10 @@ function panel(run: number, margin: number, courses: number, pitch: number, tile
     const across = Math.max(4, Math.round((run + margin) * 3 / 16));
     const cols = (courses === 2 ? Math.round : Math.floor)(across * 16 / 3);
     const rows = Math.round(courses * 16 / 3);
+    return field({ across, courses, cols, rows }, pitch, tile);
+}
+
+function field({ across, courses, cols, rows }: Opening, pitch: number, tile: PlaceTile) {
     const width = across * pitch;
     const height = courses * pitch;
     const unit = height / rows;
@@ -37,12 +48,40 @@ function inline(
     return bounds;
 }
 
-export function transfer(
-    design: Design, { arrow, shaft }: Extract<Frame, { form: 'transfer' }>, pitch: number, tile: PlaceTile,
+// The Manhattan sign at Steinway fills the same twelve-by-four
+// opening as 65 St with 62 × 20 pieces. The single line to Jamaica
+// fills eight wall squares with a finer mesh of about 44 columns.
+// https://www.nycsubway.org/perl/show?130079
+// https://www.nycsubway.org/perl/show?130080
+function steinway(
+    { upper, lower, scale }: ReturnType<typeof transferRows>, arrow: 'left' | 'right', pitch: number, tile: PlaceTile,
 ) {
-    const rows = transferRows(shaft, design);
-    if (shaft === 'inline') return inline(rows, design.layout === 'subtitle', arrow, pitch, tile);
-    const street = shaft === 'street';
+    const run = Math.max(upper.width, (lower?.width ?? 0) * scale);
+    const panel = lower
+        ? { density: 62 / 12, courses: 4, rows: 20, joint: .111,
+            arrow: { y: 17.5, point: 7, tail: 7, cut: 'notch' as const } }
+        : { density: 44 / 8, courses: 2, rows: 11, joint: .072,
+            arrow: { y: 9, point: 8, tail: 6, cut: 'square' as const } };
+    const across = Math.max(4, Math.round((run + 12) / panel.density));
+    const cols = Math.round(across * panel.density);
+    const { cut, bounds } = field({ across, courses: panel.courses, cols, rows: panel.rows }, pitch, tile);
+    const draw = inlay(cols, 1, cut, Math.round);
+    draw(upper, 1);
+    if (lower) draw(lower, 12 - 3 * scale, scale);
+    const shaft = cols - panel.arrow.point - panel.arrow.tail;
+    const margin = Math.max(2, Math.round(shaft / 8));
+    glassArrow({ ...panel.arrow, left: margin, right: cols - margin }, arrow, cut);
+    const joints = { field: panel.joint, letter: .035 };
+    return { ...bounds, glass: { ...bounds.glass, joints } };
+}
+
+export function transfer(
+    design: Design, { arrow, setting }: Extract<Frame, { form: 'transfer' }>, pitch: number, tile: PlaceTile,
+) {
+    const rows = transferRows(setting, design);
+    if (setting === 'inline') return inline(rows, design.layout === 'subtitle', arrow, pitch, tile);
+    if (setting === 'steinway') return steinway(rows, arrow, pitch, tile);
+    const street = setting === 'street';
     const { upper: first, lower: second, scale } = rows;
     const run = Math.max(first.width, (second?.width ?? 0) * scale);
     const { cols, cut, bounds } = panel(run, second ? 12 : 9, second ? 4 : 2, pitch, tile);

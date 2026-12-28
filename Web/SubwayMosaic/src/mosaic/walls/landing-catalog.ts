@@ -58,6 +58,32 @@ export const landingWalls = {
         title: '65 St · Stairs', photo: commons + 'Manhattan_%26_Brooklyn_Mosaic_at_65th_Street_Queens_Blvd-1.jpg',
         glaze: '#e5ded4', tubeHeight: 1.6, above: .25, below: .25,
     },
+    steinwayManhattan: {
+        title: 'Steinway St · Manhattan stairs', photo: 'https://www.nycsubway.org/perl/show?130079',
+        glaze: '#ebdfd0', tubeHeight: 1.66, above: 2.2, below: 1.2, sides: 1.2,
+        reflection: {
+            target: 'platform', tint: [1.12, 1, .67],
+            spot: { shape: 'strip', center: -3.69, course: 1.73, spreadX: 1.36, spreadY: 1.54, power: 1.51 },
+        },
+        illumination: {
+            ambient: .20,
+            key: { x: -1, y: 3.62, spreadX: 13, spreadY: 2.64, color: [.76, .74, .56] },
+            fill: { x: 2, y: 7.6, spreadX: 9.2, spreadY: 3.54, color: [.37, .45, .64] },
+        },
+    },
+    steinwayJamaica: {
+        title: 'Steinway St · Jamaica stairs', photo: 'https://www.nycsubway.org/perl/show?130080',
+        glaze: '#efdfc4', tubeHeight: 2.5, above: 2.8, below: 1, sides: 1,
+        reflection: {
+            target: 'platform', tint: [1.08, .97, .77],
+            main: { course: -1.27, power: .92, slope: -.18, span: { center: -.6, radius: 5 } },
+        },
+        illumination: {
+            ambient: .105,
+            key: { x: 2.62, y: 5.45, spreadX: 9.8, spreadY: 3.16, color: [1.01, .99, .82] },
+            fill: { x: -5.9, y: 10.85, spreadX: 7.8, spreadY: 5.55, color: [.46, .54, .7] },
+        },
+    },
     nassauLanding: {
         title: 'Nassau Av · Conduit', photo: commons + 'Brooklyn_Directional_Tile.JPG',
         glaze: '#e4dbc6', tubeHeight: .37, above: 2, below: .85,

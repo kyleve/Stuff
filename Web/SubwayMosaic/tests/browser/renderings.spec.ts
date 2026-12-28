@@ -113,6 +113,8 @@ renderings('IND Penn Station', {
 
 renderings('IND mezzanine arrows', {
     toManhattan: 'mosaic/65 St · Manhattan and Brooklyn',
+    steinwayStairs: 'mosaic/Steinway St · Manhattan and Brooklyn',
+    steinwayJamaica: 'mosaic/Steinway St · Jamaica',
     toBrooklyn: 'mosaic/Greenpoint Av · Brooklyn',
     northSide: 'mosaic/Woodhaven Blvd · 60 Av and 92 St',
     rampRoad: 'mosaic/Court Sq · 45 Road right',

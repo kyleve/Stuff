@@ -28,8 +28,8 @@ function description(design: Artwork) {
             case 'crosstown': return 'Crosstown tablet';
             case 'museum': return 'Museum tablet';
             case 'transfer':
-                if (frame.shaft === 'inline') return 'Inline arrow';
-                return frame.shaft === 'street' ? 'Street exit' : 'Mezzanine arrow';
+                if (frame.setting === 'inline') return 'Inline arrow';
+                return frame.setting === 'street' ? 'Street exit' : 'Mezzanine arrow';
             case 'stair': return 'Stairway arrow';
             case 'ribbon': return 'Mixed-case ribbon';
             case 'lower': return 'Lower level tablet';

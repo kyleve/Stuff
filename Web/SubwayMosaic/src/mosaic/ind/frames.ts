@@ -40,7 +40,7 @@ export type Frame = {
     | { form: 'passage'; shaft: 'split' | 'below'; arrow: 'left' | 'right' }
     | { form: 'guide'; arrow: 'left' | 'right' }
     | { form: 'stair'; arrow: StairArrow }
-    | { form: 'transfer'; shaft: 'below' | 'street' | 'inline'; arrow: 'left' | 'right' }
+    | { form: 'transfer'; setting: 'below' | 'street' | 'inline' | 'steinway'; arrow: 'left' | 'right' }
     | { form: 'museum' | 'marker' | 'ribbon' }
 );
 
@@ -128,12 +128,14 @@ const frames = {
     indStairRight: { title: 'Stairway arrow right', form: 'stair', arrow: 'right' },
     indStairBoth: { title: 'Stairway double arrow', form: 'stair', arrow: 'both' },
     indStairShort: { title: 'Compact double arrow', form: 'stair', arrow: 'compact' },
-    indTransferLeft: { title: 'Mezzanine arrow left', form: 'transfer', shaft: 'below', arrow: 'left' },
-    indTransferRight: { title: 'Mezzanine arrow right', form: 'transfer', shaft: 'below', arrow: 'right' },
-    indStreetLeft: { title: 'Street exit left', form: 'transfer', shaft: 'street', arrow: 'left' },
-    indStreetRight: { title: 'Street exit right', form: 'transfer', shaft: 'street', arrow: 'right' },
-    indInlineLeft: { title: 'Inline arrow left', form: 'transfer', shaft: 'inline', arrow: 'left' },
-    indInlineRight: { title: 'Inline arrow right', form: 'transfer', shaft: 'inline', arrow: 'right' },
+    indTransferLeft: { title: 'Mezzanine arrow left', form: 'transfer', setting: 'below', arrow: 'left' },
+    indTransferRight: { title: 'Mezzanine arrow right', form: 'transfer', setting: 'below', arrow: 'right' },
+    indSteinwayLeft: { title: 'Steinway arrow left', form: 'transfer', setting: 'steinway', arrow: 'left' },
+    indSteinwayRight: { title: 'Steinway arrow right', form: 'transfer', setting: 'steinway', arrow: 'right' },
+    indStreetLeft: { title: 'Street exit left', form: 'transfer', setting: 'street', arrow: 'left' },
+    indStreetRight: { title: 'Street exit right', form: 'transfer', setting: 'street', arrow: 'right' },
+    indInlineLeft: { title: 'Inline arrow left', form: 'transfer', setting: 'inline', arrow: 'left' },
+    indInlineRight: { title: 'Inline arrow right', form: 'transfer', setting: 'inline', arrow: 'right' },
     indGuideLeft: { title: 'Concourse arrow left', form: 'guide', arrow: 'left' },
     indGuideRight: { title: 'Concourse arrow right', form: 'guide', arrow: 'right' },
 } as const satisfies Record<string, Frame>;

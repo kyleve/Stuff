@@ -72,6 +72,7 @@ export interface Spot {
     spreadX: number;
     spreadY: number;
     power: number;
+    shape?: 'round' | 'strip';
 }
 
 type StripLighting = {

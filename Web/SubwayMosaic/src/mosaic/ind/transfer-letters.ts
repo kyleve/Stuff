@@ -4,6 +4,9 @@ import { letterCuts } from '../ind-cuts.ts';
 import type { Frame } from './frames.ts';
 import { inlineLetter, inlineLine } from './inline-letters.ts';
 import { apex, exitSuffix, fourRowLetter } from './short-letters.ts';
+import { steinwayCapital, steinwayGap } from './steinway-letters.ts';
+
+type Setting = Extract<Frame, { form: 'transfer' }>['setting'];
 
 // The conjunction sits one course below the six-course capitals.
 // https://commons.wikimedia.org/wiki/File:Manhattan_%26_Brooklyn_Mosaic_at_65th_Street_Queens_Blvd-2.jpg
@@ -143,9 +146,21 @@ function space(a: string, b: string, street: boolean) {
 
 // The three-row suffix and shorter R on a street exit belong to
 // the frame, so replacing a numbered street keeps the same alphabet.
-function transferLine(text: string, face: 'street' | 'wide' | 'narrow') {
-    const street = face === 'street';
-    const narrow = face === 'narrow';
+function transferLine(text: string, setting: Exclude<Setting, 'inline'>, stacked: boolean) {
+    const street = setting === 'street';
+    const narrow = setting === 'below' && !stacked;
+    const steinway = setting === 'steinway';
+    function letter(key: string, small: boolean) {
+        if (small) return conjunction(key, narrow || steinway);
+        if (street && key === 'R') return inlineLetter(key, 6);
+        if (steinway) return steinwayCapital(key) ?? capital(key, false);
+        return capital(key, narrow);
+    }
+    function letterGap(a: string, b: string, small: boolean) {
+        if (steinway) return steinwayGap(a + b, stacked);
+        if (small) return b === 'N' ? .5 : 1;
+        return space(a, b, street);
+    }
     const letters = [];
     let width = 0;
     let previous = '';
@@ -162,9 +177,8 @@ function transferLine(text: string, face: 'street' | 'wide' | 'narrow') {
         }
         const keys = ordinalKeys(word);
         for (const [i, key] of keys.entries()) {
-            const glyph = small ? conjunction(key, narrow) :
-                street && key === 'R' ? inlineLetter(key, 6) : capital(key, narrow);
-            if (i) width += small ? key === 'N' ? .5 : 1 : space(keys[i - 1], key, street);
+            const glyph = letter(key, small);
+            if (i) width += letterGap(keys[i - 1], key, small);
             letters.push({ key, x: width, glyph });
             width += glyph.width;
         }
@@ -173,14 +187,12 @@ function transferLine(text: string, face: 'street' | 'wide' | 'narrow') {
     return { width, letters };
 }
 
-type Shaft = Extract<Frame, { form: 'transfer' }>['shaft'];
-
 // Both the panel and the line balancer need the final row widths.
 // Woodhaven changes the cuts for the subtitle. On the panels with
 // a separate arrow, the letters themselves get smaller instead.
-export function transferRows(shaft: Shaft, { text, line2, layout }: Pick<Design, 'text' | 'line2' | 'layout'>) {
+export function transferRows(setting: Setting, { text, line2, layout }: Pick<Design, 'text' | 'line2' | 'layout'>) {
     const short = layout === 'subtitle';
-    if (shaft === 'inline') {
+    if (setting === 'inline') {
         return {
             upper: inlineLine(text, 6),
             lower: line2 ? inlineLine(line2, short ? 5 : 6) : undefined,
@@ -188,10 +200,9 @@ export function transferRows(shaft: Shaft, { text, line2, layout }: Pick<Design,
             scale: 1,
         };
     }
-    const face = shaft === 'street' ? 'street' : line2 ? 'wide' : 'narrow';
     return {
-        upper: transferLine(text, face),
-        lower: line2 ? transferLine(line2, face) : undefined,
+        upper: transferLine(text, setting, !!line2),
+        lower: line2 ? transferLine(line2, setting, true) : undefined,
         reserve: 0,
         scale: short ? .8 : 1,
     };

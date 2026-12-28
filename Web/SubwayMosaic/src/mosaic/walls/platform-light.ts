@@ -180,7 +180,16 @@ function spotGlint(mosaic: Mosaic, spot: Spot, energy: number, data: Uint8Clampe
         if (!falloff) return;
         const shine = tile.gloss * tile.gloss;
         let strength: number;
-        if (glass) {
+        if (glass && spot.shape === 'strip') {
+            // In the steep view of the lamp at Steinway, a horizontal
+            // streak crosses each piece. The mortar breaks the line.
+            // https://www.nycsubway.org/perl/show?130079
+            const ray = v + .41 * tile.tiltY + .16 * u * tile.tiltX + .11 * rough;
+            const focus = 1 / (1 + 6 * footprint * footprint);
+            const peak = Math.max(0, 1 - 13 * focus * ray * ray - 1.1 * u * u + .21 * cloud);
+            const facing = Math.max(0, .11 + shine + .37 * cloud + .64 * tile.tiltX);
+            strength = .22 + .18 * shine + 2.8 * Math.sqrt(focus) * peak ** 2 * facing;
+        } else if (glass) {
             // As a pixel comes to span the whole spot, widen
             // the highlight and conserve its integrated energy.
             const focus = 1 / (1 + 8 * footprint * footprint);

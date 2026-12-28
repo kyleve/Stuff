@@ -125,6 +125,8 @@ const fittings: Record<LandingWall, Wall['draw']> = {
     nassauLanding: nassau,
     woodhavenLanding: woodhaven,
     sixtyFifthLanding: undefined,
+    steinwayManhattan: undefined,
+    steinwayJamaica: undefined,
 };
 
 export function landingWall(id: LandingWall, { sign, bounds }: WallSubject): Wall {
