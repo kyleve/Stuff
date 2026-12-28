@@ -116,6 +116,11 @@ void test('the two Jamaica views frame the same flight after a caption edit', ()
     // Opening up the close view should reveal the very same handrail.
     const expanded = compose({ ...close, ...edit }, { margin: 24 });
     assert.deepEqual(rails(expanded), bars);
+    const firstBeam = (m: typeof room) => m.overhangs.find(o => o.shadow.kind === 'soffit' &&
+        o.shape.some(([x]) => x > 0 && x < room.width));
+    const beam = firstBeam(room);
+    assert.ok(beam);
+    assert.deepEqual(firstBeam(expanded), beam);
 });
 
 void test('the wide ramp keeps the handrail and its shadow below added artwork at zero margin', () => {

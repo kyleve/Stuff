@@ -1,9 +1,8 @@
 import { rectangle } from '../../rendering/geometry.ts';
 import { disc, passagePitch as pitch, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 import { landingWalls, type LandingWall } from './landing-catalog.ts';
-import { jamaicaLanding } from './jamaica-landing.ts';
 import { courtPassage, courtRamp } from './court.ts';
-import { grilleBounds, jamaicaStairs, manhattanStairs, posterInset } from './steinway-landing.ts';
+import { grilleBounds, jamaicaStairs, manhattanStairs } from './steinway-landing.ts';
 import { tubeBays } from './tubes.ts';
 import { patchCenter, woodhaven } from './woodhaven.ts';
 
@@ -116,58 +115,58 @@ function vanAlst({ sign, crop, tile, white }: WallContext) {
     }
 }
 
-const fittings: Record<LandingWall, Wall['draw']> = {
-    courtAvenue: context => courtPassage(context, 'avenue'),
-    courtRoad: context => courtPassage(context, 'road'),
-    courtRamp: context => courtRamp(context, 'upRight'),
-    courtRampAcross: context => courtRamp(context, 'upLeft'),
-    courtRoadRight: context => courtRamp(context, 'upLeft'),
-    vanAlstLanding: vanAlst,
-    greenpointLanding: greenpoint,
-    nassauLanding: nassau,
-    woodhavenLanding: woodhaven,
-    sixtyFifthLanding: undefined,
-    steinwayManhattan: manhattanStairs,
-    steinwayJamaica: jamaicaStairs,
-    steinwayStairwell: jamaicaStairs,
-};
+interface Fittings {
+    draw?: Wall['draw'];
+    left?: number;
+    right?: number;
+    bottom?: number;
+}
+
+// A landing can ask for a wider crop than the artwork alone needs.
+// Keep those measurements with the fixtures that occupy the space.
+function fittings(id: LandingWall, subject: WallSubject): Fittings {
+    switch (id) {
+        case 'courtAvenue': return { draw: context => courtPassage(context, 'avenue') };
+        case 'courtRoad': return { draw: context => courtPassage(context, 'road') };
+        case 'courtRamp': return { draw: context => courtRamp(context, 'upRight') };
+        case 'courtRampAcross': case 'courtRoadRight': return { draw: context => courtRamp(context, 'upLeft') };
+        case 'vanAlstLanding': return { draw: vanAlst };
+        case 'greenpointLanding': return { draw: greenpoint };
+        case 'nassauLanding': return { draw: nassau };
+        case 'sixtyFifthLanding': return {};
+        case 'woodhavenLanding': {
+            // On a short caption the patch can be wider than the entire sign.
+            const center = patchCenter(subject.sign);
+            return { draw: woodhaven, left: center - 1.5 * pitch, right: center + 1.5 * pitch };
+        }
+        case 'steinwayManhattan': {
+            // The grille can extend below a single row of caption tiles.
+            const vent = grilleBounds(subject);
+            return { draw: manhattanStairs, left: vent.x - .15 * pitch, bottom: vent.y + vent.size + .15 * pitch };
+        }
+        case 'steinwayJamaica': return jamaicaStairs(subject, 'close');
+        case 'steinwayStairwell': return jamaicaStairs(subject, 'full');
+    }
+}
 
 export function landingWall(id: LandingWall, subject: WallSubject): Wall {
     const { sign, bounds } = subject;
     const wall = landingWalls[id];
-    const framing = 'stairs' in wall ? wall.stairs : undefined;
-    const stairs = framing && jamaicaLanding(subject);
+    const room = fittings(id, subject);
     const { above, below } = wall;
     const sides = 'sides' in wall ? wall.sides * pitch : 0;
-    let left = bounds.x - sides, right = bounds.x + bounds.width + sides;
-    // With a short caption the three-course patch can be wider than
-    // the entire sign, including the angled ends of the surround.
-    if (id === 'woodhavenLanding') {
-        left = Math.min(left, patchCenter(sign) - 1.5 * pitch);
-        right = Math.max(right, patchCenter(sign) + 1.5 * pitch);
-    }
+    const left = Math.min(bounds.x - sides, room.left ?? bounds.x);
+    const right = Math.max(bounds.x + bounds.width + sides, room.right ?? bounds.x);
     const y = Math.min(bounds.y, sign.y - above * pitch);
     // Keep the patch and handrail in the wide shots even if an
     // added direction or motif moves them farther down the wall.
     const end = bounds.y + bounds.height;
-    let bottom = 'followArtwork' in wall ? end + below * pitch : Math.max(end, sign.y + sign.height + below * pitch);
-    // The grille can extend below a single row of caption tiles.
-    if (id === 'steinwayManhattan') {
-        const vent = grilleBounds(subject);
-        left = vent.x - .15 * pitch;
-        bottom = Math.max(bottom, vent.y + vent.size + .15 * pitch);
-    }
-    if (stairs && framing === 'full') {
-        left = Math.min(left, bounds.x - (posterInset + .5) * pitch);
-        right = Math.max(right, stairs.right);
-        bottom = Math.max(bottom, stairs.bottom);
-    }
+    const bottom = Math.max(end, room.bottom ?? end, ('followArtwork' in wall ? end : sign.y + sign.height) + below * pitch);
     return {
         grid: 'grid' in wall ? wall.grid : 'square', pitch,
         area: { x: left, y, width: right - left, height: bottom - y },
         draw(context) {
-            fittings[id]?.(context);
-            stairs?.draw(context);
+            room.draw?.(context);
             // A narrow seam of mortar closes the joint between the
             // outermost pieces of blue or green glass and the wall.
             if (context.solid) {

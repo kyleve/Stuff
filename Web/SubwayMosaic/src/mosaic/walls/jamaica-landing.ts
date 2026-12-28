@@ -15,7 +15,7 @@ const slope = 2 / 3, run = flight / steps, rise = run * slope;
 const curb = 2.34, nosing = 2.83;
 const barHeight = 5.42;
 
-export function jamaicaLanding(subject: WallSubject) {
+export function jamaicaFlight(subject: WallSubject) {
     const top = stoneTop(subject, pitch, 13, 8);
     const floor = top + curb * pitch;
     const view = platformView(subject, floor, pitch, { distance: 39, paving: '#766349' });

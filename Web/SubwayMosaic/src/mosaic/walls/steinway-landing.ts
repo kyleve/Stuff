@@ -1,5 +1,6 @@
 import { rectangle } from '../../rendering/geometry.ts';
 import { disc, passagePitch as pitch, type WallContext, type WallSubject } from './geometry.ts';
+import { jamaicaFlight } from './jamaica-landing.ts';
 import { eye } from './perspective.ts';
 import { landingPoster } from './steinway-posters.ts';
 
@@ -78,13 +79,26 @@ export function manhattanStairs(context: WallContext) {
     }
 }
 
-export const posterInset = 3.66 + 7.55;
+// Both views use the same room. The wider crop reaches from the
+// left edge of the poster to the first two posts of the center rail.
+export function jamaicaStairs(subject: WallSubject, framing: 'close' | 'full') {
+    const flight = jamaicaFlight(subject);
+    const poster = subject.bounds.x - (3.66 + 7.55) * pitch;
+    const wide = { left: poster - .5 * pitch, right: flight.right, bottom: flight.bottom };
+    return {
+        ...(framing === 'full' ? wide : {}),
+        draw(context: WallContext) {
+            jamaicaHall(context, poster);
+            flight.draw(context);
+        },
+    };
+}
 
 // Two courses of square tile fit between JAMAICA and the concrete.
 // The beam over the first flight starts just above the last A.
 // https://www.nycsubway.org/perl/show?130080
-export function jamaicaStairs(context: WallContext) {
-    const { sign, bounds, crop, tile, overhang, fired } = context;
+function jamaicaHall(context: WallContext, poster: number) {
+    const { sign, crop, tile, overhang, fired } = context;
     const right = sign.x + sign.width;
     slabs(context, 2.26);
     const beam = right - 1.4 * pitch;
@@ -108,9 +122,8 @@ export function jamaicaStairs(context: WallContext) {
         rib(-.58, 1.06, '#94805e', .82);
         rib(-.52, .77, '#c4ad82', .89);
     }
-    const x = bounds.x - posterInset * pitch;
-    if (crop.x < x + 7.55 * pitch) {
-        const y = sign.y + .56 * pitch;
+    if (crop.x < poster + 7.55 * pitch) {
+        const x = poster, y = sign.y + .56 * pitch;
         tile(rectangle(x, y, 7.55 * pitch, 10.92 * pitch), '#655748', .23, 'plaster');
         fired(rectangle(x + .1 * pitch, y + .1 * pitch, 7.35 * pitch, 10.72 * pitch), '#b58f4e', landingPoster(), .42);
     }

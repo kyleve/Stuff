@@ -89,8 +89,8 @@ export const landingWalls = {
             fill: { x: 2, y: 7.6, spreadX: 9.2, spreadY: 3.54, color: [.37, .45, .64] },
         },
     },
-    steinwayJamaica: { ...jamaica, title: 'Steinway St · Jamaica close-up', stairs: 'close' },
-    steinwayStairwell: { ...jamaica, title: 'Steinway St · Jamaica stairwell', stairs: 'full' },
+    steinwayJamaica: { ...jamaica, title: 'Steinway St · Jamaica close-up' },
+    steinwayStairwell: { ...jamaica, title: 'Steinway St · Jamaica stairwell' },
     nassauLanding: {
         title: 'Nassau Av · Conduit', photo: commons + 'Brooklyn_Directional_Tile.JPG',
         glaze: '#e4dbc6', tubeHeight: .37, above: 2, below: .85,
