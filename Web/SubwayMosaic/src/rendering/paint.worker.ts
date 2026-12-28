@@ -1,24 +1,17 @@
-import type { Design } from '../mosaic/design.ts';
-import { compose, framing, type ExportFrame, type Preview } from '../mosaic/layout.ts';
-import { renderForCamera } from '../mosaic/camera.ts';
-import { pixelGrid } from '../mosaic/raster.ts';
+import { compose, framing } from '../mosaic/layout.ts';
+import { frameRaster, renderForCamera, type FrameRequest } from '../mosaic/camera.ts';
 import { renderProof } from '../mosaic/render.ts';
 import { svg } from '../mosaic/svg.ts';
-import { dimensions, validDimensions, validSize, type Size } from './size.ts';
+import { validDimensions, type Size } from './size.ts';
 
-export interface PaintRequest {
-    design: Design;
-    wall: boolean;
-    width: number;
-    preview?: Preview;
+export interface PaintRequest extends FrameRequest {
     vectorProof?: boolean;
-    frame?: ExportFrame;
     format: 'raster' | 'svg';
 }
 
 // Only physical mosaics have a GPU texture to fit. The proof and
 // vector paths can run without opening a WebGL context.
-export type WorkerRequest = Omit<PaintRequest, 'format' | 'vectorProof'> & (
+export type WorkerRequest = FrameRequest & (
     { format: 'svg' | 'proof' } | { format: 'raster'; textureLimit: number }
 );
 
@@ -34,22 +27,17 @@ export type WorkerResult = PaintResult | Photograph;
 
 self.onmessage = ({ data }: MessageEvent<WorkerRequest>) => {
     try {
-        const { design, wall, width, format, preview, frame } = data;
+        const { design, wall, format, preview, frame } = data;
         const exact = frame?.exact;
         if (exact && !validDimensions(exact)) throw new Error('Invalid image dimensions');
-        const mosaic = compose(design, frame, wall);
-        const view = framing(mosaic, wall, preview);
         if (format === 'svg') {
-            self.postMessage(svg(mosaic, view, wall));
+            const mosaic = compose(design, frame, wall);
+            self.postMessage(svg(mosaic, framing(mosaic, wall, preview), wall));
         } else {
-            // Deriving a screen ratio from the crop can push a half pixel
-            // across the rounding boundary as the wall margin changes.
-            const aspect = exact ?? frame?.wallpaper ?? view;
-            if (!validSize(aspect, width)) throw new Error('Invalid image size');
-            const size = dimensions(aspect, width);
+            const { mosaic, grid, aspect } = frameRaster(data, format);
             const { ids, ...image } = data.format === 'raster'
-                ? renderForCamera(mosaic, pixelGrid(view, size.width, size.height), wall, data.textureLimit, !!preview)
-                : renderProof(mosaic, view, size.width, wall, size.height);
+                ? renderForCamera(mosaic, grid, wall, data.textureLimit, !!preview)
+                : renderProof(mosaic, grid, wall);
             const pieces = preview && ids ? { ids, first: mosaic.tiles.findIndex(t => t.material !== 'wall') } : undefined;
             const transfer = pieces ? [pieces.ids.buffer] : [];
             if ('parts' in image) {

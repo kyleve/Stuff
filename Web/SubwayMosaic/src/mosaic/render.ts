@@ -61,15 +61,14 @@ export function renderSurface(mosaic: Mosaic, view: PixelGrid, wall: WallInfo | 
     return { ...paintTiles(mosaic, view, wall, relief), relief };
 }
 
-export function renderProof(mosaic: Mosaic, view: View, width: number, wallVisible: boolean, height: number) {
-    return paintTiles(mosaic, pixelGrid(view, width, height), wallVisible ? wallInfo(mosaic.design) : null, undefined);
+export function renderProof(mosaic: Mosaic, view: PixelGrid, wallVisible: boolean) {
+    return paintTiles(mosaic, view, wallVisible ? wallInfo(mosaic.design) : null, undefined);
 }
 
 function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, relief: TileRelief | undefined) {
     const wallVisible = backdrop !== null;
     const { columns: width, rows: height, pitch } = view;
-    const shadow = Math.max(1, Math.round(pitch * 0.48));
-    const { field, pixels, d, stencil } = rasterize(mosaic, view, wallVisible, shadow);
+    const { field, pixels, d, stencil, shadow } = rasterize(mosaic, view, wallVisible);
     const { ids: layer, first: origin, stride } = field;
     const sampleGlass = glassCoverage(mosaic.tiles, view);
     // The vector file contains the colored polygons, without the

@@ -19,13 +19,16 @@ function beams(context: WallContext) {
     // exposes another part of the beam above or below the sign.
     const length = 16 * p;
     const top = sign.y + Math.floor((crop.y - sign.y) / length) * length;
-    for (let n = first; center + (n - .5) * step < crop.x + crop.width; n++) {
+    // The near side of the last flange can still show when the
+    // center of the beam falls outside a high-resolution crop.
+    const flange = .55 * p;
+    for (let n = first; center + (n - .5) * step - flange < crop.x + crop.width; n++) {
         const x = center + n * step;
         const lower = sign.y + sign.height + (n % 3 === 0 ? 5 : 10) * p;
         const edge = x - step / 2;
         for (let y = lower; y < end; y += length) tile(rectangle(edge, y, step, length), '#1d1918', .2, 'plaster');
         for (let y = top; y < end; y += length) {
-            tile(rectangle(edge - .55 * p, y, 1.18 * p, length), '#100e0f', 1, 'plaster');
+            tile(rectangle(edge - flange, y, 1.18 * p, length), '#100e0f', 1, 'plaster');
             tile(rectangle(edge - .49 * p, y, .86 * p, length), '#332c2a', 1.45, 'plaster');
             tile(rectangle(edge - .49 * p, y, .09 * p, length), '#544b46', 1.6, 'plaster');
         }

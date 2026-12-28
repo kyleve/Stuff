@@ -2,15 +2,18 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { canarsie } from '../src/mosaic/canarsie-stations.ts';
 import { compose, framing } from '../src/mosaic/layout.ts';
-import { renderForCamera } from '../src/mosaic/camera.ts';
+import { frameRaster, renderForCamera } from '../src/mosaic/camera.ts';
 import { pixelGrid } from '../src/mosaic/raster.ts';
-import { render, renderProof, tileRelief } from '../src/mosaic/render.ts';
+import { render, renderProof, renderSurface, tileRelief } from '../src/mosaic/render.ts';
+import { stations } from '../src/mosaic/stations.ts';
+import { broadwayNassau } from '../src/mosaic/studies/broadway-nassau.ts';
 import { canalStreet } from '../src/mosaic/studies/canal-street.ts';
 import { svg } from '../src/mosaic/svg.ts';
 import { vintageExamples } from '../src/mosaic/vintage-stations.ts';
 import { backgrounds, wallInfo, type Background } from '../src/mosaic/walls/catalog.ts';
 import { softenDistance } from '../src/mosaic/walls/platform-depth.ts';
 import { platformGlint, reflectionMap } from '../src/mosaic/walls/platform-light.ts';
+import { devices } from '../src/rendering/size.ts';
 import { rectangle } from '../src/rendering/geometry.ts';
 import { initial, type Design } from '../src/mosaic/design.ts';
 
@@ -34,8 +37,9 @@ void test('West End casts shadows across the windscreen and keeps the enamel ind
     }
     assert.ok(shadow > 1000 && sunlight > 1000);
     assert.deepEqual(lit.ids, diffuse.ids);
-    const proof = renderProof(scene, view, 435, true, 150);
-    assert.deepEqual(proof.pixels, renderProof(studio, view, 435, true, 150).pixels);
+    const grid = pixelGrid(view, 435, 150);
+    const proof = renderProof(scene, grid, true);
+    assert.deepEqual(proof.pixels, renderProof(studio, grid, true).pixels);
     assert.notDeepEqual(proof.pixels, render(scene, view, 435).pixels);
 });
 
@@ -186,6 +190,49 @@ void test('widening a Canal Street export keeps the same fine glass samples at f
     }
 });
 
+void test('the paving below a Fulton Street panorama shades the edge of the PNG and its smaller preview', () => {
+    const station = broadwayNassau.find(s => s.design.background === 'fultonReturn')!;
+    const design = { ...station.design, fullPlatform: true } as const;
+    for (const [width, height, longEdge] of [[620, 155, 620], [3840, 962, 1024]]) {
+        const exact = { width, height };
+        const { mosaic, grid } = frameRaster({ design, wall: true, width: longEdge, frame: { exact, margin: 0 } }, 'raster');
+        // The first slab starts less than a pixel below the frame.
+        // Keep the camera still and lay six extra courses as a control.
+        const wide = compose(design, { exact, margin: 6 });
+        const [a] = renderForCamera(mosaic, grid, true, 2048).parts;
+        const [b] = renderForCamera(wide, grid, true, 2048).parts;
+        assert.deepEqual(a.pixels, b.pixels);
+        assert.deepEqual(a.relief.data, b.relief.data);
+    }
+});
+
+void test('a beam whose center is outside a 50 Street export still covers the edge of the wall', () => {
+    const { design } = stations.find(s => s.design.background === 'fiftyTrack')!;
+    const exact = { width: 6400, height: 2013 };
+    const { mosaic, grid } = frameRaster({ design, wall: true, width: exact.width, frame: { exact, margin: 0 } }, 'raster');
+    // Sample just the right edge at the download resolution.
+    const edge = { ...grid, x: grid.x + (grid.columns - 18) / grid.pitch, columns: 18, rows: 64 };
+    const wide = compose(design, { exact, margin: 6 });
+    const wall = wallInfo(design);
+    assert.deepEqual(renderSurface(mosaic, edge, wall).pixels, renderSurface(wide, edge, wall).pixels);
+});
+
+void test('the ceiling above the grilles meets the same course in PNG and SVG phone wallpapers', () => {
+    const { design } = stations.find(s => s.design.background === 'heightsGrilles' && s.design.text.startsWith('155'))!;
+    const frame = { wallpaper: devices.phone, margin: 0 };
+    const { mosaic, grid } = frameRaster({ design, wall: true, width: 4096, frame }, 'raster');
+    const ceiling = { ...grid, y: grid.y + 1036 / grid.pitch, rows: 24 };
+    const vector = compose(design, frame);
+    assert.deepEqual(renderProof(mosaic, ceiling, true).pixels, renderProof(vector, ceiling, true).pixels);
+});
+
+void test('a phone proof covers the last row even when the short side rounds down', () => {
+    const { design } = broadwayNassau.find(s => s.design.background === 'fultonReturn')!;
+    const { mosaic, grid } = frameRaster({ design, wall: true, width: 144, frame: { wallpaper: devices.phone, margin: 0 } }, 'proof');
+    const wide = compose(design, { wallpaper: devices.phone, margin: 6 });
+    assert.deepEqual(renderProof(mosaic, grid, true).pixels, renderProof(wide, grid, true).pixels);
+});
+
 void test('a slanted reflection keeps its position in wall squares across crops and resolutions', () => {
     const design = { ...initial, style: 'ind', tablet: 'indCrosstownCaption', background: 'vanAlst', text: '21' } as const;
     const mosaic = compose(design);
@@ -242,7 +289,7 @@ void test('small glass keeps the same share of grout as the grid shrinks to one 
     const view = { x: unit, y: unit, width: 14 * unit, height: 14 * unit };
     for (const width of [14, 37, 91]) {
         const grid = (grout: string) =>
-            renderProof({ ...scene, tiles, design: { ...scene.design, grout } }, view, width, false, width);
+            renderProof({ ...scene, tiles, design: { ...scene.design, grout } }, pixelGrid(view, width, width), false);
         const white = grid('#e00000'), black = grid('#100000');
         let response = 0;
         for (let i = 0; i < white.pixels.length; i += 4) response += white.pixels[i] - black.pixels[i];
@@ -262,7 +309,7 @@ void test('a narrow glass cut contributes color whether the brush hits it or the
         const sample = (red: number) => renderProof({ ...mosaic, tiles: [
             { ...field, x: 0, y: 0, shape: rectangle(-1, -1, 2, 2) },
             { ...letter, x: x + width / 2, y: 0, shape: rectangle(x, -1, width, 2), rgb: [red, 0, 0] },
-        ] }, view, 1, false, 1);
+        ] }, pixelGrid(view, 1, 1), false);
         const red = sample(240), black = sample(0);
         assert.equal(red.ids[0], hit);
         assert.ok(red.pixels[0] > black.pixels[0] + 10);

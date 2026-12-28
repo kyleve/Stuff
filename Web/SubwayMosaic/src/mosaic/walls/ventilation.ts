@@ -17,11 +17,17 @@ export function ventilation({ sign, bounds }: WallSubject): Wall {
             const center = sign.x + (Math.floor(sign.width / pitch / 2) + .5) * pitch;
             const { crop, tile } = context;
             const ceiling = sign.y - 11 * pitch;
-            if (crop.y < ceiling) {
-                tile(rectangle(crop.x, crop.y, crop.width, ceiling - crop.y), '#847970', .6, 'plaster');
+            // Keep the lower edge of the plaster aligned with the
+            // grilles, even when the crop reveals more of the vault.
+            const bay = 14 * pitch;
+            const first = Math.floor((crop.x - center) / bay + .5);
+            for (let i = first; center + (i - .5) * bay < crop.x + crop.width; i++) {
+                const x = center + i * bay;
+                for (let v = ceiling; v > crop.y; v -= bay) {
+                    tile(rectangle(x - bay / 2, v - bay, bay, bay), '#847970', .6, 'plaster');
+                }
+                grille(context, x);
             }
-            const count = Math.ceil(crop.width / (28 * pitch));
-            for (let i = -count; i <= count; i++) grille(context, center + 14 * pitch * i);
             stoneBase(context, pitch);
         },
     };

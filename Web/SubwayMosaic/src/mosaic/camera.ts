@@ -1,20 +1,60 @@
-import type { Mosaic } from './layout.ts';
-import type { PixelGrid } from './raster.ts';
+import { dimensions, validSize } from '../rendering/size.ts';
+import type { Design } from './design.ts';
+import { framing, prepareMosaic, type ExportFrame, type Mosaic, type Preview, type View } from './layout.ts';
+import { pixelGrid, rasterPadding, type PixelGrid } from './raster.ts';
 import { renderSurface } from './render.ts';
-import { wallInfo } from './walls/catalog.ts';
+import { wallInfo, type WallInfo } from './walls/catalog.ts';
 import { reliefReach } from './walls/geometry.ts';
 import { blurRadius } from './walls/platform-depth.ts';
+
+export interface FrameRequest {
+    design: Design;
+    wall: boolean;
+    width: number;
+    preview?: Preview;
+    frame?: ExportFrame;
+}
+
+export function frameRaster({ design, frame, preview, wall, width }: FrameRequest, format: 'raster' | 'proof') {
+    const { foreground, withWall } = prepareMosaic(design, frame);
+    const view = framing(foreground, wall, preview);
+    // Deriving a screen ratio from the crop can push a half pixel
+    // across the rounding boundary as the wall margin changes.
+    const aspect = frame?.exact ?? frame?.wallpaper ?? view;
+    if (!validSize(aspect, width)) throw new Error('Invalid image size');
+    const size = dimensions(aspect, width);
+    const grid = pixelGrid(view, size.width, size.height);
+    const mosaic = wall ? withWall(rasterCrop(grid, wallInfo(design), format)) : foreground;
+    return { mosaic, grid, aspect };
+}
 
 // The camera can see a sliver of glass at the very edge. Its bevel
 // and reflected lamps need neighbors beyond the picture. The distant
 // train also needs color on both sides for the blur filter.
-export function renderForCamera(mosaic: Mosaic, view: PixelGrid, wallVisible: boolean, textureLimit: number, preview = false) {
-    const { columns: width, rows: height, pitch } = view;
-    const wall = wallVisible ? wallInfo(mosaic.design) : null;
+function cameraMargin({ columns, rows, pitch }: PixelGrid, wall: WallInfo | null) {
     const reach = Math.max(1, Math.ceil(reliefReach * pitch), wall ? blurRadius(wall, pitch) : 0);
     // Snap the displacement mesh to the wall. Both margins can need
     // a partial cell, so reserve two of the 768 segments for them.
-    const step = Math.max(2, Math.ceil((Math.max(width, height) + 2 * reach) / (768 - 2)));
+    const step = Math.max(2, Math.ceil((Math.max(columns, rows) + 2 * reach) / (768 - 2)));
+    return { reach, step };
+}
+
+function rasterCrop(grid: PixelGrid, wall: WallInfo, mode: 'proof' | 'raster'): View {
+    const { x, y, columns, rows, pitch } = grid;
+    const { reach, step } = cameraMargin(grid, wall);
+    // The mesh can start partway through a step. Include the neighboring
+    // pieces the distance field reads outside that last texture pixel.
+    const pad = rasterPadding(pitch).pad + (mode === 'raster' ? reach + step - 1 : 0);
+    return {
+        x: x - pad / pitch, y: y - pad / pitch,
+        width: (columns + pad * 2) / pitch, height: (rows + pad * 2) / pitch,
+    };
+}
+
+export function renderForCamera(mosaic: Mosaic, view: PixelGrid, wallVisible: boolean, textureLimit: number, preview = false) {
+    const { columns: width, rows: height, pitch } = view;
+    const wall = wallVisible ? wallInfo(mosaic.design) : null;
+    const { reach, step } = cameraMargin(view, wall);
     const across = sections(width, Math.round(view.x * pitch), step, reach, textureLimit);
     const down = sections(height, Math.round(view.y * pitch), step, reach, textureLimit);
     const ids = preview ? new Uint32Array(width * height) : undefined;

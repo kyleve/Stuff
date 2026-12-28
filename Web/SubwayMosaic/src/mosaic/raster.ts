@@ -78,15 +78,21 @@ export function scanlines(
     };
 }
 
-// Scan the polygons back to front. Unlike a stroked grid, an ID buffer only
-// leaves a joint where two *visible* pieces meet, including around cut tiles.
-export function rasterize(mosaic: Mosaic, view: PixelGrid, wall: boolean, shadow: number) {
-    const { columns: width, rows: height, pitch } = view;
+export function rasterPadding(pitch: number) {
     // A crop through a tile can hide the joint that shades its edge.
     // Even the broad wear on the benches falls off within four units.
     // Normals sample one pixel farther. A raised piece can cast a
     // shadow beyond the reach of the distance transform at high zoom.
+    const shadow = max(1, Math.round(pitch * .48));
     const pad = max(shadow, min(distanceLimit, ceil(4 * pitch)) + 1);
+    return { pad, shadow };
+}
+
+// Scan the polygons back to front. Unlike a stroked grid, an ID buffer only
+// leaves a joint where two *visible* pieces meet, including around cut tiles.
+export function rasterize(mosaic: Mosaic, view: PixelGrid, wall: boolean) {
+    const { columns: width, rows: height, pitch } = view;
+    const { pad, shadow } = rasterPadding(pitch);
     const stride = width + 2 * pad;
     const first = pad * (stride + 1);
     const origin = { x: view.x - pad / pitch, y: view.y - pad / pitch };
@@ -111,7 +117,7 @@ export function rasterize(mosaic: Mosaic, view: PixelGrid, wall: boolean, shadow
     const pixels = new Uint8ClampedArray(width * height * 4);
     const field = { ids, first, stride };
     if (faces.length) printInk(mosaic, view, field, pixels, faces);
-    return { field, pixels, d, stencil };
+    return { field, pixels, d, stencil, shadow };
 }
 
 interface PieceMap {

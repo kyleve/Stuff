@@ -305,6 +305,14 @@ function placeTablet(design: Design, place: PlaceTile): TabletLayout {
 }
 
 export function compose(design: Design, frame: ExportFrame = {}, includeWall = true): Mosaic {
+    const { foreground, withWall } = prepareMosaic(design, frame);
+    return includeWall ? withWall(wallCrop(foreground)) : foreground;
+}
+
+// The name and surrounding architecture determine the framing. Once
+// the caller knows the pixel grid it can request just the visible wall
+// and its lighting margin, without placing the foreground twice.
+export function prepareMosaic(design: Design, frame: ExportFrame = {}) {
     const colors = colorsFor(design);
     const tiles: Tile[] = [];
     const place = placer(tiles, colors, design, paintFinish(design.tablet) ? 'paint' : 'tile');
@@ -348,36 +356,34 @@ export function compose(design: Design, frame: ExportFrame = {}, includeWall = t
     };
     const pattern = stationWall(design, subject);
     const fixture = mountFixture(design, width / 2, pattern.tubeMask);
-    const overhangs: Overhang[] = [];
-    const mosaic = {
-        overhangs, fixture, design, tiles, width, height, inset, bounds: subject.bounds, backing, frame,
+    const foreground: Mosaic = {
+        overhangs: [], fixture, design, tiles, width, height, inset, bounds: subject.bounds, backing, frame,
         wallArea: pattern.area, wallTile: wallTile(pattern), horizon: pattern.horizon,
         platformArea: design.fullPlatform ? pattern.platform : undefined,
     };
-    // Keep wall measurements available without building thousands of
-    // pieces that a transparent export would discard.
-    if (!includeWall) return mosaic;
-
-    const wall: Tile[] = [];
-    const backdrop = placer(wall, colors, design, 'wall');
-    layWall(pattern, design, {
-        ...subject, fixture, solid: !tablet.beds, area: pattern.area, crop: wallCrop(mosaic),
-        white: colors.wall, customWall: design.colors?.wall,
-        tile(shape, color, elevation, finish) {
-            const surface = typeof finish === 'object' ? finish.surface : finish;
-            const piece = backdrop(shape, 'wall', elevation, undefined, { color, surface });
-            if (typeof finish === 'object') piece.grout = finish.grout;
-        },
-        overhang(shape, color, elevation, shadow) {
-            const piece = backdrop(shape, 'wall', elevation, undefined, { color, surface: 'plaster' });
-            overhangs.push({ shape: piece.shape, shadow });
-        },
-        fired(shape, color, layers, level) {
-            const face = backdrop(shape, 'wall', level, undefined, { color });
-            for (const layer of layers) fire(wall, face, layer.marks, layer.color);
-        },
-        stencil: (shape, color) => backdrop(shape, 'print', 0, undefined, { color }),
-    }, backdrop);
-    mosaic.tiles = wall.concat(tiles);
-    return mosaic;
+    function withWall(crop: View): Mosaic {
+        const overhangs: Overhang[] = [];
+        const wall: Tile[] = [];
+        const backdrop = placer(wall, colors, design, 'wall');
+        layWall(pattern, design, {
+            ...subject, fixture, solid: !tablet.beds, area: pattern.area, crop,
+            white: colors.wall, customWall: design.colors?.wall,
+            tile(shape, color, elevation, finish) {
+                const surface = typeof finish === 'object' ? finish.surface : finish;
+                const piece = backdrop(shape, 'wall', elevation, undefined, { color, surface });
+                if (typeof finish === 'object') piece.grout = finish.grout;
+            },
+            overhang(shape, color, elevation, shadow) {
+                const piece = backdrop(shape, 'wall', elevation, undefined, { color, surface: 'plaster' });
+                overhangs.push({ shape: piece.shape, shadow });
+            },
+            fired(shape, color, layers, level) {
+                const face = backdrop(shape, 'wall', level, undefined, { color });
+                for (const layer of layers) fire(wall, face, layer.marks, layer.color);
+            },
+            stencil: (shape, color) => backdrop(shape, 'print', 0, undefined, { color }),
+        }, backdrop);
+        return { ...foreground, tiles: wall.concat(tiles), overhangs };
+    }
+    return { foreground, withWall };
 }

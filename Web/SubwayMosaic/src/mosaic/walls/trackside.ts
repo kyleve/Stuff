@@ -75,7 +75,7 @@ export function trackBays(subject: WallSubject, bays: TrackBays, bottom: number)
         extent: bed && { x: sign.x - span, width: sign.width + 2 * span, top, bottom: bed.bottom },
         draw(context: WallContext, face: WallContext) {
             const { sign, crop } = context;
-            const floor = bed?.floor ?? crop.y + crop.height;
+            const floor = bed?.floor ?? bottom + side * pitch;
             if (continuous) {
                 const period = bays.span * pitch;
                 const first = Math.floor((crop.x - sign.x) / period);
@@ -116,6 +116,13 @@ function recesses(context: WallContext, bays: Recesses, bottom: number, bed: num
     for (let i = first; origin + (i - .5) * period < crop.x + crop.width; i++) {
         const center = origin + i * period;
         skirt(context, center, period, i, bottom, bed, bays.skirt);
+        // Where there is no track bed the black paint continues
+        // below the wall in whole bays, even on a tall wallpaper.
+        if (!bays.bed) {
+            for (let y = bed; y < floor; y += period) {
+                tile(rectangle(center - period / 2, y, period, period), bays.skirt, .04, 'plaster');
+            }
+        }
         if (center + width / 2 < crop.x || center - width / 2 > crop.x + crop.width) continue;
         if (bays.plates === 'patched' || (bays.plates === 'alternate' && i % 2)) {
             const u = center - .84 * pitch;

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { alphabet, initial, lettering, maxLength, type Style } from '../src/mosaic/design.ts';
 import { compose, framing } from '../src/mosaic/layout.ts';
+import { pixelGrid } from '../src/mosaic/raster.ts';
 import { render, renderProof } from '../src/mosaic/render.ts';
 import { irtFrame, irtInset } from '../src/mosaic/irt-frame.ts';
 import { indGlyph, indPitch } from '../src/mosaic/ind.ts';
@@ -41,7 +42,7 @@ void test('the brush reaches every letter piece at platform joins and crossings'
     for (const example of examples) {
         const sign = compose({ ...initial, style: 'ind', ...example });
         const view = framing(sign, false);
-        const { ids } = renderProof(sign, view, Math.ceil(view.width * 6), false, Math.ceil(view.height * 6));
+        const { ids } = renderProof(sign, pixelGrid(view, Math.ceil(view.width * 6), Math.ceil(view.height * 6)), false);
         const visible = new Set(ids);
         for (const [id, tile] of sign.tiles.entries()) {
             if (tile.material === 'letter') assert.ok(visible.has(id), example.tablet + ' hidden piece ' + id);
