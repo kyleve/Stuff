@@ -52,7 +52,7 @@ const lower = { ...polished, form: 'lower', face: 'eighth', spacing: 'lower' } a
 const frames = {
     indName: { ...standard, title: 'Name tablet' },
     indQueens: {
-        ...standard, title: 'Queens Boulevard', face: 'queens', captionFace: 'street',
+        ...standard, title: 'Queens Boulevard', face: 'queens', captionFace: 'street', finish: 'uniform',
         grid: { ...standard.grid, alignment: 'left' },
     },
     indEighth: { ...eighth, title: 'Eighth Avenue', paired: 'avenue' },

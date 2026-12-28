@@ -21,7 +21,7 @@ const fifth = {
     colors: { field: '#972f2b', letter: '#e4d4d1' },
 } as const;
 
-const fortySix = ind('purple', '46TH ST.', { tablet: 'indQueens' });
+const fortySix = { text: '46TH ST.', style: 'ind', tablet: 'indQueens', palette: 0, wear: .3 } as const;
 
 const grand = { line2: 'NEWTOWN', layout: 'subtitle', tablet: 'indOpen' } as const;
 
@@ -68,22 +68,28 @@ export const queensBoulevard = [
             colors: { field: '#18151c', outer: '#383453', letter: '#e8e4e0' } },
         'The large mosaic says 46th Street. One white course down, nine black tiles point to 48th Street.'),
     study('G18', '46 St · 48 St right', subwayPhoto(130052),
-        { ...fortySix, ...exit('48TH ST', 'right') },
+        { ...fortySix, background: 'fortySixPaired', grout: '#948779', ...exit('48TH ST', 'right'),
+            colors: { field: '#282623', outer: '#3b3741', letter: '#dad3c7' } },
         'The 48th Street arrow in this 2011 photograph points the other way. Its tail starts at the same joint.'),
     study('G18', '46 St · 46 St left', ['16', '46th_St_IND_td_(2022-10-03)_07.jpg'],
-        { ...fortySix, ...exit('46TH ST', 'left'), exitTiles: 'bench46' },
+        { ...fortySix, background: 'fortySixBench', grout: '#89837d', ...exit('46TH ST', 'left'), exitTiles: 'bench46',
+            colors: { field: '#21242e', outer: '#434261', letter: '#e0e1d8' } },
         'Over the wooden bench, the arrowhead starts three tiles in from the edge of the violet frame.'),
     study('G18', '46 St · 46 St in 2003', subwayPhoto(27769),
-        { ...fortySix, ...exit('46TH ST', 'left'), exitTiles: 'early46' },
+        { ...fortySix, background: 'fortySixEarly', grout: '#97887f', ...exit('46TH ST', 'left'), exitTiles: 'early46',
+            colors: { field: '#37292b', outer: '#51465f', letter: '#d8d1d3' } },
         'The left arrow sits one tile farther over than the example above the bench. Its tip lines up with the 4.'),
     study('G18', '46 St · 46 St right', ['f3', '46th_Street_Station_Mosaic_Tile.jpg'],
-        { ...fortySix, ...exit('46TH ST', 'right') },
+        { ...fortySix, background: 'fortySixRight', grout: '#908474', ...exit('46TH ST', 'right'),
+            colors: { field: '#2d2e2b', outer: '#42394c', letter: '#e6ddd4' } },
         'Here the arrow points right to 46th Street. The tiny underlined TH fits on one black tile.'),
     study('G18', '46 St · Patched exit', ['11', '46th_Street_Station_Mosaic_Tile_003.jpg'],
-        { ...fortySix, ...exit('46TH ST', 'right'), exitTiles: 'patch46' },
+        { ...fortySix, background: 'fortySixHigh', grout: '#9a9080', ...exit('46TH ST', 'right'), exitTiles: 'patch46',
+            colors: { field: '#28272a', outer: '#464352', letter: '#dfdacb' } },
         'Bare mortar fills the gap between the 6 and the T. Open Directions to put back the two missing tiles.'),
     study('G18', '46 St · Name tablet', ['53', '46th_Street_Station_Mosaic_Tile_001.jpg'],
-        fortySix,
+        { ...fortySix, background: 'fortySixPaired', grout: '#907e6e', light: .56,
+            colors: { field: '#1f1f1c', outer: '#403b49', letter: '#e7e1d1' } },
         'A close look along the glass reveals the rule under TH and the period below the arm of the T.'),
     study('G16', 'Northern Blvd', ['12', 'IND_Queens_Boulevard_Northern_Boulevard_Mosaic.jpg'],
         ind('northern', 'NORTHERN BLVD.'),

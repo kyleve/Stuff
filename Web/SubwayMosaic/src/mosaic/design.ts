@@ -228,6 +228,9 @@ export function colorsFor(design: Design): Palette {
         // palette pairs a dark name tablet with light lettering.
         colors.caption = design.colors?.wall ?? backgrounds.lower42.glaze;
         colors.print = design.colors?.letter ?? colors.ink;
+    } else if (design.tablet === 'indQueens') {
+        colors.caption = '#161515';
+        colors.print = '#ece6d9';
     } else if (frame?.captionFace === 'street') {
         colors.caption = '#090b0c';
         colors.print = '#e3e8e4';
