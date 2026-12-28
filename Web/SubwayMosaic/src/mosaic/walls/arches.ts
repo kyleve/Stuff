@@ -99,10 +99,16 @@ function bays(context: WallContext, id: Arch, cx: number, span: number) {
         tile(world(rectangle(x - r, bottom - 2, 2 * r, 2)), '#1b191b');
     }
 
-    const top = Math.min(-5, (crop.y - sign.y) / pitch);
+    const top = -5;
     for (let i = 1; i < frames.length; i++) {
         const { x, radius: r } = frames[i - 1];
         const { x: next, radius: other } = frames[i];
+        // Close every layer at the same course. Otherwise small
+        // shifts in the two upper corners can expose a dark seam
+        // above the center of the arch as the wall grows taller.
+        for (let y = top; y > (crop.y - sign.y) / pitch; y -= 10) {
+            plaster(rectangle(x, y - 10, next - x, 10), paint, 1);
+        }
         const pier = (inset: number, color: string, height: number) => {
             plaster([
                 [x, top], ...arch(x, 1, r, inset), [x + r - inset, bottom],

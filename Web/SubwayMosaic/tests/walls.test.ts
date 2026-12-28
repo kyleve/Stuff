@@ -436,6 +436,21 @@ void test('paired captions leave the wall exposed and keep right-hand paint when
     assert.equal(svg(painted, framing(painted, false), false), svg(other, framing(other, false), false));
 });
 
+void test('extending the wall leaves the shaded edges of arches and steelwork in place', () => {
+    // A long beam crosses the whole picture. Cutting its ends at
+    // the crop moves the highlights even in the middle of the wall.
+    for (const background of ['overlookArch', 'fiftyJunction', 'fiftyTrack'] as const) {
+        const { design } = stations.find(s => s.design.background === background)!;
+        const close = compose(design);
+        const wide = compose(design, { margin: 12 });
+        const frame = framing(close, true, 'compact');
+        const a = render(close, frame, 372);
+        const b = render(wide, frame, 372);
+        assert.deepEqual(a.pixels, b.pixels, background);
+        assert.deepEqual(a.relief.data, b.relief.data, background);
+    }
+});
+
 void test('enlarging the crop keeps the curve, ceiling and reflected lamp in place at Fulton St', () => {
     const design = stations.find(s => s.design.background === 'fultonTail')!.design;
     const close = compose(design, { margin: 0 });

@@ -70,7 +70,7 @@ function beams(context: WallContext, { middle, horizon }: Projection) {
         const face = (x: number, y: number, w: number, h: number): Polygon => [
             point(x, y, s), point(x + w, y + h, s), point(x + w, y + h, near), point(x, y, near),
         ];
-        paint(face(start + first * bay, roof, (last - first + 1) * bay, 0), '#998768', .28);
+        for (let i = first; i <= last; i++) paint(face(start + i * bay, roof, bay, 0), '#998768', .28);
         for (let i = first; i <= last; i++) {
             const x = start + i * bay;
             const light = x + 3.18 * pitch;

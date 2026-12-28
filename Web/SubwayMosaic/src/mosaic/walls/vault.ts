@@ -84,12 +84,17 @@ export function vault(context: WallContext, roof: Vault, sightLine?: number) {
     function at(x: number, y: number, depth = 0) {
         return middle + (x - middle) * (horizon - y) / (horizon - foot + depth * pitch);
     }
-    const x0 = center + (first - .5) * width;
-    const run = (last - first + 1) * width;
+    // Place the transverse members a bay at a time. Extending
+    // one continuous cut would move its highlights across the frame.
+    function across(y: number, height: number, color: string, depth: number, surface: 'vault' | 'plaster' = 'plaster') {
+        for (let i = first; i <= last; i++) {
+            tile(rectangle(center + (i - .5) * width, y, width, height), color, depth, surface);
+        }
+    }
     let start = foot, end = beam;
     do {
         const lower = start === foot;
-        if (!lower) tile(rectangle(x0, end, run, start - end), paint.ceiling, .34, 'vault');
+        if (!lower) across(end, start - end, paint.ceiling, .34, 'vault');
         for (let i = first; i <= last; i++) {
             const x = center + (i - .5) * width;
             const a = x - radius, b = x + radius;
@@ -109,9 +114,9 @@ export function vault(context: WallContext, roof: Vault, sightLine?: number) {
     } while (start > crop.y);
     for (let y = beam; y + .09 * (horizon - y) > crop.y; y -= .8 * (horizon - y)) {
         const step = horizon - y;
-        plaster(rectangle(x0, y - .025 * step, run, .115 * step), paint.wall, 1);
-        plaster(rectangle(x0, y - .013 * step, run, .091 * step), paint.rib, 1.08);
-        plaster(rectangle(x0, y + .071 * step, run, .008 * step), paint.edge, 1.11);
+        across(y - .025 * step, .115 * step, paint.wall, 1);
+        across(y - .013 * step, .091 * step, paint.rib, 1.08);
+        across(y + .071 * step, .008 * step, paint.edge, 1.11);
     }
     if (tray) wireway(context, tray, width, center, foot - rise - .54 * pitch);
 }

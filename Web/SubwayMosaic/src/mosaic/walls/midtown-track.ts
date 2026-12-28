@@ -15,14 +15,20 @@ function beams(context: WallContext) {
     const step = columns * p;
     const first = Math.floor((crop.x - center) / step - .5);
     const end = crop.y + crop.height;
+    // Each length of steel keeps its endpoints when a wallpaper
+    // exposes another part of the beam above or below the sign.
+    const length = 16 * p;
+    const top = sign.y + Math.floor((crop.y - sign.y) / length) * length;
     for (let n = first; center + (n - .5) * step < crop.x + crop.width; n++) {
         const x = center + n * step;
         const lower = sign.y + sign.height + (n % 3 === 0 ? 5 : 10) * p;
         const edge = x - step / 2;
-        if (lower < end) tile(rectangle(edge, lower, step, end - lower), '#1d1918', .2, 'plaster');
-        tile(rectangle(edge - .55 * p, crop.y, 1.18 * p, crop.height), '#100e0f', 1, 'plaster');
-        tile(rectangle(edge - .49 * p, crop.y, .86 * p, crop.height), '#332c2a', 1.45, 'plaster');
-        tile(rectangle(edge - .49 * p, crop.y, .09 * p, crop.height), '#544b46', 1.6, 'plaster');
+        for (let y = lower; y < end; y += length) tile(rectangle(edge, y, step, length), '#1d1918', .2, 'plaster');
+        for (let y = top; y < end; y += length) {
+            tile(rectangle(edge - .55 * p, y, 1.18 * p, length), '#100e0f', 1, 'plaster');
+            tile(rectangle(edge - .49 * p, y, .86 * p, length), '#332c2a', 1.45, 'plaster');
+            tile(rectangle(edge - .49 * p, y, .09 * p, length), '#544b46', 1.6, 'plaster');
+        }
     }
 }
 
@@ -45,7 +51,12 @@ function fourteenth(context: WallContext) {
     trackOpening(context, true);
     const y = stoneTop(context, p);
     if (y >= crop.y + crop.height) return;
-    tile(rectangle(crop.x, y, crop.width, crop.y + crop.height - y), '#171417', 0, 'plaster');
+    const span = 16 * p;
+    for (let i = Math.floor((crop.x - sign.x) / span); sign.x + i * span < crop.x + crop.width; i++) {
+        for (let v = y; v < crop.y + crop.height; v += span) {
+            tile(rectangle(sign.x + i * span, v, span, span), '#171417', 0, 'plaster');
+        }
+    }
     for (let i = first - 2; sign.x + i * p < crop.x + crop.width; i++) {
         const x = sign.x + i * p;
         tile([[x, y + 2 * p], [x + p, y], [x + 2 * p, y], [x + p, y + 2 * p]],

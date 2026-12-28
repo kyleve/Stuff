@@ -23,10 +23,13 @@ function cabinets({ crop, sign, tile }: WallContext) {
         return [-3.46 + r * Math.cos(a), 8.65 + r * Math.sin(a)];
     });
     function conduit(offset: number, w: number, color: string, z: number) {
-        panel(-2.46 + offset, top, w, 8.65 - top, color, z);
+        // The irregular cuts at the ends also set the slope of
+        // the pipe. Keep each length anchored to its elbow.
+        const run = 12;
+        for (let y = 8.65; y > top; y -= run) panel(-2.46 + offset, y - run, w, run, color, z);
         metal([...elbow(1 + offset), ...elbow(1 + offset + w).reverse()], color, z);
-        panel(left, 9.65 + offset, -3.46 - left, w, color, z);
-        panel(-.8 + offset, top, w, 1.2 - top, color, z);
+        for (let x = -3.46; x > left; x -= run) panel(x - run, 9.65 + offset, run, w, color, z);
+        for (let y = 1.2; y > top; y -= run) panel(-.8 + offset, y - run, w, run, color, z);
         panel(-1.78, 1 + offset, 1 + w, w, color, z);
         panel(-1.78 + offset, 1, w, 1.6, color, z);
     }

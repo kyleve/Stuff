@@ -1,4 +1,4 @@
-import { rectangle } from '../../rendering/geometry.ts';
+import { rectangle, type Point } from '../../rendering/geometry.ts';
 import { disc, passagePitch as pitch, type WallContext, type WallSubject } from './geometry.ts';
 import { jamaicaFlight } from './jamaica-landing.ts';
 import { eye } from './perspective.ts';
@@ -105,8 +105,6 @@ function jamaicaHall(context: WallContext, poster: number) {
     const span = 16 * pitch;
     const first = Math.floor((crop.x - beam) / span);
     const edge = sign.y - 2 * pitch;
-    const top = Math.min(crop.y, edge - 16 * pitch);
-    const scale = 1 + (edge - top) / ((eye + 2) * pitch);
     const center = sign.x + sign.width / 2;
     for (let i = first; beam + i * span - .71 * pitch < crop.x + crop.width; i++) {
         const x = beam + i * span;
@@ -115,8 +113,10 @@ function jamaicaHall(context: WallContext, poster: number) {
         tile(rectangle(x, edge - .33 * pitch, span, .23 * pitch), '#ab9570', .56, 'plaster');
         const rib = (offset: number, w: number, color: string, depth: number) => {
             const a = x + offset * pitch, b = a + w * pitch;
-            tile([[a, edge], [b, edge], [center + scale * (b - center), top], [center + scale * (a - center), top]],
-                color, depth, 'plaster');
+            const project = (u: number, y: number): Point => [u + (u - center) * (edge - y) / ((eye + 2) * pitch), y];
+            for (let y = edge; y > crop.y; y -= span) {
+                tile([project(a, y), project(b, y), project(b, y - span), project(a, y - span)], color, depth, 'plaster');
+            }
         };
         rib(-.71, 1.42, '#645441', .72);
         rib(-.58, 1.06, '#94805e', .82);
