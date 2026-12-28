@@ -5,50 +5,64 @@ import { salamanders } from './salamanders.ts';
 import { quail } from './quail.ts';
 import { kiwi } from './kiwi.ts';
 import { stoneBase, stoneTop } from './stone.ts';
-
-type MuseumWall = 'museum' | 'museumBand' | 'museumKiwi' | 'museumQuail' | 'museumSalamanders';
+import { coelophysis } from './coelophysis.ts';
+import { lizardWall } from './lizard.ts';
+import type { MuseumWall } from './museum-catalog.ts';
 
 export function museumWall(id: MuseumWall, subject: WallSubject): Wall {
-    const { bounds, sign } = subject;
-    if (id === 'museumSalamanders') {
-        // The pale head normally reaches below the marker. Shift it out
-        // to the left if a second line or an extra arrow occupies that space.
-        const left = bounds.x - (bounds.height > 2 * pitch ? 2.2 : 0) * pitch;
-        const x = left - 7 * pitch, y = sign.y - 3.5 * pitch;
-        const right = bounds.x + bounds.width;
-        const bottom = Math.max(bounds.y + bounds.height + pitch, sign.y + 10.5 * pitch);
-        const area = { x, y, width: right + 11 * pitch - x, height: bottom - y };
-        return { area, pitch, grid: 'square', draw(context) {
-            band(context, 'upper');
-            salamanders(left, right, sign.y, pitch, context.tile);
-        } };
+    switch (id) {
+        case 'museumCast': return coelophysis(subject);
+        case 'museumLizard': return lizardWall(subject);
+        case 'museumSalamanders': return salamanderWall(subject);
+        case 'museumQuail': return quailWall(subject);
+        case 'museumKiwi': return kiwiWall(subject);
+        case 'museum': case 'museumBand': return lowerWall(subject, id === 'museum');
+        default: return id satisfies never;
     }
-    if (id === 'museumQuail') {
-        const x = Math.min(sign.x - 4.7 * pitch, bounds.x - pitch);
-        const right = Math.max(sign.x + 5 * pitch, bounds.x + bounds.width) + pitch;
-        const y = sign.y - 6.75 * pitch;
-        const area = { x, y, width: right - x, height: bounds.y + bounds.height + pitch - y };
-        return { area, pitch, grid: 'square', draw(context) {
-            band(context, 'perch');
-            quail(sign.x, sign.y, pitch, context.tile);
-        } };
-    }
-    if (id === 'museumKiwi') {
-        // The bird stands left of the arrow on the granite curb. Keep
-        // room for it even if the edited tablet is just one letter wide.
-        const bird = sign.x + sign.width / 2 - 9.75 * pitch;
-        const x = Math.min(bounds.x, bird) - pitch;
-        const y = sign.y - 2 * pitch;
-        const top = Math.max(sign.y + sign.height + 9 * pitch, bounds.y + bounds.height + 6.5 * pitch);
-        const ground = sign.y + Math.ceil((top - sign.y) / pitch - 1e-6) * pitch;
-        const area = { x, y, width: bounds.x + bounds.width + pitch - x, height: ground + 2 * pitch - y };
-        return { area, pitch, grid: 'square', draw(context) {
-            kiwi(bird, ground, pitch, context.tile);
-            curb(context, ground);
-        } };
-    }
+}
 
-    const cast = id === 'museum';
+function salamanderWall({ bounds, sign }: WallSubject): Wall {
+    // The pale head normally reaches below the marker. Shift it out
+    // to the left if a second line or an extra arrow occupies that space.
+    const left = bounds.x - (bounds.height > 2 * pitch ? 2.2 : 0) * pitch;
+    const x = left - 7 * pitch, y = sign.y - 3.5 * pitch;
+    const right = bounds.x + bounds.width;
+    const bottom = Math.max(bounds.y + bounds.height + pitch, sign.y + 10.5 * pitch);
+    const area = { x, y, width: right + 11 * pitch - x, height: bottom - y };
+    return { area, pitch, grid: 'square', draw(context) {
+        band(context, 'upper');
+        salamanders(left, right, sign.y, pitch, context.tile);
+    } };
+}
+
+function quailWall({ bounds, sign }: WallSubject): Wall {
+    const x = Math.min(sign.x - 4.7 * pitch, bounds.x - pitch);
+    const right = Math.max(sign.x + 5 * pitch, bounds.x + bounds.width) + pitch;
+    const y = sign.y - 6.75 * pitch;
+    const area = { x, y, width: right - x, height: bounds.y + bounds.height + pitch - y };
+    return { area, pitch, grid: 'square', draw(context) {
+        band(context, 'perch');
+        quail(sign.x, sign.y, pitch, context.tile);
+    } };
+}
+
+function kiwiWall({ bounds, sign }: WallSubject): Wall {
+    // The bird stands left of the arrow on the granite curb. Keep
+    // room for it even if the edited tablet is just one letter wide.
+    const bird = sign.x + sign.width / 2 - 9.75 * pitch;
+    const x = Math.min(bounds.x, bird) - pitch;
+    const y = sign.y - 2 * pitch;
+    const top = Math.max(sign.y + sign.height + 9 * pitch, bounds.y + bounds.height + 6.5 * pitch);
+    const ground = sign.y + Math.ceil((top - sign.y) / pitch - 1e-6) * pitch;
+    const area = { x, y, width: bounds.x + bounds.width + pitch - x, height: ground + 2 * pitch - y };
+    return { area, pitch, grid: 'square', draw(context) {
+        kiwi(bird, ground, pitch, context.tile);
+        curb(context, ground);
+    } };
+}
+
+function lowerWall(subject: WallSubject, cast: boolean): Wall {
+    const { bounds, sign } = subject;
     const margin = (cast ? 10 : 1) * pitch;
     const y = sign.y - 4 * pitch;
     const bottom = cast ? stoneTop(subject, pitch) + 2 * pitch : bounds.y + bounds.height + pitch;

@@ -1,4 +1,5 @@
 import type { Design } from '../design.ts';
+import { coelophysisPhoto } from '../walls/museum-catalog.ts';
 import { study } from '../study.ts';
 import { exit } from './ind.ts';
 
@@ -31,10 +32,7 @@ export const naturalHistory = [
     study('A21', '81 St · Quail', ['42', 'For_Want_of_a_Nail_190.jpg'], { ...number, background: 'museumQuail', light: .43 },
         'A tiny black plume curls over the beak. Compare the small glass feathers with the large grey tiles of the silhouette behind them.', art),
     study('A21', '81 St · Salamanders', ['b6', 'Detall_de_Obra_d\'art_Parada_de_metro_del_Museu_Americà_d\'Història_Natural-4.jpg'], { ...number, background: 'museumSalamanders' },
-        'Spot the two interlocking patterns below the blue band. Pale stripes cross the left back and amber spots follow the curve on the right.', art),
-    study('A21', '81 St · Coelophysis', {
-        source: 'https://www.amnh.org/explore/news-blogs/coelophysis-subway-display',
-        photoUrl: 'https://www.amnh.org/var/ezflow_site/storage/images/media/amnh/images/coelophysis-cast/1995370-1-eng-US/coelophysis-cast_full_495.jpg',
-    }, { ...number, background: 'museumCast' },
+        'Below the blue band, look for pale stripes on the left salamander and amber spots on the one to the right.', art),
+    study('A21', '81 St · Coelophysis', coelophysisPhoto, { ...number, background: 'museumCast' },
         'On the downtown platform, look just below 81. The long curl of the tail belongs to a bronze cast of Coelophysis bauri.', art),
 ];

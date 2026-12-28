@@ -1,4 +1,5 @@
 import { canarsieWalls, trackWalls } from './canarsie-catalog.ts';
+import { museumWalls } from './museum-catalog.ts';
 import { indWalls } from './ind-catalog.ts';
 import { vintageWalls } from './vintage-catalog.ts';
 import { lostWalls } from './lost-catalog.ts';
@@ -22,13 +23,7 @@ export const backgrounds = {
     ...canarsieWalls,
     bushwickPier: { title: 'Bushwick · Pillar', photo: commons + 'Bushwick_Avenue_Aberdeen_Street_Mosaic_Pillar.jpg' },
     cypress: { title: 'Cypress Av', photo: subway + '88860' },
-    museum: { title: '81 St · Museum', photo: commons + '81_Street_wall_vc.jpg' },
-    museumKiwi: { title: '81 St · Kiwi', photo: commons + 'For_Want_of_a_Nail_134.jpg' },
-    museumSalamanders: { title: '81 St · Salamanders', photo: commons + 'For_Want_of_a_Nail_040.jpg' },
-    museumQuail: { title: '81 St · Quail', photo: commons + 'For_Want_of_a_Nail_074.jpg' },
-    museumLizard: { title: '81 St · Lizard', photo: commons + 'For_Want_of_a_Nail_098.jpg' },
-    museumCast: { title: '81 St · Coelophysis', photo: 'https://www.amnh.org/explore/news-blogs/coelophysis-subway-display' },
-    museumBand: { title: '81 St · Blue band', photo: commons + '81st_Street_Museum_of_Natural_History_Mosaic_Tile_005.jpg' },
+    ...museumWalls,
     ...indWalls,
     stairHall: { title: 'Grand Concourse · Stairwell', photo: commons + 'Bedford_Pk_Blvd_IND_td_(2019-03-29)_04.jpg' },
     fifthLower: { title: 'Fifth Avenue · White tile', photo: commons + '53rd_Street_(New_York,_New_York)_(46397989991).jpg' },

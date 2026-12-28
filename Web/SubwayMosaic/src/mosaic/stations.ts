@@ -36,6 +36,7 @@ export const stations: Station[] = [
     {
         name: '81 St – Museum of Natural History',
         source: commons + '81_Street_wall_vc.jpg',
+        note: 'This interpretation brings the monarch and the fossil reliefs together. Compare the two exits for views of individual walls.',
         design: {
             background: 'museum',
             style: 'ind', palette: 0, wear: 0.4,
@@ -45,7 +46,6 @@ export const stations: Station[] = [
             colors: { field: '#221f4b', outer: '#101314', letter: '#f6ebd3' },
         },
     },
-    ...naturalHistory,
     {
         name: 'Prince St',
         source: commons + 'Prince_Street_BMT_002.JPG',
@@ -312,6 +312,7 @@ export const stations: Station[] = [
             colors: { field: '#874123', outer: '#d99220' },
         },
     },
+    ...naturalHistory,
     ...openingExamples,
     ...lostExamples,
     ...vintageExamples,
