@@ -104,6 +104,8 @@ renderings('IND Eighth Avenue · Midtown', {
 renderings('IND Penn Station', {
     penn: 'mosaic/34 St – Penn Station',
     pennEarly: 'mosaic/34 St · Penn in 1999',
+    numbers1999: 'mosaic/34 St · 34 in 1999',
+    numbers2007: 'mosaic/34 St · 34 in 2007',
     garden: 'mosaic/34 St · Madison Square Garden right',
     thirtyThird: 'mosaic/34 St · 33 Street exit',
 });

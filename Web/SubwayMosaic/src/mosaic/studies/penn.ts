@@ -23,6 +23,15 @@ export const pennStation = [
         ...penn, tablet: 'indPennEarly', background: 'pennEarly', wear: .37, gloss: .47,
         colors: { field: '#501c22', outer: '#641a24', letter: '#dedde1' },
     }, 'Above the Madison Square Garden sign, the burgundy border meets three rows of red tile. The black edging is absent.'),
+    study('A28', '34 St · 34 in 1999', subwayPhoto(693), {
+        style: 'ind', tablet: 'indNumber', background: 'pennRed', text: '34', palette: 3,
+        colors: { field: '#12131b', letter: '#e8e4ed' }, grout: '#8a868b', wear: .43, gloss: .22,
+    }, 'A metal conduit runs across the top row of red tile. The foot of the 4 flares at the bottom.'),
+    study('A28', '34 St · 34 in 2007', subwayPhoto(67548), {
+        style: 'ind', tablet: 'indPennNumber', background: 'pennClaret', text: '34', palette: 3,
+        colors: { field: '#121014', letter: '#e7e4d5' }, grout: '#b6ada4', wear: .19, gloss: .56,
+    }, 'Black edges enclose two rows of dark red tile. The 3 now has flatter ends and the 4 has a straight foot.',
+    laterTilework),
     study('A28', '34 St · Madison Square Garden left', ['f1', '34_Street_IND_MSG_vc.jpg'], garden,
         'The two halves of the arrow meet the word GARDEN. The point turns left on this panel.',
         laterTilework),

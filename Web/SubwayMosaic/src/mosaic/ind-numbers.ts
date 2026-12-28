@@ -34,7 +34,27 @@ export function numberInk(key: string, tablet?: Tablet): Polygon[] | undefined {
         ]];
         if (key === '8') return [...bowl(.3, .36, .25, .39), ...bowl(.665, .4, .28, .42)];
     }
-    if (numerals !== 'eighth') return;
+    // The later black squares at Penn have a blunt, almost horizontal
+    // terminal on the 3. The foot of the 4 no longer flares out.
+    // https://www.nycsubway.org/perl/show?65826
+    if (numerals === 'penn') {
+        if (key === '3') return [[
+            ...curve([.103, .28], [.163, -.055], [.858, -.006], [.858, .285]),
+            ...curve([.858, .285], [.858, .372], [.797, .429], [.703, .46]),
+            ...curve([.703, .46], [.842, .492], [.909, .566], [.909, .673]),
+            ...curve([.909, .673], [.909, 1.036], [.148, 1.058], [.078, .693]),
+            [.298, .657], ...curve([.298, .657], [.345, .84], [.654, .842], [.654, .67]),
+            ...curve([.654, .67], [.654, .559], [.559, .522], [.405, .545]),
+            [.432, .407], ...curve([.432, .407], [.685, .42], [.679, .205], [.501, .205]),
+            ...curve([.501, .205], [.411, .205], [.364, .251], [.34, .318]),
+        ]];
+        if (key === '4') return [
+            [[.063, .585], [.632, .073], [.8, .073], [.602, .352], [.332, .586]],
+            [[.602, .35], [.8, .073], [.81, .073], [.81, .924], [.602, .924]],
+            [[.063, .585], [.932, .585], [.932, .742], [.063, .742]],
+        ];
+    }
+    if (numerals !== 'eighth' && numerals !== 'penn') return;
     switch (key) {
         case '0': return bowl(.5, .42, .438, .56, .58);
         case '1': return [[

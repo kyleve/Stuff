@@ -46,6 +46,7 @@ export interface WallSubject {
 
 export interface WallContext extends WallSubject {
     solid: boolean;
+    caption?: { squares: Polygon[][]; field: string; ink: string };
     area: View;
     crop: View;
     tile: WallTile;

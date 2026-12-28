@@ -118,7 +118,7 @@ export function captionName(design: Design, spaced: boolean, pitch: number, plac
         const padded = Array.from({ length: columns }, (_, i) => line[i - first] ?? []);
         drawSquares(padded, 0, pitch * index, pitch, pitch, place);
     });
-    return { width, height: pitch * lines.length };
+    return { width, height: pitch * lines.length, caption: lines.length === 1 ? lines[0] : undefined };
 }
 
 // At the museum the arrow ends are fired in black and white. Between

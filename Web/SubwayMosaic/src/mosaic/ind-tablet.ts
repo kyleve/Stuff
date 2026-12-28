@@ -21,10 +21,10 @@ const shortEdge = wallTile({ grid: 'longBrick', pitch: indSquare }).height;
 // The IND also identifies stops with small, single-tile letters below
 // the color band. Queens Plaza inserts a black square between letters.
 function caption(design: Design, place: PlaceTile, arrangement?: 'spaced' | 'framed') {
-    const { width, height } = captionName(design, arrangement === 'spaced', indSquare, place);
+    const { width, height, caption } = captionName(design, arrangement === 'spaced', indSquare, place);
     const inset = arrangement === 'framed' ? indSquare / 2 : 0;
     if (inset) surround(width, height, 0, inset, indSquare, 'caption', place);
-    return { width, height, inset, captionGrid: squares };
+    return { width, height, inset, captionGrid: squares, caption: inset ? undefined : caption };
 }
 
 export function indTablet(id: IndTablet, design: Design, place: PlaceTile) {

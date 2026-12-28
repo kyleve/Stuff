@@ -107,6 +107,8 @@ export interface TabletLayout extends Size {
     beds?: View[];
     directionWidth?: number;
     glass?: { pitch: number; variation: number };
+    // A wall can repeat the marks on a single row of printed squares.
+    caption?: Polygon[][];
     captionGrid?: Size & { gap?: number; offset?: boolean };
 }
 

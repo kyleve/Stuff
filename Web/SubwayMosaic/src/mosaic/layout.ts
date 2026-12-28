@@ -305,6 +305,7 @@ export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
     const backdrop = placer(wall, colors, design, 'wall');
     layWall(pattern, design, {
         ...subject, solid: !tablet.beds, area: pattern.area, crop: wallCrop(mosaic), white: colors.wall,
+        caption: tablet.caption && { squares: tablet.caption, field: colors.caption, ink: colors.print },
         tile: (shape, color, elevation, surface) => backdrop(shape, 'wall', elevation, undefined, { color, surface }),
         fired: (shape, color, marks, pigment) => backdrop(shape, 'wall', 0, marks, { color, pigment }),
         stencil: (shape, color) => backdrop(shape, 'print', 0, undefined, { color }),

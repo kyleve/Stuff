@@ -4,6 +4,8 @@ import { stoneBase, stoneTop } from './stone.ts';
 import { wallTile, type WallContext, type WallSubject } from './geometry.ts';
 import { hospital, hospitalEdge } from './hospital.ts';
 import { trackOpening } from './trackside.ts';
+import { pennConduit } from './penn.ts';
+import { repeatCaption } from './eighth-marker.ts';
 import { indWalls, type IndWall } from './ind-catalog.ts';
 
 export function indArea(id: IndWall, subject: WallSubject): View {
@@ -67,9 +69,11 @@ function steppedBand({ sign, area, crop, tile }: WallContext) {
 
 export function indWall(id: IndWall, context: WallContext) {
     const { sign, tile } = context;
-    const { pitch } = indWalls[id];
+    const { pitch, repeat } = indWalls[id];
     if (id === 'upper145') steppedBand(context);
     else band(id, context);
+    if (repeat) repeatCaption(context, repeat);
+    if (id === 'pennRed') pennConduit(context);
     if (id === 'seventh') {
         // The lower wall opens up three white courses below the plaque.
         const x = sign.x + sign.width / 2 - 4 * pitch;

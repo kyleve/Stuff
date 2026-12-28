@@ -63,6 +63,22 @@ void test('the small numbers on adjacent arches belong to the wall, even after a
     assert.equal(artwork(edited), artwork(original));
 });
 
+void test('the Penn wall repeats a single edited caption at the installed spacing', () => {
+    const design: Design = {
+        ...initial, style: 'ind', tablet: 'indPennNumber', background: 'pennClaret', text: '14TH ST',
+    };
+    const sign = compose(design);
+    const columns = (wall: boolean) => sign.tiles
+        .filter(tile => wall ? tile.wallSurface === 'ink' : tile.material === 'print')
+        .map(tile => Math.floor(tile.x / sign.wallTile.width));
+    // TH shares one square. The following space takes no tile.
+    const center = columns(false);
+    assert.deepEqual([...new Set(center)], [0, 1, 2, 3, 4]);
+    assert.deepEqual(columns(true), [-14, 14].flatMap(offset => center.map(i => i + offset)));
+    const long = compose({ ...design, text: 'GRAND CENTRAL TERMINAL' });
+    assert.ok(!long.tiles.some(tile => tile.wallSurface === 'ink'));
+});
+
 void test('a fired caption has paintable strokes without changing the relief of its glazed squares', () => {
     const sample = stations.find(s => s.name === 'Myrtle–Wyckoff Avs · L')!.design;
     const sign = compose({ ...sample, directions: [{ text: 'TO CANARSIE TRAINS', arrow: 'right' }] });

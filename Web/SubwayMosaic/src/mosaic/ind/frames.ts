@@ -20,7 +20,7 @@ interface Grid extends GlassField {
 export type Frame = {
     title: string;
     finish?: 'polished' | 'uniform' | 'convex';
-    numerals?: 'eighth' | 'museum';
+    numerals?: 'eighth' | 'museum' | 'penn';
     exit?: 'double' | 'spaced' | 'smallC' | 'glass';
 } & (
     | { form: 'name'; face: NameFace; spacing?: Spacing; grid: Grid; paired?: 'avenue' }
@@ -75,6 +75,7 @@ const frames = {
     indOpen: { ...standard, title: 'Spaced exit words', exit: 'spaced' },
     indCaption: { title: 'Tile caption', form: 'squares' },
     indNumber: { title: 'Eighth Avenue numerals', form: 'squares', numerals: 'eighth' },
+    indPennNumber: { title: 'Penn Station numerals', form: 'squares', numerals: 'penn' },
     indMuseumNumber: { title: 'Museum numerals', form: 'squares', numerals: 'museum' },
     indInlay: { title: 'Inlaid band', form: 'band', row: 1 },
     indHigh: { title: 'Raised inlay', form: 'band', row: 2 },

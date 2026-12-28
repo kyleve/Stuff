@@ -7,6 +7,23 @@ export function marker(context: WallContext, id: EighthWall, center: number, top
     firedNumber(context, context.badge || eighthWalls[id].badge, center, top);
 }
 
+// Keep the neighbors on the same wall joints through a crop or text
+// edit. A suffix may share one square and a space may occupy a whole one.
+// The neighboring ink and ground follow the palette, but only the central
+// inscription is paintable and belongs in the transparent export.
+export function repeatCaption({ sign, crop, caption, fired }: WallContext, columns: number) {
+    if (!caption || caption.squares.length >= columns) return;
+    const step = columns * pitch;
+    const first = Math.ceil((crop.x - sign.x - sign.width) / step);
+    for (let i = first; sign.x + i * step < crop.x + crop.width; i++) {
+        if (!i) continue;
+        caption.squares.forEach((marks, col) => {
+            const x = sign.x + i * step + col * pitch;
+            fired(rectangle(x, sign.y, pitch, pitch), caption.field, marks, caption.ink);
+        });
+    }
+}
+
 export function firedNumber({ fired }: WallContext, text: string, center: number, top: number) {
     const left = center - text.length * pitch / 2;
     Array.from(text).forEach((key, i) => {

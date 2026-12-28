@@ -9,7 +9,7 @@ const polishedBand = { bandSurface: 'glazed', tubeHeight: 3.35 } as const;
 // https://www.nycsubway.org/wiki/IND_Station_Tile_Colors
 function band(title: string, file: string, fill: string, palette: number, options: {
     rows?: number; edge?: string | null; pitch?: number; grid?: 'square' | 'longBrick';
-    sides?: number; below?: number; halfTiles?: boolean;
+    sides?: number; below?: number; halfTiles?: boolean; repeat?: number;
     glaze?: string; tubeHeight?: number; surface?: 'track'; bandSurface?: 'glazed';
 } & ({ gap?: number; beside?: never } | { beside: number; gap?: never }) = {}) {
     const photo = file.startsWith('https:') ? file : commons + file;
@@ -25,6 +25,12 @@ export const indWalls = {
     penn: band('34 St · Penn', '34_Street_IND_wall_vc.jpg', '#78282c', 3, { beside: 1.5, sides: 6 }),
     pennEarly: band('34 St · Penn in 1999', 'https://www.nycsubway.org/perl/show?692', '#68212c', 3, {
         beside: 0, sides: 6, rows: 3, edge: null, glaze: '#e6e6ea',
+    }),
+    pennRed: band('34 St · Red band in 1999', 'https://www.nycsubway.org/perl/show?693', '#681a24', 3, {
+        rows: 3, edge: null, sides: 14, below: 3, glaze: '#e0e0ea', repeat: 13,
+    }),
+    pennClaret: band('34 St · Claret band in 2007', 'https://www.nycsubway.org/perl/show?67548', '#511924', 3, {
+        ...polishedBand, sides: 15, below: 3, edge: '#120f11', glaze: '#e7e2d8', repeat: 14,
     }),
     pennPassage: band('34 St · Garden passage', '34_Street_IND_MSG_vc.jpg', '#572024', 3, {
         ...polishedBand, edge: '#100e0d', sides: 3, glaze: '#ece5da',
