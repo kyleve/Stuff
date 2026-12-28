@@ -70,6 +70,15 @@ void test('visible light fixtures stay on their mounts across crops and disappea
         const { fixture } = tileRelief(mosaic, view, 870, 300);
         assert.equal(fixture?.kind, design === woodside ? 'post' : 'tubes');
         assert.equal(fixture?.center, mosaic.width / 2 - view.x);
+        if (fixture.kind === 'tubes') {
+            // Each source should line up with a tube, even after
+            // allowing for the slight irregularity of the cut corners.
+            for (const side of [-1, 1]) {
+                const x = view.x + fixture.center + side * fixture.period / 2;
+                const y = -mosaic.inset - fixture.height;
+                assert.ok(mosaic.tiles.some(t => t.wallSurface === 'plaster' && Math.hypot(t.x - x, t.y - y) < .15));
+            }
+        }
         assert.equal(tileRelief(mosaic, shifted, 1740, 600).fixture?.center, fixture.center - 11);
         assert.equal(tileRelief(mosaic, view, 870, 300, false).fixture, undefined);
         assert.equal(tileRelief(compose(initial), view, 870, 300).fixture, undefined);

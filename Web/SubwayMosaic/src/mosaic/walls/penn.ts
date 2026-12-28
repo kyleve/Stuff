@@ -1,7 +1,6 @@
 import { rectangle } from '../../rendering/geometry.ts';
 import { firedNumber } from './eighth-marker.ts';
-import { indWalls } from './ind-catalog.ts';
-import { disc, indSquare as pitch, type WallContext } from './geometry.ts';
+import { disc, indSquare as pitch, type TubeRail, type WallContext } from './geometry.ts';
 
 // In this section of the old wall the silver conduit crosses the first
 // red course. The clamps alternate above and below the pipe.
@@ -37,9 +36,7 @@ export function pennConduit({ sign, area, crop, tile }: WallContext) {
 // The fitting joins directly above the tablet. Each dark socket covers
 // the ends of two tubes and the concrete soffit continues above the rail.
 // https://commons.wikimedia.org/wiki/File:34_Street_IND_wall_vc.jpg
-export function pennLights(context: WallContext) {
-    const { sign, crop, tile } = context;
-    const { fixture, badge, badgeRow } = indWalls.pennLights;
+export function tubeRail({ sign, crop, tile }: WallContext, pitch: number, fixture: TubeRail) {
     const { height, period, gap, radius } = fixture;
     const center = sign.x + sign.width / 2;
     const top = sign.y - height;
@@ -66,7 +63,10 @@ export function pennLights(context: WallContext) {
         }
         tile(disc(x, top + .46 * radius, .038 * pitch), '#655b50', 1.86, 'plaster');
     }
+}
 
+export function pennNumbers(context: WallContext, badge: string, badgeRow: number) {
+    const { sign } = context;
     const text = context.badge || badge;
     const distance = (10 + (text.length % 2) / 2) * pitch;
     const y = sign.y + badgeRow * pitch;

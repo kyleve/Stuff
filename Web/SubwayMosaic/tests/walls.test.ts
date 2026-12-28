@@ -8,6 +8,7 @@ import { render } from '../src/mosaic/render.ts';
 import { stations } from '../src/mosaic/stations.ts';
 import { svg } from '../src/mosaic/svg.ts';
 import { backgroundFor, backgrounds, type Background } from '../src/mosaic/walls/catalog.ts';
+import { indWalls } from '../src/mosaic/walls/ind-catalog.ts';
 import { devices } from '../src/rendering/size.ts';
 
 const choices = Object.keys(backgrounds) as Background[];
@@ -61,6 +62,18 @@ void test('the small numbers on adjacent arches belong to the wall, even after a
     const artwork = (m: typeof original) => svg(m, framing(m, false), false);
     assert.notEqual(svg(edited, edited.wallArea, true), svg(original, original.wallArea, true));
     assert.equal(artwork(edited), artwork(original));
+});
+
+void test('a short custom caption keeps both ends of the side band at zero margin', () => {
+    for (const background of ['penn', 'pennEarly', 'pennLights'] as const) {
+        const sign = compose({
+            ...initial, text: '34', style: 'ind', tablet: 'indPennNumber', background,
+        }, { margin: 0 });
+        const { pitch, beside, rows, edgeHeight } = indWalls[background];
+        const view = framing(sign, true);
+        const bottom = -sign.inset + (beside! + rows + 2 * edgeHeight) * pitch;
+        assert.ok(view.y + view.height >= bottom, background);
+    }
 });
 
 void test('wall repeats follow the edited caption and palette at each platform’s spacing', () => {

@@ -20,9 +20,15 @@ export const passagePitch = 9;
 
 // Physical lights that can enter the crop. Distances use the same
 // coordinates as the tiles, relative to the center of the top edge.
-export type Fixture = { kind: 'post' } | {
-    kind: 'tubes'; height: number; period: number; gap: number; radius: number;
-};
+export interface TubeRail {
+    kind: 'tubes';
+    height: number;
+    period: number;
+    gap: number;
+    radius: number;
+}
+
+export type Fixture = { kind: 'post' } | TubeRail;
 
 export interface Wall {
     area: View;
