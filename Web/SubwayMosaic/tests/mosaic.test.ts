@@ -29,7 +29,11 @@ void test('two strokes that separate inside one square can be painted independen
 });
 
 void test('the brush can reach each crossing and loop in custom Penn lettering at both sizes', () => {
-    const sign = compose({ ...initial, style: 'ind', tablet: 'indPenn', text: '8B&', line2: '8B&', layout: 'subtitle' });
+    // Include the waist of the 3 from the station tablet and the two
+    // loops of a custom 8. Both used to cover an entire white piece.
+    const sign = compose({
+        ...initial, style: 'ind', tablet: 'indPenn', text: '38 STREET', line2: '8 AV & BWAY', layout: 'subtitle',
+    });
     const view = framing(sign, false);
     const { ids } = renderProof(sign, view, Math.ceil(view.width * 6), false, Math.ceil(view.height * 6));
     const visible = new Set(ids);
