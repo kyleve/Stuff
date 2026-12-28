@@ -11,7 +11,9 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**December 28, 2026.** The owner requested the offline estimate after reviewing [#862](https://github.com/kyleve/Stuff/pull/862). [08.1](08.1-estimate-savings.md) is complete. The [reviewed results](#reviewing-the-savings-results) leave the time for a smaller run unknown. [Discuss whether to time two fixed InstallerKit requests](08.1-estimate-savings.md#3-stop-for-discussion) before trying to predict checks. [08](08-affected-checks.md) remains an outline. Full validation continues.
+**December 28, 2026.** The owner requested the [offline estimate](08.1-estimate-savings.md#execution-record) after reviewing [#862](https://github.com/kyleve/Stuff/pull/862). 08.1 is complete. At the owner’s request, [08 now distinguishes dependencies, file matches and checks that always run](08-affected-checks.md#what-can-invalidate-a-check). It remains an outline. Full validation continues.
+
+The [reviewed results](#reviewing-the-savings-results) leave the time for a smaller run unknown. [Discuss whether to time two fixed InstallerKit requests](08.1-estimate-savings.md#3-stop-for-discussion) before trying to predict checks.
 
 The [rollout checklist](#post-merge-cleanup-and-verification) still needs a real stack promotion and the first scheduled Where capture.
 
@@ -2006,6 +2008,10 @@ December 28, 2026. Reviewed [08.1’s delivery](08.1-estimate-savings.md#executi
 - **Technical review.** A separate reviewer reproduced all six comparisons and the [documentation limit](08.1-estimate-savings.md#what-if-860-needed-no-ios-build). Giving every worker the same time hid how much longer the feed tests could take than WebKit. The reviewer rechecked the [unequal timings](08.1-estimate-savings.md#how-wide-is-the-uncertainty), job charges, filter expansion and which option requires a new way to report zero units.
 
 Checked both figures at 360 and 552 pixels, the worksheet against the tables, the links and all 89 question IDs. The 29 plans have 57 dependencies. [02](02-boundary-trials.md) links 01 only to explain their shared baseline. No filtered command ran. [Q-14](#questions-and-resolutions) stays open.
+
+### Reviewing what can invalidate a check
+
+December 28, 2026. Rechecked the [08 clarification](08-affected-checks.md#what-can-invalidate-a-check) against [#862 at `4527decdb`](https://github.com/kyleve/Stuff/tree/4527decdb93b060851a1e4350ce640978d59caab). No review feedback was pending at 22:39 UTC. The [documentation example](08-affected-checks.md#could-a-documentation-only-pr-avoid-starting-a-mac) separates today’s Mac job from the proposed Linux check and the five Macs left in the estimate. Reproduced the missing link in memory and the rejected README symlink in a temporary model. No CI or trial scope changed.
 
 ## Review and delivery
 

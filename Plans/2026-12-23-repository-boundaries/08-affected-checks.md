@@ -9,8 +9,29 @@
 A shorter test run only helps if it catches the failures a full run would find.
 
 1. **Discuss [the savings estimate](08.1-estimate-savings.md) first.** The immediate choice is whether to time two fixed InstallerKit requests against the same build. A smaller run has to be worth the work of proving which tests it needs.
-2. **If requested, predict which InstallerKit checks a change needs.** Consider whole native bundles, site workspaces and tool package suites. If we cannot rule out a [shared color](#could-a-flyover-color-change-break-installerkit), predict both site suites. On PRs targeting `main` that run validation, predict a full run if any root command changes.
-3. **Test predictions while every check still runs.** Compare the results with deliberately introduced failures. Enabling any reduction requires a separate decision.
+2. **Identify [what can invalidate each check](#what-can-invalidate-a-check).** Follow dependencies, match files the check reads or include the check in every validation run.
+3. **If requested, predict which InstallerKit checks a change needs.** Consider whole native bundles, site workspaces and tool package suites. If we cannot rule out a [shared color](#could-a-flyover-color-change-break-installerkit), predict both site suites. On PRs targeting `main` that run validation, predict a full run if [any root command changes](#what-if-a-root-command-changes).
+4. **Test predictions while every check still runs.** Compare the results with deliberately introduced failures. Enabling any reduction requires a separate decision.
+
+## What can invalidate a check?
+
+**Every check should declare what can invalidate it.** The dependency graph is one way to answer that question. Keep the rule with the check’s owner, independent of which CI job runs it.
+
+| Reason to run a check | How to decide | Example |
+| --- | --- | --- |
+| Dependency | Follow changed inputs through the build and its outputs to their readers. | An InstallerKit template changes the generated page that `ToolsSnapshotTests` opens in WebKit. |
+| File match | Use the check’s own file selection, configuration and tool version. | Editing [`.swiftformat`](../../.swiftformat) can change lint results without a Swift edit. [ShellCheck](../../shellcheck) finds scripts by shebang, so `*.sh` misses some. |
+| Repository-wide | Include the check whenever validation runs. | Check agent guidance and [verify that the expected checks ran](../../Tools/CI/validation.py). |
+
+Evaluate the rules on [both the target and the proposed merge](#what-has-to-be-true-before-a-skip). Include a check if any rule requires it on either side. A file match can add work even when no package changed. Keep uncertain consumers together. Use the owner’s existing rules to avoid synthetic packages and a second list of paths.
+
+### Could a documentation-only PR avoid starting a Mac?
+
+Today, `./sync-agents --check` is the [first check](../../Tools/lint.py#L15-L23) in [CircleCI’s `lint-mac` job](../../.circleci/config.yml#L447-L455). It took 0.27 seconds locally after setup. The [guidance checker](../../Tools/Agents/guidance.py#L106-L144) follows links. Hiding [`stage.py`](../../Tools/Pages/stage.py) from it in memory broke a link in [InstallerKit’s instructions](../../Web/InstallerKit/AGENTS.md) without changing any Markdown. Keep the check on every validation run.
+
+A `.md` suffix alone cannot rule out other checks either. For example, the [TLA+ model inventory](../../Tools/TLA/model_inventory.py#L60-L80) accepts an ordinary `README.md` but rejects a symlink at the same path.
+
+For a PR like [#860](08.1-estimate-savings.md#what-if-860-needed-no-ios-build), consider running guidance and verifying the selection on Linux under the same required CI check. First prove that no other check is needed for any part of the change. The estimate for #860 still included five Macs. A Linux-only run remains unmeasured and needs separate approval.
 
 ## Which checks could a template edit affect?
 
@@ -84,7 +105,7 @@ A file can affect a check through compilation, a resource, generated data, comma
 2. **Use each producer's real definition.** Read evaluated SwiftPM and Tuist targets and resources, package requirements, npm workspaces and the producer commands that actually stage artifacts. An orchestration edge exists because a real step supplies that input. Reject cycles. Never execute PR manifests with secrets. If the proof costs a full build, run that family in full.
 3. **Check the boundary even on a skip.** Before considering reduction, require a known full green base under the same enforcement rules. Always compare the definitions and complete consumer inputs. Any change to the reader, its allowed inputs, test inventory, enforcement or runner forces that consumer and downstream checks. A new or uncontrolled reader on the target invalidates the proof. Unknown ownership, broken graph extraction or unbounded effects mean a full run. A broken validation step must still report failure.
 4. **Evaluate two complete trees.** Compare the actual target revision to the prospective merge. Walk downstream separately in each tree and combine obligations afterward. Retain both sides of deletes, renames, mode changes and moved consumers. If an old obligation cannot be mapped to a surviving check, widen and inspect the removal. Never mix edges across versions to create paths that existed in neither. Missing history or a moving target cannot produce an empty result. Keep local scope explicit.
-5. **Explain each decision.** Report the changed input, path through producers and consumer, or reason for retaining a broad group. Reconcile the intended checks against the actual worker results. Keep the small existing inventory checks. No second registry of paths, cost-based exemptions or reuse of prior PR successes.
+5. **Explain each decision.** Show the changed input and its dependency path or the file rule it matched. Identify checks that always run and explain any broader fallback. Reconcile the intended checks against the actual worker results. Keep the small existing inventory checks. No second registry of paths, cost-based exemptions or reuse of prior PR successes.
 
 ## A bounded trial
 
